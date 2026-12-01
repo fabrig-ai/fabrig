@@ -2,14 +2,16 @@
 use crate::engine::Request;
 use crate::tests::new_core;
 use crate::{
-    CoreEvent, CoreRecord, RunProof, fleet, people,
+    CoreEvent, CoreRecord, RunProof,
     start::{Continuation, LiveSet},
     tests::start::{
         Action, Core, Env, Failure, Key, Output, Phase, Queue, SweepInput, Time, Wall, config, step_phase, tasks,
         through_link,
     },
 };
+use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Scheme};
+use jig_domain_people as people;
 use skein_lib::{List, Token};
 
 const WORKER: u64 = 2;
@@ -102,7 +104,9 @@ fn loaded_with_writes(in_process: bool, attempts: u32, saved: &[crate::Record]) 
     drop(crate::routing::step(
         &mut core,
         &env,
-        CoreEvent::Account(crate::accounts::Event::Restore { record: crate::accounts::Stored::Next { number: 2 } }),
+        CoreEvent::Account(jig_domain_accounts::Event::Restore {
+            record: jig_domain_accounts::Stored::Next { number: 2 },
+        }),
     ));
     (core, env)
 }
@@ -225,6 +229,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
             crate::ClaimedRun::Agent {
                 assignment,
                 saved: context.saved,
+                settled_parts: Box::new([]),
                 unrendered: Box::new([]),
                 version,
                 kinds: fleet::Kinds::Workers,
@@ -235,6 +240,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
                 DUE,
                 crate::routing::run::briefs::Workspace {
                     parts: Box::new([]),
+                    optional: crate::routing::run::briefs::OptionalWrites::Selected(Box::new([])),
                     holds: Box::new([]),
                     credentials: Box::new([]),
                     writes: Box::new([]),
@@ -333,7 +339,7 @@ fn due_agent_preparation_waits_until_open() {
     drop(crate::routing::step(
         &mut core,
         &env,
-        CoreEvent::Account(crate::accounts::Event::Component(crate::accounts::FromComponent::Granted {
+        CoreEvent::Account(jig_domain_accounts::Event::Component(jig_domain_accounts::FromComponent::Granted {
             form: Form::Credential(Scheme::Bearer),
             account: 1,
             generation: 1,

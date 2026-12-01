@@ -35,12 +35,12 @@ pub fn research_charter() -> core::Charter {
 #[must_use]
 pub fn two_charters(seed: u64) -> (root::Config, root::Limits) {
     let (mut config, mut limits) = crate::effect_fixture(seed, false);
-    limits.core.tasks.charters = 2;
-    limits.core.tasks.executor_kinds = 3;
-    limits.core.fleet.slots = 2;
-    limits.core.authority.executors = 3;
-    limits.core.documents.executors = 3;
-    limits.core.accounts.accounts = 2;
+    limits.engine.tasks.charters = 2;
+    limits.engine.tasks.executor_kinds = 3;
+    limits.engine.fleet.slots = 2;
+    limits.engine.authority.executors = 3;
+    limits.engine.documents.executors = 3;
+    limits.engine.accounts.accounts = 2;
     let kinds: Box<[authority::Executor]> =
         Box::new([authority::Executor::Charter(1), authority::Executor::Charter(2), authority::Executor::Procedure(1)]);
     let mut rules = config.core.defaults.rules.clone();
@@ -50,7 +50,7 @@ pub fn two_charters(seed: u64) -> (root::Config, root::Limits) {
     policy.roles[0].authority.delegation.kinds.clone_from(&kinds);
 
     config.core.defaults.rules =
-        (authority::Domain::new(rules, limits.core.authority).expect("charter policy")).rules().clone();
+        (authority::Domain::new(rules, limits.engine.authority).expect("charter policy")).rules().clone();
 
     config.core.seed_projects[0].policy.policy = policy;
     let research = research_charter();
@@ -68,7 +68,7 @@ pub fn two_charters(seed: u64) -> (root::Config, root::Limits) {
         },
     ]);
     config.core.defaults.providers = crate::fixtures::provider_references(&config.core.settings);
-    let room = limits.core.routes;
+    let room = limits.engine.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND * 2;
     limits.journal.writes = limits.journal.writes.max(room + connectors);
     (config, limits)

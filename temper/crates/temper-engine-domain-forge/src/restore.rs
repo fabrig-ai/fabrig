@@ -32,7 +32,7 @@ pub fn adoption_up(connector: u16, repository: &crate::Repository) -> jig_domain
         crate::Role::Fork => AdoptionRole::Fork,
         crate::Role::Context => AdoptionRole::Context,
     };
-    let name = jig_domain_tasks::Name {
+    let name = jig_domain_core_vocabulary::tasks::Name {
         connector,
         path: Box::new([
             Box::from(repository.provider.forge.to_be_bytes()),
@@ -78,25 +78,27 @@ impl Domain {
     pub fn restore_finished(
         &mut self,
         env: &Env<Limits>,
-        tasks: &jig_domain_tasks::Domain,
-        party: Option<u64>,
+        tasks: &skein_lib::Set<u64>,
         convert_branch_writes: bool,
-        stock: Option<Box<[crate::settings::Stock]>>,
         out: &mut Queue<Request>,
     ) -> Result<(), StartLink> {
         self.start_links(tasks, env, convert_branch_writes, out)?;
-        super::step(self, env, crate::Event::Owner { party }, out);
+        super::restored(self, env, skein_forge_client::RecoveryClock::Wall, out);
+        Ok(())
+    }
+
+    /// Report defaults and acknowledge the loaded rows, before jig tells the standing holds.
+    pub fn restore_loaded(&mut self, stock: Option<Box<[crate::settings::Stock]>>, out: &mut Queue<Request>) {
         if let Some(stock) = stock {
             self.report_defaults(stock, out);
         }
-        super::restored(self, env, skein_forge_client::RecoveryClock::Wall, out);
-        Ok(())
+        super::report_restored(out);
     }
 
     /// Link restored records in the same order at a root start and a store check.
     pub fn start_links(
         &mut self,
-        tasks: &jig_domain_tasks::Domain,
+        tasks: &skein_lib::Set<u64>,
         env: &Env<Limits>,
         convert_branch_writes: bool,
         out: &mut Queue<Request>,
@@ -130,12 +132,12 @@ impl Domain {
     /// A retired run cannot own a slot. Keep its old durable row until the
     /// post-switch fresh read saves the writerless hold; a crash repeats the read
     /// (jig's domain/tasks/holds.md, 3).
-    fn link_writers(&mut self, tasks: &jig_domain_tasks::Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    fn link_writers(&mut self, tasks: &skein_lib::Set<u64>, env: &Env<Limits>, out: &mut Queue<Request>) {
         use super::{LostReadState, LostWriterKind, PendingLost};
         let mut retired = skein_lib::List::with_capacity(self.holds.len());
         for (name, hold) in &self.holds {
             if let Some(crate::Writer::Run { task, attempt } | crate::Writer::Lost { task, attempt }) = hold.writer
-                && tasks.task(task).is_none()
+                && !tasks.contains(&task)
                 && !self.forge_ended(name.forge)
             {
                 retired.push((name.clone(), task, attempt)).expect("retired writers bounded by holds");

@@ -53,7 +53,7 @@ impl Protocol {
     }
     fn reset_component(&mut self) {
         while self.engine.out.pop().is_some() {}
-        let mut settings = fixtures::settings(self.engine.limits.core.documents.rows);
+        let mut settings = fixtures::settings(self.engine.limits.engine.documents.rows);
         if self.versions {
             settings.served = jig_client_kit::test::list([
                 jig_protocol_engine_clients::Served {

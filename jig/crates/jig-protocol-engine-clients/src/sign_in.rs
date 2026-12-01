@@ -88,13 +88,13 @@ pub(crate) enum CarriedRequest {
         key: [u8; 16],
         family: u16,
         version: u32,
-        scope: jig_domain_people::ApplicationScope,
+        scope: jig_domain_core_vocabulary::people::ApplicationScope,
         record: Box<[u8]>,
         digest: [u8; 32],
         carried_digest: [u8; 32],
     },
     AccountKey {
-        act: Box<jig_domain_people::operations::Act>,
+        act: Box<jig_domain_core_vocabulary::people::operations::Act>,
         digest: [u8; 32],
     },
 }

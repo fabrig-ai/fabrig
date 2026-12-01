@@ -1,31 +1,11 @@
 //! A batch names only people held by the core before any task child changes
 //! (jig/docs/design/domain/engine/decisions.md, 1.1).
 #![expect(clippy::result_large_err, reason = "batch admission keeps the task child's exact refusal without allocation")]
-use crate::{Core, engine::Engine};
+use crate::Core;
 use alloc::boxed::Box;
 use jig_domain_contract::procedures;
 use jig_domain_tasks as tasks;
 use skein_lib::ReplyTo;
-
-impl Engine {
-    /// Preflight an application's making without changing the engine.
-    pub fn check_make(&self, limits: &crate::Limits, make: &procedures::Up) -> Result<(), tasks::Refusal> {
-        self.core.check_make(limits, make)
-    }
-
-    /// Preflight a party's report question without opening its funding.
-    pub fn prepare_party_person(
-        &mut self,
-        env: &skein_lib::Env<crate::Limits>,
-        project: u32,
-        person: u64,
-        address: tasks::PersonAddress,
-        words: Box<[u8]>,
-        report_bytes: u32,
-    ) -> Result<(u64, procedures::Up), jig_domain_people::Refusal> {
-        self.core.prepare_party_person(env, project, person, address, words, report_bytes)
-    }
-}
 
 impl Core {
     /// Read-only admission for an application Make, after its resource reports
@@ -44,6 +24,8 @@ impl Core {
             | procedures::Up::Waits { .. }
             | procedures::Up::Wake { .. }
             | procedures::Up::Control { .. }
+            | procedures::Up::MakePersonQuestion(_)
+            | procedures::Up::MakePersonApproval(_)
             | procedures::Up::MakePartyPerson(_)
             | procedures::Up::Repair(_) => return Err(tasks::Refusal::Batch),
         };

@@ -89,12 +89,12 @@ impl Config {
         self.client_backed = true;
         // A public task page watches its frame, task, plan, chips and live turn,
         // with application parts beside them. The inline person watched none.
-        self.limits.core.views.watchers = 32;
-        self.limits.core.views.watchers_per_party = 32;
-        self.limits.core.views.runs = 8;
+        self.limits.engine.views.watchers = 32;
+        self.limits.engine.views.watchers_per_party = 32;
+        self.limits.engine.views.runs = 8;
         // A closing plan can require final reads for its shown cards and header
         // together. Match this client's declared simultaneous read capacity.
-        self.limits.core.load_slots = 32;
+        self.limits.engine.load_slots = 32;
         self
     }
 
@@ -103,7 +103,7 @@ impl Config {
     #[must_use]
     pub fn client_recovery(mut self) -> Self {
         self.limits.infrastructure.retry_after_seconds = 1;
-        self.limits.core.fleet.grace = Duration::from_secs(1);
+        self.limits.engine.fleet.grace = Duration::from_secs(1);
         self
     }
 
@@ -248,6 +248,7 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<p
                         .segments(),
                     },
                     kind: 1,
+                    idle_bound: None,
                 }]),
                 wake: tasks::WakePolicy::DEFAULT,
                 recurring: None,

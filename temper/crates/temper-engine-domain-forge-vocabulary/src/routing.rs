@@ -6,11 +6,10 @@
 use crate as forge;
 use crate::workspace::{ForgeRepository, ForgeStart};
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
-use jig_domain_core::StepEnd;
 use jig_domain_core_vocabulary as jig_domain_core;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_issues as forge_issues;
@@ -54,7 +53,7 @@ pub fn adopt_repository_part(
     connector: u16,
 ) -> Option<people::PartyIntent> {
     let (project, adoption) = adoption_parts(adoption, repository, connector)?;
-    Some(jig_domain_people::PartyIntent::one(
+    Some(people::PartyIntent::one(
         jig_domain_contract::requests::ApplicationScope::Project(project),
         jig_domain_contract::ops::Op::Adopt { adoption },
     ))
@@ -388,7 +387,7 @@ pub fn forge_name(connector: u16, resource: &tasks::Name, limit: u32) -> Option<
 }
 
 pub fn write_holding(connector: u16, name: &forge::Name, limits: &tasks::Limits) -> Option<tasks::Holding> {
-    Some(tasks::Holding::Write { resource: hub_name(connector, name, limits)?, kind: 1 })
+    Some(tasks::Holding::Write { resource: hub_name(connector, name, limits)?, kind: 1, idle_bound: None })
 }
 
 pub fn outbox_outcome(
@@ -588,10 +587,16 @@ pub fn repair_verdict(kind: forge_change::Delegate, code: u32) -> bool {
 
 // Only a procedure's own hold can be released by the deployment (jig's domain/tasks/changes.md).
 pub fn own_hold(task: &tasks::TaskRecord) -> bool {
-    if task.placed.is_some() {
+    own_hold_phase(&task.phase, task.placed)
+}
+
+/// The phase and placement suffice to identify a procedure's own hold.
+#[must_use]
+pub fn own_hold_phase(phase: &tasks::Phase, placed: Option<u64>) -> bool {
+    if placed.is_some() {
         return false;
     }
-    match task.phase {
+    match phase {
         tasks::Phase::Held { why, .. } => match why {
             tasks::Hold::Procedure | tasks::Hold::EffectFailed | tasks::Hold::Stalled | tasks::Hold::Budget => true,
             tasks::Hold::Exceeded(_)
@@ -731,14 +736,6 @@ pub fn gate_executor(row: &forge::ChangeRow, kind: forge_change::GateKind) -> ta
         forge_change::GateKind::Check => tasks::Executor::Agent { charter: row.producing_charter },
         forge_change::GateKind::Follow => unreachable!("a dispatched check has no delegate"),
         forge_change::GateKind::Person => tasks::Executor::Person(tasks::PersonAddress::Role(1)),
-    }
-}
-
-pub fn change_hold_event(task: u64, end: &StepEnd) -> tasks::Event {
-    match end {
-        StepEnd::Hold(why) => tasks::Event::Hold { task, why: *why },
-        StepEnd::HoldFrom { why, source } => tasks::Event::HoldFrom { task, why: *why, source: source.clone() },
-        StepEnd::Result(_) | StepEnd::Wait => unreachable!("a change hold decides a task hold"),
     }
 }
 

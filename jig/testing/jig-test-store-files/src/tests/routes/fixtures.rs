@@ -33,7 +33,7 @@ pub fn component_limits() -> jig_protocol_store::Limits {
         deadline: skein_lib::Duration::from_secs(1),
     };
     jig_protocol_store::Limits {
-        core: root.core,
+        core: root.engine,
         store: kv,
         secrets: kv,
         commits: jig_protocol_store::sizes::Commits { in_flight: root.journal.commits, writes: root.journal.writes },

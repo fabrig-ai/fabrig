@@ -1,6 +1,7 @@
 //! Approval settings and waits require known forge people (temper/docs/design/domain/forge/change/gates.md, 2 and 3, and temper/docs/design/domain/forge/change/questions.md, 2).
 use super::*;
 use jig_domain_core::settings as s;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge::settings;
 use temper_engine_domain_world::{forge_routes::SETTINGS_CHARTER, kinds};
 
@@ -1690,8 +1691,7 @@ fn stock_produce(world: &mut World, producer: &engine::Assignment, branch: &[u8]
     world.send(event);
 }
 
-#[test]
-fn duplicate_approvals_count_once() {
+fn two_signers_waiting() -> (World, u64) {
     let mut world = box_world();
     for user in [4, 7] {
         fake::grant(&mut world.fake, b"org/repo", user, raw::Permission::Write);
@@ -1708,6 +1708,85 @@ fn duplicate_approvals_count_once() {
     settle(&mut world);
     assert_eq!(kinds::revision(&world.store.rows), before + 1);
     let change = stock_waiting_change(&mut world);
+    (world, change)
+}
+
+#[test]
+fn a_counted_signer_keeps_their_name_after_leaving_the_project() {
+    let (mut world, change) = two_signers_waiting();
+    let owner = world.signed_in.take().expect("owner session");
+    world.send(engine::Event::Party(engine::PartyInput::SignedIn {
+        until: None,
+        held: None,
+        reply_to: ReplyTo::new(Token::new(406)),
+        identity: people::Identity {
+            key: forge_top::user_key(forge_world::REPO.forge, 4),
+            login: b"reviewer".as_slice().into(),
+            name: b"Former reviewer".as_slice().into(),
+        },
+    }));
+    world.until(Until::SignedIn);
+    world.signed_in = Some(owner);
+    let watcher = Token::new(407);
+    watch_approvals(&mut world, watcher);
+    let before = approvals_of(&world, watcher);
+    let first = before.rows.iter().find(|row| row.task == change).expect("the short approval row");
+    assert!(first.signed.is_empty());
+
+    post_approval(&mut world, change, 4);
+    let after_review = approvals_of(&world, watcher);
+    let row = after_review.rows.iter().find(|row| row.task == change).expect("one of two approvals is short");
+    assert_eq!(row.counted, 1);
+    let [signer] = row.signed.as_ref() else { panic!("one counted signer") };
+    let identity = test_access::core(world.root.test_engine()).people.identity(signer.person).expect("counted person");
+    let name = if identity.name.is_empty() { &identity.login } else { &identity.name };
+    assert!(!name.is_empty());
+    assert_eq!(signer.name.as_ref(), skein_lib::bytes::utf8_prefix(name, 64));
+
+    // Keep the head's existing review facts until the new roster's forge reads return.
+    world.held_reads = Some(Vec::new());
+    world.hold_reads_at_any_step = true;
+    let holdings = test_access::core(world.root.test_engine())
+        .people
+        .project_members(1)
+        .unwrap()
+        .iter()
+        .filter(|holding| holding.person != signer.person)
+        .copied()
+        .collect();
+    let intent = people::PartyIntent::one(
+        people::ApplicationScope::Project(1),
+        jig_domain_contract::ops::Op::SetRoles { holdings },
+    );
+    world.send(engine::Event::Party(engine::PartyInput::Act {
+        act: Box::new(jig_domain_contract::ops::Act {
+            by: jig_domain_contract::ops::Actor::Party {
+                reply: ReplyTo::new(Token::new(408)),
+                sign_in: world.signed_in.expect("owner sign-in"),
+                key: [171; 16],
+            },
+            scope: intent.scope,
+            ops: intent.ops,
+            compound: intent.compound,
+        }),
+        carrying: None,
+        models: Box::new([]),
+        kinds: Box::new([]),
+    }));
+    settle(&mut world);
+    assert_eq!(test_access::core(world.root.test_engine()).people.role(signer.person, 1), None);
+    let watcher = Token::new(409);
+    watch_approvals(&mut world, watcher);
+    let after = approvals_of(&world, watcher);
+    let row = after.rows.iter().find(|row| row.task == change).expect("the short approval row");
+    assert_eq!((row.counted, row.signed.as_ref()), (1, core::slice::from_ref(signer)));
+    world.oracle_settle();
+    world.close();
+}
+
+#[test]
+fn duplicate_approvals_count_once() {
+    let (mut world, change) = two_signers_waiting();
     for _ in 0..2 {
         post_approval(&mut world, change, 4);
         assert_eq!(world.merges, 0, "two reviews by one member are one human approval");

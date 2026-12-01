@@ -37,8 +37,8 @@ pub(super) fn select_role(
 }
 
 fn project_name<'a>(domain: &'a Domain, project: u32, digits: &'a Decimal) -> &'a [u8] {
-    match domain.engine.core().project_name(project) {
-        Some(name) => name.as_bytes(),
+    match domain.work_settings.project_name(project) {
+        Some(name) => name,
         None => digits.as_bytes(),
     }
 }
@@ -51,12 +51,19 @@ pub(in crate::route) fn ways(domain: &Domain, project: u32) -> WorkWays {
     {
         refused = Some(last.words.clone());
     }
+    let catalog = catalog(domain, project);
+    let set = match &catalog {
+        Ok(Catalog::Own { row, .. }) => domain.work_settings.set(project, row.number),
+        Ok(Catalog::Stock) | Err(_) => None,
+    };
     offers::offerings(
-        catalog(domain, project),
+        catalog,
         refused,
         skein_lib::usize_of(temper_client_protocol_wire::v1::CEILINGS.ways_refused_some),
-        domain.engine.core(),
+        set,
+        domain.work_settings.charters(),
+        &domain.models,
     )
 }
 
-pub(super) use offers::{WAYS_TOML, fault_words, file};
+pub(super) use offers::fault_words;

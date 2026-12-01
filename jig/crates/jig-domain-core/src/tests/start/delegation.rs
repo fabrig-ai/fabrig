@@ -289,16 +289,22 @@ fn only_new_default_executors_widen_the_deployments_changes() {
     make_live_tree(&mut source, &env, &mut rows, &OLD_TASK_KINDS, &OLD_TASK_KINDS);
     let (mut core, action, writes) = link_with(&env, &rows, with_policy(&GAIN_X, &[X], RELEASED_POLICY_NAME));
     assert_eq!(core.settings_brought(), &settings::Brought::default(), "Link has not opened decisions");
-    drop(finish_started(&mut core, &env, action));
-    assert_eq!(
-        core.settings_brought(),
-        &settings::Brought {
-            executors: Box::new([X]),
-            gained: Box::new([DEFAULT_POLICY, settings::Setting::Rules, PROJECT_SETTING]),
-            tasks: WIDENED_TASKS,
-            ..settings::Brought::default()
+    let opened = finish_started(&mut core, &env, action);
+    let expected = settings::Brought {
+        executors: Box::new([X]),
+        gained: Box::new([DEFAULT_POLICY, settings::Setting::Rules, PROJECT_SETTING]),
+        tasks: WIDENED_TASKS,
+        ..settings::Brought::default()
+    };
+    assert_eq!(core.settings_brought(), &expected);
+    let mut reports = 0_u32;
+    for request in &opened {
+        if let Output::Port(Request::Now(Peer::Application(application::Out::SettingsBrought(brought)))) = request {
+            reports = reports.checked_add(1).expect("bounded start outputs");
+            assert_eq!(brought.as_ref(), &expected);
         }
-    );
+    }
+    assert_eq!(reports, 1, "Open tells the application the brought counts once");
     assert_eq!(core.current.newest(), INITIAL_REVISION, "both effective settings follow stored changes");
     let rules = configuration(&GAIN_X, &OLD, &[]).defaults.rules;
     assert_eq!(core.authority.rules(), &rules);

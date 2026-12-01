@@ -89,10 +89,10 @@ fn public(configuration: root::Config, limits: &root::Limits) -> (Session, Clien
 fn projects() -> (Session, Client, Time, Wall) {
     let (mut config, mut limits) = jig_core_kit::fixtures::two_projects(8456);
     // Two seed projects and one made project, plus deployment roles.
-    limits.core.authority.projects = 3;
-    limits.core.people.projects = 4;
+    limits.engine.authority.projects = 3;
+    limits.engine.people.projects = 4;
     config.core.defaults.rules =
-        (jig_domain_authority::Domain::new(config.core.defaults.rules.clone(), limits.core.authority)
+        (jig_domain_authority::Domain::new(config.core.defaults.rules.clone(), limits.engine.authority)
             .expect("project room"))
         .rules()
         .clone();

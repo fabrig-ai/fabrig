@@ -3,9 +3,9 @@ use c = jig_domain_core_vocabulary
 use v = jig_domain_core_vocabulary::settings
 use ap = jig_domain_core_vocabulary::settings::application
 use pr = jig_domain_core_vocabulary::settings::providers
-use a = jig_domain_authority
-use t = jig_domain_tasks
-use p = jig_domain_people
+use a = jig_domain_core_vocabulary::authority
+use t = jig_domain_core_vocabulary::tasks
+use p = jig_domain_core_vocabulary::people
 use s = skein_codec::convert
 use own = crate::codec::settings
 by hand crate::codec::settings
@@ -30,7 +30,7 @@ record ModelName = v::ModelName { efforts slice }
 record Speed = c::Speed { also slice }
 record Model = c::Model { efforts slice, speeds slice }
 record RunPolicy = c::RunPolicy { alternatives slice, tools via own::run_tools }
-enum Kinds = jig_domain_fleet::Kinds
+enum Kinds = jig_domain_core_vocabulary::fleet::Kinds
 record WakeBatch
 record WakePace
 enum WakeRule = t::WakeRule
@@ -45,7 +45,7 @@ enum ModelSource = v::ModelSource
 record CatalogueModel = v::CatalogueModel { first_read via s::wall }
 record ProviderNumber stands for number
 record ProviderText stands for bytes
-record ProviderList = jig_domain_accounts::ProviderList { keep slice, drop slice }
+record ProviderList = jig_domain_core_vocabulary::accounts::ProviderList { keep slice, drop slice }
 record ProviderTls
 enum ProviderTransport = pr::Transport
 record ProviderRegistration = pr::Registration { scopes slice, must_grant slice }

@@ -7,7 +7,7 @@ use skein_lib::List;
 pub(crate) fn catalogue(store: &mut crate::Store) -> Result<(), crate::restore::Failure> {
     use crate::restore::{Cause, DecodeFailure, Failure};
 
-    let mut names = List::with_capacity(jig_domain_tasks::MODELS);
+    let mut names = List::with_capacity(jig_domain_core_vocabulary::tasks::MODELS);
     for name in &store.names {
         names.push(name.clone()).expect("given catalogue fits the model bound");
     }
@@ -15,7 +15,7 @@ pub(crate) fn catalogue(store: &mut crate::Store) -> Result<(), crate::restore::
     let mut overlaid = 0_u64;
     let mut shadowed = 0_u64;
     let mut range = crate::keys::model_changes();
-    for _ in 0..=jig_domain_tasks::MODELS {
+    for _ in 0..=jig_domain_core_vocabulary::tasks::MODELS {
         let page = crate::pages::reader::load_map(store, crate::KeptMap::Store, range.clone())?;
         let mut rows = page.rows.into_iter();
         let Some(row) = rows.next() else {

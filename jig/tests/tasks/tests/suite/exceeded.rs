@@ -29,7 +29,7 @@ fn release(w: &mut World) -> Reply {
     w.send(Event::Release {
         reply_to: skein_lib::ReplyTo::new(skein_lib::Token::new(call)),
         by: REQUESTER,
-        operation: Release { task: TASK, again: None, message: None },
+        operation: Release { task: TASK, revision: None, again: None, message: None },
     });
     w.replies[&call].clone()
 }

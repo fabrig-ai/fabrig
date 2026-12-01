@@ -43,6 +43,8 @@ fn a_removed_changes_cancel_ends_its_procedure_even_while_held() {
             );
             while out.pop().is_some() {}
         }
+        // Direct task-child steps bypass the Made and Held notices.
+        super::fixture_procedure(&mut domain, task);
         let mut forge_out = Queue::uncapped();
         forge_out.push(forge::Request::ChangeDecision {
             task,

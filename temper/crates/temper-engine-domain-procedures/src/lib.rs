@@ -1,0 +1,27 @@
+//! Decisions for the engine root's forge procedures, from typed inputs.
+#![cfg_attr(not(test), no_std)]
+#![forbid(unsafe_code)]
+
+extern crate alloc;
+
+pub mod catch_up;
+pub mod change;
+pub mod closer;
+pub mod delegates;
+pub mod effects;
+pub mod follow;
+pub mod goal_report;
+pub mod hold_words;
+pub mod landing;
+pub mod limit_holds;
+pub mod projection;
+pub mod read_checks;
+pub mod recipe_terms;
+pub mod registration;
+pub mod relay;
+pub mod role_control;
+pub mod status;
+pub mod tier;
+pub mod work_members;
+pub mod work_tools;
+pub mod workspace;

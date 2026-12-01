@@ -1,6 +1,7 @@
 //! Project charter decisions and their restoration through the root's ports.
 #![cfg(test)]
 
+use jig_domain_core::test_access;
 use jig_domain_core::{self as core, ComposedCharter, ProjectCharters};
 use skein_fake_forge_domain as fake;
 use skein_lib::{List, bytes};
@@ -19,7 +20,7 @@ fn a_moved_home_revision_gives_or_clears_charters_in_its_own_commit() {
     assert!(first.method && first.refused.is_none());
     assert_eq!(first.number, 1);
     assert_eq!(sets, None, "charters without ways.toml do not opt in");
-    assert_eq!(world.root.core().project_charters(PROJECT), 0);
+    assert_eq!(test_access::core(world.root.test_engine()).project_charters(PROJECT), 0);
 
     world.advance(CAREFUL, CAREFUL_WORDS);
     world.advance(WAY, BUILD);
@@ -41,7 +42,7 @@ fn a_moved_home_revision_gives_or_clears_charters_in_its_own_commit() {
             charters: Box::new([careful(), implementer()]),
         })
     );
-    assert_eq!(world.root.core().project_charters(PROJECT), row.number);
+    assert_eq!(test_access::core(world.root.test_engine()).project_charters(PROJECT), row.number);
     assert!(world.root.pop_fact().is_none());
 
     // Hooks are read but are not part of the revision. This good read merely
@@ -61,7 +62,7 @@ fn a_moved_home_revision_gives_or_clears_charters_in_its_own_commit() {
     let cleared = sets.expect("removing ways.toml clears even retained charter files");
     assert_eq!((cleared.project, cleared.revision), (PROJECT, 3));
     assert!(cleared.charters.is_empty() && cleared.composed.is_empty(), "the replacement set is empty");
-    assert_eq!(world.root.core().project_charters(PROJECT), removed.number);
+    assert_eq!(test_access::core(world.root.test_engine()).project_charters(PROJECT), removed.number);
 }
 
 #[test]
@@ -96,7 +97,7 @@ contract = 'report'
         assert_eq!(row.number, revision);
         assert_eq!(row.refused, None);
         let set = offered.expect("the revision gave a charter set");
-        assert_eq!(world.root.core().project_charter_set(PROJECT, revision), Some(&set));
+        assert_eq!(test_access::core(world.root.test_engine()).project_charter_set(PROJECT, revision), Some(&set));
         assert_eq!(
             set.composed.as_ref(),
             &[ComposedCharter {
@@ -130,8 +131,8 @@ fn start_backfills_an_old_revision_and_does_not_offer_it_again() {
     assert!(!store.rows.contains_key(&durable));
     for _ in 0..2_u32 {
         let (mut root, _) = start(&limits, &mut store, true);
-        assert_eq!(root.core().project_charters(PROJECT), 4);
-        assert_eq!(root.core().project_charter_set(PROJECT, 4), Some(&expected));
+        assert_eq!(test_access::core(root.test_engine()).project_charters(PROJECT), 4);
+        assert_eq!(test_access::core(root.test_engine()).project_charter_set(PROJECT, 4), Some(&expected));
         assert_eq!(store.rows.get(&durable), Some(&saved_set(expected.clone())));
         assert!(root.pop_fact().is_none(), "a matching restored revision is not offered again");
     }
@@ -173,8 +174,8 @@ fn start_reports_a_core_refusal_or_an_unreadable_file_and_keeps_the_previous_set
             Some(Fact::ProjectCharters(ProjectChartersDiagnostic { project: PROJECT, revision: 4, fault: expected }))
         );
         assert!(root.pop_fact().is_none(), "the rejected revision was offered once");
-        assert_eq!(root.core().project_charters(PROJECT), 3);
-        assert_eq!(root.core().project_charter_set(PROJECT, 3), Some(&previous));
+        assert_eq!(test_access::core(root.test_engine()).project_charters(PROJECT), 3);
+        assert_eq!(test_access::core(root.test_engine()).project_charter_set(PROJECT, 3), Some(&previous));
     }
 }
 
@@ -188,7 +189,7 @@ fn forge_declaration_offers_every_write_and_makes_merges_wait() {
         resources::{ResourceKind, Rule, Taken},
     };
     const FORGE: u16 = 7;
-    let declaration = temper_engine_domain::forge_declaration(FORGE);
+    let declaration = temper_engine_domain::forge_declaration(FORGE, 1);
     assert_eq!(declaration.connector, jig_domain_contract::Connector(FORGE));
     assert_eq!(
         declaration.resources.as_ref(),

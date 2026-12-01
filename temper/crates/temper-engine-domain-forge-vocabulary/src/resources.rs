@@ -3,7 +3,7 @@
 //! participating objects are shared; private task branches have one holder.
 
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

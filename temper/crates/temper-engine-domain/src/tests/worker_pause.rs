@@ -30,7 +30,7 @@ fn a_held_pause_reaches_the_named_link_with_every_mode() {
             let mut requests = Queue::uncapped();
             requests.push(core::Request::Held(core::engine::Peer::Host(
                 core::engine::host::Channel(channel),
-                core::engine::host::Down::Link(jig_domain_link::LinkDown::Pause { mode }),
+                core::engine::host::Down::Link(jig_domain_link::LinkDown::Pause { mode }, None),
             )));
             crate::tests::route_requests_for_test(&mut domain, &env, &mut change, requests);
             crate::tests::accept_test_decision(&mut domain, &env.limits.journal, change, false);

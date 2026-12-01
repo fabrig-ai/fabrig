@@ -12,7 +12,7 @@ pub(super) fn peer(output: Delivery) -> Played<Testing> {
     };
     Played::Peer(match held {
         root::Delivery::Store(out) => Peer::Store(out),
-        root::Delivery::Link { channel, down } => Peer::Host(host::Channel(channel), host::Down::Link(down)),
+        root::Delivery::Link { channel, down } => Peer::Host(host::Channel(channel), host::Down::Link(down, None)),
         root::Delivery::Host { channel, down } => Peer::Host(channel, down),
         root::Delivery::Assigned { channel, assignment } => {
             Peer::Host(host::Channel(channel), host::Down::Assign(Box::new(assignment)))
@@ -23,15 +23,29 @@ pub(super) fn peer(output: Delivery) -> Played<Testing> {
         ),
         root::Delivery::CallBusy { channel, task, attempt, name } => Peer::Host(
             host::Channel(channel),
-            host::Down::Relayed { run: Token::new(task), attempt: Token::new(attempt), call: name, answer: None },
+            host::Down::Relayed {
+                run: Token::new(task),
+                attempt: Token::new(attempt),
+                call: name,
+                answer: None,
+                source: host::RelaySource::Unowned,
+            },
         ),
         root::Delivery::CallAnswer { channel, task, attempt, name, call, .. } => Peer::Host(
             host::Channel(channel),
-            host::Down::Relayed { run: Token::new(task), attempt: Token::new(attempt), call: name, answer: Some(call) },
+            host::Down::Relayed {
+                run: Token::new(task),
+                attempt: Token::new(attempt),
+                call: name,
+                answer: Some(call),
+                source: host::RelaySource::Owned { revision: None },
+            },
         ),
         root::Delivery::Party(out) => Peer::Party(out),
         root::Delivery::EngineApplication(out) => Peer::Application(out),
-        root::Delivery::ProjectMade { project } => Peer::Application(application::Out::ProjectMade { project }),
+        root::Delivery::ProjectMade { project, period } => {
+            Peer::Application(application::Out::ProjectMade { project, period })
+        }
         root::Delivery::Assemble(out) => Peer::Hosting(out),
         root::Delivery::Resume(resume) => Peer::Resume(resume),
         root::Delivery::Hosting(input) => {

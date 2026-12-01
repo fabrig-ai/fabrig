@@ -1,5 +1,6 @@
 //! The service face offers raised figures only after the root's durable word.
 use super::*;
+use jig_domain_core::test_access;
 
 fn raise(world: &mut World, member: &[u8], figure: u32) {
     use jig_domain_core::settings as s;
@@ -80,7 +81,7 @@ fn check_outbox_wait(world: &World, task: u64) {
     use skein_world::inspect::Moment;
     use temper_client_protocol_wire::waits::THING_ENTRY;
 
-    let core = world.root.core();
+    let core = test_access::core(world.root.test_engine());
     let row = live_task(world, task);
     let [number] = *world.root.forge().inspection_entries() else { panic!("one holder fills this outbox") };
     let entry = world.root.forge().inspection_entry(number).expect("holder");

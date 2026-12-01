@@ -1,6 +1,7 @@
 //! The engine's in-process vocabulary
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2 and 2.6).
 
+use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, Released, Up};
 use skein_lib::Token;
 
@@ -66,17 +67,21 @@ fn connector_class(up: &Up) -> Class {
             procedures::Up::Control { .. }
             | procedures::Up::Make { .. }
             | procedures::Up::MakeApplicationDelegate { .. }
+            | procedures::Up::MakePersonQuestion(_)
+            | procedures::Up::MakePersonApproval(_)
             | procedures::Up::MakePartyPerson(_),
         )
         | Up::Lifecycle(lifecycle::Up::Collaborators { .. }) => Class::New,
         Up::Resources(up) => match up {
             resources::Up::Resource { .. }
+            | resources::Up::IdleBound { .. }
             | resources::Up::PoolSlots { .. }
             | resources::Up::Drift { .. }
             | resources::Up::Hold { .. } => Class::New,
             resources::Up::Holdings { .. }
             | resources::Up::DelegateHoldings { .. }
             | resources::Up::ProcedureHoldings { .. }
+            | resources::Up::TaskContexts { .. }
             | resources::Up::ReadAfresh { .. }
             | resources::Up::Retained { .. }
             | resources::Up::Writer { .. }
@@ -84,7 +89,8 @@ fn connector_class(up: &Up) -> Class {
         },
         Up::Effects(up) => match up {
             effects::Up::Start { .. } => Class::New,
-            effects::Up::EntryNumbers(_)
+            effects::Up::ProjectRoster { .. }
+            | effects::Up::EntryNumbers(_)
             | effects::Up::Owner { .. }
             | effects::Up::Described { .. }
             | effects::Up::Refused { .. }
@@ -107,6 +113,7 @@ fn connector_class(up: &Up) -> Class {
             | parts::Up::Freed
             | parts::Up::Public { .. }
             | parts::Up::Marked { .. }
+            | parts::Up::Signers { .. }
             | parts::Up::Planned { .. }
             | parts::Up::Claim { .. }
             | parts::Up::Sized { .. }
@@ -131,6 +138,9 @@ fn connector_class(up: &Up) -> Class {
         | Up::Requests(
             requests::Up::Decided { .. }
             | requests::Up::Marked { .. }
+            | requests::Up::KeyHeld { .. }
+            | requests::Up::KeyFreed { .. }
+            | requests::Up::Continue { .. }
             | requests::Up::Part { .. }
             | requests::Up::Reserve { .. },
         ) => Class::Taken,
@@ -143,6 +153,10 @@ pub enum Request {
     /// A write for the decision's commit.
     Write(store::Write),
     Ask(Connector, Ask),
+    /// The application judges the act in this step before it enters jig.
+    AskApplication(Box<application::JudgeEntrance>),
+    /// A `requests::Ask::Call` with `Disposition::Decided` and the core's retained typed part.
+    AskDecided(Connector, jig_domain_contract::requests::Ask, Box<crate::CallPart>),
     Held(Peer),
     /// An output given once the decision is accepted, not held for its commit.
     Now(Peer),

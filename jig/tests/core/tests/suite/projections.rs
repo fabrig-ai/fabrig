@@ -178,16 +178,16 @@ fn projection_rows(world: &World, goal: u64) -> usize {
 
 fn tree_world() -> (World, root::Config) {
     let (mut configuration, mut limits) = fixture(171, false);
-    limits.core.tasks.tasks = 4;
-    limits.core.tasks.project_tasks = 4;
-    limits.core.tasks.tree_tasks = 3;
-    limits.core.tasks.depth = 2;
-    limits.core.fleet.slots = 3;
-    limits.core.fleet.attempts = 4;
-    limits.core.fleet.calls = 3;
-    limits.core.call_records = 4;
-    limits.core.views.runs = 4;
-    limits.core.brief.briefs = 4;
+    limits.engine.tasks.tasks = 4;
+    limits.engine.tasks.project_tasks = 4;
+    limits.engine.tasks.tree_tasks = 3;
+    limits.engine.tasks.depth = 2;
+    limits.engine.fleet.slots = 3;
+    limits.engine.fleet.attempts = 4;
+    limits.engine.fleet.calls = 3;
+    limits.engine.call_records = 4;
+    limits.engine.views.runs = 4;
+    limits.engine.brief.briefs = 4;
     limits.routes = 500;
     limits.journal.commits = 8;
     limits.watermark = root::default_watermark(&limits.journal);
@@ -202,7 +202,7 @@ fn tree_world() -> (World, root::Config) {
     rules.ceiling.delegation.depth = 3;
     rules.ceiling.delegation.tasks = 4;
     configuration.core.defaults.rules =
-        (authority::Domain::new(rules, limits.core.authority).expect("tree policy")).rules().clone();
+        (authority::Domain::new(rules, limits.engine.authority).expect("tree policy")).rules().clone();
 
     configuration.core.seed_projects[0].policy.policy = policy;
     jig_test_profile::edit_role(&mut configuration.core, |role| {

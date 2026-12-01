@@ -3,7 +3,7 @@ use super::{chips, live, me, owner, w};
 use crate::generated::client as mapped;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::documents::{self as d, WaitsOn};
-use jig_domain_tasks as t;
+use jig_domain_core_vocabulary::tasks as t;
 use skein_lib::List;
 
 pub(super) fn query(value: w::TaskQuery) -> Option<d::TaskQuery> {

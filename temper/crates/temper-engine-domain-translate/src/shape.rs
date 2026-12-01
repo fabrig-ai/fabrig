@@ -1,7 +1,7 @@
 //! Tool shape admission (temper/docs/design/domain/routing.md, 2).
 use crate::{Call, EscalationDecision, MessageForm, ProposalDecision, ProposedAction, Tool};
-use jig_domain_notes as notes;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::notes;
+use jig_domain_core_vocabulary::tasks;
 
 #[must_use]
 pub fn checked_call(mut body: Call, limits: &tasks::Limits, notes: &notes::Limits) -> Call {
@@ -19,7 +19,7 @@ pub fn checked_call(mut body: Call, limits: &tasks::Limits, notes: &notes::Limit
             | Tool::DecideEscalation { .. } => Tool::RejectedControl(why),
             Tool::Propose { .. } | Tool::Decide { .. } | Tool::Withdraw { .. } => Tool::RejectedProposal(why),
             Tool::Note { .. } | Tool::NoteLines { .. } | Tool::Recall { .. } => {
-                Tool::RejectedNote(jig_domain_notes::Refusal::Oversized)
+                Tool::RejectedNote(notes::Refusal::Oversized)
             }
             Tool::Follow(_)
             | Tool::Finding(_)

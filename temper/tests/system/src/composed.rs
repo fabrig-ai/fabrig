@@ -1759,7 +1759,6 @@ impl World {
             | Delivery::WatchEnded { .. }
             | Delivery::ProjectMade { .. }
             | Delivery::ProjectReleased { .. }
-            | Delivery::MoveStanding { .. }
             | Delivery::FindingsOwned { .. }
             | Delivery::ForgeCommitted { .. }
             | Delivery::MilestoneNext { .. }
@@ -2206,7 +2205,7 @@ impl World {
                     engine::CallInput::Tool(body) => temper_engine_service_vocabulary::tools::typed(
                         body,
                         &self.env.limits,
-                        self.root.attempt_reply_bound(run, attempt),
+                        self.root.attempt_reply_bound(channel),
                     ),
                     decoded => decoded,
                 };

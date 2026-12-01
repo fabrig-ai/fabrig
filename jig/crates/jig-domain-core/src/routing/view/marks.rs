@@ -71,6 +71,7 @@ impl Core {
     /// Host or account changes can replace a due task's next-run wait.
     pub(crate) fn touch_run_waits(&mut self) {
         self.wait_alarms.changed_run_waits();
+        self.application_watches.touch_run_waits(&self.tasks);
         for (name, watched) in &self.view_names {
             if watched.watchers == 0 {
                 continue;
@@ -170,6 +171,11 @@ impl Core {
 }
 
 pub(crate) fn touch_task(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
+    core.application_watches.touch(row.number);
+    touch_task_views(core, limits, row);
+}
+
+fn touch_task_views(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
     if core.view_names.is_empty() {
         return;
     }
@@ -234,6 +240,7 @@ pub(crate) fn touch_task(core: &mut Core, limits: &Limits, row: &tasks::TaskReco
 }
 
 pub(crate) fn touch_number(core: &mut Core, limits: &Limits, task: u64) {
+    core.application_watches.touch(task);
     if core.view_names.is_empty() {
         return;
     }
@@ -242,18 +249,22 @@ pub(crate) fn touch_number(core: &mut Core, limits: &Limits, task: u64) {
         Some(row) => row.clone(),
         None => return,
     };
-    touch_task(core, limits, &row);
+    touch_task_views(core, limits, &row);
 }
 
 pub(crate) fn touch_people_row(core: &mut Core, row: &people::Stored) {
     match row {
-        people::Stored::Person { number, .. }
-        | people::Stored::ReadResults { party: number, .. }
+        people::Stored::Person { number, .. } => {
+            core.touch_party(*number);
+            super::signers::identity_changed(core, *number);
+        }
+        people::Stored::ReadResults { party: number, .. }
         | people::Stored::EndedRead { party: number, .. }
         | people::Stored::ReadConversation { party: number, .. } => {
             core.touch_party(*number);
         }
-        people::Stored::Roles { holdings, .. } => {
+        people::Stored::Roles { project, holdings } => {
+            super::signers::roster_changed(core, *project);
             for holding in holdings {
                 core.touch_party(holding.person);
             }
@@ -270,6 +281,7 @@ pub(crate) fn touch_people_row(core: &mut Core, row: &people::Stored) {
 pub(crate) fn touch_people_event(core: &mut Core, limits: &Limits, event: &people::Event) {
     match event {
         people::Event::Roles { project, .. } => {
+            super::signers::roster_changed(core, *project);
             core.touch_accounts(None);
             core.touch_deployment();
             core.touch_project_parties(*project);
@@ -410,11 +422,11 @@ fn ending(core: &Core, watcher: Token, binding: &crate::WatchBinding, env: &Env<
 
 pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
     let reconcile_runs = retention_owed(core);
-    if core.changed_views.is_empty() && core.watch_part_marks.is_empty() && !reconcile_runs {
-        return end_invalid(core, env);
+    let mut out = end_invalid(core, env);
+    crate::reads::application_watch::finish(core, env, &mut out);
+    if core.changed_views.is_empty() && core.changed_watches.is_empty() && !reconcile_runs {
+        return out;
     }
-    let mut out = Queue::uncapped();
-    append(end_invalid(core, env), &mut out);
     // Retained runs are live independently of watches.
     // A committed turn stops being provisional; only an ended attempt frees
     // its retained-run admission. Both are fenced by the core's durable proof.
@@ -438,8 +450,8 @@ pub(crate) fn finish_watches(core: &mut Core, env: &Env<Limits>) -> Queue<Output
         }
     }
     let changed = core::mem::replace(&mut core.changed_views, Set::with_capacity(env.limits.views.watchers));
-    let retries = core::mem::replace(&mut core.watch_part_marks, Set::with_capacity(env.limits.views.watchers));
-    for watcher in &retries {
+    let watched = core::mem::replace(&mut core.changed_watches, Set::with_capacity(env.limits.views.watchers));
+    for watcher in &watched {
         let Some(binding) = core.watch_binding(*watcher) else { continue };
         // The subject's mark already covers this watch.
         if !changed.contains(&binding.subject) {

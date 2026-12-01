@@ -180,7 +180,7 @@ fn cancellation_during_closing_and_release_of_a_held_closing_task_keep_the_owner
         tasks::Event::Release {
             reply_to: ReplyTo::new(Token::new(95)),
             by: tasks::Party::Person(1),
-            operation: tasks::Release { task: 3, again: None, message: None },
+            operation: tasks::Release { task: 3, revision: None, again: None, message: None },
         },
     );
     if let tasks::Phase::Closing(_) = core.tasks.task(3).unwrap().phase {

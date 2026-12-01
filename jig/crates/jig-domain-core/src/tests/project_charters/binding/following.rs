@@ -63,7 +63,7 @@ fn application_create(
                 intent.scope,
                 ops::Op::Application { connector: 1, digest: [5; 32] },
             )),
-            carrying: Some(Carrying::Application { owner: Token::new(106), carried: None }),
+            carrying: Some(Carrying::Application { owner: Token::new(106), carried: None, named_tasks: Box::new([]) }),
             models: Box::new([]),
         },
     );

@@ -5,15 +5,14 @@ use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_contract::parts;
 use jig_domain_core::engine::party;
-use jig_domain_tasks as tasks;
 
-fn workspace_facts_waiting(domain: &Domain, context: &tasks::RunContext) -> bool {
+fn workspace_facts_waiting(domain: &Domain, context: &parts::Preparation) -> bool {
     if domain.forge.workspace_reads_waiting() {
         return true;
     }
     match context.requester {
-        tasks::Party::Task(parent) => domain.forge.producer_workspace_waiting(context.task, parent),
-        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => false,
+        jig_domain_contract::ops::Party::Task(parent) => domain.forge.producer_workspace_waiting(context.task, parent),
+        jig_domain_contract::ops::Party::Person(_) | jig_domain_contract::ops::Party::Deployment { .. } => false,
     }
 }
 
@@ -21,12 +20,9 @@ fn waiting_for_goal_workspace(domain: &Domain, context: &parts::Preparation) -> 
     if domain.forge.copy_waiting(context.task) {
         return true;
     }
-    let charter = match context.executor {
-        tasks::Executor::Agent { charter } => charter,
-        tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => return false,
-    };
-    let Some(charter) = domain.engine.core().charter(charter) else { return false };
-    !crate::no_workspace(&charter.policy) && domain.forge.goal_workspace_waiting(context.task, charter.policy.modify)
+    let Some(policy) = context.workspace_policy else { return false };
+    !temper_engine_domain_procedures::workspace::workspace_disabled(policy)
+        && domain.forge.goal_workspace_waiting(context.task, policy.modify)
 }
 
 pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<parts::Preparation>) {
@@ -34,26 +30,16 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
         keep_plan_wait(domain, context);
         return;
     }
-    let workspace = if let Some(mut run) = domain.engine.core().tasks.run_context(context.task) {
-        run.project = context.project;
-        run.requester = context.requester;
-        run.saved.clone_from(&context.saved);
-        run.spec.clone_from(&context.spec);
-        run.executor = context.executor;
-        let workspace = forge_route::run_workspace(domain, env, &run, context.root);
-        if workspace.is_none() && workspace_facts_waiting(domain, &run) {
-            keep_plan_wait(domain, context);
-            return;
-        }
-        workspace
-    } else {
-        None
-    };
+    let workspace = forge_route::run_workspace(domain, env, &context);
+    if workspace.is_none() && workspace_facts_waiting(domain, &context) {
+        keep_plan_wait(domain, context);
+        return;
+    }
     let design = match &workspace {
-        Some(workspace) if !workspace.designs.is_empty() => {
+        Some(workspace) if !workspace.run.designs.is_empty() => {
             let mut dot_goal = forge::DotGoal::Unrecorded;
             if let Some(home) = domain.forge.home(context.project) {
-                for branch in &workspace.designs {
+                for branch in &workspace.run.designs {
                     if branch.forge == home.provider.forge && branch.repository == home.provider.repository {
                         dot_goal = domain.forge.dot_goal(branch);
                         break;
@@ -67,9 +53,11 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
     let mut documents = None;
     let workspace = match workspace {
         Some(workspace) => {
-            let document_brief = if let Some(item) = &workspace.workspace.documents {
+            let document_brief = if let Some(item) = &workspace.run.workspace.documents {
                 Some((
-                    forge_route::documents::directory_index(&workspace.workspace.repositories),
+                    temper_engine_domain_procedures::workspace::documents::directory_index(
+                        &workspace.run.workspace.repositories,
+                    ),
                     forge_route::documents::brief(&domain.forge, context.task, context.requester, item),
                 ))
             } else {
@@ -92,8 +80,9 @@ fn keep_workspace(
     domain: &mut Domain,
     env: &Env<Limits>,
     task: u64,
-    mut workspace: forge_route::RunWorkspace,
+    mut plan: forge_route::WorkspacePlan,
 ) -> Option<parts::Items> {
+    let workspace = &mut plan.run;
     let mut holds = List::with_capacity(env.limits.tasks.holdings);
     for name in &workspace.names {
         holds.push(forge_route::hub_name(domain.config.forge_connector, name, &env.limits.tasks)?).ok()?;
@@ -111,6 +100,7 @@ fn keep_workspace(
     }
     let token = domain.fresh_part();
     let items = parts::Items {
+        optional: ::core::mem::replace(&mut plan.optional_writes, Box::new([])),
         guide_limit: u32::try_from(workspace.workspace.repositories.len()).expect("bounded workspace"),
         token,
         size: workspace.size,
@@ -118,7 +108,7 @@ fn keep_workspace(
         holds: holds.into_boxed(),
         credentials: credentials.into_boxed(),
     };
-    let inserted = domain.run_workspaces.insert((task, token), workspace);
+    let inserted = domain.run_workspaces.insert((task, token), plan);
     assert!(inserted.expect("one part per live task").is_none(), "one workspace per token");
     Some(items)
 }
@@ -156,10 +146,25 @@ pub(crate) fn party_now(domain: &mut Domain, output: party::Out) {
         party::Out::WatchRefused { watcher, why } => {
             let _sent = super::now(domain, Request::Party(crate::PartyRequest::WatchRefused { watcher, why }));
         }
-        party::Out::RunText { watcher, turn, from, to, text, cut, call, writing } => {
+        party::Out::RunText { watcher, turn, from, to, text, cut, call, writing, .. } => {
             let request =
                 Request::Party(crate::PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing });
             let _sent = super::now(domain, request);
+        }
+        party::Out::CharterRoom { to, at, setting, failure } => {
+            let reply = jig_domain_core_vocabulary::people::Reply::Refused(
+                jig_domain_core_vocabulary::people::Refusal::Judged {
+                    at,
+                    setting,
+                    why: crate::room::engine_words(failure),
+                },
+            );
+            let request = Request::Party(crate::PartyRequest::Deliver(super::Delivery::WebReply { to, reply }));
+            assert!(super::now(domain, request), "settings refusal door reserved");
+        }
+        party::Out::Reply { to, reply: reply @ jig_domain_core_vocabulary::people::Reply::Refused(_) } => {
+            let request = Request::Party(crate::PartyRequest::Deliver(super::Delivery::WebReply { to, reply }));
+            assert!(super::now(domain, request), "party refusal door reserved");
         }
         party::Out::Reply { .. }
         | party::Out::Read { .. }

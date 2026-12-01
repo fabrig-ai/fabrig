@@ -62,7 +62,7 @@ fn a_printed_link_survives_the_first_host_clock() {
         Wall::EPOCH,
         &mut engine.events,
         &engine.env.limits.connector,
-        engine.env.limits.core.documents.rows,
+        engine.env.limits.engine.documents.rows,
         &mut engine.accounts,
     );
     let mut peer = Peer::new(engine, b"POST", b"/jig/v1/sign-in/link", &body, None);
@@ -230,7 +230,7 @@ fn ready_client(service: &mut crate::Service) -> &mut crate::Engine {
     clients.advance(
         &mut engine.events,
         &engine.env.limits.connector,
-        engine.env.limits.core.documents.rows,
+        engine.env.limits.engine.documents.rows,
         &mut engine.accounts,
     );
     take_listener(engine);
@@ -384,7 +384,7 @@ fn take_listener(engine: &mut crate::Engine) {
         engine.env.wall,
         &mut engine.events,
         &limits.connector,
-        limits.core.documents.rows,
+        limits.engine.documents.rows,
         &mut engine.accounts,
     );
     let Some(io::Request::Listen { .. }) = engine.clients.as_mut().expect("clients").io.pop() else {
@@ -859,7 +859,7 @@ fn advance_client(
     events: &mut skein_lib::Queue<root::Event>,
     limits: &root::Limits,
 ) {
-    clients.iterate(Time::ZERO, Wall::EPOCH, events, &limits.connector, limits.core.documents.rows, &mut None);
+    clients.iterate(Time::ZERO, Wall::EPOCH, events, &limits.connector, limits.engine.documents.rows, &mut None);
 }
 
 #[test]

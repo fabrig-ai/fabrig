@@ -27,9 +27,9 @@ const REPLY: Token = Token::new(12_001);
 fn configuration() -> (root::Config, root::Limits) {
     let mut config = jig_test_profile::config(12_001);
     let mut limits = jig_test_profile::limits();
-    limits.core.authority.projects = PROJECT_ROOM;
-    limits.core.people.projects = ROSTER_ROOM;
-    config.core.defaults.rules = (authority::Domain::new(config.core.defaults.rules.clone(), limits.core.authority)
+    limits.engine.authority.projects = PROJECT_ROOM;
+    limits.engine.people.projects = ROSTER_ROOM;
+    config.core.defaults.rules = (authority::Domain::new(config.core.defaults.rules.clone(), limits.engine.authority)
         .expect("project room"))
     .rules()
     .clone();
@@ -50,7 +50,7 @@ fn configuration() -> (root::Config, root::Limits) {
     (config, limits)
 }
 fn start(mut config: root::Config, mut limits: root::Limits) -> (World, u64) {
-    config.core.defaults.rules = (authority::Domain::new(config.core.defaults.rules.clone(), limits.core.authority)
+    config.core.defaults.rules = (authority::Domain::new(config.core.defaults.rules.clone(), limits.engine.authority)
         .expect("configured authority room"))
     .rules()
     .clone();
@@ -150,7 +150,7 @@ fn project(world: &mut World, signed: u64) -> documents::Project {
 #[test]
 fn a_deployment_owner_makes_a_project_and_finds_it_in_me() {
     let (config, mut limits) = configuration();
-    limits.core.tasks.funders = 1; // Exactly the made project's first period.
+    limits.engine.tasks.funders = 1; // Exactly the made project's first period.
     let (mut world, signed) = start(config, limits);
     assert_eq!(
         request(&mut world, signed, KEY, make("Tally", POLICY)),
@@ -191,14 +191,14 @@ fn a_make_checks_the_name_before_the_configured_policy() {
 #[test]
 fn a_make_checks_the_configured_policy_before_room() {
     let (config, mut limits) = configuration();
-    limits.core.authority.projects = 1; // Exactly the seed.
+    limits.engine.authority.projects = 1; // Exactly the seed.
     let (mut world, signed) = start(config, limits);
     assert_eq!(request(&mut world, signed, KEY, make("Project 1", 9)), refused(people::Refusal::Unknown));
 }
 #[test]
 fn a_full_deployment_checks_room_before_name_taken() {
     let (config, mut limits) = configuration();
-    limits.core.authority.projects = 1; // Exactly the seed.
+    limits.engine.authority.projects = 1; // Exactly the seed.
     let (mut world, signed) = start(config, limits);
     assert_eq!(
         request(&mut world, signed, KEY, make("Project 1", POLICY)),
@@ -208,7 +208,7 @@ fn a_full_deployment_checks_room_before_name_taken() {
 #[test]
 fn a_full_roster_refuses_a_make_even_with_authority_room() {
     let (config, mut limits) = configuration();
-    limits.core.people.projects = 2; // Seed and deployment roles.
+    limits.engine.people.projects = 2; // Seed and deployment roles.
     let (mut world, signed) = start(config, limits);
     assert_eq!(
         request(&mut world, signed, KEY, make("Tally", POLICY)),
@@ -219,7 +219,7 @@ fn full_rosters_with_a_stalling_connector() -> (World, u64) {
     const STALLING_CONNECTOR: u16 = 2; // The second connector in the test profile.
     const FULL_ROSTERS: u32 = 3; // The seed, one made project and the deployment, with authority room left.
     let (config, mut limits) = configuration();
-    limits.core.people.projects = FULL_ROSTERS;
+    limits.engine.people.projects = FULL_ROSTERS;
     let (mut world, signed) = start(config, limits);
     made(&mut world, signed);
     world.hold_project_releases.push(STALLING_CONNECTOR);
@@ -269,7 +269,7 @@ fn a_restored_deletion_still_holds_its_project_place() {
 #[test]
 fn a_make_waits_for_first_period_room_without_spending_a_number() {
     let (config, mut limits) = configuration();
-    limits.core.tasks.funders = 0;
+    limits.engine.tasks.funders = 0;
     let (mut world, signed) = start(config, limits);
     assert_eq!(request(&mut world, signed, KEY, make("Tally", POLICY)), people::Reply::Again(people::Again::Busy));
     let key = root::Key::Core(core::Key::Core(core::CoreKey::Deployment));

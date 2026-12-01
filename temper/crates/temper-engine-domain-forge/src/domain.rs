@@ -5,6 +5,7 @@
 //! (temper/docs/design/domain/forge/change/drift.md, 1).
 mod fresh_change;
 mod taking;
+mod task_facts;
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use skein_lib::{Duration, Env, List, Map, Queue, Set, Token};
@@ -351,8 +352,6 @@ pub struct Domain {
     // One payload per unsettled correction, bounded by the ledger's admission.
     pending_documents_changes: Map<(u64, u64), crate::DocumentsChange>,
     pending_offer_documents: Map<(Name, u64), skein_forge::api::Commit>,
-    copy_idle_at: Option<skein_lib::Wall>,
-    copy_idle_candidates: Queue<u64>,
     pub(crate) subscriptions: Map<(u64, Topic), Subscriber>,
     pub(crate) goal_files: Map<u64, topics::Files>,
     pub(crate) goal_file_reads: Map<Token, topics::Pending>,
@@ -404,6 +403,9 @@ pub struct Domain {
     /// Last saved held or repairing step; callers can update the change row before saving.
     pub(crate) change_steps: Map<u64, crate::parts::ChangeFact>,
     task_holds: Map<u64, TaskHold>,
+    task_facts: task_facts::Facts,
+    charter_floors: Map<u32, u64>,
+    minimum_run_spend: u64,
     /// The cold part last put, also held while restart collects the two parts.
     pub(crate) change_cold: Map<u64, crate::ChangeCold>,
     /// Progress parts awaiting the restore fit barrier.
@@ -1231,13 +1233,11 @@ impl Domain {
             holds: Map::with_capacity(l.holds),
             goal_bases: Map::with_capacity(l.holds),
             copies: Map::with_capacity(l.tasks),
-            milestone_keys: Map::with_capacity(l.tasks.saturating_mul(crate::COPY_MILESTONE_LIMIT)),
+            milestone_keys: Map::with_capacity(crate::milestone_key_capacity(l.tasks)),
             attendance: copy_attention::Attendance::new(l.tasks),
             documents: Map::with_capacity(l.tasks),
             pending_documents_changes: Map::uncapped(),
             pending_offer_documents: Map::uncapped(),
-            copy_idle_at: None,
-            copy_idle_candidates: Queue::uncapped(),
             subscriptions: Map::with_capacity(l.subscriptions),
             goal_files: Map::with_capacity(l.changes),
             goal_file_reads: Map::with_capacity(l.changes),
@@ -1288,6 +1288,9 @@ impl Domain {
             changes: Map::with_capacity(l.changes),
             change_steps: Map::with_capacity(l.changes),
             task_holds: Map::with_capacity(l.changes),
+            task_facts: task_facts::Facts::new(),
+            charter_floors: Map::uncapped(),
+            minimum_run_spend: 0,
             change_cold: Map::with_capacity(l.changes),
             change_hot: Map::with_capacity(l.changes),
             steps: Map::with_capacity(l.changes),
@@ -1738,16 +1741,14 @@ impl Domain {
     }
 
     /// Split restored live and kept names (temper/docs/design/domain/forge/effects.md, 2).
-    pub fn link_names(&mut self, tasks: &jig_domain_tasks::Domain, limits: &Limits) {
+    pub fn link_names(&mut self, tasks: &Set<u64>, limits: &Limits) {
         if self.restore_fit.is_some() {
             return;
         }
         let mut absent = List::with_capacity(self.names.capacity());
         let mut live = 0_u32;
         for (task, _) in &self.names {
-            if tasks.task(*task).is_none() {
-                absent.push(*task).expect("bounded restored names");
-            } else {
+            if tasks.contains(task) {
                 if let Err(failure) =
                     restore::room(RecordKind::Names, RestoreSet::Rows(RecordKind::Names), live, limits.tasks, false)
                 {
@@ -1755,6 +1756,8 @@ impl Domain {
                     return;
                 }
                 live = live.checked_add(1).expect("bounded live names");
+            } else {
+                absent.push(*task).expect("bounded restored names");
             }
         }
         for task in absent.into_boxed() {
@@ -1962,6 +1965,19 @@ impl Domain {
         let mut repositories = List::with_capacity(self.repositories.capacity());
         for (_, repository) in &self.repositories {
             if self.is_writable(repository, project) {
+                repositories.push(repository.as_ref()).expect("bounded adopted repositories");
+            }
+        }
+        repositories.into_boxed()
+    }
+
+    /// Writable adoptions across all projects, for deployment rules.
+    #[must_use]
+    pub fn writable_adoptions(&self) -> Box<[&Repository]> {
+        let mut repositories = List::with_capacity(self.repositories.capacity());
+        for (_, repository) in &self.repositories {
+            if repository.role != Role::Context && repository.kinds.push && !self.forge_ended(repository.provider.forge)
+            {
                 repositories.push(repository.as_ref()).expect("bounded adopted repositories");
             }
         }
@@ -2691,6 +2707,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
         }
         Event::Hold { entry, task, resource, from } => hold(d, env, (entry, task, resource, from), None, out),
+        Event::ResourceHold { entry, task, resource } => port::hold(d, env, entry, task, resource, out),
         Event::HoldGoal { entry, task, resource, base } => port::take(d, env, entry, task, resource, Some(base), out),
         Event::Claim { task, attempt, writes, designs, holders } => {
             if repository_reads::claim_fresh(d, &writes, &designs) {
@@ -3006,10 +3023,17 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::RoomUnavailable { task } => crate::room::pass(d, task),
         Event::Client(event) => child(d, env, event, out),
         Event::Restore { record } => restore(d, env, record),
-        Event::Restored { clock } => restored(d, env, clock, out),
+        Event::Restored { clock } => {
+            restored(d, env, clock, out);
+            if d.restore_fit_failure().is_none() && d.unjoined_change().is_none() {
+                report_restored(out);
+            }
+        }
         Event::WaitsRefused { .. } => unreachable!("a refusal never steps the connector"),
         Event::CatchUp => {
             d.catching_up_report = Some(crate::Report::new(env.now));
+            // Older task rows have no bound; the restored holdings are known by Open.
+            d.refresh_copy_idle_bounds(&env.limits, None, out);
             crate::room::catch_up(d, env.wall);
             read_afresh(d, env, out);
             settle_outbox(d, env, out);
@@ -5164,7 +5188,7 @@ fn failed_delegate_words(
     for part in tail {
         tail_bytes = tail_bytes.checked_add(part.len()).expect("bounded recovery words");
     }
-    let bound = skein_lib::usize_of(jig_domain_tasks::HOLD_ACCOUNT_BYTES);
+    let bound = skein_lib::usize_of(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES);
     let mut length = 0_usize;
     for part in parts {
         length = length.checked_add(part.len()).expect("bounded delegate account");
@@ -5205,7 +5229,7 @@ fn cancelled_delegate_words(kind: change::Delegate, child: u64, words: &[u8]) ->
     }
     Some(crate::text::fit(
         &account.finish(),
-        usize::try_from(jig_domain_tasks::HOLD_ACCOUNT_BYTES).expect("bounded hold account"),
+        usize::try_from(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES).expect("bounded hold account"),
         b"...",
     ))
 }
@@ -5268,7 +5292,7 @@ fn producer_result(row: &mut ChangeRow, no_change: bool, failed: bool, words: &[
     row.producer_failure = if (failed && !words.is_empty()) || (no_change && held_producing) {
         Some(crate::text::fit(
             words,
-            usize::try_from(jig_domain_tasks::HOLD_ACCOUNT_BYTES).expect("bounded hold account"),
+            usize::try_from(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES).expect("bounded hold account"),
             b"...",
         ))
     } else {
@@ -6183,16 +6207,28 @@ fn step_read(
                         return;
                     }
 
-                    branch_changed(
-                        d,
-                        env,
-                        skein_forge_client::Resource {
-                            repository,
-                            what: skein_forge_client::What::Branch(base.clone()),
-                        },
-                        commit,
-                        out,
-                    );
+                    let resource = skein_forge_client::Resource {
+                        repository,
+                        what: skein_forge_client::What::Branch(base.clone()),
+                    };
+                    let watch_lags =
+                        if let Some(cached) = d.client.cached(&resource) { cached.tip != Some(commit) } else { false };
+                    branch_changed(d, env, resource, commit, out);
+                    if watch_lags {
+                        // A fresh decision read does not update the live watch's cache.
+                        child(
+                            d,
+                            env,
+                            skein_forge_client::Event::Hint {
+                                hint: skein_forge::api::Hint {
+                                    repository,
+                                    change: skein_forge::api::Change::Branch(base.clone()),
+                                    key: None,
+                                },
+                            },
+                            out,
+                        );
+                    }
                 }
                 Ok(_) | Err(_) => {
                     unreachable!("fresh read answer checked");
@@ -12244,6 +12280,9 @@ pub(super) fn restored(
     crate::removal::restart(d, out);
     crate::removal::restart_releases(d, env, out);
     crate::status::rebuild_queues(d, &env.limits, out);
+}
+
+pub(super) fn report_restored(out: &mut Queue<Request>) {
     emit(out, Request::Up(jig::Up::Lifecycle(jig::lifecycle::Up::Done { stage: RestartStage::Restored })));
 }
 

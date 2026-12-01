@@ -23,7 +23,12 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
     let legacy = legacy_goal(&mut world);
     let ask = world.standing(PROJECT, TRIAGER, BUDGET, b"Triage the repository's work");
     let first = assigned_chat(&mut world, 101, ask);
-    let stock = world.root.core().charter(TRIAGER).unwrap().policy.instructions.clone();
+    let stock = jig_domain_core::test_access::core(world.root.test_engine())
+        .charter(TRIAGER)
+        .unwrap()
+        .policy
+        .instructions
+        .clone();
     assert_eq!(first.charter, TRIAGER);
     assert!(first.run.policy.instructions.starts_with(&stock));
     let initial = live_task(&world, first.task).clone();
@@ -104,7 +109,7 @@ fn the_start_backfill_moves_an_already_live_triager() {
     park_chat(&mut world, &triager);
     world.drain_cut();
     assert_eq!(live_task(&world, triager.task).charters, 0);
-    assert_eq!(world.root.core().project_charters(PROJECT), 0);
+    assert_eq!(jig_domain_core::test_access::core(world.root.test_engine()).project_charters(PROJECT), 0);
 
     // Model an older build that saved the home revision without giving jig its set.
     let mut row = revision(&world);
@@ -135,7 +140,7 @@ fn the_start_backfill_moves_an_already_live_triager() {
     );
     world.restart_same();
     world.until(Until::Ready);
-    assert_eq!(world.root.core().project_charters(PROJECT), row.number);
+    assert_eq!(jig_domain_core::test_access::core(world.root.test_engine()).project_charters(PROJECT), row.number);
     assert_eq!(live_task(&world, triager.task).charters, row.number);
     assert_eq!(live_task(&world, triager.task).scope, Some(tasks::CharterRef::Project(b"triager".as_slice().into())));
     world.close();

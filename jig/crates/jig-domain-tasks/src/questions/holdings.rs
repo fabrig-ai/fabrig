@@ -399,7 +399,7 @@ pub(crate) fn numbered(
     }
     // All entries are already present before the first wake builds the context.
     for word in words.into_boxed() {
-        crate::wake::after_message(domain, env, holder, None, word, out);
+        crate::wake::received(domain, env, holder, None, word, out);
     }
 }
 

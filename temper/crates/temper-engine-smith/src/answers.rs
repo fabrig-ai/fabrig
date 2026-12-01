@@ -4,7 +4,8 @@
 
 use alloc::boxed::Box;
 use jig_domain_core::{CallRefusal, RefusalContext};
-use jig_domain_people::Why as RefusalWhy;
+use jig_domain_core::{authority, notes, people, tasks};
+use people::Why as RefusalWhy;
 use skein_forge::api;
 use skein_lib::{Decimal, List, Writer, bytes};
 use smith_domain_run::HostAnswer;
@@ -667,14 +668,8 @@ fn answer_text(answer: &CallAnswer, tool: &[u8], task: Option<u64>, forge: Forge
     }
 }
 
-fn proposed(
-    text: &mut Text,
-    proposal: u64,
-    holder: jig_domain_tasks::ProposalHolder,
-    task: Option<u64>,
-) -> Result<(), Problem> {
-    let settings = holder
-        == (jig_domain_tasks::ProposalHolder::Policy { project: 0, kind: jig_domain_tasks::ProposalKind::Settings });
+fn proposed(text: &mut Text, proposal: u64, holder: tasks::ProposalHolder, task: Option<u64>) -> Result<(), Problem> {
+    let settings = holder == (tasks::ProposalHolder::Policy { project: 0, kind: tasks::ProposalKind::Settings });
     text.add(if settings { b"proposed as " } else { b"Proposed as " })?;
     if let Some(task) = task {
         text.add(b"t")?;
@@ -946,13 +941,13 @@ fn rendered(
             text.number(*revision)?;
             let mut separator = b"; changed: ".as_slice();
             match changed.tracked {
-                Some(jig_domain_tasks::Tracking::Tracked { priority }) => {
+                Some(tasks::Tracking::Tracked { priority }) => {
                     text.add(separator)?;
                     text.add(b"priority ")?;
                     text.number(u64::from(priority))?;
                     separator = b", ";
                 }
-                Some(jig_domain_tasks::Tracking::Untracked) => {
+                Some(tasks::Tracking::Untracked) => {
                     text.add(separator)?;
                     text.add(b"untracked")?;
                     separator = b", ";
@@ -1039,7 +1034,7 @@ fn rendered(
                 &mut text,
                 *name,
                 *revision,
-                jig_domain_notes::LineChange { lines: *lines, added: *added, removed: *removed, first: *first },
+                notes::LineChange { lines: *lines, added: *added, removed: *removed, first: *first },
             )?;
             recording(&mut text, recorded, unknown, true)?;
             false
@@ -1076,16 +1071,16 @@ fn passed_receipt(text: &mut Text, message: u64, pass: &jig_domain_core::Message
     text.add(if pass.question { b" reads no questions" } else { b" reads no words" })?;
     text.add(b", so it went to ")?;
     match pass.reader {
-        jig_domain_tasks::Party::Task(task) => {
+        tasks::Party::Task(task) => {
             text.add(b"task ")?;
             text.number(task)
         }
-        jig_domain_tasks::Party::Person(person) => {
+        tasks::Party::Person(person) => {
             text.add(b"person ")?;
             text.number(person)?;
             text.add(b"'s inbox")
         }
-        jig_domain_tasks::Party::Deployment { .. } => unreachable!("the deployment is not a reader"),
+        tasks::Party::Deployment { .. } => unreachable!("the deployment is not a reader"),
     }
 }
 
@@ -1099,7 +1094,18 @@ fn core_refused(text: &mut Text, call: &CallRefusal, tool: &[u8]) -> Result<(), 
         RefusalWhy::Denied { answer, findings } => {
             authority_findings(text, *answer, findings, tool, call.context == RefusalContext::Delegation)
         }
-        RefusalWhy::Problem(problem) => refused_problem(text, problem, call.context == RefusalContext::Message),
+        RefusalWhy::Problem(problem) => {
+            refused_problem(text, problem, call.context == RefusalContext::Message)?;
+            if tool == b"subscribe_forge"
+                && let Some(tasks::Capacity { cause: tasks::CapacityCause::Subscriptions { limit }, .. }) =
+                    problem.capacity
+            {
+                text.add(b"; tasks.subscriptions (limit ")?;
+                text.number(u64::from(limit))?;
+                text.add(b")")?;
+            }
+            Ok(())
+        }
         RefusalWhy::HoldOwner { task, hold, revision, owner } => hold_owner(text, *task, *hold, *revision, *owner),
         RefusalWhy::Moved { task, now } => moved(text, *task, now),
         RefusalWhy::Again { task, required } => {
@@ -1114,29 +1120,29 @@ fn core_refused(text: &mut Text, call: &CallRefusal, tool: &[u8]) -> Result<(), 
         RefusalWhy::Note(why) => {
             text.add(b"Note refused: ")?;
             let ending: &[u8] = match &**why {
-                jig_domain_notes::Refusal::Busy => b"busy",
-                jig_domain_notes::Refusal::Oversized => b"oversized",
-                jig_domain_notes::Refusal::Full => b"full",
-                jig_domain_notes::Refusal::Exists => b"already exists",
-                jig_domain_notes::Refusal::Missing => b"missing",
-                jig_domain_notes::Refusal::Moved { revision } => {
+                notes::Refusal::Busy => b"busy",
+                notes::Refusal::Oversized => b"oversized",
+                notes::Refusal::Full => b"full",
+                notes::Refusal::Exists => b"already exists",
+                notes::Refusal::Missing => b"missing",
+                notes::Refusal::Moved { revision } => {
                     text.add(b"revision moved, now ")?;
                     text.number(u64::from(*revision))?;
                     b""
                 }
-                jig_domain_notes::Refusal::PastEnd { lines } => {
+                notes::Refusal::PastEnd { lines } => {
                     text.add(b"range past the end, ")?;
                     text.number(u64::from(*lines))?;
                     b" lines"
                 }
-                jig_domain_notes::Refusal::PastBound { bytes, bound } => {
+                notes::Refusal::PastBound { bytes, bound } => {
                     text.add(b"body past its bound, ")?;
                     text.number(u64::from(*bytes))?;
                     text.add(b" bytes of ")?;
                     text.number(u64::from(*bound))?;
                     b""
                 }
-                jig_domain_notes::Refusal::RevisionExhausted => b"revision exhausted",
+                notes::Refusal::RevisionExhausted => b"revision exhausted",
             };
             text.add(ending)
         }
@@ -1171,7 +1177,7 @@ pub(crate) fn note_written(
     text: &mut Text,
     name: u64,
     revision: u32,
-    change: jig_domain_notes::LineChange,
+    change: notes::LineChange,
 ) -> Result<(), Problem> {
     text.add(b"Note ")?;
     text.number(name)?;
@@ -1230,23 +1236,23 @@ fn made_text(text: &mut Text, made: skein_forge_client::Made) -> Result<(), Prob
     }
 }
 
-fn authority(text: &mut Text, answer: jig_domain_authority::Answer) -> Result<(), Problem> {
+fn authority(text: &mut Text, answer: authority::Answer) -> Result<(), Problem> {
     match answer {
-        jig_domain_authority::Answer::Allow => text.add(b"allowed"),
-        jig_domain_authority::Answer::Wait => text.add(b"waiting"),
-        jig_domain_authority::Answer::Propose => text.add(b"needs proposal"),
-        jig_domain_authority::Answer::Refuse => text.add(b"refused"),
+        authority::Answer::Allow => text.add(b"allowed"),
+        authority::Answer::Wait => text.add(b"waiting"),
+        authority::Answer::Propose => text.add(b"needs proposal"),
+        authority::Answer::Refuse => text.add(b"refused"),
     }
 }
 
 pub(crate) fn authority_findings(
     text: &mut Text,
-    answer: jig_domain_authority::Answer,
-    findings: &[jig_domain_authority::Finding],
+    answer: authority::Answer,
+    findings: &[authority::Finding],
     tool: &[u8],
     delegation: bool,
 ) -> Result<(), Problem> {
-    use jig_domain_authority::Finding;
+    use authority::Finding;
     text.add(b"Authority ")?;
     authority(text, answer)?;
     text.add(b": ")?;
@@ -1309,8 +1315,8 @@ fn tool_family(tool: &[u8]) -> Option<&'static [u8]> {
     })
 }
 
-fn finding_text(text: &mut Text, finding: jig_domain_authority::Finding) -> Result<(), Problem> {
-    use jig_domain_authority::Finding;
+fn finding_text(text: &mut Text, finding: authority::Finding) -> Result<(), Problem> {
+    use authority::Finding;
     match finding {
         Finding::Oversized => text.add(b"too large"),
         Finding::UnknownProject => text.add(b"unknown project"),
@@ -1343,8 +1349,8 @@ fn finding_text(text: &mut Text, finding: jig_domain_authority::Finding) -> Resu
     }
 }
 
-fn authority_source(source: jig_domain_authority::Source) -> &'static [u8] {
-    use jig_domain_authority::Source;
+fn authority_source(source: authority::Source) -> &'static [u8] {
+    use authority::Source;
     match source {
         Source::Task => b"task authority",
         Source::Role => b"project role authority",
@@ -1355,7 +1361,7 @@ fn authority_source(source: jig_domain_authority::Source) -> &'static [u8] {
 
 fn missing_authority(
     text: &mut Text,
-    source: jig_domain_authority::Source,
+    source: authority::Source,
     dimension: &[u8],
     setting: &[u8],
 ) -> Result<(), Problem> {
@@ -1364,10 +1370,10 @@ fn missing_authority(
 
 fn missing_authority_for(
     text: &mut Text,
-    source: jig_domain_authority::Source,
+    source: authority::Source,
     dimension: &[u8],
     setting: &[u8],
-    executor: Option<jig_domain_tasks::AuthorityExecutor>,
+    executor: Option<tasks::AuthorityExecutor>,
 ) -> Result<(), Problem> {
     text.add(b"missing ")?;
     text.add(dimension)?;
@@ -1387,9 +1393,9 @@ fn missing_authority_for(
 
 fn authority_lacks(
     text: &mut Text,
-    source: jig_domain_authority::Source,
-    lacks: jig_domain_authority::Lacks,
-    executor: Option<jig_domain_tasks::AuthorityExecutor>,
+    source: authority::Source,
+    lacks: authority::Lacks,
+    executor: Option<tasks::AuthorityExecutor>,
 ) -> Result<(), Problem> {
     let mut first = true;
     for (missing, dimension, setting, named) in [
@@ -1419,8 +1425,8 @@ fn authority_lacks(
 }
 
 // These refusals name their tasks, matching jig-protocol-tools' render vocabulary.
-fn dependency_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> Result<(), Problem> {
-    use jig_domain_tasks::Refusal;
+fn dependency_problem(text: &mut Text, problem: &tasks::Problem) -> Result<(), Problem> {
+    use tasks::Refusal;
     let blocked = problem.blocked_by.as_deref().unwrap_or(&[]);
     if let Refusal::Circle { cut } = problem.why {
         text.add(b"these tasks would wait for one another")?;
@@ -1435,15 +1441,15 @@ fn dependency_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> R
     }
     if let Refusal::DependencyEnded { how } = problem.why {
         let Some(task) = blocked.first() else { return text.add(b"a dependency has ended") };
-        if how != jig_domain_tasks::Status::Done {
+        if how != tasks::Status::Done {
             text.add(b"dependency ")?;
         }
         text.add(b"T")?;
         text.number(*task)?;
         return text.add(match how {
-            jig_domain_tasks::Status::Failed => b" failed",
-            jig_domain_tasks::Status::Cancelled => b" was cancelled",
-            jig_domain_tasks::Status::Done => b" is done",
+            tasks::Status::Failed => b" failed",
+            tasks::Status::Cancelled => b" was cancelled",
+            tasks::Status::Done => b" is done",
         });
     }
     if blocked.is_empty() {
@@ -1457,12 +1463,8 @@ fn dependency_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> R
     Ok(())
 }
 
-fn deferral_problem(
-    text: &mut Text,
-    problem: &jig_domain_tasks::Problem,
-    why: jig_domain_tasks::DeferralRefusal,
-) -> Result<(), Problem> {
-    use jig_domain_tasks::DeferralRefusal;
+fn deferral_problem(text: &mut Text, problem: &tasks::Problem, why: tasks::DeferralRefusal) -> Result<(), Problem> {
+    use tasks::DeferralRefusal;
     match why {
         DeferralRefusal::NotOpen { question } => deferral_question(text, question, b" is not open"),
         DeferralRefusal::NotHeld { question } => {
@@ -1506,7 +1508,7 @@ fn deferral_question(text: &mut Text, question: u64, why: &[u8]) -> Result<(), P
     text.add(why)
 }
 
-fn task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> Result<(), Problem> {
+fn task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<(), Problem> {
     if let Some(why) = problem.deferral {
         return deferral_problem(text, problem, why);
     }
@@ -1514,8 +1516,8 @@ fn task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> Result<
 }
 
 #[expect(clippy::too_many_lines, reason = "the exhaustive tasks refusal vocabulary stays together")]
-fn ordinary_task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -> Result<(), Problem> {
-    use jig_domain_tasks::Refusal;
+fn ordinary_task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<(), Problem> {
+    use tasks::Refusal;
     if let Refusal::Unread { .. } = problem.why {
         return text.add(&problem.words());
     }
@@ -1537,10 +1539,10 @@ fn ordinary_task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -
             text.number(u64::from(account))?;
             text.add(b": ")?;
             text.add(match why {
-                jig_domain_tasks::AccountWhy::Unknown => b"not found",
-                jig_domain_tasks::AccountWhy::Provider => b"belongs to another provider",
-                jig_domain_tasks::AccountWhy::Uses => b"does not serve the payer",
-                jig_domain_tasks::AccountWhy::Limited => b"is limited",
+                tasks::AccountWhy::Unknown => b"not found",
+                tasks::AccountWhy::Provider => b"belongs to another provider",
+                tasks::AccountWhy::Uses => b"does not serve the payer",
+                tasks::AccountWhy::Limited => b"is limited",
             })
         }
 
@@ -1566,10 +1568,7 @@ fn ordinary_task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -
         Refusal::Goals => text.add(b"goal limit"),
         Refusal::Live => {
             text.add(b"live task limit: tasks.tasks")?;
-            if let Some(jig_domain_tasks::Capacity {
-                cause: jig_domain_tasks::CapacityCause::Tasks { limit }, ..
-            }) = problem.capacity
-            {
+            if let Some(tasks::Capacity { cause: tasks::CapacityCause::Tasks { limit }, .. }) = problem.capacity {
                 text.add(b" is ")?;
                 text.number(u64::from(limit))?;
             }
@@ -1602,7 +1601,7 @@ fn ordinary_task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -
         Refusal::Spec => text.add(b"specification"),
         Refusal::Contract => {
             text.add(b"result contract (words at most the result bound; a person's or a role's report at least ")?;
-            text.number(u64::from(jig_domain_tasks::REPORT_FLOOR))?;
+            text.number(u64::from(tasks::REPORT_FLOOR))?;
             text.add(b")")
         }
         Refusal::AuthorityShape => text.add(b"authority shape"),
@@ -1633,13 +1632,13 @@ fn ordinary_task_problem(text: &mut Text, problem: &jig_domain_tasks::Problem) -
         Refusal::PersonRevision { .. } => text.add(b"older person task revision"),
         // As jig-protocol-tools' render names each fault.
         Refusal::Llm { why, .. } => text.add(match why {
-            jig_domain_tasks::LlmFault::Unconfigured => b"model not configured",
-            jig_domain_tasks::LlmFault::Effort => b"effort not declared",
-            jig_domain_tasks::LlmFault::Charter => b"model outside the charter",
-            jig_domain_tasks::LlmFault::Authority => b"model outside authority",
-            jig_domain_tasks::LlmFault::Procedure => b"no model runs this task",
-            jig_domain_tasks::LlmFault::Repeated => b"model repeated",
-            jig_domain_tasks::LlmFault::Speed => b"speed is not one the model declares",
+            tasks::LlmFault::Unconfigured => b"model not configured",
+            tasks::LlmFault::Effort => b"effort not declared",
+            tasks::LlmFault::Charter => b"model outside the charter",
+            tasks::LlmFault::Authority => b"model outside authority",
+            tasks::LlmFault::Procedure => b"no model runs this task",
+            tasks::LlmFault::Repeated => b"model repeated",
+            tasks::LlmFault::Speed => b"speed is not one the model declares",
         }),
     }?;
     if let Some(blocked_by) = &problem.blocked_by {
@@ -1726,8 +1725,8 @@ fn subscription_topic(text: &mut Text, topic: &temper_engine_domain_forge::Topic
     text.add(b"}")
 }
 
-fn task_capacity(text: &mut Text, problem: &jig_domain_tasks::Problem) -> Result<(), Problem> {
-    use jig_domain_tasks::CapacityCause;
+fn task_capacity(text: &mut Text, problem: &tasks::Problem) -> Result<(), Problem> {
+    use tasks::CapacityCause;
     let Some(capacity) = problem.capacity else { return Ok(()) };
     match capacity.cause {
         CapacityCause::Inbox { task, messages, bytes } => {
@@ -2158,8 +2157,8 @@ fn file_text(text: &mut Text, file: &api::File) -> Result<(), Problem> {
     text.add(b"\n")
 }
 
-fn moved(text: &mut Text, task: u64, now: &jig_domain_people::Moved) -> Result<(), Problem> {
-    use jig_domain_people::Moved;
+fn moved(text: &mut Text, task: u64, now: &people::Moved) -> Result<(), Problem> {
+    use people::Moved;
     text.add(b"Moved: task ")?;
     text.number(task)?;
     let (kind, revision) = match now {
@@ -2179,8 +2178,8 @@ fn moved(text: &mut Text, task: u64, now: &jig_domain_people::Moved) -> Result<(
     Ok(())
 }
 
-fn hold_reason(reason: &jig_domain_people::HoldReason) -> &'static [u8] {
-    use jig_domain_people::{FailureClass, HoldReason};
+fn hold_reason(reason: &people::HoldReason) -> &'static [u8] {
+    use people::{FailureClass, HoldReason};
     match reason {
         HoldReason::Failures { class } => match class {
             FailureClass::Transient => b"for transient failures",
@@ -2212,17 +2211,11 @@ fn hold_reason(reason: &jig_domain_people::HoldReason) -> &'static [u8] {
     }
 }
 
-fn settings_refused(text: &mut Text, why: &jig_domain_people::Refusal) -> Result<(), Problem> {
+fn settings_refused(text: &mut Text, why: &people::Refusal) -> Result<(), Problem> {
     text.add(&crate::settings::refusal(why))
 }
 
-fn hold_owner(
-    text: &mut Text,
-    task: u64,
-    hold: u64,
-    revision: u64,
-    owner: jig_domain_people::HoldOwner,
-) -> Result<(), Problem> {
+fn hold_owner(text: &mut Text, task: u64, hold: u64, revision: u64, owner: people::HoldOwner) -> Result<(), Problem> {
     text.add(b"Refused: task ")?;
     text.number(task)?;
     text.add(b" is held by hold ")?;
@@ -2231,12 +2224,12 @@ fn hold_owner(
     text.number(revision)?;
     text.add(b"), placed by ")?;
     match owner {
-        jig_domain_people::HoldOwner::Party { person } => {
+        people::HoldOwner::Party { person } => {
             text.add(b"person ")?;
             text.number(person)?;
             text.add(b"; only they may release it. Propose it: ")?;
         }
-        jig_domain_people::HoldOwner::Task { task } => {
+        people::HoldOwner::Task { task } => {
             text.add(b"task ")?;
             text.number(task)?;
             text.add(b"; only it or a task above it may release it. Propose it: ")?;
@@ -2283,7 +2276,7 @@ fn directory_text(
 }
 
 fn task_read(
-    read: &Result<jig_domain_core::reads::run_task::TaskRead, jig_domain_tasks::Refusal>,
+    read: &Result<jig_domain_core::reads::run_task::TaskRead, tasks::Refusal>,
     maximum: usize,
 ) -> Result<HostAnswer, Problem> {
     let mut text = Text::new();
@@ -2291,10 +2284,10 @@ fn task_read(
         Ok(read) => read,
         Err(why) => {
             text.add(b"Task read refused: ")?;
-            if *why == jig_domain_tasks::Refusal::Unknown {
+            if *why == tasks::Refusal::Unknown {
                 text.add(b"unknown: no such task, no result yet, or no text at that offset. A task has a result only once it has ended, and its requester hears it then as a result message; while it runs, read its specification (leave out field) for its state, holds and questions.")?;
             } else {
-                task_problem(&mut text, &jig_domain_tasks::Problem::new(None, *why))?;
+                task_problem(&mut text, &tasks::Problem::new(None, *why))?;
             }
             if text.len > maximum {
                 return Err(Problem::TooLarge);
@@ -2333,9 +2326,9 @@ fn task_read_metadata(text: &mut Text, read: &jig_domain_core::reads::run_task::
         TaskState::Active(_) => b"active",
         TaskState::Closing(_) => b"closing",
         TaskState::Held => b"held",
-        TaskState::Ended(jig_domain_tasks::Status::Done) => b"done",
-        TaskState::Ended(jig_domain_tasks::Status::Failed) => b"failed",
-        TaskState::Ended(jig_domain_tasks::Status::Cancelled) => b"cancelled",
+        TaskState::Ended(tasks::Status::Done) => b"done",
+        TaskState::Ended(tasks::Status::Failed) => b"failed",
+        TaskState::Ended(tasks::Status::Cancelled) => b"cancelled",
     })?;
     text.add(b"\nDependencies:")?;
     for task in &read.dependencies {
@@ -2357,8 +2350,8 @@ fn task_read_metadata(text: &mut Text, read: &jig_domain_core::reads::run_task::
     Ok(())
 }
 
-fn task_hold_reason(text: &mut Text, reason: jig_domain_tasks::Hold) -> Result<(), Problem> {
-    use jig_domain_tasks::{Class, Hold};
+fn task_hold_reason(text: &mut Text, reason: tasks::Hold) -> Result<(), Problem> {
+    use tasks::{Class, Hold};
     let (label, number): (&[u8], Option<u64>) = match reason {
         Hold::Dependency(task) => (b"dependency ", Some(task)),
         Hold::Placed { hold } => (b"placed hold ", Some(hold)),
@@ -2397,8 +2390,8 @@ fn task_hold_reason(text: &mut Text, reason: jig_domain_tasks::Hold) -> Result<(
     }
 }
 
-fn task_exceeded(text: &mut Text, exceeded: jig_domain_tasks::Exceeded) -> Result<(), Problem> {
-    use jig_domain_tasks::Bound;
+fn task_exceeded(text: &mut Text, exceeded: tasks::Exceeded) -> Result<(), Problem> {
+    use tasks::Bound;
     text.add(b"configured limit exceeded: ")?;
     text.add(match exceeded.bound {
         Bound::Reasoning => b"reasoning bytes ",
@@ -2439,9 +2432,9 @@ fn task_read_questions(text: &mut Text, read: &jig_domain_core::reads::run_task:
         text.number(question.number)?;
         text.add(b" answerer ")?;
         let (kind, number): (&[u8], u64) = match question.answerer {
-            jig_domain_tasks::Party::Task(number) => (b"task ", number),
-            jig_domain_tasks::Party::Person(number) => (b"person ", number),
-            jig_domain_tasks::Party::Deployment { project } => (b"deployment for project ", u64::from(project)),
+            tasks::Party::Task(number) => (b"task ", number),
+            tasks::Party::Person(number) => (b"person ", number),
+            tasks::Party::Deployment { project } => (b"deployment for project ", u64::from(project)),
         };
         text.add(kind)?;
         text.number(number)?;
@@ -2495,7 +2488,7 @@ fn task_read_received(text: &mut Text, read: &jig_domain_core::reads::run_task::
 }
 
 fn task_read_deferral(text: &mut Text, deferral: &jig_domain_core::WaitDeferral) -> Result<(), Problem> {
-    use jig_domain_tasks::DeferUntil;
+    use tasks::DeferUntil;
     text.add(b"; deferred since ")?;
     text.add(&deferral.since.utc_second())?;
     text.add(b" until ")?;
@@ -2518,14 +2511,10 @@ fn task_read_deferral(text: &mut Text, deferral: &jig_domain_core::WaitDeferral)
     text.literal(&deferral.words)
 }
 
-fn refused_problem(
-    text: &mut Text,
-    problem: &jig_domain_tasks::Problem,
-    recover_question: bool,
-) -> Result<(), Problem> {
+fn refused_problem(text: &mut Text, problem: &tasks::Problem, recover_question: bool) -> Result<(), Problem> {
     text.add(b"Refused: ")?;
     task_problem(text, problem)?;
-    if recover_question && problem.deferral.is_none() && problem.why == jig_domain_tasks::Refusal::Reference {
+    if recover_question && problem.deferral.is_none() && problem.why == tasks::Refusal::Reference {
         text.add(b". Use read_task on the target task to find its open question number and authorized answerer; send message with target, form=answer and question set to that number.")?;
     }
     Ok(())
@@ -2566,8 +2555,8 @@ mod tests {
 
     #[test]
     fn the_live_task_refusal_names_its_setting_and_figure() {
-        use jig_domain_tasks::{Capacity, CapacityAction, CapacityCause, Party, Refusal};
-        let problem = jig_domain_tasks::Problem::capacity(
+        use tasks::{Capacity, CapacityAction, CapacityCause, Party, Refusal};
+        let problem = tasks::Problem::capacity(
             None,
             Refusal::Live,
             Capacity {
@@ -2587,8 +2576,7 @@ mod tests {
 
     #[test]
     fn an_unreported_batch_names_every_missing_member_and_the_retry() {
-        let problem =
-            jig_domain_tasks::Problem::naming(Some(9871), jig_domain_tasks::Refusal::Unreported, &[9871, 9873]);
+        let problem = tasks::Problem::naming(Some(9871), tasks::Refusal::Unreported, &[9871, 9873]);
         let rendered = answer(&CallAnswer::DelegationRefused(problem));
         assert_eq!(rendered.text(), b"Refused: task 9871 unreported: no report came within tasks.hold_wait for a resource held by tasks 9871 9873; nothing was made; call again");
         assert!(rendered.error());
@@ -2596,8 +2584,8 @@ mod tests {
 
     #[test]
     fn a_batch_past_the_report_table_names_its_bound_and_the_retry() {
-        use jig_domain_tasks::{Capacity, CapacityAction, CapacityCause, Party, Refusal};
-        let problem = jig_domain_tasks::Problem::capacity(
+        use tasks::{Capacity, CapacityAction, CapacityCause, Party, Refusal};
+        let problem = tasks::Problem::capacity(
             None,
             Refusal::Busy,
             Capacity {
@@ -2655,10 +2643,10 @@ mod tests {
     #[test]
     fn note_refusals_say_what_to_do_next() {
         for (why, expected) in [
-            (jig_domain_notes::Refusal::Moved { revision: 7 }, "Note refused: revision moved, now 7"),
-            (jig_domain_notes::Refusal::PastEnd { lines: 64 }, "Note refused: range past the end, 64 lines"),
+            (notes::Refusal::Moved { revision: 7 }, "Note refused: revision moved, now 7"),
+            (notes::Refusal::PastEnd { lines: 64 }, "Note refused: range past the end, 64 lines"),
             (
-                jig_domain_notes::Refusal::PastBound { bytes: 70000, bound: 65536 },
+                notes::Refusal::PastBound { bytes: 70000, bound: 65536 },
                 "Note refused: body past its bound, 70000 bytes of 65536",
             ),
         ] {

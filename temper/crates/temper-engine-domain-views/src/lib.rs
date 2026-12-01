@@ -13,9 +13,7 @@ pub mod decided;
 pub mod documents;
 pub mod milestones;
 pub mod parts;
-pub mod status;
-mod task_lineage;
-pub use task_lineage::public_goal;
+pub mod task_lineage;
 
 #[cfg(test)]
 mod fuzzy {

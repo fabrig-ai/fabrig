@@ -429,7 +429,7 @@ fn read_cursor(entry: &Entry, empty: bool, previous: Option<&Key>, cursor: &Key)
             crate::CoreRange::Deployment
             | crate::CoreRange::RequesterWord { .. }
             | crate::CoreRange::TaskResult { .. }
-            | crate::CoreRange::ApplicationNotes(jig_domain_notes::Range::Entry { .. }),
+            | crate::CoreRange::ApplicationNotes(jig_domain_core::notes::Range::Entry { .. }),
         ) => {
             return Err(Failure::Cursor);
         }
@@ -443,7 +443,7 @@ fn read_cursor(entry: &Entry, empty: bool, previous: Option<&Key>, cursor: &Key)
             | crate::CoreRange::RunProofs
             | crate::CoreRange::Calls
             | crate::CoreRange::ApplicationNotes(
-                jig_domain_notes::Range::Lines { .. } | jig_domain_notes::Range::Project { .. },
+                jig_domain_core::notes::Range::Lines { .. } | jig_domain_core::notes::Range::Project { .. },
             ),
         )
         | Range::Census(_)
@@ -504,14 +504,14 @@ fn valid_range(range: &Range) -> bool {
             | crate::CoreRange::RunProofs
             | crate::CoreRange::Calls
             | crate::CoreRange::ApplicationNotes(
-                jig_domain_notes::Range::Lines { .. } | jig_domain_notes::Range::Project { .. },
+                jig_domain_core::notes::Range::Lines { .. } | jig_domain_core::notes::Range::Project { .. },
             ),
         )
         | Range::Census(_)
         | Range::Forge => true,
         Range::Core(crate::CoreRange::TaskResult { task }) => *task != 0,
         Range::Core(crate::CoreRange::Turns { task, attempt }) => *task != 0 && *attempt != 0,
-        Range::Core(crate::CoreRange::ApplicationNotes(jig_domain_notes::Range::Entry { name })) => *name != 0,
+        Range::Core(crate::CoreRange::ApplicationNotes(jig_domain_core::notes::Range::Entry { name })) => *name != 0,
     }
 }
 

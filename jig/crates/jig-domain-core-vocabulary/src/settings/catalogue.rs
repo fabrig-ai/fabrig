@@ -134,26 +134,7 @@ fn listed_figures(model: &mut CatalogueModel, row: &link::ListedModel) {
     model.model.efforts = efforts.into_boxed();
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ModelSource {
-    Stock,
-    List,
-    Person,
-}
-
-/// One whole model setting (jig/docs/design/domain/engine/settings.md, 1).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct CatalogueModel {
-    pub number: u32,
-    pub model: Model,
-    pub shown: Option<Box<[u8]>>,
-    pub description: Option<Box<[u8]>>,
-    pub picker: bool,
-    pub withdrawn: bool,
-    pub source: ModelSource,
-    pub estimated: bool,
-    pub first_read: Option<Wall>,
-}
+pub use jig_domain_contract::settings::{CatalogueModel, ModelSource};
 
 #[must_use]
 pub fn valid_name(name: &[u8]) -> bool {
@@ -408,14 +389,22 @@ pub fn entries(current: &Current) -> Box<[CatalogueModel]> {
 /// Select models through the same default/change overlay as the settings check.
 #[must_use]
 pub fn overlay(current: &Current, defaults: bool, items: &[Item]) -> Box<[CatalogueModel]> {
+    overlay_values(super::preview::Preview::new(current), defaults, items)
+}
+
+pub(super) fn overlay_values(
+    preview: super::preview::Preview<'_>,
+    defaults: bool,
+    items: &[Item],
+) -> Box<[CatalogueModel]> {
     let first = Setting::Model(1);
     let last = Setting::Model(jig_domain_tasks::MODELS);
     let mut settings = Set::with_capacity(jig_domain_tasks::MODELS);
-    for (&setting, _) in current.defaults.range(first..=last) {
+    for (&setting, _) in preview.defaults.range(first..=last) {
         settings.insert(setting).expect("one setting per model number");
     }
     if !defaults {
-        for (&setting, _) in current.changes.range(first..=last) {
+        for (&setting, _) in preview.changes.range(first..=last) {
             settings.insert(setting).expect("one setting per model number");
         }
     }
@@ -426,7 +415,7 @@ pub fn overlay(current: &Current, defaults: bool, items: &[Item]) -> Box<[Catalo
     }
     let mut models = List::with_capacity(settings.len());
     for &setting in &settings {
-        let before = if defaults { current.default_value(setting) } else { current.value(setting) };
+        let before = preview.base_value(defaults, setting);
         let mut withdrawn = false;
         let value = match super::check::edit(items, setting) {
             Some(Edit::Set(value)) => Some(value),
@@ -434,7 +423,7 @@ pub fn overlay(current: &Current, defaults: bool, items: &[Item]) -> Box<[Catalo
                 withdrawn = true;
                 before
             }
-            Some(Edit::Reset) => current.default_value(setting),
+            Some(Edit::Reset) => preview.base_value(true, setting),
             None => before,
         };
         if let Some(value) = value

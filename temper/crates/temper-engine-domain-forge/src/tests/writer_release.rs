@@ -1,32 +1,10 @@
 //! Both ends of a writer slot remain linkable through release and restart.
 use super::*;
+use crate::tests::reconcile::live_tasks;
 use jig_domain_contract as contract;
-use jig_domain_tasks as tasks;
 
 const HOLDER: u64 = 7;
 const DELEGATE: u64 = 9;
-
-fn tasks(live: &[u64]) -> tasks::Domain {
-    let mut world = jig_tasks_kit::World::new(71, jig_tasks_kit::LIMITS);
-    assert_eq!(
-        world.make(jig_tasks_kit::PERSON_PARTY, vec![jig_tasks_kit::task(HOLDER, &[])]),
-        jig_tasks_kit::Reply::Made(vec![HOLDER])
-    );
-    assert_eq!(
-        world.make(tasks::Party::Task(HOLDER), vec![jig_tasks_kit::task(DELEGATE, &[])]),
-        jig_tasks_kit::Reply::Made(vec![DELEGATE])
-    );
-    let mut domain = jig_tasks_kit::domain(&world.env.limits, 71);
-    for number in live {
-        tasks::step(
-            &mut domain,
-            &world.env,
-            tasks::Event::Restore { record: tasks::Stored::Live(Box::new(world.record(*number).clone())) },
-            &mut Queue::uncapped(),
-        );
-    }
-    domain
-}
 
 fn restored(hold: Hold, release: Option<ReleaseRow>) -> Domain {
     let mut d = domain();
@@ -40,7 +18,7 @@ fn restored(hold: Hold, release: Option<ReleaseRow>) -> Domain {
 
 fn linkable(d: &Domain, live: &[u64]) {
     let copy = restored(d.hold(&run_branch(b"7")).unwrap().clone(), d.releases.get(&DELEGATE).cloned());
-    assert_eq!(copy.missing_link(&tasks(live)), None);
+    assert_eq!(copy.missing_link(&live_tasks(live)), None);
 }
 
 fn holds_released(task: u64) -> Request {
@@ -83,7 +61,7 @@ fn a_delegates_release_waits_for_its_writer_reread_even_after_restart() {
         linkable(&d, &[HOLDER, DELEGATE]);
         if restart {
             d = restored(d.hold(&name).unwrap().clone(), d.releases.get(&DELEGATE).cloned());
-            assert_eq!(d.start_links(&tasks(&[HOLDER, DELEGATE]), &env(), false, &mut Queue::uncapped()), Ok(()));
+            assert_eq!(d.start_links(&live_tasks(&[HOLDER, DELEGATE]), &env(), false, &mut Queue::uncapped()), Ok(()));
             outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
             outputs(&mut d, Event::CatchUp);
             linkable(&d, &[HOLDER, DELEGATE]);
@@ -121,7 +99,7 @@ fn retired_run_and_lost_writers_open_writerless_and_read_before_claiming() {
             drift: None,
         };
         let mut d = restored(hold.clone(), None);
-        let tasks = tasks(&[HOLDER]);
+        let tasks = live_tasks(&[HOLDER]);
         assert!(d.missing_link(&tasks).is_some(), "the old record names a retired task");
         let mut out = Queue::uncapped();
         assert_eq!(d.start_links(&tasks, &env(), true, &mut out), Ok(()));

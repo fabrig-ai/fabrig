@@ -8,23 +8,12 @@ use super::{Decision, Delivery, Domain, Env, Limits, ReplyTo, Work, emit};
 use alloc::boxed::Box;
 use jig_domain_core as core;
 use temper_engine_domain_see::SeeAnswer;
-use temper_engine_domain_see::person::Gathered;
 pub(crate) use temper_engine_domain_see::{Address, address};
 
-/// A `see` read in flight (domain/agent/ask-temper.md, 1).
-#[derive(Hash, Debug)]
-pub(crate) struct SeeFlight {
-    pub line: Box<[u8]>,
-    pub reading: SeeReading,
-}
-#[derive(Hash, Debug)]
-pub(crate) enum SeeReading {
-    Settings,
-    Head,
-    File,
-    Proposal,
-    Person(Box<Gathered>),
-}
+pub(crate) use temper_engine_domain_reporting::calls::Access;
+
+pub(crate) use temper_engine_domain_reporting::calls::SeeFlight;
+pub(crate) use temper_engine_domain_reporting::calls::SeeReading;
 
 pub(crate) fn call(
     domain: &mut Domain,
@@ -35,19 +24,31 @@ pub(crate) fn call(
     line: Box<[u8]>,
     from: u32,
 ) {
-    let context = domain.engine.core().tasks.delegation(key.task).expect("authorized chat delegation");
-    let project = context.project;
-    let read = match address(&line, project) {
+    let right = to.into_token();
+    let to = ReplyTo::new(right);
+    let flight = domain.host_calls.render(&right).expect("admitted see flight");
+    let project = flight.project.expect("caller project");
+    let caller = flight.requester.expect("caller requester");
+    let address = address(&line, project);
+    if flight.see_access == Access::ProjectTasks && !temper_engine_domain_see::person::task_address(&address) {
+        deliver(env, decision, to, line, from, SeeAnswer::Unknown);
+        return;
+    }
+    let read = match address {
         Address::Ways => {
-            let party = match context.requester {
-                jig_domain_tasks::Party::Person(party) => party,
-                jig_domain_tasks::Party::Task(_) | jig_domain_tasks::Party::Deployment { .. } => {
+            let party = match caller {
+                jig_domain_core_vocabulary::tasks::Party::Person(party) => party,
+                jig_domain_core_vocabulary::tasks::Party::Task(_)
+                | jig_domain_core_vocabulary::tasks::Party::Deployment { .. } => {
                     deliver(env, decision, to, line, from, SeeAnswer::Unknown);
                     return;
                 }
             };
-            let document = super::ways::document(domain, project, party);
-            deliver(env, decision, to, line, from, SeeAnswer::Ways(Box::new(document)));
+            let answer = match super::ways::read_document(domain, env, decision, project, party) {
+                Some(document) => SeeAnswer::Ways(Box::new(document)),
+                None => SeeAnswer::Unknown,
+            };
+            deliver(env, decision, to, line, from, answer);
             return;
         }
         Address::Inventory => core::SettingsRead::Inventory,
@@ -55,11 +56,11 @@ pub(crate) fn call(
         Address::Revisions => core::SettingsRead::Revisions { before: None },
         Address::Revision { number } => core::SettingsRead::Revision { number },
         Address::Landing => {
-            forge::landing(domain, env, decision, to, key, line, from);
+            forge::landing(domain, env, decision, to, project, line, from);
             return;
         }
         Address::Gates { repository } => {
-            forge::gates(domain, env, decision, to, key, line, from, repository);
+            forge::gates(domain, env, decision, to, project, line, from, repository);
             return;
         }
         Address::File { repository, path, branch } => {
@@ -89,7 +90,7 @@ pub(crate) fn call(
         | Address::Change { .. }
         | Address::Changes
         | Address::Inbox) => {
-            person::read(domain, env, decision, to, key, line, from, address);
+            person::read(domain, to, key, line, from, address);
             return;
         }
         Address::Unknown => {
@@ -110,7 +111,7 @@ pub(crate) fn call(
         }
     };
     let right = to.into_token();
-    domain.call_renders.get_mut(&right).expect("decoded see flight").render = FlightRender::Settings {
+    domain.host_calls.render_mut(&right).expect("decoded see flight").render = FlightRender::Settings {
         see: Some(Box::new(SeeFlight { line, reading: SeeReading::Settings })),
         from,
         requested,

@@ -433,7 +433,7 @@ pub fn to_root(
                 }
                 w::Request::TryAccount(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
-                        scope: jig_domain_people::ApplicationScope::Own,
+                        scope: jig_domain_core::people::ApplicationScope::Own,
                         reply_to,
                         sign_in,
                         key,
@@ -610,35 +610,35 @@ pub fn to_root(
                         None
                     }
                     w::Read::History(read) => {
-                        if scope == jig_domain_people::ApplicationScope::Project(read.project) {
+                        if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
                             forge_settings_query(w::Read::History(read))
                         } else {
                             None
                         }
                     }
                     w::Read::Ways(read) => {
-                        if scope == jig_domain_people::ApplicationScope::Project(read.project) {
+                        if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
                             forge_settings_query(w::Read::Ways(read))
                         } else {
                             None
                         }
                     }
                     w::Read::Milestone(read) => {
-                        if scope == jig_domain_people::ApplicationScope::Project(read.project) {
+                        if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
                             forge_settings_query(w::Read::Milestone(read))
                         } else {
                             None
                         }
                     }
                     w::Read::Finding(read) => {
-                        if scope == jig_domain_people::ApplicationScope::Project(read.project) {
+                        if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
                             forge_settings_query(w::Read::Finding(read))
                         } else {
                             None
                         }
                     }
                     w::Read::View(read) => {
-                        if scope == jig_domain_people::ApplicationScope::Project(read.project) {
+                        if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
                             forge_settings_query(w::Read::View(read))
                         } else {
                             None
@@ -668,7 +668,7 @@ pub fn to_root(
             {
                 let subject = match watching.watch {
                     w::Watch::Forges => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Deployment,
+                        scope: jig_domain_core::people::ApplicationScope::Deployment,
                         connector: wire::FORGE,
                         subject: Token::new(0),
                     },
@@ -702,22 +702,22 @@ pub fn to_root(
                         subject: Token::new(forge::changes_subject(subject.project)),
                     },
                     w::Watch::Ways(subject) => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Project(subject.project),
+                        scope: jig_domain_core::people::ApplicationScope::Project(subject.project),
                         connector: wire::FORGE,
                         subject: Token::new(root::ways::subject(subject.project)),
                     },
                     w::Watch::Approvals => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Own,
+                        scope: jig_domain_core::people::ApplicationScope::Own,
                         connector: wire::FORGE,
                         subject: Token::new(root::APPROVALS_SUBJECT),
                     },
                     w::Watch::Trials => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Own,
+                        scope: jig_domain_core::people::ApplicationScope::Own,
                         connector: wire::FORGE,
                         subject: Token::new(root::TRIALS_SUBJECT),
                     },
                     w::Watch::Dismissed => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Own,
+                        scope: jig_domain_core::people::ApplicationScope::Own,
                         connector: wire::FORGE,
                         subject: Token::new(forge::DISMISSED_SUBJECT),
                     },
@@ -727,22 +727,22 @@ pub fn to_root(
                         subject: Token::new(forge::status_subject(subject.project)),
                     },
                     w::Watch::Offers => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Own,
+                        scope: jig_domain_core::people::ApplicationScope::Own,
                         connector: wire::FORGE,
                         subject: Token::new(forge::OFFERS_SUBJECT),
                     },
                     w::Watch::Devices => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Own,
+                        scope: jig_domain_core::people::ApplicationScope::Own,
                         connector: wire::FORGE,
                         subject: Token::new(forge::DEVICES_SUBJECT),
                     },
                     w::Watch::Away => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Own,
+                        scope: jig_domain_core::people::ApplicationScope::Own,
                         connector: wire::FORGE,
                         subject: Token::new(forge::AWAY_SUBJECT),
                     },
                     w::Watch::Findings(subject) => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Project(subject.project),
+                        scope: jig_domain_core::people::ApplicationScope::Project(subject.project),
                         connector: wire::FORGE,
                         subject: Token::new(
                             forge::findings_subject(subject.project, maps::findings_filter_to_domain(subject.filter))
@@ -750,23 +750,23 @@ pub fn to_root(
                         ),
                     },
                     w::Watch::Decided(subject) => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Project(subject.project),
+                        scope: jig_domain_core::people::ApplicationScope::Project(subject.project),
                         connector: wire::FORGE,
                         subject: Token::new(forge::decided_subject(subject.project)),
                     },
                     w::Watch::Drafts(subject) => jig_domain_core::documents::Watched::Application {
-                        scope: jig_domain_people::ApplicationScope::Project(subject.project),
+                        scope: jig_domain_core::people::ApplicationScope::Project(subject.project),
                         connector: wire::FORGE,
                         subject: Token::new(forge::drafts_subject(subject.project)),
                     },
                     w::Watch::Copy(subject)
                         if subject.task > 0
                             && subject.task < forge::copy_subject(0)
-                            && scope != jig_domain_people::ApplicationScope::Own =>
+                            && scope != jig_domain_core::people::ApplicationScope::Own =>
                     {
                         jig_domain_core::documents::Watched::Application {
-                            scope: if scope == jig_domain_people::ApplicationScope::Deployment {
-                                jig_domain_people::ApplicationScope::Own
+                            scope: if scope == jig_domain_core::people::ApplicationScope::Deployment {
+                                jig_domain_core::people::ApplicationScope::Own
                             } else {
                                 scope
                             },

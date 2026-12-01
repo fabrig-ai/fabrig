@@ -28,11 +28,11 @@ fn configuration() -> (root::Config, root::Limits) {
         config.core.owners[0].clone(),
         people::InitialOwner { project: DEPLOYMENT, identity: config.core.owners[0].identity.clone() },
     ]);
-    limits.core.people.initial_owners = u32::try_from(config.core.owners.len()).expect("two configured roles");
-    limits.core.people.people = PARTIES;
-    limits.core.people.sign_ins = PARTIES;
-    limits.core.people.holdings = PARTIES;
-    limits.core.settings.proposals = PROPOSAL_LIMIT;
+    limits.engine.people.initial_owners = u32::try_from(config.core.owners.len()).expect("two configured roles");
+    limits.engine.people.people = PARTIES;
+    limits.engine.people.sign_ins = PARTIES;
+    limits.engine.people.holdings = PARTIES;
+    limits.engine.settings.proposals = PROPOSAL_LIMIT;
     peers::journal(&mut limits);
     (config, limits)
 }
@@ -903,7 +903,7 @@ fn held_versions_past_the_limit_keep_the_pending_set_across_restart() {
     // domain/engine/settings.md, 2 and 4, and domain/engine/settings-proposals.md, 1, and domain/engine/settings.md, 8: a model change can keep
     // an incompatible task on its version; a second held version is full.
     let (config, mut limits, model) = model_proposal_configuration();
-    limits.core.settings.versions = 1;
+    limits.engine.settings.versions = 1;
     peers::journal(&mut limits);
     let mut world = World::new(Setup { seed: SEED, configuration: Some(config), limits, ..Setup::default() });
     world.reads = Some(reads::Parties::new(world.store.applied));

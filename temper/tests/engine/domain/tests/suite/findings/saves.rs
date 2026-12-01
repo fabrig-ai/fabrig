@@ -1,5 +1,6 @@
 //! Settings ownership news crosses the save's commit barrier (domain/areas.md, 5).
 use super::*;
+use jig_domain_core::test_access;
 
 fn role_driver(charter: u32) -> (Driver, engine::Assignment) {
     let mut limits = limits();
@@ -21,7 +22,7 @@ fn role_driver(charter: u32) -> (Driver, engine::Assignment) {
     }
     let (driver, run) = configured_driver(&limits, config, 39, charter);
     assert_eq!(run.task, 40);
-    assert_eq!(driver.root.tasks().task(40).expect("standing task").label, 3);
+    assert_eq!(test_access::core(driver.root.test_engine()).tasks.task(40).expect("standing task").label, 3);
     (driver, run)
 }
 fn triage(driver: &mut Driver, number: u32, act: forge::Triage) {
@@ -119,7 +120,7 @@ fn a_triager_save_tells_its_live_charter_role_but_not_a_person() {
     assert_eq!(finding_subscription(&driver, run.task), Some(subscription));
     settings(&mut driver, Some(area(s::AreaOwner::Party(1))), Some(s::AreaOwner::Party(1)));
     assert_eq!(ownership_news(&driver, run.task), [&first, &second], "people hear through Needs you, not news");
-    assert_eq!(engine::finding_read(&driver.root, 1, 1).expect("finding").row.holder, forge::Holder::Party(1));
+    assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).expect("finding").row.holder, forge::Holder::Party(1));
 }
 
 #[test]

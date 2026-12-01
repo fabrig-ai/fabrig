@@ -20,18 +20,18 @@ pub fn installation_to_domain(record: crate::accounts_v2::Installation) -> crate
 }
 
 #[must_use]
-pub fn holder_to_record(value: &jig_domain_accounts::Holder) -> crate::accounts_v2::Holder {
+pub fn holder_to_record(value: &jig_domain_core_vocabulary::accounts::Holder) -> crate::accounts_v2::Holder {
     match value {
-        jig_domain_accounts::Holder::Deployment => crate::accounts_v2::Holder::Deployment,
-        jig_domain_accounts::Holder::Party(held) => crate::accounts_v2::Holder::Party(crate::accounts_v2::Party { party: *held }),
+        jig_domain_core_vocabulary::accounts::Holder::Deployment => crate::accounts_v2::Holder::Deployment,
+        jig_domain_core_vocabulary::accounts::Holder::Party(held) => crate::accounts_v2::Holder::Party(crate::accounts_v2::Party { party: *held }),
     }
 }
 
 #[must_use]
-pub fn holder_to_domain(record: crate::accounts_v2::Holder) -> jig_domain_accounts::Holder {
+pub fn holder_to_domain(record: crate::accounts_v2::Holder) -> jig_domain_core_vocabulary::accounts::Holder {
     match record {
-        crate::accounts_v2::Holder::Deployment => jig_domain_accounts::Holder::Deployment,
-        crate::accounts_v2::Holder::Party(held) => jig_domain_accounts::Holder::Party({
+        crate::accounts_v2::Holder::Deployment => jig_domain_core_vocabulary::accounts::Holder::Deployment,
+        crate::accounts_v2::Holder::Party(held) => jig_domain_core_vocabulary::accounts::Holder::Party({
             let crate::accounts_v2::Party { party: held } = held;
             held
         }),
@@ -39,21 +39,21 @@ pub fn holder_to_domain(record: crate::accounts_v2::Holder) -> jig_domain_accoun
 }
 
 #[must_use]
-pub fn use_to_record(value: &jig_domain_accounts::Use) -> crate::accounts_v2::Use {
+pub fn use_to_record(value: &jig_domain_core_vocabulary::accounts::Use) -> crate::accounts_v2::Use {
     match value {
-        jig_domain_accounts::Use::Party(held) => crate::accounts_v2::Use::Party(crate::accounts_v2::Party { party: *held }),
-        jig_domain_accounts::Use::Project(held) => crate::accounts_v2::Use::Project(crate::accounts_v2::Project { project: *held }),
+        jig_domain_core_vocabulary::accounts::Use::Party(held) => crate::accounts_v2::Use::Party(crate::accounts_v2::Party { party: *held }),
+        jig_domain_core_vocabulary::accounts::Use::Project(held) => crate::accounts_v2::Use::Project(crate::accounts_v2::Project { project: *held }),
     }
 }
 
 #[must_use]
-pub fn use_to_domain(record: crate::accounts_v2::Use) -> jig_domain_accounts::Use {
+pub fn use_to_domain(record: crate::accounts_v2::Use) -> jig_domain_core_vocabulary::accounts::Use {
     match record {
-        crate::accounts_v2::Use::Party(held) => jig_domain_accounts::Use::Party({
+        crate::accounts_v2::Use::Party(held) => jig_domain_core_vocabulary::accounts::Use::Party({
             let crate::accounts_v2::Party { party: held } = held;
             held
         }),
-        crate::accounts_v2::Use::Project(held) => jig_domain_accounts::Use::Project({
+        crate::accounts_v2::Use::Project(held) => jig_domain_core_vocabulary::accounts::Use::Project({
             let crate::accounts_v2::Project { project: held } = held;
             held
         }),
@@ -61,39 +61,39 @@ pub fn use_to_domain(record: crate::accounts_v2::Use) -> jig_domain_accounts::Us
 }
 
 #[must_use]
-pub fn read_failure_to_record(value: &jig_domain_accounts::ReadFailure) -> crate::accounts_v2::ReadFailure {
+pub fn read_failure_to_record(value: &jig_domain_core_vocabulary::accounts::ReadFailure) -> crate::accounts_v2::ReadFailure {
     match value {
-        jig_domain_accounts::ReadFailure::Refused { status: field_000000 } => crate::accounts_v2::ReadFailure::Refused(crate::accounts_v2::Refused {
+        jig_domain_core_vocabulary::accounts::ReadFailure::Refused { status: field_000000 } => crate::accounts_v2::ReadFailure::Refused(crate::accounts_v2::Refused {
             status: *field_000000
         }),
-        jig_domain_accounts::ReadFailure::Unreachable => crate::accounts_v2::ReadFailure::Unreachable,
-        jig_domain_accounts::ReadFailure::Unreadable => crate::accounts_v2::ReadFailure::Unreadable,
-        jig_domain_accounts::ReadFailure::Deadline => crate::accounts_v2::ReadFailure::Deadline,
-        jig_domain_accounts::ReadFailure::Agent => crate::accounts_v2::ReadFailure::Agent,
-        jig_domain_accounts::ReadFailure::Room => crate::accounts_v2::ReadFailure::Room,
+        jig_domain_core_vocabulary::accounts::ReadFailure::Unreachable => crate::accounts_v2::ReadFailure::Unreachable,
+        jig_domain_core_vocabulary::accounts::ReadFailure::Unreadable => crate::accounts_v2::ReadFailure::Unreadable,
+        jig_domain_core_vocabulary::accounts::ReadFailure::Deadline => crate::accounts_v2::ReadFailure::Deadline,
+        jig_domain_core_vocabulary::accounts::ReadFailure::Agent => crate::accounts_v2::ReadFailure::Agent,
+        jig_domain_core_vocabulary::accounts::ReadFailure::Room => crate::accounts_v2::ReadFailure::Room,
     }
 }
 
 #[must_use]
-pub fn read_failure_to_domain(record: crate::accounts_v2::ReadFailure) -> jig_domain_accounts::ReadFailure {
+pub fn read_failure_to_domain(record: crate::accounts_v2::ReadFailure) -> jig_domain_core_vocabulary::accounts::ReadFailure {
     match record {
         crate::accounts_v2::ReadFailure::Refused(held) => {
             let crate::accounts_v2::Refused { status: field_000000 } = held;
-            jig_domain_accounts::ReadFailure::Refused {
+            jig_domain_core_vocabulary::accounts::ReadFailure::Refused {
                 status: field_000000
             }
         },
-        crate::accounts_v2::ReadFailure::Unreachable => jig_domain_accounts::ReadFailure::Unreachable,
-        crate::accounts_v2::ReadFailure::Unreadable => jig_domain_accounts::ReadFailure::Unreadable,
-        crate::accounts_v2::ReadFailure::Deadline => jig_domain_accounts::ReadFailure::Deadline,
-        crate::accounts_v2::ReadFailure::Agent => jig_domain_accounts::ReadFailure::Agent,
-        crate::accounts_v2::ReadFailure::Room => jig_domain_accounts::ReadFailure::Room,
+        crate::accounts_v2::ReadFailure::Unreachable => jig_domain_core_vocabulary::accounts::ReadFailure::Unreachable,
+        crate::accounts_v2::ReadFailure::Unreadable => jig_domain_core_vocabulary::accounts::ReadFailure::Unreadable,
+        crate::accounts_v2::ReadFailure::Deadline => jig_domain_core_vocabulary::accounts::ReadFailure::Deadline,
+        crate::accounts_v2::ReadFailure::Agent => jig_domain_core_vocabulary::accounts::ReadFailure::Agent,
+        crate::accounts_v2::ReadFailure::Room => jig_domain_core_vocabulary::accounts::ReadFailure::Room,
     }
 }
 
 #[must_use]
-pub fn list_record_to_record(value: &jig_domain_accounts::ListRecord) -> crate::accounts_v2::ListRecord {
-    let jig_domain_accounts::ListRecord { names: field_000000, read: field_000001, tried: field_000002, failure: field_000003, left_out: field_000004 } = value;
+pub fn list_record_to_record(value: &jig_domain_core_vocabulary::accounts::ListRecord) -> crate::accounts_v2::ListRecord {
+    let jig_domain_core_vocabulary::accounts::ListRecord { names: field_000000, read: field_000001, tried: field_000002, failure: field_000003, left_out: field_000004 } = value;
     crate::accounts_v2::ListRecord {
         names: *field_000000,
         read: match field_000001 {
@@ -122,9 +122,9 @@ pub fn list_record_to_record(value: &jig_domain_accounts::ListRecord) -> crate::
 }
 
 #[must_use]
-pub fn list_record_to_domain(record: crate::accounts_v2::ListRecord) -> jig_domain_accounts::ListRecord {
+pub fn list_record_to_domain(record: crate::accounts_v2::ListRecord) -> jig_domain_core_vocabulary::accounts::ListRecord {
     let crate::accounts_v2::ListRecord { names: field_000000, read: field_000001, tried: field_000002, failure: field_000003, left_out: field_000004 } = record;
-    jig_domain_accounts::ListRecord {
+    jig_domain_core_vocabulary::accounts::ListRecord {
         names: field_000000,
         read: match field_000001 {
             Some(item) => {
@@ -152,29 +152,29 @@ pub fn list_record_to_domain(record: crate::accounts_v2::ListRecord) -> jig_doma
 }
 
 #[must_use]
-pub fn kind_to_record(value: &jig_domain_accounts::Kind) -> crate::accounts_v2::Kind {
+pub fn kind_to_record(value: &jig_domain_core_vocabulary::accounts::Kind) -> crate::accounts_v2::Kind {
     match value {
-        jig_domain_accounts::Kind::SignIn => crate::accounts_v2::Kind::SignIn,
-        jig_domain_accounts::Kind::Key => crate::accounts_v2::Kind::Key,
-        jig_domain_accounts::Kind::Program => crate::accounts_v2::Kind::Program,
-        jig_domain_accounts::Kind::None => crate::accounts_v2::Kind::None,
+        jig_domain_core_vocabulary::accounts::Kind::SignIn => crate::accounts_v2::Kind::SignIn,
+        jig_domain_core_vocabulary::accounts::Kind::Key => crate::accounts_v2::Kind::Key,
+        jig_domain_core_vocabulary::accounts::Kind::Program => crate::accounts_v2::Kind::Program,
+        jig_domain_core_vocabulary::accounts::Kind::None => crate::accounts_v2::Kind::None,
     }
 }
 
 #[must_use]
-pub fn kind_to_domain(record: crate::accounts_v2::Kind) -> jig_domain_accounts::Kind {
+pub fn kind_to_domain(record: crate::accounts_v2::Kind) -> jig_domain_core_vocabulary::accounts::Kind {
     match record {
-        crate::accounts_v2::Kind::SignIn => jig_domain_accounts::Kind::SignIn,
-        crate::accounts_v2::Kind::Key => jig_domain_accounts::Kind::Key,
-        crate::accounts_v2::Kind::Program => jig_domain_accounts::Kind::Program,
-        crate::accounts_v2::Kind::None => jig_domain_accounts::Kind::None,
+        crate::accounts_v2::Kind::SignIn => jig_domain_core_vocabulary::accounts::Kind::SignIn,
+        crate::accounts_v2::Kind::Key => jig_domain_core_vocabulary::accounts::Kind::Key,
+        crate::accounts_v2::Kind::Program => jig_domain_core_vocabulary::accounts::Kind::Program,
+        crate::accounts_v2::Kind::None => jig_domain_core_vocabulary::accounts::Kind::None,
     }
 }
 
 #[must_use]
-pub fn held_to_record(value: &jig_domain_accounts::Held) -> crate::accounts_v2::Held {
+pub fn held_to_record(value: &jig_domain_core_vocabulary::accounts::Held) -> crate::accounts_v2::Held {
     match value {
-        jig_domain_accounts::Held::Limited { reset: field_000000 } => crate::accounts_v2::Held::Limited(crate::accounts_v2::Limited {
+        jig_domain_core_vocabulary::accounts::Held::Limited { reset: field_000000 } => crate::accounts_v2::Held::Limited(crate::accounts_v2::Limited {
             reset: match field_000000 {
                 Some(item) => {
                     let converted = skein_codec::convert::wall_to_record(item);
@@ -183,17 +183,17 @@ pub fn held_to_record(value: &jig_domain_accounts::Held) -> crate::accounts_v2::
                 None => None,
             }
         }),
-        jig_domain_accounts::Held::Refused => crate::accounts_v2::Held::Refused,
-        jig_domain_accounts::Held::Moving => crate::accounts_v2::Held::Moving,
+        jig_domain_core_vocabulary::accounts::Held::Refused => crate::accounts_v2::Held::Refused,
+        jig_domain_core_vocabulary::accounts::Held::Moving => crate::accounts_v2::Held::Moving,
     }
 }
 
 #[must_use]
-pub fn held_to_domain(record: crate::accounts_v2::Held) -> jig_domain_accounts::Held {
+pub fn held_to_domain(record: crate::accounts_v2::Held) -> jig_domain_core_vocabulary::accounts::Held {
     match record {
         crate::accounts_v2::Held::Limited(held) => {
             let crate::accounts_v2::Limited { reset: field_000000 } = held;
-            jig_domain_accounts::Held::Limited {
+            jig_domain_core_vocabulary::accounts::Held::Limited {
                 reset: match field_000000 {
                     Some(item) => {
                         let converted = skein_codec::convert::wall_to_domain(item);
@@ -203,14 +203,14 @@ pub fn held_to_domain(record: crate::accounts_v2::Held) -> jig_domain_accounts::
                 }
             }
         },
-        crate::accounts_v2::Held::Refused => jig_domain_accounts::Held::Refused,
-        crate::accounts_v2::Held::Moving => jig_domain_accounts::Held::Moving,
+        crate::accounts_v2::Held::Refused => jig_domain_core_vocabulary::accounts::Held::Refused,
+        crate::accounts_v2::Held::Moving => jig_domain_core_vocabulary::accounts::Held::Moving,
     }
 }
 
 #[must_use]
-pub fn fact_window_to_record(value: &jig_domain_accounts::FactWindow) -> crate::accounts_v2::FactWindow {
-    let jig_domain_accounts::FactWindow { length: field_000000, used: field_000001, resets: field_000002, state: field_000003 } = value;
+pub fn fact_window_to_record(value: &jig_domain_core_vocabulary::accounts::FactWindow) -> crate::accounts_v2::FactWindow {
+    let jig_domain_core_vocabulary::accounts::FactWindow { length: field_000000, used: field_000001, resets: field_000002, state: field_000003 } = value;
     crate::accounts_v2::FactWindow {
         length: match field_000000 {
             Some(item) => {
@@ -237,9 +237,9 @@ pub fn fact_window_to_record(value: &jig_domain_accounts::FactWindow) -> crate::
     }
 }
 
-pub fn fact_window_to_domain(record: crate::accounts_v2::FactWindow) -> Result<jig_domain_accounts::FactWindow, crate::accounts_v2::Problem> {
+pub fn fact_window_to_domain(record: crate::accounts_v2::FactWindow) -> Result<jig_domain_core_vocabulary::accounts::FactWindow, crate::accounts_v2::Problem> {
     let crate::accounts_v2::FactWindow { length: field_000000, used: field_000001, resets: field_000002, state: field_000003 } = record;
-    Ok(jig_domain_accounts::FactWindow {
+    Ok(jig_domain_core_vocabulary::accounts::FactWindow {
         length: match field_000000 {
             Some(item) => {
                 let converted = skein_codec::convert::duration_to_domain(item);
@@ -266,46 +266,46 @@ pub fn fact_window_to_domain(record: crate::accounts_v2::FactWindow) -> Result<j
 }
 
 #[must_use]
-pub fn fact_value_to_record(value: &jig_domain_accounts::FactValue) -> crate::accounts_v2::FactValue {
+pub fn fact_value_to_record(value: &jig_domain_core_vocabulary::accounts::FactValue) -> crate::accounts_v2::FactValue {
     match value {
-        jig_domain_accounts::FactValue::Text(held) => crate::accounts_v2::FactValue::Text(crate::accounts_v2::FactText { text: held.clone() }),
-        jig_domain_accounts::FactValue::Count(held) => crate::accounts_v2::FactValue::Count(crate::accounts_v2::FactCount { count: *held }),
-        jig_domain_accounts::FactValue::Instant(held) => crate::accounts_v2::FactValue::Instant(crate::accounts_v2::FactInstant { at: skein_codec::convert::wall_to_record(held) }),
-        jig_domain_accounts::FactValue::Span(held) => crate::accounts_v2::FactValue::Span(crate::accounts_v2::FactSpan { nanos: skein_codec::convert::duration_to_record(held) }),
-        jig_domain_accounts::FactValue::Share(held) => crate::accounts_v2::FactValue::Share(crate::accounts_v2::FactShare { basis: crate::codec::convert::share_to_record(held) }),
-        jig_domain_accounts::FactValue::Window(held) => crate::accounts_v2::FactValue::Window(fact_window_to_record(held)),
+        jig_domain_core_vocabulary::accounts::FactValue::Text(held) => crate::accounts_v2::FactValue::Text(crate::accounts_v2::FactText { text: held.clone() }),
+        jig_domain_core_vocabulary::accounts::FactValue::Count(held) => crate::accounts_v2::FactValue::Count(crate::accounts_v2::FactCount { count: *held }),
+        jig_domain_core_vocabulary::accounts::FactValue::Instant(held) => crate::accounts_v2::FactValue::Instant(crate::accounts_v2::FactInstant { at: skein_codec::convert::wall_to_record(held) }),
+        jig_domain_core_vocabulary::accounts::FactValue::Span(held) => crate::accounts_v2::FactValue::Span(crate::accounts_v2::FactSpan { nanos: skein_codec::convert::duration_to_record(held) }),
+        jig_domain_core_vocabulary::accounts::FactValue::Share(held) => crate::accounts_v2::FactValue::Share(crate::accounts_v2::FactShare { basis: crate::codec::convert::share_to_record(held) }),
+        jig_domain_core_vocabulary::accounts::FactValue::Window(held) => crate::accounts_v2::FactValue::Window(fact_window_to_record(held)),
     }
 }
 
-pub fn fact_value_to_domain(record: crate::accounts_v2::FactValue) -> Result<jig_domain_accounts::FactValue, crate::accounts_v2::Problem> {
+pub fn fact_value_to_domain(record: crate::accounts_v2::FactValue) -> Result<jig_domain_core_vocabulary::accounts::FactValue, crate::accounts_v2::Problem> {
     Ok(match record {
-        crate::accounts_v2::FactValue::Text(held) => jig_domain_accounts::FactValue::Text({
+        crate::accounts_v2::FactValue::Text(held) => jig_domain_core_vocabulary::accounts::FactValue::Text({
             let crate::accounts_v2::FactText { text: held } = held;
             held
         }),
-        crate::accounts_v2::FactValue::Count(held) => jig_domain_accounts::FactValue::Count({
+        crate::accounts_v2::FactValue::Count(held) => jig_domain_core_vocabulary::accounts::FactValue::Count({
             let crate::accounts_v2::FactCount { count: held } = held;
             held
         }),
-        crate::accounts_v2::FactValue::Instant(held) => jig_domain_accounts::FactValue::Instant({
+        crate::accounts_v2::FactValue::Instant(held) => jig_domain_core_vocabulary::accounts::FactValue::Instant({
             let crate::accounts_v2::FactInstant { at: held } = held;
             skein_codec::convert::wall_to_domain(held)
         }),
-        crate::accounts_v2::FactValue::Span(held) => jig_domain_accounts::FactValue::Span({
+        crate::accounts_v2::FactValue::Span(held) => jig_domain_core_vocabulary::accounts::FactValue::Span({
             let crate::accounts_v2::FactSpan { nanos: held } = held;
             skein_codec::convert::duration_to_domain(held)
         }),
-        crate::accounts_v2::FactValue::Share(held) => jig_domain_accounts::FactValue::Share({
+        crate::accounts_v2::FactValue::Share(held) => jig_domain_core_vocabulary::accounts::FactValue::Share({
             let crate::accounts_v2::FactShare { basis: held } = held;
             match crate::codec::convert::share_to_domain(held) { Ok(value) => value, Err(reason) => return Err(crate::accounts_v2::paths::FACT_SHARE_BASIS.problem(reason)) }
         }),
-        crate::accounts_v2::FactValue::Window(held) => jig_domain_accounts::FactValue::Window(fact_window_to_domain(held)?),
+        crate::accounts_v2::FactValue::Window(held) => jig_domain_core_vocabulary::accounts::FactValue::Window(fact_window_to_domain(held)?),
     })
 }
 
 #[must_use]
-pub fn fact_to_record(value: &jig_domain_accounts::AccountFact) -> crate::accounts_v2::Fact {
-    let jig_domain_accounts::AccountFact { kind: field_000000, label: field_000001, value: field_000002, seen: field_000003, source: field_000004, origin: field_000005 } = value;
+pub fn fact_to_record(value: &jig_domain_core_vocabulary::accounts::AccountFact) -> crate::accounts_v2::Fact {
+    let jig_domain_core_vocabulary::accounts::AccountFact { kind: field_000000, label: field_000001, value: field_000002, seen: field_000003, source: field_000004, origin: field_000005 } = value;
     crate::accounts_v2::Fact {
         kind: *field_000000,
         label: field_000001.clone(),
@@ -322,9 +322,9 @@ pub fn fact_to_record(value: &jig_domain_accounts::AccountFact) -> crate::accoun
     }
 }
 
-pub fn fact_to_domain(record: crate::accounts_v2::Fact) -> Result<jig_domain_accounts::AccountFact, crate::accounts_v2::Problem> {
+pub fn fact_to_domain(record: crate::accounts_v2::Fact) -> Result<jig_domain_core_vocabulary::accounts::AccountFact, crate::accounts_v2::Problem> {
     let crate::accounts_v2::Fact { kind: field_000000, label: field_000001, value: field_000002, seen: field_000003, source: field_000004, origin: field_000005 } = record;
-    Ok(jig_domain_accounts::AccountFact {
+    Ok(jig_domain_core_vocabulary::accounts::AccountFact {
         kind: field_000000,
         label: field_000001,
         value: fact_value_to_domain(field_000002)?,
@@ -340,12 +340,12 @@ pub fn fact_to_domain(record: crate::accounts_v2::Fact) -> Result<jig_domain_acc
     })
 }
 
-pub fn value_to_record(value: &jig_domain_accounts::Stored) -> Result<crate::accounts_v2::Value, crate::accounts_v2::Problem> {
+pub fn value_to_record(value: &jig_domain_core_vocabulary::accounts::Stored) -> Result<crate::accounts_v2::Value, crate::accounts_v2::Problem> {
     Ok(match value {
-        jig_domain_accounts::Stored::Next { number: field_000000 } => crate::accounts_v2::Value::Next(crate::accounts_v2::Next {
+        jig_domain_core_vocabulary::accounts::Stored::Next { number: field_000000 } => crate::accounts_v2::Value::Next(crate::accounts_v2::Next {
             number: *field_000000
         }),
-        jig_domain_accounts::Stored::Account { number: field_000000, provider: field_000001, holder: field_000002, place: field_000003, uses: field_000004, subject: field_000005, display: field_000006, list: field_000007 } => crate::accounts_v2::Value::Account(crate::accounts_v2::Account {
+        jig_domain_core_vocabulary::accounts::Stored::Account { number: field_000000, provider: field_000001, holder: field_000002, place: field_000003, uses: field_000004, subject: field_000005, display: field_000006, list: field_000007 } => crate::accounts_v2::Value::Account(crate::accounts_v2::Account {
             number: *field_000000,
             provider: *field_000001,
             holder: holder_to_record(field_000002),
@@ -376,7 +376,7 @@ pub fn value_to_record(value: &jig_domain_accounts::Stored) -> Result<crate::acc
                 None => None,
             }
         }),
-        jig_domain_accounts::Stored::Source { account: field_000000, number: field_000001, place: field_000002, kind: field_000003, name: field_000004, held: field_000005 } => crate::accounts_v2::Value::Source(crate::accounts_v2::Source {
+        jig_domain_core_vocabulary::accounts::Stored::Source { account: field_000000, number: field_000001, place: field_000002, kind: field_000003, name: field_000004, held: field_000005 } => crate::accounts_v2::Value::Source(crate::accounts_v2::Source {
             account: *field_000000,
             number: *field_000001,
             place: *field_000002,
@@ -390,13 +390,13 @@ pub fn value_to_record(value: &jig_domain_accounts::Stored) -> Result<crate::acc
                 None => None,
             }
         }),
-        jig_domain_accounts::Stored::Issued { number: field_000000, holder: field_000001, name: field_000002, signed_out: field_000003 } => crate::accounts_v2::Value::Issued(crate::accounts_v2::Issued {
+        jig_domain_core_vocabulary::accounts::Stored::Issued { number: field_000000, holder: field_000001, name: field_000002, signed_out: field_000003 } => crate::accounts_v2::Value::Issued(crate::accounts_v2::Issued {
             number: *field_000000,
             holder: holder_to_record(field_000001),
             name: field_000002.clone(),
             signed_out: *field_000003
         }),
-        jig_domain_accounts::Stored::Facts { account: field_000000, facts: field_000001 } => crate::accounts_v2::Value::Facts(crate::accounts_v2::Facts {
+        jig_domain_core_vocabulary::accounts::Stored::Facts { account: field_000000, facts: field_000001 } => crate::accounts_v2::Value::Facts(crate::accounts_v2::Facts {
             account: *field_000000,
             facts: {
                 let source = field_000001;
@@ -412,17 +412,17 @@ pub fn value_to_record(value: &jig_domain_accounts::Stored) -> Result<crate::acc
     })
 }
 
-pub fn value_to_domain(record: crate::accounts_v2::Value) -> Result<jig_domain_accounts::Stored, crate::accounts_v2::Problem> {
+pub fn value_to_domain(record: crate::accounts_v2::Value) -> Result<jig_domain_core_vocabulary::accounts::Stored, crate::accounts_v2::Problem> {
     Ok(match record {
         crate::accounts_v2::Value::Next(held) => {
             let crate::accounts_v2::Next { number: field_000000 } = held;
-            jig_domain_accounts::Stored::Next {
+            jig_domain_core_vocabulary::accounts::Stored::Next {
                 number: field_000000
             }
         },
         crate::accounts_v2::Value::Account(held) => {
             let crate::accounts_v2::Account { number: field_000000, provider: field_000001, holder: field_000002, place: field_000003, uses: field_000004, subject: field_000005, display: field_000006, list: field_000007 } = held;
-            jig_domain_accounts::Stored::Account {
+            jig_domain_core_vocabulary::accounts::Stored::Account {
                 number: field_000000,
                 provider: field_000001,
                 holder: holder_to_domain(field_000002),
@@ -456,7 +456,7 @@ pub fn value_to_domain(record: crate::accounts_v2::Value) -> Result<jig_domain_a
         },
         crate::accounts_v2::Value::Source(held) => {
             let crate::accounts_v2::Source { account: field_000000, number: field_000001, place: field_000002, kind: field_000003, name: field_000004, held: field_000005 } = held;
-            jig_domain_accounts::Stored::Source {
+            jig_domain_core_vocabulary::accounts::Stored::Source {
                 account: field_000000,
                 number: field_000001,
                 place: field_000002,
@@ -473,7 +473,7 @@ pub fn value_to_domain(record: crate::accounts_v2::Value) -> Result<jig_domain_a
         },
         crate::accounts_v2::Value::Issued(held) => {
             let crate::accounts_v2::Issued { number: field_000000, holder: field_000001, name: field_000002, signed_out: field_000003 } = held;
-            jig_domain_accounts::Stored::Issued {
+            jig_domain_core_vocabulary::accounts::Stored::Issued {
                 number: field_000000,
                 holder: holder_to_domain(field_000001),
                 name: field_000002,
@@ -482,7 +482,7 @@ pub fn value_to_domain(record: crate::accounts_v2::Value) -> Result<jig_domain_a
         },
         crate::accounts_v2::Value::Facts(held) => {
             let crate::accounts_v2::Facts { account: field_000000, facts: field_000001 } = held;
-            jig_domain_accounts::Stored::Facts {
+            jig_domain_core_vocabulary::accounts::Stored::Facts {
                 account: field_000000,
                 facts: {
                     let source = field_000001;

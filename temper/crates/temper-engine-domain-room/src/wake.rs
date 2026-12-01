@@ -1,8 +1,7 @@
 //! The maximal sets of reasons and the room left on each (temper/docs/design/domain/agent/room.md, 4.3 and 4.6).
 
 use crate::{BRIEF_ROOM, HostPart};
-use jig_domain_core_vocabulary::{Charter, CharterPart};
-use jig_domain_tasks::Reasons;
+use jig_domain_core_vocabulary::{Charter, CharterPart, tasks::Reasons};
 use skein_lib::len_u64;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

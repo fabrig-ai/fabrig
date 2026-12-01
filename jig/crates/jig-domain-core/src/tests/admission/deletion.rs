@@ -57,10 +57,12 @@ fn collect(mut out: Queue<Output>) -> Box<[Output]> {
 
 fn removed_policy(request: &Output) -> bool {
     match request {
+        Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
         Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Policy(1))))) => true,
-        Output::Port(Request::Write(_) | Request::Ask(..) | Request::Held(_) | Request::Now(_)) | Output::Host(_) => {
-            false
-        }
+        Output::Port(
+            Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Now(_),
+        )
+        | Output::Host(_) => false,
     }
 }
 
@@ -599,6 +601,18 @@ fn the_steps_run_in_order_and_the_row_goes_last() {
     deletion::tasks_erased(&mut core, &environment(&limits), &mut out, 1);
     let requests = settle_notes(&mut core, &limits, out);
     assert!(contains_policy(&requests));
+    let mut reports = 0_u32;
+    for request in &requests {
+        if let Output::Port(Request::Now(Peer::Application(application::Out::FundingPolicy {
+            project,
+            period_spend,
+        }))) = request
+        {
+            assert_eq!((*project, *period_spend), (1, None));
+            reports = reports.checked_add(1).expect("one report per erased policy");
+        }
+    }
+    assert_eq!(reports, 1, "erasing the policy tells the application once");
     assert!(core.authority.policy(1).is_none());
     assert!(!core.permission_roles.contains_key(&1));
     assert!(!core.template_overrides.contains_key(&1));

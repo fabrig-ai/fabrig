@@ -1,8 +1,8 @@
 //! Literal forge and task resource identities (temper/docs/design/domain/forge/branches.md, 1).
 use crate::append;
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
 
@@ -262,7 +262,7 @@ pub fn forge_name(connector: u16, resource: &tasks::Name, limit: u32) -> Option<
 
 #[must_use]
 pub fn write_holding(connector: u16, name: &forge::Name, limits: &tasks::Limits) -> Option<tasks::Holding> {
-    Some(tasks::Holding::Write { resource: hub_name(connector, name, limits)?, kind: 1 })
+    Some(tasks::Holding::Write { resource: hub_name(connector, name, limits)?, kind: 1, idle_bound: None })
 }
 
 #[cfg(test)]

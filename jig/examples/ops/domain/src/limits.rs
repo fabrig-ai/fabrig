@@ -10,7 +10,7 @@ pub struct Limits {
     /// Deployment policy and translation bounds.
     pub policy: Policy,
     /// The core and its children.
-    pub core: core::Limits,
+    pub engine: core::Limits,
     /// Observability's working set and outbox.
     pub observability: observability::Limits,
     /// Infrastructure's working set and outbox.

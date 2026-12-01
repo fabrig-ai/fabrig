@@ -152,8 +152,8 @@ fn random_charter_sets_tasks_ends_and_restarts_keep_exactly_the_held_revisions()
             let mut setup =
                 Setup { seed, configuration: Some(jig_core_world::clone_configuration(&config)), ..Setup::default() };
             // Each step can create one live task; the model never runs out of task slots.
-            setup.limits.core.tasks.tasks = 24;
-            setup.limits.core.tasks.project_tasks = 24;
+            setup.limits.engine.tasks.tasks = 24;
+            setup.limits.engine.tasks.project_tasks = 24;
             let mut world = World::new(setup);
             let task = world.task();
             let template = world.domain.core().tasks.task(task).expect("fixture agent").clone();

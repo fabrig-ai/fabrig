@@ -16,6 +16,7 @@ allocating a person's seed. The engine story has rows for both provider
 orders and a second account of one provider; the joined client story
 holds the later account's line, failure and retry on that account.
 
+
 - **Not yet:** 3.1: when all `Limits::rows` trial rows (at most 64) are running, the child drops a try that needs a new row while the root answers `Tried` instead of refusing it.
 
 - **Not yet:** 2, 6.1: verification on a real account remains unknown:

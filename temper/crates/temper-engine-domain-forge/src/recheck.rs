@@ -38,7 +38,7 @@ pub(crate) fn stands_unchecked(head: Commit, repair: u64, why: &[u8]) -> Box<[u8
 }
 
 fn account(head: Commit, repair: u64, measurement: &[u8]) -> List<u8> {
-    let mut words = List::with_capacity(jig_domain_tasks::HOLD_ACCOUNT_BYTES);
+    let mut words = List::with_capacity(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES);
     append(&mut words, b"its red at ");
     let head = crate::commit_text(&head);
     append(&mut words, head.get(..12).expect("a commit has at least twelve hex digits"));

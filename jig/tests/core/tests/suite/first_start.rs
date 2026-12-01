@@ -129,14 +129,14 @@ fn two_projects(people_projects: u32) -> (root::Config, root::Limits) {
 fn numbered_projects(people_projects: u32, second: u32) -> (root::Config, root::Limits) {
     let mut configuration = jig_test_profile::config(11_020);
     let mut limits = jig_test_profile::limits();
-    limits.core.authority.projects = 2;
-    limits.core.people.projects = people_projects;
+    limits.engine.authority.projects = 2;
+    limits.engine.people.projects = people_projects;
     // Reprice this fixture's journal for the second policy, as jig_test_profile::limits does.
-    let room = limits.core.routes;
+    let room = limits.engine.routes;
     let connectors = jig_test_connector::OUTPUTS_BOUND * 2;
     limits.journal.writes = room + connectors;
     configuration.core.defaults.rules =
-        (authority::Domain::new(configuration.core.defaults.rules.clone(), limits.core.authority)
+        (authority::Domain::new(configuration.core.defaults.rules.clone(), limits.engine.authority)
             .expect("two policies"))
         .rules()
         .clone();
@@ -272,7 +272,7 @@ fn the_frame_and_me_list_no_project_for_the_deployments_roles() {
     // The parser expands each configured first owner over both projects.
     let owner = configuration.core.owners[0].clone();
     configuration.core.owners = Box::new([owner.clone(), people::InitialOwner { project: 2, ..owner }]);
-    limits.core.people.initial_owners = CONFIGURED_PROJECTS;
+    limits.engine.people.initial_owners = CONFIGURED_PROJECTS;
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup {
         configuration: Some(configuration),
@@ -392,7 +392,7 @@ fn named_projects() -> (root::Config, root::Limits) {
     let (mut configuration, mut limits) = two_projects(AT_ROSTER_BOUND);
     let owner = configuration.core.owners[0].clone();
     configuration.core.owners = Box::new([owner.clone(), people::InitialOwner { project: 2, ..owner }]);
-    limits.core.people.initial_owners = CONFIGURED_PROJECTS;
+    limits.engine.people.initial_owners = CONFIGURED_PROJECTS;
     jig_core_world::peers::journal(&mut limits);
     (configuration, limits)
 }

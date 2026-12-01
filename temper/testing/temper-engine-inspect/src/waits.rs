@@ -1,4 +1,5 @@
 use crate::{View, landing_ended, task_name};
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use skein_lib::Time;
 use skein_world::inspect::{Inspection, Wait, Wake};
@@ -58,7 +59,7 @@ fn landing_wait(view: &View<'_>, row: &LandingRow) -> Option<Wait> {
     }
     let held = view
         .root
-        .and_then(|root| root.tasks().task(task))
+        .and_then(|root| test_access::core(root.test_engine()).tasks.task(task))
         .is_some_and(|task| matches!(task.phase, tasks::Phase::Held { .. }) || task.placed.is_some());
     let bound = if held { None } else { view.forge.inspection_landing_bound(task) };
     Some(Wait { waiter: task_name(task), kind, wakes, bound })
@@ -114,8 +115,10 @@ fn admission(view: &View<'_>, task: u64, wakes: &mut Vec<Wake>) {
         wakes.push(Wake::Party(format!("operator limits: {}", String::from_utf8_lossy(&hold.member))));
         wakes.push(Wake::Party("operator restart".into()));
     }
-    let Some(wait) = root.tasks().task(task).and_then(|row| row.room_wait) else { return };
-    for row in root.tasks().view_tasks() {
+    let Some(wait) = test_access::core(root.test_engine()).tasks.task(task).and_then(|row| row.room_wait) else {
+        return;
+    };
+    for row in test_access::core(root.test_engine()).tasks.view_tasks() {
         let serves = match wait.room {
             tasks::LiveRoom::Deployment => true,
             tasks::LiveRoom::Project(project) => row.project == project,
@@ -129,7 +132,7 @@ fn admission(view: &View<'_>, task: u64, wakes: &mut Vec<Wake>) {
 // A person's hold can stop jig without changing the forge procedure's step.
 // Resource and circle holds need their own wake; a person is not their fallback.
 fn person_release(view: &View<'_>, task: u64, wakes: &mut Vec<Wake>) {
-    let Some(row) = view.root.and_then(|root| root.tasks().task(task)) else { return };
+    let Some(row) = view.root.and_then(|root| test_access::core(root.test_engine()).tasks.task(task)) else { return };
     let tasks::Phase::Held { why, .. } = row.phase else { return };
     let released = match why {
         tasks::Hold::Exceeded(_)
@@ -231,7 +234,9 @@ fn change_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) ->
 }
 
 fn ready_unit_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow, wakes: &mut Vec<Wake>) {
-    let Some(task) = view.root.and_then(|root| root.tasks().task(row.task)) else { return };
+    let Some(task) = view.root.and_then(|root| test_access::core(root.test_engine()).tasks.task(row.task)) else {
+        return;
+    };
     if task.waiting_on.is_empty() {
         return;
     }
@@ -255,9 +260,9 @@ fn close_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow, wak
         return;
     }
     let Some(root) = view.root else { return };
-    let Some(task) = root.tasks().task(row.task) else { return };
+    let Some(task) = test_access::core(root.test_engine()).tasks.task(row.task) else { return };
     let tasks::Party::Task(closer) = task.requester else { return };
-    let Some(owner) = root.tasks().task(closer) else { return };
+    let Some(owner) = test_access::core(root.test_engine()).tasks.task(closer) else { return };
     let Some(closing) = view.forge.closer(closer) else { return };
     if !owner.waiting_on.is_empty() {
         wakes.push(view.waiter(closer));
@@ -297,7 +302,7 @@ fn refused_train(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow, w
 // The root uses every such child's terminal to release forming or resolution.
 fn pushing_children(view: &View<'_>, task: u64) -> Vec<u64> {
     let Some(root) = view.root else { return Vec::new() };
-    let Some(owner) = root.tasks().task(task) else { return Vec::new() };
+    let Some(owner) = test_access::core(root.test_engine()).tasks.task(task) else { return Vec::new() };
     owner
         .delegates
         .iter()
@@ -330,7 +335,7 @@ fn cohort_wakes(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow, wa
 // without a delegate. Neither is a fallback for an otherwise unwakeable step.
 fn change_turn(view: &View<'_>, task: u64, wakes: &mut Vec<Wake>) {
     let mut dependencies = view.forge.inspection_step_dependencies(task).into_vec();
-    if let Some(row) = view.root.and_then(|root| root.tasks().task(task)) {
+    if let Some(row) = view.root.and_then(|root| test_access::core(root.test_engine()).tasks.task(task)) {
         dependencies.extend(row.waiting_on.iter().copied());
     }
     if let Some((owner, state)) = view.forge.inspection_follow_wait(task) {
@@ -368,7 +373,7 @@ fn follow_restart(view: &View<'_>, task: u64, wakes: &mut Vec<Wake>) {
     let Some(root) = view.root else { return };
     let mut seen = vec![task];
     let mut current = task;
-    while let Some(row) = root.tasks().task(current) {
+    while let Some(row) = test_access::core(root.test_engine()).tasks.task(current) {
         let tasks::Phase::Held { why: tasks::Hold::Dependency(dependency), .. } = row.phase else { return };
         if seen.contains(&dependency) {
             return;
@@ -431,7 +436,10 @@ fn bound(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> Option
     }
     if matches!(row.change.state, State::Producing { .. })
         && (!view.forge.inspection_step_dependencies(row.task).is_empty()
-            || view.root.and_then(|root| root.tasks().task(row.task)).is_some_and(|task| !task.waiting_on.is_empty()))
+            || view
+                .root
+                .and_then(|root| test_access::core(root.test_engine()).tasks.task(row.task))
+                .is_some_and(|task| !task.waiting_on.is_empty()))
     {
         return None;
     }
@@ -439,7 +447,10 @@ fn bound(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> Option
     // poll waits for readiness, not for a forge gate to answer.
     if view.forge.inspection_gates_settled(row.task)
         && (!view.forge.inspection_step_dependencies(row.task).is_empty()
-            || view.root.and_then(|root| root.tasks().task(row.task)).is_some_and(|task| !task.waiting_on.is_empty()))
+            || view
+                .root
+                .and_then(|root| test_access::core(root.test_engine()).tasks.task(row.task))
+                .is_some_and(|task| !task.waiting_on.is_empty()))
     {
         return None;
     }
@@ -515,7 +526,10 @@ fn room(view: &View<'_>, task: u64, held: bool) -> (Vec<Wake>, Option<Time>) {
     for owner in view.forge.inspection_reservations() {
         if owner != task {
             wakes.push(view.waiter(owner));
-        } else if view.root.is_some_and(|root| root.tasks().procedure_due(task).is_some()) {
+        } else if view
+            .root
+            .is_some_and(|root| test_access::core(root.test_engine()).tasks.procedure_due(task).is_some())
+        {
             // The line has already offered this task its next procedure step.
             wakes.push(Wake::Party("root".into()));
         }
@@ -530,7 +544,10 @@ fn room(view: &View<'_>, task: u64, held: bool) -> (Vec<Wake>, Option<Time>) {
     person_release(view, task, &mut wakes);
     let held = held
         || view.root.is_some_and(|root| {
-            root.tasks().task(task).is_some_and(|row| matches!(row.phase, tasks::Phase::Held { .. }))
+            test_access::core(root.test_engine())
+                .tasks
+                .task(task)
+                .is_some_and(|row| matches!(row.phase, tasks::Phase::Held { .. }))
         });
     let bound = if held { None } else { view.forge.inspection_room_wait(task) };
     if let Some((at, true)) = bound {

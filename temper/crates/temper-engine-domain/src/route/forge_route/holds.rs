@@ -1,23 +1,16 @@
 //! Retained accounts of procedure decisions and resource holds
 //! (temper/docs/design/domain/forge/change/repairs.md and temper/docs/design/domain/forge/change/drift.md, 1 and temper/docs/design/domain/forge/branches.md).
-use super::forge::hold_words::append_recovery;
-pub(super) use super::forge::hold_words::{effect, findings};
+
 use super::{
-    Domain, EffectDescription, Env, Limits, List, ProcedureStep, StepEnd, append, append_change_replies, authority,
-    decimal, forge, tasks,
+    Domain, EffectDescription, Env, Limits, List, ProcedureStep, append, append_change_replies, authority, forge, tasks,
 };
 use alloc::boxed::Box;
-use jig_domain_contract::ops::Op;
 use jig_domain_contract::ops::Why;
 use jig_domain_contract::{Connector, Up, resources};
 use temper_engine_domain_translate::resource_hold_words;
 
-pub(super) use forge::hold_account::{
-    account as change_account, fallback as change_fallback, fallback_reason as change_fallback_reason,
-    questions_account, replay as replay_judgement,
-};
 pub(super) fn source(domain: &Domain, entry: Option<u64>, words: Box<[u8]>) -> tasks::HoldSource {
-    tasks::HoldSource::Account { connector: domain.config.forge_connector, entry, words }
+    temper_engine_domain_procedures::delegates::hold_source(domain.config.forge_connector, entry, words)
 }
 
 pub(super) fn apply_from(
@@ -27,16 +20,35 @@ pub(super) fn apply_from(
     task: u64,
     why: tasks::Hold,
     source: &tasks::HoldSource,
-) {
+    fence: resources::HoldFence,
+) -> bool {
     let requests = super::step_engine(
         domain,
         env,
         jig_domain_core::Event::Connector(
             Connector(domain.config.forge_connector),
-            Up::Resources(resources::Up::Hold { task, why, source: Some(Box::new(source.clone())) }),
+            Up::Resources(resources::Up::Hold {
+                fence: Some(fence),
+                task,
+                why,
+                source: Some(Box::new(source.clone())),
+            }),
         ),
     );
+    let mut admitted = true;
+    for request in &requests {
+        if let jig_domain_core::Request::Ask(
+            Connector(connector),
+            jig_domain_contract::Ask::Resources(resources::Ask::TaskHoldRefused { task: target, .. }),
+        ) = request
+            && *connector == domain.config.forge_connector
+            && *target == task
+        {
+            admitted = false;
+        }
+    }
     crate::route::route_engine_requests(domain, env, decision, requests);
+    admitted
 }
 
 pub(super) fn decision(domain: &Domain, env: &Env<Limits>, task: u64, words: Box<[u8]>) -> ProcedureStep {
@@ -50,22 +62,14 @@ pub(super) fn decision_as(
     why: tasks::Hold,
     words: Box<[u8]>,
 ) -> ProcedureStep {
-    let mut decision =
-        ProcedureStep::new(StepEnd::HoldFrom { why, source: Box::new(source(domain, None, words.clone())) });
-    if let Some(row) = domain.engine.core().tasks.task(task)
-        && let tasks::Party::Task(target) = row.requester
-    {
-        decision.ops = Box::new([Op::Message {
-            task: target,
-            kind: tasks::MessageKind::Words,
-            words: forge::text::fit(
-                &words,
-                usize::try_from(env.limits.tasks.message_bytes).expect("bounded message"),
-                b"...",
-            ),
-        }]);
-    }
-    decision
+    temper_engine_domain_procedures::delegates::hold_decision(
+        &domain.forge,
+        domain.config.forge_connector,
+        env,
+        task,
+        why,
+        words,
+    )
 }
 
 /// Keep the operation and admission refusal together on the task's account.
@@ -76,58 +80,24 @@ pub(super) fn effect_refusal(
     why: jig_domain_core::effects::connector::EffectRefusal,
     findings_: &[authority::Finding],
 ) -> Box<[u8]> {
-    let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
-    effect(&mut words, description);
-    append(
-        &mut words,
-        match why {
-            jig_domain_core::effects::connector::EffectRefusal::Authority => b" was vetoed by authority",
-            jig_domain_core::effects::connector::EffectRefusal::Obsolete => {
-                b" was refused: its procedure step or entry is no longer valid"
-            }
-            jig_domain_core::effects::connector::EffectRefusal::Description => {
-                b" was refused: its connector description is invalid"
-            }
-            jig_domain_core::effects::connector::EffectRefusal::Capacity => {
-                b" was refused: effect admission has no room"
-            }
-            jig_domain_core::effects::connector::EffectRefusal::Dependencies => {
-                b" was refused: its dependency is still pending"
-            }
-            jig_domain_core::effects::connector::EffectRefusal::Proposal => {
-                b" was refused: its proposal could not be admitted or addressed"
-            }
-            jig_domain_core::effects::connector::EffectRefusal::Unavailable => {
-                b" was refused: effect admission is unavailable"
-            }
-        },
-    );
-    forge::hold_words::findings_with_recovery(task, next_hold(domain, task), &mut words, findings_, None);
-    words.into_boxed()
+    hold_words::effect_refusal(&domain.forge, task, description, why, findings_)
 }
 
 pub(super) fn recovery(domain: &Domain, task: u64, words: &mut List<u8>) {
-    append_recovery(task, next_hold(domain, task), words);
-}
-
-fn next_hold(domain: &Domain, task: u64) -> u64 {
-    domain.engine.core().tasks.task(task).expect("held procedure").revisions.hold.saturating_add(1)
+    hold_words::recovery(&domain.forge, task, words);
 }
 
 pub(crate) fn refused_step(
     domain: &mut Domain,
     env: &Env<Limits>,
-    task: u64,
-    step: u64,
+    (task, step, code): (u64, u64, u32),
     findings_: &[authority::Finding],
 ) {
-    let Some((connector, code @ (2 | 3), current)) = domain.engine.core().tasks.procedure_due(task) else { return };
-    if current != step || connector != domain.config.forge_connector {
-        return;
-    }
+    let connector = domain.config.forge_connector;
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
     append(&mut words, if code == 3 { b"Landing prepare delegate refused" } else { b"Delegate refused" });
-    forge::hold_words::findings_with_recovery(task, next_hold(domain, task), &mut words, findings_, None);
+    let hold = domain.forge.procedure_context(task).expect("held procedure").revisions.hold.saturating_add(1);
+    forge::hold_words::findings_with_recovery(task, hold, &mut words, findings_, None);
     let decision = decision(domain, env, task, words.into_boxed());
     let decision = append_change_replies(domain, env, task, decision);
     domain.work.push(super::super::procedure_step(connector, task, step, code, decision));
@@ -148,9 +118,6 @@ pub(super) fn drift(domain: &mut Domain, task: u64, resource: &forge::Name) {
 }
 
 pub(crate) fn hold_as(domain: &mut Domain, task: u64, why: tasks::Hold, reason: &[u8]) {
-    if domain.engine.core().tasks.task(task).is_none() {
-        return;
-    }
     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
     append(&mut words, reason);
     if let Some(row) = domain.forge.change(task) {
@@ -167,6 +134,7 @@ pub(crate) fn hold_as(domain: &mut Domain, task: u64, why: tasks::Hold, reason: 
     crate::route::forge_up(
         domain,
         Up::Resources(resources::Up::Hold {
+            fence: None,
             task,
             why,
             source: Some(Box::new(source(domain, None, words.into_boxed()))),
@@ -182,20 +150,21 @@ pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
         crate::route::forge_up(
             domain,
             Up::Resources(resources::Up::Hold {
+                fence: None,
                 task,
                 why: tasks::Hold::EffectFailed,
                 source: Some(Box::new(source(domain, Some(account.entry), account.words.clone()))),
             }),
         );
     } else {
-        let words = match domain.engine.core().tasks.run_context(task) {
+        let words = match domain.forge.procedure_context(task) {
             Some(context) if super::prepared_parameter_conflict(&context.spec.parameters) => {
                 Some(b"malformed prepared landing parameter 22: another source or producer was also given.".as_slice())
             }
             Some(context) if forge::routing::handed_documents(&context.spec.parameters).is_err() => {
                 Some(b"malformed handed documents parameter 23: expected TASK:COMMIT.".as_slice())
             }
-            Some(context) => super::close::refusal(domain, &context),
+            Some(context) => super::close::refusal(domain, context),
             None => None,
         };
         hold(domain, task, words.unwrap_or(b"change procedure cannot start from its repository and branch parameters"));
@@ -206,15 +175,10 @@ pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
 pub(in crate::route) fn hold_changed_charter(
     domain: &mut Domain,
     task: u64,
-    step: u64,
     delegation: Option<temper_engine_domain_forge_change::Delegate>,
     refusal: &Why,
 ) -> bool {
     use temper_engine_domain_forge_change::{Delegate, GateKind};
-    let Some((owner, 2, current)) = domain.engine.core().tasks.procedure_due(task) else { return false };
-    if owner != domain.config.forge_connector || current != step {
-        return false;
-    }
     let Some(row) = domain.forge.change(task) else { return false };
     let (role, charter, choice): (&[u8], u32, _) = match delegation {
         Some(Delegate::Gate { number, .. }) => {
@@ -242,15 +206,13 @@ pub(in crate::route) fn hold_changed_charter(
         Why::Denied { findings, .. }
             if executor_refused(findings)
                 && (!domain
-                    .engine
-                    .core()
-                    .authority
+                    .work_settings
                     .rules()
                     .ceiling
                     .delegation
                     .kinds
-                    .contains(&jig_domain_authority::Executor::Charter(charter))
-                    || domain.engine.core().charter(charter).is_none()) =>
+                    .contains(&authority::Executor::Charter(charter))
+                    || domain.work_settings.offered(charter).is_none()) =>
         {
             None
         }
@@ -259,7 +221,8 @@ pub(in crate::route) fn hold_changed_charter(
         }
         Why::Problem(tasks::Problem { why: tasks::Refusal::Llm { model, why: tasks::LlmFault::Speed }, .. }) => {
             let Some(choice) = choice else { return false };
-            let Some(speed) = super::change_inputs(domain, &domain.limits).refused_speed(*model, choice) else {
+            let Some(speed) = temper_engine_domain_procedures::change::refused_speed(&domain.models, *model, choice)
+            else {
                 return false;
             };
             Some((*model, Some(speed)))
@@ -279,6 +242,7 @@ pub(in crate::route) fn hold_changed_charter(
     crate::route::forge_up(
         domain,
         Up::Resources(resources::Up::Hold {
+            fence: None,
             task,
             why: tasks::Hold::Procedure,
             source: Some(Box::new(tasks::HoldSource::Account {
@@ -297,179 +261,14 @@ fn changed_charter_words(
     charter: u32,
     model_and_speed: Option<(u8, Option<skein_lib::Name<32>>)>,
 ) -> Option<Box<[u8]>> {
-    const CHARTER: &[u8] = b", which charter ";
-    const DISALLOWED: &[u8] = b" no longer allows";
-    const REMEDY: &[u8] = b"; cancel the change or make it again";
-    const AT_SPEED: &[u8] = b" at speed ";
-    let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
-    let charter_number = decimal(u64::from(charter));
-    append_hold(&mut words, b"the change's ");
-    append_hold(&mut words, role);
-    match model_and_speed {
-        Some((model, speed)) => {
-            append_hold(&mut words, b" choice names model ");
-            match domain.engine.core().settings.models.get(usize::from(model)) {
-                Some(configured) => {
-                    if let Some(speed) = speed {
-                        // Leave room for the speed even when a long model name needs shortening.
-                        let tail = AT_SPEED
-                            .len()
-                            .saturating_add(speed.as_bytes().len())
-                            .saturating_add(CHARTER.len())
-                            .saturating_add(charter_number.len())
-                            .saturating_add(DISALLOWED.len())
-                            .saturating_add(REMEDY.len());
-                        let room = skein_lib::usize_of(words.room()).saturating_sub(tail);
-                        append_hold_name(&mut words, &configured.name, room);
-                    } else {
-                        append_hold(&mut words, &configured.name);
-                    }
-                }
-                None if speed.is_some() => append_hold(&mut words, &decimal(u64::from(model))),
-                None => return None,
-            }
-            if let Some(speed) = speed {
-                append_hold(&mut words, AT_SPEED);
-                append_hold(&mut words, speed.as_bytes());
-            }
-            append_hold(&mut words, CHARTER);
-            append_hold(&mut words, &charter_number);
-            append_hold(&mut words, DISALLOWED);
-        }
-        None => {
-            append_hold(&mut words, b" charter ");
-            append_hold(&mut words, &charter_number);
-            append_hold(&mut words, b" is no longer offered");
-        }
-    }
-    append_hold(&mut words, REMEDY);
-    Some(words.into_boxed())
+    hold_words::changed_charter_words(&domain.models, role, charter, model_and_speed)
 }
 
-fn append_hold_name(words: &mut List<u8>, name: &[u8], room: usize) {
-    if name.len() <= room {
-        append_hold(words, name);
-    } else {
-        const CUT: &[u8] = b"...";
-        let prefix = skein_lib::bytes::utf8_prefix(name, room.saturating_sub(CUT.len()));
-        append_hold(words, prefix);
-        append_hold(words, CUT);
-    }
+fn executor_refused(findings: &[authority::Finding]) -> bool {
+    hold_words::executor_refused(findings)
 }
 
-fn executor_refused(findings: &[jig_domain_authority::Finding]) -> bool {
-    for finding in findings {
-        if let jig_domain_authority::Finding::Executor { .. } = finding {
-            return true;
-        }
-    }
-    false
-}
-
-fn append_hold(words: &mut List<u8>, bytes: &[u8]) {
-    for byte in bytes {
-        if words.room() > 0 {
-            words.push(*byte).expect("checked hold account room");
-        }
-    }
-}
+use temper_engine_domain_procedures::hold_words;
 
 #[cfg(test)]
-mod tests {
-    use super::super::Work;
-    use super::*;
-    use skein_lib::Queue;
-
-    fn goal_branch() -> forge::Name {
-        forge::Name {
-            forge: 1,
-            repository: 2,
-            what: forge::What::Branch(Box::new([
-                b"temper".as_slice().into(),
-                b"7".as_slice().into(),
-                b"g7".as_slice().into(),
-            ])),
-        }
-    }
-
-    #[test]
-    fn a_long_resource_keeps_both_heads_in_the_drift_account() {
-        let (domain, _, _) = crate::tests::live_task(Some(1), tasks::Executor::Agent { charter: 1 });
-        let mut resource = goal_branch();
-        let branch = [b'x'; 240];
-        resource.what = forge::What::Branch(Box::new([branch.as_slice().into()]));
-        let expected = [0xab; 32];
-        let observed = [0xcd; 32];
-        let recorded = forge::Drift {
-            at: skein_lib::Wall::from_nanos(u64::MAX),
-            change: forge::DriftChange::Branch { expected, observed: Some(observed) },
-        };
-        let mut words = resource_hold_words::drift_words(&domain.forge, &resource, Some(&recorded));
-        append_recovery(u64::MAX, u64::MAX, &mut words);
-        for text in [
-            super::super::commit_text(&expected),
-            super::super::commit_text(&observed),
-            b"18446744073709551615".as_slice().into(),
-            b"branch ".as_slice().into(),
-        ] {
-            let mut found = false;
-            for part in words.as_slice().windows(text.len()) {
-                if part == text.as_ref() {
-                    found = true;
-                    break;
-                }
-            }
-            assert!(found, "whole field {text:?} in {words:?}");
-        }
-        assert!(words.len() <= tasks::HOLD_ACCOUNT_BYTES);
-    }
-
-    #[test]
-    fn a_failed_goal_branch_making_holds_the_goal_with_the_forge_answer() {
-        let (mut domain, env, task) = crate::tests::live_task(Some(1), tasks::Executor::Agent { charter: 1 });
-        let mut out = Queue::uncapped();
-        out.push(forge::Request::MakeFailed {
-            task,
-            resource: goal_branch(),
-            reason: b"forge refused permission".as_slice().into(),
-        });
-        let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
-        super::super::outputs(&mut domain, &env, &mut decision, &mut out);
-        let Some(Work::Connector(connector, up @ Up::Resources(resources::Up::Hold { source: Some(_), .. }))) =
-            domain.work.pop()
-        else {
-            panic!("the making failure holds its goal");
-        };
-        super::super::tests::connector_event(&mut domain, &env, connector, up);
-        let tasks::Phase::Held { why, source: Some(source), .. } =
-            &domain.engine.core().tasks.task(task).unwrap().phase
-        else {
-            panic!("the goal retains the making's failure");
-        };
-        assert_eq!(*why, tasks::Hold::EffectFailed);
-        let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("retained forge answer") };
-        assert!(
-            words
-                .starts_with(b"branch temper/7/g7 in forge 1 repository 2 could not be made: forge refused permission")
-        );
-    }
-
-    #[test]
-    fn a_taking_routes_the_cores_entry_to_the_forge() {
-        use jig_domain_contract::{Ask, resources};
-        const ENTRY: u64 = 21;
-        let (mut domain, env, task) = crate::tests::live_task(Some(1), tasks::Executor::Agent { charter: 1 });
-        let connector = domain.config.forge_connector;
-        let resource = super::super::hub_name(connector, &goal_branch(), &env.limits.tasks).unwrap();
-        let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
-        crate::route::asks::ask(
-            &mut domain,
-            &env,
-            &mut decision,
-            connector,
-            Ask::Resources(resources::Ask::Hold { task, resource: resource.clone(), entry: ENTRY }),
-        );
-        let Some(Work::Forge(event)) = domain.work.pop() else { panic!("the forge hears the taking") };
-        assert_eq!(event, forge::Event::Ask(Ask::Resources(resources::Ask::Hold { entry: ENTRY, task, resource })));
-    }
-}
+mod tests;

@@ -3,6 +3,7 @@ use jig_core_world::world::Setup;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
 use jig_domain_core::engine::{self, Admit};
+use jig_domain_core::test_access;
 use jig_domain_link::{Form, Scheme};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -17,11 +18,11 @@ fn core_children_routes_and_an_in_flight_decision_stay_under_the_scenario_ceilin
     let config = configuration.core;
     let meter = Meter::new();
     meter.start();
-    let engine = jig_test_profile::new_engine(config, &limits.core).expect("fixture core configuration");
+    let engine = jig_test_profile::new_engine(config, &limits.engine).expect("fixture core configuration");
     let measured = meter.end();
-    meter.check(measured, bound, &limits.core);
+    meter.check(measured, bound, &limits.engine);
 
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let mut start = Start::new(engine, Env { now: env.now, wall: env.wall, limits: env.limits }, false);
     start.before_open();
     let Some(Exchange::Commit(wires)) = start.next.take() else { panic!("Wires waits for durability") };
@@ -38,10 +39,10 @@ fn core_children_routes_and_an_in_flight_decision_stay_under_the_scenario_ceilin
         let mut requests = skein_lib::Queue::uncapped();
         meter.start();
         engine::step(&mut engine, &env, input, &mut requests);
-        assert!(engine.core().start_opened());
+        assert!(test_access::core(&engine).start_opened());
         let measured = meter.end();
         drop(requests);
-        let held = meter.check(measured, bound, &limits.core);
+        let held = meter.check(measured, bound, &limits.engine);
         observer
             .observe(0, jig_core_world::referee::Observed::Heap { held, maximum: bound })
             .expect("heap within bound");
@@ -52,7 +53,7 @@ fn core_children_routes_and_an_in_flight_decision_stay_under_the_scenario_ceilin
 }
 
 fn invalid_limits_are_refused() {
-    let limits = jig_test_profile::limits().core;
+    let limits = jig_test_profile::limits().engine;
     assert!(core::valid(&core::Limits { connectors: 0, ..limits }));
     assert!(core::valid(&core::Limits { routes: 1, ..limits }));
     assert!(!core::valid(&core::Limits { routes: 0, ..limits }));

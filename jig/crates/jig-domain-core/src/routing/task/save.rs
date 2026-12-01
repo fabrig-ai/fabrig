@@ -24,6 +24,7 @@ pub(crate) fn save(
         let _retained = core.remember_question(line);
     }
     if let tasks::Stored::Live(task) | tasks::Stored::Ended(task) = &record {
+        crate::effects::charter_holders::saved(core, task, false);
         if let tasks::Phase::Ended(_) = task.phase {
             core.wait_alarms.forget(task.number);
         } else {
@@ -38,6 +39,7 @@ pub(crate) fn save(
             let _due = core.due.remove(&task.number);
         }
         core.prune_questions(task.number);
+        crate::runs::waits::reports::task_saved(core, task.number, out);
     }
     if let Some(archive) = crate::admission::proposals::decision_record(&record, env.wall) {
         // Accepted task batches already saved their member numbers
@@ -58,7 +60,17 @@ pub(crate) fn save(
     touch_record(core, env, &record);
     let waiting = waiting(core, env, &record);
     history(core, env, &record, out);
+    let refused = if let tasks::Stored::Activity(row) = &record
+        && let tasks::Line::RunEnded { end: tasks::EndKind::Refused, .. } = row.line
+    {
+        crate::reads::application_watch::refused(core, row.task)
+    } else {
+        None
+    };
     out.push(Output::Port(Request::Write(Write::Save(Record::Tasks(record)))));
+    if let Some(refused) = refused {
+        out.push(Output::Port(refused));
+    }
     if let Some((source, entries)) = waiting {
         // A connector's charter backfill saves followers before the people census links.
         if let Some(crate::start::Phase::RestoreConnector { .. }) = core.start_phase() {

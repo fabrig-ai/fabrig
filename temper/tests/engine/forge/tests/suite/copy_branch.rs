@@ -20,10 +20,8 @@ const FINISH_RELEASE: u64 = 6;
 pub(super) const EFFECT_TICKS: u64 = 5;
 
 fn take(world: &mut World) {
-    let tasks = jig_tasks_kit::domain(&jig_tasks_kit::LIMITS, HOLDER);
     let scope = Holdings {
         forge: world.domain(),
-        tasks: &tasks,
         connector: CONNECTOR,
         forge_limits: &LIMITS,
         task_limits: &jig_tasks_kit::LIMITS,
@@ -38,7 +36,7 @@ fn take(world: &mut World) {
             HOLDER,
             tasks::Executor::Person(tasks::PersonAddress::Person(1)),
             &spec,
-            None,
+            &[],
             false,
             &[COPY_SYMBOL],
             &mut names,

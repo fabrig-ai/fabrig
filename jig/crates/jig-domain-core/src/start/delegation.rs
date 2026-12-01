@@ -542,6 +542,8 @@ fn save(mut saves: Map<Key, Record>, before_link: u32, out: &mut Queue<Output>) 
                     | Write::Wires,
                 )
                 | Request::Ask(..)
+                | Request::AskApplication(_)
+                | Request::AskDecided(..)
                 | Request::Held(_)
                 | Request::Now(_),
             )

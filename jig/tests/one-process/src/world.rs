@@ -164,7 +164,7 @@ fn service_chat(inherited: &Inherited, chat: fixtures::Chat) -> Proc {
     let mut host =
         start_service_with_agent(root, worker, Some(inherited.signal), fixtures::prepared(chat), None, &agent);
     if chat == fixtures::Chat::Drawn {
-        let mut limits = fixtures::store_limits().root.core;
+        let mut limits = fixtures::store_limits().root.engine;
         limits.tasks.result_bytes = jig_domain_tasks::REPORT_FLOOR;
         host.codec = jig_protocol_store::codec::limits(&limits).expect("drawn chat fixture codecs");
     }
@@ -209,7 +209,7 @@ fn start_service_with_agent(
     let mut capture = Capture::default();
     capture.root(root);
     let limits = fixtures::store_limits();
-    let codec = jig_protocol_store::codec::limits(&limits.root.core).expect("admitted fixture codecs");
+    let codec = jig_protocol_store::codec::limits(&limits.root.engine).expect("admitted fixture codecs");
     ServiceHost {
         service,
         capture,

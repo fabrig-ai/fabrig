@@ -88,14 +88,28 @@ pub(crate) fn store(core: &mut Core, env: &Env<Limits>, input: store::In, out: &
     }
 }
 
+pub(crate) fn restoring(core: &Core, connector: Connector) -> bool {
+    core.start.port.wait == Wait::Restored(connector)
+}
+
 pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, up: Up, out: &mut Queue<Output>) {
-    let restoring = core.start.port.wait == Wait::Restored(number);
+    let restoring = restoring(core, number);
     match up {
         Up::Effects(effects::Up::EntryNumbers(up)) => {
             crate::routing::connectors::entry_numbers(core, number.0, up, out);
         }
         Up::Lifecycle(lifecycle::Up::Done { stage: lifecycle::RestartStage::Restored }) => {
             if restoring {
+                standing_resources(core, number, out);
+                for ask in core.tasks.restored_account_holds(number.0) {
+                    crate::routing::task::terminals::resource_notice(out, number.0, ask);
+                }
+                for context in core.tasks.restored_procedures(number.0) {
+                    out.push(Output::Port(Request::Ask(
+                        number,
+                        Ask::Procedures(jig_domain_contract::procedures::Ask::Restored { context }),
+                    )));
+                }
                 finish(core, env, Phase::RestoreConnector { connector: number.0 }, out);
             }
         }
@@ -152,6 +166,30 @@ pub(crate) fn connector(core: &mut Core, env: &Env<Limits>, number: Connector, u
             let requests = crate::routing::step_connector(core, env, number, up);
             append_requests(requests, out);
         }
+    }
+}
+
+fn standing_resources(core: &Core, connector: Connector, out: &mut Queue<Output>) {
+    use crate::routing::task::terminals::resource_notice;
+    for (task, resource) in core.tasks.standing_holds(connector.0) {
+        // Link will refuse incomplete restorations.
+        if let Some(context) = core.tasks.task_context(task) {
+            resource_notice(out, connector.0, resources::Ask::HoldTaken { task, resource, context });
+        }
+    }
+    for claim in core.tasks.restored_claims(connector.0) {
+        resource_notice(out, connector.0, claim);
+    }
+    for slot in core.tasks.standing_writers(connector.0) {
+        let task = match slot.writer {
+            resources::Writer::Run { task, .. } => Some(task),
+            resources::Writer::Effect { .. } => None,
+        };
+        resource_notice(
+            out,
+            connector.0,
+            resources::Ask::WriterTaken { task, resource: slot.resource, writer: slot.writer },
+        );
     }
 }
 
@@ -270,6 +308,7 @@ fn drive(core: &mut Core, env: &Env<Limits>, mut action: Action, out: &mut Queue
                 core.start.port.wait = Wait::Restored(connector);
                 let interests = core.tasks.topic_interests(connector.0);
                 out.push(Output::Port(Request::Ask(connector, Ask::Lifecycle(lifecycle::Ask::Restore { interests }))));
+                crate::effects::charter_holders::restore(core, connector, out);
                 return;
             }
             Phase::Switch => {

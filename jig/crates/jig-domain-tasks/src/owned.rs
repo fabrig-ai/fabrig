@@ -196,7 +196,12 @@ fn holdings_bytes(holdings: &[Holding]) -> Option<u64> {
     let mut total = bytes(size_of_val(holdings))?;
     for holding in holdings {
         let path = match holding {
-            Holding::Write { resource, .. } => &resource.path,
+            Holding::Write { resource, idle_bound, .. } => {
+                if let Some(bound) = idle_bound {
+                    total = total.checked_add(bytes(bound.words.len())?)?;
+                }
+                &resource.path
+            }
             Holding::Slot { pool, .. } => &pool.path,
         };
         total = total.checked_add(bytes(size_of_val(&**path))?)?;

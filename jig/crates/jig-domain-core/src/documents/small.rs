@@ -10,7 +10,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::List;
 
-pub(super) fn visible(core: &Core, party: u64, number: u64) -> Result<&tasks::TaskRecord, Missing> {
+pub(crate) fn visible(core: &Core, party: u64, number: u64) -> Result<&tasks::TaskRecord, Missing> {
     let row = core.tasks.task(number).ok_or(Missing::Unknown)?;
     if !core.open_project(row.project) || core.people.role(party, row.project).is_none() {
         return Err(Missing::NotAllowed);

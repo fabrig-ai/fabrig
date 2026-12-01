@@ -213,9 +213,9 @@ and only with something new to say to them
   unpaid where the root finds no seed for it, the pool having no room
   (or the run cap or the ceiling leaving nothing), or its admission
   refused; or where its agent's run waits with no account to name. The
-  root reads the agent's run choice (jig's `Core::run_choice`) in the
-  decision that makes the agent, once it is made; where it is
-  `RunWait::Account` naming no account, no account serves the person
+  root reads the agent's run wait in the step's outcome that makes it
+  (`procedures::Ask::StepMade`'s made tasks whose run waits for an
+  account naming none); where it is there, no account serves the person
   for charter 9's models, and the root ends the procedure at once, its
   agent cancelled and its reservation given back to the pool, and
   answers `Event::StatusRefused { project, party }` for the party and
@@ -230,32 +230,31 @@ and only with something new to say to them
   been covered.
 - **Its run:** the procedure's first step delegates to charter 9 with the
   task's words, unlisted, no person asked (`asks` false), its authority
-  narrowed to no tools, grants, notes or delegation, and no workspace: a run of this charter selects no repository. A
+  narrowed to one tool, the project's task reads as its requester (jig's
+  `domain/operations.md`, 4), no grants, notes or delegation, and no workspace: a run of this charter selects no repository. A
   project whose policy's delegation doesn't name charter 9 has its
   delegate refused, which is a refused run. It is kept as a tier run's task
   is: jig forgets a result only for a person's request.
 - **Its instructions,** the stock's `status.txt`, whole, these words:
 
-  > You write the few lines at the top of a project's home page, for a person, from the facts in your task. The page already says how many pieces of work landed and how many things need the person: say no count it says. Write one sentence of at most 25 words on what moved for the person since their last brief: what landed or, where nothing landed, what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name at most three landings, each by what it did for the project, never by its title. Name findings by what they are about, grouped, as: "Most of the open findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked." Name a goal by its milestone where it has one and by what it does, and say when a milestone completed and its last goal landed. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where a line counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice.
+  > You write the few lines at the top of a project's home page, for a person, from the facts in your task and the project's live goals, milestones and standing roles, which you read first. The page already says how many pieces of work landed and how many things need the person: say no count it says. Write one sentence of at most 25 words on what moved for the person since their last brief: what landed or, where nothing landed, what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name at most three landings, each by what it did for the project, never by its title. Name findings by what they are about, grouped, as: "Most of the open findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked." Name a goal by its milestone where it has one and by what it does, and say when a milestone completed and its last goal landed. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where what you read counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice.
 
   The file is those bytes alone, with no newline at its end. Its word
   bounds keep the brief inside *Heard*'s 200- and 600-byte fits, so no
   fit cuts it mid-word, and its plain words are a person's, as titles
   and goals' headlines are (`../agent/charter.md`, 4, *Words a person
   reads first*).
-- **Its words,** made by the forge, and the root adding the goals and
-  the standing roles, which are core's: the span since the party's last
-  brief, the `main` count since it, the titles of the changes the
-  landing log holds into a landing branch since that brief (at most 20),
-  never into another, the project's live goals each with
-  its delegates done and total, as "Make the widget fix: 1 of 3 parts
-  done", and, where any of its live direct delegates is a person task,
-  how many, as "Make the widget fix: 1 of 3 parts done, 2 questions
-  open to a person" ("1 question"), a goal in a milestone named by its
-  milestone first, the project's live milestones and those ended since that
+- **Its words,** made by the forge from its own records alone: the span
+  since the party's last brief, the `main` count since it, the titles of
+  the changes the landing log holds into a landing branch since that
+  brief (at most 20), never into another, the milestones ended since that
   brief (`../milestones.md`, section 9), the failing tests each tier of
   the project's repositories holds, the project's open findings, and
-  each live standing role's Now. They say only what the engine keeps.
+  each live standing role's Now, from the application's notes.
+- **What it reads itself** (jig's `domain/engine/peers.md`, 5.2): the
+  project's live goals, their parts done and questions open to a
+  person, its live milestones and standing roles; the forge reads none
+  of jig's tasks for it.
   `since`, in `Request::StatusRun`, is the party's brief's `at`, as the
   project's was; everything else in them is the project's, the same
   words for every person over the same span. They name a person only as

@@ -22,7 +22,7 @@ impl Protocol {
         let mut config = jig_test_profile::config(seed);
         set_run_allowance(&mut config);
         let mut limits = fixtures::owner_limits();
-        limits.core.fleet.slots = 2;
+        limits.engine.fleet.slots = 2;
         Self::with_engine(Engine::with_peers(seed, &limits, config, peers))
     }
     /// Admit one ordinary delegate of the first worker assignment.
@@ -99,7 +99,7 @@ fn set_run_allowance(config: &mut root::Config) {
     rules.maximum_run_spend = RUN_ALLOWANCE;
     let policy = config.core.seed_projects[0].policy.policy.clone();
     let mut domain =
-        authority::Domain::new(rules, fixtures::owner_limits().core.authority).expect("small run allowance");
+        authority::Domain::new(rules, fixtures::owner_limits().engine.authority).expect("small run allowance");
     let mut out = skein_lib::Queue::uncapped();
     authority::step(&mut domain, authority::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: 1 }));

@@ -90,7 +90,7 @@ pub enum HostDelivery {
         channel: Token,
         run: Token,
         attempt: Token,
-        word: jig_domain_tasks::Word,
+        word: jig_domain_contract::ops::Word,
     },
     Answer {
         channel: Token,

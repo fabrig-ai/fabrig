@@ -1,10 +1,8 @@
 //! A project's decided watch receives joined task facts (temper/docs/design/client/forge/records.md, 6).
 use super::{change_facts, documents::settle_documents};
-use crate::{
-    CoreRange, Decision, Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Range, Record, Request, StoreInput,
-    StoreRequest, Work,
-};
+use crate::{Delivery, Domain, Event, Limits, PartyInput, PartyRequest, Record, Request, StoreInput, StoreRequest};
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, ReplyTo, Token, Wall};
@@ -117,13 +115,14 @@ impl World {
                     panic!("decided watch received another subject")
                 };
                 assert!(update.document.replace(view).is_none());
-            } else if let Request::Store(StoreRequest::Load {
-                owner,
-                range: Range::Core(CoreRange::TaskResult { task }),
-                ..
-            }) = request
+            } else if let Request::Store(StoreRequest::Engine(core::engine::store::Out::Load {
+                load,
+                range: core::engine::store::Range::Read(range),
+            })) = request
+                && let core::reads::Scope::Task { task } = range.scope
             {
-                update.loads.push((task, owner)).unwrap();
+                assert_eq!(range.party, PARTY, "the watch reads as its party");
+                update.loads.push((task, load)).unwrap();
             }
         }
         if update.document.is_some() {
@@ -132,27 +131,50 @@ impl World {
         update
     }
 
-    fn answer(&mut self, owner: Token, row: Option<tasks::TaskRecord>) -> Update {
-        let input = match row {
-            Some(row) => StoreInput::Loaded {
-                owner,
-                rows: Box::new([Record::Core(core::Record::Tasks(tasks::Stored::Ended(Box::new(row))))]),
-                next: None,
-            },
-            None => StoreInput::Unloaded { owner },
+    fn answer(&mut self, load: Token, row: Option<tasks::TaskRecord>) -> Update {
+        self.answer_joined(load, row, Box::new([]))
+    }
+
+    fn answer_joined(
+        &mut self,
+        load: Token,
+        row: Option<tasks::TaskRecord>,
+        linked: Box<[Box<tasks::TaskRecord>]>,
+    ) -> Update {
+        use core::engine::store;
+        let rows: Box<[core::reads::Row]> = match row {
+            Some(row) => {
+                let mut ancestors = List::uncapped();
+                for record in &linked {
+                    ancestors.push(record.number).unwrap();
+                }
+                Box::new([core::reads::Row {
+                    value: core::Record::Tasks(tasks::Stored::Ended(Box::new(row))),
+                    owner: None,
+                    summary: None,
+                    ancestors: ancestors.into_boxed(),
+                    related: None,
+                    unjoined: None,
+                    ended_read: None,
+                    linked,
+                    inbox: None,
+                }])
+            }
+            None => Box::new([]),
         };
-        self.send(Event::Store(input));
+        let input = store::In::Loaded { load, result: store::Answer::Rows(store::Rows::Read { rows, next: None }) };
+        self.send(Event::Store(StoreInput::Engine(input)));
         self.update()
     }
 
     fn task(&mut self, event: tasks::Event) -> Update {
-        self.root.work.push(Work::Tasks(event));
+        crate::tests::queue_task(&mut self.root, event);
         self.send(Event::Resume);
         self.update()
     }
 
     fn amend(&mut self, number: u64, words: &[u8]) -> Update {
-        let row = self.root.engine.core().tasks.task(number).unwrap();
+        let row = test_access::core(&self.root.engine).tasks.task(number).unwrap();
         let spec = tasks::Spec { words: words.into(), ..row.spec.clone() };
         self.task(tasks::Event::Amend {
             reads_project: true,
@@ -233,16 +255,16 @@ fn live_decisions_use_chip_titles_and_the_tasks_milestone() {
 fn cold_decisions_share_each_ended_load_and_find_ended_milestones() {
     let mut world = World::new(&[], &[TASK, TASK]);
     let show = world.watch();
-    let mut load = show.load(TASK);
-    for row in show.document().rows {
-        assert_eq!(row.facts, None, "still loading");
-    }
+    let load = show.load(TASK);
+    assert!(show.document.is_none(), "the document waits for the party read");
     let [milestone, goal, task] = change_facts::lineage();
-    for (row, next) in [(task, GOAL), (goal, MILESTONE)] {
-        let show = world.answer(load, Some(ended(row, done())));
-        load = show.load(next);
-    }
-    let view = world.answer(load, Some(ended(milestone, done()))).document();
+    let show = world.answer_joined(
+        load,
+        Some(ended(task, done())),
+        Box::new([Box::new(ended(goal, done())), Box::new(ended(milestone, done()))]),
+    );
+    assert!(show.loads.is_empty(), "the duplicate shares the joined read");
+    let view = show.document();
     for row in view.rows {
         assert_eq!(
             row.facts,
@@ -294,7 +316,9 @@ fn ending_a_watched_decision_task_delivers_its_ending() {
         by: tasks::Party::Task(GOAL),
         operation: tasks::Cancel { task: TASK, reason: b"Stop".as_slice().into(), grace: None, message: None },
     });
-    let view = show.document();
+    let load = show.load(TASK);
+    let row = ended(change_facts::lineage()[2].clone(), cancelled());
+    let view = world.answer(load, Some(row)).document();
     assert_eq!(
         view.rows[0].facts,
         Some(facts(TASK_TITLE, Some(MILESTONE_TITLE), Some(forge::DecidedEnd { at: END, done: false })))
@@ -321,19 +345,15 @@ fn decided_evicts_the_least_recent_document_use_at_4096_tasks() {
     let mut world = World::new(&[], &[TOUCHED]);
     let mut row = ended(change_facts::lineage()[2].clone(), done());
     row.requester = tasks::Party::Person(PARTY);
-    let limits = crate::core_limits(&world.env.limits);
     for task in 1..=KEPT {
-        row.number = task;
-        world.root.decided.loaded(&limits, task, Some(&row));
+        drop(world.root.page_tasks.decided.insert((PARTY, task), b"Change".as_slice().into()));
     }
-    let mut view = world.watch().document();
-    row.number = NEW;
-    world.root.decided.loaded(&limits, NEW, Some(&row));
+    let load = world.watch().load(TOUCHED);
+    row.number = TOUCHED;
+    let view = world.answer(load, Some(row)).document();
+    assert!(view.rows[0].facts.is_some(), "only the party answer admits a cached title");
+    drop(world.root.page_tasks.decided.insert((PARTY, NEW), b"New".as_slice().into()));
     for (task, cached) in [(TOUCHED, true), (EVICTED, false), (NEW, true)] {
-        view.rows[0].task = task;
-        let mut decision = Decision::decide(&mut world.root.journal, &world.env.limits.journal);
-        crate::decided::fill(&mut world.root, &world.env, &mut decision, &mut view);
-        assert_eq!(view.rows[0].facts.is_some(), cached, "cached task {task}");
-        change_facts::release(&mut world.root, &world.env, decision);
+        assert_eq!(world.root.page_tasks.decided.get((PARTY, task)).is_some(), cached, "cached task {task}");
     }
 }

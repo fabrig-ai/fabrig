@@ -47,15 +47,21 @@ pub struct Assignment {
 pub struct Claimed {
     pub task: u64,
     pub attempt: u64,
+    pub project: u32,
     pub workspace: Box<[jig_domain_contract::parts::PartRef]>,
+    pub requester: tasks::Party,
     pub run: ClaimedRun,
 }
 
+/// Executor and result shape: an agent names its charter and contract in its
+/// assignment; a job names its application kind and job contract's result bound.
 #[derive(Hash, Debug)]
 pub enum ClaimedRun {
     Agent {
         assignment: Box<Assignment>,
         saved: Box<[tasks::SavedResource]>,
+        /// The typed parts of `assignment.answered`, in the same order.
+        settled_parts: Box<[(CallKey, CallPart)]>,
         /// Prior call decisions whose host answers have not been rendered and kept.
         unrendered: Box<[(CallKey, CallPart)]>,
         kinds: fleet::Kinds,
@@ -183,11 +189,16 @@ pub enum Carrying {
     Settings(Box<crate::settings::Change>),
     Proposed(Box<crate::settings::Proposed>),
     Model(crate::settings::catalogue::ModelAct),
-    Application { owner: Token, carried: Option<Carried> },
+    Application {
+        owner: Token,
+        carried: Option<Carried>,
+        /// Task numbers read by the connector, bounded by `tasks.references`.
+        named_tasks: Box<[u64]>,
+    },
 }
 
 /// One engine-tool family and any condition the authority check needs.
-#[derive(Debug)]
+#[derive(Hash, Debug)]
 pub enum ToolKind {
     Settings,
     /// An application's asking tool, decided by the asking family alone.
@@ -221,6 +232,46 @@ pub enum ToolKind {
     },
     Read,
 }
+
+/// A tool's family without the operands used to check it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum ToolFamily {
+    Settings,
+    Ask,
+    Delegate,
+    Message,
+    Control,
+    Decide,
+    Propose,
+    Subscribe,
+    Effect,
+    Note,
+    Recall,
+    Read,
+}
+
+impl ToolKind {
+    #[must_use]
+    pub const fn family(&self) -> ToolFamily {
+        match self {
+            Self::Settings => ToolFamily::Settings,
+            Self::Ask => ToolFamily::Ask,
+            Self::Delegate => ToolFamily::Delegate,
+            Self::Message { .. } | Self::AnswerQuestion { .. } | Self::DeferQuestion { .. } | Self::MarkRead => {
+                ToolFamily::Message
+            }
+            Self::Control => ToolFamily::Control,
+            Self::Decide => ToolFamily::Decide,
+            Self::Propose => ToolFamily::Propose,
+            Self::Subscribe => ToolFamily::Subscribe,
+            Self::Effect => ToolFamily::Effect,
+            Self::Note { .. } => ToolFamily::Note,
+            Self::Recall { .. } => ToolFamily::Recall,
+            Self::Read => ToolFamily::Read,
+        }
+    }
+}
+
 /// One due engine timer, classed before root admission (programming-model.md, 7.1).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Timer {

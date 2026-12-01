@@ -1,7 +1,7 @@
 //! A closer's catch-up belongs to the close request that found the goal outdated
 //! (temper/docs/design/domain/forge/branches-closer.md, 1).
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge::{self as forge, closer_words};
 use temper_engine_domain_forge_change::{CloseAt, CloseOutdated};
@@ -21,7 +21,7 @@ pub(super) fn observed(
     forge: &forge::Domain,
     merge_job: bool,
     closer: &forge::CloserRow,
-    task: &tasks::TaskRecord,
+    task: &tasks::RunContext,
 ) -> Option<Box<[u64]>> {
     if lack(merge_job, &task.authority.delegation.kinds).is_some() {
         return None;
@@ -97,7 +97,7 @@ pub fn source(forge: &forge::Domain, limits: &forge::Limits, close: &forge::Chan
 }
 
 pub(super) fn hold_words(
-    tasks: &tasks::Domain,
+    task: &tasks::RunContext,
     forge: &forge::Domain,
     limits: &forge::Limits,
     closer: &forge::CloserRow,
@@ -125,7 +125,6 @@ pub(super) fn hold_words(
                 let commit = update.catch_up.expect("the catch-up keeps its merge commit");
                 return Some(closer_words::outdated(change, &base, at, finding, Ok((update.task, commit))));
             }
-            let task = tasks.task(closer.task).expect("held closer");
             let why = lack(merge_job, &task.authority.delegation.kinds).unwrap_or(b"no catch-up was admitted");
             Some(closer_words::outdated(change, &base, at, finding, Err(why)))
         }

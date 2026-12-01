@@ -214,7 +214,7 @@ fn sign_off(d: &Domain, row: &ChangeRow, step: u32) -> Option<Reported> {
     let mut owner_role = if owner_short {
         let project = d.repository(row.repository)?.project;
         things.push(thing(code::THING_OWNER_SIGN_OFF, u64::from(project))).expect("one owners' sign-off");
-        Some(thing(code::THING_ROLE, u64::from(jig_domain_people::Role::Owner.number())))
+        Some(thing(code::THING_ROLE, u64::from(jig_domain_core_vocabulary::people::Role::Owner.number())))
     } else {
         None
     };

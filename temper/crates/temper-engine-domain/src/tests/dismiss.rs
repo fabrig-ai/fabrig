@@ -4,6 +4,7 @@ use crate::{
     Application, ApplicationAnswer, Delivery, Domain, Event, Limits, PartyRequest, Request, StoreInput, StoreRequest,
 };
 use alloc::boxed::Box;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use skein_lib::{Env, Queue, ReplyTo};
 use temper_engine_domain_forge as forge;
@@ -21,8 +22,8 @@ fn refused(domain: &mut Domain, env: &Env<Limits>, project: u32) {
 #[test]
 fn a_dismissal_is_of_the_project_it_names() {
     let (mut domain, env) = signed_in(Some(people::Role::Observer), false);
-    assert_eq!(domain.engine.core().people.role(PARTY, 1), Some(people::Role::Observer));
-    assert_eq!(domain.engine.core().people.role(PARTY, 2), None);
+    assert_eq!(test_access::core(&domain.engine).people.role(PARTY, 1), Some(people::Role::Observer));
+    assert_eq!(test_access::core(&domain.engine).people.role(PARTY, 2), None);
     refused(&mut domain, &env, 2);
 }
 #[test]
@@ -33,7 +34,7 @@ fn a_party_with_no_role_is_refused_before_the_connector() {
 #[test]
 fn a_project_being_deleted_refuses_a_dismissal() {
     let (mut domain, env) = signed_in(Some(people::Role::Observer), true);
-    assert!(domain.engine.core().people.deletions().contains_key(&1));
+    assert!(test_access::core(&domain.engine).people.deletions().contains_key(&1));
     refused(&mut domain, &env, 1);
 }
 #[test]

@@ -22,7 +22,7 @@ fn story_configuration() -> (root::Config, root::Limits) {
     let (mut config, mut limits) = configuration();
     // The policy's owner pools spend 100; leave room to raise its period alone.
     config.core.defaults.rules.period_spend = 200;
-    limits.core.settings.history = HISTORY;
+    limits.engine.settings.history = HISTORY;
     (config, limits)
 }
 
@@ -211,7 +211,7 @@ fn deleting_a_project_withdraws_a_proposal_naming_its_policy() {
     const SECOND: u32 = 2;
     let (mut config, mut limits) = story_configuration();
     config.core.grants = Box::new([people::ActGrant { connector: 1, may: Box::new([people::ActKind::RemoveProject]) }]);
-    limits.core.people.act_grants = 1;
+    limits.engine.people.act_grants = 1;
     let (mut world, owner) = setup_with(config, &limits);
     assert_eq!(
         ask(

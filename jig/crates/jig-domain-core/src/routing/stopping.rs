@@ -159,10 +159,18 @@ pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
         }
         CoreEvent::Fleet(event) => Ok(CoreEvent::Fleet(event)),
         event @ (CoreEvent::Act { .. }
-        | CoreEvent::Read { reader: crate::reads::Reader::Party { .. }, .. }
+        | CoreEvent::Read {
+            reader: crate::reads::Reader::Party { .. } | crate::reads::Reader::Application { .. },
+            ..
+        }
         | CoreEvent::Party(
             PartyIn::Act { .. }
-            | PartyIn::Read { reader: crate::reads::Reader::Party { .. }, .. }
+            | PartyIn::Read {
+                reader: crate::reads::Reader::Party { .. } | crate::reads::Reader::Application { .. }, ..
+            }
+            | PartyIn::ReadFacts { .. }
+            | PartyIn::WatchTaskForApplication { .. }
+            | PartyIn::UnwatchTaskForApplication { .. }
             | PartyIn::PublicRead { .. }
             | PartyIn::Unwatch { .. }
             | PartyIn::Delivered { .. }
@@ -179,6 +187,7 @@ pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
             | Hosting::Answered { .. }
             | Hosting::Rendered { .. }
             | Hosting::Asked { .. }
+            | Hosting::RecallLoadedNote { .. }
             | Hosting::ConnectorDecided { .. },
         )
         | CoreEvent::RunCall { .. }
@@ -195,6 +204,7 @@ pub(crate) fn gate(core: &mut Core, event: CoreEvent) -> Result<CoreEvent, Queue
 fn application_gate(input: application::In) -> Result<CoreEvent, Queue<Output>> {
     use application::In;
     match input {
+        In::Status { .. } | In::EntranceJudged { .. } => unreachable!("local port exchanges do not advance work"),
         In::MoveRecipes { root, .. } => {
             Err(answer(Some(Output::Port(Request::Now(Peer::Application(application::Out::RecipesMoved {
                 root,
@@ -282,8 +292,10 @@ impl Core {
         self.counters.dirty()
             || (self.draining == Some(true) && self.watch_flights() == 0)
             || !self.changed_views.is_empty()
-            || !self.watch_part_marks.is_empty()
+            || !self.changed_watches.is_empty()
+            || self.application_watches.owed(self.stopping)
             || projections::owed(self)
+            || self.charter_holders.owed()
             || routing::view::marks::retention_owed(self)
             || routing::view::marks::endings_owed(self)
     }

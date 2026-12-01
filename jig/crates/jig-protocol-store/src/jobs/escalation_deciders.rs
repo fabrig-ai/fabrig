@@ -78,7 +78,7 @@ fn ancestor(
             return Ok(true);
         }
         let key = crate::keys::encode(
-            &jig_domain_core_vocabulary::Key::Tasks(jig_domain_tasks::Key::Live(number)),
+            &jig_domain_core_vocabulary::Key::Tasks(jig_domain_core_vocabulary::tasks::Key::Live(number)),
             store.limits.store.key,
         )
         .expect("admitted hot key length");

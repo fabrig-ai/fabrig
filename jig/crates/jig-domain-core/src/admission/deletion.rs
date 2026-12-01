@@ -97,6 +97,9 @@ fn hide(core: &mut Core, project: u32) {
     }
     core.projects = projects;
     drop(core.names.remove(&project));
+    for &connector in &core.connectors {
+        drop(core.document_signers.remove(&(connector, project)));
+    }
 }
 
 fn keep(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u32, step: Option<people::DeletionStep>) {
@@ -361,8 +364,10 @@ fn rows(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, project: u3
     out.push(Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Policy(project))))));
     out.push(Output::Port(Request::Write(Write::Erase(Key::People(people::Key::Public(project))))));
     let _previous = core.visibility.public.remove(&project);
+    let before = core.funding_policy(project);
     let mut facts = Queue::uncapped();
     crate::routing::step::step_authority(core, authority::Event::Dropped { project }, &mut facts);
+    core.tell_funding_policy_change(project, before, out);
     drop(core.permission_roles.remove(&project));
     drop(core.template_overrides.remove(&project));
     crate::routing::deletion_event(core, env, CoreEvent::Tasks(tasks::Event::CloseProject { project }), out);

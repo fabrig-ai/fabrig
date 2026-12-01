@@ -1960,6 +1960,17 @@ fn a_subscription_refused_for_a_full_room_names_its_bound() {
 }
 
 #[test]
+fn a_forge_subscription_reports_the_tasks_limit_from_jigs_refusal() {
+    let value = engine::CallAnswer::SubscriptionRefused(busy_problem(
+        tasks::CapacityAction::Subscription { number: 23 },
+        tasks::CapacityCause::Subscriptions { limit: 5 },
+    ));
+    let rendered = crate::answer_for_tool(&value, b"subscribe_forge", 512, crate::ForgeReadBounds::STOCK);
+    assert_eq!(rendered.text(), b"Refused: task 2 busy: it holds its most subscriptions (at most 5, counting the topics the engine keeps for a goal); unsubscribe one it made to make room; tasks.subscriptions (limit 5)");
+    assert!(rendered.error());
+}
+
+#[test]
 fn a_busy_without_a_capacity_keeps_its_words() {
     let value = engine::CallAnswer::ControlRefused(tasks::Problem::new(Some(2), tasks::Refusal::Busy));
     let rendered = answer(&value);

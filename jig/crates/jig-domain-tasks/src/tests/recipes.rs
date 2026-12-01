@@ -192,6 +192,7 @@ fn work_batch_checks_shape_and_leaf_before_funding() {
     holds.holdings = Box::new([crate::Holding::Write {
         resource: crate::Name { connector: 1, path: Box::new([b"name".as_slice().into()]) },
         kind: 1,
+        idle_bound: None,
     }]);
     for (member, expected) in [
         (off_edge, "no such edge"),

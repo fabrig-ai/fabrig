@@ -3,6 +3,7 @@
 use crate::{Application, Domain, Event, Limits, PartyInput, Request, StoreInput, StoreRequest};
 use alloc::boxed::Box;
 use jig_domain_core::engine::store as engine_store;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall};
 
@@ -83,7 +84,7 @@ pub(super) fn settle(domain: &mut Domain, env: &Env<Limits>) -> Box<[Request]> {
             })) = request
             {
                 assert!(
-                    domain.engine.core().people.deletions().contains_key(&1),
+                    test_access::core(&domain.engine).people.deletions().contains_key(&1),
                     "only deletion reads in this fixture"
                 );
                 assert_eq!(range.scope, jig_domain_core::reads::Scope::TaskSummaries);

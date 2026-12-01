@@ -65,7 +65,7 @@ fn a_policy_change_overriding_a_template_twice_is_refused_as_a_repeated_identity
     assert_eq!(core.template_overrides.get(&PROJECT), Some(&Box::from([first])));
 }
 
-fn template() -> Template {
+pub(super) fn template() -> Template {
     Template {
         name: None,
         resources: Box::new([people::Symbol { connector: 1, symbol: 7 }]),

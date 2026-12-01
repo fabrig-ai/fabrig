@@ -2,7 +2,7 @@
 use crate::generated::people as mapped;
 use crate::people_v17 as wire;
 use alloc::boxed::Box;
-use jig_domain_people::{AccountHostFailure, Outcome, Setting};
+use jig_domain_core_vocabulary::people::{AccountHostFailure, Outcome, Setting};
 use skein_lib::{List, Token, Wall};
 
 #[expect(clippy::too_many_lines, reason = "the two stored refusal tags require an exhaustive outcome translation")]

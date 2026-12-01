@@ -3,8 +3,8 @@ use super::{chips, cursor, deployment, inbox, live, objects, task, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
+use jig_domain_core_vocabulary::views;
 use jig_domain_core_vocabulary::{self as core, documents as d};
-use jig_domain_views as views;
 use skein_lib::{List, Reader, Token, Writer};
 
 pub(crate) fn watch(

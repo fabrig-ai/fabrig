@@ -5,6 +5,55 @@ use alloc::boxed::Box;
 use jig_domain_core::test_access;
 use skein_lib::{List, Queue, Wall};
 
+#[test]
+fn a_refusal_can_hold_on_its_still_offered_step() {
+    use super::super::{CHANGE_CODE, Decision, Work, tasks};
+    use jig_domain_contract::{
+        Ask, Connector, Up,
+        ops::{Refused, Why},
+        procedures,
+    };
+
+    for pending in [true, false] {
+        let (mut domain, env, mut context) = super::change_start_fixture();
+        let connector = domain.config.forge_connector;
+        let task = context.task;
+        let step = 9;
+        context.phase = tasks::Phase::Active(tasks::Active::Due);
+        context.procedure_pending = true;
+        domain.forge.offer_procedure_step(connector, CHANGE_CODE, step, context.clone());
+        context.procedure_pending = pending;
+        let why = Refused {
+            at: None,
+            why: Why::Denied { answer: jig_domain_authority::Answer::Refuse, findings: Box::new([]) },
+        };
+        let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+        crate::route::asks::connector_ask(
+            &mut domain,
+            &env,
+            &mut decision,
+            Connector(connector),
+            Ask::Procedures(procedures::Ask::StepRefused { task, step, why, context: Some(context) }),
+        );
+        let mut held = false;
+        while let Some(work) = domain.work.pop() {
+            if let Work::Connector(
+                _,
+                Up::Procedures(procedures::Up::Step { task: target, step: offered, decision, .. }),
+            ) = work
+            {
+                assert_eq!((target, offered), (task, step));
+                let procedures::StepEnd::HoldFrom { .. } = decision.end else {
+                    panic!("the refused step is retried with a hold");
+                };
+                held = true;
+            }
+        }
+        assert_eq!(held, pending, "only the still offered step can hold from the refusal");
+        assert_eq!(domain.forge.offered_step(task), None, "the refused offer is retired after routing");
+    }
+}
+
 fn advance_window(env: &mut Env<Limits>) {
     let span = env.limits.forge.queue_window;
     env.now = env.now.saturating_add(span);
@@ -28,7 +77,7 @@ fn a_refused_train_waits_exactly_one_window_while_another_forms() {
     env.limits.tasks.tasks = 2; // The two ready changes fill the live room.
     super::judge_trains(&mut domain, &env);
     assert_eq!(reasons(&mut domain).as_ref(), &[Box::from(b"Live".as_slice())]);
-    let refusal = domain.engine.core().counters.deployment.tasks;
+    let refusal = test_access::core(&domain.engine).counters.deployment.tasks;
     let until = Wall::from_nanos(
         env.wall.as_nanos().checked_add(env.limits.forge.queue_window.as_nanos()).expect("fixture queue window"),
     );
@@ -51,7 +100,7 @@ fn a_refused_train_waits_exactly_one_window_while_another_forms() {
     assert_eq!(domain.forge.landing(beside).unwrap().landing.branch.as_ref(), b"goal");
     assert_eq!(domain.forge.landing_of(7), None);
     assert_eq!(
-        domain.engine.core().counters.deployment.tasks,
+        test_access::core(&domain.engine).counters.deployment.tasks,
         refusal.checked_add(1).expect("one landing beside the refused train")
     );
 
@@ -59,7 +108,7 @@ fn a_refused_train_waits_exactly_one_window_while_another_forms() {
     super::judge_trains(&mut domain, &env);
     assert_eq!(domain.forge.landing_of(7), None);
     assert_eq!(
-        domain.engine.core().counters.deployment.tasks,
+        test_access::core(&domain.engine).counters.deployment.tasks,
         refusal.checked_add(1).expect("one landing beside the refused train"),
         "not a nanosecond early"
     );
@@ -67,7 +116,7 @@ fn a_refused_train_waits_exactly_one_window_while_another_forms() {
     super::judge_trains(&mut domain, &env);
     let formed = domain.forge.landing_of(7).expect("first judgement at expiry forms");
     assert_ne!(formed, beside);
-    assert!(domain.engine.core().tasks.task(formed).is_some());
+    assert!(test_access::core(&domain.engine).tasks.task(formed).is_some());
     assert_eq!(landing_route::refusal_deadline(&domain), None);
     assert_eq!(stored_refusal(&domain), None);
 }
@@ -95,7 +144,7 @@ fn a_refused_train_logs_only_changed_reasons_until_it_forms() {
     advance_window(&mut env);
     super::judge_trains(&mut domain, &env);
     let made = domain.forge.landing_of(7).expect("a successful forming resets the reason");
-    assert!(domain.engine.core().tasks.task(made).is_some());
+    assert!(test_access::core(&domain.engine).tasks.task(made).is_some());
     // End the train without waking its member's procedure: it remains ready for this judgement.
     forge::step(
         &mut domain.forge,
@@ -149,7 +198,7 @@ fn a_refused_train_restarts_inside_its_stored_window() {
     env.wall = Wall::from_nanos(retry.as_nanos().checked_sub(1).expect("inside queue window"));
     restarted.work.push(super::super::Work::Forge(forge::Event::Restore { record: saved }));
     super::judge_trains(&mut restarted, &env);
-    assert_eq!(restarted.engine.core().counters.deployment.tasks, number, "no make before stored retry");
+    assert_eq!(test_access::core(&restarted.engine).counters.deployment.tasks, number, "no make before stored retry");
     assert_eq!(stored_refusal(&restarted), Some(&expected));
     assert!(reasons(&mut restarted).is_empty());
     assert_eq!(landing_route::refusal_deadline(&restarted), Some(retry));

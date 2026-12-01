@@ -29,8 +29,8 @@ pub fn proposed(
 
     Ok(w::ProposedTask {
         deadline: match value.deadline {
-            jig_domain_tasks::Deadline::Named => w::NewDeadline::Named,
-            jig_domain_tasks::Deadline::Span(value) => w::NewDeadline::Span(w::DeadlineSpan { value }),
+            jig_domain_core_vocabulary::tasks::Deadline::Named => w::NewDeadline::Named,
+            jig_domain_core_vocabulary::tasks::Deadline::Span(value) => w::NewDeadline::Span(w::DeadlineSpan { value }),
         },
         number: value.number,
         spec: owner::specification(&value.spec)?,

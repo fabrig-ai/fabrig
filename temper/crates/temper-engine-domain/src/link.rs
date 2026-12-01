@@ -7,11 +7,10 @@ use alloc::boxed::Box;
 use jig_domain_contract::Connector;
 use jig_domain_core as core;
 use jig_domain_core::engine::host as port;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_host as host;
-use jig_domain_tasks as tasks;
 use skein_lib::Token;
 use temper_engine_domain_forge as forge;
-pub(crate) use temper_engine_domain_translate::CHANGE_RESULT_ENVELOPE_BYTES;
 pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
 
 /// A worker's answer part, inert until the fleet hands the answer on.
@@ -32,14 +31,38 @@ enum Diagnostic {
     Job { kind: Option<u32>, ending: crate::JobDiagnosticEnding },
 }
 
+/// Facts the engine gives with a claim or restores with its proof.
+#[derive(Hash, Debug)]
+pub(crate) struct Run {
+    pub attempt: u64,
+    pub channel: Option<Token>,
+    pub project: u32,
+    pub requester: tasks::Party,
+    pub executor: tasks::Executor,
+    pub contract: tasks::Contract,
+}
+
+#[derive(Hash, Debug)]
+pub(crate) struct Worker {
+    pub position: u32,
+    pub reply_bound: Option<u32>,
+}
+
+pub(crate) fn keep_run(domain: &mut Domain, task: u64, run: Run) {
+    drop(domain.claimed_runs.insert(task, run).expect("one proof per live task"));
+}
+
+pub(crate) fn drop_run(domain: &mut Domain, task: u64, attempt: u64) {
+    if domain.claimed_run(task, attempt).is_some() {
+        drop(domain.claimed_runs.remove(&task));
+    }
+}
+
 impl Domain {
     /// The unique resource pushed under the answer's writer claim.
     #[must_use]
     pub fn change_resource(&self, task: u64, attempt: u64, parts: &Parts) -> Option<(u16, u16, u64)> {
-        if !self.engine.core().current_proof(task, attempt) {
-            return None;
-        }
-        let tasks::Contract::Change { connector, kind, .. } = self.engine.core().tasks.task(task)?.contract else {
+        let tasks::Contract::Change { connector, kind, .. } = self.claimed_run(task, attempt)?.contract else {
             return None;
         };
         let heads = self.forge.reported_heads(&self.limits.forge, task, attempt, &parts.pushed);
@@ -76,7 +99,10 @@ pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> core::
     let up = match link {
         Link::Mismatch => port::In::Mismatch,
         Link::Hello { worker, hello } => port::In::Hello { worker, hello },
-        Link::Lost => port::In::Lost,
+        Link::Lost => {
+            let _retired = domain.worker_admissions.remove(&channel);
+            port::In::Lost
+        }
         Link::Up { up, .. } => port::In::Up(up),
         Link::Decoded(input) => input,
         Link::Ended { mut ended, parts } => {
@@ -100,8 +126,8 @@ pub(crate) fn now(domain: &mut Domain, env: &skein_lib::Env<crate::Limits>, chan
     match down {
         // A call waiting at the watermark may reach the engine only after
         // its run's terminal. The worker no longer expects a reply then.
-        port::Down::Relayed { run, attempt, .. } if !domain.worker_fleet().owns_attempt(channel.0, run, attempt) => {}
-        down @ (port::Down::Link(_)
+        port::Down::Relayed { source: port::RelaySource::Unowned, .. } => {}
+        down @ (port::Down::Link(..)
         | port::Down::Assign(_)
         | port::Down::AssignJob(_)
         | port::Down::Message { .. }
@@ -144,13 +170,13 @@ fn diagnostic(domain: &Domain, task: u64, attempt: u64, answer: &port::Answer) -
                 host::JobEnding::Refused(reason) => crate::JobDiagnosticEnding::Refused(reason.clone()),
                 host::JobEnding::Finished { .. } => return None,
             };
-            Some(Diagnostic::Job { kind: job_kind(domain, task), ending })
+            Some(Diagnostic::Job { kind: job_kind(domain, task, attempt), ending })
         }
     }
 }
 
-fn job_kind(domain: &Domain, task: u64) -> Option<u32> {
-    let Some(tasks::Executor::Job { kind }) = domain.engine.core().tasks.executor(task) else { return None };
+fn job_kind(domain: &Domain, task: u64, attempt: u64) -> Option<u32> {
+    let tasks::Executor::Job { kind } = domain.claimed_run(task, attempt)?.executor else { return None };
     Some(kind)
 }
 
@@ -167,7 +193,7 @@ fn forget_job_workspace(domain: &mut Domain, task: u64, attempt: u64) {
 fn fail_review(domain: &Domain, task: u64, attempt: u64, answer: &port::Answer) -> Option<tasks::End> {
     let port::Answer::Run(answer) = answer else { return None };
     let host::Ending::Failed { failure: host::Failure::Run(failure), model, .. } = &answer.ending else { return None };
-    if !domain.engine.core().current_proof(task, attempt) || !current_review(domain, task) {
+    if !current_review(domain, task, attempt) {
         return None;
     }
     if *failure == host::RunFailure::Model
@@ -182,8 +208,8 @@ fn fail_review(domain: &Domain, task: u64, attempt: u64, answer: &port::Answer) 
     })
 }
 
-fn current_review(domain: &Domain, task: u64) -> bool {
-    let Some(task_row) = domain.engine.core().tasks.task(task) else { return false };
+fn current_review(domain: &Domain, task: u64, attempt: u64) -> bool {
+    let Some(task_row) = domain.claimed_run(task, attempt) else { return false };
     let tasks::Party::Task(parent) = task_row.requester else { return false };
     let Some(row) = domain.forge.change(parent) else { return false };
     let Some((child, temper_engine_domain_forge_change::Delegate::Gate { number, head })) = row.delegate else {
@@ -233,6 +259,11 @@ pub(crate) fn delivery(
     match down {
         port::Down::Assign(value) => {
             let assignment = assignment(domain, *value);
+            if let Some(run) = domain.claimed_runs.get_mut(&assignment.task)
+                && run.attempt == assignment.attempt
+            {
+                run.channel = Some(channel);
+            }
             crate::route::forge_route::subscribe_documents(domain, env, &assignment);
             crate::route::forge_route::push_admission::keep(
                 domain,
@@ -263,8 +294,17 @@ pub(crate) fn delivery(
         port::Down::Message { run, attempt, word } => {
             crate::Delivery::Host(Box::new(crate::HostDelivery::Message { channel, run, attempt, word }))
         }
-        port::Down::Relayed { run, attempt, call, answer } => relayed(domain, channel, run, attempt, call, answer),
-        port::Down::Link(down) => crate::Delivery::Link { channel, down },
+        port::Down::Relayed { run, attempt, call, answer, .. } => relayed(domain, channel, run, attempt, call, answer),
+        port::Down::Link(down, admission) => {
+            if let Some(admission) = admission {
+                let worker = Worker { position: admission.worker, reply_bound: admission.reply_bound };
+                assert!(
+                    domain.worker_admissions.insert(channel, worker).expect("worker admission room").is_none(),
+                    "each channel is admitted once"
+                );
+            }
+            crate::Delivery::Link { channel, down }
+        }
         port::Down::TurnBusy { run, attempt, turn } => {
             crate::Delivery::TurnBusy { channel, task: run.raw(), attempt: attempt.raw(), turn }
         }
@@ -333,7 +373,7 @@ pub(crate) fn left(
         Some(Diagnostic::RunFailed(row)) => domain.run_diagnostics.failed.push(row),
         Some(Diagnostic::RunRefused(row)) => domain.run_diagnostics.refused.push(row),
         Some(Diagnostic::Job { kind, ending }) => {
-            if let Some(kind) = kind.or(job_kind(domain, task)) {
+            if let Some(kind) = kind.or(job_kind(domain, task, attempt)) {
                 domain.run_diagnostics.jobs.push(crate::JobDiagnostic { task, run: task, attempt, kind, ending });
             }
         }
@@ -375,7 +415,7 @@ pub(crate) fn left(
 pub(crate) fn assignment(domain: &mut Domain, assignment: core::Assignment) -> crate::Assignment {
     let parts = domain.assignment_parts.remove(&assignment.task).expect("prepared temper assignment parts");
     crate::Assignment {
-        check_timeout: crate::route::forge_route::check_timeout(domain, assignment.task),
+        check_timeout: parts.check_timeout,
         task: assignment.task,
         attempt: assignment.attempt,
         conversation: assignment.conversation,

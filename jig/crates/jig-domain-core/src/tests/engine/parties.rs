@@ -1,6 +1,7 @@
 //! The parties' port and public read continuations (jig/docs/design/domain/engine/peers.md, 1 and 6).
 
 use super::{Engine, Event, Request, engine, environment, fixtures, fresh_engine, sign_in};
+use crate::test_access;
 use crate::{Limits, PublicAnswer, PublicDocument, PublicRead, WatchRefusal, documents, reads};
 use engine::{Class, Peer, Resume, party};
 use jig_domain_contract::ops::{Act, Actor, Op};
@@ -166,4 +167,142 @@ fn public_read_continuations_are_held_and_consumed_once() {
     assert!(out.is_empty());
     engine::step(&mut engine, &env, Event::Resume(next), &mut out);
     assert!(out.is_empty(), "a released public read cannot answer twice");
+}
+
+const MILESTONE: u64 = 1;
+const ENDED_DELEGATE: u64 = 2;
+const HELD_DELEGATE: u64 = 3;
+const HELD_AT: skein_lib::Wall = skein_lib::Wall::from_nanos(31);
+const PART_OWNER: u16 = 1;
+const PART_KIND: u32 = 3;
+
+fn milestone_with_delegates() -> (Engine, Env<Limits>, Box<jig_domain_tasks::TaskRecord>) {
+    use crate::tests::{new_row, tree_core};
+    use jig_domain_tasks as tasks;
+    let (mut core, limits) = tree_core();
+    let mut milestone = new_row(&core, MILESTONE, tasks::Funder::Period { project: 1, period: 1 }, Some(1));
+    milestone.executor = tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING };
+    milestone.flags.ended_by = tasks::EndedBy::Requester;
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([milestone]));
+    let ended = new_row(&core, ENDED_DELEGATE, tasks::Funder::Task(MILESTONE), Some(2));
+    let held = new_row(&core, HELD_DELEGATE, tasks::Funder::Task(MILESTONE), Some(3));
+    let env = Env { wall: HELD_AT, limits, ..environment() };
+    let mut made = Queue::uncapped();
+    tasks::step(
+        &mut core.tasks,
+        &env.with(limits.tasks),
+        tasks::Event::Make {
+            reads_project: true,
+            maker: Some(1),
+            places: Box::new([]),
+            reply_to: reply(),
+            creator: tasks::Party::Task(MILESTONE),
+            batch: Box::new([ended, held]),
+        },
+        &mut made,
+    );
+    assert!(core.tasks.task(ENDED_DELEGATE).is_some(), "the delegate batch was admitted: {made:?}");
+    let mut kept = None;
+    for event in [
+        tasks::Event::Cancel {
+            reply_to: reply(),
+            by: tasks::Party::Task(MILESTONE),
+            operation: tasks::Cancel { task: ENDED_DELEGATE, reason: Box::new([]), grace: None, message: None },
+        },
+        tasks::Event::EffectsSettled { task: ENDED_DELEGATE },
+        tasks::Event::Settled { task: ENDED_DELEGATE },
+        tasks::Event::Hold { task: HELD_DELEGATE, why: tasks::Hold::Budget },
+    ] {
+        let mut out = Queue::uncapped();
+        tasks::step(&mut core.tasks, &env.with(limits.tasks), event, &mut out);
+        while let Some(request) = out.pop() {
+            if let tasks::Request::Save { record: tasks::Stored::Ended(row) } = request {
+                kept = Some(row);
+            }
+        }
+    }
+    core.part_kinds = Box::new([crate::tests::inbox_kind(core.connectors[0])]);
+    core.part_kinds[0].owner = PART_OWNER;
+    core.part_kinds[0].kind = PART_KIND;
+    (Engine::from_core(core), env, kept.expect("retained delegate"))
+}
+
+#[test]
+fn milestone_parts_carry_the_held_and_ended_delegate_facts() {
+    use crate::engine::store;
+    use crate::tests::stored_row;
+    use jig_domain_contract::{Ask, parts};
+    use jig_domain_tasks as tasks;
+    use skein_lib::List;
+    let (mut engine, env, ended) = milestone_with_delegates();
+    let phase = match &test_access::core(&engine).tasks.task(MILESTONE).unwrap().phase {
+        tasks::Phase::Waiting => documents::PhaseClass::Waiting,
+        tasks::Phase::Active(_) => documents::PhaseClass::Working,
+        other @ (tasks::Phase::Closing(_) | tasks::Phase::Held { .. } | tasks::Phase::Ended(_)) => {
+            panic!("milestone ready for a line: {other:?}");
+        }
+    };
+    let mut out = step(
+        &mut engine,
+        &env,
+        party::In::Read {
+            reader: reads::Reader::Application { reply: reply(), party: 1 },
+            read: reads::Read::Tasks {
+                query: documents::TaskQuery {
+                    project: Some(1),
+                    requester: None,
+                    root: None,
+                    parent: None,
+                    label: None,
+                    phase: Some(phase),
+                    executor: Some(documents::ExecutorKind::Procedure),
+                    tracked: Some(true),
+                    order: documents::QueryOrder::Priority,
+                    parts: List::from_boxed(Box::new([parts::PartAsk {
+                        owner: PART_OWNER,
+                        kind: PART_KIND,
+                        version: 1,
+                    }])),
+                },
+                live: None,
+                ended: None,
+            },
+        },
+        Class::New,
+    );
+    let Some(Request::Held(Peer::Store(store::Out::Load { load, range: store::Range::Read(range) }))) = out.pop()
+    else {
+        panic!("ended identities are joined before the parts ask: {out:?}")
+    };
+    assert_eq!(range.scope, reads::Scope::EndedDelegates { task: MILESTONE });
+    assert!(out.is_empty(), "no parts ask before its delegate facts");
+    let mut row = stored_row(
+        crate::Record::Tasks(tasks::Stored::EndedDelegate(tasks::Edge { requester: MILESTONE, task: ENDED_DELEGATE })),
+        None,
+    );
+    row.owner = Some(ended);
+    engine::step(
+        &mut engine,
+        &env,
+        Event::Store(store::In::Loaded {
+            load,
+            result: store::Answer::Rows(store::Rows::Read { rows: Box::new([row]), next: None }),
+        }),
+        &mut out,
+    );
+    let Some(Request::Ask(_, Ask::Parts(parts::Ask::Lines(ask)))) = out.pop() else { panic!("one parts ask: {out:?}") };
+    assert_eq!(ask.rows.len(), 1);
+    let [row] = ask.facts.as_slice() else { panic!("one row's facts") };
+    assert_eq!(row.task, MILESTONE);
+    assert_eq!(row.live_delegates, 1);
+    assert_eq!(row.ended, parts::EndedCounts { done: 0, failed: 0, cancelled: Some(1) });
+    assert_eq!(row.requester_name.as_deref(), Some(b"A Person".as_slice()));
+    assert_eq!(row.milestone, Some(MILESTONE));
+    let [held, ended] = row.delegates.as_slice() else { panic!("one held and one ended: {:?}", row.delegates) };
+    assert_eq!((held.number, held.tracked), (HELD_DELEGATE, Some(3)));
+    assert_eq!(held.hold, Some(parts::TaskHold { why: tasks::Hold::Budget, since: HELD_AT }));
+    assert_eq!((ended.number, ended.tracked), (ENDED_DELEGATE, Some(2)));
+    assert_eq!(ended.status, Some(tasks::Status::Cancelled));
+    assert!(!row.delegates_cut);
+    assert!(out.is_empty());
 }

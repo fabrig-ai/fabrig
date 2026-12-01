@@ -147,6 +147,7 @@ pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
                 ..
             }
             | Read::Frame
+            | Read::RunText { .. }
             | Read::RelatedTaskText { .. }
             | Read::Recall { .. }
             | Read::TaskText { .. }
@@ -207,6 +208,7 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
             let (group, filter) = match read {
                 Read::Inbox { group, filter, .. } => (group, filter),
                 Read::Frame
+                | Read::RunText { .. }
                 | Read::RelatedTaskText { .. }
                 | Read::Recall { .. }
                 | Read::TaskText { .. }
@@ -510,7 +512,7 @@ fn person_row_project(row: &Row, project: u32) -> bool {
     }
 }
 
-fn validate_rows(limits: &Limits, range: &Range, raw: &[Row], next: Option<&Position>) -> Result<(), Why> {
+pub(super) fn validate_rows(limits: &Limits, range: &Range, raw: &[Row], next: Option<&Position>) -> Result<(), Why> {
     if raw.len() > skein_lib::length::usize_of(range.rows) {
         return Err(Why::Busy);
     }

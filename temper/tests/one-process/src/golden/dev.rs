@@ -7,6 +7,7 @@ use crate::{
     stories,
     world::{self, HarnessProcess, Story},
 };
+use jig_domain_core::test_access;
 use jig_domain_core::{Bound, Core, CoreRecord, Record, WaitKind};
 use jig_domain_tasks::Stored;
 use skein_io::kernel::ServiceSignal;
@@ -242,7 +243,7 @@ fn start_with(
                 if !waits_checked.get()
                     && let Some(domain) = quiet_engine(sim, pids, procs)
                 {
-                    assert_waits(domain.core(), settings.config.wall, sim.wall());
+                    assert_waits(test_access::core(domain.test_engine()), settings.config.wall, sim.wall());
                     waits_checked.set(true);
                 }
             })

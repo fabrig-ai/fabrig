@@ -1,7 +1,10 @@
 //! Costs measured by smith, supplied as facts to the domain
 //! (temper/docs/design/domain/agent/room.md, 4.4).
 
+use crate::calls::{STATUS_CHARTER, STATUS_FAMILY};
 use alloc::boxed::Box;
+use jig_domain_core::settings::charter_room::{self, DeclarationOverride};
+use jig_domain_core::tasks::Tools;
 use skein_lib::{Duration, List};
 use smith_domain_run as run;
 use smith_protocol_translate::{Endpoint, Endpoints};
@@ -9,6 +12,10 @@ use temper_engine_domain::room::{Cost, HostPart};
 
 /// Measure the frame, models and declarations independently of either receiving bound.
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the room table measures generic, status and copy-chat declarations together"
+)]
 pub fn host_part(
     limits: Option<&run::Limits>,
     allowance: u64,
@@ -41,12 +48,12 @@ pub fn host_part(
     charter.llm.speed = None;
     let mut sections = List::with_capacity(6);
     for (kind, budget) in [
-        (jig_domain_brief::Core::Task, budgets.task),
-        (jig_domain_brief::Core::TranscriptTail, budgets.tail),
-        (jig_domain_brief::Core::Results, budgets.dependencies),
-        (jig_domain_brief::Core::Attempts, budgets.attempts),
-        (jig_domain_brief::Core::Plan, budgets.plan),
-        (jig_domain_brief::Core::NotesIndex, budgets.notes),
+        (jig_domain_core::brief::Core::Task, budgets.task),
+        (jig_domain_core::brief::Core::TranscriptTail, budgets.tail),
+        (jig_domain_core::brief::Core::Results, budgets.dependencies),
+        (jig_domain_core::brief::Core::Attempts, budgets.attempts),
+        (jig_domain_core::brief::Core::Plan, budgets.plan),
+        (jig_domain_core::brief::Core::NotesIndex, budgets.notes),
     ] {
         let section = crate::section(&temper_engine_domain::BriefSection {
             kind: temper_engine_domain::BriefKind::Core(kind),
@@ -64,12 +71,9 @@ pub fn host_part(
     if let Some(limits) = limits {
         table.bound = Some(limits.host_part);
     }
-    for tool in crate::calls::tools_for(
-        Duration::from_secs(1),
-        jig_domain_tasks::Tools(3_072),
-        jig_domain_tasks::Tools(3_072),
-        false,
-    ) {
+    let families = jig_domain_core::ToolFamilies::JIG;
+    let asking = Tools(families.ask.0 | families.settings);
+    for tool in crate::calls::tools_for(Duration::from_secs(1), asking, asking, false) {
         let settings = tool.name.as_ref() == b"propose_settings";
         charter.grants.host_tools = Box::new([tool]);
         let cost = difference(measure(&charter, limits, &endpoints), fixed);
@@ -79,7 +83,16 @@ pub fn host_part(
             table.asking = table.asking.plus(cost);
         }
     }
-    let message = jig_domain_tasks::Tools(jig_domain_core::ToolFamilies::JIG.message.0);
+    let status_family = Tools(STATUS_FAMILY);
+    charter.grants.host_tools =
+        crate::calls::tools_for_charter(STATUS_CHARTER, Duration::from_secs(1), status_family, status_family, false);
+    let status = difference(measure(&charter, limits, &endpoints), fixed);
+    table.declaration_override = Some(DeclarationOverride {
+        charter: STATUS_CHARTER,
+        family: STATUS_FAMILY,
+        cost: charter_room::Cost { rendered: status.rendered, owned: status.owned, encoded: status.encoded },
+    });
+    let message = Tools(jig_domain_core::ToolFamilies::JIG.message.0);
     for tool in crate::calls::copy_chat_tools(Duration::from_secs(1), message, message) {
         if tool.name.as_ref() == b"decided" {
             charter.grants.host_tools = Box::new([tool]);

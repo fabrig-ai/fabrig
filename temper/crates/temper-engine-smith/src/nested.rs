@@ -2,7 +2,7 @@
 //! and tasks still check these values against current durable facts.
 
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core::tasks;
 use skein_lib::{Duration, List, Wall};
 use temper_engine_domain as engine;
 
@@ -70,7 +70,7 @@ pub(crate) fn delegate(value: &Value) -> Result<engine::Delegate, Problem> {
         },
         label: 0,
         flags: tasks::Flags::PLAIN,
-        budget: jig_domain_people::Budget::Named,
+        budget: jig_domain_core::people::Budget::Named,
     })
 }
 

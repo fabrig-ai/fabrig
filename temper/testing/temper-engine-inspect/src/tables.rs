@@ -1,4 +1,5 @@
 use crate::{View, landing_ended, task_name};
+use jig_domain_core::test_access;
 use skein_lib::Time;
 use skein_world::inspect::{Entry, Inspection, Refused, Release, Table};
 use std::fmt::Write as _;
@@ -82,7 +83,11 @@ fn reservation(view: &View<'_>, holder: RoomReservation, task: u64, ended: bool)
             let due = view.root.map_or(ended, |root| {
                 let attempt = root.inspection_forge_call_attempt(owner, task);
                 attempt.is_none()
-                    || root.tasks().task(task).and_then(|row| jig_domain_tasks::run_attempt(&row.phase)) != attempt
+                    || test_access::core(root.test_engine())
+                        .tasks
+                        .task(task)
+                        .and_then(|row| jig_domain_tasks::run_attempt(&row.phase))
+                        != attempt
             });
             (format!("agent call {} (task {task})", owner.raw()), CALL_RULE, due)
         }
@@ -123,7 +128,11 @@ fn refused_room(view: &View<'_>, task: u64) -> bool {
         return false;
     }
     let Some(root) = view.root else { return true };
-    if root.tasks().task(task).is_some_and(|row| matches!(row.phase, jig_domain_tasks::Phase::Held { .. })) {
+    if test_access::core(root.test_engine())
+        .tasks
+        .task(task)
+        .is_some_and(|row| matches!(row.phase, jig_domain_tasks::Phase::Held { .. }))
+    {
         return root.forge_limit_holds().iter().any(|hold| hold.task == task && hold.set == LimitSet::Entries);
     }
     true

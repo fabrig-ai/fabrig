@@ -154,7 +154,7 @@ fn write_notes(world: &mut World, project: u32, task: u64) {
     }
 }
 
-fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {
+fn project_world() -> (World, u64) {
     let (mut config, mut limits) = run_configuration();
     jig_test_profile::admit_person_reports(&mut limits, 0);
     // A role executor supplies work waiting on the same person in each project.
@@ -170,9 +170,9 @@ fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {
         core::SeedProject { number: PROJECT, name: "Run's project".into(), policy: policy.clone() },
         core::SeedProject { number: OTHER_PROJECT, name: "Person's other project".into(), policy },
     ]);
-    limits.core.authority.projects = 2;
-    limits.core.people.projects = 3; // The two projects and deployment roles.
-    limits.core.load_slots = 1; // The owner check and its page share one admission.
+    limits.engine.authority.projects = 2;
+    limits.engine.people.projects = 3; // The two projects and deployment roles.
+    limits.engine.load_slots = 1; // The owner check and its page share one admission.
     jig_core_world::peers::journal(&mut limits);
     let mut world = World::new(Setup { configuration: Some(config), limits, boot: Boot::Empty, ..Setup::default() });
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
@@ -207,6 +207,11 @@ fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {
             },
         },
     )));
+    (world, signed)
+}
+
+fn two_projects() -> (World, u64, ProjectTasks, ProjectTasks) {
+    let (mut world, signed) = project_world();
     let mut ended = Vec::new();
     for (project, key) in [(PROJECT, 110), (OTHER_PROJECT, 111)] {
         let task = create(&mut world, signed, project, key, false);
@@ -242,27 +247,31 @@ pub(super) fn requester_world() -> (World, u64, u32) {
     (world, signed, own.project)
 }
 
+fn project_tasks(project: u32, phase: Option<documents::PhaseClass>) -> reads::Read {
+    reads::Read::Tasks {
+        query: documents::TaskQuery {
+            parts: List::with_capacity(0),
+            project: Some(project),
+            requester: None,
+            root: None,
+            parent: None,
+            label: None,
+            phase,
+            executor: None,
+            tracked: None,
+            order: documents::QueryOrder::Number,
+        },
+        live: None,
+        ended: None,
+    }
+}
+
 fn project_reads(project: &ProjectTasks) -> Vec<reads::Read> {
     let ProjectTasks { project, live, ended, attempt, waiting } = *project;
     vec![
         reads::Read::Project { project },
         reads::Read::Spend { project, from: None },
-        reads::Read::Tasks {
-            query: documents::TaskQuery {
-                parts: List::with_capacity(0),
-                project: Some(project),
-                requester: None,
-                root: None,
-                parent: None,
-                label: None,
-                phase: None,
-                executor: None,
-                tracked: None,
-                order: documents::QueryOrder::Number,
-            },
-            live: None,
-            ended: None,
-        },
+        project_tasks(project, None),
         reads::Read::Notes { project, from: None },
         reads::Read::ScopedNotes { scope: notes::Scope::Project { project }, description: None, from: None },
         reads::Read::ScopedNotes { scope: notes::Scope::Goal { project, goal: ended }, description: None, from: None },
@@ -283,6 +292,126 @@ fn project_reads(project: &ProjectTasks) -> Vec<reads::Read> {
         reads::Read::Result { task: ended },
         reads::Read::PersonTask { task: waiting },
     ]
+}
+
+fn procedure_delegate(asking_family: bool) -> (World, u64, u64, u64, u64) {
+    use jig::procedures::{Repair, SeedAsk, Up};
+
+    const CODE: u32 = 1;
+    let (mut world, signed) = project_world();
+    world.hold_procedures = true;
+    let retained = create(&mut world, signed, PROJECT, 110, false);
+    let mut child = fixtures::member(&world, tasks::Executor::Agent { charter: 1 }, b"Read the person's project");
+    child.authority.tools = tasks::Tools(if asking_family { core::ToolFamilies::JIG.ask.0 } else { 0 });
+    child.authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
+    fixtures::finish_chat(&mut world, 1, b"Work completed");
+    let live = create(&mut world, signed, PROJECT, 111, true);
+    let env = world.env();
+    let seed = jig_core_world::test_support::request_seed(
+        world.domain.engine_mut(),
+        &env.with(env.limits.engine),
+        CONNECTOR,
+        SeedAsk::Pool { project: PROJECT, person: PERSON },
+    )
+    .expect("the person's pool funds the procedure");
+    let procedure = seed.number();
+    world.send(root::Event::connector_up(
+        CONNECTOR,
+        jig::Up::Procedures(Up::Repair(Box::new(Repair {
+            seed,
+            executor: tasks::Executor::Procedure { connector: CONNECTOR, code: CODE },
+            spec: tasks::Spec { words: b"Automatic work".as_slice().into(), ..child.spec.clone() },
+            contract: child.contract.clone(),
+            holdings: Box::new([]),
+        }))),
+    ));
+    let (step, connector, code, _) = *world.procedure_inputs.last().expect("procedure is due");
+    let decision = core::ProcedureStep {
+        ops: Box::new([ops::Op::Create { batch: ops::Batch::Tasks(Box::new([child])) }]),
+        ..core::ProcedureStep::new(core::StepEnd::Wait)
+    };
+    world.send(root::Event::connector_up(
+        connector,
+        jig::Up::Procedures(Up::Step { task: procedure, step, code: u32::from(code), decision }),
+    ));
+    let row = fixtures::live_row(&world, procedure);
+    assert_eq!(row.requester, tasks::Party::Deployment { project: PROJECT });
+    assert_eq!(row.funder, tasks::Funder::Pool { project: PROJECT, person: PERSON, period: 1 });
+    let [delegate] = *row.delegates else { panic!("one procedure delegate, got {:?}", row.delegates) };
+    let row = fixtures::live_row(&world, delegate);
+    assert_eq!(row.requester, tasks::Party::Task(procedure));
+    assert_eq!(row.funder, tasks::Funder::Task(procedure));
+    assert_eq!(world.call_key(500).task, delegate);
+    (world, signed, delegate, live, retained)
+}
+
+#[test]
+fn a_procedure_delegate_reads_live_tasks_as_its_pools_person() {
+    let (mut world, signed, delegate, live, _) = procedure_delegate(true);
+    let stored = world.store.applied;
+    for project in [PROJECT, OTHER_PROJECT] {
+        let read = project_tasks(project, Some(documents::PhaseClass::Working));
+        let party_answer = support::read(&mut world, signed, read.clone());
+        let reads::Answer::Tasks(page) = &party_answer else { panic!("the person sees project {project}") };
+        let expected = if project == PROJECT {
+            assert!(page.live.iter().any(|line| line.chip.number == live));
+            party_answer
+        } else {
+            reads::Answer::None(reads::Why::Unknown)
+        };
+        let token = world.person_read(read);
+        let (to, key, answer) = world.person_answers.pop().expect("delegate's answer");
+        assert_eq!((to, key.task, answer), (token, delegate, expected));
+    }
+    assert_eq!(world.store.applied, stored, "reads write nothing");
+    world.broken();
+}
+
+#[test]
+fn a_procedure_delegate_still_needs_the_asking_family() {
+    let (mut world, _, delegate, _, _) = procedure_delegate(false);
+    let token = world.person_read(project_tasks(PROJECT, Some(documents::PhaseClass::Working)));
+    let (to, key, part) = world.answers.pop().expect("asking family refusal");
+    assert_eq!((to, key.task), (token, delegate));
+    assert_eq!(
+        part,
+        core::CallPart::ToolDenied {
+            answer: authority::Answer::Propose,
+            findings: Box::new([authority::Finding::Tool]),
+        }
+    );
+    assert_eq!(world.person_answers, []);
+    world.broken();
+}
+
+#[test]
+fn a_procedure_delegates_stored_read_rechecks_the_pool_persons_role() {
+    let (mut world, signed, delegate, _, retained) = procedure_delegate(true);
+    let read = reads::Read::Task { task: retained };
+    let expected = support::read(&mut world, signed, read.clone());
+    assert!(matches!(expected, reads::Answer::Ended(_)), "{expected:?}");
+    let mut parties = jig_core_world::reads::Parties::new(world.store.applied);
+    parties.hold_loads = true;
+    world.reads = Some(parties);
+    for (completion, keep_role) in [(500, true), (501, false)] {
+        let token = world.person_read_at(completion, read.clone());
+        assert!(world.person_answers.is_empty(), "the read waits for the stored task");
+        let expected = if keep_role {
+            expected.clone()
+        } else {
+            world.send(root::test_support::drive(root::test_support::people_input(people::Event::Roles {
+                project: PROJECT,
+                holdings: Box::new([]),
+            })));
+            reads::Answer::None(reads::Why::Unknown)
+        };
+        jig_core_world::reads::complete(&mut world);
+        let (to, key, answer) = world.person_answers.pop().expect("stored answer");
+        assert_eq!((to, key.task, answer), (token, delegate, expected));
+    }
+    world.person_read_at(502, project_tasks(PROJECT, Some(documents::PhaseClass::Working)));
+    assert_eq!(world.person_answers.pop().expect("role is gone").2, reads::Answer::None(reads::Why::Unknown));
+    world.broken();
 }
 
 // A run's answer can join its transcript, so even its person's own turns are marked withheld.
@@ -366,7 +495,7 @@ fn person_application_reads_reach_the_connector_as_the_person() {
         let mut out = Queue::uncapped();
         jig_domain_core::engine::step(
             world.domain.engine_mut(),
-            &env.with(env.limits.core),
+            &env.with(env.limits.engine),
             jig_domain_core::Event::Hosting(jig_domain_core::engine::host::Hosting::Read {
                 reader: reads::Reader::Run { to: ReplyTo::new(token), key, standing: reads::Standing::Requester },
                 read: reads::Read::Application {

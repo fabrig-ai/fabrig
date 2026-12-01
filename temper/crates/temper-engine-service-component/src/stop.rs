@@ -62,7 +62,7 @@ pub(crate) fn drained(engine: &mut Engine) {
             accounts.abort();
         }
     } else if engine.accounts.is_some() {
-        engine.step(root::Event::Account(jig_domain_accounts::Event::Close));
+        engine.step(root::Event::Account(jig_domain_core::accounts::Event::Close));
     }
 }
 pub(crate) fn advance(engine: &mut Engine) {

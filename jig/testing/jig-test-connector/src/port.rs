@@ -379,6 +379,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Out>) {
     reported(domain, &mut raw, out);
 }
 
+#[expect(clippy::too_many_lines, reason = "one exhaustive adapter translates the connector port into fixture events")]
 fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<Request>, out: &mut Queue<Out>) {
     let event = match ask {
         jig::Ask::Lifecycle(ask) => match ask {
@@ -436,12 +437,12 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 start_procedure(domain, context, step, out);
                 return;
             }
-            procedures::Ask::StepMade { task, step, first, revisions, passed } => {
+            procedures::Ask::StepMade { task, step, first, revisions, passed, .. } => {
                 domain.step_passed = Some(crate::domain::StepPass { task, passed });
                 domain.port.steps.remove(&task);
                 Event::StepMade { task, step, first, revisions }
             }
-            procedures::Ask::StepRefused { task, step, why } => {
+            procedures::Ask::StepRefused { task, step, why, .. } => {
                 domain.step_refused = if let ops::Why::Problem(ref problem) = why.why {
                     Some((task, problem.task, problem.why))
                 } else {
@@ -449,18 +450,34 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 };
                 Event::StepRefused { task, step, why: crate::steps::refused(why) }
             }
+            procedures::Ask::Made { .. }
+            | procedures::Ask::Messaged { .. }
+            | procedures::Ask::Held { .. }
+            | procedures::Ask::Released { .. }
+            | procedures::Ask::Closing { .. }
+            | procedures::Ask::Ended { .. }
+            | procedures::Ask::DelegateMoved { .. }
+            | procedures::Ask::Restored { .. }
+            | procedures::Ask::PersonQuestionMade { .. }
+            | procedures::Ask::WaitsChanged { .. } => return,
             procedures::Ask::WaitsRefused { task, why } => Event::WaitsRefused { task, why: wait_refusal(why) },
         },
         jig::Ask::Projections(ask) => {
             match ask {
-                projections::Ask::Project { feed } => out.push(Out::Projection(feed)),
+                projections::Ask::Project { feed, .. } => out.push(Out::Projection(feed)),
                 projections::Ask::Forget { .. } => {} // the system peer has no projection cache
             }
             return;
         }
-        jig::Ask::Settings(ask) => setting_ask(ask),
+        jig::Ask::Settings(ask) => {
+            if let Some(event) = setting_ask(ask) {
+                event
+            } else {
+                return;
+            }
+        }
         jig::Ask::Requests(ask) => match ask {
-            requests::Ask::Decide { request, token, owner, person, scope, role, retention } => Event::Application {
+            requests::Ask::Decide { request, token, owner, person, scope, role, retention, .. } => Event::Application {
                 request,
                 token,
                 owner,
@@ -473,8 +490,8 @@ fn asked(domain: &mut Domain, env: &Env<Limits>, ask: jig::Ask, raw: &mut Queue<
                 unreachable!("the root takes up staged calls and asks")
             }
             requests::Ask::Drop { owner } => Event::ApplicationDrop { owner },
-            requests::Ask::Kept { .. } | requests::Ask::Reserved { .. } => return,
-            requests::Ask::PartAnswered { request, outcome } => {
+            requests::Ask::Kept { .. } | requests::Ask::Reserved { .. } | requests::Ask::Continued { .. } => return,
+            requests::Ask::PartAnswered { request, outcome, .. } => {
                 Event::ApplicationCore { request, answer: application_answer(outcome) }
             }
         },
@@ -511,10 +528,21 @@ fn resource_ask(
             domain.port.steps.remove(&task);
             return;
         }
-        resources::Ask::Hold { .. } | resources::Ask::RepairRefused { .. } | resources::Ask::DelegateRefused { .. } => {
-            return;
-        }
-        resources::Ask::Left { .. } | resources::Ask::Forget { .. } => return,
+        resources::Ask::Hold { .. }
+        | resources::Ask::HoldTaken { .. }
+        | resources::Ask::HoldReleased { .. }
+        | resources::Ask::TaskContexts { .. }
+        | resources::Ask::HoldClaimed { .. }
+        | resources::Ask::HolderMoved { .. }
+        | resources::Ask::HolderWorkMoved { .. }
+        | resources::Ask::TaskHold { .. }
+        | resources::Ask::TaskHoldRefused { .. }
+        | resources::Ask::WriterTaken { .. }
+        | resources::Ask::WriterFreed { .. }
+        | resources::Ask::RepairRefused { .. }
+        | resources::Ask::DelegateRefused { .. }
+        | resources::Ask::Left { .. }
+        | resources::Ask::Forget { .. } => return,
         resources::Ask::Lost { task, attempt, resources } => {
             for resource in resources {
                 let call = SystemRequest::ReadFact { resource: path(resource.path.clone()), observed: env.wall };
@@ -570,7 +598,9 @@ fn holdings(
                 let role = domain.resource_role(project, &described.path).unwrap_or(crate::ResourceRole::Unavailable);
                 let report = resource_report(domain, project, &described.path, role, described.hold);
                 let holding = match described.hold {
-                    crate::Hold::Exclusive { .. } => Some(resources::Holding::Write { resource, kind: 1 }),
+                    crate::Hold::Exclusive { .. } => {
+                        Some(resources::Holding::Write { resource, kind: 1, idle_bound: None })
+                    }
                     crate::Hold::Pooled { .. } => Some(resources::Holding::Slot { pool: resource, kind: 2 }),
                     crate::Hold::None => None,
                 };
@@ -620,6 +650,7 @@ fn effect_ask(
 ) {
     let mut release = None;
     let event = match ask {
+        effects::Ask::ProjectRoster { .. } | effects::Ask::CharterHolder { .. } => return,
         effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
             unreachable!("the test connector does not ask for outbox numbers")
         }
@@ -635,10 +666,10 @@ fn effect_ask(
             };
             Event::Describe { token: owner, effect }
         }
-        effects::Ask::DescribeProposal { owner, proposal } => {
+        effects::Ask::DescribeProposal { owner, proposal, .. } => {
             Event::DescribeProposal { token: owner, number: proposal }
         }
-        effects::Ask::Keep { owner, entry, task, key, project: _ } => {
+        effects::Ask::Keep { owner, entry, task, key, .. } => {
             domain.port.effect_tasks.remove(&owner);
             let origin = match key.origin {
                 effects::EffectPurpose::Call { attempt, completion, position } => {
@@ -672,7 +703,7 @@ fn effect_ask(
             release = Some(task);
             Event::Unnamed { task }
         }
-        effects::Ask::Judge { owner, judge, state, resources } => {
+        effects::Ask::Judge { owner, judge, state, resources, .. } => {
             judge_effect(domain, env, owner, judge, state, resources, raw, out);
             return;
         }
@@ -782,7 +813,7 @@ fn part_ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, raw: &mut Q
             out.push(Out::ReadAnswered { reply, answer });
             return;
         }
-        parts::Ask::Document { watcher, scope, subject, party, window } => {
+        parts::Ask::Document { watcher, scope, subject, party, window, .. } => {
             Event::Document { watcher, scope: scope_of(scope), subject, party, window: window_of(window) }
         }
         parts::Ask::Plan(preparation) => {
@@ -798,7 +829,7 @@ fn part_ask(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, raw: &mut Q
             drop(domain.port.plans.remove(&task));
             return;
         }
-        parts::Ask::Claim { task, attempt, part } => {
+        parts::Ask::Claim { task, attempt, part, optional: _optional, .. } => {
             let retained =
                 if let Some(workspace) = domain.port.workspaces.get(&task) { workspace.part == part } else { false };
             let taken = retained && !core::mem::replace(&mut domain.port.refuse_claim, false);
@@ -849,7 +880,12 @@ fn plan(domain: &mut Domain, env: &Env<Limits>, preparation: &parts::Preparation
         None => Box::<[parts::Section]>::from([]),
     };
     let workspace = match plan_items(domain, &env.limits, preparation, out) {
-        Some(items) if !domain.port.refuse_claim && items.writes.is_empty() && items.credentials.is_empty() => {
+        Some(items)
+            if !domain.port.refuse_claim
+                && items.writes.is_empty()
+                && items.optional.is_empty()
+                && items.credentials.is_empty() =>
+        {
             parts::Workspace::None
         }
         Some(items) => parts::Workspace::Items(items),
@@ -930,6 +966,7 @@ fn plan_items(
         }
     }
     Some(parts::Items {
+        optional: Box::new([]),
         guide_limit: 0,
         token: Token::new(preparation.attempt),
         size: 0,
@@ -939,12 +976,12 @@ fn plan_items(
     })
 }
 
-fn setting_ask(ask: settings::Ask) -> Event {
-    match ask {
-        settings::Ask::Judge { owner, revision, proposal, items } => {
+fn setting_ask(ask: settings::Ask) -> Option<Event> {
+    Some(match ask {
+        settings::Ask::Judge { owner, revision, proposal, items, .. } => {
             Event::JudgeSettings { token: owner, revision, proposal, items: setting_items(items) }
         }
-        settings::Ask::Restore { owner, proposal, items } => {
+        settings::Ask::Restore { owner, proposal, items, .. } => {
             let mut restored = List::with_capacity(u32::try_from(items.len()).expect("bounded restore items"));
             for item in items {
                 let edit = match item.edit {
@@ -958,7 +995,7 @@ fn setting_ask(ask: settings::Ask) -> Event {
             }
             Event::RestoreSettings { token: owner, proposal, items: restored.into_boxed() }
         }
-        settings::Ask::Keep { revision, proposal, items } => {
+        settings::Ask::Keep { revision, proposal, items, .. } => {
             Event::KeepSettings { revision, proposal, items: setting_items(items) }
         }
         settings::Ask::KeepProposal { proposal, items } => {
@@ -967,7 +1004,8 @@ fn setting_ask(ask: settings::Ask) -> Event {
         settings::Ask::DropProposal { proposal } => Event::DropProposalSettings { proposal },
         settings::Ask::ForgetReplaced { before } => Event::ForgetReplaced { before },
         settings::Ask::SaveDefaults { revision } => Event::SaveSettingsDefaults { revision },
-    }
+        settings::Ask::Revision { .. } => return None,
+    })
 }
 
 fn setting_items(items: Box<[settings::Item]>) -> Box<[crate::SettingItem]> {
@@ -1311,7 +1349,7 @@ fn outbox(domain: &mut Domain, entry: u64, outcome: crate::Outcome, out: &mut Qu
     if purpose == crate::Purpose::Projection {
         out.push(Out::Up(jig::Up::Projections(projections::Up::Outbox { entry, outcome })));
     } else {
-        say_effect(out, effects::Up::Outbox { entry, task, outcome });
+        say_effect(out, effects::Up::Outbox { entry, task, outcome, account: None });
     }
 }
 

@@ -755,8 +755,12 @@ fn inherited(pending: &mut PendingStep, base: Commit, verdict: &Verdict) {
 }
 
 pub(crate) fn inherited_words(base: Commit, verdict: &Verdict) -> Box<[u8]> {
-    fault_words(FaultAt::Base(base), verdict, skein_lib::usize_of(jig_domain_tasks::HOLD_ACCOUNT_BYTES))
-        .expect("task hold fits the check's heading and count")
+    fault_words(
+        FaultAt::Base(base),
+        verdict,
+        skein_lib::usize_of(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES),
+    )
+    .expect("task hold fits the check's heading and count")
 }
 
 pub(crate) fn home(d: &Domain, provider: skein_forge::api::Repository) -> Home {

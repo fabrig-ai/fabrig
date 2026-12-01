@@ -192,7 +192,10 @@ fn ask_engine(
                 unreachable!("the root takes up staged calls and asks")
             }
             requests::Ask::Drop { owner } => step_system(domain, env, Event::ApplicationDrop { owner }, system),
-            requests::Ask::PartAnswered { .. } | requests::Ask::Kept { .. } | requests::Ask::Reserved { .. } => {}
+            requests::Ask::Continued { .. }
+            | requests::Ask::PartAnswered { .. }
+            | requests::Ask::Kept { .. }
+            | requests::Ask::Reserved { .. } => {}
         },
         jig::Ask::Topics(_) | jig::Ask::Projections(_) | jig::Ask::Settings(_) => {}
     }
@@ -206,6 +209,7 @@ fn effects(
     out: &mut Queue<Out>,
 ) {
     let event = match ask {
+        effects::Ask::ProjectRoster { .. } | effects::Ask::CharterHolder { .. } => return,
         effects::Ask::EntryNumbered { .. } | effects::Ask::EntryCandidateCeiling { .. } => {
             unreachable!("infrastructure does not ask for outbox numbers")
         }
@@ -227,7 +231,7 @@ fn effects(
             };
             Event::Describe { token: owner, effect }
         }
-        effects::Ask::DescribeProposal { owner, proposal } => {
+        effects::Ask::DescribeProposal { owner, proposal, .. } => {
             Event::DescribeProposal { token: owner, number: proposal }
         }
         effects::Ask::KeepProposal { owner, proposal, task, .. } => {
@@ -292,7 +296,17 @@ fn resources(
             step_system(domain, env, Event::Unnamed { task }, system);
             return;
         }
-        resources::Ask::Hold { .. }
+        resources::Ask::HoldTaken { .. }
+        | resources::Ask::HoldReleased { .. }
+        | resources::Ask::TaskContexts { .. }
+        | resources::Ask::HoldClaimed { .. }
+        | resources::Ask::HolderMoved { .. }
+        | resources::Ask::HolderWorkMoved { .. }
+        | resources::Ask::TaskHold { .. }
+        | resources::Ask::TaskHoldRefused { .. }
+        | resources::Ask::WriterTaken { .. }
+        | resources::Ask::WriterFreed { .. }
+        | resources::Ask::Hold { .. }
         | resources::Ask::Left { .. }
         | resources::Ask::Forget { .. }
         | resources::Ask::Lost { .. }
@@ -370,8 +384,18 @@ fn procedure(
         procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. } => {
             unreachable!("this connector does not ask for seeds")
         }
-        procedures::Ask::StepMade { .. }
+        procedures::Ask::Made { .. }
+        | procedures::Ask::Messaged { .. }
+        | procedures::Ask::Held { .. }
+        | procedures::Ask::Released { .. }
+        | procedures::Ask::Closing { .. }
+        | procedures::Ask::Ended { .. }
+        | procedures::Ask::DelegateMoved { .. }
+        | procedures::Ask::Restored { .. }
+        | procedures::Ask::StepMade { .. }
         | procedures::Ask::StepRefused { .. }
+        | procedures::Ask::PersonQuestionMade { .. }
+        | procedures::Ask::WaitsChanged { .. }
         | procedures::Ask::WaitsRefused { .. } => {}
     }
 }
@@ -409,6 +433,7 @@ fn documents(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, out: &mut 
         | parts::Ask::Gather { .. }
         | parts::Ask::Cut { .. }
         | parts::Ask::Drop { .. }
+        // This connector plans no workspace, so it has no optional writes to take.
         | parts::Ask::Claim { .. }
         | parts::Ask::Claimed { .. } => return,
         parts::Ask::DropDocument { subject } => {
@@ -485,7 +510,12 @@ fn say_system(domain: &mut Domain, mut system: Queue<Request>, out: &mut Queue<O
             Request::Outcome { entry, key, outcome } => {
                 say_effect(
                     out,
-                    effects::Up::Outbox { entry, task: key.task, outcome: infrastructure_outcome(outcome) },
+                    effects::Up::Outbox {
+                        entry,
+                        task: key.task,
+                        outcome: infrastructure_outcome(outcome),
+                        account: None,
+                    },
                 );
                 if let Some(event) = crate::procedure_outcome(key, outcome) {
                     out.push(Out::Continue(Box::new(event)));

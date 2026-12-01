@@ -161,6 +161,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
             let mut saved = 0_u32;
             while let Some(request) = out.pop() {
                 match request {
+                    Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                     Output::Port(Request::Held(held)) => {
                         if let Peer::Party(crate::engine::party::Out::Reply {
                             reply: people::Reply::Outcome(outcome),
@@ -180,7 +181,8 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
                         assert_eq!(outcome, expected);
                         saved += 1;
                     }
-                    Output::Port(Request::Write(_) | Request::Now(_) | Request::Ask(..)) | Output::Host(_) => {}
+                    Output::Port(Request::Write(_) | Request::Now(_) | Request::Ask(..) | Request::AskDecided(..))
+                    | Output::Host(_) => {}
                 }
             }
             assert_eq!(answered, 1);
@@ -273,7 +275,7 @@ fn finish_read(core: &mut Core, env: &Env<Limits>, read: u64, expected_endpoint:
     };
     let Peer::Host(
         crate::engine::host::Channel(channel),
-        crate::engine::host::Down::Link(jig_domain_link::LinkDown::ReadList { read: sent, endpoint, grant }),
+        crate::engine::host::Down::Link(jig_domain_link::LinkDown::ReadList { read: sent, endpoint, grant }, _),
     ) = held
     else {
         panic!("worker read")

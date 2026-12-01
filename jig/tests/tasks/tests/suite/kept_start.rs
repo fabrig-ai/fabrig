@@ -51,7 +51,7 @@ fn a_kept_start_procedure_made_with_a_pending_dependency_is_active_and_kept() {
         response(&mut world, |reply_to| Event::Release {
             reply_to,
             by: REQUESTER,
-            operation: Release { task: PROCEDURE, again: None, message: None }
+            operation: Release { task: PROCEDURE, revision: None, again: None, message: None }
         }),
         Reply::Done
     );
@@ -118,7 +118,8 @@ fn a_kept_start_with_no_pending_dependency_can_end_done() {
 fn waiting_for_holds() -> World {
     let mut world = configured();
     world.configure_holds(1, vec![ResourceKind { kind: 1, hold: HoldKind::Exclusive { taken: Taken::Waits } }]);
-    let holding = Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1 };
+    let holding =
+        Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1, idle_bound: None };
     let mut holder = task(HOLDER, &[]);
     holder.holdings = Box::new([holding.clone()]);
     world.make(REQUESTER, vec![holder, task(DEPENDENCY, &[])]);

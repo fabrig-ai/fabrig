@@ -47,8 +47,37 @@ fn the_port_judges_a_setting_in_the_asking_step() {
     let mut d = domain();
     let owner = Token::new(11);
     let items = Box::new([Item { kind: 4, scope: 1, number: 1, edit: Edit::Remove }]);
-    let out =
-        outputs(&mut d, Event::Ask(contract::Ask::Settings(Ask::Judge { owner, revision: 2, proposal: None, items })));
+    let out = outputs(
+        &mut d,
+        Event::Ask(contract::Ask::Settings(Ask::Judge {
+            owner,
+            revision: 2,
+            proposal: None,
+            items,
+            facts: {
+                use contract::settings::rules as r;
+                Box::new(contract::settings::Facts::rules_only(
+                    1,
+                    r::Rules {
+                        ceiling: r::Authority {
+                            tools: r::Tools(0),
+                            models: r::Models::NONE,
+                            grants: Box::default(),
+                            delegation: r::Delegation { kinds: Box::default(), tasks: 0, depth: 0 },
+                            budget: r::Budget { spend: 1, deadline: None },
+                            notes: r::Scopes(0),
+                            note_resources: Box::default(),
+                        },
+                        period_spend: 1,
+                        minimum_run_spend: 0,
+                        maximum_run_spend: 1,
+                        implies: r::Implies::new(Box::default(), 0).unwrap(),
+                        requirements: Box::default(),
+                    },
+                ))
+            },
+        })),
+    );
     assert_eq!(
         out.as_ref(),
         [Request::Up(contract::Up::Settings(Up::Judged {

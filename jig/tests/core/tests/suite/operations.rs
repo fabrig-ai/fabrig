@@ -118,7 +118,7 @@ fn compound(operations: impl IntoIterator<Item = jig_domain_contract::ops::Op>) 
 
 fn compound_world(seed: u64) -> jig_core_world::world::World {
     let (config, mut limits) = jig_core_world::faults::plan_fixture(seed);
-    limits.core.people.operations = 3;
+    limits.engine.people.operations = 3;
     jig_core_world::world::World::new(Setup { seed, configuration: Some(config), limits, ..Setup::default() })
 }
 
@@ -479,7 +479,7 @@ fn an_operation_not_offered_to_parties_does_not_consume_their_key_or_answer_room
     use jig_domain_contract::ops::Op;
     let mut world = jig_core_world::stories::offers::world_with(1113, None, |limits| {
         // One bootstrap chat and one open answer place.
-        limits.core.people.requests = 2;
+        limits.engine.people.requests = 2;
     });
     let task = world.assigned.as_ref().expect("chat").task;
     let before = world.store.rows.clone();

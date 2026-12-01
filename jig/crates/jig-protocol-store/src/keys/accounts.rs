@@ -2,7 +2,7 @@
 //! row, an account by its number, a source by its account's and its own,
 //! and a lifetime name reservation by its original source number.
 //! Tag 3 is the installation's identifier, which no domain key names.
-use jig_domain_accounts::Key;
+use jig_domain_core_vocabulary::accounts::Key;
 use skein_kv::{KeyReader, KeyWriter};
 pub(super) fn write(writer: &mut KeyWriter, key: &Key) {
     match key {

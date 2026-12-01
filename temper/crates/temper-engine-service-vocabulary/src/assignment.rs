@@ -2,9 +2,9 @@
 //! Text fields are made UTF-8 before fitting (domain/agent/room.md, 2).
 use alloc::boxed::Box;
 use jig_domain_core as core;
+use jig_domain_core::tasks;
 use jig_domain_host as host;
 use jig_domain_link::Grant;
-use jig_domain_tasks as tasks;
 use jig_protocol_engine_workers as kit;
 use skein_lib::{List, Time, Token, Writer};
 use temper_engine_domain as root;
@@ -127,7 +127,7 @@ pub fn down(
     };
     let mut charter = temper_engine_smith::charter(&assignment);
     for (section, from) in charter.brief.sections.iter_mut().zip(&assignment.sections) {
-        if from.kind == root::BriefKind::Core(jig_domain_brief::Core::TranscriptTail) {
+        if from.kind == root::BriefKind::Core(jig_domain_core::brief::Core::TranscriptTail) {
             section.text = text_tail(&section.text);
         }
         make_text(&mut section.title);
@@ -622,7 +622,7 @@ mod tests {
         assignment.run.policy.modify = true;
         assignment.workspace.repositories[0].delivers = true;
         assignment.sections = Box::new([root::BriefSection {
-            kind: root::BriefKind::Core(jig_domain_brief::Core::Task),
+            kind: root::BriefKind::Core(jig_domain_core::brief::Core::Task),
             body: root::BriefBody::Text(Box::new([b't'; 2_342])),
         }]);
         let mut charter = temper_engine_smith::charter(&assignment);

@@ -4,7 +4,7 @@ use crate::{
     AgentCharter, CHARTERS, Command, DeploymentCharters, Executor, ExitKind, Name, Recipe, WAYS, WAYS_TOML, exit_kind,
     read_way,
 };
-use jig_domain_people::settings::is_name;
+use jig_domain_core_vocabulary::people::settings::is_name;
 use skein_lib::bytes;
 use skein_toml::Table;
 use temper_protocol_ways::judgement::{File, Report, as_table, find, line, offer_names, offers, way, way_path};

@@ -2,24 +2,16 @@
 //! temper/docs/design/domain/forge/change/branch-path.md; temper/docs/design/draft/ask-temper.status.md, Design departs).
 use crate::{Decision, Domain, ForgeReadAnswer, Limits, ways};
 use alloc::boxed::Box;
-use jig_domain_core::{documents, engine::party, reads};
-use jig_domain_people::Proposer;
-use skein_lib::{Decimal, Env, List, ReplyTo, bytes};
+use jig_domain_core::{documents, reads};
+use skein_lib::{Env, List, ReplyTo};
 use temper_engine_domain_forge::settings;
 
-use temper_engine_domain_see::{ViewAddress, view_address};
+use temper_engine_domain_see::ViewAddress;
 use temper_engine_domain_translate::project_ways::{self, not_drawn};
 
-mod roles;
-
-#[derive(Hash, Debug)]
-pub(crate) struct Flight {
-    project: u32,
-    sign_in: u64,
-    proposer: Proposer,
-    number: u64,
-}
-
+pub(crate) use temper_engine_domain_reporting::way_pages::Flight;
+use temper_engine_domain_reporting::way_pages::{self, Address, parse};
+#[cfg(test)]
 pub(crate) fn read(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -29,51 +21,92 @@ pub(crate) fn read(
     project: u32,
     line: Box<[u8]>,
 ) {
-    let party = domain.engine.core().people.person(sign_in, env.now, env.wall).expect("authorized view reader");
-    let view = match view_address(&line) {
-        ViewAddress::Way(name) => way(domain, project, party, &name),
-        ViewAddress::Path { repository, branch, revision } => match old_revision(domain, revision) {
+    let frame = match super::page_reads::frame(domain, env, decision, sign_in) {
+        Ok(frame) => frame,
+        Err(why) => {
+            super::super::emit(
+                decision,
+                &env.limits,
+                crate::Delivery::Read { reply, answer: reads::Answer::None(why) },
+            );
+            return;
+        }
+    };
+    read_as(domain, env, decision, reply, project, line, frame.party, frame.kind);
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the page read carries a project, its address, and the admitted identity"
+)]
+pub(crate) fn read_as(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    reply: ReplyTo,
+    project: u32,
+    line: Box<[u8]>,
+    party: u64,
+    kind: jig_domain_core_vocabulary::people::Kind,
+) {
+    let Some(facts) = super::page_reads::project(domain, env, decision, party, project) else {
+        super::super::emit(
+            decision,
+            &env.limits,
+            crate::Delivery::Read { reply, answer: reads::Answer::None(reads::Why::Unknown) },
+        );
+        return;
+    };
+    let view = match parse(&line) {
+        Address::Way(name) => way(domain, project, &facts, kind, &name),
+        Address::Path { repository, branch, revision } => match old_revision(facts.settings.newest, revision) {
             Some(view) => view,
-            None => path(domain, project, party, &repository, branch.as_deref()),
+            None => path(domain, project, &facts, kind, &repository, branch.as_deref()),
         },
-        ViewAddress::Charter { number, revision } => match old_revision(domain, revision) {
+        Address::Charter { number, revision } => match old_revision(facts.settings.newest, revision) {
             Some(view) => view,
-            None => project_ways::charter_card(
-                domain.engine.core(),
-                &domain.forge,
-                domain.config.forge_connector,
-                project,
-                party,
-                number,
-            ),
+            None => {
+                project_ways::charter_card(&facts, &domain.forge, domain.config.forge_connector, project, kind, number)
+            }
         },
-        ViewAddress::Roles => roles::draw(domain, project, party),
-        ViewAddress::Rule { kind, number } => project_ways::rule_card(
-            domain.engine.core(),
+        Address::Roles => way_pages::draw_roles(
+            &domain.forge,
+            domain.config.forge_connector,
+            domain.limits.tasks.charters,
+            project,
+            &facts,
+            kind,
+        ),
+        Address::Rule { kind: rule_kind, number } => project_ways::rule_card(
+            &facts,
             &domain.forge,
             domain.config.forge_connector,
             project,
-            party,
             kind,
+            rule_kind,
             number,
         ),
-        ViewAddress::Proposal { proposer, number } => {
-            let token = reply.into_token();
-            let reply = ReplyTo::new(token);
-            if domain.view_reads.insert(token, Flight { project, sign_in, proposer, number }).is_err() {
+        Address::Proposal { proposer, number } => {
+            let right = reply.into_token();
+            let token = domain.fresh_part();
+            if !domain.view_reads.begin(token, Flight { project, party, kind, reply: right, proposer, number }) {
                 super::super::emit(
                     decision,
                     &env.limits,
-                    crate::Delivery::Read { reply, answer: reads::Answer::None(reads::Why::Busy) },
+                    crate::Delivery::Read { reply: ReplyTo::new(right), answer: reads::Answer::None(reads::Why::Busy) },
                 );
                 return;
             }
-            let input = jig_domain_core::Event::Party(party::In::Read {
-                reader: reads::Reader::Party { reply, sign_in },
-                read: reads::Read::ProjectProposal { project, proposer, number },
-            });
-            let outputs = crate::engine::step(&mut domain.engine, env, input);
-            super::super::route_engine_requests(domain, env, decision, outputs);
+            if let Some((answer, _)) = super::page_reads::read(
+                domain,
+                env,
+                decision,
+                token,
+                party,
+                reads::Read::ProjectProposal { project, proposer, number },
+            ) {
+                answered(domain, env, decision, ReplyTo::new(token), answer);
+            }
             return;
         }
         ViewAddress::Unknown => not_drawn(&[
@@ -85,50 +118,29 @@ pub(crate) fn read(
     deliver(env, decision, reply, view);
 }
 
-fn old_revision(domain: &Domain, revision: Option<u32>) -> Option<ways::View> {
-    if let Some(revision) = revision
-        && revision != domain.engine.core().current.newest()
-    {
-        return Some(not_drawn(&[
-            b"revision ",
-            Decimal::of(u64::from(revision)).as_bytes(),
-            b" isn't drawn yet; views draw the newest settings, revision ",
-            Decimal::of(u64::from(domain.engine.core().current.newest())).as_bytes(),
-            b".",
-        ]));
-    }
-    None
+fn old_revision(newest: u32, revision: Option<u32>) -> Option<ways::View> {
+    way_pages::old_revision(newest, revision)
 }
 
-fn way(domain: &Domain, project: u32, party: u64, name: &[u8]) -> ways::View {
-    let document = super::document(domain, project, party);
-    for (at, entry) in document.ways.iter().enumerate() {
-        if entry.name.eq_ignore_ascii_case(name) {
-            return ways::View::Way {
-                name: entry.name.clone(),
-                line: entry.line.clone(),
-                path: entry.path.clone(),
-                current: document.current == u32::try_from(at).ok(),
-            };
-        }
-    }
-    not_drawn(&[b"no way ", name, b"; the ways are You approve, Agents review and Draft first."])
+fn way(
+    domain: &Domain,
+    project: u32,
+    facts: &reads::ProjectFacts,
+    kind: jig_domain_core_vocabulary::people::Kind,
+    name: &[u8],
+) -> ways::View {
+    way_pages::way(&super::document(domain, project, facts, kind), name)
 }
 
-fn path(domain: &Domain, project: u32, party: u64, name: &[u8], branch: Option<&[u8]>) -> ways::View {
-    for repository in &domain.forge.readable_repositories(project) {
-        if bytes::concat(&[&repository.owner, b"/", &repository.name]).as_ref() == name {
-            return ways::View::Path(ways::derive(&super::inputs(
-                domain,
-                project,
-                party,
-                &[],
-                Some(repository),
-                branch,
-            )));
-        }
-    }
-    not_drawn(&[b"no repository ", name, b" in this project."])
+fn path(
+    domain: &Domain,
+    project: u32,
+    facts: &reads::ProjectFacts,
+    kind: jig_domain_core_vocabulary::people::Kind,
+    name: &[u8],
+    branch: Option<&[u8]>,
+) -> ways::View {
+    way_pages::path(&domain.forge, domain.config.forge_connector, project, facts, kind, name, branch)
 }
 
 pub(crate) fn answered(
@@ -139,12 +151,12 @@ pub(crate) fn answered(
     answer: reads::Answer,
 ) {
     let token = reply.into_token();
-    let flight = domain.view_reads.remove(&token).expect("project proposal view flight");
-    let reply = ReplyTo::new(token);
+    let flight = domain.view_reads.take(&token).expect("project proposal view flight");
+    let reply = ReplyTo::new(flight.reply);
     let view = match answer {
         reads::Answer::Document(document) => {
             let documents::Document::Proposal(proposal) = *document else { unreachable!("project proposal document") };
-            proposal_view(domain, env, &flight, &proposal)
+            proposal_view(domain, env, decision, &flight, &proposal)
         }
         reads::Answer::Ended(_) => decided(&flight),
         reads::Answer::None(reads::Why::Unknown | reads::Why::Gone) => {
@@ -164,6 +176,7 @@ pub(crate) fn answered(
         | reads::Answer::TaskText(_)
         | reads::Answer::Tasks(_)
         | reads::Answer::Waits(_)
+        | reads::Answer::RunText(_)
         | reads::Answer::RelatedTaskText(_)
         | reads::Answer::Recalled { .. }
         | reads::Answer::Page(_) => unreachable!("project proposal answer"),
@@ -171,7 +184,13 @@ pub(crate) fn answered(
     deliver(env, decision, reply, view);
 }
 
-fn proposal_view(domain: &Domain, env: &Env<Limits>, flight: &Flight, proposal: &documents::Proposal) -> ways::View {
+fn proposal_view(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    flight: &Flight,
+    proposal: &documents::Proposal,
+) -> ways::View {
     let key = match &proposal.action {
         documents::ProposalAction::Settings { review, .. } => match review {
             Some(review) => review.key,
@@ -200,23 +219,20 @@ fn proposal_view(domain: &Domain, env: &Env<Limits>, flight: &Flight, proposal: 
         };
         items.push(ways::Item { kind: key.kind, scope: key.scope, number: key.number, edit }).expect("proposal items");
     }
-    let party =
-        domain.engine.core().people.person(flight.sign_in, env.now, env.wall).expect("core rechecked proposal reader");
-    let before = ways::derive(&super::inputs(domain, flight.project, party, &[], None, None));
-    let after = ways::derive(&super::inputs(domain, flight.project, party, items.as_slice(), None, None));
+    let Some(facts) = super::page_reads::project(domain, env, decision, flight.party, flight.project) else {
+        return decided(flight);
+    };
+    let before = ways::derive(&super::inputs(domain, flight.project, &facts, flight.kind, &[], None, None));
+    let after = ways::derive(&super::inputs(domain, flight.project, &facts, flight.kind, items.as_slice(), None, None));
     ways::View::Proposal { before, after }
 }
 
 fn proposal_name(flight: &Flight) -> Box<[u8]> {
-    let (prefix, who) = match flight.proposer {
-        Proposer::Task(who) => (b"t".as_slice(), who),
-        Proposer::Party(who) => (b"p".as_slice(), who),
-    };
-    bytes::concat(&[prefix, Decimal::of(who).as_bytes(), b"/", Decimal::of(flight.number).as_bytes()])
+    way_pages::proposal_name(flight)
 }
 
 fn decided(flight: &Flight) -> ways::View {
-    not_drawn(&[b"proposal ", &proposal_name(flight), b" is decided; a decided proposal's paths aren't drawn yet."])
+    way_pages::decided(flight)
 }
 
 fn deliver(env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, view: ways::View) {

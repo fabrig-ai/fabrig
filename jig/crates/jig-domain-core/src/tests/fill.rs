@@ -204,7 +204,7 @@ fn take_write_holdings(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
                 access: tasks::ResourceAccess::Writable,
             },
         );
-        holdings.push(tasks::Holding::Write { resource, kind: 1 }).unwrap();
+        holdings.push(tasks::Holding::Write { resource, kind: 1, idle_bound: None }).unwrap();
     }
     member.holdings = holdings.into_boxed();
     step(
@@ -234,7 +234,7 @@ fn a_taking_tells_each_write_holds_connector_with_a_fresh_entry() {
     while let Some(request) = out.pop() {
         if let Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Resources(contract::resources::Ask::Hold { task, resource, entry }),
+            contract::Ask::Resources(contract::resources::Ask::Hold { task, resource, entry, .. }),
         )) = request
         {
             assert_eq!(task, 1);
@@ -303,7 +303,52 @@ fn a_taking_tells_each_write_holds_connector_with_a_fresh_entry() {
 }
 
 #[test]
-fn an_exhausted_taking_holds_the_task_without_telling_any_connector() {
+fn releasing_an_agent_task_tells_the_connector_its_saved_resources() {
+    const TASK: u64 = 1;
+    const PERSON: u64 = 1;
+    const CONNECTOR: u16 = 1;
+    const PERIOD: tasks::Funder = tasks::Funder::Period { project: 1, period: 1 };
+    let (mut core, limits) = tree_core_with_kinds(Box::new([declared_write()]), Box::new([]));
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let member = new_row(&core, TASK, PERIOD, None);
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Person(PERSON), Box::new([member]));
+    let mut row = core.tasks.task(TASK).expect("agent task").clone();
+    let ledger = *core.tasks.funding(PERIOD).expect("task funding");
+    let saved = [tasks::SavedResource { connector: CONNECTOR, path: Box::new([b"kept work".as_slice().into()]) }];
+    row.saved = Box::new(saved.clone());
+    fixtures::restore(&mut core, &limits, Box::new([row]));
+    for event in
+        [tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) }, tasks::Event::Check, tasks::Event::Restored]
+    {
+        send_task(&mut core, &limits, event);
+    }
+    drop(step(
+        &mut core,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Cancel {
+            reply_to: ReplyTo::new(Token::new(7204)),
+            by: tasks::Party::Person(PERSON),
+            operation: tasks::Cancel { task: TASK, reason: Box::new([]), grace: None, message: None },
+        }),
+    ));
+    drop(finish_decision(&mut core, &env));
+    let out =
+        connector_step(&mut core, &env, CONNECTOR, contract::Up::Effects(contract::effects::Up::Closed { task: TASK }));
+    let mut resources = None;
+    for request in &out {
+        if let Output::Port(Request::Ask(
+            contract::Connector(CONNECTOR),
+            contract::Ask::Effects(contract::effects::Ask::Release { task: TASK, saved, .. }),
+        )) = request
+        {
+            resources = Some(saved.as_ref());
+        }
+    }
+    assert_eq!(resources, Some(&saved[..]));
+}
+
+#[test]
+fn an_exhausted_taking_holds_the_task_without_starting_take_effects() {
     for remaining in [0, 1] {
         let (mut core, limits) = tree_core_with_write_hold();
         core.counters.deployment.connector_rows = u64::MAX - remaining;
@@ -313,7 +358,7 @@ fn an_exhausted_taking_holds_the_task_without_telling_any_connector() {
             if let Output::Port(Request::Ask(_, contract::Ask::Resources(contract::resources::Ask::Hold { .. }))) =
                 request
             {
-                panic!("an exhausted taking sends no hold asks");
+                panic!("an exhausted taking sends no numbered hold asks");
             }
         }
         let tasks::Phase::Held { why, .. } = core.tasks.task(1).unwrap().phase else { panic!("budget hold") };

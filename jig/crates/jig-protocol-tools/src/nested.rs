@@ -3,7 +3,7 @@
 
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as engine;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Duration, List, Wall};
 
 use crate::{Problem, json::Node};
@@ -59,14 +59,14 @@ pub(crate) fn delegate(value: Node<'_>) -> Result<engine::Delegate, Problem> {
     let budget = match value.field(b"budget")? {
         Some(budget) => {
             let allowed = budget.required(b"as_allowed")?;
-            jig_domain_people::Budget::AsAllowed {
+            jig_domain_core_vocabulary::people::Budget::AsAllowed {
                 cap: match allowed.field(b"cap")? {
                     Some(value) => Some(value.number()?),
                     None => None,
                 },
             }
         }
-        None => jig_domain_people::Budget::Named,
+        None => jig_domain_core_vocabulary::people::Budget::Named,
     };
     Ok(engine::Delegate {
         recipe: None,

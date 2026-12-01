@@ -78,7 +78,7 @@ fn wake_holder(domain: &mut Domain, env: &Env<Limits>, proposal: &Proposal, out:
         });
         return;
     }
-    crate::wake::after_message(domain, env, task, None, word(proposal, since), out);
+    crate::wake::received(domain, env, task, None, word(proposal, since), out);
 }
 
 /// A party's explicit action request, kept separately from task-origin proposals.
@@ -1101,7 +1101,7 @@ fn release_plan(
     if !crate::control::allowed(domain, task, by, env.limits.tasks) {
         return Err(Refusal::Reference);
     }
-    let operation = Release { task, again: None, message: None };
+    let operation = Release { task, revision: None, again: None, message: None };
     let plan = crate::control::check_release(domain, &crate::compound::Staged::new(0), env, by, operation)?;
     // The release may also write the proposer's release history before its accepted history.
     let proposer = record(domain, proposal.proposer).expect("pending proposer");

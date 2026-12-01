@@ -49,7 +49,7 @@ pub fn person_batch_config(seed: u64) -> jig_test_domain::Config {
     rules.ceiling.delegation.kinds.clone_from(&kinds);
     policy.ceiling.delegation.kinds.clone_from(&kinds);
     policy.roles[0].authority.delegation.kinds = kinds;
-    let mut authority = a::Domain::new(rules, super::owner_limits().core.authority).expect("person rules");
+    let mut authority = a::Domain::new(rules, super::owner_limits().engine.authority).expect("person rules");
     let mut out = skein_lib::Queue::uncapped();
     a::step(&mut authority, a::Event::Policy { project: 1, policy }, &mut out);
     assert_eq!(out.pop(), Some(a::PolicyFact::Added { project: 1 }));
@@ -61,9 +61,9 @@ pub fn person_batch_config(seed: u64) -> jig_test_domain::Config {
 #[must_use]
 pub fn query_limits() -> jig_test_domain::Limits {
     let mut limits = super::owner_limits();
-    limits.core.people.sign_ins = 3;
-    limits.core.tasks.batch = 2;
-    limits.core.authority.batch = 2;
+    limits.engine.people.sign_ins = 3;
+    limits.engine.tasks.batch = 2;
+    limits.engine.authority.batch = 2;
     super::journal(limits)
 }
 

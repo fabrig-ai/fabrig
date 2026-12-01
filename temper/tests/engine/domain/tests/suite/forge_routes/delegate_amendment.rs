@@ -3,6 +3,7 @@ use super::questions::{
     answer, ask, call, make_change, next_producer, plan_world_with_limits, replies, row, wait_answer,
 };
 use super::*;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::{Delegate, Repair, Stands};
 use temper_engine_domain_world::fixtures::task_amendment;
 
@@ -92,7 +93,7 @@ pub(super) fn assert_amended(
         words.ends_with(&format!("Its current spec, at revision {new_revision}:\n{}", String::from_utf8_lossy(WORDS))),
         "{words}"
     );
-    assert_eq!(world.root.tasks().task(repair).expect("core repair").spec, amended.spec);
+    assert_eq!(test_access::core(world.root.test_engine()).tasks.task(repair).expect("core repair").spec, amended.spec);
     let amendments: Vec<_> = replies(world, repair, change)
         .into_iter()
         .filter(|word| matches!(word.kind, tasks::MessageKind::Amendment { .. }))

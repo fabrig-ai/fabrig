@@ -280,17 +280,12 @@ what the engine hears and asks for; what the core decides with inside is its own
   assignment, a refusal, a relay or an acknowledgement kept for after a commit, a busy call) it
   translates once the step's outputs are final, at its place among them, so outputs the start
   refuses change no host's state, as today.
-- **What a root still reads of the core** goes through `Engine::core`, shared and read-only, by
-  method and never by `Deref`: temper's reads of jig's state within a decision (a task's record
-  and tree, a charter, a role, a call's record, the settings), so every remaining use stays in
-  sight, to review and to the counts of `temper/docs/design/draft/jig-domain-api.md`, 16, which
-  read it as they read `core.` (section 3), until the children become private. jig's roots read
-  nothing through it. No root takes anything of the core: what a connector its root translates
-  needs numbered, seeded, reserved or owned, the engine gives it by the connectors' port (`peers.md`, 5.1).
-  No entrance, step, event or request crosses `core`, and no root calls a method of the core's
-  through it for its own admission, its decisions' ends, its stopping or its clocks: it knows
-  that it stops or settles from what it gave the engine, where the start stands and why it was
-  refused from the application's port (2.6), and its clocks from its own `Env`.
+- **No root reads the core.** The engine keeps no access to it: what a root, its connectors and
+  its pages decide or show of jig's state comes in the ports' values (`peers.md`, 1 and 5.2), and
+  what a connector its root translates needs numbered, seeded, reserved or owned, the engine
+  gives by the connectors' port (`peers.md`, 5.1). A root knows that it stops or settles from
+  what it gave the engine, where the start stands and why it was refused from the application's
+  port (2.6), and its clocks from its own `Env`.
 - **The tests' access** to the core is `../testing.md`, 4's: exclusive, behind a test-only gate.
 
 ### 2.4 The store's port
@@ -652,10 +647,6 @@ pub enum Peer { /* ... */ Host(host::Channel, host::Down) }
   and `Event::Hosting`'s go (`peers.md`, 4). It waits for a workspace's plan to name the workstream its run
   continues, which temper's forge alone knows today and the fleet's start needs (2.7;
   `executors.md`, 1).
-- **The access's last uses** (`temper/docs/design/draft/jig-domain-api.md`, 4.5 and 10): what
-  temper's forge and pages read of jig's state within a decision through `Engine::core` (2.3):
-  a task's record and tree, a charter, a role, a call's record, the settings. They go as the
-  children become private (the execution file's J18).
 - **The tests' access** (2.3): kits and worlds setting up by the ports and seeded stored
   records, and driving by the ports alone, so that `test_access` goes.
 - **The rest of a declaration** (`temper/docs/design/draft/jig-domain-api.md`, 6.2): its reads,

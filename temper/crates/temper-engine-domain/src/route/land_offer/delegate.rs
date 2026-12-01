@@ -23,11 +23,12 @@ pub(super) fn start(
     offer: &forge::HandedOffer,
     after: Option<u64>,
     exit: work::DelegateExit,
+    creating: Option<&work::CreatingOffer>,
     out: &mut Queue<forge::Request>,
 ) {
     let judge = crate::translate::environment_forge(env);
     let Admission { request, token, retention } = admission;
-    let (member, documents) = match prepare(domain, env, person, call, offer, after, exit) {
+    let (member, documents) = match prepare(domain, env, person, call, offer, after, exit, creating) {
         Ok(prepared) => prepared,
         Err(why) => {
             domain.forge.opening(&judge, request, token, retention, Some(why), out);
@@ -51,6 +52,7 @@ pub(super) fn start(
     }
 }
 
+#[expect(clippy::too_many_arguments, reason = "the selected offer and its admitted creating authority travel together")]
 fn prepare(
     domain: &Domain,
     env: &Env<Limits>,
@@ -59,6 +61,7 @@ fn prepare(
     offer: &forge::HandedOffer,
     after: Option<u64>,
     exit: work::DelegateExit,
+    creating: Option<&work::CreatingOffer>,
 ) -> Result<(people::Member, Option<skein_forge::api::Commit>), forge::ApplicationOutcome> {
     let recipe = exit.resolved.recipes.named(&exit.resolved.start).expect("the resolution includes its start recipe");
     let command = match recipe.template.executor {
@@ -100,11 +103,19 @@ fn prepare(
         llm: None,
     };
     let mut documents = if exit.takes.contains(&Take::Documents) { offer.offer.documents } else { None };
-    let work::Member { mut delegate, symbols, .. } =
-        match work::delegate_exit_member(domain, env.wall, person, &start, &repository, exit, offer.offer.commit) {
-            Ok(member) => member,
-            Err(why) => return Err(refusal(why)),
-        };
+    let work::Member { mut delegate, symbols, .. } = match work::delegate_exit_member(
+        domain,
+        env.wall,
+        person,
+        creating,
+        &start,
+        &repository,
+        exit,
+        offer.offer.commit,
+    ) {
+        Ok(member) => member,
+        Err(why) => return Err(refusal(why)),
+    };
     if command == Command::Change
         && let Some(commit) = documents.take()
     {

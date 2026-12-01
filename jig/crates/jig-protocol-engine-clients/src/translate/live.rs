@@ -4,7 +4,7 @@ use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::documents as d;
-use jig_domain_views as views;
+use jig_domain_core_vocabulary::views;
 use skein_lib::{List, Writer, bytes};
 #[must_use]
 pub fn current_call(value: &views::Call) -> w::CurrentCall {

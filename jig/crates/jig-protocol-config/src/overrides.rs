@@ -135,8 +135,8 @@ fn millis(value: u64) -> Result<Duration, What> {
 }
 
 #[expect(clippy::too_many_lines, reason = "one exhaustive owner match names every task limit and retry member")]
-fn set_tasks(limits: &mut jig_domain_tasks::Limits, name: &[u8], value: u64) -> Result<(), What> {
-    let jig_domain_tasks::Limits {
+fn set_tasks(limits: &mut jig_domain_core_vocabulary::tasks::Limits, name: &[u8], value: u64) -> Result<(), What> {
+    let jig_domain_core_vocabulary::tasks::Limits {
         placed_holds,
         project_placed_holds,
         party_placed_holds,
@@ -188,15 +188,28 @@ fn set_tasks(limits: &mut jig_domain_tasks::Limits, name: &[u8], value: u64) -> 
         room_refusals,
         ..
     } = limits;
-    let jig_domain_tasks::Retries { transient, permanent, run, agent, lost, invalid, infrastructure } = retries;
-    let jig_domain_tasks::Retry { retries: transient_retries, base: transient_base, max: transient_max } = transient;
-    let jig_domain_tasks::Retry { retries: permanent_retries, base: permanent_base, max: permanent_max } = permanent;
-    let jig_domain_tasks::Retry { retries: run_retries, base: run_base, max: run_max } = run;
-    let jig_domain_tasks::Retry { retries: agent_retries, base: agent_base, max: agent_max } = agent;
-    let jig_domain_tasks::Retry { retries: lost_retries, base: lost_base, max: lost_max } = lost;
-    let jig_domain_tasks::Retry { retries: invalid_retries, base: invalid_base, max: invalid_max } = invalid;
-    let jig_domain_tasks::Retry { retries: infrastructure_retries, base: infrastructure_base, max: infrastructure_max } =
-        infrastructure;
+    let jig_domain_core_vocabulary::tasks::Retries { transient, permanent, run, agent, lost, invalid, infrastructure } =
+        retries;
+    let jig_domain_core_vocabulary::tasks::Retry {
+        retries: transient_retries,
+        base: transient_base,
+        max: transient_max,
+    } = transient;
+    let jig_domain_core_vocabulary::tasks::Retry {
+        retries: permanent_retries,
+        base: permanent_base,
+        max: permanent_max,
+    } = permanent;
+    let jig_domain_core_vocabulary::tasks::Retry { retries: run_retries, base: run_base, max: run_max } = run;
+    let jig_domain_core_vocabulary::tasks::Retry { retries: agent_retries, base: agent_base, max: agent_max } = agent;
+    let jig_domain_core_vocabulary::tasks::Retry { retries: lost_retries, base: lost_base, max: lost_max } = lost;
+    let jig_domain_core_vocabulary::tasks::Retry { retries: invalid_retries, base: invalid_base, max: invalid_max } =
+        invalid;
+    let jig_domain_core_vocabulary::tasks::Retry {
+        retries: infrastructure_retries,
+        base: infrastructure_base,
+        max: infrastructure_max,
+    } = infrastructure;
     match name {
         b"placed_holds" => *placed_holds = count(value)?,
         b"project_placed_holds" => *project_placed_holds = count(value)?,
@@ -272,8 +285,8 @@ fn set_tasks(limits: &mut jig_domain_tasks::Limits, name: &[u8], value: u64) -> 
     Ok(())
 }
 
-fn set_people(limits: &mut jig_domain_people::Limits, name: &[u8], value: u64) -> Result<(), What> {
-    let jig_domain_people::Limits {
+fn set_people(limits: &mut jig_domain_core_vocabulary::people::Limits, name: &[u8], value: u64) -> Result<(), What> {
+    let jig_domain_core_vocabulary::people::Limits {
         program_hosts,
         program_host_name_bytes,
         act_grants: _,
@@ -327,8 +340,8 @@ fn set_people(limits: &mut jig_domain_people::Limits, name: &[u8], value: u64) -
     Ok(())
 }
 
-fn set_fleet(limits: &mut jig_domain_fleet::Limits, name: &[u8], value: u64) -> Result<(), What> {
-    let jig_domain_fleet::Limits {
+fn set_fleet(limits: &mut jig_domain_core_vocabulary::fleet::Limits, name: &[u8], value: u64) -> Result<(), What> {
+    let jig_domain_core_vocabulary::fleet::Limits {
         reads: _,
         configured_workers,
         worker_name_bytes,
@@ -380,8 +393,12 @@ fn set_fleet(limits: &mut jig_domain_fleet::Limits, name: &[u8], value: u64) -> 
     Ok(())
 }
 
-fn set_authority(limits: &mut jig_domain_authority::Limits, name: &[u8], value: u64) -> Result<(), What> {
-    let jig_domain_authority::Limits {
+fn set_authority(
+    limits: &mut jig_domain_core_vocabulary::authority::Limits,
+    name: &[u8],
+    value: u64,
+) -> Result<(), What> {
+    let jig_domain_core_vocabulary::authority::Limits {
         projects,
         roles,
         requirements,
@@ -413,8 +430,8 @@ fn set_authority(limits: &mut jig_domain_authority::Limits, name: &[u8], value: 
     Ok(())
 }
 
-fn set_brief(limits: &mut jig_domain_brief::Limits, name: &[u8], value: u64) -> Result<(), What> {
-    let jig_domain_brief::Limits { briefs, sections, read_bytes, brief_bytes, .. } = limits;
+fn set_brief(limits: &mut jig_domain_core_vocabulary::brief::Limits, name: &[u8], value: u64) -> Result<(), What> {
+    let jig_domain_core_vocabulary::brief::Limits { briefs, sections, read_bytes, brief_bytes, .. } = limits;
     match name {
         b"briefs" => *briefs = count(value)?,
         b"sections" => *sections = count(value)?,
@@ -425,8 +442,12 @@ fn set_brief(limits: &mut jig_domain_brief::Limits, name: &[u8], value: u64) -> 
     Ok(())
 }
 
-fn set_accounts(limits: &mut jig_domain_accounts::Limits, name: &[u8], value: u64) -> Result<(), What> {
-    let jig_domain_accounts::Limits {
+fn set_accounts(
+    limits: &mut jig_domain_core_vocabulary::accounts::Limits,
+    name: &[u8],
+    value: u64,
+) -> Result<(), What> {
+    let jig_domain_core_vocabulary::accounts::Limits {
         program_hosts,
         accounts,
         holder_accounts,
@@ -460,9 +481,15 @@ fn set_accounts(limits: &mut jig_domain_accounts::Limits, name: &[u8], value: u6
     Ok(())
 }
 
-fn set_views(limits: &mut jig_domain_views::Limits, name: &[u8], value: u64) -> Result<(), What> {
-    let jig_domain_views::Limits { runs, watchers, watchers_per_party, subjects_per_change, text_bytes, facts } =
-        limits;
+fn set_views(limits: &mut jig_domain_core_vocabulary::views::Limits, name: &[u8], value: u64) -> Result<(), What> {
+    let jig_domain_core_vocabulary::views::Limits {
+        runs,
+        watchers,
+        watchers_per_party,
+        subjects_per_change,
+        text_bytes,
+        facts,
+    } = limits;
     match name {
         b"runs" => *runs = count(value)?,
         b"watchers" => *watchers = count(value)?,
@@ -475,8 +502,8 @@ fn set_views(limits: &mut jig_domain_views::Limits, name: &[u8], value: u64) -> 
     Ok(())
 }
 
-fn set_notes(limits: &mut jig_domain_notes::Limits, name: &[u8], value: u64) -> Result<(), What> {
-    let jig_domain_notes::Limits {
+fn set_notes(limits: &mut jig_domain_core_vocabulary::notes::Limits, name: &[u8], value: u64) -> Result<(), What> {
+    let jig_domain_core_vocabulary::notes::Limits {
         scopes,
         entries_per_scope,
         party_entries,
@@ -1089,7 +1116,7 @@ pub(crate) fn driver_fits(driver: &skein_oauth_accounts::Limits) -> bool {
     let Some(sockets) = listening.checked_add(driver.exchanges) else {
         return false;
     };
-    driver.client.url_bytes <= jig_domain_accounts::ADDRESS
+    driver.client.url_bytes <= jig_domain_core_vocabulary::accounts::ADDRESS
         && match skein_oauth_accounts::redirect_room(driver) {
             Some(room) => room <= driver.redirect_bytes,
             None => false,

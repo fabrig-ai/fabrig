@@ -1,6 +1,6 @@
 //! Procedure parameters and delegate result vocabulary (temper/docs/design/domain/forge/change/README.md, 1).
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 

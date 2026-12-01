@@ -135,7 +135,7 @@ fn summary_owners(
             0 => {
                 expected.insert(
                     number,
-                    core::documents::task_line(stand.domain.core(), &env.limits.core, 1, &task, None)
+                    core::documents::task_line(stand.domain.core(), &env.limits.engine, 1, &task, None)
                         .expect("record line"),
                 );
                 writes.push(Write::Save(core::Record::Tasks(tasks::Stored::Ended(task))));
@@ -143,7 +143,7 @@ fn summary_owners(
             1 => {
                 expected.insert(
                     number,
-                    core::documents::task_line_from_summary(stand.domain.core(), &env.limits.core, 1, &summary)
+                    core::documents::task_line_from_summary(stand.domain.core(), &env.limits.engine, 1, &summary)
                         .expect("summary line"),
                 );
                 writes.push(Write::Save(core::Record::Tasks(tasks::Stored::Summary(Box::new(summary.clone())))));
@@ -258,7 +258,7 @@ fn joined_answer(
     read: reads::Read,
     rows: u32,
 ) -> reads::Answer {
-    let env = stand.env().with(stand.env().limits.core);
+    let env = stand.env().with(stand.env().limits.engine);
     let sign_in = stand.sign_in.expect("signed in");
     stand.domain.reclaim();
     let mut output = Queue::uncapped();

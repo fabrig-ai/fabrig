@@ -903,7 +903,7 @@ pub fn component_limits(root: &root::Limits) -> Limits {
         deadline: Duration::from_secs(1),
     };
     let sizes = protocol::sizes::check_commits(
-        &root.core,
+        &root.engine,
         &jig_test_store::application(&root.connector),
         &protocol::sizes::Commits { in_flight: root.journal.commits, writes: root.journal.writes },
         &kv,
@@ -923,14 +923,14 @@ pub fn component_limits(root: &root::Limits) -> Limits {
     kv.page.bytes = sizes.key.checked_add(sizes.value).expect("one largest row fits").max(kv.record);
     protocol::sizes::whole(kv.chunk).expect("the largest row chunk also holds the whole manifest");
     Limits {
-        core: root.core,
+        core: root.engine,
         store: kv,
         secrets: kv,
         commits: protocol::sizes::Commits { in_flight: root.journal.commits, writes: root.journal.writes },
         joins: 128,
         queue: 8,
         files: 8,
-        reads: root.core.load_slots.checked_add(root.core.tasks.tasks).expect("bounded readers"),
+        reads: root.engine.load_slots.checked_add(root.engine.tasks.tasks).expect("bounded readers"),
         fetch: 16_777_216,
         checkpoints: jig_protocol_store::checkpoints::Checkpoints { keep: 2 },
         orphan_erases: 1,

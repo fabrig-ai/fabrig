@@ -68,7 +68,7 @@ impl World {
             root::Delivery::Resume(_) | root::Delivery::Connector(..) => {
                 unreachable!("the root resumes its held start continuation")
             }
-            root::Delivery::ProjectMade { project } => self.project_made.push((self.store.applied, project)),
+            root::Delivery::ProjectMade { project, .. } => self.project_made.push((self.store.applied, project)),
             root::Delivery::EngineApplication(application::Out::Acted { to, outcome }) => {
                 self.act_answers.push((to.into_token(), outcome));
             }
@@ -160,6 +160,7 @@ impl World {
             }) => {
                 self.stop_deliveries.push(notice);
             }
+            root::Delivery::EngineApplication(application::Out::Read { .. }) => {}
             root::Delivery::EngineApplication(_) => unreachable!("only held application reports are released"),
             root::Delivery::CallAnswer { channel, task, attempt, name, call, .. } => {
                 self.protocol.forget_relay(channel, task, attempt, &name);
@@ -263,7 +264,7 @@ impl World {
                     models: Box::new([]),
                 })));
             }
-            root::Delivery::Assemble(Assemble::Answer { to, key, part }) => {
+            root::Delivery::Assemble(Assemble::Answer { to, key, part, .. }) => {
                 let token = to.into_token();
                 assert!(
                     self.store.rows.contains_key(&root::Key::Core(core::Key::Core(core::CoreKey::Call(key)))),
@@ -287,7 +288,7 @@ impl World {
                 self.people_replies.push((to.into_token(), reply.clone()));
                 self.people_answers.push(reply);
             }
-            root::Delivery::Party(core::engine::party::Out::NeedArrived { party, project, task, needs }) => {
+            root::Delivery::Party(core::engine::party::Out::NeedArrived { party, project, task, needs, .. }) => {
                 self.need_arrivals.push((party, project, task, needs));
             }
             root::Delivery::ApplicationDocument { .. }

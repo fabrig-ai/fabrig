@@ -1,100 +1,30 @@
 //! A check's goal-local snapshot and report (temper/docs/design/domain/forge/reds.md, 5.1, 5.7 and 5.8).
 use super::super::findings;
-use super::{Domain, List, branch_what, forge, tasks};
+use super::{Domain, forge, tasks};
 use alloc::boxed::Box;
-use skein_lib::{Decimal, Env, Queue};
+use skein_lib::{Env, Queue};
+use temper_engine_domain_reporting::reds;
 
 pub use temper_engine_domain_boundary::wire::RunRed;
 
 /// Read only the reds applying to this live, fenced attempt.
 #[must_use]
-pub fn reds_for_run(domain: &Domain, task: u64, attempt: u64) -> Box<[RunRed]> {
-    let mut rows = List::with_capacity(domain.limits.forge.branch_reds);
-    if !domain.engine.core().current_proof(task, attempt) {
-        return rows.into_boxed();
-    }
-    if let Some(goal) = goal_for_run(domain, task) {
-        for (_, red) in domain.forge.reds(goal) {
-            rows.push(RunRed { key: red.key.clone(), head: red.head.clone() }).expect("bounded goal reds");
-        }
-    }
-    rows.into_boxed()
+pub fn reds_for_run(domain: &Domain, run: &tasks::RunContext) -> Box<[RunRed]> {
+    reds::reds_for_run(&domain.forge, domain.limits.forge.branch_reds, domain.limits.forge.name_bytes, run)
 }
 
 /// Read whether this run started from a dependency that has landed
 /// (temper/docs/design/domain/forge/change/questions.md, 1, A running producer catches up).
-pub(crate) fn landed_for_run(domain: &Domain, task: u64, attempt: u64, head: &[u8; 32]) -> bool {
-    use temper_engine_domain_forge_change::{Early, State};
-    if !domain.engine.core().current_proof(task, attempt) {
-        return false;
-    }
-    let Some(change) = change_for_run(domain, task) else { return false };
-    let started = match &change.change.early {
-        Early::None => return false,
-        Early::Started(started) | Early::Spent(started) => started,
-    };
-    for entry in started {
-        if &entry.head != head {
-            continue;
-        }
-        let Some(dependency) = domain.forge.change(entry.task) else { continue };
-        match &dependency.change.state {
-            State::Landed { .. } | State::Red { .. } | State::Cleared { .. } | State::Uncleared { .. } => return true,
-            State::Taking { .. }
-            | State::Producing { .. }
-            | State::Opening { .. }
-            | State::Recreating { .. }
-            | State::Reopening { .. }
-            | State::Checking { .. }
-            | State::Gating { .. }
-            | State::Ready { .. }
-            | State::Preparing { .. }
-            | State::CancellingGates { .. }
-            | State::Queued { .. }
-            | State::First { .. }
-            | State::Updating { .. }
-            | State::WaitingProducer { .. }
-            | State::Resolving { .. }
-            | State::WaitingCopy { .. }
-            | State::Repairing { .. }
-            | State::Landing { .. }
-            | State::NoChange { .. }
-            | State::Ended
-            | State::Held { .. }
-            | State::Judging { .. } => {}
-        }
-    }
-    false
-}
-
-fn goal_for_run(domain: &Domain, task: u64) -> Option<u64> {
-    domain.engine.core().tasks.task(task)?;
-    if domain.forge.holds_goal_branch(task) {
-        return Some(task);
-    }
-    let change = change_for_run(domain, task)?;
-    goal_for_change(domain, change)
+pub(crate) fn landed_for_run(domain: &Domain, run: &tasks::RunContext, head: &[u8; 32]) -> bool {
+    reds::landed_for_run(&domain.forge, run, head)
 }
 
 fn goal_for_change(domain: &Domain, change: &forge::ChangeRow) -> Option<u64> {
-    let name = forge::Name {
-        forge: change.repository.forge,
-        repository: change.repository.repository,
-        what: branch_what(&change.base, domain.limits.forge.name_bytes)?,
-    };
-    domain.forge.goal_branch_holder(&name)
+    reds::goal_for_change(&domain.forge, domain.limits.forge.name_bytes, change)
 }
 
-fn change_for_run(domain: &Domain, task: u64) -> Option<&forge::ChangeRow> {
-    let mut current = domain.engine.core().tasks.task(task)?;
-    for _ in 0..=current.depth {
-        if let Some(change) = domain.forge.change(current.number) {
-            return Some(change);
-        }
-        let tasks::Party::Task(parent) = current.requester else { break };
-        current = domain.engine.core().tasks.task(parent)?;
-    }
-    None
+fn change_for_run<'a>(domain: &'a Domain, run: &tasks::RunContext) -> Option<&'a forge::ChangeRow> {
+    reds::change_for_run(&domain.forge, run)
 }
 
 /// Report decisions belong to domain/forge/reds.md, 5.7 and 5.8.
@@ -102,14 +32,11 @@ pub(crate) fn check_results(
     domain: &mut Domain,
     env: &Env<crate::Limits>,
     decision: &mut crate::Decision,
-    task: u64,
+    run: &tasks::RunContext,
     attempt: u64,
     results: crate::wire::CheckResults,
 ) {
-    if !super::super::current_proof(domain, task, attempt) {
-        return;
-    }
-    let Some(run) = domain.engine.core().tasks.task(task) else { return };
+    let task = run.task;
     match run.phase {
         tasks::Phase::Waiting
         | tasks::Phase::Active(_)
@@ -123,7 +50,7 @@ pub(crate) fn check_results(
     let mut out = Queue::uncapped();
     match results.verdict {
         crate::wire::Verdict::Passed => {
-            if let Some(change) = change_for_run(domain, task)
+            if let Some(change) = change_for_run(domain, run)
                 && change.repository == repository.provider
                 && let Some(goal) = goal_for_change(domain, change)
             {
@@ -175,67 +102,9 @@ fn flake_body(
     results: &crate::wire::CheckResults,
     flake: &crate::wire::Flake,
 ) -> Box<[u8]> {
-    let mut body = List::uncapped();
-    append(&mut body, b"A test failed in a delivery's check and passed when its process ran again, with nothing else of the check running.\nRepository: ");
-    if repository.owner.is_empty() || repository.name.is_empty() {
-        for words in [
-            b"forge ".as_slice(),
-            Decimal::of(u64::from(repository.provider.forge)).as_bytes(),
-            b", repository ",
-            Decimal::of(u64::from(repository.provider.repository)).as_bytes(),
-        ] {
-            append(&mut body, words);
-        }
-    } else {
-        append(&mut body, &repository.owner);
-        append(&mut body, b"/");
-        append(&mut body, &repository.name);
-    }
-    for words in [
-        b"\nTest: ".as_slice(),
-        &flake.key,
-        b"\nSeen in task ",
-        Decimal::of(task).as_bytes(),
-        b"'s check ",
-        Decimal::of(results.check).as_bytes(),
-        b" (attempt ",
-        Decimal::of(attempt).as_bytes(),
-        b"): tree ",
-    ] {
-        append(&mut body, words);
-    }
-    append_hex(&mut body, &results.tree);
-    append(&mut body, b", base ");
-    match &results.base {
-        Some(base) => append_hex(&mut body, base),
-        None => append(&mut body, b"none"),
-    }
-    append(&mut body, b".\nIts log under load:\n");
-    append(&mut body, &flake.log);
-    findings::cut_words(body.as_slice(), 4096)
-}
-
-fn append(out: &mut List<u8>, words: &[u8]) {
-    for &byte in words {
-        out.push(byte).expect("bounded check words");
-    }
-}
-
-fn append_hex(out: &mut List<u8>, bytes: &[u8]) {
-    for &byte in bytes {
-        append(out, &[skein_lib::bytes::hex_digit(byte >> 4), skein_lib::bytes::hex_digit(byte & 15)]);
-    }
+    reds::flake_body(repository, task, attempt, results, flake)
 }
 
 fn character_start(words: &[u8], limit: usize) -> usize {
-    let mut end = words.len().min(limit);
-    while end > 0
-        && match words.get(end) {
-            Some(byte) => byte & 0xc0 == 0x80,
-            None => false,
-        }
-    {
-        end = end.saturating_sub(1);
-    }
-    end
+    reds::character_start(words, limit)
 }

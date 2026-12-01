@@ -26,7 +26,7 @@ use alloc::boxed::Box;
 use jig_domain_accounts as accounts;
 use jig_domain_contract::ops::{Amending, Batch, MessageKind, NotePlace, Op, Proposed};
 use jig_domain_people as people;
-use skein_lib::{Env, Queue, ReplyTo};
+use skein_lib::{Env, List, Queue, ReplyTo};
 
 pub(crate) fn route_people(
     core: &mut Core,
@@ -44,9 +44,10 @@ pub(crate) fn route_people(
             let request = match core.land_kind(request, crate::routing::flight::Kind::Party) {
                 Some(crate::routing::flight::Flight::Party { request }) => request,
                 Some(crate::routing::flight::Flight::PartyPart { application, original, connector }) => {
-                    core.application_mut(application).expect("application part owner").1.part = false;
+                    let (_, flight) = core.application_mut(application).expect("application part owner");
+                    let closed = flight.part.take().expect("one part was routed");
                     people::application_part_done(&mut core.people, original);
-                    return crate::routing::application_routes::answer(connector, application, outcome);
+                    return crate::routing::application_routes::answer(connector, application, outcome, closed);
                 }
                 Some(_) | None => return Queue::uncapped(),
             };
@@ -161,6 +162,7 @@ pub(crate) fn tag_people_part(
         pending.push(child.pop().expect("party output count"));
     }
     let mut routed = super::dispatch::Routed::new(work);
+    let mut rosters = List::uncapped();
     for _ in 0..env.limits.routes {
         let Some(next) = pending.pop() else { break };
         let request = match next {
@@ -173,6 +175,10 @@ pub(crate) fn tag_people_part(
                 Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::NeedArrived {
                     party,
                     project,
+                    project_name: match core.project_name(project) {
+                        Some(name) => Some(Box::from(name)),
+                        None => None,
+                    },
                     task,
                     needs,
                 })))
@@ -194,6 +200,9 @@ pub(crate) fn tag_people_part(
                 continue;
             }
             people::Request::Save { record } => {
+                if let people::Stored::Roles { project, .. } = &record {
+                    rosters.push(*project).expect("uncapped roster saves");
+                }
                 crate::routing::view::routes::touch_people_row(core, &record);
                 Output::Port(Request::Write(Write::Save(Record::People(record))))
             }
@@ -749,7 +758,24 @@ pub(crate) fn tag_people_part(
         routed.out.push(request);
     }
     assert!(pending.is_empty(), "party_routes_drained");
+    // ReadingLost from the roster must reach the old requester's tree first.
+    for project in rosters.into_boxed() {
+        if project == people::DEPLOYMENT {
+            core.tell_sole_owner(false, &mut routed.out);
+        }
+        routed.work.push(Work::MoveStanding { project, preferred: None, period: None });
+    }
     routed.finish(work)
+}
+
+impl Core {
+    pub(crate) fn tell_sole_owner(&mut self, starting: bool, out: &mut Queue<Output>) {
+        let person = self.people.sole_owner();
+        if starting || (self.opened && person != self.told_sole_owner) {
+            self.told_sole_owner = person;
+            out.push(Output::Port(Request::Now(Peer::Application(application::Out::SoleOwner { person }))));
+        }
+    }
 }
 
 fn seen_words(core: &Core, work: &mut Queue<Work>, request: skein_lib::Token, person: u64, task: u64, through: u64) {

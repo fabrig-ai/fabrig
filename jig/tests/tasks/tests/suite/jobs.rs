@@ -184,7 +184,7 @@ fn a_failing_job_is_retried_within_its_tries_then_held_and_its_procedure_hears_i
     world.send(Event::Release {
         reply_to: ReplyTo::new(skein_lib::Token::new(key)),
         by: Party::Task(PROCEDURE),
-        operation: Release { task: JOB, again: None, message: None },
+        operation: Release { task: JOB, revision: None, again: None, message: None },
     });
     assert_eq!(world.replies[&key], Reply::Done);
     assert_eq!(world.record(JOB).phase, Phase::Active(Active::Due));

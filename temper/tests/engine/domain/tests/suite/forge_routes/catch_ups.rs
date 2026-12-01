@@ -10,6 +10,7 @@ use super::ways;
 use super::work;
 use super::*;
 use engine::WorkCommand;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 
 const CHANNEL: Token = Token::new(7);
@@ -118,7 +119,7 @@ contract = "change"
             (work::CHARTER, work::CHARTER_WORDS),
         ],
     );
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     let mut jobs = Vec::new();
     if kind {
         jobs.push(protocol::merge_bound());
@@ -236,7 +237,7 @@ fn next_job(world: &mut World, task: u64) -> host::JobAssignment {
     panic!(
         "no merge job for T{task}: {:?}; delegate {:?}",
         row.change.state,
-        row.delegate.and_then(|(child, _)| world.root.core().tasks.task(child))
+        row.delegate.and_then(|(child, _)| test_access::core(world.root.test_engine()).tasks.task(child))
     );
 }
 
@@ -522,7 +523,7 @@ fn jig_refusing_room_leaves_no_hold_and_the_next_tip_asks_again() {
 fn a_catch_up_reserves_the_smaller_of_the_seed_and_the_holders_available_budget() {
     let mut world = world(true, true, AFTER_EACH_LANDING);
     let (goal, branch, head) = goal(&mut world, GOAL_SPEND);
-    let seed = world.root.core().connector_repair_authority(1).unwrap().budget.spend;
+    let seed = test_access::core(world.root.test_engine()).connector_repair_authority(1).unwrap().budget.spend;
     let numbers = live_task(&world, goal.task).numbers;
     let available = numbers.budget - numbers.spent - numbers.spent_below - numbers.reserved;
     let tip = main_landing(&mut world, 151, b"first");

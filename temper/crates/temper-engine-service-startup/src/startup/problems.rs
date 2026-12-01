@@ -24,7 +24,7 @@ pub enum EngineWhat {
     StoreLiveGoals { count: u64, bound: u32 },
     StoreTask { needs: u32, has: u32, batch_bytes: u32 },
     Agent,
-    Admission { why: jig_domain_fleet::AgentShortfall, offered: u64, required: u64 },
+    Admission { why: jig_domain_core::fleet::AgentShortfall, offered: u64, required: u64 },
     Adapter,
     Redirect(super::Listener),
     NoHub,

@@ -523,13 +523,41 @@ fn a_pending_closing_projection_finishes_after_a_cold_restart() {
     };
     assert!(matches!(retained.phase, tasks::Phase::Ended(_)));
     assert_eq!(pending.len(), 1, "forge closing settlement remains owed");
+    let connector = pending[0];
     assert!(world.store.pending.is_empty(), "crash after the closing writes are durable");
+    let entry = issue(&world, goal.task).pending.expect("uncertain closing edit");
+    let Some(Record::Forge { row }) = world.store.rows.get(&Key::Forge(forge::Key::Entry(entry))) else {
+        panic!("durable closing entry")
+    };
+    let forge::Stored::Entry { entry, .. } = row.as_ref() else { panic!("closing entry row") };
+    let write = entry.effect.write.clone();
+    assert!(matches!(write, skein_forge::api::Write::Edit { number: item, .. } if item == number));
+    let expires = entry.attempt.expect("unanswered edit was sent").expires;
+    assert!(world.env.wall < expires, "the cut loses the answer before the attempt expires");
     world.store.crash(9762);
     let mut restarted = World::configured_stock_limits(&defaults(), &model(), &world.env.limits);
     restarted.store = world.store;
     restarted.fake = world.fake;
     restarted.fake_env = world.fake_env;
-    advance(&mut restarted);
+    let mut crossed_expiry = false;
+    for _ in 0..STEPS {
+        if !crossed_expiry && restarted.root.caught_up(connector) {
+            // Test the outbox's saved attempt alarm, not the length of the fixture's ticks.
+            let deadline = skein_lib::Time::from_nanos(expires.as_nanos());
+            let before = skein_lib::Time::from_nanos(
+                expires.as_nanos().checked_sub(restarted.tick_interval.as_nanos() + 1).expect("expiry past one tick"),
+            );
+            restarted.advance_to(before);
+            restarted.tick();
+            assert!(restarted.env.wall < expires && !restarted.writes.contains(&write), "no resend before expiry");
+            restarted.advance_to(deadline);
+            crossed_expiry = true;
+        } else {
+            restarted.tick();
+        }
+    }
+    assert!(crossed_expiry, "the recovered forge reached its attempt alarm");
+    assert_eq!(restarted.writes.iter().filter(|sent| **sent == write).count(), 1, "one resend after expiry");
     assert!(restarted.root.ready());
     assert_reported(&restarted, chat.task, goal.task);
     assert!(!restarted.store.rows.contains_key(&Key::Forge(forge::Key::Issue(goal.task))));

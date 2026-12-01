@@ -765,6 +765,7 @@ fn retained_root_holds_and_new_live_holds_fit_the_index_together() {
                 path: Box::new([Box::new([u8::try_from(child).expect("small task identity")])]),
             },
             kind: 1,
+            idle_bound: None,
         };
         let mut new = task(child, &[]);
         new.holdings = Box::new([holding.clone()]);
@@ -835,7 +836,7 @@ fn measure_saturated_placed_records_reasons_and_exemptions_fit_and_measure_exact
             source.send(Event::Release {
                 reply_to,
                 by: Party::Person(1),
-                operation: tasks::Release { task, again: None, message: None },
+                operation: tasks::Release { task, revision: None, again: None, message: None },
             });
         }
     }

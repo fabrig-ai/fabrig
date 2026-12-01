@@ -1,7 +1,7 @@
 //! The connector's whole change document (domain/forge/change/panel.md, 1; client/forge/README.md, 2.1).
 use crate::{ChangeRow, Domain, Limits};
 use alloc::boxed::Box;
-use jig_domain_people::ApplicationScope;
+use jig_domain_core_vocabulary::people::ApplicationScope;
 use skein_lib::{List, Wall};
 use temper_engine_domain_forge_change as change;
 pub use temper_engine_domain_forge_vocabulary::panel::*;

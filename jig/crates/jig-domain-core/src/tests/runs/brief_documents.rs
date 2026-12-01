@@ -234,3 +234,19 @@ fn documents_of_a_conversation_move_to_the_newest_at_its_next_run() {
     assert_eq!(core.tasks.task(5).unwrap().settings, tasks::SettingsRevision { task: 2, run: Some(2) });
     assert_documents(&plan, &documents(b"new"), &limits);
 }
+
+#[test]
+fn a_plan_carries_the_workspace_policy_and_the_run_wide_write_refusal() {
+    let (mut core, limits) = fixture(4);
+    let charter = core.current.test_charter_mut(1);
+    charter.policy.tools = tasks::Tools(5);
+    charter.policy.inspect = true;
+    charter.policy.modify = false;
+    charter.policy.shell = true;
+    let plan = plan(&mut core, &limits, 2);
+    assert_eq!(
+        plan.workspace_policy,
+        Some(parts::WorkspacePolicy { tools: tasks::Tools(5), inspect: true, modify: false, shell: true })
+    );
+    assert_eq!(plan.write_verdict, jig_domain_contract::effects::Answer::Refuse);
+}

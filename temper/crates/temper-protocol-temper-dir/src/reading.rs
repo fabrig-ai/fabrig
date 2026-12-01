@@ -4,7 +4,7 @@ use crate::{
     CHARTERS, CI_TOML, CiFile, DIRECTORIES, FILE_BYTES, FILES, HOOKS, ROOT, TOTAL_BYTES, WAYS, Workflows, read_ci,
 };
 use alloc::boxed::Box;
-use jig_domain_people::settings::is_name;
+use jig_domain_core_vocabulary::people::settings::is_name;
 use skein_forge::api::{Answer, Commit, Entry, EntryKind, Error, Read};
 use skein_lib::{List, Map, bytes, usize_of};
 use temper_protocol_hooks as hooks;

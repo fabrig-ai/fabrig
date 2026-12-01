@@ -1,7 +1,7 @@
 //! The owner's act waits for the store's terminal (temper/docs/design/protocol/checkpoints.md, 3).
 use super::{Domain, applications};
 use crate::{CheckpointWhy, Checkpointed};
-use jig_domain_people as people;
+use jig_domain_core_vocabulary::people;
 use skein_lib::{Map, Token};
 
 type Answer = Result<Checkpointed, CheckpointWhy>;
@@ -20,9 +20,9 @@ impl State {
     }
 }
 
-pub(super) fn admitted(domain: &mut Domain, request: Token, token: Token, person: u64) {
+pub(super) fn admitted(domain: &mut Domain, request: Token, token: Token, role: Option<people::Role>) {
     domain.checkpoints.pending.insert(token, request).expect("one checkpoint per admitted key");
-    if domain.engine.core().people.role(person, people::DEPLOYMENT) != Some(people::Role::Owner) {
+    if role != Some(people::Role::Owner) {
         terminal(domain, token, Err(CheckpointWhy::NotOwner));
         return;
     }

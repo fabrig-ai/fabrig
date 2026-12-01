@@ -411,6 +411,55 @@ fn a_trials_row_carries_its_changing_run_wait_without_a_task_watch() {
 }
 
 #[test]
+fn both_a_limit_wait_and_a_refused_run_keep_the_accounts_reset() {
+    use skein_lib::Wall;
+    for running in [false, true] {
+        let mut driver = driver();
+        let account = account(&driver);
+        let session = driver.session();
+        watch(&mut driver, WATCHER, session);
+        acknowledge(&mut driver);
+        let run = if running {
+            ask(&mut driver, account, false, 96);
+            let run = driver.last_assignment();
+            assert_eq!(row(&driver).took, Some(account));
+            Some(run)
+        } else {
+            None
+        };
+        let source = driver
+            .store
+            .rows
+            .values()
+            .find_map(|record| match record {
+                engine::Record::Core(core::Record::Accounts(accounts::Stored::Source {
+                    account: held,
+                    number,
+                    ..
+                })) if *held == account => Some(*number),
+                _ => None,
+            })
+            .expect("source for the trial account");
+        let span = Duration::from_secs(150);
+        let reset = Wall::from_nanos(driver.env.wall.as_nanos() + span.as_nanos());
+        let at = driver.env.now.saturating_add(span);
+        driver.send(engine::Event::Account(accounts::Event::Limited { account: source, reset: Some(at) }));
+        driver.pump();
+        if let Some(run) = run {
+            assert_eq!(row(&driver).state, trials::State::Running, "a placed run is not waiting");
+            driver.answer(CHANNEL, run.task, run.attempt, 1, tasks::End::Refused, engine::Parts::none());
+            driver.pump();
+        } else {
+            ask(&mut driver, account, false, 96);
+            assert_eq!(claims(&driver), 0, "the limited source never placed a run");
+        }
+        acknowledge(&mut driver);
+        assert_eq!(row(&driver).state, trials::State::Limited { reset: Some(reset) }, "running = {running}");
+        assert_eq!(row(&driver).step, trials::Step::Answers);
+    }
+}
+
+#[test]
 fn a_minute_fails_it() {
     for hanging in [false, true] {
         let mut driver = driver();

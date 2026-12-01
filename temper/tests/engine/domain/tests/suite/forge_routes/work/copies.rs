@@ -4,6 +4,7 @@ use jig_domain_contract::{
     ops::{Act, Actor, MessageKind, Op},
     requests::ApplicationScope,
 };
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 use temper_protocol_worker_wire::v1 as wire;
 
@@ -118,7 +119,10 @@ fn park_after_reply(world: &mut World, run: &engine::Assignment, words: &[u8], e
             return;
         }
     }
-    panic!("holder did not park: {:?}", world.root.tasks().task(run.task).map(|row| &row.phase));
+    panic!(
+        "holder did not park: {:?}",
+        test_access::core(world.root.test_engine()).tasks.task(run.task).map(|row| &row.phase)
+    );
 }
 
 fn saved(world: &mut World, run: &engine::Assignment, branch: &[u8], text: &[u8]) -> u64 {
@@ -410,7 +414,7 @@ fn project_chat_uses_its_written_recipe_or_the_stock_recipe_with_project_words()
         assert_eq!(answer_source, source);
         assert!(ignored.is_empty());
         assert_eq!(live_task(&world, task).scope, Some(tasks::CharterRef::Project(charter.into())));
-        let work = world.root.core().work(task).expect("chat record");
+        let work = test_access::core(world.root.test_engine()).work(task).expect("chat record");
         assert_eq!((work.name.as_ref(), work.revision, &work.source), (b"chat".as_slice(), revision, &source));
         let [recipe] = work.recipes.as_ref() else { panic!("no landing exit: only the chat is recorded") };
         assert_eq!(recipe.name.as_ref(), b"chat");
@@ -437,7 +441,7 @@ fn project_chat_uses_its_written_recipe_or_the_stock_recipe_with_project_words()
 fn a_project_without_a_chat_charter_can_offer_ways_but_cannot_start_the_chat() {
     let mut world = installed();
     assert!(matches!(ways(&mut world).state, WorkWaysState::Own { .. }));
-    let project = world.root.core().project_name(PROJECT).expect("the test project is named");
+    let project = test_access::core(world.root.test_engine()).project_name(PROJECT).expect("the test project is named");
     let words = format!(
         "{project}'s ways hold no chat charter: .temper/charters/chat.md; temper ctl charter copy chat writes the stock's"
     );
@@ -498,7 +502,7 @@ fn accept_refuses_the_changed_recipe_and_reoffers_the_same_checked_commit() {
     let latest = publish(&mut world, &[(EXIT_FILE, edited.as_bytes())], false);
     assert!(latest.number > revision);
     host_stock(&mut world);
-    let work = world.root.core().work(task).unwrap();
+    let work = test_access::core(world.root.test_engine()).work(task).unwrap();
     assert_eq!(work.revision, revision);
     assert_eq!(work.recipes.len(), 1);
     let request = accept_request(task, 1);
@@ -836,7 +840,7 @@ fn chat_deliveries_keep_their_exit_at_admission_and_refuse_an_unknown_way() {
     let latest = publish(&mut world, &[(EXIT_FILE, revised.as_bytes())], false);
     assert!(latest.number > first_revision);
     assert_eq!(
-        world.root.core().work(task).expect("chat work").revision,
+        test_access::core(world.root.test_engine()).work(task).expect("chat work").revision,
         first_revision,
         "the chat itself has not moved"
     );
@@ -897,7 +901,8 @@ fn seed_stock_pair(world: &mut World, task: u64) {
     const KEPT: &[u8] = b"into = 'base'\nquestions = 'none'\nhanded = true\ngates = []\nrules = []\nlanding = { ci = true, up_to_date = true, approvals = [] }";
     world.drain_cut();
     let mut row = live_task(world, task).clone();
-    let mut work = world.root.tasks().work_record(task).expect("chat work record").clone();
+    let mut work =
+        test_access::core(world.root.test_engine()).tasks.work_record(task).expect("chat work record").clone();
     row.recipe = Some(PAIR.into());
     work.start = PAIR.into();
     work.recipes.name = PAIR.into();
@@ -1126,7 +1131,7 @@ fn stock_chat_accepts_its_land_offer_and_replays_onto_the_landed_commit() {
     assert_eq!(ways(&mut world).state, WorkWaysState::Stock);
     let (task, source, _) = started(start(&mut world, 181, chat_request()), b"chat");
     assert!(source.starts_with(b"stock at temper-engine "));
-    let work = world.root.core().work(task).expect("chat record");
+    let work = test_access::core(world.root.test_engine()).work(task).expect("chat record");
     assert_eq!((work.name.as_ref(), &work.source, work.revision), (b"chat".as_slice(), &source, 0));
     let run = first_turn(&mut world, task);
     let [item] = run.workspace.repositories.as_ref() else { panic!("one home") };
@@ -1255,9 +1260,8 @@ fn wait_landed(world: &mut World, channel: Token, task: u64, change: u64, commit
             .find(|run| {
                 run.task != task
                     && !reviewed.contains(&run.task)
-                    && world
-                        .root
-                        .tasks()
+                    && test_access::core(world.root.test_engine())
+                        .tasks
                         .task(run.task)
                         .is_some_and(|row| matches!(row.contract, tasks::Contract::Verdict { .. }))
             })
@@ -1282,7 +1286,7 @@ fn wait_landed(world: &mut World, channel: Token, task: u64, change: u64, commit
         copy(world, task).due.is_some(),
         "stuck change: {:?}; task {:?}",
         world.store.change(change).map(|row| (row.change.state, row.effect, row.effect_account, row.pending)),
-        world.root.tasks().task(change).map(|row| (&row.phase, row.due_reason))
+        test_access::core(world.root.test_engine()).tasks.task(change).map(|row| (&row.phase, row.due_reason))
     );
 }
 
@@ -1424,12 +1428,12 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
     }
     let [job] = world.jobs.as_slice() else {
         let delegate = world.store.change(change).and_then(|row| row.delegate);
-        let job = delegate.and_then(|(job, _)| world.root.tasks().task(job));
+        let core = test_access::core(world.root.test_engine());
         panic!(
             "finish: {delegate:?}, job={:?}, worker={:?}, refusal={:?}",
-            job.map(|row| (&row.phase, &row.invalid_result)),
-            world.root.core().fleet.channel_worker(capable),
-            delegate.and_then(|(job, _)| world.root.core().fleet.job_refusal(Token::new(job), bound))
+            delegate.and_then(|(job, _)| core.tasks.task(job)).map(|row| (&row.phase, &row.invalid_result)),
+            core.fleet.channel_worker(capable),
+            delegate.and_then(|(job, _)| core.fleet.job_refusal(Token::new(job), bound))
         );
     };
     assert_eq!(job.kind, bound.kind);
@@ -1473,19 +1477,28 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
 
 const IDLE_SECONDS: u32 = 3_600;
 
+fn copies_with_settings_owner() -> World {
+    let owner = forge_top::user_key(1, 7_u64);
+    adopted(unadopted().with_settings_owner(&owner))
+}
+
 fn bounded_copies(copies: u16) -> World {
+    let mut world = copies_with_settings_owner();
+    change_copy_bounds(&mut world, 192, IDLE_SECONDS, copies);
+    world
+}
+
+fn change_copy_bounds(world: &mut World, key: u8, seconds: u32, copies: u16) {
     use forge_top::settings as forge_settings;
     use jig_domain_core::settings;
     use temper_engine_domain_world::kinds;
-    let owner = forge_top::user_key(1, 7_u64);
-    let mut world = adopted(unadopted().with_settings_owner(&owner));
     let against = kinds::revision(&world.store.rows);
     let item = kinds::item(
         4,
         PROJECT,
         1,
         &forge_settings::Value::Landing(forge_settings::ProjectLanding {
-            copy_idle_ask_seconds: IDLE_SECONDS,
+            copy_idle_ask_seconds: seconds,
             live_copies_per_person: copies,
             ..forge_settings::ProjectLanding::default()
         }),
@@ -1495,12 +1508,12 @@ fn bounded_copies(copies: u16) -> World {
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(Act::one(
             Actor::Party {
-                reply: ReplyTo::new(Token::new(192)),
+                reply: ReplyTo::new(Token::new(u64::from(key))),
                 sign_in: world.signed_in.expect("owner"),
-                key: [192; 16],
+                key: [key; 16],
             },
             ApplicationScope::Deployment,
-            Op::ChangeSettings { against, digest: [192; 32], projects: settings::application::projects(&items) },
+            Op::ChangeSettings { against, digest: [key; 32], projects: settings::application::projects(&items) },
         )),
         carrying: Some(core::Carrying::Settings(Box::new(settings::Change {
             against,
@@ -1512,7 +1525,6 @@ fn bounded_copies(copies: u16) -> World {
     }));
     world.until(Until::Ready);
     assert_eq!(kinds::revision(&world.store.rows), against + 1);
-    world
 }
 
 fn chat_request() -> StartWork {
@@ -1522,11 +1534,11 @@ fn chat_request() -> StartWork {
 }
 
 fn ordinary_start(world: &mut World, key: u8) -> u64 {
-    let before = world.root.tasks().view_tasks().len();
+    let before = test_access::core(world.root.test_engine()).tasks.view_tasks().len();
     let ask = adoption_chat(world);
     review_person(world, key, ask);
     world.until(Until::Ready);
-    let live = world.root.tasks().view_tasks();
+    let live = test_access::core(world.root.test_engine()).tasks.view_tasks();
     assert_eq!(live.len(), before + 1, "ordinary chat starts");
     live.last().expect("new ordinary chat").number
 }
@@ -1545,7 +1557,9 @@ fn copy_start_uses_the_live_per_person_cap_and_ignores_ordinary_chat() {
     world.until(Until::Ready);
     assert_eq!(live_task(&world, second).phase, tasks::Phase::Waiting);
     assert!(world.root.forge().copy(second).is_none(), "the admitted recipe counts before its refs exist");
-    let before = world.root.tasks().view_tasks();
+    let holders = world.root.forge().copy_holders(PROJECT, world.env.limits.forge.name_bytes);
+    assert!(holders.iter().any(|holder| holder.task == second && holder.phase == tasks::Phase::Waiting));
+    let before = test_access::core(world.root.test_engine()).tasks.view_tasks();
     let writes = world.writes.len();
     let response = start(&mut world, 196, chat_request());
     assert_eq!(
@@ -1556,7 +1570,7 @@ fn copy_start_uses_the_live_per_person_cap_and_ignores_ordinary_chat() {
                 .into_boxed_slice(),
         })
     );
-    assert_eq!(world.root.tasks().view_tasks(), before, "the refusal makes no task");
+    assert_eq!(test_access::core(world.root.test_engine()).tasks.view_tasks(), before, "the refusal makes no task");
     assert_eq!(world.writes.len(), writes, "the refusal makes no ref");
     ordinary_start(&mut world, 197);
     world.close();
@@ -1587,22 +1601,26 @@ fn ask_revision(world: &World, task: u64, since: Wall) -> u64 {
     row.revisions.hold
 }
 
+fn park_copy(world: &mut World, key: u8) -> u64 {
+    host_stock(world);
+    let (task, _, _) = started(start(world, key, chat_request()), b"chat");
+    let run = first_turn(world, task);
+    reply(world, &run, engine::Parts::none());
+    task
+}
+
 #[test]
 fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
     let mut world = bounded_copies(16);
-    host_stock(&mut world);
-    let (task, _, _) = started(start(&mut world, 198, chat_request()), b"chat");
-    let run = first_turn(&mut world, task);
-    reply(&mut world, &run, engine::Parts::none());
+    let task = park_copy(&mut world, 198);
     let since = live_task(&world, task).phase_since;
-    assert!(copy(&world, task).asks.is_empty());
     let hour = u64::from(IDLE_SECONDS);
     jump(&mut world, hour / 2);
     world.drain_cut();
     world.restart_same();
     world.sign_in();
     assert_eq!(live_task(&world, task).phase_since, since);
-    assert!(copy(&world, task).asks.is_empty(), "it is not due after half the span");
+    assert_eq!(live_task(&world, task).phase, tasks::Phase::Active(tasks::Active::Idle), "half the span is not due");
     jump(&mut world, hour);
     let first = ask_revision(&world, task, since);
     let row = live_task(&world, task);
@@ -1612,13 +1630,11 @@ fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
         "the first hold reaches its person: {:?}",
         row.escalation
     );
-    assert_eq!(copy(&world, task).asks.as_ref(), &[first]);
     world.drain_cut();
     world.restart_same();
     world.sign_in();
     jump(&mut world, hour + 1);
-    assert_eq!(ask_revision(&world, task, since), first);
-    assert_eq!(copy(&world, task).asks.as_ref(), &[first], "a held span is not asked twice");
+    assert_eq!(ask_revision(&world, task, since), first, "a held span is not asked twice");
 
     let starts = world.assigned.len();
     review_person(
@@ -1636,11 +1652,10 @@ fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
     assert!(released > since);
     assert_eq!(world.assigned.len(), starts, "release starts no turn");
     jump(&mut world, hour / 2);
-    assert_eq!(copy(&world, task).asks.as_ref(), &[first], "half of the fresh idle span is not enough");
+    assert_eq!(live_task(&world, task).phase, tasks::Phase::Active(tasks::Active::Idle), "the fresh span is not due");
     jump(&mut world, hour + 1);
     let second = ask_revision(&world, task, released);
     assert!(second > first);
-    assert_eq!(copy(&world, task).asks.as_ref(), &[first, second]);
     for branch in [format!("temper/{task}/p{task}"), format!("temper/{task}/o{task}")] {
         assert!(world.fake.branch(REPO_PATH, branch.as_bytes()).is_some(), "neither hold deletes a ref");
     }
@@ -1649,6 +1664,43 @@ fn an_idle_copy_asks_again_after_release_and_closes_only_on_cancel() {
         assert_eq!(world.fake.branch(REPO_PATH, branch.as_bytes()), None);
     }
     assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(task))));
+    world.close();
+}
+
+#[test]
+fn a_shorter_project_idle_bound_applies_to_both_standing_copy_refs() {
+    const DAY: u32 = 86_400;
+    let mut world = copies_with_settings_owner();
+    let task = park_copy(&mut world, 198);
+    let row = live_task(&world, task);
+    let since = row.phase_since.max(row.last_activity);
+    let assert_bounds = |world: &World, days: u32| {
+        for marker in ['p', 'o'] {
+            let branch = format!("temper/{task}/{marker}{task}");
+            let holding = live_task(world, task).holdings.iter().find(|holding| match holding {
+                tasks::Holding::Write { resource, .. } => {
+                    resource.path.last().is_some_and(|part| part.as_ref() == branch.as_bytes())
+                }
+                tasks::Holding::Slot { .. } => false,
+            });
+            let Some(tasks::Holding::Write { idle_bound: Some(bound), .. }) = holding else {
+                panic!("idle bound for {branch}");
+            };
+            assert_eq!(bound.span, skein_lib::Duration::from_secs(u64::from(days * DAY)), "{branch}");
+        }
+    };
+    assert_bounds(&world, 3);
+    jump(&mut world, u64::from(DAY / 2));
+    change_copy_bounds(&mut world, 192, DAY, 16);
+    assert_bounds(&world, 1);
+    let at = since.as_nanos() + skein_lib::Duration::from_secs(u64::from(DAY)).as_nanos();
+    let before = at - skein_lib::Duration::from_secs(1).as_nanos();
+    let to_before = skein_lib::Duration::from_nanos(before - world.env.wall.as_nanos());
+    world.jump(to_before);
+    world.until(Until::Ready);
+    assert_eq!(live_task(&world, task).phase, tasks::Phase::Active(tasks::Active::Idle));
+    jump(&mut world, 1);
+    ask_revision(&world, task, since);
     world.close();
 }
 
@@ -1706,9 +1758,8 @@ fn held_chat() -> (World, u64, u64, u64) {
             .find(|run| {
                 run.task != holder
                     && !reviewed.contains(&run.task)
-                    && world
-                        .root
-                        .tasks()
+                    && test_access::core(world.root.test_engine())
+                        .tasks
                         .task(run.task)
                         .is_some_and(|row| matches!(row.contract, tasks::Contract::Verdict { .. }))
             })

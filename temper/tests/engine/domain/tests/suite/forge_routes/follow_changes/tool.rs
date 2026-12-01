@@ -1,6 +1,7 @@
 //! A scripted standing owner reaches the same retained follow acts as ctl.
 use super::*;
 use engine::{FollowCall, FollowToolAnswer};
+use jig_domain_core::test_access;
 
 fn role(world: &mut World, key: u8) -> engine::Assignment {
     let intent = world.chat(2, b"Own the port");
@@ -31,7 +32,10 @@ fn owned_world() -> (World, engine::Assignment) {
     follow.owner = s::FollowOwner::Task(owner.task);
     change_setting(&mut world, Some(follow), 116);
     assert!(row(&world).heard.is_some());
-    assert_eq!(world.root.tasks().task(owner.task).expect("standing owner task").label, 3);
+    assert_eq!(
+        test_access::core(world.root.test_engine()).tasks.task(owner.task).expect("standing owner task").label,
+        3
+    );
     (world, owner)
 }
 fn tool(world: &mut World, run: &engine::Assignment, number: u64, input: &str) -> engine::CallAnswer {

@@ -1,6 +1,6 @@
 //! Read a held pasted address only where it is handed to the driver
 //! (protocol/llm.md, 5.2 and 5.4). The clients component alone erases it.
-use jig_domain_accounts as accounts;
+use jig_domain_core_vocabulary::accounts;
 use skein_lib::{Map, Secret, Token};
 use skein_oauth_accounts as driver;
 

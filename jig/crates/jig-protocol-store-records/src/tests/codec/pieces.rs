@@ -349,6 +349,7 @@ fn a_batch_at_its_bytes_encodes_in_every_shape() {
             .push(task::Holding::Write {
                 resource: task::Name { connector: 1, path: task_segments(domain.hold_segments) },
                 kind: 2,
+                idle_bound: None,
             })
             .expect("holding count");
     }

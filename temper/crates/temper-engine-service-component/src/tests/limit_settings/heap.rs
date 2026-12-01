@@ -70,11 +70,11 @@ fn measure(typed: bool, hundred: bool) -> Measured {
 #[test]
 #[expect(clippy::print_stderr, reason = "the at-rest test reports each case's held heap and startup peak")]
 fn the_engine_at_rest_keeps_the_store_bounds_off_the_heap() {
-    // Held / startup peak, in bytes: store for 40 = 770,860 / 1,839,612;
-    // stock = 770,860 / 1,839,612; live_goals 100 = 771,230 / 2,102,719.
+    // Held / startup peak, in bytes: store for 40 = 956,047 / 2,174,901;
+    // stock = 956,047 / 2,174,901; live_goals 100 = 956,670 / 2,222,887.
     // The unchanged base's store for 40 held 770,860, peaking at 1,839,612.
-    // A quarter above the largest held figure, rounded up to two significant
-    // digits (testing-strategy.md, 6). Peaks include the fake directory/kernel
+    // A quarter above the largest baseline held figure (771,230), rounded up to two
+    // significant digits (testing-strategy.md, 6). Peaks include the fake directory/kernel
     // and, for 100 live goals, planting its setting before the measured start.
     const AT_REST_HEAP_CEILING: u64 = 970_000;
     let before = measure(true, false);

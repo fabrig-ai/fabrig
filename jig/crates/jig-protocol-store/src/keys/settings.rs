@@ -1,6 +1,6 @@
 //! The core's live settings (tag 8) and revision-ordered history (tag 9).
+use jig_domain_core_vocabulary::people::Proposer;
 use jig_domain_core_vocabulary::settings::{Key, Setting};
-use jig_domain_people::Proposer;
 use skein_kv::{KeyReader, KeyWriter};
 pub(super) fn write(writer: &mut KeyWriter, key: &Key) {
     match key {
@@ -146,7 +146,7 @@ pub(crate) fn changed_model(bytes: &[u8]) -> Option<u32> {
         return None;
     }
     let number = u32::try_from(reader.u64()?).ok()?;
-    if !reader.is_empty() || number == 0 || number > jig_domain_tasks::MODELS {
+    if !reader.is_empty() || number == 0 || number > jig_domain_core_vocabulary::tasks::MODELS {
         return None;
     }
     Some(number)

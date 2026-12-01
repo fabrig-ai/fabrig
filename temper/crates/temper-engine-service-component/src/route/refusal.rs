@@ -1,6 +1,6 @@
 //! The fleet's reason in a start's words (protocol/cluster.md, 3).
 use alloc::boxed::Box;
-use jig_domain_fleet::{AgentShortfall, HelloRefusal, HelloRefused};
+use jig_domain_core::fleet::{AgentShortfall, HelloRefusal, HelloRefused};
 use skein_lib::{Decimal, Writer};
 
 /// The refusal's text and the engine's line (protocol/cluster.md, 3): at most 256 bytes.

@@ -262,7 +262,9 @@ What follows holds under either question route.
   them. temper's root routes them as they arrive, before the people
   child admits them: a party's words to a change whose live producer
   would admit a party's words now (active, or held while active, as
-  jig admits words to an agent task) are sent to that producer instead,
+  jig admits words to an agent task, as the change's context the forge
+  keeps says, which jig tells again as a delegate's phase moves: jig's
+  `domain/connectors-procedures.md`, 1.8) are sent to that producer instead,
   whole, as that party's words to it, checked by jig as words sent to
   it directly are; the producer keeps them as it keeps its person's
   (jig's `domain/tasks/messages.md`, 2), and the party's answer names

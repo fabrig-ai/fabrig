@@ -1,4 +1,5 @@
 use crate::{limits, settings};
+use jig_domain_core::{fleet, tasks};
 use skein_lib::Token;
 use temper_limits_fixtures::engine_figures::over as jig_limits_over;
 
@@ -193,8 +194,7 @@ pub fn routes() -> crate::store::route::Routes {
 }
 
 #[expect(clippy::too_many_lines, reason = "the fixture supplies every retained task field")]
-pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
-    use jig_domain_tasks as tasks;
+pub fn task_record(number: u64) -> tasks::TaskRecord {
     use skein_lib::Wall;
     tasks::TaskRecord {
         work: 0,
@@ -207,8 +207,8 @@ pub fn task_record(number: u64) -> jig_domain_tasks::TaskRecord {
         activation_open: false,
         closer: None,
         parked_result: None,
-        offered: jig_domain_tasks::Reasons::ALL,
-        reasons: jig_domain_tasks::Reasons::FIRST,
+        offered: tasks::Reasons::ALL,
+        reasons: tasks::Reasons::FIRST,
         asked_requester: false,
         words_woken: 0,
         unrecorded: Box::new([]),
@@ -373,14 +373,11 @@ pub fn assignment_with_settings(
         live: jig_domain_host::LiveAsk::NONE,
         run: Box::new(temper_engine_domain::RunCharter {
             revision: 1,
-            ended_by: jig_domain_tasks::EndedBy::Result,
+            ended_by: tasks::EndedBy::Result,
             conversation: false,
             sources: Box::new([Some(1)]),
             accounts: Box::new([jig_domain_authority::AccountBinding { provider: 1, account: 1, source: 1 }]),
-            placement: jig_domain_fleet::PlacementConstraint {
-                channel: Token::new(1),
-                kind: jig_domain_fleet::HostKind::Worker,
-            },
+            placement: fleet::PlacementConstraint { channel: Token::new(1), kind: fleet::HostKind::Worker },
             policy: settings.jig.charters[0].policy.clone(),
             contract: task.contract,
             authority: task.authority,
@@ -430,7 +427,6 @@ pub fn encoding(settings: &settings::Engine) -> crate::assignment::Encoding {
 }
 
 pub fn withdrawn_history(task: u64, proposal: u64) -> jig_domain_core::Record {
-    use jig_domain_tasks as tasks;
     jig_domain_core::Record::Tasks(tasks::Stored::History(tasks::History {
         task,
         revision: 3,

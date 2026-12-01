@@ -15,7 +15,7 @@ fn a_held_task_names_the_position_of_its_hold_row() {
     h.send(Event::Release {
         reply_to: to(),
         by: Party::Person(9),
-        operation: Release { task: 1, again: None, message: None },
+        operation: Release { task: 1, revision: None, again: None, message: None },
     });
     assert_eq!(live(&h, 1).hold, 3);
     h.send(Event::Hold { task: 1, why: Hold::Budget });

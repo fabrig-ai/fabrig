@@ -43,6 +43,7 @@ fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Reco
     for _ in 0_u16..128 {
         let Some(request) = out.pop() else { break };
         let input = match request {
+            engine::Request::AskApplication(_) => panic!("the deployment-owner fixture does not judge acts"),
             engine::Request::Held(Peer::Store(store::Out::Load {
                 load,
                 range: store::Range::Start { ranges, after },
@@ -84,7 +85,12 @@ fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Reco
                     | application::Out::Numbered { .. }
                     | application::Out::Workers(_)
                     | application::Out::Providers(_)
-                    | application::Out::Catalogue { .. },
+                    | application::Out::Catalogue { .. }
+                    | application::Out::FundingPolicy { .. }
+                    | application::Out::SoleOwner { .. }
+                    | application::Out::FundingPeriod { .. }
+                    | application::Out::SettingsRestored { .. }
+                    | application::Out::SettingsBrought(_),
                 )
                 | Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restored)),
             )
@@ -93,6 +99,7 @@ fn start(engine: &mut Engine, env: &Env<jig_domain_core::Limits>, stored: &[Reco
             }
             other @ (engine::Request::Write(_)
             | engine::Request::Ask(..)
+            | engine::Request::AskDecided(..)
             | engine::Request::Held(_)
             | engine::Request::Now(_)) => {
                 panic!("unexpected first-owner start output: {other:?}")
@@ -234,7 +241,7 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
                 },
             ));
             assert_eq!(
-                engine.core().people.identity(SECOND_PERSON).unwrap().key.subject.as_ref(),
+                test_access::core(&engine).people.identity(SECOND_PERSON).unwrap().key.subject.as_ref(),
                 b"later-person",
                 "{}",
                 row.shows
@@ -242,7 +249,7 @@ fn first_owners_hold_the_deployments_roles_across_start_and_restart() {
         }
         for &(person, project, expected) in &row.roles {
             assert_eq!(
-                engine.core().people.role(person, project),
+                test_access::core(&engine).people.role(person, project),
                 expected,
                 "{}: person {person}, project {project}",
                 row.shows

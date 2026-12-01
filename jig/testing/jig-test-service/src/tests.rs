@@ -30,7 +30,7 @@ fn both_jig_profiles_have_usable_store_edges() {
     ] {
         let limits = name;
         let sizes = jig_protocol_store::sizes::check_commits(
-            &limits.root.core,
+            &limits.root.engine,
             &jig_test_store::application(&limits.root.connector),
             &jig_protocol_store::sizes::Commits {
                 in_flight: limits.root.journal.commits,

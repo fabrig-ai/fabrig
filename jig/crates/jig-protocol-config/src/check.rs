@@ -43,8 +43,8 @@ pub(crate) fn setting_name(
     problems: &mut Problems,
 ) -> Option<Box<[u8]>> {
     let at = object.member(document, b"name")?;
-    match read::text(document, at, jig_domain_people::settings::NAME_BYTES) {
-        Ok(value) if jig_domain_people::is_name(&value) => Some(value),
+    match read::text(document, at, jig_domain_core_vocabulary::people::settings::NAME_BYTES) {
+        Ok(value) if jig_domain_core_vocabulary::people::is_name(&value) => Some(value),
         Ok(_) => {
             problems.push(path.member(b"name"), What::Form);
             None

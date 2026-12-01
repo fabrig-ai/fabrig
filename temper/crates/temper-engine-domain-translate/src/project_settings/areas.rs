@@ -1,11 +1,11 @@
 //! Kind 14 supplies owners, not names and words, while a home file holds the areas
 //! (temper/docs/design/domain/areas.md, 2).
 use alloc::boxed::Box;
-use jig_domain_core::Core;
+use jig_domain_contract::settings::Facts;
 use skein_lib::bytes;
 use temper_engine_domain_forge::{self as forge, settings};
 
-pub(super) fn file_refusal(core: &Core, forge: &forge::Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
+pub(super) fn file_refusal(facts: &Facts, forge: &forge::Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
     let settings::Edit::Set(value) = &asked.edit else { return None };
     let settings::Value::ProjectAreas(proposed) = &value.value else { return None };
     let areas = forge.project_areas(asked.scope);
@@ -24,7 +24,7 @@ pub(super) fn file_refusal(core: &Core, forge: &forge::Domain, asked: &settings:
         }
         if !found {
             let home = forge.repository(source.home).expect("a file source is the project's home");
-            let project = core.project_name(asked.scope).expect("the setting belongs to a project");
+            let project = super::project_name(facts, asked.scope).expect("the setting belongs to a project");
             let commit = forge::commit_text(&source.revision.commit);
             return Some(bytes::concat(&[
                 b"area `",

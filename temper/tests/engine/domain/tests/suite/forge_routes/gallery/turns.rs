@@ -9,6 +9,7 @@ use crate::forge_routes::{
     light_rules::change_row,
     live_task, people, reviews, tasks, walking, ways,
 };
+use jig_domain_core::test_access;
 use skein_forge::api;
 use skein_lib::{Duration, Wall};
 use temper_client_protocol_wire::v1 as wire;
@@ -170,13 +171,16 @@ fn turn_world(names: &[&[u8]], batch: u16) -> World {
     world.fake_env.limits.settle_min = Duration::ZERO;
     world.fake_env.limits.settle_max = Duration::ZERO;
     world.pace_forge_resume_on_tick();
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker_with_slots(&mut world, Token::new(7), 0, spend, Box::new([prepare_bound()]), SLOTS);
     world
 }
 
 fn owner(world: &World) -> u64 {
-    world.root.core().people.sign_in_person(world.signed_in.expect("owner sign-in")).expect("owner")
+    test_access::core(world.root.test_engine())
+        .people
+        .sign_in_person(world.signed_in.expect("owner sign-in"))
+        .expect("owner")
 }
 
 fn start(world: &mut World, key: u8, request: wire::StartWork, expected: &[u8]) -> u64 {

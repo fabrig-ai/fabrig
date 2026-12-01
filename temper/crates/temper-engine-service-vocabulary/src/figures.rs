@@ -30,7 +30,8 @@ pub fn tool_payload(agents: &s::AgentFigures) -> u32 {
 /// Limits in force and the configured endpoints.
 #[derive(Debug)]
 pub struct Composer {
-    limits: List<w::Limit>,
+    // The configuration tables already own these names as static strings.
+    limits: List<(&'static str, u64)>,
     endpoints: Box<[config::llm::Endpoint]>,
 }
 impl Composer {
@@ -62,20 +63,20 @@ impl Composer {
             endpoints.push(endpoint_figure(endpoint, limits)).expect("counted endpoints");
         }
         let agents = w::Agents { profile, endpoints };
-        w::Figures { places: 0, limits: self.limits.clone(), agents }
+        let mut limits = List::allocated(self.limits.len());
+        for &(name, value) in &self.limits {
+            limits.push(limit(name.as_bytes(), value)).expect("counted limit figures");
+        }
+        w::Figures { places: 0, limits, agents }
     }
 }
 
-fn limit_figures(jig: &config::Limits, own: &limits::Limits) -> List<w::Limit> {
+fn limit_figures(jig: &config::Limits, own: &limits::Limits) -> List<(&'static str, u64)> {
     let mut values = jig_protocol_config::overrides::list(jig);
     for &value in &limits::list(own) {
         values.push(value).expect("uncapped figure values");
     }
-    let mut limits = List::with_capacity(values.len());
-    for &(name, value) in &values {
-        limits.push(limit(name.as_bytes(), value)).expect("counted limit figures");
-    }
-    limits
+    List::from_boxed(values.into_boxed())
 }
 
 fn limit(name: &[u8], value: u64) -> w::Limit {

@@ -23,7 +23,7 @@ const JOB: jig_domain_link::JobBound =
     jig_domain_link::JobBound { kind: JobKind(7), spec: 4, result: 8, deadline: Duration::from_secs(2) };
 
 fn fleet_ready(domain: &mut Domain, env: &Env<Limits>) {
-    let env = env.with(env.limits.core.fleet);
+    let env = env.with(env.limits.engine.fleet);
     let fleet = &mut test_access::core_mut(&mut domain.engine).fleet;
     let mut out = Queue::uncapped();
     fleet::step(
@@ -45,7 +45,7 @@ fn fleet_ready(domain: &mut Domain, env: &Env<Limits>) {
 
 fn host_input(domain: &mut Domain, env: &Env<Limits>, input: link::Event) -> Queue<core::Request> {
     let mut out = Queue::uncapped();
-    engine::step(&mut domain.engine, &env.with(env.limits.core), core::Event::Host(CHANNEL, input), &mut out);
+    engine::step(&mut domain.engine, &env.with(env.limits.engine), core::Event::Host(CHANNEL, input), &mut out);
     out
 }
 
@@ -61,7 +61,7 @@ fn linked(domain: &mut Domain, env: &Env<Limits>, jobs: Box<[jig_domain_link::Jo
 
 #[expect(clippy::manual_find, reason = "step tests use loops without closures")]
 fn host_view(domain: &Domain) -> Option<fleet::HostView> {
-    for host in domain.engine.core().fleet.host_views().into_boxed() {
+    for host in test_access::core(&domain.engine).fleet.host_views().into_boxed() {
         if host.channel == CHANNEL.0 {
             return Some(host);
         }
@@ -71,7 +71,7 @@ fn host_view(domain: &Domain) -> Option<fleet::HostView> {
 
 fn placed(domain: &mut Domain, env: &Env<Limits>, input: HostWork) -> Queue<core::Request> {
     let mut out = Queue::uncapped();
-    let core_env = env.with(env.limits.core);
+    let core_env = env.with(env.limits.engine);
     engine::step(&mut domain.engine, &core_env, core::Event::Hosting(input), &mut out);
     engine::fire(&mut domain.engine, &core_env, core::Timer::Advance, &mut out);
     out
@@ -92,7 +92,7 @@ fn linked_run() -> (Domain, Env<Limits>) {
     // The fixture starts at the fleet side of placement. No account selection
     // is needed to exercise an already-placed run's reports.
     let mut out = Queue::uncapped();
-    let fleet_env = env.with(env.limits.core.fleet);
+    let fleet_env = env.with(env.limits.engine.fleet);
     let fleet = &mut test_access::core_mut(&mut domain.engine).fleet;
     fleet::step(
         fleet,
@@ -133,7 +133,10 @@ fn a_worker_s_hello_reaches_the_fleet_with_its_bounds() {
     );
     // The whole hello goes in: bounds, stop bound, workstreams and reported attempts.
     let hash = BuildHasherDefault::<DefaultHasher>::default();
-    assert_eq!(hash.hash_one(&domain.engine.core().fleet), hash.hash_one(&expected.engine.core().fleet));
+    assert_eq!(
+        hash.hash_one(&test_access::core(&domain.engine).fleet),
+        hash.hash_one(&test_access::core(&expected.engine).fleet)
+    );
     let view = host_view(&domain).expect("worker admitted");
     assert_eq!((view.slots, view.connected), (1, true));
 }
@@ -141,10 +144,14 @@ fn a_worker_s_hello_reaches_the_fleet_with_its_bounds() {
 #[test]
 fn a_turn_from_a_link_reaches_the_fleet_with_its_refusals() {
     let (mut domain, env) = linked_run();
-    let before = domain.engine.core().transcript_bytes();
+    let before = test_access::core(&domain.engine).transcript_bytes();
     let out = host_input(&mut domain, &env, link::Event::Up(fixtures::turn()));
     // The fixture's last read and refusal are not among the proof's sent words.
-    assert_eq!(domain.engine.core().transcript_bytes(), before, "a refused turn does not retain opaque bytes");
+    assert_eq!(
+        test_access::core(&domain.engine).transcript_bytes(),
+        before,
+        "a refused turn does not retain opaque bytes"
+    );
     for output in &out {
         if let core::Request::Held(Peer::Host(
             CHANNEL,
@@ -167,6 +174,7 @@ fn an_assignment_for_a_channel_leaves_as_the_hub_s_record() {
     let run = core::ClaimedRun::Agent {
         assignment: Box::new(fixture),
         saved: Box::new([]),
+        settled_parts: Box::new([]),
         unrendered: Box::new([]),
         kinds: fleet::Kinds::Workers,
         version: fleet::Version { charter: 1, revision: 1 },
@@ -188,7 +196,7 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     const PROJECT: u32 = 1;
     let mut domain = fixtures::domain();
     let env = fixtures::env();
-    let mut full = env.with(env.limits.core);
+    let mut full = env.with(env.limits.engine);
     full.limits.load_slots = 0;
     let mut blocked = Queue::uncapped();
     crate::test_support::step_core_for_test(
@@ -202,9 +210,15 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     let mut decision = domain.journal.decide();
     let mut requests = Queue::uncapped();
     requests.push(core::Request::Write(core::Write::Erase(core::Key::Notes(notes::Key::Entry { name: 1 }))));
-    requests.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 2 })));
-    engine::fire(&mut domain.engine, &env.with(env.limits.core), core::Timer::Advance, &mut requests);
-    requests.push(core::Request::Held(Peer::Application(application::Out::ProjectMade { project: 3 })));
+    requests.push(core::Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 2,
+        period: application::FundingPeriod { number: 1, began: skein_lib::Wall::EPOCH, next: None, period_spend: 0 },
+    })));
+    engine::fire(&mut domain.engine, &env.with(env.limits.engine), core::Timer::Advance, &mut requests);
+    requests.push(core::Request::Held(Peer::Application(application::Out::ProjectMade {
+        project: 3,
+        period: application::FundingPeriod { number: 1, began: skein_lib::Wall::EPOCH, next: None, period_spend: 0 },
+    })));
     crate::routes::route_engine(&mut domain, &mut decision, requests, &mut fixtures::work());
     let mut sealed = Queue::uncapped();
     engine::seal(&mut domain.engine, domain.decision_wrote, &mut sealed);
@@ -225,12 +239,18 @@ fn a_resumed_core_load_leaves_once_in_held_order() {
     crate::release(&mut domain, &env, &mut out);
     let released = out.into_boxed();
     let [
-        Request::Deliver(Delivery::ProjectMade { project: 2 }),
+        Request::Deliver(Delivery::ProjectMade {
+            project: 2,
+            period: application::FundingPeriod { number: 1, began: skein_lib::Wall::EPOCH, next: None, period_spend: 0 },
+        }),
         Request::Deliver(Delivery::Store(store::Out::Load {
             range: store::Range::Notes(notes::Range::Project { project: PROJECT, after: None }),
             ..
         })),
-        Request::Deliver(Delivery::ProjectMade { project: 3 }),
+        Request::Deliver(Delivery::ProjectMade {
+            project: 3,
+            period: application::FundingPeriod { number: 1, began: skein_lib::Wall::EPOCH, next: None, period_spend: 0 },
+        }),
     ] = released.as_ref()
     else {
         panic!("one held load at its place: {released:?}");
@@ -277,9 +297,7 @@ fn decoded(value: host::LinkUp, end: Option<tasks::End>) -> link::Event {
 }
 
 fn recorded_end(domain: &Domain) -> tasks::End {
-    domain
-        .engine
-        .core()
+    test_access::core(&domain.engine)
         .proofs
         .get(&fixtures::RUN.raw())
         .expect("claim")
@@ -295,7 +313,7 @@ fn linked_delivery(domain: &mut Domain, down: host::LinkDown) -> Delivery {
     crate::routes::route_engine(
         domain,
         &mut decision,
-        one_output(core::Request::Held(Peer::Host(CHANNEL, Down::Link(down)))),
+        one_output(core::Request::Held(Peer::Host(CHANNEL, Down::Link(down, None)))),
         &mut fixtures::work(),
     );
     domain.journal.accept(decision);
@@ -365,7 +383,9 @@ fn route_claim(
         one_output(core::Request::Held(Peer::Hosting(Assemble::Claimed(Box::new(core::Claimed {
             task: fixtures::RUN.raw(),
             attempt: fixtures::ATTEMPT.raw(),
+            project: 1,
             workspace,
+            requester: jig_domain_tasks::Party::Person(1),
             run,
         }))))),
         &mut fixtures::work(),
@@ -378,7 +398,7 @@ fn release_claimed(
     mut decision: skein_lib::Decision<crate::Write, Delivery>,
 ) -> Delivery {
     proof(domain);
-    let proof = domain.engine.core().proofs.get(&fixtures::RUN.raw()).expect("fixture proof").clone();
+    let proof = test_access::core(&domain.engine).proofs.get(&fixtures::RUN.raw()).expect("fixture proof").clone();
     decision.push_write(crate::Write::Save(crate::Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof)))));
     domain.journal.accept(decision);
     let commit = domain.journal.commit().expect("claim commit");
@@ -428,6 +448,7 @@ fn an_assignment_carries_its_brief_s_sections_in_order() {
     let run = core::ClaimedRun::Agent {
         assignment: Box::new(fixture),
         saved: Box::new([]),
+        settled_parts: Box::new([]),
         unrendered: Box::new([]),
         kinds: fleet::Kinds::Workers,
         version: fleet::Version { charter: 1, revision: 1 },
@@ -445,7 +466,7 @@ fn a_restored_program_name_survives_sign_in_and_grant_delivery() {
     let mut domain = fixtures::domain();
     let env = fixtures::env();
     linked(&mut domain, &env, Box::new([]));
-    let accounts_env = env.with(env.limits.core.accounts);
+    let accounts_env = env.with(env.limits.engine.accounts);
     let mut out = Queue::uncapped();
     let holder = accounts::Holder::Party(7);
     for record in [
@@ -528,7 +549,7 @@ fn program_source_lifecycle_routes_without_run_payloads() {
         assert_eq!(channel, fixtures::CHANNEL);
         assert_eq!(down, expected);
     }
-    let before = domain.engine.core().transcript_bytes();
+    let before = test_access::core(&domain.engine).transcript_bytes();
     let mut expected = fixtures::domain();
     linked(&mut expected, &env, Box::new([]));
     let logins = Box::new([Login { name, state: LoginState::Usable, email: None }]);
@@ -541,14 +562,21 @@ fn program_source_lifecycle_routes_without_run_payloads() {
         let mut out = Queue::uncapped();
         fleet::step(
             &mut test_access::core_mut(&mut expected.engine).fleet,
-            &env.with(env.limits.core.fleet),
+            &env.with(env.limits.engine.fleet),
             event,
             &mut out,
         );
     }
     let hash = BuildHasherDefault::<DefaultHasher>::default();
-    assert_eq!(hash.hash_one(&domain.engine.core().fleet), hash.hash_one(&expected.engine.core().fleet));
-    assert_eq!(domain.engine.core().transcript_bytes(), before, "inventory and sign-out use no run payload room");
+    assert_eq!(
+        hash.hash_one(&test_access::core(&domain.engine).fleet),
+        hash.hash_one(&test_access::core(&expected.engine).fleet)
+    );
+    assert_eq!(
+        test_access::core(&domain.engine).transcript_bytes(),
+        before,
+        "inventory and sign-out use no run payload room"
+    );
 }
 
 #[test]
@@ -579,7 +607,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
     // Queue a real goal creation and Stop in one admitted decision, with
     // exactly one projection pass before acceptance.
     let mut decision = domain.journal.decide();
-    let core_env = env.with(env.limits.core);
+    let core_env = env.with(env.limits.engine);
     let mut work = fixtures::work();
     for event in [tasks::Event::Check, tasks::Event::Restored] {
         let mut child = Queue::uncapped();
@@ -650,7 +678,7 @@ fn stopping_continues_a_projection_deferred_watch_without_another_commit() {
         ),
         &mut work,
     );
-    assert!(domain.engine.core().tasks.task(goal).is_some(), "the goal is live before Stop");
+    assert!(test_access::core(&domain.engine).tasks.task(goal).is_some(), "the goal is live before Stop");
     crate::routes::step_engine(
         &mut domain,
         &env,
@@ -759,10 +787,13 @@ fn settled_frame_watch(expiry: skein_lib::Wall) -> (Domain, Env<Limits>, Token) 
 fn direct_resume_observes_wall_expiry_without_firing_or_reordering_the_people_timer() {
     let expiry = skein_lib::Wall::from_nanos(10);
     let (mut domain, mut env, watcher) = settled_frame_watch(expiry);
-    assert!(!domain.engine.core().finish_owed());
-    let commits = domain.engine.core().counters.deployment().commits;
+    assert!(!test_access::core(&domain.engine).finish_owed());
+    let commits = test_access::core(&domain.engine).counters.deployment().commits;
     env.wall = expiry;
-    assert!(!domain.engine.core().finish_owed(), "expiry belongs to a due timer, not a clocked finishing query");
+    assert!(
+        !test_access::core(&domain.engine).finish_owed(),
+        "expiry belongs to a due timer, not a clocked finishing query"
+    );
     let timer = engine::due(&domain.engine, env.now, env.wall, crate::Admit::All);
     assert!(crate::timers_due(&domain, &env, crate::Admit::All, timer));
     let mut out = Queue::uncapped();
@@ -775,12 +806,19 @@ fn direct_resume_observes_wall_expiry_without_firing_or_reordering_the_people_ti
     };
     assert_eq!((got, why), (watcher, jig_domain_views::End::SignedOut));
     assert!(out.is_empty());
-    assert_eq!(domain.engine.core().counters.deployment().commits, commits, "Resume does not fire a writing timer");
-    assert_eq!(domain.engine.core().people.sign_in_person(1), Some(1), "timer event retains its order");
-    assert_eq!(domain.engine.core().people.next_wall_expiry(), Some(expiry));
+    assert_eq!(
+        test_access::core(&domain.engine).counters.deployment().commits,
+        commits,
+        "Resume does not fire a writing timer"
+    );
+    assert_eq!(test_access::core(&domain.engine).people.sign_in_person(1), Some(1), "timer event retains its order");
+    assert_eq!(test_access::core(&domain.engine).people.next_wall_expiry(), Some(expiry));
     crate::step(&mut domain, &env, Event::Timer(core::Timer::People));
-    assert_eq!(domain.engine.core().people.sign_in_person(1), None);
-    assert_eq!(domain.engine.core().counters.deployment().commits, commits.checked_add(1).expect("one timer commit"));
+    assert_eq!(test_access::core(&domain.engine).people.sign_in_person(1), None);
+    assert_eq!(
+        test_access::core(&domain.engine).counters.deployment().commits,
+        commits.checked_add(1).expect("one timer commit")
+    );
 }
 
 #[test]
@@ -806,7 +844,7 @@ fn a_text_piece_reaches_the_core_with_its_numbers_and_bytes() {
         );
         jig_domain_views::step(
             &mut test_access::core_mut(&mut expected.engine).views,
-            &env.with(env.limits.core.views),
+            &env.with(env.limits.engine.views),
             jig_domain_views::Event::Text {
                 run: fixtures::RUN,
                 turn: jig_domain_views::TurnName { attempt: fixtures::ATTEMPT.raw(), turn: 3, retry: 2 },
@@ -816,7 +854,10 @@ fn a_text_piece_reaches_the_core_with_its_numbers_and_bytes() {
             },
             &mut Queue::uncapped(),
         );
-        assert_eq!(hash.hash_one(&domain.engine.core().views), hash.hash_one(&expected.engine.core().views));
+        assert_eq!(
+            hash.hash_one(&test_access::core(&domain.engine).views),
+            hash.hash_one(&test_access::core(&expected.engine).views)
+        );
     }
     assert_eq!(domain.pieces_dropped(), 0);
 }
@@ -900,7 +941,7 @@ fn an_input_piece_reaches_the_core_with_its_provider_identity() {
     );
     jig_domain_views::step(
         &mut test_access::core_mut(&mut expected.engine).views,
-        &env.with(env.limits.core.views),
+        &env.with(env.limits.engine.views),
         jig_domain_views::Event::Input {
             run: fixtures::RUN,
             turn: jig_domain_views::TurnName { attempt: fixtures::ATTEMPT.raw(), turn: 3, retry: 2 },
@@ -912,7 +953,10 @@ fn an_input_piece_reaches_the_core_with_its_provider_identity() {
         &mut Queue::uncapped(),
     );
     let hash = BuildHasherDefault::<DefaultHasher>::default();
-    assert_eq!(hash.hash_one(&domain.engine.core().views), hash.hash_one(&expected.engine.core().views));
+    assert_eq!(
+        hash.hash_one(&test_access::core(&domain.engine).views),
+        hash.hash_one(&test_access::core(&expected.engine).views)
+    );
     assert_eq!(domain.pieces_dropped(), 0);
 }
 
@@ -952,7 +996,7 @@ fn a_job_assignment_carries_its_workspace_items_through_the_commit() {
 fn claimed_task(domain: &mut Domain, env: &Env<Limits>) {
     let task = fixtures::RUN.raw();
     let attempt = fixtures::ATTEMPT.raw();
-    let task_env = env.with(env.limits.core.tasks);
+    let task_env = env.with(env.limits.engine.tasks);
     let tasks = &mut test_access::core_mut(&mut domain.engine).tasks;
     let mut out = Queue::uncapped();
     for event in [
@@ -1051,7 +1095,7 @@ fn a_deferred_scripted_end_survives_adoption() {
             refused: Box::new([]),
         },
     );
-    let attempts = domain.engine.core().fleet.attempt_views().into_boxed();
+    let attempts = test_access::core(&domain.engine).fleet.attempt_views().into_boxed();
     let [held] = attempts.as_ref() else { panic!("one held attempt: {attempts:?}") };
     assert_eq!((held.run, held.attempt, held.state), (run, attempt, fleet::AttemptState::Kept));
     assert!(domain.now.is_empty(), "the fleet has not handed out the end");
@@ -1072,6 +1116,7 @@ fn a_deferred_scripted_end_survives_adoption() {
         })),
     );
     assert!(domain.now.is_empty(), "the root can still read a deferred scripted answer on adoption");
-    let proof = domain.engine.core().proofs.get(&run.raw()).expect("the accepted attempt still has its proof");
+    let proof =
+        test_access::core(&domain.engine).proofs.get(&run.raw()).expect("the accepted attempt still has its proof");
     assert_eq!(proof.terminal.as_ref().expect("adoption settled the attempt").end, end);
 }

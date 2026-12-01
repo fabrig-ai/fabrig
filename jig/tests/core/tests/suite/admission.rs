@@ -129,7 +129,7 @@ fn a_need_arrival_waits_for_its_question_to_be_durable() {
             .iter()
             .filter(|request| matches!(request,
         root::Request::Deliver(root::Delivery::Party(core::engine::party::Out::NeedArrived {
-            party: 1, project: 1, task: named, needs: 1,
+            party: 1, project: 1, task: named, needs: 1, ..
         })) if *named == task))
             .count(),
         ONCE
@@ -255,7 +255,7 @@ fn watched_owner(seed: u64) -> World {
         scope: ApplicationScope::Project(1),
         number: 1,
         subject: connector::ClientSubject::Hold { project: 1, task },
-        window: core::documents::Window { rows: driver.env().limits.core.documents.rows, after: None },
+        window: core::documents::Window { rows: driver.env().limits.engine.documents.rows, after: None },
     });
     driver.drain();
     driver.offer(root::Event::Engine(core::Event::Party(core::engine::party::In::Delivered { watcher: WATCHER })));
@@ -380,4 +380,53 @@ fn worker_notices(driver: &World) -> Vec<Option<u32>> {
             _ => None,
         })
         .collect()
+}
+
+#[test]
+fn an_application_party_read_waits_for_the_preceding_commit() {
+    use core::engine::{application, party};
+    use core::reads::{Read, Reader};
+    use skein_lib::ReplyTo;
+    const REPLY: Token = Token::new(991);
+    let mut driver = admission_support::report(9406);
+    let (task, attempt) = run(&driver);
+    let (now, wall) = driver.clocks();
+    driver.set_clock(now, wall);
+    driver.manual = true;
+    driver.commits.clear();
+    driver.released.clear();
+    driver.offer(turn(task, attempt));
+    driver.collect();
+    assert_eq!(driver.commits.len(), 1, "one commit precedes the read");
+    driver.offer(root::Event::Engine(core::engine::Event::Party(party::In::Read {
+        reader: Reader::Application { reply: ReplyTo::new(REPLY), party: 1 },
+        read: Read::Task { task },
+    })));
+    driver.collect();
+    assert!(
+        !driver.released.iter().any(|request| matches!(
+            request,
+            root::Request::Deliver(root::Delivery::EngineApplication(application::Out::Read { .. }))
+        )),
+        "application read is still held"
+    );
+    driver.commit_one();
+    driver.collect();
+    let mut answers = driver.released.iter().filter_map(|request| {
+        if let root::Request::Deliver(root::Delivery::EngineApplication(application::Out::Read {
+            reply, answer, ..
+        })) = request
+        {
+            Some((reply, answer))
+        } else {
+            None
+        }
+    });
+    let Some((reply, answer)) = answers.next() else { panic!("one application answer after the commit") };
+    assert_eq!(*reply, ReplyTo::new(REPLY));
+    let core::reads::Answer::Document(document) = answer.as_ref() else { panic!("visible task answered") };
+    let core::documents::Document::Task(document) = document.as_ref() else { panic!("task document") };
+    assert_eq!(document.chip.number, task);
+    assert!(answers.next().is_none());
+    driver.drain();
 }

@@ -2,7 +2,7 @@
 use crate::routing::{append, decimal};
 use crate::{Ending, hex, text};
 use alloc::boxed::Box;
-use jig_domain_tasks::HOLD_ACCOUNT_BYTES;
+use jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES;
 use skein_forge::api::Commit;
 use skein_lib::List;
 use temper_engine_domain_forge_change::{Cause, CloseAt, CloseOutdated};

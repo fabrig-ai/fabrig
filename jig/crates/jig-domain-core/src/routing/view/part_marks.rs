@@ -61,7 +61,7 @@ fn touch(core: &mut Core, task: u64, input: Input) {
         let subject = &core.view_names.get(binding.subject).expect("bound watched subject").subject;
         let Subject::Inbox { parts, .. } = subject else { continue };
         if affected(core, parts, input) {
-            let _new = core.watch_part_marks.insert(name.token()).expect("bounded part input marks");
+            let _new = core.changed_watches.insert(name.token()).expect("bounded part input marks");
         }
     }
 }

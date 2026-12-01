@@ -8,7 +8,7 @@ use jig_domain_contract::{
     requests::ApplicationScope,
 };
 use jig_domain_core::engine::application;
-use skein_lib::{List, ReplyTo, Token};
+use skein_lib::{List, ReplyTo};
 use temper_engine_domain_translate::adoption_refusal_words as refusal_words;
 
 pub(super) fn act(
@@ -24,8 +24,7 @@ pub(super) fn act(
         return;
     };
     // Share the root's internal reply sequence with playground acts.
-    let token = Token::new(domain.next_playground_reply);
-    domain.next_playground_reply = domain.next_playground_reply.checked_sub(1).expect("internal act reply sequence");
+    let token = domain.playground_calls.next_reply("internal act reply sequence");
     domain.making_replies.insert(token, key).expect("one act per making row");
     domain.work.push(Work::Engine(jig_domain_core::Event::Application(application::In::Act {
         act: Box::new(Act::one(

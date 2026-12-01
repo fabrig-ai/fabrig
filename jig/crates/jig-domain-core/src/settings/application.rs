@@ -6,14 +6,14 @@ pub use jig_domain_core_vocabulary::settings::application::*;
 
 use alloc::boxed::Box;
 
-use super::{Change, Current, Failure, Fault, Setting};
+use super::{Change, Current, Failure, Fault, Setting, facts};
 use crate::{
     Core, CoreEvent, Limits, Output,
     effects::connector,
     routing::{Work, party::dispatch::Routed},
 };
 use jig_domain_people as people;
-use skein_lib::{Env, Id, List, Map, Queue, Slab, Token};
+use skein_lib::{Env, Id, List, Map, Queue, Set, Slab, Token};
 
 /// The core checks names, scopes, bytes and retained slots before asking a connector.
 pub(crate) fn check(core: &Core, items: &[super::Item]) -> Result<(), Failure> {
@@ -132,12 +132,12 @@ fn translate(item: &super::Item) -> Option<Item> {
 
 /// The change and its keyed people continuation live only until the same step's judges answer.
 #[derive(Hash, Debug)]
-struct Decision {
-    request: Token,
-    person: u64,
-    change: Change,
-    room: u32,
-    proposal: Option<(people::Proposer, u32)>,
+pub(crate) struct Decision {
+    pub(crate) request: Token,
+    pub(crate) person: u64,
+    pub(crate) change: Change,
+    pub(crate) room: u32,
+    pub(crate) proposal: Option<(people::Proposer, u32)>,
 }
 #[derive(Hash, Debug)]
 struct Group {
@@ -186,16 +186,9 @@ pub(crate) fn project_templates(core: &Core, owner: Token, project: u32) -> Box<
     super::templates::merged(&super::check::templates(&core.current, items), overrides)
 }
 
-pub(crate) fn start(
-    core: &mut Core,
-    routed: &mut Routed,
-    request: Token,
-    person: u64,
-    change: Change,
-    room: u32,
-    proposal: Option<(people::Proposer, u32)>,
-) {
+pub(crate) fn start(core: &mut Core, routed: &mut Routed, limits: &Limits, decision: Decision) {
     assert!(core.settings_judging.decision.is_none(), "one settings decision within a step");
+    let change = &decision.change;
     let number = core.current.newest().checked_add(1).expect("revision preflighted");
     let mut connectors = List::with_capacity(u32::try_from(core.kinds.len()).expect("declared kinds"));
     for item in &change.items {
@@ -208,9 +201,11 @@ pub(crate) fn start(
     for connector in connectors.into_boxed() {
         let mut items = List::with_capacity(u32::try_from(change.items.len()).expect("bounded items"));
         let mut positions = List::with_capacity(items.capacity());
+        let mut scopes = Set::with_capacity(items.capacity());
         for (at, item) in change.items.iter().enumerate() {
             let Some(item) = translate(item) else { continue };
             if kind_of(&core.kinds, item.kind).expect("checked kind").connector == connector {
+                scopes.insert(item.scope).expect("one scope per item");
                 items.push(item).expect("group items");
                 positions.push(u32::try_from(at).expect("bounded item position")).expect("group positions");
             }
@@ -221,17 +216,20 @@ pub(crate) fn start(
             .insert(Some(Group { connector, positions: positions.into_boxed(), judged: None }))
             .expect("one group per connector")
             .token();
+        let mut facts = facts::settings(core, &change.items, limits);
+        facts::scoped(core, connector, &scopes, &[], &mut facts);
         routed.out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::Judge {
                 owner,
                 revision: u64::from(number),
-                proposal: proposal_number(core, proposal),
+                proposal: proposal_number(core, decision.proposal),
                 items: items.into_boxed(),
+                facts: Box::new(facts),
             }),
         )));
     }
-    core.settings_judging.decision = Some(Decision { request, person, change, room, proposal });
+    core.settings_judging.decision = Some(decision);
 }
 
 #[derive(Debug)]
@@ -423,6 +421,7 @@ pub(crate) fn keep(
     kept: Box<[Kept]>,
     revision: u32,
     proposal: Option<u64>,
+    mut facts: Option<contract::settings::Facts>,
 ) -> Box<[RevisionRecorded]> {
     let bound = u32::try_from(kept.len()).expect("bounded accepted items");
     let mut records = List::with_capacity(bound);
@@ -445,19 +444,35 @@ pub(crate) fn keep(
         connectors.insert(connector, ()).expect("one connector per accepted item");
     }
     // Preserve change order inside each connector's keep.
+    let mut remaining = connectors.len();
     for (&connector, ()) in &connectors {
         let mut items = List::with_capacity(bound);
+        let mut scopes = Set::with_capacity(groups);
+        for item in proposed {
+            if kind_of(&core.kinds, item.kind).expect("kept proposal kind").connector == connector {
+                scopes.insert(item.scope).expect("one scope per proposal item");
+            }
+        }
         for accepted in &kept {
             if kind_of(&core.kinds, accepted.item.kind).expect("checked kind").connector == connector {
+                scopes.insert(accepted.item.scope).expect("one scope per accepted item");
                 items.push(accepted.item.clone()).expect("accepted group");
             }
         }
+        remaining = remaining.checked_sub(1).expect("one handoff per connector");
+        let mut facts = if remaining == 0 {
+            facts.take().expect("a keep has decision facts")
+        } else {
+            facts.as_ref().expect("a keep has decision facts").clone()
+        };
+        facts::scoped(core, connector, &scopes, &kept, &mut facts);
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
             contract::Ask::Settings(contract::settings::Ask::Keep {
                 revision: u64::from(revision),
                 proposal,
                 items: items.into_boxed(),
+                facts: Box::new(facts),
             }),
         )));
     }

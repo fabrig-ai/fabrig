@@ -1,5 +1,6 @@
 //! Cross-root quiet-point checks (temper/docs/design/testing/checks.md, 6.1).
 use super::{World, engine, host, process::Process, worker};
+use jig_domain_core::test_access;
 use jig_inspect::{HOST_CALLS, PLACEMENTS};
 use skein_world::inspect::{Inspection, Moment, Related, check_relations, check_tables, check_waits};
 use worker::agent;
@@ -32,7 +33,7 @@ impl Default for Scratch {
 impl Scratch {
     fn observe(&mut self, world: &World, moment: Moment) -> Result<(), String> {
         self.jig.reset();
-        jig_inspect::core(world.root.core(), &mut self.jig);
+        jig_inspect::core(test_access::core(world.root.test_engine()), &mut self.jig);
         self.links.reset();
         world.inspect_links(&mut self.links);
         self.hubs.resize_with(world.lanes.len(), || Inspection::new("jig host", &[]));

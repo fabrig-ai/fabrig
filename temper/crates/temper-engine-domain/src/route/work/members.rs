@@ -1,25 +1,35 @@
-//! Route recipe assembly using the root's admitted owners.
-use super::{Domain, Refusal};
-pub(super) use members::settings;
-pub(crate) use members::{Making, Member};
+//! The root supplies the currently kept work and model facts to the member builder.
+use super::{Domain, Refusal, tasks};
 use skein_lib::Wall;
-use temper_engine_domain_translate::members;
+use temper_engine_domain_procedures::work_members::{self, Inputs};
+pub(crate) use temper_engine_domain_procedures::work_members::{Making, Member};
 
-pub(super) fn assembly(domain: &Domain) -> members::Assembly<'_> {
-    members::Assembly {
-        core: domain.core(),
+fn inputs(domain: &Domain) -> Inputs<'_> {
+    Inputs {
         forge: &domain.forge,
+        settings: &domain.work_settings,
+        models: &domain.models,
         connector: domain.config.forge_connector,
-        tree_tasks: domain.limits.tasks.tree_tasks,
     }
 }
 
 pub(crate) fn make(
     domain: &Domain,
     wall: Wall,
-    task: u64,
+    row: &tasks::RunContext,
     recipe: Option<&[u8]>,
     values: Making<'_>,
 ) -> Result<Member, Refusal> {
-    members::make(&assembly(domain), wall, task, recipe, values)
+    work_members::make(inputs(domain), wall, row, recipe, values)
+}
+
+pub(super) fn fill(
+    domain: &Domain,
+    wall: Wall,
+    values: Making<'_>,
+    parent: Option<&tasks::RunContext>,
+    recipes: &tasks::Recipes,
+    recipe: &tasks::Recipe,
+) -> Result<Member, Refusal> {
+    work_members::fill(inputs(domain), wall, values, parent, recipes, recipe)
 }

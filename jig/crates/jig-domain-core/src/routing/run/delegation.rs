@@ -15,7 +15,7 @@ use crate::{
     ProcedureStep, ToolKind,
     routing::{
         BatchKind, DelegateCreation, ProcedureCreation,
-        run::calls::{call_decision, named_propose, proposal_refused},
+        run::calls::{call_decision, call_decision_with_executors, named_propose, proposal_refused},
     },
 };
 use alloc::boxed::Box;
@@ -57,10 +57,11 @@ pub(super) fn delegate(
     batch: Box<[Delegate]>,
 ) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    let checked = match core.delegate_preflight(&env.limits, key, &batch, env.wall) {
+    let mut executors = Queue::uncapped();
+    let checked = match core.delegate_preflight_named(&env.limits, key, &batch, env.wall, &mut executors) {
         Ok(checked) => checked,
         Err(part) => {
-            call_decision(core, &mut out, to, key, *part);
+            call_decision_with_executors(core, &mut out, to, key, *part, executors.into_boxed());
             return out;
         }
     };
@@ -171,9 +172,11 @@ fn delegate_validated(
     if let Err(why) = core.task_as_allowed(key.task, &mut batch) {
         return delegate_refused(core, to, key, None, why);
     }
-    if let Err(part) = core.delegate_preflight_bound(&env.limits.tasks, key, &batch, &checked, env.wall) {
+    let mut executors = Queue::uncapped();
+    if let Err(part) = core.delegate_preflight_bound(&env.limits.tasks, key, &batch, &checked, env.wall, &mut executors)
+    {
         let mut out = Queue::uncapped();
-        call_decision(core, &mut out, to, key, *part);
+        call_decision_with_executors(core, &mut out, to, key, *part, executors.into_boxed());
         return out;
     }
     let context = core.tasks.delegation(key.task).expect("preflighted delegator");
@@ -278,6 +281,7 @@ fn delegate_validated(
         unreachable!("new delegate flight")
     };
     let BatchKind::Delegation { checked, .. } = &route.kind else { unreachable!("delegation route") };
+    let parent_lineage = core.tasks.parent_lineage(Some(key.task));
     let mut out = Queue::uncapped();
     for &connector in core.connector_recipients.resources.as_ref() {
         out.push(Output::Port(Request::Ask(
@@ -285,7 +289,14 @@ fn delegate_validated(
             contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
                 request,
                 from: key.task,
-                members: holdings_need(root, &route.members, checked, env.limits.tasks.batch, connector).into_boxed(),
+                members: holdings_need(
+                    (root, &parent_lineage),
+                    &route.members,
+                    checked,
+                    env.limits.tasks.batch,
+                    connector,
+                )
+                .into_boxed(),
             }),
         )));
     }
@@ -490,6 +501,7 @@ pub(crate) fn propose_batch(
     else {
         unreachable!("new proposal flight")
     };
+    let parent_lineage = core.tasks.parent_lineage(Some(key.task));
     let mut out = Queue::uncapped();
     for &connector in core.connector_recipients.resources.as_ref() {
         out.push(Output::Port(Request::Ask(
@@ -497,7 +509,8 @@ pub(crate) fn propose_batch(
             contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
                 request,
                 from: key.task,
-                members: holdings_need(root, &route.members, &[], env.limits.tasks.batch, connector).into_boxed(),
+                members: holdings_need((root, &parent_lineage), &route.members, &[], env.limits.tasks.batch, connector)
+                    .into_boxed(),
             }),
         )));
     }
@@ -738,6 +751,7 @@ pub(crate) fn procedure_step(
             if remaining == 0 {
                 return finish_procedure_holdings(core, env, work, task, step, parts, members, &checked);
             }
+            let parent_lineage = core.tasks.parent_lineage(Some(task));
             let mut asked = List::with_capacity(u32::try_from(members.len()).expect("bounded procedure batch"));
             for (member, &executor) in members.iter().zip(checked.iter()) {
                 asked
@@ -748,6 +762,7 @@ pub(crate) fn procedure_step(
                         executor,
                         spec: member.spec.clone(),
                         tracked: member.tracked.is_some(),
+                        parent_lineage: parent_lineage.clone(),
                         symbols: Box::new([]),
                     })
                     .expect("one holdings request per member");
@@ -964,25 +979,31 @@ pub(crate) fn route_period(
             Some(policy) => budget <= policy.period_spend,
             None => false,
         };
-    if period > 0 && period >= core.period(project) && allowed {
-        if period != core.period(project) {
+    let current = core.period(project);
+    if period > 0 && period >= current && allowed {
+        if period != current {
             core.touch_frames();
         }
-        if core.tasks.funding(tasks::Funder::Period { project, period }).is_none() {
-            work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
-                reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
-                project,
-                period,
-                budget,
-            })));
-        }
-        work.push(Work::Event(CoreEvent::Tasks(tasks::Event::PeriodNext { project, period, next })));
+        let before = match core.tasks.funding(tasks::Funder::Period { project, period }) {
+            Some(row) => row.period,
+            None => {
+                work.push(Work::Event(CoreEvent::Tasks(tasks::Event::OpenPeriod {
+                    reply_to: ReplyTo::new(core.internal(crate::routing::flight::Internal::Admission)),
+                    project,
+                    period,
+                    budget,
+                })));
+                None
+            }
+        };
+        work.push(Work::ObserveFundingPeriod { project, period, next, before });
         for task in core.tasks.recurring_tasks(project) {
             work.push(Work::Event(CoreEvent::Tasks(tasks::Event::TickRecurring { task, period })));
         }
         for task in core.tasks.standing_tasks(project) {
             work.push(Work::Event(CoreEvent::Tasks(tasks::Event::RenewStanding { task, period })));
         }
+        work.push(Work::MoveStanding { project, preferred: None, period: Some(period) });
     }
     Queue::uncapped()
 }
@@ -1001,7 +1022,7 @@ pub(crate) fn route_start_recurring(
 }
 
 fn holdings_need(
-    root: u64,
+    (root, parent_lineage): (u64, &[u64]),
     members: &[tasks::New],
     checked: &[tasks::Executor],
     capacity: u32,
@@ -1023,6 +1044,7 @@ fn holdings_need(
                 executor: checked.get(at).copied().unwrap_or(member.executor),
                 spec: member.spec.clone(),
                 tracked: member.tracked.is_some(),
+                parent_lineage: parent_lineage.into(),
                 symbols: symbols.into_boxed(),
             })
             .expect("one holdings request per member");

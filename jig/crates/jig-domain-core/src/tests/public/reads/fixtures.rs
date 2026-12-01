@@ -294,7 +294,7 @@ pub(super) fn finish_changes(core: &mut Core, limits: &Limits) {
         for _ in 0..out.len() {
             if let Some(Output::Port(Request::Ask(
                 contract::Connector(connector),
-                contract::Ask::Projections(contract::projections::Ask::Project { feed }),
+                contract::Ask::Projections(contract::projections::Ask::Project { feed, .. }),
             ))) = out.pop()
                 && feed.closing
             {

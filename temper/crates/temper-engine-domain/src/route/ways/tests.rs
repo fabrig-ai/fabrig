@@ -12,11 +12,35 @@ const PROJECT: u32 = 1;
 const READER: u64 = 1;
 const COORDINATOR: u32 = 1;
 
-fn fixture() -> (Domain, Env<crate::Limits>) {
+fn read_ways(domain: &mut Domain, env: &Env<Limits>, project: u32, party: u64) -> Option<ways::WaysDocument> {
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let answer = read_document(domain, env, &mut decision, project, party);
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, false);
+    answer
+}
+
+fn read_inputs(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    project: u32,
+    party: u64,
+    items: &[ways::Item],
+    repository: Option<&forge::Repository>,
+    branch: Option<&[u8]>,
+) -> ways::Inputs {
+    let kind = test_access::core(&domain.engine).people.kind(party).unwrap();
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let facts = page_reads::project(domain, env, &mut decision, party, project).unwrap();
+    let answer = inputs(domain, project, &facts, kind, items, repository, branch);
+    crate::tests::accept_test_decision(domain, &env.limits.journal, decision, false);
+    answer
+}
+
+fn fixture() -> (Domain, Env<Limits>) {
     roster_fixture(false)
 }
 
-fn roster_fixture(service: bool) -> (Domain, Env<crate::Limits>) {
+fn roster_fixture(service: bool) -> (Domain, Env<Limits>) {
     let mut config = resume_fixture::config(7);
     let model = config.core.settings.models.first_mut().unwrap();
     model.efforts = Box::new([b"low".as_slice().into(), b"high".as_slice().into()]);
@@ -116,7 +140,13 @@ fn start_skips_requester_ended_templates_even_when_lowest_or_configured() {
             })),
         }];
         assert_eq!(
-            project_ways::start(domain.engine.core(), &domain.forge, domain.config.forge_connector, PROJECT, &items),
+            project_ways::start(
+                &test_access::core(&domain.engine).project_templates(PROJECT),
+                &domain.forge,
+                domain.config.forge_connector,
+                PROJECT,
+                &items
+            ),
             expected
         );
     }
@@ -137,16 +167,26 @@ fn repository(home: bool, number: u32, name: &[u8]) -> forge::Repository {
     repository
 }
 
-pub(crate) fn file_root() -> (Domain, Env<crate::Limits>) {
+pub(crate) fn file_root() -> (Domain, Env<Limits>) {
     let mut limits = resume_fixture::limits();
     limits.forge.repositories = 4;
     limits.forge.client.repositories = 4;
-    resume_fixture::root_with_config_and_limits(resume_fixture::config(7), &limits)
+    let records = [
+        crate::Record::Core(core::Record::People(people::Stored::Person {
+            number: READER,
+            identity: people::Identity { key: forge::user_key(1, 7), login: Box::new([]), name: Box::new([]) },
+        })),
+        crate::Record::Core(core::Record::People(people::Stored::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: READER, role: people::Role::Owner }]),
+        })),
+    ];
+    resume_fixture::root_with_records(resume_fixture::config(7), &limits, &records)
 }
 
 /// The four repositories have a taken file, a newly saved file, no file,
 /// and a taken file followed by a refusal, respectively.
-pub(crate) fn file_rows_fixture(domain: &mut Domain, env: &Env<crate::Limits>) -> [forge::RepositoryRevision; 4] {
+pub(crate) fn file_rows_fixture(domain: &mut Domain, env: &Env<Limits>) -> [forge::RepositoryRevision; 4] {
     let forge_env = env.with(env.limits.forge);
     let mut out = Queue::uncapped();
     domain.forge.restore_begin(env.wall);
@@ -206,7 +246,7 @@ pub(crate) fn file_rows_fixture(domain: &mut Domain, env: &Env<crate::Limits>) -
 fn the_ways_document_shows_stored_and_taken_repository_files() {
     let (mut domain, env) = file_root();
     let [taken, waiting, _, refused] = file_rows_fixture(&mut domain, &env);
-    let panel = document(&domain, PROJECT, READER);
+    let panel = read_ways(&mut domain, &env, PROJECT, READER).expect("ways panel");
     let [first, second, third] = panel.files.as_ref() else { panic!("expected three files: {:?}", panel.files) };
     let first_revision = forge::ChecksRevision { number: taken.number, commit: taken.commit.unwrap() };
     let second_revision = forge::ChecksRevision { number: waiting.number, commit: waiting.commit.unwrap() };
@@ -231,7 +271,7 @@ fn saving_a_repository_revision_marks_its_ways() {
         read_afresh: None,
         release: None,
     });
-    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     super::super::forge_route::outputs(&mut domain, &env, &mut decision, &mut out);
     let Some(crate::Work::Connector(_, Up::Requests(requests::Up::Marked { subjects }))) = domain.work.pop() else {
         panic!("repository revision did not mark ways")
@@ -239,7 +279,7 @@ fn saving_a_repository_revision_marks_its_ways() {
     assert_eq!(subjects.as_slice(), &[Token::new(ways::subject(PROJECT))]);
 }
 
-fn repositories(domain: &mut Domain, env: &Env<crate::Limits>, home: bool) {
+fn repositories(domain: &mut Domain, env: &Env<Limits>, home: bool) {
     domain.forge.restore_begin(env.wall);
     for repository in [repository(false, 1, b"first"), repository(home, 2, b"home")] {
         forge::step(
@@ -418,7 +458,7 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
                 .push(ways::Item { kind: 11, scope: 0, number: 4, edit: ways::Edit::Set(settings::Value::Goal(both)) })
                 .unwrap();
         }
-        let got = inputs(&domain, PROJECT, READER, items.as_slice(), None, None);
+        let got = read_inputs(&mut domain, &env, PROJECT, READER, items.as_slice(), None, None);
         let repository = match &got.repository {
             Some(repository) => Some(repository.name.as_ref()),
             None => None,
@@ -568,7 +608,7 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
         let (mut domain, env) = roles_fixture(goal, review, duplicate, missing, questions_up, drafting, words);
         let mut expected = None;
         for address in [b"roles".as_slice(), b"ROLES", b"roles @revision 3", b"roles extra"] {
-            let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+            let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
             view::read(
                 &mut domain,
                 &env,
@@ -655,7 +695,7 @@ fn committed_rules_and_item_overlays_feed_the_same_inputs() {
     use jig_domain_core::settings::application;
     const RULE_BYTES: u32 = 32;
     let (mut domain, env) = fixture();
-    assert!(document(&domain, PROJECT, READER).words.is_none());
+    assert!(read_ways(&mut domain, &env, PROJECT, READER).unwrap().words.is_none());
     let rule = settings::LandingRule {
         sets: Box::new([]),
         pattern: forge::GatePattern {
@@ -675,12 +715,16 @@ fn committed_rules_and_item_overlays_feed_the_same_inputs() {
         number: 1,
         value: settings::SizedValue { size: RULE_BYTES, value: settings::Value::Rule(rule.clone()) },
     }]);
-    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     super::super::kinds::ask(
         &mut domain,
         &env,
         &mut decision,
         jig_domain_contract::settings::Ask::Keep {
+            facts: Box::new(jig_domain_contract::settings::Facts::rules_only(
+                1,
+                resume_fixture::config(7).core.defaults.rules,
+            )),
             revision: 2,
             proposal: None,
             items: Box::new([application::Item {
@@ -691,13 +735,14 @@ fn committed_rules_and_item_overlays_feed_the_same_inputs() {
             }]),
         },
     );
-    let got = inputs(&domain, PROJECT, READER, &[], None, None);
+    crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
+    let got = read_inputs(&mut domain, &env, PROJECT, READER, &[], None, None);
     assert_eq!(got.rules.as_ref(), [settings::Held { scope: PROJECT, number: 1, rule: rule.clone() }]);
     let mut laid = rule.clone();
     laid.ci = true;
     let item =
         ways::Item { kind: 2, scope: PROJECT, number: 1, edit: ways::Edit::Set(settings::Value::Rule(laid.clone())) };
-    let got = inputs(&domain, PROJECT, READER, &[item], None, None);
+    let got = read_inputs(&mut domain, &env, PROJECT, READER, &[item], None, None);
     assert_eq!(got.rules.as_ref(), [settings::Held { scope: PROJECT, number: 1, rule: laid }]);
     let mut stock = rule;
     stock.up_to_date = true;
@@ -708,7 +753,7 @@ fn committed_rules_and_item_overlays_feed_the_same_inputs() {
         value: settings::SizedValue { size: RULE_BYTES, value: settings::Value::Rule(stock.clone()) },
     }]));
     let item = ways::Item { kind: 2, scope: PROJECT, number: 1, edit: ways::Edit::Remove };
-    let got = inputs(&domain, PROJECT, READER, &[item], None, None);
+    let got = read_inputs(&mut domain, &env, PROJECT, READER, &[item], None, None);
     assert_eq!(got.rules.as_ref(), [settings::Held { scope: PROJECT, number: 1, rule: stock }]);
     let words = settings::ProjectWords {
         headline: b"An owner approves every change".as_slice().into(),
@@ -729,8 +774,8 @@ fn committed_rules_and_item_overlays_feed_the_same_inputs() {
         }],
         &mut Queue::uncapped(),
     );
-    assert_eq!(document(&domain, PROJECT, READER).words, Some(words));
-    assert!(document(&domain, PROJECT.checked_add(1).unwrap(), READER).words.is_none());
+    assert_eq!(read_ways(&mut domain, &env, PROJECT, READER).unwrap().words, Some(words));
+    assert!(read_ways(&mut domain, &env, PROJECT.checked_add(1).unwrap(), READER).is_none());
 }
 
 #[test]
@@ -770,7 +815,7 @@ fn roles_fixture(
     questions_up: bool,
     drafting: Option<TemplateExecutor>,
     words: RoleWords,
-) -> (Domain, Env<crate::Limits>) {
+) -> (Domain, Env<Limits>) {
     let mut config = resume_fixture::config(7);
     let mut limits = resume_fixture::limits();
     limits.tasks.charters = 16;
@@ -810,7 +855,17 @@ fn roles_fixture(
         templates.push(template).unwrap();
     }
     config.core.defaults.templates = templates.into_boxed();
-    let (mut domain, env) = resume_fixture::root_with_records(config, &limits, &[]);
+    let records = [
+        crate::Record::Core(core::Record::People(people::Stored::Person {
+            number: READER,
+            identity: people::Identity { key: forge::user_key(1, 7), login: Box::new([]), name: Box::new([]) },
+        })),
+        crate::Record::Core(core::Record::People(people::Stored::Roles {
+            project: PROJECT,
+            holdings: Box::new([people::Holding { person: READER, role: people::Role::Owner }]),
+        })),
+    ];
+    let (mut domain, env) = resume_fixture::root_with_records(config, &limits, &records);
     let mut defaults = List::uncapped();
     for (kind, number, value) in [
         (3, 1, settings::Value::Charter(3)),
@@ -903,7 +958,7 @@ fn roles_fixture(
             person: 1,
             sign_in: 1,
             identity: people::Identity { key: forge::user_key(1, 7), login: Box::new([]), name: Box::new([]) },
-            kind: people::Kind::Person,
+            kind: Kind::Person,
             held: None,
         },
         &mut Queue::uncapped(),
@@ -927,8 +982,8 @@ fn draft_first_requires_the_closer_and_close_job_in_both_delegations() {
     // Draft first's delegation occupies five executor places in each limit.
     limits.tasks.executor_kinds = 5;
     let (mut domain, _) = resume_fixture::root_with_config_and_limits(config, &limits);
-    let complete = domain.engine.core().authority.policy(PROJECT).unwrap().clone();
-    assert!(!project_ways::lacks_delegation(domain.engine.core(), PROJECT));
+    let complete = test_access::core(&domain.engine).authority.policy(PROJECT).unwrap().clone();
+    assert!(!project_ways::lacks_delegation(test_access::core(&domain.engine).authority.policy(PROJECT).unwrap()));
     for missing in [Executor::Procedure(6), Executor::Job(4)] {
         for ceiling in [true, false] {
             let mut policy = complete.clone();
@@ -948,7 +1003,10 @@ fn draft_first_requires_the_closer_and_close_job_in_both_delegations() {
                 authority::Event::Policy { project: PROJECT, policy },
                 &mut out,
             );
-            assert!(project_ways::lacks_delegation(domain.engine.core(), PROJECT), "{missing:?}, ceiling {ceiling}");
+            assert!(
+                project_ways::lacks_delegation(test_access::core(&domain.engine).authority.policy(PROJECT).unwrap()),
+                "{missing:?}, ceiling {ceiling}"
+            );
         }
     }
 }
@@ -987,12 +1045,15 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
             })
             .into(),
     );
-    let got = inputs(&domain, PROJECT, READER, &[], None, None);
+    let got = read_inputs(&mut domain, &env, PROJECT, READER, &[], None, None);
     assert_eq!(got.sets, classes.sets);
     assert_eq!(got.roles.first().unwrap().holders, 1, "a service holds none");
     assert!(got.roles.first().unwrap().yours);
-    assert!(!inputs(&domain, PROJECT, 2, &[], None, None).roles.first().unwrap().yours, "a service cannot sign");
-    let doc = document(&domain, PROJECT, READER);
+    assert!(
+        !read_inputs(&mut domain, &env, PROJECT, 2, &[], None, None).roles.first().unwrap().yours,
+        "a service cannot sign"
+    );
+    let doc = read_ways(&mut domain, &env, PROJECT, READER).unwrap();
     assert_eq!(doc.rules.rows.len(), 1);
     assert_eq!(doc.rules.rows.first().unwrap().sign_off.as_ref(), b"you");
     let mut found = false;
@@ -1006,7 +1067,7 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
     for edit in [ways::Edit::Set(settings::Value::Classes(Classes::default())), ways::Edit::Remove] {
         let item = ways::Item { kind: 8, scope: PROJECT, number: 1, edit };
         assert!(
-            inputs(&domain, PROJECT, READER, &[item], None, None).sets.is_empty(),
+            read_inputs(&mut domain, &env, PROJECT, READER, &[item], None, None).sets.is_empty(),
             "classes items lay over the project's sets"
         );
     }
@@ -1019,12 +1080,12 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
             person: READER,
             sign_in: 1,
             identity: people::Identity { key: forge::user_key(1, 7), login: Box::new([]), name: Box::new([]) },
-            kind: people::Kind::Person,
+            kind: Kind::Person,
             held: None,
         },
         &mut Queue::uncapped(),
     );
-    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     view::read(
         &mut domain,
         &env,
@@ -1047,4 +1108,61 @@ fn path_sets_and_people_word_the_document_and_rule_card() {
     let ways::View::Rule { card, .. } = view.as_ref() else { panic!("rule card") };
     assert_eq!(card.facts.first().unwrap().value.as_ref(), b"the branch main, where a change touches protocol core");
     assert_eq!(card.facts.last().unwrap().value.as_ref(), b"you approve");
+}
+
+#[test]
+fn a_charter_card_keeps_the_withdrawn_configured_models_shown_name() {
+    use jig_domain_core::settings::{CatalogueModel, Changed, ModelSource, Setting, Value};
+    let (mut domain, env) = roles_fixture(false, false, false, false, false, None, RoleWords::Stock);
+    let core = test_access::core_mut(&mut domain.engine);
+    let charter = core.charter(1).expect("chat charter");
+    let model = charter.policy.model.clone();
+    core.settings.models = Box::new([model.clone()]);
+    let row = CatalogueModel {
+        number: 1,
+        model,
+        shown: Some(b"Withdrawn chat model".as_slice().into()),
+        description: None,
+        picker: false,
+        withdrawn: true,
+        source: ModelSource::List,
+        estimated: false,
+        first_read: None,
+    };
+    core.current
+        .changes
+        .insert(Setting::Model(1), Changed { value: Some(Value::Model(Box::new(row))), revision: 1 })
+        .unwrap();
+    let reply = skein_lib::ReplyTo::new(Token::new(175));
+    crate::try_step(
+        &mut domain,
+        &env,
+        crate::Event::Party(crate::PartyInput::ForgeRead {
+            reply,
+            sign_in: 1,
+            scope: people::ApplicationScope::Project(PROJECT),
+            query: crate::ForgeRead::View { project: PROJECT, address: b"charter 1".as_slice().into() },
+        }),
+    )
+    .unwrap();
+    let mut answer = None;
+    let outputs = crate::tests::documents::settle_documents(&mut domain, &env);
+    for request in &outputs {
+        if let crate::Request::Party(crate::PartyRequest::Deliver(crate::Delivery::ForgeRead { reply, answer: view })) =
+            request
+        {
+            assert_eq!(reply, &skein_lib::ReplyTo::new(Token::new(175)));
+            assert!(answer.replace(view).is_none());
+        }
+    }
+    let Some(answer) = answer else { panic!("a root charter card: {outputs:?}") };
+    let crate::ForgeReadAnswer::View(view) = answer else { panic!("a Ways view") };
+    let ways::View::Charter { charter: 1, card } = view.as_ref() else { panic!("the requested charter card") };
+    let model = card.facts.first().expect("model fact");
+    assert_eq!(model.label.as_ref(), b"Models");
+    assert!(model.value.starts_with(b"Withdrawn chat model"), "card model: {:?}", model.value);
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    let project = page_reads::project(&mut domain, &env, &mut decision, READER, PROJECT).unwrap();
+    let agent = project_ways::agent(&project, 1).unwrap();
+    assert_eq!((agent.model, agent.usable), (None, false), "a withdrawn model cannot be chosen");
 }

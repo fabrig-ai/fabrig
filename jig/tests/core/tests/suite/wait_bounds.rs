@@ -127,7 +127,7 @@ fn a_periodic_timer_loop_is_held_once() {
     let (now, _) = world.clocks();
     let wall = plus(bound, 1);
     world.set_clock(now, wall);
-    let env = Env { now, wall, limits: world.env().limits.core };
+    let env = Env { now, wall, limits: world.env().limits.engine };
     let mut outcomes = skein_lib::Queue::uncapped();
     core::engine::fire(world.domain.engine_mut(), &env, core::Timer::Answers, &mut outcomes);
     assert!(outcomes.is_empty());
@@ -701,10 +701,10 @@ fn question_tree(seed: u64, cap: Option<Wall>) -> QuestionTree {
 fn question_tree_with_inbox_room(seed: u64, cap: Option<Wall>, inbox: Option<(u32, u32)>) -> QuestionTree {
     let (configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
     if let Some((messages, bytes)) = inbox {
-        limits.core.tasks.inbox_messages = messages;
-        limits.core.tasks.inbox_bytes = bytes;
+        limits.engine.tasks.inbox_messages = messages;
+        limits.engine.tasks.inbox_bytes = bytes;
     }
-    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks);
+    let creating = jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks);
     let intent = jig_test_profile::fixtures::create_chat(
         &creating,
         QUESTION_PROJECT,
@@ -1069,7 +1069,7 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
 }
 
 pub(super) fn question_document(world: &World, task: u64, lines: u32) -> core::documents::Task {
-    let mut limits = world.env().limits.core;
+    let mut limits = world.env().limits.engine;
     limits.documents.lines = lines;
     core::documents::task_from_row(
         world.domain.core(),
@@ -1111,7 +1111,7 @@ pub(super) fn received_questions_world() -> ReceivedQuestions {
         panic!("holder's question to its delegate refused: {:?}", passed.world.answers.last());
     };
     let until = tasks::DeferUntil::Answer { question: *message };
-    let lines = passed.world.env().limits.core.documents.lines;
+    let lines = passed.world.env().limits.engine.documents.lines;
     let before = question_document(&passed.world, holder.0, lines);
     assert_eq!(before.received_count, 0);
     assert_eq!(question_document(&passed.world, former, lines).received.as_slice(), &[question_wait(&passed)]);
@@ -1145,7 +1145,7 @@ pub(super) fn received_questions_world() -> ReceivedQuestions {
 fn a_task_lists_only_current_received_waits_apart_from_its_own() {
     let ReceivedQuestions { mut world, holder, asker, question, passed_asker, former, before } =
         received_questions_world();
-    let lines = world.env().limits.core.documents.lines;
+    let lines = world.env().limits.engine.documents.lines;
     let document = question_document(&world, holder.0, lines);
     let direct = question_document(&world, asker, lines);
     let passed = question_document(&world, passed_asker, lines);

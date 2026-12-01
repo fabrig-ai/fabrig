@@ -78,36 +78,67 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
             position: 0,
             connector,
             owner,
-            read: Some(read.description(connector.0, &env.limits.observability.vocabulary)),
+            recorded: false,
+            checks: Box::new([port::CallCheck::Read(Box::new(
+                read.description(connector.0, &env.limits.observability.vocabulary),
+            ))]),
+            named_tasks: Box::new([]),
+            answers: None,
         },
     };
     let mut out = Queue::uncapped();
     engine::step(
         &mut domain.engine,
-        &env.with(env.limits.core),
+        &env.with(env.limits.engine),
         core::Event::Host(CHANNEL, port::In::Call(Box::new(call))),
         &mut out,
     );
-    let out = out.into_boxed();
-    let [
-        core::Request::Ask(source, Ask::Requests(requests::Ask::Drop { owner: dropped })),
-        core::Request::Now(Peer::Host(CHANNEL, port::Down::Relayed { run: task, attempt, call, answer })),
-    ] = out.as_ref()
-    else {
-        panic!("the engine forgets the staged read and answers without taking it up: {out:?}");
+    let Some(core::Request::Ask(source, Ask::Requests(requests::Ask::Drop { owner: dropped }))) = out.pop() else {
+        panic!("drop the staged read");
     };
-    assert_eq!((*source, *dropped), (connector, owner));
-    assert_eq!((*task, *attempt, call), (run.run, run.attempt, &name));
-    assert_eq!(
-        answer.as_ref(),
-        Some(&core::SettledCall {
-            serial: 0,
-            tool,
-            answer: core::SettledAnswer::Host { error: true, body: Box::from(b"refused".as_slice()) },
-        })
+    let Some(core::Request::Now(Peer::Hosting(Assemble::Refused {
+        to,
+        key,
+        name: call,
+        tool: named,
+        admission: Some(refusal),
+    }))) = out.pop()
+    else {
+        panic!("the engine asks to render the refusal, not take up the call: {out:?}");
+    };
+    assert!(out.is_empty());
+    assert_eq!((source, dropped), (connector, owner));
+    assert_eq!((key.task, key.attempt, &call, &named), (run.run.raw(), run.attempt.raw(), &name, &tool));
+    assert_eq!(refusal.detail, port::AdmissionDetail::Read);
+    let mut out = Queue::uncapped();
+    let call = core::SettledCall {
+        serial: 0,
+        tool,
+        answer: core::SettledAnswer::Host { error: true, body: Box::from(b"refused".as_slice()) },
+    };
+    engine::step(
+        &mut domain.engine,
+        &env.with(env.limits.engine),
+        core::Event::Hosting(port::Hosting::Answered { to, answer: Some(call.clone()) }),
+        &mut out,
     );
+    let Some(core::Request::Now(Peer::Host(
+        CHANNEL,
+        port::Down::Relayed {
+            run: task,
+            attempt,
+            call: named,
+            answer,
+            source: port::RelaySource::Owned { revision: None },
+        },
+    ))) = out.pop()
+    else {
+        panic!("the refusal is relayed to its caller");
+    };
+    assert!(out.is_empty());
+    assert_eq!((task, attempt, named, answer), (run.run, run.attempt, name, Some(call)));
     engine::reclaim(&mut domain.engine);
-    assert_eq!(domain.engine.core().fleet.calls(), 0, "a refusal frees the pending call");
+    assert_eq!(test_access::core(&domain.engine).fleet.calls(), 0, "a refusal frees the pending call");
 }
 
 fn subscription_writes(mut writes: Queue<crate::Write>) {
@@ -235,7 +266,7 @@ fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
     let (mut domain, env, run) = started_chat();
     step(&mut domain, &env, staged(&run, Token::new(run.attempt.raw() + 1), 1));
     assert!(domain.staged_calls.is_empty(), "stale staging was disposed");
-    assert_eq!(domain.engine.core().fleet.calls(), 0);
+    assert_eq!(test_access::core(&domain.engine).fleet.calls(), 0);
     let out = take(&mut domain, &env);
     let [
         Output::Host {
@@ -252,19 +283,19 @@ fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
 
     step(&mut domain, &env, staged(&run, run.attempt, 1));
     assert!(domain.staged_calls.is_empty(), "take-up moved the request");
-    assert_eq!(domain.engine.core().fleet.calls(), 1);
+    assert_eq!(test_access::core(&domain.engine).fleet.calls(), 1);
     let key = core::CallKey { task: run.run.raw(), attempt: run.attempt.raw(), completion: 1, position: 0 };
-    let core = domain.engine.core();
+    let core = test_access::core(&domain.engine);
     assert!(
         core.call_pending(key) || core.call_parts.contains_key(&key),
         "the effect entered the usual effect decision"
     );
 
-    let calls = env.limits.core.fleet.calls;
+    let calls = env.limits.engine.fleet.calls;
     for completion in 2..=calls {
         let _to = jig_domain_fleet::admit_call(
             &mut test_access::core_mut(&mut domain.engine).fleet,
-            &env.limits.core.fleet,
+            &env.limits.engine.fleet,
             CHANNEL.0,
             (run.run, run.attempt),
             &call_name(run.attempt.raw(), completion, 0),
@@ -275,5 +306,5 @@ fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
     }
     step(&mut domain, &env, staged(&run, run.attempt, calls + 1));
     assert!(domain.staged_calls.is_empty(), "busy staging was disposed");
-    assert_eq!(domain.engine.core().fleet.calls(), calls);
+    assert_eq!(test_access::core(&domain.engine).fleet.calls(), calls);
 }

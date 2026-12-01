@@ -58,6 +58,7 @@ fn corrupted_provisional_bytes_fail_the_referee() {
         writing: None,
         watcher: Token::new(1),
         turn,
+        revision: 2,
         from: 3,
         to: 6,
         text: b"xyz".as_slice().into(),

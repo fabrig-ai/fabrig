@@ -1,5 +1,6 @@
 use core::mem::size_of;
 use jig_domain_core::engine::store as engine_store;
+use jig_domain_core::test_access;
 use root::loads::{self, Failure, Limits, Loads, Request};
 use skein_lib::{Queue, Token, Wall};
 use temper_engine_domain::{self as root, Key, Range, Record, TurnRecord};
@@ -69,7 +70,10 @@ fn an_abandoned_window_fences_its_continuation_before_reclaim() {
         ));
         driver.send(window_reply(Token::new(u64::MAX), engine_store::Answer::Failed(engine_store::Failure::Failed)));
         driver.send(pages.remove(0));
-        assert!(driver.root.core().transcripts.contains_key(&task), "foreign terminal cannot take the window");
+        assert!(
+            test_access::core(driver.root.test_engine()).transcripts.contains_key(&task),
+            "foreign terminal cannot take the window"
+        );
         if abandon {
             driver.send(say_ask(driver.session(), task, 52));
         }

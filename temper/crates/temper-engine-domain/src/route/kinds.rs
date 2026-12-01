@@ -2,46 +2,43 @@
 //! (temper/docs/design/domain/routing.md, 6;
 //! temper/docs/design/protocol/configuration/settings-kinds.md, 1).
 use alloc::boxed::Box;
+use application::{Facts, Follows};
 use jig_domain_contract::{Up, settings as application};
-use jig_domain_core::settings::application::{Follows, SizedEdit};
-use skein_lib::{Decimal, Env, List, Queue};
+use skein_lib::{Env, List, Map, Queue};
 use temper_engine_domain_forge::{self as forge, settings};
 
 use crate::{Decision, Domain, Limits, Work};
-use temper_engine_domain_translate::forge_people;
-use temper_engine_domain_translate::project_settings::{self, dependency_words, follow_words, owner_refusal_words};
+use temper_engine_domain_translate::project_settings;
 
 pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, ask: application::Ask) {
     let mut out = Queue::uncapped();
     match ask {
-        application::Ask::Judge { owner, revision: _, proposal, items } => {
-            let bounds = bounds(&env.limits);
+        application::Ask::Judge { owner, revision: _, proposal, items, facts } => {
+            let bounds = temper_engine_domain_settings::kinds::bounds(&env.limits);
             let mut judged = List::uncapped();
             for item in &items {
-                let answer = judge(domain, &bounds, env.limits.authority.roles, owner, proposal, item);
+                let answer = judge(domain, &bounds, env.limits.authority.roles, &facts, proposal, item);
                 judged.push(answer).expect("one judgement per asked item");
             }
             super::forge_up(domain, Up::Settings(application::Up::Judged { owner, judged: judged.into_boxed() }));
         }
-        application::Ask::Keep { revision, proposal, items } => {
+        application::Ask::Keep { revision, proposal, items, facts } => {
             let asked = typed_items(domain, proposal, &items);
-            let holders = super::findings::settings_holders(domain, &asked);
+            let holders = super::findings::settings_holders(domain, &facts, &asked);
             domain.forge.keep_settings(&super::environment_forge(env), revision, proposal, &asked, &mut out);
             for item in &asked {
                 if item.kind == 21 {
                     worker_figures(domain, env, decision, u32::try_from(revision).expect("settings revision is u32"));
                 }
             }
-            for (&project, before) in &holders {
-                super::findings::owners_changed(domain, env, decision, project, before.as_slice(), &mut out);
-            }
+            super::findings::settings_saved(domain, env, decision, &facts, holders.as_slice(), &mut out);
             for item in &asked {
                 if item.kind == 14 || item.kind == 15 {
                     temper_engine_domain_forge::findings::mark_findings(item.scope, &mut out);
                 }
             }
-            let projects = domain.engine.core().projects.clone();
-            for &project in &projects {
+            for project in &facts.projects {
+                let project = project.number;
                 let mut affected = false;
                 for item in &asked {
                     affected |= item.scope == 0 || item.scope == project;
@@ -55,10 +52,19 @@ pub(super) fn ask(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             let asked = typed_items(domain, None, &items);
             domain.forge.keep_proposal_settings(proposal, &asked, &mut out);
         }
-        application::Ask::Restore { owner, proposal, items } => {
-            let judged = restore(domain, &bounds(&env.limits), env.limits.authority.roles, proposal, &items, &mut out);
+        application::Ask::Restore { owner, proposal, items, facts } => {
+            let judged = restore(
+                domain,
+                &temper_engine_domain_settings::kinds::bounds(&env.limits),
+                env.limits.authority.roles,
+                &facts,
+                proposal,
+                &items,
+                &mut out,
+            );
             super::forge_up(domain, Up::Settings(application::Up::Restored { owner, judged }));
         }
+        application::Ask::Revision { facts } => revision(domain, env, decision, &facts),
         application::Ask::ForgetReplaced { .. }
         | application::Ask::DropProposal { .. }
         | application::Ask::SaveDefaults { .. } => unreachable!("the forge owns these settings asks"),
@@ -79,313 +85,81 @@ pub(super) fn worker_figures(domain: &Domain, env: &Env<Limits>, decision: &mut 
     }
 }
 
-pub(super) fn restored_figures(domain: &Domain, env: &Env<Limits>, decision: &mut Decision) {
-    let setting = jig_domain_core::settings::Setting::Application { kind: 21, scope: 0, number: 1 };
-    let revision = match domain.engine.core().current.applications.get(&setting) {
-        Some(state) => match state.follows {
-            Follows::Default => 1,
-            Follows::Changed { revision } | Follows::Removed { revision } => revision,
-        },
-        None => 1,
-    };
-    worker_figures(domain, env, decision, revision);
+fn revision(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, facts: &Facts) {
+    domain.give_deployment_charters(&facts.current.charters);
+    if !domain.opened {
+        let mut revision = 1;
+        for application in &facts.applications {
+            if (application.kind, application.scope, application.number) == (21, 0, 1) {
+                revision = match application.follows {
+                    Follows::Default => 1,
+                    Follows::Changed { revision } | Follows::Removed { revision } => revision,
+                };
+                break;
+            }
+        }
+        worker_figures(domain, env, decision, revision);
+        project_settings::restored_repairs(
+            facts,
+            &mut domain.forge,
+            &crate::limits::core_limits(&domain.limits),
+            env.limits.tasks.spec_bytes,
+        );
+    }
+    super::limit_settings::committed(domain, env, decision, facts);
 }
 
 fn restore(
     domain: &mut Domain,
     bounds: &settings::Bounds,
     owner_roles: u32,
+    facts: &Facts,
     proposal: u64,
     items: &[application::Restored],
     out: &mut Queue<temper_engine_domain_forge::Request>,
 ) -> Box<[application::Judged]> {
-    let answers = domain.forge.restore_settings(bounds, proposal, items, out);
-    let kept = domain.forge.proposal_settings(proposal);
-    let mut judged = List::uncapped();
-    let mut accepted = List::uncapped();
-    let mut refused = false;
-    for (item, answer) in items.iter().zip(answers.iter()) {
-        let mut answer = match answer.clone() {
-            settings::Judged::Refuse(settings::Refusal::Retired) => application::Judged::Refuse {
-                why: settings::retired_words(settings::SettingKey {
-                    kind: item.kind,
-                    scope: item.scope,
-                    number: item.number,
-                    slot: settings::SettingSlot::Change,
-                }),
-            },
-            settings::Judged::Refuse(why) if item.kind == 13 => {
-                application::Judged::Refuse { why: dependency_words(item.number, &[&why.words()]) }
-            }
-            settings::Judged::Refuse(why) if item.kind == 12 => {
-                application::Judged::Refuse { why: follow_words(item.number, &[&why.words()]) }
-            }
-            settings::Judged::Accept { .. } | settings::Judged::Same | settings::Judged::Refuse(_) => {
-                judgement(answer.clone())
-            }
-        };
-        for (key, edit) in &kept {
-            if (item.kind, item.scope, item.number) != (key.kind, key.scope, key.number) {
-                continue;
-            }
-            let asked = settings::Asked { kind: key.kind, scope: key.scope, number: key.number, edit: edit.clone() };
-            let why = match way_refusal(domain, None, &asked) {
-                Some(_) => Some(settings::Refusal::Way.words()),
-                // Restoring a pending proposal is not accepting it.
-                None => project_refusal(domain, &asked, false).or(owner_refusal_words(
-                    domain.core(),
-                    &domain.forge,
-                    &settings::Bounds { roles: owner_roles, ..*bounds },
-                    &asked,
-                    false,
-                )),
-            };
-            if let Some(why) = why {
-                answer = application::Judged::Refuse { why };
-                refused = true;
-            } else {
-                accepted.push(asked).expect("one retained edit per accepted restore");
-            }
-            break;
-        }
-        judged.push(answer).expect("one judgement per restored item");
-    }
-    if refused {
-        domain.forge.drop_proposal_settings(proposal, out);
-        domain.forge.keep_proposal_settings(proposal, &accepted.into_boxed(), out);
-    }
-    judged.into_boxed()
-}
-
-fn judgement(answer: settings::Judged) -> application::Judged {
-    match answer {
-        settings::Judged::Accept { size, charter } => application::Judged::Accept {
-            size,
-            charters: match charter {
-                Some(charter) => Box::new([charter]),
-                None => Box::default(),
-            },
-        },
-        settings::Judged::Same => application::Judged::Same,
-        settings::Judged::Refuse(why) => application::Judged::Refuse { why: why.words() },
-    }
+    let limits = domain.limits;
+    let config = settings_routes::OfferBounds {
+        prepare: domain.config.prepare_kind.is_some(),
+        slots: domain.config.prepare_capacity,
+        turn: domain.config.turn_capacity,
+        limits: &limits,
+    };
+    settings_routes::restore(&mut domain.forge, config, bounds, owner_roles, facts, proposal, items, out)
 }
 
 fn judge(
     domain: &Domain,
     bounds: &settings::Bounds,
     owner_roles: u32,
-    owner: skein_lib::Token,
+    facts: &Facts,
     proposal: Option<u64>,
     item: &application::Item,
 ) -> application::Judged {
-    let Some(asked) = typed(domain, proposal, item) else {
-        return application::Judged::Refuse {
-            why: match item.kind {
-                14 => b"areas: value does not decode".as_slice().into(),
-                15 => b"triager: value does not decode".as_slice().into(),
-                21 => b"agents: value does not decode".as_slice().into(),
-                _ => settings::Refusal::Value.words(),
-            },
-        };
-    };
-    let answers = domain.forge.judge_settings(bounds, core::slice::from_ref(&asked));
-    let answer = answers.first().expect("one forge judgement per item").clone();
-    match answer {
-        settings::Judged::Refuse(why) if asked.kind == 13 => {
-            application::Judged::Refuse { why: dependency_words(asked.number, &[&why.words()]) }
-        }
-        settings::Judged::Refuse(why) if asked.kind == 12 => {
-            application::Judged::Refuse { why: follow_words(asked.number, &[&why.words()]) }
-        }
-        settings::Judged::Refuse(_) => judgement(answer),
-        settings::Judged::Accept { .. } | settings::Judged::Same => {
-            match way_refusal(domain, Some(owner), &asked)
-                .or(approval_refusal(domain, &asked))
-                .or(project_refusal(domain, &asked, true))
-                .or(owner_refusal_words(
-                    domain.core(),
-                    &domain.forge,
-                    &settings::Bounds { roles: owner_roles, ..*bounds },
-                    &asked,
-                    true,
-                )) {
-                Some(why) => application::Judged::Refuse { why },
-                None => judgement(answer),
-            }
-        }
-    }
-}
-
-fn project_refusal(domain: &Domain, asked: &settings::Asked, check_file_held_gates: bool) -> Option<Box<[u8]>> {
-    let settings::Edit::Set(value) = &asked.edit else { return None };
-    let core = domain.core();
-    let forge = &domain.forge;
-    let standing_owner = if let settings::Value::Follow(follow) = &value.value
-        && let settings::FollowOwner::Task(owner) = follow.owner
-        && let Some(row) = core.tasks.task(owner)
-    {
-        row.label == 3 && super::findings::stands(domain, asked.scope, &settings::AreaOwner::Task(owner)).is_some()
-    } else {
-        false
-    };
-    if let settings::Value::Landing(landing) = &value.value {
-        if let Some(why) = project_settings::turn_refusal(
-            landing,
-            domain.config.prepare_kind.is_some(),
-            domain.config.prepare_capacity,
-            domain.config.turn_capacity,
-        ) {
-            return Some(why);
-        }
-        if let Some(repairs) = &landing.repairs {
-            return project_settings::repair_refusal(core, &crate::limits::core_limits(&domain.limits), repairs);
-        }
-        return None;
-    }
-    project_settings::refusal(core, forge, asked, standing_owner, check_file_held_gates)
-}
-
-pub(super) fn restored_repairs(domain: &mut Domain, spec_bytes: u32) {
-    project_settings::restored_repairs(
-        domain.engine.core(),
-        &mut domain.forge,
-        &crate::limits::core_limits(&domain.limits),
-        spec_bytes,
-    );
-}
-
-fn way_refusal(domain: &Domain, owner: Option<skein_lib::Token>, asked: &settings::Asked) -> Option<Box<[u8]>> {
-    let value = match &asked.edit {
-        settings::Edit::Set(value) => &value.value,
-        settings::Edit::Remove | settings::Edit::Reset => return None,
-    };
-    let ways = match value {
-        settings::Value::Ways(ways) => ways,
-        settings::Value::Dependency(_)
-        | settings::Value::Follow(_)
-        | settings::Value::Rule(_)
-        | settings::Value::Charter(_)
-        | settings::Value::Goal(_)
-        | settings::Value::Questions(_)
-        | settings::Value::CharterWords(_)
-        | settings::Value::Classes(_)
-        | settings::Value::ProjectAreas(_)
-        | settings::Value::AgentFigures(_)
-        | settings::Value::Landing(_)
-        | settings::Value::Gates(_)
-        | settings::Value::Limits(_)
-        | settings::Value::Welcome(_)
-        | settings::Value::ProjectTriager(_)
-        | settings::Value::ProjectWords(_) => return None,
-    };
-    if ways.way == 0 {
-        return None;
-    }
-    let templates = match owner {
-        Some(owner) => domain.engine.core().settings_project_templates(owner, asked.scope),
-        None => domain.engine.core().project_templates(asked.scope),
-    };
-    for template in templates {
-        if template.number == ways.way {
-            return None;
-        }
-    }
-    let number = Decimal::of(u64::from(ways.way));
-    let mut words = List::uncapped();
-    for part in [b"way ".as_slice(), number.as_bytes(), b" is not a template the project offers after this decision"] {
-        for &byte in part {
-            words.push(byte).expect("bounded way refusal");
-        }
-    }
-    Some(words.into_boxed())
+    settings_routes::judge(
+        &domain.forge,
+        offer_bounds(domain),
+        &domain.kinds,
+        bounds,
+        owner_roles,
+        facts,
+        proposal,
+        item,
+    )
 }
 
 // temper/docs/design/domain/forge/change/gates.md, 3: eligibility joins the forge's rule with the core's people.
-fn approval_refusal(domain: &Domain, asked: &settings::Asked) -> Option<Box<[u8]>> {
-    let core = domain.core();
-    forge_people::approval_for_projects(core, &domain.forge, asked, core.projects.as_slice())
-}
-
 /// Acceptance's approval refusal, judged for one project at the call
 /// (temper/docs/design/domain/agent/ask-temper.md, 2; domain/forge/change/gates.md, 3).
-pub(super) fn call_approval_refusal(domain: &Domain, project: u32, kinds: &[crate::KindValue]) -> Option<Box<[u8]>> {
-    for value in kinds {
-        let asked = settings::Asked {
-            kind: value.kind,
-            scope: value.scope,
-            number: value.number,
-            edit: settings::Edit::Set(value.value.clone()),
-        };
-        if let Some(why) =
-            forge_people::approval_for_projects(domain.core(), &domain.forge, &asked, core::slice::from_ref(&project))
-        {
-            return Some(why);
-        }
-    }
-    None
+pub(super) fn call_approval_refusal(
+    domain: &Domain,
+    roster: &application::Roster,
+    kinds: &[crate::KindValue],
+) -> Option<Box<[u8]>> {
+    settings_routes::call_approval_refusal(&domain.forge, roster, kinds)
 }
-fn bounds(limits: &Limits) -> settings::Bounds {
-    settings::Bounds {
-        landing_members: limits.forge.landing_members,
-        rerun_processes: limits.rerun_processes,
-        repositories: limits.forge.repositories,
-        landing_gates: limits.forge.gates,
-        tiers: limits.forge.tiers.tiers,
-        ignored_paths: limits.forge.ignored_paths,
-        landing_rules: limits.forge.landing_rules,
-        gates: limits.forge.change_policy.gates,
-        roles: limits.forge.roles,
-        segments: limits.authority.segments,
-        segment_bytes: limits.authority.segment_bytes.min(limits.forge.name_bytes),
-        follows: limits.forge.follows,
-        dependencies: limits.forge.dependencies,
-        follow_paths: limits.forge.follow_paths,
-        name_bytes: limits.forge.name_bytes,
-    }
-}
-
-fn typed(domain: &Domain, proposal: Option<u64>, item: &application::Item) -> Option<settings::Asked> {
-    let mut edit = match &item.edit {
-        application::Edit::Set(_) => {
-            let mut kept = None;
-            if let Some(proposal) = proposal {
-                for (key, edit) in &domain.forge.proposal_settings(proposal) {
-                    if (key.kind, key.scope, key.number) == (item.kind, item.scope, item.number) {
-                        kept = Some(edit.clone());
-                        break;
-                    }
-                }
-            }
-            match kept {
-                Some(edit) => edit,
-                None => {
-                    let mut supplied = None;
-                    for value in &domain.kinds {
-                        if (value.kind, value.scope, value.number) == (item.kind, item.scope, item.number) {
-                            supplied = Some(&value.value);
-                            break;
-                        }
-                    }
-                    settings::Edit::Set(supplied?.clone())
-                }
-            }
-        }
-        application::Edit::Remove => settings::Edit::Remove,
-        application::Edit::Reset => settings::Edit::Reset,
-    };
-    project_settings::follow_defaults(&domain.forge, &mut edit);
-    Some(settings::Asked { kind: item.kind, scope: item.scope, number: item.number, edit })
-}
-
 fn typed_items(domain: &Domain, proposal: Option<u64>, items: &[application::Item]) -> Box<[settings::Asked]> {
-    let mut asked = List::uncapped();
-    for item in items {
-        asked
-            .push(typed(domain, proposal, item).expect("kept items have their judged typed values"))
-            .expect("one typed value per kept item");
-    }
-    asked.into_boxed()
+    settings_routes::typed_items(&domain.forge, &domain.kinds, proposal, items)
 }
 
 /// Settings reads require membership in their requested scope (temper/docs/design/client/forge/served.md).
@@ -395,7 +169,7 @@ pub(super) fn read(
     decision: &mut Decision,
     reply: skein_lib::ReplyTo,
     sign_in: u64,
-    scope: jig_domain_people::ApplicationScope,
+    scope: jig_domain_core_vocabulary::people::ApplicationScope,
     query: crate::ForgeRead,
 ) {
     use jig_domain_core::reads::Answer;
@@ -404,250 +178,315 @@ pub(super) fn read(
         super::documents_read::start(domain, env, decision, reply, admission);
         return;
     }
-    let why = read_refusal(domain, env, sign_in, scope, &query);
-    if why.is_none()
-        && let crate::ForgeRead::RevisionSetting { .. } = query
-    {
-        revision_begin(domain, env, decision, reply, sign_in, scope, query);
+    let frame = super::page_reads::frame(domain, env, decision, sign_in);
+    if let crate::ForgeRead::Copy { task } = query {
+        let party = match frame {
+            Ok(frame) => Some(frame.party),
+            Err(_) => None,
+        };
+        super::copy_read::start(
+            domain,
+            env,
+            decision,
+            party,
+            scope,
+            task,
+            super::copy_read::Destination::Copy(reply.into_token()),
+        );
         return;
     }
-    if why.is_none() {
-        match query {
-            crate::ForgeRead::History(query) => {
-                history_begin(domain, env, decision, reply, sign_in, query);
-                return;
-            }
-            crate::ForgeRead::View { project, address } => {
-                super::ways::view::read(domain, env, decision, reply, sign_in, project, address);
-                return;
-            }
-            crate::ForgeRead::Documents { .. } => unreachable!("documents reads apply task visibility"),
-            crate::ForgeRead::Copy { .. }
-            | crate::ForgeRead::Limits { .. }
-            | crate::ForgeRead::LimitHolds { .. }
-            | crate::ForgeRead::Setting { .. }
-            | crate::ForgeRead::RevisionSetting { .. }
-            | crate::ForgeRead::ProposalItems { .. }
-            | crate::ForgeRead::Finding { .. }
-            | crate::ForgeRead::Ways { .. }
-            | crate::ForgeRead::Milestone { .. }
-            | crate::ForgeRead::ProgramEnvironment => {}
-        }
-    }
-    let delivery = match why {
-        Some(why) => crate::Delivery::Read { reply, answer: Answer::None(why) },
-        None => {
-            let answer = match query {
-                crate::ForgeRead::Copy { task } => {
-                    crate::ForgeReadAnswer::Copy(super::copy_read::read(domain, env, sign_in, scope, task))
-                }
-                crate::ForgeRead::Documents { .. } => unreachable!("documents reads have their own answer"),
-                crate::ForgeRead::History(_) => unreachable!("history reads have their own answer"),
-                crate::ForgeRead::View { .. } => unreachable!("view reads have their own answer"),
-                crate::ForgeRead::Ways { project } => {
-                    crate::ForgeReadAnswer::Ways(Box::new(super::work::ways(domain, project)))
-                }
-                crate::ForgeRead::Milestone { project, task } => crate::ForgeReadAnswer::Milestone(
-                    temper_engine_domain_views::milestones::read(domain.engine.core(), &domain.forge, project, task),
-                ),
-                crate::ForgeRead::Finding { project, number } => {
-                    let party = read_party(domain, env, sign_in).expect("admitted finding read");
-                    let by = temper_engine_domain_forge::Filer::Party(party);
-                    crate::ForgeReadAnswer::Finding(match super::findings::read_by(domain, env, project, number, by) {
-                        Some(answer) => Some(Box::new(answer)),
-                        None => None,
-                    })
-                }
-                crate::ForgeRead::Limits { after } => {
-                    crate::ForgeReadAnswer::Limits { after, held: domain.held_bytes() }
-                }
-                crate::ForgeRead::LimitHolds { after } => limit_holds(domain, env, sign_in, scope, after),
-                crate::ForgeRead::ProgramEnvironment => crate::ForgeReadAnswer::ProgramEnvironment,
-                crate::ForgeRead::Setting { kind, scope, number } => current_setting(domain, kind, scope, number),
-                crate::ForgeRead::RevisionSetting { .. } => unreachable!("revision reads load their metadata"),
-                crate::ForgeRead::ProposalItems { key } => {
-                    let items = domain.forge.proposal_settings(key);
-                    crate::ForgeReadAnswer::ProposalItems {
-                        owned_approval: temper_engine_domain_views::approvals::owned_approval(
-                            domain.core(),
-                            &domain.forge,
-                            &items,
-                        ),
-                        items,
-                    }
-                }
-            };
-            crate::Delivery::ForgeRead { reply, answer }
+    let frame = match frame {
+        Ok(frame) => frame,
+        Err(why) => {
+            return super::emit(decision, &env.limits, crate::Delivery::Read { reply, answer: Answer::None(why) });
         }
     };
-    super::emit(decision, &env.limits, delivery);
+    if !read_allowed(domain, env, decision, &frame, scope, &query) {
+        return super::emit(
+            decision,
+            &env.limits,
+            crate::Delivery::Read { reply, answer: Answer::None(jig_domain_core::reads::Why::Unknown) },
+        );
+    }
+    let answer = match query {
+        crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => unreachable!("task visibility reads"),
+        crate::ForgeRead::History(query) => return history_begin(domain, env, decision, reply, sign_in, query),
+        crate::ForgeRead::View { project, address } => {
+            return super::ways::view::read_as(domain, env, decision, reply, project, address, frame.party, frame.kind);
+        }
+        crate::ForgeRead::Ways { project } => {
+            crate::ForgeReadAnswer::Ways(Box::new(super::work::ways(domain, project)))
+        }
+        crate::ForgeRead::Milestone { project, task } => {
+            return super::page_reads::milestone(domain, env, decision, frame.party, project, task, reply);
+        }
+        crate::ForgeRead::Finding { project, number } => {
+            return read_finding(domain, env, decision, reply, frame.party, project, number);
+        }
+        crate::ForgeRead::Limits { after } => {
+            let status = crate::engine::status(&mut domain.engine, env);
+            crate::ForgeReadAnswer::Limits { after, held: domain.held_with(status.transcript_bytes) }
+        }
+        crate::ForgeRead::LimitHolds { after } => limit_holds(domain, env, decision, &frame, scope, after),
+        crate::ForgeRead::ProgramEnvironment => crate::ForgeReadAnswer::ProgramEnvironment,
+        crate::ForgeRead::Setting { kind, scope: setting_scope, number } => {
+            let setting = jig_domain_core::settings::Setting::Application { kind, scope: setting_scope, number };
+            let revision = setting_revision(domain, env, decision, &frame, scope, setting);
+            crate::ForgeReadAnswer::Setting {
+                value: match domain.forge.setting(kind, setting_scope, number) {
+                    Some(value) => Some(Box::new(value.clone())),
+                    None => None,
+                },
+                revision,
+                areas_from: if kind == 14 && number == 1 {
+                    temper_engine_domain_settings::kinds::held_areas(&domain.forge, setting_scope)
+                } else {
+                    None
+                },
+                combine_from: if kind == 4 && number == 1 {
+                    temper_engine_domain_translate::project_ways::held_combine(&domain.forge, setting_scope)
+                } else {
+                    None
+                },
+                files: if (kind == 4 || kind == 5) && number == 1 {
+                    temper_engine_domain_translate::project_ways::repository_files(&domain.forge, setting_scope)
+                } else {
+                    Box::new([])
+                },
+            }
+        }
+        query @ crate::ForgeRead::RevisionSetting { .. } => {
+            return revision_begin(domain, env, decision, reply, frame.party, scope, query);
+        }
+        crate::ForgeRead::ProposalItems { key } => {
+            let items = domain.forge.proposal_settings(key);
+            crate::ForgeReadAnswer::ProposalItems { owned_approval: owned_approval(&domain.forge, &items), items }
+        }
+    };
+    super::emit(decision, &env.limits, crate::Delivery::ForgeRead { reply, answer });
 }
 
-fn current_setting(domain: &Domain, kind: u32, scope: u32, number: u32) -> crate::ForgeReadAnswer {
-    let inventory = jig_domain_core::documents::settings_inventory(domain.engine.core());
-    let mut revision = None;
-    for line in &inventory.settings {
-        if line.setting == (jig_domain_core::settings::Setting::Application { kind, scope, number }) {
-            revision = line.last;
-            break;
+fn member(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    frame: &jig_domain_core::documents::Frame,
+    project: u32,
+) -> bool {
+    for role in &frame.projects {
+        if role.project == project {
+            return true;
         }
     }
-    crate::ForgeReadAnswer::Setting {
-        value: match domain.forge.setting(kind, scope, number) {
-            Some(value) => Some(Box::new(value.clone())),
-            None => None,
-        },
-        revision,
-        files: if scope != 0 && (kind == 4 || kind == 5) {
-            temper_engine_domain_translate::project_ways::repository_files(&domain.forge, scope)
-        } else {
-            Box::default()
-        },
-        areas_from: if kind == 14 && scope != 0 && number == 1 { held_areas(&domain.forge, scope) } else { None },
-        combine_from: if kind == 4 && scope != 0 && number == 1 {
-            temper_engine_domain_translate::project_ways::held_combine(&domain.forge, scope)
-        } else {
-            None
-        },
-    }
+    frame.cut && super::page_reads::project(domain, env, decision, frame.party, project).is_some()
 }
 
-fn held_areas(forge: &forge::Domain, project: u32) -> Option<Box<crate::HeldAreas>> {
-    let areas = forge.project_areas(project);
-    let source = areas.source?;
-    let home = forge.repository(source.home).expect("the project's home supplied the areas");
-    let mut names = List::with_capacity(u32::try_from(areas.areas.len()).expect("judged area count"));
-    for area in areas.areas {
-        names.push(area.name).expect("one name per area");
-    }
-    Some(Box::new(crate::HeldAreas {
-        home: temper_engine_domain_translate::project_ways::repository_file_name(home),
-        revision: source.revision,
-        names: names.into_boxed(),
-    }))
-}
-
-pub(super) fn read_party(domain: &Domain, env: &Env<Limits>, sign_in: u64) -> Option<u64> {
-    domain.core().people.person(sign_in, env.now, env.wall)
-}
-
-pub(super) fn read_role(domain: &Domain, party: u64, project: u32) -> Option<jig_domain_people::Role> {
-    domain.core().people.role(party, project)
-}
-
-fn read_refusal(
-    domain: &Domain,
+fn read_finding(
+    domain: &mut Domain,
     env: &Env<Limits>,
-    sign_in: u64,
-    scope: jig_domain_people::ApplicationScope,
+    decision: &mut Decision,
+    reply: skein_lib::ReplyTo,
+    party: u64,
+    project: u32,
+    number: u32,
+) {
+    let roster = super::findings::roster(domain, env, project);
+    let by = forge::Filer::Party(party);
+    if let Some(triager) = super::findings::outlook_triager(domain, project, number, by, roster.as_ref()) {
+        return super::page_reads::finding_funds(domain, env, decision, party, (project, number), triager, reply);
+    }
+    let finding = super::findings::read_by(domain, env, project, number, by, roster.as_ref(), None, None);
+    finding_reply(env, decision, reply, finding);
+}
+
+pub(super) fn finding_reply(
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    reply: skein_lib::ReplyTo,
+    finding: Option<forge::FindingAnswer>,
+) {
+    let answer = crate::ForgeReadAnswer::Finding(match finding {
+        Some(answer) => Some(Box::new(answer)),
+        None => None,
+    });
+    super::emit(decision, &env.limits, crate::Delivery::ForgeRead { reply, answer });
+}
+
+fn read_allowed(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    frame: &jig_domain_core::documents::Frame,
+    scope: jig_domain_core_vocabulary::people::ApplicationScope,
     query: &crate::ForgeRead,
-) -> Option<jig_domain_core::reads::Why> {
-    use jig_domain_core::reads::Why;
-    use jig_domain_people::{ApplicationScope, DEPLOYMENT};
-    if let crate::ForgeRead::Copy { .. } = query {
-        // The copy read applies task visibility and deliberately answers with no record on refusal.
+) -> bool {
+    use jig_domain_core_vocabulary::people::{ApplicationScope, DEPLOYMENT};
+    match scope {
+        ApplicationScope::Deployment => match query {
+            crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => unreachable!("task visibility reads"),
+            crate::ForgeRead::History(query) => member(domain, env, decision, frame, query.project),
+            crate::ForgeRead::View { project, .. }
+            | crate::ForgeRead::Finding { project, .. }
+            | crate::ForgeRead::Ways { project }
+            | crate::ForgeRead::Milestone { project, .. } => member(domain, env, decision, frame, *project),
+            crate::ForgeRead::ProgramEnvironment => {
+                frame.deployment_role == Some(jig_domain_core_vocabulary::people::Role::Owner)
+            }
+            crate::ForgeRead::LimitHolds { .. }
+            | crate::ForgeRead::Setting { kind: 20, scope: 0, number: 1 }
+            | crate::ForgeRead::RevisionSetting { kind: 20, scope: 0, number: 1, .. } => true,
+            crate::ForgeRead::Limits { .. }
+            | crate::ForgeRead::Setting { .. }
+            | crate::ForgeRead::RevisionSetting { .. }
+            | crate::ForgeRead::ProposalItems { .. } => frame.deployment_role.is_some(),
+        },
+        ApplicationScope::Project(project) => {
+            let own_kind = match query {
+                crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => {
+                    unreachable!("task visibility reads")
+                }
+                crate::ForgeRead::History(query) => query.project == project,
+                crate::ForgeRead::View { project: requested, .. }
+                | crate::ForgeRead::Finding { project: requested, .. }
+                | crate::ForgeRead::Ways { project: requested }
+                | crate::ForgeRead::Milestone { project: requested, .. } => *requested == project,
+                crate::ForgeRead::Setting { kind, scope, .. }
+                | crate::ForgeRead::RevisionSetting { kind, scope, .. } => {
+                    [2, 6, 7, 8, 10, 12, 13, 14, 15].contains(kind) && *scope == project
+                }
+                crate::ForgeRead::LimitHolds { .. } => true,
+                crate::ForgeRead::Limits { .. }
+                | crate::ForgeRead::ProposalItems { .. }
+                | crate::ForgeRead::ProgramEnvironment => false,
+            };
+            project != DEPLOYMENT && own_kind && member(domain, env, decision, frame, project)
+        }
+        ApplicationScope::Own => false,
+    }
+}
+
+fn setting_revision(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    frame: &jig_domain_core::documents::Frame,
+    scope: jig_domain_core_vocabulary::people::ApplicationScope,
+    setting: jig_domain_core::settings::Setting,
+) -> Option<u32> {
+    use jig_domain_core::{
+        documents::Document,
+        reads::{Answer, Read},
+    };
+    if let jig_domain_core_vocabulary::people::ApplicationScope::Project(project) = scope {
+        let project = super::page_reads::project(domain, env, decision, frame.party, project)?;
+        for (named, revision) in &project.application_settings {
+            if *named == setting {
+                return *revision;
+            }
+        }
         return None;
     }
-    let party = read_party(domain, env, sign_in);
-    match party {
-        None => Some(if domain.engine.core().people.ready() { Why::SignedOut } else { Why::Unknown }),
-        Some(party) => {
-            let permitted = match scope {
-                ApplicationScope::Deployment => match query {
-                    crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => {
-                        unreachable!("work reads apply task visibility")
-                    }
-                    crate::ForgeRead::History(query) => read_role(domain, party, query.project).is_some(),
-                    crate::ForgeRead::View { project, .. }
-                    | crate::ForgeRead::Finding { project, .. }
-                    | crate::ForgeRead::Ways { project }
-                    | crate::ForgeRead::Milestone { project, .. } => read_role(domain, party, *project).is_some(),
-                    crate::ForgeRead::ProgramEnvironment => {
-                        read_role(domain, party, DEPLOYMENT) == Some(jig_domain_people::Role::Owner)
-                    }
-                    crate::ForgeRead::LimitHolds { .. }
-                    | crate::ForgeRead::Setting { kind: 20, scope: 0, number: 1 }
-                    | crate::ForgeRead::RevisionSetting { kind: 20, scope: 0, number: 1, .. } => true,
-                    crate::ForgeRead::Limits { .. }
-                    | crate::ForgeRead::Setting { .. }
-                    | crate::ForgeRead::RevisionSetting { .. }
-                    | crate::ForgeRead::ProposalItems { .. } => read_role(domain, party, DEPLOYMENT).is_some(),
-                },
-                ApplicationScope::Project(project) => {
-                    let own_kind = match query {
-                        crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => {
-                            unreachable!("work reads apply task visibility")
-                        }
-                        crate::ForgeRead::History(query) => query.project == project,
-                        crate::ForgeRead::View { project: requested, .. }
-                        | crate::ForgeRead::Finding { project: requested, .. }
-                        | crate::ForgeRead::Ways { project: requested }
-                        | crate::ForgeRead::Milestone { project: requested, .. } => *requested == project,
-                        crate::ForgeRead::Setting { kind, scope, .. }
-                        | crate::ForgeRead::RevisionSetting { kind, scope, .. } => {
-                            (*kind == 2
-                                || *kind == 6
-                                || *kind == 7
-                                || *kind == 8
-                                || *kind == 10
-                                || *kind == 12
-                                || *kind == 13
-                                || *kind == 14
-                                || *kind == 15)
-                                && *scope == project
-                        }
-                        crate::ForgeRead::LimitHolds { .. } => true,
-                        crate::ForgeRead::Limits { .. }
-                        | crate::ForgeRead::ProposalItems { .. }
-                        | crate::ForgeRead::ProgramEnvironment => false,
-                    };
-                    project != DEPLOYMENT && own_kind && read_role(domain, party, project).is_some()
-                }
-                ApplicationScope::Own => false,
-            };
-            if permitted { None } else { Some(Why::Unknown) }
+    if frame.deployment_role.is_none() {
+        // The public deployment setting is also available to signed-in project members.
+        return domain.public_setting_revision;
+    }
+    let token = domain.fresh_part();
+    let (answer, _) = super::page_reads::read(domain, env, decision, token, frame.party, Read::Settings)
+        .expect("settings inventory has no store lane");
+    if let Answer::Document(document) = answer
+        && let Document::Settings(settings) = *document
+    {
+        for line in &settings.settings {
+            if line.setting == setting {
+                return line.last;
+            }
         }
     }
+    None
 }
 
-// A deployment-wide inbox can include several projects, but never another party's tasks.
+// A deployment-wide inbox may include several projects, through the party's live held-task query.
 fn limit_holds(
-    domain: &Domain,
+    domain: &mut Domain,
     env: &Env<Limits>,
-    sign_in: u64,
-    scope: jig_domain_people::ApplicationScope,
+    decision: &mut Decision,
+    frame: &jig_domain_core::documents::Frame,
+    scope: jig_domain_core_vocabulary::people::ApplicationScope,
     after: Option<u64>,
 ) -> crate::ForgeReadAnswer {
-    use jig_domain_people::{ApplicationScope, DEPLOYMENT};
-    let party = read_party(domain, env, sign_in).expect("authorized hold read");
-    let deployment = read_role(domain, party, DEPLOYMENT).is_some();
-    let mut ordered = skein_lib::Map::with_capacity(domain.forge_limit_holds.len());
+    use jig_domain_core::{
+        documents::{PhaseClass, QueryOrder, TaskQuery},
+        reads::{Answer, Read},
+    };
+    use jig_domain_core_vocabulary::people::ApplicationScope;
+    let project = match scope {
+        ApplicationScope::Project(project) => Some(project),
+        ApplicationScope::Deployment => None,
+        ApplicationScope::Own => unreachable!("admitted hold scope"),
+    };
+    let mut ordered = Map::uncapped();
     for row in domain.forge_limit_holds() {
-        if row.task <= after.unwrap_or(0) {
-            continue;
-        }
-        let Some(task) = domain.engine.core().tasks.task(row.task) else { continue };
-        let visible = match scope {
-            ApplicationScope::Deployment => deployment || read_role(domain, party, task.project).is_some(),
-            ApplicationScope::Project(project) => task.project == project,
-            ApplicationScope::Own => false,
-        };
-        if visible {
+        if row.task > after.unwrap_or(0) {
             ordered.insert(row.task, row).expect("one hold per task");
         }
     }
     let mut rows = List::with_capacity(32);
-    let mut last = None;
-    let mut next = None;
-    for (&task, row) in &ordered {
-        if rows.len() == rows.capacity() {
-            next = last;
-            break;
+    if scope == ApplicationScope::Deployment && frame.deployment_role.is_some() {
+        // Deployment members see the connector's own kept limit holds. These
+        // are reconciled on the task transitions that change the hold.
+        let mut last = None;
+        for (task, row) in &ordered {
+            if rows.room() == 0 {
+                return crate::ForgeReadAnswer::LimitHolds { rows: rows.into_boxed(), next: last };
+            }
+            rows.push(row.clone()).expect("bounded hold page");
+            last = Some(*task);
         }
-        last = Some(task);
-        rows.push(row.clone()).expect("page bound");
+        return crate::ForgeReadAnswer::LimitHolds { rows: rows.into_boxed(), next: None };
     }
-    crate::ForgeReadAnswer::LimitHolds { rows: rows.into_boxed(), next }
+    let mut next = None;
+    if !ordered.is_empty() {
+        let query = TaskQuery {
+            project,
+            requester: None,
+            root: None,
+            parent: None,
+            label: None,
+            phase: Some(PhaseClass::Held),
+            executor: None,
+            tracked: None,
+            order: QueryOrder::Number,
+            parts: List::with_capacity(0),
+        };
+        let mut cursor = None;
+        for _ in 0..env.limits.tasks.tasks {
+            let token = domain.fresh_part();
+            let (answer, _) = super::page_reads::read(
+                domain,
+                env,
+                decision,
+                token,
+                frame.party,
+                Read::Tasks { query: query.clone(), live: cursor, ended: None },
+            )
+            .expect("held tasks have no store lane");
+            let Answer::Tasks(page) = answer else { break };
+            for line in &page.live {
+                if let Some(row) = ordered.remove(&line.chip.number) {
+                    if rows.room() == 0 {
+                        return crate::ForgeReadAnswer::LimitHolds { rows: rows.into_boxed(), next };
+                    }
+                    next = Some(row.task);
+                    rows.push(row).expect("bounded hold page");
+                }
+            }
+            cursor = page.live_next;
+            if cursor.is_none() || ordered.is_empty() {
+                break;
+            }
+        }
+    }
+    crate::ForgeReadAnswer::LimitHolds { rows: rows.into_boxed(), next: None }
 }
 
 fn revision_begin(
@@ -655,44 +494,33 @@ fn revision_begin(
     env: &Env<Limits>,
     decision: &mut Decision,
     reply: skein_lib::ReplyTo,
-    sign_in: u64,
-    scope: jig_domain_people::ApplicationScope,
+    party: u64,
+    scope: jig_domain_core_vocabulary::people::ApplicationScope,
     query: crate::ForgeRead,
 ) {
+    use jig_domain_core::reads::{Answer, Read, Why};
     let crate::ForgeRead::RevisionSetting { revision, .. } = query else { unreachable!("revision query") };
-    let token = reply.into_token();
-    let reply = skein_lib::ReplyTo::new(token);
-    if domain.revision_reads.insert(token, query).is_err() {
-        super::emit(
+    let right = reply.into_token();
+    let token = domain.fresh_part();
+    if domain.revision_reads.insert(token, (right, query)).is_err() {
+        return super::emit(
             decision,
             &env.limits,
-            crate::Delivery::Read {
-                reply,
-                answer: jig_domain_core::reads::Answer::None(jig_domain_core::reads::Why::Busy),
-            },
+            crate::Delivery::Read { reply: skein_lib::ReplyTo::new(right), answer: Answer::None(Why::Busy) },
         );
-        return;
     }
-    match scope {
-        jig_domain_people::ApplicationScope::Project(project) => {
-            let input = jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Read {
-                reader: jig_domain_core::reads::Reader::Party { reply, sign_in },
-                read: jig_domain_core::reads::Read::RevisionMetadata { project, number: revision },
-            });
-            let outputs = crate::engine::step(&mut domain.engine, env, input);
-            super::route_engine_requests(domain, env, decision, outputs);
+    let read = match scope {
+        jig_domain_core_vocabulary::people::ApplicationScope::Project(project) => {
+            Read::RevisionMetadata { project, number: revision }
         }
-        jig_domain_people::ApplicationScope::Deployment => {
-            domain.work.push(Work::Engine(jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Read {
-                reader: jig_domain_core::reads::Reader::Party { reply, sign_in },
-                read: jig_domain_core::reads::Read::Revision { number: revision },
-            })));
-        }
-        jig_domain_people::ApplicationScope::Own => unreachable!("settings reads require a shared scope"),
+        jig_domain_core_vocabulary::people::ApplicationScope::Deployment => Read::Revision { number: revision },
+        jig_domain_core_vocabulary::people::ApplicationScope::Own => unreachable!("revision has a scope"),
+    };
+    if let Some((answer, facts)) = super::page_reads::read(domain, env, decision, token, party, read) {
+        revision_answered(domain, env, decision, token, answer, facts);
     }
 }
 
-#[expect(clippy::wildcard_enum_match_arm, reason = "non-revision answers are forwarded as the core returned them")]
 pub(super) fn revision_answer(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -704,41 +532,43 @@ pub(super) fn revision_answer(
     let reply = skein_lib::ReplyTo::new(token);
     if let Some(admission) = domain.documents_admitting.remove(&token) {
         super::documents_read::admitted(domain, env, decision, reply, admission, answer);
-        return;
-    }
-    if domain.view_reads.contains_key(&token) {
-        super::ways::view::answered(domain, env, decision, reply, answer);
-        return;
-    }
-    let Some(query) = domain.revision_reads.remove(&token) else {
+    } else {
         super::emit(decision, &env.limits, crate::Delivery::Read { reply, answer });
-        return;
-    };
+    }
+}
+
+#[expect(clippy::wildcard_enum_match_arm, reason = "refused or non-revision answers keep the core's terminal")]
+pub(super) fn revision_answered(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    token: skein_lib::Token,
+    answer: jig_domain_core::reads::Answer,
+    facts: Option<Box<jig_domain_core::reads::ApplicationFacts>>,
+) {
+    use jig_domain_core::reads::{Answer, ApplicationFacts, RevisionAnswer};
+    let (right, query) = domain.revision_reads.remove(&token).expect("owned revision read");
+    let reply = skein_lib::ReplyTo::new(right);
     let crate::ForgeRead::RevisionSetting { kind, scope, number, revision } = query else {
-        unreachable!("only revision reads await metadata")
+        unreachable!("revision query")
     };
     let setting = match &answer {
-        jig_domain_core::reads::Answer::Revision(answer) => match answer.as_ref() {
-            jig_domain_core::reads::RevisionAnswer::Revision { revision: record, .. } => revision_value(
-                domain,
-                record,
-                (kind, scope, number),
-                revision,
-                jig_domain_core::reads::settings::oldest(domain.engine.core(), &super::environment_core(env).limits),
-            ),
-            jig_domain_core::reads::RevisionAnswer::Unknown
-            | jig_domain_core::reads::RevisionAnswer::Forgotten { .. } => crate::ForgeReadAnswer::Setting {
+        Answer::Revision(answer) => match answer.as_ref() {
+            RevisionAnswer::Revision { revision: record, .. } => {
+                let Some(ApplicationFacts::Settings(window)) = facts.as_deref() else {
+                    unreachable!("revision window")
+                };
+                revision_value(domain, record, (kind, scope, number), revision, window.oldest)
+            }
+            RevisionAnswer::Unknown | RevisionAnswer::Forgotten { .. } => crate::ForgeReadAnswer::Setting {
                 value: None,
                 revision: None,
-                files: Box::default(),
                 areas_from: None,
                 combine_from: None,
+                files: Box::new([]),
             },
         },
-        _ => {
-            super::emit(decision, &env.limits, crate::Delivery::Read { reply, answer });
-            return;
-        }
+        _ => return super::emit(decision, &env.limits, crate::Delivery::Read { reply, answer }),
     };
     super::emit(decision, &env.limits, crate::Delivery::ForgeRead { reply, answer: setting });
 }
@@ -750,33 +580,7 @@ fn revision_value(
     revision: u32,
     oldest: u32,
 ) -> crate::ForgeReadAnswer {
-    if record.head.number != revision || revision < oldest {
-        return crate::ForgeReadAnswer::Setting {
-            value: None,
-            revision: None,
-            files: Box::default(),
-            areas_from: None,
-            combine_from: None,
-        };
-    }
-    let mut value = None;
-    for item in &record.applications {
-        if (item.kind, item.scope, item.number) == selector
-            && let SizedEdit::Set { .. } = item.edit
-        {
-            if let Some(kept) = domain.forge.revision_setting(item.kind, item.scope, item.number, revision) {
-                value = Some(Box::new(kept.clone()));
-            }
-            break;
-        }
-    }
-    crate::ForgeReadAnswer::Setting {
-        value,
-        revision: Some(record.head.number),
-        files: Box::default(),
-        areas_from: None,
-        combine_from: None,
-    }
+    settings_routes::revision_value(&domain.forge, record, selector, revision, oldest)
 }
 
 fn history_begin(
@@ -821,16 +625,50 @@ pub(super) fn history_answer(
     answer: temper_engine_domain_forge::history::Reply,
 ) {
     let Some((reply, sign_in, query)) = domain.history_reads.remove(&read) else { return };
-    let why = read_refusal(
-        domain,
-        env,
-        sign_in,
-        jig_domain_people::ApplicationScope::Project(query.project),
-        &crate::ForgeRead::History(query),
-    );
+    let why = match super::page_reads::frame(domain, env, decision, sign_in) {
+        Ok(frame) if member(domain, env, decision, &frame, query.project) => None,
+        Ok(_) => Some(jig_domain_core::reads::Why::Unknown),
+        Err(why) => Some(why),
+    };
     let delivery = match why {
         Some(why) => crate::Delivery::Read { reply, answer: jig_domain_core::reads::Answer::None(why) },
         None => crate::Delivery::ForgeRead { reply, answer: crate::ForgeReadAnswer::History(answer) },
     };
     super::emit(decision, &env.limits, delivery);
+}
+
+use temper_engine_domain_settings::kinds as settings_routes;
+
+fn offer_bounds(domain: &Domain) -> settings_routes::OfferBounds<'_> {
+    settings_routes::OfferBounds {
+        prepare: domain.config.prepare_kind.is_some(),
+        slots: domain.config.prepare_capacity,
+        turn: domain.config.turn_capacity,
+        limits: &domain.limits,
+    }
+}
+
+fn owned_approval(forge: &forge::Domain, items: &[(settings::SettingKey, settings::Edit)]) -> bool {
+    for (key, edit) in items {
+        if key.kind != 1 && key.kind != 2 {
+            continue;
+        }
+        let settings::Edit::Set(value) = edit else { continue };
+        let settings::Value::Rule(rule) = &value.value else { continue };
+        if !rule.enforce || rule.approvals.is_empty() {
+            continue;
+        }
+        for repository in forge.writable_adoptions() {
+            if key.scope != 0 && key.scope != repository.project {
+                continue;
+            }
+            let Some(configured) = forge.configured(repository.provider.forge) else { continue };
+            if configured.mode == forge::Mode::Owned
+                && temper_engine_domain_settings::kinds::covers_repository(rule, repository)
+            {
+                return true;
+            }
+        }
+    }
+    false
 }

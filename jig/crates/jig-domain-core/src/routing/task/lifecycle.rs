@@ -120,7 +120,9 @@ pub(crate) fn ended(
         out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::Call(key))))));
     }
     core.retire_parts(task, None, out);
-    drop(core.proofs.remove(&task));
+    if let Some(proof) = core.proofs.remove(&task) {
+        crate::runs::proofs::tell_dropped(&proof, out);
+    }
     out.push(Output::Port(Request::Write(Write::Erase(Key::Core(CoreKey::RunProof(task))))));
     let (requester, wake) = recipient;
     match requester {
@@ -222,6 +224,7 @@ pub(crate) fn release(
     if entries.len() != count {
         return;
     }
+    let saved = &core.tasks.task(task).expect("a task is live until its releases settle").saved;
     for &(connector, entry) in &entries {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
@@ -230,6 +233,7 @@ pub(crate) fn release(
                 root: ancestor_number,
                 ending: ending.clone(),
                 entry,
+                saved: saved.clone(),
             }),
         )));
     }

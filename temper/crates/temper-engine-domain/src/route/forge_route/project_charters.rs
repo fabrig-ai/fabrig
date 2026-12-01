@@ -3,7 +3,7 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Up, lifecycle};
 use jig_domain_core::engine::application;
 use jig_domain_core::{CharterPart, ComposedCharter, ProjectCharter, ProjectCharters};
-use jig_domain_tasks::Reasons;
+use jig_domain_core_vocabulary::tasks::Reasons;
 use skein_lib::{Env, List, bytes};
 use temper_engine_domain_ways::work::offers::source;
 use temper_protocol_temper_dir::{self as method, AgentCharter, Executor};
@@ -15,7 +15,7 @@ const WAYS_TOML: &[u8] = b".temper/ways.toml";
 
 pub(super) fn moved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, row: &forge::DotTemperRevision) {
     let offered = has_ways(row);
-    if offered || domain.engine.core().project_charters(row.project) != 0 {
+    if offered || domain.work_settings.newest(row.project) != 0 {
         let set = read(domain, row, offered);
         give(domain, env, decision, set);
     }
@@ -29,7 +29,7 @@ pub(in crate::route) fn ensure(
     project: u32,
     revision: u64,
 ) {
-    if revision == 0 || domain.engine.core().project_charters(project) == revision {
+    if revision == 0 || domain.work_settings.newest(project) == revision {
         return;
     }
     let row = domain.forge.temper_revision(project).expect("the work resolved an own revision");
@@ -63,7 +63,7 @@ pub(crate) fn restore(domain: &mut Domain, env: &Env<Limits>, decision: &mut Dec
 
 fn next(domain: &Domain, mut after: u32) -> Option<u32> {
     while let Some(row) = domain.forge.next_temper_revision(after) {
-        if has_ways(row) && row.number != domain.engine.core().project_charters(row.project) {
+        if has_ways(row) && row.number != domain.work_settings.newest(row.project) {
             return Some(row.project);
         }
         after = row.project;

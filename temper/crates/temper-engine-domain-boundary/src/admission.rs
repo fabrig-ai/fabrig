@@ -131,6 +131,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::Rename { .. }
             | forge::Event::Unnamed { .. }
             | forge::Event::Hold { .. }
+            | forge::Event::ResourceHold { .. }
             | forge::Event::HoldGoal { .. }
             | forge::Event::Claim { .. }
             | forge::Event::CopyAssigned { .. }

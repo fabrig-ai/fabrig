@@ -1,6 +1,7 @@
 //! Effect identities, descriptions and verdicts (jig/docs/design/domain/connectors.md, 2).
 
 use crate::ops::{AuthorityExecutor, CallKey, Ending, Party, Proposal};
+use crate::resources::SavedResource;
 use alloc::boxed::Box;
 use skein_lib::{ReplyTo, Token, Wall};
 
@@ -412,15 +413,38 @@ pub enum Ask {
     /// Judgement: describe this effect, answered by `Up::Described`, `Up::Refused` or `Up::Busy`.
     Describe { owner: Token },
     /// Judgement: describe the kept proposal's effect, answered by `Up::Described`, `Up::Refused` or `Up::Busy`.
-    DescribeProposal { owner: Token, proposal: u64 },
+    DescribeProposal {
+        owner: Token,
+        proposal: u64,
+        /// The proposing run's call, absent for a procedure proposal.
+        call: Option<CallKey>,
+    },
     /// Judgement: judge the requirement for this state and resources, answered by `Up::Verdict`.
-    Judge { owner: Token, judge: Judge, state: [u8; 32], resources: Box<[Name]> },
+    Judge { owner: Token, judge: Judge, state: [u8; 32], resources: Box<[Name]>, roster: crate::settings::Roster },
     /// Notification: keep the effect under its outbox key; no answer.
-    Keep { owner: Token, entry: u64, task: u64, key: EffectKey, project: Option<u32> },
+    Keep {
+        owner: Token,
+        entry: u64,
+        task: u64,
+        key: EffectKey,
+        project: Option<u32>,
+        roster: Option<crate::settings::Roster>,
+    },
     /// Notification: keep the effect under its proposal number; no answer.
     KeepProposal { owner: Token, proposal: u64, task: u64, project: u32 },
     /// Notification: drop the effect with its reason and findings; no answer.
-    Drop { owner: Token, answer: Answer, findings: Box<[Finding]>, why: EffectRefusal },
+    Drop {
+        owner: Token,
+        answer: Answer,
+        findings: Box<[Finding]>,
+        why: EffectRefusal,
+        roster: Option<crate::settings::Roster>,
+    },
+    /// The answer to `Up::ProjectRoster` in the same step; `None` for an unknown project.
+    ProjectRoster { request: Token, facts: Option<crate::settings::Roster> },
+    /// Notification: the lowest-numbered live agent task of this charter and label in this project,
+    /// when it changes and at restoration. `None` clears the holder for this triple; no answer.
+    CharterHolder { project: u32, charter: u32, label: u32, task: Option<u64> },
     /// Notification: drop a terminal proposal's effect; no answer.
     DropProposal { proposal: u64 },
     /// Operation that ends later: resolve an uncertain entry, answered by `Up::Outbox`.
@@ -428,12 +452,14 @@ pub enum Ask {
     /// Operation that ends later: settle a closing task's effects, answered by `Up::Closed`.
     Close { task: u64, root: u64, ending: Ending },
     /// Operation that ends later: release a closing task's holds through the entry, answered by `Up::Released`.
-    Release { task: u64, root: u64, ending: Ending, entry: u64 },
+    Release { task: u64, root: u64, ending: Ending, entry: u64, saved: Box<[SavedResource]> },
 }
 
 /// An effect connector's answers, outbox outcomes and effect starts.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Up {
+    /// Consult the project's current members; answered by `Ask::ProjectRoster`.
+    ProjectRoster { request: Token, project: u32 },
     /// Number or report the connector's own outbox entries.
     EntryNumbers(EntryNumbers),
     /// The effect's description.
@@ -445,7 +471,8 @@ pub enum Up {
     /// A requirement's verdict for the given state.
     Verdict { owner: Token, judge: Judge, verdict: Verdict, at: Wall, guarded: bool, state: [u8; 32] },
     /// An outbox entry's outcome, including the resolution of an uncertain entry.
-    Outbox { entry: u64, task: u64, outcome: OutboxOutcome },
+    /// `account` gives the connector's words for any hold the outcome brings.
+    Outbox { entry: u64, task: u64, outcome: OutboxOutcome, account: Option<Box<[u8]>> },
     /// A closing task's effects are settled.
     Closed { task: u64 },
     /// A closing task's holds are released.

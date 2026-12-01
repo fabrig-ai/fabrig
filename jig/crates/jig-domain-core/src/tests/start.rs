@@ -14,10 +14,11 @@ use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::tests::new_core;
 use crate::{
-    Key, Output, Write, people,
+    Key, Output, Write,
     start::{Action, Failure, Phase, SweepInput},
     tests::{Core, Env, Queue, Time, Wall, config, limits, tasks},
 };
+use jig_domain_people as people;
 
 struct Entrance {
     name: &'static str,
@@ -43,7 +44,7 @@ fn proof() -> crate::RunProof {
         account_terminal: false,
         window: None,
         crossed: false,
-        host: crate::fleet::HostKind::Engine,
+        host: jig_domain_fleet::HostKind::Engine,
         offered: None,
         outstanding: Box::new([]),
         turn: None,
@@ -441,15 +442,16 @@ fn actual_account_outputs_wait_for_wires_release() {
     let _begin = core.start_begin(false, env.wall);
     super::restore_key_account(&mut core, &limits, 1, 2, 1);
     let mut child = Queue::uncapped();
-    crate::accounts::step(
+    jig_domain_accounts::step(
         &mut core.accounts,
         &env.with(limits.accounts),
-        crate::accounts::Event::Restore { record: crate::accounts::Stored::Next { number: 3 } },
+        jig_domain_accounts::Event::Restore { record: jig_domain_accounts::Stored::Next { number: 3 } },
         &mut child,
     );
     assert!(child.is_empty());
     let mut out = Queue::uncapped();
     through_link(&mut core, &env, &mut out);
+    expect_settings_restored(&core, &mut out);
     assert!(out.is_empty());
     assert!(!core.start.held.is_empty());
     step_phase(core.start_sweep(&env, SweepInput::Finished, &mut out), Phase::Switch);
@@ -466,13 +468,16 @@ fn actual_account_outputs_wait_for_wires_release() {
         if let Output::Port(Request::Now(now)) = request {
             #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture asserts the two account startup outputs")]
             match now {
-                Peer::Account(crate::accounts::Request::Signing(crate::accounts::Signing::Restore {
-                    source, ..
+                Peer::Account(jig_domain_accounts::Request::Signing(jig_domain_accounts::Signing::Restore {
+                    source,
+                    ..
                 })) => {
                     assert_eq!(source, 2);
                     signing = true;
                 }
-                Peer::Account(crate::accounts::Request::Component(crate::accounts::ToComponent::Want { account })) => {
+                Peer::Account(jig_domain_accounts::Request::Component(jig_domain_accounts::ToComponent::Want {
+                    account,
+                })) => {
                     assert_eq!(account, 2);
                     component = true;
                 }
@@ -506,6 +511,21 @@ fn through_link(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<Outpu
     step_phase(core.start_done(env, Phase::Link, out), Phase::Sweep);
 }
 
+fn expect_settings_restored(core: &Core, out: &mut Queue<Output>) {
+    let Some(Output::Port(Request::Now(Peer::Application(application::Out::SettingsRestored {
+        revision,
+        kept,
+        unnamed,
+        ..
+    })))) = out.pop()
+    else {
+        panic!("link reports the restored settings to the application");
+    };
+    assert_eq!(revision, core.current.newest());
+    assert_eq!(kept, core.settings_kept());
+    assert_eq!(unnamed.as_ref(), core.settings_unnamed());
+}
+
 #[test]
 fn every_start_reaches_switch_and_waits_for_wires() {
     let limits = limits();
@@ -519,6 +539,7 @@ fn every_start_reaches_switch_and_waits_for_wires() {
             let mut out = Queue::uncapped();
             step_phase(core.start_begin(pending, env.wall), Phase::LoadCore);
             through_link(&mut core, &env, &mut out);
+            expect_settings_restored(&core, &mut out);
             step_phase(core.start_sweep(&env, SweepInput::Finished, &mut out), Phase::Switch);
             step_phase(core.start_done(&env, Phase::Switch, &mut out), Phase::Wires);
             let Action::Commit(token) = core.start_done(&env, Phase::Wires, &mut out) else {
@@ -548,6 +569,7 @@ fn core_owned_people_rows_survive_sweep() {
     let mut out = Queue::uncapped();
     step_phase(core.start_begin(false, env.wall), Phase::LoadCore);
     through_link(&mut core, &env, &mut out);
+    expect_settings_restored(&core, &mut out);
     for row in stored {
         assert_eq!(core.restore(&env, crate::Record::People(row)), crate::Restore::Swept);
         match core.start_sweep(&env, SweepInput::Next, &mut out) {
@@ -578,6 +600,7 @@ fn frozen_expiry_resumes_after_cleanup() {
     );
     assert!(child.is_empty());
     through_link(&mut core, &env, &mut out);
+    expect_settings_restored(&core, &mut out);
     env.wall = Wall::EPOCH;
     assert_eq!(core.restore(&env, crate::Record::People(row)), crate::Restore::Swept);
     let Action::Commit(token) = core.start_sweep(&env, SweepInput::Next, &mut out) else {
@@ -643,9 +666,13 @@ fn first_failure_is_sticky() {
 
 pub(super) fn worker_table(request: &Output) {
     match request {
+        Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
         Output::Port(Request::Now(now))
             if let Peer::Application(application::Out::Workers(_) | application::Out::Providers(_)) = *now => {}
-        Output::Port(Request::Write(_) | Request::Now(_) | Request::Held(_) | Request::Ask(..)) | Output::Host(_) => {
+        Output::Port(
+            Request::Write(_) | Request::Now(_) | Request::Held(_) | Request::Ask(..) | Request::AskDecided(..),
+        )
+        | Output::Host(_) => {
             panic!("only startup settings tables precede the startup commit: {request:?}")
         }
     }
@@ -656,6 +683,7 @@ fn finish_core_load(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<O
         Action::Commit(token) => {
             while let Some(request) = out.pop() {
                 match request {
+                    Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
                     Output::Port(
                         Request::Write(_)
                         | Request::Now(Peer::Application(
@@ -664,7 +692,8 @@ fn finish_core_load(core: &mut Core, env: &Env<crate::Limits>, out: &mut Queue<O
                             | application::Out::Providers(_),
                         )),
                     ) => {}
-                    Output::Port(Request::Now(_) | Request::Ask(..) | Request::Held(_)) | Output::Host(_) => {
+                    Output::Port(Request::Now(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Held(_))
+                    | Output::Host(_) => {
                         panic!("seed commit contains only writes and startup snapshots")
                     }
                 }

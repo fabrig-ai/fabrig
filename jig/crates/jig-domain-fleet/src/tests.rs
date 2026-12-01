@@ -175,7 +175,7 @@ impl Harness {
         let mut requests = List::with_capacity(self.out.len());
         for _ in 0..self.out.len() {
             let request = self.out.pop().unwrap();
-            if let Request::Sources { channel, sources } = request {
+            if let Request::Sources { channel, sources, .. } = request {
                 assert!(sources.is_empty(), "source-free fixture");
                 step(
                     &mut self.domain,

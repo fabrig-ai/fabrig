@@ -45,7 +45,7 @@ fn period(domain: &mut core::engine::Engine, env: &Env<core::Limits>, period: u6
 
 fn seeded_core() -> (core::engine::Engine, Env<core::Limits>) {
     let (config, limits) = fixture(1900, false);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let domain = with_effects(config.core, &env.limits, &[effect_kind(EFFECT_KIND, false)]);
     let domain = open_first(domain, &env);
     (domain, env)
@@ -109,7 +109,7 @@ fn step(
     task: u64,
     decision: core::ProcedureStep,
 ) -> Vec<core::Request> {
-    let (_, _, step) = domain.core().tasks.procedure_due(task).expect("procedure is due");
+    let (_, _, step) = test_access::core(domain).tasks.procedure_due(task).expect("procedure is due");
     collect(jig_core_world::test_support::answer_connector(
         domain,
         env,
@@ -125,16 +125,16 @@ fn numbers(domain: &core::Core, funder: tasks::Funder) -> tasks::Numbers {
 #[test]
 fn a_procedure_task_with_no_agent_is_made_while_the_period_is_reserved_whole() {
     let (mut domain, env) = reserved_period(PERIOD_BUDGET);
-    let before = [numbers(domain.core(), PERIOD_FUNDER), numbers(domain.core(), POOL_FUNDER)];
+    let before = [numbers(test_access::core(&domain), PERIOD_FUNDER), numbers(test_access::core(&domain), POOL_FUNDER)];
     let task = procedure(&mut domain, &env);
-    let row = domain.core().tasks.task(task).expect("zero-budget procedure admitted");
+    let row = test_access::core(&domain).tasks.task(task).expect("zero-budget procedure admitted");
     assert_eq!(row.numbers, tasks::Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 });
     assert_eq!(row.authority.budget.spend, 0);
     assert_eq!(row.requester, tasks::Party::Deployment { project: PROJECT });
     assert_eq!(row.funder, PERIOD_FUNDER);
     assert_eq!(row.executor, EXECUTOR);
     step(&mut domain, &env, task, core::ProcedureStep::new(core::StepEnd::Wait));
-    assert_eq!(domain.core().tasks.task(task).expect("waiting procedure").attempt, 1);
+    assert_eq!(test_access::core(&domain).tasks.task(task).expect("waiting procedure").attempt, 1);
     drop(answer_connector(&mut domain, &env, CONNECTOR, Up::Procedures(procedures::Up::Wake { task })));
     let result = tasks::TaskResult::Report { words: b"done".as_slice().into() };
     step(&mut domain, &env, task, core::ProcedureStep::new(core::StepEnd::Result(result.clone())));
@@ -144,7 +144,10 @@ fn a_procedure_task_with_no_agent_is_made_while_the_period_is_reserved_whole() {
         core::Request::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::Ended(row))))
             if row.number == task && row.phase == tasks::Phase::Ended(tasks::Ending::Done(result.clone()))
     )));
-    assert_eq!([numbers(domain.core(), PERIOD_FUNDER), numbers(domain.core(), POOL_FUNDER)], before);
+    assert_eq!(
+        [numbers(test_access::core(&domain), PERIOD_FUNDER), numbers(test_access::core(&domain), POOL_FUNDER)],
+        before
+    );
     assert_eq!(before[0], tasks::Numbers { budget: PERIOD_BUDGET, spent: 0, spent_below: 0, reserved: PERIOD_BUDGET });
 }
 
@@ -160,25 +163,25 @@ fn a_repair_with_unreserved_spend_keeps_its_funded_budget() {
     let seed = request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Repair { project: PROJECT })
         .expect("unreserved spend funds a repair");
     let task = admit(&mut domain, &env, seed, EXECUTOR);
-    let row = domain.core().tasks.task(task).expect("funded repair admitted");
+    let row = test_access::core(&domain).tasks.task(task).expect("funded repair admitted");
     assert_eq!(row.numbers.budget, EFFECT_PRICE);
     assert_eq!(row.authority.budget.spend, EFFECT_PRICE);
-    assert_eq!(numbers(domain.core(), PERIOD_FUNDER).reserved, PERIOD_BUDGET);
-    let before = numbers(domain.core(), PERIOD_FUNDER);
+    assert_eq!(numbers(test_access::core(&domain), PERIOD_FUNDER).reserved, PERIOD_BUDGET);
+    let before = numbers(test_access::core(&domain), PERIOD_FUNDER);
     let made = effect(&mut domain, &env, task);
     assert!(
         made.iter()
             .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
-    assert_eq!(domain.core().tasks.task(task).expect("funded repair").numbers.spent, EFFECT_PRICE);
-    assert_eq!(numbers(domain.core(), PERIOD_FUNDER), before);
+    assert_eq!(test_access::core(&domain).tasks.task(task).expect("funded repair").numbers.spent, EFFECT_PRICE);
+    assert_eq!(numbers(test_access::core(&domain), PERIOD_FUNDER), before);
 }
 
 #[test]
 fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
     let (mut domain, env) = reserved_period(PERIOD_BUDGET);
     let task = procedure(&mut domain, &env);
-    let mut given = domain.core().tasks.task(task).expect("procedure").authority.clone();
+    let mut given = test_access::core(&domain).tasks.task(task).expect("procedure").authority.clone();
     given.budget.spend = EFFECT_PRICE;
     given.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
     let member = core::Delegate {
@@ -200,12 +203,12 @@ fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
         flags: tasks::Flags::PLAIN,
         budget: people::Budget::Named,
     };
-    let context = domain.core().tasks.delegation(task).expect("procedure delegation");
+    let context = test_access::core(&domain).tasks.delegation(task).expect("procedure delegation");
     let mut findings = Queue::uncapped();
-    let mut authority = domain.core().authority.policy(PROJECT).expect("policy").ceiling.clone();
+    let mut authority = test_access::core(&domain).authority.policy(PROJECT).expect("policy").ceiling.clone();
     authority.budget.spend = EFFECT_PRICE;
     authority.delegation = authority::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    let checked = domain.core().connector_batch_admit(
+    let checked = test_access::core(&domain).connector_batch_admit(
         PROJECT,
         &context.authority,
         context.numbers,
@@ -222,7 +225,7 @@ fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
         std::iter::from_fn(|| findings.pop())
             .any(|finding| matches!(finding, authority::Finding::Spend { source: authority::Source::Task }))
     );
-    let before = numbers(domain.core(), PERIOD_FUNDER);
+    let before = numbers(test_access::core(&domain), PERIOD_FUNDER);
     let requests = step(
         &mut domain,
         &env,
@@ -238,8 +241,8 @@ fn a_zero_budget_procedure_cannot_delegate_a_run_that_spends() {
         request,
         core::Request::Ask(_, jig::Ask::Procedures(jig::procedures::Ask::StepRefused { .. }))
     )));
-    assert!(domain.core().tasks.task(task).expect("procedure").delegates.is_empty());
-    assert_eq!(numbers(domain.core(), PERIOD_FUNDER), before);
+    assert!(test_access::core(&domain).tasks.task(task).expect("procedure").delegates.is_empty());
+    assert_eq!(numbers(test_access::core(&domain), PERIOD_FUNDER), before);
 }
 
 #[test]
@@ -248,7 +251,7 @@ fn a_procedure_seed_cannot_admit_an_agent_executor() {
     let seed = request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Procedure { project: PROJECT })
         .expect("procedure seed");
     let task = admit(&mut domain, &env, seed, tasks::Executor::Agent { charter: CHARTER });
-    assert!(domain.core().tasks.task(task).is_none());
+    assert!(test_access::core(&domain).tasks.task(task).is_none());
 }
 
 fn description() -> connector::EffectDescription {
@@ -270,7 +273,7 @@ fn description() -> connector::EffectDescription {
 }
 
 fn effect(domain: &mut core::engine::Engine, env: &Env<core::Limits>, task: u64) -> Vec<core::Request> {
-    let (_, _, step) = domain.core().tasks.procedure_due(task).expect("effect's procedure is due");
+    let (_, _, step) = test_access::core(domain).tasks.procedure_due(task).expect("effect's procedure is due");
     let owner = request_effect_owner(domain, env, CONNECTOR);
     drop(answer_connector(
         domain,
@@ -290,7 +293,7 @@ fn effect(domain: &mut core::engine::Engine, env: &Env<core::Limits>, task: u64)
 fn a_zero_budget_procedures_priced_effect_waits_then_spends_only_the_unreserved_period() {
     let (mut domain, env) = reserved_period(PERIOD_BUDGET);
     let task = procedure(&mut domain, &env);
-    let before = [numbers(domain.core(), PERIOD_FUNDER), numbers(domain.core(), POOL_FUNDER)];
+    let before = [numbers(test_access::core(&domain), PERIOD_FUNDER), numbers(test_access::core(&domain), POOL_FUNDER)];
     let waiting = effect(&mut domain, &env, task);
     assert!(waiting.iter().any(|request| matches!(
         request,
@@ -302,7 +305,10 @@ fn a_zero_budget_procedures_priced_effect_waits_then_spends_only_the_unreserved_
             .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. })))),
         "{waiting:?}"
     );
-    assert_eq!([numbers(domain.core(), PERIOD_FUNDER), numbers(domain.core(), POOL_FUNDER)], before);
+    assert_eq!(
+        [numbers(test_access::core(&domain), PERIOD_FUNDER), numbers(test_access::core(&domain), POOL_FUNDER)],
+        before
+    );
     // Free exactly the effect's price; the people's remaining reservation stays intact.
     tasks::step(
         &mut test_access::core_mut(&mut domain).tasks,
@@ -324,7 +330,7 @@ fn a_zero_budget_procedures_priced_effect_waits_then_spends_only_the_unreserved_
         "{made:?}"
     );
     assert_eq!(
-        numbers(domain.core(), PERIOD_FUNDER),
+        numbers(test_access::core(&domain), PERIOD_FUNDER),
         tasks::Numbers {
             budget: PERIOD_BUDGET,
             spent: EFFECT_PRICE,
@@ -333,11 +339,11 @@ fn a_zero_budget_procedures_priced_effect_waits_then_spends_only_the_unreserved_
         }
     );
     assert_eq!(
-        numbers(domain.core(), POOL_FUNDER),
+        numbers(test_access::core(&domain), POOL_FUNDER),
         tasks::Numbers { budget: PERIOD_BUDGET - EFFECT_PRICE, spent: 0, spent_below: 0, reserved: 0 }
     );
     assert_eq!(
-        domain.core().tasks.task(task).expect("procedure").numbers,
+        test_access::core(&domain).tasks.task(task).expect("procedure").numbers,
         tasks::Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 }
     );
     assert!(
@@ -354,8 +360,11 @@ fn a_procedure_opens_its_period_without_reserving_any_spend() {
     let (mut domain, env) = seeded_core();
     let task = procedure(&mut domain, &env);
     let initial = tasks::Funder::Period { project: PROJECT, period: 0 };
-    assert_eq!(domain.core().tasks.task(task).expect("admitted procedure").funder, initial);
-    assert_eq!(numbers(domain.core(), initial), tasks::Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 });
+    assert_eq!(test_access::core(&domain).tasks.task(task).expect("admitted procedure").funder, initial);
+    assert_eq!(
+        numbers(test_access::core(&domain), initial),
+        tasks::Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 }
+    );
 }
 
 #[test]
@@ -371,7 +380,7 @@ fn a_procedure_seed_needs_a_project_policy() {
 #[test]
 fn a_procedure_seed_needs_an_unused_task_number() {
     let (mut domain, env) = seeded_core();
-    let mut deployment = domain.core().counters.deployment();
+    let mut deployment = test_access::core(&domain).counters.deployment();
     deployment.tasks = u64::MAX;
     test_access::core_mut(&mut domain).counters = core::Counters::new(deployment);
     assert!(request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Procedure { project: PROJECT }).is_none());
@@ -382,13 +391,13 @@ fn a_priced_procedure_effect_waits_when_one_unit_is_missing() {
     const SHORT_BY: u64 = 1; // The unavailable side of the effect's exact price.
     let (mut domain, env) = reserved_period(PERIOD_BUDGET - EFFECT_PRICE + SHORT_BY);
     let task = procedure(&mut domain, &env);
-    let before = numbers(domain.core(), PERIOD_FUNDER);
+    let before = numbers(test_access::core(&domain), PERIOD_FUNDER);
     let requests = effect(&mut domain, &env, task);
     assert!(requests.iter().any(|request| matches!(
         request,
         core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Drop { answer: authority::Answer::Wait, .. }))
     )));
-    assert_eq!(numbers(domain.core(), PERIOD_FUNDER), before);
+    assert_eq!(numbers(test_access::core(&domain), PERIOD_FUNDER), before);
 }
 
 #[test]
@@ -400,8 +409,10 @@ fn a_zero_budget_agent_or_person_seed_cannot_make_a_task_or_open_a_period() {
         let seed = request_seed(&mut domain, &env, CONNECTOR, procedures::SeedAsk::Procedure { project: PROJECT })
             .expect("procedure seed");
         let task = admit(&mut domain, &env, seed, executor);
-        assert!(domain.core().tasks.task(task).is_none());
-        assert!(domain.core().tasks.funding(tasks::Funder::Period { project: PROJECT, period: 0 }).is_none());
+        assert!(test_access::core(&domain).tasks.task(task).is_none());
+        assert!(
+            test_access::core(&domain).tasks.funding(tasks::Funder::Period { project: PROJECT, period: 0 }).is_none()
+        );
     }
 }
 
@@ -413,14 +424,14 @@ fn a_procedures_effect_checks_both_price_ceilings_before_period_funds() {
     description.effect.price = Some(PERIOD_BUDGET + 1);
     let mut findings = Queue::uncapped();
     assert_eq!(
-        domain.core().connector_effect_admit(task, &description, env.wall, &[], &mut findings),
+        test_access::core(&domain).connector_effect_admit(task, &description, env.wall, &[], &mut findings),
         authority::Answer::Refuse
     );
     let findings: Vec<_> = std::iter::from_fn(|| findings.pop()).collect();
     for source in [authority::Source::Project, authority::Source::Deployment] {
         assert!(findings.contains(&authority::Finding::Price { source }), "{findings:?}");
     }
-    assert_eq!(domain.core().tasks.task(task).expect("procedure").authority.budget.spend, 0);
+    assert_eq!(test_access::core(&domain).tasks.task(task).expect("procedure").authority.budget.spend, 0);
 }
 
 #[test]
@@ -431,7 +442,7 @@ fn a_procedures_effect_still_needs_a_grant_while_period_funds_are_short() {
     description.effect.kind = EFFECT_KIND + 1;
     let mut findings = Queue::uncapped();
     assert_eq!(
-        domain.core().connector_effect_admit(task, &description, env.wall, &[], &mut findings),
+        test_access::core(&domain).connector_effect_admit(task, &description, env.wall, &[], &mut findings),
         authority::Answer::Refuse
     );
     let findings: Vec<_> = std::iter::from_fn(|| findings.pop()).collect();
@@ -444,16 +455,16 @@ fn a_procedures_effect_still_needs_a_grant_while_period_funds_are_short() {
 fn an_unpriced_procedure_effect_needs_no_unreserved_period_spend() {
     let (mut domain, env) = reserved_period(PERIOD_BUDGET);
     let task = procedure(&mut domain, &env);
-    let before = numbers(domain.core(), PERIOD_FUNDER);
+    let before = numbers(test_access::core(&domain), PERIOD_FUNDER);
     let mut description = description();
     description.effect.price = None;
     let mut findings = Queue::uncapped();
     assert_eq!(
-        domain.core().connector_effect_admit(task, &description, env.wall, &[], &mut findings),
+        test_access::core(&domain).connector_effect_admit(task, &description, env.wall, &[], &mut findings),
         authority::Answer::Allow
     );
     assert!(findings.is_empty());
-    assert_eq!(numbers(domain.core(), PERIOD_FUNDER), before);
+    assert_eq!(numbers(test_access::core(&domain), PERIOD_FUNDER), before);
 }
 
 #[test]
@@ -461,22 +472,22 @@ fn a_procedures_priced_effect_uses_the_current_period() {
     const NEXT_PERIOD: u64 = PERIOD + 1;
     let (mut domain, env) = reserved_period(PERIOD_BUDGET);
     let task = procedure(&mut domain, &env);
-    let before = numbers(domain.core(), PERIOD_FUNDER);
+    let before = numbers(test_access::core(&domain), PERIOD_FUNDER);
     let opened = period(&mut domain, &env, NEXT_PERIOD, EFFECT_PRICE);
     assert!(opened.iter().any(|request| matches!(request,
         core::Request::Write(core::Write::Save(core::Record::Tasks(tasks::Stored::ClosedLedger(row))))
             if row.funder == PERIOD_FUNDER && row.numbers.spent == before.spent
     )));
-    assert!(domain.core().tasks.funding(PERIOD_FUNDER).is_none());
+    assert!(test_access::core(&domain).tasks.funding(PERIOD_FUNDER).is_none());
     let made = effect(&mut domain, &env, task);
     assert!(
         made.iter()
             .any(|request| matches!(request, core::Request::Ask(_, jig::Ask::Effects(jig::effects::Ask::Keep { .. }))))
     );
-    assert_eq!(domain.core().tasks.task(task).expect("procedure").funder, PERIOD_FUNDER);
+    assert_eq!(test_access::core(&domain).tasks.task(task).expect("procedure").funder, PERIOD_FUNDER);
     assert_eq!(
-        numbers(domain.core(), tasks::Funder::Period { project: PROJECT, period: NEXT_PERIOD }).spent,
+        numbers(test_access::core(&domain), tasks::Funder::Period { project: PROJECT, period: NEXT_PERIOD }).spent,
         EFFECT_PRICE
     );
-    assert_eq!(domain.core().tasks.task(task).expect("procedure").numbers.spent, 0);
+    assert_eq!(test_access::core(&domain).tasks.task(task).expect("procedure").numbers.spent, 0);
 }

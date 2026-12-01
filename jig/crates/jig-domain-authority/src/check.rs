@@ -102,6 +102,37 @@ struct Drawn {
     source: Source,
 }
 
+/// An executor finding's subject alongside its authority ceiling. This is
+/// decision evidence, not part of the stored finding's layout.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ExecutorFinding {
+    pub member: u32,
+    pub executor: crate::Executor,
+    pub source: Source,
+}
+
+fn named_executors(
+    task: &Delegate,
+    kinds: &[crate::Executor],
+    member: u32,
+    source: Source,
+    denied: bool,
+    out: &mut Queue<ExecutorFinding>,
+) {
+    if denied {
+        out.push(ExecutorFinding { member, executor: task.executor, source });
+    }
+    let descendants = &task.authority.delegation.kinds;
+    for (at, &executor) in descendants.iter().enumerate() {
+        if executor != task.executor
+            && !kinds.contains(&executor)
+            && !descendants.get(..at).expect("earlier kinds in this member").contains(&executor)
+        {
+            out.push(ExecutorFinding { member, executor, source });
+        }
+    }
+}
+
 /// Batch reservations are all-or-nothing. Every direct child consumes one lifetime task slot in
 /// addition to the capacity allotted below that child. Root's pure bounded creation check,
 /// returning the strictest answer and proposed replacement funding numbers only on allowance.
@@ -109,6 +140,26 @@ struct Drawn {
 /// with task admission once.
 #[must_use]
 pub fn check_batch(domain: &Domain, ask: &BatchAsk, why: &mut Queue<Finding>) -> Checked {
+    check_actor_batch(domain, ask, why, None)
+}
+
+/// Check the same batch, also naming the executors refused by each ceiling.
+#[must_use]
+pub fn check_named_batch(
+    domain: &Domain,
+    ask: &BatchAsk,
+    why: &mut Queue<Finding>,
+    executors: &mut Queue<ExecutorFinding>,
+) -> Checked {
+    check_actor_batch(domain, ask, why, Some(executors))
+}
+
+fn check_actor_batch(
+    domain: &Domain,
+    ask: &BatchAsk,
+    why: &mut Queue<Finding>,
+    executors: Option<&mut Queue<ExecutorFinding>>,
+) -> Checked {
     if !authority_within(&ask.creator, domain.limits()) || !delegates_within(&ask.tasks, domain.limits()) {
         return checked(refuse(why, Finding::Oversized), None);
     }
@@ -116,21 +167,18 @@ pub fn check_batch(domain: &Domain, ask: &BatchAsk, why: &mut Queue<Finding>) ->
         return checked(refuse(why, Finding::UnknownProject), None);
     };
     let drawn = Drawn { numbers: ask.numbers, source: Source::Task };
-    batch(domain, policy, &ask.creator, drawn, ask.tasks_left, &ask.tasks, why)
+    batch(domain, policy, &ask.creator, (drawn, ask.tasks_left), &ask.tasks, why, executors)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the batch check keeps its source checks and all-or-nothing reservation together"
-)]
+#[expect(clippy::too_many_lines, reason = "one batch check emits each named executor and ceiling beside its finding")]
 fn batch(
     domain: &Domain,
     policy: &Policy,
     creator: &Authority,
-    drawn: Drawn,
-    tasks_left: u32,
+    (drawn, tasks_left): (Drawn, u32),
     tasks: &[Delegate],
     why: &mut Queue<Finding>,
+    mut executors: Option<&mut Queue<ExecutorFinding>>,
 ) -> Checked {
     let Drawn { numbers, source } = drawn;
     let task_answer = Answer::Propose;
@@ -140,7 +188,7 @@ fn batch(
     }
     let mut spend = Some(0_u64);
     let mut count = Some(0_u32);
-    for task in tasks {
+    for (at, task) in tasks.iter().enumerate() {
         let lacks = fit_lacks(&task.authority, creator, &numbers, tasks_left, &domain.rules().implies);
         if !lacks.is_empty() {
             let executor = if source == Source::Role && lacks.executors {
@@ -183,13 +231,24 @@ fn batch(
                 Source::Project => &policy.ceiling.delegation.kinds,
                 Source::Deployment => &domain.rules().ceiling.delegation.kinds,
             };
-            if !kinds.contains(&task.executor) {
+            let denied = !kinds.contains(&task.executor);
+            if denied {
                 let strict = if origin == source { task_answer } else { Answer::Refuse };
                 find(
                     &mut answer,
                     why,
                     strict,
                     Finding::Executor { source: origin, executor: Some(task.executor.contract()) },
+                );
+            }
+            if let Some(ref mut executors) = executors {
+                named_executors(
+                    task,
+                    kinds,
+                    u32::try_from(at).expect("checked batch count"),
+                    origin,
+                    denied,
+                    executors,
                 );
             }
         }
@@ -859,7 +918,7 @@ pub fn check_request_with_standing(
             if !delegates_within(tasks, domain.limits()) {
                 return checked(refuse(why, Finding::Oversized), None);
             }
-            batch(domain, policy, &role.authority, drawn, ask.tasks_left, tasks, why)
+            batch(domain, policy, &role.authority, (drawn, ask.tasks_left), tasks, why, None)
         }
         PersonRequest::Delegate { creator, tasks } => {
             // A party supplies authority, the task supplies funding (jig/docs/design/domain/authority-checks.md, 1.4).
@@ -869,10 +928,10 @@ pub fn check_request_with_standing(
                 domain,
                 policy,
                 &role.authority,
-                Drawn { numbers: role_numbers, source: Source::Role },
-                role.authority.delegation.tasks,
+                (Drawn { numbers: role_numbers, source: Source::Role }, role.authority.delegation.tasks),
                 tasks,
                 why,
+                None,
             );
             if role_check.answer != Answer::Allow {
                 return checked(Answer::Refuse, None);
@@ -881,10 +940,10 @@ pub fn check_request_with_standing(
                 domain,
                 policy,
                 creator,
-                Drawn { numbers: ask.pool, source: Source::Task },
-                ask.tasks_left,
+                (Drawn { numbers: ask.pool, source: Source::Task }, ask.tasks_left),
                 tasks,
                 why,
+                None,
             );
             if task_check.answer == Answer::Allow { task_check } else { checked(Answer::Refuse, None) }
         }
@@ -902,7 +961,9 @@ pub fn check_request_with_standing(
                 return checked(refuse(why, Finding::Undecidable), None);
             }
             match action {
-                Action::Batch(tasks) => batch(domain, policy, &role.authority, drawn, ask.tasks_left, tasks, why),
+                Action::Batch(tasks) => {
+                    batch(domain, policy, &role.authority, (drawn, ask.tasks_left), tasks, why, None)
+                }
                 Action::Effect(effect) => {
                     let mut answer = Answer::Allow;
                     if !has_grant(&role.authority, effect, domain) {

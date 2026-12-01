@@ -1,12 +1,16 @@
 //! Connector port decisions (jig/docs/design/domain/engine/vocabulary.md, 2.5).
 
+mod account_holds;
 mod entry_numbers;
+mod party_facts;
+mod signers;
 mod task_operations;
 
 use super::*;
 use crate::engine::Class;
 use crate::engine::{Peer, Request, hosts::HostWork};
 use crate::engine::{application, host::Assemble, store::Write};
+use crate::test_access;
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;
 use jig_domain_contract::{
@@ -31,7 +35,7 @@ const EFFECT_KIND: u16 = 1;
 const KEY: [u8; 16] = [0xf5; 16];
 const CALL: crate::CallKey = crate::CallKey { task: TASK, attempt: 1, completion: 1, position: 0 };
 
-fn declarations() -> [Declaration; 2] {
+pub(super) fn declarations() -> [Declaration; 2] {
     [
         Declaration::empty(EMPTY),
         Declaration {
@@ -45,6 +49,9 @@ fn declarations() -> [Declaration; 2] {
             }]),
             projects_goals: true,
             plans: false,
+            settings_revisions: false,
+            judges_entrances: false,
+            held_keys: 0,
         },
     ]
 }
@@ -64,7 +71,7 @@ fn compare(core: &mut Core, engine: &Engine, env: &Env<Limits>, expected: Queue<
     engine::hosts::emit(core, env, expected, &mut expected_out);
     let hash = BuildHasherDefault::<DefaultHasher>::default();
     assert_eq!(hash.hash_one(&expected_out), hash.hash_one(&actual), "{expected_out:?} differs from {actual:?}");
-    assert_eq!(hash.hash_one(core), hash.hash_one(engine.core()), "same core state after the decision");
+    assert_eq!(hash.hash_one(core), hash.hash_one(test_access::core(engine)), "same core state after the decision");
 }
 
 #[test]
@@ -88,10 +95,15 @@ fn lifecycle_port() {
         assert_eq!(engine::class(&input), Class::Taken);
         let mut out = Queue::uncapped();
         engine::step(&mut engine, &env, input, &mut out);
-        compare(&mut core, &engine, &env, Queue::uncapped(), out);
+        let mut expected = Queue::uncapped();
+        if stage == lifecycle::RestartStage::Settled {
+            expected
+                .push(Output::Port(Request::Now(Peer::Application(application::Out::CaughtUp { connector: EMPTY.0 }))));
+        }
+        compare(&mut core, &engine, &env, expected, out);
     }
-    assert!(engine.core().caught_up(EMPTY.0));
-    assert!(!engine.core().caught_up(DECLARER.0));
+    assert!(test_access::core(&engine).caught_up(EMPTY.0));
+    assert!(!test_access::core(&engine).caught_up(DECLARER.0));
 }
 
 #[test]
@@ -109,7 +121,7 @@ fn reservation_answers_in_the_step() {
         };
         assert_eq!(reserved, expected);
         assert!(out.is_empty(), "a reservation produces no other outputs");
-        assert!(engine.core().call_pending(CALL));
+        assert!(test_access::core(&engine).call_pending(CALL));
     }
 }
 
@@ -132,13 +144,13 @@ fn connector_decision_notifies_then_saves_without_relay() {
         panic!("the engine then saves the core call: {out:?}");
     };
     assert_eq!((kept, row.key, &row.part, row.settled.as_ref()), (key, key, &part, None));
-    assert_eq!(engine.core().call_record(key), Some(row));
-    assert_eq!(engine.core().counters.deployment.calls, 1);
+    assert_eq!(test_access::core(&engine).call_record(key), Some(row));
+    assert_eq!(test_access::core(&engine).counters.deployment.calls, 1);
     assert!(out.is_empty(), "the connector owns the relay");
 
     engine::step(&mut engine, &env, input(), &mut out);
     assert!(out.is_empty(), "a second decision for a kept call emits neither notice nor write");
-    assert_eq!(engine.core().counters.deployment.calls, 1);
+    assert_eq!(test_access::core(&engine).counters.deployment.calls, 1);
 }
 
 #[test]
@@ -200,7 +212,7 @@ fn preflighted_collaborators_install_an_identity_and_its_project_role() {
     let [collaborator] = collaborators.as_ref() else { panic!("one preflighted collaborator") };
     let identity = collaborator.identity.clone();
     let person = collaborator.candidate;
-    assert!(engine.core().people.identity(person).is_none(), "preflight reserves the person number only");
+    assert!(test_access::core(&engine).people.identity(person).is_none(), "preflight reserves the person number only");
     let event = CoreEvent::People(people::Event::Seed { project: PROJECT, collaborators: collaborators.clone() });
     let input =
         Event::Connector(DECLARER, Up::Lifecycle(lifecycle::Up::Collaborators { project: PROJECT, collaborators }));
@@ -223,7 +235,7 @@ fn preflighted_collaborators_install_an_identity_and_its_project_role() {
         holdings.as_ref(),
         [people::Holding { person: PERSON, role: ops::Role::Owner }, people::Holding { person, role: ROLE }]
     );
-    assert_eq!(engine.core().people.role_for_identity(identity, PROJECT), Some((person, ROLE)));
+    assert_eq!(test_access::core(&engine).people.role_for_identity(identity, PROJECT), Some((person, ROLE)));
     assert!(out.is_empty());
 }
 
@@ -258,7 +270,7 @@ fn an_effect_owner_is_given_before_its_description_is_asked() {
     };
     assert_eq!(echoed, request);
     assert!(out.is_empty(), "only the owner notification");
-    assert!(engine.core().judgements.outstanding().is_none(), "the owner is not a judgement");
+    assert!(test_access::core(&engine).judgements.outstanding().is_none(), "the owner is not a judgement");
 
     let start = Up::Effects(effects::Up::Start {
         owner: Token::new(u64::MAX),
@@ -287,10 +299,10 @@ fn an_effect_owner_is_given_before_its_description_is_asked() {
     );
     assert!(out.is_empty(), "an unasked answer follows its normal route");
     // Pin the invariant without invoking the fail-stop on an incomplete decision.
-    assert_eq!(engine.core().judgements.outstanding(), Some((DECLARER.0, Subject::Describe(owner))));
+    assert_eq!(test_access::core(&engine).judgements.outstanding(), Some((DECLARER.0, Subject::Describe(owner))));
 
     engine::step(&mut engine, &env, Event::Connector(DECLARER, Up::Effects(effects::Up::Busy { owner })), &mut out);
-    assert!(engine.core().judgements.outstanding().is_none());
+    assert!(test_access::core(&engine).judgements.outstanding().is_none());
     engine::finish(&mut engine, &env, &mut out);
 }
 
@@ -305,6 +317,7 @@ fn a_lines_operation_can_end_in_a_later_decision() {
             party: PERSON,
             kinds: List::with_capacity(0),
             rows: List::with_capacity(0),
+            facts: List::with_capacity(0),
         })),
     )));
     core.judgements.issued(&asks);
@@ -355,7 +368,7 @@ fn a_procedure_start_names_only_a_direct_person_conversation() {
 fn a_kept_effect_names_its_tasks_project() {
     const OTHER_PROJECT: u32 = 3;
     const TRACKED: u32 = 1;
-    let (mut engine, env) = engine_with_effect_grant(OTHER_PROJECT);
+    let (mut engine, env) = engine_with_effect_grant(OTHER_PROJECT, &[]);
     let core = &mut engine.core;
     let funder = open_period(core, &env, OTHER_PROJECT);
     let mut goal = crate::tests::new_row(core, TASK, funder, Some(TRACKED));
@@ -387,9 +400,10 @@ fn a_kept_effect_names_its_tasks_project() {
     drop(crate::finish_decision(&mut engine.core, &env));
 }
 
-fn engine_with_effect_grant(project: u32) -> (Engine, Env<Limits>) {
+fn engine_with_effect_grant(project: u32, requirements: &[authority::Requirement]) -> (Engine, Env<Limits>) {
     const PROJECTS_WITH_EFFECT: u32 = 2; // The default project and the effect's project.
     let mut env = environment();
+    env.limits.people.people = 3; // The deployment owner and two project members.
     let mut config = config(SEED);
     let grant = authority::Grant {
         connector: DECLARER.0,
@@ -401,6 +415,7 @@ fn engine_with_effect_grant(project: u32) -> (Engine, Env<Limits>) {
     seed.policy.policy.ceiling.grants = Box::new([grant.clone()]);
     seed.policy.policy.roles[0].authority.grants = Box::new([grant.clone()]);
     seed.policy.policy.projections = Box::new([grant]);
+    seed.policy.policy.requirements = requirements.into();
     if project != PROJECT {
         env.limits.authority.projects = PROJECTS_WITH_EFFECT;
         env.limits.people.projects = PROJECTS_WITH_EFFECT + 1; // A separate roster for the deployment.
@@ -497,9 +512,10 @@ fn a_connectors_close_answer_waits_for_the_commit_and_keeps_the_key() {
     let mut decision = journal.decide();
     while let Some(output) = out.pop() {
         match output {
+            Request::AskApplication(_) => unreachable!("this fixture does not judge party acts"),
             Request::Write(write) => decision.push_write(write),
             Request::Held(Peer::Connector(number, released)) => decision.push_held((number, released)),
-            Request::Ask(..) | Request::Held(Peer::Store(_) | Peer::Party(_)) => {}
+            Request::Ask(..) | Request::AskDecided(..) | Request::Held(Peer::Store(_) | Peer::Party(_)) => {}
             Request::Now(_)
             | Request::Held(
                 Peer::Account(_) | Peer::Application(_) | Peer::Resume(_) | Peer::Host(..) | Peer::Hosting(_),
@@ -549,6 +565,8 @@ fn settings_outputs_use_the_application_port_and_brief_asks_use_the_connector_po
             requester: tasks::Party::Person(PERSON),
             attempt: 1,
             executor: tasks::Executor::Agent { charter: 1 },
+            workspace_policy: None,
+            write_verdict: effects::Answer::Wait,
             spec: tasks::Spec {
                 job: None,
                 words: Box::new([]),
@@ -639,7 +657,7 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
     let reply = || ReplyTo::new(OWNER);
     let funder = open_period(core, &env, PROJECT);
     let mut run = crate::tests::new_row(core, TASK, funder, None);
-    run.holdings = names.clone().map(|resource| tasks::Holding::Write { resource, kind: 1 }).into();
+    run.holdings = names.clone().map(|resource| tasks::Holding::Write { resource, kind: 1, idle_bound: None }).into();
     fixtures::make_batch(core, &env.limits, tasks::Party::Person(1), Box::new([run]));
     crate::tests::send_task(core, &env.limits, tasks::Event::Prepare { reply_to: reply(), task: TASK });
     crate::tests::send_task(
@@ -699,7 +717,7 @@ fn a_lost_attempt_names_only_each_declarers_own_writes() {
 }
 
 fn engine_with_subscribing_run() -> (Engine, Env<Limits>) {
-    let (mut engine, env) = engine_with_effect_grant(PROJECT);
+    let (mut engine, env) = engine_with_effect_grant(PROJECT, &[]);
     let core = &mut engine.core;
     crate::tests::make_task(core, &env.limits, TASK);
     let proof = crate::RunProof::claimed(TASK, CALL.attempt, TASK, None, jig_domain_fleet::HostKind::Worker);
@@ -746,7 +764,7 @@ fn the_core_settles_subscriptions_after_any_connector_notification() {
             let mut out = Queue::uncapped();
             crate::tests::step_core_for_test(&mut engine, &env, call, &mut out);
             assert_subscription_answer(&out, key, ask, &part);
-            assert!(!engine.core().pending_calls.contains_key(&key));
+            assert!(!test_access::core(&engine).pending_calls.contains_key(&key));
             drop(crate::finish_decision(&mut engine.core, &env));
         }
     }
@@ -809,7 +827,8 @@ fn assert_subscription_answer(
         panic!("{part:?} is recorded without further input: {out:?}");
     };
     assert_eq!((row.key, &row.part, &row.settled), (key, part, &None));
-    let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer }))) = outputs.pop() else {
+    let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, key: answered, part: answer, .. }))) = outputs.pop()
+    else {
         panic!("held {part:?}: {out:?}")
     };
     assert_eq!((to, *answered, answer), (&ReplyTo::new(OWNER), key, part));
@@ -870,7 +889,7 @@ fn a_connector_numbers_topics_before_installing_them() {
         }
     );
     assert!(out.is_empty(), "numbering appends just its notification");
-    assert!(engine.core().tasks.task(TASK).unwrap().subscriptions.is_empty());
+    assert!(test_access::core(&engine).tasks.task(TASK).unwrap().subscriptions.is_empty());
 
     let input = Event::Connector(
         DECLARER,
@@ -899,7 +918,7 @@ fn a_connector_numbers_topics_before_installing_them() {
         Up::Topics(topics::Up::Subscribe { reply: ReplyTo::new(reply), task: TASK, subscription }),
     );
     engine::step(&mut engine, &env, input, &mut out);
-    assert_eq!(engine.core().tasks.task(TASK).unwrap().subscriptions.as_ref(), [subscription]);
+    assert_eq!(test_access::core(&engine).tasks.task(TASK).unwrap().subscriptions.as_ref(), [subscription]);
     assert_subscription_answer(
         &out,
         CALL,

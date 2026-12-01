@@ -289,53 +289,53 @@ pub fn run_policy_to_domain(record: crate::settings_v3::RunPolicy) -> jig_domain
 }
 
 #[must_use]
-pub fn kinds_to_record(value: &jig_domain_fleet::Kinds) -> crate::settings_v3::Kinds {
+pub fn kinds_to_record(value: &jig_domain_core_vocabulary::fleet::Kinds) -> crate::settings_v3::Kinds {
     match value {
-        jig_domain_fleet::Kinds::Workers => crate::settings_v3::Kinds::Workers,
-        jig_domain_fleet::Kinds::Engine => crate::settings_v3::Kinds::Engine,
-        jig_domain_fleet::Kinds::Both => crate::settings_v3::Kinds::Both,
+        jig_domain_core_vocabulary::fleet::Kinds::Workers => crate::settings_v3::Kinds::Workers,
+        jig_domain_core_vocabulary::fleet::Kinds::Engine => crate::settings_v3::Kinds::Engine,
+        jig_domain_core_vocabulary::fleet::Kinds::Both => crate::settings_v3::Kinds::Both,
     }
 }
 
 #[must_use]
-pub fn kinds_to_domain(record: crate::settings_v3::Kinds) -> jig_domain_fleet::Kinds {
+pub fn kinds_to_domain(record: crate::settings_v3::Kinds) -> jig_domain_core_vocabulary::fleet::Kinds {
     match record {
-        crate::settings_v3::Kinds::Workers => jig_domain_fleet::Kinds::Workers,
-        crate::settings_v3::Kinds::Engine => jig_domain_fleet::Kinds::Engine,
-        crate::settings_v3::Kinds::Both => jig_domain_fleet::Kinds::Both,
+        crate::settings_v3::Kinds::Workers => jig_domain_core_vocabulary::fleet::Kinds::Workers,
+        crate::settings_v3::Kinds::Engine => jig_domain_core_vocabulary::fleet::Kinds::Engine,
+        crate::settings_v3::Kinds::Both => jig_domain_core_vocabulary::fleet::Kinds::Both,
     }
 }
 
 #[must_use]
-pub fn wake_rule_to_record(value: &jig_domain_tasks::WakeRule) -> crate::settings_v3::WakeRule {
+pub fn wake_rule_to_record(value: &jig_domain_core_vocabulary::tasks::WakeRule) -> crate::settings_v3::WakeRule {
     match value {
-        jig_domain_tasks::WakeRule::Never => crate::settings_v3::WakeRule::Never,
-        jig_domain_tasks::WakeRule::Immediate => crate::settings_v3::WakeRule::Immediate,
-        jig_domain_tasks::WakeRule::Batch { count: field_000000, age: field_000001 } => crate::settings_v3::WakeRule::Batch(crate::settings_v3::WakeBatch {
+        jig_domain_core_vocabulary::tasks::WakeRule::Never => crate::settings_v3::WakeRule::Never,
+        jig_domain_core_vocabulary::tasks::WakeRule::Immediate => crate::settings_v3::WakeRule::Immediate,
+        jig_domain_core_vocabulary::tasks::WakeRule::Batch { count: field_000000, age: field_000001 } => crate::settings_v3::WakeRule::Batch(crate::settings_v3::WakeBatch {
             count: *field_000000,
             age: *field_000001
         }),
-        jig_domain_tasks::WakeRule::Paced { span: field_000000 } => crate::settings_v3::WakeRule::Paced(crate::settings_v3::WakePace {
+        jig_domain_core_vocabulary::tasks::WakeRule::Paced { span: field_000000 } => crate::settings_v3::WakeRule::Paced(crate::settings_v3::WakePace {
             span: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn wake_rule_to_domain(record: crate::settings_v3::WakeRule) -> jig_domain_tasks::WakeRule {
+pub fn wake_rule_to_domain(record: crate::settings_v3::WakeRule) -> jig_domain_core_vocabulary::tasks::WakeRule {
     match record {
-        crate::settings_v3::WakeRule::Never => jig_domain_tasks::WakeRule::Never,
-        crate::settings_v3::WakeRule::Immediate => jig_domain_tasks::WakeRule::Immediate,
+        crate::settings_v3::WakeRule::Never => jig_domain_core_vocabulary::tasks::WakeRule::Never,
+        crate::settings_v3::WakeRule::Immediate => jig_domain_core_vocabulary::tasks::WakeRule::Immediate,
         crate::settings_v3::WakeRule::Batch(held) => {
             let crate::settings_v3::WakeBatch { count: field_000000, age: field_000001 } = held;
-            jig_domain_tasks::WakeRule::Batch {
+            jig_domain_core_vocabulary::tasks::WakeRule::Batch {
                 count: field_000000,
                 age: field_000001
             }
         },
         crate::settings_v3::WakeRule::Paced(held) => {
             let crate::settings_v3::WakePace { span: field_000000 } = held;
-            jig_domain_tasks::WakeRule::Paced {
+            jig_domain_core_vocabulary::tasks::WakeRule::Paced {
                 span: field_000000
             }
         },
@@ -343,26 +343,26 @@ pub fn wake_rule_to_domain(record: crate::settings_v3::WakeRule) -> jig_domain_t
 }
 
 #[must_use]
-pub fn results_wake_to_record(value: &jig_domain_tasks::ResultsWake) -> crate::settings_v3::ResultsWake {
+pub fn results_wake_to_record(value: &jig_domain_core_vocabulary::tasks::ResultsWake) -> crate::settings_v3::ResultsWake {
     match value {
-        jig_domain_tasks::ResultsWake::Never => crate::settings_v3::ResultsWake::Never,
-        jig_domain_tasks::ResultsWake::Each => crate::settings_v3::ResultsWake::Each,
-        jig_domain_tasks::ResultsWake::LastOrFailure => crate::settings_v3::ResultsWake::LastOrFailure,
+        jig_domain_core_vocabulary::tasks::ResultsWake::Never => crate::settings_v3::ResultsWake::Never,
+        jig_domain_core_vocabulary::tasks::ResultsWake::Each => crate::settings_v3::ResultsWake::Each,
+        jig_domain_core_vocabulary::tasks::ResultsWake::LastOrFailure => crate::settings_v3::ResultsWake::LastOrFailure,
     }
 }
 
 #[must_use]
-pub fn results_wake_to_domain(record: crate::settings_v3::ResultsWake) -> jig_domain_tasks::ResultsWake {
+pub fn results_wake_to_domain(record: crate::settings_v3::ResultsWake) -> jig_domain_core_vocabulary::tasks::ResultsWake {
     match record {
-        crate::settings_v3::ResultsWake::Never => jig_domain_tasks::ResultsWake::Never,
-        crate::settings_v3::ResultsWake::Each => jig_domain_tasks::ResultsWake::Each,
-        crate::settings_v3::ResultsWake::LastOrFailure => jig_domain_tasks::ResultsWake::LastOrFailure,
+        crate::settings_v3::ResultsWake::Never => jig_domain_core_vocabulary::tasks::ResultsWake::Never,
+        crate::settings_v3::ResultsWake::Each => jig_domain_core_vocabulary::tasks::ResultsWake::Each,
+        crate::settings_v3::ResultsWake::LastOrFailure => jig_domain_core_vocabulary::tasks::ResultsWake::LastOrFailure,
     }
 }
 
 #[must_use]
-pub fn wake_policy_to_record(value: &jig_domain_tasks::WakePolicy) -> crate::settings_v3::WakePolicy {
-    let jig_domain_tasks::WakePolicy { words: field_000000, notices: field_000001, news: field_000002, results: field_000003, questions: field_000004, answers: field_000005, timers: field_000006 } = value;
+pub fn wake_policy_to_record(value: &jig_domain_core_vocabulary::tasks::WakePolicy) -> crate::settings_v3::WakePolicy {
+    let jig_domain_core_vocabulary::tasks::WakePolicy { words: field_000000, notices: field_000001, news: field_000002, results: field_000003, questions: field_000004, answers: field_000005, timers: field_000006 } = value;
     crate::settings_v3::WakePolicy {
         words: wake_rule_to_record(field_000000),
         notices: wake_rule_to_record(field_000001),
@@ -375,9 +375,9 @@ pub fn wake_policy_to_record(value: &jig_domain_tasks::WakePolicy) -> crate::set
 }
 
 #[must_use]
-pub fn wake_policy_to_domain(record: crate::settings_v3::WakePolicy) -> jig_domain_tasks::WakePolicy {
+pub fn wake_policy_to_domain(record: crate::settings_v3::WakePolicy) -> jig_domain_core_vocabulary::tasks::WakePolicy {
     let crate::settings_v3::WakePolicy { words: field_000000, notices: field_000001, news: field_000002, results: field_000003, questions: field_000004, answers: field_000005, timers: field_000006 } = record;
-    jig_domain_tasks::WakePolicy {
+    jig_domain_core_vocabulary::tasks::WakePolicy {
         words: wake_rule_to_domain(field_000000),
         notices: wake_rule_to_domain(field_000001),
         news: wake_rule_to_domain(field_000002),
@@ -892,8 +892,8 @@ pub fn catalogue_model_to_domain(record: crate::settings_v3::CatalogueModel) -> 
     }
 }
 
-pub fn provider_list_to_record(value: &jig_domain_accounts::ProviderList) -> Result<crate::settings_v3::ProviderList, crate::settings_v3::Problem> {
-    let jig_domain_accounts::ProviderList { keep: field_000000, drop: field_000001 } = value;
+pub fn provider_list_to_record(value: &jig_domain_core_vocabulary::accounts::ProviderList) -> Result<crate::settings_v3::ProviderList, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::accounts::ProviderList { keep: field_000000, drop: field_000001 } = value;
     Ok(crate::settings_v3::ProviderList {
         keep: {
             let source = field_000000;
@@ -919,9 +919,9 @@ pub fn provider_list_to_record(value: &jig_domain_accounts::ProviderList) -> Res
 }
 
 #[must_use]
-pub fn provider_list_to_domain(record: crate::settings_v3::ProviderList) -> jig_domain_accounts::ProviderList {
+pub fn provider_list_to_domain(record: crate::settings_v3::ProviderList) -> jig_domain_core_vocabulary::accounts::ProviderList {
     let crate::settings_v3::ProviderList { keep: field_000000, drop: field_000001 } = record;
-    jig_domain_accounts::ProviderList {
+    jig_domain_core_vocabulary::accounts::ProviderList {
         keep: {
             let source = field_000000;
             let count = source.len();
@@ -1454,29 +1454,29 @@ pub fn setting_to_domain(record: crate::settings_v3::Setting) -> jig_domain_core
 }
 
 #[must_use]
-pub fn last_to_record(value: &jig_domain_authority::Last) -> crate::settings_v3::Last {
+pub fn last_to_record(value: &jig_domain_core_vocabulary::authority::Last) -> crate::settings_v3::Last {
     match value {
-        jig_domain_authority::Last::Exact(held) => crate::settings_v3::Last::Exact(crate::settings_v3::LastExact { bytes: held.clone() }),
-        jig_domain_authority::Last::Open(held) => crate::settings_v3::Last::Open(crate::settings_v3::LastOpen { bytes: held.clone() }),
+        jig_domain_core_vocabulary::authority::Last::Exact(held) => crate::settings_v3::Last::Exact(crate::settings_v3::LastExact { bytes: held.clone() }),
+        jig_domain_core_vocabulary::authority::Last::Open(held) => crate::settings_v3::Last::Open(crate::settings_v3::LastOpen { bytes: held.clone() }),
     }
 }
 
 #[must_use]
-pub fn last_to_domain(record: crate::settings_v3::Last) -> jig_domain_authority::Last {
+pub fn last_to_domain(record: crate::settings_v3::Last) -> jig_domain_core_vocabulary::authority::Last {
     match record {
-        crate::settings_v3::Last::Exact(held) => jig_domain_authority::Last::Exact({
+        crate::settings_v3::Last::Exact(held) => jig_domain_core_vocabulary::authority::Last::Exact({
             let crate::settings_v3::LastExact { bytes: held } = held;
             held
         }),
-        crate::settings_v3::Last::Open(held) => jig_domain_authority::Last::Open({
+        crate::settings_v3::Last::Open(held) => jig_domain_core_vocabulary::authority::Last::Open({
             let crate::settings_v3::LastOpen { bytes: held } = held;
             held
         }),
     }
 }
 
-pub fn pattern_to_record(value: &jig_domain_authority::Pattern) -> Result<crate::settings_v3::Pattern, crate::settings_v3::Problem> {
-    let jig_domain_authority::Pattern { segments: field_000000, last: field_000001 } = value;
+pub fn pattern_to_record(value: &jig_domain_core_vocabulary::authority::Pattern) -> Result<crate::settings_v3::Pattern, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::authority::Pattern { segments: field_000000, last: field_000001 } = value;
     Ok(crate::settings_v3::Pattern {
         segments: {
             let source = field_000000;
@@ -1493,9 +1493,9 @@ pub fn pattern_to_record(value: &jig_domain_authority::Pattern) -> Result<crate:
 }
 
 #[must_use]
-pub fn pattern_to_domain(record: crate::settings_v3::Pattern) -> jig_domain_authority::Pattern {
+pub fn pattern_to_domain(record: crate::settings_v3::Pattern) -> jig_domain_core_vocabulary::authority::Pattern {
     let crate::settings_v3::Pattern { segments: field_000000, last: field_000001 } = record;
-    jig_domain_authority::Pattern {
+    jig_domain_core_vocabulary::authority::Pattern {
         segments: {
             let source = field_000000;
             let count = source.len();
@@ -1513,8 +1513,8 @@ pub fn pattern_to_domain(record: crate::settings_v3::Pattern) -> jig_domain_auth
     }
 }
 
-pub fn grant_to_record(value: &jig_domain_authority::Grant) -> Result<crate::settings_v3::Grant, crate::settings_v3::Problem> {
-    let jig_domain_authority::Grant { connector: field_000000, kind: field_000001, pattern: field_000002 } = value;
+pub fn grant_to_record(value: &jig_domain_core_vocabulary::authority::Grant) -> Result<crate::settings_v3::Grant, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::authority::Grant { connector: field_000000, kind: field_000001, pattern: field_000002 } = value;
     Ok(crate::settings_v3::Grant {
         connector: *field_000000,
         kind: *field_000001,
@@ -1523,17 +1523,17 @@ pub fn grant_to_record(value: &jig_domain_authority::Grant) -> Result<crate::set
 }
 
 #[must_use]
-pub fn grant_to_domain(record: crate::settings_v3::Grant) -> jig_domain_authority::Grant {
+pub fn grant_to_domain(record: crate::settings_v3::Grant) -> jig_domain_core_vocabulary::authority::Grant {
     let crate::settings_v3::Grant { connector: field_000000, kind: field_000001, pattern: field_000002 } = record;
-    jig_domain_authority::Grant {
+    jig_domain_core_vocabulary::authority::Grant {
         connector: field_000000,
         kind: field_000001,
         pattern: pattern_to_domain(field_000002)
     }
 }
 
-pub fn resource_scope_to_record(value: &jig_domain_authority::ResourceScope) -> Result<crate::settings_v3::ResourceScope, crate::settings_v3::Problem> {
-    let jig_domain_authority::ResourceScope { connector: field_000000, pattern: field_000001 } = value;
+pub fn resource_scope_to_record(value: &jig_domain_core_vocabulary::authority::ResourceScope) -> Result<crate::settings_v3::ResourceScope, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::authority::ResourceScope { connector: field_000000, pattern: field_000001 } = value;
     Ok(crate::settings_v3::ResourceScope {
         connector: *field_000000,
         pattern: pattern_to_record(field_000001)?
@@ -1541,48 +1541,48 @@ pub fn resource_scope_to_record(value: &jig_domain_authority::ResourceScope) -> 
 }
 
 #[must_use]
-pub fn resource_scope_to_domain(record: crate::settings_v3::ResourceScope) -> jig_domain_authority::ResourceScope {
+pub fn resource_scope_to_domain(record: crate::settings_v3::ResourceScope) -> jig_domain_core_vocabulary::authority::ResourceScope {
     let crate::settings_v3::ResourceScope { connector: field_000000, pattern: field_000001 } = record;
-    jig_domain_authority::ResourceScope {
+    jig_domain_core_vocabulary::authority::ResourceScope {
         connector: field_000000,
         pattern: pattern_to_domain(field_000001)
     }
 }
 
 #[must_use]
-pub fn executor_to_record(value: &jig_domain_authority::Executor) -> crate::settings_v3::Executor {
+pub fn executor_to_record(value: &jig_domain_core_vocabulary::authority::Executor) -> crate::settings_v3::Executor {
     match value {
-        jig_domain_authority::Executor::Charter(held) => crate::settings_v3::Executor::Charter(crate::settings_v3::ExecutorCharter { number: *held }),
-        jig_domain_authority::Executor::Procedure(held) => crate::settings_v3::Executor::Procedure(crate::settings_v3::ExecutorProcedure { number: *held }),
-        jig_domain_authority::Executor::Role(held) => crate::settings_v3::Executor::Role(crate::settings_v3::ExecutorRole { number: *held }),
-        jig_domain_authority::Executor::Job(held) => crate::settings_v3::Executor::Job(crate::settings_v3::ExecutorJob { kind: *held }),
+        jig_domain_core_vocabulary::authority::Executor::Charter(held) => crate::settings_v3::Executor::Charter(crate::settings_v3::ExecutorCharter { number: *held }),
+        jig_domain_core_vocabulary::authority::Executor::Procedure(held) => crate::settings_v3::Executor::Procedure(crate::settings_v3::ExecutorProcedure { number: *held }),
+        jig_domain_core_vocabulary::authority::Executor::Role(held) => crate::settings_v3::Executor::Role(crate::settings_v3::ExecutorRole { number: *held }),
+        jig_domain_core_vocabulary::authority::Executor::Job(held) => crate::settings_v3::Executor::Job(crate::settings_v3::ExecutorJob { kind: *held }),
     }
 }
 
 #[must_use]
-pub fn executor_to_domain(record: crate::settings_v3::Executor) -> jig_domain_authority::Executor {
+pub fn executor_to_domain(record: crate::settings_v3::Executor) -> jig_domain_core_vocabulary::authority::Executor {
     match record {
-        crate::settings_v3::Executor::Charter(held) => jig_domain_authority::Executor::Charter({
+        crate::settings_v3::Executor::Charter(held) => jig_domain_core_vocabulary::authority::Executor::Charter({
             let crate::settings_v3::ExecutorCharter { number: held } = held;
             held
         }),
-        crate::settings_v3::Executor::Procedure(held) => jig_domain_authority::Executor::Procedure({
+        crate::settings_v3::Executor::Procedure(held) => jig_domain_core_vocabulary::authority::Executor::Procedure({
             let crate::settings_v3::ExecutorProcedure { number: held } = held;
             held
         }),
-        crate::settings_v3::Executor::Role(held) => jig_domain_authority::Executor::Role({
+        crate::settings_v3::Executor::Role(held) => jig_domain_core_vocabulary::authority::Executor::Role({
             let crate::settings_v3::ExecutorRole { number: held } = held;
             held
         }),
-        crate::settings_v3::Executor::Job(held) => jig_domain_authority::Executor::Job({
+        crate::settings_v3::Executor::Job(held) => jig_domain_core_vocabulary::authority::Executor::Job({
             let crate::settings_v3::ExecutorJob { kind: held } = held;
             held
         }),
     }
 }
 
-pub fn delegation_to_record(value: &jig_domain_authority::Delegation) -> Result<crate::settings_v3::Delegation, crate::settings_v3::Problem> {
-    let jig_domain_authority::Delegation { kinds: field_000000, tasks: field_000001, depth: field_000002 } = value;
+pub fn delegation_to_record(value: &jig_domain_core_vocabulary::authority::Delegation) -> Result<crate::settings_v3::Delegation, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::authority::Delegation { kinds: field_000000, tasks: field_000001, depth: field_000002 } = value;
     Ok(crate::settings_v3::Delegation {
         kinds: {
             let source = field_000000;
@@ -1600,9 +1600,9 @@ pub fn delegation_to_record(value: &jig_domain_authority::Delegation) -> Result<
 }
 
 #[must_use]
-pub fn delegation_to_domain(record: crate::settings_v3::Delegation) -> jig_domain_authority::Delegation {
+pub fn delegation_to_domain(record: crate::settings_v3::Delegation) -> jig_domain_core_vocabulary::authority::Delegation {
     let crate::settings_v3::Delegation { kinds: field_000000, tasks: field_000001, depth: field_000002 } = record;
-    jig_domain_authority::Delegation {
+    jig_domain_core_vocabulary::authority::Delegation {
         kinds: {
             let source = field_000000;
             let count = source.len();
@@ -1619,8 +1619,8 @@ pub fn delegation_to_domain(record: crate::settings_v3::Delegation) -> jig_domai
 }
 
 #[must_use]
-pub fn budget_to_record(value: &jig_domain_authority::Budget) -> crate::settings_v3::Budget {
-    let jig_domain_authority::Budget { spend: field_000000, deadline: field_000001 } = value;
+pub fn budget_to_record(value: &jig_domain_core_vocabulary::authority::Budget) -> crate::settings_v3::Budget {
+    let jig_domain_core_vocabulary::authority::Budget { spend: field_000000, deadline: field_000001 } = value;
     crate::settings_v3::Budget {
         spend: *field_000000,
         deadline: match field_000001 {
@@ -1634,9 +1634,9 @@ pub fn budget_to_record(value: &jig_domain_authority::Budget) -> crate::settings
 }
 
 #[must_use]
-pub fn budget_to_domain(record: crate::settings_v3::Budget) -> jig_domain_authority::Budget {
+pub fn budget_to_domain(record: crate::settings_v3::Budget) -> jig_domain_core_vocabulary::authority::Budget {
     let crate::settings_v3::Budget { spend: field_000000, deadline: field_000001 } = record;
-    jig_domain_authority::Budget {
+    jig_domain_core_vocabulary::authority::Budget {
         spend: field_000000,
         deadline: match field_000001 {
             Some(item) => {
@@ -1648,8 +1648,8 @@ pub fn budget_to_domain(record: crate::settings_v3::Budget) -> jig_domain_author
     }
 }
 
-pub fn authority_to_record(value: &jig_domain_authority::Authority) -> Result<crate::settings_v3::Authority, crate::settings_v3::Problem> {
-    let jig_domain_authority::Authority { tools: field_000000, models: field_000001, grants: field_000002, delegation: field_000003, budget: field_000004, notes: field_000005, note_resources: field_000006 } = value;
+pub fn authority_to_record(value: &jig_domain_core_vocabulary::authority::Authority) -> Result<crate::settings_v3::Authority, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::authority::Authority { tools: field_000000, models: field_000001, grants: field_000002, delegation: field_000003, budget: field_000004, notes: field_000005, note_resources: field_000006 } = value;
     Ok(crate::settings_v3::Authority {
         tools: crate::codec::settings::authority_tools_to_record(field_000000),
         models: crate::codec::settings::models_to_record(field_000001),
@@ -1680,9 +1680,9 @@ pub fn authority_to_record(value: &jig_domain_authority::Authority) -> Result<cr
 }
 
 #[must_use]
-pub fn authority_to_domain(record: crate::settings_v3::Authority) -> jig_domain_authority::Authority {
+pub fn authority_to_domain(record: crate::settings_v3::Authority) -> jig_domain_core_vocabulary::authority::Authority {
     let crate::settings_v3::Authority { tools: field_000000, models: field_000001, grants: field_000002, delegation: field_000003, budget: field_000004, notes: field_000005, note_resources: field_000006 } = record;
-    jig_domain_authority::Authority {
+    jig_domain_core_vocabulary::authority::Authority {
         tools: crate::codec::settings::authority_tools_to_domain(field_000000),
         models: crate::codec::settings::models_to_domain(field_000001),
         grants: {
@@ -1712,8 +1712,8 @@ pub fn authority_to_domain(record: crate::settings_v3::Authority) -> jig_domain_
 }
 
 #[must_use]
-pub fn judge_to_record(value: &jig_domain_authority::Judge) -> crate::settings_v3::Judge {
-    let jig_domain_authority::Judge { connector: field_000000, requirement: field_000001, parameters: field_000002 } = value;
+pub fn judge_to_record(value: &jig_domain_core_vocabulary::authority::Judge) -> crate::settings_v3::Judge {
+    let jig_domain_core_vocabulary::authority::Judge { connector: field_000000, requirement: field_000001, parameters: field_000002 } = value;
     crate::settings_v3::Judge {
         connector: *field_000000,
         requirement: *field_000001,
@@ -1722,9 +1722,9 @@ pub fn judge_to_record(value: &jig_domain_authority::Judge) -> crate::settings_v
 }
 
 #[must_use]
-pub fn judge_to_domain(record: crate::settings_v3::Judge) -> jig_domain_authority::Judge {
+pub fn judge_to_domain(record: crate::settings_v3::Judge) -> jig_domain_core_vocabulary::authority::Judge {
     let crate::settings_v3::Judge { connector: field_000000, requirement: field_000001, parameters: field_000002 } = record;
-    jig_domain_authority::Judge {
+    jig_domain_core_vocabulary::authority::Judge {
         connector: field_000000,
         requirement: field_000001,
         parameters: field_000002
@@ -1732,30 +1732,30 @@ pub fn judge_to_domain(record: crate::settings_v3::Judge) -> jig_domain_authorit
 }
 
 #[must_use]
-pub fn guard_to_record(value: &jig_domain_authority::Guard) -> crate::settings_v3::Guard {
+pub fn guard_to_record(value: &jig_domain_core_vocabulary::authority::Guard) -> crate::settings_v3::Guard {
     match value {
-        jig_domain_authority::Guard::Guarded => crate::settings_v3::Guard::Guarded,
-        jig_domain_authority::Guard::Observed { freshness: field_000000 } => crate::settings_v3::Guard::Observed(crate::settings_v3::Observed {
+        jig_domain_core_vocabulary::authority::Guard::Guarded => crate::settings_v3::Guard::Guarded,
+        jig_domain_core_vocabulary::authority::Guard::Observed { freshness: field_000000 } => crate::settings_v3::Guard::Observed(crate::settings_v3::Observed {
             freshness: *field_000000
         }),
     }
 }
 
 #[must_use]
-pub fn guard_to_domain(record: crate::settings_v3::Guard) -> jig_domain_authority::Guard {
+pub fn guard_to_domain(record: crate::settings_v3::Guard) -> jig_domain_core_vocabulary::authority::Guard {
     match record {
-        crate::settings_v3::Guard::Guarded => jig_domain_authority::Guard::Guarded,
+        crate::settings_v3::Guard::Guarded => jig_domain_core_vocabulary::authority::Guard::Guarded,
         crate::settings_v3::Guard::Observed(held) => {
             let crate::settings_v3::Observed { freshness: field_000000 } = held;
-            jig_domain_authority::Guard::Observed {
+            jig_domain_core_vocabulary::authority::Guard::Observed {
                 freshness: field_000000
             }
         },
     }
 }
 
-pub fn requirement_to_record(value: &jig_domain_authority::Requirement) -> Result<crate::settings_v3::Requirement, crate::settings_v3::Problem> {
-    let jig_domain_authority::Requirement { connector: field_000000, kind: field_000001, pattern: field_000002, judge: field_000003, guard: field_000004, must_be_guarded: field_000005 } = value;
+pub fn requirement_to_record(value: &jig_domain_core_vocabulary::authority::Requirement) -> Result<crate::settings_v3::Requirement, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::authority::Requirement { connector: field_000000, kind: field_000001, pattern: field_000002, judge: field_000003, guard: field_000004, must_be_guarded: field_000005 } = value;
     Ok(crate::settings_v3::Requirement {
         connector: *field_000000,
         kind: *field_000001,
@@ -1767,9 +1767,9 @@ pub fn requirement_to_record(value: &jig_domain_authority::Requirement) -> Resul
 }
 
 #[must_use]
-pub fn requirement_to_domain(record: crate::settings_v3::Requirement) -> jig_domain_authority::Requirement {
+pub fn requirement_to_domain(record: crate::settings_v3::Requirement) -> jig_domain_core_vocabulary::authority::Requirement {
     let crate::settings_v3::Requirement { connector: field_000000, kind: field_000001, pattern: field_000002, judge: field_000003, guard: field_000004, must_be_guarded: field_000005 } = record;
-    jig_domain_authority::Requirement {
+    jig_domain_core_vocabulary::authority::Requirement {
         connector: field_000000,
         kind: field_000001,
         pattern: pattern_to_domain(field_000002),
@@ -1780,8 +1780,8 @@ pub fn requirement_to_domain(record: crate::settings_v3::Requirement) -> jig_dom
 }
 
 #[must_use]
-pub fn implication_to_record(value: &jig_domain_authority::Implication) -> crate::settings_v3::Implication {
-    let jig_domain_authority::Implication { connector: field_000000, kind: field_000001, implies: field_000002 } = value;
+pub fn implication_to_record(value: &jig_domain_core_vocabulary::authority::Implication) -> crate::settings_v3::Implication {
+    let jig_domain_core_vocabulary::authority::Implication { connector: field_000000, kind: field_000001, implies: field_000002 } = value;
     crate::settings_v3::Implication {
         connector: *field_000000,
         kind: *field_000001,
@@ -1790,17 +1790,17 @@ pub fn implication_to_record(value: &jig_domain_authority::Implication) -> crate
 }
 
 #[must_use]
-pub fn implication_to_domain(record: crate::settings_v3::Implication) -> jig_domain_authority::Implication {
+pub fn implication_to_domain(record: crate::settings_v3::Implication) -> jig_domain_core_vocabulary::authority::Implication {
     let crate::settings_v3::Implication { connector: field_000000, kind: field_000001, implies: field_000002 } = record;
-    jig_domain_authority::Implication {
+    jig_domain_core_vocabulary::authority::Implication {
         connector: field_000000,
         kind: field_000001,
         implies: field_000002
     }
 }
 
-pub fn role_to_record(value: &jig_domain_authority::Role) -> Result<crate::settings_v3::Role, crate::settings_v3::Problem> {
-    let jig_domain_authority::Role { number: field_000000, authority: field_000001, period_spend: field_000002, requests: field_000003, decides: field_000004 } = value;
+pub fn role_to_record(value: &jig_domain_core_vocabulary::authority::Role) -> Result<crate::settings_v3::Role, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::authority::Role { number: field_000000, authority: field_000001, period_spend: field_000002, requests: field_000003, decides: field_000004 } = value;
     Ok(crate::settings_v3::Role {
         number: *field_000000,
         authority: authority_to_record(field_000001)?,
@@ -1811,9 +1811,9 @@ pub fn role_to_record(value: &jig_domain_authority::Role) -> Result<crate::setti
 }
 
 #[must_use]
-pub fn role_to_domain(record: crate::settings_v3::Role) -> jig_domain_authority::Role {
+pub fn role_to_domain(record: crate::settings_v3::Role) -> jig_domain_core_vocabulary::authority::Role {
     let crate::settings_v3::Role { number: field_000000, authority: field_000001, period_spend: field_000002, requests: field_000003, decides: field_000004 } = record;
-    jig_domain_authority::Role {
+    jig_domain_core_vocabulary::authority::Role {
         number: field_000000,
         authority: authority_to_domain(field_000001),
         period_spend: field_000002,
@@ -1822,8 +1822,8 @@ pub fn role_to_domain(record: crate::settings_v3::Role) -> jig_domain_authority:
     }
 }
 
-pub fn policy_to_record(value: &jig_domain_authority::Policy) -> Result<crate::settings_v3::Policy, crate::settings_v3::Problem> {
-    let jig_domain_authority::Policy { escalation_role: field_000000, ceiling: field_000001, projections: field_000002, period_spend: field_000003, roles: field_000004, requirements: field_000005 } = value;
+pub fn policy_to_record(value: &jig_domain_core_vocabulary::authority::Policy) -> Result<crate::settings_v3::Policy, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::authority::Policy { escalation_role: field_000000, ceiling: field_000001, projections: field_000002, period_spend: field_000003, roles: field_000004, requirements: field_000005 } = value;
     Ok(crate::settings_v3::Policy {
         escalation_role: match field_000000 {
             Some(item) => {
@@ -1868,9 +1868,9 @@ pub fn policy_to_record(value: &jig_domain_authority::Policy) -> Result<crate::s
 }
 
 #[must_use]
-pub fn policy_to_domain(record: crate::settings_v3::Policy) -> jig_domain_authority::Policy {
+pub fn policy_to_domain(record: crate::settings_v3::Policy) -> jig_domain_core_vocabulary::authority::Policy {
     let crate::settings_v3::Policy { escalation_role: field_000000, ceiling: field_000001, projections: field_000002, period_spend: field_000003, roles: field_000004, requirements: field_000005 } = record;
-    jig_domain_authority::Policy {
+    jig_domain_core_vocabulary::authority::Policy {
         escalation_role: match field_000000 {
             Some(item) => {
                 let converted = item;
@@ -1914,8 +1914,8 @@ pub fn policy_to_domain(record: crate::settings_v3::Policy) -> jig_domain_author
 }
 
 #[must_use]
-pub fn permission_role_to_record(value: &jig_domain_people::PermissionRole) -> crate::settings_v3::PermissionRole {
-    let jig_domain_people::PermissionRole { connector: field_000000, permission: field_000001, role: field_000002 } = value;
+pub fn permission_role_to_record(value: &jig_domain_core_vocabulary::people::PermissionRole) -> crate::settings_v3::PermissionRole {
+    let jig_domain_core_vocabulary::people::PermissionRole { connector: field_000000, permission: field_000001, role: field_000002 } = value;
     crate::settings_v3::PermissionRole {
         connector: *field_000000,
         permission: *field_000001,
@@ -1924,9 +1924,9 @@ pub fn permission_role_to_record(value: &jig_domain_people::PermissionRole) -> c
 }
 
 #[must_use]
-pub fn permission_role_to_domain(record: crate::settings_v3::PermissionRole) -> jig_domain_people::PermissionRole {
+pub fn permission_role_to_domain(record: crate::settings_v3::PermissionRole) -> jig_domain_core_vocabulary::people::PermissionRole {
     let crate::settings_v3::PermissionRole { connector: field_000000, permission: field_000001, role: field_000002 } = record;
-    jig_domain_people::PermissionRole {
+    jig_domain_core_vocabulary::people::PermissionRole {
         connector: field_000000,
         permission: field_000001,
         role: field_000002
@@ -1934,29 +1934,29 @@ pub fn permission_role_to_domain(record: crate::settings_v3::PermissionRole) -> 
 }
 
 #[must_use]
-pub fn template_executor_to_record(value: &jig_domain_people::TemplateExecutor) -> crate::settings_v3::TemplateExecutor {
+pub fn template_executor_to_record(value: &jig_domain_core_vocabulary::people::TemplateExecutor) -> crate::settings_v3::TemplateExecutor {
     match value {
-        jig_domain_people::TemplateExecutor::Charter(held) => crate::settings_v3::TemplateExecutor::Charter(crate::settings_v3::TemplateCharter { number: *held }),
-        jig_domain_people::TemplateExecutor::Chosen => crate::settings_v3::TemplateExecutor::Chosen,
+        jig_domain_core_vocabulary::people::TemplateExecutor::Charter(held) => crate::settings_v3::TemplateExecutor::Charter(crate::settings_v3::TemplateCharter { number: *held }),
+        jig_domain_core_vocabulary::people::TemplateExecutor::Chosen => crate::settings_v3::TemplateExecutor::Chosen,
     }
 }
 
 #[must_use]
-pub fn template_executor_to_domain(record: crate::settings_v3::TemplateExecutor) -> jig_domain_people::TemplateExecutor {
+pub fn template_executor_to_domain(record: crate::settings_v3::TemplateExecutor) -> jig_domain_core_vocabulary::people::TemplateExecutor {
     match record {
-        crate::settings_v3::TemplateExecutor::Charter(held) => jig_domain_people::TemplateExecutor::Charter({
+        crate::settings_v3::TemplateExecutor::Charter(held) => jig_domain_core_vocabulary::people::TemplateExecutor::Charter({
             let crate::settings_v3::TemplateCharter { number: held } = held;
             held
         }),
-        crate::settings_v3::TemplateExecutor::Chosen => jig_domain_people::TemplateExecutor::Chosen,
+        crate::settings_v3::TemplateExecutor::Chosen => jig_domain_core_vocabulary::people::TemplateExecutor::Chosen,
     }
 }
 
 #[must_use]
-pub fn template_budget_to_record(value: &jig_domain_people::TemplateBudget) -> crate::settings_v3::TemplateBudget {
+pub fn template_budget_to_record(value: &jig_domain_core_vocabulary::people::TemplateBudget) -> crate::settings_v3::TemplateBudget {
     match value {
-        jig_domain_people::TemplateBudget::Amount(held) => crate::settings_v3::TemplateBudget::Amount(crate::settings_v3::Amount { amount: *held }),
-        jig_domain_people::TemplateBudget::AsAllowed { cap: field_000000 } => crate::settings_v3::TemplateBudget::AsAllowed(crate::settings_v3::AsAllowed {
+        jig_domain_core_vocabulary::people::TemplateBudget::Amount(held) => crate::settings_v3::TemplateBudget::Amount(crate::settings_v3::Amount { amount: *held }),
+        jig_domain_core_vocabulary::people::TemplateBudget::AsAllowed { cap: field_000000 } => crate::settings_v3::TemplateBudget::AsAllowed(crate::settings_v3::AsAllowed {
             cap: match field_000000 {
                 Some(item) => {
                     let converted = *item;
@@ -1965,20 +1965,20 @@ pub fn template_budget_to_record(value: &jig_domain_people::TemplateBudget) -> c
                 None => None,
             }
         }),
-        jig_domain_people::TemplateBudget::Given => crate::settings_v3::TemplateBudget::Given,
+        jig_domain_core_vocabulary::people::TemplateBudget::Given => crate::settings_v3::TemplateBudget::Given,
     }
 }
 
 #[must_use]
-pub fn template_budget_to_domain(record: crate::settings_v3::TemplateBudget) -> jig_domain_people::TemplateBudget {
+pub fn template_budget_to_domain(record: crate::settings_v3::TemplateBudget) -> jig_domain_core_vocabulary::people::TemplateBudget {
     match record {
-        crate::settings_v3::TemplateBudget::Amount(held) => jig_domain_people::TemplateBudget::Amount({
+        crate::settings_v3::TemplateBudget::Amount(held) => jig_domain_core_vocabulary::people::TemplateBudget::Amount({
             let crate::settings_v3::Amount { amount: held } = held;
             held
         }),
         crate::settings_v3::TemplateBudget::AsAllowed(held) => {
             let crate::settings_v3::AsAllowed { cap: field_000000 } = held;
-            jig_domain_people::TemplateBudget::AsAllowed {
+            jig_domain_core_vocabulary::people::TemplateBudget::AsAllowed {
                 cap: match field_000000 {
                     Some(item) => {
                         let converted = item;
@@ -1988,34 +1988,34 @@ pub fn template_budget_to_domain(record: crate::settings_v3::TemplateBudget) -> 
                 }
             }
         },
-        crate::settings_v3::TemplateBudget::Given => jig_domain_people::TemplateBudget::Given,
+        crate::settings_v3::TemplateBudget::Given => jig_domain_core_vocabulary::people::TemplateBudget::Given,
     }
 }
 
 #[must_use]
-pub fn template_deadline_to_record(value: &jig_domain_people::TemplateDeadline) -> crate::settings_v3::TemplateDeadline {
+pub fn template_deadline_to_record(value: &jig_domain_core_vocabulary::people::TemplateDeadline) -> crate::settings_v3::TemplateDeadline {
     match value {
-        jig_domain_people::TemplateDeadline::None => crate::settings_v3::TemplateDeadline::None,
-        jig_domain_people::TemplateDeadline::Span(held) => crate::settings_v3::TemplateDeadline::Span(crate::settings_v3::Span { span: *held }),
-        jig_domain_people::TemplateDeadline::Given => crate::settings_v3::TemplateDeadline::Given,
+        jig_domain_core_vocabulary::people::TemplateDeadline::None => crate::settings_v3::TemplateDeadline::None,
+        jig_domain_core_vocabulary::people::TemplateDeadline::Span(held) => crate::settings_v3::TemplateDeadline::Span(crate::settings_v3::Span { span: *held }),
+        jig_domain_core_vocabulary::people::TemplateDeadline::Given => crate::settings_v3::TemplateDeadline::Given,
     }
 }
 
 #[must_use]
-pub fn template_deadline_to_domain(record: crate::settings_v3::TemplateDeadline) -> jig_domain_people::TemplateDeadline {
+pub fn template_deadline_to_domain(record: crate::settings_v3::TemplateDeadline) -> jig_domain_core_vocabulary::people::TemplateDeadline {
     match record {
-        crate::settings_v3::TemplateDeadline::None => jig_domain_people::TemplateDeadline::None,
-        crate::settings_v3::TemplateDeadline::Span(held) => jig_domain_people::TemplateDeadline::Span({
+        crate::settings_v3::TemplateDeadline::None => jig_domain_core_vocabulary::people::TemplateDeadline::None,
+        crate::settings_v3::TemplateDeadline::Span(held) => jig_domain_core_vocabulary::people::TemplateDeadline::Span({
             let crate::settings_v3::Span { span: held } = held;
             held
         }),
-        crate::settings_v3::TemplateDeadline::Given => jig_domain_people::TemplateDeadline::Given,
+        crate::settings_v3::TemplateDeadline::Given => jig_domain_core_vocabulary::people::TemplateDeadline::Given,
     }
 }
 
 #[must_use]
-pub fn template_override_to_record(value: &jig_domain_people::TemplateOverride) -> crate::settings_v3::TemplateOverride {
-    let jig_domain_people::TemplateOverride { template: field_000000, executor: field_000001, budget: field_000002, deadline: field_000003, priority: field_000004 } = value;
+pub fn template_override_to_record(value: &jig_domain_core_vocabulary::people::TemplateOverride) -> crate::settings_v3::TemplateOverride {
+    let jig_domain_core_vocabulary::people::TemplateOverride { template: field_000000, executor: field_000001, budget: field_000002, deadline: field_000003, priority: field_000004 } = value;
     crate::settings_v3::TemplateOverride {
         template: *field_000000,
         executor: match field_000001 {
@@ -2050,9 +2050,9 @@ pub fn template_override_to_record(value: &jig_domain_people::TemplateOverride) 
 }
 
 #[must_use]
-pub fn template_override_to_domain(record: crate::settings_v3::TemplateOverride) -> jig_domain_people::TemplateOverride {
+pub fn template_override_to_domain(record: crate::settings_v3::TemplateOverride) -> jig_domain_core_vocabulary::people::TemplateOverride {
     let crate::settings_v3::TemplateOverride { template: field_000000, executor: field_000001, budget: field_000002, deadline: field_000003, priority: field_000004 } = record;
-    jig_domain_people::TemplateOverride {
+    jig_domain_core_vocabulary::people::TemplateOverride {
         template: field_000000,
         executor: match field_000001 {
             Some(item) => {
@@ -2155,8 +2155,8 @@ pub fn configured_policy_to_domain(record: crate::settings_v3::ConfiguredPolicy)
 }
 
 #[must_use]
-pub fn field_rule_to_record(value: &jig_domain_tasks::FieldRule) -> crate::settings_v3::FieldRule {
-    let jig_domain_tasks::FieldRule { name: field_000000, max: field_000001 } = value;
+pub fn field_rule_to_record(value: &jig_domain_core_vocabulary::tasks::FieldRule) -> crate::settings_v3::FieldRule {
+    let jig_domain_core_vocabulary::tasks::FieldRule { name: field_000000, max: field_000001 } = value;
     crate::settings_v3::FieldRule {
         name: field_000000.clone(),
         max: *field_000001
@@ -2164,44 +2164,44 @@ pub fn field_rule_to_record(value: &jig_domain_tasks::FieldRule) -> crate::setti
 }
 
 #[must_use]
-pub fn field_rule_to_domain(record: crate::settings_v3::FieldRule) -> jig_domain_tasks::FieldRule {
+pub fn field_rule_to_domain(record: crate::settings_v3::FieldRule) -> jig_domain_core_vocabulary::tasks::FieldRule {
     let crate::settings_v3::FieldRule { name: field_000000, max: field_000001 } = record;
-    jig_domain_tasks::FieldRule {
+    jig_domain_core_vocabulary::tasks::FieldRule {
         name: field_000000,
         max: field_000001
     }
 }
 
 #[must_use]
-pub fn part_kind_to_record(value: &jig_domain_tasks::PartKind) -> crate::settings_v3::PartKind {
+pub fn part_kind_to_record(value: &jig_domain_core_vocabulary::tasks::PartKind) -> crate::settings_v3::PartKind {
     match value {
-        jig_domain_tasks::PartKind::Resource => crate::settings_v3::PartKind::Resource,
-        jig_domain_tasks::PartKind::Pool => crate::settings_v3::PartKind::Pool,
-        jig_domain_tasks::PartKind::Result => crate::settings_v3::PartKind::Result,
-        jig_domain_tasks::PartKind::Procedure => crate::settings_v3::PartKind::Procedure,
-        jig_domain_tasks::PartKind::Effect => crate::settings_v3::PartKind::Effect,
-        jig_domain_tasks::PartKind::Outbox => crate::settings_v3::PartKind::Outbox,
-        jig_domain_tasks::PartKind::Hold => crate::settings_v3::PartKind::Hold,
+        jig_domain_core_vocabulary::tasks::PartKind::Resource => crate::settings_v3::PartKind::Resource,
+        jig_domain_core_vocabulary::tasks::PartKind::Pool => crate::settings_v3::PartKind::Pool,
+        jig_domain_core_vocabulary::tasks::PartKind::Result => crate::settings_v3::PartKind::Result,
+        jig_domain_core_vocabulary::tasks::PartKind::Procedure => crate::settings_v3::PartKind::Procedure,
+        jig_domain_core_vocabulary::tasks::PartKind::Effect => crate::settings_v3::PartKind::Effect,
+        jig_domain_core_vocabulary::tasks::PartKind::Outbox => crate::settings_v3::PartKind::Outbox,
+        jig_domain_core_vocabulary::tasks::PartKind::Hold => crate::settings_v3::PartKind::Hold,
     }
 }
 
 #[must_use]
-pub fn part_kind_to_domain(record: crate::settings_v3::PartKind) -> jig_domain_tasks::PartKind {
+pub fn part_kind_to_domain(record: crate::settings_v3::PartKind) -> jig_domain_core_vocabulary::tasks::PartKind {
     match record {
-        crate::settings_v3::PartKind::Resource => jig_domain_tasks::PartKind::Resource,
-        crate::settings_v3::PartKind::Pool => jig_domain_tasks::PartKind::Pool,
-        crate::settings_v3::PartKind::Result => jig_domain_tasks::PartKind::Result,
-        crate::settings_v3::PartKind::Procedure => jig_domain_tasks::PartKind::Procedure,
-        crate::settings_v3::PartKind::Effect => jig_domain_tasks::PartKind::Effect,
-        crate::settings_v3::PartKind::Outbox => jig_domain_tasks::PartKind::Outbox,
-        crate::settings_v3::PartKind::Hold => jig_domain_tasks::PartKind::Hold,
+        crate::settings_v3::PartKind::Resource => jig_domain_core_vocabulary::tasks::PartKind::Resource,
+        crate::settings_v3::PartKind::Pool => jig_domain_core_vocabulary::tasks::PartKind::Pool,
+        crate::settings_v3::PartKind::Result => jig_domain_core_vocabulary::tasks::PartKind::Result,
+        crate::settings_v3::PartKind::Procedure => jig_domain_core_vocabulary::tasks::PartKind::Procedure,
+        crate::settings_v3::PartKind::Effect => jig_domain_core_vocabulary::tasks::PartKind::Effect,
+        crate::settings_v3::PartKind::Outbox => jig_domain_core_vocabulary::tasks::PartKind::Outbox,
+        crate::settings_v3::PartKind::Hold => jig_domain_core_vocabulary::tasks::PartKind::Hold,
     }
 }
 
 #[must_use]
-pub fn part_key_to_record(value: &jig_domain_tasks::PartKey) -> crate::settings_v3::PartKey {
+pub fn part_key_to_record(value: &jig_domain_core_vocabulary::tasks::PartKey) -> crate::settings_v3::PartKey {
     match value {
-        jig_domain_tasks::PartKey::Path(held) => crate::settings_v3::PartKey::Path(crate::settings_v3::PartPath { segments: {
+        jig_domain_core_vocabulary::tasks::PartKey::Path(held) => crate::settings_v3::PartKey::Path(crate::settings_v3::PartPath { segments: {
                 let source = held;
                 let count = source.len();
                 let mut translated = skein_lib::List::with_capacity(count);
@@ -2211,14 +2211,14 @@ pub fn part_key_to_record(value: &jig_domain_tasks::PartKey) -> crate::settings_
                 }
                 translated
             } }),
-        jig_domain_tasks::PartKey::Number(held) => crate::settings_v3::PartKey::Number(crate::settings_v3::PartNumber { number: *held }),
+        jig_domain_core_vocabulary::tasks::PartKey::Number(held) => crate::settings_v3::PartKey::Number(crate::settings_v3::PartNumber { number: *held }),
     }
 }
 
 #[must_use]
-pub fn part_key_to_domain(record: crate::settings_v3::PartKey) -> jig_domain_tasks::PartKey {
+pub fn part_key_to_domain(record: crate::settings_v3::PartKey) -> jig_domain_core_vocabulary::tasks::PartKey {
     match record {
-        crate::settings_v3::PartKey::Path(held) => jig_domain_tasks::PartKey::Path({
+        crate::settings_v3::PartKey::Path(held) => jig_domain_core_vocabulary::tasks::PartKey::Path({
             let crate::settings_v3::PartPath { segments: held } = held;
             {
                 let source = held;
@@ -2234,7 +2234,7 @@ pub fn part_key_to_domain(record: crate::settings_v3::PartKey) -> jig_domain_tas
                 translated
             }
         }),
-        crate::settings_v3::PartKey::Number(held) => jig_domain_tasks::PartKey::Number({
+        crate::settings_v3::PartKey::Number(held) => jig_domain_core_vocabulary::tasks::PartKey::Number({
             let crate::settings_v3::PartNumber { number: held } = held;
             held
         }),
@@ -2242,8 +2242,8 @@ pub fn part_key_to_domain(record: crate::settings_v3::PartKey) -> jig_domain_tas
 }
 
 #[must_use]
-pub fn part_to_record(value: &jig_domain_tasks::Part) -> crate::settings_v3::Part {
-    let jig_domain_tasks::Part { connector: field_000000, kind: field_000001, key: field_000002 } = value;
+pub fn part_to_record(value: &jig_domain_core_vocabulary::tasks::Part) -> crate::settings_v3::Part {
+    let jig_domain_core_vocabulary::tasks::Part { connector: field_000000, kind: field_000001, key: field_000002 } = value;
     crate::settings_v3::Part {
         connector: *field_000000,
         kind: part_kind_to_record(field_000001),
@@ -2252,9 +2252,9 @@ pub fn part_to_record(value: &jig_domain_tasks::Part) -> crate::settings_v3::Par
 }
 
 #[must_use]
-pub fn part_to_domain(record: crate::settings_v3::Part) -> jig_domain_tasks::Part {
+pub fn part_to_domain(record: crate::settings_v3::Part) -> jig_domain_core_vocabulary::tasks::Part {
     let crate::settings_v3::Part { connector: field_000000, kind: field_000001, key: field_000002 } = record;
-    jig_domain_tasks::Part {
+    jig_domain_core_vocabulary::tasks::Part {
         connector: field_000000,
         kind: part_kind_to_domain(field_000001),
         key: part_key_to_domain(field_000002)
@@ -2262,24 +2262,24 @@ pub fn part_to_domain(record: crate::settings_v3::Part) -> jig_domain_tasks::Par
 }
 
 #[must_use]
-pub fn retention_to_record(value: &jig_domain_tasks::Retention) -> crate::settings_v3::Retention {
+pub fn retention_to_record(value: &jig_domain_core_vocabulary::tasks::Retention) -> crate::settings_v3::Retention {
     match value {
-        jig_domain_tasks::Retention::Kept => crate::settings_v3::Retention::Kept,
-        jig_domain_tasks::Retention::ForgottenOnceRead => crate::settings_v3::Retention::ForgottenOnceRead,
+        jig_domain_core_vocabulary::tasks::Retention::Kept => crate::settings_v3::Retention::Kept,
+        jig_domain_core_vocabulary::tasks::Retention::ForgottenOnceRead => crate::settings_v3::Retention::ForgottenOnceRead,
     }
 }
 
 #[must_use]
-pub fn retention_to_domain(record: crate::settings_v3::Retention) -> jig_domain_tasks::Retention {
+pub fn retention_to_domain(record: crate::settings_v3::Retention) -> jig_domain_core_vocabulary::tasks::Retention {
     match record {
-        crate::settings_v3::Retention::Kept => jig_domain_tasks::Retention::Kept,
-        crate::settings_v3::Retention::ForgottenOnceRead => jig_domain_tasks::Retention::ForgottenOnceRead,
+        crate::settings_v3::Retention::Kept => jig_domain_core_vocabulary::tasks::Retention::Kept,
+        crate::settings_v3::Retention::ForgottenOnceRead => jig_domain_core_vocabulary::tasks::Retention::ForgottenOnceRead,
     }
 }
 
 #[must_use]
-pub fn closer_to_record(value: &jig_domain_tasks::Closer) -> crate::settings_v3::Closer {
-    let jig_domain_tasks::Closer { connector: field_000000, code: field_000001 } = value;
+pub fn closer_to_record(value: &jig_domain_core_vocabulary::tasks::Closer) -> crate::settings_v3::Closer {
+    let jig_domain_core_vocabulary::tasks::Closer { connector: field_000000, code: field_000001 } = value;
     crate::settings_v3::Closer {
         connector: *field_000000,
         code: *field_000001
@@ -2287,37 +2287,37 @@ pub fn closer_to_record(value: &jig_domain_tasks::Closer) -> crate::settings_v3:
 }
 
 #[must_use]
-pub fn closer_to_domain(record: crate::settings_v3::Closer) -> jig_domain_tasks::Closer {
+pub fn closer_to_domain(record: crate::settings_v3::Closer) -> jig_domain_core_vocabulary::tasks::Closer {
     let crate::settings_v3::Closer { connector: field_000000, code: field_000001 } = record;
-    jig_domain_tasks::Closer {
+    jig_domain_core_vocabulary::tasks::Closer {
         connector: field_000000,
         code: field_000001
     }
 }
 
 #[must_use]
-pub fn ended_by_to_record(value: &jig_domain_tasks::EndedBy) -> crate::settings_v3::EndedBy {
+pub fn ended_by_to_record(value: &jig_domain_core_vocabulary::tasks::EndedBy) -> crate::settings_v3::EndedBy {
     match value {
-        jig_domain_tasks::EndedBy::Result => crate::settings_v3::EndedBy::Result,
-        jig_domain_tasks::EndedBy::Requester => crate::settings_v3::EndedBy::Requester,
-        jig_domain_tasks::EndedBy::Closer(held) => crate::settings_v3::EndedBy::Closer(closer_to_record(held)),
-        jig_domain_tasks::EndedBy::Standing => crate::settings_v3::EndedBy::Standing,
+        jig_domain_core_vocabulary::tasks::EndedBy::Result => crate::settings_v3::EndedBy::Result,
+        jig_domain_core_vocabulary::tasks::EndedBy::Requester => crate::settings_v3::EndedBy::Requester,
+        jig_domain_core_vocabulary::tasks::EndedBy::Closer(held) => crate::settings_v3::EndedBy::Closer(closer_to_record(held)),
+        jig_domain_core_vocabulary::tasks::EndedBy::Standing => crate::settings_v3::EndedBy::Standing,
     }
 }
 
 #[must_use]
-pub fn ended_by_to_domain(record: crate::settings_v3::EndedBy) -> jig_domain_tasks::EndedBy {
+pub fn ended_by_to_domain(record: crate::settings_v3::EndedBy) -> jig_domain_core_vocabulary::tasks::EndedBy {
     match record {
-        crate::settings_v3::EndedBy::Result => jig_domain_tasks::EndedBy::Result,
-        crate::settings_v3::EndedBy::Requester => jig_domain_tasks::EndedBy::Requester,
-        crate::settings_v3::EndedBy::Closer(held) => jig_domain_tasks::EndedBy::Closer(closer_to_domain(held)),
-        crate::settings_v3::EndedBy::Standing => jig_domain_tasks::EndedBy::Standing,
+        crate::settings_v3::EndedBy::Result => jig_domain_core_vocabulary::tasks::EndedBy::Result,
+        crate::settings_v3::EndedBy::Requester => jig_domain_core_vocabulary::tasks::EndedBy::Requester,
+        crate::settings_v3::EndedBy::Closer(held) => jig_domain_core_vocabulary::tasks::EndedBy::Closer(closer_to_domain(held)),
+        crate::settings_v3::EndedBy::Standing => jig_domain_core_vocabulary::tasks::EndedBy::Standing,
     }
 }
 
 #[must_use]
-pub fn flags_to_record(value: &jig_domain_tasks::Flags) -> crate::settings_v3::Flags {
-    let jig_domain_tasks::Flags { conversation: field_000000, listed: field_000001, retention: field_000002, ended_by: field_000003 } = value;
+pub fn flags_to_record(value: &jig_domain_core_vocabulary::tasks::Flags) -> crate::settings_v3::Flags {
+    let jig_domain_core_vocabulary::tasks::Flags { conversation: field_000000, listed: field_000001, retention: field_000002, ended_by: field_000003 } = value;
     crate::settings_v3::Flags {
         conversation: *field_000000,
         listed: *field_000001,
@@ -2327,9 +2327,9 @@ pub fn flags_to_record(value: &jig_domain_tasks::Flags) -> crate::settings_v3::F
 }
 
 #[must_use]
-pub fn flags_to_domain(record: crate::settings_v3::Flags) -> jig_domain_tasks::Flags {
+pub fn flags_to_domain(record: crate::settings_v3::Flags) -> jig_domain_core_vocabulary::tasks::Flags {
     let crate::settings_v3::Flags { conversation: field_000000, listed: field_000001, retention: field_000002, ended_by: field_000003 } = record;
-    jig_domain_tasks::Flags {
+    jig_domain_core_vocabulary::tasks::Flags {
         conversation: field_000000,
         listed: field_000001,
         retention: retention_to_domain(field_000002),
@@ -2338,8 +2338,8 @@ pub fn flags_to_domain(record: crate::settings_v3::Flags) -> jig_domain_tasks::F
 }
 
 #[must_use]
-pub fn model_effort_to_record(value: &jig_domain_tasks::ModelEffort) -> crate::settings_v3::ModelEffort {
-    let jig_domain_tasks::ModelEffort { model: field_000000, effort: field_000001, speed: field_000002 } = value;
+pub fn model_effort_to_record(value: &jig_domain_core_vocabulary::tasks::ModelEffort) -> crate::settings_v3::ModelEffort {
+    let jig_domain_core_vocabulary::tasks::ModelEffort { model: field_000000, effort: field_000001, speed: field_000002 } = value;
     crate::settings_v3::ModelEffort {
         model: *field_000000,
         effort: match field_000001 {
@@ -2359,9 +2359,9 @@ pub fn model_effort_to_record(value: &jig_domain_tasks::ModelEffort) -> crate::s
     }
 }
 
-pub fn model_effort_to_domain(record: crate::settings_v3::ModelEffort) -> Result<jig_domain_tasks::ModelEffort, crate::settings_v3::Problem> {
+pub fn model_effort_to_domain(record: crate::settings_v3::ModelEffort) -> Result<jig_domain_core_vocabulary::tasks::ModelEffort, crate::settings_v3::Problem> {
     let crate::settings_v3::ModelEffort { model: field_000000, effort: field_000001, speed: field_000002 } = record;
-    Ok(jig_domain_tasks::ModelEffort {
+    Ok(jig_domain_core_vocabulary::tasks::ModelEffort {
         model: field_000000,
         effort: match field_000001 {
             Some(item) => {
@@ -2380,8 +2380,8 @@ pub fn model_effort_to_domain(record: crate::settings_v3::ModelEffort) -> Result
     })
 }
 
-pub fn llm_later_to_record(value: &jig_domain_tasks::LlmLater) -> Result<crate::settings_v3::LlmLater, crate::settings_v3::Problem> {
-    let jig_domain_tasks::LlmLater { main: field_000000, subagents: field_000001 } = value;
+pub fn llm_later_to_record(value: &jig_domain_core_vocabulary::tasks::LlmLater) -> Result<crate::settings_v3::LlmLater, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::tasks::LlmLater { main: field_000000, subagents: field_000001 } = value;
     Ok(crate::settings_v3::LlmLater {
         main: model_effort_to_record(field_000000),
         subagents: {
@@ -2397,9 +2397,9 @@ pub fn llm_later_to_record(value: &jig_domain_tasks::LlmLater) -> Result<crate::
     })
 }
 
-pub fn llm_later_to_domain(record: crate::settings_v3::LlmLater) -> Result<jig_domain_tasks::LlmLater, crate::settings_v3::Problem> {
+pub fn llm_later_to_domain(record: crate::settings_v3::LlmLater) -> Result<jig_domain_core_vocabulary::tasks::LlmLater, crate::settings_v3::Problem> {
     let crate::settings_v3::LlmLater { main: field_000000, subagents: field_000001 } = record;
-    Ok(jig_domain_tasks::LlmLater {
+    Ok(jig_domain_core_vocabulary::tasks::LlmLater {
         main: model_effort_to_domain(field_000000)?,
         subagents: {
             let source = field_000001;
@@ -2414,8 +2414,8 @@ pub fn llm_later_to_domain(record: crate::settings_v3::LlmLater) -> Result<jig_d
     })
 }
 
-pub fn llm_choice_to_record(value: &jig_domain_tasks::LlmChoice) -> Result<crate::settings_v3::LlmChoice, crate::settings_v3::Problem> {
-    let jig_domain_tasks::LlmChoice { account: field_000000, main: field_000001, subagents: field_000002, later: field_000003 } = value;
+pub fn llm_choice_to_record(value: &jig_domain_core_vocabulary::tasks::LlmChoice) -> Result<crate::settings_v3::LlmChoice, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::tasks::LlmChoice { account: field_000000, main: field_000001, subagents: field_000002, later: field_000003 } = value;
     Ok(crate::settings_v3::LlmChoice {
         account: match field_000000 {
             Some(item) => {
@@ -2445,9 +2445,9 @@ pub fn llm_choice_to_record(value: &jig_domain_tasks::LlmChoice) -> Result<crate
     })
 }
 
-pub fn llm_choice_to_domain(record: crate::settings_v3::LlmChoice) -> Result<jig_domain_tasks::LlmChoice, crate::settings_v3::Problem> {
+pub fn llm_choice_to_domain(record: crate::settings_v3::LlmChoice) -> Result<jig_domain_core_vocabulary::tasks::LlmChoice, crate::settings_v3::Problem> {
     let crate::settings_v3::LlmChoice { account: field_000000, main: field_000001, subagents: field_000002, later: field_000003 } = record;
-    Ok(jig_domain_tasks::LlmChoice {
+    Ok(jig_domain_core_vocabulary::tasks::LlmChoice {
         account: match field_000000 {
             Some(item) => {
                 let converted = item;
@@ -2477,8 +2477,8 @@ pub fn llm_choice_to_domain(record: crate::settings_v3::LlmChoice) -> Result<jig
 }
 
 #[must_use]
-pub fn symbol_to_record(value: &jig_domain_people::Symbol) -> crate::settings_v3::Symbol {
-    let jig_domain_people::Symbol { connector: field_000000, symbol: field_000001 } = value;
+pub fn symbol_to_record(value: &jig_domain_core_vocabulary::people::Symbol) -> crate::settings_v3::Symbol {
+    let jig_domain_core_vocabulary::people::Symbol { connector: field_000000, symbol: field_000001 } = value;
     crate::settings_v3::Symbol {
         connector: *field_000000,
         symbol: *field_000001
@@ -2486,9 +2486,9 @@ pub fn symbol_to_record(value: &jig_domain_people::Symbol) -> crate::settings_v3
 }
 
 #[must_use]
-pub fn symbol_to_domain(record: crate::settings_v3::Symbol) -> jig_domain_people::Symbol {
+pub fn symbol_to_domain(record: crate::settings_v3::Symbol) -> jig_domain_core_vocabulary::people::Symbol {
     let crate::settings_v3::Symbol { connector: field_000000, symbol: field_000001 } = record;
-    jig_domain_people::Symbol {
+    jig_domain_core_vocabulary::people::Symbol {
         connector: field_000000,
         symbol: field_000001
     }
@@ -2651,21 +2651,21 @@ pub fn decider_to_domain(record: crate::settings_v3::Decider) -> jig_domain_core
 }
 
 #[must_use]
-pub fn proposer_to_record(value: &jig_domain_people::Proposer) -> crate::settings_v3::Proposer {
+pub fn proposer_to_record(value: &jig_domain_core_vocabulary::people::Proposer) -> crate::settings_v3::Proposer {
     match value {
-        jig_domain_people::Proposer::Task(held) => crate::settings_v3::Proposer::Task(crate::settings_v3::Party { number: *held }),
-        jig_domain_people::Proposer::Party(held) => crate::settings_v3::Proposer::Party(crate::settings_v3::Party { number: *held }),
+        jig_domain_core_vocabulary::people::Proposer::Task(held) => crate::settings_v3::Proposer::Task(crate::settings_v3::Party { number: *held }),
+        jig_domain_core_vocabulary::people::Proposer::Party(held) => crate::settings_v3::Proposer::Party(crate::settings_v3::Party { number: *held }),
     }
 }
 
 #[must_use]
-pub fn proposer_to_domain(record: crate::settings_v3::Proposer) -> jig_domain_people::Proposer {
+pub fn proposer_to_domain(record: crate::settings_v3::Proposer) -> jig_domain_core_vocabulary::people::Proposer {
     match record {
-        crate::settings_v3::Proposer::Task(held) => jig_domain_people::Proposer::Task({
+        crate::settings_v3::Proposer::Task(held) => jig_domain_core_vocabulary::people::Proposer::Task({
             let crate::settings_v3::Party { number: held } = held;
             held
         }),
-        crate::settings_v3::Proposer::Party(held) => jig_domain_people::Proposer::Party({
+        crate::settings_v3::Proposer::Party(held) => jig_domain_core_vocabulary::people::Proposer::Party({
             let crate::settings_v3::Party { number: held } = held;
             held
         }),

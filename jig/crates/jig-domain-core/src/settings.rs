@@ -3,11 +3,13 @@
 pub use crate::routing::settings::dispatch::model_item;
 pub use jig_domain_core_vocabulary::settings::*;
 
+mod admission;
 pub mod application;
 pub(crate) mod binding;
 pub mod change;
 pub mod charters;
 pub mod check;
+pub(crate) mod facts;
 pub mod fleet_needs;
 pub(crate) mod held;
 pub(crate) mod project_sets;

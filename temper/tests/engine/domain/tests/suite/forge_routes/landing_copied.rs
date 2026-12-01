@@ -2,6 +2,7 @@
 //! ; domain/landing-search.md, 3–5).
 use super::*;
 use jig_domain_core::settings as s;
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_world::forge_routes::box_limits;
 
@@ -226,7 +227,10 @@ fn finish(world: &mut World, producer: &engine::Assignment) {
 fn approve(world: &mut World, changes: &[u64]) {
     for number in changes {
         if let Some((task, change::Delegate::Gate { .. })) = goal_landing::row(world, *number).delegate
-            && world.root.tasks().task(task).is_some_and(|task| !matches!(task.phase, tasks::Phase::Ended(_)))
+            && test_access::core(world.root.test_engine())
+                .tasks
+                .task(task)
+                .is_some_and(|task| !matches!(task.phase, tasks::Phase::Ended(_)))
             && let Some(run) = world.assigned.iter().find(|run| run.task == task).cloned()
         {
             reviews::finish_review(
@@ -392,7 +396,7 @@ fn a_copied_projects_red_member_repairs_and_lands_later() {
     assert_eq!(task.holdings.len(), 1, "the landing's branch was held");
     for holding in &task.holdings {
         let tasks::Holding::Write { resource, .. } = holding else { panic!("branch holding") };
-        assert_eq!(world.root.tasks().holder(resource), None);
+        assert_eq!(test_access::core(world.root.test_engine()).tasks.holder(resource), None);
     }
     assert!(matches!(goal_landing::row(&world, change).change.state, change::State::Repairing { .. }));
     let first_key = dispatches(&world)[0]

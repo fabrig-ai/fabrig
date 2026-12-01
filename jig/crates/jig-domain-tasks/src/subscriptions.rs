@@ -382,7 +382,7 @@ pub(crate) fn notice(domain: &mut Domain, env: &Env<Limits>, number: u64, word: 
     }
     crate::activity::message(&mut row.record, &prepared.activity_word, env.limits.inbox_messages, out);
     publish(domain, env, number, out);
-    crate::wake::after_message(domain, env, number, prepared.previous, prepared.word.clone(), out);
+    crate::wake::received(domain, env, number, prepared.previous, prepared.word.clone(), out);
     match subscription.kind {
         SubscriptionKind::Timer { period: Some(period), .. } => {
             let at = Wall::from_nanos(env.wall.as_nanos().saturating_add(period.as_nanos()));

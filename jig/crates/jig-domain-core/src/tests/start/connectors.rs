@@ -1,13 +1,17 @@
 //! Connector loading and the durable output gate (jig/docs/design/domain/engine/restart.md).
-use crate::engine::{Peer, Request};
+use crate::engine::{Peer, Request, application};
 use crate::tests::new_core;
 use crate::{
     CoreEvent, CoreRecord, Restored,
     effects::{connector, resources},
-    people, tasks,
-    tests::start::{Action, Core, Env, Output, Phase, Queue, SweepInput, Time, Wall, config, limits, step_phase},
+    tests::start::{
+        Action, Core, Env, Output, Phase, Queue, SweepInput, Time, Wall, config, expect_settings_restored, limits,
+        step_phase,
+    },
 };
 use jig_domain_contract as contract;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
 
 fn fresh() -> (Core, Env<crate::Limits>) {
@@ -34,14 +38,13 @@ fn name(connector: u16) -> tasks::Name {
 }
 
 fn to_connectors(core: &mut Core, env: &Env<crate::Limits>) {
-    {
-        let mut out = Queue::uncapped();
-        step_phase(core.start_done(env, Phase::LoadCore, &mut out), Phase::LoadInbox);
-        step_phase(core.start_done(env, Phase::LoadInbox, &mut out), Phase::RestoreConnector { connector: 1 });
-        while let Some(request) = out.pop() {
-            crate::tests::start::worker_table(&request);
-        }
+    let mut out = Queue::uncapped();
+    step_phase(core.start_done(env, Phase::LoadCore, &mut out), Phase::LoadInbox);
+    while let Some(request) = out.pop() {
+        crate::tests::start::worker_table(&request);
     }
+    step_phase(core.start_done(env, Phase::LoadInbox, &mut out), Phase::RestoreConnector { connector: 1 });
+    assert!(out.is_empty());
 }
 
 #[test]
@@ -120,6 +123,7 @@ fn resource_reports_load_access_slots_and_holds_before_link_without_asking() {
         }
         assert!(core.tasks.checked());
         assert_eq!(core.start_failure(), None);
+        expect_settings_restored(&core, &mut out);
         assert!(out.is_empty());
     }
 }
@@ -153,6 +157,7 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
     );
     step_phase(core.start_done(&env, Phase::RestoreConnector { connector: 2 }, &mut out), Phase::Link);
     step_phase(core.start_done(&env, Phase::Link, &mut out), Phase::Sweep);
+    expect_settings_restored(&core, &mut out);
     step_phase(core.start_sweep(&env, SweepInput::Finished, &mut out), Phase::Switch);
     step_phase(core.start_done(&env, Phase::Switch, &mut out), Phase::Wires);
     let Action::Commit(wires) = core.start_done(&env, Phase::Wires, &mut out) else { panic!("Wires commits") };
@@ -169,11 +174,13 @@ fn a_connector_ask_waits_for_the_wires_continuation() {
     };
     for _ in 0..out.len() {
         match out.pop().expect("released startup output") {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Now(now)) => {
                 let Peer::Account(_) = now else { panic!("account startup output") };
             }
 
-            Output::Port(Request::Ask(..) | Request::Held(_) | Request::Write(_)) | Output::Host(_) => {
+            Output::Port(Request::Ask(..) | Request::AskDecided(..) | Request::Held(_) | Request::Write(_))
+            | Output::Host(_) => {
                 panic!("only the held connector ask and account startup leave")
             }
         }
@@ -208,6 +215,7 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     );
     step_phase(core.start_done(&env, Phase::RestoreConnector { connector: 2 }, &mut out), Phase::Link);
     step_phase(core.start_done(&env, Phase::Link, &mut out), Phase::Sweep);
+    expect_settings_restored(&core, &mut out);
     step_phase(core.start_sweep(&env, SweepInput::Finished, &mut out), Phase::Switch);
     step_phase(core.start_done(&env, Phase::Switch, &mut out), Phase::Wires);
     let Action::Commit(wires) = core.start_done(&env, Phase::Wires, &mut out) else { panic!("Wires commits") };
@@ -218,6 +226,20 @@ fn opening_asks_each_connector_to_catch_up_without_waiting_for_reports() {
     let Action::Idle = core.start_done(&env, Phase::Open, &mut out) else { panic!("Open ends the script") };
     assert!(core.start_opened() && core.ready());
     assert_eq!(core.start_phase(), None);
+    let Some(Output::Port(Request::Now(Peer::Application(application::Out::SettingsBrought(brought))))) = out.pop()
+    else {
+        panic!("the application hears the brought settings at Open");
+    };
+    assert_eq!(*brought, crate::settings::Brought::default());
+    let Some(Output::Port(Request::Now(Peer::Application(application::Out::SoleOwner { person })))) = out.pop() else {
+        panic!("the application hears the sole owner at Open before any catch-up");
+    };
+    assert_eq!(person, None, "no owner in the restored fixture");
+    while let Some(Output::Port(Request::Now(Peer::Application(application::Out::FundingPolicy { .. })))) =
+        out.iter().next()
+    {
+        drop(out.pop());
+    }
     for expected in [1, 2] {
         assert!(!core.caught_up(expected));
         let Some(Output::Port(Request::Ask(

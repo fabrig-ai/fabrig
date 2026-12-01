@@ -1,17 +1,13 @@
-//! Archive and joined-query continuations (temper/docs/design/client/forge/parts.md, 4).
+//! Note load continuations (temper/docs/design/client/forge/parts.md, 4).
 use super::{
-    Box, Core, CoreRange, Ended, Flight, Full, Limits, List, MadePart, Map, Memory, MilestoneTotals, Next, NoteLoad,
-    PartFailure, Phase, Range, TaskLine, core, d, drive, forge, notes, push, tasks,
+    Box, CoreRange, Flight, Full, MadePart, Memory, Next, NoteLoad, PartFailure, Phase, Range, core, drive, forge,
+    notes, push,
 };
-use ::core::cmp::Reverse;
-use jig_domain_core::engine::store as engine_store;
 use temper_engine_domain_store::{Key, Record, loads};
 
 pub fn failed(
     memory: &mut Memory,
-    core: &Core,
     forge: &forge::Domain,
-    limits: &Limits,
     forge_connector: u16,
     mut flight: Box<Flight>,
     why: PartFailure,
@@ -19,15 +15,13 @@ pub fn failed(
     flight.phase = Phase::Making;
     flight.refused.loads |= why == PartFailure::Busy;
     push(&mut flight, MadePart::Failed(why));
-    drive(memory, core, forge, limits, forge_connector, Full::NONE, flight)
+    drive(memory, forge, forge_connector, Full::NONE, flight)
 }
 
 #[expect(clippy::too_many_arguments, reason = "an ordinary page supplies its rows, cursor and cut status")]
 pub fn loaded(
     memory: &mut Memory,
-    core: &Core,
     forge: &forge::Domain,
-    limits: &Limits,
     forge_connector: u16,
     note_limits: &notes::Limits,
     mut flight: Box<Flight>,
@@ -45,14 +39,13 @@ pub fn loaded(
         Ok(None) => {}
         Err(part) => push(&mut flight, part),
     }
-    drive(memory, core, forge, limits, forge_connector, Full::NONE, flight)
+    drive(memory, forge, forge_connector, Full::NONE, flight)
 }
 
 fn unread() -> Result<Option<(Phase, Range)>, MadePart> {
     Err(MadePart::Failed(PartFailure::Unreadable))
 }
 
-#[expect(clippy::manual_map, reason = "step code matches the optional conclusion without closures")]
 fn ordinary(
     memory: &mut Memory,
     note_limits: &notes::Limits,
@@ -113,47 +106,7 @@ fn ordinary(
             }
             Ok(notes_next(memory, read))
         }
-        Phase::Milestone { project, task } => {
-            if next.is_none() && rows.is_empty() {
-                return Err(MadePart::Nothing);
-            }
-            if next.is_some() || rows.len() != 1 {
-                return unread();
-            }
-            let Some(Record::Core(core::Record::Tasks(tasks::Stored::Ended(row)))) = rows.into_iter().next() else {
-                return unread();
-            };
-            if row.project != project || row.number != task {
-                return unread();
-            }
-            if !tasks::gathering::executor(row.executor) {
-                return Err(MadePart::Nothing);
-            }
-            let totals = MilestoneTotals {
-                task,
-                done: row.ended_delegates.done,
-                failed: row.ended_delegates.failed,
-                closed: row.ended_delegates.cancelled,
-                live: 0,
-                ended: row.ended_at,
-                last_landing: None,
-                spent: row.numbers.spent.checked_add(row.numbers.spent_below).expect("task accounting"),
-                reds: 0,
-            };
-            memory.entry(project, task).ended = Some(Ended {
-                count: totals.done.saturating_add(totals.failed).saturating_add(totals.closed),
-                loaded: totals.done == 0 && totals.failed == 0 && totals.closed == 0,
-                whole: match row.concluded {
-                    Some(concluded) => Some(concluded.at),
-                    None => None,
-                },
-                totals: Some(totals),
-                lines: List::with_capacity(16),
-                oldest_failed: None,
-            });
-            Ok(None)
-        }
-        Phase::Making | Phase::Delegates { .. } => unread(),
+        Phase::Making => unread(),
     }
 }
 fn notes_next(memory: &mut Memory, mut read: NoteLoad) -> Option<(Phase, Range)> {
@@ -172,112 +125,4 @@ fn notes_next(memory: &mut Memory, mut read: NoteLoad) -> Option<(Phase, Range)>
     }
     memory.entry(read.project, read.task).notes = Some(read.kept);
     None
-}
-
-pub fn joined(
-    memory: &mut Memory,
-    core: &Core,
-    forge: &forge::Domain,
-    limits: &Limits,
-    forge_connector: u16,
-    mut flight: Box<Flight>,
-    result: engine_store::Answer,
-) -> Next {
-    let Phase::Delegates { project, task, mut ended, page } = ::core::mem::replace(&mut flight.phase, Phase::Making)
-    else {
-        unreachable!("joined part load")
-    };
-    let result = match result {
-        engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) => {
-            let mut ordered = Map::uncapped();
-            let mut valid = true;
-            for row in rows {
-                let line = joined_line(core, limits, flight.ask.party, project, task, &row);
-                match line {
-                    Ok(line) => {
-                        if let Some(failed) = super::attention::failed(&line)
-                            && (ended.oldest_failed.is_none() || Some(failed) < ended.oldest_failed)
-                        {
-                            ended.oldest_failed = Some(failed);
-                        }
-                        ordered.insert((Reverse(line.ended_at), line.chip.number), line).expect("ended page");
-                    }
-                    Err(_) => {
-                        valid = false;
-                        break;
-                    }
-                }
-            }
-            if valid {
-                for line in &ended.lines {
-                    ordered.insert((Reverse(line.ended_at), line.chip.number), line.clone()).expect("ended prefix");
-                }
-                ended.lines.clear();
-                for (_, line) in &ordered {
-                    if ended.lines.len() == 16 {
-                        break;
-                    }
-                    ended.lines.push(line.clone()).expect("ended prefix");
-                }
-                if let Some(after) = next
-                    && page < 3
-                {
-                    let (phase, range) = super::milestones::delegate_read(
-                        limits,
-                        flight.ask.party,
-                        project,
-                        task,
-                        ended,
-                        page.checked_add(1).expect("four pages"),
-                        Some(after),
-                    );
-                    flight.phase = phase;
-                    return Next::Joined { flight, range };
-                }
-                ended.loaded = true;
-                memory.entry(project, task).ended = Some(ended);
-                Ok(())
-            } else {
-                Err(PartFailure::Unreadable)
-            }
-        }
-        // A joined-store terminal is a failed load, not a refusal by either
-        // admission pool that this connector can track for Freed.
-        engine_store::Answer::Rows(_) | engine_store::Answer::Cut { .. } | engine_store::Answer::Failed(_) => {
-            Err(PartFailure::Unreadable)
-        }
-    };
-    match result {
-        Ok(()) => drive(memory, core, forge, limits, forge_connector, Full::NONE, flight),
-        Err(why) => failed(memory, core, forge, limits, forge_connector, flight, why),
-    }
-}
-
-fn joined_line(
-    core: &Core,
-    limits: &Limits,
-    party: u64,
-    project: u32,
-    task: u64,
-    row: &core::reads::Row,
-) -> Result<TaskLine, d::Missing> {
-    let owner = if let core::Record::Tasks(tasks::Stored::Ended(owner)) = &row.value {
-        Some(owner.as_ref())
-    } else {
-        row.owner.as_deref()
-    };
-    match owner {
-        Some(owner)
-            if owner.project == project && owner.requester == tasks::Party::Task(task) && owner.ended_at.is_some() =>
-        {
-            d::task_line(core, limits, party, owner, row.ended_read)
-        }
-        Some(_) => Err(d::Missing::Unknown),
-        None => match &row.summary {
-            Some(summary) if summary.project == project && summary.requester == tasks::Party::Task(task) => {
-                d::task_line_from_summary(core, limits, party, summary)
-            }
-            Some(_) | None => Err(d::Missing::Unknown),
-        },
-    }
 }

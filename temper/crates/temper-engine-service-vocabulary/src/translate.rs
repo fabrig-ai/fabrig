@@ -391,7 +391,7 @@ fn copy_landing(value: v1::Landing) -> forge::CopyLanding {
 /// Decode the worker's bounded guide report independently of its run answer.
 #[must_use]
 #[expect(clippy::disallowed_methods, reason = "validates exact text before giving the root its guide report")]
-pub fn guides(bytes: &[u8], limits: &v1::Limits) -> Option<Box<[jig_domain_tasks::Guide]>> {
+pub fn guides(bytes: &[u8], limits: &v1::Limits) -> Option<Box<[jig_domain_core::tasks::Guide]>> {
     let mut reader = Reader::new(bytes);
     let record = v1::Guides::decode(limits, &mut reader).ok()?;
     if !reader.is_empty() {
@@ -399,7 +399,7 @@ pub fn guides(bytes: &[u8], limits: &v1::Limits) -> Option<Box<[jig_domain_tasks
     }
     let mut rows = List::with_capacity(record.guides.len());
     for guide in record.guides.into_boxed() {
-        rows.push(jig_domain_tasks::Guide {
+        rows.push(jig_domain_core::tasks::Guide {
             workspace: Box::from(core::str::from_utf8(&guide.repository).ok()?),
             commit: Box::from(core::str::from_utf8(&guide.commit).ok()?),
             path: Box::from(core::str::from_utf8(&guide.path).ok()?),

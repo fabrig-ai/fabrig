@@ -1,22 +1,22 @@
 //! A charter card reads its order and wake policy (temper/docs/design/client/pages/chat/conversation.md, 3).
-use super::{Core, fact, forge, inputs, not_drawn, ways};
+use super::{ProjectFacts, fact, forge, inputs, not_drawn, ways};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, bytes};
 
 /// Draw the charter's capabilities, models and wake policy.
 #[must_use]
 pub fn charter_card(
-    core: &Core,
+    facts: &ProjectFacts,
     forge: &forge::Domain,
     connector: u16,
     project: u32,
-    party: u64,
+    kind: jig_domain_core_vocabulary::people::Kind,
     number: u32,
 ) -> ways::View {
-    let Some(charter) = core.current.charter(number) else {
+    let Some(charter) = super::agents::charter(facts, number) else {
         return not_drawn(&[b"no charter ", Decimal::of(u64::from(number)).as_bytes(), b"."]);
     };
-    let inputs = inputs(core, forge, connector, project, party, &[], None, None);
+    let inputs = inputs(facts, forge, connector, project, kind, &[], None, None);
     let path = ways::derive(&inputs);
     let mut name = bytes::concat(&[b"charter ", Decimal::of(u64::from(number)).as_bytes()]);
     for stop in &path.stops {
@@ -35,63 +35,45 @@ pub fn charter_card(
             break;
         }
     }
-    let policy = &charter.policy;
     ways::View::Charter {
         charter: number,
         card: ways::Card {
             who: b"an agent".as_slice().into(),
             name,
             facts: Box::new([
-                fact(b"Models", &models(core, charter)),
+                fact(b"Models", &models(facts, charter)),
                 fact(
                     b"Can",
                     ways::can(
-                        policy.inspect,
-                        policy.modify,
-                        policy.shell,
-                        policy.agents,
-                        policy.tools.0 & jig_domain_core::ToolFamilies::JIG.settings != 0,
+                        charter.workspace.inspect,
+                        charter.workspace.modify,
+                        charter.workspace.shell,
+                        charter.agents,
+                        charter.workspace.tools.0 & jig_domain_core::ToolFamilies::JIG.settings != 0,
                     ),
                 ),
                 fact(b"Wakes", &wakes(charter.wake)),
                 ways::Fact {
                     label: b"Asked to".as_slice().into(),
-                    value: ways::first_sentence(&policy.instructions, ways::ASKED),
+                    value: ways::first_sentence(&charter.instructions.bytes, ways::ASKED),
                 },
             ]),
         },
     }
 }
 
-fn models(core: &Core, charter: &jig_domain_core::Charter) -> Box<[u8]> {
+fn models(facts: &ProjectFacts, charter: &jig_domain_core::reads::CharterFacts) -> Box<[u8]> {
     let mut words = Box::from(b"".as_slice());
-    for model in core::iter::once(&charter.policy.model).chain(charter.policy.alternatives.iter()) {
-        let mut name = model.name.clone();
-        for (at, configured) in core.settings.models.iter().enumerate() {
-            if configured.name == model.name {
-                let number = u32::try_from(at).expect("model index").checked_add(1).expect("model number");
-                match core.current.value(jig_domain_core::settings::Setting::Model(number)) {
-                    Some(jig_domain_core::settings::Value::Model(row)) => {
-                        if let Some(shown) = &row.shown {
-                            name.clone_from(shown);
-                        }
-                    }
-                    Some(
-                        jig_domain_core::settings::Value::Overlay(_)
-                        | jig_domain_core::settings::Value::Charter(_)
-                        | jig_domain_core::settings::Value::Template(_)
-                        | jig_domain_core::settings::Value::Policy(_)
-                        | jig_domain_core::settings::Value::Rules(_)
-                        | jig_domain_core::settings::Value::Limits(_)
-                        | jig_domain_core::settings::Value::Provider(_)
-                        | jig_domain_core::settings::Value::Worker(_)
-                        | jig_domain_core::settings::Value::Application(_),
-                    )
-                    | None => {}
-                }
+    for model in core::iter::once(&charter.model).chain(charter.alternatives.iter()) {
+        let mut name = &model.name;
+        for row in &facts.models {
+            if row.model.name == model.name
+                && let Some(shown) = &row.shown
+            {
+                name = shown;
             }
         }
-        words = bytes::concat(&[&words, if words.is_empty() { b"" } else { b", " }, &name]);
+        words = bytes::concat(&[&words, if words.is_empty() { b"" } else { b", " }, name]);
         if let Some(effort) = model.default_effort() {
             words = bytes::concat(&[&words, " · ".as_bytes(), effort]);
         }
@@ -102,9 +84,9 @@ fn models(core: &Core, charter: &jig_domain_core::Charter) -> Box<[u8]> {
     words
 }
 
-fn wakes(policy: jig_domain_tasks::WakePolicy) -> Box<[u8]> {
-    use jig_domain_tasks::ResultsWake;
-    if policy == jig_domain_tasks::WakePolicy::DEFAULT {
+fn wakes(policy: jig_domain_core_vocabulary::tasks::WakePolicy) -> Box<[u8]> {
+    use jig_domain_core_vocabulary::tasks::ResultsWake;
+    if policy == jig_domain_core_vocabulary::tasks::WakePolicy::DEFAULT {
         return b"at once on words, results, failures and questions".as_slice().into();
     }
     let mut words = bytes::concat(&[
@@ -131,8 +113,8 @@ fn wakes(policy: jig_domain_tasks::WakePolicy) -> Box<[u8]> {
     words
 }
 
-fn wake_rule(rule: jig_domain_tasks::WakeRule) -> Box<[u8]> {
-    use jig_domain_tasks::WakeRule;
+fn wake_rule(rule: jig_domain_core_vocabulary::tasks::WakeRule) -> Box<[u8]> {
+    use jig_domain_core_vocabulary::tasks::WakeRule;
     match rule {
         WakeRule::Never => b"never".as_slice().into(),
         WakeRule::Immediate => b"at once".as_slice().into(),

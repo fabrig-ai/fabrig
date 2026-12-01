@@ -26,6 +26,17 @@ impl Core {
         self.project_charter_sets.get(&(project, revision))
     }
 
+    pub(crate) fn older_project_charter_sets(&self, project: u32) -> Box<[ProjectCharters]> {
+        let newest = self.project_charters(project);
+        let mut sets = List::uncapped();
+        for (&(_, revision), set) in self.project_charter_sets.range((project, 0)..(project, newest)) {
+            if self.tasks.holds_project_charters(project, revision) {
+                sets.push(set.clone()).expect("uncapped live charter sets");
+            }
+        }
+        sets.into_boxed()
+    }
+
     pub(crate) fn take_project_charters(
         &mut self,
         env: &Env<Limits>,
@@ -41,7 +52,7 @@ impl Core {
         if revision <= previous {
             return refused(project, revision, ProjectChartersFault::Stale);
         }
-        if let Err(fault) = set.check(&env.limits) {
+        if let Err(fault) = super::project_charters::check(&set, &env.limits) {
             return refused(project, revision, fault);
         }
         if let Err(fault) = check_followers(followers) {
@@ -117,7 +128,7 @@ impl Core {
         let project = set.project;
         let revision = set.revision;
         let key = (project, revision);
-        if project == 0 || revision == 0 || set.check(limits).is_err() {
+        if project == 0 || revision == 0 || super::project_charters::check(&set, limits).is_err() {
             let _refused = self.start_refuse(crate::start::Failure::Accounting { key: record_key(key) });
             return false;
         }

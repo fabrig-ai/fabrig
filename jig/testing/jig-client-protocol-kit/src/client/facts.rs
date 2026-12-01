@@ -34,7 +34,7 @@ impl Story {
         rules.maximum_run_spend = 20;
         let policy = config.core.seed_projects[0].policy.policy.clone();
         config.core.defaults.rules =
-            (jig_domain_authority::Domain::new(rules, fixtures::owner_limits().core.authority)
+            (jig_domain_authority::Domain::new(rules, fixtures::owner_limits().engine.authority)
                 .expect("chat run budget leaves room for its delegate"))
             .rules()
             .clone();
@@ -42,7 +42,7 @@ impl Story {
         // The delegate first waits for the conversation. Only at its question
         // bound does the question pass to the conversation's requester.
         let mut limits = fixtures::owner_limits();
-        limits.core.waits.question = Duration::from_millis(200);
+        limits.engine.waits.question = Duration::from_millis(200);
         let mut story = Self {
             front: Front::new(seed),
             second: None,

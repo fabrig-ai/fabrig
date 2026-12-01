@@ -2,7 +2,7 @@
 //! temper/docs/design/protocol/configuration/settings.md, 3).
 use alloc::boxed::Box;
 use forge::settings;
-use jig_domain_authority::{self as authority, Pattern};
+use jig_domain_core_vocabulary::authority::{self as authority, Pattern};
 use skein_lib::{List, Map};
 use temper_engine_domain_forge as forge;
 
@@ -123,8 +123,8 @@ pub fn landing_stock(
 fn rules(stock: &mut List<settings::Stock>, kind: u32, scope: u32, rules: &[LandingRule]) {
     for (index, rule) in rules.iter().enumerate() {
         let last = match &rule.pattern.last {
-            jig_domain_authority::Last::Exact(value) => forge::GateLast::Exact(value.clone()),
-            jig_domain_authority::Last::Open(value) => forge::GateLast::Open(value.clone()),
+            authority::Last::Exact(value) => forge::GateLast::Exact(value.clone()),
+            authority::Last::Open(value) => forge::GateLast::Open(value.clone()),
         };
         let mut gates = List::uncapped();
         for gate in &rule.gates {

@@ -34,7 +34,7 @@ fn logged(world: &mut World, task: u64, failure: GatherFailure) {
 }
 
 fn held(world: &mut World, task: u64) {
-    let allowance = world.env().limits.core.tasks.retries.permanent.retries;
+    let allowance = world.env().limits.engine.tasks.retries.permanent.retries;
     for _ in 0..allowance {
         logged(world, task, permanent());
         world.advance(Duration::from_secs(2));
@@ -45,7 +45,7 @@ fn held(world: &mut World, task: u64) {
 #[test]
 fn a_brief_that_cannot_be_read_counts_to_a_hold_naming_it() {
     let (mut world, task) = failing_brief(permanent(), 924);
-    let allowance = world.env().limits.core.tasks.retries.permanent.retries;
+    let allowance = world.env().limits.engine.tasks.retries.permanent.retries;
     assert_eq!(
         live_row(&world, task).retry_notice,
         Some(tasks::RetryNotice::Failed {
@@ -79,7 +79,7 @@ fn a_brief_that_cannot_be_read_counts_to_a_hold_naming_it() {
 #[test]
 fn no_room_for_a_brief_pauses_past_any_allowance_and_then_runs() {
     let (mut world, task) = failing_brief(capacity(), 925);
-    let retries = world.env().limits.core.tasks.retries;
+    let retries = world.env().limits.engine.tasks.retries;
     let allowance = [
         retries.transient,
         retries.permanent,
@@ -146,7 +146,7 @@ fn a_late_section_counts_as_infrastructure() {
         words: Box::from(b"not gathered by its deadline".as_slice()),
     };
     let (mut world, task) = failing_brief(failure.clone(), 927);
-    let allowance = world.env().limits.core.tasks.retries.infrastructure.retries;
+    let allowance = world.env().limits.engine.tasks.retries.infrastructure.retries;
     assert_eq!(
         live_row(&world, task).retry_notice,
         Some(tasks::RetryNotice::Failed {

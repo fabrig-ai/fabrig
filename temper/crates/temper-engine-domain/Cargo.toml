@@ -8,6 +8,9 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+temper-engine-domain-procedures.workspace = true
+temper-engine-domain-reporting.workspace = true
+temper-engine-domain-settings.workspace = true
 temper-engine-domain-boundary.workspace = true
 temper-charter-set.workspace = true
 temper-engine-domain-limits.workspace = true
@@ -31,16 +34,8 @@ smith-domain-run.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-core.workspace = true
 jig-domain-core-vocabulary.workspace = true
-jig-domain-people.workspace = true
-jig-domain-tasks.workspace = true
-jig-domain-fleet.workspace = true
 jig-domain-host.workspace = true
 jig-domain-link.workspace = true
-jig-domain-brief.workspace = true
-jig-domain-accounts.workspace = true
-jig-domain-authority.workspace = true
-jig-domain-views.workspace = true
-jig-domain-notes.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-calendar.workspace = true
 temper-engine-domain-trials.workspace = true
@@ -50,6 +45,14 @@ temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-forge-issues.workspace = true
 
 [dev-dependencies]
+jig-domain-accounts.workspace = true
+jig-domain-authority.workspace = true
+jig-domain-brief.workspace = true
+jig-domain-fleet.workspace = true
+jig-domain-notes.workspace = true
+jig-domain-people.workspace = true
+jig-domain-tasks.workspace = true
+jig-domain-views.workspace = true
 temper-engine-step-kit.workspace = true
 skein-fake-forge-domain.workspace = true
 jig-test-profile.workspace = true

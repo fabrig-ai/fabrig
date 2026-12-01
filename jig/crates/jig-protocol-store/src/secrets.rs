@@ -647,8 +647,8 @@ pub(crate) fn sweep(store: &mut Store, env: &Env<Limits>, above: &mut Queue<Even
             return;
         };
         let people = match kind {
-            SecretOwner::SignIn => jig_domain_people::Key::SignIn(number),
-            SecretOwner::Service => jig_domain_people::Key::Person(number),
+            SecretOwner::SignIn => jig_domain_core_vocabulary::people::Key::SignIn(number),
+            SecretOwner::Service => jig_domain_core_vocabulary::people::Key::Person(number),
             SecretOwner::Application | SecretOwner::Source | SecretOwner::PublicNames => {
                 store.phase = Phase::Stopped;
                 return;

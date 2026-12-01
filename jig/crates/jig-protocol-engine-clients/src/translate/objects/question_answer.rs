@@ -2,7 +2,7 @@
 use super::super::{owner, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
-use jig_domain_tasks as t;
+use jig_domain_core_vocabulary::tasks as t;
 use skein_lib::{List, bytes};
 pub fn message_kind(value: &t::MessageKind) -> Result<w::MessageKind, w::Problem> {
     Ok(match value {

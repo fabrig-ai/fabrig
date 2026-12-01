@@ -45,7 +45,7 @@ pub fn fixture<A: Application<Config = Config, Store = Store>>(config: &Config) 
     store.rows = store::account_rows(&config.configuration.core.settings.llm_providers);
     let mut observer = observations::observer(&config.configuration, config.story == super::Story::Environment);
     if config.client_backed {
-        store = store.with_joint_reads(config.limits().core.tasks.tree_tasks);
+        store = store.with_joint_reads(config.limits().engine.tasks.tree_tasks);
         // Interactive navigation and the post-action health wait keep a finite allowance.
         observer.referee.policy.story_steps = 20_000;
     }
@@ -168,8 +168,8 @@ impl Application for Ops {
             }
             root::Output::Party(value) | root::Output::PartyNow(value) => Played::Peer(Peer::Party(value)),
             root::Output::EngineApplication(value) => Played::Peer(Peer::Application(value)),
-            root::Output::ProjectMade { project } => {
-                Played::Peer(Peer::Application(application::Out::ProjectMade { project }))
+            root::Output::ProjectMade { project, period } => {
+                Played::Peer(Peer::Application(application::Out::ProjectMade { project, period }))
             }
             root::Output::Account(value) => Played::Peer(Peer::Account(value)),
             root::Output::Assemble(value) => Played::Peer(Peer::Hosting(value)),

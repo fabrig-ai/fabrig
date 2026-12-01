@@ -1,5 +1,6 @@
 //! The application-held client against the real engine over native HTTP bytes.
 use jig_client_protocol_wire::Record as _;
+use jig_domain_core::test_access;
 mod accounts;
 mod facts;
 mod operations;
@@ -376,7 +377,7 @@ impl Story {
     #[must_use]
     pub fn new(seed: u64) -> Self {
         let mut limits = fixtures::owner_limits();
-        limits.core.people.sign_ins = 3;
+        limits.engine.people.sign_ins = 3;
         Self::bounded(seed, &limits)
     }
     fn bounded(seed: u64, limits: &jig_test_domain::Limits) -> Self {
@@ -501,7 +502,7 @@ impl Story {
                 jig_test_domain::Record::Core(core::Record::People(people::Stored::SignIn {
                     number, person, ..
                 })) if *person == fixtures::FIRST_OWNER
-                    && world.domain.engine().core().people.person(*number, now, wall) == Some(*person) =>
+                    && test_access::core(world.domain.engine()).people.person(*number, now, wall) == Some(*person) =>
                 {
                     Some(*number)
                 }
@@ -544,7 +545,7 @@ impl Story {
         self.net.offline(self.now.saturating_add(offline));
         while self.engine.out.pop().is_some() {}
         self.engine.component = jig_protocol_engine_clients::Component::new(
-            fixtures::settings(self.engine.limits.core.documents.rows),
+            fixtures::settings(self.engine.limits.engine.documents.rows),
             &self.engine.env,
             &mut self.engine.out,
         )
@@ -553,7 +554,7 @@ impl Story {
     #[must_use]
     pub fn live_deployment(seed: u64) -> Self {
         let mut limits = fixtures::owner_limits();
-        limits.core.people.projects = 2;
+        limits.engine.people.projects = 2;
         let mut story = Self::bounded(seed, &limits);
         story.sign_in();
         assert!(story.run_until(|s| s.client.link().state == Link::Live, DEPLOYMENT_READY));
@@ -573,7 +574,7 @@ impl Story {
     }
     pub fn restart_serving(&mut self, served: List<jig_protocol_engine_clients::Served>) {
         self.restart_engine(Duration::ZERO);
-        let mut settings = fixtures::settings(self.engine.limits.core.documents.rows);
+        let mut settings = fixtures::settings(self.engine.limits.engine.documents.rows);
         settings.served = served;
         while self.engine.out.pop().is_some() {}
         self.engine.component =
@@ -602,7 +603,7 @@ impl Story {
     pub fn serve_jig(&mut self, version: u32) {
         self.net.cut_all();
         self.advance();
-        let mut settings = fixtures::settings(self.engine.limits.core.documents.rows);
+        let mut settings = fixtures::settings(self.engine.limits.engine.documents.rows);
         settings.served = jig_client_kit::test::list([
             jig_protocol_engine_clients::Served { family: None, version, layout: jig_client_protocol_wire::LAYOUT },
             jig_protocol_engine_clients::Served {
@@ -806,8 +807,8 @@ impl Story {
 
 pub fn transient_request(seed: u64, fault: &jig_client_kit::FrontFault) {
     let mut limits = fixtures::owner_limits();
-    limits.core.people.requests = 1;
-    limits.core.people.request_retention = Duration::from_millis(100);
+    limits.engine.people.requests = 1;
+    limits.engine.people.request_retention = Duration::from_millis(100);
     let mut story = Story::bounded(seed, &limits);
     let mut receiving = fixtures::domain_limits();
     receiving.requests.margin = Duration::from_nanos(1);

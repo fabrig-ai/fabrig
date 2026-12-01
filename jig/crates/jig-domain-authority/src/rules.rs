@@ -3,27 +3,9 @@
 use alloc::boxed::Box;
 pub use jig_domain_contract::effects::Judge;
 
-use skein_lib::Duration;
+use crate::Authority;
 
-use crate::{Authority, Implies, Pattern};
-
-/// Root-owned deployment configuration admitted by `Domain::new`; hard ceilings apply to every
-/// later check. (domain/authority.md, section 6, and domain/authority-checks.md, section 1.4).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Rules {
-    /// Deployment authority ceiling, admitted under `Limits`.
-    pub ceiling: Authority,
-    /// Deployment spend ceiling for a period; this value does not keep a period ledger.
-    pub period_spend: u64,
-    /// Exclusive lower bound of an offered run budget, strictly below the maximum.
-    pub minimum_run_spend: u64,
-    /// Inclusive run cap, no greater than the deployment authority's spend.
-    pub maximum_run_spend: u64,
-    /// Validated connector-scoped kind preorder, bounded by `Limits::implications`.
-    pub implies: Implies,
-    /// Deployment effect requirements, bounded by `Limits::requirements`.
-    pub requirements: Box<[Requirement]>,
-}
+pub use jig_domain_contract::settings::rules::{Guard, Requirement, Rules};
 
 /// Root-submitted project policy; policy events validate its bounded values before replacing the
 /// current entry. (domain/authority.md, section 6, and domain/authority-checks.md, section 1.4).
@@ -57,28 +39,6 @@ pub struct Role {
     pub requests: Requests,
     /// Proposal kinds this role may accept.
     pub decides: Proposals,
-}
-
-/// Whether a verdict holds at application or was observed before the decision.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Guard {
-    /// The effect's system checks this state as it applies the effect.
-    Guarded,
-    /// The verdict must have been observed within this interval.
-    Observed { freshness: Duration },
-}
-
-/// One requirement on an exact effect kind and a resource pattern.
-/// The requirement's meaning belongs to its judging connector (domain/authority.md, section 10).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Requirement {
-    pub connector: u16,
-    pub kind: u16,
-    /// Resources to which it applies, bounded by segment and byte limits.
-    pub pattern: Pattern,
-    pub judge: Judge,
-    pub guard: Guard,
-    pub must_be_guarded: bool,
 }
 
 /// Kinds of person request checked against a role's request bit set; execution remains with the

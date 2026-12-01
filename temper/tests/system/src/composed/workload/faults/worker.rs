@@ -1,6 +1,7 @@
 //! The checkout's faults (temper/docs/design/testing/worker.md, 3) and the delivered producer's park.
 use super::{DISK_FULL, FETCH_CUT, Faults, Injection, Struck, World, parks};
 use crate::composed::{engine, run, worker};
+use jig_domain_core::test_access;
 use skein_lib::{Duration, Rng, Time, Token};
 use temper_fake_checkout::git::Remote;
 use temper_worker_checkout_world::translate;
@@ -191,7 +192,8 @@ impl World {
             return;
         }
         let goal = self.workload().goal(f.target(parks::DELIVERED_THEN_PARKED).expect("park target")).expect("goal");
-        let words = &self.root.tasks().task(assignment.task).expect("assigned task").spec.words;
+        let words =
+            &test_access::core(self.root.test_engine()).tasks.task(assignment.task).expect("assigned task").spec.words;
         let name = goal
             .changes
             .iter()

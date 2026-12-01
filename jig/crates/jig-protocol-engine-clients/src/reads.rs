@@ -116,6 +116,7 @@ impl Component {
                 core::reads::Answer::Setting(_)
                 | core::reads::Answer::Revision(_)
                 | core::reads::Answer::Revisions(_)
+                | core::reads::Answer::RunText(_)
                 | core::reads::Answer::RelatedTaskText(_)
                 | core::reads::Answer::Recalled { .. }
                 | core::reads::Answer::TaskText(_)

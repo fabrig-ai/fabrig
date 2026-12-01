@@ -317,10 +317,10 @@ impl Protocol {
         domain: &engine::Domain,
         limits: &engine::Limits,
     ) -> engine::Event {
-        if let engine::Event::Worker(engine::WorkerInput::Call { call, .. }) = &mut event
+        if let engine::Event::Worker(engine::WorkerInput::Call { channel, call }) = &mut event
             && let engine::CallInput::Tool(body) = &call.decoded
         {
-            let reply = domain.attempt_reply_bound(call.run, call.attempt);
+            let reply = domain.attempt_reply_bound(*channel);
             call.decoded = temper_engine_service_vocabulary::tools::typed(body.clone(), limits, reply);
             return event;
         }
@@ -362,7 +362,7 @@ impl Protocol {
         };
         let engine::Event::Worker(engine::WorkerInput::Link {
             channel,
-            link: engine::Link::Up { up: up @ host::LinkUp::Call { run, attempt, .. }, parts: _ },
+            link: engine::Link::Up { up: up @ host::LinkUp::Call { .. }, parts: _ },
         }) = event
         else {
             return event;
@@ -374,7 +374,7 @@ impl Protocol {
             &self.catalogue,
             &[],
             limits,
-            domain.attempt_reply_bound(run, attempt),
+            domain.attempt_reply_bound(channel),
         );
         engine::Event::Worker(engine::WorkerInput::Call { channel, call: Box::new(call) })
     }
@@ -387,9 +387,9 @@ impl Protocol {
             up,
             domain.models(),
             &domain.catalogue(),
-            &domain.repository_identities(run.raw()),
+            &domain.repository_identities(run.raw(), attempt.raw()),
             limits,
-            domain.attempt_reply_bound(run, attempt),
+            domain.attempt_reply_bound(channel),
         );
         engine::Event::Worker(engine::WorkerInput::Call { channel, call: Box::new(call) })
     }
@@ -600,6 +600,20 @@ impl Protocol {
                         } else {
                             Ok(vec![rendered(to, name)])
                         }
+                    }
+                    engine::HostDelivery::See { to, line, from, answer } if self.host_calls => {
+                        let rendered = temper_engine_smith::see_answer(
+                            &line,
+                            from,
+                            &answer,
+                            &self.catalogue,
+                            4096,
+                            temper_engine_smith::ForgeReadBounds::STOCK,
+                        );
+                        Ok(vec![engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
+                            to,
+                            answer: core::SettledAnswer::Host { error: rendered.error(), body: rendered.text().into() },
+                        })])
                     }
                     other @ (engine::HostDelivery::Settings { .. }
                     | engine::HostDelivery::See { .. }

@@ -4,8 +4,8 @@
 use super::{Domain, forge, forge_route};
 use alloc::boxed::Box;
 use jig_domain_core as core;
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Duration, Env, List, Queue, Token};
 
 #[expect(clippy::too_many_arguments, reason = "the authenticated application envelope accompanies its value")]
@@ -18,9 +18,10 @@ pub(super) fn admitted(
     retention: Duration,
     person: u64,
     call: forge::OpenChange,
+    offer: Option<&super::work::CreatingOffer>,
 ) {
     let project = call.project;
-    let member = member(domain, env, person, call);
+    let member = member(domain, env, person, call, offer);
     let outcome = match &member {
         Ok(_) => None,
         Err(outcome) => Some(outcome.clone()),
@@ -73,6 +74,7 @@ fn member(
     env: &Env<crate::Limits>,
     person: u64,
     call: forge::OpenChange,
+    offer: Option<&super::work::CreatingOffer>,
 ) -> Result<people::Member, forge::ApplicationOutcome> {
     let repository = match repository(domain, &call) {
         Ok(repository) => repository,
@@ -107,7 +109,7 @@ fn member(
     }
     let words = words(person, &call, &base);
     let source = forge_route::OpenedSource { title: call.title, parameter: source.into_boxed(), handed: None };
-    build(domain, env, person, &repository, base, call.budget, words, source)
+    build(domain, env, offer, &repository, base, call.budget, words, source)
 }
 
 #[expect(
@@ -117,18 +119,18 @@ fn member(
 pub(super) fn build(
     domain: &Domain,
     env: &Env<crate::Limits>,
-    person: u64,
+    offer: Option<&super::work::CreatingOffer>,
     repository: &forge::Repository,
     base: Box<[u8]>,
     budget: forge::OpenBudget,
     words: Box<[u8]>,
     source: forge_route::OpenedSource,
 ) -> Result<people::Member, forge::ApplicationOutcome> {
-    let offer = match domain.engine.core().creating_offer(repository.project, person, env.limits.tasks.tree_tasks) {
+    let offer = match super::work::creating_offer(offer) {
         Ok(offer) => offer,
         Err(why) => return Err(forge::ApplicationOutcome::CoreRefused(why)),
     };
-    let authority = core::task_authority(&offer);
+    let authority = core::task_authority(offer);
     let tasks_left = offer.delegation.tasks;
     let spend = match budget {
         forge::OpenBudget::Amount(amount) => amount,
@@ -136,7 +138,17 @@ pub(super) fn build(
     };
     let change = crate::ChangeCall::words(words, None);
     let origin = forge_route::ChangeOrigin { authority, tasks_left, source: Some(source) };
-    let delegate = match forge_route::chat_change(domain, env, &origin, &change, repository, base, None, spend) {
+    let delegate = match temper_engine_domain_procedures::change::chat_change(
+        &domain.forge,
+        domain.config.forge_connector,
+        env,
+        &origin,
+        &change,
+        repository,
+        base,
+        None,
+        spend,
+    ) {
         Ok(delegate) => delegate,
         Err(why) => {
             return Err(forge::ApplicationOutcome::CoreRefused(refusal(
@@ -202,10 +214,7 @@ fn refusal(domain: &Domain, origin: &forge_route::ChangeOrigin, spend: u64, why:
     } else if why == tasks::Refusal::Depth {
         people::Lack::Depth { most: origin.authority.delegation.depth.saturating_sub(1) }
     } else if why == tasks::Refusal::Funding {
-        people::Lack::Budget {
-            needs: domain.engine.core().authority.rules().minimum_run_spend.saturating_add(1),
-            left: spend,
-        }
+        people::Lack::Budget { needs: domain.work_settings.minimum_spend().saturating_add(1), left: spend }
     } else if why == tasks::Refusal::Executor {
         people::Lack::TaskKind { executor: None }
     } else {
@@ -240,41 +249,4 @@ fn words(person: u64, call: &forge::OpenChange, base: &[u8]) -> Box<[u8]> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn opening_either_copy_ref_is_refused_before_creating_a_task() {
-        let (mut domain, env, task) =
-            crate::tests::live_task(None, tasks::Executor::Person(tasks::PersonAddress::Person(1)));
-        let project = domain.tasks().task(task).unwrap().project;
-        let mut repository = crate::tests::owned_repository(1);
-        repository.project = project;
-        repository.prefix = b"own/".as_slice().into();
-        domain.forge.restore_begin(env.wall);
-        let mut out = Queue::uncapped();
-        forge::step(
-            &mut domain.forge,
-            &env.with(env.limits.forge),
-            forge::Event::Restore { record: forge::Stored::Repository(repository) },
-            &mut out,
-        );
-        for branch in [b"own/7/p7".as_slice(), b"own/7/o7"] {
-            let call = forge::OpenChange {
-                project,
-                repository: None,
-                branch: branch.into(),
-                at: None,
-                into: None,
-                title: b"Fix a typo".as_slice().into(),
-                body: None,
-                budget: forge::OpenBudget::AsAllowed,
-            };
-            let Err(why) = member(&domain, &env, 1, call) else { panic!("copy source opened") };
-            assert_eq!(
-                why,
-                forge::ApplicationOutcome::OpenRefused(forge::OpenRefusal::CopyRef { branch: branch.into() })
-            );
-        }
-    }
-}
+mod tests;

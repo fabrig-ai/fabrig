@@ -1,10 +1,13 @@
 //! Task and call facts carried by activation snapshots.
 
 use super::{
-    Authority, Class, Contract, EndedBy, Executor, LlmChoice, MessageKind, Numbers, Party, PersonAddress, Phase, Spec,
-    Word,
+    Authority, Class, Contract, EndedBy, Executor, Flags, LlmChoice, MessageKind, Numbers, Party, PersonAddress, Phase,
+    Spec, TaskResult, Word,
 };
+use crate::parts::ExecutorKind;
+use crate::recipes::{Name, Recipes};
 use crate::resources::SavedResource;
+use crate::topics::Subscription;
 use alloc::boxed::Box;
 use skein_lib::{Duration, Wall};
 
@@ -188,10 +191,10 @@ pub enum Payer {
     Project(u32),
 }
 
-/// Owned semantic preparation snapshot emitted to root, bounded by task limits; not a
-/// second mutable `TaskRecord` or `funding` ledger. (domain/tasks/README.md, section 3).
-/// (domain/engine/executors.md, section 1, and domain/engine/briefs.md, section 1).
+/// Owned task facts as read by the decision that makes the snapshot. Not stored or sent
+/// (jig/docs/design/domain/engine/peers.md, 5.2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "independent task facts, not alternatives of a single state")]
 pub struct RunContext {
     /// A standing task's wake, rather than a retry or continuation (standing.md, 5.1).
     pub session_wake: bool,
@@ -200,16 +203,53 @@ pub struct RunContext {
     /// Why this run runs (jig/docs/design/domain/tasks/messages.md, 6).
     pub reasons: Reasons,
     pub ended_by: EndedBy,
+    pub flags: Flags,
     pub llm: Option<LlmChoice>,
     /// Current financial payer; preparations must recheck it before admission.
     pub payer: Payer,
     pub task: u64,
+    pub root: u64,
+    pub depth: u32,
+    /// Requester tasks, nearest first, excluding this task.
+    pub lineage: Box<[AncestorContext]>,
+    pub served_chat: Option<ChatContext>,
+    pub goal: Option<GoalContext>,
+    pub tracked: Option<u32>,
+    pub asked_requester: bool,
+    pub label: u32,
+    pub closer: Option<u64>,
+    pub phase: Phase,
+    /// The live task has started its close with grace.
+    pub in_grace: bool,
+    /// Revision of the task’s semantic milestone, used by its holder.
+    pub milestone: u64,
+    pub revisions: Revisions,
+    pub placed: Option<u64>,
+    /// The person who owns `placed`, absent for task-owned holds or no placement.
+    pub placed_person: Option<u64>,
+    /// A procedure is idle until this live-task count frees room.
+    pub waiting_for_room: Option<LiveRoom>,
+    pub due_reason: DueReason,
+    pub phase_since: Wall,
+    pub held_since: Option<Wall>,
+    pub last_activity: Wall,
+    pub created_at: Wall,
+    /// Latest position in the task's activity history.
+    pub activity: u64,
+    /// Raw inbox position handed off for the current procedure step.
+    pub procedure_offered: Option<u64>,
+    /// The current due step has been handed off, even if the offered inbox is empty.
+    pub procedure_pending: bool,
+    pub questions: Box<[QuestionContext]>,
     /// Newest admitted inbox identity, including words already taken.
     pub last_message: u64,
     /// Whole unread words carried into a newly prepared run brief.
     pub inbox: Box<[Word]>,
-    /// Current direct children and their lifecycle at preparation time.
+    /// Current direct delegates and their task facts.
     pub delegates: Box<[DelegateState]>,
+    pub ended_delegates: Endings,
+    pub references: Box<[u64]>,
+    pub started_from: Box<[u64]>,
     /// Dependency identities whose ended results the root loads; those still pending are in
     /// `pending`.
     pub dependencies: Box<[u64]>,
@@ -234,15 +274,103 @@ pub struct RunContext {
     pub executor: Executor,
     /// Bounded owned semantic description; not rendered brief bytes.
     pub spec: Spec,
+    /// This task's recipe and the current recipes of the work it belongs to.
+    pub recipe: Option<Name>,
+    pub recipes: Option<Box<Recipes>>,
+    /// Root of this task's work, which may differ from its tree root.
+    pub work_root: Option<u64>,
+    /// The work's charter set revision for future creations; zero if the work has no set.
+    pub work_charters: Option<u64>,
     /// Bounded result contract root includes in the brief.
     pub contract: Contract,
     /// Requester included in preparation semantics.
     pub requester: Party,
     /// `Exact` carried permission value root translates to authority's independent vocabulary.
     pub authority: Authority,
+    /// Delegation within the current executor ceilings, supplied on procedure and holder notices.
+    pub handed_down: Option<crate::procedures::DelegationContext>,
     /// Borrowed-then-copied authentic financial snapshot for this preparation; root does not mutate
     /// or persist it as a shadow ledger.
     pub numbers: Numbers,
+    pub tasks_left: u32,
+    pub subscriptions: Box<[Subscription]>,
+}
+
+/// One requester task and its work binding.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AncestorContext {
+    pub task: u64,
+    pub executor: Executor,
+    pub contract: Contract,
+    pub requester: Party,
+    pub work: Option<WorkBinding>,
+    pub flags: Flags,
+}
+
+/// The live-task count a procedure batch waits for (domain/connectors-procedures.md, 1.2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum LiveRoom {
+    Deployment,
+    Project(u32),
+}
+
+/// The ancestor's recipe binding in its work.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkBinding {
+    pub name: Name,
+    pub revision: u64,
+    pub recipe: Option<Name>,
+    /// The work's charter set revision for future creations; zero if the work has no set.
+    pub charters: u64,
+}
+
+/// The person conversation served by the task's requester tree.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ChatContext {
+    pub task: u64,
+    pub requester: Party,
+}
+
+/// The nearest tracked goal in the task's requester lineage, including a gathering for its own closer.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct GoalContext {
+    pub task: u64,
+    pub words: Box<[u8]>,
+    pub executor: ExecutorKind,
+    pub ended_by: EndedBy,
+    pub phase: Phase,
+    pub parked_result: Option<TaskResult>,
+    /// The task currently serving as the goal's closer, if made.
+    pub closer: Option<u64>,
+    /// Remaining delegation allotment of the goal, not of the task reading this context.
+    pub tasks_left: u32,
+    pub ended_delegates: Endings,
+}
+
+/// Parties and identity of an open question's answer credit.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct QuestionContext {
+    pub number: u64,
+    pub asked: Party,
+    pub answerer: Party,
+}
+
+/// The durable cause carried through preparation to the committed claim.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DueReason {
+    Made,
+    Ready,
+    Message {
+        message: u64,
+    },
+    Released,
+    Measured,
+    Retry {
+        tries: Tries,
+    },
+    Narrowed,
+    /// A procedure's connector or writer inputs changed.
+    Changed,
 }
 
 /// A dependency an amendment added to a live task (domain/tasks/changes.md).
@@ -255,10 +383,13 @@ pub struct Added {
     pub by: Party,
 }
 
-/// One direct child's current lifecycle in its requester's next brief.
+/// One direct delegate's current task facts in its requester's context.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DelegateState {
     pub task: u64,
+    pub spec: Spec,
+    pub executor: Executor,
+    pub contract: Contract,
     pub phase: Phase,
     pub revisions: Revisions,
 }

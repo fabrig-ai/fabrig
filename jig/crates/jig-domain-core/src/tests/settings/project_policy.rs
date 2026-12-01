@@ -1,5 +1,5 @@
 //! Whole project policies changed and proposed (jig/docs/design/domain/engine/settings.md, 2, jig/docs/design/domain/engine/settings-proposals.md, 1).
-use crate::engine::{Peer, Request};
+use crate::engine::{Peer, Request, application};
 use crate::settings as s;
 use crate::tests::*;
 
@@ -247,6 +247,49 @@ fn an_owner_of_both_sets_charters_and_a_project_policy_in_one_change() {
         }
     }
     assert!(saved);
+}
+
+fn funding_policies(output: &[Output]) -> Box<[(u32, Option<u64>)]> {
+    let mut policies = List::with_capacity(u32::try_from(output.len()).expect("bounded settings outputs"));
+    for request in output {
+        if let Output::Port(Request::Now(Peer::Application(application::Out::FundingPolicy {
+            project,
+            period_spend,
+        }))) = request
+        {
+            policies.push((*project, *period_spend)).expect("one entry per report");
+        }
+    }
+    policies.into_boxed()
+}
+
+#[test]
+fn an_accepted_policy_save_tells_the_new_spend_once() {
+    let (mut core, limits) = fixture();
+    let value = replacement(&core);
+    let output = change(&mut core, &limits, Box::new([item(value)]));
+    let mut accepted = false;
+    for request in &output {
+        if let Output::Port(Request::Now(Peer::Application(application::Out::SettingsHead { revision: 2, .. }))) =
+            request
+        {
+            accepted = true;
+        }
+        if let Output::Port(Request::Now(Peer::Application(application::Out::FundingPolicy { .. }))) = request {
+            assert!(accepted, "the new spend follows acceptance");
+        }
+    }
+    assert_eq!(funding_policies(&output).as_ref(), &[(PROJECT, Some(NEW_PERIOD_BUDGET))]);
+}
+
+#[test]
+fn a_pool_only_settings_save_tells_no_project_spend() {
+    let (mut core, limits) = fixture();
+    let mut value = replacement(&core);
+    value.policy.period_spend = PERIOD_BUDGET;
+    let output = change(&mut core, &limits, Box::new([item(value)]));
+    assert_eq!(outcome(&output), people::Outcome::SettingsChanged { revision: 2 });
+    assert!(funding_policies(&output).is_empty());
 }
 
 #[test]
@@ -617,6 +660,10 @@ fn a_policy_is_checked_against_the_rules_the_change_leaves() {
     );
     assert_eq!(outcome(&output), people::Outcome::SettingsChanged { revision: 2 });
     assert_eq!(core.configured_policy(PROJECT), Some(value));
+    assert_eq!(
+        funding_policies(&output).as_ref(),
+        &[(people::DEPLOYMENT, Some(PERIOD_BUDGET + 1)), (PROJECT, Some(PERIOD_BUDGET + 1)),]
+    );
 }
 
 #[test]

@@ -3,7 +3,7 @@ use super::Context;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13::{self as wire, Record};
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::Reader;
 type Limits = wire::Limits;
 

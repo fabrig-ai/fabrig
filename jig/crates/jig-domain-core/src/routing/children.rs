@@ -106,7 +106,7 @@ pub(crate) fn tag_fleet(
             }
             fleet::Request::ReadUsage { channel, read, source } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
-                Down::Link(LinkDown::ReadUsage { read, source }),
+                Down::Link(LinkDown::ReadUsage { read, source }, None),
             ))),
             fleet::Request::UsageRead { read, outcome } => {
                 append_account(core, env, accounts::Event::UsageRead { read, outcome }, &mut out);
@@ -114,7 +114,7 @@ pub(crate) fn tag_fleet(
             }
             fleet::Request::ReadList { channel, read, endpoint, grant } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
-                Down::Link(LinkDown::ReadList { read, endpoint, grant }),
+                Down::Link(LinkDown::ReadList { read, endpoint, grant }, None),
             ))),
             fleet::Request::ListRead { read, outcome } => {
                 let mut routed = super::party::dispatch::Routed::new(work);
@@ -125,17 +125,18 @@ pub(crate) fn tag_fleet(
                 }
                 continue;
             }
-            fleet::Request::Sources { channel, sources } => {
-                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Sources { sources }))))
-            }
+            fleet::Request::Sources { channel, sources, admission } => Output::Port(Request::Held(Peer::Host(
+                Channel(channel),
+                Down::Link(LinkDown::Sources { sources }, admission),
+            ))),
             fleet::Request::Pause { channel, mode } => {
-                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Pause { mode }))))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Pause { mode }, None))))
             }
             fleet::Request::Check { channel, name } => {
-                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Check { name }))))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Check { name }, None))))
             }
             fleet::Request::SignOut { channel, name } => {
-                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::SignOut { name }))))
+                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::SignOut { name }, None))))
             }
             fleet::Request::SignedOut { to, channel, name, result } => {
                 Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::SourceSignedOut {
@@ -152,22 +153,23 @@ pub(crate) fn tag_fleet(
             }
             fleet::Request::Acknowledge { channel, run, attempt } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
-                Down::Link(LinkDown::Acknowledge { run, attempt }),
+                Down::Link(LinkDown::Acknowledge { run, attempt }, None),
             ))),
             fleet::Request::AcknowledgePart { channel, run, attempt, part } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
-                Down::Link(LinkDown::PartKept { run, attempt, part }),
+                Down::Link(LinkDown::PartKept { run, attempt, part }, None),
             ))),
             fleet::Request::PartBusy { channel, run, attempt, part } => {
                 Output::Port(Request::Held(Peer::Host(Channel(channel), Down::PartBusy { run, attempt, part })))
             }
             fleet::Request::AcknowledgeTurn { channel, run, attempt, turn } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
-                Down::Link(LinkDown::TurnKept { run, attempt, turn }),
+                Down::Link(LinkDown::TurnKept { run, attempt, turn }, None),
             ))),
-            fleet::Request::Cancel { channel, run, attempt } => {
-                Output::Port(Request::Held(Peer::Host(Channel(channel), Down::Link(LinkDown::Cancel { run, attempt }))))
-            }
+            fleet::Request::Cancel { channel, run, attempt } => Output::Port(Request::Held(Peer::Host(
+                Channel(channel),
+                Down::Link(LinkDown::Cancel { run, attempt }, None),
+            ))),
             fleet::Request::Refuse { channel, hello } => Output::Host(HostWork::Refuse { channel, hello }),
             fleet::Request::TurnBusy { channel, run, attempt, turn } => {
                 Output::Port(Request::Held(Peer::Host(Channel(channel), Down::TurnBusy { run, attempt, turn })))
@@ -448,7 +450,7 @@ pub(crate) fn tag_fleet(
             }
             fleet::Request::Grant { channel, run, attempt, grant } => Output::Port(Request::Held(Peer::Host(
                 Channel(channel),
-                Down::Link(LinkDown::Grant { run, attempt, grant }),
+                Down::Link(LinkDown::Grant { run, attempt, grant }, None),
             ))),
             fleet::Request::Parted { run, attempt, part } => {
                 let mut kept = core.keep_part(crate::PartRecord {

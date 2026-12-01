@@ -206,12 +206,12 @@ fn kept_rows(core: &Core) -> [(Setting, Value); 4] {
             number,
             shown: b"kept".as_slice().into(),
             executor: people::TemplateExecutor::Charter(executor),
-            contract: crate::tasks::Contract::Report { words: 1 },
+            contract: jig_domain_tasks::Contract::Report { words: 1 },
             shallower: 0,
             budget: people::TemplateBudget::Given,
             deadline: people::TemplateDeadline::None,
             tracked: None,
-            flags: crate::tasks::Flags::PLAIN,
+            flags: jig_domain_tasks::Flags::PLAIN,
             label: 0,
             grace: None,
             llm: None,
@@ -275,12 +275,12 @@ fn stored_numbers_are_collected_before_the_whole_check() {
         number: 65,
         shown: b"old".as_slice().into(),
         executor: people::TemplateExecutor::Charter(31),
-        contract: crate::tasks::Contract::Report { words: 1 },
+        contract: jig_domain_tasks::Contract::Report { words: 1 },
         shallower: 0,
         budget: people::TemplateBudget::Given,
         deadline: people::TemplateDeadline::None,
         tracked: None,
-        flags: crate::tasks::Flags::PLAIN,
+        flags: jig_domain_tasks::Flags::PLAIN,
         label: 0,
         grace: None,
         llm: None,
@@ -423,7 +423,8 @@ fn whole_settings_fit_is_checked_by_load_core() {
 
 #[test]
 fn stored_agent_needs_refuse_before_the_fleet_and_fit_at_the_bound() {
-    use crate::{fleet, settings::fleet_needs};
+    use crate::settings::fleet_needs;
+    use jig_domain_fleet as fleet;
     fn configured() -> crate::Config {
         let mut value = config(401);
         let mut models = List::with_capacity(64);
@@ -607,7 +608,7 @@ fn small_allows_a_release_changing_every_charter_with_a_held_revision() {
     let task = source.tasks.task(1).unwrap().clone();
     assert_eq!(task.settings.task, 1);
     assert_eq!(
-        core.restore(&env, crate::Record::Tasks(crate::tasks::Stored::Live(Box::new(task)))),
+        core.restore(&env, crate::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(task)))),
         crate::Restore::Kept
     );
     assert_eq!(core.tasks.holders(1), 1);

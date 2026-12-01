@@ -10,6 +10,7 @@ use jig_client_protocol_wire as wire;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
+use jig_domain_core::test_access;
 use jig_domain_host as host;
 use jig_domain_link::{Bounds, EndpointBound, Login, LoginState, PROGRAM_ENDPOINTS, SourceName};
 use jig_domain_people as people;
@@ -739,10 +740,8 @@ fn no_account_offers_nothing_and_an_unnamed_chat_names_no_model() {
     let document = world.document(task);
     assert_eq!(document.llm, None, "no account offers a model in the task document");
     let row = world.driver.task(task).expect("live chat");
-    let fallback = world
-        .driver
-        .root
-        .tasks()
+    let fallback = test_access::core(world.driver.root.test_engine())
+        .tasks
         .default_llm_at(1, row.settings.task, row.authority.models)
         .expect("the charter keeps its first model for run policy");
     assert_eq!(world.models.get(usize::from(fallback.main.model)).expect("charter model").name.as_ref(), CLAUDE);
@@ -923,7 +922,7 @@ fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
     let mut world = stock_box_with_sol(OneAccount::None, false);
     let stock = Setting::Model(9);
     let own = Setting::Model(64);
-    assert!(world.driver.root.core().current.value(stock).is_none());
+    assert!(test_access::core(world.driver.root.test_engine()).current.value(stock).is_none());
     let mut model = world.config.core.defaults.models.iter().find(|model| model.number == 9).unwrap().clone();
     assert_eq!(model.model.name.as_ref(), b"gpt-6.2-sol");
     model.number = 64;
@@ -941,7 +940,7 @@ fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
     world.driver.reopen(world.config);
     world.driver.settle();
     assert!(world.driver.root.ready(), "{:?}", world.driver.root.start_stop());
-    let current = &world.driver.root.core().current;
+    let current = &test_access::core(world.driver.root.test_engine()).current;
     assert_eq!(current.value(own), Some(&value));
     assert_eq!(current.value(stock), None);
 }

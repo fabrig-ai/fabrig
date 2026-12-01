@@ -271,3 +271,31 @@ fn a_complete_milestones_reds_follow_drops_and_clearing_in_reads_and_cached_part
     counts(&mut world, milestone, 0);
     assert_eq!(milestones::stored(&world, milestone).ended, Some(ended));
 }
+
+#[test]
+fn milestone_parts_keep_live_and_ended_goal_lines_from_the_party_read() {
+    let (mut world, _) = world_with_wait(temper_engine_domain_forge_change::Wait::Landed);
+    tiers::sign_in(&mut world);
+    let milestone = milestones::milestone(&mut world, b"Milestone with two goals");
+    let first = milestones::goal_with_budget(&mut world, 181, milestone, false, b"Ended goal", 300);
+    goal_landing::finish_goal(&mut world, &first);
+    let second = milestones::goal_with_room(&mut world, 182, milestone, false, b"Live goal", 300, 8);
+    let mut delegates = query(milestone);
+    delegates.label = None;
+    delegates.parent = Some(milestone);
+    delegates.parts.clear();
+    let reads::Answer::Tasks(page) = world.party_read(reads::Read::Tasks { query: delegates, live: None, ended: None })
+    else {
+        panic!("delegate lines")
+    };
+    let reads::EndedGroup::Rows { rows: ended, .. } = page.ended else { panic!("ended delegate lines") };
+    let [live] = page.live.as_slice() else { panic!("one live delegate") };
+    let [ended] = ended.as_slice() else { panic!("one ended delegate") };
+    assert_eq!((live.chip.number, ended.chip.number), (second.task, first.task));
+    let totals = totals(&mut world, milestone);
+    assert_eq!((totals.live, totals.done), (1, 1));
+    let expected = forge_top::parts::milestone(None, &totals, &[(live.clone(), None), (ended.clone(), None)], None)
+        .expect("the two goal lines encode");
+    assert_eq!(part(&mut world, milestone).encode(&w::CEILINGS).unwrap(), expected);
+    world.close();
+}

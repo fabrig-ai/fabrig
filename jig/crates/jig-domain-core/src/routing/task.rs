@@ -9,7 +9,7 @@ mod notices;
 mod proposals;
 mod refused;
 mod save;
-mod terminals;
+pub(crate) mod terminals;
 
 use crate::{
     Core, CoreEvent, Limits, Output,
@@ -558,6 +558,11 @@ fn tag_tasks(
     turn: &mut Option<TurnAdmission>,
 ) {
     match next {
+        tasks::Request::ProcedureNotice { connector, ask } => out.push(Output::Port(crate::engine::Request::Ask(
+            jig_domain_contract::Connector(connector),
+            jig_domain_contract::Ask::Procedures(ask),
+        ))),
+        tasks::Request::ProcedureQuestions { .. } => unreachable!("the procedure step route takes its credits"),
         tasks::Request::ProcedureRefused { task, step, problem } => {
             refused::procedure_refused(core, task, step, problem, out);
         }
@@ -622,6 +627,22 @@ fn tag_tasks(
         | tasks::Request::EscalationsInspected { .. }
         | tasks::Request::EscalationsRechecked { .. } => {}
         tasks::Request::Taken { task, holdings } => terminals::taken(core, env, task, holdings, pending, out),
+        tasks::Request::ResourceNotice { connector, ask } => terminals::resource_notice(out, connector, ask),
+        tasks::Request::HoldReleased { task, resource } => terminals::resource_notice(
+            out,
+            resource.connector,
+            jig_domain_contract::resources::Ask::HoldReleased { task, resource },
+        ),
+        tasks::Request::WriterTaken { task, resource, writer } => terminals::resource_notice(
+            out,
+            resource.connector,
+            jig_domain_contract::resources::Ask::WriterTaken { task: Some(task), resource, writer },
+        ),
+        tasks::Request::WriterFreed { task, resource, writer } => terminals::resource_notice(
+            out,
+            resource.connector,
+            jig_domain_contract::resources::Ask::WriterFreed { task, resource, writer },
+        ),
         tasks::Request::EndTopic { task, subscription, connector } => {
             terminals::end_topic(task, subscription, connector, out);
         }

@@ -44,7 +44,8 @@ pub enum Refusal {
     HoldOwner {
         hold: u64,
     },
-    /// The named placed hold revision moved.
+    /// The named placed hold revision moved, or a connector's release named a stale task hold.
+    /// For a task release, zero means no hold stands.
     HoldRevision {
         revision: u64,
     },

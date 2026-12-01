@@ -1277,7 +1277,7 @@ fn releasing_a_nothing_awaited_hold_restarts_the_run_tries() {
     let released = response(&mut world, |reply_to| Event::Release {
         reply_to,
         by: PERSON_PARTY,
-        operation: Release { task: ASKER, again: None, message: None },
+        operation: Release { task: ASKER, revision: None, again: None, message: None },
     });
     assert_eq!(released, Reply::Done);
     park_awaiting_nothing(&mut world, AFTER_RELEASE);

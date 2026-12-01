@@ -2,7 +2,7 @@
 
 pub use jig_domain_core_vocabulary::runs::state::*;
 
-use crate::{CallKey, Core, RunChoice, TurnRecord};
+use crate::{CallKey, Core, Output, RunChoice, TurnRecord};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_people as people;
@@ -235,8 +235,10 @@ impl Core {
     }
 
     /// Put back the durable evidence when a pending claim cannot commit.
-    pub(crate) fn restore_replaced_proof(&mut self, task: u64) {
-        drop(self.proofs.remove(&task));
+    pub(crate) fn restore_replaced_proof(&mut self, task: u64, out: &mut Queue<Output>) {
+        if let Some(proof) = self.proofs.remove(&task) {
+            super::proofs::tell_dropped(&proof, out);
+        }
         if let Some(proof) = self.replaced.remove(&task) {
             self.proofs.insert(task, proof).expect("replacement releases proof room");
         }

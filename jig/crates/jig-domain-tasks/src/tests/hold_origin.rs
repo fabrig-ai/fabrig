@@ -75,7 +75,7 @@ fn hold_origin_survives_restart_terminal_and_release_in_exact_hold_rows() {
     h.send(Event::Release {
         reply_to: to(),
         by: Party::Person(9),
-        operation: Release { task: 1, again: None, message: None },
+        operation: Release { task: 1, revision: None, again: None, message: None },
     });
     assert_eq!(h.domain.task(1).unwrap().phase, Phase::Active(Active::Due));
     assert_eq!(h.domain.task(1).unwrap().held_since, None);
@@ -194,7 +194,7 @@ fn wait_holds_raise_escalation_and_restore_before_release() {
             h.send(Event::Release {
                 reply_to: to(),
                 by: Party::Person(HOLDER),
-                operation: Release { task: WAITER, again: None, message: None },
+                operation: Release { task: WAITER, revision: None, again: None, message: None },
             });
             assert_eq!(h.domain.task(WAITER).unwrap().phase, released);
         }

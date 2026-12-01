@@ -32,7 +32,7 @@ impl Fleet {
         self.domain.reclaim();
         let mut requests = Vec::new();
         while let Some(request) = out.pop() {
-            if let Request::Sources { channel, sources } = request {
+            if let Request::Sources { channel, sources, .. } = request {
                 assert!(sources.is_empty());
                 fleet::step(&mut self.domain, &self.env, Event::Logins { channel, logins: Box::new([]) }, &mut out);
             } else {

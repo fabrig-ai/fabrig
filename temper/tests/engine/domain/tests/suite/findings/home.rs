@@ -63,7 +63,8 @@ fn apply(driver: &mut Driver, key: u8, item: jig_domain_core::settings::Item) ->
     outcome(driver, kinds::change(driver.session(), driver.root.settings_revision(), key, Box::new([item])))
 }
 fn refusal(driver: &Driver, outcome: &people::Outcome, name: &str) {
-    let project = driver.root.core().project_name(1).expect("fixture project");
+    let project =
+        jig_domain_core::test_access::core(driver.root.test_engine()).project_name(1).expect("fixture project");
     let commit = forge::commit_text(
         &driver.root.project_temper_revision(1).expect("adopted home revision").commit.expect("good revision commit"),
     );
@@ -88,12 +89,12 @@ fn a_file_held_kind_14_accepts_only_real_owner_edits_or_unchanged_entries() {
     assert!(matches!(apply(&mut driver, 70, setting(vec![stale.clone()])), people::Outcome::SettingsChanged { .. }));
     adopt(&mut driver, TESTS);
     application(&mut driver, Application::FileFinding(file(Some(b"tests"))));
-    assert_eq!(engine::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Role(0));
+    assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Role(0));
     assert!(matches!(
         apply(&mut driver, 71, setting(vec![stale.clone(), owned.clone()])),
         people::Outcome::SettingsChanged { .. }
     ));
-    assert_eq!(engine::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Task(run.task));
+    assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Task(run.task));
 
     let foreign = entry(b"ci", b"CI", s::AreaOwner::Role(0));
     let bad_words = entry(b"tests", b"Wrong words", s::AreaOwner::Task(run.task));
@@ -108,7 +109,7 @@ fn a_file_held_kind_14_accepts_only_real_owner_edits_or_unchanged_entries() {
     }
     let changed = entry(b"tests", b"The test suite", s::AreaOwner::Party(1));
     assert!(matches!(apply(&mut driver, 75, setting(vec![changed])), people::Outcome::SettingsChanged { .. }));
-    assert_eq!(engine::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Party(1));
+    assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Party(1));
     for (key, edit) in [(76, jig_domain_core::settings::Edit::Reset), (78, jig_domain_core::settings::Edit::Removed)] {
         let kept = apply(
             &mut driver,
@@ -119,7 +120,7 @@ fn a_file_held_kind_14_accepts_only_real_owner_edits_or_unchanged_entries() {
             },
         );
         assert!(!matches!(kept, people::Outcome::Refused(_)), "{kept:?}");
-        assert_eq!(engine::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Role(0));
+        assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).unwrap().row.holder, forge::Holder::Role(0));
         if key == 76 {
             assert!(matches!(
                 apply(&mut driver, 77, setting(vec![owned.clone()])),

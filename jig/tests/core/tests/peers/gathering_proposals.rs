@@ -23,8 +23,8 @@ fn configuration(exhaust: bool) -> (root::Config, root::Limits) {
     // The proposer, the second chat, and room to make the gathering if funded.
     const TASKS: u32 = 3;
     let (mut config, mut limits) = jig_core_world::world::fixture(SEED, false);
-    limits.core.tasks.tasks = TASKS;
-    limits.core.tasks.project_tasks = TASKS;
+    limits.engine.tasks.tasks = TASKS;
+    limits.engine.tasks.project_tasks = TASKS;
     jig_core_world::peers::journal(&mut limits);
     let kinds: Box<[_]> = Box::new([authority::Executor::Charter(1), authority::Executor::Procedure(core::GATHERING)]);
     config.core.defaults.rules.ceiling.delegation.kinds.clone_from(&kinds);
@@ -166,7 +166,7 @@ fn an_application_gathering_refuses_an_exhausted_accepter_pool() {
     let mut world = world(true);
     let (proposer, proposal, task) = propose(&mut world, tasks::TemplateBudget::Given);
     let (config, limits) = configuration(true);
-    let creating = Creating::new(&config.core, limits.core.tasks.tree_tasks);
+    let creating = Creating::new(&config.core, limits.engine.tasks.tree_tasks);
     ask(&mut world, 70, create_chat(&creating, PROJECT, people::Role::Owner.number(), b"Next chat".as_slice().into()));
     accept(&mut world, proposer, proposal);
     jig_core_world::fixtures::refusal(

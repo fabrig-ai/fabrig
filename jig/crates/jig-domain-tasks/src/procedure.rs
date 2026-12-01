@@ -7,7 +7,7 @@
 use crate::domain::{Domain, make_admitted, publish, record, task_mut};
 use crate::{Active, Closing, Executor, Limits, Party, Phase, ProcedureDecision, Refusal, Request, Stage, StepEnd};
 use alloc::boxed::Box;
-use skein_lib::{Env, Queue, ReplyTo};
+use skein_lib::{Env, List, Queue, ReplyTo};
 
 #[expect(
     clippy::too_many_arguments,
@@ -70,9 +70,7 @@ pub(crate) fn stepped(
             out,
         ))
     };
-    for plan in checked.plans {
-        crate::compound::apply(domain, env, Party::Task(number), plan, out);
-    }
+    apply_parts(domain, env, number, checked.plans, out);
     end_step(domain, env, number, decision.end, out);
     // The owner records this step before a retained wake offers another one.
     match numbers {
@@ -86,6 +84,38 @@ pub(crate) fn stepped(
     };
     if woken && idle {
         crate::domain::wake_procedure(domain, env, number, out);
+    }
+}
+
+fn apply_parts(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    number: u64,
+    plans: Box<[crate::compound::Plan]>,
+    out: &mut Queue<Request>,
+) {
+    let mut questions = List::with_capacity(env.limits.batch);
+    for plan in plans {
+        let question = match &plan {
+            crate::compound::Plan::Message(message) if message.asked_by == Some(number) => {
+                Some(message.prepared.word.number)
+            }
+            crate::compound::Plan::Message(_)
+            | crate::compound::Plan::Cancel(_)
+            | crate::compound::Plan::Amend(_)
+            | crate::compound::Plan::Proposal(_)
+            | crate::compound::Plan::Move { .. }
+            | crate::compound::Plan::Release(_)
+            | crate::compound::Plan::Stop(_) => None,
+        };
+        crate::compound::apply(domain, env, Party::Task(number), plan, out);
+        if let Some(question) = question {
+            let credit = crate::deferrals::credit(domain, number, question).expect("admitted question kept its credit");
+            questions.push(credit.context()).expect("questions are ordinary messages within the batch limit");
+        }
+    }
+    if !questions.is_empty() {
+        out.push(Request::ProcedureQuestions { questions: questions.into_boxed() });
     }
 }
 
@@ -183,7 +213,7 @@ fn check(
     parent.attempt = step;
     parent.phase = Phase::Active(Active::Idle);
     crate::inbox::take(&mut parent, read, None, false);
-    let mut delegates = skein_lib::List::with_capacity(env.limits.delegates);
+    let mut delegates = List::with_capacity(env.limits.delegates);
     for child in &parent.delegates {
         delegates.push(*child).expect("bounded delegates");
     }
@@ -218,7 +248,7 @@ fn started_from(
     if marks.is_empty() {
         return Ok(None);
     }
-    let mut started = skein_lib::List::with_capacity(limits.dependencies);
+    let mut started = List::with_capacity(limits.dependencies);
     for dependency in &task.started_from {
         started.push(*dependency).expect("marks bounded by dependencies");
     }

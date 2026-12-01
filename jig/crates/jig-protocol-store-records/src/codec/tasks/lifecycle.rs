@@ -1,7 +1,7 @@
 //! Attempt and hold rows (domain/tasks/lifecycle.md, 12.1 and 12.2).
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;
-use jig_domain_tasks as domain;
+use jig_domain_core_vocabulary::tasks as domain;
 
 pub(super) fn suspension(source: Option<domain::Suspension>) -> Option<wire::Suspension> {
     match source {

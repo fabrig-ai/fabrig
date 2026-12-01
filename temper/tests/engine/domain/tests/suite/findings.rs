@@ -2,6 +2,7 @@
 pub(super) mod home;
 mod saves;
 use jig_domain_core::documents::{Watched, Window};
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{ReplyTo, Token};
@@ -223,9 +224,8 @@ pub(super) fn restart(driver: &mut Driver, run: &engine::Assignment) {
     driver.settle();
 }
 fn news(driver: &Driver, task: u64) -> Vec<&tasks::Word> {
-    driver
-        .root
-        .tasks()
+    test_access::core(driver.root.test_engine())
+        .tasks
         .task(task)
         .expect("live holder")
         .inbox
@@ -321,7 +321,7 @@ fn watch_four_person_tasks(driver: &mut Driver, run: &engine::Assignment) {
     };
     assert_eq!(made.len(), PERSON_WATCHES);
     for (index, made) in made.iter().enumerate() {
-        let person = driver.root.tasks().task(made.task).expect("waiting person task");
+        let person = test_access::core(driver.root.test_engine()).tasks.task(made.task).expect("waiting person task");
         assert!(matches!(person.executor, tasks::Executor::Person(_)));
         assert_eq!(person.phase, tasks::Phase::Active(tasks::Active::Due));
         assert!(person.person_wait.is_some());
@@ -336,7 +336,7 @@ fn watch_four_person_tasks(driver: &mut Driver, run: &engine::Assignment) {
             driver.answered(call)
         );
     }
-    let holder = driver.root.tasks().task(run.task).expect("standing holder");
+    let holder = test_access::core(driver.root.test_engine()).tasks.task(run.task).expect("standing holder");
     assert_eq!(holder.flags.ended_by, tasks::EndedBy::Standing);
     assert_eq!(task_watches(&holder.subscriptions), PERSON_WATCHES);
 }
@@ -348,7 +348,10 @@ fn task_watches(subscriptions: &[tasks::Subscription]) -> usize {
 fn holder_waiting_on_four_people() -> (Driver, engine::Assignment) {
     let (mut driver, run) = four_person_fixture(false);
     watch_four_person_tasks(&mut driver, &run);
-    assert_eq!(driver.root.tasks().task(run.task).expect("holder live").subscriptions.len(), PERSON_WATCHES);
+    assert_eq!(
+        test_access::core(driver.root.test_engine()).tasks.task(run.task).expect("holder live").subscriptions.len(),
+        PERSON_WATCHES
+    );
     (driver, run)
 }
 
@@ -368,7 +371,8 @@ fn findings_subscriber(driver: &Driver, task: u64) -> Option<&forge::Subscriber>
 
 fn assert_finding_subscription(driver: &Driver, task: u64) {
     let subscriber = findings_subscriber(driver, task).expect("forge findings subscriber");
-    let subscriptions = &driver.root.tasks().task(task).expect("finding holder").subscriptions;
+    let subscriptions =
+        &test_access::core(driver.root.test_engine()).tasks.task(task).expect("finding holder").subscriptions;
     assert_eq!(subscriptions.len(), SUBSCRIPTION_ROOM);
     assert!(subscriptions.iter().any(|s| s.number == subscriber.number));
     assert_eq!(task_watches(subscriptions), PERSON_WATCHES);
@@ -383,7 +387,7 @@ fn a_triager_waiting_on_four_people_takes_a_filing_and_its_news() {
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
     );
     assert_eq!(row(&driver, 1).state, forge::FindingState::New);
-    assert_eq!(engine::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
+    assert_eq!(crate::findings::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
     assert_finding_subscription(&driver, run.task);
     assert!(news(&driver, run.task).iter().any(|word| word.words.starts_with(b"Finding 1/1 is yours: Broken test\n")));
 }
@@ -409,7 +413,7 @@ fn an_area_owner_waiting_on_four_people_takes_a_hand_and_its_news() {
         ApplicationAnswer::HandFinding(forge::HandFindingAnswer::Handed)
     );
     assert_eq!(row(&driver, 1).state, forge::FindingState::New);
-    assert_eq!(engine::finding_holder(&driver.root, 1, Some(b"tests")), forge::Holder::Task(run.task));
+    assert_eq!(crate::findings::finding_holder(&driver.root, 1, Some(b"tests")), forge::Holder::Task(run.task));
     assert_finding_subscription(&driver, run.task);
     assert!(news(&driver, run.task).iter().any(|word| {
         word.words.starts_with(b"Finding 1/1 is yours: Broken test\n")
@@ -429,7 +433,10 @@ fn a_triager_holding_findings_first_watches_four_people() {
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
     );
     let number = findings_subscriber(&driver, run.task).expect("findings subscribed first").number;
-    assert_eq!(driver.root.tasks().task(run.task).expect("holder live").subscriptions.len(), 1);
+    assert_eq!(
+        test_access::core(driver.root.test_engine()).tasks.task(run.task).expect("holder live").subscriptions.len(),
+        1
+    );
     watch_four_person_tasks(&mut driver, &run);
     assert_eq!(
         application(&mut driver, Application::FileFinding(file(None))),
@@ -459,8 +466,11 @@ fn a_holder_with_no_subscription_room_keeps_a_filing_unheard() {
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
     );
     assert_eq!(row(&driver, 1).state, forge::FindingState::New);
-    assert_eq!(engine::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
-    assert_eq!(driver.root.tasks().task(run.task).expect("holder live").subscriptions.len(), SUBSCRIPTION_ROOM);
+    assert_eq!(crate::findings::finding_holder(&driver.root, 1, None), forge::Holder::Task(run.task));
+    assert_eq!(
+        test_access::core(driver.root.test_engine()).tasks.task(run.task).expect("holder live").subscriptions.len(),
+        SUBSCRIPTION_ROOM
+    );
     assert!(findings_subscriber(&driver, run.task).is_none());
     assert_eq!(news(&driver, run.task).as_slice(), &[] as &[&tasks::Word]);
 }
@@ -469,14 +479,14 @@ fn a_holder_with_no_subscription_room_keeps_a_filing_unheard() {
 fn filing_subscribes_and_tells_the_holder_in_that_decision_and_survives_restart() {
     let (mut driver, run) = driver();
     settings(&mut driver, Some(area(s::AreaOwner::Task(run.task))), Some(s::AreaOwner::Task(run.task)));
-    assert_eq!(driver.root.tasks().task(run.task).expect("role task").label, 3);
+    assert_eq!(test_access::core(driver.root.test_engine()).tasks.task(run.task).expect("role task").label, 3);
     let before = driver.transactions.len();
     let runs = driver.delivered.iter().filter(|d| matches!(d, Delivery::Assigned { .. })).count();
     assert_eq!(
         application(&mut driver, Application::FileFinding(file(Some(b"tests")))),
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
     );
-    let holder_task = driver.root.tasks().task(run.task).expect("holder");
+    let holder_task = test_access::core(driver.root.test_engine()).tasks.task(run.task).expect("holder");
     let subscription = holder_task
         .subscriptions
         .iter()
@@ -498,7 +508,7 @@ fn filing_subscribes_and_tells_the_holder_in_that_decision_and_survives_restart(
     let kept = row(&driver, 1).clone();
     restart(&mut driver, &run);
     assert_eq!(row(&driver, 1), &kept);
-    assert_eq!(engine::finding_holder(&driver.root, 1, Some(b"tests")), forge::Holder::Task(run.task));
+    assert_eq!(crate::findings::finding_holder(&driver.root, 1, Some(b"tests")), forge::Holder::Task(run.task));
 }
 
 #[test]
@@ -513,7 +523,13 @@ fn people_reads_triage_and_capacity_keep_their_rules() {
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Filed { number: 1 })
     );
     assert_eq!(documents(&driver).last().expect("marked at filing").rows[0].holder, forge::Holder::Role(0));
-    assert!(driver.root.tasks().view_tasks().iter().all(|task| news(&driver, task.number).is_empty()));
+    assert!(
+        test_access::core(driver.root.test_engine())
+            .tasks
+            .view_tasks()
+            .iter()
+            .all(|task| news(&driver, task.number).is_empty())
+    );
     driver.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: Token::new(900) }));
     driver.settle();
     let marked = documents(&driver).len();
@@ -577,7 +593,7 @@ fn people_reads_triage_and_capacity_keep_their_rules() {
         ApplicationAnswer::FileFinding(forge::FileFindingAnswer::Refused(forge::FindingRefusal::Full(256)))
     );
     assert_eq!(forge::FindingRefusal::Full(256).words(1, 0, b"").as_ref(), b"the project's findings are full: 256 new");
-    let before = engine::finding_read(&driver.root, 1, 257).expect("read full finding");
+    let before = crate::findings::finding_read(&driver.root, 1, 257).expect("read full finding");
     driver.send(engine::Event::Party(engine::PartyInput::ForgeRead {
         reply: ReplyTo::new(Token::new(899)),
         sign_in: driver.session(),
@@ -587,7 +603,7 @@ fn people_reads_triage_and_capacity_keep_their_rules() {
     driver.settle();
     assert!(driver.delivered.iter().any(|delivery| matches!(delivery, Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Finding(Some(value)), .. } if value.as_ref() == &before)));
     restart(&mut driver, &run);
-    assert_eq!(engine::finding_read(&driver.root, 1, 257), Some(before));
+    assert_eq!(crate::findings::finding_read(&driver.root, 1, 257), Some(before));
 }
 
 #[test]
@@ -624,9 +640,8 @@ fn a_route_tells_a_live_goal_but_refuses_a_chat() {
         kinds: Box::new([]),
     }));
     driver.settle();
-    let goal = driver
-        .root
-        .tasks()
+    let goal = test_access::core(driver.root.test_engine())
+        .tasks
         .view_tasks()
         .iter()
         .find(|task| task.number != run.task)
@@ -642,4 +657,39 @@ fn a_route_tells_a_live_goal_but_refuses_a_chat() {
     assert!(news(&driver, goal).iter().any(|word| word.words.starts_with(b"Finding 1/1 for you: Broken test\n")));
     assert_eq!(row(&driver, 1).state, forge::FindingState::Routed);
     assert_eq!(row(&driver, 1).goal, Some(goal));
+}
+
+fn fixture_roster(root: &engine::Domain, scope: u32) -> jig_domain_contract::settings::Roster {
+    use jig_domain_contract::settings::{Member, Roster};
+    let people = &test_access::core(root.test_engine()).people;
+    let holders = people.project_members(scope).unwrap_or_default();
+    Roster {
+        scope,
+        members: holders
+            .iter()
+            .map(|holder| Member {
+                number: holder.person,
+                role: holder.role,
+                kind: people.kind(holder.person).expect("member kind"),
+                identity: people.identity(holder.person).expect("member identity").key.clone(),
+            })
+            .collect(),
+    }
+}
+
+pub(crate) fn finding_read(root: &engine::Domain, project: u32, number: u32) -> Option<forge::FindingAnswer> {
+    engine::finding_read(root, project, number, Some(&fixture_roster(root, project)))
+}
+
+pub(crate) fn findings_document(
+    root: &engine::Domain,
+    project: u32,
+    party: u64,
+    filter: forge::FindingsFilter,
+) -> forge::Findings {
+    engine::findings_document(root, project, party, filter, Some(&fixture_roster(root, project)))
+}
+
+pub(crate) fn finding_holder(root: &engine::Domain, project: u32, area: Option<&[u8]>) -> forge::Holder {
+    engine::finding_holder(root, project, area, Some(&fixture_roster(root, project)))
 }

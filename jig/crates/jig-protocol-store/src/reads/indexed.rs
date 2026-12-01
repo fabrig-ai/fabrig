@@ -3,8 +3,8 @@ use super::{Failure, Spent, empty, joins, paged};
 use crate::{Cursor, Store, intervals, pages};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::store as engine_store;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{self as core, documents, reads};
-use jig_domain_tasks as tasks;
 use skein_kv::Range;
 use skein_lib::{List, length::len_u64};
 
@@ -321,10 +321,15 @@ fn ended_position(
     {
         match joins::get(
             store,
-            &core::Key::People(jig_domain_people::Key::EndedRead { task: owner.number, party: position_party }),
+            &core::Key::People(jig_domain_core_vocabulary::people::Key::EndedRead {
+                task: owner.number,
+                party: position_party,
+            }),
             spent,
         )? {
-            Some(core::Record::People(jig_domain_people::Stored::EndedRead { through, .. })) => Ok(Some(through)),
+            Some(core::Record::People(jig_domain_core_vocabulary::people::Stored::EndedRead { through, .. })) => {
+                Ok(Some(through))
+            }
             Some(_) => Err(Failure::Corrupt),
             None => Ok(None),
         }

@@ -12,6 +12,7 @@ pub mod names;
 pub mod overlays;
 mod overrides;
 pub use overrides::{OVERRIDE_NAME_BYTES, OVERRIDE_REASON_BYTES, OVERRIDES, Override, OverrideFault, check_overrides};
+pub mod preview;
 pub mod project_charters;
 pub use project_charters::{ComposedCharter, ProjectCharter, ProjectCharters, ProjectChartersFault};
 pub mod providers;
@@ -652,72 +653,12 @@ impl Current {
     /// Assemble the charter in the settings set being judged, before catalogue resolution.
     #[must_use]
     pub fn made_charter(&self, number: u32, defaults: bool, items: &[Item]) -> Option<Charter> {
-        self.charter_from(number, defaults, items, &self.defaults)
+        preview::Preview::new(self).charter_from(number, defaults, items, &self.defaults)
     }
     /// The charter a release will assemble once its supplied defaults replace the stored ones.
     #[must_use]
     pub fn released_charter(&self, number: u32, given: &Map<Setting, Default>) -> Option<Charter> {
-        self.charter_from(number, false, &[], given)
-    }
-    fn charter_from(
-        &self,
-        number: u32,
-        defaults: bool,
-        items: &[Item],
-        supplied: &Map<Setting, Default>,
-    ) -> Option<Charter> {
-        let setting = Setting::Charter(number);
-        let (value, explicit) = self.charter_value(setting, defaults, items, supplied)?;
-        let mut charter = match value {
-            Value::Charter(charter) if explicit => return Some(charter.as_ref().clone()),
-            Value::Charter(charter) => charter.as_ref().clone(),
-            Value::Overlay(_) => supplied.get(&setting)?.value.as_charter()?.clone(),
-            Value::Template(_)
-            | Value::Policy(_)
-            | Value::Rules(_)
-            | Value::Model(_)
-            | Value::Limits(_)
-            | Value::Provider(_)
-            | Value::Worker(_)
-            | Value::Application(_) => return None,
-        };
-        if let Some(link) = self.charter_capabilities
-            && number == link.target
-            && link.source != number
-            && let Some((source, _)) = self.charter_value(Setting::Charter(link.source), defaults, items, supplied)
-        {
-            if let Some(source) = source.as_charter() {
-                CharterCapabilities::inherit(&mut charter, source);
-            } else if let Value::Overlay(overlay) = source
-                && let Some(base) = supplied.get(&Setting::Charter(link.source))
-                && let Some(base) = base.value.as_charter()
-            {
-                CharterCapabilities::inherit(&mut charter, &overlaid(base, overlay));
-            }
-        }
-        if let Value::Overlay(overlay) = value {
-            charter = overlaid(&charter, overlay);
-        }
-        Some(charter)
-    }
-    fn charter_value<'a>(
-        &'a self,
-        setting: Setting,
-        defaults: bool,
-        items: &'a [Item],
-        supplied: &'a Map<Setting, Default>,
-    ) -> Option<(&'a Value, bool)> {
-        match check::edit(items, setting) {
-            Some(Edit::Set(value)) => return Some((value, true)),
-            Some(Edit::Removed) => return None,
-            None if !defaults => {
-                if let Some(change) = self.changes.get(&setting) {
-                    return Some((change.value.as_ref()?, true));
-                }
-            }
-            Some(Edit::Reset) | None => {}
-        }
-        Some((&supplied.get(&setting)?.value, false))
+        preview::Preview::new(self).charter_from(number, false, &[], given)
     }
     #[must_use]
     pub fn overlay(&self, setting: Setting) -> Option<&Overlay> {

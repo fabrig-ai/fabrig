@@ -8,6 +8,7 @@ use jig_domain_contract::{Connector, Up, effects};
 use jig_domain_core as core;
 use jig_domain_core::engine::Peer;
 use jig_domain_core::engine::host::Assemble;
+use jig_domain_core::test_access;
 use jig_domain_tasks as tasks;
 use jig_test_connector as connector;
 use jig_test_domain as root;
@@ -208,13 +209,13 @@ fn retained_effect_core(seed: u64) -> (core::engine::Engine, core::Limits, core:
     let world = World::new(Setup { seed, ..Setup::default() });
     let key = world.call_key(1);
     let (configuration, limits) = jig_core_world::world::fixture(seed, false);
-    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.core };
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.engine };
     let domain = with_effects(configuration.core, &env.limits, &[effect_kind(5, false)]);
     let domain = super::start_links::reopen(domain, &world, &env);
-    assert!(domain.core().current_proof(key.task, key.attempt));
-    assert!(matches!(domain.core().tasks.task(key.task).expect("restored caller").phase,
+    assert!(test_access::core(&domain).current_proof(key.task, key.attempt));
+    assert!(matches!(test_access::core(&domain).tasks.task(key.task).expect("restored caller").phase,
         tasks::Phase::Active(tasks::Active::Claimed { attempt } | tasks::Active::Running { attempt }) if attempt == key.attempt));
-    (domain, limits.core, key)
+    (domain, limits.engine, key)
 }
 
 fn effect_outputs(
@@ -322,15 +323,19 @@ fn deadline_answers(outputs: Vec<core::Request>) -> Vec<(u64, core::CallKey, cor
         .map(|row| {
             assert!(!matches!(row, core::Request::Write(_)), "a deadline makes no new commit");
             match row {
+                core::Request::AskApplication(_) => panic!("this fixture does not judge party or run acts"),
                 core::Request::Held(held) => {
-                    if let Peer::Hosting(Assemble::Answer { to, key, part }) = held {
+                    if let Peer::Hosting(Assemble::Answer { to, key, part, .. }) = held {
                         (to.into_token().raw(), key, part)
                     } else {
                         panic!("the deadline emits only retained call answers")
                     }
                 }
 
-                core::Request::Write(_) | core::Request::Ask(_, _) | core::Request::Now(_) => {
+                core::Request::Write(_)
+                | core::Request::Ask(_, _)
+                | core::Request::AskDecided(..)
+                | core::Request::Now(_) => {
                     panic!("the deadline makes no new effect or synchronous handoff")
                 }
             }
@@ -343,26 +348,33 @@ fn retained_effect_deadline_is_a_pure_minimum_including_equal_walls_and_epoch() 
     use skein_lib::Wall;
     for (first, second) in [(20, 10), (10, 10), (30, 0)] {
         let (mut domain, limits, first_key) = retained_effect_core(104);
-        assert_eq!(domain.core().effect_deadline(), None);
-        assert_eq!(domain.core().effect_deadline(), None);
+        assert_eq!(test_access::core(&domain).effect_deadline(), None);
+        assert_eq!(test_access::core(&domain).effect_deadline(), None);
         let second_key = core::CallKey { completion: 2, ..first_key };
         let first_part = kept_effect(&mut domain, &limits, first_key, Wall::from_nanos(first), 301);
-        assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(first)));
+        assert_eq!(test_access::core(&domain).effect_deadline(), Some(Wall::from_nanos(first)));
         let second_part = kept_effect(&mut domain, &limits, second_key, Wall::from_nanos(second), 302);
         let earliest = first.min(second);
-        let caller = domain.core().tasks.task(first_key.task).expect("caller").clone();
-        let quiescence = [domain.core().quiescent(false), domain.core().quiescent(true)];
+        let caller = test_access::core(&domain).tasks.task(first_key.task).expect("caller").clone();
+        let quiescence = [test_access::core(&domain).quiescent(false), test_access::core(&domain).quiescent(true)];
         for _ in 0..3 {
-            assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(earliest)));
-            assert_eq!(domain.core().tasks.task(first_key.task), Some(&caller), "a query changes no owner fact");
-            assert_eq!([domain.core().quiescent(false), domain.core().quiescent(true)], quiescence);
+            assert_eq!(test_access::core(&domain).effect_deadline(), Some(Wall::from_nanos(earliest)));
+            assert_eq!(
+                test_access::core(&domain).tasks.task(first_key.task),
+                Some(&caller),
+                "a query changes no owner fact"
+            );
+            assert_eq!(
+                [test_access::core(&domain).quiescent(false), test_access::core(&domain).quiescent(true)],
+                quiescence
+            );
         }
         if earliest != 0 {
             assert_eq!(
                 deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(earliest - 1))).len(),
                 0
             );
-            assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(earliest)));
+            assert_eq!(test_access::core(&domain).effect_deadline(), Some(Wall::from_nanos(earliest)));
         }
         let answers = deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(earliest)));
         let mut expected = Vec::new();
@@ -374,7 +386,7 @@ fn retained_effect_deadline_is_a_pure_minimum_including_equal_walls_and_epoch() 
         }
         assert_eq!(answers, expected, "exactly due rights retain their previous committed evidence");
         let remaining = if first == second { None } else { Some(Wall::from_nanos(first.max(second))) };
-        assert_eq!(domain.core().effect_deadline(), remaining);
+        assert_eq!(test_access::core(&domain).effect_deadline(), remaining);
         assert_eq!(
             deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(earliest))).len(),
             0
@@ -386,7 +398,7 @@ fn retained_effect_deadline_is_a_pure_minimum_including_equal_walls_and_epoch() 
                 if first > second { vec![(301, first_key, first_part)] } else { vec![(302, second_key, second_part)] }
             );
         }
-        assert_eq!(domain.core().effect_deadline(), None);
+        assert_eq!(test_access::core(&domain).effect_deadline(), None);
     }
 }
 
@@ -415,7 +427,7 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
         ),
     );
     assert!(!duplicate.iter().any(|row| matches!(row, core::Request::Write(_) | core::Request::Held(_))));
-    assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(10)));
+    assert_eq!(test_access::core(&domain).effect_deadline(), Some(Wall::from_nanos(10)));
     let core::CallPart::Effect { entry, .. } = second else { panic!("kept second effect") };
     let made = effect_outputs(
         &mut domain,
@@ -427,13 +439,14 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
                 entry,
                 task: second_key.task,
                 outcome: core::effects::connector::OutboxOutcome::Made,
+                account: None,
             }),
         ),
     );
     let made_answers: Vec<_> = made
         .into_iter()
         .filter_map(|row| {
-            if let core::Request::Held(Peer::Hosting(Assemble::Answer { to, key, part })) = row {
+            if let core::Request::Held(Peer::Hosting(Assemble::Answer { to, key, part, .. })) = row {
                 Some((to.into_token().raw(), key, part))
             } else {
                 None
@@ -453,13 +466,13 @@ fn a_duplicate_keeps_its_exact_deadline_and_latest_right_while_made_removes_only
             }
         )]
     );
-    assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(20)));
+    assert_eq!(test_access::core(&domain).effect_deadline(), Some(Wall::from_nanos(20)));
     assert_eq!(deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(19))).len(), 0);
     assert_eq!(
         deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(20))),
         vec![(313, first_key, first)]
     );
-    assert_eq!(domain.core().effect_deadline(), None);
+    assert_eq!(test_access::core(&domain).effect_deadline(), None);
 }
 
 #[test]
@@ -487,14 +500,18 @@ fn a_stale_claim_keeps_its_effect_deadline_until_the_due_right_is_consumed_witho
         &mut skein_lib::Queue::uncapped(),
     );
     assert!(!matches!(
-        domain.core().tasks.task(key.task).map(|row| &row.phase),
+        test_access::core(&domain).tasks.task(key.task).map(|row| &row.phase),
         Some(tasks::Phase::Active(tasks::Active::Claimed { .. } | tasks::Active::Running { .. }))
     ));
-    assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(20)), "stale rights stay queryable for cleanup");
+    assert_eq!(
+        test_access::core(&domain).effect_deadline(),
+        Some(Wall::from_nanos(20)),
+        "stale rights stay queryable for cleanup"
+    );
     assert_eq!(deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(19))).len(), 0);
-    assert_eq!(domain.core().effect_deadline(), Some(Wall::from_nanos(20)));
+    assert_eq!(test_access::core(&domain).effect_deadline(), Some(Wall::from_nanos(20)));
     assert_eq!(deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(20))).len(), 0);
-    assert_eq!(domain.core().effect_deadline(), None);
+    assert_eq!(test_access::core(&domain).effect_deadline(), None);
     assert_eq!(deadline_answers(answer_deadline_outputs(&mut domain, &limits, Wall::from_nanos(20))).len(), 0);
 }
 

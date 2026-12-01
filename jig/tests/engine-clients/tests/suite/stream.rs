@@ -391,7 +391,7 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
             peer.event(jig_protocol_engine_clients::Event::Delivery { watcher, document });
         }
     }
-    assert_eq!(engine.core().accounts.terminal_count(party), 1);
+    assert_eq!(test_access::core(&engine).accounts.terminal_count(party), 1);
     while let Some(event) = peer.take_party() {
         drop(step_party(&mut engine, &env, event));
     }
@@ -416,7 +416,7 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
             ..
         }))
     )));
-    assert!(engine.core().accounts.lending(party).is_some());
+    assert!(test_access::core(&engine).accounts.lending(party).is_some());
     peer.cut_stream(stream);
     let mut unwatch = false;
     while let Some(event) = peer.take_party() {
@@ -426,10 +426,10 @@ fn a_gone_terminal_stream_withdraws_its_offer_and_ends_its_login() {
         drop(step_party(&mut engine, &env, event));
     }
     assert!(unwatch, "stream loss reaches the core even with a delivery outstanding");
-    assert_eq!(engine.core().accounts.terminal_count(party), 0);
-    assert_eq!(engine.core().accounts.lending(party), None);
+    assert_eq!(test_access::core(&engine).accounts.terminal_count(party), 0);
+    assert_eq!(test_access::core(&engine).accounts.lending(party), None);
     assert_eq!(
-        engine.core().accounts.lent_end(party),
+        test_access::core(&engine).accounts.lent_end(party),
         Some(accounts::LentEnd { number: 1, end: accounts::LoginEnd::NotFinished { exit: None } })
     );
     out = step_party(

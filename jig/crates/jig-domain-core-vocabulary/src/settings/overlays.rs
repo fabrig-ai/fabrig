@@ -3,56 +3,8 @@ use crate::{Charter, CharterPart};
 use alloc::boxed::Box;
 use skein_lib::{List, Writer};
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Overlay {
-    pub rest: Option<bool>,
-    pub model: Option<crate::Model>,
-    pub alternatives: Option<Box<[crate::Model]>>,
-    pub inspect: Option<bool>,
-    pub modify: Option<bool>,
-    pub shell: Option<bool>,
-    pub agents: Option<bool>,
-    pub tools: Option<jig_domain_tasks::Tools>,
-    pub hosts: Option<jig_domain_fleet::Kinds>,
-    pub waiting: Option<skein_lib::Duration>,
-    pub resume: Option<bool>,
-    pub turns: Option<u32>,
-    pub time: Option<skein_lib::Duration>,
-    pub reserve_turns: Option<u32>,
-    pub reserve_time: Option<skein_lib::Duration>,
-    pub call_timeout: Option<skein_lib::Duration>,
-    pub spend: Option<u64>,
-    pub documents: Option<Box<[crate::Document]>>,
-    pub instructions: Box<[u8]>,
-    pub parts: Box<[CharterPart]>,
-}
-impl Overlay {
-    #[must_use]
-    pub fn empty() -> Self {
-        Self {
-            rest: None,
-            model: None,
-            alternatives: None,
-            inspect: None,
-            modify: None,
-            shell: None,
-            agents: None,
-            tools: None,
-            hosts: None,
-            waiting: None,
-            resume: None,
-            turns: None,
-            time: None,
-            reserve_turns: None,
-            reserve_time: None,
-            call_timeout: None,
-            spend: None,
-            documents: None,
-            instructions: Box::new([]),
-            parts: Box::new([]),
-        }
-    }
-}
+pub use jig_domain_contract::settings::Overlay;
+
 /// The default with every named field replaced and the overlay's text and parts appended.
 #[must_use]
 pub fn overlaid(default: &Charter, overlay: &Overlay) -> Charter {

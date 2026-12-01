@@ -7,6 +7,7 @@ use super::{
     Key, Record, ReplyTo, StoryLimits, Token, Until, World, approval_identity, close_change, engine, fake, forge_top,
     goal_branch, goal_closer, goal_closes, host, live_task, people, raw, reviews, stock, tasks, ways, work,
 };
+use jig_domain_core::test_access;
 use temper_engine_domain::ways::WorkValues;
 use temper_engine_domain_world::tier_runs::LANDING_TICKS;
 
@@ -76,7 +77,7 @@ fn world(settle_status: bool) -> World {
     .with_settings_owner(&forge_top::user_key(1, OWNER));
     world.fake_env.limits.limits.content_bytes = 2048;
     let mut world = work::method_world(world, FILES);
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     let jobs = if settle_status { Box::from([close_change::close_bound()]) } else { Box::default() };
     goal_closes::hello_goal_worker(&mut world, WORKER, 0, spend, jobs);
     world

@@ -2,7 +2,7 @@
 use crate::toml_write::field;
 use crate::{FILE_BYTES, Fault};
 use alloc::boxed::Box;
-use jig_domain_people::settings::is_name;
+use jig_domain_core_vocabulary::people::is_name;
 use skein_lib::{List, Map, Overflow, Writer, bytes};
 use skein_toml::{Array, Document, Table, Value, ValueKind};
 use temper_protocol_ways::judgement::{as_table, line, name_words, open_toml};

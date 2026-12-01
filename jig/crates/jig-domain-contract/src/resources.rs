@@ -1,8 +1,9 @@
 //! Resource names, roles and holdings (jig/docs/design/domain/connectors.md, 2).
 
-use crate::ops::{Executor, Hold, HoldSource, Refusal, Spec};
+use crate::ops::{Executor, Hold, HoldSource, Refusal, RunContext, Spec};
+use crate::requests::NamedTask;
 use alloc::boxed::Box;
-use skein_lib::{ReplyTo, Token};
+use skein_lib::{Duration, ReplyTo, Token};
 
 /// What one adopted resource permits this project to do.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -41,9 +42,18 @@ pub struct Name {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Holding {
     /// Exclusive write resource and its connector-defined kind.
-    Write { resource: Name, kind: u16 },
+    Write { resource: Name, kind: u16, idle_bound: Option<IdleBound> },
     /// Counted pool resource and its connector-defined kind.
     Slot { pool: Name, kind: u16 },
+}
+
+/// When jig holds this resource's idle holder (jig/docs/design/domain/tasks/holds.md, 5).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct IdleBound {
+    /// A nonzero duration of uninterrupted idle time.
+    pub span: Duration,
+    /// UTF-8 words after the idle timestamp, at most 482 bytes.
+    pub words: Box<[u8]>,
 }
 
 /// Whether a busy resource refuses admission or queues its next holder.
@@ -91,6 +101,8 @@ pub struct HoldingsNeed {
     pub executor: Executor,
     pub spec: Spec,
     pub tracked: bool,
+    /// The parent followed by its task requesters up to and including the root; empty for a root member.
+    pub parent_lineage: Box<[u64]>,
     /// This connector's symbols of the member, in the member's order.
     pub symbols: Box<[u16]>,
 }
@@ -112,13 +124,62 @@ pub enum Writer {
     Effect { entry: u64 },
 }
 
+/// The reason a connector's account holds a task.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TaskHold {
+    pub why: Hold,
+    pub entry: Option<u64>,
+    pub words: Box<[u8]>,
+}
+
+/// The standing hold a fenced take expects to replace.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HoldFence {
+    Unheld,
+    Revision(u64),
+}
+
+/// Why a fenced take could not change the task's hold.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TaskHoldRefusal {
+    Placed,
+    /// The task is closing or no longer live.
+    Closed,
+    /// The task does not have the hold the fence expected.
+    Stale,
+}
+
 /// What the engine asks of a resource connector.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Notification: a task was erased and its names need not be kept; no answer.
     Unname { task: u64 },
     /// Notification: a task took a write hold under this outbox entry; no answer.
-    Hold { task: u64, resource: Name, entry: u64 },
+    Hold { task: u64, resource: Name, entry: u64, context: Box<RunContext> },
+    /// Notification: a task took a hold without an outbox entry; no answer.
+    HoldTaken { task: u64, resource: Name, context: Box<RunContext> },
+    /// Notification: a task declared a write holding it has not yet taken; no answer.
+    HoldClaimed { task: u64, resource: Name, context: Box<RunContext> },
+    /// Notification: a holder or claimant's recipes, phase, placement (`placed`,
+    /// `placed_person`) or closer moved, once per task and connector; no answer.
+    HolderMoved { task: u64, context: Box<RunContext> },
+    /// A task in the holder’s work changed; `via` is the direct delegate on its line.
+    HolderWorkMoved { holder: u64, via: u64, task: u64 },
+    /// Notification: a task released a taken hold or an untaken claim; no answer.
+    HoldReleased { task: u64, resource: Name },
+    /// Same-step answer to `Up::TaskContexts`, in the batch's order. The batch limit is
+    /// `limits.tasks.references`, with a minimum of one during this connector's restoration.
+    /// A batch over the limit yields no rows.
+    TaskContexts { request: Token, tasks: Box<[NamedTask]> },
+    /// Notification: a hold from this connector's account began or moved (`Some`),
+    /// or ended at this revision (`None`). A restored hold is told as begun.
+    TaskHold { task: u64, project: u32, revision: u64, held: Option<TaskHold> },
+    /// Notification: a fenced take did not change the task's hold.
+    TaskHoldRefused { task: u64, why: TaskHoldRefusal },
+    /// Notification: a writer took the slot. A restored effect is identified by its entry alone.
+    WriterTaken { task: Option<u64>, resource: Name, writer: Writer },
+    /// Notification: a writer freed the slot. A restored effect may be identified by its entry alone.
+    WriterFreed { task: Option<u64>, resource: Name, writer: Writer },
     /// Notification: the fleet handed on this answer; keep what its part says the run left.
     Left { task: u64, attempt: u64, part: Token },
     /// Notification: the fleet dropped this answer; forget its part.
@@ -134,6 +195,8 @@ pub enum Ask {
         executor: Executor,
         spec: Spec,
         tracked: bool,
+        /// The parent followed by its task requesters up to and including the root; empty for a root member.
+        parent_lineage: Box<[u64]>,
         /// This connector's symbols of the member, in the member's order.
         symbols: Box<[u16]>,
     },
@@ -161,16 +224,21 @@ pub enum Up {
         holdings: Option<Box<[Box<[Holding]>]>>,
         refused: Option<HoldingsRefusal>,
     },
+    /// Consult live tasks during this connector's restoration. Outside restoration each row
+    /// has no context. Answered by `Ask::TaskContexts`.
+    TaskContexts { request: Token, tasks: Box<[u64]> },
     /// Unasked: a resource's role and hold kind.
     Resource { project: u32, name: Name, role: ResourceRole, hold: HoldKind },
+    /// Set or clear the idle bound on this connector's standing write holding.
+    IdleBound { task: u64, resource: Name, bound: Option<IdleBound> },
     /// Unasked: a pool's slot count.
     PoolSlots { name: Name, slots: u32 },
     /// Unasked: a task's resource drifted.
     Drift { task: u64, resource: Name },
     /// Unasked: a resource was read afresh after a lost attempt.
     ReadAfresh { resource: Name },
-    /// Hold a task, optionally attributing the hold to a source.
-    Hold { task: u64, why: Hold, source: Option<Box<HoldSource>> },
+    /// Hold a task, optionally attributing the hold to a source. `None` leaves the take unfenced.
+    Hold { task: u64, why: Hold, source: Option<Box<HoldSource>>, fence: Option<HoldFence> },
     /// Keep a failed task's holding with its root.
     Retained { task: u64, root: u64, holding: Holding },
     /// Take the resource's writer slot for an outbox entry.

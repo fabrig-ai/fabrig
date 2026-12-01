@@ -107,10 +107,18 @@ pub(crate) fn taken(
     out: &mut Queue<Output>,
 ) {
     let mut entries = List::with_capacity(u32::try_from(holdings.len()).expect("bounded task holdings"));
-    for holding in holdings {
+    for holding in &holdings {
         match holding {
-            tasks::Holding::Write { resource, .. } => {
+            tasks::Holding::Write { .. } => {
                 let Some(entry) = crate::fresh(&mut core.counters, crate::Family::ConnectorRow) else {
+                    for held in holdings {
+                        let resource = match held {
+                            tasks::Holding::Write { resource, .. } | tasks::Holding::Slot { pool: resource, .. } => {
+                                resource
+                            }
+                        };
+                        hold_taken(core, task, resource, out);
+                    }
                     let mut follow = Queue::uncapped();
                     crate::routing::step::step_tasks(
                         core,
@@ -123,17 +131,37 @@ pub(crate) fn taken(
                     }
                     return;
                 };
-                entries.push((resource, entry)).expect("one outbox entry per write holding");
+                entries.push(entry).expect("one outbox entry per write holding");
             }
             tasks::Holding::Slot { .. } => {}
         }
     }
-    for (resource, entry) in entries.into_boxed() {
-        out.push(Output::Port(Request::Ask(
-            contract::Connector(resource.connector),
-            contract::Ask::Resources(contract::resources::Ask::Hold { task, resource, entry }),
-        )));
+    let mut entries = entries.into_boxed().into_iter();
+    for holding in holdings {
+        match holding {
+            tasks::Holding::Write { resource, .. } => {
+                let entry = entries.next().expect("one numbered entry per write holding");
+                let context = core.tasks.task_context(task).expect("taking a hold has a live task");
+                resource_notice(
+                    out,
+                    resource.connector,
+                    contract::resources::Ask::Hold { task, resource, entry, context },
+                );
+            }
+            tasks::Holding::Slot { pool: resource, .. } => {
+                hold_taken(core, task, resource, out);
+            }
+        }
     }
+}
+
+fn hold_taken(core: &Core, task: u64, resource: contract::resources::Name, out: &mut Queue<Output>) {
+    let context = core.tasks.task_context(task).expect("taking a hold has a live task");
+    resource_notice(out, resource.connector, contract::resources::Ask::HoldTaken { task, resource, context });
+}
+
+pub(crate) fn resource_notice(out: &mut Queue<Output>, connector: u16, ask: contract::resources::Ask) {
+    out.push(Output::Port(Request::Ask(contract::Connector(connector), contract::Ask::Resources(ask))));
 }
 
 pub(crate) fn end_topic(task: u64, subscription: u64, connector: u16, out: &mut Queue<Output>) {

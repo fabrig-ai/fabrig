@@ -430,7 +430,6 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
         | root::Delivery::Result { .. }
         | root::Delivery::ProjectMade { .. }
         | root::Delivery::ProjectReleased { .. }
-        | root::Delivery::MoveStanding { .. }
         | root::Delivery::FindingsOwned { .. }
         | root::Delivery::ForgeCommitted { .. }
         | root::Delivery::MilestoneNext { .. }
@@ -554,7 +553,9 @@ fn render_host(
         rows: engine.env.limits.forge.client.rows,
         answer_bytes: engine.env.limits.forge.client.answer_bytes,
     };
-    let receiving = engine.domain.reply_bound(key).unwrap_or(u32::MAX);
+    let right = to.into_token();
+    let to = skein_lib::ReplyTo::new(right);
+    let receiving = engine.domain.render_reply_bound(right).unwrap_or(u32::MAX);
     let event = if let Some(read) = read {
         crate::tools::render_read(to, answer, read, bytes.min(receiving), forge)
     } else {
@@ -597,7 +598,7 @@ pub(crate) fn job_assignment(
 pub(crate) fn refuse(
     engine: &mut Engine,
     channel: skein_lib::Token,
-    hello: Option<jig_domain_fleet::HelloRefused>,
+    hello: Option<jig_domain_core::fleet::HelloRefused>,
 ) -> jig_protocol_engine_workers::Event {
     let text = refusal::text(hello);
     if engine.last_hello_refusal.as_deref() != Some(text.as_ref()) {

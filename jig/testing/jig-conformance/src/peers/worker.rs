@@ -218,7 +218,7 @@ impl Peers {
                 let message = scripted_message(&word);
                 self.worker(channel.raw()).message_kind(run.raw(), attempt.raw(), message, word.words);
             }
-            host::Down::Relayed { run, attempt, call, answer } => {
+            host::Down::Relayed { run, attempt, call, answer, .. } => {
                 if let Some((owner, number, writes)) = self.opaque.remove(&(run.raw(), attempt.raw(), call)) {
                     if let Some(answer) = &answer {
                         self.observer.call_answer(run.raw(), attempt.raw(), answer.serial, writes).map_err(finding)?;
@@ -237,7 +237,7 @@ impl Peers {
                     );
                 }
             }
-            host::Down::Link(down) => {
+            host::Down::Link(down, _) => {
                 self.observer.link_delivered(now, &down).map_err(finding)?;
                 let worker = self.worker(channel.raw());
                 match down {

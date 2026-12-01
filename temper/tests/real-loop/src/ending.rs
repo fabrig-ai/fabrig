@@ -1,6 +1,7 @@
 //! Completion obligations at the frozen stop boundary (testing/real-loop.md).
 use crate::service::ServiceHost;
 use crate::world::{Kind, Proc};
+use jig_domain_core::test_access;
 use jig_domain_tasks::{Active, Phase, Was};
 use skein_shell::Host;
 
@@ -66,7 +67,7 @@ impl Obligations {
     pub(crate) fn read(&mut self, service: &ServiceHost, declared: &[Leftover]) -> Result<(), String> {
         let Some(service) = &service.service else { return Ok(()) };
         if let Some(engine) = service.engine_domain() {
-            let tasks = engine.tasks();
+            let tasks = &test_access::core(engine.test_engine()).tasks;
             for row in &tasks.view_tasks() {
                 let task = tasks.task(row.number).ok_or("live task view")?;
                 self.phase(row.number, &task.phase);

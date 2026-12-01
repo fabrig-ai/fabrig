@@ -227,7 +227,10 @@ fn an_open_task_held_from_active_keeps_open_and_rewraps_the_hold() {
     assert_eq!(w.record(CHAT).flags.ended_by, EndedBy::Requester);
     assert!(w.results.is_empty());
     assert_eq!(w.activations(CHAT), 1);
-    assert_eq!(control(&mut w, Operation::Release(Release { task: 1, again: None, message: None })), Reply::Done);
+    assert_eq!(
+        control(&mut w, Operation::Release(Release { task: 1, revision: None, again: None, message: None })),
+        Reply::Done
+    );
     assert_eq!(w.record(CHAT).phase, Phase::Active(Active::Due));
     assert_eq!(w.activations(CHAT), 2);
     assert_eq!(w.record(CHAT).tries, Tries::NONE);
@@ -369,7 +372,10 @@ fn an_open_task_held_from_closing_drops_open() {
     committed_turn(&w);
     assert!(w.results.is_empty());
     assert_eq!(w.activations(CHAT), 1);
-    assert_eq!(control(&mut w, Operation::Release(Release { task: 1, again: None, message: None })), Reply::Done);
+    assert_eq!(
+        control(&mut w, Operation::Release(Release { task: 1, revision: None, again: None, message: None })),
+        Reply::Done
+    );
     w.settle(CHAT);
     cancelled(&w, &w.results[&CHAT], at, Some(partial));
     let Stored::Ended(row) = &w.records[&Key::Ended(CHAT)] else { panic!("ended task record") };

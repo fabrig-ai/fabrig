@@ -1,8 +1,8 @@
 //! Typed host-tool vocabulary (temper/docs/design/domain/routing.md, 2).
 use alloc::boxed::Box;
 use jig_domain_core::{Delegate, RunPolicy};
-pub use jig_domain_people::{EscalationDecision, ProposalDecision};
-use jig_domain_tasks as tasks;
+pub use jig_domain_core_vocabulary::people::{EscalationDecision, ProposalDecision};
+use jig_domain_core_vocabulary::tasks;
 use temper_engine_domain_forge as forge;
 
 /// A decoded value of temper's settings kinds, retained for its request's decision
@@ -86,20 +86,20 @@ pub enum Tool {
     },
     /// Write or correct one scoped note by the revision this run recalled.
     Note {
-        entry: jig_domain_notes::New,
+        entry: jig_domain_core_vocabulary::notes::New,
         recalled: Option<u32>,
         records: Box<[u64]>,
     },
     /// Replace a range of a note's body lines by the revision this run recalled.
     NoteLines {
-        entry: jig_domain_notes::New,
+        entry: jig_domain_core_vocabulary::notes::New,
         recalled: u32,
-        range: jig_domain_notes::LineRange,
+        range: jig_domain_core_vocabulary::notes::LineRange,
         records: Box<[u64]>,
     },
     /// Read one bounded page of notes by name or description.
     Recall {
-        by: jig_domain_notes::Recall,
+        by: jig_domain_core_vocabulary::notes::Recall,
         page: u32,
     },
     /// Queue one checked forge write with a root-derived idempotency key.
@@ -234,7 +234,7 @@ pub enum Tool {
     /// Root-normalized proposal shape refusal before retaining its action.
     RejectedProposal(tasks::Refusal),
     /// A note or recall failed bounded ingress.
-    RejectedNote(jig_domain_notes::Refusal),
+    RejectedNote(jig_domain_core_vocabulary::notes::Refusal),
     /// The engine records an unavailable answer for a route not yet installed.
     Unavailable,
 }

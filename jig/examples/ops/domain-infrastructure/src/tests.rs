@@ -1096,7 +1096,14 @@ fn the_port_describes_its_prepared_effect_and_makes_only_the_released_entry() {
     };
     let mut kept = port_event(
         &mut domain,
-        Event::Ask(jig::Ask::Effects(effects::Ask::Keep { owner, entry: 3, task: 7, key, project: Some(9) })),
+        Event::Ask(jig::Ask::Effects(effects::Ask::Keep {
+            owner,
+            entry: 3,
+            task: 7,
+            key,
+            project: Some(9),
+            roster: None,
+        })),
     );
     let Some(Out::Save { record: Record::Outbox(entry) }) = kept.pop() else { panic!("Keep saves the outbox entry") };
     assert_eq!(entry.project, Some(9));

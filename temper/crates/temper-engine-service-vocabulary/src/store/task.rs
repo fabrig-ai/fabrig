@@ -1,7 +1,7 @@
 //! The task named by a refused load's range (temper/docs/design/protocol/service-routing.md, 1).
+use jig_domain_core::people::{Key as PeopleKey, Proposer};
+use jig_domain_core::tasks::{Key as TaskKey, RetentionStage};
 use jig_domain_core::{CoreKey, Key, ProjectionKey, reads::Scope};
-use jig_domain_people::{Key as PeopleKey, Proposer};
-use jig_domain_tasks::{Key as TaskKey, RetentionStage};
 use temper_engine_domain::{CoreRange, Range};
 
 pub(super) fn read(scope: &Scope) -> Option<u64> {
@@ -56,20 +56,20 @@ pub(super) fn page(range: &Range) -> Option<u64> {
     }
 }
 
-pub(super) fn notes(range: &jig_domain_notes::Range) -> Option<u64> {
+pub(super) fn notes(range: &jig_domain_core::notes::Range) -> Option<u64> {
     match range {
-        jig_domain_notes::Range::Lines { scope, .. } => note_scope(scope),
-        jig_domain_notes::Range::Entry { .. } | jig_domain_notes::Range::Project { .. } => None,
+        jig_domain_core::notes::Range::Lines { scope, .. } => note_scope(scope),
+        jig_domain_core::notes::Range::Entry { .. } | jig_domain_core::notes::Range::Project { .. } => None,
     }
 }
 
-fn note_scope(scope: &jig_domain_notes::Scope) -> Option<u64> {
+fn note_scope(scope: &jig_domain_core::notes::Scope) -> Option<u64> {
     match scope {
-        jig_domain_notes::Scope::Goal { goal, .. } => Some(*goal),
-        jig_domain_notes::Scope::Deployment
-        | jig_domain_notes::Scope::Project { .. }
-        | jig_domain_notes::Scope::Resources { .. }
-        | jig_domain_notes::Scope::Party { .. } => None,
+        jig_domain_core::notes::Scope::Goal { goal, .. } => Some(*goal),
+        jig_domain_core::notes::Scope::Deployment
+        | jig_domain_core::notes::Scope::Project { .. }
+        | jig_domain_core::notes::Scope::Resources { .. }
+        | jig_domain_core::notes::Scope::Party { .. } => None,
     }
 }
 
@@ -91,8 +91,8 @@ pub(super) fn key(key: &Key) -> Option<u64> {
             | PeopleKey::Deleted(_),
         )
         | Key::Accounts(_)
-        | Key::Notes(jig_domain_notes::Key::Entry { .. }) => None,
-        Key::Notes(jig_domain_notes::Key::Line { scope, .. }) => note_scope(scope),
+        | Key::Notes(jig_domain_core::notes::Key::Entry { .. }) => None,
+        Key::Notes(jig_domain_core::notes::Key::Line { scope, .. }) => note_scope(scope),
     }
 }
 

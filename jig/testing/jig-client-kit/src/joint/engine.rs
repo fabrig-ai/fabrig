@@ -198,7 +198,7 @@ pub fn now_event(now: core::engine::party::Out) -> Option<Event> {
     Some(match now {
         Out::SignInRefused { to } => Event::SignInRefused { to },
         Out::WatchRefused { watcher, why } => Event::WatchRefused { watcher, why },
-        Out::RunText { watcher, turn, from, to, text, cut, call, writing } => {
+        Out::RunText { watcher, turn, from, to, text, cut, call, writing, .. } => {
             Event::RunText { watcher, turn, from, to, text, cut, call, writing }
         }
         _ => return None,
@@ -274,7 +274,7 @@ mod tests {
             assert_eq!(driver.transport.take_reply(to.into_token()), Some(Reply::SignIn { client: ClientId(0) }));
             let people::Reply::SignedIn { person, sign_in, expires } = reply else { panic!("actual signed-in answer") };
             assert_eq!(person, 1);
-            assert_eq!(expires.as_nanos(), wall.as_nanos() + limits.core.people.sign_in_lifetime.as_nanos());
+            assert_eq!(expires.as_nanos(), wall.as_nanos() + limits.engine.people.sign_in_lifetime.as_nanos());
             let session = sign_in;
             driver.transport.signed_in(ClientId(0), person, session);
             signed_in = Some(session);

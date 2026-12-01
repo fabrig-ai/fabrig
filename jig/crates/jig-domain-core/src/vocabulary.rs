@@ -31,6 +31,19 @@ pub(crate) enum Work {
         terminal: Box<jig_domain_fleet::Terminal>,
     },
     Event(CoreEvent),
+    /// Give the ledger the next boundary, then report its changed period.
+    ObserveFundingPeriod {
+        project: u32,
+        period: u64,
+        next: Option<skein_lib::Wall>,
+        before: Option<tasks::PeriodTimes>,
+    },
+    /// Transfer orphaned standing tasks after a roster save or an open period.
+    MoveStanding {
+        project: u32,
+        preferred: Option<u64>,
+        period: Option<u64>,
+    },
     Store(crate::engine::store::In),
     Connector(u16, jig_domain_contract::Up),
     Activate(Box<jig_domain_tasks::RunContext>),
@@ -40,6 +53,11 @@ pub(crate) enum Work {
     PreparationFailed {
         task: u64,
         failure: brief::GatherFailure,
+    },
+    /// Read the task's preparation facts after the tasks child has prepared it.
+    PlanPreparation {
+        task: u64,
+        moved: bool,
     },
     /// Begin core-owned brief planning for one preparing task.
     StartBrief {
@@ -73,7 +91,11 @@ impl Output {
         match self {
             Self::Port(out) => match out {
                 Request::Now(_) => true,
-                Request::Ask(..) | Request::Write(_) | Request::Held(_) => false,
+                Request::Ask(..)
+                | Request::AskApplication(_)
+                | Request::AskDecided(..)
+                | Request::Write(_)
+                | Request::Held(_) => false,
             },
             Self::Host(work) => work.is_now(),
         }
@@ -192,13 +214,14 @@ impl CoreEvent {
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "the exhaustive task admission classes stay in one match")]
+#[expect(clippy::too_many_lines, reason = "exhaustive task events declare their admission class")]
 fn tasks_new_work(event: &tasks::Event) -> bool {
     match event {
         tasks::Event::Place { .. }
         | tasks::Event::Lift { .. }
         | tasks::Event::MoveToNewest { .. }
         | tasks::Event::Compound { .. }
+        | tasks::Event::IdleBound { .. }
         | tasks::Event::CloseConversation { .. }
         | tasks::Event::Resource { .. }
         | tasks::Event::ResourceAccess { .. }

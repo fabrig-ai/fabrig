@@ -2,11 +2,11 @@
 use super::landing::CharterNames;
 use super::{Resolving, Unresolved, WorkDeadline};
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
-use jig_domain_tasks::{
+use jig_domain_core_vocabulary::tasks::{
     Closer, Contract, EndedBy, Flags, RecipeCharter, RecipeExecutor, RecipeTemplate, ResultsWake, Symbol,
     TemplateBudget, TemplateDeadline, Verdict, WakePolicy, WakeRule,
 };
+use jig_domain_core_vocabulary::{GATHERING, RECURRING, settings::templates::Template};
 use skein_lib::{Duration, List};
 use temper_engine_domain_forge_vocabulary::{COPY_SYMBOL, GOAL_BRANCH_SYMBOL};
 use temper_protocol_temper_dir::{

@@ -99,6 +99,7 @@ impl Core {
                     );
                     return false;
                 }
+                crate::effects::charter_holders::saved(self, task, true);
                 true
             }
             _ => true,

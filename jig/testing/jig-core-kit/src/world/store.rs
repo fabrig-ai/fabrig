@@ -313,7 +313,7 @@ impl World {
     /// Cold start, returning the sweep child's finding at its checked cut.
     pub fn try_restart_with(&mut self, mut config: root::Config) -> Result<(), String> {
         for worker in &mut config.core.defaults.workers {
-            worker.places = self.limits.core.fleet.slots;
+            worker.places = self.limits.engine.fleet.slots;
         }
         self.restart_config = (super::Rc::new(crate::oracle::configuration(&config)), self.limits);
         self.restart_configured(config)

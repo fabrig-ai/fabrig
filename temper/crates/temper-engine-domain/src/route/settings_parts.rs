@@ -1,8 +1,12 @@
 //! Settings parts held for one asking run (temper/docs/design/domain/agent/ask-temper.md, 2).
-use crate::{CallAnswer, CallKey, Domain, KindValue, PartsAnswer, Tool};
+use crate::{CallAnswer, CallKey, Domain, KindValue, PartsAnswer, Tool, Work};
 use alloc::boxed::Box;
+use jig_domain_contract::{
+    ops::{Act, Actor, Tools},
+    requests::ApplicationScope,
+    settings::Roster,
+};
 use jig_domain_core::{self as core, settings as s};
-use jig_domain_tasks as tasks;
 use skein_lib::{List, ReplyTo};
 
 /// One run's parts, typed as the decoder gave them (domain/agent/ask-temper.md, 2).
@@ -14,62 +18,38 @@ pub(crate) struct Held {
     kinds: List<KindValue>,
 }
 
-fn asking(domain: &Domain, task: u64) -> bool {
-    let Some(row) = domain.engine.core().tasks.task(task) else { return false };
-    match row.executor {
-        tasks::Executor::Agent { charter } => match domain.engine.core().charter(charter) {
-            Some(charter) => crate::asking(charter.policy.tools),
-            None => false,
-        },
-        tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => false,
+pub(crate) use temper_engine_domain_reporting::calls::SettingsCaller as Caller;
+
+/// A restored asking run may have lost parts. Guard its original attempt only.
+pub(super) fn restored(domain: &mut Domain, task: u64, attempt: u64, tools: Tools) {
+    if crate::asking(tools) {
+        domain.settings_restarted.insert((task, attempt)).expect("one restart guard per live task");
     }
 }
 
-/// Keep the restored asking runs that may have lost parts, once per run.
-pub(crate) fn restored(domain: &mut Domain) {
-    for (&task, proof) in &domain.engine.core().proofs {
-        if asking(domain, task) {
-            domain.settings_restarted.insert((task, proof.attempt)).expect("one restart guard per live task");
-        }
+pub(super) fn dropped(domain: &mut Domain, task: u64, attempt: u64) {
+    if let Some(held) = domain.settings_parts.get(&task)
+        && held.attempt == attempt
+    {
+        drop(domain.settings_parts.remove(&task));
     }
+    domain.settings_restarted.remove(&(task, attempt));
 }
 
-/// Reclaim runs that ended before another run holds parts.
-fn prune(domain: &mut Domain) {
-    let mut ended = List::with_capacity(domain.settings_parts.len());
-    for (&task, held) in &domain.settings_parts {
-        if !super::current_proof(domain, task, held.attempt) {
-            ended.push(task).expect("one ended entry per held run");
-        }
-    }
-    for task in &ended {
-        assert!(domain.settings_parts.remove(task).is_some(), "ended entry still held");
-    }
-    let mut ended = List::with_capacity(domain.settings_restarted.len());
-    for &(task, attempt) in &domain.settings_restarted {
-        if !super::current_proof(domain, task, attempt) {
-            ended.push((task, attempt)).expect("one ended guard per run");
-        }
-    }
-    for run in &ended {
-        assert!(domain.settings_restarted.remove(run), "ended guard still held");
-    }
-}
 fn answer(domain: &mut Domain, to: ReplyTo, parts: PartsAnswer) {
     super::host_route::read(domain, to, CallAnswer::Parts(Box::new(parts)));
 }
 
 /// Hold a part, or give the whole set to the proposal's path.
-pub(crate) fn call(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: Tool) {
+pub(crate) fn call(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: Tool, caller: &Caller) {
     let Tool::ProposeSettings { against, items, reason, kinds, more } = tool else { unreachable!("whole proposal") };
-    prune(domain);
-    let asking = asking(domain, key.task);
+    let asking = crate::asking(caller.tools);
     if more && !asking {
         answer(domain, to, PartsAnswer::NotOffered);
         return;
     }
     if !asking {
-        propose(domain, to, key, Tool::ProposeSettings { against, items, reason, kinds, more }, false);
+        propose(domain, to, key, Tool::ProposeSettings { against, items, reason, kinds, more }, &caller.roster, false);
         return;
     }
     if domain.settings_restarted.remove(&(key.task, key.attempt)) && !more {
@@ -138,23 +118,30 @@ pub(crate) fn call(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: Tool) {
     }
     let items = held.items.into_boxed();
     let kinds = held.kinds.into_boxed();
-    propose(domain, to, key, Tool::ProposeSettings { against, items, reason, kinds, more: false }, asking);
+    propose(
+        domain,
+        to,
+        key,
+        Tool::ProposeSettings { against, items, reason, kinds, more: false },
+        &caller.roster,
+        true,
+    );
 }
 
-fn propose(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: Tool, asking: bool) {
+fn propose(domain: &mut Domain, to: ReplyTo, key: CallKey, tool: Tool, roster: &Roster, asking: bool) {
     let Tool::ProposeSettings { against, items, reason, kinds, .. } = tool else { unreachable!("whole proposal") };
-    if let Some(jig_domain_people::Refusal::Judged { why, .. }) = super::settings_refusal(domain, &items, &kinds) {
-        super::host_route::rendered(domain, to, core::SettledAnswer::Host { error: true, body: why });
-        return;
-    }
-    if asking
-        && let Some(context) = domain.engine.core().tasks.delegation(key.task)
-        && let Some(why) = super::kinds::call_approval_refusal(domain, context.project, &kinds)
-    {
+    if asking && let Some(why) = super::kinds::call_approval_refusal(domain, roster, &kinds) {
         answer(domain, to, PartsAnswer::Approvals { why });
         return;
     }
-    domain.kinds = kinds;
     let (op, carrying) = core::settings::Proposed { against, items, reason }.into_act_parts();
-    super::run_act(domain, to, key, op, Some(carrying));
+    let act = Box::new(Act::one(Actor::Run { call: key, reply: to }, ApplicationScope::Project(roster.scope), op));
+    domain.work.push(Work::JudgedAct {
+        input: Box::new(core::Event::Hosting(core::engine::host::Hosting::Act {
+            act,
+            carrying: Some(carrying),
+            models: Box::default(),
+        })),
+        kinds,
+    });
 }

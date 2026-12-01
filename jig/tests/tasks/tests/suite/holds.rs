@@ -3,14 +3,14 @@ const CHILD: u64 = 2;
 const SUBSCRIPTION: u64 = 10;
 const REPLY: u64 = 500;
 use jig_domain_tasks::{
-    Class, End, Event, Funder, Hold, HoldKind, Holding, MessageKind, Name, New, NoticeState, Party, Phase, Refusal,
-    ResourceKind, Stored, Subscription, SubscriptionKind, Taken, Writer, WriterSlot,
+    Class, End, Event, Funder, Hold, HoldKind, Holding, MessageKind, Name, New, NoticeState, Party, Phase, Problem,
+    Refusal, ResourceKind, Stored, Subscription, SubscriptionKind, Taken, Writer, WriterSlot,
 };
 use jig_tasks_world::{LIMITS, Reply, World, task};
 use skein_lib::{Duration, ReplyTo, Token};
 
 fn resource(value: u8) -> Holding {
-    Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([value])]) }, kind: 1 }
+    Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([value])]) }, kind: 1, idle_bound: None }
 }
 
 fn pool(value: u8) -> Holding {
@@ -275,8 +275,11 @@ fn a_connector_effect_waits_for_a_run_and_owns_the_writer_until_it_settles() {
     assert_eq!(world.claim_budget_writing(1, 1, 50, Box::new([name.clone()])), Reply::Done);
     let reply_to = world.to();
     world.send(Event::EffectInFlight { reply_to, task: 1, resource: name.clone(), entry: ENTRY });
-    assert_eq!(world.replies.last_key_value().expect("effect reply").1, &Reply::WriterWaiting(name.clone()));
-    world.send(Event::EffectSettled { resource: name.clone(), entry: ENTRY });
+    assert_eq!(
+        world.replies.last_key_value().expect("effect reply").1,
+        &Reply::Refused(Problem::new(Some(1), Refusal::HoldTaken))
+    );
+    world.send(Event::EffectSettled { resource: name.clone(), entry: ENTRY, task: Some(1) });
     assert_eq!(saved_writer(&world, &name).map(|slot| slot.writer), Some(Writer::Run { task: 1, attempt: 1 }));
     assert_eq!(world.terminal(1, End::Parked), Reply::Acknowledged(jig_domain_tasks::Accepted::New));
 
@@ -289,11 +292,11 @@ fn a_connector_effect_waits_for_a_run_and_owns_the_writer_until_it_settles() {
     let reply_to = world.to();
     world.send(Event::EffectInFlight { reply_to, task: 1, resource: name.clone(), entry: ENTRY });
     assert_eq!(world.replies.last_key_value().expect("effect reply").1, &Reply::Done);
-    world.send(Event::EffectSettled { resource: name.clone(), entry: OTHER_ENTRY });
+    world.send(Event::EffectSettled { resource: name.clone(), entry: OTHER_ENTRY, task: None });
     assert_eq!(saved_writer(&world, &name), Some(&slot));
-    world.send(Event::EffectSettled { resource: name.clone(), entry: ENTRY });
+    world.send(Event::EffectSettled { resource: name.clone(), entry: ENTRY, task: Some(1) });
     assert_eq!(saved_writer(&world, &name), None);
-    world.send(Event::EffectSettled { resource: name.clone(), entry: ENTRY });
+    world.send(Event::EffectSettled { resource: name.clone(), entry: ENTRY, task: Some(1) });
     assert_eq!(saved_writer(&world, &name), None);
 }
 
@@ -333,12 +336,15 @@ fn a_run_writing_one_of_two_held_resources_leaves_the_other_to_its_delegates_eff
 
     let reply_to = world.to();
     world.send(Event::EffectInFlight { reply_to, task: 2, resource: name11.clone(), entry: 71 });
-    assert_eq!(world.replies.last_key_value().expect("effect reply").1, &Reply::WriterWaiting(name11.clone()));
+    assert_eq!(
+        world.replies.last_key_value().expect("effect reply").1,
+        &Reply::Refused(Problem::new(Some(2), Refusal::HoldTaken))
+    );
     assert_eq!(
         writers(&world),
         vec![(name10.clone(), Writer::Run { task: 1, attempt: 1 }), (name11.clone(), Writer::Effect { entry: 70 }),]
     );
-    world.send(Event::EffectSettled { resource: name11.clone(), entry: 70 });
+    world.send(Event::EffectSettled { resource: name11.clone(), entry: 70, task: Some(2) });
     assert_eq!(writers(&world), vec![(name10.clone(), Writer::Run { task: 1, attempt: 1 })]);
     let reply_to = world.to();
     world.send(Event::EffectInFlight { reply_to, task: 2, resource: name11.clone(), entry: 71 });

@@ -30,6 +30,8 @@ fn a_catalogue_report_tells_the_store_then_the_clients() {
     let mut routed = Queue::with_capacity(1);
     routed.push(core::Request::Now(Peer::Application(application::Out::Catalogue { models: models.clone() })));
     super::super::route_engine_requests(&mut domain, &env, &mut decision, routed);
+    assert_eq!(domain.catalogue(), models);
+    assert_eq!(domain.models(), &[models[0].model.clone()]);
     crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
     let mut out = Queue::uncapped();
     crate::release(&mut domain, &env, &mut out);

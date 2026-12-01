@@ -40,8 +40,8 @@ pub(super) fn roster(domain: &mut Domain, env: &Env<Limits>, role: people::Role,
         ],
         None,
     );
-    assert_eq!(domain.core().people.role(PERSON, PROJECT), Some(role));
-    assert_eq!(domain.core().people.kind(PERSON), Some(kind));
+    assert_eq!(jig_domain_core::test_access::core(&domain.engine).people.role(PERSON, PROJECT), Some(role));
+    assert_eq!(jig_domain_core::test_access::core(&domain.engine).people.kind(PERSON), Some(kind));
 }
 
 fn fixture(linked: bool) -> (Domain, Env<Limits>) {
@@ -55,7 +55,7 @@ fn fixture(linked: bool) -> (Domain, Env<Limits>) {
     );
     let procedure = tasks::Executor::Procedure { connector: 0, code: 1 };
     let (source, _, task) = crate::tests::live_task(None, procedure);
-    let authority = source.tasks().task(task).unwrap().authority.clone();
+    let authority = jig_domain_core::test_access::core(&source.engine).tasks.task(task).unwrap().authority.clone();
     let parent = crate::tests::funded_task(CHANGE, PROJECT, procedure, authority.clone());
     task_event(
         &mut domain,
@@ -83,12 +83,12 @@ fn fixture(linked: bool) -> (Domain, Env<Limits>) {
     restore_forge(&mut domain, &env, forge::Stored::Repository(repository));
     row.change.last_head = Some(HEAD);
     if linked {
-        let revision = domain.tasks().task(ASK).unwrap().revisions.person;
+        let revision = jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().revisions.person;
         row.owner_ask = Some(forge::OwnerAsk { task: ASK, revision, head: HEAD, since: env.wall });
     }
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
     super::fresh_procedure_forge(&mut domain, &env);
-    assert!(domain.tasks().task(ASK).is_some());
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).is_some());
     (domain, env)
 }
 
@@ -97,7 +97,11 @@ fn take() -> Op {
 }
 
 fn answer(domain: &Domain, result: people::PersonResult) -> Op {
-    Op::AnswerPerson { task: ASK, revision: domain.tasks().task(ASK).unwrap().revisions.person, result }
+    Op::AnswerPerson {
+        task: ASK,
+        revision: jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().revisions.person,
+        result,
+    }
 }
 
 fn approve(domain: &Domain) -> Op {
@@ -107,9 +111,11 @@ fn approve(domain: &Domain) -> Op {
 fn act(domain: &mut Domain, env: &Env<Limits>, key: u8, op: Op, refused: bool) {
     let by = Actor::Party { sign_in: SIGN_IN, key: [key; 16], reply: ReplyTo::new(Token::new(u64::from(key))) };
     let act = Act::one(by, ApplicationScope::Project(PROJECT), op);
-    crate::route::party_act(domain, env, Box::new(act), None, Box::new([]), Box::new([]));
+    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
+    crate::route::party_act(domain, env, &mut decision, Box::new(act), None, Box::new([]), Box::new([]));
     if refused {
         assert!(domain.work.is_empty(), "refused before reaching jig");
+        crate::tests::accept_step(domain, env, decision);
         let mut out = Queue::uncapped();
         crate::release(domain, env, &mut out);
         for request in &out {
@@ -124,7 +130,6 @@ fn act(domain: &mut Domain, env: &Env<Limits>, key: u8, op: Op, refused: bool) {
         panic!("the root refuses as jig does for a task not addressed to this party");
     }
     assert!(!domain.work.is_empty(), "not refused by the root");
-    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_into(domain, env, &mut decision);
     crate::tests::accept_test_decision(domain, &env.limits.journal, decision, true);
 }
@@ -136,16 +141,16 @@ fn a_linked_ask_screens_take_and_answer_against_the_current_person_owner() {
     act(&mut domain, &env, 1, take(), true);
     let op = approve(&domain);
     act(&mut domain, &env, 2, op, true);
-    assert!(domain.tasks().task(ASK).unwrap().taken_by.is_none());
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by.is_none());
 
     roster(&mut domain, &env, people::Role::Owner, people::Kind::Service);
     act(&mut domain, &env, 3, take(), true);
     let op = approve(&domain);
     act(&mut domain, &env, 4, op, true);
-    assert!(domain.tasks().task(ASK).unwrap().taken_by.is_none());
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by.is_none());
 
     // Jig offers the stalled ask to a maintainer, who still cannot take or answer it.
-    let wait = domain.tasks().task(ASK).unwrap().person_wait.unwrap();
+    let wait = jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().person_wait.unwrap();
     env.wall = wait.deadline;
     env.now = Time::from_nanos(wait.deadline.as_nanos());
     let holder = tasks::PersonAddress::Role(people::Role::Maintainer.number());
@@ -154,7 +159,18 @@ fn a_linked_ask_screens_take_and_answer_against_the_current_person_owner() {
         &env,
         tasks::Event::PersonStallNotice { task: ASK, message: Some(31), offer: Some(holder) },
     );
-    assert_eq!(domain.tasks().task(ASK).unwrap().person_wait.unwrap().offer.unwrap().holder, holder);
+    assert_eq!(
+        jig_domain_core::test_access::core(&domain.engine)
+            .tasks
+            .task(ASK)
+            .unwrap()
+            .person_wait
+            .unwrap()
+            .offer
+            .unwrap()
+            .holder,
+        holder
+    );
     roster(&mut domain, &env, people::Role::Maintainer, people::Kind::Person);
     act(&mut domain, &env, 5, take(), true);
     let op = approve(&domain);
@@ -162,11 +178,11 @@ fn a_linked_ask_screens_take_and_answer_against_the_current_person_owner() {
 
     roster(&mut domain, &env, people::Role::Owner, people::Kind::Person);
     act(&mut domain, &env, 7, take(), false);
-    assert_eq!(domain.tasks().task(ASK).unwrap().taken_by, Some(PERSON));
+    assert_eq!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by, Some(PERSON));
     roster(&mut domain, &env, people::Role::Maintainer, people::Kind::Person);
     let op = approve(&domain);
     act(&mut domain, &env, 8, op, true);
-    assert!(domain.tasks().task(ASK).unwrap().person_answer.is_none());
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().person_answer.is_none());
 
     roster(&mut domain, &env, people::Role::Owner, people::Kind::Person);
     let op = approve(&domain);
@@ -175,7 +191,10 @@ fn a_linked_ask_screens_take_and_answer_against_the_current_person_owner() {
     assert!(row.owner_ask.is_none());
     let signed = forge::SignOff { person: PERSON, head: HEAD, at: env.wall };
     assert_eq!(row.owner_signed, Some(signed));
-    let eligible = |domain: &Domain| super::super::owner_answer::eligible(domain, domain.forge.change(CHANGE).unwrap());
+    let eligible = |domain: &Domain| {
+        let roster = jig_domain_core::test_access::project_roster(&domain.engine, PROJECT);
+        super::super::effect_routes::owner_sign_off(domain.forge.change(CHANGE).unwrap(), &roster)
+    };
     assert_eq!(eligible(&domain), Some(signed));
     roster(&mut domain, &env, people::Role::Maintainer, people::Kind::Person);
     assert_eq!(eligible(&domain), None, "the answer remains recorded but the signer has lost the role");
@@ -188,10 +207,10 @@ fn a_role_holding_service_can_still_take_and_answer_an_unlinked_person_task() {
     let (mut domain, env) = fixture(false);
     roster(&mut domain, &env, people::Role::Owner, people::Kind::Service);
     act(&mut domain, &env, 11, take(), false);
-    assert_eq!(domain.tasks().task(ASK).unwrap().taken_by, Some(PERSON));
+    assert_eq!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).unwrap().taken_by, Some(PERSON));
     let op = approve(&domain);
     act(&mut domain, &env, 12, op, false);
-    assert!(domain.tasks().task(ASK).is_none());
+    assert!(jig_domain_core::test_access::core(&domain.engine).tasks.task(ASK).is_none());
     assert!(domain.forge.change(CHANGE).unwrap().owner_signed.is_none());
 }
 

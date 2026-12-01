@@ -2,7 +2,6 @@
 //! (temper/docs/design/protocol/configuration/settings.md, 6).
 
 use super::resume_fixture;
-use crate::assemble::DOCUMENT_KINDS;
 use crate::boundary::Work;
 use crate::{BriefBody, BriefKind, Decision, Domain, ForgeBriefKind, Limits};
 use alloc::boxed::Box;
@@ -16,6 +15,7 @@ use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as change;
+use temper_engine_domain_reporting::briefs::DOCUMENT_KINDS;
 
 fn document(heading: Option<&[u8]>) -> parts::Document {
     parts::Document {
@@ -190,6 +190,7 @@ fn a_missing_document_section_is_titled_with_its_document() {
             brief::GatherPlaced::Missing { connector: 0, kind: DOCUMENT_KINDS, why: brief::GatherMissing::Failed },
             brief::GatherPlaced::Missing { connector: 0, kind: DOCUMENT_KINDS + 1, why: brief::GatherMissing::Late },
         ]),
+        false,
     );
     for (section, (title, why)) in completed.iter().zip([
         (b"org/rules docs/rules.md".as_slice(), brief::GatherMissing::Failed),
@@ -247,7 +248,12 @@ fn abandonment_drops_every_document_row_and_its_titles() {
         &env,
         core::Event::Connector(
             connector,
-            Up::Resources(jig_domain_contract::resources::Up::Hold { task, why: tasks::Hold::Effects, source: None }),
+            Up::Resources(jig_domain_contract::resources::Up::Hold {
+                fence: None,
+                task,
+                why: tasks::Hold::Effects,
+                source: None,
+            }),
         ),
     );
     route(&mut domain, &env, abandoned);
@@ -259,7 +265,7 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     use jig_domain_tasks as tasks;
     const FAILURE: &[u8] = b"could not prepare the close job";
     let (source, _, change_task) = super::live_task(None, tasks::Executor::Procedure { connector: 0, code: 2 });
-    let mut parent = source.engine.core().tasks.task(change_task).unwrap().clone();
+    let mut parent = test_access::core(&source.engine).tasks.task(change_task).unwrap().clone();
     let child_number = change_task + 1;
     parent.delegates = Box::new([child_number]);
     parent.phase = tasks::Phase::Active(tasks::Active::Due);
@@ -287,8 +293,8 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
         &env.limits.tasks,
         tasks::Kept { revisions: env.limits.settings.revisions, versions: env.limits.settings.versions },
         7,
-        source.engine.core().tasks.newest(),
-        source.engine.core().tasks.charters().into(),
+        test_access::core(&source.engine).tasks.newest(),
+        test_access::core(&source.engine).tasks.charters().into(),
         Box::new([0]),
     );
     let mut restored = Queue::uncapped();
@@ -302,7 +308,7 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     }
     for request in &restored {
         if let tasks::Request::RestoreRefused { .. } = request {
-            panic!("fixture restored: {request:?}; {:?}", domain.engine.core().tasks.restore_failure());
+            panic!("fixture restored: {request:?}; {:?}", test_access::core(&domain.engine).tasks.restore_failure());
         }
     }
     let mut row = super::change_row::change_row(Some(7));
@@ -319,7 +325,9 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     row.delegate_status = change::Status::Failed;
     row.producer_failure = Some(FAILURE.into());
     restore_forge_change(&mut domain, &env, row);
-    let context = domain.engine.core().tasks.run_context(change_task).expect("released procedure");
+    let context = test_access::core(&domain.engine).tasks.run_context(change_task).expect("released procedure");
+    test_access::core_mut(&mut domain.engine).tasks.offer_procedure(&context);
+    super::fixture_procedure(&mut domain, change_task);
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     assert!(!crate::route::forge_route::delegate_record::start(&mut domain, &env, &mut decision, &context));
     let row = domain.forge.change(change_task).unwrap();
@@ -423,9 +431,9 @@ fn step(domain: &mut Domain, env: &Env<Limits>, input: core::Event) -> Queue<cor
 
 fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts::Preparation {
     assert!(
-        domain.engine.core().run_choice(task).is_ok(),
+        test_access::core(&domain.engine).run_choice(task).is_ok(),
         "fixture run choice: {:?}",
-        domain.engine.core().run_choice(task).err()
+        test_access::core(&domain.engine).run_choice(task).err()
     );
     // The task fixture inserts directly in the child. Let its preparation
     // wait through the engine so the engine receives the activation request.
@@ -454,7 +462,7 @@ fn plan_from_engine(domain: &mut Domain, env: &Env<Limits>, task: u64) -> parts:
             }
         }
         let Some(load) = next else {
-            panic!("no notes load or forge plan, task: {:?}", domain.engine.core().tasks.task(task));
+            panic!("no notes load or forge plan, task: {:?}", test_access::core(&domain.engine).tasks.task(task));
         };
         out = step(
             domain,
@@ -536,7 +544,8 @@ fn a_repair_replaces_optional_core_sections_and_keeps_both_documents() {
             ),
         );
     }
-    let Some(core::Request::Ask(connector, Ask::Parts(parts::Ask::Claim { task, attempt, part }))) = ready.pop() else {
+    let Some(core::Request::Ask(connector, Ask::Parts(parts::Ask::Claim { task, attempt, part, .. }))) = ready.pop()
+    else {
         panic!("the completed brief asks for the workspace judgement");
     };
     let mut ready = step(
@@ -585,6 +594,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
                 task,
                 sections: Box::new([]),
                 workspace: parts::Workspace::Items(parts::Items {
+                    optional: Box::new([]),
                     guide_limit: 0,
                     token: part,
                     size,
@@ -610,7 +620,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
         core::Event::Connector(source, Up::Parts(parts::Up::Claim { task, attempt, part, taken })),
     );
     route(&mut domain, &env, answer);
-    let row = domain.engine.core().tasks.task(task).unwrap();
+    let row = test_access::core(&domain.engine).tasks.task(task).unwrap();
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("preparation paused") };
     let Some(tasks::RetryNotice::Refused { reason: Some(reason), .. }) = &row.retry_notice else {
         panic!("claim refused")
@@ -620,7 +630,7 @@ fn a_forge_name_refusal_pauses_the_preparation_without_claiming() {
     assert_eq!(row.tries, tasks::Tries::NONE);
     assert!(domain.run_workspaces.is_empty());
     assert!(!domain.assignment_parts.contains_key(&task));
-    assert!(domain.engine.core().proofs.get(&task).is_none());
+    assert!(test_access::core(&domain.engine).proofs.get(&task).is_none());
 }
 
 #[test]
@@ -815,7 +825,7 @@ fn dismissal_root() -> (Domain, Env<Limits>) {
     resume_fixture::root_with_records(config, &limits, records.as_slice())
 }
 
-pub(super) fn settle_documents(domain: &mut Domain, env: &Env<Limits>) -> Box<[crate::Request]> {
+pub(crate) fn settle_documents(domain: &mut Domain, env: &Env<Limits>) -> Box<[crate::Request]> {
     let mut out = Queue::uncapped();
     let mut requests = List::uncapped();
     for _ in 0_u32..32 {

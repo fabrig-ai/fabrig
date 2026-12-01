@@ -257,7 +257,7 @@ fn the_restart_oracle_masks_only_reported_procedure_wait_projections() {
         let (mut configuration, mut limits) = jig_core_world::faults::plan_fixture(seed);
         configuration.first.procedures[0].actions = if kept {
             // The proposal is first, but its bound is later than the dependency's.
-            limits.core.tasks.proposal_stall = Duration::from_secs(2);
+            limits.engine.tasks.proposal_stall = Duration::from_secs(2);
             configuration.core.kept_starts = Box::new([tasks::KeptStart { connector: 1, code: 1 }]);
             Box::new([ProcedureAction::Propose { spend: 5 }, ProcedureAction::Stall])
         } else {

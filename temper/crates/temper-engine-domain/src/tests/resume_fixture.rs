@@ -78,6 +78,27 @@ pub fn root_with_records(
     limits: &engine::Limits,
     records: &[engine::Record],
 ) -> (engine::Domain, Env<engine::Limits>) {
+    let (mut root, env, commits, notices) = start_core_with_records(config, limits, records);
+    root.start_wall = Some(env.wall);
+    restore_forge(&mut root, &env, records, notices);
+    // Startup uses a separate fixture store. Only restored numbering
+    // carries over to the runtime journal these tests measure.
+    root.journal = engine::Journal::uncapped(1, commits);
+    root.sent_commit = commits;
+    root.durable_commit = commits;
+    root.core_header_loaded = true;
+    root.settings_head = jig_domain_core::test_access::core(&root.engine).current.newest();
+    root.opened = true;
+    assert!(root.ready(), "fixture store restored");
+    (root, env)
+}
+
+/// Start the core, leaving its notices in the order handed to the connector driver.
+pub(super) fn start_core_with_records(
+    config: engine::Config,
+    limits: &engine::Limits,
+    records: &[engine::Record],
+) -> (engine::Domain, Env<engine::Limits>, u64, Queue<jig_domain_core::Request>) {
     // Model a later start: the store supplies the complete project rows and
     // their deployment high-water mark, rather than configuration reseeding.
     let mut rows = List::uncapped();
@@ -119,28 +140,25 @@ pub fn root_with_records(
     for row in &rows {
         engine::store_route::observe_row(&mut root, &env, row);
     }
+    let mut notices = Queue::uncapped();
     let commits = temper_engine_step_kit::start::start_engine_with_reports(
         &mut root.engine,
         &crate::limits::environment_core(&env),
         rows.into_boxed(),
         false,
         reports,
+        &mut notices,
     )
     .expect("the restored deployment reports its numbering");
-    root.start_wall = Some(env.wall);
-    restore_forge_rows(&mut root, &env, records);
-    // Startup uses a separate fixture store. Only restored numbering
-    // carries over to the runtime journal these tests measure.
-    root.journal = engine::Journal::uncapped(1, commits);
-    root.sent_commit = commits;
-    root.durable_commit = commits;
-    root.core_header_loaded = true;
-    root.opened = true;
-    assert!(root.ready(), "fixture store restored");
-    (root, env)
+    (root, env, commits, notices)
 }
 
-fn restore_forge_rows(root: &mut engine::Domain, env: &Env<engine::Limits>, records: &[engine::Record]) {
+fn restore_forge(
+    root: &mut engine::Domain,
+    env: &Env<engine::Limits>,
+    records: &[engine::Record],
+    notices: Queue<jig_domain_core::Request>,
+) {
     let mut decision = engine::Decision::decide(&mut root.journal, &env.limits.journal);
     for row in records {
         if let engine::Record::Forge { row } = row {
@@ -153,5 +171,9 @@ fn restore_forge_rows(root: &mut engine::Domain, env: &Env<engine::Limits>, reco
             }
             engine::route::route_into(root, env, &mut decision);
         }
+    }
+    // As at a real start, the connector takes notices after loading its rows.
+    if !notices.is_empty() {
+        engine::route::route_engine_requests(root, env, &mut decision, notices);
     }
 }

@@ -1,13 +1,13 @@
 //! A change task takes its recorded policy from its recipe (temper/docs/design/protocol/way-file.md, 7.1).
+use super::models;
 use crate::resolving::RECIPE_OFFERS;
 use alloc::boxed::Box;
 use skein_lib::List;
 use temper_protocol_temper_dir as dir;
 
 use forge::change_way::{ChangeShare, ChangeWay, LandingCombine, WayCharter, WayGate, WayPathRule, WayRequirements};
-use jig_domain_core::Core;
+use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{Charter, ProjectCharter, ProjectCharters};
-use jig_domain_tasks as tasks;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_forge_vocabulary as forge;
 use temper_protocol_ways::Combine;
@@ -19,52 +19,51 @@ pub struct RecordedChange {
     pub producing_llm: Option<tasks::LlmChoice>,
 }
 
-#[must_use]
-pub fn read(
-    core: &Core,
-    context: &tasks::RunContext,
-    text: &[u8],
-    producing_llm: Option<tasks::LlmChoice>,
-    reviewer: u32,
-) -> Option<RecordedChange> {
-    read_for(core, context, (context.task, None), text, producing_llm, reviewer)
+/// The offered settings and recorded binding selected by the caller.
+#[derive(Clone, Copy, Debug)]
+pub struct Policy<'a> {
+    pub charters: models::View<'a>,
+    pub reviewer: Option<&'a dir::FloorReviewer>,
+    pub models: &'a [jig_domain_core_vocabulary::Model],
+    pub set: Option<&'a ProjectCharters>,
+    pub work: Option<&'a [u8]>,
+    pub exit: Option<&'a [u8]>,
 }
 
 /// A named offer supplies its exit for charter references. A legacy offer
 /// instead uses its holder's recorded way. Models are resolved for the change.
 #[must_use]
-pub fn read_for(
-    core: &Core,
+pub fn read(
+    policy: Policy<'_>,
     context: &tasks::RunContext,
-    policy: (u64, Option<&[u8]>),
     text: &[u8],
     producing_llm: Option<tasks::LlmChoice>,
     reviewer: u32,
 ) -> Option<RecordedChange> {
-    let (policy_task, exit) = policy;
     let raw = dir::read_change(text).ok()?;
     let route = match raw.questions {
         dir::Questions::None => forge_change::Route::None,
         dir::Questions::Up => forge_change::Route::Up,
     };
     let producer = match raw.producer {
-        Some(producer) => Some(charter(core, policy_task, exit, producer)?),
+        Some(producer) => Some(charter(policy, producer)?),
         None => None,
     };
     let producing_llm = match producing_llm {
         Some(choice) => Some(choice),
         None => match &producer {
-            Some(charter) => choice(core, context, policy_task, charter, raw.producer_llm.as_ref()),
+            Some(charter) => choice(policy, context.authority.models, charter, raw.producer_llm.as_ref()),
             None => None,
         },
     };
     let mut gates = List::with_capacity(u32::try_from(raw.gates.len()).ok()?);
-    let reviewer = core.charter(reviewer);
-    let set = charter_set(core, context, policy_task);
+    let reviewer = match policy.reviewer {
+        Some(words) if policy.charters.get(reviewer).is_some() => Some((reviewer, words)),
+        Some(_) | None => None,
+    };
     for gate in raw.gates {
-        let charter =
-            gate_charter(core, policy, reviewer, set, gate.charter, gate.lens.is_some() || gate.llm.is_some())?;
-        let llm = choice(core, context, policy_task, &charter, gate.llm.as_ref());
+        let charter = gate_charter(policy, reviewer, gate.charter, gate.lens.is_some() || gate.llm.is_some())?;
+        let llm = choice(policy, context.authority.models, &charter, gate.llm.as_ref());
         gates
             .push(WayGate {
                 name: gate.name,
@@ -92,8 +91,8 @@ pub fn read_for(
             })
             .ok()?;
     }
-    #[expect(clippy::manual_map, reason = "step code reads the recorded work without a closure")]
-    let name = match core.work(context.task) {
+    #[expect(clippy::manual_map, reason = "step code selects the recorded work without a closure")]
+    let name = match context.recipes.as_deref() {
         Some(work) => Some(work.name.clone()),
         None => None,
     };
@@ -122,40 +121,20 @@ pub fn read_for(
 }
 
 fn choice(
-    core: &Core,
-    context: &tasks::RunContext,
-    policy_task: u64,
+    policy: Policy<'_>,
+    models: tasks::Models,
     charter: &WayCharter,
     named: Option<&dir::WayLlm>,
 ) -> Option<tasks::LlmChoice> {
     let named = named?;
-    let number = match charter {
-        WayCharter::Deployment(number) => *number,
-        WayCharter::Project(_) | WayCharter::Composed { .. } => {
-            core.charter_named(settings(core, context, policy_task, charter)?)?
+    let charter = match charter {
+        WayCharter::Deployment(number) => policy.charters.get(*number)?,
+        WayCharter::Project(name) => policy.charters.named(&project_charter(policy.set?, name)?.settings)?,
+        WayCharter::Composed { way, recipe } => {
+            policy.charters.named(&policy.set?.composed_named(way, recipe)?.settings)?
         }
     };
-    let charter = core.charter(number)?;
-    super::models::recipe_choice(&core.tasks, &core.settings.models, charter, context.authority.models, named).0
-}
-
-fn settings<'a>(
-    core: &'a Core,
-    context: &tasks::RunContext,
-    policy_task: u64,
-    charter: &WayCharter,
-) -> Option<&'a [u8]> {
-    let set = charter_set(core, context, policy_task)?;
-    match charter {
-        WayCharter::Deployment(_) => None,
-        WayCharter::Composed { way, recipe } => Some(&set.composed_named(way, recipe)?.settings),
-        WayCharter::Project(name) => Some(&project_charter(set, name)?.settings),
-    }
-}
-
-fn charter_set<'a>(core: &'a Core, context: &tasks::RunContext, policy_task: u64) -> Option<&'a ProjectCharters> {
-    let revision = core.tasks.work_charters(policy_task).unwrap_or(core.project_charters(context.project));
-    core.project_charter_set(context.project, revision)
+    models::offered_choice(policy.models, charter, models, named).0
 }
 
 #[expect(clippy::manual_find, reason = "step code scans the retained set without a closure")]
@@ -169,19 +148,19 @@ fn project_charter<'a>(set: &'a ProjectCharters, name: &[u8]) -> Option<&'a Proj
 }
 
 fn gate_charter(
-    core: &Core,
-    policy: (u64, Option<&[u8]>),
-    reviewer: Option<&Charter>,
-    set: Option<&ProjectCharters>,
+    policy: Policy<'_>,
+    reviewer: Option<(u32, &dir::FloorReviewer)>,
     selected: dir::GateCharter,
     separate: bool,
 ) -> Option<WayCharter> {
-    if let Some(reviewer) = reviewer
-        && copies_reviewer(&selected, &ReviewerWords::of(reviewer), charter_files(set), separate)
-    {
-        return Some(WayCharter::Deployment(reviewer.number));
+    if let Some((number, words)) = reviewer {
+        let words =
+            ReviewerWords { name: words.name.as_deref(), instructions: &words.instructions, parts: &words.parts };
+        if copies_reviewer(&selected, &words, charter_files(policy.set), separate) {
+            return Some(WayCharter::Deployment(number));
+        }
     }
-    charter(core, policy.0, policy.1, selected)
+    charter(policy, selected)
 }
 
 pub(crate) struct ReviewerWords<'a> {
@@ -273,14 +252,14 @@ fn landing(ci: bool, up_to_date: bool, approvals: Box<[dir::Approval]>) -> WayRe
 }
 
 #[must_use]
-fn charter(core: &Core, task: u64, exit: Option<&[u8]>, choice: dir::GateCharter) -> Option<WayCharter> {
+fn charter(policy: Policy<'_>, choice: dir::GateCharter) -> Option<WayCharter> {
     match choice.scope {
         dir::CharterScope::Project => Some(WayCharter::Project(choice.name)),
-        dir::CharterScope::Deployment => Some(WayCharter::Deployment(core.charter_named(&choice.name)?)),
+        dir::CharterScope::Deployment => Some(WayCharter::Deployment(policy.charters.named(&choice.name)?.number())),
         dir::CharterScope::Composed => {
-            let exit = match exit {
+            let exit = match policy.exit {
                 Some(way) => way,
-                None => &core.work(task)?.name,
+                None => policy.work?,
             };
             Some(WayCharter::Composed { way: exit.into(), recipe: choice.name })
         }
@@ -319,9 +298,9 @@ pub fn delegate(
 
 /// The pinned landing start for a chat's offer, or for a retained Pair.
 #[must_use]
-pub fn offer_recipe(core: &Core, task: u64) -> Option<&tasks::Recipe> {
-    let work = core.work(task)?;
-    let holder = work.named(core.tasks.task(task)?.recipe.as_deref()?)?;
+pub fn offer_recipe(context: &tasks::RunContext) -> Option<&tasks::Recipe> {
+    let work = context.recipes.as_deref()?;
+    let holder = work.named(context.recipe.as_deref()?)?;
     work.named(change_text(&holder.parameters, RECIPE_OFFERS)?)
 }
 

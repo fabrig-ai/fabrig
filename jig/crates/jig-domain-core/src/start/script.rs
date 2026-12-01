@@ -1,11 +1,13 @@
 //! Script transitions and journal release identities (jig/docs/design/domain/engine/restart.md).
-use crate::engine::Request;
+use crate::engine::{Peer, Request, application};
 use crate::{
-    Core, Key, Limits, Output, Queue, Write, people,
+    Core, Key, Limits, Output, Queue, Write,
     start::{Action, Continuation, Failure, Linked, LiveSet, Phase, SweepInput},
-    tasks,
 };
+use alloc::boxed::Box;
 use jig_domain_contract as contract;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::Env;
 
 impl Core {
@@ -92,6 +94,12 @@ impl Core {
                 self.restoring_proofs = skein_lib::Map::with_capacity(self.restoring_proofs.capacity());
                 let added = out.len().checked_sub(before).expect("link only appends requests");
                 let catalogue = u32::from(!catalogue_before && self.catalogue_told());
+                out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsRestored {
+                    revision: self.current.newest(),
+                    kept: self.settings_kept(),
+                    unnamed: Box::from(self.settings_unnamed()),
+                    charters: crate::settings::facts::preview_charters(self, &env.limits),
+                }))));
                 if added != catalogue {
                     return self.start_commit(Phase::Sweep);
                 }
@@ -106,7 +114,7 @@ impl Core {
                     let mut child = crate::routing::step(
                         self,
                         env,
-                        crate::CoreEvent::Fleet(crate::fleet::Event::Restarting {
+                        crate::CoreEvent::Fleet(jig_domain_fleet::Event::Restarting {
                             wait: skein_lib::Duration::from_millis(wait),
                         }),
                     );
@@ -122,7 +130,8 @@ impl Core {
                         out.push(child.pop().expect("bounded fleet outputs"));
                     }
                 }
-                let mut child = crate::routing::step(self, env, crate::CoreEvent::Fleet(crate::fleet::Event::Loaded));
+                let mut child =
+                    crate::routing::step(self, env, crate::CoreEvent::Fleet(jig_domain_fleet::Event::Loaded));
                 for _ in 0..child.len() {
                     out.push(child.pop().expect("bounded fleet outputs"));
                 }
@@ -131,13 +140,22 @@ impl Core {
             Phase::Open => {
                 self.opened = true;
                 self.settings_brought = self.start.brought.take().unwrap_or_default();
+                out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsBrought(Box::new(
+                    self.settings_brought.clone(),
+                ))))));
                 self.run_wall = env.wall;
                 self.run_now = env.now;
                 crate::runs::waits::alarm::restore(self);
+                // The deployment roster is linked and durable on either first-start path.
+                self.tell_sole_owner(true, out);
+                self.tell_funding_policy_change(people::DEPLOYMENT, None, out);
                 for project in self.projects.to_boxed() {
                     crate::public::publish(self, env.limits.public, project);
+                    self.tell_funding_policy_change(project, None, out);
+                    self.tell_funding_period_change(project, self.period(project), None, out);
                 }
                 self.start.phase = None;
+                crate::settings::facts::revision(self, &env.limits, out);
                 for &connector in &self.connectors {
                     out.push(Output::Port(Request::Ask(
                         contract::Connector(connector),
@@ -229,6 +247,7 @@ impl Core {
                     "linked people complete after durable Wires"
                 );
                 let _adoption = self.start_ask(Phase::AdoptRuns);
+                self.tell_restored_proofs(out);
                 for _ in 0..self.start.held.len() {
                     let request = self.start.held.pop().expect("start output held through Wires");
                     out.push(request);

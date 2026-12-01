@@ -1,5 +1,6 @@
 //! A cohort holds forming while its readiness read waits (temper/docs/design/domain/landing-turn.md, 2, temper/docs/design/domain/landing.md, 14).
 use super::*;
+use jig_domain_core::test_access;
 
 pub(crate) fn waiting_on_cohort_member() -> (World, u64, u64) {
     // Restore a cohort member between release and its first decision. Hold
@@ -52,7 +53,7 @@ pub(crate) fn waiting_on_cohort_member() -> (World, u64, u64) {
             break;
         }
     }
-    assert!(world.root.tasks().procedure_due(settling).is_some());
+    assert!(test_access::core(world.root.test_engine()).tasks.procedure_due(settling).is_some());
     for call in world.held_merge_calls.take().expect("blocked merge") {
         world.out.push(call);
     }
@@ -67,7 +68,7 @@ pub(crate) fn waiting_on_cohort_member() -> (World, u64, u64) {
                 .is_none_or(|row| matches!(row.landing.phase, forge_top::LandingPhase::Landed))
             // The landing's finish also wakes waiting changes on its train.
             // Let the ready change finish that step without answering the cohort's read.
-            && world.root.tasks().procedure_due(ready).is_none()
+            && test_access::core(world.root.test_engine()).tasks.procedure_due(ready).is_none()
             && world.held_reads.as_ref().is_some_and(|reads| !reads.is_empty())
             && world.pending.is_empty()
             && world.events.is_empty()
@@ -110,16 +111,16 @@ fn document(world: &mut World, sign_in: u64, subject: u64, watcher: u64) -> forg
 fn drill_20_the_ready_change_reports_its_settling_train_member() {
     let (mut world, ready, settling) = waiting_on_cohort_member();
     assert_eq!(
-        world.root.tasks().procedure_due(settling).map(|(_, code, _)| code),
+        test_access::core(world.root.test_engine()).tasks.procedure_due(settling).map(|(_, code, _)| code),
         Some(2),
         "at {:?}: {:?}, {:?}",
         world.env.now,
-        world.root.tasks().task(settling).map(|row| &row.phase),
+        test_access::core(world.root.test_engine()).tasks.task(settling).map(|row| &row.phase),
         world.root.forge().change(settling).map(|row| &row.change.state)
     );
     assert_eq!(world.held_reads.as_ref().expect("held read").len(), 1);
     assert!(world.root.forge().change(settling).expect("gating member").settling);
-    let waits = world.root.core().inspection_wait_records(live_task(&world, ready));
+    let waits = test_access::core(world.root.test_engine()).inspection_wait_records(live_task(&world, ready));
     assert!(
         waits.iter().any(|wait| {
             use jig_domain_core::{Bound, Unbounded, WaitKind, WaitObject};

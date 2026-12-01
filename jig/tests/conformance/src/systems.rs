@@ -64,8 +64,8 @@ impl Systems<Testing> for Neighbours {
         }
         Self {
             fakes,
-            protocol: Stand::new(limits.core),
-            creating: jig_test_profile::fixtures::Creating::new(&configuration.core, limits.core.tasks.tree_tasks),
+            protocol: Stand::new(limits.engine),
+            creating: jig_test_profile::fixtures::Creating::new(&configuration.core, limits.engine.tasks.tree_tasks),
             observer: Observer::recording(&configuration),
             busy_events: Vec::new(),
             hold_writes: false,
@@ -81,7 +81,7 @@ impl Systems<Testing> for Neighbours {
             routes: Vec::new(),
             query: scenarios::queries::State::default(),
             lifecycle: scenarios::lifecycle::State::new(seed),
-            limits: limits.core,
+            limits: limits.engine,
             reads: 0,
             watches: 0,
             replies: 0,
@@ -140,7 +140,7 @@ impl Systems<Testing> for Neighbours {
 
     fn hosting(&mut self, _: &Store, _: Clock, assemble: Assemble) -> Result<Vec<root::Event>, Violation> {
         let answer = match assemble {
-            Assemble::Read { to, key, kind: core::reads::RunReadKind::Settings, answer } => {
+            Assemble::Read { to, key, kind: core::reads::RunReadKind::Settings, answer, .. } => {
                 self.protocol.settings_answer(
                     to.into_token(),
                     key,
@@ -148,7 +148,7 @@ impl Systems<Testing> for Neighbours {
                 )
             }
             Assemble::Effect { to, key, part } => self.protocol.answer(to.into_token(), key, &part, false),
-            Assemble::Answer { to, key, part } => self.protocol.answer(to.into_token(), key, &part, true),
+            Assemble::Answer { to, key, part, .. } => self.protocol.answer(to.into_token(), key, &part, true),
             _ => None,
         };
         Ok(answer.into_iter().collect())

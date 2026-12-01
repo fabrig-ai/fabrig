@@ -43,10 +43,10 @@ fn prepared_peer_bounds_follow_sizes_and_keep_copies_independent() {
 fn prepared_store_codec_and_grace_equal_the_admitted_bounds() {
     let limits = fixtures::store_limits();
     assert!(
-        fixtures::store_codec() == jig_protocol_store::codec::limits(&limits.root.core).expect("codec"),
+        fixtures::store_codec() == jig_protocol_store::codec::limits(&limits.root.engine).expect("codec"),
         "prepared store codec equals the admitted bounds"
     );
-    assert_eq!(fixtures::store_grace(), limits.root.core.fleet.grace);
+    assert_eq!(fixtures::store_grace(), limits.root.engine.fleet.grace);
 }
 
 #[test]

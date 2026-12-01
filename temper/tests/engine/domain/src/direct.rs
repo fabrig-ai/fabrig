@@ -2,6 +2,7 @@
 
 use jig_conformance::store_check::StoreChecks;
 use jig_domain_core::engine::store as engine_store;
+use jig_domain_core::test_access;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
@@ -84,6 +85,12 @@ impl Driver {
             self.connect_forges();
         }
     }
+    /// Copy the configuration used by this driver's restart oracle.
+    #[must_use]
+    pub fn restart_configuration(&self) -> engine::Config {
+        crate::oracle::config::copy(&self.restart_config)
+    }
+
     /// Replace a root together with the configuration used by its restart oracle.
     pub fn replace_root(&mut self, mut configuration: engine::Config) {
         for worker in &mut configuration.core.defaults.workers {
@@ -273,7 +280,8 @@ impl Driver {
 
     #[expect(clippy::too_many_lines, reason = "the world routes each root request in its collection pass")]
     pub fn collect(&mut self) {
-        self.store.record_wall = self.store.record_wall.max(self.root.core().inspection_wall());
+        self.store.record_wall =
+            self.store.record_wall.max(test_access::core(self.root.test_engine()).inspection_wall());
         self.collected += u64::from(self.out.len());
         for _ in 0..self.out.len() {
             let request = self.out.pop().expect("output count");

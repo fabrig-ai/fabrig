@@ -32,6 +32,7 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
             jobs: core.jobs.clone(),
             charter_capabilities: core.charter_capabilities,
             charter_room: None,
+            charter_admission: None,
             kept_starts: core.kept_starts.clone(),
             procedure_takes: core.procedure_takes.clone(),
             person_answers: core.person_answers,
@@ -284,7 +285,7 @@ impl World {
             *expires
         } else if let people::Stored::Answer { at, .. } | people::Stored::Acted { at, .. } = row {
             skein_lib::Wall::from_nanos(
-                at.as_nanos().saturating_add(self.restart_config.1.core.people.request_retention.as_nanos()),
+                at.as_nanos().saturating_add(self.restart_config.1.engine.people.request_retention.as_nanos()),
             )
         } else {
             return false;

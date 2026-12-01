@@ -18,11 +18,13 @@ mod person_task_stories;
 mod project_charters;
 mod reads;
 mod reports;
+mod request_context;
 mod routing;
 mod run_policy_tools;
 mod runs;
 mod seeded_goals;
 mod settings;
+mod standing;
 mod start;
 mod translate;
 
@@ -41,9 +43,17 @@ use crate::{
     *,
 };
 use fixtures::CurrentFixtures;
+use jig_domain_accounts as accounts;
+use jig_domain_authority as authority;
+use jig_domain_brief as brief;
 use jig_domain_contract as contract;
 use jig_domain_contract::ops;
+use jig_domain_fleet as fleet;
 use jig_domain_link::{Form, Hello, Hosting, Phase, Problem, Scheme};
+use jig_domain_notes as notes;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
+use jig_domain_views as views;
 use skein_lib::{Duration, Env, ReplyTo, Time, Token, Wall};
 
 fn empty_declarations(config: &Config) -> Box<[Declaration]> {
@@ -57,6 +67,22 @@ fn empty_declarations(config: &Config) -> Box<[Declaration]> {
 fn declared_write() -> jig_domain_contract::effects::EffectKind {
     use jig_domain_contract::effects::{EffectForm, EffectKind, Recovery};
     EffectKind { kind: 1, form: EffectForm::Set, recovery: Recovery::Keyed, waits_for_dependencies: false }
+}
+
+fn workspace_write(resource: &tasks::Name, kind: u16) -> authority::Write {
+    authority::Write {
+        effect: authority::Effect {
+            connector: resource.connector,
+            kind,
+            name: authority::Name { segments: resource.path.clone() },
+            state: [0; 32],
+            price: None,
+            access: authority::EffectAccess::Owned,
+            additional: Box::new([]),
+            guards: Box::new([]),
+        },
+        held: authority::Writer::Ancestor,
+    }
 }
 
 fn shared_holds() -> Box<[tasks::ResourceKind]> {
@@ -149,7 +175,7 @@ fn call_room_counts_pending_calls_and_allows_retained_replay_at_capacity() {
     }
     let out = watch_outputs(&mut core, &limits, action(ROOM_CALL));
     let [Output::Port(Request::Held(held))] = out.as_ref() else { panic!("replay with no writes: {out:?}") };
-    let Peer::Hosting(Assemble::Answer { to, key, part }) = held else { panic!("retained call answer") };
+    let Peer::Hosting(Assemble::Answer { to, key, part, .. }) = held else { panic!("retained call answer") };
     assert_eq!((*key, part), (ROOM_CALL, &CallPart::Controlled));
     assert_eq!(*to, ReplyTo::new(ROOM_REPLY));
     assert_eq!(core.pending_calls.len(), 1);
@@ -686,6 +712,7 @@ pub(crate) fn config(seed: u64) -> Config {
         jobs: Box::new([]),
         charter_capabilities: None,
         charter_room: None,
+        charter_admission: None,
         kept_starts: Box::new([]),
         procedure_takes: Box::new([]),
         person_answers: false,
@@ -871,7 +898,7 @@ pub(crate) fn core() -> (Core, Limits) {
     (core_with_limits(&limits), limits)
 }
 
-fn core_with_limits(limits: &Limits) -> Core {
+pub(crate) fn core_with_limits(limits: &Limits) -> Core {
     core_with_config(config(41), limits)
 }
 
@@ -1257,7 +1284,7 @@ fn tree_core_with_declarations(
     (core, limits)
 }
 
-fn send_task(core: &mut Core, limits: &Limits, event: tasks::Event) {
+pub(crate) fn send_task(core: &mut Core, limits: &Limits, event: tasks::Event) {
     let mut out = Queue::uncapped();
     tasks::step(&mut core.tasks, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.tasks }, event, &mut out);
     while let Some(request) = out.pop() {
@@ -1272,7 +1299,7 @@ fn send_task(core: &mut Core, limits: &Limits, event: tasks::Event) {
     }
 }
 
-fn new_row(core: &Core, number: u64, funder: tasks::Funder, tracked: Option<u32>) -> tasks::New {
+pub(crate) fn new_row(core: &Core, number: u64, funder: tasks::Funder, tracked: Option<u32>) -> tasks::New {
     let mut authority = task_authority(&core.creating_authority(1, 1, people::Role::Owner, u32::MAX));
     let budget = match funder {
         tasks::Funder::Task(_) => 10,
@@ -3025,7 +3052,7 @@ fn a_tree_watch_past_the_rows_bound_keeps_its_clamped_window() {
 
 const INBOX_PART_BYTES: u32 = 8_192;
 
-fn inbox_kind(connector: u16) -> parts::PartKind {
+pub(crate) fn inbox_kind(connector: u16) -> parts::PartKind {
     parts::PartKind {
         owner: 7,
         kind: 1,
@@ -3103,6 +3130,7 @@ fn an_application_watch_asks_its_connector_with_the_clamped_window() {
             subject: got_subject,
             party,
             window,
+            ..
         }),
     )) = &out[0]
     else {
@@ -3199,7 +3227,8 @@ fn finish_watch_outputs(core: &mut Core, limits: &Limits) -> Box<[Output]> {
         let mut handoff = false;
         while let Some(request) = out.pop() {
             match request {
-                Output::Port(Request::Write(_) | Request::Ask(..)) => handoff = true,
+                Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
+                Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..)) => handoff = true,
                 request @ (Output::Port(Request::Held(_) | Request::Now(_)) | Output::Host(_)) => {
                     requests.push(request).unwrap();
                 }
@@ -3481,6 +3510,32 @@ fn assert_stream(request: &Output, watcher: u64, turn: views::TurnName, from: u3
 }
 
 #[test]
+fn a_live_text_output_names_its_attempt_and_retained_revision() {
+    let (mut core, limits) = watch_core();
+    open_run_watch(&mut core, &limits, 30);
+    for (offset, words, revision) in [(0, b"abc", 1), (3, b"def", 2)] {
+        let out = run_text_outputs(&mut core, &limits, 7, 1, offset, words);
+        let [
+            Output::Port(Request::Now(Peer::Party(crate::engine::party::Out::RunText {
+                turn,
+                revision: retained,
+                text,
+                ..
+            }))),
+        ] = out.as_ref()
+        else {
+            panic!("one live text output: {out:?}")
+        };
+        assert_eq!((turn.attempt, *retained, text.as_ref()), (7, revision, words.as_slice()));
+        watch_outputs(
+            &mut core,
+            &limits,
+            CoreEvent::Party(crate::engine::party::In::StreamDelivered { watcher: Token::new(30) }),
+        );
+    }
+}
+
+#[test]
 fn two_watchers_of_one_run_advance_independent_turn_offsets() {
     let (mut core, limits) = watch_core();
     for watcher in [30, 31] {
@@ -3641,12 +3696,14 @@ fn read_start(core: &mut Core, limits: &Limits, sign_in: u64, read: crate::reads
     let mut held = None;
     for output in outputs {
         match output {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(answer)) => {
                 assert!(held.is_none(), "one answer per read");
                 held = Some(answer);
             }
 
-            Output::Port(Request::Write(_) | Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {
+            Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(_))
+            | Output::Host(_) => {
                 panic!("read changes nothing")
             }
         }
@@ -3663,6 +3720,7 @@ fn loaded_answer(
     let mut answer = None;
     for output in watch_store_outputs(core, limits, engine_store::In::Loaded { load, result }) {
         match output {
+            Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Held(held)) => {
                 let Peer::Party(crate::engine::party::Out::Read { answer: value, .. }) = held else {
                     panic!("one held terminal")
@@ -3671,7 +3729,8 @@ fn loaded_answer(
                 answer = Some(value);
             }
 
-            Output::Port(Request::Write(_) | Request::Ask(..) | Request::Now(_)) | Output::Host(_) => {
+            Output::Port(Request::Write(_) | Request::Ask(..) | Request::AskDecided(..) | Request::Now(_))
+            | Output::Host(_) => {
                 panic!("read decides nothing")
             }
         }

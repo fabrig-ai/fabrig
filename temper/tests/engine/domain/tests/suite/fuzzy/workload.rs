@@ -1,4 +1,5 @@
 //! People act throughout seeded goal work (`temper/docs/design/testing/workloads-sweeps.md`, 1.1).
+use jig_domain_core::test_access;
 use skein_world::{
     streams::Streams,
     sweep::{Exclusion, Sweep},
@@ -148,7 +149,10 @@ fn a_dependency_landing_releases_a_cohort() {
             && world.root.forge().landing_of(upstream).is_some()
             && members.iter().all(|name| {
                 names.task(name).is_some_and(|member| {
-                    world.root.tasks().task(member).is_some_and(|task| task.waiting_on.contains(&upstream))
+                    test_access::core(world.root.test_engine())
+                        .tasks
+                        .task(member)
+                        .is_some_and(|task| task.waiting_on.contains(&upstream))
                 })
             })
         {

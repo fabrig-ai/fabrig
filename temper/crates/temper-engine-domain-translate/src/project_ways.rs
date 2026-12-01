@@ -2,8 +2,8 @@
 //! (temper/docs/design/domain/forge/change/branch-path.md; temper/docs/design/protocol/configuration/settings.md, 8).
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use alloc::boxed::Box;
-use jig_domain_core::Core;
-use jig_domain_people::TemplateExecutor;
+use jig_domain_core::reads::ProjectFacts;
+use jig_domain_core_vocabulary::people::TemplateExecutor;
 use skein_lib::{Decimal, List, Map, bytes};
 use temper_engine_domain_forge::{self as forge, settings};
 use temper_engine_domain_ways as ways;
@@ -23,11 +23,11 @@ pub use rule::rule_card;
 )]
 #[expect(clippy::manual_map, reason = "keep the repository projection explicit, without a closure in step code")]
 pub fn inputs(
-    core: &Core,
+    facts: &ProjectFacts,
     forge: &forge::Domain,
     connector: u16,
     project: u32,
-    party: u64,
+    kind: jig_domain_core_vocabulary::people::Kind,
     items: &[ways::Item],
     repository: Option<&forge::Repository>,
     branch: Option<&[u8]>,
@@ -53,28 +53,21 @@ pub fn inputs(
     let held = forge.landing_rules(project);
     let rules = ways::laid(&held, forge.every_project_rules(), project, items);
     let charters = forge.charters();
-    let start = if other { ways::Start::Chat } else { start(core, forge, connector, project, items) };
+    let start = if other { ways::Start::Chat } else { start(&facts.templates, forge, connector, project, items) };
     let mut by_number = Map::uncapped();
-    if let Some(policy) = core.authority.policy(project) {
-        for role in &policy.roles {
-            by_number
-                .insert(
-                    role.number,
-                    ways::Role {
-                        number: role.number,
-                        name: role_name(role.number),
-                        holders: holders(core, project, role.number),
-                        yours: match core.people.role(party, project) {
-                            Some(held) => {
-                                held.number() == role.number
-                                    && core.people.kind(party) == Some(jig_domain_people::Kind::Person)
-                            }
-                            None => false,
-                        },
-                    },
-                )
-                .expect("one policy role per number");
-        }
+    for role in &facts.policy.roles {
+        by_number
+            .insert(
+                role.number,
+                ways::Role {
+                    number: role.number,
+                    name: role_name(role.number),
+                    holders: holders(facts, role.number),
+                    yours: facts.role.number() == role.number
+                        && kind == jig_domain_core_vocabulary::people::Kind::Person,
+                },
+            )
+            .expect("one policy role per number");
     }
     let mut ordered = List::uncapped();
     for (_, role) in &by_number {
@@ -93,7 +86,7 @@ pub fn inputs(
         if held {
             continue;
         }
-        if let Some(agent) = agent(core, project, party, number) {
+        if let Some(agent) = agent(facts, number) {
             agents.push(agent).expect("three named charters at most");
         }
     }
@@ -112,14 +105,11 @@ pub fn inputs(
     }
 }
 
-fn holders(core: &Core, project: u32, role: u32) -> u32 {
+fn holders(facts: &ProjectFacts, role: u32) -> u32 {
     let mut count = 0_u32;
-    if let Some(members) = core.people.project_members(project) {
-        for member in members {
-            if member.role.number() == role && core.people.kind(member.person) == Some(jig_domain_people::Kind::Person)
-            {
-                count = count.saturating_add(1);
-            }
+    for member in &facts.members {
+        if member.role.number() == role && member.kind == jig_domain_core_vocabulary::people::Kind::Person {
+            count = count.saturating_add(1);
         }
     }
     count
@@ -245,16 +235,21 @@ fn project_ways(forge: &forge::Domain, project: u32) -> Option<&settings::Projec
 
 /// Read the start the project displays for its landing branch.
 #[must_use]
-pub fn start(core: &Core, forge: &forge::Domain, connector: u16, project: u32, items: &[ways::Item]) -> ways::Start {
+pub fn start(
+    templates: &[jig_domain_core::Template],
+    forge: &forge::Domain,
+    connector: u16,
+    project: u32,
+    items: &[ways::Item],
+) -> ways::Start {
     let value = ways::laid_ways(project_ways(forge, project), project, items);
     if !value.goals {
         return ways::Start::Chat;
     }
-    let templates = core.project_templates(project);
     let mut chosen: Option<&jig_domain_core::Template> = None;
-    for template in &templates {
+    for template in templates {
         if template.tracked.is_some()
-            && template.flags.ended_by != jig_domain_tasks::EndedBy::Requester
+            && template.flags.ended_by != jig_domain_core_vocabulary::tasks::EndedBy::Requester
             && ((value.way != 0 && template.number == value.way)
                 || (value.way == 0
                     && match chosen {
@@ -300,23 +295,26 @@ fn role_name(number: u32) -> Box<[u8]> {
 /// Draw the project's path and the paths it could take with each stock way.
 #[must_use]
 pub fn document(
-    core: &Core,
+    facts: &ProjectFacts,
     forge: &forge::Domain,
     connector: u16,
     project: u32,
-    party: u64,
+    kind: jig_domain_core_vocabulary::people::Kind,
     stock: &[ways::StockWay],
 ) -> ways::WaysDocument {
     let mut entries = List::uncapped();
     let mut paths = List::uncapped();
     for way in stock {
         let items = ways::items(way, project, project_ways(forge, project));
-        let path = ways::derive(&inputs(core, forge, connector, project, party, &items, None, None));
+        let path = ways::derive(&inputs(facts, forge, connector, project, kind, &items, None, None));
         paths.push(path.clone()).expect("stock ways");
         let mut roles = List::uncapped();
         for role in &way.roles {
             roles
-                .push(ways::WayRoleEntry { role: role.clone(), running: role_running(core, project, role.charter) })
+                .push(ways::WayRoleEntry {
+                    role: role.clone(),
+                    running: forge.standing_task(project, role.charter).is_some(),
+                })
                 .expect("stock way roles");
         }
         entries
@@ -327,11 +325,11 @@ pub fn document(
                 path,
                 items,
                 roles: roles.into_boxed(),
-                delegation: way.delegation && lacks_delegation(core, project),
+                delegation: way.delegation && lacks_delegation(&facts.policy),
             })
             .expect("stock ways");
     }
-    let own_inputs = inputs(core, forge, connector, project, party, &[], None, None);
+    let own_inputs = inputs(facts, forge, connector, project, kind, &[], None, None);
     let own = ways::derive(&own_inputs);
     ways::WaysDocument {
         project,
@@ -340,7 +338,7 @@ pub fn document(
         own,
         words: forge.project_words(project).cloned(),
         rules: ways::rules_by_path(&own_inputs),
-        may_change: core.people.role(party, project) == Some(jig_domain_people::Role::Owner),
+        may_change: facts.role == jig_domain_core_vocabulary::people::Role::Owner,
         files: repository_files(forge, project),
     }
 }
@@ -432,26 +430,10 @@ pub fn repository_files(forge: &forge::Domain, project: u32) -> Box<[ways::Repos
     }
     files.into_boxed()
 }
-
-fn role_running(core: &Core, project: u32, charter: u32) -> bool {
-    for view in core.tasks.view_tasks() {
-        if view.project == project
-            && let Some(task) = core.tasks.task(view.number)
-            && task.label == 3
-            && task.ended_at.is_none()
-            && task.executor == (jig_domain_tasks::Executor::Agent { charter })
-        {
-            return true;
-        }
-    }
-    false
-}
-
 /// Whether the deployment ceiling or owner role is missing delegation needed by a stock way.
 #[must_use]
-pub fn lacks_delegation(core: &Core, project: u32) -> bool {
-    use jig_domain_authority::Executor;
-    let Some(policy) = core.authority.policy(project) else { return true };
+pub fn lacks_delegation(policy: &jig_domain_core_vocabulary::authority::Policy) -> bool {
+    use jig_domain_core_vocabulary::authority::Executor;
     let mut owner = None;
     for role in &policy.roles {
         if role.number == 0 {

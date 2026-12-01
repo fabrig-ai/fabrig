@@ -95,7 +95,7 @@ fn application(sign_in: u64, carried: Option<Carried>) -> CoreEvent {
             people::ApplicationScope::Project(UNASSIGNED_PROJECT),
             ops::Op::Application { connector: CONNECTOR, digest: [7; 32] },
         )),
-        carrying: Some(Carrying::Application { owner: OWNER, carried }),
+        carrying: Some(Carrying::Application { owner: OWNER, carried, named_tasks: Box::new([]) }),
         models: Box::new([]),
     }
 }

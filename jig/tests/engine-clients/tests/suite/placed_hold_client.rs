@@ -201,10 +201,10 @@ impl Party {
 fn a_client_reads_a_stopped_goals_hold_and_only_its_owner_lifts_it() {
     let (mut config, mut limits) = jig_core_kit::peers::fixture(960, 0);
     config.core.seed_projects[0].policy.policy.roles[0].authority.budget.spend = 100;
-    limits.core.fleet.slots = 3;
-    limits.core.tasks.inbox_messages = 8;
-    limits.core.tasks.inbox_bytes = 512;
-    limits.core.people.inbox_recipients = 24;
+    limits.engine.fleet.slots = 3;
+    limits.engine.tasks.inbox_messages = 8;
+    limits.engine.tasks.inbox_bytes = 512;
+    limits.engine.people.inbox_recipients = 24;
     jig_core_kit::peers::journal(&mut limits);
     let mut world = World::new(Setup { seed: 960, configuration: Some(config), limits, ..Setup::default() });
     world.reads = Some(reads::Parties::new(world.store.applied));

@@ -84,7 +84,7 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
             request: engine::Application::FileFinding(crate::findings::file(Some(b"tests"))),
         }));
         until(&mut world, "the filed finding", |world| {
-            engine::finding_read(&world.root, PROJECT, u32::from(key - 170))
+            crate::findings::finding_read(&world.root, PROJECT, u32::from(key - 170))
         });
     }
     let first = land_method(&mut world, &goal, 101, PATH, &[(PATH, CORE)]);
@@ -100,7 +100,7 @@ fn a_landed_home_area_marks_findings_and_tells_their_new_task_holder() {
     let body = [CORE, TESTS].concat();
     let second = land_method(&mut world, &goal, 102, PATH, &[(PATH, &body)]);
     assert_eq!(
-        engine::finding_read(&world.root, PROJECT, 1).expect("first finding").row.holder,
+        crate::findings::finding_read(&world.root, PROJECT, 1).expect("first finding").row.holder,
         Holder::Task(goal.task)
     );
     until(&mut world, "findings marked by the home save", |world| {

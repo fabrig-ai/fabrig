@@ -188,7 +188,7 @@ fn effect(
             say_effect(out, effects::Up::Refused { owner });
             return;
         }
-        effects::Ask::Judge { owner, judge, state, resources } => {
+        effects::Ask::Judge { owner, judge, state, resources, .. } => {
             // The judgement is synchronous. Its original correlation never leaves the connector.
             let (verdict, at) = if let (Some(service), Some(requirement)) =
                 (service(&resources), requirement(judge.requirement, &domain.port.requirements))
@@ -230,12 +230,21 @@ fn effect(
                 say_system(domain, env, core::mem::replace(system, Queue::uncapped()), out);
                 say_effect(
                     out,
-                    effects::Up::Outbox { entry, task: key.task, outcome: effects::OutboxOutcome::NotMade },
+                    effects::Up::Outbox {
+                        entry,
+                        task: key.task,
+                        outcome: effects::OutboxOutcome::NotMade,
+                        account: None,
+                    },
                 );
             }
             return;
         }
-        effects::Ask::Owner { .. } | effects::Ask::KeepProposal { .. } | effects::Ask::DropProposal { .. } => return,
+        effects::Ask::ProjectRoster { .. }
+        | effects::Ask::CharterHolder { .. }
+        | effects::Ask::Owner { .. }
+        | effects::Ask::KeepProposal { .. }
+        | effects::Ask::DropProposal { .. } => return,
     };
     step_system(domain, env, event, system);
 }
@@ -289,7 +298,18 @@ fn procedure(
         procedures::Ask::StepRefused { task, step, .. } => {
             step_system(domain, env, Event::ProcedureDelegateOutcome { task, step, child: None }, system);
         }
-        procedures::Ask::StepMade { first: None, .. } | procedures::Ask::WaitsRefused { .. } => {}
+        procedures::Ask::Made { .. }
+        | procedures::Ask::Messaged { .. }
+        | procedures::Ask::Held { .. }
+        | procedures::Ask::Released { .. }
+        | procedures::Ask::Closing { .. }
+        | procedures::Ask::Ended { .. }
+        | procedures::Ask::DelegateMoved { .. }
+        | procedures::Ask::Restored { .. }
+        | procedures::Ask::StepMade { first: None, .. }
+        | procedures::Ask::PersonQuestionMade { .. }
+        | procedures::Ask::WaitsChanged { .. }
+        | procedures::Ask::WaitsRefused { .. } => {}
     }
 }
 
@@ -445,7 +465,15 @@ fn say_system(domain: &mut Domain, env: &Env<Limits>, mut system: Queue<Request>
             Request::Closed { task } => say_effect(out, effects::Up::Closed { task }),
             Request::Released { task } => say_effect(out, effects::Up::Released { task }),
             Request::Outcome { entry, key, outcome } => {
-                say_effect(out, effects::Up::Outbox { entry, task: key.task, outcome: observability_outcome(outcome) });
+                say_effect(
+                    out,
+                    effects::Up::Outbox {
+                        entry,
+                        task: key.task,
+                        outcome: observability_outcome(outcome),
+                        account: None,
+                    },
+                );
             }
             Request::Make { key } => out.push(Out::AfterCommit(Box::new(Event::Make { key }))),
             Request::WakeProcedure { task } => out.push(Out::AfterCommit(Box::new(Event::WakeReleased { task }))),

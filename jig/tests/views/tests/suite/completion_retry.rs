@@ -84,6 +84,7 @@ fn a_dropped_fact_marks_the_watched_turn_cut() {
             writing: None,
             watcher: Token::new(1),
             turn: name(0),
+            revision: 2,
             from: 9,
             to: 15,
             text: Box::from(&b"suffix"[..]),

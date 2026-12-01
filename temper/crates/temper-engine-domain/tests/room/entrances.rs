@@ -199,14 +199,14 @@ fn restored_overlay(host: &HostPart, overlay: settings::Overlay) -> (Domain, Env
     let old = settings::overlaid(&old_default, &overlay);
     assert_eq!(host.check(&old), Ok(()), "the overlay fit before the default grew");
     let mut store = StartStore::new();
-    let mut deployment = root.core().counters.deployment();
+    let mut deployment = jig_domain_core::test_access::core(root.test_engine()).counters.deployment();
     deployment.commits = 1;
     store.keep(Record::Core(core::Record::Core(core::CoreRecord::Deployment(deployment))));
-    for setting in root.core().current.offered().into_boxed() {
+    for setting in jig_domain_core::test_access::core(root.test_engine()).current.offered().into_boxed() {
         let value = if setting == Setting::Charter(CHARTER) {
             Value::Charter(Box::new(old_default.clone()))
         } else {
-            root.core().current.default_value(setting).unwrap().clone()
+            jig_domain_core::test_access::core(root.test_engine()).current.default_value(setting).unwrap().clone()
         };
         store.keep(Record::Core(core::Record::Core(core::CoreRecord::Settings(settings::Record::Default {
             setting,
@@ -462,7 +462,7 @@ fn a_rest_charter_leaves_project_words_only_its_resolved_room() {
     let host = HostPart { allowance: 1_024, bound: None, ..HOST };
     config.host_part = host;
     let (root, _) = owner_root_with_config(config, &resume_fixture::limits());
-    let core = root.core();
+    let core = jig_domain_core::test_access::core(root.test_engine());
     let mut resolved = core.charter(CHARTER).unwrap().clone();
     assert_eq!(resolved.policy.alternatives.as_ref(), [extra]);
     resolved.policy.instructions = Box::new([]);
@@ -568,5 +568,8 @@ fn a_stored_charter_that_fits_both_checks_opens() {
     store.run(&mut root, &env, false);
     assert!(root.ready());
     assert_eq!(root.start_stop(), None);
-    assert_eq!(root.core().current.charter(CHARTER).unwrap().policy.instructions, bytes(INSTRUCTIONS));
+    assert_eq!(
+        jig_domain_core::test_access::core(root.test_engine()).current.charter(CHARTER).unwrap().policy.instructions,
+        bytes(INSTRUCTIONS)
+    );
 }

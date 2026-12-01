@@ -62,9 +62,9 @@ fn random_messages_find_the_first_reader_across_restart() {
             })
             .collect();
         let (config, mut limits) = configured(seed, &declarations, 16, None);
-        limits.core.fleet.slots = SLOTS;
-        limits.core.fleet.engine_slots = SLOTS;
-        limits.core.fleet.attempts = 8;
+        limits.engine.fleet.slots = SLOTS;
+        limits.engine.fleet.engine_slots = SLOTS;
+        limits.engine.fleet.attempts = 8;
         jig_core_world::peers::journal(&mut limits);
         let mut world = world(seed, config, &limits);
         let mut chain = Vec::new();

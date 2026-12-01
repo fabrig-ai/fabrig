@@ -14,22 +14,27 @@ use jig_test_domain as root;
 use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 fn step(world: &mut World, input: core::Event) -> Queue<core::Request> {
-    let cap = world.env().limits.core.call_answer_bytes;
+    let cap = world.env().limits.engine.call_answer_bytes;
     step_with_answer_cap(world, input, cap)
 }
 
 fn step_with_answer_cap(world: &mut World, input: core::Event, cap: u32) -> Queue<core::Request> {
     let env = world.env();
     let mut out = Queue::uncapped();
-    let limits = core::Limits { call_answer_bytes: cap, ..env.limits.core };
+    let limits = core::Limits { call_answer_bytes: cap, ..env.limits.engine };
     engine::step(world.domain.engine_mut(), &env.with(limits), input, &mut out);
     out
 }
 
 fn related_text(world: &mut World, input: core::Event, expected: core::CallKey) -> (ReplyTo, Answer) {
     let mut out = step(world, input);
-    let Some(core::Request::Now(Peer::Hosting(Assemble::Read { to, key, kind: RunReadKind::RelatedTaskText, answer }))) =
-        out.pop()
+    let Some(core::Request::Now(Peer::Hosting(Assemble::Read {
+        to,
+        key,
+        kind: RunReadKind::RelatedTaskText,
+        answer,
+        ..
+    }))) = out.pop()
     else {
         panic!("immediate related task answer: {out:?}");
     };
@@ -111,7 +116,7 @@ fn related_task_text_matches_on_the_hosts_port_and_from_the_root() {
 fn related_task_text_has_the_same_received_questions_as_its_document() {
     use crate::wait_bounds::{ReceivedQuestions, question_document, received_questions_world};
     let ReceivedQuestions { mut world, holder: (task, attempt), .. } = received_questions_world();
-    let document = question_document(&world, task, world.env().limits.core.documents.lines);
+    let document = question_document(&world, task, world.env().limits.engine.documents.lines);
     let key = core::CallKey { task, attempt, completion: 20, position: 0 };
     let (_, answer) = related_text(
         &mut world,
@@ -244,7 +249,7 @@ fn recall_replays_the_record_without_loading_notes_again() {
             read: Read::Recall { by: notes::Recall::Name { name }, page: 0 },
         }),
     );
-    let Some(core::Request::Held(Peer::Hosting(Assemble::Answer { to: echoed, key: repeated, part: replay }))) =
+    let Some(core::Request::Held(Peer::Hosting(Assemble::Answer { to: echoed, key: repeated, part: replay, .. }))) =
         out.pop()
     else {
         panic!("replayed answer, not a notes load");

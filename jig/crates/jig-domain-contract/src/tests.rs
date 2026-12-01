@@ -42,10 +42,13 @@ fn all_capabilities_can_be_used_from_the_contract_alone() {
             subject: OWNER,
             party: PERSON,
             window: parts::Window { rows: DOCUMENT_ROWS, after: None },
+            rosters: Box::new([]),
+            signers: Box::new([]),
         }),
         Ask::Procedures(procedures::Ask::StepRefused {
             task: TASK,
             step: STEP,
+            context: None,
             why: ops::Refused {
                 at: None,
                 why: ops::Why::Problem(ops::Problem {

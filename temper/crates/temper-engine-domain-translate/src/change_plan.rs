@@ -6,10 +6,10 @@ use alloc::boxed::Box;
 use forge::routing::{
     append, branch_parts, branch_what, change_parameters, decimal, repository_name, resource_name, tree_branch,
 };
-use jig_domain_authority as authority;
 use jig_domain_core::{Core, Delegate, Model};
-use jig_domain_people as people;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::authority;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge::{self as forge, commit_text};
 use temper_engine_domain_forge_change as forge_change;
@@ -764,7 +764,7 @@ impl Inputs<'_> {
             recipe: None,
             recipes: None,
             charter: None,
-            charter_scope: jig_domain_tasks::CharterScope::Project,
+            charter_scope: tasks::CharterScope::Project,
             deadline: tasks::Deadline::Named,
             executor: tasks::Executor::Procedure { connector: self.connector, code: CHANGE_CODE },
             spec: tasks::Spec {

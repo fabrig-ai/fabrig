@@ -3,7 +3,7 @@
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_contract as jig;
-use jig_domain_core::engine::{self, Engine, Peer, application, store};
+use jig_domain_core::engine::{self, Engine, Peer, application, host::Assemble, store};
 use jig_domain_core::test_access;
 use jig_domain_core::{self as core, start::Phase};
 use jig_domain_tasks as tasks;
@@ -30,6 +30,8 @@ struct Harness {
     arrivals: Vec<(u64, u32, u64, u32)>,
     complete: bool,
     catch_up: Vec<u16>,
+    restored_resources: Vec<jig::resources::Ask>,
+    restored_proof: bool,
     wires: bool,
 }
 
@@ -52,7 +54,7 @@ impl Harness {
         let env = Env {
             now: Time::ZERO,
             wall: Wall::from_nanos(if recovery == 3 { 1_000 } else { 10 }),
-            limits: limits.core,
+            limits: limits.engine,
         };
         let connector_env = env.with(limits.connector);
         configuration.resource_kinds[0] = Box::new([tasks::ResourceKind {
@@ -60,7 +62,7 @@ impl Harness {
             hold: tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits },
         }]);
         let declarations = configuration.declarations();
-        let engine = Engine::new(configuration.core, &declarations, &limits.core).expect("configured engine");
+        let engine = Engine::new(configuration.core, &declarations, &limits.engine).expect("configured engine");
         let mut rows: Vec<_> = source
             .store
             .rows
@@ -74,7 +76,8 @@ impl Harness {
             match row {
                 core::Record::Core(core::CoreRecord::Deployment(header)) => header.connector_rows = ENTRY,
                 core::Record::Tasks(tasks::Stored::Live(row)) if row.number == task => {
-                    row.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1 }]);
+                    row.holdings =
+                        Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }]);
                     row.holds_taken = true;
                 }
                 _ => {}
@@ -162,6 +165,8 @@ impl Harness {
             arrivals: Vec::new(),
             complete: false,
             catch_up: Vec::new(),
+            restored_resources: Vec::new(),
+            restored_proof: false,
             wires: false,
         }
     }
@@ -178,18 +183,66 @@ impl Harness {
         match output {
             core::Request::Write(_)
             | core::Request::Now(Peer::Application(
-                application::Out::Catalogue { .. } | application::Out::Workers(_) | application::Out::Providers(_),
+                application::Out::Catalogue { .. }
+                | application::Out::Workers(_)
+                | application::Out::Providers(_)
+                | application::Out::SettingsRestored { .. }
+                | application::Out::SettingsBrought(_)
+                | application::Out::FundingPolicy { .. }
+                | application::Out::SoleOwner { .. }
+                | application::Out::FundingPeriod { .. }
+                | application::Out::CaughtUp { .. },
             )) => {}
+            core::Request::Now(Peer::Hosting(Assemble::ProofRestored { task, attempt, tools, .. })) => {
+                assert!(self.wires, "the host learns restored proofs after durable Wires");
+                assert_eq!(task, self.task);
+                assert!(test_access::core(&self.engine).current_proof(task, attempt));
+                assert_eq!(tools, tasks::Tools(u64::MAX));
+                assert!(!self.restored_proof, "the proof is told once");
+                self.restored_proof = true;
+            }
             core::Request::Now(Peer::Account(_)) => {
                 assert!(self.wires, "no outward output before durable Wires");
             }
-            core::Request::Held(Peer::Party(core::engine::party::Out::NeedArrived { party, project, task, needs })) => {
+            core::Request::Held(Peer::Party(core::engine::party::Out::NeedArrived {
+                party,
+                project,
+                task,
+                needs,
+                ..
+            })) => {
                 assert!(self.wires, "a recovery decision follows durable Wires");
                 self.arrivals.push((party, project, task, needs));
             }
             core::Request::Ask(jig::Connector(connector), jig::Ask::Lifecycle(jig::lifecycle::Ask::CatchUp)) => {
-                assert!(self.engine.core().start_opened() && self.engine.core().ready());
+                assert!(test_access::core(&self.engine).start_opened() && test_access::core(&self.engine).ready());
                 self.catch_up.push(connector);
+            }
+            core::Request::Ask(
+                jig::Connector(1),
+                jig::Ask::Resources(jig::resources::Ask::WriterFreed {
+                    task,
+                    resource,
+                    writer: writer @ jig::resources::Writer::Effect { entry: ENTRY },
+                }),
+            ) => {
+                assert!(self.wires);
+                assert_eq!(task, Some(self.task));
+                assert_eq!(resource, self.resource);
+                self.connector_notice(jig::Ask::Resources(jig::resources::Ask::WriterFreed { task, resource, writer }));
+            }
+            core::Request::Ask(
+                jig::Connector(1),
+                jig::Ask::Resources(jig::resources::Ask::HolderMoved { task, context }),
+            ) => {
+                assert!(self.wires);
+                assert_eq!(task, self.task);
+                assert_eq!(context.task, task);
+                assert!(matches!(
+                    context.phase,
+                    tasks::Phase::Held { why: tasks::Hold::Uncertain { entry: ENTRY }, .. }
+                ));
+                self.connector_notice(jig::Ask::Resources(jig::resources::Ask::HolderMoved { task, context }));
             }
             other => panic!("unexpected engine output during start: {other:?}"),
         }
@@ -258,24 +311,43 @@ impl Harness {
         }
     }
 
+    fn connector_notice(&mut self, ask: jig::Ask) {
+        let mut out = Queue::uncapped();
+        connector::step(&mut self.connector, &self.connector_env, connector::Event::Ask(ask), &mut out);
+        assert!(out.is_empty(), "connector notifications need no answer");
+    }
+
     fn check_restored_connector(&self) {
-        assert_eq!(self.system.calls(), 1, "restoration made no system call");
-        assert_eq!(self.engine.core().tasks.holder(&self.resource), Some(self.task));
+        let [jig::resources::Ask::HoldTaken { task, resource, context }, writer] = self.restored_resources.as_slice()
+        else {
+            panic!("expected one standing hold and one writer: {:?}", self.restored_resources);
+        };
+        assert_eq!((*task, resource, context.task), (self.task, &self.resource, self.task));
         assert_eq!(
-            self.engine.core().tasks.writer(&self.resource).expect("restored writer").writer,
+            writer,
+            &jig::resources::Ask::WriterTaken {
+                task: None,
+                resource: self.resource.clone(),
+                writer: jig::resources::Writer::Effect { entry: ENTRY },
+            },
+        );
+        assert_eq!(self.system.calls(), 1, "restoration made no system call");
+        assert_eq!(test_access::core(&self.engine).tasks.holder(&self.resource), Some(self.task));
+        assert_eq!(
+            test_access::core(&self.engine).tasks.writer(&self.resource).expect("restored writer").writer,
             tasks::Writer::Effect { entry: ENTRY }
         );
     }
 
     fn read_afresh(&mut self) {
-        assert!(self.wires && self.engine.core().start_opened());
+        assert!(self.wires && test_access::core(&self.engine).start_opened());
         self.connector_event(connector::Event::Restart(connector::RestartStep::FreshRead {
             resource: jig_test_connector_kit::path(1, 1),
         }));
         self.connector_up(jig::Up::Resources(jig::resources::Up::ReadAfresh { resource: self.resource.clone() }));
         assert_eq!(self.system.reads().len(), 1);
         assert!(
-            self.engine.core().tasks.writer(&self.resource).is_some(),
+            test_access::core(&self.engine).tasks.writer(&self.resource).is_some(),
             "fresh reads keep effect writers until their outcome"
         );
     }
@@ -329,6 +401,33 @@ impl Harness {
                         self.restore_connector(ask, &mut pending);
                     }
                     core::Request::Ask(
+                        jig::Connector(1),
+                        jig::Ask::Resources(
+                            ask @ (jig::resources::Ask::HoldTaken { .. } | jig::resources::Ask::WriterTaken { .. }),
+                        ),
+                    ) => {
+                        assert_eq!(
+                            test_access::core(&self.engine).start_phase(),
+                            Some(Phase::RestoreConnector { connector: 2 })
+                        );
+                        assert!(!self.wires && !phases.contains(&Some(Phase::RestoreConnector { connector: 2 })));
+                        self.restored_resources.push(ask.clone());
+                        self.connector_notice(jig::Ask::Resources(ask));
+                    }
+                    core::Request::Ask(
+                        jig::Connector(connector @ (1 | 2)),
+                        ask @ jig::Ask::Effects(jig::effects::Ask::CharterHolder { project, charter, label, task }),
+                    ) => {
+                        assert_eq!(phases.last(), Some(&Some(Phase::RestoreConnector { connector })));
+                        assert!(!self.wires);
+                        let row = test_access::core(&self.engine).tasks.task(self.task).expect("restored task");
+                        assert_eq!((project, label, task), (row.project, row.label, Some(row.number)));
+                        assert_eq!(row.executor, tasks::Executor::Agent { charter });
+                        if connector == 1 {
+                            self.connector_notice(ask);
+                        }
+                    }
+                    core::Request::Ask(
                         number @ jig::Connector(2),
                         jig::Ask::Lifecycle(jig::lifecycle::Ask::Restore { .. }),
                     ) => {
@@ -349,7 +448,7 @@ impl Harness {
                         assert!(out.is_empty(), "release the continuation after the decision's writes");
                         if wires {
                             assert_eq!(self.system.calls(), 1);
-                            assert!(!self.engine.core().start_opened(), "Wires has not yet resumed");
+                            assert!(!test_access::core(&self.engine).start_opened(), "Wires has not yet resumed");
                             self.wires = true;
                         }
                         pending.push_back(core::Event::Resume(resume));
@@ -359,7 +458,12 @@ impl Harness {
             }
         }
         assert!(pending.is_empty(), "the port-driven start settles");
+        self.check_start(&phases);
+    }
+
+    fn check_start(&self, phases: &[Option<Phase>]) {
         assert!(self.wires, "Wires committed before opening");
+        assert!(self.restored_proof, "hosting learned the restored proof");
         assert_eq!(
             phases,
             [
@@ -381,17 +485,17 @@ impl Harness {
     fn started(&mut self) {
         self.start_ports();
         assert_eq!(self.catch_up, [1, 2]);
-        assert_eq!(self.engine.core().start_phase(), None);
-        assert!(self.engine.core().ready() && self.engine.core().start_opened());
-        assert!(!self.engine.core().caught_up(1));
+        assert_eq!(test_access::core(&self.engine).start_phase(), None);
+        assert!(test_access::core(&self.engine).ready() && test_access::core(&self.engine).start_opened());
+        assert!(!test_access::core(&self.engine).caught_up(1));
         self.read_afresh();
         self.connector_up(jig::Up::Lifecycle(jig::lifecycle::Up::Done {
             stage: jig::lifecycle::RestartStage::ReadAfresh,
         }));
-        assert!(!self.engine.core().caught_up(1));
+        assert!(!test_access::core(&self.engine).caught_up(1));
         self.settle();
-        assert!(self.engine.core().caught_up(1));
-        assert_eq!(self.engine.core().start_failure(), None);
+        assert!(test_access::core(&self.engine).caught_up(1));
+        assert_eq!(test_access::core(&self.engine).start_failure(), None);
     }
 }
 
@@ -401,7 +505,7 @@ fn recovered(recovery: u16, applications: usize, calls: u64) {
     assert_eq!(started.outcome, Some(jig::effects::OutboxOutcome::Made));
     assert!(started.records.values().any(|row| matches!(row, connector::Record::Made { state: 11, .. })));
     assert!(!started.records.values().any(|row| matches!(row, connector::Record::Outbox(_))));
-    assert_eq!(started.engine.core().tasks.writer(&started.resource), None);
+    assert_eq!(test_access::core(&started.engine).tasks.writer(&started.resource), None);
     assert_eq!(started.system.observed().iter().filter(|row| row.applied).count(), applications);
     assert_eq!(started.system.calls(), calls);
 }
@@ -472,8 +576,8 @@ fn unrecoverable_effect_holds_its_task_and_writer() {
         row,
         connector::Record::Outbox(connector::OutboxEntry { phase: connector::EffectPhase::Held, .. })
     )));
-    assert!(started.engine.core().tasks.writer(&started.resource).is_some());
-    let row = started.engine.core().tasks.task(started.task).expect("held task");
+    assert!(test_access::core(&started.engine).tasks.writer(&started.resource).is_some());
+    let row = test_access::core(&started.engine).tasks.task(started.task).expect("held task");
     assert!(
         matches!(&row.phase, tasks::Phase::Held { why: tasks::Hold::Uncertain { entry: ENTRY }, source: Some(source), .. } if **source == tasks::HoldSource::Effect { connector: 1, entry: ENTRY })
     );
@@ -495,13 +599,13 @@ fn restored_access_controls_workspace_writers_during_start() {
             {
                 h.started();
             }
-            assert_eq!(h.engine.core().tasks.holder(&h.resource), Some(h.task));
+            assert_eq!(test_access::core(&h.engine).tasks.holder(&h.resource), Some(h.task));
             assert_eq!(
-                h.engine.core().tasks.resource_hold(&h.resource),
+                test_access::core(&h.engine).tasks.resource_hold(&h.resource),
                 Some(tasks::HoldKind::Exclusive { taken: tasks::Taken::Waits })
             );
-            assert_eq!(h.engine.core().tasks.writer(&h.resource), None);
-            let row = h.engine.core().tasks.task(h.task).expect("idle holder");
+            assert_eq!(test_access::core(&h.engine).tasks.writer(&h.resource), None);
+            let row = test_access::core(&h.engine).tasks.task(h.task).expect("idle holder");
             let attempt = row.attempt.checked_add(1).expect("next fixture attempt");
             let word = tasks::Word {
                 number: row.last_message.checked_add(1).expect("next fixture word"),
@@ -526,7 +630,7 @@ fn restored_access_controls_workspace_writers_during_start() {
                 &mut Queue::uncapped(),
             );
             assert_eq!(
-                h.engine.core().tasks.task(h.task).expect("woken holder").phase,
+                test_access::core(&h.engine).tasks.task(h.task).expect("woken holder").phase,
                 tasks::Phase::Active(tasks::Active::Due)
             );
             tasks::step(
@@ -536,7 +640,7 @@ fn restored_access_controls_workspace_writers_during_start() {
                 &mut Queue::uncapped(),
             );
             assert_eq!(
-                h.engine.core().tasks.task(h.task).expect("prepared holder").phase,
+                test_access::core(&h.engine).tasks.task(h.task).expect("prepared holder").phase,
                 tasks::Phase::Active(tasks::Active::Preparing)
             );
             let mut out = Queue::uncapped();
@@ -562,7 +666,7 @@ fn restored_access_controls_workspace_writers_during_start() {
             match role {
                 connector::ResourceRole::Owned => {
                     assert_eq!(
-                        h.engine.core().tasks.writer(&h.resource).expect("owned workspace writer").writer,
+                        test_access::core(&h.engine).tasks.writer(&h.resource).expect("owned workspace writer").writer,
                         tasks::Writer::Run { task: h.task, attempt }
                     );
                 }
@@ -572,7 +676,7 @@ fn restored_access_controls_workspace_writers_during_start() {
                     };
                     assert_eq!(problem.why, tasks::Refusal::Holds);
                     assert!(out.is_empty());
-                    assert_eq!(h.engine.core().tasks.writer(&h.resource), None);
+                    assert_eq!(test_access::core(&h.engine).tasks.writer(&h.resource), None);
                 }
                 connector::ResourceRole::Participating | connector::ResourceRole::Unavailable => {
                     unreachable!("fixture roles")
@@ -592,10 +696,10 @@ fn loading_slot_reports_keep_the_durable_pool_capacity() {
         let pool = task_name(&jig_test_connector_kit::path(1, 2));
         assert_eq!(h.connector.slots(&jig_test_connector_kit::path(1, 2)), Some(2));
         assert_eq!(
-            h.engine.core().tasks.resource_hold(&pool),
+            test_access::core(&h.engine).tasks.resource_hold(&pool),
             Some(tasks::HoldKind::Pooled { taken: tasks::Taken::Waits })
         );
-        let holder = h.engine.core().tasks.task(h.task).expect("sampled task");
+        let holder = test_access::core(&h.engine).tasks.task(h.task).expect("sampled task");
         let mut authority = holder.authority.clone();
         authority.budget.spend = 1;
         let row = tasks::New {
@@ -637,7 +741,7 @@ fn loading_slot_reports_keep_the_durable_pool_capacity() {
             },
             &mut out,
         );
-        let row = h.engine.core().tasks.task(2).expect("admitted pool waiter");
+        let row = test_access::core(&h.engine).tasks.task(2).expect("admitted pool waiter");
         assert_eq!(row.phase, tasks::Phase::Waiting);
         assert!(!row.holds_taken, "the restored zero-slot capacity survives the loading report of two slots");
     }

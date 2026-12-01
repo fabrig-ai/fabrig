@@ -176,7 +176,7 @@ impl Peers {
                 self.observer.observe(now, Observed::Drained { at: applied }).map_err(finding)?;
             }
             application::Out::Acted { outcome, .. } => self.acts.push(outcome.clone()),
-            application::Out::ProjectMade { project } => self.projects.push(*project),
+            application::Out::ProjectMade { project, .. } => self.projects.push(*project),
             _ => {}
         }
         Ok(())

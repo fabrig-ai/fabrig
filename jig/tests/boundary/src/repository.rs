@@ -2,6 +2,8 @@
 
 pub mod accounts;
 pub mod attributes;
+pub mod children;
+pub mod engine_surface;
 pub mod graph;
 pub mod kits;
 pub mod names;
@@ -21,6 +23,10 @@ use std::{
     sync::OnceLock,
 };
 use toml::Table;
+
+fn production(path: &Path) -> bool {
+    !path.iter().any(|part| matches!(part.to_str(), Some("tests" | "testing" | "benchmarks")))
+}
 
 /// The files and the indexes shared by the kit's checks. Each index is built on demand.
 pub struct Inventory<'a> {
@@ -154,15 +160,8 @@ pub fn engine_clients_link_only_their_boundary_wire_and_foundation(input: &Inven
     assert!(selected[0].dependencies.iter().all(|name| {
         [
             "jig-client-protocol-wire",
-            "jig-domain-accounts",
-            "jig-domain-authority",
             "jig-domain-core-vocabulary",
-            "jig-domain-fleet",
             "jig-domain-link",
-            "jig-domain-notes",
-            "jig-domain-people",
-            "jig-domain-tasks",
-            "jig-domain-views",
             "jig-protocol-engine-clients-codec",
             "jig-protocol-store",
             "jig-protocol-transcript",

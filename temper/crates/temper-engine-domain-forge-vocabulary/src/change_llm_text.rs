@@ -1,7 +1,7 @@
 //! The grammar shared by parameter 11 and follows' producers
 //! (temper/docs/design/domain/forge/change/README.md, 1; temper/docs/design/domain/forge/follows.md, 2).
 
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{
     List, Name,
     bytes::{decimal, find},

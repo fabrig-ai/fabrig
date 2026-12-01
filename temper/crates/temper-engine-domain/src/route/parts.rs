@@ -3,7 +3,7 @@ use super::{Decision, Delivery, Domain, Env, Limits, Work, core, emit};
 use crate::{Key, Record, boundary::Read, loads};
 use alloc::boxed::Box;
 use jig_domain_contract::{Connector, Up, parts};
-use jig_domain_core::{PartFailure, engine::store::Answer};
+use jig_domain_core::PartFailure;
 use skein_lib::{Id, List, Token};
 use temper_engine_domain_views::parts::{self as view, Flight, Full, Next};
 
@@ -17,16 +17,7 @@ pub(super) fn ask(
     ask: core::PartsAsk,
 ) {
     let full = pools_full(domain);
-    let next = view::ask(
-        &mut domain.parts,
-        domain.engine.core(),
-        &domain.forge,
-        &crate::core_limits(&env.limits),
-        domain.config.forge_connector,
-        connector,
-        ask,
-        full,
-    );
+    let next = view::ask(&mut domain.parts, &domain.forge, domain.config.forge_connector, connector, ask, full);
     route(domain, env, decision, None, next);
 }
 
@@ -56,10 +47,6 @@ fn route(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, waiter
             let waiter = hold(domain, waiter, flight);
             emit(decision, &env.limits, Delivery::Load { waiter, range, after: None });
         }
-        Next::Joined { flight, range } => {
-            let waiter = hold(domain, waiter, flight);
-            emit(decision, &env.limits, Delivery::PartLoad { waiter, range });
-        }
         Next::Lines { connector, token, parts } => {
             if let Some(waiter) = waiter {
                 domain.archive_reads.retire(Id::from_token(waiter));
@@ -71,29 +58,7 @@ fn route(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, waiter
 
 pub(crate) fn failed(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, waiter: Token, why: PartFailure) {
     let Some(Read::Parts(flight)) = crate::archive::take_read(domain, waiter) else { return };
-    let next = view::failed(
-        &mut domain.parts,
-        domain.engine.core(),
-        &domain.forge,
-        &crate::core_limits(&env.limits),
-        domain.config.forge_connector,
-        flight,
-        why,
-    );
-    route(domain, env, decision, Some(waiter), next);
-}
-
-pub(crate) fn joined(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, waiter: Token, answer: Answer) {
-    let Some(Read::Parts(flight)) = crate::archive::take_read(domain, waiter) else { return };
-    let next = view::joined(
-        &mut domain.parts,
-        domain.engine.core(),
-        &domain.forge,
-        &crate::core_limits(&env.limits),
-        domain.config.forge_connector,
-        flight,
-        answer,
-    );
+    let next = view::failed(&mut domain.parts, &domain.forge, domain.config.forge_connector, flight, why);
     route(domain, env, decision, Some(waiter), next);
 }
 
@@ -109,9 +74,7 @@ pub(crate) fn loaded(
     let Some(Read::Parts(flight)) = crate::archive::take_read(domain, waiter) else { return };
     let next = view::loaded(
         &mut domain.parts,
-        domain.engine.core(),
         &domain.forge,
-        &crate::core_limits(&env.limits),
         domain.config.forge_connector,
         &domain.limits.notes,
         flight,

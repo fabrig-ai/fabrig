@@ -8,9 +8,27 @@ use crate::{
 };
 use skein_lib::{Env, Queue};
 
+/// Read core or child state that is not available through a port.
+#[must_use]
+pub fn core(engine: &Engine) -> &Core {
+    &engine.core
+}
+
 /// Set up core state that cannot yet be prepared through a port.
 pub fn core_mut(engine: &mut Engine) -> &mut Core {
     &mut engine.core
+}
+
+/// Live host pieces that the engine did not deliver as text or input.
+#[must_use]
+pub const fn host_pieces_dropped(engine: &Engine) -> u64 {
+    engine.core.hosting.pieces_dropped()
+}
+
+/// The scoped roster used by connector admission.
+#[must_use]
+pub fn project_roster(engine: &Engine, project: u32) -> jig_domain_contract::settings::Roster {
+    crate::settings::facts::roster(core(engine), project)
 }
 
 /// Step one core event and append its outputs in engine order.

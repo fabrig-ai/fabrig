@@ -1,8 +1,8 @@
 //! Names and bounded words shared by person answers (domain/agent/ask-temper.md, 1).
 use super::super::join;
 use alloc::boxed::Box;
+use jig_domain_core::tasks;
 use jig_domain_core::{documents as d, settings::CatalogueModel};
-use jig_domain_tasks as tasks;
 use skein_lib::{Decimal, Wall, bytes};
 use temper_engine_domain::SeeNames;
 
@@ -88,11 +88,13 @@ pub(super) fn executor(
 fn person_address(address: tasks::PersonAddress, names: &SeeNames) -> Box<[u8]> {
     match address {
         tasks::PersonAddress::Person(n) => person(n, names),
-        tasks::PersonAddress::Role(n) => join(&[b"a person with ", &role(jig_domain_people::Role::Policy { role: n })]),
+        tasks::PersonAddress::Role(n) => {
+            join(&[b"a person with ", &role(jig_domain_core::people::Role::Policy { role: n })])
+        }
     }
 }
-pub(super) fn role(value: jig_domain_people::Role) -> Box<[u8]> {
-    use jig_domain_people::Role;
+pub(super) fn role(value: jig_domain_core::people::Role) -> Box<[u8]> {
+    use jig_domain_core::people::Role;
     match value {
         Role::Owner => b"owner".as_slice().into(),
         Role::Maintainer => b"maintainer".as_slice().into(),
@@ -134,8 +136,10 @@ pub(super) fn state(chip: &d::Chip, waits: &d::WaitsOn, names: &SeeNames) -> Box
         }
         d::WaitsOn::Party { whom, .. } => {
             let who = match whom {
-                jig_domain_people::Whom::Person(n) => person(*n, names),
-                jig_domain_people::Whom::Role { role: n, .. } => role(jig_domain_people::Role::Policy { role: *n }),
+                jig_domain_core::people::Whom::Person(n) => person(*n, names),
+                jig_domain_core::people::Whom::Role { role: n, .. } => {
+                    role(jig_domain_core::people::Role::Policy { role: *n })
+                }
             };
             join(&[phase, b", waiting on ", &who])
         }

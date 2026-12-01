@@ -204,6 +204,9 @@ fn the_briefs_delegates_show_their_spec_and_hold_revisions() {
         let mut context = settings::charters::context(PARENT, CHARTER);
         context.delegates = Box::new([tasks::DelegateState {
             task: CHILD,
+            spec: new_row(&core, CHILD, tasks::Funder::Task(PARENT), None).spec,
+            executor: tasks::Executor::Agent { charter: CHARTER },
+            contract: tasks::Contract::Report { words: 64 },
             phase,
             revisions: tasks::Revisions { spec: 1, hold: 2, person: 0 },
         }]);

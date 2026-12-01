@@ -22,17 +22,17 @@ temper-protocol-worker-wire.workspace = true
 temper-engine-domain-forge-tiers.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-core-vocabulary.workspace = true
-jig-domain-tasks.workspace = true
 skein-forge.workspace = true
 skein-forge-client.workspace = true
 skein-lib.workspace = true
-jig-domain-people.workspace = true
 temper-engine-domain-forge-change = { path = "../temper-engine-domain-forge-change" }
 temper-engine-domain-forge-issues = { path = "../temper-engine-domain-forge-issues" }
 
 temper-engine-domain-forge-landing = { path = "../temper-engine-domain-forge-landing" }
 
 [dev-dependencies]
+jig-domain-people.workspace = true
+jig-domain-tasks.workspace = true
 skein-checks.workspace = true
 skein-codegen.workspace = true
 skein-scratch.workspace = true

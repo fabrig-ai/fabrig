@@ -143,7 +143,12 @@ impl RestoreConfig {
     ) -> Result<(), String> {
         let (mut restored, mut output) = self.restored(stored);
         output.clear();
-        StoreChecks::rehearse(|| restored.start_links(tasks, &self.env, false, &mut output))
+        let rows = tasks.view_tasks();
+        let mut live = skein_lib::Set::with_capacity(u32::try_from(rows.len()).expect("bounded task rows"));
+        for row in &rows {
+            live.insert(row.number).expect("one per task row");
+        }
+        StoreChecks::rehearse(|| restored.start_links(&live, &self.env, false, &mut output))
             .map_err(|refusal| jig_conformance::store_check::finding(commit, "Link", &format!("{refusal:?}")))
     }
 }

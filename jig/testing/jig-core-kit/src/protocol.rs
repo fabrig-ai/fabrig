@@ -174,10 +174,25 @@ impl Stand {
                 call: ObservedCall { name: call.name.clone(), tool: call.tool.clone(), writes: call.writes, input },
             },
         );
-        host::Decoded::Staged { completion, position: 0, connector: Connector(0), owner, read: None }
+        host::Decoded::Staged {
+            completion,
+            position: 0,
+            connector: Connector(0),
+            owner,
+            recorded: true,
+            checks: Box::new([]),
+            named_tasks: Box::new([]),
+            answers: None,
+        }
     }
 
-    pub(crate) fn manual(&mut self, channel: Token, (run, attempt): (Token, Token), call: ObservedCall) -> root::Event {
+    pub(crate) fn manual(
+        &mut self,
+        channel: Token,
+        (run, attempt): (Token, Token),
+        completion: u32,
+        call: ObservedCall,
+    ) -> root::Event {
         let mut envelope = host::Call {
             run,
             attempt,
@@ -187,7 +202,7 @@ impl Stand {
             deadline: Duration::from_secs(2),
             decoded: host::Decoded::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) }),
         };
-        envelope.decoded = self.stage(&envelope, call.input, 1, false);
+        envelope.decoded = self.stage(&envelope, call.input, completion, false);
         input(channel, envelope)
     }
 
@@ -222,6 +237,7 @@ impl Stand {
                 TakeUp::Dropped
             }
             requests::Ask::Decide { .. }
+            | requests::Ask::Continued { .. }
             | requests::Ask::PartAnswered { .. }
             | requests::Ask::Asked { .. }
             | requests::Ask::Kept { .. }

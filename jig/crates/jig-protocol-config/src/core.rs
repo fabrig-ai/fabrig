@@ -1,8 +1,8 @@
 //! Core startup values from the checked engine part (protocol/configuration-engine.md, 1, and protocol/configuration.md, 7).
 use crate::{Address, Engine, ProviderKind};
 use alloc::boxed::Box;
-use jig_domain_accounts as accounts;
 use jig_domain_core_vocabulary as domain;
+use jig_domain_core_vocabulary::accounts;
 use skein_io::Addr;
 use skein_lib::{List, Map};
 
@@ -56,6 +56,7 @@ pub fn core(engine: &Engine, deployment: [u8; 16], seed: u64) -> domain::Config 
         jobs: Box::new([]),
         charter_capabilities: None,
         charter_room: None,
+        charter_admission: None,
         kept_starts: Box::new([]),
         procedure_takes: Box::new([]),
         person_answers: false,

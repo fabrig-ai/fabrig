@@ -128,6 +128,7 @@ pub enum Request {
     Stream {
         watcher: Token,
         turn: TurnName,
+        revision: u64,
         from: u32,
         to: u32,
         text: Box<[u8]>,

@@ -47,7 +47,7 @@ impl Worker {
                 .expect("worker position"),
             opened: false,
             retry: BTreeSet::new(),
-            text_bytes: usize::try_from(limits.core.views.text_bytes).expect("view text bound"),
+            text_bytes: usize::try_from(limits.engine.views.text_bytes).expect("view text bound"),
         }
     }
 

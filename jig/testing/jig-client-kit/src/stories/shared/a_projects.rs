@@ -11,11 +11,11 @@ pub fn setup(party: u64) -> (jig_test_domain::Config, jig_test_domain::Limits) {
     let (mut configuration, mut limits) = jig_core_kit::fixtures::two_projects(8510);
     configuration.core.seed_projects[0].name = Box::from("Tally");
     let receiving = crate::test::limits().client.domain;
-    limits.core.documents.rows = receiving.rows;
-    limits.core.documents.lines = receiving.rows;
-    limits.core.documents.chips = receiving.rows;
-    limits.core.documents.text_bytes = receiving.text;
-    limits.core.views.watchers = receiving.watches;
+    limits.engine.documents.rows = receiving.rows;
+    limits.engine.documents.lines = receiving.rows;
+    limits.engine.documents.chips = receiving.rows;
+    limits.engine.documents.text_bytes = receiving.text;
+    limits.engine.views.watchers = receiving.watches;
     (configuration, limits)
 }
 

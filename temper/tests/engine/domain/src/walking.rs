@@ -339,6 +339,7 @@ pub fn config(seed: u64) -> engine::Config {
             jobs: Box::new([]),
             charter_capabilities: None,
             charter_room: None,
+            charter_admission: None,
             kept_starts: Box::new([]),
             procedure_takes: Box::new([]),
             person_answers: false,
@@ -1232,7 +1233,6 @@ impl World {
             Delivery::Resume(_)
             | Delivery::ProjectMade { .. }
             | Delivery::ProjectReleased { .. }
-            | Delivery::MoveStanding { .. }
             | Delivery::FindingsOwned { .. }
             | Delivery::ForgeCommitted { .. }
             | Delivery::MilestoneNext { .. }

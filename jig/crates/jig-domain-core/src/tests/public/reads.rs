@@ -8,10 +8,12 @@ use crate::engine::{Peer, Request};
 use crate::{
     Core, CoreEvent, Limits, Output, PublicAnswer, PublicApplication, PublicBoard, PublicCard, PublicCounts,
     PublicDocument, PublicExecutor, PublicGoal, PublicIndexLimits, PublicLine, PublicPhase, PublicProject,
-    PublicProjects, PublicRead, documents::Text, people, tasks,
+    PublicProjects, PublicRead, documents::Text,
 };
 use fixtures::*;
 use jig_domain_contract as contract;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
 
 fn read(kind: u16, task: Option<u64>) -> PublicRead {
@@ -56,7 +58,7 @@ fn resume(core: &mut Core, env: &Env<Limits>, token: Token) -> Queue<Output> {
     crate::routing::step(core, env, CoreEvent::PublicResume { read })
 }
 
-fn asking(mut out: Queue<Output>, read: PublicRead, public: &[u64]) -> Token {
+fn asking(mut out: Queue<Output>, read: PublicRead, public: &[u64], goals: &[u64]) -> Token {
     assert_eq!(out.len(), 1, "only the connector ask");
     let request = out.pop().unwrap();
     let before = format!("{request:?}");
@@ -74,6 +76,7 @@ fn asking(mut out: Queue<Output>, read: PublicRead, public: &[u64]) -> Token {
             project: 1,
             task: read.task,
             public: Box::from(public),
+            goals: Box::from(goals),
         }),
     ));
     assert_eq!(before, format!("{expected:?}"));
@@ -309,7 +312,7 @@ fn an_application_read_asks_its_connector_with_the_public_tasks_ascending() {
     make(&mut core, &limits, 4, None, Some(2), false);
     make(&mut core, &limits, 3, None, None, true);
     let read = PublicRead { owner: 3, kind: 45, version: 7, ..read(2, None) };
-    let token = asking(start(&mut core, &limits, 87, read), read, &[2, 4, 8]);
+    let token = asking(start(&mut core, &limits, 87, read), read, &[2, 4, 8], &[8, 4, 8]);
     let answer = PublicApplication { tasks: Box::new([8, 2]), record: Box::new([9, 7]) };
     let token = answered(&mut core, &limits, 2, token, Some(answer.clone()));
     finish(&mut core, &limits, token, 87, document(PublicDocument::Application(answer), Time::ZERO), Time::ZERO);
@@ -323,7 +326,7 @@ fn an_application_answer_naming_a_task_not_handed_is_unknown() {
         visibility(&mut core, &limits, true);
         make(&mut core, &limits, 1, None, Some(1), false);
         let read = PublicRead { owner: 2, ..read(3, Some(1)) };
-        let token = asking(start(&mut core, &limits, 89, read), read, &[1]);
+        let token = asking(start(&mut core, &limits, 89, read), read, &[1], &[1]);
         // A task made public before the connector's answer was not in its hand-off.
         make_in_decision(&mut core, &limits, 1, 2, None, Some(2), false);
         let token = answered(
@@ -344,7 +347,7 @@ fn a_connector_answering_none_is_unknown() {
     let (mut core, limits) = fixture();
     visibility(&mut core, &limits, true);
     let read = PublicRead { owner: 2, ..read(2, None) };
-    let token = asking(start(&mut core, &limits, 90, read), read, &[]);
+    let token = asking(start(&mut core, &limits, 90, read), read, &[], &[]);
     let token = answered(&mut core, &limits, 1, token, None);
     finish(&mut core, &limits, token, 90, PublicAnswer::Unknown, Time::ZERO);
 }

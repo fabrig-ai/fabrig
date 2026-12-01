@@ -1,7 +1,7 @@
 //! Optional connector grants for deployment acts (protocol/configuration-engine.md, 1; domain/people/acts.md, 3).
 use crate::{Path, Problems, What, check, read};
 use alloc::boxed::Box;
-use jig_domain_people::{ActGrant, ActKind};
+use jig_domain_core_vocabulary::people::{ActGrant, ActKind};
 use skein_json::Document;
 use skein_lib::List;
 

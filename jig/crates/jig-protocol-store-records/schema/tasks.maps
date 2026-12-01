@@ -1,6 +1,6 @@
 # Tasks translation (skein/docs/design/data/codec/maps.md, 2–5).
 records crate::tasks_v13
-use d = jig_domain_tasks
+use d = jig_domain_core_vocabulary::tasks
 use s = skein_codec::convert
 use h = crate::codec::tasks
 by hand crate::codec::tasks
@@ -120,6 +120,7 @@ record Effect
 enum Writer = d::Writer
 record WriterSlot = d::WriterSlot
 record PoolSlots = d::PoolSlots
+record IdleBound = d::IdleBound
 record WriteHolding
 record SlotHolding
 enum Holding = d::Holding

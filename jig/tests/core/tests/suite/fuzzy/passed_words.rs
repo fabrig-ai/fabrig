@@ -53,10 +53,10 @@ fn random_calls_seens_and_restarts_leave_exactly_each_persons_unread_words() {
     cases(this_test!("random_calls_seens_and_restarts_leave_exactly_each_persons_unread_words"), 425..431, |seed| {
         let mut random = Rng::new(seed);
         let (config, mut limits) = configured(seed, &[NEITHER, BOTH], ROOM, None);
-        limits.core.fleet.slots = SLOTS;
-        limits.core.fleet.engine_slots = SLOTS;
-        limits.core.fleet.attempts = 8;
-        limits.core.call_records = ROOM; // Every step could leave a call in the senders' open turns.
+        limits.engine.fleet.slots = SLOTS;
+        limits.engine.fleet.engine_slots = SLOTS;
+        limits.engine.fleet.attempts = 8;
+        limits.engine.call_records = ROOM; // Every step could leave a call in the senders' open turns.
         jig_core_world::peers::journal(&mut limits);
         let mut world = world(seed, config, &limits);
         world.reads = Some(Parties::new(world.store.applied));

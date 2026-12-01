@@ -5,6 +5,7 @@ use jig_core_kit::fixtures::{
     start::{Exchange, Start},
     take_workers,
 };
+use jig_domain_core::test_access;
 use jig_domain_core::{
     self as core,
     engine::{Peer, application},
@@ -21,9 +22,9 @@ fn stored(changed: bool, pending: bool) -> Start {
     if changed {
         config.core.defaults.templates[0].grace = Some(Duration::from_secs(6));
     }
-    let engine = jig_test_profile::new_engine(config.core, &limits.core).expect("configured settings engine");
+    let engine = jig_test_profile::new_engine(config.core, &limits.engine).expect("configured settings engine");
     let mut start =
-        Start::new(engine, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.core }, pending);
+        Start::new(engine, Env { now: Time::ZERO, wall: Wall::from_nanos(10), limits: limits.engine }, pending);
     for row in world.store.rows.values() {
         if let root::Record::Core(core::Record::Core(row)) = row {
             match row {
@@ -132,7 +133,10 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
             let write = match h.out.pop().expect("release output") {
                 core::Request::Write(write) => write,
                 core::Request::Now(Peer::Application(
-                    application::Out::Catalogue { .. } | application::Out::Workers(_),
+                    application::Out::Catalogue { .. }
+                    | application::Out::Workers(_)
+                    | application::Out::SettingsRestored { .. }
+                    | application::Out::SettingsBrought(_),
                 )) => {
                     continue;
                 }
@@ -192,7 +196,7 @@ fn changed_defaults_commit_the_release_revision_before_sweep_and_switch() {
             }]
         );
         assert!(copied && erased && extent);
-        assert_eq!(h.engine.core().current.newest(), 2);
+        assert_eq!(test_access::core(&h.engine).current.newest(), 2);
         h.advance();
         h.assert_phase(Phase::Sweep);
         h.advance();
@@ -206,8 +210,12 @@ fn unchanged_settings_tell_the_catalogue_without_a_release_revision() {
     linked(&mut h);
     h.assert_phase(Phase::Sweep);
     assert!(matches!(h.out.pop(), Some(core::Request::Now(Peer::Application(application::Out::Catalogue { .. })))));
+    assert!(matches!(
+        h.out.pop(),
+        Some(core::Request::Now(Peer::Application(application::Out::SettingsRestored { revision: 1, .. },)))
+    ));
     assert!(h.out.is_empty());
-    assert_eq!(h.engine.core().current.newest(), 1);
+    assert_eq!(test_access::core(&h.engine).current.newest(), 1);
     h.advance();
     h.assert_phase(Phase::Switch);
 }
@@ -215,7 +223,7 @@ fn unchanged_settings_tell_the_catalogue_without_a_release_revision() {
 #[test]
 fn stored_settings_whole_fit_refuses_at_load_core_without_root_completion() {
     let mut h = stored(false, false);
-    let mut charter = h.engine.core().current.charter(1).expect("seed charter").clone();
+    let mut charter = test_access::core(&h.engine).current.charter(1).expect("seed charter").clone();
     charter.policy.model.name = Box::from(b"unconfigured".as_slice());
     h.record(core::Record::Core(core::CoreRecord::Settings(settings::Record::Changed {
         setting: settings::Setting::Charter(1),
@@ -233,7 +241,7 @@ fn stored_settings_whole_fit_refuses_at_load_core_without_root_completion() {
     h.advance();
     take_workers(&mut h.out);
     h.refused(Phase::LoadCore, &expected);
-    assert_eq!(h.engine.core().start_phase(), Some(Phase::LoadCore));
+    assert_eq!(test_access::core(&h.engine).start_phase(), Some(Phase::LoadCore));
     assert!(h.out.is_empty());
 }
 
@@ -269,7 +277,7 @@ fn stored_proposals_require_their_links_at_link() {
     };
     linked(&mut h);
     h.refused(Phase::Link, &expected);
-    assert_eq!(h.engine.core().start_phase(), Some(Phase::Link));
-    assert_eq!(h.engine.core().start_failure(), Some(expected));
+    assert_eq!(test_access::core(&h.engine).start_phase(), Some(Phase::Link));
+    assert_eq!(test_access::core(&h.engine).start_failure(), Some(expected));
     assert!(h.out.is_empty());
 }

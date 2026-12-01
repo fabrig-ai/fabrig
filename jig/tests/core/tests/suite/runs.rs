@@ -2,6 +2,7 @@ use jig_core_world::world::Setup;
 use jig_core_world::world::World;
 use jig_domain_core as core;
 use jig_domain_core::engine::host::Hosting;
+use jig_domain_core::test_access;
 use jig_domain_link::{Form, Hello, Scheme};
 use jig_domain_link::{JobBound, JobKind};
 use jig_domain_tasks as tasks;
@@ -195,13 +196,14 @@ fn a_large_tool_turn_keeps_its_place_between_other_texts() {
     );
 }
 
-fn transcript_core(window: (u64, u32)) -> core::Core {
-    let limits = jig_test_profile::limits().core;
+fn transcript_engine(window: (u64, u32)) -> core::engine::Engine {
+    let limits = jig_test_profile::limits().engine;
     let config = jig_test_profile::config(105).core;
-    let mut core = jig_test_profile::new_core(config, &limits).expect("fixture core configuration");
+    let mut engine = jig_test_profile::new_engine(config, &limits).expect("fixture core configuration");
+    let core = test_access::core_mut(&mut engine);
     core.begin_transcript(1, 3, None);
     core.transcripts.get_mut(&1).expect("begun transcript").window = Some(window);
-    core
+    engine
 }
 
 fn stored_turn(attempt: u64, turn: u32, body: &[u8]) -> core::TurnRecord {
@@ -218,12 +220,13 @@ fn stored_turn(attempt: u64, turn: u32, body: &[u8]) -> core::TurnRecord {
 }
 
 fn loaded_transcript_pages_reject_repeated_and_reversed_turns() {
-    let mut core = transcript_core((2, 2));
+    let mut engine = transcript_engine((2, 2));
+    let core = test_access::core_mut(&mut engine);
     assert!(!core.append_transcript(1, stored_turn(2, 1, b"before window"), None));
     assert!(core.append_transcript(1, stored_turn(2, 2, b"turn"), None));
     assert!(!core.append_transcript(1, stored_turn(2, 2, b"turn"), None));
     assert!(!core.append_transcript(1, stored_turn(1, 2, b"old"), None));
-    assert_eq!(core.transcripts.get(&1).expect("loaded transcript").bytes, 8);
+    assert_eq!(test_access::core(&engine).transcripts.get(&1).expect("loaded transcript").bytes, 8);
 }
 
 fn a_chat_resumed_after_a_compaction_is_sent_only_its_window() {
@@ -253,11 +256,12 @@ fn a_window_past_the_resume_limit_starts_fresh_with_its_tail() {
     let fresh = world.assigned.as_ref().expect("fresh chat");
     assert!(!fresh.run.policy.resume);
     assert!(fresh.transcript.is_empty());
-    let mut core = transcript_core((2, 2));
+    let mut engine = transcript_engine((2, 2));
+    let core = test_access::core_mut(&mut engine);
     assert!(core.append_transcript(1, stored_turn(2, 2, &[b'b'; 200]), Some(Box::from(&[b'b'; 200][..]))));
     assert!(core.append_transcript(1, stored_turn(3, 1, &[b'c'; 100]), Some(Box::from(&[b'c'; 100][..]))));
     let tail = core::read_brief_part(
-        &core,
+        test_access::core(&engine),
         core::BriefTextLimits { parts: 2, read_bytes: 128, brief_bytes: 256 },
         1,
         core::BriefPart::TranscriptTail,
@@ -291,7 +295,10 @@ fn an_unusable_transcript_fails_transient_and_the_next_conversation_starts_fresh
 fn settled_answers_resume_in_commit_order_and_a_replay_preserves_exact_bytes() {
     let mut world = World::new(Setup { seed: 107, ..Setup::default() });
     for (completion, name) in [(4, &b"first"[..]), (2, &b"second"[..])] {
-        let right = world.host_call(name, b"read", b"{}", false);
+        let before = world.host_calls.len();
+        world.send_host_call(completion, name, b"read", b"{}", false);
+        assert_eq!(world.host_calls.len(), before + 1, "the fresh call reaches its handler");
+        let right = world.host_calls[before].0;
         let key = world.call_key(completion);
         world.send(root::Event::Engine(core::Event::Hosting(core::engine::host::Hosting::Decided {
             to: ReplyTo::new(right),
@@ -310,17 +317,12 @@ fn settled_answers_resume_in_commit_order_and_a_replay_preserves_exact_bytes() {
     }
     let first = world.host_answers[0].1.clone();
     let key = world.call_key(4);
-    let right = world.host_call(b"first", b"read", b"{}", false);
     let before = world.store.applied;
-    world.send(root::Event::Engine(core::Event::Hosting(Hosting::Rendered {
-        to: ReplyTo::new(right),
-        key,
-        call: core::SettledCall {
-            serial: 0,
-            tool: b"read".as_slice().into(),
-            answer: core::SettledAnswer::Host { error: false, body: b"different rendering".as_slice().into() },
-        },
-    })));
+    let calls = world.host_calls.len();
+    let answers = world.host_answers.len();
+    world.send_host_call(key.completion, b"first", b"read", b"{}", false);
+    assert_eq!(world.host_calls.len(), calls, "a settled call is not asked again");
+    assert_eq!(world.host_answers.len(), answers + 1, "the replay gets a new relay");
     assert_eq!(world.host_answers.last().expect("replayed answer").1, first);
     assert_eq!(world.store.applied, before);
     world.park_for_message(0);
@@ -361,7 +363,7 @@ fn a_woken_chats_start_carries_its_waiting_words_oldest_first() {
 
 fn a_start_carries_at_most_the_runs_inbox() {
     let (config, mut limits) = jig_core_world::world::fixture(142, false);
-    limits.core.tasks.run_inbox = 1;
+    limits.engine.tasks.run_inbox = 1;
     let mut world = World::new(Setup { seed: 142, configuration: Some(config), limits, ..Setup::default() });
     let first = world.say(86);
     let second = world.say(87);
@@ -380,7 +382,7 @@ fn a_start_carries_at_most_the_runs_inbox() {
 
 fn relays_wait_while_the_runs_inbox_is_full() {
     let (config, mut limits) = jig_core_world::world::fixture(143, false);
-    limits.core.tasks.run_inbox = 1;
+    limits.engine.tasks.run_inbox = 1;
     let mut world = World::new(Setup { seed: 143, configuration: Some(config), limits, ..Setup::default() });
     let first = world.say(88);
     let second = world.say(89);
@@ -391,7 +393,7 @@ fn relays_wait_while_the_runs_inbox_is_full() {
 
 fn a_run_reading_nothing_is_relayed_nothing_more() {
     let (config, mut limits) = jig_core_world::world::fixture(144, false);
-    limits.core.tasks.run_inbox = 1;
+    limits.engine.tasks.run_inbox = 1;
     let mut world = World::new(Setup { seed: 144, configuration: Some(config), limits, ..Setup::default() });
     let first = world.say(90);
     world.say(91);
@@ -439,7 +441,7 @@ fn an_answer_refusing_an_unoffered_word_fails_invalid() {
 
 fn a_refusal_frees_the_runs_inbox_for_its_next_waiting_word() {
     let (config, mut limits) = jig_core_world::world::fixture(147, false);
-    limits.core.tasks.run_inbox = 1;
+    limits.engine.tasks.run_inbox = 1;
     let mut world = World::new(Setup { seed: 147, configuration: Some(config), limits, ..Setup::default() });
     let first = world.say(94);
     let second = world.say(95);
@@ -473,7 +475,7 @@ fn a_message_left_unread_wakes_its_task_as_the_run_parks() {
 
 fn quiet_news_left_unread_waits_for_the_next_activation() {
     let (config, mut limits) = jig_core_world::world::fixture(150, false);
-    limits.core.tasks.inbox_bytes = 256;
+    limits.engine.tasks.inbox_bytes = 256;
     let mut world = World::new(Setup { seed: 150, configuration: Some(config), limits, ..Setup::default() });
     let task = assigned_chat(&world).task;
     subscribe_topic(&mut world, task, 10);
@@ -601,7 +603,7 @@ fn reserve_fixture(seed: u64, spend: u64) -> (root::Config, root::Limits) {
     rules.maximum_run_spend = spend;
     let policy = config.core.seed_projects[0].policy.policy.clone();
     config.core.defaults.rules =
-        (jig_domain_authority::Domain::new(rules, limits.core.authority).expect("authority bounds")).rules().clone();
+        (jig_domain_authority::Domain::new(rules, limits.engine.authority).expect("authority bounds")).rules().clone();
     config.core.seed_projects[0].policy.policy = policy;
     (config, limits)
 }
@@ -646,7 +648,7 @@ fn a_resumed_run_names_its_first_runs_attempt() {
 fn untooled_world() -> World {
     use jig_domain_accounts as accounts;
     let (mut config, mut limits) = super::credentials::program_configuration(183);
-    limits.core.fleet.workers = 2;
+    limits.engine.fleet.workers = 2;
     config.core.defaults.workers = [b"box-1", b"box-2"]
         .iter()
         .enumerate()
@@ -659,7 +661,7 @@ fn untooled_world() -> World {
         })
         .collect();
     let initial = jig_test_profile::fixtures::create_chat(
-        &jig_test_profile::fixtures::Creating::new(&config.core, limits.core.tasks.tree_tasks),
+        &jig_test_profile::fixtures::Creating::new(&config.core, limits.engine.tasks.tree_tasks),
         1,
         0,
         b"use the tools".as_slice().into(),
@@ -845,7 +847,7 @@ fn an_invalid_starts_reason_reaches_its_permanent_failure_hold() {
     let mut world = World::new(Setup { seed: 144, ..Setup::default() });
     let task = world.task();
     let why = b"assignment cannot encode: charter.fixed_owned 82,884, bound 65,536, wire ceiling 67,108,864";
-    let allowance = world.env().limits.core.tasks.retries.permanent.retries;
+    let allowance = world.env().limits.engine.tasks.retries.permanent.retries;
     for count in 0..=allowance {
         if count > 0 {
             world.retry_due();
@@ -891,7 +893,7 @@ fn an_unrelated_infrastructure_try_does_not_disable_a_later_windows_resume() {
         Some(tasks::RetryNotice::Failed {
             class: tasks::Class::Infrastructure,
             count: 1,
-            allowance: world.env().limits.core.tasks.retries.infrastructure.retries,
+            allowance: world.env().limits.engine.tasks.retries.infrastructure.retries,
             reason: Some(Box::from(b"fetch: TimedOut".as_slice())),
         })
     );
@@ -1351,8 +1353,8 @@ fn named_model_failures_retry_and_hold_with_only_the_calls_words() {
         ),
     ] {
         let mut setup = Setup { seed: 150, ..Setup::default() };
-        setup.limits.core.tasks.retries.infrastructure.retries = 12;
-        setup.limits.core.tasks.retries.run.retries = 3;
+        setup.limits.engine.tasks.retries.infrastructure.retries = 12;
+        setup.limits.engine.tasks.retries.run.retries = 3;
         let mut world = World::new(setup);
         let run_tries = if class == tasks::Class::Infrastructure {
             world.end(tasks::End::Failed(tasks::Class::Run), 0);
@@ -1361,7 +1363,7 @@ fn named_model_failures_retry_and_hold_with_only_the_calls_words() {
         } else {
             0
         };
-        let allowance = world.env().limits.core.tasks.retries.of(class).retries;
+        let allowance = world.env().limits.engine.tasks.retries.of(class).retries;
         for count in 1..=allowance + 1 {
             host_ending(
                 &mut world,

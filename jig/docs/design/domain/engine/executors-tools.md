@@ -129,9 +129,15 @@ the run's other reads.
 
 - **Checked first:** the asking family of the run's task (../authority.md,
   section 3), beyond authority naming the family; the run's current
-  attempt; and its task's requester, which must be a person: a task
+  attempt; and its person: its task's requester where that is a person,
+  or, for a procedure's direct delegate, where the procedure is requested
+  by its project's deployment and funded from a person's pool there
+  (`../authority.md`, 6.2), that pool's person, so a person's automatic
+  work reads as the person it is for (Home's status agent,
+  `temper/docs/design/domain/forge/attention.md`, 3). Any other task
   requested by a task or by the deployment reads nothing as a person, and
-  is answered unknown.
+  is answered unknown; who requests, funds or may see either task is
+  unchanged.
 - **Of its project alone.** Admitted are the reads that name the task's
   project, or one task of it, and no other:
   - *naming the project:* the project and its spend (`Project`, `Spend`,

@@ -1,4 +1,4 @@
-//! The two refs of one copy share a durable base (temper/docs/design/domain/copies/README.md, 2).
+//! A copy's two refs share a base and an idle bound (temper/docs/design/domain/copies/README.md, 2 and 5).
 use super::{Domain, Env, Key, Limits, Name, Request, Stored, emit, goal_branch};
 use crate::items::{Item, Start, branch_bytes};
 use crate::workspace::CopyCheckout;
@@ -8,21 +8,75 @@ use crate::{
     CopyWrite, OfferExit, OlderOffer, Sender, What, Writer,
 };
 use alloc::boxed::Box;
+use jig_domain_contract::{Up, requests, resources};
 use skein_forge::api::{Commit, Repository};
-use skein_lib::{Duration, List, Queue, Wall, bytes};
-
-const HOUR: Duration = Duration::from_secs(3_600);
+use skein_lib::{Duration, List, Map, Queue, Wall, bytes};
 
 pub(super) fn is_copy(d: &Domain, name: &Name) -> bool {
     identity(d, name).is_some()
 }
 
 fn identity(d: &Domain, name: &Name) -> Option<(u64, u64)> {
+    Some(project_identity(d, name)?.1)
+}
+
+fn project_identity(d: &Domain, name: &Name) -> Option<(u32, (u64, u64))> {
     let repository = d.repository(Repository { forge: name.forge, repository: name.repository })?;
-    crate::items::copy_branch(name, &repository.prefix)
+    Some((repository.project, crate::items::copy_branch(name, &repository.prefix)?))
+}
+
+/// Copy write holdings are the two named refs owned by the same chat.
+pub(super) fn idle_project(d: &Domain, name: &Name, task: u64) -> Option<u32> {
+    let (project, (_, owner)) = project_identity(d, name)?;
+    if task != owner {
+        return None;
+    }
+    Some(project)
+}
+
+pub(super) fn set_idle_bound(d: &Domain, project: u32, task: u64, resource: resources::Name, out: &mut Queue<Request>) {
+    emit(
+        out,
+        Request::Up(Up::Resources(resources::Up::IdleBound {
+            task,
+            resource,
+            bound: Some(d.copy_idle_bound(project)),
+        })),
+    );
 }
 
 impl Domain {
+    /// The bound to name with each of a copy's write holdings.
+    #[must_use]
+    pub fn copy_idle_bound(&self, project: u32) -> resources::IdleBound {
+        resources::IdleBound {
+            span: Duration::from_secs(u64::from(self.copy_bounds(project).0)),
+            words: bytes::copy_of(b"release it to keep it, or cancel it to close it."),
+        }
+    }
+
+    /// Use jig's standing-hold notices, not the phase or a forge copy row.
+    pub(crate) fn refresh_copy_idle_bounds(
+        &self,
+        limits: &Limits,
+        before: Option<&Map<u32, u32>>,
+        out: &mut Queue<Request>,
+    ) {
+        for (resource, &task) in &self.task_facts.holders {
+            let Some(name) = crate::routing::forge_name(resource.connector, resource, limits.name_bytes) else {
+                continue;
+            };
+            let Some(project) = idle_project(self, &name, task) else { continue };
+            if let Some(before) = before {
+                let Some(&seconds) = before.get(&project) else { continue };
+                if self.copy_bounds(project).0 == seconds {
+                    continue;
+                }
+            }
+            set_idle_bound(self, project, task, resource.clone(), out);
+        }
+    }
+
     /// The holder's base, kept from the first landing tip read until release.
     #[must_use]
     pub fn copy(&self, task: u64) -> Option<&CopyRecord> {
@@ -91,55 +145,6 @@ impl Domain {
             started: Box::default(),
             attended: false,
         })
-    }
-
-    /// The forge's idle sweep participates while it has candidates or any kept copies.
-    #[must_use]
-    pub fn copy_idle_deadline(&self) -> Option<Wall> {
-        if !self.copy_idle_candidates.is_empty() {
-            Some(Wall::EPOCH)
-        } else if self.copies.is_empty() {
-            None
-        } else {
-            match self.copy_idle_at {
-                Some(at) => Some(Wall::from_nanos(at.as_nanos().checked_add(HOUR.as_nanos())?)),
-                None => Some(Wall::EPOCH),
-            }
-        }
-    }
-
-    /// Sweep at most once an hour. The root can judge these candidates across decisions.
-    pub fn copy_idle_candidate(&mut self, wall: Wall) -> Option<u64> {
-        if let Some(task) = self.copy_idle_candidates.pop() {
-            return Some(task);
-        }
-        if wall < self.copy_idle_deadline()? {
-            return None;
-        }
-        self.copy_idle_at = Some(wall);
-        for (&task, _) in &self.copies {
-            self.copy_idle_candidates.push(task);
-        }
-        self.copy_idle_candidates.pop()
-    }
-
-    /// Keep the newest four asks with the task's hold.
-    pub fn keep_copy_ask(&mut self, task: u64, revision: u64, out: &mut Queue<Request>) -> bool {
-        let Some(row) = self.copies.get_mut(&task) else { return false };
-        if let Some(&last) = row.asks.last()
-            && last >= revision
-        {
-            return false;
-        }
-        let mut asks = List::with_capacity(4);
-        let skip = row.asks.len().saturating_sub(3);
-        for &old in row.asks.get(skip..).expect("last three asks") {
-            asks.push(old).expect("bounded ask history");
-        }
-        asks.push(revision).expect("room for the new ask");
-        row.asks = asks.into_boxed();
-        save(row, out);
-        true
     }
 
     /// Neither a partly made pair nor a pair still being taken can start a run.
@@ -271,6 +276,7 @@ pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Q
                 Some((task, start.offer)),
                 "a departing copy owned this accept key"
             );
+            free_milestone_key(start, out);
         }
         if let Some(linked) = copy.change
             && !linked.landed
@@ -516,6 +522,7 @@ impl Domain {
             Ok(None),
             "one indexed accept"
         );
+        emit(out, Request::Up(milestone_key(&start)));
         starts.push(start).expect("checked before making the gathering");
         row.milestones = starts.into_boxed();
         save(row, out);
@@ -534,6 +541,7 @@ impl Domain {
                 Some((holder, number)),
                 "the terminal releases this accept key"
             );
+            free_milestone_key(&kept, out);
             let base = row.base;
             if let Some(offer) = row.mutable_offer(number) {
                 offer.state = if success {
@@ -556,10 +564,12 @@ impl Domain {
         save(row, out);
     }
 
-    /// Whether a client's key might belong to an unfinished milestone accept.
-    #[must_use]
-    pub fn has_milestone_accepts(&self) -> bool {
-        !self.milestone_keys.is_empty()
+    /// Tell jig the unfinished keys again after loading the copy rows.
+    pub fn restore_milestone_keys(&self, out: &mut Queue<Up>) {
+        for (&(person, key), _) in &self.milestone_keys {
+            let (_, start) = self.milestone_accept(person, key).expect("indexed accept");
+            out.push(milestone_key(start));
+        }
     }
 
     /// An unfinished accept owns its key even when the flight is not live after a restart.
@@ -956,6 +966,14 @@ pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, ou
         offer.state = CopyOfferState::Landed;
     }
     save(row, out);
+}
+
+fn milestone_key(start: &crate::MilestoneStart) -> Up {
+    Up::Requests(requests::Up::KeyHeld { party: start.person, key: start.key, digest: start.digest })
+}
+
+fn free_milestone_key(start: &crate::MilestoneStart, out: &mut Queue<Request>) {
+    emit(out, Request::Up(Up::Requests(requests::Up::KeyFreed { party: start.person, key: start.key })));
 }
 
 #[cfg(test)]

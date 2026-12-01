@@ -14,7 +14,7 @@ pub use jig_domain_core::engine::host::In as Event;
 /// Route a host delivery without holding any link state at the root.
 pub(super) fn delivery(Channel(channel): Channel, down: Down, writes: bool) -> Delivery {
     match down {
-        Down::Link(down) => Delivery::Link { channel, down },
+        Down::Link(down, _) => Delivery::Link { channel, down },
         Down::Assign(assignment) => Delivery::Assigned { channel, assignment: *assignment },
         Down::AssignJob(job) => {
             let core::engine::host::Job {
@@ -46,7 +46,7 @@ pub(super) fn delivery(Channel(channel): Channel, down: Down, writes: bool) -> D
         Down::Message { run, attempt, word } => {
             Delivery::Message { channel, task: run.raw(), attempt: attempt.raw(), word }
         }
-        Down::Relayed { run, attempt, call: name, answer } => match answer {
+        Down::Relayed { run, attempt, call: name, answer, .. } => match answer {
             Some(call) => Delivery::CallAnswer { channel, task: run.raw(), attempt: attempt.raw(), name, call, writes },
             None => Delivery::CallBusy { channel, task: run.raw(), attempt: attempt.raw(), name },
         },

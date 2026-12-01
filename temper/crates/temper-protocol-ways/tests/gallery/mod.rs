@@ -2,7 +2,7 @@
 extern crate alloc;
 
 use alloc::collections::BTreeSet;
-use jig_domain_people::settings::is_name;
+use jig_domain_contract::recipes::is_name;
 use settings_form::{Limits, file};
 use skein_lib::Writer;
 use temper_protocol_ways::{

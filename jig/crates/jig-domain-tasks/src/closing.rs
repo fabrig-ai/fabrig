@@ -325,6 +325,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     let endings = crate::index::with_ending(task.ended_below, status);
     let subscriptions = task.subscriptions.clone();
     let placed = task.placed;
+    let work = crate::context::ending_work(domain, task);
     let mut ended = task.clone();
     let application_delegate = ended.application_delegate;
     ended.placed = None;
@@ -355,11 +356,12 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     ended.questions = Box::new([]);
     ended.notice_credits = Box::new([]);
     ended.unrecorded = Box::new([]);
+    crate::context::ended(domain, &ended, work, out);
     crate::questions::unindex(domain, number);
     crate::stuck::ended(domain, number);
     let id = domain.names.remove(&number).expect("ending name exists");
     crate::escalation::forget_holder(domain, env, &ended);
-    crate::holds::release(domain, number);
+    crate::holds::release(domain, &ended, out);
     match ended.executor {
         Executor::Agent { .. } => domain.live_agents = domain.live_agents.checked_sub(1).expect("live agent removed"),
         Executor::Person(_) | Executor::Procedure { .. } | Executor::Job { .. } => {}
@@ -484,6 +486,7 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
     let words = ending_words(&ending);
     crate::subscriptions::notify_state(domain, number, state, words, out);
     out.push(Request::Ended { task: number, requester, ending, wake });
+    crate::delegate_moves::remember(domain, requester);
     fact(domain, Fact::Ended { task: number, status });
 }
 

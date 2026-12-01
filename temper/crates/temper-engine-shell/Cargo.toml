@@ -19,8 +19,6 @@ jig-protocol-engine-workers.workspace = true
 jig-protocol-worker-wire.workspace = true
 skein-channel.workspace = true
 jig-domain-core.workspace = true
-jig-domain-fleet.workspace = true
-jig-domain-people.workspace = true
 jig-domain-host.workspace = true
 jig-domain-link.workspace = true
 jig-protocol-store.workspace = true
@@ -49,6 +47,7 @@ temper-protocol-store.workspace = true
 temper-protocol-worker-wire.workspace = true
 
 [dev-dependencies]
+jig-domain-people.workspace = true
 temper-configuration-fixtures.workspace = true
 temper-fetch-shell.workspace = true
 skein-codec.workspace = true

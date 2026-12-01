@@ -409,7 +409,7 @@ fn a_dependency_on_an_ancestor_names_the_circle_in_order() {
 }
 
 fn resource() -> Holding {
-    Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1 }
+    Holding::Write { resource: Name { connector: 1, path: Box::new([Box::new([1])]) }, kind: 1, idle_bound: None }
 }
 
 #[test]
@@ -846,7 +846,7 @@ fn release(world: &mut World, number: u64) -> Reply {
     response(world, |reply_to| Event::Release {
         reply_to,
         by: PERSON_PARTY,
-        operation: Release { task: number, again: None, message: None },
+        operation: Release { task: number, revision: None, again: None, message: None },
     })
 }
 
@@ -971,7 +971,7 @@ fn dependency_compound(world: &mut World, operations: Vec<tasks::Operation>) -> 
 }
 
 fn release_operation() -> tasks::Operation {
-    tasks::Operation::Release(tasks::Release { task: 1, again: None, message: None })
+    tasks::Operation::Release(tasks::Release { task: 1, revision: None, again: None, message: None })
 }
 
 fn removing_operation(world: &World, release: Option<u64>) -> tasks::Operation {

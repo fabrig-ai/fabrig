@@ -1,10 +1,12 @@
 //! Cross-child required links before sweep (jig/docs/design/domain/engine/restart.md).
 //! Kept deletions own remaining project rows (jig/docs/design/domain/people/acts.md, 2).
 use crate::{
-    Core, CoreKey, Key, accounts, people,
+    Core, CoreKey, Key,
     start::{Failure, Linked},
-    tasks,
 };
+use jig_domain_accounts as accounts;
+use jig_domain_people as people;
+use jig_domain_tasks as tasks;
 
 impl Core {
     /// Re-derive a waiting holder through the same selection used while serving.

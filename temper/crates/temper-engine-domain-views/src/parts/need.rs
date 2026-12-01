@@ -1,41 +1,39 @@
 //! A need's live provenance (temper/docs/design/client/forge/parts.md, 3–4).
-use crate::task_lineage::{Lineage, live, requester};
-use jig_domain_core::{
-    Core, Limits,
-    documents::{TaskLine, chip_title},
-};
-use jig_domain_tasks::{self as tasks, TaskRecord};
+use alloc::boxed::Box;
+use jig_domain_contract::parts::{RelatedTask, TaskFacts};
+use jig_domain_core::documents::TaskLine;
+use jig_domain_core_vocabulary::tasks;
 use temper_client_protocol_wire::v1::{ChangeFrom, NeedPart};
 
-pub(super) fn of(core: &Core, limits: &Limits, line: &TaskLine) -> Option<NeedPart> {
-    let mut child = live(core, line.chip.number)?;
-    if child.project != line.project {
+pub(super) fn of(line: &TaskLine, facts: &TaskFacts) -> Option<NeedPart> {
+    if line.ended_at.is_some() || facts.root.is_none() {
         return None;
     }
-    let text_bytes = limits.documents.text_bytes.min(256);
-    let mut requested_by = None;
-    let mut lineage = Lineage::new(child.number);
-    for step in 0..limits.tasks.depth {
-        let Some(parent) = requester(child) else { break };
-        let Some(parent) = live(core, parent) else { break };
-        if parent.project != line.project {
+    let mut requester = None;
+    let mut milestone = None;
+    let mut goal = None;
+    let mut child = ChangeFrom { task: line.chip.number, title: title(&line.chip.title.bytes) };
+    for parent in &facts.requester_chain {
+        if parent.ended_at.is_some() {
             break;
         }
-        if step == 0 {
-            requested_by = Some(named(parent, text_bytes));
+        let named = name(parent);
+        if requester.is_none() {
+            requester = Some(named.clone());
         }
-        lineage.visit(parent.number, tasks::gathering::executor(parent.executor));
-        child = parent;
+        if tasks::gathering::executor(parent.executor) {
+            milestone = Some(named.clone());
+            goal = Some(child);
+        }
+        child = named;
     }
-    let (milestone, goal) = match lineage.milestone {
-        Some((milestone, goal)) => {
-            (Some(named(live(core, milestone)?, text_bytes)), Some(named(live(core, goal)?, text_bytes)))
-        }
-        None => (None, None),
-    };
-    Some(NeedPart { requester: requested_by, milestone, goal })
+    Some(NeedPart { requester, milestone, goal })
 }
 
-fn named(row: &TaskRecord, text_bytes: u32) -> ChangeFrom {
-    ChangeFrom { task: row.number, title: chip_title(row, text_bytes).bytes }
+fn name(row: &RelatedTask) -> ChangeFrom {
+    ChangeFrom { task: row.number, title: row.title.bytes.clone() }
+}
+
+fn title(bytes: &[u8]) -> Box<[u8]> {
+    skein_lib::bytes::copy_of(skein_lib::bytes::utf8_prefix(bytes, 256))
 }

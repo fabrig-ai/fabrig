@@ -1,8 +1,8 @@
 //! Deep owned bytes of jig's settings rows; no history is retained by the root.
 use alloc::boxed::Box;
-use jig_domain_authority as authority;
+use jig_domain_core::authority;
 use jig_domain_core::settings::{Edit, Item, Record, Value};
-use jig_domain_tasks as tasks;
+use jig_domain_core::tasks;
 
 pub(super) fn record(row: &Record) -> Option<u64> {
     match row {
@@ -105,11 +105,11 @@ fn value(value: &Value) -> Option<u64> {
                 )?
                 .checked_add(
                     skein_lib::len_u64(configured.permissions.len())
-                        .checked_mul(u64::try_from(size_of::<jig_domain_people::PermissionRole>()).ok()?)?,
+                        .checked_mul(u64::try_from(size_of::<jig_domain_core::people::PermissionRole>()).ok()?)?,
                 )?
                 .checked_add(
                     skein_lib::len_u64(configured.templates.len())
-                        .checked_mul(u64::try_from(size_of::<jig_domain_people::TemplateOverride>()).ok()?)?,
+                        .checked_mul(u64::try_from(size_of::<jig_domain_core::people::TemplateOverride>()).ok()?)?,
                 )?;
             for role in &policy.roles {
                 bytes = bytes.checked_add(authority(&role.authority)?)?;

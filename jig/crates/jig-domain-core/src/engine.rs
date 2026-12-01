@@ -5,6 +5,7 @@ pub use jig_domain_core_vocabulary::engine::*;
 
 use crate::{Config, Core, CoreEvent, Limits, Timer, start::port};
 
+mod entrance;
 pub(crate) mod hosts;
 use alloc::boxed::Box;
 use jig_domain_contract::{self as contract, Declaration, StartProblem, Up, lifecycle, procedures, requests};
@@ -33,54 +34,69 @@ impl Engine {
         let core = Core::new(config, connectors, limits)?;
         Ok(Self { core })
     }
+}
 
-    /// Live host pieces that the engine did not deliver as text or input.
-    #[must_use]
-    pub const fn host_pieces_dropped(&self) -> u64 {
-        self.core.hosting.port.pieces_dropped()
-    }
-
-    /// Authority and accounting for a task's application-made delegate.
-    #[must_use]
-    pub fn task_delegation(&self, task: u64) -> Option<procedures::DelegationContext> {
-        self.core.tasks.delegation(task)
-    }
-
-    /// Authority and accounting to compose a delegate within the current executor ceilings.
-    #[must_use]
-    pub fn handed_down(&self, task: u64) -> Option<procedures::DelegationContext> {
-        self.core.handed_down(task)
-    }
-
-    /// Whether the engine holds the task's record.
-    #[must_use]
-    pub fn has_task(&self, task: u64) -> bool {
-        self.core.tasks.task(task).is_some()
-    }
-
-    /// The task's own wait facts, without the task document's line limit.
-    #[must_use]
-    pub fn task_wait_facts(&self, task: u64) -> Box<[crate::Wait]> {
-        let Some(row) = self.core.tasks.task(task) else { return Box::new([]) };
-        self.core.inspection_wait_facts(row)
-    }
-
-    /// Delegation gains and omissions from the completed start.
-    #[must_use]
-    pub fn settings_brought(&self) -> &crate::settings::Brought {
-        self.core.settings_brought()
-    }
-
-    /// Shared access to the core for the application's reads.
-    #[must_use]
-    pub fn core(&self) -> &Core {
-        &self.core
+fn take_party(core: &mut Core, env: &Env<Limits>, input: party::In, out: &mut Queue<Request>) {
+    let Some(input) = charter_admitted(core, &env.limits, input, out) else { return };
+    let judged = match &core.charter_room {
+        Some(room) => room.settings(&core.current, input),
+        None => Ok(input),
+    };
+    match judged {
+        Ok(input) => core_event(core, env, CoreEvent::Party(input), out),
+        Err((to, at, setting, failure)) => {
+            let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
+            out.push(Request::Held(Peer::Party(party::Out::Reply {
+                to,
+                reply: jig_domain_people::Reply::Refused(why),
+            })));
+        }
     }
 }
 
+fn charter_admitted(core: &Core, limits: &Limits, input: party::In, out: &mut Queue<Request>) -> Option<party::In> {
+    let party::In::Act { act, carrying, .. } = &input else { return Some(input) };
+    let contract::ops::Actor::Party { .. } = &act.by else { return Some(input) };
+    let model_item;
+    let items: &[crate::settings::Item] = match carrying {
+        Some(crate::Carrying::Settings(change)) => &change.items,
+        Some(crate::Carrying::Proposed(change)) => &change.items,
+        Some(crate::Carrying::Model(model @ crate::settings::catalogue::ModelAct::Add { .. })) => {
+            let Ok(item) = crate::settings::model_item(core, model.clone()) else { return Some(input) };
+            model_item = item;
+            core::slice::from_ref(&model_item)
+        }
+        Some(
+            crate::Carrying::Key(_)
+            | crate::Carrying::Application { .. }
+            | crate::Carrying::Model(crate::settings::catalogue::ModelAct::Picker { .. }),
+        )
+        | None => {
+            return Some(input);
+        }
+    };
+    let Some((at, setting, failure)) = core.charter_room_edit(limits, items) else { return Some(input) };
+    let party::In::Act { act, .. } = input else { unreachable!("checked party act") };
+    let contract::ops::Actor::Party { reply: to, .. } = act.by else { unreachable!("checked party actor") };
+    out.push(Request::Now(Peer::Party(party::Out::CharterRoom { to, at, setting, failure })));
+    None
+}
+
 /// Take one input as one decision, appending its outputs in order.
-#[expect(clippy::too_many_lines, reason = "the port dispatcher keeps early refusals beside the admitted inputs")]
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queue<Request>) {
+    engine.core.tasks.begin_work_moves();
+    step_inner(engine, env, input, out);
+    work_moves(&mut engine.core, out);
+}
+
+fn work_moves(core: &mut Core, out: &mut Queue<Request>) {
+    for (connector, ask) in core.tasks.finish_work_moves().into_boxed() {
+        out.push(Request::Ask(contract::Connector(connector), contract::Ask::Resources(ask)));
+    }
+}
+
+#[expect(clippy::too_many_lines, reason = "the port dispatcher keeps early refusals beside the admitted inputs")]
+fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queue<Request>) {
     use crate::reads::{Read, Reader, settings};
     match input {
         // These scoped reads serve application views. They do not advance any
@@ -99,20 +115,30 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
             let requests = settings::project_proposal(&mut engine.core, env, reply, sign_in, project, proposer, number);
             hosts::emit(&mut engine.core, env, requests, out);
         }
+        Event::Party(party::In::ReadFacts { reply, read }) => {
+            let facts = crate::reads::application::facts(&engine.core, read);
+            out.push(Request::Held(Peer::Application(application::Out::Facts { reply, facts })));
+        }
         Event::Party(input) => {
-            let judged = match &engine.core.charter_room {
-                Some(room) => room.settings(&engine.core.current, input),
-                None => Ok(input),
-            };
-            match judged {
-                Ok(input) => core_event(&mut engine.core, env, CoreEvent::Party(input), out),
-                Err((to, at, setting, failure)) => {
-                    let why = jig_domain_people::Refusal::Judged { at, setting, why: failure.words() };
-                    out.push(Request::Held(Peer::Party(party::Out::Reply {
-                        to,
-                        reply: jig_domain_people::Reply::Refused(why),
-                    })));
-                }
+            if let Some(ask) = entrance::party(&engine.core, &input) {
+                entrance::pause(&mut engine.core, Event::Party(input), ask, out);
+            } else {
+                take_party(&mut engine.core, env, input, out);
+            }
+        }
+        Event::Application(application::In::EntranceJudged { reply, verdict }) => {
+            match entrance::answered(&mut engine.core, reply, verdict, out) {
+                Some(Event::Party(input)) => take_party(&mut engine.core, env, input, out),
+                Some(Event::Hosting(input)) => core_event(&mut engine.core, env, CoreEvent::Hosting(input), out),
+                None => {}
+                Some(
+                    Event::Store(_)
+                    | Event::Account(_)
+                    | Event::Application(_)
+                    | Event::Resume(_)
+                    | Event::Host(..)
+                    | Event::Connector(..),
+                ) => unreachable!("only acts have an entrance judgement"),
             }
         }
         Event::Application(input) => core_event(&mut engine.core, env, CoreEvent::Application(input), out),
@@ -126,7 +152,7 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
             }
         }
         Event::Host(channel, host::In::Call(call)) => hosts::calls::call(engine, env, channel, *call, out),
-        Event::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, channel, *ask, out),
+        Event::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, env, channel, *ask, out),
         Event::Host(channel, host::In::Guides { run, attempt, guides }) => {
             if engine.core.fleet.owns_attempt(channel.0, run, attempt) {
                 let event = CoreEvent::Tasks(jig_domain_tasks::Event::RunGuides {
@@ -171,9 +197,16 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
         Event::Hosting(host::Hosting::Decided { key, .. })
             if !engine.core.current_proof(key.task, key.attempt)
                 && engine.core.pending_calls.get(&key) != Some(&crate::CallHolder::Application) => {}
+        Event::Hosting(input @ host::Hosting::Act { .. }) => {
+            let host::Hosting::Act { act, carrying, .. } = &input else { unreachable!("checked host act") };
+            if let Some(ask) = entrance::run(&engine.core, act, carrying.as_ref()) {
+                entrance::pause(&mut engine.core, Event::Hosting(input), ask, out);
+            } else {
+                core_event(&mut engine.core, env, CoreEvent::Hosting(input), out);
+            }
+        }
         Event::Hosting(
-            input @ (host::Hosting::Act { .. }
-            | host::Hosting::ApplicationAnswer { .. }
+            input @ (host::Hosting::ApplicationAnswer { .. }
             | host::Hosting::Read { .. }
             | host::Hosting::Decided { .. }
             | host::Hosting::Subscribe { .. }),
@@ -197,6 +230,29 @@ pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queu
             }
         }
         // These exchanges answer before the caller continues; they advance no other work.
+        Event::Connector(connector, Up::Effects(contract::effects::Up::ProjectRoster { request, project })) => {
+            let facts = if engine.core.projects.as_slice().contains(&project) {
+                Some(crate::settings::facts::roster(&engine.core, project))
+            } else {
+                None
+            };
+            out.push(Request::Ask(
+                connector,
+                contract::Ask::Effects(contract::effects::Ask::ProjectRoster { request, facts }),
+            ));
+        }
+        Event::Connector(connector, Up::Resources(contract::resources::Up::TaskContexts { request, tasks })) => {
+            let tasks = crate::request_context::for_connector(&engine.core, &env.limits, connector, &tasks);
+            out.push(Request::Ask(
+                connector,
+                contract::Ask::Resources(contract::resources::Ask::TaskContexts { request, tasks }),
+            ));
+        }
+        Event::Hosting(host::Hosting::RecallLoadedNote { to, task, attempt, name, revision, entry }) => {
+            let recall =
+                hosts::calls::recall_loaded_note(&engine.core, &env.limits, (task, attempt), name, revision, entry);
+            out.push(Request::Now(Peer::Hosting(host::Assemble::LoadedNote { to, recall })));
+        }
         Event::Connector(connector, Up::Requests(requests::Up::Reserve { request, key })) => {
             let reserved = engine.core.reserve_connector_call(key);
             out.push(Request::Ask(connector, contract::Ask::Requests(requests::Ask::Reserved { request, reserved })));
@@ -220,21 +276,24 @@ fn step_port(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Que
         Event::Connector(connector, Up::Procedures(procedures::Up::Seed { request, ask })) => {
             use procedures::SeedAsk;
             let core = &mut engine.core;
-            let seed = match ask {
-                SeedAsk::Repair { project } => core.repair_seed(project),
-                SeedAsk::Procedure { project } => core.procedure_seed(project),
-                SeedAsk::RepairOrProcedure { project } => match core.repair_seed(project) {
-                    Some(seed) => Some(seed),
-                    None => core.procedure_seed(project),
-                },
-                SeedAsk::Pool { project, person } => core.pool_seed(project, person),
-                SeedAsk::ApplicationDelegate { task } => core.application_delegate_seed(task),
+            let (seed, delegation) = match ask {
+                SeedAsk::Repair { project } => (core.repair_seed(project), None),
+                SeedAsk::Procedure { project } => (core.procedure_seed(project), None),
+                SeedAsk::RepairOrProcedure { project } => (core.repair_or_procedure_seed(project), None),
+                SeedAsk::Delegate { project, owner } => {
+                    (core.repair_or_procedure_seed(project), core.handed_down(owner))
+                }
+                SeedAsk::Pool { project, person } => (core.pool_seed(project, person), None),
             };
             let seed = match seed {
                 Some(seed) => Some(Box::new(seed)),
                 None => None,
             };
-            let ask = procedures::Ask::Seeded { request, seed };
+            let delegation = match delegation {
+                Some(delegation) => Some(Box::new(delegation)),
+                None => None,
+            };
+            let ask = procedures::Ask::Seeded { request, seed, delegation };
             out.push(Request::Ask(connector, jig_domain_contract::Ask::Procedures(ask)));
             return;
         }
@@ -264,14 +323,19 @@ pub(crate) fn core_event(core: &mut Core, env: &Env<Limits>, event: CoreEvent, o
 
 /// Fire one due timer as one decision, appending its outputs in order.
 pub fn fire(engine: &mut Engine, env: &Env<Limits>, timer: Timer, out: &mut Queue<Request>) {
+    engine.core.tasks.begin_work_moves();
     let requests = crate::routing::fire(&mut engine.core, env, timer);
     hosts::emit(&mut engine.core, env, requests, out);
+    work_moves(&mut engine.core, out);
 }
 
 /// Append the decision's finishing outputs after its synchronous hand-offs.
 pub fn finish(engine: &mut Engine, env: &Env<Limits>, out: &mut Queue<Request>) {
+    assert!(engine.core.pending_entrance.is_none(), "the application judged the entrance in this decision");
+    engine.core.tasks.begin_work_moves();
     let requests = crate::finish_decision(&mut engine.core, env);
     hosts::emit(&mut engine.core, env, requests, out);
+    work_moves(&mut engine.core, out);
 }
 
 /// Append the deployment header as the last write of a writing decision.
@@ -279,6 +343,12 @@ pub fn seal(engine: &mut Engine, wrote: bool, out: &mut Queue<Request>) {
     if let Some(header) = engine.core.decision_header(wrote) {
         out.push(Request::Write(store::Write::Save(header)));
     }
+}
+
+/// Live host pieces the engine did not deliver as text or input.
+#[must_use]
+pub const fn host_pieces_dropped(engine: &Engine) -> u64 {
+    engine.core.hosting.pieces_dropped()
 }
 
 /// Discard queued child observations without changing a decision.

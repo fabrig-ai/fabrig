@@ -4,14 +4,14 @@ use crate::generated::client as mapped;
 use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
 use jig_domain_core_vocabulary::documents as d;
-use jig_domain_tasks as t;
+use jig_domain_core_vocabulary::tasks as t;
 use skein_lib::{List, Wall, bytes};
 #[must_use]
 pub fn text(value: &d::Text) -> w::DocumentText {
     mapped::document_text_to_record(value)
 }
 #[must_use]
-pub fn held_role(value: jig_domain_people::Role) -> w::HeldRole {
+pub fn held_role(value: jig_domain_core_vocabulary::people::Role) -> w::HeldRole {
     mapped::held_role_to_record(&value)
 }
 #[must_use]
@@ -194,7 +194,7 @@ pub fn authority(
         cut: false,
         authority: w::Authority {
             models: super::llm::authority(
-                jig_domain_authority::Models::from_parts(value.models.bits(), value.models.is_all()),
+                jig_domain_core_vocabulary::authority::Models::from_parts(value.models.bits(), value.models.is_all()),
                 models,
             ),
             tools: crate::translate::convert::tools_to_record(&value.tools),

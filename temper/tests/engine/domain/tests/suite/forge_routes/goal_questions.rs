@@ -45,11 +45,11 @@ pub(super) struct Story {
 }
 
 fn start(bound: Option<u32>) -> Story {
-    start_with(bound, false)
+    start_with(bound, false, bound.map(|_| RELEASE_QUESTION_INBOX_MESSAGES))
 }
 
 pub(super) fn independent() -> Story {
-    start_with(None, true)
+    start_with(None, true, None)
 }
 
 fn landing_rules() -> Box<[engine::LandingRule]> {
@@ -90,7 +90,7 @@ fn landing_rules() -> Box<[engine::LandingRule]> {
     clippy::too_many_lines,
     reason = "the same story checks admission, effects and replay through the scoped acts"
 )]
-fn start_with(bound: Option<u32>, independent: bool) -> Story {
+fn start_with(bound: Option<u32>, independent: bool, inbox_messages: Option<u32>) -> Story {
     use temper_engine_domain_world::forge_routes::GoalQuestionRoom;
     let mut world = World::configured_limits(
         true,
@@ -103,7 +103,7 @@ fn start_with(bound: Option<u32>, independent: bool) -> Story {
             slots: Some(WORKER_SLOTS),
             result_bytes: Some(RESULT_BYTES),
             questions: bound,
-            inbox_messages: bound.map(|_| RELEASE_QUESTION_INBOX_MESSAGES),
+            inbox_messages,
             goal_question_room: Some(GoalQuestionRoom {
                 tasks: STORY_TASKS,
                 inbox_bytes: INBOX_BYTES,
@@ -983,7 +983,7 @@ fn next_goal_run(world: &mut World, previous: &engine::Assignment) -> engine::As
 
 #[test]
 fn a_fresh_goal_run_recovers_and_answers_an_escalated_question() {
-    let mut story = start(None);
+    let mut story = start_with(None, false, Some(jig_protocol_config::stock().core.tasks.inbox_messages));
     let (question, up) = ask_up(&mut story.world, &story.producer, story.a);
     for _ in 0..STEPS {
         story.world.tick();
@@ -1015,9 +1015,10 @@ fn adopt_fresh(world: &mut World) {
     world.adopt();
     let mut charter = walking::charter();
     charter.policy.resume = false;
+    let against = temper_engine_domain_world::kinds::revision(&world.store.rows);
     world.send(engine::Event::Party({
         let change = Box::new(s::Change {
-            against: 1,
+            against,
             items: Box::new([s::Item {
                 setting: s::Setting::Charter(1),
                 edit: s::Edit::Set(s::Value::Charter(Box::new(charter))),

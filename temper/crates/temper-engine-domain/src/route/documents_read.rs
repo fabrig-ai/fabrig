@@ -80,8 +80,15 @@ pub(super) fn admitted(
             Some(row) => Some(summary(row)),
             None => None,
         };
-        let copy = super::copy_read::read(domain, env, admission.sign_in, admission.scope, task);
-        deliver(decision, env, reply, ForgeReadAnswer::TaskDetails(Box::new(TaskDetails { copy, documents })));
+        let party = match super::page_reads::frame(domain, env, decision, admission.sign_in) {
+            Ok(frame) => Some(frame.party),
+            Err(_) => None,
+        };
+        let to = super::copy_read::Destination::Details {
+            reply: reply.into_token(),
+            details: Box::new(TaskDetails { copy: None, documents }),
+        };
+        super::copy_read::start(domain, env, decision, party, admission.scope, task, to);
         return;
     }
     let Some(row) = row else { return no_documents(decision, env, reply, task, &admission.query) };

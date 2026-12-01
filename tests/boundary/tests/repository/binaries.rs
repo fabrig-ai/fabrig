@@ -71,14 +71,6 @@ const ROWS: &[Row] = &[
             ),
             ("temper-protocol-ways", "Ctl uses the engine's sans-io way reader to read offers and copy stock ways."),
             (
-                "jig-domain-people",
-                "The way reader checks names with the shared settings name rule; extracting it would remove no io or process.",
-            ),
-            (
-                "jig-domain-tasks",
-                "The way reader uses the shared charter reason names and bits; extracting them would remove no io or process.",
-            ),
-            (
                 "jig-domain-contract",
                 "The shared settings names and charter reasons used by the way reader are defined in this sans-io vocabulary.",
             ),

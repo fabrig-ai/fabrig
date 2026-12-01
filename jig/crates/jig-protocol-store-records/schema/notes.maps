@@ -1,5 +1,5 @@
 records crate::notes_v1
-use n = jig_domain_notes
+use n = jig_domain_core_vocabulary::notes
 use s = skein_codec::convert
 use h = crate::codec::notes
 by hand h

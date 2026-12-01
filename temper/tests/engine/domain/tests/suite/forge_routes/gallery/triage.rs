@@ -5,6 +5,7 @@ use crate::forge_routes::{
     raw, reviews::producer_for, tasks, ways,
 };
 use engine::{ChangeCall, RoleWork, Tool};
+use jig_domain_core::test_access;
 use temper_engine_domain_forge_change::Status;
 use temper_protocol_ways::gallery;
 
@@ -24,9 +25,9 @@ fn triager() -> (World, engine::Assignment, u64) {
     let entry = gallery().iter().find(|entry| entry.name == ENTRY).expect("standing triage entry");
     let grant = entry.files.iter().find(|file| file.path == b"grant").expect("gallery grant");
     let words = [b"Triage the project's findings.\n\n".as_slice(), grant.text].concat();
-    let spend = world.root.core().authority.rules().maximum_run_spend;
+    let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, CHANNEL, 0, spend, Box::new([]));
-    let charter = world.root.core().charter_named(b"triager").expect("stock triager charter");
+    let charter = test_access::core(world.root.test_engine()).charter_named(b"triager").expect("stock triager charter");
     let ask = world.standing(PROJECT, charter, ROLE_BUDGET, &words);
     let role = assigned_chat(&mut world, START_ROLE, ask);
     let tasks::Party::Person(person) = live_task(&world, role.task).requester else { panic!("the triager's person") };
@@ -54,7 +55,7 @@ fn the_triagers_granted_change_lands_by_hand_it_over() {
     let [member] = made.as_ref() else { panic!("one change: {made:?}") };
     let change = member.task;
     assert_eq!(live_task(&world, change).requester, tasks::Party::Task(role.task));
-    assert_eq!(world.root.core().work(change).expect("change recipes").name.as_ref(), HAND);
+    assert_eq!(test_access::core(world.root.test_engine()).work(change).expect("change recipes").name.as_ref(), HAND);
 
     let producer = producer_for(&mut world, change);
     let next = world.assigned.len();
@@ -97,7 +98,10 @@ fn the_triagers_milestone_is_made_only_by_its_person() {
     let [member] = batch.as_ref() else { panic!("one proposed gathering") };
     let milestone = member.number;
     let recipes = member.recipes.clone().expect("proposed milestone recipes");
-    assert!(world.root.core().tasks.task(milestone).is_none(), "only proposed until acceptance");
+    assert!(
+        test_access::core(world.root.test_engine()).tasks.task(milestone).is_none(),
+        "only proposed until acceptance"
+    );
 
     let accepted = milestones::ask(
         &mut world,
@@ -123,7 +127,7 @@ fn the_triagers_milestone_is_made_only_by_its_person() {
     assert_eq!((row.work, row.recipe.as_deref()), (milestone, Some(MILESTONE)));
     assert_eq!(recipes.name.as_ref(), MILESTONE);
     assert_eq!(recipes.named(MILESTONE).expect("milestone recipe").gathers.as_deref(), Some(b"goal".as_slice()));
-    assert_eq!(world.root.core().work(milestone), Some(recipes.as_ref()));
+    assert_eq!(test_access::core(world.root.test_engine()).work(milestone), Some(recipes.as_ref()));
     world.close();
 }
 

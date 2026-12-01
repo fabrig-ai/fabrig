@@ -1,7 +1,7 @@
 //! Words a copy chat hears from its work (temper/docs/design/domain/copies/following.md, 2 and 3).
 use crate::RedCall;
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_forge::api::Commit;
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_forge as forge;
@@ -19,33 +19,42 @@ struct Following {
     offer: u32,
 }
 
-fn following(tasks: &tasks::Domain, forge: &forge::Domain, task: u64) -> Option<Following> {
-    let (chat, offer) = following_chat(tasks, forge, tasks.task(task)?)?;
-    let subscription = forge.topic_subscriber(chat, &forge::Topic::Copy { holder: chat })?;
-    Some(Following { chat, subscription: subscription.number, offer })
-}
-
-/// The chat and offer this task follows, including when only the task's ended row remains.
+/// The open chat that follows work on this line.
 #[must_use]
-pub fn following_chat(tasks: &tasks::Domain, forge: &forge::Domain, row: &tasks::TaskRecord) -> Option<(u64, u32)> {
-    let mut number = row.number;
-    let mut requester = row.requester;
-    for _ in 0..row.depth {
-        let tasks::Party::Task(parent) = requester else { return None };
-        let chat = tasks.task(parent)?;
-        if let Some(copy) = forge.copy(parent)
-            && !forge::copy_closed(&chat.phase, chat.grace.is_some())
-            && let Some(offer) = started_offer(copy, number)
+pub fn following_chat(forge: &forge::Domain, context: &tasks::RunContext) -> Option<u64> {
+    let mut task = context.task;
+    for parent in &context.lineage {
+        if let Some(copy) = forge.copy(parent.task)
+            && let Some(holder) = forge.holding_task_context(parent.task)
+            && !forge::copy_closed(&holder.phase, holder.in_grace)
+            && started_offer(copy, task).is_some()
         {
-            return Some((parent, offer));
+            return Some(parent.task);
         }
-        number = parent;
-        requester = chat.requester;
+        task = parent.task;
     }
     None
 }
 
-fn started_offer(copy: &forge::CopyRecord, task: u64) -> Option<u32> {
+fn following(forge: &forge::Domain, context: &tasks::RunContext) -> Option<Following> {
+    let mut task = context.task;
+    for parent in &context.lineage {
+        let chat = parent.task;
+        if let Some(copy) = forge.copy(chat)
+            && let Some(holder) = forge.holding_task_context(chat)
+            && !forge::copy_closed(&holder.phase, holder.in_grace)
+            && let Some(offer) = started_offer(copy, task)
+        {
+            let subscription = forge.topic_subscriber(chat, &forge::Topic::Copy { holder: chat })?;
+            return Some(Following { chat, subscription: subscription.number, offer });
+        }
+        task = chat;
+    }
+    None
+}
+
+#[must_use]
+pub fn started_offer(copy: &forge::CopyRecord, task: u64) -> Option<u32> {
     for entry in &copy.offers {
         if entry.offer.state.started() == Some(task) {
             return Some(entry.offer.number);
@@ -60,8 +69,9 @@ fn started_offer(copy: &forge::CopyRecord, task: u64) -> Option<u32> {
 }
 
 #[must_use]
-pub fn landed(tasks: &tasks::Domain, forge: &forge::Domain, bound: u32, change: u64, merge: Commit) -> Option<Notice> {
-    let following = following(tasks, forge, change)?;
+pub fn landed(forge: &forge::Domain, bound: u32, change: u64, merge: Commit) -> Option<Notice> {
+    let context = forge.procedure_context(change)?;
+    let following = following(forge, context)?;
     let row = forge.change(change)?;
     let task = Decimal::of(change);
     let offer = Decimal::of(u64::from(following.offer));
@@ -84,8 +94,9 @@ pub fn landed(tasks: &tasks::Domain, forge: &forge::Domain, bound: u32, change: 
 }
 
 #[must_use]
-pub fn red(tasks: &tasks::Domain, forge: &forge::Domain, bound: u32, goal: u64, call: &RedCall) -> Option<Notice> {
-    let following = following(tasks, forge, goal)?;
+pub fn red(forge: &forge::Domain, bound: u32, goal: u64, call: &RedCall) -> Option<Notice> {
+    let context = forge.holding_task_context(goal)?;
+    let following = following(forge, context)?;
     let task = Decimal::of(goal);
     let offer = Decimal::of(u64::from(following.offer));
     let (act, key, why, at, commit) = match call {

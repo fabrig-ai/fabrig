@@ -1,6 +1,7 @@
 //! Name-cued scripts: task numbers are only resolved after the named tasks exist.
 use super::super::call;
 use super::{Goal, Script, World, engine};
+use jig_domain_core::test_access;
 use serde_json::{Value, json};
 use temper_workload::draw::Change;
 
@@ -29,7 +30,7 @@ pub(super) fn assigned(world: &mut World, assignment: &engine::Assignment) -> Sc
         return Script { cue: Box::default(), turns: Box::default() };
     }
     let waiting_for_room = world.defer_branch_load(assignment.task);
-    let row = world.root.tasks().task(assignment.task).expect("assigned task");
+    let row = test_access::core(world.root.test_engine()).tasks.task(assignment.task).expect("assigned task");
     let words = String::from_utf8_lossy(&row.spec.words);
     if words.starts_with("@chat:questions@") {
         return Script { cue: b"@chat:questions@".as_slice().into(), turns: Box::new([call(b"wait", b"{}")]) };

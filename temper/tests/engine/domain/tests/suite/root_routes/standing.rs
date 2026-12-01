@@ -229,7 +229,7 @@ fn a_roles_save_moves_only_the_leavers_standing_role_after_commit() {
         driver.advance(false);
     }
     assert_eq!(live(&driver, role.task).requester, tasks::Party::Person(people[2]), "no move before commit");
-    assert!(!driver.transactions[before..].iter().flatten().any(|write| matches!(write,
+    assert!(driver.transactions[before..].iter().flatten().any(|write| matches!(write,
         Write::Save(Record::Core(core::Record::Tasks(tasks::Stored::Live(row))))
         if row.number == role.task && row.requester == tasks::Party::Person(people[1]))));
     driver.settle();
@@ -252,7 +252,7 @@ fn a_roles_save_moves_only_the_leavers_standing_role_after_commit() {
             })
         })
         .expect("move decision");
-    assert_eq!(moved, roster + 1, "the move is the decision after the roles save");
+    assert_eq!(moved, roster, "the move and roles save are one decision");
     assert!(
         saves[moved].iter().any(|write| matches!(write,
         Write::Save(Record::Core(core::Record::Tasks(tasks::Stored::Live(row))))

@@ -3,7 +3,7 @@ use crate as forge;
 use crate::routing::{append, topic_name};
 use crate::{Domain, Limits, commit_text};
 use alloc::boxed::Box;
-use jig_domain_tasks as tasks;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge_change as change;
 

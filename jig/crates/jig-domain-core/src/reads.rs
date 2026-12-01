@@ -21,6 +21,9 @@ pub use jig_domain_core_vocabulary::reads::*;
 
 pub(crate) mod activity;
 mod answers;
+mod app_facts;
+pub(crate) mod application;
+pub(crate) mod application_watch;
 pub mod ended;
 pub mod forget;
 pub(crate) mod indexes;
@@ -51,7 +54,7 @@ use crate::{
     },
 };
 use alloc::boxed::Box;
-use skein_lib::{Env, List, Queue, ReplyTo, Token};
+use skein_lib::{Env, List, Map, Queue, ReplyTo, Token};
 
 #[derive(Hash, Debug)]
 pub(crate) struct Pending {
@@ -64,11 +67,31 @@ pub(crate) struct Pending {
 }
 
 #[derive(Hash, Debug)]
+pub(crate) enum ReadTo {
+    Party(ReplyTo),
+    Application(ReplyTo),
+}
+
+impl ReadTo {
+    fn refusal(&self, core: &Core, env: &Env<Limits>, sign_in: u64, party: u64) -> Option<Why> {
+        match self {
+            Self::Party(_) if core.people.person(sign_in, env.now, env.wall) != Some(party) => Some(Why::SignedOut),
+            Self::Application(_) if !known_party(core, party) => Some(Why::Unknown),
+            Self::Party(_) | Self::Application(_) => None,
+        }
+    }
+}
+
+fn known_party(core: &Core, party: u64) -> bool {
+    core.people.ready() && core.people.identity(party).is_some()
+}
+
+#[derive(Hash, Debug)]
 enum Destination {
-    Read(ReplyTo),
+    Read(ReadTo),
     Person { to: ReplyTo, key: CallKey, project: u32, owner_read: Option<Box<Read>> },
-    RevisionMetadata { reply: ReplyTo, project: u32 },
-    ProjectProposal { reply: ReplyTo, project: u32 },
+    RevisionMetadata { reply: ReadTo, project: u32 },
+    ProjectProposal { reply: ReadTo, project: u32 },
     Watch(Token),
     Erase,
     Restore,
@@ -78,12 +101,41 @@ enum Destination {
     Done,
 }
 
+impl Destination {
+    fn application_read(&self) -> bool {
+        match self {
+            Self::Read(ReadTo::Application(_)) => true,
+            Self::Read(ReadTo::Party(_))
+            | Self::Person { .. }
+            | Self::RevisionMetadata { .. }
+            | Self::ProjectProposal { .. }
+            | Self::Watch(_)
+            | Self::Erase
+            | Self::Restore
+            | Self::Settings { .. }
+            | Self::Proposal { .. }
+            | Self::RunTask { .. }
+            | Self::Done => false,
+        }
+    }
+}
+
 impl Pending {
     pub(crate) fn awaiting_store(&self) -> bool {
-        if let Destination::Done = self.destination { false } else { self.parts.is_none() }
+        if let Destination::Done = self.destination {
+            return false;
+        }
+        match &self.parts {
+            Some(parts) => parts.awaiting_store(),
+            None => true,
+        }
     }
 
-    fn take_reply(&mut self) -> ReplyTo {
+    fn application_read(&self) -> bool {
+        self.destination.application_read()
+    }
+
+    fn take_reply(&mut self) -> ReadTo {
         match core::mem::replace(&mut self.destination, Destination::Done) {
             Destination::Read(reply)
             | Destination::RevisionMetadata { reply, .. }
@@ -102,10 +154,29 @@ impl Pending {
     }
 }
 
-fn terminal(reply: ReplyTo, answer: Answer) -> Queue<Output> {
+fn terminal(to: ReadTo, answer: Answer) -> Queue<Output> {
+    terminal_with(to, answer, None)
+}
+
+fn terminal_with(to: ReadTo, answer: Answer, facts: Option<ApplicationFacts>) -> Queue<Output> {
+    let peer = match to {
+        ReadTo::Party(reply) => Peer::Party(crate::engine::party::Out::Read { reply, answer }),
+        ReadTo::Application(reply) => Peer::Application(crate::engine::application::Out::Read {
+            reply,
+            answer: Box::new(answer),
+            facts: match facts {
+                Some(facts) => Some(Box::new(facts)),
+                None => None,
+            },
+        }),
+    };
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Request::Held(Peer::Party(crate::engine::party::Out::Read { reply, answer }))));
+    out.push(Output::Port(Request::Held(peer)));
     out
+}
+
+fn unsigned(core: &Core, reply: ReadTo) -> Queue<Output> {
+    terminal(reply, Answer::None(if core.people.ready() { Why::SignedOut } else { Why::Unknown }))
 }
 
 pub(crate) fn scope(read: &Read) -> Option<Scope> {
@@ -129,7 +200,8 @@ pub(crate) fn scope(read: &Read) -> Option<Scope> {
             Some(Scope::ScopedNotes { scope: scope.clone(), description: description.clone() })
         }
         Read::Spend { project, .. } => Some(Scope::Spend { project: *project }),
-        Read::Words { .. }
+        Read::RunText { .. }
+        | Read::Words { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::Frame
@@ -159,6 +231,7 @@ fn cursor(read: &Read) -> Option<&Cursor> {
         Read::ActivityBeside { .. }
         | Read::Waits { .. }
         | Read::Frame
+        | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
@@ -197,7 +270,8 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         Read::Deployment => Some(Subject::Deployment),
         Read::Inbox { .. } => Some(Subject::Inbox { party, project: None, parts: List::with_capacity(0) }),
         Read::Tasks { query, .. } => Some(Subject::Query { query: query.clone() }),
-        Read::Words { .. }
+        Read::RunText { .. }
+        | Read::Words { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
@@ -268,6 +342,7 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
             out
         }
         Read::Frame
+        | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
@@ -303,8 +378,9 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
 
 fn application_reply(destination: Destination) -> ReplyTo {
     match destination {
-        Destination::Read(reply) | Destination::Person { to: reply, .. } => reply,
-        Destination::RevisionMetadata { .. }
+        Destination::Read(ReadTo::Party(reply)) | Destination::Person { to: reply, .. } => reply,
+        Destination::Read(ReadTo::Application(_))
+        | Destination::RevisionMetadata { .. }
         | Destination::ProjectProposal { .. }
         | Destination::Watch(_)
         | Destination::Erase
@@ -345,8 +421,12 @@ fn application(core: &Core, destination: Destination, party: u64, read: &Read) -
 }
 
 fn answer(destination: Destination, value: Answer) -> Queue<Output> {
+    answer_with(destination, value, None)
+}
+
+fn answer_with(destination: Destination, value: Answer, facts: Option<ApplicationFacts>) -> Queue<Output> {
     match destination {
-        Destination::Read(reply) => terminal(reply, value),
+        Destination::Read(reply) => terminal_with(reply, value, facts),
         Destination::Person { to, key, .. } => person::answer(to, key, value),
         Destination::RevisionMetadata { .. }
         | Destination::ProjectProposal { .. }
@@ -369,6 +449,14 @@ pub(crate) fn start(
 ) -> Queue<Output> {
     match reader {
         Reader::Party { reply, sign_in } => start_party(core, env, reply, sign_in, read),
+        Reader::Application { reply, party } => {
+            let reply = ReadTo::Application(reply);
+            if known_party(core, party) {
+                start_for_party(core, env, reply, 0, party, read)
+            } else {
+                terminal(reply, Answer::None(Why::Unknown))
+            }
+        }
         Reader::Run { to, key, standing } => {
             if !core.current_proof(key.task, key.attempt) {
                 return Queue::uncapped();
@@ -406,6 +494,7 @@ fn start_run(
             | Read::Waits { .. }
             | Read::Application { .. }
             | Read::Frame
+            | Read::RunText { .. }
             | Read::TaskText { .. }
             | Read::Task { .. }
             | Read::Escalation { .. }
@@ -450,29 +539,71 @@ fn recall(
 
 fn run_answer(to: ReplyTo, key: CallKey, kind: RunReadKind, answer: Answer) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Read { to, key, kind, answer: Box::new(answer) }))));
+    out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Read {
+        to,
+        key,
+        kind,
+        answer: Box::new(answer),
+        settings: None,
+    }))));
     out
 }
 
 fn start_party(core: &mut Core, env: &Env<Limits>, reply: ReplyTo, sign_in: u64, read: Read) -> Queue<Output> {
+    let reply = ReadTo::Party(reply);
     let Some(party) = core.people.person(sign_in, env.now, env.wall) else {
         let why = if core.people.ready() { Why::SignedOut } else { Why::Unknown };
         return refused_application(Destination::Read(reply), &read, why);
     };
-    if let Read::Application { .. } = &read {
-        return application(core, Destination::Read(reply), party, &read);
-    }
+    start_for_party(core, env, reply, sign_in, party, read)
+}
+
+fn start_for_party(
+    core: &mut Core,
+    env: &Env<Limits>,
+    reply: ReadTo,
+    sign_in: u64,
+    party: u64,
+    read: Read,
+) -> Queue<Output> {
     match read {
-        Read::RelatedTaskText { .. }
-        | Read::Recall { .. }
-        | Read::RevisionMetadata { .. }
-        | Read::ProjectProposal { .. } => terminal(reply, Answer::None(Why::Unknown)),
+        // Connector-owned documents return to client bindings, not to an application's jig read.
+        read @ Read::Application { .. } => match reply {
+            ReadTo::Party(_) => application(core, Destination::Read(reply), party, &read),
+            ReadTo::Application(_) => terminal(reply, Answer::None(Why::Unknown)),
+        },
+        Read::RunText { task } => match reply {
+            ReadTo::Application(_) if documents::small::visible(core, party, task).is_ok() => {
+                let run = Token::new(task);
+                let position = jig_domain_views::retained_attempt(&core.views, run)
+                    .zip(jig_domain_views::revision(&core.views, run));
+                terminal(reply, Answer::RunText(position))
+            }
+            ReadTo::Party(_) | ReadTo::Application(_) => terminal(reply, Answer::None(Why::Unknown)),
+        },
+        Read::RelatedTaskText { .. } | Read::Recall { .. } => terminal(reply, Answer::None(Why::Unknown)),
+        Read::RevisionMetadata { project, number } => match reply {
+            ReadTo::Party(_) => terminal(reply, Answer::None(Why::Unknown)),
+            ReadTo::Application(_) => {
+                settings::revision_metadata_for(core, env, reply, sign_in, party, project, number)
+            }
+        },
+        Read::ProjectProposal { project, proposer, number } => match reply {
+            ReadTo::Party(_) => terminal(reply, Answer::None(Why::Unknown)),
+            ReadTo::Application(_) => {
+                settings::project_proposal_for(core, env, reply, sign_in, party, project, proposer, number)
+            }
+        },
         Read::Setting { setting, revision, proposal, project } => {
             if let Some(project) = project {
                 if revision != 0 || proposal.is_some() {
                     return terminal(reply, Answer::None(Why::Malformed));
                 }
-                return terminal(reply, settings::project_setting(core, &env.limits, party, setting, project));
+                return settings::terminal_for(
+                    core,
+                    reply,
+                    settings::project_setting(core, &env.limits, party, setting, project),
+                );
             }
             match proposal {
                 Some(proposal) if revision == 0 => settings::proposed_setting(core, reply, party, setting, proposal),
@@ -485,7 +616,6 @@ fn start_party(core: &mut Core, env: &Env<Limits>, reply: ReplyTo, sign_in: u64,
         read @ (Read::Settings
         | Read::Tasks { .. }
         | Read::Waits { .. }
-        | Read::Application { .. }
         | Read::Frame
         | Read::TaskText { .. }
         | Read::Task { .. }
@@ -520,6 +650,7 @@ fn bounded_query(read: &Read, limits: &Limits) -> bool {
                 }
         }
         Read::Frame
+        | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
@@ -576,6 +707,7 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
             })))
         }
         Read::Frame
+        | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
@@ -727,8 +859,13 @@ fn start_jig(
         match document {
             Ok(document) => {
                 if !rows::needs_store(&read, &document) {
+                    let facts = if destination.application_read() {
+                        app_facts::document(core, &env.limits, party, &read, &document)
+                    } else {
+                        None
+                    };
                     let answer = rows::live_page(core, &env.limits, party, &read, document);
-                    return self::answer(destination, answer);
+                    return answer_with(destination, answer, facts);
                 }
             }
             Err(Missing::NotAllowed) => return answer(destination, Answer::None(Why::Unknown)),
@@ -752,6 +889,7 @@ fn start_jig(
         backwards: match &read {
             Read::ActivityBeside { side, .. } => *side == Side::Earlier,
             Read::Frame
+            | Read::RunText { .. }
             | Read::RelatedTaskText { .. }
             | Read::Recall { .. }
             | Read::TaskText { .. }
@@ -811,8 +949,8 @@ pub(crate) fn loaded(
     let Some(pending) = core.loads.read(name) else {
         return Queue::uncapped();
     };
-    if pending.parts.is_some() {
-        return Queue::uncapped();
+    if let Some(parts) = &pending.parts {
+        return if parts.awaiting_store() { parts::history_loaded(core, env, name, result) } else { Queue::uncapped() };
     }
     match &pending.destination {
         Destination::Watch(watcher) => return watch_loaded(core, env, name, *watcher, result),
@@ -840,11 +978,13 @@ pub(crate) fn loaded(
     } else {
         false
     };
+    let mut retained = Map::uncapped();
     let answer = if invalid_person {
         Answer::None(Why::Unknown)
-    } else if person_project.is_none() && core.people.person(pending.sign_in, env.now, env.wall) != Some(pending.party)
+    } else if let Destination::Read(ref reply) = pending.destination
+        && let Some(why) = reply.refusal(core, env, pending.sign_in, pending.party)
     {
-        Answer::None(Why::SignedOut)
+        Answer::None(why)
     } else if !rows::scope_allowed(core, pending.party, &pending.range.scope) {
         Answer::None(Why::Unknown)
     } else {
@@ -877,14 +1017,26 @@ pub(crate) fn loaded(
                 engine_store::Failure::Busy | engine_store::Failure::Failed | engine_store::Failure::Unread,
             ) => Answer::None(Why::Busy),
             engine_store::Answer::Failed(engine_store::Failure::Gone) => Answer::None(Why::Gone),
-            engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) => match person_project {
-                Some(project) => {
+            engine_store::Answer::Rows(engine_store::Rows::Read { rows, next }) => {
+                retained = retained_facts(core, &env.limits, pending, &rows, next.as_ref());
+                if let Some(project) = person_project {
                     rows::person_from_store(core, &env.limits, &pending.range, rows, next, env.wall, project)
+                } else {
+                    rows::from_store(core, &env.limits, &pending.range, rows, next, env.wall)
                 }
-                None => rows::from_store(core, &env.limits, &pending.range, rows, next, env.wall),
-            },
+            }
         }
     };
+    loaded_answer(core, env, name, answer, retained)
+}
+
+fn loaded_answer(
+    core: &mut Core,
+    env: &Env<Limits>,
+    name: Token,
+    answer: Answer,
+    mut retained: Map<u64, jig_domain_contract::parts::TaskFacts>,
+) -> Queue<Output> {
     let answer = match (core.loads.read_mut(name).expect("live read").tasks.take(), answer) {
         (Some(mut tasks), Answer::Page(page)) => {
             let mut lines = List::with_capacity(env.limits.documents.rows);
@@ -898,12 +1050,45 @@ pub(crate) fn loaded(
         (_, answer) => answer,
     };
     if let Answer::Tasks(page) = answer {
-        return parts::loaded(core, env, name, page);
+        return parts::loaded(core, env, name, page, retained);
     }
     let destination =
         core::mem::replace(&mut core.loads.read_mut(name).expect("live read").destination, Destination::Done);
     core.loads.retire(name);
-    self::answer(destination, answer)
+    let facts = if destination.application_read() {
+        if let Answer::Revision(_) | Answer::Revisions(_) = answer {
+            Some(ApplicationFacts::Settings(app_facts::settings_window(core, &env.limits)))
+        } else {
+            app_facts::ended(&answer, &mut retained)
+        }
+    } else {
+        None
+    };
+    answer_with(destination, answer, facts)
+}
+
+fn retained_facts(
+    core: &Core,
+    limits: &Limits,
+    pending: &Pending,
+    raw: &[Row],
+    next: Option<&Position>,
+) -> Map<u64, jig_domain_contract::parts::TaskFacts> {
+    if let Scope::Tasks { query } = &pending.range.scope {
+        if query.parts.is_empty() && !pending.application_read() {
+            return Map::uncapped();
+        }
+    } else if let Scope::Task { .. } = pending.range.scope {
+        if !pending.application_read() {
+            return Map::uncapped();
+        }
+    } else {
+        return Map::uncapped();
+    }
+    if rows::validate_rows(limits, &pending.range, raw, next).is_err() {
+        return Map::uncapped();
+    }
+    parts::facts::retained(core, limits, pending.party, raw)
 }
 
 fn task_live(
@@ -948,12 +1133,12 @@ fn task_live(
 
 pub(super) fn load_settings(core: &mut Core, env: &Env<Limits>, pending: Pending) -> Queue<Output> {
     if core.loads.reads() >= env.limits.load_slots {
-        return settings::answer(pending.destination, Answer::None(Why::Busy));
+        return settings::answer(core, pending.destination, Answer::None(Why::Busy));
     }
     let emitted = pending.range.clone();
     let load = match core.loads.insert_read(pending) {
         Ok(load) => load,
-        Err(pending) => return settings::answer(pending.destination, Answer::None(Why::Busy)),
+        Err(pending) => return settings::answer(core, pending.destination, Answer::None(Why::Busy)),
     };
     let mut out = Queue::uncapped();
     out.push(crate::loads::read(load, emitted));

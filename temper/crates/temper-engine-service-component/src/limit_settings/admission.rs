@@ -1,8 +1,8 @@
 //! Whole-limit admission before party or run work reaches the root
 //! (temper/docs/design/protocol/configuration/limit-settings.md, 4).
 use alloc::boxed::Box;
+use jig_domain_core::people;
 use jig_domain_core::settings::{self as s, Override};
-use jig_domain_people as people;
 use skein_lib::bytes;
 use temper_engine_domain as root;
 use temper_engine_domain_forge::settings;
