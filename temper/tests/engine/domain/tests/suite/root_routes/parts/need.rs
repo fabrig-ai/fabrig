@@ -16,7 +16,7 @@ const DELEGATE_TITLE: &[u8] = b"Check the store";
 const PERSON_TITLE: &[u8] = b"Choose the store layout";
 const OWNER: u64 = 1; // The world signs in its first (and only) person.
 const INBOX_WATCH: Token = Token::new(810);
-const INBOX_ROWS: u32 = 2; // Room for both the offered and the original question.
+const WATCH_ROWS: u32 = 1; // One inbox need or one task query row.
 const MAKE_MILESTONE: u8 = 80;
 const MAKE_MEMBER: u8 = 81;
 const MAKE_DELEGATE: u64 = 82;
@@ -98,14 +98,18 @@ fn goal(driver: &mut Driver, milestone: Option<u64>, words: &[u8]) -> engine::As
     driver.last_assignment()
 }
 
-fn delegate(driver: &mut Driver, goal: &engine::Assignment) -> engine::Assignment {
+fn make_delegate(driver: &mut Driver, goal: &engine::Assignment) -> u64 {
     let mut member = plain_delegate(DELEGATE_TITLE);
     member.authority.budget.spend = 5;
     member.authority.tools = tasks::Tools(jig_domain_core::ToolFamilies::JIG.message.0);
-    let made = call_batch(driver, goal, MAKE_DELEGATE, Box::new([member]));
+    call_batch(driver, goal, MAKE_DELEGATE, Box::new([member]))[0]
+}
+
+fn delegate(driver: &mut Driver, goal: &engine::Assignment) -> engine::Assignment {
+    let task = make_delegate(driver, goal);
     driver.answer(Token::new(7), goal.task, goal.attempt, 0, tasks::End::Parked, engine::Parts::none());
     driver.settle();
-    assigned_task(driver, made[0])
+    assigned_task(driver, task)
 }
 
 fn live_record(row: tasks::TaskRecord) -> Record {
@@ -140,7 +144,9 @@ fn offered_question(driver: &mut Driver, asker: &engine::Assignment, target: u64
 
 fn goal_question(driver: &mut Driver, milestone: u64) -> (engine::Assignment, d::InboxObject) {
     let goal = goal(driver, Some(milestone), GOAL_TITLE);
-    let question = offered_question(driver, &goal, milestone);
+    // The delegate reads its own questions, so only the offer reaches OWNER's inbox.
+    let delegate = make_delegate(driver, &goal);
+    let question = offered_question(driver, &goal, delegate);
     (goal, question)
 }
 
@@ -185,7 +191,7 @@ fn watch_document(driver: &mut Driver, watcher: Token, subject: d::Watched) -> &
         watcher,
         sign_in: driver.session(),
         subject,
-        window: d::Window { rows: INBOX_ROWS, after: None },
+        window: d::Window { rows: WATCH_ROWS, after: None },
     }));
     driver.pump();
     driver
