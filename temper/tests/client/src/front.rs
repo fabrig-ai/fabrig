@@ -87,6 +87,7 @@ pub struct Joint {
     trial_config: Option<engine::Config>,
     reply_script: Option<ReplyScript>,
     held_reply: Option<HeldReply>,
+    held_host_render: Option<(skein_lib::ReplyTo, Box<[u8]>)>,
     hold_playground_read: bool,
     held_playground_reads: VecDeque<(ClientId, Event)>,
     pub park_runs: bool,
@@ -1056,6 +1057,56 @@ impl Joint {
         answer
     }
 
+    /// Run one worker read through the service decoder and hold its render callback.
+    pub fn hold_host_read(&mut self, task: u64, completion: u32, tool: &[u8], input: &[u8]) {
+        use temper_engine_domain_world::protocol::{Protocol, host_read};
+        assert!(self.held_host_render.is_none(), "one read is held at a time");
+        let attempt = self.engine.task(task).expect("running task").attempt;
+        let up = host_read(task, attempt, completion, tool, input);
+        let jig_domain_host::LinkUp::Call { call: name, .. } = &up else { unreachable!("worker read") };
+        let name = name.clone();
+        let event = Protocol::opaque(&self.engine.root, &self.engine.env.limits, fixtures::QUESTION_WORKER, up);
+        self.engine.protocol.defer_render = true;
+        self.engine.send(event);
+        self.engine.pump();
+        self.engine.protocol.defer_render = false;
+        let to =
+            if let Some((to, rendered)) = self.engine.protocol.pending_renders.pop() {
+                assert_eq!(rendered, name, "the worker's read reached render");
+                to
+            } else {
+                // Settings have their own render delivery instead of the generic one.
+                let index = self.engine.delivered.iter().position(|delivery| matches!(delivery,
+                engine::Delivery::Host(host) if matches!(host.as_ref(), engine::HostDelivery::Settings { .. })
+            )).expect("host read reached render");
+                let engine::Delivery::Host(host) = self.engine.delivered.remove(index) else { unreachable!() };
+                let engine::HostDelivery::Settings { to, .. } = *host else { unreachable!() };
+                to
+            };
+        self.held_host_render = Some((to, name));
+    }
+
+    /// Give the engine the held renderer's answer and observe its relay to the worker.
+    pub fn release_host_read(&mut self, body: &[u8]) {
+        let (to, name) = self.held_host_render.take().expect("one held host render");
+        self.engine.send(engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
+            to,
+            answer: jig_domain_core::SettledAnswer::Host { error: false, body: body.into() },
+        }));
+        self.settle();
+        assert!(
+            self.engine.delivered.iter().any(|delivery| matches!(delivery,
+                engine::Delivery::Link {
+                    channel,
+                    down: jig_domain_host::LinkDown::Relayed {
+                        call, answer: jig_domain_host::Relayed::Answer { error: false, text }, ..
+                    },
+                } if *channel == fixtures::QUESTION_WORKER && *call == name && text.as_ref() == body
+            )),
+            "the held answer reached its worker"
+        );
+    }
+
     /// Commit the run's one-line reply after it hears its proposal's outcome.
     pub fn asking_reply(&mut self, task: u64, words: &[u8]) {
         let run = self.engine.task(task).expect("Ask temper chat");
@@ -1730,6 +1781,7 @@ impl Joint {
             trial_config: None,
             reply_script: None,
             held_reply: None,
+            held_host_render: None,
             hold_playground_read: false,
             held_playground_reads: VecDeque::new(),
             park_runs: false,
@@ -2473,9 +2525,13 @@ impl Joint {
                     self.reads += 1;
                 }
             }
+            let delivered = self.engine.delivered.len();
             self.engine.advance(true);
+            // A withheld protocol reply is not immediate work. Finish draining the
+            // watch deliveries and any other work the world can do without it.
+            let awaiting_render = self.held_host_render.is_some() && self.engine.delivered.len() == delivered;
             // The refused hello keeps the fleet's placement deadline armed.
-            if (self.engine.root.quiescent() || (self.settles_with_a_deadline_armed && step == 199))
+            if (self.engine.root.quiescent() || awaiting_render || (self.settles_with_a_deadline_armed && step == 199))
                 && self.engine.events.is_empty()
                 && self.engine.store.pending.is_empty()
                 && self.engine.forge.as_ref().is_none_or(temper_engine_domain_world::forge_stand::ForgeStand::quiescent)
