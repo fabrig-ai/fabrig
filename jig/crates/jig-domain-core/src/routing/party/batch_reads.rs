@@ -5,7 +5,7 @@ use crate::{
     Core, CoreEvent, Limits, Output,
     routing::{
         Work,
-        flight::{Flight, Kind},
+        flight::{Flight, Kind, take_reply},
     },
 };
 use alloc::boxed::Box;
@@ -120,8 +120,13 @@ pub(crate) struct BatchRead {
 }
 
 pub(crate) fn admission(core: &Core, request: Token) -> Option<&Admission> {
-    let Flight::Made { route, .. } = core.flights.get(Id::from_token(request))? else { return None };
-    route.dependencies.as_ref()
+    let (_, evidence) = party_admission(core, Id::from_token(request))?;
+    Some(evidence)
+}
+
+fn party_admission(core: &Core, id: Id<Flight>) -> Option<(Token, &Admission)> {
+    let Flight::Made { request, route } = core.flights.get(id)? else { return None };
+    Some((*request, route.dependencies.as_ref()?))
 }
 
 /// One entry for party-created roots and party delegation: register Admission on
@@ -132,33 +137,44 @@ pub(crate) fn admit(
     work: &mut Queue<Work>,
     mut event: tasks::Event,
 ) -> Result<tasks::Event, Queue<Output>> {
-    let Some(request) = super::super::flight::request_token(&mut event) else { return Ok(event) };
-    let tasks::Event::Make { batch, places, .. } = &mut event else { return Ok(event) };
-    let Some(evidence) = admission(core, request) else { return Ok(event) };
+    let tasks::Event::Make { reply_to, creator, maker, batch, places, .. } = &mut event else { return Ok(event) };
+    let request = take_reply(reply_to).into_token();
+    *reply_to = ReplyTo::new(request);
+    let id = Id::from_token(request);
+    let Some((caller, evidence)) = party_admission(core, id) else { return Ok(event) };
     let Some(role) = core.people.role(evidence.person, evidence.project) else {
-        terminal(core, work, request, people::Outcome::refused(people::Refusal::Unknown));
+        reject_admission(core, work, id, caller);
         return Err(Queue::uncapped());
     };
     if !core.open_project(evidence.project) {
-        terminal(core, work, request, people::Outcome::refused(people::Refusal::Unknown));
+        reject_admission(core, work, id, caller);
         return Err(Queue::uncapped());
     }
     if let Some(next) = evidence.missing(core, role, batch) {
-        let tasks::Event::Make { reply_to, creator, maker, batch, .. } = event else { unreachable!("make inspected") };
-        let request = reply_to.into_token();
-        crate::routing::run::results::wait_batch(core, work, next, BatchRead { request, creator, maker, batch });
+        let read =
+            BatchRead { request, creator: *creator, maker: *maker, batch: core::mem::replace(batch, Box::new([])) };
+        crate::routing::run::results::wait_batch(core, work, next, read);
         return Err(Queue::uncapped());
     }
     for member in batch.as_ref() {
         for &dependency in &member.dependencies {
             if !in_batch(batch, dependency) && !evidence.reached(core, role, env.limits.tasks.depth, dependency) {
-                terminal(core, work, request, people::Outcome::refused(people::Refusal::Unknown));
+                reject_admission(core, work, id, caller);
                 return Err(Queue::uncapped());
             }
         }
     }
     *places = evidence.places.as_slice().into();
     Ok(event)
+}
+
+fn reject_admission(core: &mut Core, work: &mut Queue<Work>, id: Id<Flight>, request: Token) {
+    core.tasks.unpin_reports(id.token());
+    core.reclaim_flight(id);
+    work.push(Work::Event(CoreEvent::People(people::Event::Decided {
+        request,
+        outcome: people::Outcome::refused(people::Refusal::Unknown),
+    })));
 }
 
 pub(crate) fn loaded(
@@ -169,19 +185,24 @@ pub(crate) fn loaded(
     row: Option<Box<tasks::TaskRecord>>,
     busy: bool,
 ) {
-    let Some(evidence) = admission(core, read.request) else { return };
+    let id = Id::from_token(read.request);
+    let Some(Flight::Made { request, route }) = core.flights.get_mut(id) else { return };
+    let Some(evidence) = &mut route.dependencies else { return };
     if core.people.identity(evidence.person).is_none() {
-        discard(core, read.request);
+        let request = *request;
+        core.tasks.unpin_reports(read.request);
+        core.reclaim_flight(id);
+        drop(core.land_kind(request, Kind::Party));
         return;
     }
     if busy {
-        terminal(core, work, read.request, people::Outcome::Again(people::Again::Busy));
+        let request = *request;
+        core.tasks.unpin_reports(read.request);
+        core.reclaim_flight(id);
+        let outcome = people::Outcome::Again(people::Again::Busy);
+        work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
         return;
     }
-    let Flight::Made { route, .. } = core.flights.get_mut(Id::from_token(read.request)).expect("pending make") else {
-        unreachable!("make continuation checked")
-    };
-    let evidence = route.dependencies.as_mut().expect("party admission checked");
     evidence.loaded.push(wanted).expect("bounded batch places");
     if let Some(row) = row
         && row.number == wanted
@@ -219,15 +240,22 @@ pub(crate) fn loaded(
 }
 
 pub(crate) fn terminal(core: &mut Core, work: &mut Queue<Work>, request: Token, outcome: people::Outcome) {
-    core.tasks.unpin_reports(request);
-    if let Some(Flight::Made { request, .. }) = core.land_kind(request, Kind::Task) {
+    if let Some(request) = end(core, request) {
         work.push(Work::Event(CoreEvent::People(people::Event::Decided { request, outcome })));
     }
 }
 
 pub(crate) fn discard(core: &mut Core, request: Token) {
-    core.tasks.unpin_reports(request);
-    if let Some(Flight::Made { request, .. }) = core.land_kind(request, Kind::Task) {
+    if let Some(request) = end(core, request) {
         drop(core.land_kind(request, Kind::Party));
     }
+}
+
+fn end(core: &mut Core, token: Token) -> Option<Token> {
+    core.tasks.unpin_reports(token);
+    let id = Id::from_token(token);
+    let Flight::Made { request, .. } = core.flights.get(id)? else { return None };
+    let request = *request;
+    core.reclaim_flight(id);
+    Some(request)
 }

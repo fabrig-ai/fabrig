@@ -262,6 +262,7 @@ fn delegate_validated(
     let members = created.into_boxed();
     let remaining =
         u32::try_from(core.connector_recipients.resources.len()).expect("configured connector count fits u32");
+    let asks = delegate_asks(core, env, key.task, root, &members, &checked, remaining);
     let route = DelegateCreation {
         key,
         kind: BatchKind::Delegation { stubs, given, checked },
@@ -274,30 +275,43 @@ fn delegate_validated(
     if remaining == 0 {
         return finish_delegate_holdings(core, env, work, request, route);
     }
-    let request = core.fly(crate::routing::flight::Flight::CreatingDelegates { request, route });
-    let Some(crate::routing::flight::Flight::CreatingDelegates { route, .. }) =
-        core.flights.get(skein_lib::Id::from_token(request))
-    else {
-        unreachable!("new delegate flight")
-    };
-    let BatchKind::Delegation { checked, .. } = &route.kind else { unreachable!("delegation route") };
-    let parent_lineage = core.tasks.parent_lineage(Some(key.task));
-    let mut out = Queue::uncapped();
+    fly_delegate_holdings(core, request, route, asks)
+}
+
+fn delegate_asks(
+    core: &Core,
+    env: &Env<Limits>,
+    task: u64,
+    root: u64,
+    members: &[tasks::New],
+    checked: &[tasks::Executor],
+    connectors: u32,
+) -> List<(u16, Box<[HoldingsNeed]>)> {
+    let mut asks = List::with_capacity(connectors);
+    if connectors == 0 {
+        return asks;
+    }
+    let lineage = core.tasks.parent_lineage(Some(task));
     for &connector in core.connector_recipients.resources.as_ref() {
+        let need = holdings_need((root, &lineage), members, checked, env.limits.tasks.batch, connector);
+        asks.push((connector, need.into_boxed())).expect("one holdings request per connector");
+    }
+    asks
+}
+
+fn fly_delegate_holdings(
+    core: &mut Core,
+    request: Token,
+    route: DelegateCreation,
+    asks: List<(u16, Box<[HoldingsNeed]>)>,
+) -> Queue<Output> {
+    let from = route.key.task;
+    let request = core.fly(crate::routing::flight::Flight::CreatingDelegates { request, route: Some(route) });
+    let mut out = Queue::uncapped();
+    for (connector, members) in asks.into_boxed() {
         out.push(Output::Port(Request::Ask(
             contract::Connector(connector),
-            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
-                request,
-                from: key.task,
-                members: holdings_need(
-                    (root, &parent_lineage),
-                    &route.members,
-                    checked,
-                    env.limits.tasks.batch,
-                    connector,
-                )
-                .into_boxed(),
-            }),
+            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings { request, from, members }),
         )));
     }
     out
@@ -313,9 +327,12 @@ pub(crate) fn delegate_holdings(
     refused: Option<HoldingsRefusal>,
 ) -> Queue<Output> {
     let known = core.connector_recipients.resources.contains(&connector);
-    let Some((_, flight)) = core.delegate_creation_mut(request) else {
+    let id = skein_lib::Id::from_token(request);
+    let Some(crate::routing::flight::Flight::CreatingDelegates { request: caller, route }) = core.flights.get_mut(id)
+    else {
         return Queue::uncapped();
     };
+    let Some(flight) = route.as_mut() else { return Queue::uncapped() };
     assert!(flight.remaining > 0, "one holdings answer per connector");
     assert!(known && !flight.answered.as_slice().contains(&connector), "one answer per connector");
     flight.answered.push(connector).expect("configured connector bound");
@@ -341,7 +358,9 @@ pub(crate) fn delegate_holdings(
     if flight.remaining > 0 {
         return Queue::uncapped();
     }
-    let (request, flight) = core.take_delegate_creation(request).expect("completed delegate holdings");
+    let request = *caller;
+    let Some(flight) = route.take() else { return Queue::uncapped() };
+    core.reclaim_flight(id);
     finish_delegate_holdings(core, env, work, request, flight)
 }
 
@@ -400,7 +419,6 @@ fn finish_delegate_holdings(
     }
 }
 
-#[expect(clippy::too_many_lines, reason = "one proposal assigns identities and begins its connector checks")]
 pub(crate) fn propose_batch(
     core: &mut Core,
     env: &Env<Limits>,
@@ -495,26 +513,8 @@ pub(crate) fn propose_batch(
     if remaining == 0 {
         return finish_delegate_holdings(core, env, work, request, route);
     }
-    let request = core.fly(crate::routing::flight::Flight::CreatingDelegates { request, route });
-    let Some(crate::routing::flight::Flight::CreatingDelegates { route, .. }) =
-        core.flights.get(skein_lib::Id::from_token(request))
-    else {
-        unreachable!("new proposal flight")
-    };
-    let parent_lineage = core.tasks.parent_lineage(Some(key.task));
-    let mut out = Queue::uncapped();
-    for &connector in core.connector_recipients.resources.as_ref() {
-        out.push(Output::Port(Request::Ask(
-            contract::Connector(connector),
-            contract::Ask::Resources(contract::resources::Ask::DelegateHoldings {
-                request,
-                from: key.task,
-                members: holdings_need((root, &parent_lineage), &route.members, &[], env.limits.tasks.batch, connector)
-                    .into_boxed(),
-            }),
-        )));
-    }
-    out
+    let asks = delegate_asks(core, env, key.task, root, &route.members, &[], remaining);
+    fly_delegate_holdings(core, request, route, asks)
 }
 
 fn prepare_proposed_batch(

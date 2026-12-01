@@ -176,7 +176,7 @@ pub(crate) fn begin_creation(
     let first = creating.members.first().expect("nonempty creation").clone();
     let executor = creation_executor(&creating.kind, 0, first.executor);
     let first_symbols = creating.symbols.first().expect("one symbol list per member").clone();
-    let request = core.fly(crate::routing::flight::Flight::Creating { request, route: creating });
+    let request = core.fly(crate::routing::flight::Flight::Creating { request, route: Some(creating) });
     creation_holdings(
         core,
         &mut routed.out,
@@ -198,7 +198,11 @@ pub(crate) fn created_holdings(
 ) {
     let known = core.connector_recipients.resources.contains(&connector);
     let connectors = u32::try_from(core.connector_recipients.resources.len()).expect("connector count");
-    let Some((_, creating)) = core.creation_mut(request) else { return };
+    let id = skein_lib::Id::from_token(request);
+    let Some(crate::routing::flight::Flight::Creating { request: caller, route }) = core.flights.get_mut(id) else {
+        return;
+    };
+    let Some(creating) = route.as_mut() else { return };
     assert!(creating.remaining > 0, "one holdings answer per connector");
     assert!(known && !creating.answered.as_slice().contains(&connector), "one answer from each numbered connector");
     creating.answered.push(connector).expect("one answer per configured connector");
@@ -234,7 +238,9 @@ pub(crate) fn created_holdings(
         creation_holdings(core, &mut routed.out, request, (root, parent), (&member, executor), &symbols);
         return;
     }
-    let (request, creating) = core.take_creation(request).expect("completed creation flight");
+    let request = *caller;
+    let Some(creating) = route.take() else { return };
+    core.reclaim_flight(id);
     let project = creating.members.first().expect("nonempty batch").project;
     if project != people::DEPLOYMENT && !core.open_project(project) {
         pool_refused(&mut routed.work, request, people::Refusal::Unknown);

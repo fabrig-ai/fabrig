@@ -358,7 +358,7 @@ pub(crate) fn named_propose(
     work: &mut Queue<Work>,
     proposing: Proposing,
     mut action: tasks::ProposalAction,
-    admitted: &mut Option<Token>,
+    staged_effect: &mut Option<(u16, Token)>,
 ) -> Queue<Output> {
     let Proposing { to, key, reason, as_holder } = proposing;
     if reason.len() > skein_lib::length::usize_of(env.limits.tasks.message_bytes) {
@@ -407,7 +407,11 @@ pub(crate) fn named_propose(
         return proposal_refused(core, to, key, tasks::Refusal::Busy);
     };
     let token = to.into_token();
-    let token = core.fly_call(token, RoutedCall::Propose { key, proposal: number });
+    let token = core.fly(crate::routing::flight::Flight::Call {
+        request: token,
+        route: RoutedCall::Propose { key, proposal: number },
+        effect: staged_effect.take(),
+    });
     work.push(Work::Event(CoreEvent::Tasks(tasks::Event::Propose {
         reply_to: ReplyTo::new(token),
         proposal: tasks::Proposal {
@@ -420,7 +424,6 @@ pub(crate) fn named_propose(
             state: tasks::ProposalState::Pending { holder, since: env.wall },
         },
     })));
-    *admitted = Some(token);
     Queue::uncapped()
 }
 

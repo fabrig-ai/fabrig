@@ -222,23 +222,6 @@ fn call_refused(
     problem: tasks::Problem,
     out: &mut Queue<Output>,
 ) {
-    if let Some((connector, owner)) = effect {
-        let RoutedCall::Propose { key, .. } = route else { unreachable!("staged effect belongs to its proposal") };
-        let project = match core.tasks.task(key.task) {
-            Some(row) => Some(row.project),
-            None => None,
-        };
-        out.push(Output::Port(Request::Ask(
-            contract::Connector(connector),
-            contract::Ask::Effects(contract::effects::Ask::Drop {
-                roster: crate::effects::effect_roster(core, project),
-                owner,
-                answer: authority::Answer::Refuse,
-                findings: Box::new([]),
-                why: crate::effects::connector::EffectRefusal::Proposal,
-            }),
-        )));
-    }
     let (key, part) = match route {
         RoutedCall::Message(key)
         | RoutedCall::Introduce(key)
@@ -259,10 +242,28 @@ fn call_refused(
             (key, part)
         }
         RoutedCall::Escalation { key, .. } => (key, CallPart::EscalationRefused(problem)),
-        RoutedCall::Propose { key, .. }
-        | RoutedCall::Decide { key, .. }
-        | RoutedCall::Withdraw { key, .. }
-        | RoutedCall::Accepting { key, .. } => (key, CallPart::ProposalRefused(problem)),
+        RoutedCall::Propose { key, .. } => {
+            if let Some((connector, owner)) = effect {
+                let project = match core.tasks.task(key.task) {
+                    Some(row) => Some(row.project),
+                    None => None,
+                };
+                out.push(Output::Port(Request::Ask(
+                    contract::Connector(connector),
+                    contract::Ask::Effects(contract::effects::Ask::Drop {
+                        roster: crate::effects::effect_roster(core, project),
+                        owner,
+                        answer: authority::Answer::Refuse,
+                        findings: Box::new([]),
+                        why: crate::effects::connector::EffectRefusal::Proposal,
+                    }),
+                )));
+            }
+            (key, CallPart::ProposalRefused(problem))
+        }
+        RoutedCall::Decide { key, .. } | RoutedCall::Withdraw { key, .. } | RoutedCall::Accepting { key, .. } => {
+            (key, CallPart::ProposalRefused(problem))
+        }
         RoutedCall::Subscribe { key, topic, .. } | RoutedCall::Unsubscribe { key, topic, .. } => {
             call_decision(core, out, ReplyTo::new(request), key, CallPart::SubscriptionRefused(problem));
             if let Some((connector, _)) = topic {

@@ -21,13 +21,13 @@ pub(crate) mod resources;
 use crate::{
     CallHolder, CallKey, CallPart, CallRecord, Core, CoreEvent, CoreRecord, Family, Limits, Output, Record, ToolKind,
     Write, fresh,
-    routing::{Work, effect::procedure::ProcedureCall, run::Proposing},
+    routing::{Work, effect::procedure::ProcedureCall, flight::Flight as Continuation, run::Proposing},
 };
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract as contract;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Queue, ReplyTo, Token, Wall};
+use skein_lib::{Env, Id, List, Map, Queue, ReplyTo, Slab, Token, Wall};
 
 enum Making {
     Projection { goal: u64, entry: Option<u64> },
@@ -57,23 +57,38 @@ pub(crate) struct ProcedureProposal {
 }
 
 #[derive(Hash, Debug)]
-pub(crate) struct Flight {
+pub(crate) enum Flight {
+    Describing(Option<Describing>),
+    Judging(Option<Judging>),
+}
+
+#[derive(Hash, Debug)]
+pub(crate) struct Describing {
     connector: u16,
     origin: EffectOrigin,
-    description: Option<Box<connector::EffectDescription>>,
+}
+
+#[derive(Hash, Debug)]
+pub(crate) struct Judging {
+    request: Describing,
+    description: Box<connector::EffectDescription>,
     judges: List<authority::Judge>,
     given: List<authority::Given>,
 }
 
 impl Flight {
     pub(crate) fn inspection_owner(&self) -> Option<u64> {
-        match self.origin {
+        let origin = match self {
+            Self::Describing(request) => &request.as_ref()?.origin,
+            Self::Judging(judging) => &judging.as_ref()?.request.origin,
+        };
+        match origin {
             // Final projection effects can outlive the goal they describe.
             EffectOrigin::Projection { .. } => None,
             EffectOrigin::Call { .. }
             | EffectOrigin::Propose { .. }
             | EffectOrigin::Accept { .. }
-            | EffectOrigin::Procedure { .. } => Some(self.origin.task()),
+            | EffectOrigin::Procedure { .. } => Some(origin.task()),
         }
     }
 }
@@ -116,19 +131,27 @@ fn answer(core: &mut Core, out: &mut Queue<Output>, to: ReplyTo, key: CallKey, p
     }
 }
 
-fn effect_project(core: &Core, origin: &EffectOrigin) -> Option<u32> {
+fn effect_project(
+    tasks: &tasks::Domain,
+    projections: &Map<u64, Box<crate::Projection>>,
+    origin: &EffectOrigin,
+) -> Option<u32> {
     if let EffectOrigin::Accept { proposal, .. } = origin {
         Some(proposal.project)
     } else {
-        task_project(core, origin.task())
+        project_of(tasks, projections, origin.task())
     }
 }
 
 fn task_project(core: &Core, task: u64) -> Option<u32> {
-    if let Some(row) = core.tasks.task(task) {
+    project_of(&core.tasks, &core.projections, task)
+}
+
+fn project_of(tasks: &tasks::Domain, projections: &Map<u64, Box<crate::Projection>>, task: u64) -> Option<u32> {
+    if let Some(row) = tasks.task(task) {
         Some(row.project)
     } else {
-        match core.projections.get(&task) {
+        match projections.get(&task) {
             Some(state) => Some(state.goal.project),
             None => None,
         }
@@ -141,7 +164,7 @@ pub(crate) fn effect_roster(core: &Core, project: Option<u32>) -> Option<contrac
 
 fn drop_staged(core: &mut Core, out: &mut Queue<Output>, number: u16, owner: Token, task: u64) {
     drop_effect(out, number, owner, effect_roster(core, task_project(core, task)));
-    drop(core.land_kind(owner, crate::routing::flight::Kind::EffectStaging));
+    core.reclaim_flight(Id::from_token(owner));
 }
 fn drop_effect(out: &mut Queue<Output>, number: u16, owner: Token, roster: Option<contract::settings::Roster>) {
     drop_with(out, number, owner, roster, connector::EffectRefusal::Unavailable);
@@ -174,7 +197,8 @@ pub(crate) fn start(
     origin: EffectOrigin,
 ) -> Queue<Output> {
     let mut out = Queue::uncapped();
-    let Some(crate::routing::flight::Flight::EffectStaging) = core.flights.get(skein_lib::Id::from_token(owner)) else {
+    let id = Id::from_token(owner);
+    let Some(Continuation::EffectStaging) = core.flights.get(id) else {
         return out;
     };
     let connector = contract::Connector(number);
@@ -184,14 +208,14 @@ pub(crate) fn start(
                 drop_staged(core, &mut out, number, owner, origin.task());
                 return out;
             }
-            start_flight(core, env, owner, number, origin);
+            start_flight(core, id, number, origin);
         }
         EffectOrigin::Propose { to, key, reason, as_holder } => {
-            return propose_start(core, env, owner, number, Proposing { to, key, reason, as_holder });
+            return propose_start(core, id, number, Proposing { to, key, reason, as_holder });
         }
         EffectOrigin::Accept { to, key, proposal, by } => {
             if !begin_acceptance(core, key, &proposal) {
-                drop(core.land_kind(owner, crate::routing::flight::Kind::EffectStaging));
+                core.reclaim_flight(id);
                 return out;
             }
             let ask = contract::effects::Ask::DescribeProposal {
@@ -199,7 +223,7 @@ pub(crate) fn start(
                 proposal: proposal.number,
                 call: proposal_call(&proposal),
             };
-            start_flight(core, env, owner, number, EffectOrigin::Accept { to, key, proposal, by });
+            start_flight(core, id, number, EffectOrigin::Accept { to, key, proposal, by });
             out.push(Output::Port(Request::Ask(connector, contract::Ask::Effects(ask))));
             return out;
         }
@@ -243,7 +267,7 @@ pub(crate) fn start(
                 drop_staged(core, &mut out, number, owner, key.task);
                 return out;
             }
-            start_flight(core, env, owner, number, EffectOrigin::Call { to, key, deadline });
+            start_flight(core, id, number, EffectOrigin::Call { to, key, deadline });
         }
         EffectOrigin::Procedure { task, step, entry } => {
             let valid = match core.tasks.task(task) {
@@ -271,10 +295,10 @@ pub(crate) fn start(
                     effect_roster(core, task_project(core, task)),
                     connector::EffectRefusal::Obsolete,
                 );
-                drop(core.land_kind(owner, crate::routing::flight::Kind::EffectStaging));
+                core.reclaim_flight(id);
                 return out;
             }
-            start_flight(core, env, owner, number, EffectOrigin::Procedure { task, step, entry });
+            start_flight(core, id, number, EffectOrigin::Procedure { task, step, entry });
         }
     }
     let ask = contract::effects::Ask::Describe { owner };
@@ -305,7 +329,8 @@ fn begin_acceptance(core: &mut Core, key: Option<CallKey>, proposal: &tasks::Pro
     false
 }
 
-fn propose_start(core: &mut Core, env: &Env<Limits>, owner: Token, number: u16, proposing: Proposing) -> Queue<Output> {
+fn propose_start(core: &mut Core, id: Id<Continuation>, number: u16, proposing: Proposing) -> Queue<Output> {
+    let owner = id.token();
     let Proposing { to, key, reason, as_holder } = proposing;
     let mut out = Queue::uncapped();
     if !core.current_proof(key.task, key.attempt) {
@@ -332,7 +357,7 @@ fn propose_start(core: &mut Core, env: &Env<Limits>, owner: Token, number: u16, 
         drop_staged(core, &mut out, number, owner, key.task);
         return out;
     }
-    start_flight(core, env, owner, number, EffectOrigin::Propose { to, key, reason, as_holder });
+    start_flight(core, id, number, EffectOrigin::Propose { to, key, reason, as_holder });
     out.push(Output::Port(Request::Ask(
         contract::Connector(number),
         contract::Ask::Effects(contract::effects::Ask::Describe { owner }),
@@ -340,20 +365,20 @@ fn propose_start(core: &mut Core, env: &Env<Limits>, owner: Token, number: u16, 
     out
 }
 
-fn start_flight(core: &mut Core, env: &Env<Limits>, owner: Token, number: u16, origin: EffectOrigin) {
-    let slot = core.flights.get_mut(skein_lib::Id::from_token(owner)).expect("effect owner allocated before staging");
-    let crate::routing::flight::Flight::EffectStaging = slot else {
-        unreachable!("effects begin with their allocated staging owner")
+fn start_flight(core: &mut Core, id: Id<Continuation>, connector: u16, origin: EffectOrigin) {
+    // The start path retains this slot until it either drops or advances it.
+    let slot = core.flights.get_mut(id).expect("start retains the staged slot");
+    *slot = Continuation::Effect { route: Box::new(Flight::Describing(Some(Describing { connector, origin }))) };
+}
+
+fn describing(flights: &mut Slab<Continuation>, id: Id<Continuation>) -> Option<(&mut Flight, Describing)> {
+    let Continuation::Effect { route } = flights.get_mut(id)? else { return None };
+    let route = route.as_mut();
+    let request = match route {
+        Flight::Describing(request) => request.take()?,
+        Flight::Judging(_) => return None,
     };
-    *slot = crate::routing::flight::Flight::Effect {
-        route: Box::new(Flight {
-            connector: number,
-            origin,
-            description: None,
-            judges: List::with_capacity(env.limits.authority.facts),
-            given: List::with_capacity(env.limits.authority.facts),
-        }),
-    };
+    Some((route, request))
 }
 
 pub(crate) fn up(
@@ -382,44 +407,12 @@ pub(crate) fn up(
         }
         contract::effects::Up::Verdict { owner, judge, verdict, at, guarded, state } => {
             core.judgements.answered(source, Subject::Verdict(owner, judge));
-            match core.effect_mut(owner) {
-                Some(flight) => {
-                    let mut duplicate = false;
-                    for given in &flight.given {
-                        if given.judge == judge {
-                            duplicate = true;
-                        }
-                    }
-                    if flight.judges.as_slice().contains(&judge) && !duplicate {
-                        let description = flight.description.as_mut().expect("judge follows description");
-                        if guarded
-                            && state == description.effect.state
-                            && judge.connector == description.connector
-                            && !description.effect.guards.contains(&judge)
-                        {
-                            let mut guards = List::with_capacity(env.limits.authority.facts);
-                            for guard in &description.effect.guards {
-                                guards.push(*guard).expect("admitted guards");
-                            }
-                            if guards.len() < env.limits.authority.facts {
-                                guards.push(judge).expect("one guard per asked judge");
-                            }
-                            description.effect.guards = guards.into_boxed();
-                        }
-                        flight
-                            .given
-                            .push(authority::Given { judge, verdict, at, state })
-                            .expect("one verdict per judge");
-                    }
-                    if flight.given.len() != flight.judges.len() {
-                        return out;
-                    }
-                }
-                None => {
-                    return out;
-                }
+            let id = Id::from_token(owner);
+            let answer = authority::Given { judge, verdict, at, state };
+            if let Some(judging) = judged(core, &env.limits, id, answer, guarded) {
+                core.reclaim_flight(id);
+                complete(core, env, work, &mut out, owner, judging);
             }
-            complete(core, env, work, &mut out, owner);
         }
         contract::effects::Up::Outbox { entry, task, outcome, account } => {
             settled(core, work, &mut out, source, entry, task, outcome);
@@ -452,6 +445,46 @@ pub(crate) fn up(
         }
     }
     out
+}
+
+fn judged(
+    core: &mut Core,
+    limits: &Limits,
+    id: Id<Continuation>,
+    answer: authority::Given,
+    guarded: bool,
+) -> Option<Judging> {
+    let Some(Continuation::Effect { route }) = core.flights.get_mut(id) else { return None };
+    let slot = match route.as_mut() {
+        Flight::Judging(slot) => slot,
+        Flight::Describing(_) => return None,
+    };
+    let judging = slot.as_mut()?;
+    for given in &judging.given {
+        if given.judge == answer.judge {
+            return None;
+        }
+    }
+    if !judging.judges.as_slice().contains(&answer.judge) {
+        return None;
+    }
+    let description = &mut judging.description;
+    if guarded
+        && answer.state == description.effect.state
+        && answer.judge.connector == description.connector
+        && !description.effect.guards.contains(&answer.judge)
+    {
+        let mut guards = List::with_capacity(limits.authority.facts);
+        for guard in &description.effect.guards {
+            guards.push(*guard).expect("admitted guards");
+        }
+        if guards.len() < limits.authority.facts {
+            guards.push(answer.judge).expect("one guard per asked judge");
+        }
+        description.effect.guards = guards.into_boxed();
+    }
+    judging.given.push(answer).expect("one verdict per judge");
+    if judging.given.len() == judging.judges.len() { slot.take() } else { None }
 }
 
 pub(crate) fn projection_outbox(
@@ -501,12 +534,14 @@ pub(crate) fn adopted(
 }
 
 fn describe_busy(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out: &mut Queue<Output>, owner: Token) {
-    if let Some(flight) = core.take_effect(owner) {
+    let id = Id::from_token(owner);
+    if let Some((_, flight)) = describing(&mut core.flights, id) {
+        core.reclaim_flight(id);
         drop_with(
             out,
             flight.connector,
             owner,
-            effect_roster(core, effect_project(core, &flight.origin)),
+            effect_roster(core, effect_project(&core.tasks, &core.projections, &flight.origin)),
             connector::EffectRefusal::Capacity,
         );
         if !origin_current(core, flight.connector, &flight.origin) {
@@ -532,12 +567,14 @@ fn describe_busy(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out
 }
 
 fn describe_refused(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out: &mut Queue<Output>, owner: Token) {
-    if let Some(flight) = core.take_effect(owner) {
+    let id = Id::from_token(owner);
+    if let Some((_, flight)) = describing(&mut core.flights, id) {
+        core.reclaim_flight(id);
         drop_with(
             out,
             flight.connector,
             owner,
-            effect_roster(core, effect_project(core, &flight.origin)),
+            effect_roster(core, effect_project(&core.tasks, &core.projections, &flight.origin)),
             connector::EffectRefusal::Description,
         );
         if !origin_current(core, flight.connector, &flight.origin) {
@@ -586,44 +623,37 @@ fn described(
         describe_refused(core, env, work, out, owner);
         return;
     }
-    let proposed = match core.effect(owner) {
-        Some(flight) => match flight.origin {
-            EffectOrigin::Propose { .. } => true,
-            EffectOrigin::Projection { .. }
-            | EffectOrigin::Call { .. }
-            | EffectOrigin::Procedure { .. }
-            | EffectOrigin::Accept { .. } => false,
-        },
-        None => return,
+    let id = Id::from_token(owner);
+    let Some((slot, request)) = describing(&mut core.flights, id) else { return };
+    let mut judging = Judging {
+        request,
+        description,
+        judges: List::with_capacity(env.limits.authority.facts),
+        given: List::with_capacity(env.limits.authority.facts),
     };
-    if proposed {
-        core.effect_mut(owner).expect("proposal owner").description = Some(description);
-        complete(core, env, work, out, owner);
-        return;
-    }
-    let Some(flight) = core.effect(owner) else { return };
-    let project = effect_project(core, &flight.origin).unwrap_or(0);
-    let judges = core.connector_needed_judges(project, &description.effect);
-    let flight = core.effect_mut(owner).expect("description owner retained");
-    flight.description = Some(description);
-    match judges {
-        Some(judges) if judges.len() <= env.limits.authority.facts => {
-            for judge in &judges {
-                flight.judges.push(*judge).expect("bounded judges");
-            }
-        }
-        Some(_) | None => {
-            complete(core, env, work, out, owner);
-            return;
+    let proposed = match judging.request.origin {
+        EffectOrigin::Propose { .. } => true,
+        EffectOrigin::Projection { .. }
+        | EffectOrigin::Call { .. }
+        | EffectOrigin::Procedure { .. }
+        | EffectOrigin::Accept { .. } => false,
+    };
+    let project = effect_project(&core.tasks, &core.projections, &judging.request.origin).unwrap_or(0);
+    if !proposed
+        && let Some(judges) = authority::needed_judges(&core.authority, project, &judging.description.effect)
+        && judges.len() <= env.limits.authority.facts
+    {
+        for judge in &judges {
+            judging.judges.push(*judge).expect("bounded judges");
         }
     }
-    if flight.judges.is_empty() {
-        complete(core, env, work, out, owner);
+    if judging.judges.is_empty() {
+        core.reclaim_flight(id);
+        complete(core, env, work, out, owner, judging);
         return;
     }
-    let flight = core.effect(owner).expect("described flight");
-    let effect = &flight.description.as_ref().expect("described").effect;
-    let roster = crate::settings::facts::roster(core, project);
+    let effect = &judging.description.effect;
+    let roster = crate::settings::facts::people_roster(&core.people, project);
     let mut resources = List::with_capacity(
         u32::try_from(effect.additional.len()).expect("bounded resources").checked_add(1).expect("effect resources"),
     );
@@ -631,7 +661,7 @@ fn described(
     for resource in &effect.additional {
         resources.push(resource.name.clone()).expect("additional resource");
     }
-    for judge in &flight.judges {
+    for judge in &judging.judges {
         out.push(Output::Port(Request::Ask(
             contract::Connector(judge.connector),
             contract::Ask::Effects(contract::effects::Ask::Judge {
@@ -643,21 +673,28 @@ fn described(
             }),
         )));
     }
+    *slot = Flight::Judging(Some(judging));
 }
 
 #[expect(
     clippy::too_many_lines,
     reason = "one effect decision checks authority and the whole writer set before allocating its entry"
 )]
-fn complete(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out: &mut Queue<Output>, owner: Token) {
-    let flight = core.take_effect(owner).expect("completed effect flight");
-    let project = effect_project(core, &flight.origin);
+fn complete(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    out: &mut Queue<Output>,
+    owner: Token,
+    judging: Judging,
+) {
+    let Judging { request: flight, description, given, .. } = judging;
+    let project = effect_project(&core.tasks, &core.projections, &flight.origin);
     if !origin_current(core, flight.connector, &flight.origin) {
         discard_origin(core, &flight.origin);
         drop_with(out, flight.connector, owner, effect_roster(core, project), connector::EffectRefusal::Obsolete);
         return;
     }
-    let description = flight.description.expect("effect described before checking");
     let origin = match flight.origin {
         EffectOrigin::Propose { to, key, reason, as_holder } => {
             complete_proposal(
@@ -676,7 +713,7 @@ fn complete(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, out: &mu
         EffectOrigin::Procedure { task, step, entry } => Making::Procedure { task, step, entry },
     };
     let mut findings = Queue::uncapped();
-    let mut checked = check(core, env, &origin, &description, flight.given.as_slice(), &mut findings);
+    let mut checked = check(core, env, &origin, &description, given.as_slice(), &mut findings);
     if flight.connector != description.connector {
         checked = authority::Answer::Refuse;
     }
@@ -1116,7 +1153,7 @@ fn complete_proposal(
         answer(core, out, proposing.to, key, CallPart::Unavailable);
         return;
     };
-    let mut admitted = None;
+    let mut staged_effect = Some((number, owner));
     let requests = crate::routing::named_propose(
         core,
         env,
@@ -1130,19 +1167,13 @@ fn complete_proposal(
             position: key.position,
             purpose: description.purpose,
         },
-        &mut admitted,
+        &mut staged_effect,
     );
     let mut rows = requests;
     for _ in 0..rows.len() {
         out.push(rows.pop().expect("proposal output count"));
     }
-    if let Some(token) = admitted {
-        if let Some(crate::routing::flight::Flight::Call { effect, .. }) =
-            core.flights.get_mut(skein_lib::Id::from_token(token))
-        {
-            *effect = Some((number, owner));
-        }
-    } else {
+    if staged_effect.is_some() {
         drop_effect(out, number, owner, effect_roster(core, task_project(core, key.task)));
     }
 }

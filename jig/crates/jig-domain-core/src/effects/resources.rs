@@ -4,11 +4,15 @@
 //! narrow every effect and workspace check (domain/authority.md, 6). Reports retry the
 //! complete batch against current state. Uncommitted requests are retried by
 //! their sender after restart; this table is never restored from the store.
-use crate::{Core, Limits, effects::connector, routing::Work};
+use crate::{
+    Core, Limits,
+    effects::connector,
+    routing::{Work, flight::Flight},
+};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Queue, ReplyTo, Time};
+use skein_lib::{Env, Id, List, Queue, ReplyTo, Time};
 
 /// An uncommitted whole batch, awaiting connector reports.
 #[derive(Hash, Debug)]
@@ -53,14 +57,14 @@ impl Kind {
     }
 }
 
-fn reported(core: &Core, batch: &[tasks::New]) -> bool {
+fn reported(tasks: &tasks::Domain, batch: &[tasks::New]) -> bool {
     for member in batch {
         for holding in &member.holdings {
             let name = match holding {
                 tasks::Holding::Write { resource, .. } => resource,
                 tasks::Holding::Slot { pool, .. } => pool,
             };
-            if core.tasks.resource_hold(name).is_none() {
+            if tasks.resource_hold(name).is_none() {
                 return false;
             }
         }
@@ -77,7 +81,7 @@ pub(crate) fn defer(
     out: &mut Queue<tasks::Request>,
     deadline: Option<Time>,
 ) -> Option<tasks::Event> {
-    let reported = reported(core, &batch);
+    let reported = reported(&core.tasks, &batch);
     if !tasks::bounded_batch(&env.limits.tasks, &batch) {
         if reported {
             return Some(kind.event(reply_to, batch));
@@ -125,7 +129,7 @@ pub(crate) fn defer(
     let deadline = deadline.unwrap_or(env.now.saturating_add(env.limits.tasks.hold_wait));
     let checked = crate::settings::binding::executors(&batch, bindings);
     let batch = Batch { reply_to, kind, members: batch, checked, deadline };
-    let _flight = core.fly(crate::routing::flight::Flight::AwaitingResources(batch));
+    let _flight = core.fly(Flight::AwaitingResources(Some(batch)));
     None
 }
 
@@ -136,7 +140,7 @@ pub(crate) fn check_make(
     creator: tasks::Party,
     batch: &mut [tasks::New],
 ) -> Result<(), tasks::Refusal> {
-    let reported = reported(core, batch);
+    let reported = reported(&core.tasks, batch);
     if !tasks::bounded_batch(limits, batch) {
         return if reported { Ok(()) } else { Err(tasks::Refusal::Busy) };
     }
@@ -206,21 +210,29 @@ fn normalize(core: &Core, limits: &tasks::Limits, batch: &mut [tasks::New]) {
     }
 }
 
-pub(crate) fn resume(core: &mut Core, work: &mut Queue<Work>) {
-    // Every ready batch is retried, even when an earlier one fails a core check.
-    let mut ready = List::with_capacity(core.flight_tasks_capacity);
-    for (id, flight) in &core.flights {
-        let crate::routing::flight::Flight::AwaitingResources(batch) = flight else { continue };
-        if reported(core, &batch.members) {
-            ready.push(id.token()).expect("bounded waiting batches");
+// A sweep selects and moves each batch in one match, before any retry or refusal
+// can change the tasks' reports.
+fn ready_batches(core: &mut Core, expiry: Option<Time>) -> Queue<(Id<Flight>, Batch)> {
+    let mut ready = Queue::uncapped();
+    for (id, flight) in &mut core.flights {
+        let Flight::AwaitingResources(slot) = flight else { continue };
+        let Some(batch) = slot.as_ref() else { continue };
+        let ready_now = match expiry {
+            Some(now) => batch.deadline <= now,
+            None => reported(&core.tasks, &batch.members),
+        };
+        if ready_now && let Some(batch) = slot.take() {
+            ready.push((id, batch));
         }
     }
-    for token in ready.into_boxed() {
-        let Some(crate::routing::flight::Flight::AwaitingResources(batch)) =
-            core.land_kind(token, crate::routing::flight::Kind::AwaitingResources)
-        else {
-            unreachable!("ready batch retained");
-        };
+    ready
+}
+
+pub(crate) fn resume(core: &mut Core, work: &mut Queue<Work>) {
+    let mut ready = ready_batches(core, None);
+    for _ in 0..ready.len() {
+        let (id, batch) = ready.pop().expect("ready batch count");
+        core.reclaim_flight(id);
         work.push(Work::Resources(batch));
     }
 }
@@ -229,7 +241,7 @@ pub(crate) fn resume(core: &mut Core, work: &mut Queue<Work>) {
 pub(crate) fn next_deadline(core: &Core) -> Option<Time> {
     let mut next: Option<Time> = None;
     for (_, flight) in &core.flights {
-        let crate::routing::flight::Flight::AwaitingResources(batch) = flight else { continue };
+        let Flight::AwaitingResources(Some(batch)) = flight else { continue };
         next = Some(match next {
             Some(next) => next.min(batch.deadline),
             None => batch.deadline,
@@ -240,23 +252,14 @@ pub(crate) fn next_deadline(core: &Core) -> Option<Time> {
 
 /// Decide every expired batch, naming only members whose reports never came.
 pub(crate) fn expire(core: &mut Core, env: &Env<Limits>) -> Queue<tasks::Request> {
-    let mut expired = List::with_capacity(core.flight_tasks_capacity);
-    for (id, flight) in &core.flights {
-        let crate::routing::flight::Flight::AwaitingResources(batch) = flight else { continue };
-        if batch.deadline <= env.now {
-            expired.push(id.token()).expect("bounded waiting batches");
-        }
-    }
+    let mut expired = ready_batches(core, Some(env.now));
     let mut out = Queue::uncapped();
-    for token in expired.into_boxed() {
-        let Some(crate::routing::flight::Flight::AwaitingResources(batch)) =
-            core.land_kind(token, crate::routing::flight::Kind::AwaitingResources)
-        else {
-            unreachable!("expired batch retained")
-        };
+    for _ in 0..expired.len() {
+        let (id, batch) = expired.pop().expect("expired batch count");
+        core.reclaim_flight(id);
         let mut missing = List::with_capacity(env.limits.tasks.batch);
         for member in &batch.members {
-            if !reported(core, core::slice::from_ref(member)) {
+            if !reported(&core.tasks, core::slice::from_ref(member)) {
                 missing.push(member.number).expect("bounded batch");
             }
         }

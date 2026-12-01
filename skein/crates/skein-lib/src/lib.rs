@@ -84,7 +84,7 @@ pub use requests::{
 pub use rng::Rng;
 pub use secret::Secret;
 pub use set::Set;
-pub use slab::{Iter as SlabIter, Slab};
+pub use slab::{Iter as SlabIter, IterMut as SlabIterMut, Slab};
 pub use stack::Stack;
 pub use tail::Tail;
 pub use time::{Civil, Duration, Time, Wall, earliest};

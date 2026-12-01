@@ -182,6 +182,11 @@ impl<T> Slab<T> {
         Iter { slots: self.slots.iter().enumerate(), left: self.len }
     }
 
+    /// Mutably borrow the same entries as `iter`, in slot order.
+    pub fn iter_mut(&mut self) -> IterMut<'_, T> {
+        IterMut { slots: self.slots.iter_mut().enumerate(), left: self.len }
+    }
+
     /// Frees the slots of every retired entity: the reclaim point, once per
     /// iteration, after every step.
     pub fn reclaim(&mut self) {
@@ -240,6 +245,49 @@ impl<'a, T> Iterator for Iter<'a, T> {
         for (slot, entry) in &mut self.slots {
             match entry {
                 Slot::Occupied { generation, retired: _, value } => {
+                    self.left = self.left.checked_sub(1).expect("each occupied slot holds a counted entity");
+                    let slot = u32::try_from(slot).expect("fewer slots than the capacity");
+                    return Some((Id::new(slot, *generation), value));
+                }
+                Slot::Vacant { .. } | Slot::Spent => {}
+            }
+        }
+        unreachable!("the slots hold every entity counted")
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        let left = usize_of(self.left);
+        (left, Some(left))
+    }
+}
+
+impl<'a, T> IntoIterator for &'a mut Slab<T> {
+    type Item = (Id<T>, &'a mut T);
+    type IntoIter = IterMut<'a, T>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
+    }
+}
+
+/// A mutable walk of a slab's occupied slots.
+#[derive(Debug)]
+#[must_use = "an iterator visits nothing until it is walked"]
+pub struct IterMut<'a, T> {
+    slots: Enumerate<slice::IterMut<'a, Slot<T>>>,
+    left: u32,
+}
+
+impl<'a, T> Iterator for IterMut<'a, T> {
+    type Item = (Id<T>, &'a mut T);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.left == 0 {
+            return None;
+        }
+        for (slot, entry) in &mut self.slots {
+            match entry {
+                Slot::Occupied { generation, value, .. } => {
                     self.left = self.left.checked_sub(1).expect("each occupied slot holds a counted entity");
                     let slot = u32::try_from(slot).expect("fewer slots than the capacity");
                     return Some((Id::new(slot, *generation), value));

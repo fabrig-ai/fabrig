@@ -26,10 +26,10 @@ pub(crate) enum Flight {
     Saying { request: Token, task: u64, question: Option<u64> },
     ResultRead(super::run::results::ResultRead),
     CreatingInputs { request: Token, route: super::party::inputs::Inputs },
-    Creating { request: Token, route: super::Creation },
-    AwaitingResources(crate::effects::resources::Batch),
+    Creating { request: Token, route: Option<super::Creation> },
+    AwaitingResources(Option<crate::effects::resources::Batch>),
     Claim(Box<super::run::claim::Pending>),
-    CreatingDelegates { request: Token, route: super::DelegateCreation },
+    CreatingDelegates { request: Token, route: Option<super::DelegateCreation> },
     // The last answer takes the route immediately before retiring the slot.
     ProcedureCreation { route: Option<super::ProcedureCreation> },
     EffectStaging,
@@ -138,6 +138,11 @@ impl Core {
         self.flights.insert(flight).expect("continuations grow with admitted work").token()
     }
 
+    pub(crate) fn reclaim_flight(&mut self, id: Id<Flight>) {
+        self.flights.retire(id);
+        self.flights.reclaim();
+    }
+
     pub(crate) fn land(&mut self, token: Token) -> Option<Flight> {
         let id = Id::from_token(token);
         let flight = core::mem::replace(self.flights.get_mut(id)?, Flight::Retired);
@@ -150,6 +155,7 @@ impl Core {
 impl Flight {
     // A request can name a task without being owned by it. For example, a
     // party's read of an ended conversation still owes a reply to the party.
+    #[expect(clippy::too_many_lines, reason = "exhaustive inspection names each flight and its owner")]
     fn inspection_owner(&self) -> Option<(&'static str, Option<u64>)> {
         use super::{party::amendment_reads::Replay, run::results::ReadFor};
         use crate::{RoutedCall, effects::resources::Kind as Batch, routing::NoteRoute};
@@ -216,7 +222,7 @@ impl Flight {
             ),
             Self::CreatingInputs { .. } => ("creating inputs", None),
             Self::Creating { .. } => ("creating", None),
-            Self::AwaitingResources(batch) => (
+            Self::AwaitingResources(Some(batch)) => (
                 "awaiting resources",
                 match &batch.kind {
                     Batch::Creation { creator: jig_domain_tasks::Party::Task(task), .. }
@@ -225,7 +231,13 @@ impl Flight {
                     Batch::Creation { .. } => None,
                 },
             ),
-            Self::CreatingDelegates { route, .. } => ("creating delegates", Some(route.key.task)),
+            Self::CreatingDelegates { route, .. } => (
+                "creating delegates",
+                match route {
+                    Some(route) => Some(route.key.task),
+                    None => None,
+                },
+            ),
             Self::ProcedureCreation { route } => ("procedure creation", Some(route.as_ref()?.task)),
             Self::EffectStaging => ("effect staging", None),
             Self::Effect { route } => ("effect", route.inspection_owner()),
@@ -244,7 +256,7 @@ impl Flight {
             Self::ResumePublic { .. } => ("public read resume", None),
             Self::ResumeHost { .. } => ("host resume", None),
             Self::ResumeStart(_) => ("start resume", None),
-            Self::Retired => return None,
+            Self::AwaitingResources(None) | Self::Retired => return None,
         })
     }
 }
@@ -414,30 +426,6 @@ impl Core {
             Some(_) | None => None,
         }
     }
-    pub(crate) fn creation_mut(&mut self, token: Token) -> Option<(Token, &mut super::Creation)> {
-        match self.flights.get_mut(Id::from_token(token)) {
-            Some(Flight::Creating { request, route }) => Some((*request, route)),
-            Some(_) | None => None,
-        }
-    }
-    pub(crate) fn take_creation(&mut self, token: Token) -> Option<(Token, super::Creation)> {
-        match self.land_kind(token, Kind::Creating) {
-            Some(Flight::Creating { request, route }) => Some((request, route)),
-            Some(_) | None => None,
-        }
-    }
-    pub(crate) fn delegate_creation_mut(&mut self, token: Token) -> Option<(Token, &mut super::DelegateCreation)> {
-        match self.flights.get_mut(Id::from_token(token)) {
-            Some(Flight::CreatingDelegates { request, route }) => Some((*request, route)),
-            Some(_) | None => None,
-        }
-    }
-    pub(crate) fn take_delegate_creation(&mut self, token: Token) -> Option<(Token, super::DelegateCreation)> {
-        match self.land_kind(token, Kind::CreatingDelegates) {
-            Some(Flight::CreatingDelegates { request, route }) => Some((request, route)),
-            Some(_) | None => None,
-        }
-    }
     #[cfg(test)]
     pub(crate) fn key_flights(&self) -> u32 {
         self.count_flights(Kind::Key)
@@ -484,26 +472,6 @@ impl Core {
         self.fly(Flight::EffectStaging)
     }
 
-    pub(crate) fn effect(&self, token: Token) -> Option<&crate::effects::Flight> {
-        match self.flights.get(Id::from_token(token)) {
-            Some(Flight::Effect { route, .. }) => Some(route),
-            Some(_) | None => None,
-        }
-    }
-
-    pub(crate) fn effect_mut(&mut self, token: Token) -> Option<&mut crate::effects::Flight> {
-        match self.flights.get_mut(Id::from_token(token)) {
-            Some(Flight::Effect { route, .. }) => Some(route),
-            Some(_) | None => None,
-        }
-    }
-
-    pub(crate) fn take_effect(&mut self, token: Token) -> Option<Box<crate::effects::Flight>> {
-        match self.land_kind(token, Kind::Effect) {
-            Some(Flight::Effect { route, .. }) => Some(route),
-            Some(_) | None => None,
-        }
-    }
     pub(crate) fn watch_binding(&self, token: Token) -> Option<&crate::WatchBinding> {
         match self.flights.get(Id::from_token(token)) {
             Some(Flight::Watch { binding, .. }) => Some(binding),
@@ -667,8 +635,7 @@ impl Core {
             return None;
         }
         let flight = core::mem::replace(slot, Flight::Retired);
-        self.flights.retire(id);
-        self.flights.reclaim();
+        self.reclaim_flight(id);
         Some(flight)
     }
 
