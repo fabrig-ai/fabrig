@@ -2118,13 +2118,19 @@ impl World {
         moment: skein_world::inspect::Moment,
     ) -> Result<(), String> {
         use temper_engine_domain_forge_landing::Phase;
-        let landings = self.top.inspection_landings();
+        // Build the expected index from the rows in task order, once per snapshot.
+        let mut oldest_by_change = BTreeMap::new();
+        for (task, row) in self.top.inspection_landings() {
+            if !matches!(row.landing.phase, Phase::Landed | Phase::Cancelled) {
+                for member in &row.landing.members {
+                    if member.left.is_none() {
+                        oldest_by_change.entry(member.change).or_insert(*task);
+                    }
+                }
+            }
+        }
         for (change, row) in self.top.inspection_changes() {
-            let oldest = landings.iter().find_map(|(task, row)| {
-                (!matches!(row.landing.phase, Phase::Landed | Phase::Cancelled)
-                    && row.landing.members.iter().any(|member| member.change == *change && member.left.is_none()))
-                .then_some(*task)
-            });
+            let oldest = oldest_by_change.get(change).copied();
             let indexed = self.top.landing_of(*change);
             if oldest != indexed {
                 return Err(inspection.finding(

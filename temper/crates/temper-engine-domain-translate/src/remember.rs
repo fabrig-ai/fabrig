@@ -1,11 +1,12 @@
 //! The loaded list joins jig's durable write answer (temper/docs/design/domain/agent/ask-temper.md, 4).
-use crate::{CallAnswer, RememberAction, RememberDid, RememberRefusal, Remembered};
+use crate::RememberAction;
 use alloc::boxed::Box;
 use jig_domain_notes as notes;
 use skein_lib::List;
+use temper_engine_domain_store::{CallAnswer, RememberDid, RememberRefusal, Remembered};
 
 #[derive(Hash, Debug)]
-pub(crate) struct RememberFlight {
+pub struct RememberFlight {
     did: RememberDid,
     line: u32,
     lines: List<Box<[u8]>>,
@@ -13,7 +14,9 @@ pub(crate) struct RememberFlight {
 }
 
 impl RememberFlight {
-    pub(crate) fn new(action: &RememberAction, line: u32, loaded: &List<notes::Line>, bound: u32) -> Self {
+    /// Keep the edited descriptions until the note authority gives its answer.
+    #[must_use]
+    pub fn new(action: &RememberAction, line: u32, loaded: &List<notes::Line>, bound: u32) -> Self {
         let mut lines = List::with_capacity(bound);
         let did = match action {
             RememberAction::Add { .. } => RememberDid::Kept,
@@ -38,7 +41,9 @@ impl RememberFlight {
         Self { did, line, lines, bound }
     }
 
-    pub(crate) fn join(&self, answer: CallAnswer) -> CallAnswer {
+    /// Join the retained list to the note write or delete answer.
+    #[must_use]
+    pub fn join(&self, answer: CallAnswer) -> CallAnswer {
         let answer = match answer {
             CallAnswer::NoteWritten { .. } | CallAnswer::NoteDeleted { .. } => {
                 Remembered::Done { did: self.did, line: self.line, lines: self.lines.clone(), bound: self.bound }

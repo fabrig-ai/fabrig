@@ -357,9 +357,9 @@ fn end_notices(world: &World, role: u64, follow: u64) -> Vec<&[u8]> {
 
 #[test]
 fn a_role_hears_one_words_message_per_end_even_after_restart_of_the_entry() {
+    const WORDS: &str = "try again";
     let (mut world, role, follow, after) = owner_notice_fixture();
     let first = change(&world, after);
-    const WORDS: &str = "try again";
     cancel(&mut world, first, 180);
     assert_eq!(end_notices(&world, role, follow), [end_notice(first, WORDS, after).as_bytes()]);
     world.drain_cut();

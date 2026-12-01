@@ -31,6 +31,7 @@ pub mod prepare;
 pub mod project_settings;
 pub mod project_ways;
 pub mod push;
+pub mod remember;
 #[cfg(test)]
 mod tests;
 

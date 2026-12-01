@@ -2101,10 +2101,10 @@ fn advance(
     if !cached {
         read_wait::answered(d, &p, error);
     }
-    let Some(row) = d.landing.rows.get(&p.task).cloned() else {
+    let Some(row) = d.landing.rows.get(&p.task) else {
         return;
     };
-    if row.landing.phase == policy::Phase::Cancelled || local_step(&row, &p.heard).is_some() {
+    if row.landing.phase == policy::Phase::Cancelled || local_step(row, &p.heard).is_some() {
         step(d, env, p.task, p.entry, p.heard, out);
         return;
     }
@@ -2188,11 +2188,11 @@ fn advance(
                                 }
                             };
                             let Some(head) = landed else {
-                                read_failed(d, &row, &p, error, out);
+                                gather_read_failed(d, &p, error, out);
                                 return;
                             };
                             if member.left.is_none() && member.landed.is_none() && Some(head) != member.candidate {
-                                read_failed(d, &row, &p, error, out);
+                                gather_read_failed(d, &p, error, out);
                                 return;
                             }
                             head
@@ -2200,37 +2200,41 @@ fn advance(
                     };
                     fact.head = head;
                     p.stage = Stage::Main(index);
-                    let branch = if turn_top(&row) == Some(index) { &row.landing.branch } else { &change.base };
+                    let branch = if turn_top(row) == Some(index) { &row.landing.branch } else { &change.base };
                     api::Read::Branch { branch: branch.clone() }
                 }
                 Stage::Main(_) => {
                     let Ok(api::Answer::Commit(main)) = answer else {
-                        read_failed(d, &row, &p, error, out);
+                        gather_read_failed(d, &p, error, out);
                         return;
                     };
-                    if turn_top(&row) == Some(index) {
+                    let candidate = member.candidate;
+                    let base = member.base;
+                    let pull = member.pull;
+                    let has_round = !row.landing.round.branch.is_empty();
+                    let in_turn = if let policy::Phase::Turn { .. } = row.landing.phase { true } else { false };
+                    if turn_top(row) == Some(index) {
+                        // The turn may update the stored row while interpreting this read.
+                        let row = row.clone();
                         p.turn_tip = observe_tip(d, &env.limits, repo, &row.landing.branch, Some(main), out);
                         if wait_for_record(d, &row, &p, p.turn_tip, out) {
                             return;
                         }
-                        if member.candidate == Some(main) {
+                        if candidate == Some(main) {
                             settle_turn_merge(d, &env.limits, &row, index, true, out);
                         }
                     }
                     let fact = p.facts.get_mut(usize::from(index)).expect("member fact");
                     fact.main = main;
-                    if let Some(candidate) = member.candidate
-                        && !row.landing.round.branch.is_empty()
+                    if let Some(candidate) = candidate
+                        && has_round
                     {
-                        if let policy::Phase::Turn { .. } = row.landing.phase
-                            && main != candidate
-                            && Some(main) != member.base
-                        {
+                        if in_turn && main != candidate && Some(main) != base {
                             p.stage = Stage::ContainsCandidate(index);
                             api::Read::Commits { before: main, after: candidate, page: 1 }
                         } else {
                             p.stage = Stage::Pull(index);
-                            api::Read::Pull { number: member.pull, ci: false }
+                            api::Read::Pull { number: pull, ci: false }
                         }
                     } else {
                         p.stage = Stage::Ancestry(index);
@@ -2251,19 +2255,21 @@ fn advance(
                         change::Status::Passed => policy::Status::Passed,
                         change::Status::Failed => policy::Status::Failed,
                         change::Status::Unknown | change::Status::Pending => {
-                            read_failed(d, &row, &p, error, out);
+                            gather_read_failed(d, &p, error, out);
                             return;
                         }
                     };
-                    if fact.contains_candidate == policy::Status::Passed && turn_top(&row) == Some(index) {
+                    let pull = member.pull;
+                    if fact.contains_candidate == policy::Status::Passed && turn_top(row) == Some(index) {
+                        let row = row.clone();
                         settle_turn_merge(d, &env.limits, &row, index, true, out);
                     }
                     p.stage = Stage::Pull(index);
-                    api::Read::Pull { number: member.pull, ci: false }
+                    api::Read::Pull { number: pull, ci: false }
                 }
                 Stage::Pull(_) => {
                     let Ok(api::Answer::Pull(pull)) = answer else {
-                        read_failed(d, &row, &p, error, out);
+                        gather_read_failed(d, &p, error, out);
                         return;
                     };
                     let evidence = &mut p.evidence.get_mut(usize::from(index)).expect("member evidence").facts;
@@ -2344,7 +2350,7 @@ fn advance(
             }
             let member = row.landing.members.get(usize::from(index)).expect("member");
             let change = d.changes.get(&member.change).expect("member's change");
-            let after = path_candidate(&row, index);
+            let after = path_candidate(row, index);
             if let Some((after, repository)) = after.zip(d.repositories.get(&change.repository))
                 && d.compares_paths(change, repository)
             {
@@ -2354,7 +2360,7 @@ fn advance(
                 ask(d, env, owner, p, repo, api::Read::Compare { before, after }, out);
                 return;
             }
-            next_member(d, env, owner, p, &row, index, out);
+            next_member(d, env, owner, p, index, out);
         }
         Stage::Paths(index) => {
             let fact = p.facts.get(usize::from(index)).expect("member fact");
@@ -2364,18 +2370,22 @@ fn advance(
             }
             if let Ok(api::Answer::Compare { before, after, files, changed, .. }) = answer {
                 paths.whole = before == fact.main
-                    && Some(after) == path_candidate(&row, index)
+                    && Some(after) == path_candidate(row, index)
                     && skein_lib::len_u64(files.len()) == changed;
                 paths.files = files;
             }
-            next_member(d, env, owner, p, &row, index, out);
+            next_member(d, env, owner, p, index, out);
         }
-        Stage::TemperDir => temper_dir::answered(d, env, owner, p, &row, &answer, out),
+        Stage::TemperDir => {
+            let row = row.clone();
+            temper_dir::answered(d, env, owner, p, &row, &answer, out);
+        }
         Stage::TurnPull => {
             let Ok(api::Answer::Pull(pull)) = answer else {
-                read_failed(d, &row, &p, error, out);
+                gather_read_failed(d, &p, error, out);
                 return;
             };
+            let row = row.clone();
             if !judge_turn_pull(d, &env.limits, &row, &mut p, &pull, out) {
                 return;
             }
@@ -2383,12 +2393,13 @@ fn advance(
         }
         Stage::CleanupPull => {
             let Ok(api::Answer::Pull(pull)) = answer else {
-                read_failed(d, &row, &p, error, out);
+                gather_read_failed(d, &p, error, out);
                 return;
             };
             if pull.state == api::State::Closed || pull.merged.is_some() {
                 p.closed = policy::Status::Passed;
             }
+            let row = row.clone();
             cleanup_branch(d, env, owner, p, &row, 0, out);
         }
         Stage::CleanupBranch(member) => {
@@ -2398,10 +2409,11 @@ fn advance(
                     p.facts.get_mut(usize::from(member)).expect("cleanup member").deleted = policy::Status::Passed;
                 }
                 Ok(_) | Err(_) => {
-                    read_failed(d, &row, &p, error, out);
+                    gather_read_failed(d, &p, error, out);
                     return;
                 }
             }
+            let row = row.clone();
             cleanup_branch(d, env, owner, p, &row, member.checked_add(1).expect("member bound"), out);
         }
         Stage::FailedReport { key, run, report } => {
@@ -2444,7 +2456,7 @@ fn advance(
             failed_jobs(d, env, owner, p, key, ended, next, log.into_boxed(), out);
         }
         Stage::Round { member, stage, candidate } => {
-            round_read(d, env, owner, p, &row, member, stage, candidate, answer, out);
+            round_read(d, env, owner, p, member, stage, candidate, answer, out);
         }
         Stage::Run { key, pages } => {
             if old_flake_attempt(d, &key, &answer) {
@@ -2482,7 +2494,7 @@ fn advance(
                 },
                 None => None,
             };
-            let dispatching = d.landing.rows.get(&flight.task).expect("dispatching landing").clone();
+            let dispatching = d.landing.rows.get(&flight.task).expect("dispatching landing");
             if flight.task == p.task
                 && let Some(entry) = dispatching.run_entry(flight.entry)
             {
@@ -2494,6 +2506,8 @@ fn advance(
             }
             let mut observed = dispatching.clone();
             crate::landing_proofs::run(d, env, &mut observed, &flight, verdict, out);
+            // Writing proof history can update the stored timestamp, not its entry or follow marks.
+            let dispatching = d.landing.rows.get(&flight.task).expect("dispatching landing");
             if observed.follows != dispatching.follows || observed.entries != dispatching.entries {
                 save(d, env, observed, out);
             }
@@ -2558,7 +2572,7 @@ fn advance(
         }
         Stage::Tree { member, gate, candidate, object, page, main, reading_base } => {
             let Ok(api::Answer::Tree { entries, more }) = answer else {
-                read_failed(d, &row, &p, error, out);
+                gather_read_failed(d, &p, error, out);
                 return;
             };
             let repo = repository(row.landing.members.get(usize::from(member)).expect("member"));
@@ -2621,7 +2635,7 @@ fn advance(
                 );
                 return;
             }
-            let configured = d.train_gates(&row, repo).get(usize::from(gate)).expect("configured gate").clone();
+            let configured = d.train_gates(row, repo).get(usize::from(gate)).expect("configured gate").clone();
             let mut keyed = policy::key(
                 policy::Repository { forge: repo.forge, repository: repo.repository },
                 &configured.name,
@@ -2711,15 +2725,8 @@ fn advance(
         Stage::Collect => unreachable!("collect emits the next read itself"),
     }
 }
-fn next_member(
-    d: &mut Domain,
-    env: &Env<Limits>,
-    owner: Token,
-    mut p: Pending,
-    row: &LandingRow,
-    index: u16,
-    out: &mut Queue<Request>,
-) {
+fn next_member(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, index: u16, out: &mut Queue<Request>) {
+    let row = d.landing.rows.get(&p.task).expect("member gather's landing");
     let next = index.checked_add(1).expect("member index");
     if let Some(member) = row.landing.members.get(usize::from(next)) {
         let change = d.changes.get(&member.change).expect("member's change");
@@ -2729,16 +2736,15 @@ fn next_member(
         ask(d, env, owner, p, repo, read, out);
         return;
     }
-    gathered(d, env, owner, p, row, out);
+    gathered(d, env, owner, p, out);
 }
-fn gathered(
-    d: &mut Domain,
-    env: &Env<Limits>,
-    owner: Token,
-    mut p: Pending,
-    row: &LandingRow,
-    out: &mut Queue<Request>,
-) {
+fn gather_read_failed(d: &mut Domain, p: &Pending, error: Option<api::Error>, out: &mut Queue<Request>) {
+    let row = d.landing.rows.get(&p.task).expect("failed gather's landing");
+    let failure = read_wait::Failure::pending(row, p, read_wait::Cause::answered(error));
+    wait(d, p.task, p.entry, failure, out);
+}
+fn gathered(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, out: &mut Queue<Request>) {
+    let row = d.landing.rows.get(&p.task).expect("member gather's landing");
     if row.landing.round.branch.is_empty() {
         p.stage = Stage::Collect;
         collect(d, env, owner, p, out);
@@ -2754,14 +2760,14 @@ fn gathered(
             && let Some(preparation) = p.heard.preparation
             && preparation != policy::Preparation::Running
         {
-            round_member(d, env, owner, p, row, 0, out);
+            round_member(d, env, owner, p, 0, out);
         } else {
             collect(d, env, owner, p, out);
         }
         return;
     }
     if row.landing.phase != policy::Phase::Waiting && row.landing.phase != policy::Phase::Preparing {
-        round_pull(d, env, owner, p, row, out);
+        round_pull(d, env, owner, p, out);
         return;
     }
     if let Some(upstream) = upstream_branch(d, row) {
@@ -2769,7 +2775,7 @@ fn gathered(
         let repo = p.repository;
         ask(d, env, owner, p, repo, api::Read::Branch { branch: upstream }, out);
     } else {
-        round_member(d, env, owner, p, row, 0, out);
+        round_member(d, env, owner, p, 0, out);
     }
 }
 pub(crate) fn round_top(row: &LandingRow) -> Option<u16> {
@@ -2792,15 +2798,8 @@ fn round_top_in(landing: &policy::Landing) -> Option<u16> {
     }
     top
 }
-fn round_member(
-    d: &mut Domain,
-    env: &Env<Limits>,
-    owner: Token,
-    mut p: Pending,
-    row: &LandingRow,
-    from: u16,
-    out: &mut Queue<Request>,
-) {
+fn round_member(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, from: u16, out: &mut Queue<Request>) {
+    let row = d.landing.rows.get(&p.task).expect("round gather's landing");
     for (index, member) in row.landing.members.iter().enumerate().skip(usize::from(from)) {
         if member.left.is_some()
             || member.landed.is_some()
@@ -2811,19 +2810,14 @@ fn round_member(
         p.stage =
             Stage::Round { member: u16::try_from(index).expect("member"), stage: RoundRead::Branch, candidate: None };
         let repo = repository(member);
-        ask(d, env, owner, p, repo, api::Read::Branch { branch: member.branch.clone() }, out);
+        let read = api::Read::Branch { branch: member.branch.clone() };
+        ask(d, env, owner, p, repo, read, out);
         return;
     }
-    round_pull(d, env, owner, p, row, out);
+    round_pull(d, env, owner, p, out);
 }
-fn round_pull(
-    d: &mut Domain,
-    env: &Env<Limits>,
-    owner: Token,
-    mut p: Pending,
-    row: &LandingRow,
-    out: &mut Queue<Request>,
-) {
+fn round_pull(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, out: &mut Queue<Request>) {
+    let row = d.landing.rows.get(&p.task).expect("round gather's landing");
     let Some(index) = round_top(row) else {
         collect(d, env, owner, p, out);
         return;
@@ -2835,15 +2829,8 @@ fn round_pull(
     let member = row.landing.members.get(usize::from(index)).expect("top");
     p.stage = Stage::Round { member: index, stage: RoundRead::Pull, candidate: member.candidate };
     let repo = repository(member);
-    ask(
-        d,
-        env,
-        owner,
-        p,
-        repo,
-        api::Read::PullFor { head: member.branch.clone(), base: row.landing.branch.clone() },
-        out,
-    );
+    let read = api::Read::PullFor { head: member.branch.clone(), base: row.landing.branch.clone() };
+    ask(d, env, owner, p, repo, read, out);
 }
 #[expect(clippy::too_many_arguments, reason = "one stage of the coherent round read")]
 #[expect(clippy::too_many_lines, reason = "the bounded prefix read keeps each validation beside its next read")]
@@ -2852,13 +2839,13 @@ fn round_read(
     env: &Env<Limits>,
     owner: Token,
     mut p: Pending,
-    row: &LandingRow,
     index: u16,
     stage: RoundRead,
     mut candidate: Option<api::Commit>,
     answer: Result<api::Answer, api::Error>,
     out: &mut Queue<Request>,
 ) {
+    let row = d.landing.rows.get(&p.task).expect("round gather's landing");
     let error = answer.as_ref().err().copied();
     let member = row.landing.members.get(usize::from(index)).expect("member");
     let fresh = p.facts.get(usize::from(index)).expect("member fact");
@@ -2892,11 +2879,11 @@ fn round_read(
     let (stage, read) = match stage {
         RoundRead::Upstream => {
             let Ok(api::Answer::Commit(tip)) = answer else {
-                read_failed(d, row, &p, error, out);
+                gather_read_failed(d, &p, error, out);
                 return;
             };
             p.upstream = Some(tip);
-            round_member(d, env, owner, p, row, 0, out);
+            round_member(d, env, owner, p, 0, out);
             return;
         }
         RoundRead::Branch => {
@@ -2904,18 +2891,18 @@ fn round_read(
                 Ok(api::Answer::Commit(tip)) => Some(tip),
                 Err(api::Error::Missing) => None,
                 Ok(_) | Err(_) => {
-                    read_failed(d, row, &p, error, out);
+                    gather_read_failed(d, &p, error, out);
                     return;
                 }
             };
             let combined = crate::preparation::combined(&row.landing.round.failure, index);
             if chain && let Some(combined) = combined {
                 let Some(tip) = candidate else {
-                    read_failed(d, row, &p, error, out);
+                    gather_read_failed(d, &p, error, out);
                     return;
                 };
                 fact.candidate = Some((tip, combined));
-                round_member(d, env, owner, p, row, index.checked_add(1).expect("member bound"), out);
+                round_member(d, env, owner, p, index.checked_add(1).expect("member bound"), out);
                 return;
             }
             match candidate {
@@ -2925,7 +2912,7 @@ fn round_read(
         }
         RoundRead::Prefix(page) => {
             if answer.is_err() {
-                read_failed(d, row, &p, error, out);
+                gather_read_failed(d, &p, error, out);
                 return;
             }
             let mut merge = false;
@@ -2949,7 +2936,7 @@ fn round_read(
                 }
                 if !seen && more {
                     let Some(page) = page.checked_add(1) else {
-                        read_failed(d, row, &p, None, out);
+                        gather_read_failed(d, &p, None, out);
                         return;
                     };
                     p.stage = Stage::Round { member: index, stage: RoundRead::Prefix(page), candidate };
@@ -2970,7 +2957,7 @@ fn round_read(
                 change::Status::Passed => fact.candidate = Some((candidate.expect("prefix"), policy::Combine::Merge)),
                 change::Status::Failed => {}
                 change::Status::Unknown | change::Status::Pending => {
-                    read_failed(d, row, &p, error, out);
+                    gather_read_failed(d, &p, error, out);
                     return;
                 }
             }
@@ -2981,7 +2968,7 @@ fn round_read(
                 Ok(api::Answer::Commits { commits, .. }) => head_commit_trailers(commits, head),
                 Err(api::Error::TooLarge(_)) => None,
                 Ok(_) | Err(_) => {
-                    read_failed(d, row, &p, error, out);
+                    gather_read_failed(d, &p, error, out);
                     return;
                 }
             };
@@ -2997,7 +2984,7 @@ fn round_read(
                     .push(crate::LandingHeadTrailers { member: index, block })
                     .expect("one block per member");
             }
-            round_member(d, env, owner, p, row, index.checked_add(1).expect("member bound"), out);
+            round_member(d, env, owner, p, index.checked_add(1).expect("member bound"), out);
             return;
         }
         RoundRead::Pull => {
@@ -3429,12 +3416,12 @@ fn merge_readback_words(row: &LandingRow, facts: &policy::Facts, top: u16) -> Bo
 fn collect(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, out: &mut Queue<Request>) {
     let row = d.landing.rows.get(&p.task).expect("pending landing");
     if row.landing.round.ending.is_some() && !p.cleaned {
-        let row = row.clone();
         if let Some(number) = row.landing.round.pull {
             p.stage = Stage::CleanupPull;
-            let repo = repository(row.landing.members.get(usize::from(round_effect_top(&row))).expect("round top"));
+            let repo = repository(row.landing.members.get(usize::from(round_effect_top(row))).expect("round top"));
             ask(d, env, owner, p, repo, api::Read::Pull { number, ci: false }, out);
         } else {
+            let row = row.clone();
             cleanup_branch(d, env, owner, p, &row, 0, out);
         }
         return;

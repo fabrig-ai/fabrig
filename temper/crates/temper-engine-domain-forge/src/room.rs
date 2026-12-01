@@ -173,6 +173,9 @@ impl Domain {
     /// A room wait's finite bound and whether it has an armed timer (engine-checks.md, 2.2).
     #[must_use]
     pub fn inspection_room_wait(&self, task: u64) -> Option<(Wall, bool)> {
+        if self.room.places.is_empty() && self.makings.is_empty() {
+            return None;
+        }
         for waiter in [Waiter::Change(task), Waiter::Landing(task), Waiter::Release(task), Waiter::Tier(task)] {
             if let Some(wait) = inspection(self, waiter) {
                 return Some(wait);
@@ -295,11 +298,8 @@ pub(crate) fn owner_ended(d: &mut Domain, task: u64, now: Wall) {
 
 /// Keep a place's join time alongside its durable order, without storing a second timestamp.
 pub(crate) fn observe(d: &mut Domain, task: u64, since: Wall) {
-    let procedure = d.changes.contains_key(&task) || d.landing.rows.contains_key(&task) || d.closer(task).is_some();
     for waiter in [Waiter::Change(task), Waiter::Landing(task), Waiter::Release(task)] {
-        if (procedure || waiter == Waiter::Release(task))
-            && let Some(order) = place(d, waiter)
-        {
+        if let Some(order) = place(d, waiter) {
             let prior = d.room.places.get(&waiter);
             if let Some(prior) = prior
                 && prior.order == order
@@ -404,15 +404,16 @@ fn waiter_forge(d: &Domain, waiter: Waiter) -> Option<u16> {
 }
 
 fn blocked_since(d: &Domain, limits: &Limits, waiter: Waiter) -> Option<Wall> {
+    let since = match waiter {
+        Waiter::Making(owner) => d.makings.get(&owner)?.outbox_wait.as_ref()?.since,
+        Waiter::Change(_) | Waiter::Landing(_) | Waiter::Release(_) | Waiter::Tier(_) => {
+            d.room.places.get(&waiter)?.since
+        }
+    };
     if asked(d, waiter) || (free(d, limits) != 0 && write_block(d, waiter).is_none()) {
         return None;
     }
-    match waiter {
-        Waiter::Making(owner) => Some(d.makings.get(&owner)?.outbox_wait.as_ref()?.since),
-        Waiter::Change(_) | Waiter::Landing(_) | Waiter::Release(_) | Waiter::Tier(_) => {
-            Some(d.room.places.get(&waiter)?.since)
-        }
-    }
+    Some(since)
 }
 
 /// The room wait's bound, shared by wait reports, holds and inspection.
@@ -443,19 +444,22 @@ pub(crate) fn expired(d: &Domain, env: &Env<Limits>, waiter: Waiter) -> Option<B
 
 /// The room record for a procedure with a place in the line (waits.md, 7).
 pub(crate) fn waited(d: &Domain, limits: &Limits, task: u64, step: u32) -> Option<Reported> {
-    let mut since = None;
+    if d.room.places.is_empty() {
+        return None;
+    }
     for waiter in [Waiter::Change(task), Waiter::Landing(task)] {
-        if let Some(joined) = blocked_since(d, limits, waiter) {
-            since = Some((waiter, joined));
-            break;
+        if let Some(since) = blocked_since(d, limits, waiter) {
+            return room_record(d, limits, waiter, step, since);
         }
     }
-    let (waiter, _) = since?;
-    waited_by(d, limits, waiter, step)
+    None
 }
 
 pub(crate) fn waited_by(d: &Domain, limits: &Limits, waiter: Waiter, step: u32) -> Option<Reported> {
-    let since = blocked_since(d, limits, waiter)?;
+    room_record(d, limits, waiter, step, blocked_since(d, limits, waiter)?)
+}
+
+fn room_record(d: &Domain, limits: &Limits, waiter: Waiter, step: u32, since: Wall) -> Option<Reported> {
     let holders = waiting_holders(d, waiter, since);
     let bound = holders.bound(d, waiter, since, limits.waits.room)?;
     let mut things = List::with_capacity(u32::try_from(NAMED_ENTRIES).expect("wait object bound"));
