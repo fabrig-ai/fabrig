@@ -4215,6 +4215,27 @@ fn task_reads_name_durable_answer_targets_and_answerers() {
 }
 
 #[test]
+fn deferral_refusals_name_the_horizon_holding_and_condition_room() {
+    use tasks::DeferralRefusal;
+    const HORIZON: u64 = 21_600_000_000_120; // Six hours after wall nanosecond 120.
+    for (why, deferral, expected) in [
+        (
+            tasks::Refusal::Subscription,
+            DeferralRefusal::AtHorizon { horizon: HORIZON },
+            b"Refused: until at: the time is more than six hours ahead, past 21600000000120".as_slice(),
+        ),
+        (tasks::Refusal::State, DeferralRefusal::HoldingNotHeld, b"Refused: the holding is not held here".as_slice()),
+        (tasks::Refusal::Busy, DeferralRefusal::ConditionRoom, b"Refused: task 23 busy".as_slice()),
+    ] {
+        let mut problem = tasks::Problem::new(Some(CALL_TASK), why);
+        problem.deferral = Some(deferral);
+        let rendered = answer(&engine::CallAnswer::MessageRefused(problem));
+        assert_eq!(rendered.text(), expected);
+        assert!(rendered.error());
+    }
+}
+
+#[test]
 fn task_reads_name_received_questions_and_their_deferrals() {
     use jig_domain_core::{AtBound, Bound, Unbounded, WaitDeferral};
     use skein_lib::Wall;
