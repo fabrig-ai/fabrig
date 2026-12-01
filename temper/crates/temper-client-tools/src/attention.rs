@@ -139,20 +139,18 @@ pub(crate) fn ready(state: &mut Attention, client: &Client, env: &Env<Limits>, o
                 finish(called, printed, out);
                 continue;
             };
-            let bytes = w::Watching { watch: w::Watch::Offers }.encode(&bounds).expect("offers watch");
             let handle = Handle { asker: Owner::Forge.asker(), number: serial };
             state.watching.insert(handle, Listing { called, project }).expect("admitted call has a watch slot");
-            out.push(Out::Client {
-                event: Event::Watch {
-                    handle,
-                    subject: Watchable::Family {
-                        scope: c::Scope::Own,
-                        window: c::Window { rows: 0, after: None },
-                        record: family(bytes),
-                    },
-                },
-            });
+            out.push(Out::Client { event: Event::Watch { handle, subject: offers_watch() } });
         }
+    }
+}
+
+pub(super) fn offers_watch() -> Watchable {
+    Watchable::Family {
+        scope: c::Scope::Own,
+        window: c::Window { rows: 0, after: None },
+        record: family(wire::watching(&w::Watching { watch: w::Watch::Offers })),
     }
 }
 
@@ -256,7 +254,7 @@ fn latest(state: &mut Attention, client: &Client, limits: &Limits, handle: Handl
     }
     let listing = state.watching.remove(&handle).expect("checked offers watch");
     out.push(Out::Client { event: Event::Unwatch { handle } });
-    let Some(offers) = decode_offers(document.latest, limits) else {
+    let Some(offers) = listed_offers(document.latest, limits) else {
         let printed = render::failure(b"invalid offers document", listing.called.json, 1);
         finish(listing.called, printed, out);
         return;
@@ -281,14 +279,17 @@ fn latest(state: &mut Attention, client: &Client, limits: &Limits, handle: Handl
     }
 }
 
-fn decode_offers(latest: Option<&Latest>, limits: &Limits) -> Option<w::Offers> {
+fn listed_offers(latest: Option<&Latest>, limits: &Limits) -> Option<w::Offers> {
     let Some(Latest::Family(record)) = latest else { return None };
+    decode_offers(record, &forge::wire_limits(&limits.domain.forge)?)
+}
+
+pub(super) fn decode_offers(record: &Family, limits: &w::Limits) -> Option<w::Offers> {
     if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
         return None;
     }
-    let bounds = forge::wire_limits(&limits.domain.forge)?;
     let mut reader = Reader::new(&record.bytes);
-    let offers = w::Offers::decode(&bounds, &mut reader).ok()?;
+    let offers = w::Offers::decode(limits, &mut reader).ok()?;
     reader.is_empty().then_some(offers)
 }
 
@@ -310,13 +311,11 @@ fn filter(state: &mut Attention, mut filtering: Filtering, limits: &Limits, out:
 }
 
 fn included(page: &Readout, chat: u64, project: u32) -> Result<bool, ()> {
-    match page {
-        Readout::Jig(c::ReadResult::Value(value)) => match render::read_task(value) {
-            Some((task, _)) if task.chip.task == chat => Ok(task.project == project),
-            Some(_) | None => Err(()),
-        },
-        Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown | c::ReadNone::Gone)) => Ok(false),
-        Readout::Jig(_) | Readout::Family { .. } | Readout::Limit | Readout::NotServed { .. } => Err(()),
+    use jig::runner::inbox::{ChatProject, chat_project};
+    match chat_project(page, chat) {
+        ChatProject::Known(actual) => Ok(actual == project),
+        ChatProject::Gone => Ok(false),
+        ChatProject::Failed => Err(()),
     }
 }
 
@@ -379,27 +378,31 @@ fn offers_text(offers: &w::Offers, only: Option<&Map<u64, bool>>, out: &mut Text
             continue;
         }
         any = true;
-        out.put(b"chat ");
-        out.number(row.chat);
-        out.put(b", offer ");
-        out.number(u64::from(row.number));
-        out.put(b", way: ");
-        out.put(row.way.as_deref().unwrap_or(b"none"));
-        out.put(b", attended: ");
-        out.put(yes_no(row.attended));
-        out.put(b": ");
-        out.put(&row.title);
-        out.put(b"\n");
-        if let Some(prompt) = &row.prompt {
-            out.put(prompt);
-            out.put(b"\n");
-        }
+        offer_row_text(row, out);
     }
     if !any {
         out.put(b"no standing offers\n");
     }
     if offers.cut {
         out.put(b"older offers omitted\n");
+    }
+}
+
+pub(super) fn offer_row_text(row: &w::StandingOfferRow, out: &mut Text) {
+    out.put(b"chat ");
+    out.number(row.chat);
+    out.put(b", offer ");
+    out.number(u64::from(row.number));
+    out.put(b", way: ");
+    out.put(row.way.as_deref().unwrap_or(b"none"));
+    out.put(b", attended: ");
+    out.put(yes_no(row.attended));
+    out.put(b": ");
+    out.put(&row.title);
+    out.put(b"\n");
+    if let Some(prompt) = &row.prompt {
+        out.put(prompt);
+        out.put(b"\n");
     }
 }
 
@@ -415,24 +418,28 @@ fn offers_json(offers: &w::Offers, only: Option<&Map<u64, bool>>, out: &mut Enco
         if !shown(only, row.chat) {
             continue;
         }
-        out.object_start();
-        out.key(b"chat");
-        out.unsigned(row.chat);
-        out.key(b"number");
-        out.unsigned(u64::from(row.number));
-        out.key(b"way");
-        optional_text(row.way.as_deref(), out);
-        out.key(b"title");
-        out.string(&row.title);
-        out.key(b"prompt");
-        optional_text(row.prompt.as_deref(), out);
-        out.key(b"attended");
-        out.boolean(row.attended);
-        out.object_end();
+        offer_row_json(row, out);
     }
     out.array_end();
     out.key(b"cut");
     out.boolean(offers.cut);
+    out.object_end();
+}
+
+pub(super) fn offer_row_json(row: &w::StandingOfferRow, out: &mut Encoder) {
+    out.object_start();
+    out.key(b"chat");
+    out.unsigned(row.chat);
+    out.key(b"number");
+    out.unsigned(u64::from(row.number));
+    out.key(b"way");
+    optional_text(row.way.as_deref(), out);
+    out.key(b"title");
+    out.string(&row.title);
+    out.key(b"prompt");
+    optional_text(row.prompt.as_deref(), out);
+    out.key(b"attended");
+    out.boolean(row.attended);
     out.object_end();
 }
 

@@ -25,6 +25,7 @@ mod follow;
 mod forge;
 mod forges;
 mod goal;
+mod inbox;
 pub use temper_client_tools_jig::jig;
 pub mod key;
 pub mod landing;

@@ -660,6 +660,23 @@ mod tests;
 #[derive(Debug)]
 pub struct Parts;
 impl jig::render::Parts for Parts {
+    fn inbox_watch(&self, subject: runner::inbox::Subject) -> Option<jig_client::Watchable> {
+        Some(crate::inbox::watch(subject))
+    }
+    fn inbox_delivery(
+        &self,
+        subject: runner::inbox::Subject,
+        record: &jig_client::Family,
+        inbox: &mut runner::inbox::Inbox,
+    ) -> bool {
+        crate::inbox::delivery(subject, record, inbox)
+    }
+    fn inbox_offers_text(&self, inbox: &runner::inbox::Inbox, out: &mut jig::render::Text) {
+        crate::inbox::offers_text(inbox, out);
+    }
+    fn inbox_offers_json(&self, inbox: &runner::inbox::Inbox, out: &mut skein_json::writer::Encoder) {
+        crate::inbox::offers_json(inbox, out);
+    }
     fn task_details_read(&self, project: u32, task: u64) -> Option<jig_client::Readable> {
         Some(crate::copy::read(project, task))
     }

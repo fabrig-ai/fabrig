@@ -244,9 +244,14 @@ pub(super) fn inboxes(
 ) {
     let rows = limits.rows;
     let updates_fit = updates_fit(reading, rows);
+    let mut offers_shown = false;
     for (local, page) in &reading.pages {
-        if *local == 5 && !updates_fit {
-            continue;
+        if *local == 5 {
+            reading.parts.inbox_offers_text(&reading.inbox, out);
+            offers_shown = true;
+            if !updates_fit {
+                continue;
+            }
         }
         match page {
             Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(page))) => {
@@ -256,6 +261,15 @@ pub(super) fn inboxes(
                     }
                     if let c::InboxObject::Question { message } = row.object {
                         question(reading, (row.task.number(), message), out);
+                        if let Some(Some(suggestion)) = reading.inbox.suggestion(row) {
+                            out.put(b"  chat ");
+                            out.number(suggestion.chat);
+                            out.put(b" suggests: ");
+                            out.single_line_words(&skein_lib::bytes::utf8_replaced(&suggestion.took));
+                            out.put(b" (");
+                            out.single_line_words(&skein_lib::bytes::utf8_replaced(&suggestion.why));
+                            out.put(b")\n");
+                        }
                     }
                 }
             }
@@ -263,6 +277,12 @@ pub(super) fn inboxes(
                 unreachable!("validated inbox page")
             }
         }
+    }
+    if !offers_shown {
+        reading.parts.inbox_offers_text(&reading.inbox, out);
+    }
+    if reading.inbox.offers_only() {
+        return;
     }
     if super::document::subjects::inbox_eligible(&reading.called.call) {
         let normalized = crate::jig::digest::inbox(reading.documents.get(&3).expect("inbox watch"));

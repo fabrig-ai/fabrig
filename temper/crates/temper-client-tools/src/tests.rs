@@ -3,6 +3,7 @@ mod attention;
 mod drift;
 pub(crate) mod fixtures;
 mod help;
+mod inbox;
 mod jig;
 mod json;
 mod key;

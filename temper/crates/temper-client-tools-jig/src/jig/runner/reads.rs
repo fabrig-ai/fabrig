@@ -1,8 +1,8 @@
 //! One call's bounded read set, with watches closed at their first delivery.
-use super::{Called, Out, Printed, Runner};
+use super::{Called, Out, Printed, Runner, inbox};
 use crate::jig::{
     Limits,
-    call::{Call, Project, Value, cursor, number, value},
+    call::{Call, InboxKind, Project, Value, cursor, number, value},
     names, render, rows, settings_file,
 };
 use alloc::{
@@ -35,6 +35,7 @@ pub struct Reading {
     pub proposals: BTreeMap<c::ProposalKey, Option<c::DocumentText>>,
     pub proposal: Option<c::ProposalKey>,
     pub met_inbox: Option<Printed>,
+    pub inbox: inbox::Inbox,
     pub parts: &'static dyn render::Parts,
     pub application: super::application::Reading,
     pub provider_defaults: BTreeSet<u32>,
@@ -61,6 +62,7 @@ impl Reading {
             proposals: BTreeMap::new(),
             proposal: None,
             met_inbox: None,
+            inbox: inbox::Inbox::new(),
             application: super::application::Reading::new(),
             provider_defaults: BTreeSet::new(),
             parts,
@@ -173,6 +175,10 @@ fn start_overview(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut r
             if !inbox(runner, client, &mut reading, out) {
                 let printed = render::failure(b"unknown project", reading.called.json, 1);
                 finish(reading, printed, out);
+                return;
+            }
+            if reading.inbox.offers_only() {
+                complete(runner, client, env, reading, out);
                 return;
             }
             if render::document::subjects::inbox_eligible(&reading.called.call) {
@@ -429,6 +435,11 @@ pub(super) fn page(
     let prefix = u32::try_from(handle.number >> 32u32).expect("high half");
     let local = u32::try_from(handle.number & u64::from(u32::MAX)).expect("low half");
     let Some(mut reading) = runner.active.remove(&prefix) else { return };
+    if reading.called.call.tool == 1 && local >= inbox::FIRST {
+        inbox::page(&mut reading.inbox, local, &page);
+        complete(runner, client, env, reading, out);
+        return;
+    }
     if local == super::application::SLOT && reading.application.query.is_some() {
         application_page(runner, client, env, reading, page, out);
         return;
@@ -649,6 +660,11 @@ pub(super) fn changed(runner: &mut Runner, client: &Client, env: &Env<Limits>, h
     let prefix = u32::try_from(handle.number >> 32u32).expect("high half");
     let local = u32::try_from(handle.number & u64::from(u32::MAX)).expect("low half");
     let Some(mut reading) = runner.active.remove(&prefix) else { return };
+    if reading.called.call.tool == 1 && local >= inbox::FIRST {
+        inbox::changed(&mut reading, client, local, handle, out);
+        complete(runner, client, env, reading, out);
+        return;
+    }
     let bit = 1u8.checked_shl(local).expect("fixed watch slot");
     if reading.pending & bit != 0
         && let Some(document) = client.document(handle)
@@ -689,6 +705,11 @@ pub(super) fn ended(
     let prefix = u32::try_from(handle.number >> 32u32).expect("high half");
     let local = u32::try_from(handle.number & u64::from(u32::MAX)).expect("low half");
     let Some(mut reading) = runner.active.remove(&prefix) else { return };
+    if reading.called.call.tool == 1 && local >= inbox::FIRST {
+        inbox::ended(&mut reading.inbox, local);
+        complete(runner, client, env, reading, out);
+        return;
+    }
     // A first delivery already filled this slot; its closure cannot cancel
     // the other documents still needed by the call.
     if reading.documents.contains_key(&local) || reading.pages.contains_key(&local) {
@@ -745,6 +766,10 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
     }
 
     if reading.pending != 0 {
+        runner.active.insert(reading.called.call_number, reading);
+        return;
+    }
+    if reading.called.call.tool == 1 && inbox::advance(runner, &mut reading, env.limits.rows, out) {
         runner.active.insert(reading.called.call_number, reading);
         return;
     }
@@ -850,10 +875,6 @@ fn complete(runner: &mut Runner, client: &Client, env: &Env<Limits>, mut reading
 
 fn inbox(runner: &Runner, client: &Client, reading: &mut Reading, out: &mut Queue<Out>) -> bool {
     let call = &reading.called.call;
-    let kind = match value(call, 1) {
-        Some(Value::Group(kind)) => Some(*kind),
-        _ => None,
-    };
     let project = match client.document(runner.me()) {
         Some(document) => match document.latest {
             Some(Latest::Jig(c::Delivery::Me(me))) => project(call, me),
@@ -864,6 +885,14 @@ fn inbox(runner: &Runner, client: &Client, reading: &mut Reading, out: &mut Queu
     if value(call, 0).is_some() && project.is_none() {
         return false;
     }
+    reading.inbox.select(call, project);
+    if reading.inbox.offers_only() {
+        return true;
+    }
+    let kind = match value(call, 1) {
+        Some(Value::Group(InboxKind::Jig(kind))) => Some(*kind),
+        _ => None,
+    };
     let goal = number(call, 2);
     let after = match value(call, 3) {
         Some(Value::Cursor(bytes)) => Some(bytes.as_ref()),
@@ -1130,6 +1159,7 @@ fn next_question(reading: &Reading, maximum: u32) -> Option<(u64, u64)> {
 }
 
 fn finish(reading: Reading, mut printed: Printed, out: &mut Queue<Out>) {
+    inbox::warnings(&reading, &mut printed);
     if let Some(fallback) = reading.met_inbox {
         let prefix = if printed.status == 0 {
             b"".as_slice()
