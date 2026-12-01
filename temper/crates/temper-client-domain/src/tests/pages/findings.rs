@@ -170,17 +170,23 @@ fn finding_why_uses_the_area_or_the_standing_person_triager_after_the_document()
     let (unread, _, _) = setup(1);
     let mine = w::AreaOwner::Party(w::AreaParty { number: f::PARTY });
     let other = w::AreaOwner::Party(w::AreaParty { number: 99 });
-    for (area, triager, expected) in [
-        (Some(b"store".as_slice()), None, Holds::Area { name: b"store".as_slice().into() }),
-        (None, Some(mine), Holds::Triager),
-        (None, Some(other), Holds::Owner),
-        (None, None, Holds::Owner),
+    let offered = Some(raised_holding(42, w::FindingHoldingState::Delivered));
+    let blocked = Some(raised_holding(43, w::FindingHoldingState::Blocked));
+    for (area, triager, delivery, expected) in [
+        (Some(b"store".as_slice()), None, None, Holds::Area { name: b"store".as_slice().into() }),
+        (None, Some(mine.clone()), None, Holds::Triager),
+        (None, Some(other), None, Holds::Owner),
+        (None, None, None, Holds::Owner),
+        (Some(b"store".as_slice()), None, offered.clone(), Holds::Raised { task: 42, blocked: false }),
+        (None, Some(mine), blocked, Holds::Raised { task: 43, blocked: true }),
+        (None, None, offered, Holds::Raised { task: 42, blocked: false }),
     ] {
         let mut row = row(7, 20);
         row.area = match area {
             Some(name) => Some(name.into()),
             None => None,
         };
+        row.delivery = delivery;
         let mut parts = document(1, Box::new([row]), false);
         parts.triager = triager;
         deliver(&mut root, watches[0].1, parts);
@@ -196,6 +202,27 @@ fn finding_why_uses_the_area_or_the_standing_person_triager_after_the_document()
     deliver(&mut root, watches[0].1, parts);
     let cards = root.pages().needs().findings().cards();
     assert_eq!(why(&root, Need::Finding(cards[0])), Some(Why::Finding { project: 1, holds: Holds::Owner }));
+}
+
+fn raised_holding(task: u64, state: w::FindingHoldingState) -> w::FindingDelivery {
+    w::FindingDelivery::Held(w::FindingHeld { task, generation: 1, since: 20, state, raised: true })
+}
+
+#[test]
+fn a_routed_finding_has_a_card_only_while_raised() {
+    let (mut root, _, watches) = setup(1);
+    let mut row = row(7, 20);
+    row.state = w::FindingState::Routed;
+    row.goal = Some(42);
+    row.delivery = Some(raised_holding(42, w::FindingHoldingState::Delivered));
+    deliver(&mut root, watches[0].1, document(1, Box::new([row.clone()]), false));
+    assert_eq!(ids(&root).as_ref(), &[Id { project: 1, number: 7 }]);
+
+    let Some(w::FindingDelivery::Held(holding)) = &mut row.delivery else { panic!("held fixture") };
+    holding.state = w::FindingHoldingState::Heard(w::FindingHeard { attempt: 2, at: 21 });
+    holding.raised = false;
+    deliver(&mut root, watches[0].1, document(1, Box::new([row]), false));
+    assert!(ids(&root).is_empty());
 }
 
 #[test]

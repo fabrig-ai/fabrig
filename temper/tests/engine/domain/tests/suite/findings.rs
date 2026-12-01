@@ -1,6 +1,7 @@
 //! Findings through the real root, decisions and restart (domain/areas.md, 8).
 mod holdings;
 pub(super) mod home;
+mod raised;
 mod saves;
 use jig_domain_core::documents::{Watched, Window};
 use jig_domain_core::test_access;
@@ -235,9 +236,14 @@ fn news(driver: &Driver, task: u64) -> Vec<&tasks::Word> {
         .collect()
 }
 fn watch(driver: &mut Driver, state: Option<forge::FindingState>, mine: bool) {
+    let sign_in = driver.session();
+    watch_as(driver, sign_in, Token::new(900), state, mine);
+}
+
+fn watch_as(driver: &mut Driver, sign_in: u64, watcher: Token, state: Option<forge::FindingState>, mine: bool) {
     driver.send(engine::Event::Party(engine::PartyInput::Watch {
-        watcher: Token::new(900),
-        sign_in: driver.session(),
+        watcher,
+        sign_in,
         subject: Watched::Application {
             scope: people::ApplicationScope::Project(1),
             connector: 0,

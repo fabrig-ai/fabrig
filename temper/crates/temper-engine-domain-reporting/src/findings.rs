@@ -1,4 +1,6 @@
-//! Finding and area views from standing owners and the current connector records.
+//! Finding and area views from standing owners and the current connector records (temper/docs/design/client/forge/records.md, 7).
+#[cfg(test)]
+mod tests;
 use alloc::boxed::Box;
 use jig_domain_contract::settings::{Facts, Roster};
 use jig_domain_core_vocabulary::{people, tasks};
@@ -185,11 +187,7 @@ pub fn document(
         let held = holder(domain, project, row.area.as_deref(), roster);
         let keep = match filter {
             forge::FindingsFilter::Triage { state, mine: only_mine } => {
-                let state_kept = match state {
-                    Some(state) => state == row.state,
-                    None => true,
-                };
-                state_kept && (!only_mine || (!row.needs_no_triage() && mine(roster, party, held)))
+                triage_kept(row, state, only_mine, held, party, roster)
             }
             forge::FindingsFilter::Goal(_) | forge::FindingsFilter::Milestone(_) => blamed_on(row, filter),
         };
@@ -227,6 +225,27 @@ pub fn document(
             None => None,
         },
     }
+}
+
+fn triage_kept(
+    row: &forge::Finding,
+    state: Option<forge::FindingState>,
+    only_mine: bool,
+    held: Holder,
+    party: u64,
+    roster: Option<&Roster>,
+) -> bool {
+    if only_mine
+        && let Some(holding) = &row.holding
+        && holding.holder.is_some()
+    {
+        return holding.raised && role(roster, party) == Some(people::Role::Owner);
+    }
+    let state_kept = match state {
+        Some(state) => state == row.state,
+        None => true,
+    };
+    state_kept && (!only_mine || (!row.needs_no_triage() && mine(roster, party, held)))
 }
 
 fn blamed_on(row: &forge::Finding, filter: forge::FindingsFilter) -> bool {

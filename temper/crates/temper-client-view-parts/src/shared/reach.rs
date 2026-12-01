@@ -159,17 +159,26 @@ pub fn why_words(
             }
         }
         Why::Finding { project, holds } => {
-            let name = match holds {
-                Holds::Area { name } => name.clone(),
-                Holds::Triager | Holds::Owner => crate::common::project_name(root.pages().me(root.client()), *project)
-                    .unwrap_or(w.say(Word::Project, &[Hole::Number(u64::from(*project))])),
+            let (one, many, hole) = match holds {
+                Holds::Area { name } => (Word::WhyFindingArea, Word::WhyPluralFindingArea, Hole::Name(name.clone())),
+                Holds::Triager | Holds::Owner => {
+                    let (one, many) = if *holds == Holds::Triager {
+                        (Word::WhyFindingTriager, Word::WhyPluralFindingTriager)
+                    } else {
+                        (Word::WhyFindingOwner, Word::WhyPluralFindingOwner)
+                    };
+                    let name = crate::common::project_name(root.pages().me(root.client()), *project)
+                        .unwrap_or(w.say(Word::Project, &[Hole::Number(u64::from(*project))]));
+                    (one, many, Hole::Name(name))
+                }
+                Holds::Raised { task, blocked: false } => {
+                    (Word::WhyFindingRaisedDelivered, Word::WhyPluralFindingRaisedDelivered, Hole::Number(*task))
+                }
+                Holds::Raised { task, blocked: true } => {
+                    (Word::WhyFindingRaisedBlocked, Word::WhyPluralFindingRaisedBlocked, Hole::Number(*task))
+                }
             };
-            let (one, many) = match holds {
-                Holds::Area { .. } => (Word::WhyFindingArea, Word::WhyPluralFindingArea),
-                Holds::Triager => (Word::WhyFindingTriager, Word::WhyPluralFindingTriager),
-                Holds::Owner => (Word::WhyFindingOwner, Word::WhyPluralFindingOwner),
-            };
-            return Some(w.say(if plural { many } else { one }, &[Hole::Name(name)]));
+            return Some(w.say(if plural { many } else { one }, &[hole]));
         }
         Why::Reach { project, reach } => return why_reach(root, w, *project, *reach, plural),
     };
