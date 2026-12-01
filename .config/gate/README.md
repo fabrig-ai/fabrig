@@ -25,6 +25,12 @@ The replay runs the landed tests against the proposed scripts and also runs
 any changed tests. Executable workflow changes and changes that mix Gate code
 with product or build inputs also run the regular Gate. A failed replay is red.
 
+A red compile summary lists one line per distinct diagnostic in each JUnit
+case, dropping lines from the end of the list at 40 diagnostics or the 5,000-byte
+summary bound. It counts lines dropped there and notes when the JUnit text
+omits or may omit earlier diagnostics. For Clippy it gives an `all of them`
+command to rerun with `--keep-going`.
+
 1. **Format:** `cargo fmt --all --check`. Rule: the root `rustfmt.toml`.
 2. **Clippy, warnings denied:** `cargo clippy --workspace --all-targets -- -D warnings`.
    For a selection, replace `--workspace` with a `-p` for each package the change

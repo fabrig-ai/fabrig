@@ -1,4 +1,4 @@
-"""Stream gate progress and publish a bounded verdict for readers of the job log."""
+"""Stream gate progress and publish a verdict with bounded compiler diagnostics, gaps, and rerun commands."""
 import os
 import re
 import subprocess
@@ -15,6 +15,18 @@ STEPS = {"metadata": "Metadata", "clippy": "Clippy", "build": "Build", "default"
 STEP = re.compile(r"gate: ([\w-]+): (green|RED), exit -?\d+, ([\d.]+) s")
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 MAX_CASES = 5
+REPORT_CHARS = 4_000
+MAX_DIAGNOSTICS = 40
+SUMMARY_BYTES = 5_000
+HEADER = re.compile(r"(error|warning)(?:\[(.*?)\])?: (.*)")
+LOCATION = re.compile(r" *--> *(\S.*):([0-9]+):[0-9]+")
+CARGO_FAILURE = re.compile(r"error: could not compile `([^`]+)`(?: \(([^)]+)\))?")
+DIAGNOSTIC_COUNTS = re.compile(r"diagnostics: ([0-9]+) errors?, ([0-9]+) warnings?")
+ALL_DIAGNOSTICS = {
+    "gate.clippy": "cargo clippy --keep-going --workspace --all-targets -- -D warnings",
+    "gate.clippy-wasm32": "cargo clippy --keep-going --target wasm32-unknown-unknown "
+                          "$(sed -n 's/^[a-z]/-p &/p' .config/gate/wasm32.txt) -- -D warnings",
+}
 
 
 def short(text, limit=220):
@@ -46,8 +58,59 @@ def instruction_measurements(path):
     return rows, measured_checks
 
 
+def compile_diagnostics(key, text):
+    """Read located Rust diagnostics and the case's notes in their display order."""
+    text = text.replace("\r\n", "\n")
+    diagnostics, packages = {}, {}
+    counts = {"error": 0, "warning": 0}
+    totals = None
+    pending = None
+    for index, line in enumerate(ANSI.sub("", text).split("\n")):
+        header = HEADER.fullmatch(line)
+        if header:
+            pending, deadline = header, index + 3
+        elif line.startswith(("error[", "warning[")) and "]: " not in line:
+            raise ValueError("malformed diagnostic header")
+        elif pending and index <= deadline and line.lstrip(" ").startswith("-->"):
+            location = LOCATION.fullmatch(line)
+            if not location:
+                raise ValueError("malformed diagnostic location")
+            level, code, message = pending.groups()
+            file, number = location.groups()
+            counts[level] += 1
+            identity = (level, code, file, number)
+            if identity not in diagnostics:
+                label = f"{level}[{code}]" if code is not None else level
+                diagnostics[identity] = f"      {label} {file}:{number}: {short(message, 120)}"
+            pending = None
+        cargo = CARGO_FAILURE.match(line)
+        if cargo:
+            package, target = cargo.groups()
+            packages[f"{package} ({target})" if target else package] = None
+        counted = DIAGNOSTIC_COUNTS.fullmatch(line)
+        if counted:
+            totals = counted.groups()
+
+    notes = []
+    if diagnostics:
+        if packages:
+            notes.append("      " + short("did not compile: " + ", ".join(packages), 320))
+        if totals is not None:
+            errors, warnings = totals
+            missing = max(int(errors) - counts["error"], 0) + max(int(warnings) - counts["warning"], 0)
+            if missing:
+                notes.append(f"      {missing} not listed: the report keeps only the end of a case's text; "
+                             f"the gate counted {errors} errors, {warnings} warnings")
+        elif len(text) >= REPORT_CHARS:
+            notes.append("      earlier diagnostics may be missing: "
+                         f"the report keeps only a case's last {REPORT_CHARS} characters")
+        if key in ALL_DIAGNOSTICS:
+            notes.append(f"      all of them: {ALL_DIAGNOSTICS[key]}")
+    return list(diagnostics.values()), notes
+
+
 def junit_failures(path, measured_checks):
-    """The existing report carries the case name, reason, and sometimes assertion/compiler text."""
+    """Read each case's heading, compiler diagnostics and notes or its ordinary excerpt."""
     try:
         report = ET.parse(path)
     except (OSError, ET.ParseError):
@@ -60,16 +123,45 @@ def junit_failures(path, measured_checks):
                 continue
             key = ".".join(filter(None, (case.get("classname"), case.get("name"))))
             reason = short(issue.get("message") or tag)
-            details = [short(line) for line in (issue.text or "").splitlines() if line.strip()]
-            # Include the assertion and its values, or the compiler error and source location.
-            start = next((i for i, line in enumerate(details) if
-                          re.search(r"panicked at|assertion|expected|^error(\[|:)|^fatal:", line, re.I)), None)
-            excerpt = details[start:start + 4] if start is not None else details[-2:]
             label = "FAIL" if tag == "failure" else "ERROR"
-            rows.append(f"{label}  {key} — {reason}")
-            if excerpt and not (key in measured_checks and reason.startswith("over budget:")):
-                rows[-1] += "\n      " + short(" ".join(excerpt), 320)
+            heading = f"{label}  {key} — {reason}"
+            text = issue.text or ""
+            try:
+                diagnostics, notes = compile_diagnostics(key, text)
+            except Exception:
+                # A diagnostic parse failure leaves the case's excerpt and the gate's verdict intact.
+                diagnostics, notes = [], []
+            if not diagnostics:
+                details = [short(line) for line in text.splitlines() if line.strip()]
+                # Include the assertion and its values, or the first compiler error and source location.
+                start = next((i for i, line in enumerate(details) if
+                              re.search(r"panicked at|assertion|expected|^error(\[|:)|^fatal:", line, re.I)), None)
+                excerpt = details[start:start + 4] if start is not None else details[-2:]
+                if excerpt and not (key in measured_checks and reason.startswith("over budget:")):
+                    notes.append("      " + short(" ".join(excerpt), 320))
+            rows.append((heading, diagnostics, notes))
     return rows
+
+
+def failure_lines(failures, limit):
+    for heading, diagnostics, notes in failures:
+        yield heading
+        shown = min(len(diagnostics), limit)
+        yield from diagnostics[:shown]
+        limit -= shown
+        if shown < len(diagnostics):
+            yield f"      … {len(diagnostics) - shown} more"
+        yield from notes
+
+
+def bounded_summary(before, failures, after):
+    limit = min(MAX_DIAGNOSTICS, sum(len(diagnostics) for _, diagnostics, _ in failures))
+    while True:
+        text = "\n".join([*before, *failure_lines(failures, limit), *after]) + "\n"
+        # Only diagnostic lines yield to the byte bound, last first.
+        if not limit or len(text.encode("utf-8")) < SUMMARY_BYTES:
+            return text
+        limit -= 1
 
 
 def run(command):
@@ -118,7 +210,7 @@ def run(command):
                 if len(evidence) < MAX_CASES and bounded not in evidence:
                     evidence.append(bounded)
         code = gate.wait()
-    footer = []
+    footer, failures, closing = [], [], []
     if warnings:
         footer.append(f"WARN  {len(warnings)} distinct warnings · details in gate-diagnostics")
         if budget_example:
@@ -132,18 +224,17 @@ def run(command):
             ids = []
         if ids:
             footer.extend(["Failed IDs:", *ids])
-        footer.extend(failures)
         if measurements:
-            footer.extend(["Instruction measurements (candidate versus main):", *measurements,
-                           "Individual test wall times in gate-diagnostics are timing context."])
-        footer.extend(short(line.removeprefix("gate: ")) for line in wall_runs[:4])
+            closing.extend(["Instruction measurements (candidate versus main):", *measurements,
+                            "Individual test wall times in gate-diagnostics are timing context."])
+        closing.extend(short(line.removeprefix("gate: ")) for line in wall_runs[:4])
         if not failures:
-            footer.extend(f"      {line}" for line in (evidence or tail))
+            closing.extend(f"      {line}" for line in (evidence or tail))
     verdict = "FAIL" if code else "PASS"
     count = f" · {len(steps)} {'check' if len(steps) == 1 else 'checks'}" if steps else ""
-    footer.append(f"{verdict}{count} · {duration(time.monotonic() - start)}")
+    closing.append(f"{verdict}{count} · {duration(time.monotonic() - start)}")
     # Forgejo uploads the artifacts first, then echoes this file into the tail read by Temper.
-    SUMMARY.write_text("\n".join(footer) + "\n")
+    SUMMARY.write_text(bounded_summary(footer, failures, closing), encoding="utf-8")
     return code if code >= 0 else 128 - code
 
 
