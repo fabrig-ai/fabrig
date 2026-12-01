@@ -37,6 +37,7 @@ pub enum Report {
 }
 struct Stream {
     ticket: u64,
+    body_readable: bool,
     pieces: Pieces,
 }
 struct Pieces {
@@ -189,12 +190,26 @@ impl Fetch {
     pub fn open_stream(&mut self, bound: u32) -> u64 {
         assert!(bound > 0, "a stream piece holds a byte");
         self.serial = self.serial.checked_add(1).expect("stream tickets fit");
-        self.stream = Some(Stream { ticket: self.serial, pieces: Pieces::new(bound) });
+        self.stream = Some(Stream { ticket: self.serial, body_readable: false, pieces: Pieces::new(bound) });
         self.serial
     }
     #[must_use]
     pub fn stream_ticket(&self) -> Option<u64> {
         self.stream.as_ref().map(|stream| stream.ticket)
+    }
+    /// Record whether the response has a reader before reporting its opening.
+    pub fn stream_response(&mut self, ticket: u64, status: u16, body_readable: bool) -> Option<Report> {
+        let stream = self.stream.as_mut().filter(|stream| stream.ticket == ticket)?;
+        stream.body_readable = body_readable;
+        if status == 200 {
+            body_readable.then_some(Report::StreamOpened)
+        } else {
+            Some(Report::StreamRefused { status })
+        }
+    }
+    #[must_use]
+    pub fn stream_readable(&self) -> bool {
+        self.stream.as_ref().is_some_and(|stream| stream.body_readable)
     }
     pub fn stream_piece(&mut self, ticket: u64, bytes: Box<[u8]>) -> Option<Report> {
         let stream = self.stream.as_mut().filter(|stream| stream.ticket == ticket)?;
@@ -215,9 +230,5 @@ impl Fetch {
     /// Retire the current stream because the tab is hidden, not because the connection ended.
     pub fn let_go_stream(&mut self) -> Option<Report> {
         self.stream.take().map(|_| Report::StreamLetGo)
-    }
-    /// The stream's opening status; its body follows as bounded pieces.
-    pub fn refuse_stream(&mut self, ticket: u64, status: u16) -> Option<Report> {
-        (self.stream_ticket() == Some(ticket)).then_some(Report::StreamRefused { status })
     }
 }
