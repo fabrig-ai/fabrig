@@ -1001,6 +1001,14 @@ fn selected(roles: &List<Role>, requested: Option<u64>) -> Option<u64> {
     }
     if let Some(role) = roles.get(0) { Some(role.task) } else { None }
 }
+pub(super) fn launchpad_answered(root: &dyn Root, project: u32) -> bool {
+    let state = &root.pages().team;
+    state.project == Some(project)
+        && state.document.is_some()
+        && state.standing.launchpad_answered()
+        && root.pages().needs().findings().document(project).is_some()
+}
+
 /// The live standing roles counted for the rail.
 #[must_use]
 pub fn standing_roles(root: &dyn Root, project: u32) -> Option<u32> {

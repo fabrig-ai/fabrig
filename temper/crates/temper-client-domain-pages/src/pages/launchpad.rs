@@ -1,8 +1,28 @@
-//! The TUI's left-off reads (temper/docs/design/client/tui/pages/launchpad.md, 2).
-use super::Request;
-use crate::{Limits, owner::Owner};
+//! The TUI's launchpad reads (temper/docs/design/client/tui/pages/launchpad.md, 2).
+use super::{Request, Root, all_home, team};
+use crate::{Address, Limits, address::Filter, owner::Owner};
 use jig_client::{Client, Handle, Latest, Told, Watchable, contract as c, shapes};
 use skein_lib::Queue;
+
+/// Whether the open launchpad Home has whole answers for its start's reads.
+#[must_use]
+pub fn answered(root: &dyn Root, project: u32) -> bool {
+    let pages = root.pages();
+    if pages.address() != &(Address::Home { project }) {
+        return false;
+    }
+    let (Some(left_off), Some(inbox)) = (pages.left_off(), pages.inbox()) else { return false };
+    let client = root.client();
+    let approvals = root.forge().approvals();
+    inbox.filter == Filter::ALL
+        && inbox.needs_answered(client)
+        && approvals.known()
+        && left_off.answered(client)
+        && all_home::statuses_answered(root)
+        && team::launchpad_answered(root, project)
+        && root.forge().ways(project).is_some()
+        && pages.needs().launchpad_answered(inbox, approvals)
+}
 
 #[derive(Debug)]
 pub struct LeftOff {
@@ -27,6 +47,10 @@ impl LeftOff {
     #[must_use]
     pub fn goals<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
         tasks(client, self.goals)
+    }
+    fn answered(&self, client: &Client) -> bool {
+        (self.chat_query.is_none() || self.chats(client).is_some())
+            && (self.goal_query.is_none() || self.goals(client).is_some())
     }
     pub(super) fn configure(&mut self, me: Option<&c::Me>, limits: &Limits, out: &mut Queue<Request>) {
         let Some(me) = me else { return };
