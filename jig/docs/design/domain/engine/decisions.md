@@ -291,3 +291,15 @@ parent and the store: it keeps saved records, applies erases, commits at
 the end of each step, and restarts by feeding the durable records as
 `Restore` followed by `Restored`. Restart is therefore tested before the
 root is built.
+
+## 2. Later
+
+- **A reader's share of the waiting reads.** The queue of reads waiting
+  for room is one, first come first served (1.3): a reader asking many
+  reads at once can fill it, and a read past it is answered busy. A share
+  per reader would keep room for the others, but its size would be a
+  figure the user sets, and nothing yet shows one reader filling it.
+- **Public reads waiting.** Public reads keep their own table under the
+  same figure and are answered busy at once
+  (`../people/public-reading.md`); no agent or signed-in party reads
+  through it.
