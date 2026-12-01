@@ -327,7 +327,7 @@ fn delivery_refuses_a_marker_on_the_last_private_index_page() {
     let mut scenario = fixtures::commit(true);
     let remote: Box<[u8]> = b"https://forge.example.test/fixture/specimen.git".as_slice().into();
     let git::Op::Commit { snapshot, .. } = &mut scenario.op else { panic!("merge commit fixture") };
-    *snapshot = Some(git::Snapshot { remote: remote.clone(), account: None });
+    *snapshot = Some(git::Snapshot { remote: remote.clone(), account: None, pushed: None });
     let (head, second) = (fixtures::ONE, fixtures::TWO);
     let parents = invocation::MergeParents { first: head, second };
     let head_line = [invocation::hex(head).as_ref(), b" \n"].concat();

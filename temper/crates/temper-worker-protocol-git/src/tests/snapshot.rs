@@ -15,15 +15,21 @@ fn delivery() -> Started {
 }
 
 fn delivery_with_fresh_commit(fresh: bool, saved: git::Commit) -> Started {
-    start(Started::new(), fresh, saved, None)
+    start(Started::new(), fresh, saved, None, None)
 }
 
-fn start(mut started: Started, fresh: bool, saved: git::Commit, remembered: Option<git::Commit>) -> Started {
+fn start(
+    mut started: Started,
+    fresh: bool,
+    saved: git::Commit,
+    remembered: Option<git::Commit>,
+    pushed: Option<git::Commit>,
+) -> Started {
     let mut op = fixtures::commit_op(remembered);
     let git::Op::Commit { snapshot, always, parent, .. } = &mut op else { unreachable!() };
     *always = fresh;
     *parent = saved;
-    *snapshot = Some(git::Snapshot { remote: Box::from(fixtures::REMOTE), account: Some(7) });
+    *snapshot = Some(git::Snapshot { remote: Box::from(fixtures::REMOTE), account: Some(7), pushed });
     started.down(Request::Io {
         owner: fixtures::OWNER,
         op,
@@ -177,6 +183,36 @@ fn a_local_commit_is_delivered_without_replacement() {
     }
 }
 
+fn pushed_merge(head: git::Commit) -> Started {
+    let mut started = start(Started::new(), false, head, None, Some(head));
+    let second = fixtures::PARENT;
+    read_head(&mut started, head, Some(second));
+    answer(&mut started, Command::SnapshotMerge { head, committed: committed_parents(Some(second)) }, 1, b"");
+    answer(&mut started, Command::Add, 0, b"");
+    started
+}
+
+#[test]
+fn edits_on_a_pushed_merge_commit_on_head_without_rechecking() {
+    let (head, tree) = (fixtures::COMMIT, fixtures::PARENT);
+    let mut started = pushed_merge(head);
+    answer(&mut started, Command::DiffIndex { parent: head }, 1, b"");
+    answer(&mut started, Command::WriteTree, 0, &line(tree));
+    answer(&mut started, Command::CommitTree { tree, parent: head, merging: None }, 0, &line(tree));
+    answer(&mut started, Command::SnapshotReset { commit: tree }, 0, b"");
+    super::view::empty(&mut started);
+    assert_eq!(started.done(), Some((fixtures::OWNER, git::Done::Committed { commit: tree })));
+}
+
+#[test]
+fn an_unchanged_pushed_merge_keeps_head_without_rechecking() {
+    let head = fixtures::COMMIT;
+    let mut started = pushed_merge(head);
+    answer(&mut started, Command::DiffIndex { parent: head }, 0, b"");
+    super::view::empty(&mut started);
+    assert_eq!(started.done(), Some((fixtures::OWNER, git::Done::Committed { commit: head })));
+}
+
 #[test]
 fn a_second_parent_only_in_the_checkout_refuses_delivery_before_staging() {
     for committed in [false, true] {
@@ -257,17 +293,17 @@ fn a_snapshot_refuses_paths_left_at_the_merge_base() {
     let base = invocation::object(b"2222222222222222222222222222222222222222").expect("merge base");
     let head = fixtures::COMMIT;
     let tree = fixtures::PARENT;
-    for (committed, remembered, more, conflicts, stdout) in [
-        (false, false, b"".as_slice(), 4, 512),
-        (false, true, b"second\0", 4, 512),
-        (true, false, b"second\0", 1, 512),
-        (true, false, &[b'x'; 150], 4, 160),
+    for (committed, remembered, pushed, more, conflicts, stdout) in [
+        (false, false, Some(head), b"".as_slice(), 4, 512),
+        (false, true, Some(head), b"second\0", 4, 512),
+        (true, false, None, b"second\0", 1, 512),
+        (true, false, Some(base), &[b'x'; 150], 4, 160),
     ] {
         let mut started = Started::new();
         started.component.checkout.conflicts = conflicts;
         started.component.checkout.path_bytes = 128;
         started.component.limits.stdout_bytes = stdout;
-        let mut started = start(started, false, head, remembered.then_some(second));
+        let mut started = start(started, false, head, remembered.then_some(second), pushed);
         let commits = committed.then_some(MergeParents { first: fixtures::PARENT, second });
         let merging = (!committed).then_some(second);
         let in_progress = !committed && !remembered;
@@ -324,8 +360,8 @@ fn only_one_merge_base_is_used_for_the_listing() {
 
 #[test]
 fn edits_after_a_kept_committed_merge_commit_on_head_alone() {
-    let mut started = delivery();
     let (head, other) = (fixtures::COMMIT, fixtures::PARENT);
+    let mut started = start(Started::new(), false, other, None, Some(other));
     let parents = MergeParents { first: other, second: head };
     read_head(&mut started, head, Some(head));
     answer(&mut started, Command::SnapshotMerge { head, committed: Some(parents) }, 1, b"");

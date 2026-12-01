@@ -84,6 +84,7 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
             };
             let parents = match merging {
                 Some(second) => Some(Parents { first: *head, second }),
+                None if snapshot.pushed == Some(*head) => None,
                 None => *committed,
             };
             match parents {

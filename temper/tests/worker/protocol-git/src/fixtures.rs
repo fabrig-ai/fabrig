@@ -351,7 +351,7 @@ pub const INDEX_BYTES: &[u8] = b"worker index entries";
 pub fn kept_snapshot() -> Scenario {
     let mut scenario = commit(false);
     let git::Op::Commit { snapshot, .. } = &mut scenario.op else { unreachable!("commit fixture") };
-    *snapshot = Some(git::Snapshot { remote: remote(), account: None });
+    *snapshot = Some(git::Snapshot { remote: remote(), account: None, pushed: None });
     let head = crate::transcripts::read("commit-snapshot-head");
     let (head, _) = head.stdout.split_at(40);
     let head = temper_worker_protocol_git::invocation::object(head).expect("masked merge commit");

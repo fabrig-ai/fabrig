@@ -3176,23 +3176,24 @@ fn push_from(
             continue;
         }
         let at = place(holding.disk, spec);
-        let parent = tips(holding, repository).head;
+        let current = tips(holding, repository);
         let title = copy_of(&push.message.title);
         let body = copy_of(&push.message.body);
-        let merging = tips(holding, repository).merging;
         let snapshot = match push.to {
-            To::Branches { .. } | To::Unchecked => {
-                Some(crate::git::Snapshot { remote: spec.remote.clone(), account: spec.account })
-            }
+            To::Branches { .. } | To::Unchecked => Some(crate::git::Snapshot {
+                remote: spec.remote.clone(),
+                account: spec.account,
+                pushed: if spec.copy { None } else { current.pushed },
+            }),
             To::Saved => None,
         };
         io(
             id,
             Op::Commit {
                 at,
-                parent,
-                merging,
-                always: !spec.copy && tips(holding, repository).unchecked,
+                parent: current.head,
+                merging: current.merging,
+                always: !spec.copy && current.unchecked,
                 title,
                 body,
                 identity: spec.identity,
