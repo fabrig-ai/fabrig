@@ -5,6 +5,9 @@
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
+- **Not yet:** 1, *The quiet line* and *A narrow terminal*: no "Ctrl-t
+  shows every call" while a conversation's runs are folded [in flight:
+  change 29795].
 - **Not yet:** 2, *`/quit`*: the commands reference's notes for bare
   `temper` (`temper-shell`'s `rows.rs`, printed into
   `../../../../../crates/temper-docs/help/reference/commands.md` and held by `temper-box-shell`'s
