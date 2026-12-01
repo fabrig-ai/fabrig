@@ -787,14 +787,24 @@ pub(crate) fn observe_move(changed: &mut Map<u64, HolderFacts>, live: &Task) {
     let Some(before) = live.published.as_deref() else { return };
     let row = &live.record;
     if row.holdings.is_empty()
-        || (before.phase == row.phase && before.placed == row.placed && before.closer == row.closer
+        || (before.phase == row.phase
+            && before.placed == row.placed
+            && before.closer == row.closer
             && before.grace.is_some() == row.grace.is_some()
-            && before.requester == row.requester && before.milestone == row.milestone)
+            && before.requester == row.requester
+            && before.milestone == row.milestone)
         || changed.contains_key(&row.number)
     {
         return;
     }
-    let facts = HolderFacts { phase: before.phase.clone(), in_grace: before.grace.is_some(), requester: before.requester, milestone: before.milestone, placed: before.placed, closer: before.closer };
+    let facts = HolderFacts {
+        phase: before.phase.clone(),
+        in_grace: before.grace.is_some(),
+        requester: before.requester,
+        milestone: before.milestone,
+        placed: before.placed,
+        closer: before.closer,
+    };
     changed.insert(row.number, facts).expect("one baseline per changed holder");
 }
 
@@ -820,8 +830,12 @@ pub(crate) fn flush_moves(domain: &mut Domain, was_ready: bool, output_start: u3
     }
     for (&task, before) in &changed {
         if let Some(row) = record(domain, task)
-            && (before.phase != row.phase || before.placed != row.placed || before.closer != row.closer || before.in_grace != row.grace.is_some()
-                || before.requester != row.requester || before.milestone != row.milestone)
+            && (before.phase != row.phase
+                || before.placed != row.placed
+                || before.closer != row.closer
+                || before.in_grace != row.grace.is_some()
+                || before.requester != row.requester
+                || before.milestone != row.milestone)
         {
             holder_moved(domain, row, &mut covered, out);
         }

@@ -66,7 +66,8 @@ pub fn core_and_children_use_only_the_kit_and_foundation_even_when_empty(input: 
 }
 
 pub fn hosts_and_translation_use_only_their_core_vocabularies_even_when_empty(input: &Inventory<'_>) {
-    let failures: Vec<_> = input.manifests()
+    let failures: Vec<_> = input
+        .manifests()
         .iter()
         .filter(|manifest| matches!(manifest.name.as_deref(), Some("jig-domain-host" | "jig-protocol-charter")))
         .flat_map(|manifest| {

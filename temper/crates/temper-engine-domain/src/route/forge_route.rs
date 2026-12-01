@@ -24,8 +24,8 @@ use temper_engine_domain_procedures::projection;
 use temper_engine_domain_procedures::registration::{self, HandedPin};
 
 use alloc::boxed::Box;
-use temper_engine_domain_translate::resource_hold_words;
 use temper_engine_domain_forge_landing as landing;
+use temper_engine_domain_translate::resource_hold_words;
 pub const FOLLOW_CODE: u32 = 7;
 // The project's roles (temper/docs/design/domain/forge/change/branch-path.md).
 pub(crate) const LANDING_CODE: u32 = 3;
@@ -249,7 +249,7 @@ fn keep_live_tasks(domain: &mut Domain, env: &Env<Limits>, tasks: Box<[u64]>, li
     }
 }
 
-pub(super) fn task_contexts(domain: &mut Domain, env: &Env<Limits>, tasks: Box<[u64]>) -> Box<[requests::NamedTask]> {
+fn task_contexts(domain: &mut Domain, env: &Env<Limits>, tasks: Box<[u64]>) -> Box<[requests::NamedTask]> {
     const REQUEST: Token = Token::new(0);
     let connector = Connector(domain.config.forge_connector);
     let event =
@@ -774,7 +774,7 @@ pub(crate) fn subscribe_documents(domain: &mut Domain, env: &Env<Limits>, assign
 
 fn subscribe_work_topic(domain: &mut Domain, env: &Env<Limits>, holder: u64, topic: forge::Topic) {
     if let Some(context) = domain.forge.task_context(holder)
-        && copy_closed(&context.phase)
+        && forge::copy_closed(&context.phase, context.in_grace)
     {
         return;
     }
@@ -2304,7 +2304,9 @@ fn change_decision_from_read(
             }
         }
         forge_change::Decision::Wait { until } => wait_change_decision(domain, env, task, until),
-        forge_change::Decision::WaitForOwner { .. } | forge_change::Decision::Cancel => unreachable!("owner waits and cancellation are routed before procedure admission"),
+        forge_change::Decision::WaitForOwner { .. } | forge_change::Decision::Cancel => {
+            unreachable!("owner waits and cancellation are routed before procedure admission")
+        }
         forge_change::Decision::EndHold => unreachable!("ending a CI hold is routed before procedure admission"),
         forge_change::Decision::CancelProducer => procedure_delegates::cancel_change_producer(&domain.forge, task),
         forge_change::Decision::None | forge_change::Decision::Effect(_) => ProcedureStep::new(StepEnd::Wait),

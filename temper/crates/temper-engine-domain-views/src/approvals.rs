@@ -23,13 +23,17 @@ pub fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
 
 /// One wait as `party` sees it, or none (domain/forge/change/questions.md, 2).
 #[must_use]
-#[expect(clippy::too_many_lines, reason = "the approval row names its eligibility, counted signatures and path sets together")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the approval row names its eligibility, counted signatures and path sets together"
+)]
 pub fn row(
     forge: &forge::Domain,
     wait: &forge::ApprovalWait,
     party: u64,
     members: &[Member],
     humans: &skein_lib::Set<u64>,
+    signers: &[jig_domain_contract::parts::Signer],
 ) -> Option<ApprovalRow> {
     let mut role = None;
     for member in members {
@@ -66,7 +70,7 @@ pub fn row(
     }
     let mut signed = List::with_capacity(8);
     for review in approval.counted.iter().take(8) {
-        signed.push(person(members, review.person)).expect("eight signed people");
+        signed.push(signer(members, signers, wait.project, review.person)).expect("eight signed people");
     }
     let mut can_sign = List::with_capacity(8);
     let mut can_sign_more = 0_u32;
@@ -142,6 +146,21 @@ pub fn row(
         size: narrow(wait.size),
         bound: None,
     })
+}
+
+fn signer(
+    members: &[Member],
+    signers: &[jig_domain_contract::parts::Signer],
+    project: u32,
+    person_number: u64,
+) -> ApprovalPerson {
+    for signer in signers {
+        if signer.project == project && signer.person == person_number {
+            let name = if signer.name.is_empty() { &signer.login } else { &signer.name };
+            return ApprovalPerson { person: person_number, name: Box::from(bytes::utf8_prefix(name, 64)) };
+        }
+    }
+    person(members, person_number)
 }
 
 fn person(members: &[Member], person: u64) -> ApprovalPerson {

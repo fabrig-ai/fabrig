@@ -81,7 +81,9 @@ fn prepare(
 ) -> Result<(u64, procedures::Up), PersonQuestionRefused> {
     let PersonQuestion { by, project, address, words, report, .. } = question;
     match by {
-        QuestionBy::Task(task) => prepare_task(core, env, task, address, words, tasks::Contract::Report { words: report }),
+        QuestionBy::Task(task) => {
+            prepare_task(core, env, task, address, words, tasks::Contract::Report { words: report })
+        }
         QuestionBy::Party(person) => match core.prepare_party_person(env, project, person, address, words, report) {
             Ok(made) => Ok(made),
             Err(why) => Err(PersonQuestionRefused::Party(why)),

@@ -19,7 +19,7 @@ pub(crate) fn document(
     subject: Token,
     party: u64,
     rosters: &[jig_domain_contract::settings::Roster],
-    _signers: &[jig_domain_contract::parts::Signer],
+    signers: &[jig_domain_contract::parts::Signer],
 ) {
     if connector == domain.config.forge_connector
         && let Some(task) = forge::copy_task(subject.raw())
@@ -57,7 +57,7 @@ pub(crate) fn document(
         && scope == ApplicationScope::Own
         && subject == Token::new(crate::APPROVALS_SUBJECT)
     {
-        Some(approvals::document(domain, env, decision, party, rosters))
+        Some(approvals::document(domain, env, decision, party, rosters, signers))
     } else {
         None
     };

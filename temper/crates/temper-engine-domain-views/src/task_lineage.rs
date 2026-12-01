@@ -67,4 +67,3 @@ pub(crate) fn next(rows: &Map<u64, TaskRow>, project: u32, parent: u64) -> Optio
     }
     Some(row)
 }
-

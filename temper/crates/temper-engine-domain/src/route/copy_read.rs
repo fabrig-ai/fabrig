@@ -248,12 +248,7 @@ fn document_person(row: &documents::Task) -> Option<u64> {
 }
 
 fn context_person(row: &tasks::RunContext) -> Option<u64> {
-    match row.phase {
-        tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => None,
-        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => {
-            conversation_person(row.flags, row.requester)
-        }
-    }
+    if forge::copy_closed(&row.phase, row.in_grace) { None } else { conversation_person(row.flags, row.requester) }
 }
 
 const fn conversation_person(flags: tasks::Flags, requester: tasks::Party) -> Option<u64> {

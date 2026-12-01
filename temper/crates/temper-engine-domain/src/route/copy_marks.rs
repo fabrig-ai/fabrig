@@ -50,14 +50,18 @@ pub(super) fn forge_saved(domain: &mut Domain, record: &forge::Stored) {
         task_changed(domain, row.goal);
     } else if let forge::Stored::Red(row) = record {
         task_changed(domain, row.goal);
-    } else if let forge::Stored::Decided(row) = record && row.answered.is_some() {
+    } else if let forge::Stored::Decided(row) = record
+        && row.answered.is_some()
+    {
         work_changed(domain, row.task);
     }
 }
 
 pub(super) fn forge_erased(domain: &mut Domain, key: &forge::Key) {
-    if let forge::Key::ChangeHot(task) | forge::Key::Milestone(task) | forge::Key::Issue(task)
-        | forge::Key::Red { goal: task, .. } = key
+    if let forge::Key::ChangeHot(task)
+    | forge::Key::Milestone(task)
+    | forge::Key::Issue(task)
+    | forge::Key::Red { goal: task, .. } = key
     {
         task_changed(domain, *task);
     }
@@ -75,7 +79,9 @@ fn task_changed(domain: &mut Domain, task: u64) {
 
 fn retained_changed(domain: &mut Domain, task: u64) {
     for chat in domain.forge.copy_tasks() {
-        if let Some(copy) = domain.forge.copy(chat) && copy.started(task) {
+        if let Some(copy) = domain.forge.copy(chat)
+            && copy.started(task)
+        {
             work_changed(domain, chat);
         }
     }

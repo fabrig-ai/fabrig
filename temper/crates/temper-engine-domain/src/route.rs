@@ -930,9 +930,10 @@ fn refresh_signers(domain: &mut Domain) {
     }
     let connector = jig_domain_contract::Connector(domain.config.forge_connector);
     for (&project, persons) in &projects {
-        domain.work.push(Work::Connector(connector, Up::Parts(jig_domain_contract::parts::Up::Signers {
-            project, persons: persons.clone().into_boxed(),
-        })));
+        domain.work.push(Work::Connector(
+            connector,
+            Up::Parts(jig_domain_contract::parts::Up::Signers { project, persons: persons.clone().into_boxed() }),
+        ));
     }
 }
 

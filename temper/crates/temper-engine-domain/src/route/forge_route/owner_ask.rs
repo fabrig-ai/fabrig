@@ -26,28 +26,38 @@ fn part(domain: &Domain, change: u64) -> tasks::Part {
     }
 }
 
-fn context(domain: &mut Domain, env: &Env<Limits>, task: u64) -> Option<Box<tasks::RunContext>> {
-    let mut facts = super::task_contexts(domain, env, Box::new([task]));
-    facts.first_mut()?.context.take()
+#[expect(clippy::manual_find, reason = "the step walks the bounded delegates without a closure")]
+fn delegate(parent: &tasks::RunContext, task: u64) -> Option<&tasks::DelegateState> {
+    for child in &parent.delegates {
+        if child.task == task {
+            return Some(child);
+        }
+    }
+    None
 }
 
-fn read_ask(domain: &Domain, change: u64, task: &tasks::RunContext, since: Wall) -> Option<forge::OwnerAsk> {
-    let row = domain.forge.change(change)?;
+fn read_ask(
+    domain: &Domain,
+    parent: &tasks::RunContext,
+    child: &tasks::DelegateState,
+    since: Wall,
+) -> Option<forge::OwnerAsk> {
+    let row = domain.forge.change(parent.task)?;
     let project = domain.forge.repository(row.repository)?.project;
-    if task.project != project || task.requester != tasks::Party::Task(change) || !open(task) {
+    if parent.project != project || !open(&child.phase) {
         return None;
     }
-    let tasks::Executor::Person(_) = task.executor else { return None };
-    let tasks::Contract::Approval { state, part: about } = &task.contract else { return None };
-    if *about != part(domain, change) {
+    let tasks::Executor::Person(_) = child.executor else { return None };
+    let tasks::Contract::Approval { state, part: about } = &child.contract else { return None };
+    if *about != part(domain, parent.task) {
         return None;
     }
-    let head = state.strip_prefix(identity(project, row.repository, change).as_ref())?.try_into().ok()?;
-    Some(forge::OwnerAsk { task: task.task, revision: task.revisions.person, head, since })
+    let head = state.strip_prefix(identity(project, row.repository, parent.task).as_ref())?.try_into().ok()?;
+    Some(forge::OwnerAsk { task: child.task, revision: child.revisions.person, head, since })
 }
 
-fn open(task: &tasks::RunContext) -> bool {
-    match task.phase {
+fn open(phase: &tasks::Phase) -> bool {
+    match phase {
         tasks::Phase::Waiting
         | tasks::Phase::Active(_)
         | tasks::Phase::Held { was: tasks::Was::Waiting | tasks::Was::Active(_), .. } => true,
@@ -64,12 +74,10 @@ pub(in crate::route) fn recover(domain: &mut Domain, env: &Env<Limits>, decision
         return;
     }
     let head = row.change.last_head;
-    let Some(parent) = context(domain, env, change) else { return };
+    let Some(parent) = domain.forge.procedure_context(change) else { return };
     let mut found = None;
     for child in &parent.delegates {
-        if let Some(context) = context(domain, env, child.task)
-            && let Some(ask) = read_ask(domain, change, &context, env.wall)
-        {
+        if let Some(ask) = read_ask(domain, parent, child, env.wall) {
             found = Some(ask);
             break;
         }
@@ -122,7 +130,8 @@ pub(super) fn step(
     until: Wall,
 ) {
     let Some(context) = domain.forge.procedure_context(task) else { return };
-    if context.executor != (tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE }) {
+    if context.executor != (tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE })
+    {
         return;
     }
     recover(domain, env, decision, task);
@@ -174,15 +183,21 @@ fn make(
     const REQUEST: Token = Token::new(0);
     let connector = Connector(domain.config.forge_connector);
     let up = Up::Procedures(procedures::Up::MakePersonApproval(Box::new(procedures::PersonApproval {
-        request: REQUEST, task: change, address: tasks::PersonAddress::Role(0),
-        words, state, part: part(domain, change),
+        request: REQUEST,
+        task: change,
+        address: tasks::PersonAddress::Role(0),
+        words,
+        state,
+        part: part(domain, change),
     })));
     let mut outputs = super::step_engine(domain, env, Event::Connector(connector, up));
     let mut routed = Queue::uncapped();
     let mut result = None;
     for _ in 0..outputs.len() {
         let output = outputs.pop().expect("approval make output count");
-        if let Request::Ask(source, Ask::Procedures(procedures::Ask::PersonQuestionMade { request: REQUEST, made })) = output {
+        if let Request::Ask(source, Ask::Procedures(procedures::Ask::PersonQuestionMade { request: REQUEST, made })) =
+            output
+        {
             assert_eq!(source, connector, "approval request's connector");
             assert!(result.replace(made).is_none(), "one approval terminal");
         } else {
@@ -191,15 +206,17 @@ fn make(
     }
     super::super::route_engine_requests(domain, env, decision, routed);
     let Ok(child) = result.expect("the procedures port answers an approval make") else { return false };
-    let Some(context) = context(domain, env, child) else { return false };
-    let Some(ask) = read_ask(domain, change, &context, env.wall) else { return false };
+    let parent = domain.forge.procedure_context(change).expect("Jig told the procedure of its made delegate");
+    let child = delegate(parent, child).expect("the made approval is in its requester context");
+    let Some(ask) = read_ask(domain, parent, child, env.wall) else { return false };
     super::super::forge_event(domain, env, decision, forge::Event::OwnerAskLinked { change, ask });
     true
 }
 
 pub(super) fn cancel(domain: &mut Domain, env: &Env<Limits>, change: u64, task: u64, reason: &[u8]) {
-    let Some(child) = context(domain, env, task) else { return };
-    if child.requester != tasks::Party::Task(change) || !open(&child) {
+    let Some(parent) = domain.forge.procedure_context(change) else { return };
+    let Some(child) = delegate(parent, task) else { return };
+    if !open(&child.phase) {
         return;
     }
     let by = tasks::Party::Task(change);

@@ -1,7 +1,7 @@
 //! The task named by a refused load's range (temper/docs/design/protocol/service-routing.md, 1).
-use jig_domain_core::{CoreKey, Key, ProjectionKey, reads::Scope};
 use jig_domain_core::people::{Key as PeopleKey, Proposer};
 use jig_domain_core::tasks::{Key as TaskKey, RetentionStage};
+use jig_domain_core::{CoreKey, Key, ProjectionKey, reads::Scope};
 use temper_engine_domain::{CoreRange, Range};
 
 pub(super) fn read(scope: &Scope) -> Option<u64> {

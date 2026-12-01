@@ -30,6 +30,7 @@ const fn pool(person: u64, period: u64) -> tasks::Funder {
 
 fn cast() -> (Core, Limits) {
     let (mut core, mut limits) = tree_core();
+    admit_person_reports(&mut limits);
     // Both owners and Bob hold the project together before its roster changes.
     limits.people.people = 3;
     limits.people.sign_ins = 3;
@@ -129,6 +130,7 @@ fn create_root(core: &mut Core, limits: &Limits, number: u64, ending: tasks::End
 fn with_person_task(core: &mut Core, limits: &Limits) {
     let mut task = new_row(core, QUESTION_TASK, tasks::Funder::Task(STANDING), None);
     task.executor = tasks::Executor::Person(tasks::PersonAddress::Person(BOB));
+    task.contract = tasks::Contract::Report { words: tasks::REPORT_FLOOR };
     let out = watch_outputs(
         core,
         limits,
@@ -154,7 +156,8 @@ fn question(core: &mut Core, limits: &Limits) {
             project: PROJECT,
             task: STANDING,
             person: BOB,
-            word: tasks::Word { each: false,
+            word: tasks::Word {
+                each: false,
                 number: QUESTION,
                 from: tasks::Party::Task(QUESTION_TASK),
                 kind: tasks::MessageKind::Question,

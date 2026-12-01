@@ -260,10 +260,7 @@ pub(super) fn read(
         }
         crate::ForgeRead::ProposalItems { key } => {
             let items = domain.forge.proposal_settings(key);
-            crate::ForgeReadAnswer::ProposalItems {
-                owned_approval: owned_approval(&domain.forge, &items),
-                items,
-            }
+            crate::ForgeReadAnswer::ProposalItems { owned_approval: owned_approval(&domain.forge, &items), items }
         }
     };
     super::emit(decision, &env.limits, crate::Delivery::ForgeRead { reply, answer });
@@ -666,7 +663,9 @@ fn owned_approval(forge: &forge::Domain, items: &[(settings::SettingKey, setting
                 continue;
             }
             let Some(configured) = forge.configured(repository.provider.forge) else { continue };
-            if configured.mode == forge::Mode::Owned && temper_engine_domain_settings::kinds::covers_repository(rule, repository) {
+            if configured.mode == forge::Mode::Owned
+                && temper_engine_domain_settings::kinds::covers_repository(rule, repository)
+            {
                 return true;
             }
         }

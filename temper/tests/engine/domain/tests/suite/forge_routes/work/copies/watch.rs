@@ -230,7 +230,10 @@ fn a_copy_chat_cannot_answer_for_its_person_during_its_close_grace() {
     for move_work in [true, false] {
         let delegate::AskingHandover { mut world, chat, change, question, .. } =
             delegate::asking_handover("decide", Class::Decide, delegate::Always::Neither, false, 8);
-        assert_eq!(jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question), Some(1));
+        assert_eq!(
+            jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(chat.task, question),
+            Some(1)
+        );
         let link = if move_work {
             start_close(&mut world, chat.task);
             assert_eq!(live_task(&world, change).requester, tasks::Party::Person(1));
@@ -255,17 +258,34 @@ fn a_copy_chat_cannot_answer_for_its_person_during_its_close_grace() {
             chat.task
         };
         assert!(live_task(&world, chat.task).grace.is_some());
-        assert_eq!(jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(link, question), Some(1));
+        assert_eq!(
+            jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(link, question),
+            Some(1)
+        );
 
         let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
         decided::assert_feedback(&answer, &format!("answers: question {question} is not open in your inbox"), true);
         assert_eq!(decided::rows(&world), []);
-        assert_eq!(jig_domain_core::test_access::core(world.root.test_engine()).tasks.question_ticket(link, question).expect("open question").by, None);
-        assert_eq!(jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(link, question), Some(1));
+        assert_eq!(
+            jig_domain_core::test_access::core(world.root.test_engine())
+                .tasks
+                .question_ticket(link, question)
+                .expect("open question")
+                .by,
+            None
+        );
+        assert_eq!(
+            jig_domain_core::test_access::core(world.root.test_engine()).people.question_person(link, question),
+            Some(1)
+        );
         assert!(live_task(&world, chat.task).grace.is_some(), "still within the grace");
         delegate::person_answers(&mut world, link, question);
         assert_eq!(
-            jig_domain_core::test_access::core(world.root.test_engine()).tasks.question_ticket(link, question).expect("settled question").by,
+            jig_domain_core::test_access::core(world.root.test_engine())
+                .tasks
+                .question_ticket(link, question)
+                .expect("settled question")
+                .by,
             Some(tasks::QuestionAnswerer::Person(1)),
         );
         world.close();

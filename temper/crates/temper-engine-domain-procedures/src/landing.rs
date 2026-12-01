@@ -692,7 +692,14 @@ pub fn tell_change(
     let words = forge::text::fit(words, skein_lib::usize_of(env.limits.tasks.message_bytes), b"...");
     work.push(Work::Connector(
         Connector(connector_number),
-        Up::Topics(topics::Up::News { task: goal, subscription: 0, topic: 0, class: tasks::NewsClass::Kept, each: false, words }),
+        Up::Topics(topics::Up::News {
+            task: goal,
+            subscription: 0,
+            topic: 0,
+            class: tasks::NewsClass::Kept,
+            each: false,
+            words,
+        }),
     ));
 }
 

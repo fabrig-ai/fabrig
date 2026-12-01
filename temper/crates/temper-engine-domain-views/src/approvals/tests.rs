@@ -7,9 +7,9 @@ use super::*;
 use alloc::vec::Vec;
 use jig_domain_core::{Core, documents::Text};
 use jig_domain_people as people;
-use temper_engine_domain_forge::settings;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
+use temper_engine_domain_forge::settings;
 use temper_engine_domain_limits::{Limits, core_limits};
 use temper_engine_step_kit::{
     assignment::{funded_task, held_assignment},
@@ -394,12 +394,13 @@ pub(crate) fn row_for(domain: &Fixture, wait: &forge::ApprovalWait, watcher: u64
     for member in &members {
         let identity = domain.core.people.identity(member.party).unwrap();
         if let Some((forge, user)) = forge::key_user(&identity.key)
-            && forge == wait.forge && !domain.forge.is_writer(forge, user)
+            && forge == wait.forge
+            && !domain.forge.is_writer(forge, user)
         {
             humans.insert(member.party).unwrap();
         }
     }
-    let mut row = row(&domain.forge, wait, watcher, &members, &humans)?;
+    let mut row = row(&domain.forge, wait, watcher, &members, &humans, &[])?;
     row.goal = domain.core.tasks.task_context(wait.task).and_then(|context| context.goal.map(|goal| goal.task));
     Some(row)
 }

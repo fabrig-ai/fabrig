@@ -601,7 +601,7 @@ fn two_findings_filed_in_one_decision_wait_separately_for_their_holder() {
     );
     super::super::route_into(&mut domain, &env, &mut decision);
 
-    let holder = domain.tasks().task(task).unwrap();
+    let holder = test_access::core(&domain.engine).tasks.task(task).unwrap();
     let subscription = domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).unwrap().number;
     let kind = tasks::MessageKind::News { subscription, class: tasks::NewsClass::Wakes };
     let mut news = holder.inbox.iter().filter(|word| word.kind == kind);

@@ -739,10 +739,14 @@ fn keep_sign_offs(
 
 /// The already admitted sign-off, if the signer is still a person and owner.
 #[must_use]
-pub fn owner_sign_off(row: &forge::ChangeRow, roster: &jig_domain_contract::settings::Roster) -> Option<forge::SignOff> {
+pub fn owner_sign_off(
+    row: &forge::ChangeRow,
+    roster: &jig_domain_contract::settings::Roster,
+) -> Option<forge::SignOff> {
     let sign_off = row.owner_signed?;
     for member in &roster.members {
-        if member.number == sign_off.person && member.kind == jig_domain_contract::settings::PartyKind::Person
+        if member.number == sign_off.person
+            && member.kind == jig_domain_contract::settings::PartyKind::Person
             && member.role == jig_domain_contract::ops::Role::Owner
         {
             return Some(sign_off);

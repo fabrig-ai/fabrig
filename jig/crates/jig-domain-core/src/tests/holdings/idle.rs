@@ -197,7 +197,8 @@ fn send_words(core: &mut Core, env: &Env<Limits>) {
             project: 1,
             operation: tasks::Message {
                 task: TASK,
-                word: tasks::Word { each: false,
+                word: tasks::Word {
+                    each: false,
                     number: 9,
                     from: OWNER,
                     kind: tasks::MessageKind::Words,

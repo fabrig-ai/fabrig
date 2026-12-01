@@ -1,5 +1,5 @@
 use super::*;
-use jig_domain_core::test_access;
+use jig_domain_core::{AtBound, Bound, WaitKind, test_access};
 use jig_domain_people::{self as people, Role};
 use skein_lib::Queue;
 
@@ -68,7 +68,7 @@ fn keep_follow(domain: &mut Domain, env: &Env<Limits>, row: forge::FollowRow) ->
 fn end_follow_change(domain: &mut Domain, env: &Env<Limits>, task: u64, change: u64) -> Queue<forge::Request> {
     use crate::route::forge_route::follow_route;
     use jig_domain_tasks as tasks;
-    let mut saved = domain.engine.core().tasks.task(task).expect("test task").clone();
+    let mut saved = test_access::core(&domain.engine).tasks.task(task).expect("test task").clone();
     saved.number = change;
     saved.requester = tasks::Party::Task(task);
     saved.ended_at = Some(env.wall);
@@ -108,7 +108,7 @@ fn ended_follow(owner: settings::FollowOwner, two: bool) -> (Domain, Env<Limits>
 fn a_follow_need_names_the_cancelled_change_and_owner_wait() {
     use jig_domain_core::{ReportedBound, WaitObject};
     use temper_client_protocol_wire::waits::FOLLOW_OWNER as OWNER_STEP;
-    let (domain, env, task, requests) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), false);
+    let (mut domain, env, task, requests) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), false);
     let reported = requests
         .iter()
         .find_map(|request| {
@@ -124,7 +124,7 @@ fn a_follow_need_names_the_cancelled_change_and_owner_wait() {
     let bound = Wall::from_nanos(FIRST_END.as_nanos() + env.limits.waits.sign_off.as_nanos());
     assert_eq!(reported.bound, ReportedBound::At { at: bound, then: AtBound::Overdue });
     assert_eq!(
-        document(&domain, &env, FOLLOW_OWNER).follows.as_ref(),
+        fixture_document(&mut domain, &env, FOLLOW_OWNER).follows.as_ref(),
         &[FollowNeed {
             project: FOLLOW_PROJECT,
             follow: FOLLOW_NUMBER,
@@ -143,17 +143,17 @@ fn a_follow_need_names_the_cancelled_change_and_owner_wait() {
 #[test]
 fn a_second_end_updates_only_the_follow_needs_count() {
     let (mut domain, mut env, task, _) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), true);
-    let mut first = document(&domain, &env, FOLLOW_OWNER).follows;
+    let mut first = fixture_document(&mut domain, &env, FOLLOW_OWNER).follows;
     first.first_mut().expect("first owner ask").others = 1;
     env.wall = SECOND_END;
     drop(end_follow_change(&mut domain, &env, task, SECOND_CHANGE));
-    assert_eq!(document(&domain, &env, FOLLOW_OWNER).follows, first);
+    assert_eq!(fixture_document(&mut domain, &env, FOLLOW_OWNER).follows, first);
 }
 
 #[test]
 fn a_follow_need_belongs_only_to_its_person_owner() {
-    let (domain, env, _, _) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), false);
-    assert!(document(&domain, &env, OTHER_MEMBER).follows.is_empty());
+    let (mut domain, env, _, _) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), false);
+    assert!(fixture_document(&mut domain, &env, OTHER_MEMBER).follows.is_empty());
 }
 
 #[test]
@@ -161,7 +161,7 @@ fn a_kept_skip_hides_the_need_before_the_step_applies_it() {
     let (mut domain, env, _, _) = ended_follow(settings::FollowOwner::Person(FOLLOW_OWNER), false);
     let act = forge::FollowAct::Skip { after: AFTER, reason: b"not required".as_slice().into() };
     domain.forge.follow_act(FOLLOW_PROJECT, FOLLOW_NUMBER, act).expect("skip can be kept");
-    assert!(document(&domain, &env, FOLLOW_OWNER).follows.is_empty());
+    assert!(fixture_document(&mut domain, &env, FOLLOW_OWNER).follows.is_empty());
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn stopped_and_role_owned_follows_do_not_ask_people() {
             row.stopped = Some(b"no longer watching".as_slice().into());
             drop(keep_follow(&mut domain, &env, row));
         }
-        assert!(document(&domain, &env, FOLLOW_OWNER).follows.is_empty());
+        assert!(fixture_document(&mut domain, &env, FOLLOW_OWNER).follows.is_empty());
     }
 }
 
@@ -194,7 +194,7 @@ fn idle_approval() -> (Domain, Env<Limits>, u64) {
     use jig_domain_tasks as tasks;
     let executor = tasks::Executor::Procedure { connector: 0, code: 1 };
     let (domain, env, task) = crate::tests::live_task(None, executor);
-    let core = domain.engine.core();
+    let core = test_access::core(&domain.engine);
     let mut change = core.tasks.task(task).unwrap().clone();
     change.phase = tasks::Phase::Active(tasks::Active::Idle);
     let funding = *core.tasks.funding(change.funder).unwrap();
@@ -223,14 +223,17 @@ fn approval_bound_matches_the_cores_floored_sign_off_wait() {
             since: Wall::from_nanos(ready),
             bound: ReportedBound::Figure(AtBound::Overdue),
         }]));
+        let mut routed = Queue::uncapped();
         jig_domain_core::engine::step(
             &mut domain.engine,
             &crate::limits::environment_core(&env),
             jig_domain_core::Event::Connector(Connector(0), Up::Procedures(procedures::Up::Waits { task, waits })),
-            &mut Queue::uncapped(),
+            &mut routed,
         );
+        let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+        crate::route::route_engine_requests(&mut domain, &env, &mut decision, routed);
         let expected = Wall::from_nanos(expected);
-        let listed = domain.engine.core().waits(task);
+        let listed = test_access::core(&domain.engine).waits(task);
         let sign_off = listed.own.iter().find(|wait| wait.kind == WaitKind::SignOff).expect("listed sign-off wait");
         assert_eq!(sign_off.bound, Bound::At { at: expected, then: AtBound::Overdue });
         assert_eq!(sign_off_bound(&domain, task), Some(expected));
@@ -241,4 +244,12 @@ fn approval_bound_matches_the_cores_floored_sign_off_wait() {
 fn approval_without_a_reported_sign_off_has_no_bound() {
     let (domain, _, task) = idle_approval();
     assert_eq!(sign_off_bound(&domain, task), None);
+}
+
+fn fixture_document(domain: &mut Domain, env: &Env<Limits>, party: u64) -> Approvals {
+    let mut decision = crate::Decision::decide(&mut domain.journal, &env.limits.journal);
+    let roster = test_access::project_roster(&domain.engine, FOLLOW_PROJECT);
+    let document = document(domain, env, &mut decision, party, &[roster], &[]);
+    crate::tests::accept_step(domain, env, decision);
+    document
 }

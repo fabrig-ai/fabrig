@@ -48,13 +48,15 @@ pub fn view(
     if let Some(ask) = ask(holder, raw) {
         asks.push(ask).expect("one hold on the holder");
     }
-    let closed = if let PhaseLine::Closing(_) | PhaseLine::Ended = holder.chip.phase {
-        true
-    } else if let Some(hold) = &holder.hold {
-        if let PriorPhase::Closing(_) = hold.before { true } else { false }
-    } else {
-        false
-    };
+    let in_grace = if let Some(context) = forge.holding_task_context(task) { context.in_grace } else { false };
+    let closed = in_grace
+        || if let PhaseLine::Closing(_) | PhaseLine::Ended = holder.chip.phase {
+            true
+        } else if let Some(hold) = &holder.hold {
+            if let PriorPhase::Closing(_) = hold.before { true } else { false }
+        } else {
+            false
+        };
     let running = if let PhaseLine::Active(tasks::Active::Running { .. }) = holder.chip.phase { true } else { false };
     view.state = state(copy, closed, running, !asks.is_empty());
     view.asks = asks.into_boxed();

@@ -2,8 +2,8 @@
 //! (temper/docs/design/domain/forge/temper-dir.md, 5.2–5.3).
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_core as core;
-use jig_domain_core_vocabulary::people as people;
-use jig_domain_core_vocabulary::tasks as tasks;
+use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::Env;
 use temper_engine_domain_forge as forge;
 
@@ -11,7 +11,12 @@ use crate::{Domain, Limits, Work};
 
 /// Refuse like jig when a person task isn't addressed to the party. Jig still
 /// authenticates the act and checks the address, revision and approval state.
-pub(in crate::route) fn refusal(domain: &mut Domain, env: &Env<Limits>, decision: &mut crate::Decision, act: &Act) -> Option<people::Refusal> {
+pub(in crate::route) fn refusal(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut crate::Decision,
+    act: &Act,
+) -> Option<people::Refusal> {
     let Actor::Party { sign_in, .. } = act.by else { return None };
     for op in &act.ops {
         if let Op::TakePerson { task } | Op::AnswerPerson { task, .. } = op {
@@ -21,7 +26,8 @@ pub(in crate::route) fn refusal(domain: &mut Domain, env: &Env<Limits>, decision
             let roster = super::project_roster(&mut domain.engine, env, connector, project)?;
             let mut owner = false;
             for member in &roster.members {
-                if member.number == party && member.kind == jig_domain_contract::settings::PartyKind::Person
+                if member.number == party
+                    && member.kind == jig_domain_contract::settings::PartyKind::Person
                     && member.role == people::Role::Owner
                 {
                     owner = true;
@@ -38,7 +44,9 @@ pub(in crate::route) fn refusal(domain: &mut Domain, env: &Env<Limits>, decision
 
 fn asks_project(domain: &Domain, task: u64) -> Option<u32> {
     for (_, row) in domain.forge.changes() {
-        if let Some(ask) = row.owner_ask && ask.task == task {
+        if let Some(ask) = row.owner_ask
+            && ask.task == task
+        {
             return Some(domain.forge.repository(row.repository)?.project);
         }
     }
@@ -70,4 +78,3 @@ pub(in crate::route) fn saved(domain: &mut Domain, record: &core::Record) {
     };
     domain.work.push(Work::Forge(forge::Event::OwnerAskEnded { change, task: task.number, end }));
 }
-

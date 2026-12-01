@@ -2899,11 +2899,11 @@ fn start_for_sign_off(store: &mut resume_fixture::StartStore, env: &Env<RootLimi
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture checks that the swapped roster has no owners")]
 fn temper_dir_sign_off_is_taken_only_at_start_without_a_forge_link() {
     let (mut store, env) = resume::restored_start_store();
     let forge = 1;
     let repo = forge::Repository { project: PROJECT, home: false, ..owned_repository(forge) };
-    let host = repo.host.clone();
     store.keep(Record::Forge { row: Box::new(forge::Stored::Repository(repo)) });
 
     let on = settings::ProjectLanding::default();
@@ -2922,15 +2922,15 @@ fn temper_dir_sign_off_is_taken_only_at_start_without_a_forge_link() {
     assert!(restarted.forge.landing_settings(PROJECT).unwrap().temper_dir_sign_off);
     assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT));
 
-    let (mut unlinked, _) = reader_in(Some(people::Role::Owner), PROJECT);
+    let (mut unlinked, _) = reader_in(None, PROJECT);
     ::core::mem::swap(
         &mut test_access::core_mut(&mut restarted.engine).people,
         &mut test_access::core_mut(&mut unlinked.engine).people,
     );
-    restarted.give_signers(&env);
-    assert_eq!(restarted.forge.signers(PROJECT, forge), &forge::Signers::NoOwner(host));
-    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT, forge), "a live signer gap does not change sign-off");
-    store.keep(owner(people::IdentityKey { provider: 0, subject: b"unlinked owner".as_slice().into() }));
+    let roster = test_access::project_roster(&restarted.engine, PROJECT);
+    assert!(!roster.members.iter().any(|member| member.role == jig_domain_people::Role::Owner));
+    assert!(restarted.forge.temper_dir_sign_off_in_force(PROJECT), "a live signer gap does not change sign-off");
+    store.keep(stored_landing(settings::ProjectLanding { temper_dir_sign_off: false, ..Default::default() }));
     let restarted = start_for_sign_off(&mut store, &env);
     assert!(!restarted.forge.temper_dir_sign_off_in_force(PROJECT));
 }

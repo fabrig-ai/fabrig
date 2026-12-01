@@ -29,13 +29,13 @@ fn kind(phase: &Phase) -> Kind {
 
 /// The published row is the baseline; no second phase snapshot is needed.
 pub(crate) fn moved_requester(task: &Task) -> Option<Party> {
-    if let requester @ Party::Task(_) = task.record.requester
-        && let Some(before) = task.published.as_deref()
-        && kind(&before.phase) != kind(&task.record.phase)
+    let requester @ Party::Task(_) = task.record.requester else { return None };
+    if let Some(before) = task.published.as_deref()
+        && kind(&before.phase) == kind(&task.record.phase)
     {
-        return Some(requester);
+        return None;
     }
-    None
+    Some(requester)
 }
 
 pub(crate) fn remember(domain: &mut Domain, requester: Party) {

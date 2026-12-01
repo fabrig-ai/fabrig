@@ -1,10 +1,6 @@
 use super::{forge, state, tasks};
 
 #[test]
-#[expect(
-    clippy::disallowed_macros, clippy::match_like_matches_macro,
-    reason = "the fixture matches phases without the step crate's disallowed macro"
-)]
 fn copy_states_follow_the_holder_the_asks_and_the_linked_change() {
     use forge::CopyState;
     const HEAD: [u8; 32] = [1; 32];
@@ -38,15 +34,13 @@ fn copy_states_follow_the_holder_the_asks_and_the_linked_change() {
         copy.change = change;
         copy.due = due;
         copy.turn = Some(forge::CopyTurn { attempt: 1, start });
-        assert_eq!(
-            state(
-                &copy,
-                grace || matches!(phase, tasks::Phase::Closing(_) | tasks::Phase::Ended(_) | tasks::Phase::Held { was: tasks::Was::Closing(_), .. }),
-                if let tasks::Phase::Active(tasks::Active::Running { .. }) = phase { true } else { false },
-                asks
-            ),
-            expected,
-            "{phase:?}, asks: {asks}, change: {change:?}"
-        );
+        let (closed, running) = match phase {
+            tasks::Phase::Ended(_)
+            | tasks::Phase::Closing(_)
+            | tasks::Phase::Held { was: tasks::Was::Closing(_), .. } => (true, false),
+            tasks::Phase::Active(tasks::Active::Running { .. }) => (grace, true),
+            tasks::Phase::Active(_) | tasks::Phase::Waiting | tasks::Phase::Held { .. } => (grace, false),
+        };
+        assert_eq!(state(&copy, closed, running, asks), expected, "{phase:?}, asks: {asks}, change: {change:?}");
     }
 }

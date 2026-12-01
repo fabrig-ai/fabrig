@@ -246,6 +246,7 @@ fn person_core() -> (Core, Limits) {
 
 fn approval_core(project_allows_owners: bool) -> (Core, Limits) {
     let (_, mut limits) = tree_core();
+    admit_person_reports(&mut limits);
     limits.authority.executors = limits.authority.executors.max(3);
     limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(3);
     let mut config = config(17);
@@ -490,7 +491,7 @@ fn question_outcome(
             project: 1,
             address,
             words: question_spec().words,
-            report: 32,
+            report: tasks::REPORT_FLOOR,
         })),
     );
     let mut answer = None;
@@ -606,7 +607,10 @@ fn check_approval(
     } else {
         assert!(test_access::core(&engine).tasks.task(number).is_none(), "refused by the making");
     }
-    assert!(test_access::core(&engine).tasks.task(TASK).unwrap().authority.delegation.kinds.is_empty(), "the parent gains no role");
+    assert!(
+        test_access::core(&engine).tasks.task(TASK).unwrap().authority.delegation.kinds.is_empty(),
+        "the parent gains no role"
+    );
 }
 
 #[test]
@@ -684,5 +688,52 @@ fn a_procedures_approval_still_needs_tree_room_and_a_level() {
         );
         let (number, made) = prepared_approval(&mut core, approval_contract());
         check_approval(core, &limits, number, made, Err(why));
+    }
+}
+
+#[test]
+fn a_task_approval_answers_its_preflight_and_tells_the_procedure_of_the_made_delegate() {
+    for allowed in [true, false] {
+        let (core, limits) = approval_fixture(allowed, PROCEDURE, 4, 2);
+        let mut engine = Engine::from_core(core);
+        let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+        let tasks::Contract::Approval { state, part } = approval_contract() else { unreachable!() };
+        let request = Token::new(67);
+        let out = make_goal(
+            &mut engine,
+            &env,
+            procedures::Up::MakePersonApproval(Box::new(procedures::PersonApproval {
+                request,
+                task: TASK,
+                address: tasks::PersonAddress::Role(0),
+                words: question_spec().words,
+                state,
+                part,
+            })),
+        );
+        let mut answer = None;
+        let mut moved = None;
+        for output in &out {
+            if let Request::Ask(DECLARED, contract::Ask::Procedures(ask)) = output {
+                if let procedures::Ask::PersonQuestionMade { request: answered, made } = ask {
+                    assert_eq!(*answered, request);
+                    assert!(answer.replace(made).is_none());
+                } else if let procedures::Ask::DelegateMoved { task: TASK, context } = ask {
+                    assert!(moved.replace(context).is_none());
+                }
+            }
+        }
+        let tasks = &test_access::core(&engine).tasks;
+        if allowed {
+            let child = *answer.expect("the approval answers").as_ref().expect("approval admitted");
+            assert_eq!(tasks.task(child).unwrap().contract, approval_contract());
+            let moved = moved.expect("the made delegate tells its procedure in this decision");
+            assert_eq!(moved.delegates.first().unwrap().task, child);
+            assert_eq!(moved.delegates.first().unwrap().contract, approval_contract());
+        } else {
+            assert_eq!(answer, Some(&Err(procedures::PersonQuestionRefused::Task(tasks::Refusal::Executor))));
+            assert!(tasks.task(TASK).unwrap().delegates.is_empty());
+            assert!(moved.is_none());
+        }
     }
 }

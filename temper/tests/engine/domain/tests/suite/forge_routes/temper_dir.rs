@@ -56,7 +56,15 @@ fn before_adoption_as(
     way: Way,
     figure: Option<Duration>,
 ) -> World {
-    before_adoption_with(owner, mode, sign_off, files, StoryLimits::default(), way, figure)
+    before_adoption_with(
+        owner,
+        mode,
+        sign_off,
+        files,
+        StoryLimits { person_executor: true, ..StoryLimits::default() },
+        way,
+        figure,
+    )
 }
 
 pub(super) fn before_adoption_sized(
@@ -337,7 +345,7 @@ fn sign_off_wait(world: &mut World, task: u64) -> reads::WaitRow {
 
 #[test]
 fn a_turn_owner_sign_off_goes_overdue_in_project_waits() {
-    use temper_client_protocol_wire::waits::{CHANGE_GATING, THING_OWNER_SIGN_OFF, THING_ROLE};
+    use temper_client_protocol_wire::waits::{CHANGE_GATING, THING_TASK};
     // Give the story time for its initial reads and repeat polls without skipping any forge reply.
     const SIGN_OFF_FIGURE: Duration = Duration::from_secs(90);
     let (mut world, task) = change_with_linked_owner(Way::Turn, None, Some(SIGN_OFF_FIGURE));
@@ -349,10 +357,11 @@ fn a_turn_owner_sign_off_goes_overdue_in_project_waits() {
     assert_eq!(bounded.position.place, reads::WaitPlace::Bounded { at });
     let WaitObject::Procedure { step, things } = &bounded.wait.object else { panic!("owner sign-off procedure") };
     assert_eq!(*step, CHANGE_GATING);
-    assert_eq!(
-        things.iter().map(|thing| (thing.what, thing.number)).collect::<Vec<_>>(),
-        [(THING_OWNER_SIGN_OFF, u64::from(PROJECT)), (THING_ROLE, u64::from(people::Role::Owner.number())),]
-    );
+    let ask = change_row(&world, task).owner_ask.expect("owner sign-off has an admitted question");
+    assert_eq!(things.iter().map(|thing| (thing.what, thing.number)).collect::<Vec<_>>(), [(THING_TASK, ask.task)]);
+    let child = live_task(&world, ask.task);
+    assert_eq!(child.project, PROJECT);
+    assert_eq!(child.executor, tasks::Executor::Person(tasks::PersonAddress::Role(people::Role::Owner.number())));
 
     let ticks_to_overdue = (at.as_nanos() - world.env.wall.as_nanos()) / world.tick_interval.as_nanos() + 1;
     world.advance_ticks(u32::try_from(ticks_to_overdue).expect("the sign-off figure fits the story's clock"));
@@ -377,8 +386,10 @@ fn default_sign_off_waits_on_every_forge() {
         assert!(matches!(row.change.state, State::Queued { .. }), "{mode:?}: {:?}", row.change);
         assert!(!row.change.owns_turn);
         assert_eq!(world.merges, 0);
-        let owner =
-            jig_domain_core::test_access::core(world.root.test_engine()).people.sign_in_person(world.signed_in.expect("owner session")).expect("signed-in owner");
+        let owner = jig_domain_core::test_access::core(world.root.test_engine())
+            .people
+            .sign_in_person(world.signed_in.expect("owner session"))
+            .expect("signed-in owner");
         world.approve_temper_dir(task);
         settle(&mut world);
         assert_landed(&world, task);

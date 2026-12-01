@@ -10,6 +10,7 @@ pub(super) fn document(
     decision: &mut crate::Decision,
     party: u64,
     rosters: &[jig_domain_contract::settings::Roster],
+    signers: &[jig_domain_contract::parts::Signer],
 ) -> Approvals {
     use temper_engine_domain_views::approvals;
     let (follows, bytes) = follow_needs(domain, env, party);
@@ -26,7 +27,8 @@ pub(super) fn document(
                 projects.insert(wait.project, facts).expect("one facts answer per roster");
             }
             let Some(Some(facts)) = projects.get(&wait.project) else { break };
-            let mut humans = skein_lib::Set::with_capacity(u32::try_from(roster.members.len()).expect("bounded roster"));
+            let mut humans =
+                skein_lib::Set::with_capacity(u32::try_from(roster.members.len()).expect("bounded roster"));
             for member in &roster.members {
                 if member.kind == jig_domain_contract::settings::PartyKind::Person
                     && super::super::forge_route::forge_human(domain, wait.forge, member.number, &member.identity)
@@ -34,7 +36,9 @@ pub(super) fn document(
                     humans.insert(member.number).expect("subset of the roster");
                 }
             }
-            if let Some(mut row) = approvals::row(&domain.forge, &wait, party, facts.members.as_slice(), &humans) {
+            if let Some(mut row) =
+                approvals::row(&domain.forge, &wait, party, facts.members.as_slice(), &humans, signers)
+            {
                 row.bound = sign_off_bound(domain, row.task);
                 if let Some(context) = domain.forge.procedure_context(row.task)
                     && let Some(goal) = &context.goal
@@ -48,7 +52,10 @@ pub(super) fn document(
     }
     let mut document = approvals::cut(
         rows.into_boxed(),
-        approvals::approval_rows(env.limits.forge.name_bytes, delivery_bytes.saturating_sub(u32::try_from(bytes).unwrap_or(u32::MAX))),
+        approvals::approval_rows(
+            env.limits.forge.name_bytes,
+            delivery_bytes.saturating_sub(u32::try_from(bytes).unwrap_or(u32::MAX)),
+        ),
     );
     document.follows = follows;
     document

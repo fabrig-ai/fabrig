@@ -135,4 +135,3 @@ fn line(following: Following, bound: u32, before: &[&[u8]], text: &[u8], after: 
         words: bytes::concat(&[&before, &text, &after]),
     })
 }
-

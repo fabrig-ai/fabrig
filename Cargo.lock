@@ -1845,9 +1845,15 @@ dependencies = [
 name = "jig-ops-domain"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-accounts",
  "jig-domain-contract",
  "jig-domain-core",
+ "jig-domain-fleet",
  "jig-domain-link",
+ "jig-domain-notes",
+ "jig-domain-people",
+ "jig-domain-tasks",
+ "jig-domain-views",
  "jig-ops-domain-connectors",
  "jig-ops-domain-infrastructure",
  "jig-ops-domain-observability",
@@ -7060,11 +7066,19 @@ dependencies = [
 name = "temper-engine-domain"
 version = "0.0.0"
 dependencies = [
+ "jig-domain-accounts",
+ "jig-domain-authority",
+ "jig-domain-brief",
  "jig-domain-contract",
  "jig-domain-core",
  "jig-domain-core-vocabulary",
+ "jig-domain-fleet",
  "jig-domain-host",
  "jig-domain-link",
+ "jig-domain-notes",
+ "jig-domain-people",
+ "jig-domain-tasks",
+ "jig-domain-views",
  "jig-protocol-config",
  "jig-protocol-config-fixtures",
  "jig-protocol-worker-wire",
@@ -7640,11 +7654,16 @@ version = "0.0.0"
 dependencies = [
  "jig-client",
  "jig-client-protocol-wire",
+ "jig-domain-accounts",
+ "jig-domain-authority",
  "jig-domain-brief",
  "jig-domain-contract",
  "jig-domain-core",
+ "jig-domain-fleet",
  "jig-domain-host",
  "jig-domain-link",
+ "jig-domain-people",
+ "jig-domain-tasks",
  "jig-domain-views",
  "jig-protocol-accounts",
  "jig-protocol-charter",

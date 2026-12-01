@@ -9,7 +9,10 @@ use jig_protocol_store::{codec, keys, tasks_v13 as wire};
 use skein_lib::Reader;
 use wire::Record as _;
 /// Every key is compared; exceptions are enumerated and checked, never removed silently.
-#[expect(clippy::too_many_lines, reason = "history reports every permitted source-to-target difference in one comparison")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "history reports every permitted source-to-target difference in one comparison"
+)]
 pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delegation: &RestartDelegation) {
     assert_eq!(after.active, before.active + 1, "one whole copied generation");
     assert_eq!(before.secrets, after.secrets, "every secret record preserved");
@@ -237,7 +240,10 @@ fn stock_release(
             charter.policy.tools = stock.policy.tools.0;
         }
         expected.revision = newest;
-        assert!(read_default(&target.serving(&default).expect("stock release row")) == expected, "only the named stock fields change for {number}");
+        assert!(
+            read_default(&target.serving(&default).expect("stock release row")) == expected,
+            "only the named stock fields change for {number}"
+        );
 
         let settings::Record::Default { default: old, .. } = decode(settings::Key::Default(setting), &bytes) else {
             panic!("source charter default")
@@ -248,7 +254,9 @@ fn stock_release(
         let kept_setting = settings::Key::Charter { charter: number, revision: prior };
         let kept = key(kept_setting);
         assert!(!before.store.contains_key(&kept), "the prior default was not archived yet");
-        let settings::Record::Charter { value, .. } = decode(kept_setting, &target.serving(&kept).expect("stock release row")) else {
+        let settings::Record::Charter { value, .. } =
+            decode(kept_setting, &target.serving(&kept).expect("stock release row"))
+        else {
             panic!("archived charter version")
         };
         assert!(
@@ -385,7 +393,10 @@ impl RestartDelegation {
         if old.get(..2) != new.get(..2) && !tasks_relayout(before, after, key, registry) {
             return false;
         }
-        if !self.brought_cold_row(&source.serving(key).expect("source cold task converts"), &target.serving(key).expect("target cold task converts")) {
+        if !self.brought_cold_row(
+            &source.serving(key).expect("source cold task converts"),
+            &target.serving(key).expect("target cold task converts"),
+        ) {
             return false;
         }
         // Authority lives entirely in the cold part. The hot value must still

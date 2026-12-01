@@ -301,6 +301,7 @@ fn resources(
         | resources::Ask::TaskContexts { .. }
         | resources::Ask::HoldClaimed { .. }
         | resources::Ask::HolderMoved { .. }
+        | resources::Ask::HolderWorkMoved { .. }
         | resources::Ask::TaskHold { .. }
         | resources::Ask::TaskHoldRefused { .. }
         | resources::Ask::WriterTaken { .. }
