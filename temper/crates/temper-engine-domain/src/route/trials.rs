@@ -113,11 +113,13 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, record: &core::Recor
     if domain.trials.running_row(row.task).is_none() {
         return;
     }
-    let event = match row.line {
+    let event = match &row.line {
         tasks::Line::Turn { .. } => trials::Event::Turn { task: row.task },
         tasks::Line::RunEnded { end, .. } => match end {
             tasks::EndKind::Finished => trials::Event::Finished { task: row.task },
-            tasks::EndKind::Failed { class: why, .. } => trials::Event::RunFailed { task: row.task, class: class(why) },
+            tasks::EndKind::Failed { class: why, .. } => {
+                trials::Event::RunFailed { task: row.task, class: class(*why) }
+            }
             // Refusal comes with the account facts of this same line, through the watch.
             tasks::EndKind::Refused
             | tasks::EndKind::Parked
