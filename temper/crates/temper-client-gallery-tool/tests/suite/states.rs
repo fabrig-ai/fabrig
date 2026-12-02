@@ -1771,8 +1771,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "rail-person-menu",
-        // The headline counts the scoped needs delivery (temper/docs/design/client/pages/home.md, 1.1).
-        heading: "Two things need you.",
+        heading: "",
         parts: &[
             Part::Named { role: Role::Menu, name: "Robin" },
             Part::Named { role: Role::MenuItem, name: "Accounts" },
@@ -1781,8 +1780,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "rail-new-menu",
-        // The project's needs watch answered empty (temper/docs/design/client/pages/home.md, 1.1).
-        heading: "Nothing needs you.",
+        heading: "",
         parts: &[
             Part::Named { role: Role::Menu, name: "New draft or change" },
             Part::Named { role: Role::MenuItem, name: "Ask temper" },
@@ -1904,7 +1902,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "rail-away-off",
-        heading: "41 pieces of work landed. Three things need you.",
+        heading: "41 pieces of work landed.",
         parts: &[
             Part::Named { role: Role::Button, name: "Away: off" },
             Part::Text { text: "Away is off: questions wait for you again." },
@@ -1912,7 +1910,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "rail-away-on",
-        heading: "41 pieces of work landed. Three things need you.",
+        heading: "41 pieces of work landed.",
         parts: &[
             Part::Named { role: Role::Button, name: "Away until 08:00" },
             Part::Text { text: "Away until 08:00: agents decide within Hello’s limits." },
