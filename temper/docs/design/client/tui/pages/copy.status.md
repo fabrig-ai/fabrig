@@ -20,3 +20,9 @@
   flight: change 30235].
 - **Not yet:** 9: `/close` is offered only on a chat with no delegate,
   and its list names no work [in flight: change 30240].
+- **Departs:** 8: on an immediate quit, the terminal clears its attend
+  deadline and sends no `Act::Attend { chat, leave: true }`, because
+  native shutdown closes the transport in the same step. The engine's
+  lease ends attendance within 90 seconds. Every other way of leaving
+  sends the leave, including a staged box stop, `/new`, Left at the
+  box's start and leaving for another screen.
