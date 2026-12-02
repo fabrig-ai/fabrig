@@ -154,13 +154,31 @@ and pre-admission buffering to the run entrance (../domain/run-messages.md, sect
   repository's included.
 - **The rest of the machine** is read-only, with a private temporary
   directory, so a build's tools and caches work.
-- **The commands' environment is the configuration's, whole.** Every
-  command and every check sees exactly the configured variables, and
+- **The commands' environment is the configuration's, with its host's
+  over it.** Every command and every check sees exactly the configured
+  variables, and those its host gave the agent's own process at its
+  spawn, each of these over a configured one of the same name, and
   nothing else: what a build needs (a `PATH`, a home, a locale), never a
-  credential. A search sees none. The domain carries no environment, and
-  no call sets a variable (domain/tools.md, section 5). Startup refuses
-  an environment whose names are not valid or not distinct (limits.md,
-  section 4).
+  credential. A search sees none. A host gives a run's own places so,
+  since its configuration is the same for every run: a scratch as `HOME`
+  and `TMPDIR`, a cache's directory by its variable
+  (`temper/docs/design/domain/worker/reach.md`, section 7). The names
+  starting `SMITH_`, and those the shell reads for itself, are the
+  agent's alone and reach no command. The domain carries no environment,
+  and no call sets a variable (domain/tools.md, section 5). Startup
+  refuses an environment whose names are not valid or not distinct
+  (limits.md, section 4); the host's own entries are the host's to keep
+  valid, a later one of a name replacing an earlier.
+- **A host's reach.** A host may spawn the agent with a reach, the
+  kernel's bound on what the agent and every process it starts may reach
+  of the files (skein's `skein/docs/design/runtime/io/processes.md`, 6):
+  its commands, checks, searches and program among them, beyond their
+  power to undo. The agent learns it from `SMITH_REACH` in its
+  environment, and its instructions then say what commands see
+  (domain/run-start.md, 1.3). The reach is the host's, and the agent
+  enforces none of it; `containment` stays `groups` in its stream's
+  header (events.md, section 3.2), since a reach is not a contained
+  tree's view.
 - **Process groups.** Each command, check and search leads a process
   group of its own, and a deadline or a stop signals the whole group, so
   what a command started ends with it, not only its shell.

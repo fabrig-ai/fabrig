@@ -197,6 +197,13 @@
   (`testing/temper-box-kit/src/turn_restart.rs`), the gate's run held
   by `forgejo::JobBarrier`; they need `TEMPER_TEST_FORGEJO` and
   `TEMPER_TEST_FORGEJO_RUNNER`, as every owned-Forgejo story does.
+- **A run's reach** (`../domain/worker/reach.md`; `../draft/confinement.md`,
+  8.4), on the cluster's processes, its worker confined by its
+  `[reach]`, a run on smith's fake program whose `Bash` commands, run for
+  real, try another run's workspace, the worker's git directory, its
+  configuration and a signal to the worker, each refused; in its
+  workspace a small Cargo build, a commit and the run's own git work.
+  Linux's alone.
 
 ## 4. Playground, setup and box lifetime
 

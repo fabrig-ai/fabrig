@@ -69,8 +69,13 @@
   removed when the run ends.
 - **Each program's files are its own.** Main's program, its summary
   session's and each child's (1.10) keep their files in a directory of
-  their own, under the programs directory's `.runs`, and open, write and
-  remove them one operation at a time. Each operation's answer goes to
+  their own, under the programs directory's `.runs`, or, where the
+  agent's host names a directory of the run's own in
+  `SMITH_PROGRAM_FILES` (agent.md, section 3), under that directory
+  instead, and open, write and remove them one operation at a time. A
+  host that spawns the agent with a reach names one, since granting
+  `.runs` would grant every run's files, their MCP configurations'
+  secrets among them (`temper/docs/design/domain/worker/reach.md`, section 5). Each operation's answer goes to
   the program that asked for it, never a child's to main, main's to a
   child or one child's to another, in whatever order the agent's file
   component answers a burst of children and main. The agent tells an

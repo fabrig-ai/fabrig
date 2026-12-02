@@ -227,6 +227,26 @@ No store; starting, ending and smith's payloads are jig's (jig's
   worker's outlives it, and its next start finds nothing of its previous
   life still writing in its workspaces
   (`../domain/worker/agent-processes.md`, section 1).
+- **Its account is its own** (`../draft/confinement.md`, 5.1): a worker
+  runs as a service user of its own, shared with no person and with no
+  CI runner, a forge's runners among them, never a person's account,
+  with no `sudo`, and in no group that opens a privileged socket, a
+  container daemon's among them, since a socket named by a path stays
+  within a run's reach (`../domain/worker/reach.md`, section 11). Its
+  unit is hardened as an engine's is: `NoNewPrivileges=yes`,
+  `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, and
+  `ReadWritePaths` its own directories, its data's, its cache's and a
+  scratch's parent named elsewhere. Its toolchains are its account's,
+  in a home outside `/home`, which `ProtectHome` hides
+  (`configuration/reach.md`, section 4). What a run reaches of what the
+  account holds is its reach's (`../domain/worker/reach.md`); what the
+  account holds beyond its worker's own is what no run must reach, so
+  it holds nothing else. This is a deployment's to follow, by its setup,
+  and no code checks it.
+  - **Stops:** privilege, people's homes and keys, other services'
+    state, and builds outside the worker sharing its caches.
+  - **On a person's own machine,** a box runs as its person, whose
+    account is theirs to give; a run's reach is what bounds it there.
 
 ## 3. Open questions
 
