@@ -59,13 +59,12 @@ This document holds home on All projects, split from [`home.md`](home.md).
       in PROJECT."; for N 0, with a `last_main` on any project shown, "The
       last piece of work landed SPAN ago.", the newest, SPAN the kicker's word, "just now" under a
       minute; nothing with nothing landed. It never says a brief's
-      `sentence`: across projects the headline is code's;
+      points: across projects the headline is code's;
     - *the lede:* the briefs joined, `all_home::brief`: each project's
-      brief that is new to the person by Home's rule (`home.md`, 1, *Home on any
-      project*), newest `at` first, at most four, each its project's name
-      and ": " in the strong weight, then the first sentence of its `lede`,
-      up to and with the first ".", "!" or "?" that ends the lede or is
-      followed by a space, the whole lede with none. The name says whose,
+      brief that is new to the person by Home's rule (`home.md`, 1, *The
+      brief*), newest `at` first, at most four, each its project's name
+      and ": " in the strong weight, then the brief's first point
+      (`../../domain/forge/attention.md`, 3, *Heard*). The name says whose,
       since the person's brief in each project is written in that project's words
       (`../../draft/surfaces.md`, 15, its default);
     - *the byline:* "Each project's brief, its first line · the newest,
@@ -73,8 +72,8 @@ This document holds home on All projects, split from [`home.md`](home.md).
       project's name with "'s", and 07:52 that brief's `at` by
       `../view.md`, 6's *clock*, in `temper-home-byline`: the same words
       whether one brief is joined or four. A project's Home keeps its own
-      byline, "Written by the status agent at 07:52" (*Home on any
-      project*). With no brief new, neither lede nor byline.
+      byline, "Written by the status agent at 07:52" (`home.md`, 1, *The
+      brief*). With no brief new, neither lede nor byline.
 
     Until a project's status is shown it counts nothing; while none is,
     the intro has its kicker's day and time and its needs sentence alone,
