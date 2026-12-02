@@ -81,7 +81,7 @@ ActivityNotified: ceilings encoded=4456757 decoded=4457472; at_most(3) encoded=9
 ActivityNowWritten: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
 ActivityPage: ceilings encoded=16779343 decoded=16779328; at_most(3) encoded=24 decoded=9
 ActivityRunBegan: ceilings encoded=40 decoded=0; at_most(3) encoded=40 decoded=0
-ActivityRunEnded: ceilings encoded=22 decoded=0; at_most(3) encoded=22 decoded=0
+ActivityRunEnded: ceilings encoded=153 decoded=128; at_most(3) encoded=28 decoded=3
 ActivitySessionEnded: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 ActivitySide: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ActivityStood: ceilings encoded=524 decoded=512; at_most(3) encoded=15 decoded=3
@@ -144,7 +144,7 @@ AskSignIn: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 AskSignOut: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 AtBound: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AttemptFailure: ceilings encoded=65557 decoded=65536; at_most(3) encoded=24 decoded=3
-AttemptLine: ceilings encoded=52689 decoded=55104; at_most(3) encoded=261 decoded=297
+AttemptLine: ceilings encoded=52820 decoded=55232; at_most(3) encoded=267 decoded=300
 AttemptState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Authority: ceilings encoded=33817044 decoded=33817856; at_most(3) encoded=94 decoded=87
 AuthorityDocument: ceilings encoded=33817045 decoded=33817856; at_most(3) encoded=95 decoded=87
@@ -355,7 +355,7 @@ HistoryHolderTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 HistoryLine: ceilings encoded=108400816 decoded=108405464; at_most(3) encoded=963 decoded=1222
 HistoryPage: ceilings encoded=16779343 decoded=16779328; at_most(3) encoded=24 decoded=9
 HistoryRow: ceilings encoded=108400817 decoded=108406712; at_most(3) encoded=964 decoded=2470
-HistoryRowAttempt: ceilings encoded=52689 decoded=55104; at_most(3) encoded=261 decoded=297
+HistoryRowAttempt: ceilings encoded=52820 decoded=55232; at_most(3) encoded=267 decoded=300
 HistoryRowChange: ceilings encoded=108400816 decoded=108405464; at_most(3) encoded=963 decoded=1222
 HistoryRowHold: ceilings encoded=18874554 decoded=18874880; at_most(3) encoded=82 decoded=60
 Hold: ceilings encoded=33620848 decoded=33620992; at_most(3) encoded=164 decoded=105
@@ -879,8 +879,8 @@ RevisionRow: ceilings encoded=500 decoded=640; at_most(3) encoded=94 decoded=60
 RevisionsPage: ceilings encoded=16010 decoded=23808; at_most(3) encoded=292 decoded=492
 RowPart: ceilings encoded=16777228 decoded=16777216; at_most(3) encoded=41 decoded=36
 Rules: ceilings encoded=103028372 decoded=103043264; at_most(3) encoded=309 decoded=549
-RunEnd: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
-RunEndFailed: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
+RunEnd: ceilings encoded=137 decoded=128; at_most(3) encoded=12 decoded=3
+RunEndFailed: ceilings encoded=136 decoded=128; at_most(3) encoded=11 decoded=3
 RunEndSuspended: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 RunFresh: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 RunLocation: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0

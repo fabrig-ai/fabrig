@@ -2908,19 +2908,25 @@ pub fn suspend_why_to_domain(record: jig_client_protocol_wire::v44::SuspendWhy) 
     }
 }
 
-#[must_use]
-pub fn run_end_to_domain(record: jig_client_protocol_wire::v44::RunEnd) -> jig_client_domain::contract::RunEnd {
-    match record {
+pub fn run_end_to_domain(record: jig_client_protocol_wire::v44::RunEnd) -> Result<jig_client_domain::contract::RunEnd, jig_client_protocol_wire::v44::Problem> {
+    Ok(match record {
         jig_client_protocol_wire::v44::RunEnd::Parked => jig_client_domain::contract::RunEnd::Parked,
         jig_client_protocol_wire::v44::RunEnd::Finished => jig_client_domain::contract::RunEnd::Finished,
         jig_client_protocol_wire::v44::RunEnd::Cancelled => jig_client_domain::contract::RunEnd::Cancelled,
         jig_client_protocol_wire::v44::RunEnd::Failed(held) => {
-            let jig_client_protocol_wire::v44::RunEndFailed { class: field_000000, invalid_reason: field_000001 } = held;
+            let jig_client_protocol_wire::v44::RunEndFailed { class: field_000000, invalid_reason: field_000001, unreadable: field_000002 } = held;
             jig_client_domain::contract::RunEnd::Failed {
                 class: hold_failure_to_domain(field_000000),
                 invalid_reason: match field_000001 {
                     Some(item) => {
                         let converted = invalid_reason_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                unreadable: match field_000002 {
+                    Some(item) => {
+                        let converted = match skein_codec::convert::text_to_domain(item) { Ok(value) => value, Err(reason) => return Err(jig_client_protocol_wire::v44::paths::RUN_END_FAILED_UNREADABLE.problem(reason)) };
                         Some(converted)
                     }
                     None => None,
@@ -2935,7 +2941,7 @@ pub fn run_end_to_domain(record: jig_client_protocol_wire::v44::RunEnd) -> jig_c
                 why: suspend_why_to_domain(field_000001)
             }
         },
-    }
+    })
 }
 
 #[must_use]
@@ -3476,7 +3482,7 @@ pub fn attempt_line_to_domain(record: jig_client_protocol_wire::v44::AttemptLine
         },
         end: match field_000005 {
             Some(item) => {
-                let converted = run_end_to_domain(item);
+                let converted = run_end_to_domain(item)?;
                 Some(converted)
             }
             None => None,

@@ -162,7 +162,7 @@ use crate::boundary::{
 use crate::cache::{Cache, Claim, Workspace, count};
 use crate::domain::Domain;
 use crate::facts::{Cached, Ending, Fact, Facts, Preparation, Tally, Target};
-use crate::git::{Commit, Done, Fault, Into, Missing, Op, Place, Want};
+use crate::git::{Commit, Done, Fault, Into, Missing, Op, Place, PushDiagnostic, Want};
 use crate::limits::Limits;
 
 #[derive(Debug)]
@@ -523,20 +523,36 @@ struct Push {
     /// What came of each repository so far, in the spec's order.
     landings: List<Landing>,
     documents: Option<Box<crate::documents::Saved>>,
+    /// Repositories advance in order; an unchecked save can retry the current one.
+    last_catch_up: Option<u32>,
+}
+
+impl Push {
+    fn new(holding: &Holding, to: To, message: Message) -> Self {
+        let landings = List::with_capacity(count(holding.repositories.len()));
+        Self { to, message, landings, documents: None, last_catch_up: None }
+    }
+
+    fn expired(&self, now: Time) -> bool {
+        match self.to {
+            To::Unchecked { deadline } => now >= deadline,
+            To::Branches { .. } | To::Saved => false,
+        }
+    }
 }
 
 /// Where a push goes: each writable repository's push branch, or its
 /// saved-work branch.
 #[derive(Debug)]
 enum To {
-    Unchecked,
+    Unchecked { deadline: Time },
     Branches { way: Option<Box<[u8]>> },
     Saved,
 }
 
 fn unchecked_head(to: &To) -> bool {
     match to {
-        To::Unchecked => true,
+        To::Unchecked { .. } => true,
         To::Branches { .. } | To::Saved => false,
     }
 }
@@ -760,10 +776,10 @@ pub(crate) fn push(
     start(domain, env, hold, To::Branches { way }, message, out);
 }
 
-pub(crate) fn unchecked(domain: &mut Domain, env: &Env<Limits>, hold: Token, out: &mut Queue<Request>) {
+pub(crate) fn unchecked(domain: &mut Domain, env: &Env<Limits>, hold: Token, deadline: Time, out: &mut Queue<Request>) {
     let message =
         Message { title: copy_of(b"Unchecked: work in progress, saved before a question"), body: Box::new([]) };
-    start(domain, env, hold, To::Unchecked, message, out);
+    start(domain, env, hold, To::Unchecked { deadline }, message, out);
 }
 
 pub(crate) fn save(domain: &mut Domain, env: &Env<Limits>, hold: Token, message: Message, out: &mut Queue<Request>) {
@@ -780,12 +796,7 @@ fn start(domain: &mut Domain, env: &Env<Limits>, hold: Token, to: To, message: M
     let state = mem::replace(&mut hold.state, State::Closed);
     hold.state = match state {
         State::Ready if hold.cut => {
-            let push = Push {
-                to,
-                message,
-                landings: List::with_capacity(count(hold.holding.repositories.len())),
-                documents: None,
-            };
+            let push = Push::new(&hold.holding, to, message);
             end_push(&hold.holding, push, Asked::Abort, out)
         }
         State::Ready => begin(&hold.holding, id, to, message, env, out),
@@ -824,7 +835,9 @@ pub(crate) fn dependency_landed(
     let state = mem::replace(&mut hold.state, State::Closed);
     hold.state = match state {
         State::Pushing { push, step: PushStep::Dependency { repository, head, merging }, asked } => {
-            if landed {
+            if push.expired(env.now) {
+                deadline_refused(&hold.holding, push, false, asked, out)
+            } else if landed {
                 catch_up::begin(&hold.holding, id, push, repository, head, merging, env, out)
             } else {
                 complete_push(&hold.holding, id, push, repository, catch_up::refused(), asked, env, out)
@@ -857,6 +870,9 @@ pub(crate) fn push_admission(
     hold.state = match mem::replace(&mut hold.state, State::Closed) {
         State::Pushing { push, step: PushStep::Documents(step @ documents::Step::Admit { .. }), asked } => {
             documents::answer(&hold.holding, id, push, step, asked, answer, env, out)
+        }
+        State::Pushing { push, step: PushStep::AdmitPush { .. }, asked } if push.expired(env.now) => {
+            deadline_refused(&hold.holding, push, false, asked, out)
         }
         State::Pushing { push, step: PushStep::AdmitPush { target, commit, expected }, asked } => {
             let holding = &hold.holding;
@@ -1339,10 +1355,6 @@ fn conclude(
     mark: u32,
 ) {
     let hold = domain.holds.get_mut(id).expect("a hold lives until it is retired");
-    if matches_closed(&hold.state) && hold.marked {
-        hold.marked = false;
-        io(id, Op::Keep { workspace: hold.holding.disk, mark: None }, env, out);
-    }
     schedule(hold, id, env, out, mark);
     sent(&mut domain.facts, &mut domain.cache, &hold.holding, out, mark);
     if was_active && !(active(&hold.state) || hold.holding.recovering) {
@@ -3143,8 +3155,8 @@ fn begin(
         answer(holding.client, &to, Outcome::Refused { refusal: Refusal::Invalid }, out);
         return State::Ready;
     }
-    let landings = List::with_capacity(count(holding.repositories.len()));
-    documents::begin(holding, id, Push { to, message, landings, documents: None }, env, out)
+    let push = Push::new(holding, to, message);
+    documents::begin(holding, id, push, env, out)
 }
 
 /// Pushing, from the repository at `from`: commits the next writable one, a
@@ -3163,7 +3175,7 @@ fn push_from(
             return candidate::push_from(holding, id, push, repository, 0, env, out);
         }
         let writable = match push.to {
-            To::Branches { .. } | To::Unchecked => spec.push.is_some(),
+            To::Branches { .. } | To::Unchecked { .. } => spec.push.is_some(),
             To::Saved => spec.push.is_some() && spec.save.is_some(),
         };
         if !writable {
@@ -3180,7 +3192,7 @@ fn push_from(
                     }
                     landed_before(holding, &push.to, repository)
                 }
-                To::Saved | To::Unchecked => Landing::Refused,
+                To::Saved | To::Unchecked { .. } => Landing::Refused,
             };
             push.landings.push(landing).expect("room for each repository's landing");
             continue;
@@ -3194,7 +3206,7 @@ fn push_from(
         let title = copy_of(&push.message.title);
         let body = copy_of(&push.message.body);
         let snapshot = match push.to {
-            To::Branches { .. } | To::Unchecked => Some(crate::git::Snapshot {
+            To::Branches { .. } | To::Unchecked { .. } => Some(crate::git::Snapshot {
                 remote: spec.remote.clone(),
                 account: spec.account,
                 pushed: if spec.copy { None } else { current.pushed },
@@ -3280,7 +3292,7 @@ fn pushed(
                         let current = tips_mut(holding, repository);
                         let redeliver = match push.to {
                             To::Branches { .. } => current.redeliver && current.head == current.start,
-                            To::Unchecked | To::Saved => false,
+                            To::Unchecked { .. } | To::Saved => false,
                         };
                         if prior == Landing::Unchanged && redeliver {
                             if current.expected.is_none() {
@@ -3290,7 +3302,7 @@ fn pushed(
                             return push_commit(holding, id, push, repository, head, env, out);
                         }
                         let comparison = match push.to {
-                            To::Branches { .. } | To::Unchecked => tips(holding, repository).landing,
+                            To::Branches { .. } | To::Unchecked { .. } => tips(holding, repository).landing,
                             To::Saved => None,
                         };
                         if prior == Landing::Unchanged
@@ -3317,7 +3329,9 @@ fn pushed(
                     }
                 },
                 Err(Done::ParentUnreachable { head, merging, parent }) => {
-                    if catch_up::eligible(holding, &push.to, repository, parent) {
+                    if push.last_catch_up != Some(repository)
+                        && catch_up::eligible(holding, &push.to, repository, parent)
+                    {
                         out.push(Request::DependencyLanded { client: holding.client, head: parent });
                         return State::Pushing {
                             push,
@@ -3469,7 +3483,7 @@ fn committed(holding: &mut Holding, repository: u32, done: Done, to: &To) -> Res
 fn unpushed(holding: &Holding, to: &To, repository: u32) -> Option<Commit> {
     let tips = tips(holding, repository);
     let base = match to {
-        To::Branches { .. } | To::Unchecked => {
+        To::Branches { .. } | To::Unchecked { .. } => {
             // A saved tree is unfinished work even when a prior mid-run delivery
             // already put it on the target. Establish this hold's landing with a
             // guarded push before reporting it; subsequent finishes reuse it.
@@ -3496,7 +3510,7 @@ fn unpushed(holding: &Holding, to: &To, repository: u32) -> Option<Commit> {
 fn landed_before(holding: &Holding, to: &To, repository: u32) -> Landing {
     let tips = tips(holding, repository);
     match to {
-        To::Branches { .. } | To::Unchecked => match tips.pushed {
+        To::Branches { .. } | To::Unchecked { .. } => match tips.pushed {
             Some(commit) if commit == tips.head && tips.delivered => design::landed(&tips, to),
             Some(_) | None => Landing::Unchanged,
         },
@@ -3526,7 +3540,7 @@ fn push_commit(
     let account = spec.account;
     let expected = match push.to {
         To::Saved if spec.copy => tips(holding, repository).expected,
-        To::Branches { .. } | To::Unchecked => tips(holding, repository).expected,
+        To::Branches { .. } | To::Unchecked { .. } => tips(holding, repository).expected,
         To::Saved => None,
     };
     let op = if spec.copy {
@@ -3658,7 +3672,7 @@ fn land(holding: &mut Holding, to: &To, repository: u32) -> Landing {
     let copy = nth(holding, repository).copy;
     let tips = tips_mut(holding, repository);
     match to {
-        To::Branches { .. } | To::Unchecked => {
+        To::Branches { .. } | To::Unchecked { .. } => {
             tips.pushed = Some(tips.head);
             tips.delivered = true;
             tips.unchecked = unchecked_head(to);
@@ -3674,12 +3688,33 @@ fn land(holding: &mut Holding, to: &To, repository: u32) -> Landing {
         To::Saved => {}
     }
     match to {
-        To::Unchecked => match tips.caught_up {
+        To::Unchecked { .. } => match tips.caught_up {
             Some(tip) => Landing::CaughtUpSaved { commit: tips.head, tip },
             None => design::landed(tips, to),
         },
         To::Branches { .. } | To::Saved => design::landed(tips, to),
     }
+}
+
+/// Refuse the next step without losing any landing already recorded.
+fn deadline_refused(
+    holding: &Holding,
+    mut push: Push,
+    documents: bool,
+    asked: Asked,
+    out: &mut Queue<Request>,
+) -> State {
+    let landing = Landing::Explained {
+        fault: Fault::Refused,
+        diagnostic: PushDiagnostic::new(b"the save ran past its deadline", 0),
+    };
+    if documents {
+        push.documents = Some(Box::new(crate::documents::Saved::Landing(Box::new(landing))));
+    } else {
+        push.landings.push(landing).expect("the next step has one repository's landing to fill");
+    }
+    let asked = if asked == Asked::Nothing { Asked::Abort } else { asked };
+    end_push(holding, push, asked, out)
 }
 
 /// Pushing, aborted or released once the operation in flight has ended: the
@@ -3727,7 +3762,7 @@ fn released(client: Token, out: &mut Queue<Request>) -> State {
 
 fn answer(client: Token, to: &To, outcome: Outcome, out: &mut Queue<Request>) {
     match to {
-        To::Branches { .. } | To::Unchecked => out.push(Request::Pushed { client, outcome }),
+        To::Branches { .. } | To::Unchecked { .. } => out.push(Request::Pushed { client, outcome }),
         To::Saved => out.push(Request::Saved { client, outcome }),
     }
 }
@@ -3786,7 +3821,7 @@ fn failed_landing(done: Done) -> Landing {
     match done {
         Done::ParentUnreachable { .. } => catch_up::refused(),
         Done::Conflicted { files, .. } => Landing::Conflicted { files },
-        Done::Failed { fault } => Landing::Explained { fault, diagnostic: crate::git::PushDiagnostic::empty() },
+        Done::Failed { fault } => Landing::Explained { fault, diagnostic: PushDiagnostic::empty() },
         Done::FailedWithOutput { fault, diagnostic } => Landing::Explained { fault, diagnostic },
         Done::Succeeded
         | Done::Fetched { .. }
@@ -4062,7 +4097,7 @@ fn place(workspace: Token, repository: &Repository) -> Place {
 /// The branch a push to `to` of `repository` goes to.
 fn branch_of(repository: &Repository, to: &To) -> Box<[u8]> {
     match to {
-        To::Branches { .. } | To::Unchecked => {
+        To::Branches { .. } | To::Unchecked { .. } => {
             copy_of(repository.push.as_deref().expect("only a writable repository is pushed"))
         }
         To::Saved => copy_of(repository.save.as_deref().expect("only a repository with a save destination is saved")),
@@ -4210,6 +4245,46 @@ fn matches_ready(state: &State) -> bool {
     }
 }
 
+/// Gate a new save step at dispatch, including IO that waited behind a held mark.
+/// Once a documents admission was sent, its write and settlement belong to that
+/// in-flight step. The next repository's dispatch checks again after `DocumentsTold`.
+fn expire_before_step(hold: &mut Hold, now: Time, out: &mut Queue<Request>) -> bool {
+    let State::Pushing { push, step, .. } = &hold.state else { return false };
+    if !push.expired(now) {
+        return false;
+    }
+    let documents = match step {
+        PushStep::Documents(
+            documents::Step::Push { .. } | documents::Step::Verify { .. } | documents::Step::Tell { .. },
+        ) => return false,
+        PushStep::Documents(documents::Step::Scan | documents::Step::Commit { .. } | documents::Step::Admit { .. }) => {
+            true
+        }
+        PushStep::Offer { .. }
+        | PushStep::ReadPush { .. }
+        | PushStep::AdmitPush { .. }
+        | PushStep::Dependency { .. }
+        | PushStep::CatchUp { .. }
+        | PushStep::Prefix { .. }
+        | PushStep::VerifyPrefix { .. }
+        | PushStep::Design { .. }
+        | PushStep::CompareLanding { .. }
+        | PushStep::Commit { .. }
+        | PushStep::Push { .. }
+        | PushStep::Verify { .. } => false,
+    };
+    let State::Pushing { push, asked, .. } = mem::replace(&mut hold.state, State::Closed) else {
+        unreachable!("expiring a pushing hold")
+    };
+    hold.state = deadline_refused(&hold.holding, push, documents, Asked::Abort, out);
+    if asked == Asked::Release {
+        // Release is still sequenced behind the lane's held mark and its removal.
+        hold.state = State::Closed;
+        hold.releasing = true;
+    }
+    true
+}
+
 /// One IO lane per held workspace keeps rewrites, subsequent git operations and
 /// removal in order. Only the first mark participates in preparation.
 fn schedule(hold: &mut Hold, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Request>, mark: u32) {
@@ -4252,6 +4327,11 @@ fn schedule(hold: &mut Hold, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Re
                 }
             }
             Request::Released { client } if client == hold.holding.client => hold.releasing = true,
+            ask @ (Request::DependencyLanded { .. } | Request::AdmitPush { .. }) => {
+                if !expire_before_step(hold, env.now, &mut produced) {
+                    produced.push(ask);
+                }
+            }
             other @ (Request::Io { .. }
             | Request::Released { .. }
             | Request::Held { .. }
@@ -4259,14 +4339,26 @@ fn schedule(hold: &mut Hold, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Re
             | Request::Pushed { .. }
             | Request::Saved { .. }
             | Request::Cancel { .. }
-            | Request::DependencyLanded { .. }
-            | Request::AdmitPush { .. }
             | Request::WithdrawAdmission { .. }
             | Request::TellDocuments { .. }
             | Request::Results { .. }
             | Request::PreMerge { .. }
             | Request::PreMergeNote { .. }
             | Request::ResultsEnd { .. }) => produced.push(other),
+        }
+    }
+    if let Some((_, false)) = &next
+        && expire_before_step(hold, env.now, &mut produced)
+    {
+        next = hold.pending.pop();
+    }
+    if matches_closed(&hold.state) && hold.marked {
+        hold.marked = false;
+        let unmark = (Op::Keep { workspace: hold.holding.disk, mark: None }, true);
+        if hold.operation.is_none() && next.is_none() {
+            next = Some(unmark);
+        } else {
+            hold.pending.push(unmark);
         }
     }
     if hold.pending.is_empty() {

@@ -98,6 +98,74 @@ fn a_failure_within_its_tries_updates_the_hosted_run() {
 }
 
 #[test]
+fn only_an_unreadable_result_keeps_its_reason_on_the_attempt_end() {
+    use crate::{Class, InvalidResult, Line, RetryNotice, TaskResult};
+
+    let words = [b'x'; 127];
+    let mut writer = skein_lib::Writer::new(129);
+    writer.put(&words).unwrap();
+    writer.put("é".as_bytes()).unwrap();
+    let uncut = writer.finish();
+    for (class, invalid_result) in [
+        (Class::Invalid, None),
+        (Class::Invalid, Some(InvalidResult::Form)),
+        (Class::Transient, None),
+        (Class::Infrastructure, None),
+        (Class::Permanent, None),
+        (Class::Run, None),
+        (Class::Agent, None),
+        (Class::Lost, None),
+    ] {
+        let mut h = Harness::new();
+        h.make([task(1, &[])].into());
+        claim(&mut h, 1, 10);
+        start(&mut h, 1, 11);
+        let outcome = if invalid_result.is_some() {
+            End::Finished {
+                result: TaskResult::Verdict { code: 0, fields: Box::new([]), words: Box::new([]) },
+                cancel_delegates: false,
+            }
+        } else {
+            End::FailedWithReason { class, reason: uncut.clone() }
+        };
+        let requests = end(&mut h, 1, 12, outcome);
+        let expected = EndKind::Failed {
+            class,
+            invalid_result,
+            unreadable: if class == Class::Invalid && invalid_result.is_none() {
+                Some(Box::from(words.as_slice()))
+            } else {
+                None
+            },
+        };
+        assert_eq!(row(&h, 1).end.as_ref(), Some(&expected), "row gets the end from open_attempt");
+        let mut recorded = false;
+        for request in &requests {
+            if let Request::Save { record: Stored::Activity(activity) } = request
+                && let Line::RunEnded { attempt: 1, end, .. } = &activity.line
+            {
+                assert_eq!(*end, expected, "RunEnded keeps the same end");
+                recorded = true;
+            }
+        }
+        assert!(recorded, "RunEnded was saved");
+        let run = h.domain.task(1).unwrap().run().unwrap();
+        assert!(run.open_attempt.is_none());
+        if class == Class::Invalid {
+            assert_eq!(
+                run.retry_notice,
+                Some(RetryNotice::Failed {
+                    class,
+                    count: 1,
+                    allowance: h.env.limits.retries.of(class).retries,
+                    reason: if invalid_result.is_none() { Some(Box::from(words.as_slice())) } else { None },
+                })
+            );
+        }
+    }
+}
+
+#[test]
 fn a_result_ended_conversation_parks_until_its_requester_speaks() {
     const TASK: u64 = 1;
     const REQUESTER: u64 = 9;

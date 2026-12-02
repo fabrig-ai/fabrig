@@ -249,6 +249,36 @@ pub fn an_unadmitted_settlement_cannot_report_a_delivery_or_an_end_save() {
     assert_eq!(ending.document_tells.len(), 1);
 }
 
+pub fn save_settles_documents_before_refusing_the_expired_repository() {
+    let mut world = start(true);
+    world.disk.write(&path(&world, b"plan.md"), b"a plan\n");
+    world.hold_for_deadline = Some(super::HeldStep::DocumentsPush);
+    let deadline = world.env.now.saturating_add(Duration::from_secs(2));
+    world
+        .say(agent::Up::Call {
+            call: super::CALL,
+            name: agent::CallName { activation: world.attempt.raw(), completion: 1, position: 0 },
+            deadline,
+            ask: agent::Ask::Save,
+        })
+        .expect("save waits for the admitted documents write");
+    assert!(world.held.is_some());
+    assert_eq!(world.documents_admits.len(), 1);
+    assert_eq!(world.document_tells, [] as [u64; 0]);
+    assert!(world.delivery_reply.is_none());
+
+    world.env.now = deadline;
+    world.complete_held_io().expect("settle the write, then refuse the expired save");
+    assert!(matches!(world.document_settlements.as_slice(), [wire::Landing::Landed { .. }]));
+    assert_eq!(world.document_tells.len(), 1, "the admitted write was told to the engine");
+    let Some(agent::Delivery::Failed(failure)) = world.delivery_reply.take() else {
+        panic!("the save should refuse the next repository after settling the documents");
+    };
+    assert_eq!(failure.diagnostic.output(), b"the save ran past its deadline");
+    assert_eq!(world.pushes, 0, "no repository push followed the settlement");
+    assert_eq!(end(&mut world).as_deref(), Some(&wire::Landing::Unchanged));
+}
+
 pub fn a_failed_push_is_told_and_saved_with_its_reason() {
     let mut world = start(true);
     let doc = path(&world, b"note.md");

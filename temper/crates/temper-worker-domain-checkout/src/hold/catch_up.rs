@@ -1,9 +1,10 @@
-//! A landed dependency's catch-up (domain/worker/checkouts.md): keep the work,
-//! move the pin, then merge the landing tip, work first. A delivery checks again;
-//! an unchecked save may push the merged tree immediately.
-use super::{Asked, Hold, Holding, Push, PushStep, State, To};
+//! A landed dependency's catch-up (temper/docs/design/domain/worker/checkouts-push.md, 4):
+//! keep the work, move the pin, then merge the landing tip, work first. If the work
+//! already contains the tip, cover the unreachable second parent with a one-parent
+//! commit if needed. A delivery checks again; an unchecked save may push immediately.
+use super::{Asked, Hold, Holding, Message, Push, PushStep, State, To};
 use crate::boundary::{Landing, Request, Start};
-use crate::git::{Commit, Done, Fault, Into, Op, PushDiagnostic, Want};
+use crate::git::{Commit, Done, Fault, Into, Op, Place, PushDiagnostic, Want};
 use crate::limits::Limits;
 use alloc::boxed::Box;
 use skein_lib::{Env, Id, Queue};
@@ -11,18 +12,20 @@ use skein_lib::{Env, Id, Queue};
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(super) enum Step {
     Work { head: Commit, merging: Option<Commit> },
-    KeepWork,
-    Fetch,
-    Compare,
+    KeepWork { needs_cover: bool },
+    Fetch { needs_cover: bool },
+    Compare { needs_cover: bool },
     Merge,
     CommitMerge,
     KeepMerge,
+    Cover,
+    KeepCovered,
 }
 
 pub(super) fn eligible(holding: &Holding, to: &To, repository: u32, parent: Commit) -> bool {
     match to {
         To::Saved => false,
-        To::Branches { .. } | To::Unchecked => match &super::nth(holding, repository).start {
+        To::Branches { .. } | To::Unchecked { .. } => match &super::nth(holding, repository).start {
             Start::Merged { heads, .. } => heads.contains(&parent),
             Start::Base { .. }
             | Start::Branch { .. }
@@ -47,13 +50,14 @@ pub(super) fn refused() -> Landing {
 pub(super) fn begin(
     holding: &Holding,
     id: Id<Hold>,
-    push: Push,
+    mut push: Push,
     repository: u32,
     head: Commit,
     merging: Option<Commit>,
     env: &Env<Limits>,
     out: &mut Queue<Request>,
 ) -> State {
+    push.last_catch_up = Some(repository);
     run(holding, id, push, repository, Step::Work { head, merging }, env, out)
 }
 
@@ -78,9 +82,18 @@ pub(super) fn pushed(
         Done::Conflicted { files, .. } => {
             let landing = match step {
                 Step::Work { .. } => Landing::Conflicted { files },
-                Step::KeepWork | Step::Fetch | Step::Compare | Step::Merge | Step::CommitMerge | Step::KeepMerge => {
+                Step::Merge => {
+                    let tips = super::tips_mut(holding, repository);
+                    tips.merging = tips.landing;
                     Landing::CaughtUpConflict { files }
                 }
+                Step::KeepWork { .. }
+                | Step::Fetch { .. }
+                | Step::Compare { .. }
+                | Step::CommitMerge
+                | Step::KeepMerge
+                | Step::Cover
+                | Step::KeepCovered => Landing::CaughtUpConflict { files },
             };
             return super::complete_push(holding, id, push, repository, landing, asked, env, out);
         }
@@ -104,7 +117,7 @@ pub(super) fn pushed(
         | Done::Rejected => {}
     }
     let next = match step {
-        Step::Work { head, merging: _ } => {
+        Step::Work { head, merging } => {
             let commit = match done {
                 Done::Committed { commit } => commit,
                 Done::Unchanged => head,
@@ -132,9 +145,11 @@ pub(super) fn pushed(
             tips.head = commit;
             tips.merging = None;
             tips.unchecked = false;
-            Step::KeepWork
+            // An unchanged HEAD or a recorded in-progress merge still has the
+            // second parent that triggered this catch-up.
+            Step::KeepWork { needs_cover: commit == head || merging.is_some() }
         }
-        Step::KeepWork | Step::KeepMerge => {
+        keep @ (Step::KeepWork { .. } | Step::KeepMerge | Step::KeepCovered) => {
             match done {
                 Done::Committed { .. } => {}
                 Done::DocumentFiles { .. }
@@ -158,12 +173,19 @@ pub(super) fn pushed(
                 | Done::FailedWithOutput { .. }
                 | Done::ParentUnreachable { .. } => unreachable!("reset terminals"),
             }
-            if step == Step::KeepMerge {
-                return finished(holding, id, push, repository, asked, env, out);
+            match keep {
+                Step::KeepWork { needs_cover } => Step::Fetch { needs_cover },
+                Step::KeepMerge => return finished(holding, id, push, repository, true, asked, env, out),
+                Step::KeepCovered => return finished(holding, id, push, repository, false, asked, env, out),
+                Step::Work { .. }
+                | Step::Fetch { .. }
+                | Step::Compare { .. }
+                | Step::Merge
+                | Step::CommitMerge
+                | Step::Cover => unreachable!("keep steps reset to their commit"),
             }
-            Step::Fetch
         }
-        Step::Fetch => {
+        Step::Fetch { needs_cover } => {
             match done {
                 Done::Fetched { commit } => super::tips_mut(holding, repository).landing = Some(commit),
                 Done::DocumentFiles { .. }
@@ -187,15 +209,14 @@ pub(super) fn pushed(
                 | Done::FailedWithOutput { .. }
                 | Done::ParentUnreachable { .. } => unreachable!("fetch terminals"),
             }
-            Step::Compare
+            Step::Compare { needs_cover }
         }
-        Step::Compare => match done {
-            Done::IsAncestor { contains: true } => return finished(holding, id, push, repository, asked, env, out),
-            Done::IsAncestor { contains: false } => {
-                let tips = super::tips_mut(holding, repository);
-                tips.merging = tips.landing;
-                Step::Merge
+        Step::Compare { needs_cover } => match done {
+            Done::IsAncestor { contains: true } if needs_cover => Step::Cover,
+            Done::IsAncestor { contains: true } => {
+                return finished(holding, id, push, repository, false, asked, env, out);
             }
+            Done::IsAncestor { contains: false } => Step::Merge,
             Done::DocumentFiles { .. }
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
@@ -219,7 +240,10 @@ pub(super) fn pushed(
         },
         Step::Merge => {
             match done {
-                Done::Merged => {}
+                Done::Merged => {
+                    let tips = super::tips_mut(holding, repository);
+                    tips.merging = tips.landing;
+                }
                 Done::DocumentFiles { .. }
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
@@ -243,7 +267,7 @@ pub(super) fn pushed(
             }
             Step::CommitMerge
         }
-        Step::CommitMerge => {
+        Step::CommitMerge | Step::Cover => {
             match done {
                 Done::Committed { commit } => {
                     let tips = super::tips_mut(holding, repository);
@@ -269,9 +293,9 @@ pub(super) fn pushed(
                 | Done::Conflicted { .. }
                 | Done::Failed { .. }
                 | Done::FailedWithOutput { .. }
-                | Done::ParentUnreachable { .. } => unreachable!("merge commit terminals"),
+                | Done::ParentUnreachable { .. } => unreachable!("catch-up commit terminals"),
             }
-            Step::KeepMerge
+            if step == Step::Cover { Step::KeepCovered } else { Step::KeepMerge }
         }
     };
     if asked != Asked::Nothing {
@@ -280,11 +304,13 @@ pub(super) fn pushed(
     run(holding, id, push, repository, next, env, out)
 }
 
+#[expect(clippy::too_many_arguments, reason = "the push completion also tells whether the tip was merged")]
 fn finished(
     holding: &mut Holding,
     id: Id<Hold>,
     push: Push,
     repository: u32,
+    merged: bool,
     asked: Asked,
     env: &Env<Limits>,
     out: &mut Queue<Request>,
@@ -297,8 +323,8 @@ fn finished(
         To::Branches { .. } => {
             super::complete_push(holding, id, push, repository, Landing::CaughtUp { tip }, asked, env, out)
         }
-        To::Unchecked => {
-            super::tips_mut(holding, repository).caught_up = Some(tip);
+        To::Unchecked { .. } => {
+            super::tips_mut(holding, repository).caught_up = if merged { Some(tip) } else { None };
             super::push_from(holding, id, push, repository, env, out)
         }
         To::Saved => unreachable!("saved work has no snapshot"),
@@ -332,19 +358,10 @@ fn run(
     let at = super::place(holding.disk, spec);
     let tips = super::tips(holding, repository);
     let op = match step {
-        Step::Work { head, merging } => Op::Commit {
-            at,
-            parent: head,
-            merging,
-            always: false,
-            snapshot: None,
-            staged: false,
-            title: push.message.title.clone(),
-            body: push.message.body.clone(),
-            identity: spec.identity,
-        },
-        Step::KeepWork | Step::KeepMerge => Op::Reset { at, commit: tips.head },
-        Step::Fetch => Op::Fetch {
+        Step::Work { head, merging } => commit_work(at, head, merging, false, &push.message, spec.identity),
+        Step::Cover => commit_work(at, tips.head, None, true, &push.message, spec.identity),
+        Step::KeepWork { .. } | Step::KeepMerge | Step::KeepCovered => Op::Reset { at, commit: tips.head },
+        Step::Fetch { .. } => Op::Fetch {
             at,
             store: super::borrowed(holding, repository).token,
             remote: spec.remote.clone(),
@@ -353,7 +370,7 @@ fn run(
             identity: spec.identity,
             account: spec.account,
         },
-        Step::Compare => Op::IsAncestor { at, ancestor: tips.landing.expect("fetched tip"), commit: tips.head },
+        Step::Compare { .. } => Op::IsAncestor { at, ancestor: tips.landing.expect("fetched tip"), commit: tips.head },
         Step::Merge => Op::Merge {
             at,
             theirs: tips.landing.expect("fetched tip"),
@@ -374,4 +391,25 @@ fn run(
     };
     super::io(id, op, env, out);
     State::Pushing { push, step: PushStep::CatchUp { repository, step }, asked: Asked::Nothing }
+}
+
+fn commit_work(
+    at: Place,
+    parent: Commit,
+    merging: Option<Commit>,
+    always: bool,
+    message: &Message,
+    identity: u32,
+) -> Op {
+    Op::Commit {
+        at,
+        parent,
+        merging,
+        always,
+        snapshot: None,
+        staged: false,
+        title: message.title.clone(),
+        body: message.body.clone(),
+        identity,
+    }
 }

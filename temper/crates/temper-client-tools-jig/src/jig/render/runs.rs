@@ -54,7 +54,7 @@ fn attempt_text(attempt: &c::AttemptLine, out: &mut Text) {
     time(attempt.started, out);
     out.put(b", ended ");
     time(attempt.ended, out);
-    if let Some(end) = attempt.end {
+    if let Some(end) = &attempt.end {
         out.put(b", ");
         out.put(match end {
             c::RunEnd::Parked => b"parked",
@@ -64,6 +64,9 @@ fn attempt_text(attempt: &c::AttemptLine, out: &mut Text) {
             c::RunEnd::Refused => b"refused",
             c::RunEnd::Suspended { .. } => b"suspended",
         });
+        if let c::RunEnd::Failed { unreadable, .. } = end {
+            super::activity::unreadable_suffix(unreadable.as_deref(), out);
+        }
     }
     out.put(b"\n");
     let Some(sources) = &attempt.sources else {
@@ -153,7 +156,7 @@ fn encode_attempt(attempt: &c::AttemptLine, out: &mut Encoder) {
         }
     }
     out.key(b"end");
-    match attempt.end {
+    match &attempt.end {
         Some(end) => document::run_end(end, out),
         None => out.null(),
     }
@@ -207,6 +210,34 @@ mod tests {
     use super::*;
     use crate::jig::call::Values;
     use skein_lib::List;
+
+    #[test]
+    fn task_runs_prints_the_recorded_unreadable_reason() {
+        let attempt = c::AttemptLine {
+            task: 17,
+            attempt: 3,
+            claimed: None,
+            started: None,
+            ended: Some(Wall::EPOCH),
+            end: Some(c::RunEnd::Failed {
+                class: c::HoldFailure::Invalid,
+                invalid_reason: Some(c::InvalidReason::UnreadableResult),
+                unreadable: Some("WHY".into()),
+            }),
+            phases: None,
+            sources: None,
+        };
+        let mut measure = Text::measure();
+        attempt_text(&attempt, &mut measure);
+        let mut out = Text::writing_exact(measure);
+        attempt_text(&attempt, &mut out);
+        assert_eq!(
+            out.finish().as_ref(),
+            b"\
+ attempt 3: claimed not recorded, started not recorded, ended 1970-01-01T00:00Z, failed: WHY\n\
+ \x20\x20sources: unavailable\n"
+        );
+    }
 
     #[test]
     fn task_runs_prints_attempt_sources_in_order_with_history_cursor() {

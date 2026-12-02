@@ -1321,7 +1321,7 @@ fn zero_spend_placement_rechecks_do_not_fail_the_two_working_attempts() {
             .iter()
             .filter_map(|line| {
                 if let tasks::Line::RunEnded { attempt, end, spent } = line {
-                    Some((*attempt, *end, *spent))
+                    Some((*attempt, end, *spent))
                 } else {
                     None
                 }
@@ -1334,12 +1334,12 @@ fn zero_spend_placement_rechecks_do_not_fail_the_two_working_attempts() {
             2
         );
         assert_eq!(
-            ends.iter().filter(|(_, end, _)| *end == tasks::EndKind::Refused).count(),
+            ends.iter().filter(|(_, end, _)| **end == tasks::EndKind::Refused).count(),
             usize::try_from(rechecks).expect("small recheck count")
         );
         assert!(
             ends.iter().all(|(_, end, spent)| matches!(end, tasks::EndKind::Parked | tasks::EndKind::Finished)
-                || (*end == tasks::EndKind::Refused && *spent == 0)),
+                || (**end == tasks::EndKind::Refused && *spent == 0)),
             "no failure or spent refusal: {ends:?}"
         );
     }

@@ -13,7 +13,7 @@ use skein_lib::{Duration, Token};
 fn ended(world: &World, task: u64, attempt: u64) -> Option<tasks::EndKind> {
     world.store.rows.values().find_map(|row| match row {
         root::Record::Core(core::Record::Tasks(tasks::Stored::Activity(row))) if row.task == task => match row.line {
-            tasks::Line::RunEnded { attempt: of, end, .. } if of == attempt => Some(end),
+            tasks::Line::RunEnded { attempt: of, ref end, .. } if of == attempt => Some(end.clone()),
             _ => None,
         },
         _ => None,

@@ -380,7 +380,7 @@ fn down(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out: &mu
             env,
             HubEvent::Unprepared { owner, failure: host::Preparation::Transient, detail: Box::new([]) },
         ),
-        host::Request::DeliverUnchecked { owner, workspace } => {
+        host::Request::DeliverUnchecked { owner, workspace, .. } => {
             delivered(domain, env, owner, workspace, Box::new([]), Box::new([]));
         }
         host::Request::Deliver { owner, workspace, title, body, .. } => {
@@ -587,7 +587,7 @@ fn encoded(domain: &mut Domain, env: &Env<Limits>, owner: Token, encoded: Encode
                 smith::Ask::Host { tool, effect, body } => {
                     host::Ask::Relay { tool, writes: effect == smith::Effect::Write, input: body, deadline }
                 }
-                smith::Ask::Save => host::Ask::Save,
+                smith::Ask::Save => host::Ask::Save { deadline },
                 smith::Ask::Deliver { fields } => {
                     let mut title: Box<[u8]> = Box::new([]);
                     let mut body: Box<[u8]> = Box::new([]);

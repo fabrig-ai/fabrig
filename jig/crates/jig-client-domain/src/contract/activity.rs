@@ -2,6 +2,7 @@
 //! client/domain/contract/documents.md and client/domain/contract/watches.md, 1). Commit position orders lines; wall time
 //! is supplied metadata. Turns here are archive references, never decoded content.
 use super::{FailureTries, HoldFailure, Requester, ResultField, Text};
+use alloc::boxed::Box;
 use skein_lib::{List, Wall};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -58,7 +59,7 @@ pub enum RunWhy {
     Narrowed,
     Changed,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum RunEnd {
     Parked,
     Finished,
@@ -68,6 +69,8 @@ pub enum RunEnd {
         class: HoldFailure,
         /// Present only for invalid results, including an unreadable result.
         invalid_reason: Option<InvalidReason>,
+        /// Why an unreadable result could not be read, when recorded.
+        unreadable: Option<Box<str>>,
     },
     Refused,
     Suspended {

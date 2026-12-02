@@ -509,7 +509,7 @@ fn named(
     let withdrawn = entry.withdrawn;
     let ask = match entry.ask.take().expect("a call goes to the hub once") {
         Asked::Relay { tool, writes, input } => host::Ask::Relay { tool, writes, input, deadline },
-        Asked::Save => host::Ask::Save,
+        Asked::Save => host::Ask::Save { deadline },
         Asked::Deliver { title, body, way } => host::Ask::Deliver { title, body, context: way },
     };
     if withdrawn {

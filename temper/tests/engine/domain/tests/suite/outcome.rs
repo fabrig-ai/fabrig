@@ -94,7 +94,7 @@ fn outcome_normalizes_only_lost_tries_inside_a_crash() {
             claimed: None,
             started: None,
             ended: Some(Wall::from_nanos(at)),
-            end: Some(tasks::EndKind::Failed { class: tasks::Class::Lost, invalid_result: None }),
+            end: Some(tasks::EndKind::Failed { class: tasks::Class::Lost, invalid_result: None, unreadable: None }),
             sources: None,
             phases: None,
         };

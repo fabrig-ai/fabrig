@@ -210,7 +210,21 @@ agent    every LLM call: smith's agent shell, over skein's LLM client
   what the worker and the forge settled, never from the LLM's fields, and
   a change with none is invalid. A result that does not decode or
   translate fails its attempt as invalid (jig's
-  `protocol/channel/owners.md`, 1.1).
+  `protocol/channel/owners.md`, 1.1), saying why: `End::FailedWithReason
+  { class: Invalid, reason }` (jig's `domain/engine/decoding.md`, 5),
+  its words the error's, never dropped. A record that doesn't decode
+  says `the record does not decode at PATH: REASON`, PATH the codec's
+  problem's path and REASON its reason's name in lower case; a form
+  whose parts it can't hold says `a FORM result carries PART` (FORM
+  `change`, `report`, `failure` or `verdict`; PART `a label`, `text` or
+  `items`), and a verdict with none `a verdict result carries no
+  label`; a result `temper_engine_smith::result` can't translate says
+  `it does not translate: WHAT`, WHAT its problem in a few words that
+  name the part (`NAME is missing`, `NAME has the wrong type`, `NAME is
+  out of range`, `the change has no settled resource`). So
+  `smith_protocol_translate::decode_declared`'s error says which of its
+  failures it was, the codec's problem with it where the record doesn't
+  decode.
 - **Charter policy is jig's.** `temper-engine-smith` supplies the rendered
   brief and host-tool declarations to `jig-protocol-charter::assignment`,
   sets the conventions and workspace delivery fact, then calls its

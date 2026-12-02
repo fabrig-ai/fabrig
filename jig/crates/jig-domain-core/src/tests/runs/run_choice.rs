@@ -2279,7 +2279,10 @@ fn a_grants_refusal_above_the_offered_message_is_invalid() {
     );
     assert_eq!(
         core.runs.proof(OPEN_TASK).unwrap().terminal.as_ref().unwrap().end,
-        tasks::End::Failed(tasks::Class::Invalid)
+        tasks::End::FailedWithReason {
+            class: tasks::Class::Invalid,
+            reason: Box::from(b"it read a message it was never offered".as_slice()),
+        }
     );
     let task = core.tasks.task(OPEN_TASK).unwrap();
     assert_eq!(task.run().unwrap().refusals, refusals);
@@ -2508,13 +2511,15 @@ fn claim_rechecks_the_same_open_model_and_grant_view() {
 fn an_invalid_start_spends_a_try_across_fences_and_endings() {
     for ending in [tasks::EndedBy::Result, tasks::EndedBy::Requester] {
         for program in [true, false] {
-            for (invalid_saved, cumulative, read, refused, accepted_turn) in [
-                (false, 0, None, &[][..], false),
-                (true, 0, None, &[][..], false),
-                (false, 1, None, &[][..], false),
-                (false, 0, Some(1), &[][..], false),
-                (false, 0, None, &[0][..], false),
-                (false, 0, None, &[][..], true),
+            let saved = Some(b"its saved state does not translate".as_slice());
+            let unread = Some(b"it read a message it was never offered".as_slice());
+            for (invalid_saved, cumulative, read, refused, accepted_turn, reason) in [
+                (false, 0, None, &[][..], false, None),
+                (true, 0, None, &[][..], false, saved),
+                (false, 1, None, &[][..], false, None),
+                (false, 0, Some(1), &[][..], false, unread),
+                (false, 0, None, &[0][..], false, unread),
+                (false, 0, None, &[][..], true, None),
             ] {
                 let (mut core, limits) =
                     placement_fixture(accounts::Holder::Party(OWNER), accounts::Holder::Party(OWNER), true);
@@ -2546,7 +2551,13 @@ fn an_invalid_start_spends_a_try_across_fences_and_endings() {
                     tasks::Tries { invalid: 1, ..tasks::Tries::NONE }
                 );
                 let terminal = core.runs.proof(OPEN_TASK).unwrap().terminal.clone();
-                assert_eq!(terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
+                let expected = match reason {
+                    Some(reason) => {
+                        tasks::End::FailedWithReason { class: tasks::Class::Invalid, reason: Box::from(reason) }
+                    }
+                    None => tasks::End::Failed(tasks::Class::Invalid),
+                };
+                assert_eq!(terminal.as_ref().unwrap().end, expected);
                 let before = core.tasks.task(OPEN_TASK).unwrap().clone();
                 let _replay = step_answer(
                     &mut core,
@@ -2739,7 +2750,13 @@ fn an_answer_whose_followups_pass_the_batch_bytes_is_invalid() {
             },
         );
         let terminal = core.runs.proof(OPEN_TASK).unwrap().terminal.clone();
-        assert_eq!(terminal.as_ref().unwrap().end, tasks::End::Failed(tasks::Class::Invalid));
+        assert_eq!(
+            terminal.as_ref().unwrap().end,
+            tasks::End::FailedWithReason {
+                class: tasks::Class::Invalid,
+                reason: Box::from(b"its result is past the batch's bytes".as_slice()),
+            }
+        );
         let before = core.tasks.task(OPEN_TASK).unwrap().clone();
         let _replay = step_answer(
             &mut core,

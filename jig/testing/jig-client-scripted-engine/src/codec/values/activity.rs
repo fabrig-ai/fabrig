@@ -225,9 +225,10 @@ pub(in crate::codec) fn wire_run_end(value: &c::RunEnd) -> w::RunEnd {
         c::RunEnd::Parked => w::RunEnd::Parked,
         c::RunEnd::Finished => w::RunEnd::Finished,
         c::RunEnd::Cancelled => w::RunEnd::Cancelled,
-        c::RunEnd::Failed { class, invalid_reason } => w::RunEnd::Failed(w::RunEndFailed {
+        c::RunEnd::Failed { class, invalid_reason, unreadable } => w::RunEnd::Failed(w::RunEndFailed {
             class: wire_hold_failure(class),
             invalid_reason: invalid_reason.map(wire_invalid_reason),
+            unreadable: unreadable.as_ref().map(skein_codec::convert::text_to_record),
         }),
         c::RunEnd::Refused => w::RunEnd::Refused,
         c::RunEnd::Suspended { worker, why } => w::RunEnd::Suspended(w::RunEndSuspended {

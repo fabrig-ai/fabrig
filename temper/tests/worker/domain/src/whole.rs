@@ -70,6 +70,12 @@ pub struct Report {
     pub pauses: Vec<jig_domain_link::PauseState>,
 }
 
+#[derive(Clone, Copy)]
+enum HeldStep {
+    UncheckedCommit,
+    DocumentsPush,
+}
+
 struct World {
     run: Token,
     seed: u64,
@@ -92,6 +98,7 @@ struct World {
     /// The channel to the engine is open: what goes up reaches it.
     up: bool,
     hold_push: bool,
+    hold_for_deadline: Option<HeldStep>,
     restart_observer: Option<restarts::Observer>,
     held: Option<(Token, Op)>,
     pushes: u32,
@@ -157,6 +164,7 @@ impl World {
             reading: false,
             up: false,
             hold_push: false,
+            hold_for_deadline: None,
             restart_observer: None,
             held: None,
             pushes: 0,
@@ -452,7 +460,16 @@ impl World {
         }
         let push = matches!(op, Op::Push { .. });
         self.pushes += u32::from(push);
-        if self.hold_push && push {
+        let wait_for_deadline = match self.hold_for_deadline {
+            Some(HeldStep::UncheckedCommit) => {
+                matches!(&op, Op::Commit { title, .. } if title.starts_with(b"Unchecked:"))
+            }
+            Some(HeldStep::DocumentsPush) => matches!(&op, Op::Documents { operation, .. }
+                if matches!(operation.as_ref(), temper_worker_domain::checkout::documents::Operation::Push { .. })),
+            None => false,
+        };
+        if wait_for_deadline || self.hold_push && push {
+            self.hold_for_deadline = None;
             assert!(self.held.replace((owner, op)).is_none());
         } else if let Some(done) =
             self.faults.perform(&mut self.forge, &mut self.disk, owner, op, self.env.now, deadline)
@@ -639,7 +656,11 @@ impl World {
 
     fn release_push(&mut self) -> Result<(), String> {
         self.hold_push = false;
-        let (owner, op) = self.held.take().expect("push held");
+        self.complete_held_io()
+    }
+
+    fn complete_held_io(&mut self) -> Result<(), String> {
+        let (owner, op) = self.held.take().expect("operation held");
         let done = translate::perform(&mut self.forge, &mut self.disk, op);
         self.event(Event::Done { owner, done })
     }
@@ -1268,6 +1289,54 @@ pub fn unchecked_save_then_delivery(seed: u64) -> Result<(), String> {
     world.gone()?;
     assert!(world.answer.is_some());
     assert_eq!(world.domain.workspaces(), 0);
+    Ok(())
+}
+
+/// A watchdog stop still drains a pending save, then saves unfinished work and answers.
+pub fn stopped_agent_save_runs_past_deadline(seed: u64) -> Result<(), String> {
+    let mut world = World::new(seed);
+    world.env.limits.agent.no_progress = Duration::from_secs(6);
+    world.start()?;
+    world.hold_for_deadline = Some(HeldStep::UncheckedCommit);
+    let deadline = world.env.now.saturating_add(Duration::from_secs(2));
+    world.say(agent::Up::Call {
+        call: CALL,
+        name: agent::CallName { activation: ATTEMPT.raw(), completion: 1, position: 0 },
+        deadline,
+        ask: agent::Ask::Save,
+    })?;
+    assert!(matches!(world.held, Some((_, Op::Commit { .. }))));
+    world.env.now = deadline;
+    world.settle()?; // The expired call stops pausing the watchdog.
+    world.env.now = deadline.saturating_add(world.env.limits.agent.no_progress);
+    world.settle()?;
+    assert_eq!(world.report.drops, 1, "the watchdog stopped the agent");
+    world.gone()?;
+    assert_eq!(world.domain.agent().agents(), 1, "even a reaped agent waits for the save's answer");
+    assert_eq!(world.report.saves, 0, "the hub cannot touch the workspace while the save is pending");
+    assert!(world.answer.is_none());
+
+    world.complete_held_io()?;
+    assert_eq!(world.forge.branch(REMOTE, b"topic"), Some(world.first), "no unchecked push followed the commit");
+    assert_eq!(world.pushes, 1, "only the hub's unfinished-work push ran");
+    assert_eq!(world.deliveries, 0, "no successful delivery");
+    assert_eq!(world.domain.agent().agents(), 0, "the failed call was settled; smith could report the agent gone");
+    assert_eq!(world.report.saves, 1);
+    assert_eq!(world.domain.workspaces(), 0, "the hub released the workspace before answering");
+    let (answer, work, _) = world.answer.as_ref().expect("one engine answer after the agent was stopped");
+    assert!(matches!(
+        answer.ending,
+        host::Ending::Failed { failure: host::Failure::Agent(host::AgentFailure::NoProgress), .. }
+    ));
+    assert!(work.landed.is_empty(), "the unchecked save did not land");
+    let [saved] = work.saved.as_deref().expect("the hub saved the unfinished work") else { panic!("one repository") };
+    let tip = world.forge.branch(REMOTE, b"saved").expect("saved branch");
+    assert_eq!(saved.landing, wire::Landing::Landed { commit: translate::commit(tip).raw() });
+    assert_eq!(world.forge.tree(tip).get(PATH).expect("saved file"), b"edited\n");
+    world.event(Event::Link(host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT }))?;
+    world.event(Event::Shutdown { drain: true })?;
+    assert_eq!(world.stops, 1);
+    assert_eq!(world.domain.kept_answers(), 0);
     Ok(())
 }
 

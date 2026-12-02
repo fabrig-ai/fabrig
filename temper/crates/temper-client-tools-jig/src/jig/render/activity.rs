@@ -88,7 +88,7 @@ fn owner(row: &c::ActivityLine, out: &mut Text) {
                 });
             }
         }
-        c::Activity::RunEnded { attempt, end, .. } => run_ended(*attempt, *end, out),
+        c::Activity::RunEnded { attempt, end, .. } => run_ended(*attempt, end, out),
         c::Activity::Turn { attempt, turn: number, .. } => {
             out.put(b"turn ");
             turn::name(c::TurnName { attempt: *attempt, number: *number }, out);
@@ -125,12 +125,12 @@ fn owner(row: &c::ActivityLine, out: &mut Text) {
     }
     out.put(b"\n");
 }
-fn run_ended(attempt: u64, end: c::RunEnd, out: &mut Text) {
+fn run_ended(attempt: u64, end: &c::RunEnd, out: &mut Text) {
     out.put(b"run ");
     out.number(attempt);
     if let c::RunEnd::Suspended { worker, why } = end {
         out.put(b" suspended: worker ");
-        out.number(u64::from(worker));
+        out.number(u64::from(*worker));
         out.put(match why {
             c::SuspendWhy::Stopped => b" stopped",
             c::SuspendWhy::Restarted => b" restarted without it",
@@ -139,20 +139,29 @@ fn run_ended(attempt: u64, end: c::RunEnd, out: &mut Text) {
     }
     out.put(b" ended");
     match end {
-        c::RunEnd::Failed { invalid_reason: Some(reason), .. } => out.put(match reason {
-            c::InvalidReason::Form => b": its result broke its contract (form)",
-            c::InvalidReason::Verdict => b": its result broke its contract (verdict)",
-            c::InvalidReason::Words => b": its result broke its contract (words)",
-            c::InvalidReason::Change => b": its result broke its contract (change)",
-            c::InvalidReason::Followups => b": its result broke its contract (followups)",
-            c::InvalidReason::UnreadableResult => b": its result couldn't be read",
-        }),
+        c::RunEnd::Failed { invalid_reason: Some(reason), unreadable, .. } => match reason {
+            c::InvalidReason::Form => out.put(b": its result broke its contract (form)"),
+            c::InvalidReason::Verdict => out.put(b": its result broke its contract (verdict)"),
+            c::InvalidReason::Words => out.put(b": its result broke its contract (words)"),
+            c::InvalidReason::Change => out.put(b": its result broke its contract (change)"),
+            c::InvalidReason::Followups => out.put(b": its result broke its contract (followups)"),
+            c::InvalidReason::UnreadableResult => {
+                out.put(b": its result couldn't be read");
+                unreadable_suffix(unreadable.as_deref(), out);
+            }
+        },
         c::RunEnd::Parked
         | c::RunEnd::Finished
         | c::RunEnd::Cancelled
         | c::RunEnd::Refused
         | c::RunEnd::Suspended { .. }
         | c::RunEnd::Failed { invalid_reason: None, .. } => {}
+    }
+}
+pub(super) fn unreadable_suffix(why: Option<&str>, out: &mut Text) {
+    if let Some(why) = why {
+        out.put(b": ");
+        out.put(why.as_bytes());
     }
 }
 fn message_words(kind: &c::MessageKind, words: &c::Text, out: &mut Text) {
@@ -290,10 +299,11 @@ mod tests {
             (c::SuspendWhy::Stopped, b"run 4 suspended: worker 2 stopped".as_slice()),
             (c::SuspendWhy::Restarted, b"run 4 suspended: worker 2 restarted without it"),
         ] {
+            let end = c::RunEnd::Suspended { worker: 2, why };
             let mut measured = Text::measure();
-            super::run_ended(4, c::RunEnd::Suspended { worker: 2, why }, &mut measured);
+            super::run_ended(4, &end, &mut measured);
             let mut out = Text::writing_exact(measured);
-            super::run_ended(4, c::RunEnd::Suspended { worker: 2, why }, &mut out);
+            super::run_ended(4, &end, &mut out);
             assert_eq!(out.finish().as_ref(), expected);
         }
     }

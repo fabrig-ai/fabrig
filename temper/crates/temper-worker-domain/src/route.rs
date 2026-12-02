@@ -359,8 +359,14 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
         host::Request::CancelRelay { run, attempt, call } => out.push(Request::CancelRelay { run, attempt, call }),
         host::Request::Prepare { owner, workspace } => workspace::prepare(domain, env, owner, workspace),
         host::Request::Abort { owner } => workspace::abort(domain, env, owner),
-        host::Request::DeliverUnchecked { owner, workspace } => {
-            workspace::write(domain, env, owner, workspace, Write::Unchecked);
+        host::Request::DeliverUnchecked { owner, workspace, deadline } => {
+            workspace::write(
+                domain,
+                env,
+                owner,
+                workspace,
+                Write::Unchecked { deadline: env.now.saturating_add(deadline) },
+            );
         }
         host::Request::Deliver { owner, workspace, title, body, context } => {
             workspace::write(domain, env, owner, workspace, Write::Push { title, body, way: context });

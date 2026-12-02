@@ -273,11 +273,15 @@ fn attempts_render_every_run_end_recorded_times_phase_count_and_absences_in_chec
         Some(RunEnd::Finished),
         Some(RunEnd::Cancelled),
         Some(RunEnd::Refused),
-        Some(RunEnd::Failed { class: HoldFailure::Invalid, invalid_reason: Some(InvalidReason::Form) }),
+        Some(RunEnd::Failed {
+            class: HoldFailure::Invalid,
+            invalid_reason: Some(InvalidReason::Form),
+            unreadable: None,
+        }),
     ];
     for selected in [false, true] {
         let words = words(selected);
-        for end in ends {
+        for end in &ends {
             let recorded = end.is_some();
             let value = AttemptLine {
                 sources: None,
@@ -286,7 +290,7 @@ fn attempts_render_every_run_end_recorded_times_phase_count_and_absences_in_chec
                 claimed: recorded.then_some(Wall::from_nanos(14)),
                 started: recorded.then_some(Wall::from_nanos(15)),
                 ended: recorded.then_some(Wall::from_nanos(19)),
-                end,
+                end: end.clone(),
                 phases: recorded.then_some(3),
             };
             let mut builder = Builder::new(&crate::tests::kit::limits());
