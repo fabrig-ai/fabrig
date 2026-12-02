@@ -30,7 +30,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             continue;
         }
         if release.remove(key) {
-            allowed.push("the stock charter and write-delegation release");
+            allowed.push("the stock charter, write-delegation and agent figures release");
             continue;
         }
         if registry.contains(key) {
@@ -222,8 +222,8 @@ fn stock_release(
     let [status, triager, chat, policy, rules] = recorded.items.as_ref() else {
         panic!("the release changes only status, triager, copy chat, policy 1 and rules")
     };
-    assert!(recorded.applications.is_empty(), "no application overrides change");
     let mut changed = std::collections::BTreeSet::from([held]);
+    release_agents(source, target, newest, &recorded.applications, &mut changed);
     for (number, item) in [(STATUS, status), (TRIAGER, triager), (CHAT, chat)] {
         let setting = settings::Setting::Charter(number);
         assert_eq!(item.setting, setting);
@@ -305,6 +305,74 @@ fn stock_release(
     project_write_executor(source, target, &project);
     changed.insert(project.into_vec());
     changed
+}
+
+// Only deployments following the stock default take the new agent figures
+// (temper/docs/design/protocol/configuration/stock.md, 8). The byte comparison
+// still guards all overrides, alongside the other stored rows.
+fn release_agents(
+    source: &mut MapReader<'_>,
+    target: &mut MapReader<'_>,
+    newest: u32,
+    applications: &[jig_domain_core::settings::application::RevisionRecorded],
+    changed: &mut std::collections::BTreeSet<Vec<u8>>,
+) {
+    use jig_domain_core::settings::application::{Replaced, RevisionRecorded, SizedEdit};
+    use temper_engine_domain_forge::{self as forge, settings as own};
+    let kind = own::Kind::Agents.number();
+    let key = |slot| {
+        let key = forge::Key::Setting(own::SettingKey { kind, scope: 0, number: 1, slot });
+        let key = temper_protocol_store::keys::encode(&key, 64).expect("agent figures key");
+        keys::application(&key, 64).expect("application key").into_vec()
+    };
+    let default = key(own::SettingSlot::Default);
+    let bounds = temper_protocol_store::bounds(
+        &temper_limits_fixtures::small().forge,
+        jig_protocol_config_fixtures::small().core.tasks.spec_bytes,
+    )
+    .expect("application codec bounds");
+    let read = |map: &mut MapReader<'_>, key: &[u8]| {
+        let bytes = map.serving(key).expect("stored agent figures");
+        let forge::Stored::Setting(row) =
+            temper_protocol_store::records::decode(&bytes, &bounds).expect("agent figures")
+        else {
+            panic!("agent figures setting row");
+        };
+        row.edit
+    };
+    let stock = temper_engine_service::stock::agents();
+    let value = own::Value::AgentFigures(stock.clone());
+    let size = temper_engine_smith::kinds::size(&value);
+    let expected = own::Edit::Set(own::SizedValue { size, value });
+    assert_eq!(read(target, &default), expected, "the released default is the stock agent");
+    let before = read(source, &default);
+    if before == expected {
+        assert!(applications.is_empty(), "no application overrides change");
+        return;
+    }
+
+    assert_eq!(
+        applications,
+        [RevisionRecorded { kind, scope: 0, number: 1, edit: SizedEdit::Set { size }, replaced: Replaced::Default }]
+    );
+
+    let mut previous = stock;
+    previous.fallback.output = 48_000;
+    for endpoint in previous.endpoints.iter_mut() {
+        endpoint.limits.output = 48_000;
+    }
+    previous
+        .profile
+        .iter_mut()
+        .find(|row| row.name.as_ref() == b"declared.tool_payload")
+        .expect("payload figure")
+        .value = 63_740;
+    let value = own::Value::AgentFigures(previous);
+    let size = temper_engine_smith::kinds::size(&value);
+    assert_eq!(before, own::Edit::Set(own::SizedValue { size, value }), "only output and payload change");
+    let archive = key(own::SettingSlot::Replaced(u64::from(newest)));
+    assert_eq!(read(target, &archive), before, "the prior agent default is kept whole");
+    changed.extend([default, archive]);
 }
 
 fn project_write_executor(source: &mut MapReader<'_>, target: &mut MapReader<'_>, key: &[u8]) {

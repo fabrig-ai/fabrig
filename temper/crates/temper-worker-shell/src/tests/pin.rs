@@ -84,7 +84,8 @@ fn the_checked_agent_and_source_environment_need_no_second_configuration_read() 
     assert_eq!(prepared.bytes.as_ref(), bytes);
     assert_eq!(prepared.agent.bounds.program_endpoints.as_ref(), [1]);
     assert_eq!(prepared.agent.bounds.turns, 800);
-    assert_eq!(prepared.agent.tool_payload, 63_740);
+    // The fixture uses the stock agent's 128,000-token endpoint output.
+    assert_eq!(prepared.agent.tool_payload, 106_464);
     assert_eq!(prepared.environment.as_ref(), [Box::from(b"PINNED_ENV=at-start".as_slice())]);
     fs::remove_file(directory.join("agent.json")).expect("pin fixture");
     fs::create_dir(directory.join("secrets")).expect("pin fixture");

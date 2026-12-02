@@ -785,7 +785,9 @@ mod making_tests {
 
     #[test]
     fn retention_overrides_reach_the_effective_core_limits() {
-        let mut jig = jig_protocol_config::stock();
+        use temper_service_core::derived::{self, STOCK};
+        let mut jig = derived::stock();
+        derived::engine(&mut jig, STOCK).unwrap();
         for (name, value) in [
             (b"retention.turns_ms".as_slice(), 13),
             (b"retention.records_ms".as_slice(), 23),
@@ -793,7 +795,9 @@ mod making_tests {
         ] {
             jig_protocol_config::overrides::apply(&mut jig, name, value).unwrap();
         }
-        let root = engine(&jig, &stock()).expect("coherent projected limits");
+        let mut own = stock();
+        derive(&mut own, STOCK).unwrap();
+        let root = engine(&jig, &own).expect("coherent projected limits");
         assert_eq!(root.retention, jig.core.retention);
         assert_eq!(engine::core_limits(&root).retention, jig.core.retention);
     }
