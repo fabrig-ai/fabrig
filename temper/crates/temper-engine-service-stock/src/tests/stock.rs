@@ -1256,7 +1256,7 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
         .into_iter()
         .filter(|model| {
             model.model.name.as_ref() != b"claude-opus-5-5"
-                && model.model.name.as_ref() != b"gpt-6.1-sol"
+                && model.model.name.as_ref() != b"gpt-6.2-sol"
                 && model.model.name.as_ref() != b"gpt-6-astra"
         })
         .collect();
@@ -1267,52 +1267,52 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
             engine(&generated()).llm,
             vec![
                 "claude-opus-5-5",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6-astra",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
             vec![
                 "claude-opus-5-5",
                 "gpt-6-astra",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
         ),
         (
             engine(&temper_config_shell::init_document(false)).llm,
             vec![
                 "claude-opus-5-5",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6-astra",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
             vec![
                 "claude-opus-5-5",
                 "gpt-6-astra",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
         ),
         (
             unnamed.llm,
-            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-sol"],
-            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-sol"],
+            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"],
+            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"],
         ),
     ] {
         let defaults = crate::stock::checked_with(llm.models.clone(), 10_660).expect("representable stock");
@@ -1320,9 +1320,9 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
             let names = if charter.number == 11 { &asking } else { &ordinary };
             assert!(charter.rest);
             let first_choices: &[&[u8]] = if charter.number == 11 {
-                &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.1-sol"]
+                &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.2-sol"]
             } else {
-                &[b"claude-opus-5-5", b"gpt-6.1-sol"]
+                &[b"claude-opus-5-5", b"gpt-6.2-sol"]
             };
             let choices: Box<[_]> =
                 core::iter::once(&charter.policy.model).chain(&charter.policy.alternatives).collect();

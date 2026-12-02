@@ -1628,6 +1628,10 @@ pub(crate) fn lower_store(store: Option<Rc<RefCell<Store>>>) {
 }
 
 impl ServiceObserver {
+    pub(crate) fn use_capture(&mut self, capture: Capture) {
+        self.capture = capture;
+    }
+
     pub(crate) fn record_hooks(&mut self) {
         self.hook_wire.get_or_insert_with(Box::default);
     }

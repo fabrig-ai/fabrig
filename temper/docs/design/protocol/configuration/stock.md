@@ -448,9 +448,15 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 
   | Charter | First choices, in order | Then |
   |---|---|---|
-  | charter 11, Ask temper's | `claude-opus-5-5`, `gpt-6-astra`, `gpt-6.1-sol` | the rest |
-  | every other stock charter | `claude-opus-5-5`, `gpt-6.1-sol` | the rest |
+  | charter 11, Ask temper's | `claude-opus-5-5`, `gpt-6-astra`, `gpt-6.2-sol` | the rest |
+  | every other stock charter | `claude-opus-5-5`, `gpt-6.2-sol` | the rest |
 
+  OpenAI's first choice is its newest Sol, `gpt-6.2-sol`, so that a fresh
+  box on a ChatGPT plan alone takes GPT-6.2 Sol for every charter but
+  Ask temper's, which takes `gpt-6-astra`; `gpt-6.1-sol` is one of the
+  rest. A catalogue holding neither first choice takes its
+  lowest-numbered model, as the owned example's OpenAI pair does
+  (`../setup/init.md`, 4).
   A release whose models differ gives new defaults, which make a revision
   recorded as the release's (jig's `domain/engine/settings-store.md`, 1); a model a
   person changed or turned off stays as they left it.
@@ -463,7 +469,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   one that added its own `gpt-6.2-sol` before this stock did, is left out at the start,
   before its checks: the deployment keeps its own model at its own
   number, and what names it goes on naming it (jig's
-  `domain/engine/settings-store.md`, 1).
+  `domain/engine/settings-store.md`, 1). A charter names its first
+  choices by name, so there the stock charters' `gpt-6.2-sol` is the
+  deployment's own, at its own number.
 - **A release that changes a default** reaches every deployment that
   kept it. A setting no change is over follows the binary's default, so
   at the next start the new default makes a revision recorded as the

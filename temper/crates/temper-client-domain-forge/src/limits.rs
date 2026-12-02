@@ -16,6 +16,17 @@ pub struct Limits {
     /// A conversation's window narrower than `document_bytes` (client/pages/chat/conversation.md, 2).
     /// `None` everywhere but the browser tier's bundle.
     pub window_bytes: Option<u64>,
+    /// How far a chat's opening reads earlier. `Weight` everywhere but the TUI's host.
+    pub opening: Opening,
+}
+/// Where a chat's opening reads stop (client/pages/chat/conversation.md, 2, *Opening history*).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opening {
+    /// At a screen and a half held, or a bound below: a shell that reads earlier as the head nears.
+    Weight,
+    /// At the window's bounds alone: a shell that reads no earlier page as the head nears, the TUI
+    /// (client/tui/pages/chat.md, 1, *Reading back*).
+    Whole,
 }
 impl Limits {
     /// Parts in one text, including its unsplit remainder (client/pages/chat/conversation.md, 3).

@@ -834,14 +834,14 @@ fn a_closer_holds_before_stepping_on_work_left_uncut() {
     let ReportStory { mut world, goal, .. } = goal_with_report(REPORT_WITH_LEFT);
     let closer = wait_report_held(&mut world, goal);
     let run = awakened(&mut world, goal);
-    park_goal(&mut world, &run);
+    park_escalation_reminder(&mut world, &run, closer);
     restart_closing(&mut world);
     world.advance_ticks(100);
     let state = closer_row(&world, closer).expect("closer row");
     assert!(state.close_changes.is_empty(), "no close change while work is left: {:?}", state.close_changes);
     assert!(state.landing_changes.is_empty());
     assert_report_hold_words(&world, closer);
-    assert_eq!(goal_runs(&world, goal), 2);
+    assert_eq!(goal_runs(&world, goal), 3, "the escalation and its first reminder are the only wakes");
     assert!(ended(&world, goal).is_none());
     world.close();
 }
@@ -1030,6 +1030,31 @@ pub(super) fn park_goal(world: &mut World, run: &engine::Assignment) {
     park_goal_spent(world, run, 0);
 }
 
+/// Park after hearing an escalation without deciding it, then read its reminder and return the run's funds.
+pub(super) fn park_escalation_reminder(world: &mut World, run: &engine::Assignment, held: u64) -> u64 {
+    let assigned = world.assigned.len();
+    park_goal(world, run);
+    let reminder =
+        format!("You heard escalation of task {held} and left it: decide it, or defer it naming what you wait for.");
+    for _ in 0..STEPS {
+        if let Some(next) = world.assigned[assigned..].iter().find(|next| next.task == run.task).cloned() {
+            assert!(next.attempt > run.attempt);
+            assert!(
+                next.messages.iter().any(|word| {
+                    word.from == tasks::Party::Task(held)
+                        && word.kind == tasks::MessageKind::HoldingReminder
+                        && word.words.as_ref() == reminder.as_bytes()
+                }),
+                "goal wakes for the held step's reminder"
+            );
+            park_goal(world, &next);
+            return next.attempt;
+        }
+        world.tick();
+    }
+    panic!("the goal was not reminded of escalation of task {held}");
+}
+
 fn park_goal_spent(world: &mut World, run: &engine::Assignment, spent: u64) {
     answer_parked(world, run, spent);
     world.until(Until::Ready);
@@ -1197,6 +1222,7 @@ fn a_released_close_waits_until_its_repair_lands() {
     assert_eq!(live_task(&world, first).phase, tasks::Phase::Active(tasks::Active::Idle));
     assert_eq!(row(&world, first).delegate, None);
 
+    park_goal(&mut world, &run);
     land_close_repair(&mut world, &run, &branch, work, &producer, first);
     let (second, job) = replacement_close(&mut world, run.task, closer, first, work);
     world.advance_ticks(100);
@@ -1481,6 +1507,7 @@ fn land_work_during_held_close(world: &mut World, goal: &engine::Assignment, bra
     wait_held(world, first, goal.task);
     let run = awakened(world, goal.task);
     let (work, producer) = make_change(world, &run, 93);
+    park_escalation_reminder(world, &run, first);
     land_close_repair(world, &run, branch, work, &producer, first);
     (closer, first, work)
 }
@@ -1493,7 +1520,6 @@ fn land_close_repair(
     producer: &engine::Assignment,
     first: u64,
 ) {
-    park_goal(world, goal);
     let assigned = world.assigned.len();
     produce(world, work, branch, producer, b"Repair after close");
     // The successful change can wake the goal while the closer reads for its replacement.

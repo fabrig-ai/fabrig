@@ -107,7 +107,7 @@ and adds to them is `places.md`.
   (`../../domain/forge/change/opened.md`, 3), so its review runs on it,
   while work no person funds finds no account and waits rather than
   failing under strict. With OpenAI's alone, the reviewer's charter
-  takes `gpt-6.1-sol`, which the fake model serves.
+  takes `gpt-6.2-sol`, which the fake model serves.
 - **Its scripts:** `scripts.json` holds `cued` alone, one script: B0's
   twin's review (4.3), cued by `Review this change at the named head`,
   its four turns the twin's, `read_issues what=pull`, `read_issues what=pull_files` and
