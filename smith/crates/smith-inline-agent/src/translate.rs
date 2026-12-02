@@ -90,6 +90,10 @@ pub(crate) fn host_reply(value: host::Reply) -> Option<run::HostReply> {
             Some(answer) => Some(run::HostReply::Answered(answer)),
             None => Some(run::HostReply::TooLarge),
         },
+        host::Reply::Model(reply) => Some(run::HostReply::Model(match reply {
+            host::ModelReply::Llm(llm) => run::ModelReply::Llm(llm),
+            host::ModelReply::Refused(words) => run::ModelReply::Refused(words),
+        })),
         host::Reply::Busy => Some(run::HostReply::Busy),
         host::Reply::Unavailable => Some(run::HostReply::Unanswered(run::Unanswered::Lost)),
         host::Reply::Withdrawn => Some(run::HostReply::Withdrawn),

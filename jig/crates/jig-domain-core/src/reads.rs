@@ -30,6 +30,7 @@ pub(crate) mod application_watch;
 pub mod ended;
 pub mod forget;
 pub(crate) mod indexes;
+mod models;
 pub(crate) mod parts;
 pub(crate) mod party;
 pub(crate) mod person;
@@ -204,6 +205,7 @@ pub(crate) fn scope(read: &Read) -> Option<Scope> {
         Read::RunText { .. }
         | Read::Words { .. }
         | Read::RelatedTaskText { .. }
+        | Read::Models { .. }
         | Read::Recall { .. }
         | Read::Frame
         | Read::Waits { .. }
@@ -234,6 +236,7 @@ fn cursor(read: &Read) -> Option<&Cursor> {
         | Read::Frame
         | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
+        | Read::Models { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Task { .. }
@@ -274,6 +277,7 @@ fn subject(read: &Read, party: u64) -> Option<Subject> {
         Read::RunText { .. }
         | Read::Words { .. }
         | Read::RelatedTaskText { .. }
+        | Read::Models { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Waits { .. }
@@ -345,6 +349,7 @@ fn refused_application(destination: Destination, read: &Read, why: Why) -> Queue
         Read::Frame
         | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
+        | Read::Models { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Task { .. }
@@ -495,6 +500,7 @@ fn start_run(
             Read::RelatedTaskText { task, field, from, room } => {
                 run_task::run(core, env, to, key, run_task::Read { task, field, from, room, joined: false }, admission)
             }
+            Read::Models { from, room } => models::run(core, to, key, from, room.min(env.limits.call_answer_bytes)),
             Read::Proposal { proposer, proposal } => {
                 settings::run_proposal(core, env, to, key, proposer, proposal, admission)
             }
@@ -605,7 +611,9 @@ fn start_for_party(
             }
             ReadTo::Party(_) | ReadTo::Application(_) => terminal(reply, Answer::None(Why::Unknown)),
         },
-        Read::RelatedTaskText { .. } | Read::Recall { .. } => terminal(reply, Answer::None(Why::Unknown)),
+        Read::RelatedTaskText { .. } | Read::Models { .. } | Read::Recall { .. } => {
+            terminal(reply, Answer::None(Why::Unknown))
+        }
         Read::RevisionMetadata { project, number } => {
             if !admission.admits_scoped_settings(&reply) {
                 return terminal(reply, Answer::None(Why::Unknown));
@@ -676,6 +684,7 @@ fn bounded_query(read: &Read, limits: &Limits) -> bool {
         Read::Frame
         | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
+        | Read::Models { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Task { .. }
@@ -733,6 +742,7 @@ fn read_start(read: &Read, party: u64) -> Option<ReadStart> {
         Read::Frame
         | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
+        | Read::Models { .. }
         | Read::Recall { .. }
         | Read::TaskText { .. }
         | Read::Task { .. }
@@ -903,6 +913,7 @@ fn start_jig(
             Read::Frame
             | Read::RunText { .. }
             | Read::RelatedTaskText { .. }
+            | Read::Models { .. }
             | Read::Recall { .. }
             | Read::TaskText { .. }
             | Read::Task { .. }

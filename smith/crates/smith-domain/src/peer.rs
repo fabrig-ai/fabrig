@@ -37,6 +37,8 @@ pub(crate) struct Peer {
     pub(crate) retry_at: Option<skein_lib::Time>,
     pub(crate) report: llm::Report,
     pub(crate) model: u32,
+    /// The child owes the lower program a close when the session settles.
+    pub(crate) program: bool,
     /// The session's token for itself, once it has opened.
     pub(crate) session: Option<Token>,
     offered: Offered,
@@ -68,6 +70,7 @@ impl Peer {
             retry_at: None,
             report: llm::Report::none(),
             model,
+            program: false,
             session: None,
             offered,
             opening: None,

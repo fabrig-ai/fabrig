@@ -73,6 +73,23 @@ fn brief_room_and_bytes_match_admission_at_the_bound_and_one_byte_past() {
 }
 
 #[test]
+fn more_charges_the_host_part_and_refuses_one_byte_past_it() {
+    const OFFER: &[u8] = b"More models are available.";
+    let mut selected = charter();
+    selected.grants.agents = true;
+    selected.brief.sections = Box::default();
+    let base = LIMITS.host_part - u64::from(brief_room(&selected, None, &LIMITS).unwrap());
+    let exact = Limits { host_part: base + u64::try_from(OFFER.len()).unwrap() + 1, ..LIMITS };
+    let short = Limits { host_part: exact.host_part - 1, ..exact };
+    assert!(crate::charter::check(&selected, None, &short).is_ok(), "without the offer");
+
+    selected.more = Some(bytes(OFFER));
+    assert_eq!(brief_room(&selected, None, &exact), Some(0));
+    assert!(crate::charter::check(&selected, None, &exact).is_ok(), "with the offer at the bound");
+    assert_eq!(crate::charter::check(&selected, None, &short), Err(Invalid::HostPart { bound: short.host_part }));
+}
+
+#[test]
 fn declarations_past_the_host_bound_leave_no_brief_room() {
     let mounted = coding_workspace();
     for mut selected in policies() {

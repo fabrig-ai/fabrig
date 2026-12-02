@@ -250,7 +250,7 @@ impl Component {
             return Err(Error::Order);
         }
         let key = *self.calls_by_token.get(&call).ok_or(Error::Calls)?;
-        let frame = encode_reply(key.domain(), reply, &self.bodies)?;
+        let frame = encode_reply(key.domain(), reply, &self.bodies, &self.endpoints)?;
         self.calls_by_token.remove(&call);
         self.calls_by_name.remove(&key);
         self.send_frame(token, frame, to_service, below);

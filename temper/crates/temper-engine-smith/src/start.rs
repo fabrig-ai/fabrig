@@ -10,6 +10,9 @@ use smith_domain as smith;
 use smith_domain_run as run;
 use temper_engine_domain as engine;
 
+/// The fixed sub-agent offer for models beyond the named (domain/agent/tools.md, 5).
+pub const MORE_LINE: &[u8] = b"It may also run on any other model the deployment offers; read_models lists them.";
+
 /// Render one already bounded root brief section with its kind as a title.
 #[must_use]
 pub fn section(section: &engine::BriefSection) -> run::Section {
@@ -146,9 +149,13 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
             .push(jig_protocol_charter::Section { title: item.title, text: item.text })
             .expect("bounded brief sections");
     }
+    let more = match assignment.run.carried_models {
+        engine::CarriedModels::Named { more, .. } => more,
+        engine::CarriedModels::All => false,
+    };
     let policy = &assignment.run.policy;
     let declarations = if stock_copy_chat(assignment) {
-        crate::calls::copy_chat_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools)
+        crate::calls::copy_chat_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools, more)
     } else {
         crate::calls::tools_for_charter(
             assignment.charter,
@@ -156,6 +163,7 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
             policy.tools,
             assignment.run.authority.tools,
             assignment.run.ended_by == tasks::EndedBy::Standing,
+            more,
         )
     };
     let mut tools = List::with_capacity(u32::try_from(declarations.len()).expect("bounded host tools"));
@@ -186,6 +194,7 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
         hooks: Some(bytes::copy_of(b".temper/hooks")),
     });
     let mut charter = jig_protocol_charter::charter(charter).expect("bounded charter");
+    charter.more = if more { Some(bytes::copy_of(MORE_LINE)) } else { None };
     for repository in &assignment.workspace.repositories {
         if repository.copy.is_some() {
             offer_way(&mut charter);

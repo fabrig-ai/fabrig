@@ -90,6 +90,7 @@ fn started_world_with_words(
             hello: jig_domain_link::Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 slots: SLOTS,
                 stop_bound: Duration::from_millis(100),

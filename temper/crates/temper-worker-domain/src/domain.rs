@@ -206,7 +206,8 @@ impl Domain {
                         | host::LinkUp::Part { .. }
                         | host::LinkUp::Turn { .. }
                         | host::LinkUp::Ask { .. }
-                        | host::LinkUp::Call { .. },
+                        | host::LinkUp::Call { .. }
+                        | host::LinkUp::Model { .. },
                     )
                     | None => unreachable!("retained answer position"),
                 };

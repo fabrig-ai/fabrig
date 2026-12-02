@@ -323,6 +323,9 @@ impl World {
                 let start = protocol::decode(run, *start, &self.env.limits.agent);
                 self.owed.push_back(Event::Decoded { agent, start, endpoints: Box::new([]) });
             }
+            Request::DecodeModel { agent, call, model, bytes } => {
+                self.owed.push_back(protocol::model_decoded(agent, call, &model, &bytes, crate::DIALECT));
+            }
             Request::Encode { owner, value } => {
                 self.owed.push_back(Event::Encoded { owner, encoded: protocol::encode(value) });
             }
@@ -424,6 +427,7 @@ impl World {
                     }
                     agent::Reply::Delivery(agent::Delivery::Delivered(_)) => {}
                     other @ (agent::Reply::Host { .. }
+                    | agent::Reply::Model(_)
                     | agent::Reply::Delivery(
                         agent::Delivery::Nothing(_) | agent::Delivery::Stale | agent::Delivery::Failed(_),
                     )

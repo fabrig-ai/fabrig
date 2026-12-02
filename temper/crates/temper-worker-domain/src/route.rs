@@ -105,6 +105,11 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         Event::Process(event) => agent_step(domain, env, agent::Input::Process(*event)),
         Event::Live { agent, piece } => live(domain, env, agent, piece),
         Event::Decoded { agent, start, endpoints } => agents::decoded(domain, env, agent, start, endpoints),
+        Event::ModelDecoded { agent, call, reply } => agent_step(
+            domain,
+            env,
+            agent::Input::Parent(agent::parent::Event::Answer { agent, call, reply: agent::Reply::Model(reply) }),
+        ),
         Event::Encoded { owner, encoded } => agents::encoded(domain, env, owner, encoded, out),
         Event::FinishEncoded { owner, result } => jobs::finish::encoded(domain, env, owner, result),
         Event::EncodedGuides { owner, bytes } => host_step(domain, env, host::Event::Guides { owner, bytes }),
@@ -363,7 +368,8 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
                         | host::LinkUp::Part { .. }
                         | host::LinkUp::Turn { .. }
                         | host::LinkUp::Ask { .. }
-                        | host::LinkUp::Call { .. }) => out.push(Request::Link(up)),
+                        | host::LinkUp::Call { .. }
+                        | host::LinkUp::Model { .. }) => out.push(Request::Link(up)),
                     }
                 }
             }

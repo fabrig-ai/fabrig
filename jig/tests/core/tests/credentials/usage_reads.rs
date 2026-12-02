@@ -21,6 +21,7 @@ fn idle_reads_reach_the_link_and_answers_mark_only_changed_facts() {
             hello: jig_domain_link::Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::new([]),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::from_millis(100),

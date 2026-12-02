@@ -16,6 +16,7 @@ pub fn hello() -> jig_domain_link::Hello {
     jig_domain_link::Hello {
         fresh: false,
         reads_usage: true,
+        models: false,
         jobs: Box::default(),
         slots: 2,
         stop_bound: Duration::from_secs(10),
@@ -211,6 +212,7 @@ pub fn configuration() -> Config {
 }
 pub fn run() -> Box<core::RunCharter> {
     Box::new(core::RunCharter {
+        carried_models: core::CarriedModels::All,
         revision: 1,
         ended_by: jig_domain_tasks::EndedBy::Result,
         conversation: false,

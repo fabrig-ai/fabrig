@@ -61,6 +61,8 @@ pub struct HostPart {
     pub fixed: Cost,
     /// One alternative model beyond its name and effort payloads, without a speed.
     pub model: Cost,
+    /// Smith's fixed offer line and declarations for models beyond the named part.
+    pub more: Cost,
     /// Adding a speed with prices, before its name and any aliases.
     pub speed: Cost,
     /// One alias beyond its text payload.
@@ -135,6 +137,7 @@ impl HostPart {
         allowance: 0,
         fixed: Cost::ZERO,
         model: Cost::ZERO,
+        more: Cost::ZERO,
         speed: Cost::ZERO,
         speed_alias: Cost::ZERO,
         always: Cost::ZERO,
@@ -158,7 +161,7 @@ impl HostPart {
 
     fn rendered(&self, charter: &Charter, joined: Joined) -> u64 {
         let policy = &charter.policy;
-        let mut bytes = self.fixed.rendered.saturating_add(self.declarations(charter).rendered);
+        let mut bytes = self.fixed.rendered.saturating_add(self.offers(charter).rendered);
         bytes = bytes.saturating_add(joined.bytes).saturating_add(joined.tail);
         for (enabled, cost) in [
             (policy.inspect, self.inspect),
@@ -194,6 +197,11 @@ impl HostPart {
         let [first, later] = WAKES;
         let non_brief = self.non_brief(charter, first.reasons()).max(self.non_brief(charter, later.reasons()));
         self.bound.unwrap_or(u64::MAX).saturating_sub(non_brief)
+    }
+
+    fn offers(&self, charter: &Charter) -> Cost {
+        let declarations = self.declarations(charter);
+        if charter.rest && charter.policy.agents { declarations.plus(self.more) } else { declarations }
     }
 
     /// Costs offered at the widest authority, without instructions or models.
@@ -240,7 +248,7 @@ impl HostPart {
     fn fixed_without_words(&self, charter: &Charter) -> Cost {
         let policy = &charter.policy;
         let mut bytes = 0_u64;
-        let mut cost = self.fixed.plus(self.declarations(charter));
+        let mut cost = self.fixed.plus(self.offers(charter));
         for model in core::iter::once(&policy.model).chain(policy.alternatives.iter()) {
             bytes = bytes.saturating_add(skein_lib::len_u64(model.name.len()));
             if let Some(effort) = &model.effort {

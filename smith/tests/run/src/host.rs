@@ -494,6 +494,7 @@ impl Host {
         let deliver = self.delivery_grant(script.deliveries);
         let charter = Charter {
             check_timeout: None,
+            more: None,
             mode: smith_domain_run::Mode::Finite,
             conversation: false,
             reserve: finishing_reserve(script, budget, change || deliver.is_some()),

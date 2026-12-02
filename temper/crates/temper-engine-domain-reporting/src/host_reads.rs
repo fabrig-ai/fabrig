@@ -50,7 +50,7 @@ pub fn render(forge: &forge::Domain, flight: &Flight, to: ReplyTo, answer: CallA
             }
         }
         FlightRender::Plain
-        | FlightRender::TaskRead
+        | FlightRender::RunRead
         | FlightRender::ProjectRead
         | FlightRender::ForgeRead(_)
         | FlightRender::BranchFile { .. }
@@ -341,7 +341,7 @@ pub fn rendered(calls: &mut Calls, limits: &Limits, right: Token, answer: Settle
                 reporting::read_size_refusal(limits, &call.tool, reason, measured, limit, &read)
             }
             FlightRender::Plain
-            | FlightRender::TaskRead
+            | FlightRender::RunRead
             | FlightRender::ProjectRead
             | FlightRender::BranchFile { .. }
             | FlightRender::Settings { .. }

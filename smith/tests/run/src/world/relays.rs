@@ -29,6 +29,7 @@ impl Relays {
                 stats.relay_busy += 1;
                 self.stages.insert(run, "relay backoff");
             }
+            run::HostReply::Model(_) => panic!("the run world here relays declared host tools only"),
             run::HostReply::Unanswered(_) | run::HostReply::Withdrawn => {
                 stats.relay_lost += 1;
                 self.stages.insert(run, "relay backoff");
@@ -39,7 +40,9 @@ impl Relays {
 
 impl World {
     pub(super) fn host_call(&mut self, request: run::Request) {
-        let run::Request::HostCall { host_run, relay, name, tool, effect, input, deadline } = request else {
+        let run::Request::HostCall { host_run, relay, name, ask: run::HostAsk::Tool { tool, effect, input }, deadline } =
+            request
+        else {
             unreachable!("only a host call reaches this handler")
         };
         assert_eq!(tool.as_ref(), b"comment");

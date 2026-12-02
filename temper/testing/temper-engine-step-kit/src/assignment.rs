@@ -1,6 +1,6 @@
 //! A small complete assignment for engine boundary and root tests.
 use jig_domain_brief as brief;
-use jig_domain_core::{Model, RunCharter, RunPolicy};
+use jig_domain_core::{CarriedModels, Model, RunCharter, RunPolicy};
 use jig_domain_link::{Form, Grant, Scheme};
 use jig_domain_tasks as tasks;
 use skein_lib::Token;
@@ -15,6 +15,7 @@ pub fn held_assignment() -> Assignment {
         live: jig_domain_host::LiveAsk::NONE,
         charter: 1,
         run: Box::new(RunCharter {
+            carried_models: CarriedModels::All,
             revision: 1,
             ended_by: jig_domain_tasks::EndedBy::Result,
             conversation: false,

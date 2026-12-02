@@ -51,6 +51,44 @@ fn charter_resolution_takes_each_named_speed_or_the_models_default() {
 }
 
 #[test]
+fn the_named_part_does_not_append_the_rest() {
+    let (config, limits) = with_model_speeds();
+    let mut charter = config.defaults.charters[0].clone();
+    let mut catalogue = List::with_capacity(5);
+    for (number, name) in
+        [(1, b"scripted".as_slice()), (2, b"stock-2"), (3, b"stock-3"), (4, b"stock-4"), (5, b"stock-5")]
+    {
+        let mut row = config.defaults.models[0].clone();
+        row.number = number;
+        row.model.name = Box::from(name);
+        catalogue.push(row).expect("five fixture models");
+    }
+    charter.policy.alternatives = Box::new([catalogue.get(1).unwrap().model.clone()]);
+    charter.rest = true;
+    for (withdrawn, named, resolved) in [
+        (
+            false,
+            [b"stock-2".as_slice()].as_slice(),
+            [b"stock-2".as_slice(), b"stock-3", b"stock-4", b"stock-5"].as_slice(),
+        ),
+        (true, [].as_slice(), [b"stock-3".as_slice(), b"stock-4", b"stock-5"].as_slice()),
+    ] {
+        catalogue.get_mut(1).unwrap().withdrawn = withdrawn;
+        let part = charters::named(&charter, catalogue.as_slice(), &limits).expect("named part");
+        let whole = charters::resolved(&charter, catalogue.as_slice(), &limits).expect("full resolution");
+        assert!(part.rest);
+        assert_eq!(part.policy.model.name.as_ref(), b"scripted");
+        assert_eq!(whole.policy.model.name.as_ref(), b"scripted");
+        for (policy, expected) in [(part.policy, named), (whole.policy, resolved)] {
+            assert_eq!(policy.alternatives.len(), expected.len());
+            for (model, name) in policy.alternatives.iter().zip(expected) {
+                assert_eq!(model.name.as_ref(), *name);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_charter_cannot_keep_a_speed_its_catalogue_model_does_not_declare() {
     let (config, limits) = with_model_speeds();
     let mut charter = config.defaults.charters[0].clone();

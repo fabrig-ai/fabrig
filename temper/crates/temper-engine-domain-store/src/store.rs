@@ -62,6 +62,7 @@ pub enum CallAnswer {
     },
     /// A fresh task read; it never becomes a durable call part.
     TaskRead(Box<Result<jig_domain_core::reads::run_task::TaskRead, tasks::Refusal>>),
+    ModelRead(Box<jig_domain_core::reads::model_read::Page>),
     /// Settings proposal admission failed before mutation.
     SettingsRefused(people::Refusal),
     /// The placed hold owner refused this release, with the facts needed to propose it.
@@ -368,6 +369,7 @@ impl CallAnswer {
             | Self::Red(_)
             | Self::Decided { .. }
             | Self::TaskRead(_)
+            | Self::ModelRead(_)
             | Self::ForgeEffectRefused(_)
             | Self::ForgeRead(_)
             | Self::ReadRepositoryRefused { .. } => Part::Connector { connector },
@@ -1127,6 +1129,7 @@ pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
                 | PartsAnswer::NotOffered => Some(bytes),
             }
         }
+        CallAnswer::ModelRead(page) => u64::try_from(size_of_val(page.as_ref())).ok()?.checked_add(page.owned_bytes()?),
         CallAnswer::TaskRead(result) => {
             let carrier = u64::try_from(size_of_val(result.as_ref())).ok()?;
             carrier.checked_add(match result.as_ref() {

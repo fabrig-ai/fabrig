@@ -5,16 +5,85 @@ mod admission;
 use crate::engine::host::Assemble;
 use crate::engine::{
     Engine, Peer, Request, core_event,
-    host::{Call, Channel, Decoded, Down, LoadedNote, RelaySource},
+    host::{Call, Channel, Decoded, Down, GivenModel, LoadedNote, RelaySource},
 };
 use crate::reads::Reader;
 use crate::{CallKey, CallPart, Core, CoreEvent, CoreRecord, Limits, Record, SettledAnswer, SettledCall, Write};
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, requests};
 use jig_domain_fleet::{self as fleet, CallRefused};
+use jig_domain_link::{LinkDown, ModelAnswer};
 use jig_domain_notes as notes;
 use jig_domain_views as views;
-use skein_lib::{Decimal, Env, Queue, ReplyTo, Token, Wall, bytes::copy_of};
+use skein_lib::{Decimal, Env, Queue, ReplyTo, Token, Wall, Writer, bytes::copy_of};
+
+/// A sub-agent's model read, answered immediately and not recorded
+/// (jig/docs/design/domain/hosts/charters.md, 3).
+pub(in crate::engine) fn model(
+    core: &mut Core,
+    env: &Env<Limits>,
+    channel: Channel,
+    (run, attempt): (Token, Token),
+    call: Box<[u8]>,
+    name: &[u8],
+    out: &mut Queue<Request>,
+) {
+    core.start_input();
+    let open = !core.stopping() && core.start_failure().is_none();
+    let answer =
+        match fleet::check_model_call(&mut core.fleet, &env.limits.fleet, channel.0, (run, attempt), &call, open) {
+            Ok(()) => match resolve_model(core, run.raw(), attempt.raw(), name) {
+                Ok((model, account)) => {
+                    let given = GivenModel { run, attempt, call, model, account };
+                    out.push(Request::Now(Peer::Host(channel, Down::ModelGiven(Box::new(given)))));
+                    return;
+                }
+                Err(after) => refuse_model(name, after),
+            },
+            Err(CallRefused::Busy) => ModelAnswer::Busy,
+            Err(CallRefused::Unavailable) => return,
+        };
+    out.push(Request::Now(Peer::Host(channel, Down::Link(LinkDown::ModelGiven { run, attempt, call, answer }, None))));
+}
+
+fn resolve_model(core: &Core, task: u64, attempt: u64, name: &[u8]) -> Result<(crate::Model, u32), &'static [u8]> {
+    const NOT_OFFERED: &[u8] = b" is not one this run may give a sub-agent";
+    const NO_ACCOUNT: &[u8] = b" has no account this run may use";
+    for candidate in core.beyond(task).into_boxed() {
+        let mut model = candidate.model;
+        if model.name.as_ref() != name {
+            continue;
+        }
+        if candidate.withdrawn {
+            return Err(b" is no longer offered");
+        }
+        // Use the attempt's grant source, not a fresh check of the payer's accounts.
+        if let Some(proof) = core.runs.proof(task)
+            && proof.attempt == attempt
+        {
+            for binding in &proof.accounts {
+                if binding.provider == model.provider
+                    && let Some(kind) = core.model_on_source(&mut model, binding.source)
+                    && kind != jig_domain_accounts::Kind::None
+                {
+                    return Ok((model, binding.source));
+                }
+            }
+        }
+        return Err(NO_ACCOUNT);
+    }
+    Err(NOT_OFFERED)
+}
+
+fn refuse_model(name: &[u8], after: &[u8]) -> ModelAnswer {
+    const BEFORE: &[u8] = b"model ";
+    let size = BEFORE.len().saturating_add(name.len()).saturating_add(after.len());
+    let mut words = Writer::new(size);
+    words.put(BEFORE).expect("sized model refusal");
+    words.put(name).expect("sized model refusal");
+    words.put(after).expect("sized model refusal");
+    ModelAnswer::Refused(words.finish())
+}
 
 #[expect(clippy::too_many_lines, reason = "each decoded route shares one fleet, proof and record fence")]
 pub(in crate::engine) fn call(

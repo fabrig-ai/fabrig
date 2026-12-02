@@ -88,6 +88,7 @@ impl Channel {
             hello: Some(jig_domain_link::Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::new([]),
                 slots: 1,
                 stop_bound: Duration::from_millis(100),

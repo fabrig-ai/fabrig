@@ -272,7 +272,7 @@ fn a_stored_overlay_is_judged_over_the_new_default_after_restore() {
 }
 
 #[test]
-fn a_stored_rest_charter_counts_a_model_only_in_the_restored_catalogue() {
+fn a_stored_rest_charter_does_not_count_an_unnamed_restored_model() {
     let (mut store, env) = restored_start_store();
     store.keep(changed_row(rest_charter()));
     store.keep(changed_value(Setting::Model(NEW_MODEL), Value::Model(Box::new(added_model()))));
@@ -281,7 +281,8 @@ fn a_stored_rest_charter_counts_a_model_only_in_the_restored_catalogue() {
     let mut root = Domain::new(config, &env.limits).unwrap();
     engine::step(&mut root, &env, Event::Restart { pending: false });
     finish_load_core(&mut root, &env, store);
-    assert_start_unfit(&root, REST_UNFIT);
+    assert_eq!(root.start_stop(), None);
+    assert_ne!(root.start_phase(), Some(core::start::Phase::LoadCore));
 }
 
 #[test]
@@ -290,25 +291,27 @@ fn a_partys_change_refuses_the_short_charter_item() {
 }
 
 #[test]
-fn a_partys_charter_item_is_judged_with_rest_resolved() {
-    for input in [change(), proposal()] {
+fn party_changes_and_proposals_can_enable_rest_where_the_named_part_fits() {
+    for (input, proposes) in [(change(), false), (proposal(), true)] {
         let (mut root, env) = owner_root_with_config(rest_configuration(false, true), &resume_fixture::limits());
-        assert_eq!(
-            settled(&mut root, &env, with_items(input, rest_items())),
-            rest_refusal(1, Setting::Charter(CHARTER))
-        );
+        let reply = settled(&mut root, &env, with_items(input, rest_items()));
+        if proposes {
+            let people::Reply::Outcome(people::Outcome::Proposed { .. }) = reply else { panic!("{reply:?}") };
+        } else {
+            assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 }));
+        }
     }
 }
 
 #[test]
-fn a_model_added_to_rest_is_refused_at_its_item() {
+fn an_unnamed_model_item_passes_when_rest_fills_the_floor() {
     let (mut root, env) = owner_root_with_config(rest_configuration(true, false), &resume_fixture::limits());
     let reply = settled(&mut root, &env, with_items(change(), model_items()));
-    assert_eq!(reply, rest_refusal(0, Setting::Model(NEW_MODEL)));
+    assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 }));
 }
 
 #[test]
-fn a_catalogue_add_act_cannot_bypass_rest_room() {
+fn a_catalogue_add_act_can_add_an_unnamed_model_to_rest() {
     let (mut root, env) = owner_root_with_config(rest_configuration(true, false), &resume_fixture::limits());
     let input = PartyInput::Act {
         act: Box::new(ops::Act::one(
@@ -323,14 +326,45 @@ fn a_catalogue_add_act_cannot_bypass_rest_room() {
         models: Box::new([]),
         kinds: Box::new([]),
     };
-    assert_eq!(settled(&mut root, &env, input), rest_refusal(0, Setting::Model(NEW_MODEL)));
+    assert_eq!(
+        settled(&mut root, &env, input),
+        people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 })
+    );
 }
 
 #[test]
-fn a_limits_item_that_adds_an_alternative_is_refused() {
+fn a_limits_item_can_admit_another_unnamed_alternative() {
     let (mut root, env) = owner_root_with_config(rest_configuration(true, true), &no_alternatives());
     let reply = settled(&mut root, &env, with_items(change(), limits_items()));
-    assert_eq!(reply, rest_refusal(0, Setting::Limits));
+    assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 }));
+}
+
+#[test]
+fn a_named_model_speed_change_still_meets_rest_room() {
+    use jig_domain_contract::settings::Speed;
+    let (mut root, env) = owner_root_with_config(rest_configuration(true, true), &resume_fixture::limits());
+    let core = jig_domain_core::test_access::core(root.test_engine());
+    let mut model = settings::catalogue::entries(core.settings.current())[0].clone();
+    let setting = Setting::Model(model.number);
+    let speed = Speed {
+        name: b"fast".as_slice().into(),
+        also: Box::new([]),
+        input_price: model.model.input_price,
+        cached_price: model.model.cached_price,
+        cache_write_price: model.model.cache_write_price,
+        output_price: model.model.output_price,
+    };
+    model.model.speed = Some(speed.name.clone());
+    model.model.speeds = Box::new([speed]);
+    let items = Box::new([Item { setting, edit: Edit::Set(Value::Model(Box::new(model))) }]);
+    assert_eq!(
+        settled(&mut root, &env, with_items(change(), items)),
+        people::Reply::Refused(people::Refusal::Judged {
+            at: 0,
+            setting,
+            why: b"charter 1 on a first wake is 56 bytes owned before its brief, leaving its brief 49 of the 53 its floor needs; trim its text, parts or tool families".as_slice().into(),
+        })
+    );
 }
 
 #[test]
@@ -457,27 +491,42 @@ fn the_forge_has_restored_deployment_charters_before_its_first_read() {
 }
 
 #[test]
-fn a_rest_charter_leaves_project_words_only_its_resolved_room() {
-    let mut config = resume_fixture::config(7);
+fn a_rest_charter_leaves_project_words_the_same_room_with_five_models_or_fifty() {
     let mut named = deployment_charter(b"implementer");
     named.rest = true;
-    let extra = core::Model { name: b"catalogue-alternative".as_slice().into(), ..named.policy.model.clone() };
-    config.core.settings.models = Box::new([named.policy.model.clone(), extra.clone()]);
-    config.core.defaults.charters = Box::new([named.clone()]);
-    let host = HostPart { allowance: 1_024, bound: None, ..HOST };
-    config.host_part = host;
-    let (root, _) = owner_root_with_config(config, &resume_fixture::limits());
-    let core = jig_domain_core::test_access::core(root.test_engine());
-    let mut resolved = core.charter(CHARTER).unwrap().clone();
-    assert_eq!(resolved.policy.alternatives.as_ref(), [extra]);
-    resolved.policy.instructions = Box::new([]);
+    named.policy.agents = true;
     named.policy.instructions = Box::new([]);
-    let offered = &root.forge().deployment_charters().offered;
-    assert_eq!(offered[0].wakes, host.word_rooms(&resolved));
-    for (room, named_only) in offered[0].wakes.iter().zip(host.word_rooms(&named)) {
-        assert_eq!(room.bytes, Some(1_024 - 8 - 21));
-        assert_eq!(named_only.bytes, Some(1_024 - 8));
+    let host = HostPart { allowance: 1_024, bound: None, ..REST_HOST };
+    let mut limits = resume_fixture::limits();
+    limits.settings.alternatives = 49;
+    let mut rooms = skein_lib::List::with_capacity(2);
+    for count in [5, 50] {
+        let mut config = resume_fixture::config(7);
+        let mut models = skein_lib::List::with_capacity(count);
+        models.push(named.policy.model.clone()).unwrap();
+        for number in 1..count {
+            let number = skein_lib::Decimal::of(u64::from(number));
+            let name = skein_lib::bytes::concat(&[b"catalogue-alternative-", number.as_bytes()]);
+            models.push(core::Model { name, ..named.policy.model.clone() }).unwrap();
+        }
+        config.core.settings.models = models.into_boxed();
+        config.core.defaults.charters = Box::new([named.clone()]);
+        config.host_part = host;
+        let (root, _) = owner_root_with_config(config, &limits);
+        let core = jig_domain_core::test_access::core(root.test_engine());
+        assert_eq!(settings::catalogue::entries(core.settings.current()).len(), usize::try_from(count).unwrap());
+        let resolved = core.charter(CHARTER).unwrap().policy.alternatives.len();
+        let offered = &root.forge().deployment_charters().offered[0];
+        assert_eq!(offered.wakes, host.word_rooms(&named));
+        for room in offered.wakes {
+            assert_eq!(room.bytes, Some(1_024 - 8 - 5 - 53));
+        }
+        rooms.push((resolved, (offered.bytes, offered.parts, offered.wakes))).unwrap();
     }
+    let [(small_count, small), (large_count, large)] = rooms.as_slice() else { panic!("two catalogues") };
+    assert_eq!(*small_count, 4);
+    assert!(large_count > small_count, "the full resolution grew");
+    assert_eq!(small, large);
 }
 
 #[test]

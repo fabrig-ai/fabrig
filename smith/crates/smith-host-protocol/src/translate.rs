@@ -186,6 +186,12 @@ pub(crate) fn decode_ask(call: &wire::Call) -> Result<Option<channel::Ask>, Erro
             let effect = mapped::effect_to_domain(call.effect.clone());
             channel::Ask::Host { tool: Box::from(host.tool.as_ref()), effect, body: Box::from(host.input.as_ref()) }
         }
+        wire::Ask::Model(model) => {
+            if call.effect != wire::Effect::Read {
+                return Ok(None);
+            }
+            channel::Ask::Model { model: model.model.clone() }
+        }
         wire::Ask::Save => {
             if call.effect != wire::Effect::Write {
                 return Ok(None);
@@ -208,9 +214,30 @@ pub(crate) fn encode_reply(
     name: channel::CallName,
     reply: channel::Reply,
     limits: &wire::Limits,
+    endpoints: &smith_protocol_translate::Endpoints,
 ) -> Result<Frame, Error> {
     let name = mapped::call_name_to_record(&name);
-    let reply = mapped::reply_to_record(&reply, limits).or(Err(Error::MissingValue))?;
+    let reply = match reply {
+        channel::Reply::Host { error, body } => wire::Reply::Host(wire::HostReply { error, text: body }),
+        channel::Reply::Delivery(value) => {
+            let value = crate::channel_hand::delivery_to_record(&value, limits).or(Err(Error::MissingValue))?;
+            wire::Reply::Delivery(wire::DeliveryReply { value })
+        }
+        channel::Reply::Busy => wire::Reply::Busy,
+        channel::Reply::Unavailable => wire::Reply::Unavailable,
+        channel::Reply::Withdrawn => wire::Reply::Withdrawn,
+        channel::Reply::Unsent => wire::Reply::Unsent,
+        channel::Reply::TooLarge => wire::Reply::TooLarge,
+        channel::Reply::Model(answer) => wire::Reply::Model(wire::ModelResult {
+            answer: match answer {
+                channel::ModelReply::Llm(llm) => {
+                    let llm = smith_protocol_translate::encode_llm(&llm, endpoints).or(Err(Error::Value))?;
+                    wire::ModelReply::Llm(wire::ModelLlm { llm })
+                }
+                channel::ModelReply::Refused(words) => wire::ModelReply::Refused(wire::ModelWords { words }),
+            },
+        }),
+    };
     let record = wire::HostAnswer { name, reply };
     record.measure(limits)?;
     Ok(wire::frame(wire::Body::HostAnswer(record))?)

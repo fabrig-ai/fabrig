@@ -187,6 +187,12 @@ impl World {
             root::Delivery::Link { channel, down: jig_domain_link::LinkDown::Grant { run, attempt, grant } } => {
                 self.grant_delivered(channel, run, attempt, grant);
             }
+            root::Delivery::Host { channel, down: core::engine::host::Down::ModelGiven(given) } => {
+                self.given_models.push((channel.0, *given));
+            }
+            root::Delivery::Link { channel, down: down @ jig_domain_link::LinkDown::ModelGiven { .. } } => {
+                self.model_answers.push((channel, down));
+            }
             root::Delivery::Link { down: jig_domain_link::LinkDown::Cancel { run, attempt }, .. } => {
                 self.cancellations.push((run.raw(), attempt.raw()));
             }

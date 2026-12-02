@@ -697,6 +697,34 @@ fn binding_faults_name_the_project_charter_settings_revision_and_bound() {
 }
 
 #[test]
+fn project_binding_prices_only_the_named_part_of_a_rest_charter() {
+    use s::binding::{BindingFault, Bound};
+    let (mut core, mut env) = fixture(&[]);
+    let mut charter = core.charter(2).unwrap().clone();
+    assert!(charter.policy.alternatives.is_empty());
+    let named_bytes = policy_owned_bytes(&charter.policy).unwrap();
+    charter.rest = true;
+    setting(&mut core, &env, s::Value::Charter(Box::new(charter)), s::Running::Stays);
+    assert_eq!(core.charter(2).unwrap().policy.alternatives.len(), 1);
+    take(&mut core, &env, REVISION, NAME, PROJECT_WORDS);
+    let whole = named_bytes - skein_lib::len_u64(WHOLE_WORDS.len())
+        + skein_lib::len_u64(PROJECT_WORDS.len())
+        + parts_owned_bytes(&[part(Reasons::FIRST, FIRST_PART)]).unwrap();
+    env.limits.run_bytes = u32::try_from(whole).unwrap();
+    assert!(core.bind_charter(&env.limits, PROJECT, REQUESTED, CharterScope::Project).unwrap().is_some());
+    env.limits.run_bytes -= 1;
+    assert_eq!(
+        core.bind_charter(&env.limits, PROJECT, REQUESTED, CharterScope::Project),
+        Err(BindingFault::Project {
+            name: NAME.into(),
+            settings: NAME.into(),
+            revision: REVISION,
+            bound: Some(Bound::RunBytes(env.limits.run_bytes)),
+        }),
+    );
+}
+
+#[test]
 fn a_creation_waiting_for_holdings_uses_the_newest_set_only_for_the_same_executor() {
     use contract::resources::{Ask as ResourceAsk, Up as ResourceUp};
     for path in [Path::Party, Path::Run, Path::Procedure] {

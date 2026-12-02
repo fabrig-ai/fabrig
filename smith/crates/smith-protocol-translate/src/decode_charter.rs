@@ -24,6 +24,14 @@ pub fn decode_charter(
     translate_charter(charter, endpoints)
 }
 
+/// Decode one LLM at the current charter layout and resolve its configured endpoint.
+pub fn decode_llm(bytes: &[u8], endpoints: &Endpoints) -> Result<run::charter::Llm, run::Invalid> {
+    let Ok(value) = wire::Llm::decode(&wire::CEILINGS, &mut Reader::new(bytes)) else {
+        return Err(run::Invalid::MalformedCharter);
+    };
+    llm(value, endpoints)
+}
+
 fn translate_charter(charter: wire::Charter, endpoints: &Endpoints) -> Result<run::Charter, run::Invalid> {
     let mut sections = List::with_capacity(charter.brief.len());
     for section in charter.brief.into_boxed() {
@@ -73,6 +81,7 @@ fn translate_charter(charter: wire::Charter, endpoints: &Endpoints) -> Result<ru
         reserve: mapped::reserve_to_domain(budget.reserve),
         llm: llm(charter.main, endpoints)?,
         models: models.into_boxed(),
+        more: charter.more,
     })
 }
 

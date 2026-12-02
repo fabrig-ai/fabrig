@@ -124,12 +124,12 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
         Out::Numbered { commits } => {
             assert!(domain.restored_commits.replace(commits).is_none(), "one deployment header");
         }
-        Out::SettingsRestored { revision: _, kept, unnamed, charters } => {
+        Out::SettingsRestored { revision: _, kept, unnamed, charters, catalogue } => {
             domain.settings_kept = kept;
             domain.settings_unnamed = unnamed;
-            domain.give_deployment_charters(&charters);
+            domain.give_deployment_charters(&charters, &catalogue);
         }
-        Out::SettingsHead { charters, .. } => domain.give_deployment_charters(&charters),
+        Out::SettingsHead { charters, catalogue, .. } => domain.give_deployment_charters(&charters, &catalogue),
         Out::SettingsBrought(brought) => domain.settings_brought = *brought,
         Out::SoleOwner { person } => sole_owner(domain, person),
         Out::CaughtUp { connector } => {

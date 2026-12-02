@@ -26,6 +26,16 @@ pub(crate) fn host_call(
     call(name, effect, ask, deadline, limits)
 }
 
+/// Encode the sub-agent model lookup as a read.
+pub(crate) fn model_call(
+    name: run::CallName,
+    model: Box<[u8]>,
+    deadline: Duration,
+    limits: &wire::Limits,
+) -> Result<Frame, Error> {
+    call(name, run::HostEffect::Read, wire::Ask::Model(wire::ModelAsk { model }), deadline, limits)
+}
+
 /// Encode one checked delivery request with the domain's host-named fields.
 pub(crate) fn delivery_call(
     name: run::CallName,
@@ -80,9 +90,13 @@ pub(crate) fn withdraw(name: run::CallName, limits: &wire::Limits) -> Result<Fra
 }
 
 /// Interpret one host terminal for a declared tool; temporary refusals stay distinct.
-pub(crate) fn host_reply(reply: &wire::Reply) -> Option<run::HostReply> {
+pub(crate) fn host_reply(
+    reply: wire::Reply,
+    model: bool,
+    endpoints: &smith_protocol_translate::Endpoints,
+) -> Option<run::HostReply> {
     let value = match reply {
-        wire::Reply::Host(host) => match run::HostAnswer::new(Box::from(host.text.as_ref()), host.error) {
+        wire::Reply::Host(host) if !model => match run::HostAnswer::new(host.text, host.error) {
             Some(answer) => run::HostReply::Answered(answer),
             None => run::HostReply::TooLarge,
         },
@@ -91,7 +105,14 @@ pub(crate) fn host_reply(reply: &wire::Reply) -> Option<run::HostReply> {
         wire::Reply::Withdrawn => run::HostReply::Withdrawn,
         wire::Reply::Unsent => run::HostReply::Unsent,
         wire::Reply::TooLarge => run::HostReply::TooLarge,
-        wire::Reply::Delivery(_) => return None,
+        wire::Reply::Model(result) if model => run::HostReply::Model(match result.answer {
+            wire::ModelReply::Llm(value) => match smith_protocol_translate::decode_llm(&value.llm, endpoints) {
+                Ok(llm) => run::ModelReply::Llm(llm),
+                Err(invalid) => run::ModelReply::Invalid(invalid),
+            },
+            wire::ModelReply::Refused(value) => run::ModelReply::Refused(value.words),
+        }),
+        wire::Reply::Delivery(_) | wire::Reply::Host(_) | wire::Reply::Model(_) => return None,
     };
     Some(value)
 }

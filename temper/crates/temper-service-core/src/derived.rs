@@ -450,6 +450,12 @@ pub fn checkout_bounds(
         red_key_bytes: v1::CEILINGS.red_key,
     }
 }
+/// Standalone LLMs use the current charter codec's limits.
+#[must_use]
+pub fn model_record_bytes() -> Option<u32> {
+    u32::try_from(smith_charter::Llm::encoded_bound(&smith_charter::CEILINGS)?).ok()
+}
+
 /// The worker link's projection of its owners, shared with carrier sizing.
 #[must_use]
 pub fn worker_sizes(
@@ -476,6 +482,8 @@ pub fn worker_sizes(
         call_name: u32::try_from(core.fleet.call_name_bytes).ok()?,
         tool_name: ceilings.call_tool,
         call_input: core.call_answer_bytes,
+        model_record: model_record_bytes()?,
+        model_refusal: ceilings.model_words_words,
         answer: core.call_answer_bytes,
         result: u32::try_from(hub.outcome_bytes).ok()?,
         detail: hub.detail_bytes,

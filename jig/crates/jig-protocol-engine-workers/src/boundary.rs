@@ -122,6 +122,7 @@ impl Unsent {
             Bound::Translation(_) => match self.kind {
                 Kind::Message
                 | Kind::Relayed
+                | Kind::ModelGiven
                 | Kind::TurnKept
                 | Kind::TurnBusy
                 | Kind::PartKept
@@ -144,6 +145,7 @@ impl Unsent {
                 | Kind::Turn
                 | Kind::Part
                 | Kind::Call
+                | Kind::Model
                 | Kind::Answer
                 | Kind::Fact
                 | Kind::Unauthorized

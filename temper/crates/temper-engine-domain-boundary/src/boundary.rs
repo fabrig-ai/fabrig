@@ -1056,6 +1056,7 @@ pub fn delivery_output(delivery: Delivery) -> Request {
         delivery @ (Delivery::Host(_)
         | Delivery::AssignedJob { .. }
         | Delivery::Link { .. }
+        | Delivery::ModelGiven { .. }
         | Delivery::Procedure { .. }
         | Delivery::Assigned { .. }
         | Delivery::Refuse { .. }

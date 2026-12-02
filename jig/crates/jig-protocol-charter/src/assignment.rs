@@ -30,7 +30,9 @@ pub fn assignment(run: core::RunCharter, brief: Box<[Section]>, tools: Box<[Tool
     let policy = run.policy;
     let mut models = List::with_capacity(u32::try_from(policy.alternatives.len()).ok()?);
     for (index, candidate) in policy.alternatives.into_iter().enumerate() {
-        models.push(model(candidate, *run.sources.get(index.checked_add(1)?)?)).ok()?;
+        if run.carried_models.carries(index) {
+            models.push(model(candidate, *run.sources.get(index.checked_add(1)?)?)).ok()?;
+        }
     }
     let words = match &run.contract {
         tasks::Contract::Report { words } | tasks::Contract::Change { words, .. } => *words,
@@ -65,7 +67,7 @@ pub fn assignment(run: core::RunCharter, brief: Box<[Section]>, tools: Box<[Tool
     })
 }
 
-fn model(value: core::Model, grant: Option<u32>) -> Llm {
+pub(super) fn model(value: core::Model, grant: Option<u32>) -> Llm {
     let prices = Prices {
         input: value.input_price,
         cached: value.cached_price,

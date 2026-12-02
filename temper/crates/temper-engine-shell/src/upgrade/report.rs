@@ -410,6 +410,7 @@ fn sent_in(site: Site, kinds: &str) -> String {
     match site {
         Site::Frame => "frames to workers".into(),
         Site::Charter => "assignments".into(),
+        Site::Llm => "model answers".into(),
         Site::Turn => "resumed assignments".into(),
         Site::Carried(Carried::Items) => format!("assignments and jobs of kinds {kinds}"),
         Site::Carried(Carried::JobSpec) => format!("jobs of kinds {kinds}"),

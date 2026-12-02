@@ -66,6 +66,7 @@ impl World {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 slots: 3,
                 stop_bound: Duration::from_secs(300),
                 workstreams: Box::new([]),

@@ -20,6 +20,7 @@ impl Peers {
                     hello: Hello {
                         fresh: false,
                         reads_usage: true,
+                        models: false,
                         jobs: Box::default(),
                         bounds: jig_test_profile::fixtures::bounds(),
                         slots,

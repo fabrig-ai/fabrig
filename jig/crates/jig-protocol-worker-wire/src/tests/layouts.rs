@@ -168,18 +168,24 @@ fn keep_gaps_follow_value_type_order_not_wire_or_root_order() {
     }
 }
 
-#[test]
-fn an_older_agent_keeps_only_charters_without_a_speed() {
-    use smith_charter::v5 as charter;
-    const WORDS: &[u8] = b"the worker's layout cannot keep smith-charter Llm.speed: field";
+const SPEED_REFUSAL: &[u8] = b"the worker's layout cannot keep smith-charter Llm.speed: field";
+
+fn agent_without_speed() -> (Peer, Schema, Schema) {
     let older = replace(smith_charter::SCHEMA, " speed: option Speed = none", "");
     let older = replace(&older, "record Speed { name: text 32 also: list 2 text 32 prices: Prices }\n", "");
     let older = parse(&older);
     let current = parse(smith_charter::SCHEMA);
-    let mut peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped())
+    let peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped())
         .expect("engine texts")
         .judge(&[stated(&parse(crate::SCHEMA)), stated(&older)])
         .expect("worker layout fits");
+    (peer, older, current)
+}
+
+#[test]
+fn an_older_agent_keeps_only_charters_without_a_speed() {
+    use smith_charter::v5 as charter;
+    let (mut peer, older, current) = agent_without_speed();
     let mut original = Buffer::with_capacity(ROOM);
     draw(&current, current.find(b"Charter").expect("charter root"), &mut Rng::new(0x0508), &mut original, true);
     let bytes = original.as_slice();
@@ -208,14 +214,71 @@ fn an_older_agent_keeps_only_charters_without_a_speed() {
         let bytes = value.encode(&smith_charter::CEILINGS).expect("the current layout holds the speed");
         let refused = peer.down(Nested::Charter, &bytes, &mut converted).expect_err("some speed cannot be dropped");
         assert_eq!(refused.cause, Cause::Field);
-        assert_eq!(&*refused.kept(), WORDS);
+        assert_eq!(&*refused.kept(), SPEED_REFUSAL);
         assert!(converted.is_empty());
     }
     let gaps = peer.gaps();
-    assert_eq!(gaps.len(), 1);
-    let gap = gaps.get(0).expect("one charter gap");
-    assert_eq!((gap.site, gap.why), (Site::Charter, Refused::Field));
-    assert_eq!(&*gap.words(), WORDS);
+    assert_eq!(gaps.len(), 2);
+    for (gap, site) in gaps.iter().zip([Site::Charter, Site::Llm]) {
+        assert_eq!((gap.site, gap.why), (site, Refused::Field));
+        assert_eq!(&*gap.words(), SPEED_REFUSAL);
+    }
+}
+
+fn model_at(current: &Schema) -> smith_charter::v5::Llm {
+    use smith_charter::v5::{Llm, Record};
+    let mut buffer = Buffer::with_capacity(ROOM);
+    draw(current, current.find(b"Llm").expect("LLM root"), &mut Rng::new(0x0508), &mut buffer, true);
+    Llm::decode(&smith_charter::CEILINGS, &mut Reader::new(buffer.as_slice())).expect("LLM")
+}
+
+fn give_model(peer: &mut Peer, llm: Box<[u8]>) -> crate::ModelAnswer {
+    const TASK: u64 = 7;
+    const ATTEMPT: u64 = 2;
+    const CALL: &[u8] = b"model-call";
+    let limits = crate::CEILINGS;
+    let record = crate::ModelGiven {
+        task: TASK,
+        attempt: ATTEMPT,
+        name: CALL.into(),
+        answer: crate::ModelAnswer::Llm(crate::ModelLlm { llm }),
+    };
+    let body = record.encode(&limits).expect("model answer");
+    let mut frame =
+        skein_channel::frame_writer(Kind::ModelGiven.number(), u32::try_from(body.len()).expect("bounded model"))
+            .expect("frame");
+    frame.put(&body).expect("model body fits");
+    let sent =
+        crate::convert::send(peer, frame.finish().expect("model frame"), &limits).expect("a model answer goes down");
+    let record = crate::ModelGiven::decode(&limits, &mut Reader::new(&sent.bytes()[8..])).expect("model answer body");
+    assert_eq!((record.task, record.attempt, record.name.as_ref()), (TASK, ATTEMPT, CALL));
+    record.answer
+}
+
+#[test]
+fn a_model_without_speed_converts_to_the_older_layout() {
+    use smith_charter::v5::Record as SmithRecord;
+    let (mut peer, older, current) = agent_without_speed();
+    let mut model = model_at(&current);
+    model.speed = None;
+    let llm = model.encode(&smith_charter::CEILINGS).expect("model");
+    let crate::ModelAnswer::Llm(converted) = give_model(&mut peer, llm.clone()) else { panic!("model kept") };
+    let mut restored = Buffer::with_capacity(ROOM);
+    Shim::new(Mode::Read, &older, &current, "Llm")
+        .convert(&converted.llm, &mut restored)
+        .expect("the new layout reads the old one");
+    assert_eq!(restored.as_slice(), llm.as_ref());
+}
+
+#[test]
+fn a_model_whose_speed_cannot_be_kept_goes_as_refused() {
+    use smith_charter::v5::{Record as SmithRecord, Speed};
+    let (mut peer, _, current) = agent_without_speed();
+    let mut model = model_at(&current);
+    model.speed =
+        Some(Speed { name: b"ultrafast".as_slice().into(), also: List::uncapped(), prices: model.prices.clone() });
+    let answer = give_model(&mut peer, model.encode(&smith_charter::CEILINGS).expect("model"));
+    assert_eq!(answer, crate::ModelAnswer::Refused(crate::ModelWords { words: SPEED_REFUSAL.into() }));
 }
 
 #[test]
@@ -539,7 +602,8 @@ fn the_workers_table_uses_worker_tags_and_known_limit_names() {
     let current = current_table();
     assert_eq!(table.len(), current.len().checked_sub(1).expect("one fewer kind"));
     assert!(kind_in(&table, UP).is_none(), "worker-only receipt stays out of terms");
-    assert!(kind_in(&table, Kind::PartBusy.number()).is_none(), "dropped send stays out of terms");
+    assert_eq!(peer.sends(Kind::PartBusy), None, "dropped send stays out of terms");
+    assert!(kind_in(&table, Kind::ModelGiven.number()).is_none(), "the last tag moved down");
     for rule in KINDS {
         if rule.body == Kind::PartBusy {
             continue;
@@ -550,6 +614,8 @@ fn the_workers_table_uses_worker_tags_and_known_limit_names() {
             Kind::Message.number()
         } else if rule.kind < DOWN {
             rule.kind.checked_add(1).expect("one inserted tag")
+        } else if rule.kind > Kind::PartBusy.number() {
+            rule.kind.checked_sub(1).expect("one dropped tag")
         } else {
             rule.kind
         };

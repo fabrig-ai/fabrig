@@ -495,7 +495,7 @@ fn rule_value(minimum: u64) -> s::Value {
 fn rules(minimum: u64) -> s::Item {
     s::Item { setting: s::Setting::Rules, edit: s::Edit::Set(rule_value(minimum)) }
 }
-fn change(driver: &mut Driver, against: u32, key: u8, item: s::Item) {
+pub(super) fn change(driver: &mut Driver, against: u32, key: u8, item: s::Item) {
     driver.send(Event::Party({
         let change = Box::new(s::Change { against, items: Box::new([item]), running: s::Running::Stays });
         PartyInput::Act {

@@ -162,6 +162,19 @@ pub fn down(
         values: filled,
     })
 }
+/// Encode a model read with the same endpoint bindings as a charter.
+#[must_use]
+pub fn model_given(given: core::engine::host::GivenModel, encoding: &Encoding) -> host::LinkDown {
+    let core::engine::host::GivenModel { run, attempt, call, model, account } = given;
+    let llm = jig_protocol_charter::given_model(model, account);
+    let answer = if let Ok(bytes) = smith_protocol_translate::encode_llm(&llm, &encoding.endpoints) {
+        host::ModelAnswer::Llm(bytes)
+    } else {
+        host::ModelAnswer::Refused(b"model record could not be encoded".as_slice().into())
+    };
+    host::LinkDown::ModelGiven { run, attempt, call, answer }
+}
+
 /// A job's assignment and its forge workspace as the worker link carries them
 /// (temper/docs/design/domain/worker/jobs.md).
 #[must_use]
@@ -465,6 +478,157 @@ mod tests {
             assignment.answered[0].answer,
             host::SettledAnswer::Host { error: false, body: b"Forge effect 9: found 2".as_slice().into() }
         );
+    }
+
+    const NAMED_LAST: &[u8] = b"named-last";
+    const NAMED_FIRST: &[u8] = b"named-first";
+    const UNNAMED: &[u8] = b"unnamed";
+    const NEW_UNNAMED: &[u8] = b"new-unnamed";
+    const MAIN: &[u8] = b"chosen-main";
+    const MAIN_SOURCE: u32 = 1;
+    const LAST_SOURCE: u32 = 2;
+    const FIRST_SOURCE: u32 = 3;
+    const UNNAMED_SOURCE: u32 = 4;
+    const NEW_SOURCE: u32 = 5;
+    // Deliberately neither catalogue order nor grouped by whether it is named.
+    const CHOICE: &[(&[u8], u32)] =
+        &[(NAMED_LAST, LAST_SOURCE), (UNNAMED, UNNAMED_SOURCE), (NAMED_FIRST, FIRST_SOURCE)];
+    const NAMED_CHOICE: &[(&[u8], u32)] = &[(NAMED_LAST, LAST_SOURCE), (NAMED_FIRST, FIRST_SOURCE)];
+    const GROWN_CHOICE: &[(&[u8], u32)] = &[CHOICE[0], CHOICE[1], CHOICE[2], (NEW_UNNAMED, NEW_SOURCE)];
+
+    fn model_start(alternatives: &[(&[u8], u32)], carried: core::CarriedModels) -> (host::RunAssignment, Encoding) {
+        use crate::tests::fixtures;
+        let settings = fixtures::engine();
+        let encoding = fixtures::encoding(&settings);
+        let mut start = fixtures::assignment_with_settings(fixtures::repository(7, b"acme", b"shop"), &settings);
+        start.run.carried_models = carried;
+        start.run.policy.model.name = MAIN.into();
+        let count = u32::try_from(alternatives.len()).expect("bounded alternatives");
+        let with_main = count.checked_add(1).expect("one main beyond alternatives");
+        let mut models = List::with_capacity(count);
+        let mut sources = List::with_capacity(with_main);
+        let mut grants = List::with_capacity(with_main);
+        sources.push(Some(MAIN_SOURCE)).expect("main source");
+        for (name, account) in alternatives {
+            models
+                .push(core::Model { name: (*name).into(), ..start.run.policy.model.clone() })
+                .expect("all alternatives");
+            sources.push(Some(*account)).expect("all alternative sources");
+        }
+        for account in sources.as_slice().iter().flatten() {
+            grants
+                .push(Grant {
+                    form: jig_domain_link::Form::Credential(jig_domain_link::Scheme::Bearer),
+                    account: *account,
+                    generation: 1,
+                    valid: skein_lib::Duration::from_secs(30),
+                })
+                .expect("all grants");
+        }
+        start.run.policy.alternatives = models.into_boxed();
+        start.run.sources = sources.into_boxed();
+        start.grants = grants.into_boxed();
+        let event = down(
+            start,
+            &fixtures::forge_table(&fixtures::forges()),
+            &encoding,
+            &crate::values::Values::new(0, 0),
+            Token::new(8),
+            Time::ZERO,
+        )
+        .expect("encoded assignment");
+        let kit::Event::Down { down: host::LinkDown::Assign { assignment }, .. } = event else { panic!("start") };
+        (assignment.assignment, encoding)
+    }
+
+    #[test]
+    fn a_model_given_decodes_like_the_same_model_in_an_assignment() {
+        let (start, encoding) = model_start(&[(UNNAMED, UNNAMED_SOURCE)], core::CarriedModels::All);
+        let charter =
+            smith_protocol_translate::decode_charter(&start.charter, &smith_charter::CEILINGS, &encoding.endpoints)
+                .unwrap();
+        let mut model = crate::tests::fixtures::assignment_with_settings(
+            crate::tests::fixtures::repository(7, b"acme", b"shop"),
+            &crate::tests::fixtures::engine(),
+        )
+        .run
+        .policy
+        .model;
+        model.name = UNNAMED.into();
+        let call = b"model-call".as_slice();
+        let reply = model_given(
+            core::engine::host::GivenModel {
+                run: start.run,
+                attempt: start.attempt,
+                call: call.into(),
+                model,
+                account: UNNAMED_SOURCE,
+            },
+            &encoding,
+        );
+        let host::LinkDown::ModelGiven { run, attempt, call: name, answer: host::ModelAnswer::Llm(bytes) } = reply
+        else {
+            panic!("a model given: {reply:?}");
+        };
+        assert_eq!((run, attempt, name.as_ref()), (start.run, start.attempt, call));
+        assert_eq!(
+            &smith_protocol_translate::decode_llm(&bytes, &encoding.endpoints).unwrap(),
+            charter.models.first().expect("the same model carried in the charter"),
+        );
+    }
+
+    fn assert_model_charter(
+        carried: core::CarriedModels,
+        choice: &[(&[u8], u32)],
+        expected: &[(&[u8], u32)],
+        more: Option<&[u8]>,
+    ) {
+        let (start, encoding) = model_start(choice, carried);
+        let charter =
+            smith_protocol_translate::decode_charter(&start.charter, &smith_charter::CEILINGS, &encoding.endpoints)
+                .unwrap();
+        assert_eq!((charter.llm.model.as_ref(), charter.llm.account), (MAIN, Some(MAIN_SOURCE)));
+        assert_eq!(charter.models.len(), expected.len());
+        for (llm, (name, account)) in charter.models.iter().zip(expected) {
+            assert_eq!((llm.model.as_ref(), llm.account), (*name, Some(*account)));
+        }
+        assert_eq!(charter.more.as_deref(), more);
+        // The entire choice still has grants, including any omitted model.
+        let (main, alternatives) = start.grants.split_first().expect("main grant");
+        assert_eq!(main.account, MAIN_SOURCE);
+        assert_eq!(alternatives.len(), choice.len());
+        for (grant, (_, account)) in alternatives.iter().zip(choice) {
+            assert_eq!(grant.account, *account);
+        }
+    }
+
+    #[test]
+    fn a_rest_start_keeps_named_models_in_choice_order() {
+        assert_model_charter(
+            core::CarriedModels::Named { omitted: 0b010, more: true },
+            CHOICE,
+            NAMED_CHOICE,
+            Some(b"It may also run on any other model the deployment offers; read_models lists them."),
+        );
+    }
+
+    #[test]
+    fn a_start_without_rest_carries_no_more_line() {
+        assert_model_charter(core::CarriedModels::Named { omitted: 0, more: false }, NAMED_CHOICE, NAMED_CHOICE, None);
+    }
+
+    #[test]
+    fn a_legacy_start_carries_all_subagent_models_without_more() {
+        assert_model_charter(core::CarriedModels::All, CHOICE, CHOICE, None);
+    }
+
+    #[test]
+    fn adding_an_unnamed_model_leaves_the_charter_size_unchanged() {
+        // No brief sections in model_start. An existing unnamed model
+        // means the fixed line is present both before and after the add.
+        let (before, _) = model_start(CHOICE, core::CarriedModels::Named { omitted: 0b0010, more: true });
+        let (after, _) = model_start(GROWN_CHOICE, core::CarriedModels::Named { omitted: 0b1010, more: true });
+        assert_eq!(after.charter.len(), before.charter.len());
     }
 
     #[test]

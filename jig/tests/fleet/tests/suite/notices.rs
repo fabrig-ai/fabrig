@@ -35,6 +35,7 @@ fn hello(channel: Token) -> Event {
         hello: Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             jobs: Box::default(),
             bounds: jig_fleet_world::fixtures::bounds(),
             slots: 1,

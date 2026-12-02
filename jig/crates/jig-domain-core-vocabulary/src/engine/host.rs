@@ -2,7 +2,7 @@
 
 use super::Class;
 use crate::vocabulary::Claimed;
-use crate::{Assignment, CallKey, CallPart, Carrying, Guide, SettledAnswer, SettledCall};
+use crate::{Assignment, CallKey, CallPart, Carrying, Guide, Model, SettledAnswer, SettledCall};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract::{Connector, ops};
@@ -21,6 +21,7 @@ pub enum In {
     Hello { worker: u32, hello: link::Hello },
     Up(link::LinkUp),
     Call(Box<Call>),
+    Model { run: Token, attempt: Token, call: Box<[u8]>, model: Box<[u8]> },
     Ask(Box<Ask>),
     Ended(Box<Ended>),
     Guides { run: Token, attempt: Token, guides: Box<[Guide]> },
@@ -33,7 +34,7 @@ impl In {
     #[must_use]
     pub fn class(&self) -> Class {
         match self {
-            Self::Call(_) | Self::Ask(_) => Class::New,
+            Self::Call(_) | Self::Model { .. } | Self::Ask(_) => Class::New,
             Self::Up(up) => {
                 if up.new_work() {
                     Class::New
@@ -422,6 +423,16 @@ pub struct Job {
     pub workspace: Option<Box<[u8]>>,
 }
 
+/// A resolved model read, before the service encodes it for the worker.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct GivenModel {
+    pub run: Token,
+    pub attempt: Token,
+    pub call: Box<[u8]>,
+    pub model: Model,
+    pub account: u32,
+}
+
 #[derive(Hash, Debug)]
 pub enum Down {
     /// The initial sources record carries the worker's admission; later messages do not.
@@ -440,6 +451,7 @@ pub enum Down {
         answer: Option<SettledCall>,
         source: RelaySource,
     },
+    ModelGiven(Box<GivenModel>),
     TurnBusy {
         run: Token,
         attempt: Token,

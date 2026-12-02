@@ -50,7 +50,7 @@ pub use script::{JOBS, Job};
 
 pub use world::{
     AccountNotice, Boundary, CompletionObservation, CompletionTerminal, DeliverySubmission, HostReply, HostSchedule,
-    Settings, World, delivered, world,
+    ModelLookup, Settings, World, delivered, world,
 };
 
 /// Build the scripted fake provider used by agent and local-host worlds.

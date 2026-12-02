@@ -554,26 +554,24 @@ fn compatible_openings_follow_worker_number_not_opening_order() {
 
 #[test]
 fn an_opening_with_derived_wire_plans_may_stay() {
+    use jig_protocol_worker_wire::Kind;
     let mut derived = opening("w2");
     let wire = derived.wires.iter_mut().find(|wire| wire.name.as_ref() == "jig-worker-wire").expect("channel");
-    // Each side has a defaulted field and an optional kind the other lacks, with roots unchanged.
+    // Each side has a defaulted field and optional kinds the other lacks, with roots unchanged.
+    let absent = [Kind::PartBusy.number(), Kind::ModelGiven.number()];
     let text = jig_protocol_worker_wire::SCHEMA
         .replace("    fresh: bool = false\n", "")
         .replace("value: FactValue }", "value: FactValue worker_note: u32 = 19 }")
         .replace("enum FromWorker {", "record WorkerOnly { value: u8 }\nenum FromWorker {")
         .replace("paused: Paused, part: Part", "paused: Paused, part: Part, worker_only: WorkerOnly")
-        .replace(", part_busy: PartBusy", "");
+        .replace(", part_busy: PartBusy, model_given: ModelGiven", "");
     let schema = skein_codec::schema::parse(text.as_bytes()).expect("derived text");
     let layout = schema.fingerprints().family().digest();
     assert_ne!(wire.layout, layout);
     wire.layout = layout;
     wire.text = text.into_bytes().into_boxed_slice();
     // The responder's remaining kinds keep their tags and byte bounds.
-    derived.terms = derived
-        .terms
-        .into_iter()
-        .filter(|term| term.kind != jig_protocol_worker_wire::Kind::PartBusy.number())
-        .collect();
+    derived.terms = derived.terms.into_iter().filter(|term| !absent.contains(&term.kind)).collect();
     assert_eq!(verdict(Some(kept()), Box::new([opening("w1"), derived])), COMPATIBLE);
 }
 

@@ -166,6 +166,7 @@ pub enum Reader {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum RunReadKind {
     RelatedTaskText,
+    Models,
     Settings,
     Proposal,
     Requester,
@@ -187,6 +188,11 @@ pub enum Read {
         task: u64,
         field: super::TaskTextField,
         from: u64,
+        room: u32,
+    },
+    /// A page of the calling run's models beyond the named, from a catalogue number.
+    Models {
+        from: u32,
         room: u32,
     },
     /// A run's recorded recall by name or description.
@@ -567,6 +573,7 @@ pub enum Answer {
     RunText(Option<(u64, u64)>),
     /// A run's source text with lifecycle and relationship facts.
     RelatedTaskText(Box<Result<super::run_task::TaskRead, tasks::Refusal>>),
+    Models(Box<super::model_read::Page>),
     /// A run's bounded page of recalled entries, kept in its call record.
     Recalled {
         entries: Box<[notes::Entry]>,

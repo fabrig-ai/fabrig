@@ -172,7 +172,7 @@ fn read_job_to_its_end(memory: &mut Memory) {
     memory.settle();
 }
 
-fn open_and_close_child(memory: &mut Memory) {
+fn open_and_close_child(memory: &mut Memory, given: Option<smith_domain::run::charter::Llm>) {
     use smith_domain::run::charter::{Families, Tools};
     use smith_domain::run::{Ask, Share};
     let owner = memory.completion(Asker::Main, false);
@@ -183,13 +183,16 @@ fn open_and_close_child(memory: &mut Memory) {
                 ask: Ask::SubAgent {
                     brief: vec![b'b'; 1024].into_boxed_slice(),
                     families: Families { tools: Tools { inspect: true, modify: false, shell: false }, agents: false },
-                    llm: None,
+                    llm: given.as_ref().map(|llm| llm.model.clone()),
                     share: Share::UNASKED,
                 },
             },
             b"sub_agent",
         ),
     );
+    if let Some(llm) = given {
+        memory.give_model(llm);
+    }
     let owner = memory.completion(Asker::Child, false);
     memory.answer(
         owner,
@@ -214,9 +217,27 @@ fn repeated_compactions_jobs_and_children_hold_no_more_heap() {
         let owner = memory.completion(Asker::Main, true);
         memory.answer(owner, summary());
         read_job_to_its_end(&mut memory);
-        open_and_close_child(&mut memory);
+        open_and_close_child(&mut memory, None);
         *bytes = memory.held();
     }
     assert!(held[1] <= held[0], "heap held across repeated windows: {held:?}");
     assert!(held[2] <= held[0], "heap held across repeated windows: {held:?}");
+}
+
+#[test]
+fn successive_host_models_leave_no_records_behind() {
+    let mut memory = Memory::new(limits());
+    let model = memory.start_offering_models();
+    let mut held = [0; 3];
+    for (index, bytes) in held.iter_mut().enumerate() {
+        fill_window(&mut memory);
+        memory.settle();
+        let owner = memory.completion(Asker::Main, true);
+        memory.answer(owner, summary());
+        let mut given = model.clone();
+        given.model = format!("host-model-{index}").into_bytes().into_boxed_slice();
+        open_and_close_child(&mut memory, Some(given));
+        *bytes = memory.held();
+    }
+    assert!(held[1] <= held[0] && held[2] <= held[0], "settled model lookups do not grow the heap: {held:?}");
 }

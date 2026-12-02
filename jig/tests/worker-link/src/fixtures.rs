@@ -27,6 +27,8 @@ pub const SIZES: jig_protocol_worker_wire::sizes::Sizes = jig_protocol_worker_wi
     call_name: 16,
     tool_name: 16,
     call_input: 16,
+    model_record: 437,
+    model_refusal: 256,
     answer: 16,
     result: 16,
     detail: 16,
@@ -170,6 +172,7 @@ pub fn hello() -> Hello {
     Hello {
         fresh: false,
         reads_usage: true,
+        models: false,
         jobs: Box::default(),
         slots: 1,
         stop_bound: Duration::from_secs(1),

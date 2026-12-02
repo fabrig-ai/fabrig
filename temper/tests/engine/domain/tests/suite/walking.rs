@@ -209,6 +209,7 @@ fn walking_referee_rejects_wrong_task_or_uncommitted_or_duplicate_assignment() {
         live: jig_domain_host::LiveAsk::NONE,
         charter: 1,
         run: Box::new(engine::RunCharter {
+            carried_models: engine::CarriedModels::All,
             revision: 1,
             ended_by: jig_domain_tasks::EndedBy::Result,
             conversation: false,

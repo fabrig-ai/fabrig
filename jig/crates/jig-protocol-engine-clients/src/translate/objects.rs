@@ -138,6 +138,7 @@ pub fn document(
         },
         reads::Answer::RunText(_)
         | reads::Answer::RelatedTaskText(_)
+        | reads::Answer::Models(_)
         | reads::Answer::Recalled { .. }
         | reads::Answer::Setting(_)
         | reads::Answer::Revision(_)

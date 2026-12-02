@@ -18,6 +18,7 @@ fn hello(world: &mut World, channel: Token, hosting: Box<[Hosting]>) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 slots: 1,
                 stop_bound: Duration::ZERO,
                 bounds: jig_test_profile::fixtures::bounds(),

@@ -42,6 +42,7 @@ mod joined_story {
         let engine::Request::Hello { channel, hello, worker: _ } = &world.engine_root[0] else { panic!("hello") };
         let mut expected = fixtures::hello();
         expected.fresh = true;
+        expected.models = true;
         assert_eq!((*channel, hello), (Token::new(1), &expected));
         assert_eq!(world.dials, [Time::ZERO]);
         world.finish();
@@ -93,6 +94,163 @@ mod joined_story {
         assert_eq!(downs(&world), [&fixtures::relay_answer(&[0, 2, 7])]);
         world.finish();
     }
+    const CALL: &[u8] = b"model-call";
+    const MODEL: &[u8] = b"fast";
+    const AGENT: Token = Token::new(1);
+
+    struct ModelRun {
+        hub: host::Hub,
+        env: skein_lib::Env<host::Limits>,
+        owner: Token,
+    }
+
+    impl ModelRun {
+        fn start(world: &mut Joined) -> Self {
+            let limits = jig_protocol_config_fixtures::small().hub;
+            let env = skein_lib::Env { now: Time::ZERO, wall: skein_lib::Wall::EPOCH, limits };
+            let mut hub = host::Hub::new(&limits);
+            let mut out = skein_lib::Queue::uncapped();
+            let hello = fixtures::hello();
+            host::step(
+                &mut hub,
+                &env,
+                host::Event::Opened {
+                    stop_bound: hello.stop_bound,
+                    workstreams: hello.workstreams,
+                    bounds: hello.bounds,
+                    jobs: hello.jobs,
+                },
+                &mut out,
+            );
+            let mut assignment = fixtures::assignment();
+            assignment.assignment.workspace = None;
+            assignment.assignment.grants = Box::new([]);
+            world.engine_down(host::LinkDown::Assign { assignment }, Box::new([]), Box::new([]));
+            world.run();
+            let Request::Down { down, .. } = world.worker_root.pop().expect("assignment delivered") else {
+                panic!("expected a worker down record");
+            };
+            host::step(&mut hub, &env, host::Event::Down(down), &mut out);
+            let owner = core::iter::from_fn(|| out.pop())
+                .find_map(|request| match request {
+                    host::Request::Agent(host::ToAgent::Start { owner, .. }) => Some(owner),
+                    _ => None,
+                })
+                .expect("assignment starts an agent");
+            let mut run = Self { hub, env, owner };
+            run.step(host::Event::Agent(host::FromAgent::Decoded { owner, contract: 1 }));
+            run.step(host::Event::Agent(host::FromAgent::Started { owner, agent: AGENT }));
+            run
+        }
+
+        fn step(&mut self, event: host::Event) -> Vec<host::Request> {
+            let mut out = skein_lib::Queue::uncapped();
+            host::step(&mut self.hub, &self.env, event, &mut out);
+            self.hub.reclaim();
+            core::iter::from_fn(|| out.pop()).collect()
+        }
+
+        fn ask(&mut self, world: &mut Joined) {
+            let requests = self.step(host::Event::Agent(host::FromAgent::Called {
+                owner: self.owner,
+                call: CALL.into(),
+                ask: host::Ask::Model { model: MODEL.into() },
+            }));
+            for request in requests {
+                if let host::Request::Up(up) = request {
+                    world.worker_up(up, Box::new([]));
+                }
+            }
+            world.run();
+        }
+
+        fn receive(&mut self, world: &mut Joined) -> Vec<host::Request> {
+            let record = world
+                .worker_root
+                .iter()
+                .position(|request| matches!(request, Request::Down { down: host::LinkDown::ModelGiven { .. }, .. }))
+                .expect("worker link received a model answer");
+            let Request::Down { down, .. } = world.worker_root.remove(record) else { panic!("model answer") };
+            self.step(host::Event::Down(down))
+        }
+    }
+
+    fn model_calls(world: &Joined) -> Vec<&host::LinkUp> {
+        world
+            .engine_root
+            .iter()
+            .filter_map(|request| match request {
+                engine::Request::Up { up: up @ host::LinkUp::Model { .. }, .. } => Some(up),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn asked_model() -> host::LinkUp {
+        host::LinkUp::Model { run: RUN_SEVEN, attempt: ATTEMPT_TWO, call: CALL.into(), model: MODEL.into() }
+    }
+
+    fn give_model(world: &mut Joined, answer: host::ModelAnswer) {
+        world.engine_down(
+            host::LinkDown::ModelGiven { run: RUN_SEVEN, attempt: ATTEMPT_TWO, call: CALL.into(), answer },
+            Box::new([]),
+            Box::new([]),
+        );
+        world.run();
+    }
+
+    fn agent_answer(answer: host::CallAnswer) -> host::Request {
+        host::Request::Agent(host::ToAgent::Answer { agent: AGENT, call: CALL.into(), answer })
+    }
+
+    #[test]
+    fn model_answers_cross_both_sides_to_the_calling_agent() {
+        use host::ModelAnswer::{Busy, Llm, Refused};
+        const LLM: &[u8] = b"opaque LLM bytes";
+        const REFUSAL: &[u8] = b"model not offered";
+        let mut world = world(1);
+        let mut run = ModelRun::start(&mut world);
+        for (sent, expected) in
+            [(Llm(LLM.into()), Llm(LLM.into())), (Refused(REFUSAL.into()), Refused(REFUSAL.into())), (Busy, Busy)]
+        {
+            run.ask(&mut world);
+            give_model(&mut world, sent);
+            assert_eq!(run.receive(&mut world), [agent_answer(host::CallAnswer::Model(expected))]);
+        }
+        assert_eq!(model_calls(&world), [&asked_model(), &asked_model(), &asked_model()]);
+        world.finish();
+    }
+
+    #[test]
+    fn a_withdrawn_model_call_drops_its_answer_and_can_cross_again() {
+        let mut world = world(1);
+        let mut run = ModelRun::start(&mut world);
+        run.ask(&mut world);
+        let terminal = run.step(host::Event::Agent(host::FromAgent::Withdrawn { owner: run.owner, call: CALL.into() }));
+        let [answer, host::Request::CancelRelay { run: task, attempt, call }] = terminal.as_slice() else {
+            panic!("withdrawal answers the agent and cancels its relay: {terminal:?}");
+        };
+        assert_eq!(*answer, agent_answer(host::CallAnswer::Withdrawn));
+        world.cancel_relay(*task, *attempt, call.clone());
+        world.run();
+        let Some(Request::RelayCancelled { run: task, attempt, call }) = world.worker_root.pop() else {
+            panic!("the worker settles the cancelled relay");
+        };
+        run.step(host::Event::RelayCancelled { run: task, attempt, call });
+        give_model(&mut world, host::ModelAnswer::Busy);
+        assert_eq!(
+            downs(&world),
+            [] as [&host::LinkDown; 0],
+            "the withdrawn relay's late answer does not reach the hub"
+        );
+
+        run.ask(&mut world);
+        give_model(&mut world, host::ModelAnswer::Busy);
+        assert_eq!(model_calls(&world), [&asked_model(), &asked_model()]);
+        assert_eq!(run.receive(&mut world), [agent_answer(host::CallAnswer::Model(host::ModelAnswer::Busy))]);
+        world.finish();
+    }
+
     #[test]
     fn relays_go_again_after_the_hello_before_the_hubs_retained_turns() {
         let mut world = world(3);

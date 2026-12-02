@@ -26,6 +26,7 @@ answer, and a **notice** is not answered.
 | usage read | a read's number; at most 8 usage windows (below), or not signed in, spent, or failed with the source's failure and bounded detail, as `logins`' (`../../domain/hosts/README.md`, 5.1) | answer to a read usage, best effort as a list read's |
 | draining | none: the worker has started to shut down, and the fleet places nothing more on this channel (`../../domain/engine/fleet.md`) | notice: once as its shutdown begins, before anything its cancelled runs send, and again after each hello while it shuts down (`../../domain/hosts/hub.md`, 7) |
 | ask | task, attempt; the ask's number, the hub's for that attempt; the application's bytes, within the application's largest ask (`../../domain/hosts/hub.md`, 10) | call, answered by `asked` |
+| model | task, attempt; the run's name for the call, as bytes, as a call's; the model's name, at most 128 bytes: a sub-agent asks for a model its charter doesn't list (`../../domain/hosts/charters.md`, 3) | call, answered by `model given`; sent only where the engine's terms list it (`layouts.md`, 4.2) |
 | paused | the worker's state: taking, paused, draining or drained (`pause.md`) | notice: at each change of its state, after every pause request while not shutting down even if the state stays the same, and again after each hello while it is not taking, where the engine's terms list it (`../../domain/hosts/hub.md`, 7) |
 
 - **A usage window** is a program's report of one window
@@ -77,6 +78,13 @@ pub enum UsageOutcome { Read(Box<[UsageWindow]>), NotSignedIn, Spent, Failed { r
 // it where the worker's layout has `read usage`, for the fleet's placing.
 ```
 
+A model a sub-agent asks for is `model` up and `model given` down, the
+hub relaying it as it relays a call, by the call's name, and the
+engine's component setting `Hello::models`, no field of the wire's,
+where the worker's layout has `model given`, so that the engine sends
+that worker's runs the charter it can serve
+(`../../domain/hosts/charters.md`, 3).
+
 A call refused before it was sent keeps its cause too: `ModelFailure`
 has `refusal: option text 24 = none`
 (`../../domain/hosts/hub.md`, 3).
@@ -126,6 +134,7 @@ has `refusal: option text 24 = none`
 | job | task, attempt; its kind; its spec, the application's bytes; its deadline; an optional workspace: its workstream key and items, the application's bytes; its credential grants, the application's only (`README.md`, section 7) (4) | call |
 | message | task, attempt; the message's name; its sender's label; its words; `finish_requested`, whether it asks the run to finish (`README.md`, 4.1) | notice |
 | relayed | task, attempt; the call's name; the engine's answer: its text for the LLM and whether it is an error, or busy, to ask again after a backoff | answer to a call |
+| model given | task, attempt; the call's name; the engine's answer: the model's record, smith's bytes (an `Llm` of smith's charter, at the worker's layout, `layouts.md`, 2.1), or refused with the engine's words, at most 1,024 bytes, or busy, to ask again after a backoff (`../../domain/hosts/charters.md`, 3) | answer to a model; where the worker's layout has it (`layouts.md`, 4.1) |
 | turn kept | task, attempt; the turn's number | notice |
 | turn busy | task, attempt; the turn's number: send it again after a backoff | notice |
 | part kept | task, attempt; the part's number: the worker may forget it and every earlier part of the attempt. The engine has durably settled the prefix (a moot body need not be stored), or wants none of it for an unknown or fenced attempt (5) | notice, where the worker's layout has it |

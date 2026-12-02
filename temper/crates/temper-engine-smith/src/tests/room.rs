@@ -123,6 +123,32 @@ fn the_table_is_smiths_measure() {
 }
 
 #[test]
+fn more_charges_smiths_line_and_declaration_once() {
+    let limits = measured_limits();
+    let table = host_part(&limits);
+    let remote = measure_host_part(None, table.allowance, &endpoints(), &budgets());
+    assert_eq!(remote.more, temper_engine_domain::room::Cost { rendered: 0, ..table.more });
+    for (rest, agents) in [(false, true), (true, false), (true, true)] {
+        let mut assignment = largest();
+        assignment.run.policy.agents = agents;
+        let source = engine::Charter { rest, ..configured(&assignment.run.policy) };
+        let mut plain = source.clone();
+        plain.rest = false;
+        let wake = Wake::First.reasons();
+        let before = charter(&assignment);
+        assignment.run.carried_models = engine::CarriedModels::Named { omitted: 0, more: rest && agents };
+        let after = charter(&assignment);
+        assert_eq!(table.non_brief(&source, wake), non_brief(&after, &limits));
+        let delta = if rest && agents { table.more } else { temper_engine_domain::room::Cost::ZERO };
+        let cost = table.on_wake(&source, wake);
+        assert_eq!(cost, table.on_wake(&plain, wake).plus(delta));
+        assert_eq!(delta.rendered, non_brief(&after, &limits) - non_brief(&before, &limits));
+        assert_eq!(delta.owned, after.owned_bytes().unwrap() - before.owned_bytes().unwrap());
+        assert_eq!(delta.encoded, encoded(&after, &endpoints()) - encoded(&before, &endpoints()));
+    }
+}
+
+#[test]
 fn a_charter_naming_settings_pays_for_its_tools() {
     let limits = measured_limits();
     let table = host_part(&limits);
@@ -282,6 +308,8 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
             }
             assignment.run.policy.instructions = instructions.finish();
             assignment.run.sources = vec![Some(1); 1 + stock.policy.alternatives.len()].into_boxed_slice();
+            assignment.run.carried_models =
+                engine::CarriedModels::Named { omitted: 0, more: stock.rest && stock.policy.agents };
             let mut measured = charter(&assignment);
             measured.brief.sections = Box::new([]);
             // Measure the frame with its optional check bound present.

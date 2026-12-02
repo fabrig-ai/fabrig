@@ -128,7 +128,10 @@ pub(crate) fn answer(
     limits: &w::Limits,
 ) -> Result<w::ReadAnswer, w::Problem> {
     let value = match answer {
-        reads::Answer::RunText(_) | reads::Answer::RelatedTaskText(_) | reads::Answer::Recalled { .. } => {
+        reads::Answer::RunText(_)
+        | reads::Answer::RelatedTaskText(_)
+        | reads::Answer::Models(_)
+        | reads::Answer::Recalled { .. } => {
             return Err(super::problem(skein_codec::Reason::Tag));
         }
         reads::Answer::None(why) => return Ok(none(*why)),

@@ -138,10 +138,10 @@ mod opening {
         // An additional responder kind is in the worker's terms, but not the engine's own table.
         let part_busy = schema.kind(wire::Kind::PartBusy.number()).expect("part busy");
         let mut worker_kinds: Vec<_> = schema.kinds.iter().copied().collect();
-        worker_kinds.push(Kind { kind: part_busy.kind + 1, ..part_busy });
+        worker_kinds.push(Kind { kind: wire::Kind::ModelGiven.number() + 1, ..part_busy });
         schema.kinds = skein_lib::List::from_boxed(worker_kinds.into_boxed_slice());
         for (index, old, new) in [
-            (0, "part_busy: PartBusy", "part_busy: PartBusy, quiet: PartBusy"),
+            (0, "model_given: ModelGiven", "model_given: ModelGiven, quiet: PartBusy"),
             (2, "versioned record Charter {", "versioned record Charter { test_note: u8 = 0"),
             (3, "versioned record Turn {", "versioned record Turn { test_note: u8 = 0"),
             (4, " note: u8 = 0", ""),

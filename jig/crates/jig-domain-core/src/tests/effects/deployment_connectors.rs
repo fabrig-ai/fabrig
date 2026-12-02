@@ -151,6 +151,7 @@ fn deployment_complete_connector_registry_does_not_hide_original_refusal_history
                 hello: Hello {
                     fresh: false,
                     reads_usage: true,
+                    models: false,
                     jobs: Box::default(),
                     bounds: fixtures::bounds(),
                     stop_bound: limits.fleet.grace,
@@ -208,6 +209,7 @@ fn a_refused_hello_shows_its_agent_shortfall() {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds,
                 slots: 1,
@@ -310,6 +312,7 @@ fn program_facts() -> (Core, Env<Limits>) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: fixtures::bounds(),
                 slots: 1,
@@ -474,6 +477,7 @@ fn a_hellos_reason_reaches_the_held_refusal() {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds,
                 slots: 1,

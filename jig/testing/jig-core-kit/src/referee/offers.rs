@@ -316,6 +316,7 @@ fn read_subject(read: &core::reads::Read) -> Option<Subject> {
         core::reads::Read::Result { task } => Some(Subject::Result { task: *task }),
         core::reads::Read::RunText { .. }
         | core::reads::Read::RelatedTaskText { .. }
+        | core::reads::Read::Models { .. }
         | core::reads::Read::Recall { .. }
         | core::reads::Read::TaskText { .. }
         | core::reads::Read::Frame

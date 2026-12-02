@@ -10,6 +10,21 @@ fn the_largest_turn_kept_body_is_twenty_bytes() {
 }
 
 #[test]
+fn the_largest_model_given_body_follows_the_record_and_refusal_bounds() {
+    // Task and attempt (16), call name and its length (20), answer tag (1), payload length (4).
+    const OVERHEAD: u32 = 41;
+    const HEADER: u32 = 8;
+    let sizes = Sizes { model_record: 437, model_refusal: 256, ..SIZES_ONE_SLOT };
+    let body = largest_body(&sizes, Kind::ModelGiven).expect("bounded model answer");
+    assert_eq!(body, OVERHEAD + 437);
+    assert!(body + HEADER < 620);
+    let longer = Sizes { model_record: 453, ..sizes };
+    assert_eq!(largest_body(&longer, Kind::ModelGiven), Some(body + 16));
+    let refusal = Sizes { model_record: 128, ..sizes };
+    assert_eq!(largest_body(&refusal, Kind::ModelGiven), Some(OVERHEAD + 256));
+}
+
+#[test]
 fn the_engine_cap_for_one_slot_is_the_hand_summed_bytes() {
     // Assignment362, message65, relayed58, kept20, ack16, cancel16, grants2*73;
     // eight frame headers add64:350+73+66+28+24+24+162=727.
@@ -19,7 +34,8 @@ fn the_engine_cap_for_one_slot_is_the_hand_summed_bytes() {
     // Two application answers: 2 * (24 + tag1 + length4 + bytes16 + header8) =106.
     // ReadUsage (read8 + source36 + header8) adds52 and one frame.
     // A part acknowledgement adds28 and one frame.
-    assert_eq!(engine_cap(&SIZES_ONE_SLOT, u32::MAX), Some(Cap { bytes: 10_064_014, frames: 19 }));
+    // ModelGiven prices the shared relay slot at 478 + header8 instead of 58 + header8.
+    assert_eq!(engine_cap(&SIZES_ONE_SLOT, u32::MAX), Some(Cap { bytes: 10_064_434, frames: 19 }));
 }
 
 #[test]
@@ -31,7 +47,8 @@ fn the_worker_cap_for_one_slot_is_the_hand_summed_bytes() {
     // Draining8 + mandatory97924 + reserve390 =98322; reserve fits fifteen shortest facts25.
     // Two application asks: 2 * (24 + length4 + bytes16 + header8) =104.
     // Usage adds87; UsageRead (read8 + tag1 + count4 + 8 windows59 + header8) adds493, two frames.
-    assert_eq!(worker_cap(&SIZES_ONE_SLOT), Some(WorkerCap { cap: Cap { bytes: 98902, frames: 31 }, facts: 390 }));
+    // Model prices the shared call slot at 168 + header8 instead of 87 + header8.
+    assert_eq!(worker_cap(&SIZES_ONE_SLOT), Some(WorkerCap { cap: Cap { bytes: 98983, frames: 31 }, facts: 390 }));
 }
 
 #[test]
@@ -39,8 +56,8 @@ fn the_worker_cap_reserves_the_facts_share_last() {
     let sizes = Sizes { facts: 75, ..SIZES_ONE_SLOT };
     // Draining8 + mandatory frames97924 bytes + reserve75 =98007; three shortest facts25 each.
     // The mandatory frames include two application asks.
-    // Usage and UsageRead add580 bytes and two frames.
-    assert_eq!(worker_cap(&sizes), Some(WorkerCap { cap: Cap { bytes: 98587, frames: 19 }, facts: 75 }));
+    // Usage and UsageRead add580 bytes and two frames; Model adds81 bytes to the shared call slot.
+    assert_eq!(worker_cap(&sizes), Some(WorkerCap { cap: Cap { bytes: 98668, frames: 19 }, facts: 75 }));
 }
 
 #[test]
@@ -176,8 +193,8 @@ fn application_asks_and_answers_have_their_own_limits_and_output_room() {
 #[test]
 fn the_engine_cap_prices_fitted_assignments_and_part_notices_without_shrinking_terms() {
     // The complete assignment frame is 370 bytes; 70 bytes go at a 300-byte room.
-    assert_eq!(engine_cap(&SIZES_ONE_SLOT, 300), Some(Cap { bytes: 10_063_944, frames: 19 }));
-    assert_eq!(engine_cap(&SIZES_ONE_SLOT, 400), Some(Cap { bytes: 10_064_014, frames: 19 }));
+    assert_eq!(engine_cap(&SIZES_ONE_SLOT, 300), Some(Cap { bytes: 10_064_364, frames: 19 }));
+    assert_eq!(engine_cap(&SIZES_ONE_SLOT, 400), Some(Cap { bytes: 10_064_434, frames: 19 }));
     assert_eq!(largest_body(&SIZES_ONE_SLOT, Kind::Assignment), Some(362));
     let large_window = Sizes { transcript: 64 * 1024 * 1024, ..SIZES_ONE_SLOT };
     let declared = largest_body(&large_window, Kind::Assignment).unwrap() + 8;

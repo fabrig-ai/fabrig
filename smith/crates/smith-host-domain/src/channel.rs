@@ -191,6 +191,8 @@ pub enum Ask {
         /// Opaque owned arguments bounded by `Limits::call_bytes`.
         body: Box<[u8]>,
     },
+    /// Look up one model for a sub-agent, with read effect and a name of at most 128 bytes.
+    Model { model: Box<[u8]> },
     /// Delivery of checked workspace; no cancellation after submission.
     Deliver {
         /// Checked generic fields bounded by `Limits::call_bytes`.
@@ -212,6 +214,8 @@ pub enum Reply {
         /// Owned text result bounded by `Limits::answer_bytes`.
         body: Box<[u8]>,
     },
+    /// The host gives or refuses a model for one child.
+    Model(ModelReply),
     /// One full delivered/nothing/refused/failed/stale terminal.
     Delivery(
         /// Sealed typed boundary value; no hidden policy.
@@ -227,6 +231,15 @@ pub enum Reply {
     Unsent,
     /// Ordinary tool response exceeded receiving bytes.
     TooLarge,
+}
+
+/// The decision on one model lookup.
+#[derive(PartialEq, Eq, Debug)]
+pub enum ModelReply {
+    /// One charter LLM record, for the asking child alone.
+    Llm(smith_domain::run::charter::Llm),
+    /// Host explanation as given, at most 1,024 bytes.
+    Refused(Box<[u8]>),
 }
 
 /// What kept an LLM from going on.

@@ -45,6 +45,7 @@ mod agreement {
         let engine::Request::Hello { hello, .. } = &world.engine_root[0] else { panic!("hello") };
         let mut expected = fixtures::hello();
         expected.fresh = true;
+        expected.models = true;
         assert_eq!(hello, &expected);
         world.finish();
     }

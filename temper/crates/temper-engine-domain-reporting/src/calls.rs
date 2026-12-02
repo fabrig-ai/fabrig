@@ -76,7 +76,7 @@ pub struct KeptAnswer {
 #[derive(Hash, Debug)]
 pub enum FlightRender {
     Plain,
-    TaskRead,
+    RunRead,
     ProjectRead,
     ForgeRead(Box<skein_forge::api::Read>),
     /// The branch phase of a file read (domain/agent/tools.md, The engine's shape).
@@ -108,7 +108,7 @@ impl FlightRender {
                 Some(Box::new(skein_forge::api::Read::Branch { branch: branch.clone() }))
             }
             Self::Plain
-            | Self::TaskRead
+            | Self::RunRead
             | Self::ProjectRead
             | Self::Settings { .. }
             | Self::Amended(_)
@@ -122,7 +122,7 @@ impl FlightRender {
     #[must_use]
     pub fn is_core_read(&self) -> bool {
         match self {
-            Self::TaskRead | Self::ProjectRead | Self::Settings { .. } => true,
+            Self::RunRead | Self::ProjectRead | Self::Settings { .. } => true,
             Self::Plain
             | Self::ForgeRead(_)
             | Self::BranchFile { .. }
@@ -173,6 +173,7 @@ impl DocumentFlight {
             | CallAnswer::Red(_)
             | CallAnswer::Decided { .. }
             | CallAnswer::TaskRead(_)
+            | CallAnswer::ModelRead(_)
             | CallAnswer::SettingsRefused(_)
             | CallAnswer::HoldOwner { .. }
             | CallAnswer::Again { .. }
@@ -251,7 +252,7 @@ pub struct JigCall {
 #[derive(Clone, Copy, Hash, Debug)]
 pub enum JigRender {
     Plain,
-    TaskRead,
+    RunRead,
     Settings { from: u32, requested: Option<u64>, asked: Option<(Setting, u32)> },
 }
 
@@ -264,8 +265,8 @@ impl JigRender {
             Self::Settings { from, requested: Some(u64::from(*number)), asked: None }
         } else if let Read::Settings | Read::Revisions { .. } = read {
             Self::Settings { from, requested: None, asked: None }
-        } else if let Read::RelatedTaskText { .. } = read {
-            Self::TaskRead
+        } else if let Read::RelatedTaskText { .. } | Read::Models { .. } = read {
+            Self::RunRead
         } else {
             Self::Plain
         }
@@ -275,7 +276,7 @@ impl JigRender {
     pub fn flight(self) -> FlightRender {
         match self {
             Self::Plain => FlightRender::Plain,
-            Self::TaskRead => FlightRender::TaskRead,
+            Self::RunRead => FlightRender::RunRead,
             Self::Settings { from, requested, asked } => FlightRender::Settings { see: None, from, requested, asked },
         }
     }

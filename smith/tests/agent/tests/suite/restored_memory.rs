@@ -42,6 +42,7 @@ fn bounds(messages: u32) -> Limits {
         accounts: 1,
         endpoints: 1,
         configured_endpoint_bytes: 4096,
+        child_model_bytes: 437, // Llm's encoded bound at the charter ceilings.
         decoded_call_bytes,
         content_edge_records: ROOT_MEMORY_CONTENT_EDGE_RECORDS,
         run: run::Limits {
@@ -134,6 +135,7 @@ fn workspace() -> run::Workspace {
 fn charter(restoring: bool) -> run::Charter {
     run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: skein_lib::Duration::ZERO },
@@ -1340,6 +1342,7 @@ fn a_restored_run_keeps_full_brief_and_custom_paths_with_caller_copies() {
 fn maximum_caller_start(caller: &run::Charter) -> run::Charter {
     run::Charter {
         check_timeout: None,
+        more: None,
         instructions: caller.instructions.clone(),
         brief: run::Brief {
             sections: caller

@@ -1,9 +1,10 @@
 //! The word is gated by the admitted channel (protocol/channel/restart.md, 3).
+use jig_domain_host::{LinkDown, ModelAnswer};
 use jig_engine_workers_world::{World, fixtures};
 use jig_protocol_engine_workers::{Event, Request};
 use jig_protocol_worker_wire as wire;
 use jig_protocol_worker_wire::Record;
-use skein_lib::{Duration, Reader};
+use skein_lib::{Duration, Reader, Token};
 
 #[test]
 fn a_restart_tells_each_worker_that_can_hear_it_and_can_be_asked_again() {
@@ -80,39 +81,43 @@ fn a_restart_is_reported_unsent_when_the_layout_lacks_the_word() {
     assert_eq!((worker.as_ref(), *version), (fixtures::WORKER_A, wire::VERSION));
 }
 
+fn worker_with(kind: wire::Kind, has_kind: bool) -> (World, Token, Token, (bool, bool)) {
+    let mut world = World::new(&fixtures::limits(), &fixtures::workers(), 1);
+    let mut peer = if has_kind {
+        fixtures::worker(fixtures::WORKER_A, fixtures::SECRET_A, fixtures::APPLICATION_VERSION)
+    } else {
+        fixtures::worker_without(kind)
+    };
+    peer.play(fixtures::hello_frame());
+    let connection = world.connect(peer);
+    world.run();
+    let (channel, hello) = world
+        .root()
+        .iter()
+        .find_map(|request| match request {
+            Request::Hello { channel, hello, .. } => Some((*channel, (hello.reads_usage, hello.models))),
+            _ => None,
+        })
+        .expect("hello");
+    (world, connection, channel, hello)
+}
+
+fn send(world: &mut World, channel: Token, down: LinkDown) {
+    world.down(Event::Down { channel, down, parts: Box::new([]), values: Box::new([]) });
+    world.run();
+}
+
 #[test]
 fn usage_reads_and_hello_capability_follow_the_workers_layout() {
-    use jig_domain_host::LinkDown;
+    let codec = wire::sizes::limits(&fixtures::limits().sizes).expect("codec");
     for has_usage in [true, false] {
-        let mut world = World::new(&fixtures::limits(), &fixtures::workers(), 1);
-        let codec = wire::sizes::limits(&fixtures::limits().sizes).expect("codec");
-        let mut peer = if has_usage {
-            fixtures::worker(fixtures::WORKER_A, fixtures::SECRET_A, fixtures::APPLICATION_VERSION)
-        } else {
-            fixtures::worker_without(wire::Kind::ReadUsage)
-        };
-        peer.play(fixtures::hello_frame());
-        let connection = world.connect(peer);
-        world.run();
-        let (channel, reads_usage) = world
-            .root()
-            .iter()
-            .find_map(|request| match request {
-                Request::Hello { channel, hello, .. } => Some((*channel, hello.reads_usage)),
-                _ => None,
-            })
-            .expect("hello");
+        let (mut world, connection, channel, (reads_usage, _)) = worker_with(wire::Kind::ReadUsage, has_usage);
         assert_eq!(reads_usage, has_usage);
-        world.down(Event::Down {
+        send(
+            &mut world,
             channel,
-            down: LinkDown::ReadUsage {
-                read: 42,
-                source: jig_domain_link::SourceName::new(b"personal").expect("source"),
-            },
-            parts: Box::new([]),
-            values: Box::new([]),
-        });
-        world.run();
+            LinkDown::ReadUsage { read: 42, source: jig_domain_link::SourceName::new(b"personal").expect("source") },
+        );
         let reads: Vec<_> =
             world.observed(connection).iter().filter(|record| record.kind == wire::Kind::ReadUsage.number()).collect();
         assert_eq!(reads.len(), usize::from(has_usage));
@@ -126,13 +131,43 @@ fn usage_reads_and_hello_capability_follow_the_workers_layout() {
             assert_eq!((record.read, record.source.as_ref()), (42, b"personal".as_slice()));
         }
         // A channel without the kind remains usable after declining a usage read.
-        world.down(Event::Down {
-            channel,
-            down: LinkDown::Sources { sources: Box::new([]) },
-            parts: Box::new([]),
-            values: Box::new([]),
-        });
-        world.run();
+        send(&mut world, channel, LinkDown::Sources { sources: Box::new([]) });
         assert!(world.observed(connection).iter().any(|record| record.kind == wire::Kind::Sources.number()));
+    }
+}
+
+#[test]
+fn model_answers_and_hello_capability_follow_the_workers_layout() {
+    const RUN: Token = Token::new(7);
+    const ATTEMPT: Token = Token::new(2);
+    const CALL: &[u8] = b"model-call";
+    const KIND: wire::Kind = wire::Kind::ModelGiven;
+    let codec = wire::sizes::limits(&fixtures::limits().sizes).expect("codec");
+    for has_models in [true, false] {
+        let (mut world, connection, channel, (_, models)) = worker_with(KIND, has_models);
+        send(
+            &mut world,
+            channel,
+            LinkDown::ModelGiven { run: RUN, attempt: ATTEMPT, call: CALL.into(), answer: ModelAnswer::Busy },
+        );
+        let answers: Vec<_> = world
+            .observed(connection)
+            .iter()
+            .filter(|record| record.kind == KIND.number())
+            .map(|record| wire::ModelGiven::decode(&codec, &mut Reader::new(&record.body)).expect("model given"))
+            .collect();
+        let expected = [wire::ModelGiven {
+            task: RUN.raw(),
+            attempt: ATTEMPT.raw(),
+            name: CALL.into(),
+            answer: wire::ModelAnswer::Busy,
+        }];
+        assert_eq!((models, answers.as_slice()), (has_models, &expected[..usize::from(has_models)]));
+        assert!(
+            !world
+                .root()
+                .iter()
+                .any(|request| matches!(request, Request::Unsent { unsent, .. } if unsent.kind == KIND))
+        );
     }
 }

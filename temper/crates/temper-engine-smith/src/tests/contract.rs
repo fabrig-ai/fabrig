@@ -292,10 +292,10 @@ fn kept_decided_calls_preserve_the_current_input() {
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"decided", input).unwrap() else {
         panic!("current call decodes")
     };
-    assert_eq!(wire::VERSION, 20);
+    assert_eq!(wire::VERSION, 21);
     for version in wire::FLOOR..wire::VERSION {
         // Kept declarations before v18 do not offer `answers`.
-        assert_eq!(CONTRACT.unchanged(version, b"decided"), (18..=19).contains(&version), "version {version}");
+        assert_eq!(CONTRACT.unchanged(version, b"decided"), (18..=20).contains(&version), "version {version}");
         let Decoded::Call(kept) = decode(&CONTRACT, version, b"decided", input).unwrap() else {
             panic!("kept call decodes")
         };
@@ -323,6 +323,19 @@ fn version_fourteen_change_and_goal_keep_their_input() {
             assert_eq!(changes[0].work, engine::RoleWork::default());
         }
     }
+}
+
+#[test]
+fn read_models_starts_at_contract_twenty_one() {
+    const TOOL: &[u8] = b"read_models";
+    const MODEL_NUMBER: u32 = 17;
+    let input = br#"{"from":17}"#;
+    assert_eq!(decode(&CONTRACT, 20, TOOL, input).unwrap_err(), Problem::UnknownTool);
+    for (input, from) in [(b"{}".as_slice(), 0), (input.as_slice(), MODEL_NUMBER)] {
+        let Decoded::Call(call) = decode(&CONTRACT, 21, TOOL, input).unwrap() else { panic!("model inventory read") };
+        assert_eq!(call.tool, engine::Tool::ReadModels { from });
+    }
+    assert_eq!(decode(&CONTRACT, 21, TOOL, br#"{"from":4294967296}"#).unwrap_err(), Problem::Range(b"from"));
 }
 
 #[test]

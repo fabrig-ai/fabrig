@@ -237,6 +237,9 @@ impl Engine {
                 vec![Self::host(Event::Down(LinkDown::Acknowledge { run, attempt }), false)]
             }
             Request::Up(LinkUp::Call { run, attempt, call, .. }) => self.relay(run, attempt, call),
+            Request::Up(LinkUp::Model { run, attempt, call, .. }) => {
+                vec![Self::host(crate::fixtures::model_refusal(run, attempt, call), false)]
+            }
 
             Request::Up(LinkUp::Turn { .. }) | Request::Agent(ToAgent::Acknowledge { .. }) => {
                 unreachable!("turns are exercised by turn_world")

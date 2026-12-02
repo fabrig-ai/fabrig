@@ -244,11 +244,7 @@ pub enum Request {
         relay: run::RelayName,
         /// Immutable accepted-transcript operation name.
         name: run::CallName,
-        tool: Box<[u8]>,
-        /// Checked declaration effect, used for session scheduling.
-        effect: run::HostEffect,
-        /// Complete bounded attested object bytes, unchanged.
-        input: run::HostInput,
+        ask: run::HostAsk,
         /// Per-relay bounded deadline; withdrawal still owes its terminal.
         deadline: Time,
     },

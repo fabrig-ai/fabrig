@@ -7,6 +7,39 @@ use crate::fixture::small as limits;
 use crate::{Component, Heard, Limits};
 
 #[test]
+fn malformed_model_bytes_and_an_unknown_endpoint_are_model_terminals() {
+    use smith_domain::run::{HostReply, Invalid, ModelReply};
+    let endpoints = saved_endpoints();
+    let llm = smith_domain::run::charter::Llm {
+        endpoint: smith_domain::run::charter::Endpoint(3),
+        model: Box::from(&b"model"[..]),
+        account: None,
+        window: 8192,
+        output: 512,
+        effort: None,
+        speed: None,
+        dialect: 0,
+        prices: smith_domain::run::Prices { input: 1, cached: 1, output: 1, cache_write: None, unit: 1 },
+    };
+    let bytes = smith_protocol_translate::encode_llm(&llm, &endpoints).expect("uses a configured endpoint");
+    let empty = crate::Endpoints::new(skein_lib::List::with_capacity(0));
+    for (llm, invalid) in [(Box::from(&b"invalid record"[..]), Invalid::MalformedCharter), (bytes, Invalid::Endpoint)] {
+        let record = smith_channel::Reply::Model(smith_channel::ModelResult {
+            answer: smith_channel::ModelReply::Llm(smith_channel::ModelLlm { llm }),
+        });
+        assert_eq!(
+            crate::calls::host_reply(record.clone(), true, &empty),
+            Some(HostReply::Model(ModelReply::Invalid(invalid)))
+        );
+        assert_eq!(
+            crate::calls::host_reply(record, false, &empty),
+            None,
+            "no type confusion with a declared host tool"
+        );
+    }
+}
+
+#[test]
 fn the_agent_demands_the_open_before_the_domain_hears_anything() {
     let limits = limits();
     let mut component =
@@ -636,6 +669,7 @@ fn grant_charter() -> smith_domain::run::Charter {
     use smith_domain::run::{self, charter, outcome};
     run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         resume: false,

@@ -3,6 +3,7 @@
 //! policy (domain/agent/tools.md; domain/routing.md, 2).
 
 use alloc::boxed::Box;
+use jig_domain_core::reads::model_read;
 use jig_domain_core::{CallRefusal, RefusalContext};
 use jig_domain_core::{authority, notes, people, tasks};
 use people::Why as RefusalWhy;
@@ -342,6 +343,16 @@ fn bounded(
         if let Ok(api::Answer::Job { attempt, step, log, truncated }) = read.as_ref() {
             return job_bounded(attempt, step.as_ref(), log, *truncated, max_bytes);
         }
+    }
+    if let CallAnswer::ModelRead(page) = answer {
+        return match model_page(page, cap) {
+            Ok(answer) => answer,
+            Err(_) => {
+                let why = b"Model page exceeds the host answer limit.";
+                HostAnswer::new(bytes::copy_of(why.get(..cap.min(why.len())).expect("bounded refusal")), true)
+                    .expect("bounded model page refusal")
+            }
+        };
     }
     if let CallAnswer::TaskRead(read) = answer {
         return match task_read(read, cap) {
@@ -830,6 +841,7 @@ fn rendered(
             }
             false
         }
+        CallAnswer::ModelRead(page) => return model_page(page, HostAnswer::CAPACITY),
         CallAnswer::TaskRead(read) => return task_read(read, HostAnswer::CAPACITY),
         CallAnswer::SettingsRefused(_)
         | CallAnswer::ForgeEffectDenied { .. }
@@ -2294,6 +2306,29 @@ fn directory_text(
         text.add(b"[directory cut]")?;
     }
     Ok(())
+}
+
+fn model_page(page: &model_read::Page, maximum: usize) -> Result<HostAnswer, Problem> {
+    let mut measured = Writer::measure(maximum);
+    if model_page_words(page, &mut measured).is_err() {
+        return Err(Problem::TooLarge);
+    }
+    let mut out = Writer::new(measured.written());
+    model_page_words(page, &mut out).expect("measured model page fits");
+    HostAnswer::new(out.finish(), false).ok_or(Problem::Malformed)
+}
+
+fn model_page_words(page: &model_read::Page, out: &mut Writer) -> Result<(), skein_lib::Overflow> {
+    for row in &page.rows {
+        model_read::line(out, &row.model)?;
+    }
+    if let Some(next) = page.next {
+        model_read::continuation(out, next)
+    } else if page.rows.is_empty() {
+        out.put(b"No model beyond the run's named ones is offered.")
+    } else {
+        Ok(())
+    }
 }
 
 fn task_read(

@@ -363,6 +363,12 @@ impl Domain {
         let id = *self.tokens.get(&channel)?;
         self.channels.get(id)?.worker
     }
+    /// Whether this connected channel can give a sub-agent a model at its call.
+    #[must_use]
+    pub fn channel_models(&self, channel: Token) -> bool {
+        let Some(id) = self.tokens.get(&channel) else { return false };
+        self.channels.get(*id).expect("connected channel").models
+    }
     /// Last sign-out results on this current channel, independent of login checks.
     #[must_use]
     pub fn program_sign_outs(&self, channel: Token) -> Option<&Map<crate::SourceName, crate::SignOutResult>> {

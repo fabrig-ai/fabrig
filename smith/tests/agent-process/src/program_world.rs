@@ -103,6 +103,7 @@ struct RunOptions<'a> {
     releases: Option<&'a [HostMessage]>,
     change_after_snapshot: bool,
     cancel_with_child: bool,
+    offered_model: Option<smith_charter::Llm>,
     files: Option<Files>,
     activation: u64,
     dumps: Option<&'a crate::world::DumpSettings>,
@@ -750,6 +751,18 @@ pub fn run(
     run_scenario(case, story, charter, value, RunOptions { login, refresh, ..RunOptions::default() })
 }
 
+/// Run a program story whose host gives a model record on a sub-agent lookup.
+#[must_use]
+pub fn run_with_model(story: &Story, charter: &[u8], model: smith_charter::Llm) -> Run {
+    run_scenario(
+        Case::Events,
+        story,
+        charter,
+        &crate::program(b"source"),
+        RunOptions { login: Some(b"claude.ai"), offered_model: Some(model), ..RunOptions::default() },
+    )
+}
+
 /// Run a sweep's story with scheduling independent of its fault draws.
 #[must_use]
 pub fn seeded(seed: u64, case: Case, story: &Story, charter: &[u8]) -> Run {
@@ -976,6 +989,7 @@ fn spawn_parent(
             },
         );
         parent.program_messages = waiting::messages(options.releases.unwrap_or(&[]));
+        parent.program_model.clone_from(&options.offered_model);
         parent.program_arguments(
             Box::new([serde_json::to_vec(&case).expect("case arguments").into()]),
             options.refresh.cloned(),
@@ -1166,9 +1180,18 @@ pub(crate) fn answer_host(parent: &mut Parent) {
         for frame in calls {
             let call = smith_channel::Call::decode(&smith_channel::CEILINGS, &mut Reader::new(&frame.body))
                 .expect("host call");
-            let reply = smith_channel::HostReply { error: false, text: b"found".as_slice().into() };
-            let answer =
-                smith_channel::HostAnswer { name: call.name.clone(), reply: smith_channel::Reply::Host(reply) };
+            let reply = if let smith_channel::Ask::Model(ask) = call.ask {
+                let model = parent.program_model.as_ref().expect("model lookup has a scripted answer");
+                assert_eq!(ask.model, model.model);
+                assert_eq!(call.effect, smith_channel::Effect::Read);
+                let llm = smith_charter::Record::encode(model, &smith_charter::CEILINGS).expect("bounded model record");
+                smith_channel::Reply::Model(smith_channel::ModelResult {
+                    answer: smith_channel::ModelReply::Llm(smith_channel::ModelLlm { llm }),
+                })
+            } else {
+                smith_channel::Reply::Host(smith_channel::HostReply { error: false, text: b"found".as_slice().into() })
+            };
+            let answer = smith_channel::HostAnswer { name: call.name, reply };
             parent.peer.play(crate::frame!(0x0102, answer));
             parent.program_host_answers = Some(parent.program_host_answers.expect("enabled host") + 1);
         }

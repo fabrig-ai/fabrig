@@ -37,6 +37,7 @@ fn hello(bounds: Bounds) -> Hello {
     Hello {
         fresh: false,
         reads_usage: true,
+        models: false,
         jobs: Box::default(),
         stop_bound: Duration::from_nanos(1),
         slots: 2,

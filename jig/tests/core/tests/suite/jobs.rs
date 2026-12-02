@@ -482,6 +482,7 @@ fn hello_hosting(world: &mut World, task: u64, attempt: u64) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::new([bound(7)]),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::from_millis(100),

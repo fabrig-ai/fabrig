@@ -970,6 +970,7 @@ pub fn assignment_with_settings(
         conversation: 2,
         live: jig_domain_host::LiveAsk::NONE,
         run: Box::new(temper_engine_domain::RunCharter {
+            carried_models: temper_engine_domain::CarriedModels::All,
             revision: 1,
             ended_by: jig_domain_tasks::EndedBy::Result,
             conversation: false,
@@ -1263,6 +1264,7 @@ fn signed_worker_on(channel: Token) -> crate::Service {
             hello: jig_domain_link::Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 slots: 1,
                 stop_bound: skein_lib::Duration::from_millis(100),

@@ -23,6 +23,7 @@ impl Memory {
             runs: Vec::with_capacity(64),
             workers: 0,
             running: None,
+            model_relay: None,
             seen: [0; 18],
         };
         let out = Queue::uncapped();
@@ -49,9 +50,20 @@ impl Memory {
 
     /// Open the scripted main conversation with the profile's budget.
     pub fn start(&mut self) {
+        self.start_with(None);
+    }
+
+    /// Open with an offer for a host-provided child model.
+    pub fn start_offering_models(&mut self) -> smith_domain::run::charter::Llm {
+        self.start_with(Some(Box::from(&b"Ask the host for another model."[..])))
+    }
+
+    fn start_with(&mut self, more: Option<Box<[u8]>>) -> smith_domain::run::charter::Llm {
         let mut charter = super::charter(1024);
         charter.llm.window = 272_000;
         charter.llm.output = 32_000;
+        charter.more = more;
+        let llm = charter.llm.clone();
         charter.budget = self.env.limits.run.budget;
         charter.conventions = None;
         charter.reserve.time = self.env.limits.run.check_timeout;
@@ -74,6 +86,15 @@ impl Memory {
             charter,
             transcript: None,
         }));
+        self.settle();
+        llm
+    }
+
+    /// Answer the model lookup from the last scripted child ask and open it.
+    pub fn give_model(&mut self, llm: smith_domain::run::charter::Llm) {
+        use smith_domain::run::{HostReply, ModelReply};
+        let relay = self.driver.model_relay.take().expect("one model lookup");
+        self.step(Event::HostReturned { relay, reply: HostReply::Model(ModelReply::Llm(llm)) });
         self.settle();
     }
 

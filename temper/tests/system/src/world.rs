@@ -123,6 +123,7 @@ pub fn hello(slots: u32) -> engine::Event {
             hello: jig_domain_link::Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 slots,
                 stop_bound: Duration::from_secs(1),

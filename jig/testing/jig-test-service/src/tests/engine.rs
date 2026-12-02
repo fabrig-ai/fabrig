@@ -1133,6 +1133,7 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 slots: 1,
                 stop_bound: Duration::ZERO,

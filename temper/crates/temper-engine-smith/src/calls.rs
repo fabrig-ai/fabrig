@@ -40,17 +40,19 @@ const FAMILIES: jig_domain_core::ToolFamilies = jig_domain_core::ToolFamilies::J
 #[derive(Clone, Copy)]
 pub(crate) enum Offer {
     Every,
+    More,
     Family(jig_domain_core::authority::Tools),
     Settings { asking: bool },
     Asking,
 }
 
 impl Offer {
-    pub(crate) fn allows(self, charter: tasks::Tools, authority: tasks::Tools) -> bool {
+    pub(crate) fn allows(self, charter: tasks::Tools, authority: tasks::Tools, more: bool) -> bool {
         let families = jig_domain_core::ToolFamilies::JIG;
         let asking = engine::asking(charter);
         match self {
             Self::Every => !asking,
+            Self::More => !asking && more,
             Self::Family(family) => !asking && charter.0 & authority.0 & family.0 != 0,
             Self::Settings { asking: offered } => {
                 (!asking || offered) && charter.0 & authority.0 & families.settings != 0
@@ -62,6 +64,9 @@ impl Offer {
     pub(crate) fn words(self, out: &mut Writer) -> Result<(), Overflow> {
         let family = match self {
             Self::Every => return out.put(b"Offered to every run but an asking one."),
+            Self::More => {
+                return out.put(b"Offered where a run may give a sub-agent a model beyond its charter's named ones.");
+            }
             Self::Asking => return out.put(b"Offered to an asking run, where its authority holds the asking family."),
             Self::Settings { .. } => b"settings".as_slice(),
             Self::Family(family) => family_name(family),
@@ -173,7 +178,7 @@ const MESSAGE_WHOLE: &[u8] = br#"{"type":"object","properties":{"target":{"type"
 
 const PLAN_CHANGE: Spec = Spec { name: b"change", description: CHANGE_DESCRIPTION, schema: br#"{"type":"object","properties":{"recipe":{"type":"string","description":"Delegated change recipe in a way; omit if only one."},"words":{"type":"string","description":"Complete brief.","minLength":1},"repository":{"type":"string","description":"owner/name; omit if sole writable."},"producer":{"type":"integer","minimum":1,"description":"Charter; omit: default."},"questions":{"type":"string","enum":["none","up"],"description":"Omit: project default."},"changes":{"type":"array","minItems":1,"items":{"type":"object","properties":{"recipe":{"type":"string"},"words":{"type":"string","minLength":1},"producer":{"type":"integer","minimum":1},"questions":{"type":"string","enum":["none","up"]}},"required":["words"]},"description":"Batch: all options go inside each item."}},"description":"More: way, ci, up_to_date, approvals (role only); name, landing, after, branch, merge, llm, repairs. read_docs search \"change\" on host-tools."}"#, effect: run::HostEffect::Write, whole: Some(PLAN_CHANGE_WHOLE), offer: Offer::Family(FAMILIES.delegate) };
 
-pub(crate) const SPECS: [Spec; 34] = [
+pub(crate) const SPECS: [Spec; 35] = [
     crate::finding::SPEC,
     crate::red::SPEC,
     crate::follow::SPEC,
@@ -216,6 +221,14 @@ pub(crate) const SPECS: [Spec; 34] = [
         effect: run::HostEffect::Write, whole: Some(PROPOSE_SETTINGS_WHOLE), offer: Offer::Settings { asking: true },
 
     },
+    Spec {
+        name: b"read_models",
+        description: b"Models a sub-agent may run on beyond the offer's named ones; from=next.",
+        schema: br#"{"type":"object","properties":{"from":{"type":"integer","minimum":1,"maximum":4294967295,"description":"Model number from next; omit to start at the first."}}}"#,
+        effect: run::HostEffect::Read,
+        whole: None,
+        offer: Offer::More,
+    },
     READ_FORGE_SPEC,
     READ_ISSUES_SPEC,
     READ_CI_SPEC,
@@ -228,7 +241,7 @@ pub(crate) const SPECS: [Spec; 34] = [
 /// The complete host-tool registry, with exact schemas and write effects.
 #[must_use]
 pub fn tools(timeout: Duration) -> Box<[run::HostTool]> {
-    offered_tools(timeout, tasks::Tools(u64::MAX), tasks::Tools(u64::MAX), true, true, false)
+    offered_tools(timeout, tasks::Tools(u64::MAX), tasks::Tools(u64::MAX), ToolView::Full, false)
 }
 
 /// Each family requires both the charter and authority; asking charters keep their own tools.
@@ -239,8 +252,9 @@ pub(crate) fn tools_for(
     charter: tasks::Tools,
     authority: tasks::Tools,
     standing: bool,
+    more: bool,
 ) -> Box<[run::HostTool]> {
-    offered_tools(timeout, charter, authority, false, standing, false)
+    offered_tools(timeout, charter, authority, ToolView::Run { standing }, more)
 }
 
 /// Stock copy chats may name a question with `decided`, without the Control family.
@@ -248,8 +262,9 @@ pub(crate) fn copy_chat_tools(
     timeout: Duration,
     charter: tasks::Tools,
     authority: tasks::Tools,
+    more: bool,
 ) -> Box<[run::HostTool]> {
-    offered_tools(timeout, charter, authority, false, false, true)
+    offered_tools(timeout, charter, authority, ToolView::CopyChat, more)
 }
 
 pub(crate) const STATUS_CHARTER: u32 = 9;
@@ -262,11 +277,12 @@ pub(crate) fn tools_for_charter(
     charter: tasks::Tools,
     authority: tasks::Tools,
     standing: bool,
+    more: bool,
 ) -> Box<[run::HostTool]> {
     if number == STATUS_CHARTER {
         status_tools(timeout, charter, authority)
     } else {
-        tools_for(timeout, charter, authority, standing)
+        tools_for(timeout, charter, authority, standing, more)
     }
 }
 
@@ -282,14 +298,24 @@ pub(crate) fn status_tools(timeout: Duration, charter: tasks::Tools, authority: 
     Box::new([declaration(see, timeout, false, false)])
 }
 
+enum ToolView {
+    Full,
+    Run { standing: bool },
+    CopyChat,
+}
+
 fn offered_tools(
     timeout: Duration,
     charter: tasks::Tools,
     authority: tasks::Tools,
-    full: bool,
-    standing: bool,
-    copy_chat: bool,
+    view: ToolView,
+    more: bool,
 ) -> Box<[run::HostTool]> {
+    let (full, standing, copy_chat) = match view {
+        ToolView::Full => (true, true, false),
+        ToolView::Run { standing } => (false, standing, false),
+        ToolView::CopyChat => (false, false, true),
+    };
     let asking = engine::asking(charter);
     let plan = authority.0 & jig_domain_core::ToolFamilies::JIG.control.0 != 0;
     let mut tools = List::with_capacity(u32::try_from(SPECS.len()).expect("fixed tool list"));
@@ -297,16 +323,19 @@ fn offered_tools(
         if asking && !full && spec.name == b"propose_settings" {
             continue;
         }
-        let tool = if full || spec.offer.allows(charter, authority) {
+        let tool = if full || spec.offer.allows(charter, authority, more) {
             declaration(spec, timeout, plan, standing)
-        } else if copy_chat && spec.name == b"decided" && Offer::Family(FAMILIES.message).allows(charter, authority) {
+        } else if copy_chat
+            && spec.name == b"decided"
+            && Offer::Family(FAMILIES.message).allows(charter, authority, more)
+        {
             copy_chat_decided(spec, timeout)
         } else {
             continue;
         };
         tools.push(tool).expect("fixed tool list");
     }
-    if asking && !full && ASK_PROPOSE_SETTINGS.offer.allows(charter, authority) {
+    if asking && !full && ASK_PROPOSE_SETTINGS.offer.allows(charter, authority, more) {
         tools.push(declaration(ASK_PROPOSE_SETTINGS, timeout, false, standing)).expect("fixed tool list");
     }
     tools.into_boxed()
@@ -400,6 +429,20 @@ pub fn call_in(
         b"document" => crate::document::decode(&value)?,
         b"remember" => crate::remember::decode(&value)?,
         b"read_task" => task_read(&value)?,
+        b"read_models" => engine::Tool::ReadModels {
+            from: match value.field(b"from")? {
+                Some(from) => {
+                    let Ok(number) = u32::try_from(from.number(b"from")?) else {
+                        return Err(Problem::Range(b"from"));
+                    };
+                    if number == 0 {
+                        return Err(Problem::Range(b"from"));
+                    }
+                    number
+                }
+                None => 0,
+            },
+        },
         b"settings" => crate::settings::read(&value, input.bytes())?,
         b"read_docs" => {
             let answer = match docs::read(&value)? {

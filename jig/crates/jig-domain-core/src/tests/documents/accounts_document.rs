@@ -892,6 +892,7 @@ fn program_host(core: &mut Core, env: &Env<Limits>, worker: u32, channel: Token)
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: fixtures::bounds(),
                 stop_bound: Duration::ZERO,

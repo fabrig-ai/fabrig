@@ -91,6 +91,8 @@ pub struct Domain {
 /// The main takes history once; the terminal alone consumes the right.
 #[derive(Debug)]
 pub(crate) struct StartContext {
+    /// Accounts authorized at this start, including any offered dynamically.
+    pub(crate) model_accounts: Box<[u32]>,
     pub(crate) host_run: Token,
     pub(crate) run: Option<Token>,
     pub(crate) flow: crate::flow::Flow,

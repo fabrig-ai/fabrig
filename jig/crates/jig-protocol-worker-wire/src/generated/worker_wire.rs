@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 22;
 pub const LAYOUT: [u8; 32] = [
-    0x01, 0x5f, 0x96, 0x8b, 0xa4, 0x6e, 0x37, 0x18, 0x29, 0x8e, 0xa4, 0xdd, 0xac, 0xc5, 0x51, 0x95, 0x5b, 0x05, 0x1a,
-    0x3b, 0xf3, 0x4c, 0x64, 0xc5, 0x36, 0x0a, 0x8b, 0x30, 0x4a, 0x85, 0x46, 0x7f,
+    0x17, 0x6a, 0xfb, 0x04, 0x4f, 0xb2, 0xf6, 0xdc, 0x37, 0x63, 0x46, 0x99, 0xc7, 0x4f, 0x59, 0x52, 0x4c, 0xe3, 0xea,
+    0x29, 0xb4, 0xda, 0xea, 0x0d, 0x58, 0xdf, 0x79, 0xda, 0x91, 0x0a, 0xb0, 0x4b,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -109,6 +109,11 @@ pub struct Limits {
     pub agents_profile: u32,
     pub agents_endpoints: u32,
     pub figures_limits: u32,
+    pub model_name: u32,
+    pub model_model: u32,
+    pub model_llm_llm: u32,
+    pub model_words_words: u32,
+    pub model_given_name: u32,
 }
 
 pub const CEILINGS: Limits = Limits {
@@ -204,6 +209,11 @@ pub const CEILINGS: Limits = Limits {
     agents_profile: 128,
     agents_endpoints: 64,
     figures_limits: 1_024,
+    model_name: 64,
+    model_model: 128,
+    model_llm_llm: 4_096,
+    model_words_words: 1_024,
+    model_given_name: 64,
 };
 
 pub const LIMIT_NAMES: &[&str] = &[
@@ -299,6 +309,11 @@ pub const LIMIT_NAMES: &[&str] = &[
     "agents_profile",
     "agents_endpoints",
     "figures_limits",
+    "model_name",
+    "model_model",
+    "model_llm_llm",
+    "model_words_words",
+    "model_given_name",
 ];
 
 impl Limits {
@@ -397,6 +412,11 @@ impl Limits {
             self.agents_profile,
             self.agents_endpoints,
             self.figures_limits,
+            self.model_name,
+            self.model_model,
+            self.model_llm_llm,
+            self.model_words_words,
+            self.model_given_name,
         ].into())
     }
 
@@ -496,6 +516,11 @@ impl Limits {
             agents_profile: self.agents_profile.min(most),
             agents_endpoints: self.agents_endpoints.min(most),
             figures_limits: self.figures_limits.min(most),
+            model_name: self.model_name.min(most),
+            model_model: self.model_model.min(most),
+            model_llm_llm: self.model_llm_llm.min(most),
+            model_words_words: self.model_words_words.min(most),
+            model_given_name: self.model_given_name.min(most),
         }
     }
 }
@@ -593,6 +618,11 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AGENTS_PROFILE,
     paths::AGENTS_ENDPOINTS,
     paths::FIGURES_LIMITS,
+    paths::MODEL_NAME,
+    paths::MODEL_MODEL,
+    paths::MODEL_LLM_LLM,
+    paths::MODEL_WORDS_WORDS,
+    paths::MODEL_GIVEN_NAME,
 ];
 
 pub fn check_limits(limits: &Limits) -> Result<(), Problem> {
@@ -1061,6 +1091,21 @@ pub mod paths {
     pub const PAUSE_STATE_TAG: Path = Path::new("PauseState (tag)");
     pub const PAUSED_STATE: Path = Path::new("Paused.state");
     pub const PAUSED_TAIL: Path = Path::new("Paused (tail)");
+    pub const MODEL_TASK: Path = Path::new("Model.task");
+    pub const MODEL_ATTEMPT: Path = Path::new("Model.attempt");
+    pub const MODEL_NAME: Path = Path::new("Model.name");
+    pub const MODEL_MODEL: Path = Path::new("Model.model");
+    pub const MODEL_TAIL: Path = Path::new("Model (tail)");
+    pub const MODEL_LLM_LLM: Path = Path::new("ModelLlm.llm");
+    pub const MODEL_LLM_TAIL: Path = Path::new("ModelLlm (tail)");
+    pub const MODEL_WORDS_WORDS: Path = Path::new("ModelWords.words");
+    pub const MODEL_WORDS_TAIL: Path = Path::new("ModelWords (tail)");
+    pub const MODEL_ANSWER_TAG: Path = Path::new("ModelAnswer (tag)");
+    pub const MODEL_GIVEN_TASK: Path = Path::new("ModelGiven.task");
+    pub const MODEL_GIVEN_ATTEMPT: Path = Path::new("ModelGiven.attempt");
+    pub const MODEL_GIVEN_NAME: Path = Path::new("ModelGiven.name");
+    pub const MODEL_GIVEN_ANSWER: Path = Path::new("ModelGiven.answer");
+    pub const MODEL_GIVEN_TAIL: Path = Path::new("ModelGiven (tail)");
     pub const FROM_WORKER_TAG: Path = Path::new("FromWorker (tag)");
     pub const FROM_ENGINE_TAG: Path = Path::new("FromEngine (tag)");
 }
@@ -9725,6 +9770,291 @@ impl Record for Paused {
     }
 }
 
+// Type: Model.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Model {
+    pub task: u64,
+    pub attempt: u64,
+    pub name: Box<[u8]>,
+    pub model: Box<[u8]>,
+}
+
+// Record: Model.
+impl Model {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, model_name) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, model_model) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 24;
+}
+
+impl Record for Model {
+    type Limits = Limits;
+    const TAIL: Path = paths::MODEL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Model")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Model")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::MODEL_TASK)?;
+        field::write(field::U64, &self.attempt, limits, out, paths::MODEL_ATTEMPT)?;
+        field::write(field::Bytes { limit: limits.model_name.min(CEILINGS.model_name) }, &self.name, limits, out, paths::MODEL_NAME)?;
+        field::write(field::Text { limit: limits.model_model.min(CEILINGS.model_model) }, &self.model, limits, out, paths::MODEL_MODEL)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::MODEL_TASK)?,
+            attempt: field::read(field::U64, limits, reader, paths::MODEL_ATTEMPT)?,
+            name: field::read(field::Bytes { limit: limits.model_name.min(CEILINGS.model_name) }, limits, reader, paths::MODEL_NAME)?,
+            model: field::read(field::Text { limit: limits.model_model.min(CEILINGS.model_model) }, limits, reader, paths::MODEL_MODEL)?,
+        })
+    }
+}
+
+// Type: ModelLlm.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ModelLlm {
+    pub llm: Box<[u8]>,
+}
+
+// Record: ModelLlm.
+impl ModelLlm {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, model_llm_llm) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for ModelLlm {
+    type Limits = Limits;
+    const TAIL: Path = paths::MODEL_LLM_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelLlm")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelLlm")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.model_llm_llm.min(CEILINGS.model_llm_llm) }, &self.llm, limits, out, paths::MODEL_LLM_LLM)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            llm: field::read(field::Bytes { limit: limits.model_llm_llm.min(CEILINGS.model_llm_llm) }, limits, reader, paths::MODEL_LLM_LLM)?,
+        })
+    }
+}
+
+// Type: ModelWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ModelWords {
+    pub words: Box<[u8]>,
+}
+
+// Record: ModelWords.
+impl ModelWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, model_words_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for ModelWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::MODEL_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.model_words_words.min(CEILINGS.model_words_words) }, &self.words, limits, out, paths::MODEL_WORDS_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Text { limit: limits.model_words_words.min(CEILINGS.model_words_words) }, limits, reader, paths::MODEL_WORDS_WORDS)?,
+        })
+    }
+}
+
+// Type: ModelAnswer.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ModelAnswer {
+    Llm(ModelLlm),
+    Refused(ModelWords),
+    Busy,
+}
+
+// Record: ModelAnswer.
+impl ModelAnswer {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ModelLlm"),
+        skein_codec::bounds::Node::Named("ModelWords"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for ModelAnswer {
+    type Limits = Limits;
+    const TAIL: Path = paths::MODEL_ANSWER_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelAnswer")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelAnswer")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Llm(value) => { field::put(out, &[0], paths::MODEL_ANSWER_TAG)?; value.write(limits, out) },
+            Self::Refused(value) => { field::put(out, &[1], paths::MODEL_ANSWER_TAG)?; value.write(limits, out) },
+            Self::Busy => field::put(out, &[2], paths::MODEL_ANSWER_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::MODEL_ANSWER_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Llm(ModelLlm::read(limits, reader)?)),
+            1 => Ok(Self::Refused(ModelWords::read(limits, reader)?)),
+            2 => Ok(Self::Busy),
+            3..=u8::MAX => Err(Problem { path: paths::MODEL_ANSWER_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: ModelGiven.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ModelGiven {
+    pub task: u64,
+    pub attempt: u64,
+    pub name: Box<[u8]>,
+    pub answer: ModelAnswer,
+}
+
+// Record: ModelGiven.
+impl ModelGiven {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, model_given_name) },
+        skein_codec::bounds::Node::Named("ModelAnswer"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 25;
+}
+
+impl Record for ModelGiven {
+    type Limits = Limits;
+    const TAIL: Path = paths::MODEL_GIVEN_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelGiven")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelGiven")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::MODEL_GIVEN_TASK)?;
+        field::write(field::U64, &self.attempt, limits, out, paths::MODEL_GIVEN_ATTEMPT)?;
+        field::write(field::Bytes { limit: limits.model_given_name.min(CEILINGS.model_given_name) }, &self.name, limits, out, paths::MODEL_GIVEN_NAME)?;
+        field::write(field::Nested, &self.answer, limits, out, paths::MODEL_GIVEN_ANSWER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::MODEL_GIVEN_TASK)?,
+            attempt: field::read(field::U64, limits, reader, paths::MODEL_GIVEN_ATTEMPT)?,
+            name: field::read(field::Bytes { limit: limits.model_given_name.min(CEILINGS.model_given_name) }, limits, reader, paths::MODEL_GIVEN_NAME)?,
+            answer: field::read(field::Nested, limits, reader, paths::MODEL_GIVEN_ANSWER)?,
+        })
+    }
+}
+
 // Type: FromWorker.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum FromWorker {
@@ -9747,6 +10077,7 @@ pub enum FromWorker {
     Paused(Paused),
     Part(Part),
     Guides(Guides),
+    Model(Model),
 }
 
 // Record: FromWorker.
@@ -9771,7 +10102,8 @@ impl FromWorker {
         skein_codec::bounds::Node::Named("Paused"),
         skein_codec::bounds::Node::Named("Part"),
         skein_codec::bounds::Node::Named("Guides"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
+        skein_codec::bounds::Node::Named("Model"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -9820,6 +10152,7 @@ impl Record for FromWorker {
             Self::Paused(value) => { field::put(out, &[16], paths::FROM_WORKER_TAG)?; value.write(limits, out) },
             Self::Part(value) => { field::put(out, &[17], paths::FROM_WORKER_TAG)?; value.write(limits, out) },
             Self::Guides(value) => { field::put(out, &[18], paths::FROM_WORKER_TAG)?; value.write(limits, out) },
+            Self::Model(value) => { field::put(out, &[19], paths::FROM_WORKER_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -9845,7 +10178,8 @@ impl Record for FromWorker {
             16 => Ok(Self::Paused(Paused::read(limits, reader)?)),
             17 => Ok(Self::Part(Part::read(limits, reader)?)),
             18 => Ok(Self::Guides(Guides::read(limits, reader)?)),
-            19..=u8::MAX => Err(Problem { path: paths::FROM_WORKER_TAG, reason: skein_codec::Reason::Tag }),
+            19 => Ok(Self::Model(Model::read(limits, reader)?)),
+            20..=u8::MAX => Err(Problem { path: paths::FROM_WORKER_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -9873,6 +10207,7 @@ pub enum FromEngine {
     Pause(Pause),
     PartKept(PartKept),
     PartBusy(PartBusy),
+    ModelGiven(ModelGiven),
 }
 
 // Record: FromEngine.
@@ -9898,7 +10233,8 @@ impl FromEngine {
         skein_codec::bounds::Node::Named("Pause"),
         skein_codec::bounds::Node::Named("PartKept"),
         skein_codec::bounds::Node::Named("PartBusy"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] },
+        skein_codec::bounds::Node::Named("ModelGiven"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -9948,6 +10284,7 @@ impl Record for FromEngine {
             Self::Pause(value) => { field::put(out, &[17], paths::FROM_ENGINE_TAG)?; value.write(limits, out) },
             Self::PartKept(value) => { field::put(out, &[18], paths::FROM_ENGINE_TAG)?; value.write(limits, out) },
             Self::PartBusy(value) => { field::put(out, &[19], paths::FROM_ENGINE_TAG)?; value.write(limits, out) },
+            Self::ModelGiven(value) => { field::put(out, &[20], paths::FROM_ENGINE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -9974,7 +10311,8 @@ impl Record for FromEngine {
             17 => Ok(Self::Pause(Pause::read(limits, reader)?)),
             18 => Ok(Self::PartKept(PartKept::read(limits, reader)?)),
             19 => Ok(Self::PartBusy(PartBusy::read(limits, reader)?)),
-            20..=u8::MAX => Err(Problem { path: paths::FROM_ENGINE_TAG, reason: skein_codec::Reason::Tag }),
+            20 => Ok(Self::ModelGiven(ModelGiven::read(limits, reader)?)),
+            21..=u8::MAX => Err(Problem { path: paths::FROM_ENGINE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -10068,9 +10406,14 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Message", nodes: Message::SHAPE },
     skein_codec::bounds::Declaration { name: "MessageRefusal", nodes: MessageRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "Mismatch", nodes: Mismatch::SHAPE },
+    skein_codec::bounds::Declaration { name: "Model", nodes: Model::SHAPE },
+    skein_codec::bounds::Declaration { name: "ModelAnswer", nodes: ModelAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "ModelEvidence", nodes: ModelEvidence::SHAPE },
     skein_codec::bounds::Declaration { name: "ModelFailure", nodes: ModelFailure::SHAPE },
     skein_codec::bounds::Declaration { name: "ModelFailureKind", nodes: ModelFailureKind::SHAPE },
+    skein_codec::bounds::Declaration { name: "ModelGiven", nodes: ModelGiven::SHAPE },
+    skein_codec::bounds::Declaration { name: "ModelLlm", nodes: ModelLlm::SHAPE },
+    skein_codec::bounds::Declaration { name: "ModelWords", nodes: ModelWords::SHAPE },
     skein_codec::bounds::Declaration { name: "Opening", nodes: Opening::SHAPE },
     skein_codec::bounds::Declaration { name: "Operation", nodes: Operation::SHAPE },
     skein_codec::bounds::Declaration { name: "Oversized", nodes: Oversized::SHAPE },
@@ -10221,6 +10564,11 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.agents_profile,
     CEILINGS.agents_endpoints,
     CEILINGS.figures_limits,
+    CEILINGS.model_name,
+    CEILINGS.model_model,
+    CEILINGS.model_llm_llm,
+    CEILINGS.model_words_words,
+    CEILINGS.model_given_name,
 ];
 
 #[must_use]

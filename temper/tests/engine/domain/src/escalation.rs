@@ -960,6 +960,7 @@ impl World {
             | Delivery::WebReply { .. }
             | Delivery::CarriedUnused { .. }
             | Delivery::AssignedJob { .. }
+            | Delivery::ModelGiven { .. }
             | Delivery::Link { .. }
             | Delivery::ForgeCall { .. }
             | Delivery::Bound { .. }

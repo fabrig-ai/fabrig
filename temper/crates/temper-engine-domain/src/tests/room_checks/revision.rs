@@ -61,22 +61,25 @@ fn a_run_continues_after_its_proposal_would_break_a_project_revision() {
 }
 
 #[test]
-fn models_or_limits_alone_cannot_shrink_a_projects_resolved_room() {
-    const ACTUAL: &[u8] = b"project Project 1's .temper/ at 1a2b3c4d5e6f would fail: .temper/charters/goal.md: on a first wake its words take 27 bytes owned; charter `goal` leaves them 26";
-    for (items, limits, has_extra, setting) in [
-        (model_items(), resume_fixture::limits(), false, Setting::Model(NEW_MODEL)),
-        (limits_items(), no_alternatives(), true, Setting::Limits),
-    ] {
+fn adding_unnamed_alternatives_does_not_shrink_a_retained_projects_room() {
+    for (items, limits, has_extra) in
+        [(model_items(), resume_fixture::limits(), false), (limits_items(), no_alternatives(), true)]
+    {
         let mut config = rest_configuration(true, has_extra);
         let charter = &mut config.core.defaults.charters[0];
         charter.name = Some(b"goal".as_slice().into());
-        // The alternative itself fits the settings charter. It is the project
-        // words that bring its fixed part one byte past the brief's floor.
         charter.policy.instructions = Box::new([]);
-        let (mut root, env) = owner_root_with_records(config, &limits, &[revision(1, 27)]);
+        // The file uses all the owned room: 105 - 53 (floor) - 8 (model) - 5 (offer).
+        let (mut root, env) = owner_root_with_records(config, &limits, &[revision(1, 39)]);
+        let offered = &root.forge.deployment_charters().offered[0];
+        let before = (offered.bytes, offered.parts, offered.wakes);
+        assert_eq!(offered.wakes[0].bytes, Some(39));
         assert!(project_faults(&root).is_empty());
         let reply = settled(&mut root, &env, with_items(change(), items));
-        assert_refused(reply, 0, setting, ACTUAL);
+        assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 2 }));
+        let offered = &root.forge.deployment_charters().offered[0];
+        assert_eq!((offered.bytes, offered.parts, offered.wakes), before);
+        assert!(project_faults(&root).is_empty());
     }
 }
 

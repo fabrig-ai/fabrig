@@ -46,6 +46,7 @@ fn reconnect_hello(hello: &jig_domain_link::Hello, hosting: Box<[jig_domain_link
     jig_domain_link::Hello {
         jobs: hello.jobs.clone(),
         reads_usage: hello.reads_usage,
+        models: hello.models,
         bounds: hello.bounds.clone(),
         stop_bound: hello.stop_bound,
         slots: hello.slots,
@@ -2305,6 +2306,21 @@ impl World {
         producer.policy.alternatives = Box::new([second]);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid producer model configuration");
+        self
+    }
+
+    /// Add models on the scripted model's source, before the world's first input.
+    #[must_use]
+    pub fn with_extra_models(mut self, names: &[&[u8]]) -> Self {
+        assert_eq!(self.env.now, Time::ZERO, "models precede world startup");
+        assert!(!self.root.ready(), "models precede bootstrap");
+        let settings = &mut self.restart_config.core.settings;
+        let main = &settings.models[0];
+        settings.models = std::iter::once(main.clone())
+            .chain(names.iter().map(|name| engine::Model { name: (*name).into(), ..main.clone() }))
+            .collect();
+        self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
+            .expect("valid test model catalogue");
         self
     }
 

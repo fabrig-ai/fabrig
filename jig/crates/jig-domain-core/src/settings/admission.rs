@@ -14,16 +14,14 @@ impl Core {
             if let Setting::Charter(number) = item.setting {
                 if let Edit::Set(_) | Edit::Reset = &item.edit
                     && let Some(base) = self.settings.current.made_charter(number, false, items)
-                    && let Some(charter) = charters::resolved(&base, &models, limits)
-                    && let Err(failure) = room.check(&charter)
+                    && let Err(failure) = room.check(&charters::for_room(&base, &models, limits))
                 {
                     return Some((at, item.setting, failure));
                 }
                 if let Some(link) = self.settings.current.charter_capabilities
                     && (number == link.source || number == link.target)
                     && let Some(base) = self.settings.current.made_charter(link.target, false, items)
-                    && let Some(charter) = charters::resolved(&base, &models, limits)
-                    && let Err(failure) = room.check(&charter)
+                    && let Err(failure) = room.check(&charters::for_room(&base, &models, limits))
                 {
                     return Some((at, item.setting, failure));
                 }
@@ -38,9 +36,9 @@ impl Core {
                 for &setting in &check::offered(&self.settings.current, false, items) {
                     let Setting::Charter(number) = setting else { continue };
                     if let Some(base) = self.settings.current.made_charter(number, false, items)
-                        && let Some(charter) = charters::resolved(&base, &models, limits)
+                        && let charter = charters::for_room(&base, &models, limits)
                         && let Err(failure) = room.check(&charter)
-                        && preview.charter(number, without.as_slice(), limits).as_ref() != Some(&charter)
+                        && preview.charter_for_room(number, without.as_slice(), limits).as_ref() != Some(&charter)
                     {
                         return Some((at, item.setting, failure));
                     }
@@ -56,10 +54,8 @@ impl Core {
         let Some(room) = self.config.charter_admission() else { return Ok(()) };
         let models = catalogue::entries(&self.settings.current);
         for number in self.settings.current.offered_charters() {
-            if let Some(base) = self.settings.current.made_charter(number, false, &[])
-                && let Some(charter) = charters::resolved(&base, &models, limits)
-            {
-                room.check(&charter)?;
+            if let Some(base) = self.settings.current.made_charter(number, false, &[]) {
+                room.check(&charters::for_room(&base, &models, limits))?;
             }
         }
         Ok(())

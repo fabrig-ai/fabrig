@@ -130,6 +130,7 @@ pub fn read_head(answer: &CallAnswer) -> Option<api::Commit> {
         | CallAnswer::Red(_)
         | CallAnswer::Decided { .. }
         | CallAnswer::TaskRead(_)
+        | CallAnswer::ModelRead(_)
         | CallAnswer::SettingsRefused(_)
         | CallAnswer::HoldOwner { .. }
         | CallAnswer::Again { .. }

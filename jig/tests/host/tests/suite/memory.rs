@@ -127,7 +127,7 @@ impl Measured {
                 ) => continue,
                 Request::Up(LinkUp::Turn { .. }) => Asked::Turn,
                 Request::DeliverUnchecked { owner, .. } | Request::Deliver { owner, .. } => Asked::Delivery { owner },
-                Request::Up(LinkUp::Call { call, .. }) => Asked::Relay { call },
+                Request::Up(LinkUp::Call { call, .. } | LinkUp::Model { call, .. }) => Asked::Relay { call },
                 Request::Up(LinkUp::Answer { answer, .. }) => {
                     if answer.turns == 0 {
                         Asked::RunEnding { answer: answer.ending }
@@ -641,6 +641,7 @@ fn maximum_input_pieces_keep_their_payloads_and_order() {
             | LinkUp::Part { .. }
              | LinkUp::Turn { .. }
             | LinkUp::Call { .. }
+            | LinkUp::Model { .. }
             | LinkUp::JobAnswer { .. }
             | LinkUp::Ask { .. }
             | LinkUp::Answer { .. }) => panic!("unexpected queued record: {other:?}"),

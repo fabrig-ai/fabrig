@@ -19,6 +19,9 @@ pub(super) fn call(body: Call, task_room: u32) -> CallInput {
         Tool::ReadTask { task, field, from } => {
             return read(completion, position, Read::RelatedTaskText { task, field, from, room: task_room }, 0);
         }
+        Tool::ReadModels { from } => {
+            return read(completion, position, Read::Models { from, room: task_room }, 0);
+        }
         Tool::Settings { read: settings, from } => return read(completion, position, settings.into_read(), from),
         Tool::Recall { by, page } => return read(completion, position, Read::Recall { by, page }, 0),
         Tool::Message { target, form: MessageForm::Question, words } => {

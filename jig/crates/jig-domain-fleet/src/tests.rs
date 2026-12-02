@@ -202,6 +202,7 @@ impl Harness {
         let hello = Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             jobs: Box::default(),
             bounds: fixtures::bounds(),
             stop_bound: Duration::from_secs(0),
@@ -493,6 +494,7 @@ fn retained_host_and_hello_history_is_bounded_and_independent_of_diagnostics() {
         hello: Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             jobs: Box::default(),
             bounds: fixtures::bounds(),
             stop_bound: LIMITS.grace,
@@ -608,6 +610,7 @@ fn a_draining_worker_takes_nothing_even_once_it_frees_a_slot() {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 slots: 2,
                 stop_bound: Duration::ZERO,
                 bounds: fixtures::bounds(),
@@ -658,6 +661,7 @@ fn a_draining_workers_next_channel_is_placed_on() {
     let hello = Hello {
         fresh: false,
         reads_usage: true,
+        models: false,
         slots: 1,
         stop_bound: Duration::ZERO,
         bounds: fixtures::bounds(),
@@ -717,6 +721,7 @@ fn a_worker_restricted_probe_ignores_other_hosts_affinity_and_room() {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 slots: 1,
                 stop_bound: Duration::ZERO,
                 bounds: fixtures::bounds(),
@@ -1189,6 +1194,7 @@ fn a_fresh_process_suspends_only_its_unlisted_adrift_claims() {
         let hello = || Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             slots: 2,
             stop_bound: Duration::ZERO,
             bounds: fixtures::bounds(),
@@ -1247,6 +1253,7 @@ fn a_fresh_process_suspends_restored_claims_even_under_a_restart_hold() {
         let report = Hello {
             fresh,
             reads_usage: true,
+            models: false,
             slots: 2,
             stop_bound: Duration::ZERO,
             bounds: fixtures::bounds(),
@@ -1617,6 +1624,7 @@ fn declared_stop_bounds_must_be_strictly_below_the_engine_grace() {
         let hello = Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             jobs: Box::default(),
             bounds: fixtures::bounds(),
             stop_bound,
@@ -1703,6 +1711,7 @@ fn a_version_refusal_excludes_runs_and_jobs_until_the_next_channel() {
     let hello = || Hello {
         fresh: false,
         reads_usage: true,
+        models: false,
         slots: 2,
         stop_bound: Duration::ZERO,
         bounds: fixtures::bounds(),
@@ -1770,6 +1779,7 @@ fn an_untranslated_task_avoids_only_its_channel_until_loss_for_runs_and_jobs() {
         let hello = || Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             slots: 2,
             stop_bound: Duration::ZERO,
             bounds: fixtures::bounds(),
@@ -1901,6 +1911,7 @@ fn resume_without_placement_keeps_waiting_runs_and_jobs_for_a_later_start() {
         hello: Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             slots: 1,
             stop_bound: Duration::ZERO,
             bounds: fixtures::bounds(),
@@ -1967,6 +1978,7 @@ fn settings_hello(channel: Token, worker: u32) -> Event {
         hello: Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             jobs: Box::new([]),
             bounds: fixtures::bounds(),
             stop_bound: Duration::ZERO,

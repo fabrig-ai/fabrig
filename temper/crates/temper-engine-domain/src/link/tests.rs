@@ -10,10 +10,10 @@ fn review_failures_leave_cancellation_and_account_waits_to_the_core() {
         host::RunFailure::Limited { account: 1, reset: None },
         host::RunFailure::Refused { account: 1 },
     ] {
-        assert_eq!(review_failure(&failure), None);
+        assert_eq!(review::failed_end(&failure, None), None);
     }
     for failure in [host::RunFailure::Model, host::RunFailure::Policy, host::RunFailure::Budget] {
-        assert!(review_failure(&failure).is_some());
+        assert!(review::failed_end(&failure, None).is_some());
     }
 }
 

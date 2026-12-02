@@ -26,6 +26,15 @@ pub fn assign_with(assignment: RunAssignment, messages: Box<[jig_domain_host::St
     })
 }
 
+pub(crate) fn model_refusal(run: Token, attempt: Token, call: Box<[u8]>) -> Event {
+    Event::Down(LinkDown::ModelGiven {
+        run,
+        attempt,
+        call,
+        answer: jig_domain_host::ModelAnswer::Refused(b"the scripted engine does not offer models".as_slice().into()),
+    })
+}
+
 #[must_use]
 pub fn inbound(run: Token, attempt: Token, name: Token, words: Box<[u8]>) -> Event {
     Event::Down(LinkDown::Message { run, attempt, name, sender: Box::new([]), words, finish_requested: false })

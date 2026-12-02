@@ -83,6 +83,8 @@ pub struct Charter {
     pub models: Box<[Llm]>,
     /// Delivery checks' wall bound, from one second to one day; None uses the run's limit.
     pub check_timeout: Option<Duration>,
+    /// Host words appended verbatim to main's sub-agent offer, if granted.
+    pub more: Option<Box<[u8]>>,
 }
 
 impl Charter {
@@ -277,6 +279,7 @@ pub(crate) fn check(charter: &Charter, workspace: Option<&crate::Workspace>, lim
         waiting,
         conventions,
         check_timeout,
+        more: _,
     } = charter;
     if let Some(bound) = check_timeout
         && (*bound < Duration::from_secs(1) || *bound > Duration::from_secs(86_400))
@@ -291,7 +294,9 @@ pub(crate) fn check(charter: &Charter, workspace: Option<&crate::Workspace>, lim
         Ok(sections) if sections <= limits.brief_sections => {}
         Ok(_) | Err(_) => return Err(Invalid::TooLarge),
     }
-    check_llm(llm, limits.effort_bytes)?;
+    if let Err(problem) = check_llm(llm, limits.effort_bytes) {
+        return Err(problem.invalid());
+    }
     let checks = if outcome.change.is_some() || grants.deliver.is_some() { Some(limits.check_timeout) } else { None };
     match crate::budget::admit(budget, *reserve, llm, &limits.budget, checks) {
         Ok(()) => {}
@@ -304,7 +309,9 @@ pub(crate) fn check(charter: &Charter, workspace: Option<&crate::Workspace>, lim
         return Err(Invalid::Llm);
     }
     for model in models {
-        check_llm(model, limits.effort_bytes)?;
+        if let Err(problem) = check_llm(model, limits.effort_bytes) {
+            return Err(problem.invalid());
+        }
     }
     if let Some(conventions) = conventions
         && !crate::conventions::valid(conventions)
@@ -452,6 +459,9 @@ fn has_writable(workspace: Option<&crate::Workspace>) -> bool {
 /// at its fixed size, plus its payload. `None` past a `u64`.
 pub(crate) fn cost(charter: &Charter) -> Option<u64> {
     let mut cost = len(&charter.instructions)?.checked_add(llm_cost(&charter.llm)?)?;
+    if let Some(more) = &charter.more {
+        cost = cost.checked_add(len(more)?)?;
+    }
     let section_bytes = u64::try_from(size_of::<Section>()).ok()?;
     let sections = skein_lib::len_u64(charter.brief.sections.len());
     cost = cost.checked_add(sections.checked_mul(section_bytes)?)?;
@@ -498,35 +508,63 @@ fn llm_cost(llm: &Llm) -> Option<u64> {
     Some(bytes)
 }
 
-fn check_llm(llm: &Llm, effort_bytes: u32) -> Result<(), Invalid> {
+/// A malformed record, shared by charter admission and the child lookup.
+pub(crate) enum LlmProblem {
+    Price(crate::Rate),
+    PriceUnit,
+    Speed,
+    Effort,
+    Size,
+}
+
+impl LlmProblem {
+    fn invalid(self) -> Invalid {
+        match self {
+            Self::Price(rate) => Invalid::Price(rate),
+            Self::PriceUnit | Self::Speed | Self::Effort | Self::Size => Invalid::Llm,
+        }
+    }
+
+    pub(crate) const fn words(&self) -> &'static [u8] {
+        match self {
+            Self::Price(_) => b"its prices must be positive",
+            Self::PriceUnit => b"its price unit must be positive",
+            Self::Speed => b"its speed is invalid",
+            Self::Effort => b"its effort is outside the permitted bound",
+            Self::Size => b"its window or output is outside the configured bounds",
+        }
+    }
+}
+
+pub(crate) fn check_llm(llm: &Llm, effort_bytes: u32) -> Result<(), LlmProblem> {
     check_prices(llm.prices)?;
     if let Some(speed) = &llm.speed {
         check_prices(speed.prices)?;
         if !speed_name(&speed.name) || speed.also.len() > 2 {
-            return Err(Invalid::Llm);
+            return Err(LlmProblem::Speed);
         }
         for name in &speed.also {
             if !speed_name(name) {
-                return Err(Invalid::Llm);
+                return Err(LlmProblem::Speed);
             }
         }
     }
     if let Some(effort) = &llm.effort
         && effort.len() > usize::try_from(effort_bytes).expect("effort bound fits usize")
     {
-        return Err(Invalid::Llm);
+        return Err(LlmProblem::Effort);
     }
     if llm.window == 0 || llm.output == 0 {
-        return Err(Invalid::Llm);
+        return Err(LlmProblem::Size);
     }
     Ok(())
 }
 
-fn check_prices(prices: crate::Prices) -> Result<(), Invalid> {
+fn check_prices(prices: crate::Prices) -> Result<(), LlmProblem> {
     match prices.check() {
         Ok(()) if prices.unit != 0 => Ok(()),
-        Ok(()) => Err(Invalid::Llm),
-        Err(rate) => Err(Invalid::Price(rate)),
+        Ok(()) => Err(LlmProblem::PriceUnit),
+        Err(rate) => Err(LlmProblem::Price(rate)),
     }
 }
 
@@ -641,7 +679,7 @@ fn room(llm: &Llm, limits: &Limits) -> Option<u64> {
     threshold(llm, limits)?.checked_sub(outputs)
 }
 
-fn has_spare(llm: &Llm, limits: &Limits) -> bool {
+pub(crate) fn has_spare(llm: &Llm, limits: &Limits) -> bool {
     match spare(llm, limits) {
         Some(headroom) => match u64::from(llm.output).checked_add(limits.compaction_material) {
             Some(required) => headroom >= required,
@@ -651,7 +689,7 @@ fn has_spare(llm: &Llm, limits: &Limits) -> bool {
     }
 }
 
-fn has_room(llm: &Llm, limits: &Limits) -> bool {
+pub(crate) fn has_room(llm: &Llm, limits: &Limits) -> bool {
     match room(llm, limits) {
         Some(room) => room >= limits.room,
         None => false,

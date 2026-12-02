@@ -563,6 +563,7 @@ fn job_hello(core: &mut Core, limits: &Limits, channel: Token, worker: u32, jobs
             hello: Hello {
                 fresh: false,
                 reads_usage: false,
+                models: false,
                 jobs,
                 bounds: fixtures::bounds(),
                 stop_bound: Duration::ZERO,

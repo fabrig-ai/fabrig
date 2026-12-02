@@ -1467,6 +1467,7 @@ fn smallest_charter() -> Box<[u8]> {
         mode: c::Mode::Finite,
         conversation: false,
         check_timeout: None,
+        more: None,
     };
     charter.encode(&c::CEILINGS).expect("bounded charter")
 }

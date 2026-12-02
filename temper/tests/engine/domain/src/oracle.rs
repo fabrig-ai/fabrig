@@ -549,6 +549,7 @@ impl Driver {
             | Delivery::Application { .. }
             | Delivery::Host(_)
             | Delivery::AssignedJob { .. }
+            | Delivery::ModelGiven { .. }
             | Delivery::Link { .. }
             | Delivery::ForgeCommitted { .. }
             | Delivery::MilestoneNext { .. }

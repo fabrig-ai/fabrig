@@ -15,7 +15,7 @@ use skein_lib::{Reader, Token};
 use smith_channel::Record;
 use smith_domain_run as run;
 use temper_engine_domain as engine;
-use temper_engine_service_vocabulary::{settings, translate};
+use temper_engine_service_vocabulary::{assignment::Encoding, settings, translate};
 use temper_protocol_worker_wire::v1;
 use temper_worker_domain::wire;
 use temper_worker_domain_world::protocol as worker_protocol;
@@ -23,22 +23,25 @@ use temper_worker_service::worker_route::translate as worker_translate;
 
 pub const GIT_BASE: &[u8] = b"http://forge.test";
 
-/// The hub's assignment beside the service's workspace and per-repository saves.
-#[must_use]
-pub fn assignment(assignment: &engine::Assignment, forge: settings::Forge) -> (host::Assignment, wire::Workspace) {
-    let forges = forges(forge);
-    let encoding = temper_engine_service_vocabulary::assignment::Encoding {
-        limits: v1::CEILINGS,
+fn encoding(limits: &v1::Limits) -> Encoding {
+    Encoding {
+        limits: *limits,
         endpoints: worker_protocol::endpoints_with_dialect(3),
         deployment: [0; 16],
         charter_bytes: 65_536,
         reply_bytes: 1_048_576,
         forge_reads: temper_engine_smith::ForgeReadBounds::STOCK,
-    };
+    }
+}
+
+/// The hub's assignment beside the service's workspace and per-repository saves.
+#[must_use]
+pub fn assignment(assignment: &engine::Assignment, forge: settings::Forge) -> (host::Assignment, wire::Workspace) {
+    let forges = forges(forge);
     let event = temper_engine_service_vocabulary::assignment::down(
         assignment.clone(),
         &forges,
-        &encoding,
+        &encoding(&v1::CEILINGS),
         &temper_engine_service_vocabulary::values::Values::new(0, 0),
         Token::new(7),
         skein_lib::Time::ZERO,
@@ -54,25 +57,22 @@ pub fn assignment(assignment: &engine::Assignment, forge: settings::Forge) -> (h
     (hub, assigned)
 }
 
+/// A model hand-out uses the same endpoint bindings as an assignment.
+pub(super) fn model_given(given: core::engine::host::GivenModel) -> host::LinkDown {
+    temper_engine_service_vocabulary::assignment::model_given(given, &encoding(&v1::CEILINGS))
+}
+
 /// A job crosses the same production translation and receiving bounds as a worker link.
 pub fn job(
     job: host::JobAssignment,
     workspace: Option<&engine::ForgeWorkspace>,
     limits: &v1::Limits,
 ) -> temper_worker_domain::Event {
-    let encoding = temper_engine_service_vocabulary::assignment::Encoding {
-        limits: *limits,
-        endpoints: worker_protocol::endpoints_with_dialect(3),
-        deployment: [0; 16],
-        charter_bytes: 65_536,
-        reply_bytes: 1_048_576,
-        forge_reads: temper_engine_smith::ForgeReadBounds::STOCK,
-    };
     let event = temper_engine_service_vocabulary::assignment::job_down(
         job,
         workspace,
         &forges(default_forge()),
-        &encoding,
+        &encoding(limits),
         &temper_engine_service_vocabulary::values::Values::new(0, 0),
         Token::new(7),
         skein_lib::Time::ZERO,

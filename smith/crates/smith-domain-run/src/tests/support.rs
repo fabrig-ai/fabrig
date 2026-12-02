@@ -344,6 +344,7 @@ pub(crate) fn workspace() -> Workspace {
 pub(crate) fn charter() -> Charter {
     Charter {
         check_timeout: None,
+        more: None,
         mode: crate::Mode::Finite,
         conversation: false,
         reserve: crate::charter::Reserve { turns: 0, time: Duration::ZERO },
@@ -740,7 +741,9 @@ pub(crate) fn host_ask(conversation: Token, call: u64, deadline: Time) -> Event 
 }
 
 pub(crate) fn host_submission(requests: &[Request]) -> crate::RelayName {
-    let [Request::HostCall { relay, host_run, name, input, deadline, tool, effect }] = requests else {
+    let [Request::HostCall { relay, host_run, name, ask: crate::HostAsk::Tool { input, tool, effect }, deadline }] =
+        requests
+    else {
         panic!("one opaque relay, got {requests:?}");
     };
     assert_eq!(*host_run, Token::new(71));

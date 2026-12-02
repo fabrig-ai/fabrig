@@ -231,6 +231,8 @@ pub enum Out {
         unnamed: Box<[Setting]>,
         /// The revision's charter facts, with offers resolved at the live limits, for `judges_entrances`.
         charters: Box<[CharterFacts]>,
+        /// The same revision's catalogue, for projecting the named part of those charters.
+        catalogue: Box<[CatalogueModel]>,
     },
     /// What delegation the start brought, told once as it opens.
     SettingsBrought(Box<Brought>),
@@ -284,6 +286,8 @@ pub enum Out {
         revision: u32,
         /// The revision's charter facts, with offers resolved at the live limits, for `judges_entrances`.
         charters: Box<[CharterFacts]>,
+        /// The same revision's catalogue, for projecting the named part of those charters.
+        catalogue: Box<[CatalogueModel]>,
     },
     /// Whole current catalogue, in ascending model-number order.
     Catalogue {

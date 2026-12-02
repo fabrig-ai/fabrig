@@ -25,6 +25,7 @@ pub fn is_new_work(event: &Event) -> bool {
             host::LinkDown::Sources { .. }
             | host::LinkDown::Asked { .. }
             | host::LinkDown::Relayed { .. }
+            | host::LinkDown::ModelGiven { .. }
             | host::LinkDown::PartKept { .. }
             | host::LinkDown::TurnKept { .. }
             | host::LinkDown::Acknowledge { .. }
@@ -46,6 +47,7 @@ pub fn is_new_work(event: &Event) -> bool {
         | Event::Process(_)
         | Event::Live { .. }
         | Event::Decoded { .. }
+        | Event::ModelDecoded { .. }
         | Event::FinishEncoded { .. }
         | Event::Encoded { .. }
         | Event::Activity { .. }
@@ -71,7 +73,8 @@ pub fn passes(event: &Event) -> bool {
             | host::LinkDown::PartKept { .. }
             | host::LinkDown::TurnKept { .. }
             | host::LinkDown::Acknowledge { .. }
-            | host::LinkDown::Relayed { .. },
+            | host::LinkDown::Relayed { .. }
+            | host::LinkDown::ModelGiven { .. },
         )
         | Event::RelayCancelled { .. }
         | Event::ResendPart { .. }
@@ -102,6 +105,7 @@ pub fn passes(event: &Event) -> bool {
         | Event::Process(_)
         | Event::Live { .. }
         | Event::Decoded { .. }
+        | Event::ModelDecoded { .. }
         | Event::FinishEncoded { .. }
         | Event::Encoded { .. }
         | Event::Activity { .. }

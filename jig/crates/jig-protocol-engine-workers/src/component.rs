@@ -394,6 +394,7 @@ impl Component {
                     | jig_domain_host::LinkDown::Message { .. }
                     | jig_domain_host::LinkDown::Asked { .. }
                     | jig_domain_host::LinkDown::Relayed { .. }
+                    | jig_domain_host::LinkDown::ModelGiven { .. }
                     | jig_domain_host::LinkDown::PartKept { .. }
                     | jig_domain_host::LinkDown::TurnKept { .. }
                     | jig_domain_host::LinkDown::Acknowledge { .. }
@@ -551,6 +552,7 @@ impl Component {
             | crate::translate::Down::AssignJob(_)
             | crate::translate::Down::Message(_)
             | crate::translate::Down::Relayed(_)
+            | crate::translate::Down::ModelGiven(_)
             | crate::translate::Down::PartKept(_)
             | crate::translate::Down::PartBusy(_)
             | crate::translate::Down::TurnKept(_)
@@ -912,6 +914,7 @@ impl Component {
                         return;
                     };
                     hello.reads_usage = state.sends(wire::Kind::ReadUsage).is_some();
+                    hello.models = state.sends(wire::Kind::ModelGiven).is_some();
                     state.phase = Phase::Open;
                     state.heard = true;
                     state.deadline = None;

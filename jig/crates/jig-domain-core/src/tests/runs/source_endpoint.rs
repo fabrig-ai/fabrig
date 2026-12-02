@@ -186,6 +186,7 @@ fn connect(core: &mut Core, limits: &Limits, channel: Token, endpoints: &[u32], 
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::new([]),
                 bounds,
                 stop_bound: Duration::ZERO,

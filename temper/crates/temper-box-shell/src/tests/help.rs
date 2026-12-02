@@ -354,6 +354,7 @@ fn tester_recipe_copies_a_stock_charter_without_landing_tools() {
         live: jig_domain_host::LiveAsk::NONE,
         charter: 33,
         run: Box::new(engine::RunCharter {
+            carried_models: engine::CarriedModels::All,
             revision: 1,
             ended_by: tasks::EndedBy::Result,
             conversation: false,

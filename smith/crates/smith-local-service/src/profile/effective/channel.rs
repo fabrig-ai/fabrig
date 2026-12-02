@@ -72,6 +72,9 @@ pub(super) fn bodies(limits: &smith_channel::Limits) -> Box<[Limit]> {
         list_rows_rows: _,
         guide_path: _,
         guides_guides: _,
+        model_llm_llm: _,
+        model_words_words: _,
+        model_ask_model: _,
     } = *limits;
     Box::new([
         body_bytes("process.channel.bodies.directory_name", directory_name),

@@ -367,6 +367,7 @@ fn place_answering_attempt(engine: &mut core::engine::Engine, env: &Env<core::Li
             hello: link::Hello {
                 fresh: false,
                 reads_usage: false,
+                models: false,
                 jobs: Box::new([]),
                 bounds: jig_test_profile::fixtures::bounds(),
                 slots: 1,

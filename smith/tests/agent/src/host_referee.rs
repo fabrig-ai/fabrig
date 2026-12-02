@@ -134,6 +134,7 @@ impl History {
             run::HostReply::Unanswered(_) | run::HostReply::Withdrawn => self.uncertain = true,
             run::HostReply::TooLarge => self.reported_too_large = true,
             run::HostReply::Busy | run::HostReply::Unsent => {}
+            run::HostReply::Model(_) => return Err("a model decision does not answer a host tool"),
         }
         self.live = None;
         self.previous_terminal = Some(at);

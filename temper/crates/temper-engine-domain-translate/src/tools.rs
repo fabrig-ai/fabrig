@@ -49,6 +49,10 @@ pub enum Tool {
         field: jig_domain_core::reads::TaskTextField,
         from: u64,
     },
+    /// Read the calling run's models beyond the named.
+    ReadModels {
+        from: u32,
+    },
     /// Read settings without retaining a named-call record.
     Settings {
         read: jig_domain_core::SettingsRead,

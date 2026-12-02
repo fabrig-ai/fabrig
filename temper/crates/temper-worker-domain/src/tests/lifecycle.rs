@@ -362,6 +362,7 @@ fn no_notices(rows: &[Request]) {
             | host::LinkUp::Part { .. }
                         | host::LinkUp::Turn { .. }
             | host::LinkUp::Call { .. }
+            | host::LinkUp::Model { .. }
             | host::LinkUp::Piece { .. }
             | host::LinkUp::Activity { .. }
             | host::LinkUp::JobAnswer { .. }

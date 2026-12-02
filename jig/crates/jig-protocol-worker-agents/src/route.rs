@@ -3,7 +3,7 @@ use crate::generated::channel;
 use alloc::boxed::Box;
 use jig_domain_host as hub;
 use jig_domain_link::{Form, Grant, Scheme};
-use skein_lib::{List, Reader, Token};
+use skein_lib::{List, Reader, Token, Writer};
 use smith_channel::Record;
 use smith_host_domain as smith;
 use smith_host_protocol::Limits;
@@ -65,6 +65,44 @@ pub fn encode_call_name(name: smith::CallName, limits: &Limits) -> Option<Box<[u
     let record = channel::call_name_to_record(&name);
     let bytes = record.encode(&limits.bodies).ok()?;
     Some(bytes)
+}
+
+/// Decode a given LLM with the same configured endpoints as a start's charter.
+#[must_use]
+pub fn decode_model(model: &[u8], bytes: &[u8], endpoints: &Endpoints) -> smith::ModelReply {
+    let invalid = match smith_protocol_translate::decode_llm(bytes, endpoints) {
+        Ok(llm) => return smith::ModelReply::Llm(llm),
+        Err(invalid) => invalid,
+    };
+    if invalid == smith::RunInvalid::Endpoint {
+        // The resolver reports only the kind of error. Read the wire name for the refusal.
+        use smith_charter::Record;
+        if let Ok(llm) = smith_charter::Llm::decode(&smith_charter::CEILINGS, &mut Reader::new(bytes)) {
+            return model_refused(model, b"its endpoint ", &llm.endpoint, b" is not one this worker's agent serves");
+        }
+    }
+    model_refused(model, b"the host's LLM record does not decode", b"", b"")
+}
+
+fn model_refused(model: &[u8], why: &[u8], endpoint: &[u8], suffix: &[u8]) -> smith::ModelReply {
+    let prefix = b"model ";
+    let separator = b": ";
+    let mut words = Writer::new(
+        prefix
+            .len()
+            .saturating_add(model.len())
+            .saturating_add(separator.len())
+            .saturating_add(why.len())
+            .saturating_add(endpoint.len())
+            .saturating_add(suffix.len()),
+    );
+    words.put(prefix).expect("fixed prefix");
+    words.put(model).expect("bounded model name");
+    words.put(separator).expect("fixed separator");
+    words.put(why).expect("fixed reason");
+    words.put(endpoint).expect("bounded endpoint name");
+    words.put(suffix).expect("fixed suffix");
+    smith::ModelReply::Refused(words.finish())
 }
 
 #[must_use]

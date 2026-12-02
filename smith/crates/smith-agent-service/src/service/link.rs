@@ -3,7 +3,7 @@
 //! Contract: smith/docs/design/protocol/agent.md, sections 4–6.
 
 use super::up::live_step;
-use super::{Failure, Frame, Stages, program, teardown};
+use super::{Failure, Frame, Stages, program, run, teardown};
 use alloc::boxed::Box;
 use skein_channel::Lower;
 use skein_lib::{Duration, Queue, Time, Token};
@@ -139,8 +139,18 @@ pub(super) fn request(service: &mut Stages, frame: &mut Frame, request: domain::
                 &mut service.channel_below,
             )
         }
-        domain::Request::HostCall { host_run: _, relay, name, tool, effect, input, deadline } => {
-            frame.channel.send_host_call(
+        domain::Request::HostCall { host_run: _, relay, name, ask, deadline } => match ask {
+            run::HostAsk::Model { model } => frame.channel.send_model_call(
+                service.domain_env.now,
+                name,
+                relay,
+                model,
+                deadline,
+                token,
+                &mut service.channel_events,
+                &mut service.channel_below,
+            ),
+            run::HostAsk::Tool { tool, effect, input } => frame.channel.send_host_call(
                 service.domain_env.now,
                 name,
                 relay,
@@ -151,8 +161,8 @@ pub(super) fn request(service: &mut Stages, frame: &mut Frame, request: domain::
                 token,
                 &mut service.channel_events,
                 &mut service.channel_below,
-            )
-        }
+            ),
+        },
         domain::Request::WithdrawHost { relay } => {
             frame.channel.send_withdraw(relay, token, &mut service.channel_events, &mut service.channel_below)
         }

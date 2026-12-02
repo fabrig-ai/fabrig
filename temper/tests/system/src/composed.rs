@@ -1731,6 +1731,12 @@ impl World {
                 }
             }
             Delivery::Assigned { channel, assignment } => self.assigned(channel, assignment),
+            Delivery::ModelGiven { channel, given } => {
+                let at = self.lane(channel);
+                if self.absence.link_joined {
+                    self.deliver_link(at, link::model_given(*given));
+                }
+            }
             Delivery::Link { channel, down } => {
                 let at = self.lane(channel);
                 if !self.absence.link_joined {
@@ -2085,7 +2091,7 @@ impl World {
                 match &up {
                     host::LinkUp::Turn { .. } => self.observed.turns += 1,
                     host::LinkUp::Piece { .. } => self.observed.pieces += 1,
-                    host::LinkUp::Call { .. } => self.observed.relays += 1,
+                    host::LinkUp::Call { .. } | host::LinkUp::Model { .. } => self.observed.relays += 1,
                     host::LinkUp::ListRead { .. }
                     // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
                     | host::LinkUp::Paused { .. }
@@ -2141,6 +2147,9 @@ impl World {
                     start,
                     endpoints: Box::new([]),
                 });
+            }
+            worker::Request::DecodeModel { agent, call, model, bytes } => {
+                self.lanes[at].worker_events.push_back(worker_protocol::model_decoded(agent, call, &model, &bytes, 3));
             }
             worker::Request::Encode { owner, value } => {
                 let encoded = worker_protocol::encode_with_dialect(value, 3);

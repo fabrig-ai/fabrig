@@ -123,6 +123,7 @@ pub(super) fn charter(context_bytes: u64) -> Charter {
     assert_eq!(remainder, 0, "unchanged aggregate filler owns every byte");
     Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: TIGHT.run.check_timeout },

@@ -34,6 +34,33 @@ fn every_declaration_is_within_its_bound() {
 }
 
 #[test]
+fn model_read_offer_depends_on_more_and_excludes_asking() {
+    use jig_domain_tasks::Tools;
+    const DESCRIPTION: &[u8] = b"Models a sub-agent may run on beyond the offer's named ones; from=next.";
+    // The UTF-8 bytes of the name, description and declared input form.
+    const OFFER: Option<(usize, smith_domain_run::HostEffect, &[u8])> =
+        Some((241, smith_domain_run::HostEffect::Read, DESCRIPTION));
+    let families = jig_domain_core::ToolFamilies::JIG;
+    for (charter, authority, more, expected) in [
+        (Tools(0), Tools(0), true, OFFER),
+        (Tools(families.read.0), Tools(0), true, OFFER),
+        (Tools(families.read.0), Tools(families.read.0), false, None),
+        (Tools(families.ask.0), Tools(families.ask.0), true, None),
+    ] {
+        let tools = super::tools_for(Duration::from_secs(1), charter, authority, false, more);
+        let read = tools.iter().find(|tool| tool.name.as_ref() == b"read_models");
+        assert_eq!(
+            read.map(|tool| (
+                tool.name.len() + tool.description.len() + tool.schema.len(),
+                tool.effect,
+                tool.description.as_ref()
+            )),
+            expected
+        );
+    }
+}
+
+#[test]
 fn only_standing_runs_are_offered_role_start_members() {
     for plan in [false, true] {
         for standing in [false, true] {
@@ -101,7 +128,7 @@ fn stock_roles_offers_are_exact_and_within_their_bounds() {
     ] {
         let charter = stock.charters.iter().find(|charter| charter.number == number).unwrap();
         assert_eq!(charter.policy.tools, families);
-        let tools = super::tools_for(Duration::from_secs(1), charter.policy.tools, authority, false);
+        let tools = super::tools_for(Duration::from_secs(1), charter.policy.tools, authority, false, false);
         assert_eq!(tools.len(), names.len(), "charter {number}: tool count");
         for name in names {
             let mut present = false;

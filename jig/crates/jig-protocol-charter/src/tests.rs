@@ -59,6 +59,12 @@ fn source() -> Charter {
 }
 
 #[test]
+fn model_record_bound_matches_the_charter_codec_ceiling() {
+    let codec_bound = wire::Llm::encoded_bound(&wire::CEILINGS).expect("bounded model record");
+    assert_eq!(crate::model_record_bound(), Some(codec_bound));
+}
+
+#[test]
 fn core_charter_encodes_with_the_same_sections_tools_contract_and_model() {
     let mut source = source();
     let sections = Box::new([Section { title: Box::from(&b"Task"[..]), text: Box::from(&b"Do it"[..]) }]);
@@ -323,6 +329,7 @@ fn assignment_fixture(
     use jig_domain_core_vocabulary as core;
     use jig_domain_tasks as tasks;
     core::RunCharter {
+        carried_models: core::CarriedModels::All,
         revision: 1,
         ended_by: tasks::EndedBy::Result,
         conversation: false,

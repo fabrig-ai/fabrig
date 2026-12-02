@@ -16,6 +16,7 @@ fn listing(start: &mut Start, worker: u32) -> Vec<(Token, Token, Token)> {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::ZERO,
