@@ -854,6 +854,202 @@ fn efforts_follow_the_chosen_model_and_none_has_no_row() {
     delivered(&mut root, watch, c::Delivery::Me(Box::new(me)));
     assert!(fixtures::find(fixtures::page_view(&root).tree(), Role::Group, b"Effort").is_none());
 }
+fn speed(name: &[u8], output_price: u64) -> c::SettingSpeed {
+    c::SettingSpeed {
+        name: model_text(name),
+        also: List::with_capacity(0),
+        input_price: 1,
+        cached_price: 1,
+        cache_write_price: None,
+        output_price,
+    }
+}
+/// picker_fixture's offer with speeds: Opus 5.5, of `anthropic` and paid by its subscription,
+/// at an output price of 20,000 with fast at 40,000; and GPT-6.2 Sol, paid by a key, at `sol`'s
+/// own price with fast at its second and ultrafast at 60,000, its default speed `default`.
+fn speeds_root(default: Option<&[u8]>, sol: (u64, u64)) -> (d::Domain, Token) {
+    let (mut root, watch, accounts_watch) = picker_fixture(false, true, false);
+    let mut me = d::pages::accounts::current_me(root.client()).unwrap().clone();
+    let models = &mut me.projects.get_mut(0).unwrap().models;
+    let opus = models.get_mut(0).unwrap();
+    opus.prices.output = 20_000;
+    opus.speeds = List::from_boxed(Box::new([speed(b"fast", 40_000)]));
+    let gpt = models.get_mut(1).unwrap();
+    gpt.shown = Some(model_text(b"GPT-6.2 Sol"));
+    gpt.prices.output = sol.0;
+    gpt.speeds = List::from_boxed(Box::new([speed(b"fast", sol.1), speed(b"ultrafast", 60_000)]));
+    gpt.speed = default.map(model_text);
+    delivered(&mut root, watch, c::Delivery::Me(Box::new(me)));
+    let mut doc = d::pages::accounts::document(root.client()).unwrap().clone();
+    doc.accounts.get_mut(1).unwrap().sources = List::from_boxed(Box::new([source(c::AccountKind::Key, true)]));
+    delivered(&mut root, accounts_watch, c::Delivery::Accounts(Box::new(doc)));
+    (root, accounts_watch)
+}
+fn sol_root(default: Option<&[u8]>) -> d::Domain {
+    let (mut root, _) = speeds_root(default, (10_000, 20_000));
+    edit(&mut root, d::pages::choice::Act::Model { index: 1, account: None });
+    root
+}
+fn speed_rows(root: &d::Domain) -> Vec<(String, String, bool)> {
+    let mut rows = Vec::new();
+    for row in &crate::shared::speeds(root, None, &model_words()) {
+        rows.push((utf8(&row.name), utf8(&row.words), row.selected));
+    }
+    rows
+}
+fn utf8(bytes: &[u8]) -> String {
+    String::from_utf8(bytes.to_vec()).unwrap()
+}
+fn row(name: &str, words: &str, selected: bool) -> (String, String, bool) {
+    (name.to_owned(), words.to_owned(), selected)
+}
+#[test]
+fn speeds_follow_the_chosen_model_and_say_what_each_costs() {
+    assert_eq!(
+        crate::shared::list_head(d::pages::terminal::Listing::Speed),
+        b"Speed. A change applies from the next turn."
+    );
+    let root = sol_root(None);
+    let rows = [
+        row("standard", "the usual price", true),
+        row("fast", "2× the price", false),
+        row("ultrafast", "6× the price", false),
+    ];
+    assert_eq!(speed_rows(&root), rows);
+    let acts: Vec<_> = crate::shared::speeds(&root, None, &model_words()).iter().map(|row| row.act.clone()).collect();
+    assert_eq!(
+        acts,
+        [None, Some(0), Some(1)].map(|index| d::pages::Act::Choice(d::pages::choice::Act::Speed { index }))
+    );
+    for (own, fast, words) in [(3, 8, "2.7× the price"), (0, 8, "a higher price")] {
+        let (mut root, _) = speeds_root(None, (own, fast));
+        edit(&mut root, d::pages::choice::Act::Model { index: 1, account: None });
+        assert_eq!(speed_rows(&root)[1], row("fast", words, false), "{own} and {fast}");
+    }
+}
+#[test]
+fn an_anthropic_subscriptions_fast_comes_from_usage_credits() {
+    for (kind, words) in [
+        (c::AccountKind::Program, "2× the price · from usage credits beyond your plan"),
+        (c::AccountKind::SignIn, "2× the price · from usage credits beyond your plan"),
+        (c::AccountKind::Key, "2× the price"),
+    ] {
+        let (mut root, accounts_watch) = speeds_root(None, (10_000, 20_000));
+        let mut doc = d::pages::accounts::document(root.client()).unwrap().clone();
+        doc.accounts.get_mut(0).unwrap().sources = List::from_boxed(Box::new([source(kind, true)]));
+        delivered(&mut root, accounts_watch, c::Delivery::Accounts(Box::new(doc)));
+        // Opus 5.5 is the resolved default.
+        let rows = [row("standard", "the usual price", true), row("fast", words, false)];
+        assert_eq!(speed_rows(&root), rows, "{kind:?}");
+    }
+}
+#[test]
+fn the_current_speed_is_the_choices_else_the_models_default_else_standard() {
+    let selected = |root: &d::Domain| -> Vec<String> {
+        speed_rows(root).into_iter().filter(|row| row.2).map(|row| row.0).collect()
+    };
+    assert_eq!(selected(&sol_root(None)), ["standard"]);
+    assert_eq!(selected(&sol_root(Some(b"ultrafast"))), ["ultrafast"]);
+    let mut root = sol_root(Some(b"ultrafast"));
+    edit(&mut root, d::pages::choice::Act::Speed { index: Some(0) });
+    assert_eq!(selected(&root), ["fast"]);
+}
+#[test]
+fn the_closed_line_names_a_speed_other_than_standard() {
+    let line = |root: &d::Domain| picker_line(&fixtures::page_view(root)).to_vec();
+    let mut root = sol_root(None);
+    assert_eq!(line(&root), "GPT-6.2 Sol · high".as_bytes());
+    edit(&mut root, d::pages::choice::Act::Speed { index: Some(1) });
+    assert_eq!(line(&root), "GPT-6.2 Sol · high · ultrafast".as_bytes());
+    edit(&mut root, d::pages::choice::Act::Speed { index: None });
+    assert_eq!(line(&root), "GPT-6.2 Sol · high".as_bytes());
+    assert_eq!(line(&sol_root(Some(b"ultrafast"))), "GPT-6.2 Sol · high · ultrafast".as_bytes());
+}
+#[test]
+fn the_speed_group_follows_effort_and_presses_the_current_speed() {
+    let root = sol_root(None);
+    let view = fixtures::page_view(&root);
+    let nodes = chooser_nodes(&view);
+    let effort = nodes.iter().position(|n| n.role == Role::Group && n.name.as_deref() == Some(b"Effort")).unwrap();
+    let at = nodes.iter().position(|n| n.role == Role::Group && n.name.as_deref() == Some(b"Speed")).unwrap();
+    assert_eq!(at, effort + usize::try_from(nodes[effort].size).unwrap(), "Speed right after Effort");
+    let group = &nodes[at..at + usize::try_from(nodes[at].size).unwrap()];
+    let buttons: Vec<_> = group.iter().filter(|n| n.role == Role::Button).collect();
+    let names: Vec<_> = buttons.iter().map(|n| n.name.as_deref().unwrap()).collect();
+    assert_eq!(names, [b"standard".as_slice(), b"fast", b"ultrafast"]);
+    let pressed: Vec<_> = buttons.iter().map(|n| n.states.as_slice().contains(&skein_ui::State::Pressed)).collect();
+    assert_eq!(pressed, [true, false, false]);
+    for (button, words) in buttons.iter().zip(["the usual price", "2× the price", "6× the price"]) {
+        let at = view.tree().nodes().iter().position(|n| n.id == button.id).unwrap();
+        let inside = &view.tree().nodes()[at..at + usize::try_from(button.size).unwrap()];
+        let tag = inside.iter().position(|n| n.styles.as_slice().contains(&crate::look::MODEL_TAG)).unwrap();
+        let tag = &inside[tag..tag + usize::try_from(inside[tag].size).unwrap()];
+        assert!(String::from_utf8_lossy(&fixtures::nodes_text(tag)).ends_with(words), "{words}");
+    }
+    let (plain, _, _) = picker_fixture(false, true, false);
+    assert!(fixtures::find(fixtures::page_view(&plain).tree(), Role::Group, b"Speed").is_none());
+}
+#[test]
+fn a_speed_press_on_a_started_chat_amends_it() {
+    const TASK: u64 = 9; // line_fixture's started chat.
+    let (mut root, me_watch, _, _) = line_fixture(None, List::with_capacity(0), None, None, None, true);
+    let mut me = d::pages::accounts::current_me(root.client()).unwrap().clone();
+    let chosen = me.projects.get_mut(0).unwrap().models.get_mut(0).unwrap();
+    chosen.speeds = List::from_boxed(Box::new([speed(b"fast", 2), speed(b"ultrafast", 6)]));
+    delivered(&mut root, me_watch, c::Delivery::Me(Box::new(me)));
+    let mut view = fixtures::browser_page_view(&root);
+    let fast = fixtures::find(view.tree(), Role::Button, b"fast").expect("speed button");
+    let action = crate::act(&mut view, fast, skein_ui::Act::Press).expect("the speed is bound");
+    assert_eq!(action, d::Action::Pages(d::pages::Act::Choice(d::pages::choice::Act::Speed { index: Some(0) })));
+    let mut out = model_press(&mut root, action);
+    assert!(text(&root).contains("Changing…"));
+    answer_model_press(
+        &mut root,
+        &mut out,
+        c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Amended { task: TASK })),
+    );
+    let speed = &root.pages().choice().requested.as_ref().unwrap().main.speed;
+    assert_eq!(speed.as_ref().map(c::Text::bytes), Some(b"fast".as_slice()));
+    assert_eq!(picker_line(&fixtures::browser_page_view(&root)), "chosen · fast".as_bytes());
+}
+#[test]
+fn the_terminal_prints_speeds_after_efforts() {
+    let root = sol_root(None);
+    let view = fixtures::page_view(&root);
+    let mut print = skein_ui_text::Print::new(&view.limits().tree).unwrap();
+    skein_ui_text::render(view.tree(), b"temper", None, &mut print);
+    let printed = String::from_utf8_lossy(print.text.as_slice());
+    assert!(printed.lines().any(|line| line.trim() == "Speed:"), "{printed}");
+    assert!(printed.find("Effort:").unwrap() < printed.find("Speed:").unwrap(), "{printed}");
+    assert!(printed.lines().any(|line| line.ends_with("standard · the usual price (pressed)")), "{printed}");
+    assert!(printed.contains("ultrafast · 6× the price"), "{printed}");
+    assert!(printed.find("Speed:").unwrap() < printed.find("ultrafast · 6× the price").unwrap(), "{printed}");
+}
+#[test]
+fn the_browsers_terminal_lists_speeds_for_slash_speed() {
+    use d::pages::terminal;
+    let mut root = sol_root(None);
+    for act in [terminal::Act::Enter, terminal::Act::Run { command: terminal::Command::Speed }] {
+        fixtures::root_event(&mut root, d::Event::Act { action: d::Action::Pages(d::pages::Act::Terminal(act)) });
+    }
+    assert_eq!(root.pages().listing(), Some(terminal::Listing::Speed));
+    let mut view = super::terminal::view(&root, crate::words::Shell::Browser);
+    let head = crate::shared::list_head(terminal::Listing::Speed);
+    assert!(fixtures::find(view.tree(), Role::Menu, head).is_some());
+    let items: Vec<_> = view.tree().nodes().iter().filter(|n| n.role == Role::MenuItem).cloned().collect();
+    let mut rows = Vec::new();
+    for item in &items {
+        let words = item.description.as_deref().unwrap_or_default();
+        let selected = item.states.as_slice().contains(&skein_ui::State::Selected);
+        rows.push((utf8(item.name.as_deref().unwrap()), utf8(words), selected));
+    }
+    assert_eq!(rows, speed_rows(&root));
+    let fast = items.iter().find(|n| n.name.as_deref() == Some(b"fast")).unwrap().id;
+    assert_eq!(
+        crate::act(&mut view, fast, skein_ui::Act::Press),
+        Some(d::Action::Pages(d::pages::Act::Choice(d::pages::choice::Act::Speed { index: Some(0) })))
+    );
+}
 #[test]
 fn all_models_shows_where_the_picker_shows_fewer() {
     for hidden in [false, true] {

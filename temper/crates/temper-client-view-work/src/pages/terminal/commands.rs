@@ -70,6 +70,7 @@ pub(super) fn under(
         match listing {
             Listing::Model => crate::choice::picker::terminal_models(b, root, w, bindings),
             Listing::Effort => crate::choice::picker::terminal_efforts(b, root, w, bindings),
+            Listing::Speed => crate::choice::picker::terminal_speeds(b, root, w, bindings),
             Listing::Chats => chat_options(b, root, w, bindings),
         }
         b.close();
