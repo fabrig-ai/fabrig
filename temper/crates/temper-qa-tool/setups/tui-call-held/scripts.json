@@ -1,0 +1,30 @@
+{
+  "cued": [
+    {
+      "cue": "What does held.txt on qa-held say?",
+      "turns": [
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "file work/hello held.txt qa-held"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "stop",
+          "lines": [
+            {
+              "text": "held.txt was read after its hold."
+            }
+          ],
+          "tokens": 12
+        }
+      ]
+    }
+  ]
+}
