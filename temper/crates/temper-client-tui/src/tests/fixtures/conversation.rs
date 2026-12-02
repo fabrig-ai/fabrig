@@ -133,6 +133,8 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) weekly: bool,
     pub(in crate::tests) task: Option<Box<c::Task>>,
     pub(in crate::tests) rows: Box<[c::DecodedActivityLine]>,
+    /// An older page's rows, read after `rows` and reaching the history's start.
+    pub(in crate::tests) earlier: Box<[c::DecodedActivityLine]>,
     pub(in crate::tests) writing: Option<&'static [u8]>,
     pub(in crate::tests) current: Option<jig_client_protocol_wire::CurrentCall>,
     pub(in crate::tests) working: bool,
@@ -157,6 +159,7 @@ impl Input {
             weekly: true,
             task: None,
             rows: Box::default(),
+            earlier: Box::default(),
             writing: None,
             current: None,
             working: false,
@@ -204,9 +207,12 @@ fn question_entry() -> c::InboxEntry {
     }
 }
 fn activity_page(input: &Input, before: Option<c::Cursor>, answered: &mut bool) -> c::ActivityPage {
+    let earlier = !input.earlier.is_empty();
+    // The older fixture names the same cursor again; an earlier page reaches the start.
+    let more = input.older || (earlier && before.is_none());
     let rows = if before.is_some() {
-        assert!(input.older && *answered, "only the older fixture continues its first page");
-        List::with_capacity(0)
+        assert!((input.older || earlier) && *answered, "only an older fixture continues its first page");
+        List::from_boxed(input.earlier.clone())
     } else {
         assert!(!*answered, "fixture requested its latest activity page twice");
         *answered = true;
@@ -215,7 +221,7 @@ fn activity_page(input: &Input, before: Option<c::Cursor>, answered: &mut bool) 
     c::ActivityPage {
         rows,
         cut: false,
-        before: if input.older { Some(c::Cursor::new(b"older".as_slice().into(), 32).unwrap()) } else { None },
+        before: if more { Some(c::Cursor::new(b"older".as_slice().into(), 32).unwrap()) } else { None },
         after: None,
     }
 }

@@ -116,7 +116,13 @@ pub fn limits() -> Limits {
             exchanges: 8,
         };
 
-        Limits { forge: forge::Limits { field_bytes: 256, checks: 8 }, client, row_uses: 8, window_bytes: None }
+        Limits {
+            forge: forge::Limits { field_bytes: 256, checks: 8 },
+            client,
+            row_uses: 8,
+            window_bytes: None,
+            opening: temper_client_domain::limits::Opening::Weight,
+        }
     }
 }
 pub fn words() -> crate::words::Words {

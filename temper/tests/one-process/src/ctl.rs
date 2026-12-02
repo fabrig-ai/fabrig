@@ -146,7 +146,10 @@ pub(crate) struct Caller {
 }
 impl Caller {
     pub(crate) fn scripted_restartable(inherited: &Inherited) -> Self {
-        let mut caller = Self::scripted(inherited.roots[0].1);
+        Self::scripted_restartable_at(inherited, b"/client/private")
+    }
+    pub(crate) fn scripted_restartable_at(inherited: &Inherited, directory: &[u8]) -> Self {
+        let mut caller = Self::at_directory(inherited.roots[0].1, directory);
         caller.submit(Op::Close { fd: inherited.signal });
         for (_, fd) in inherited.roots.iter().skip(1) {
             caller.submit(Op::Close { fd: *fd });
