@@ -4,6 +4,12 @@
 
 
 
+- **Not yet:** 1, *while it runs*, on an agent's task's page
+  (`../task.md`, 2): its call under way comes from the run's `call` alone, since
+  `Task` (`temper/crates/temper-client-domain-pages/src/pages/task.rs`) drops
+  the call jig streams on the run's text, so an agent's first call shows only
+  once its turn commits. A chat's page takes it from either.
+
 - **Not yet:** 2: the long-message and composer manual proof remains `../../view.status.md`, 4.
 
 - **Not yet:** 2: the whole-bound manual reading check remains `../../web/testing.status.md`, 3; the failed-head retry remains `skein/docs/design/ui/web/README.status.md`, 7.
