@@ -1,0 +1,378 @@
+{
+  "cued": [
+    {
+      "cue": "Describe Hello in blocks",
+      "turns": [
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "stop",
+          "lines": [
+            {
+              "text": "Hello is a small project on the box's forge.\n\n## What it holds\n\n- a README\n- a notes folder\n- no goals yet\n\nIt lands changes through its stock way.\n\n### Next steps\n\n1. Ask for a change\n2. Watch it land\n\nThat is all for now."
+            }
+          ],
+          "tokens": 40
+        }
+      ]
+    }
+  ]
+}
