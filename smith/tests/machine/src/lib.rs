@@ -526,7 +526,7 @@ impl Application {
         let mut component = Component::new(
             &limits,
             smith_protocol_machine::Environment::encode(variables, &limits).expect("configured environment fits"),
-            Box::from(b"/fixture/bin/rg".as_slice()),
+            Some(Box::from(b"/fixture/bin/rg".as_slice())),
         );
         component.workspace(&run::Workspace {
             directories: Box::new([run::Directory {

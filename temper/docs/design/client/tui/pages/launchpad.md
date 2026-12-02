@@ -424,12 +424,13 @@ letter starts the walk. On a chat a chat's question is its own.
   `/chats` still opens any live chat of the project; what needs the
   person is walked, answered in its chat or on the web.
   - *Into it:* Up on the box with its caret on the box's first line,
+    or Down with its caret on its last (the user's word of 2026-12-02),
     the box empty or not, while no list stands under the box, moves the
     focus to the list's first row, the newest conversation, so that Up
     then Enter reopens it. Skein moves no caret between a text area's
     rows (skein's `ui/screen.md`, 10, *A text area's rows*), so until it
-    does, Up anywhere in the box is on its first line. With no row, Up
-    is as it was; Down on the box enters nothing.
+    does, the caret anywhere in the box is on its first line and on its
+    last. With no row, Up and Down are as they were.
   - *Drawn:* the row with the focus carries `tui-picked`: the focus's
     mark `❯` in its list mark's place, a need's own mark kept after it,
     and its words in the accent, across the band where the theme has one
@@ -438,8 +439,9 @@ letter starts the walk. On a chat a chat's question is its own.
     line's right half says "Enter opens · Tab sections · Esc back to the
     box" (`README.md`, 1, *The quiet line*).
   - *Moving:* Up and Down move a row at a time, falling through from
-    one section to the next; Up at the first row stays, and Down past
-    the last row goes back to the box. Tab moves to the next section's
+    one section to the next; Up at the first row and Down past the last
+    row go back to the box, so that the list goes round through the box
+    (the user's word of 2026-12-02). Tab moves to the next section's
     first row, staying in the last section; Shift-Tab to the section
     before's first row, and in the first section to its first row.
     PgUp and PgDn page the body, as anywhere.
@@ -453,18 +455,30 @@ letter starts the walk. On a chat a chat's question is its own.
     command pressed does: `/draft` and `/ask` go to their
     place not yet started, `/talk` opens its list, `/web` the browser.
   - *Out of it:* Esc goes back to the box and its words; so does a key
-    that types (a character, a paste, Backspace or Delete), which then
-    acts in the box, typing adding to its words, the caret at their end.
+    that types (a character, a paste, Backspace or Delete, or a shell's
+    key that deletes or puts back: Alt-Backspace, Alt-d, Ctrl-w, Ctrl-k,
+    Ctrl-u, Ctrl-d or Ctrl-y, `README.md`, 1, *The focus*), which then
+    acts in the box, the caret at its words' end first.
     Words that begin with "/", typed so, keep the row picked as the
     object in focus, `tui-picked` still drawn, so that `/open` opens its
     page (`README.md`, section 2, *`/open`*); other words, Esc on a
     command's list and leaving the launchpad clear it. A row no longer
     drawn, a chat ended or a need answered, returns the focus to the
-    box. Left and any other key do nothing in the list.
+    box. Left and any other key do nothing in the list, the keys that
+    move the caret by a character or a word among them.
+  - *Back from a chat* (the user's word of 2026-12-02): Left at a
+    chat's or a design session's box's start (`README.md`, 1, *← at its
+    start*) comes to the launchpad wanting that chat's row in Where you
+    left off (4). The first frame that draws Where you left off picks
+    it, the list holding the focus as when Up enters it, so that Enter
+    goes straight back; the box keeps its words, dim. With no row for
+    it there, the focus is in the box, as from `/new`. A key given
+    before that frame, or leaving the launchpad, drops the want, so the
+    focus never moves from where the person last saw it.
   - *Its state,* `Tui`'s: the row picked, by what it is (a chat's, the
     goal's or a role's task, a need's object, a Start row's command),
-    and whether the list holds the focus; the view's event `Picked {
-    row }` (`../host.md`, 1).
+    and whether the list holds the focus; the chat whose row is wanted;
+    the view's event `Picked { row }` (`../host.md`, 1).
 - **The terminal's notes** (`../../pages/chat/terminal.md`, 1, *The terminal's
   notes*) follow the sections, each in `tui-note`.
 

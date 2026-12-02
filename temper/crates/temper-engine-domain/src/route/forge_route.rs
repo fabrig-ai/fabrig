@@ -2760,22 +2760,17 @@ fn outputs_judging(
                 // A full findings table never holds the tier's judgement.
                 let _answer = super::findings::file_verdict(domain, env, decision, task, filing, None);
             }
-            forge::Request::News { task, subscription, news, class, .. } => {
+            forge::Request::News { task, subscription, topic, news, class } => {
                 // A subscribed reader need not be a procedure or a resource holder.
                 // Jig checks that the subscription and its task still accept news.
-                let class = match class {
-                    forge::Class::Wakes => tasks::NewsClass::Wakes,
-                    forge::Class::Kept => tasks::NewsClass::Kept,
-                    forge::Class::Dropped => tasks::NewsClass::Dropped,
-                };
                 super::forge_up(
                     domain,
                     Up::Topics(topics::Up::News {
                         task,
                         subscription,
                         topic: subscription,
-                        class,
-                        each: false,
+                        class: class.news_class(),
+                        each: topic.delivers_each(),
                         words: news_words(&news, env.limits.tasks.message_bytes),
                     }),
                 );

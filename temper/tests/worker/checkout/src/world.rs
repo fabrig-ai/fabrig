@@ -1751,7 +1751,7 @@ fn describe_event(event: &Event) -> String {
         Event::Cut { hold } => format!("cut {}", hold.raw()),
         Event::Keep { hold } => format!("keep {}", hold.raw()),
         Event::Release { hold } => format!("release {}", hold.raw()),
-        Event::PushUnchecked { hold } => format!("save unchecked {}", hold.raw()),
+        Event::PushUnchecked { hold, .. } => format!("save unchecked {}", hold.raw()),
         Event::Reds { hold, action } => format!("reds {} {action:?}", hold.raw()),
         Event::Done { owner, done } => format!("done {} {done:?}", owner.raw()),
     }

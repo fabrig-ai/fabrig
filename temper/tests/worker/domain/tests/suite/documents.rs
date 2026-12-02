@@ -36,6 +36,11 @@ fn an_unadmitted_documents_settlement_fails_delivery_and_saved() {
 }
 
 #[test]
+fn an_expired_save_settles_an_admitted_documents_write_before_refusing_the_next_repository() {
+    documents::save_settles_documents_before_refusing_the_expired_repository();
+}
+
+#[test]
 fn a_documents_push_failure_is_told_and_saved_with_its_reason() {
     documents::a_failed_push_is_told_and_saved_with_its_reason();
 }

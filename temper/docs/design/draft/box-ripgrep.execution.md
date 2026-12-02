@@ -6,7 +6,7 @@
 
 | Goal | Draft parts | Needs | State |
 |---|---|---|---|
-| R1, ripgrep fetched by the box: ripgrep 16.0.0's pin in `temper-fetch`, its three platforms' digests and sizes; the box's background fetch at its start where no `rg` is found, by Forgejo's machine and host into the cache, bounded by the pin's size, under a lock, retried while the box runs, seen in the box's log alone; the cache's directory appended to the agents' `PATH` in a box that fetches; smith's start refused, naming ripgrep, where its run is offered `list` or `search` and no `rg` is found, `/usr/bin/rg` the fallback only where it is a file; the refusal's words kept on the task's hold | 3, 4, 5, 6 | the files on fabrig.ai, there since 2026-12-02 | not started; waits for the user's approval |
+| R1, ripgrep fetched by the box: ripgrep 16.0.0's pin in `temper-fetch`, its three platforms' digests and sizes; the box's background fetch at its start where no `rg` is found, by Forgejo's machine and host into the cache, bounded by the pin's size, under a lock, retried while the box runs, seen in the box's log alone; the cache's directory appended to the agents' `PATH` in a box that fetches; smith's start refused, naming ripgrep, where its run is offered `list` or `search` and no `rg` is found, `/usr/bin/rg` the fallback only where it is a file; the refusal's words kept on the task's hold | 3, 4, 5, 6 | the files on fabrig.ai, there since 2026-12-02 | landed; its walk waits for the user's word |
 
 ## 2. Order
 

@@ -128,14 +128,19 @@ pub(crate) enum Output {
 }
 
 impl Agent {
-    pub(crate) fn new(limits: &AgentLimits, configuration: root::Config, seed: u64) -> Result<Self, Invalid> {
+    pub(crate) fn new(
+        limits: &AgentLimits,
+        configuration: root::Config,
+        rg_available: bool,
+        seed: u64,
+    ) -> Result<Self, Invalid> {
         match limits {
             AgentLimits::Inline(limits) => {
                 if !inline::valid(limits) {
                     return Err(Invalid::Limits);
                 }
                 Ok(Self::Inline {
-                    domain: inline::Domain::new(limits, configuration, seed),
+                    domain: inline::Domain::new(limits, configuration, rg_available, seed),
                     limits: *limits,
                     out: Queue::uncapped(),
                 })

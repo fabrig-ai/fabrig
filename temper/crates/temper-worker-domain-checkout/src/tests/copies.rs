@@ -179,7 +179,9 @@ fn the_saved_copy_is_offered_without_making_another_commit() {
     let hold = h.ready(CLIENT.raw(), saved());
     // An unchecked push earlier in this hold leaves `unchecked` set, which
     // would force an empty commit on a non-copy repository's delivery.
-    let Op::Commit { snapshot: Some(snapshot), .. } = io(h.one(Event::PushUnchecked { hold }), hold) else {
+    let Op::Commit { snapshot: Some(snapshot), .. } =
+        io(h.one(Event::PushUnchecked { hold, deadline: Time::from_nanos(u64::MAX) }), hold)
+    else {
         panic!("a snapshot for an unchecked push")
     };
     assert_eq!(snapshot.pushed, None);

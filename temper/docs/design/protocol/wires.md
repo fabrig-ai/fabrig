@@ -371,15 +371,7 @@ them.
   `.temper/hooks/merge` and a close job's `.temper/hooks/close` in the
   repository its `command` names, its `command` that repository's name,
   `/`, then the kind's hook (`hooks.md`, 4.2 and 4.3), and `JobSpec`
-  has no field asking. The build dev.fabrig.ai runs finds them so too,
-  and its `JobSpec` still has `find`, a `bool` defaulting to `false` and
-  marked `droppable`, which its engine sets on every merge and close job
-  and its worker reads past. So specs cross by the plans the two texts
-  derive, with nothing of this build kept for it (`hooks.md`, section
-  5): a worker of this build keeps that engine's merge and close specs,
-  `find` dropped by the Keep plan for its mark (skein's
-  `data/codec/layouts.md`, 2), and that build's worker reads this
-  engine's specs with `find` at its default.
+  has no field asking.
 - **A hook's ceiling rides in the items:** `Items`' `hook_timeout_max_seconds`,
   a `u32` defaulting to 3,600, the project's
   `hook_timeout_max_seconds` on every run's items and every job's

@@ -106,7 +106,13 @@ fn failure(class: AnswerClass, which: Option<&[u8]>) -> AnswerFailure {
 fn refused(refusal: &host::Refusal) -> AnswerFailure {
     match refusal {
         host::Refusal::Busy => failure(AnswerClass::Busy, None),
-        host::Refusal::Invalid(invalid) => failure(AnswerClass::Invalid, Some(invalid_name(invalid))),
+        host::Refusal::Invalid(invalid) => {
+            let mut record = failure(AnswerClass::Invalid, Some(invalid_name(invalid)));
+            if *invalid == host::RunInvalid::Ripgrep {
+                record.reason = Some(host::RunInvalid::RIPGREP_WORDS.into());
+            }
+            record
+        }
     }
 }
 
@@ -139,6 +145,7 @@ fn invalid_name(invalid: &host::RunInvalid) -> &'static [u8] {
         host::RunInvalid::Price(_) => b"price",
         host::RunInvalid::Llm | host::RunInvalid::ProgramSpeed { .. } => b"llm",
         host::RunInvalid::Effort => b"effort",
+        host::RunInvalid::Ripgrep => b"ripgrep",
         host::RunInvalid::Conversation => b"conversation",
     }
 }

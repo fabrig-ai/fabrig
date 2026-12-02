@@ -539,6 +539,7 @@ fn a_split_sign_in_link_stays_whole_on_the_shared_terminal() {
                 &temper_box_machine::limits::stock(),
                 steps,
                 Settings {
+                    ripgrep: None,
                     word: b"temper".as_slice().into(),
                     parent: None,
                     link_form: temper_box_machine::terminal::LinkForm::Bare,
@@ -694,6 +695,7 @@ fn a_kind_removal_unlinks_its_group_file_and_started_record_on_the_real_ring() {
             }]),
         };
         boxed(Service::new(&temper_box_machine::limits::stock(), steps, Settings {
+                    ripgrep: None,
                     word: b"temper".as_slice().into(),
             parent: None,
             link_form: temper_box_machine::terminal::LinkForm::Bare,
@@ -748,6 +750,7 @@ fn a_real_child_reads_the_secret_and_eof_on_stdin() {
                 &temper_box_machine::limits::stock(),
                 steps,
                 Settings {
+                    ripgrep: None,
                     word: b"temper".as_slice().into(),
                     parent: None,
                     link_form: temper_box_machine::terminal::LinkForm::Bare,

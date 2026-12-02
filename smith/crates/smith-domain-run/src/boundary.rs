@@ -1107,6 +1107,14 @@ pub enum Invalid {
     /// The main conversation was refused: its opening does not fit the
     /// conversations' limits.
     Conversation,
+    /// A host start would offer list or search, but the agent found no ripgrep.
+    Ripgrep,
+}
+
+impl Invalid {
+    /// Words for a missing-ripgrep start (smith/docs/design/protocol/agent.md, section 2).
+    pub const RIPGREP_WORDS: &'static [u8] =
+        b"ripgrep (rg) not found on the agents' PATH or at /usr/bin/rg; list and search need it";
 }
 
 /// Why a run ended without an outcome: what the host acts on.

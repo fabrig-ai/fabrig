@@ -81,5 +81,6 @@ pub(crate) fn invalid_start_to_record(value: &run::Invalid) -> wire::InvalidStar
         Invalid::HostPart { bound } => InvalidStart::HostPart(wire::WindowBound { bound: *bound }),
         Invalid::Room { bound } => InvalidStart::Room(wire::WindowBound { bound: *bound }),
         Invalid::Effort => InvalidStart::Effort,
+        Invalid::Ripgrep => InvalidStart::Ripgrep,
     }
 }

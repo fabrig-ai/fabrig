@@ -104,7 +104,10 @@ pub fn words(failure: &AnswerFailure, account_name: Option<&[u8]>, answered_at: 
         AnswerClass::Agent => put(&mut line, b"the agent ended without answering"),
         AnswerClass::Host => named(&mut line, b"host: ", failure.reason.as_deref(), b"operation failed"),
         AnswerClass::Busy => put(&mut line, b"busy"),
-        AnswerClass::Invalid => named(&mut line, b"invalid: ", failure.which.as_deref(), b"start refused"),
+        AnswerClass::Invalid => match failure.reason.as_deref() {
+            Some(reason) if failure.which.as_deref() == Some(b"ripgrep") => put(&mut line, clip(reason)),
+            Some(_) | None => named(&mut line, b"invalid: ", failure.which.as_deref(), b"start refused"),
+        },
         AnswerClass::Unknown(value) => named(&mut line, b"unknown failure: ", Some(value), b"unknown"),
     }
     line.into_boxed()

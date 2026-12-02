@@ -464,11 +464,11 @@ fn suspended_ends_and_task_gaps_read_back() {
             claimed: Some(Wall::from_nanos(80)),
             started: Some(Wall::from_nanos(90)),
             from: 1,
-            end: Some(end),
+            end: Some(end.clone()),
         });
         let row = live_record(record);
         assert_eq!(saved_tasks(&row), Ok(row));
-        let row = activity(domain::Line::RunEnded { attempt: 3, end, spent: 7 });
+        let row = activity(domain::Line::RunEnded { attempt: 3, end: end.clone(), spent: 7 });
         assert_eq!(saved_tasks(&row), Ok(row));
         let row = domain::Stored::Attempt(domain::AttemptRow {
             sources: None,
@@ -537,7 +537,7 @@ fn an_activity_line_of_each_kind_reads_back() {
         },
         domain::Line::RunEnded {
             attempt: 3,
-            end: domain::EndKind::Failed { class: domain::Class::Lost, invalid_result: None },
+            end: domain::EndKind::Failed { class: domain::Class::Lost, invalid_result: None, unreadable: None },
             spent: 7,
         },
         domain::Line::Turn { reply: 37, attempt: 3, turn: 5, read: Some(5) },
@@ -708,6 +708,18 @@ fn each_invalid_result_reason_reads_back() {
         assert_eq!(saved_tasks(&row), Ok(row));
     }
 }
+#[test]
+fn a_failed_end_reads_back_with_or_without_unreadable_words() {
+    for unreadable in [Some(Box::from("résultat illisible".as_bytes())), None] {
+        let row = activity(domain::Line::RunEnded {
+            attempt: 3,
+            end: domain::EndKind::Failed { class: domain::Class::Invalid, invalid_result: None, unreadable },
+            spent: 7,
+        });
+        assert_eq!(saved_tasks(&row), Ok(row));
+    }
+}
+
 fn each_subscription_kind_reads_back() {
     for kind in [
         domain::SubscriptionKind::Task { target: 19, held: true, result: false },
@@ -1071,7 +1083,11 @@ fn invalid_run_ends_keep_their_contract_kind_in_store_bytes() {
     ] {
         let row = activity(domain::Line::RunEnded {
             attempt: 3,
-            end: domain::EndKind::Failed { class: domain::Class::Invalid, invalid_result: Some(reason) },
+            end: domain::EndKind::Failed {
+                class: domain::Class::Invalid,
+                invalid_result: Some(reason),
+                unreadable: None,
+            },
             spent: 7,
         });
         assert_eq!(saved_tasks(&row), Ok(row));

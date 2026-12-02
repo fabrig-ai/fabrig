@@ -130,7 +130,7 @@ fn a_completion_whose_maximum_does_not_fit_is_not_made_and_the_run_ends_for_its_
     let limits = Settings::calm(606).run;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
-    let mut domain = run::Domain::new(&limits, 0);
+    let mut domain = run::Domain::new(&limits, true, 0);
     let (_, main) = crash_open(&mut domain, &env, &mut out, reserved_start(&mut host, 100), 1);
     assert_eq!(run::reserve(&mut domain, main, Token::new(801), run::Most::Bounded(101)), Err(Exhausted::Spend));
     let ended = crash_take(
@@ -155,7 +155,7 @@ fn sub_agents_reserve_from_the_runs_budget_and_spend_never_passes_it() {
     let limits = Settings::calm(606).run;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
-    let mut domain = run::Domain::new(&limits, 0);
+    let mut domain = run::Domain::new(&limits, true, 0);
     let (_, main) = crash_open(&mut domain, &env, &mut out, reserved_start(&mut host, 100), 1);
     let asked = crash_take(
         &mut domain,
@@ -245,7 +245,7 @@ fn answered_host_call_before_turn_crash_wakes_as_host_text_with_new_call_namespa
     let limits = Settings::calm(606).run;
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
-    let mut first = run::Domain::new(&limits, 0);
+    let mut first = run::Domain::new(&limits, true, 0);
     let (_, conversation) = crash_open(&mut first, &env, &mut out, host.start(1), 1);
     let old_name = run::CallName { activation: 1, completion: 1, position: 0 };
     let called = crash_take(
@@ -271,7 +271,7 @@ fn answered_host_call_before_turn_crash_wakes_as_host_text_with_new_call_namespa
     assert!(!returned.iter().any(|request| matches!(request, run::Request::Turn { .. })));
     drop(first);
 
-    let mut resumed = run::Domain::new(&limits, 0);
+    let mut resumed = run::Domain::new(&limits, true, 0);
     let (run, conversation) = crash_open(&mut resumed, &env, &mut out, host.start(2), 2);
     let notice = host.waking_text();
     assert_eq!(

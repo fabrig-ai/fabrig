@@ -11,11 +11,16 @@ pub enum Key {
     Tab,
     BackTab,
     Backspace,
+    AltBackspace,
     Delete,
     Up,
     Down,
     Left,
     Right,
+    ControlLeft,
+    ControlRight,
+    AltLeft,
+    AltRight,
     Home,
     End,
     PageUp,
@@ -129,7 +134,9 @@ impl Decoder {
     fn text(&mut self, byte: u8, alt: bool, keys: &mut Queue<Key>) {
         self.state = State::Text;
         if alt {
-            if byte >= b' ' && byte != 0x7f {
+            if byte == 0x08 || byte == 0x7f {
+                keys.push(Key::AltBackspace);
+            } else if byte >= b' ' {
                 self.character(byte, true, keys);
             }
             return;
@@ -194,6 +201,10 @@ impl Decoder {
                 b"\x1b[B" | b"\x1bOB" => Some(Key::Down),
                 b"\x1b[C" | b"\x1bOC" => Some(Key::Right),
                 b"\x1b[D" | b"\x1bOD" => Some(Key::Left),
+                b"\x1b[1;5D" => Some(Key::ControlLeft),
+                b"\x1b[1;5C" => Some(Key::ControlRight),
+                b"\x1b[1;3D" => Some(Key::AltLeft),
+                b"\x1b[1;3C" => Some(Key::AltRight),
                 b"\x1b[H" | b"\x1b[1~" | b"\x1bOH" => Some(Key::Home),
                 b"\x1b[F" | b"\x1b[4~" | b"\x1bOF" => Some(Key::End),
                 b"\x1b[Z" => Some(Key::BackTab),

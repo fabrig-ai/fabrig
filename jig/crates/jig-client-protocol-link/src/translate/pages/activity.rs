@@ -70,7 +70,7 @@ pub(crate) fn activity_from_record(value: w::Activity, limits: &Limits) -> Resul
             fresh: read_fresh(row.fresh.as_ref()),
         },
         w::Activity::RunEnded(row) => {
-            c::Activity::RunEnded { attempt: row.attempt, end: client::run_end_to_domain(row.end), spent: row.spent }
+            c::Activity::RunEnded { attempt: row.attempt, end: client::run_end_to_domain(row.end)?, spent: row.spent }
         }
         w::Activity::Turn(row) => {
             let opt0 = match &row.read {

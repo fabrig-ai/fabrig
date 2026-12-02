@@ -70,7 +70,7 @@ pub(super) fn encode_owner_activity(
             out.key(b"attempt");
             out.unsigned(*(attempt));
             out.key(b"end");
-            encode_owner_run_end(*end, out, budget);
+            encode_owner_run_end(end, out, budget);
             out.key(b"spent");
             out.unsigned(*(spent));
             out.object_end();
@@ -211,19 +211,22 @@ pub(super) fn encode_owner_activity_line(
     out.object_end();
 }
 
-pub(super) fn encode_owner_run_end(value: jig_client::contract::RunEnd, out: &mut Encoder, budget: &mut super::Cut) {
-    let value = &value;
+pub(super) fn encode_owner_run_end(value: &jig_client::contract::RunEnd, out: &mut Encoder, budget: &mut super::Cut) {
     match value {
         jig_client::contract::RunEnd::Parked => out.string(b"parked"),
         jig_client::contract::RunEnd::Finished => out.string(b"finished"),
         jig_client::contract::RunEnd::Cancelled => out.string(b"cancelled"),
-        jig_client::contract::RunEnd::Failed { class, invalid_reason } => {
+        jig_client::contract::RunEnd::Failed { class, invalid_reason, unreadable } => {
             out.object_start();
             out.key(b"failed");
             out.object_start();
             out.key(b"class");
             super::encode_hold_failure(*(class), out, budget);
             encode_invalid_reason(*invalid_reason, out);
+            if let Some(why) = unreadable {
+                out.key(b"unreadable");
+                out.string(why.as_bytes());
+            }
             out.object_end();
             out.object_end();
         }
@@ -343,9 +346,9 @@ mod tests {
             let limits = Limits { depth: 8, length: 256 };
             let mut budget = super::super::Cut { room: 0, left: 0, turn: None, subject: false, digest: None };
             let mut measured = Encoder::measure(&limits);
-            super::encode_owner_run_end(end, &mut measured, &mut budget);
+            super::encode_owner_run_end(&end, &mut measured, &mut budget);
             let mut out = Encoder::write(measured.measured().unwrap(), &limits);
-            super::encode_owner_run_end(end, &mut out, &mut budget);
+            super::encode_owner_run_end(&end, &mut out, &mut budget);
             assert_eq!(out.finish().as_ref(), expected);
         }
     }

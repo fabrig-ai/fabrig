@@ -1631,7 +1631,13 @@ fn invalid_answer_parts_change_the_fleets_reading_not_the_wire_ending() {
     let mut ended = finished(attempt, 1, tasks::TaskResult::Report { words: b"result".as_slice().into() });
     ended.invalid = true;
     drop(host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended))));
-    assert_eq!(recorded(&engine).end, tasks::End::Failed(tasks::Class::Invalid));
+    assert_eq!(
+        recorded(&engine).end,
+        tasks::End::FailedWithReason {
+            class: tasks::Class::Invalid,
+            reason: Box::from(b"its answer's parts are past their bounds".as_slice()),
+        }
+    );
     engine::reclaim(&mut engine);
     let mut failed = false;
     while let Some(fact) = engine.core.fleet.pop_fact() {
@@ -1641,6 +1647,20 @@ fn invalid_answer_parts_change_the_fleets_reading_not_the_wire_ending() {
         }
     }
     assert!(failed, "fleet classified the fenced terminal");
+}
+
+#[test]
+fn an_ended_answer_without_an_application_end_says_why() {
+    let (mut engine, env, attempt) = assigned();
+    let ended = run_answer(attempt, link::Ending::Ended { outcome: Box::new([]), work: work() }, 1, None);
+    drop(host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended))));
+    assert_eq!(
+        recorded(&engine).end,
+        tasks::End::FailedWithReason {
+            class: tasks::Class::Invalid,
+            reason: Box::from(b"it ended with no end its application read".as_slice()),
+        }
+    );
 }
 
 fn ask(attempt: Token, decoded: host::Asked) -> host::In {

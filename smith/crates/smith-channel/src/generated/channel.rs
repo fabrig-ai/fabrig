@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 14;
 pub const LAYOUT: [u8; 32] = [
-    0xe8, 0x21, 0x3b, 0x96, 0x86, 0x67, 0x7c, 0x5e, 0x59, 0x07, 0xf1, 0xca, 0xa7, 0x79, 0x59, 0x00, 0x74, 0xc7, 0xce,
-    0x89, 0x4a, 0x46, 0x5d, 0x90, 0xad, 0xdc, 0xa6, 0x36, 0xb8, 0x42, 0xa0, 0xa5,
+    0x13, 0x79, 0x4c, 0xe5, 0xde, 0x4c, 0x49, 0x10, 0x40, 0x07, 0x10, 0xe3, 0xf8, 0xc5, 0x92, 0xba, 0x83, 0x13, 0xf3,
+    0x0d, 0xea, 0xc9, 0x8a, 0x6b, 0x3d, 0x8f, 0xac, 0x3b, 0x50, 0xad, 0xe7, 0xac,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -7249,6 +7249,7 @@ pub enum InvalidStart {
     HostPart(WindowBound),
     Room(WindowBound),
     Effort,
+    Ripgrep,
 }
 
 // Record: InvalidStart.
@@ -7272,7 +7273,8 @@ impl InvalidStart {
         skein_codec::bounds::Node::Named("WindowBound"),
         skein_codec::bounds::Node::Named("WindowBound"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -7320,6 +7322,7 @@ impl Record for InvalidStart {
             Self::HostPart(value) => { field::put(out, &[15], paths::INVALID_START_TAG)?; value.write(limits, out) },
             Self::Room(value) => { field::put(out, &[16], paths::INVALID_START_TAG)?; value.write(limits, out) },
             Self::Effort => field::put(out, &[17], paths::INVALID_START_TAG),
+            Self::Ripgrep => field::put(out, &[18], paths::INVALID_START_TAG),
         }
     }
 
@@ -7344,7 +7347,8 @@ impl Record for InvalidStart {
             15 => Ok(Self::HostPart(WindowBound::read(limits, reader)?)),
             16 => Ok(Self::Room(WindowBound::read(limits, reader)?)),
             17 => Ok(Self::Effort),
-            18..=u8::MAX => Err(Problem { path: paths::INVALID_START_TAG, reason: skein_codec::Reason::Tag }),
+            18 => Ok(Self::Ripgrep),
+            19..=u8::MAX => Err(Problem { path: paths::INVALID_START_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

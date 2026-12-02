@@ -263,9 +263,8 @@ fn control(w: &mut World, operation: Operation) -> Reply {
 }
 
 fn run_ended(w: &World, attempt: u64, end: EndKind) {
-    assert!(w.records.values().any(|row| matches!(row,
-        Stored::Activity(row) if row.task == 1 && row.line == Line::RunEnded { attempt, end, spent: 0 }
-    )));
+    let line = Line::RunEnded { attempt, end, spent: 0 };
+    assert!(w.records.values().any(|row| matches!(row, Stored::Activity(row) if row.task == 1 && row.line == line)));
 }
 
 fn cancelled(w: &World, ending: &Ending, at: skein_lib::Wall, partial: Option<TaskResult>) {
@@ -450,11 +449,11 @@ fn an_open_runs_suspended_end_keeps_its_worker_and_committed_turn() {
     assert!(w.results.is_empty());
     committed_turn(&w);
     let kind = EndKind::Suspended { worker: 2, why: tasks::SuspendWhy::Stopped };
-    run_ended(&w, ATTEMPT, kind);
+    run_ended(&w, ATTEMPT, kind.clone());
     let Stored::Attempt(attempt) = &w.records[&Key::Attempt { task: CHAT, attempt: ATTEMPT }] else {
         panic!("closed attempt")
     };
-    assert_eq!((attempt.end, attempt.ended), (Some(kind), Some(since)));
+    assert_eq!((attempt.end.as_ref(), attempt.ended), (Some(&kind), Some(since)));
     w.elapse(window);
     assert_eq!(w.activations(CHAT), 3);
     w.claim(CHAT, 2);

@@ -71,14 +71,14 @@ pub struct Component {
     processes: Map<Token, Process>,
     routes: Map<Token, Token>,
     environment: crate::Environment,
-    rg: Box<[u8]>,
+    rg: Option<Box<[u8]>>,
     closing: bool,
 }
 
 impl Component {
-    /// Construct with fixed capacity and the startup-resolved rg executable before admitting requests.
+    /// Construct with fixed capacity and the optional startup-resolved rg executable before admitting requests.
     #[must_use]
-    pub fn new(limits: &Limits, environment: crate::Environment, rg: Box<[u8]>) -> Component {
+    pub fn new(limits: &Limits, environment: crate::Environment, rg: Option<Box<[u8]>>) -> Component {
         assert!(environment.fits(limits), "configured environment fits its machine byte cap");
         Component {
             roots: List::with_capacity(limits.roots),
@@ -288,7 +288,7 @@ impl Component {
                         max_bytes,
                         deadline,
                         &self.environment,
-                        &self.rg,
+                        self.rg.as_deref(),
                         &env.limits,
                     ),
                     to_domain,
@@ -335,7 +335,7 @@ impl Component {
                         bytes,
                         deadline,
                         &self.environment,
-                        &self.rg,
+                        self.rg.as_deref(),
                         &env.limits,
                     ),
                     to_domain,

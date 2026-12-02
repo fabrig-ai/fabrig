@@ -981,7 +981,7 @@ pub(crate) fn owner_activity(b: &mut Builder, event: &c::Activity, words: &Words
             };
             words.text(b, word, &[Hole::Number(*attempt)]);
         }
-        c::Activity::RunEnded { attempt, end, .. } => run_ended(b, *attempt, *end, words, root),
+        c::Activity::RunEnded { attempt, end, .. } => run_ended(b, *attempt, end, words, root),
         c::Activity::Decided { .. } => words.text(b, Word::DecisionMade, &[]),
         c::Activity::Turn { .. } => words.text(b, Word::UnreadTurn, &[]),
         c::Activity::NowWritten { line, .. } => {
@@ -1016,23 +1016,26 @@ pub(crate) fn owner_activity(b: &mut Builder, event: &c::Activity, words: &Words
     }
 }
 
-fn run_ended(b: &mut Builder, attempt: u64, end: c::RunEnd, words: &Words, root: Option<&Domain>) {
-    let (word, kind): (Word, Option<&[u8]>) = match end {
+fn run_ended(b: &mut Builder, attempt: u64, end: &c::RunEnd, words: &Words, root: Option<&Domain>) {
+    let (word, detail): (Word, Option<&[u8]>) = match end {
         c::RunEnd::Suspended { worker, why } => {
             let word = match why {
                 c::SuspendWhy::Stopped => Word::RunSuspendedStopped,
                 c::SuspendWhy::Restarted => Word::RunSuspendedRestarted,
             };
-            words.text(b, word, &[Hole::Number(attempt), Hole::Name(crate::choice::run_worker(root, words, worker))]);
+            words.text(b, word, &[Hole::Number(attempt), Hole::Name(crate::choice::run_worker(root, words, *worker))]);
             return;
         }
-        c::RunEnd::Failed { invalid_reason: Some(reason), .. } => match reason {
+        c::RunEnd::Failed { invalid_reason: Some(reason), unreadable, .. } => match reason {
             c::InvalidReason::Form => (Word::RunEndedInvalid, Some(b"form")),
             c::InvalidReason::Verdict => (Word::RunEndedInvalid, Some(b"verdict")),
             c::InvalidReason::Words => (Word::RunEndedInvalid, Some(b"words")),
             c::InvalidReason::Change => (Word::RunEndedInvalid, Some(b"change")),
             c::InvalidReason::Followups => (Word::RunEndedInvalid, Some(b"followups")),
-            c::InvalidReason::UnreadableResult => (Word::RunEndedUnreadable, None),
+            c::InvalidReason::UnreadableResult => match unreadable {
+                Some(why) => (Word::RunEndedUnreadableWhy, Some(why.as_bytes())),
+                None => (Word::RunEndedUnreadable, None),
+            },
         },
         c::RunEnd::Parked
         | c::RunEnd::Finished
@@ -1040,8 +1043,8 @@ fn run_ended(b: &mut Builder, attempt: u64, end: c::RunEnd, words: &Words, root:
         | c::RunEnd::Refused
         | c::RunEnd::Failed { invalid_reason: None, .. } => (Word::RunEnded, None),
     };
-    match kind {
-        Some(kind) => words.text(b, word, &[Hole::Number(attempt), Hole::Name(copy_of(kind))]),
+    match detail {
+        Some(detail) => words.text(b, word, &[Hole::Number(attempt), Hole::Name(copy_of(detail))]),
         None => words.text(b, word, &[Hole::Number(attempt)]),
     }
 }

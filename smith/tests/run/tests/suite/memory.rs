@@ -340,7 +340,7 @@ fn fill_selected(limits: &Limits, selected: Option<&smith_domain_run::Convention
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
     let mut out = Queue::uncapped();
     let meter = Meter::new();
-    let mut domain = Domain::new(limits, 0);
+    let mut domain = Domain::new(limits, true, 0);
     // The requests are the parent's to route and their receivers' to count:
     // each is dropped, keeping only what it asked for, and the step's peak
     // checked less them.
@@ -440,7 +440,7 @@ fn fill_selected(limits: &Limits, selected: Option<&smith_domain_run::Convention
 /// The positive full-cap run above precedes this exact one-byte-over control.
 fn refuse_oversized_charter(limits: &Limits, env: &Env<Limits>, out: &mut Queue<Request>) {
     // A byte more is refused.
-    let mut domain = Domain::new(&Limits { runs: 1, conversations: 2, ..*limits }, 0);
+    let mut domain = Domain::new(&Limits { runs: 1, conversations: 2, ..*limits }, true, 0);
     let host_run = Token::new(0);
     let start = Event::Start {
         tell_parts: false,
@@ -646,7 +646,7 @@ fn full_receipt_delivery_settles_before_a_cancelled_answer() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     let meter = Meter::new();
-    let mut domain = Domain::new(&limits, 0);
+    let mut domain = Domain::new(&limits, true, 0);
     let mut take = |event| delivery_memory_step(&mut domain, &env, &mut out, &meter, event, DELIVERY_CEILING);
     let charter = full_delivery_charter(&limits);
     let host_run = Token::new(10);
@@ -840,7 +840,7 @@ fn complete_declaration_and_maximum_opaque_input_answer_retries_reach_the_measur
     let mut env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     let meter = Meter::new();
-    let mut domain = Domain::new(&limits, 0);
+    let mut domain = Domain::new(&limits, true, 0);
     let mut take =
         |env: &Env<Limits>, event| host_memory_take(&mut domain, env, &mut out, &meter, event, HOST_RELAY_CEILING);
     let mut charter = charter(limits.run_bytes);
@@ -947,7 +947,7 @@ fn an_awaiting_run_retains_its_full_charter_without_allocating_a_session() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     let meter = Meter::new();
-    let mut domain = Domain::new(&limits, 0);
+    let mut domain = Domain::new(&limits, true, 0);
     let mut charter = charter(limits.run_bytes);
     let context = context_bytes(&charter);
     charter.instructions = bytes(context);
@@ -1007,7 +1007,7 @@ fn a_run_at_scalar_maxima_emits_its_largest_final_note_within_its_ownership_boun
     let mut env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     let meter = Meter::new();
-    let mut domain = Domain::new(&limits, 77);
+    let mut domain = Domain::new(&limits, true, 77);
     let bound = FINAL_NOTE_CEILING;
     let mut input = charter(limits.run_bytes);
     input.budget = budget;

@@ -258,7 +258,7 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
         if number == 5 {
             assert_eq!(fitted, 16_064, "the goal's whole brief fits the joint receiving bound");
         }
-        let mut domain = run::Domain::new(&limits, 7);
+        let mut domain = run::Domain::new(&limits, true, 7);
         let mut out = Queue::uncapped();
         run::step(
             &mut domain,
@@ -593,7 +593,7 @@ fn measure_turn(number: u32) {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let meter = Meter::new();
     meter.start();
-    let mut domain = smith_domain::Domain::new(&limits, config.service.domain, 7);
+    let mut domain = smith_domain::Domain::new(&limits, config.service.domain, config.service.rg.is_some(), 7);
     let mut charter = temper_engine_smith::charter(&assignment);
     let workspace = workspace(number != 4);
     temper_protocol_brief::fit_brief(&mut charter, Some(&workspace), &limits.run);

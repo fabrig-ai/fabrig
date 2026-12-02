@@ -244,7 +244,7 @@ enum MessageKind { escalation: EscalationMessage, proposal: ProposalMessage, per
 record Passed { task: u64 requester: bool }
 record Word { number: u64 from: Party kind: MessageKind words: bytes 524288 at: u64 hits: u32 eligible: bool droppable passed: option Passed = none droppable each: bool = false droppable holding: option HoldingState = none }
 enum InvalidResult { form, verdict, words, change, followups }
-record FailedEnd { class: Class invalid_result: option InvalidResult }
+record FailedEnd { class: Class invalid_result: option InvalidResult unreadable: option bytes 128 = none }
 enum SuspendWhy { stopped, restarted }
 record SuspendedEnd { worker: u32 why: SuspendWhy }
 enum EndKind { parked, finished, cancelled, failed: FailedEnd, refused, suspended: SuspendedEnd }

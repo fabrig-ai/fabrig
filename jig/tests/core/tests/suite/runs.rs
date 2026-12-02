@@ -843,34 +843,57 @@ fn host_ending(world: &mut World, ending: jig_domain_host::Ending, spent: u64) {
     );
 }
 
-/// jig/docs/design/domain/hosts/hub.md, 3: an invalid start names what was wrong.
-#[test]
-fn an_invalid_starts_reason_reaches_its_permanent_failure_hold() {
+fn hold_after_invalid_starts<'a>(world: &'a mut World, why: &[u8]) -> &'a tasks::TaskRecord {
     use jig_domain_host as host;
-    let mut world = World::new(Setup { seed: 144, ..Setup::default() });
     let task = world.task();
-    let why = b"assignment cannot encode: charter.fixed_owned 82,884, bound 65,536, wire ceiling 67,108,864";
     let allowance = world.env().limits.engine.tasks.retries.permanent.retries;
     for count in 0..=allowance {
         if count > 0 {
             world.retry_due();
         }
         host_ending(
-            &mut world,
+            world,
             host::Ending::Refused(host::Refusal::Invalid(host::Invalid::Start {
                 cause: host::StartCause::Other,
-                why: Box::from(why.as_slice()),
+                why: Box::from(why),
             })),
             0,
         );
     }
     let row = world.domain.core().tasks.task(task).expect("held task");
-    assert_eq!(row.tries().permanent, allowance + 1);
+    assert_eq!(row.tries(), tasks::Tries { permanent: allowance + 1, ..tasks::Tries::NONE });
+    row
+}
+
+/// jig/docs/design/domain/hosts/hub.md, 3: an invalid start names what was wrong.
+#[test]
+fn an_invalid_starts_reason_reaches_its_permanent_failure_hold() {
+    let mut world = World::new(Setup { seed: 144, ..Setup::default() });
+    let why = b"assignment cannot encode: charter.fixed_owned 82,884, bound 65,536, wire ceiling 67,108,864";
+    let row = hold_after_invalid_starts(&mut world, why);
     let tasks::Phase::Held { why: held, source: Some(source), .. } = &row.phase else {
         panic!("exhausted invalid starts have a hold source");
     };
     assert_eq!(*held, tasks::Hold::Failures(tasks::Class::Permanent));
     assert_eq!(**source, tasks::HoldSource::Preparation { words: Box::from(why.as_slice()) });
+}
+
+/// jig/docs/design/domain/hosts/charters.md, 4: a missing ripgrep reason survives in the hold.
+#[test]
+fn a_ripgrep_start_refusal_remains_visible_on_its_hold() {
+    const WHY: &[u8] = b"ripgrep (rg) not found on the agents' PATH or at /usr/bin/rg; list and search need it";
+    let mut world = World::new(Setup { seed: 144, ..Setup::default() });
+    let diagnostic = [WHY, b"\ncleanup diagnostic"].concat();
+    let row = hold_after_invalid_starts(&mut world, &diagnostic);
+    let tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Permanent), source: Some(source), .. } =
+        &row.phase
+    else {
+        panic!("exhausted ripgrep refusals have a permanent failure hold");
+    };
+    let tasks::HoldSource::Preparation { words } = source.as_ref() else { panic!("hold keeps the preparation reason") };
+    assert!(words.starts_with(WHY));
+    let explanation = tasks::hold_words(None, row).expect("hold has words");
+    assert!(explanation.bytes.starts_with(&[b"It ran out of tries for permanent failures: ".as_slice(), WHY].concat()));
 }
 
 #[test]

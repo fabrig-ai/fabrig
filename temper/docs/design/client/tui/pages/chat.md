@@ -451,7 +451,9 @@ Illustrative (the request's 03, with the look request
   root's note (`../../pages/chat/terminal.md`, 1, *The box*).
 - **Leaving and stopping** (the user's word of 2026-11-27): Left at the
   box's start goes to the launchpad as `/new` does, the box's words
-  kept with the chat for when the person comes back; Esc, with no list
+  kept with the chat for when the person comes back, and the list's
+  focus on the chat's row there, so that Enter comes straight back
+  (`launchpad.md`, 7, *Back from a chat*); Esc, with no list
   standing, stops the agent's turn at once, as `/pause` does, where
   `/pause` is offered, and leaves nothing (`README.md`, section 1, *←
   at its start*, *Esc* and *Its words kept*).

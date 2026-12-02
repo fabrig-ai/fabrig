@@ -1251,13 +1251,15 @@ fn a_save_is_an_unchecked_delivery_and_shares_the_delivery_slot() {
     let mut h = Harness::new();
     let (owner, workspace, agent) = h.live(1);
     let call = Token::new(8);
-    let requests = h.step(fixtures::called(owner, call, Ask::Save));
-    let [Request::DeliverUnchecked { owner: delivery, workspace: target }] = requests.as_ref() else {
+    let deadline = skein_lib::Duration::from_secs(17);
+    let requests = h.step(fixtures::called(owner, call, Ask::Save { deadline }));
+    let [Request::DeliverUnchecked { owner: delivery, workspace: target, deadline: left }] = requests.as_ref() else {
         panic!("unchecked workspace delivery: {requests:?}")
     };
     assert_eq!(*target, workspace);
     let delivery = *delivery;
-    for ask in [Ask::Save, fixtures::deliver(b"checked".as_slice().into())] {
+    assert_eq!(*left, deadline);
+    for ask in [Ask::Save { deadline }, fixtures::deliver(b"checked".as_slice().into())] {
         let requests = h.step(fixtures::called(owner, Token::new(9), ask));
         let [Request::Agent(crate::ToAgent::Answer { answer: CallAnswer::Busy, .. })] = requests.as_ref() else {
             panic!("save shares the delivery slot: {requests:?}")

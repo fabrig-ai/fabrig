@@ -503,6 +503,7 @@ pub fn invalid_start_to_domain(record: smith_channel::v14::InvalidStart) -> smit
             }
         },
         smith_channel::v14::InvalidStart::Effort => smith_host_domain::channel::RunInvalid::Effort,
+        smith_channel::v14::InvalidStart::Ripgrep => smith_host_domain::channel::RunInvalid::Ripgrep,
     }
 }
 

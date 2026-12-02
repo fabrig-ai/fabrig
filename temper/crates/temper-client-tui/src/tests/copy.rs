@@ -456,6 +456,20 @@ fn recipe_changed(again: Option<u32>) -> w::LandRefusal {
 }
 
 #[test]
+fn down_recalls_a_chats_offers_set_aside() {
+    let mut h = CopyChat::new(&c::Input::empty());
+    let mut copy = copy();
+    copy.offer = Some(offer(3, READ, Some(b"milestone"), None));
+    h.deliver(&copy);
+    let mut view = f::view();
+    f::build(&mut view, &h.tui, &h.root);
+    let Some(Event::OffersAside { chat, through, refusal }) = crate::escape(&view) else { panic!("the list stands") };
+    h.tui.step(Told::OffersAside { chat, through, refusal });
+    f::build(&mut view, &h.tui, &h.root);
+    assert_eq!(crate::arrow(&view, crate::Arrow::Down), Some(Event::ShowOffers { chat: c::TASK }));
+}
+
+#[test]
 fn a_reoffered_choice_brings_back_a_list_set_aside() {
     let mut h = CopyChat::new(&c::Input::empty());
     let mut copy = copy();

@@ -91,12 +91,23 @@ pub(crate) fn switched(d: &mut Domain, task: u64, verification: &crate::Verifica
             p::Blame::Owns(failing) => (BlameStrength::Owned, failing),
             p::Blame::Suspect(failing) => (BlameStrength::Suspected, failing),
         };
+        // A cleared-mode finding can already carry this verdict. Its ids or blame
+        // may have changed since filing, but its landing news still names it.
+        if red::filed(
+            d,
+            project,
+            verification.repository,
+            &red::landing_title(&branch, &tier.tier),
+            &verification.commit,
+        ) {
+            continue;
+        }
         let key = (verification.repository, tier.tier.clone());
         let mut row = match d.tiers.remove(&key) {
             Some(row) => row,
             None => super::empty(key.0, key.1.clone()),
         };
-        let (held, many_held) = held(d, &row, project, Held::Landed);
+        let (held, many_held) = held(d, &row, project);
         if let Some(failures) = remaining(failures, held.as_slice(), many_held) {
             let blame = FindingBlame {
                 moved: None,
@@ -125,17 +136,11 @@ pub(crate) fn switched(d: &mut Domain, task: u64, verification: &crate::Verifica
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Held {
-    Landed,
-    All,
-}
-
-fn held(d: &Domain, row: &TierRow, project: u32, scope: Held) -> (List<Box<[u8]>>, bool) {
+fn held(d: &Domain, row: &TierRow, project: u32) -> (List<Box<[u8]>>, bool) {
     let mut ids = List::uncapped();
     let mut many = false;
     for (_, finding) in d.findings(project) {
-        if !finding.uncleared_red() || (scope == Held::Landed && red::is_landing_red(finding)) {
+        if !finding.uncleared_red() {
             continue;
         }
         let Some(signature) = &finding.signature else { continue };
@@ -184,7 +189,7 @@ pub(super) fn landing(d: &Domain, row: &TierRow, commit: Commit, limits: &Limits
 
 fn prepare(d: &Domain, row: &TierRow, verdict: &p::Verdict, limits: &Limits, logs: &[crate::JobLog]) -> Filings {
     let project = d.repositories.get(&row.repository).expect("adopted tier").project;
-    let (held, many_held) = held(d, row, project, Held::Landed);
+    let (held, many_held) = held(d, row, project);
     let mut filings = Filings { rows: List::uncapped(), counted: List::uncapped() };
     let mut blamed = List::uncapped();
     let mut blamed_many = false;

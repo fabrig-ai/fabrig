@@ -658,7 +658,7 @@ impl World {
             Event::Agent(FromAgent::Started { owner, agent }) => Taken::Started { owner: *owner, agent: *agent },
             Event::Agent(FromAgent::Called { owner, call, ask }) => {
                 let delivery = match ask {
-                    host::Ask::Save | host::Ask::Deliver { .. } => true,
+                    host::Ask::Save { .. } | host::Ask::Deliver { .. } => true,
                     host::Ask::Relay { .. } => false,
                 };
                 Taken::Called { owner: *owner, call: crate::fixtures::callback(call), delivery }

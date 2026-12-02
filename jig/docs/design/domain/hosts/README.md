@@ -500,7 +500,13 @@ jig's workspace vocabulary with the hub, through the root:
   unchecked delivery with no title or body, one delivery in flight at a
   time with the run's others; its answer is a delivery's, which the
   worker wire and the store keep as they keep any (`../../protocol/store/records.md`,
-  1), so neither changes. A delivery that was made is the run's result
+  1), so neither changes. A save carries the time its call has left,
+  as a relay does: `Ask::Save { deadline }` and the workspace's
+  `Request::DeliverUnchecked { owner, workspace, deadline }`,
+  `deadline` a `Duration` from the step that sends it. The workspace
+  ends a save still unmade past that time, refused, so a save always
+  settles and a stopped agent's attempt answers (`hub.md`, 2, step
+  6). A delivery carries none. A delivery that was made is the run's result
   even if the run was winding down; what it left on resources reaches
   their connectors with the answer.
 

@@ -108,7 +108,7 @@ pub struct DecidedProposal {
 pub use jig_domain_contract::ops::DueReason as Why;
 
 /// The accepted terminal outcome; result bytes remain in their existing rows.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum EndKind {
     Parked,
     Finished,
@@ -118,6 +118,8 @@ pub enum EndKind {
         class: crate::Class,
         /// Contract failure kind retained for this attempt, independent of later runs.
         invalid_result: Option<crate::InvalidResult>,
+        /// Why the result could not be read, if invalid without a contract kind.
+        unreadable: Option<Box<[u8]>>,
     },
     Refused,
     Suspended {

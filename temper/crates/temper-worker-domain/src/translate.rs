@@ -461,7 +461,8 @@ pub const fn start_cause(why: &agent::RunInvalid) -> host::StartCause {
         | agent::RunInvalid::ProgramSpeed { .. }
         | agent::RunInvalid::Effort
         | agent::RunInvalid::Conversation
-        | agent::RunInvalid::Endpoint => host::StartCause::Other,
+        | agent::RunInvalid::Endpoint
+        | agent::RunInvalid::Ripgrep => host::StartCause::Other,
     }
 }
 

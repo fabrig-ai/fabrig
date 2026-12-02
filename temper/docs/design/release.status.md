@@ -17,7 +17,7 @@ the commit's word and the watched paths. Every binary's `--version`
 prints from it: the box's, the engine's, the worker's and the agent's
 through their tables, the client's through `line`.
 
-- **Not yet:** 2: the release's file, its symbol check and checksum. 4: `temper box`'s check of git, `/usr/bin/rg` and `/bin/sh` at
+- **Not yet:** 2: the release's file, its symbol check and checksum. 4: `temper box`'s check of git and `/bin/sh` at
   its start; only `temper-box init` warns of a missing git
   (`crates/temper-box-shell/src/init.rs`). 5: `scripts/release.sh`. 6: the walk on a
   fresh machine.

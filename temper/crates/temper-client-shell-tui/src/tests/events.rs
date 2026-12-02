@@ -251,7 +251,7 @@ fn delete_keys_return_to_the_box_and_edit_at_the_end() {
 fn check_return_to_box(host: &mut Host, key: Key, words: &[u8], event: Event) {
     typed(host, b"half");
     host.report(Report::Key(Key::Home));
-    assert_eq!(host.event_of(&Key::Down), None);
+    assert_eq!(host.event_of(&Key::Down), Some(Event::Picked { row: Some(Row::Chat { task: NEWEST }) }));
     host.report(Report::Key(Key::Up));
     assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, true)));
     assert_eq!(host.words(), b"half");
@@ -571,7 +571,7 @@ fn left_leaves_with_prompt(host: &mut Host, esc: Event) {
     host.frame();
     assert_eq!(host.words(), []);
     assert_eq!(host.event_of(&Key::Escape), Some(esc));
-    assert_eq!(host.event_of(&Key::Left), Some(Event::Command { command: Command::New }));
+    assert_eq!(host.event_of(&Key::Left), Some(Event::Back));
     host.report(Report::Key(Key::Left));
     assert_eq!(host.root.pages().address(), &Address::Home { project: 3 });
 }

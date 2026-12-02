@@ -606,12 +606,13 @@ fn a_suspended_job_records_its_worker_without_spending_a_try() {
         let crate::Stored::Attempt(attempt) = &h.stored[&crate::Key::Attempt { task: 2, attempt: 1 }] else {
             panic!("closed attempt");
         };
-        assert_eq!((attempt.ended, attempt.end), (Some(h.env.wall), Some(end)));
+        assert_eq!((attempt.ended, attempt.end.as_ref()), (Some(h.env.wall), Some(&end)));
+        let expected = crate::Line::RunEnded { attempt: 1, end, spent: 0 };
         let mut activity = false;
         let mut activated = false;
         for request in &out {
             if let Request::Save { record: crate::Stored::Activity(line) } = request {
-                activity |= line.at == h.env.wall && line.line == crate::Line::RunEnded { attempt: 1, end, spent: 0 };
+                activity |= line.at == h.env.wall && line.line == expected;
             }
             if let Request::Activate { context } = request {
                 activated |= context.task == 2;
@@ -727,7 +728,7 @@ fn consecutive_restarted_ends_spend_a_lost_try_but_other_ends_clear_the_mark() {
                 };
                 assert_eq!(
                     attempt.end,
-                    Some(crate::EndKind::Failed { class: crate::Class::Lost, invalid_result: None })
+                    Some(crate::EndKind::Failed { class: crate::Class::Lost, invalid_result: None, unreadable: None })
                 );
             } else {
                 assert_eq!(row.run().unwrap().restarted, index == 2);
