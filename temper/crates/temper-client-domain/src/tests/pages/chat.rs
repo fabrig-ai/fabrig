@@ -1934,7 +1934,7 @@ fn mode_and_show_section_are_page_state() {
         let env = fixtures::env(&fixtures::limits());
         let forge = crate::forge::Side::new(&env.limits.forge, fixtures::SEED);
         let mut task = f::task();
-        task.chip.executor = c::ChipExecutor::Agent { charter };
+        task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
         f::deliver(&mut f.client, f.watch, task.clone());
         if let Some(mode) = picked {
             f.chat.act(&env, &f.client, Act::Mode { mode }, &mut serial, &mut f.out);
@@ -1986,7 +1986,7 @@ fn start_over_pages(with_document: bool) -> (crate::pages::Pages, jig_client::Cl
         &mut Queue::uncapped(),
     );
     let mut task = f::task();
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     task.acts = fixtures::acts::offered(c::ActKind::Cancel, c::Admission::Allowed);
     f::deliver(&mut f.client, f.watch, task);
     let mut pages = crate::pages::Pages::new();

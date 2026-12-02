@@ -556,7 +556,7 @@ fn genuine_owner_chip_fixture(number: u64) -> Chip {
     Chip {
         task: number,
         title: DocumentText::complete(Text::new(Box::from(*b"task"), 4).unwrap()),
-        executor: ChipExecutor::Agent { charter: u32::MAX },
+        executor: ChipExecutor::Agent { charter: u32::MAX, scope: None },
         phase: Phase::Waiting,
         details: Box::new(ChipPhaseFacts {
             phase: ChipPhase::Waiting { dependencies: List::with_capacity(2), more: true, holds: false },

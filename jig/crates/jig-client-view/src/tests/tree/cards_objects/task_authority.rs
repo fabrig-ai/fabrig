@@ -116,7 +116,7 @@ fn task_budget_section_renders_exact_bitmap_delegation_and_literal_authority_los
                 })
                 .unwrap();
             let mut row = task_doc(&[]);
-            row.chip.executor = ChipExecutor::Agent { charter: 1 };
+            row.chip.executor = ChipExecutor::Agent { charter: 1, scope: None };
             row.authority = supplied();
             row.authority.cut = cut;
             *row.authority.authority.delegation.kinds.get_mut(0).unwrap() = kind;

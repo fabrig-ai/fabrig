@@ -173,7 +173,7 @@ pub(super) fn root_state(
         task.chip.task = 9;
         task.project = 1;
         task.label = 7;
-        task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+        task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
         task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
         task.chip.phase = c::Phase::Active;
         task.flags.conversation = true;
@@ -299,7 +299,7 @@ fn set_state(task: &mut c::Task, state: TaskState) {
     match state {
         TaskState::Idle => {}
         TaskState::Session | TaskState::SessionOffline => {
-            task.chip.executor = c::ChipExecutor::Agent { charter: 12 };
+            task.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
         }
         TaskState::Ended => {
             task.chip.details.phase = c::ChipPhase::Ended;

@@ -75,7 +75,7 @@ impl Case {
         }
         let mut task = source.pages().chat().unwrap().task(source.client()).unwrap().clone();
         if self.asking {
-            task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+            task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
         }
         task.activity = 3;
         task.spec.specification.words = c::DocumentText::complete(c::Text::new(Box::default(), TEXT).unwrap());

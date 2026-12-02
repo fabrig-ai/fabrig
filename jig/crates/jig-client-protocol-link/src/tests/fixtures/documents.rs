@@ -11,7 +11,7 @@ pub fn chip() -> c::Chip {
     c::Chip {
         task: 7,
         title: document_text(b""),
-        executor: c::ChipExecutor::Agent { charter: 7 },
+        executor: c::ChipExecutor::Agent { charter: 7, scope: None },
         phase: c::Phase::Waiting,
         details: Box::new(c::ChipPhaseFacts {
             phase: c::ChipPhase::Waiting { dependencies: List::with_capacity(0), more: false, holds: false },

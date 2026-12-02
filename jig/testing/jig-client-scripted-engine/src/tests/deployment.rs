@@ -38,7 +38,7 @@ fn chip(number: u64) -> Chip {
     Chip {
         task: number,
         title: DocumentText::complete(text(b"task")),
-        executor: ChipExecutor::Agent { charter: 1 },
+        executor: ChipExecutor::Agent { charter: 1, scope: None },
         phase: Phase::Waiting,
         details: Box::new(chip_details(ChipPhase::Waiting { dependencies: list(vec![]), more: false, holds: false })),
     }

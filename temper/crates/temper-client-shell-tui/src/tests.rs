@@ -2158,7 +2158,7 @@ fn reply_chip() -> w::Chip {
         if let w::Fact::Chip(row) = fact {
             let mut row = row;
             let mut fields = row.value;
-            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5 });
+            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5, scope: None });
             row.value = fields;
             fact = w::Fact::Chip(row);
         } else if let w::Fact::ChipDetails(row) = fact {

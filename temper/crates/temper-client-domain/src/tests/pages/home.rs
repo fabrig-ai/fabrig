@@ -947,7 +947,7 @@ fn an_asking_chat_marks_the_way_of_working_done() {
     for source in 0..CHAT_SOURCES {
         let mut f = fixture_with_me(asking_me());
         let mut row = super::chats::chat_line();
-        row.chip.executor = c::ChipExecutor::Agent { charter: ASKING };
+        row.chip.executor = c::ChipExecutor::Agent { charter: ASKING, scope: None };
         let mut rows = List::with_capacity(ONE);
         rows.push(row).unwrap();
         if source == 0 {
@@ -981,7 +981,7 @@ fn a_stock_chat_marks_no_step() {
     }
     let mut chosen = asking_me();
     chosen.projects.get_mut(0).unwrap().templates.get_mut(1).unwrap().executor = c::TemplateExecutor::Chosen;
-    assert!(!pages::chats::asking(&chosen, f::PROJECT, &c::ChipExecutor::Agent { charter: ASKING }));
+    assert!(!pages::chats::asking(&chosen, f::PROJECT, &c::ChipExecutor::Agent { charter: ASKING, scope: None }));
     for source in 0..CHAT_SOURCES {
         let mut f = fixture_with_me(asking_me());
         if source == 0 {
@@ -1035,7 +1035,7 @@ fn to_begin_waits_for_every_fact() {
     let mut f = fixture_with_me(asking_me());
     ready(&mut f);
     let mut chat_lines = chat_rows();
-    chat_lines.get_mut(0).unwrap().chip.executor = c::ChipExecutor::Agent { charter: ASKING };
+    chat_lines.get_mut(0).unwrap().chip.executor = c::ChipExecutor::Agent { charter: ASKING, scope: None };
     deliver(
         &mut f.root,
         f.live,

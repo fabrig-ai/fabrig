@@ -830,7 +830,7 @@ fn the_launchpad_says_each_state() {
     let sorted = home(None, &[line(OLDER_CHAT, b"Older", 0, false), line(CHAT, b"Away mode", 1, false)]);
     let ended = home(None, &[line(ENDED_CHAT, b"Ended", 3, true)]);
     let mut session_line = line(CHAT, b"Away mode", 1, false);
-    session_line.chip.executor = c::ChipExecutor::Agent { charter: 12 };
+    session_line.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
     let session = home(None, &[session_line]);
     let (mut start, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
     f::event(&mut start, Event::Launchpad);

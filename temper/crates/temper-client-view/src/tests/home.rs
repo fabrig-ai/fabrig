@@ -1825,7 +1825,7 @@ fn settings_ask_link_opens_the_delivered_asking_chat_in_both_shells() {
         }
     }
     let mut row = super::chats::line();
-    row.chip.executor = c::ChipExecutor::Agent { charter: 37 };
+    row.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
     let task = row.chip.task;
     let mut rows = List::with_capacity(1);
     rows.push(row).expect("one asking chat");

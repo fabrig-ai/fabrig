@@ -374,7 +374,7 @@ fn watch_delivery(
 fn observed_writing_root() -> (d::Domain, skein_lib::Token, skein_lib::Token) {
     let source = state_root(1);
     let mut task = source.pages().chat().unwrap().task(source.client()).unwrap().clone();
-    task.chip.executor = c::ChipExecutor::Agent { charter: 37 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
     task.activity = 0;
     task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: f::chat::ATTEMPT });
     task.chip.details.details.observation = Some(c::ChipObservation {

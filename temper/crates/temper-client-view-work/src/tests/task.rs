@@ -541,7 +541,7 @@ fn plan(delivery: &c::Delivery) -> Tree {
     crate::pages::task::plan(
         &mut builder,
         Some(delivery),
-        &f::root(c::ChipExecutor::Agent { charter: CHARTER }, Some(PRIORITY)),
+        &f::root(c::ChipExecutor::Agent { charter: CHARTER, scope: None }, Some(PRIORITY)),
         &fixtures::words(),
         &mut crate::bindings::Bindings::new(fixtures::tree_limits().bindings),
         fixtures::domain_limits().client.domain.rows,
