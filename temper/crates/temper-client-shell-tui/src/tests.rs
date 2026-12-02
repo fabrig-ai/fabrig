@@ -17,6 +17,8 @@ mod own;
 
 #[path = "tests/events.rs"]
 mod events;
+#[path = "tests/follow.rs"]
+mod follow;
 #[path = "tests/goal.rs"]
 mod goal;
 #[path = "tests/lending.rs"]
@@ -1599,6 +1601,11 @@ fn chat_chip(task: u64, title: &[u8]) -> w::Chip {
 }
 
 fn chat_chip_stage(task: u64, title: &[u8], stage: w::RunStage) -> w::Chip {
+    let leaves = stage == w::RunStage::Due;
+    chat_chip_with_delegates(task, title, stage, leaves.then_some(0))
+}
+
+fn chat_chip_with_delegates(task: u64, title: &[u8], stage: w::RunStage, delegates: Option<u32>) -> w::Chip {
     let working = stage == w::RunStage::Due;
     let chip = records::owner_chip_record(
         w::ChipPhase::Active(w::ChipPhaseActive { value: stage }),
@@ -1615,10 +1622,12 @@ fn chat_chip_stage(task: u64, title: &[u8], stage: w::RunStage) -> w::Chip {
             fields.title = records::wire_text(title);
             row.value = fields;
             fact = w::Fact::Chip(row);
-        } else if working && let w::Fact::ChipDetails(row) = fact {
+        } else if let Some(delegates) = delegates
+            && let w::Fact::ChipDetails(row) = fact
+        {
             let mut row = row;
             let mut fields = row.value;
-            fields.live_delegates = 0;
+            fields.live_delegates = delegates;
             row.value = fields;
             fact = w::Fact::ChipDetails(row);
         }
@@ -2126,12 +2135,7 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     task.activity = 1;
     task.result = None;
     task.waits_on = w::WaitsOn::News;
-    let offer = w::Offered { act: w::ActKind::Message, admission: w::Admission::Allowed, effect: None };
-    let mut writer = Writer::new(
-        usize::try_from(offer.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
-    );
-    offer.write(&jig_client_protocol_wire::CEILINGS, &mut writer).unwrap();
-    task.acts = pieces(&[writer.finish()]);
+    task.acts = message_offer();
     let duties = delivery(&mut host, task_watch, &w::DeliveryValue::Task(Box::new(task)));
     let duties = admit_watches(&mut host, duties);
     if let Some(page) = draft {
@@ -2159,6 +2163,13 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     host.frame();
     assert_eq!(temper_client_tui::reply_number(&host.view, b"3"), Some(Event::ReplyAside { turn: REPLY_TURN }));
     host
+}
+
+fn message_offer() -> Box<[u8]> {
+    let offer = w::Offered { act: w::ActKind::Message, admission: w::Admission::Allowed, effect: None };
+    let mut writer = Writer::new(usize::try_from(offer.measure(&w::CEILINGS).expect("bounded fixture")).unwrap());
+    offer.write(&w::CEILINGS, &mut writer).expect("offer fits");
+    pieces(&[writer.finish()])
 }
 
 fn give(host: &mut Host, event: Event) -> Duties {
@@ -3148,7 +3159,6 @@ fn shared_question(host: &Host) -> jig_client::contract::ObjectKey {
         .object
 }
 
-#[expect(clippy::too_many_lines, reason = "the fixture follows a question from its watch through its answer")]
 fn waiting_at(chat: bool) -> Host {
     let (mut host, _, mut watches) = signed_host(true);
     // The fixture supplies the terminal look so event rows isolate event translation.
@@ -3173,13 +3183,7 @@ fn waiting_at(chat: bool) -> Host {
     let duties = if let Some(task_watch) = task_watch {
         let mut task = records::task_record();
         task.project = 3;
-        let offered = w::Offered { act: w::ActKind::Message, admission: w::Admission::Allowed, effect: None };
-        let mut writer = Writer::new(
-            usize::try_from(offered.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
-                .expect("offer size"),
-        );
-        offered.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("offer fits");
-        task.acts = pieces(&[writer.finish()]);
+        task.acts = message_offer();
         task.chip = records::owner_chip_record(
             w::ChipPhase::Active(w::ChipPhaseActive { value: w::RunStage::Idle }),
             w::Phase::Active,
