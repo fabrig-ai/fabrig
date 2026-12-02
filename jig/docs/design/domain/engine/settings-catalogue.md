@@ -61,7 +61,59 @@ models and a charter name.
   default to it, and one with no default is out of shape. A run reads the
   charter version of its revision (3), whose records are the models as
   they were, so a task keeps the model it has, and no change of a model
-  moves one.
+  moves one, but for a stock model's return (below).
+- **A stock model comes back for its name.** A release's model the start
+  left out because a model of the deployment's holds its name
+  (`settings-store.md`, 1) is kept by the core, in memory alone, with the
+  binary's value: a *left-out default*. A change whose items remove or
+  reset the deployment's model holding that name *returns* the stock
+  model, where the stock model's number is the own model's or holds no
+  stored change and no item but the return's. In the same decision the
+  own model's change is erased, its number a hole rather than withdrawn,
+  since nothing is left to hold it (below); the stock model is a default
+  again at its own number with the binary's value, saved among the stored
+  defaults at the decision's revision, so that a later start finds it
+  stored and makes no revision for it; and the left-out default is no
+  longer kept. Where the stock model's number holds another model's
+  change, nothing returns: the item removes or resets as above.
+  - *The items, completed.* Before its first check the core completes the
+    change's items: a reset of the stock model's number, where the change
+    has no item there, and, for each template, policy or the rules whose
+    value as the change leaves it names the own model, a set of that value
+    naming the stock model instead, in the item the change gives it where
+    it gives one, else appended. A reset of a number whose default the
+    start left out returns that default, so that a change naming both
+    items itself does the same, and completing is idempotent. Every check
+    of the change, the core's and an application's judging of it, reads
+    the completed items over the settings with the left-out defaults
+    (`settings.md`, 2), so a charter, a template, a project's files and a
+    charter's room are judged with the stock model present and the own
+    one gone; a check that fails on the stock model refuses the change at
+    the position of the item that removed or reset the own one. The
+    revision records the completed items, the stock model's reset as
+    replacing nothing offered.
+  - *What named the own model follows the name.* A choice of it, a
+    template's or a task's, its `later` too, becomes a choice of the stock
+    model: at its effort by name where the stock model declares it, else at
+    the stock model's default effort, none where it declares none; at its
+    speed where the stock model declares it, `standard` and none kept,
+    else none. A mask naming it names the stock model. The decision moves
+    live work so, as a restart would read it: each live task's choice,
+    authority and pending proposals' members, and each live project's
+    policy. A task's choice is stored by its number
+    (`../../protocol/store/records.md`, 1), so the decision saves each
+    live task's rows its move changes, each row once, within the room
+    kept for moving running work (`settings.md`, 4); an ended task keeps
+    the number it ran with. A run in flight keeps the model its charter
+    version recorded until it ends; a task that stays on its revision
+    runs at the stock model's number with its version's record of the
+    name, and one the change moves takes the stock model at its next run
+    (`settings.md`, 4). A charter names models by name, so its resolution
+    takes the stock model at once, each charter whose resolution it
+    changes making its next version (below).
+  - *Nothing stored moves.* The stored defaults, the changes and the
+    rows keep their forms; a build before this one reads the store as
+    it reads one after any reset of a model with a default.
 - **A charter's models are names, resolved.** A charter names its first
   choices, in order, and whether **the rest** follow
   (`../../protocol/configuration-engine.md`, section 1). Its resolution is each
