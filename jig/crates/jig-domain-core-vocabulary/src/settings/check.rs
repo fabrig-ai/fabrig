@@ -262,6 +262,10 @@ pub fn check_set(
         }
     }
     let models = super::catalogue::rows(&catalogue);
+    let held = if defaults { with_held_names(current, items, &catalogue) } else { Box::default() };
+    let held_rows = if defaults { super::catalogue::rows(&held) } else { Box::default() };
+    let (charter_catalogue, charter_models): (&[super::catalogue::CatalogueModel], &[crate::Model]) =
+        if defaults { (&*held, &*held_rows) } else { (&*catalogue, &*models) };
     if !authority_refs(current, defaults, items, &rules.ceiling, None, connectors, &models)
         || !requirement_refs(&rules.requirements, connectors)
     {
@@ -305,9 +309,9 @@ pub fn check_set(
         let fault = match made.as_ref().unwrap_or(stored) {
             Value::Charter(charter) => {
                 registered_documents(setting, charter, connectors)?;
-                match named_fault(charter, &models, limits) {
+                match named_fault(charter, charter_models, limits) {
                     Some(fault) => Some(fault),
-                    None => match super::charters::resolved(charter, &catalogue, limits) {
+                    None => match super::charters::resolved(charter, charter_catalogue, limits) {
                         Some(resolved) => {
                             if let Some(failure) = charter_fault(setting, &resolved, limits) {
                                 return Err(failure);
@@ -660,6 +664,32 @@ fn contract_fits(value: &tasks::Contract, limits: &tasks::Limits) -> bool {
             true
         }
     }
+}
+/// The defaults' catalogue and, for the defaults' charters, each model change as the items
+/// leave it whose name and number no default holds: a release's default left out for a name
+/// the deployment holds is named by those charters as the deployment's own model
+/// (jig/docs/design/domain/engine/settings-store.md, 1).
+fn with_held_names(
+    current: &Current,
+    items: &[Item],
+    defaults: &[super::catalogue::CatalogueModel],
+) -> Box<[super::catalogue::CatalogueModel]> {
+    let changed = super::catalogue::overlay(current, false, items);
+    let count = defaults.len().checked_add(changed.len()).expect("bounded catalogue rows");
+    let mut models = skein_lib::List::with_capacity(u32::try_from(count).expect("bounded catalogue rows"));
+    for model in defaults {
+        models.push(model.clone()).expect("bounded catalogue rows");
+    }
+    for model in &changed {
+        let mut held = model.model.is_hole();
+        for default in defaults {
+            held |= default.number == model.number || default.model.name == model.model.name;
+        }
+        if !held {
+            models.push(model.clone()).expect("bounded catalogue rows");
+        }
+    }
+    models.into_boxed()
 }
 fn named_fault(charter: &crate::Charter, models: &[crate::Model], limits: &Limits) -> Option<Fault> {
     if charter.policy.alternatives.len() > skein_lib::length::usize_of(limits.settings.alternatives) {
