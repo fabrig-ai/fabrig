@@ -12,7 +12,7 @@ use crate::{
     },
 };
 use jig_client::{Down, Readout, Told, Up, Watchable, contract as c};
-use skein_lib::{List, Queue, Token};
+use skein_lib::{Duration, List, Queue, Time, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 mod stand;
@@ -1292,18 +1292,24 @@ fn status_document(f: &mut Fixture, document: &w::ProjectStatus) -> Queue<Reques
         },
     )
 }
-fn look_sends(out: &Queue<Request>) -> u32 {
+fn look_requests(out: &Queue<Request>) -> (u32, Option<(Token, [u8; 16])>) {
     let expected = forge::status::ask(f::PROJECT, &f::limits().forge).unwrap();
     let mut sends = 0_u32;
+    let mut first = None;
     for request in out {
-        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down: Down::Send { request, .. } } } =
-            request
+        if let Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: Down::Send { attempt, key, request, .. } },
+        } = request
             && *request == expected
         {
             sends = sends.checked_add(1).unwrap();
+            first.get_or_insert((*attempt, *key));
         }
     }
-    sends
+    (sends, first)
+}
+fn look_sends(out: &Queue<Request>) -> u32 {
+    look_requests(out).0
 }
 fn look_key(f: &Fixture) -> jig_client::Key {
     jig_client::Key { asker: crate::owner::Owner::Pages.asker(), number: f.root.pages().serial }
@@ -1314,18 +1320,147 @@ fn looked(f: &mut Fixture, key: jig_client::Key, outcome: jig_client::Outcome) -
     out
 }
 fn enter_skipped() -> Fixture {
+    enter_skipped_with_look().0
+}
+fn enter_skipped_with_look() -> (Fixture, Queue<Request>) {
     let mut f = fixture();
     dismissal_rows(&mut f, &[f::PROJECT]);
     rows(&mut f.root, f.forges, Box::default());
     settings(&mut f, c::SettingFollows::Default);
     chat_page(&mut f, List::with_capacity(EMPTY), false, None);
-    deliver(
+    let out = deliver(
         &mut f.root,
         f.live,
         c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::with_capacity(EMPTY), more: false })),
     );
-    f
+    (f, out)
 }
+fn minute(minutes: u64) -> Time {
+    Time::ZERO.saturating_add(Duration::from_secs(minutes.checked_mul(60).unwrap()))
+}
+fn event_at(root: &mut Domain, now: Time, event: Event) -> Queue<Request> {
+    let mut env = f::env(&f::limits());
+    env.now = now;
+    let mut out = Queue::uncapped();
+    crate::step(root, &env, event, &mut out);
+    out
+}
+fn fire_at(root: &mut Domain, now: Time) -> Queue<Request> {
+    let mut env = f::env(&f::limits());
+    env.now = now;
+    let mut out = Queue::uncapped();
+    crate::fire(root, &env, &mut out);
+    out
+}
+fn one_look(out: &Queue<Request>) -> (Token, [u8; 16]) {
+    let (sends, first) = look_requests(out);
+    assert_eq!(sends, 1, "expected a look on the keyed send route: {out:?}");
+    first.unwrap()
+}
+fn answer_look(f: &mut Fixture, at: Time, attempt: Token, outcome: jig_client::Outcome) {
+    let jig_client::Outcome::Answered(answer) = outcome else { panic!("an answer on the wire") };
+    let out = event_at(
+        &mut f.root,
+        at,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Final,
+                    answer: Some(answer),
+                    why: None,
+                },
+            },
+        },
+    );
+    assert_eq!(look_sends(&out), 0);
+}
+
+#[test]
+fn shown_home_looks_every_ten_minutes_until_it_is_left() {
+    let (mut f, out) = enter_skipped_with_look();
+    let (entry, first_key) = one_look(&out);
+    answer_look(&mut f, Time::ZERO, entry, family_answer(w::Outcome::Looked));
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(10)));
+    let just_before = Time::from_nanos(minute(10).as_nanos() - 1);
+    assert_eq!(look_sends(&fire_at(&mut f.root, just_before)), 0);
+
+    let (again, second_key) = one_look(&fire_at(&mut f.root, minute(10)));
+    assert_ne!(second_key, first_key);
+    assert_eq!(look_sends(&fire_at(&mut f.root, minute(10))), 0);
+    answer_look(&mut f, minute(11), again, family_answer(w::Outcome::Looked));
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(20)));
+    let (again, third_key) = one_look(&fire_at(&mut f.root, minute(20)));
+    assert!(third_key != second_key && third_key != first_key);
+    answer_look(&mut f, minute(20), again, family_answer(w::Outcome::Looked));
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(30)));
+
+    event_at(&mut f.root, minute(21), Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
+    assert_eq!(pages::next_deadline(f.root.pages()), None);
+    assert_eq!(look_sends(&fire_at(&mut f.root, minute(30))), 0);
+}
+
+#[test]
+fn hidden_home_looks_once_on_show_and_keeps_its_entry_sitting() {
+    let (mut f, out) = enter_skipped_with_look();
+    let (entry, entry_key) = one_look(&out);
+    answer_look(&mut f, Time::ZERO, entry, family_answer(w::Outcome::Looked));
+    let mut first = crate::tests::fixtures::status::document(3, 1, None);
+    first.previous = Some(50);
+    status_document(&mut f, &first);
+    let facts = home::facts(&f.root, f::PROJECT, Wall::EPOCH);
+    assert_eq!(look_sends(&event_at(&mut f.root, minute(5), Event::Visibility { shown: false })), 0);
+    assert_eq!(pages::next_deadline(f.root.pages()), None);
+    for minutes in [10, 40] {
+        assert_eq!(look_sends(&fire_at(&mut f.root, minute(minutes))), 0);
+    }
+    let at = minute(41);
+    let shown = crate::shown(&f.root);
+    let (again, key) = one_look(&event_at(&mut f.root, at, Event::Visibility { shown: true }));
+    assert_ne!(key, entry_key);
+    assert_eq!(look_sends(&event_at(&mut f.root, at, Event::Visibility { shown: true })), 0);
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(51)));
+    assert_eq!(crate::shown(&f.root), shown, "sending does not dirty the view");
+    answer_look(&mut f, at, again, family_answer(w::Outcome::Looked));
+    assert_eq!(crate::shown(&f.root), shown, "answering does not dirty the view");
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH), facts);
+
+    let mut next = first;
+    next.previous = Some(150);
+    next.seen = next.landed;
+    next.seen_main = next.main;
+    status_document(&mut f, &next);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH), facts, "new sitting waits for the next entry");
+
+    assert_eq!(look_sends(&fire_at(&mut f.root, minute(50))), 0);
+    let shown = crate::shown(&f.root);
+    let (again, _) = one_look(&fire_at(&mut f.root, minute(51)));
+    answer_look(&mut f, minute(51), again, refusal());
+    assert_eq!(crate::shown(&f.root), shown);
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::EPOCH), facts);
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(61)));
+}
+
+#[test]
+fn to_begin_stays_quiet_even_on_show_and_starts_the_clock_when_skipped() {
+    let mut f = fixture();
+    ready(&mut f);
+    assert_eq!(pages::next_deadline(f.root.pages()), None);
+    assert_eq!(look_sends(&event_at(&mut f.root, minute(5), Event::Visibility { shown: false })), 0);
+    assert_eq!(look_sends(&event_at(&mut f.root, minute(6), Event::Visibility { shown: true })), 0);
+    assert_eq!(look_sends(&fire_at(&mut f.root, minute(10))), 0);
+    assert_eq!(pages::next_deadline(f.root.pages()), None);
+
+    let at = minute(12);
+    let out = event_at(&mut f.root, at, Event::Act { action: Action::Pages(Act::SkipToBegin) });
+    let (entry, entry_key) = one_look(&out);
+    answer_look(&mut f, at, entry, family_answer(w::Outcome::Looked));
+    assert_eq!(pages::next_deadline(f.root.pages()), Some(minute(22)));
+    assert_eq!(look_sends(&fire_at(&mut f.root, minute(21))), 0);
+    let (_, key) = one_look(&fire_at(&mut f.root, minute(22)));
+    assert_ne!(key, entry_key);
+}
+
 #[test]
 fn a_watch_opens_with_the_page_and_closes_with_it() {
     let mut f = fixture();

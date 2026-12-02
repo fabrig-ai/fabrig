@@ -1,4 +1,4 @@
-//! Home's facts, watches and entry look (temper/docs/design/client/pages/home.md, 1.1;
+//! Home's facts, watches and looks (temper/docs/design/client/pages/home.md, 1.1;
 //! temper/docs/design/client/pages/home-decisions.md, 1, On Home).
 use super::{Request, welcome};
 use crate::pages::{Root, Routing};
@@ -6,12 +6,14 @@ use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
 use forge::dismissed::{self, PersonFact};
 use jig_client::{Client, Handle, Key, Latest, Told, contract as c};
-use skein_lib::{Env, List, Queue, Wall, bytes};
+use skein_lib::{Duration, Env, List, Queue, Time, Wall, bytes};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{source, v1 as w};
 
 mod stand;
 pub use stand::{Ended, Line, Stand, stand};
+
+const LOOK_INTERVAL: Duration = Duration::from_secs(10 * 60);
 
 #[derive(Debug)]
 #[expect(clippy::partial_pub_fields, reason = "settings is a public read; request state belongs to this page")]
@@ -22,6 +24,7 @@ pub struct Home {
     document: Option<Box<w::ProjectStatus>>,
     sitting: Option<Sitting>,
     pub(super) look: Look,
+    look_at: Option<Time>,
     pub add: Option<AddSheet>,
     skip: Option<Key>,
     skipped: bool,
@@ -58,11 +61,15 @@ impl Home {
             document: None,
             sitting: None,
             look: Look::NotSent,
+            look_at: None,
             skip: None,
             skipped: false,
             skip_refused: false,
             copies: List::uncapped(),
         }
+    }
+    pub(super) const fn pause_looks(&mut self) {
+        self.look_at = None;
     }
     pub(super) fn watch_status(&mut self, next: &mut u64, limits: forge::Limits, out: &mut Queue<Request>) {
         if self.status != StatusWatch::Waiting {
@@ -884,6 +891,62 @@ pub(super) fn delivered(client: &Client, handle: Handle) -> bool {
 /// Send this entry's look once the facts and dismissals settle and To begin is gone.
 pub fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     super::all_home::look(root, env);
+    project_look(root, env);
+}
+
+/// The tab's visibility is independent of the page's entry and its kept sitting.
+pub fn visibility(root: &mut dyn Routing, env: &Env<crate::Limits>, shown: bool) {
+    let pages = root.pages_mut();
+    let hidden = !shown;
+    if pages.hidden == hidden {
+        return;
+    }
+    pages.hidden = hidden;
+    if shown {
+        project_look(root, env);
+    } else if let Some(home) = &mut pages.home {
+        home.pause_looks();
+    }
+}
+
+pub(super) fn next_deadline(pages: &super::Pages) -> Option<Time> {
+    if let crate::Address::Home { .. } = pages.address { pages.home.as_ref()?.look_at } else { None }
+}
+
+/// Fire only the open project's look, not any of the across-project entry looks.
+pub fn fire(root: &mut dyn Routing, env: &Env<crate::Limits>) {
+    if let Some(at) = next_deadline(root.pages())
+        && at <= env.now
+    {
+        root.pages_mut().home.as_mut().expect("only an open Home has a look deadline").pause_looks();
+        project_look(root, env);
+    }
+}
+
+/// A recurring look owns no drawing. Consume its notices before the page
+/// dispatch treats a pending request as a change to the visible cards.
+pub(super) fn quiet_look_told(pages: &mut super::Pages, told: &Told) -> bool {
+    match told {
+        Told::Pending { key } => pages.quiet_looks.contains(key),
+        Told::Answered { key, .. } => pages.quiet_looks.remove(key),
+        Told::Kept { .. }
+        | Told::Dropped { .. }
+        | Told::Link { .. }
+        | Told::Changed { .. }
+        | Told::Ended { .. }
+        | Told::Text { .. }
+        | Told::Page { .. } => false,
+    }
+}
+
+fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
+    if root.pages().hidden {
+        return;
+    }
+    match root.client().link().state {
+        jig_client::Link::SignedOut | jig_client::Link::OutOfDate => return,
+        jig_client::Link::Starting | jig_client::Link::Live | jig_client::Link::Offline => {}
+    }
     let project = match root.pages().address() {
         crate::Address::Home { project } => *project,
         crate::Address::NewChat { .. }
@@ -918,19 +981,33 @@ pub fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
         | crate::Address::Adopt { .. } => return,
     };
     let Some(home) = root.pages().home.as_ref() else { return };
-    match home.look {
-        Look::NotSent | Look::ToBegin => {}
-        Look::Out(_) | Look::Answered => return,
+    if home.look_at.is_some() {
+        return;
     }
+    let entry = match home.look {
+        Look::NotSent | Look::ToBegin => true,
+        Look::Out(_) | Look::Answered => false,
+    };
     let facts = facts(&*root, project, env.wall);
     let to_begin = facts.to_begin();
-    root.pages_mut().home.as_mut().expect("Home is open").look = if to_begin { Look::ToBegin } else { Look::NotSent };
-    if !facts.delivered || !root.forge().settled() || to_begin {
+    let settled = root.forge().settled();
+    let pages = root.pages_mut();
+    let home = pages.home.as_mut().expect("Home is open");
+    if entry {
+        home.look = if to_begin { Look::ToBegin } else { Look::NotSent };
+    }
+    if !facts.delivered || !settled || to_begin {
         return;
     }
     let Some(request) = forge::status::ask(project, &env.limits.forge) else { return };
-    root.pages_mut().serial = root.pages().serial.checked_add(1).expect("page keys fit");
-    let key = Key { asker: Owner::Pages.asker(), number: root.pages().serial };
-    root.pages_mut().home.as_mut().expect("Home is open").look = Look::Out(key);
+    pages.serial = pages.serial.checked_add(1).expect("page keys fit");
+    let key = Key { asker: Owner::Pages.asker(), number: pages.serial };
+    // Only the entry's answer belongs to page state; subsequent requests just keep the sitting.
+    if entry {
+        home.look = Look::Out(key);
+    } else {
+        pages.quiet_looks.insert(key).expect("look keys held by the client");
+    }
+    home.look_at = Some(env.now.saturating_add(LOOK_INTERVAL));
     root.request(env, Request::Client(jig_client::Event::Send { key, name: None, request }));
 }

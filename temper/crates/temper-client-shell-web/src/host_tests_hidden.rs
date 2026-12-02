@@ -1,6 +1,7 @@
 //! Kept tabs on Home and Work (temper/docs/design/client/pages/work.md, 1, Shown again).
 use super::*;
 use jig_client_test_records as records;
+use skein_lib::Duration;
 use skein_ui_web::hidden::Report::{Hidden, Shown};
 use temper_client_protocol_wire::{self as wire, v1 as f};
 use temper_client_view_kit::{main_text, node_text};
@@ -34,8 +35,68 @@ fn hidden_work_draws_the_changed_goal_and_its_needs_state_once_when_shown() {
     });
 }
 
+#[test]
+fn web_visibility_resumes_the_keyed_home_look_without_redrawing() {
+    let (mut host, opened) = opened_project(b"/projects/7");
+    // Settle Home's last opening fact while the browser is hidden.
+    quiet(&mut host, Report::Visibility(Hidden));
+    quiet(&mut host, opened.forges);
+    assert_eq!(root::pages::next_deadline(host.root.pages()), None);
+
+    let entry = host.report(Report::Visibility(Shown));
+    let entry_key = answer_look(&mut host, &entry, f::Outcome::Looked);
+    build(&mut host);
+    let before = host.tree().nodes().to_vec();
+    let interval = Duration::from_secs(600);
+    assert_eq!(root::pages::next_deadline(host.root.pages()), Some(Time::ZERO.saturating_add(interval)));
+
+    for (second, outcome) in
+        [(1, f::Outcome::Looked), (2, f::Outcome::ForgeRefused(f::ForgeRefused { reason: f::ForgeReason::HomeHeld }))]
+    {
+        let now = Time::ZERO.saturating_add(Duration::from_secs(second));
+        host.clocks(now, Wall::EPOCH);
+        quiet(&mut host, Report::Visibility(Hidden));
+        assert_eq!(root::pages::next_deadline(host.root.pages()), None);
+        let resumed = host.report(Report::Visibility(Shown));
+        assert_eq!(root::pages::next_deadline(host.root.pages()), Some(now.saturating_add(interval)));
+        assert_ne!(answer_look(&mut host, &resumed, outcome), entry_key);
+        assert!(!host.needs_draw(), "looking again does not dirty the view");
+        assert_eq!(build(&mut host), Vec::<Patch>::new());
+        assert_eq!(host.tree().nodes(), before);
+    }
+}
+
+#[track_caller]
+fn answer_look(host: &mut Host, saving: &Duties, outcome: f::Outcome) -> [u8; 16] {
+    assert!(matches!(saving.asked.as_slice(), [Asked::Save { .. }]), "one look to save");
+    assert_eq!(saving.writes, 1, "one client write");
+    assert_eq!(host.root.client().link().state, jig_client::Link::Live);
+    let sent = host.report(Report::Carried { reports: Vec::new(), writes: saving.writes });
+    let [Asked::Exchange { id, call, .. }] = sent.asked.as_slice() else { panic!("one keyed exchange: {sent:?}") };
+    assert_eq!(call.path.as_ref(), b"/jig/v1/request");
+    let keyed = w::Keyed::decode(&w::CEILINGS, &mut Reader::new(&call.body)).expect("keyed request");
+    assert_eq!(keyed.owner, w::Owner::Family(w::Family { number: wire::FORGE }));
+    let wrapped = w::FamilyRequest::decode(&w::CEILINGS, &mut Reader::new(&keyed.request)).expect("family request");
+    let asked = wire::decode_requesting(&wrapped.record, &f::CEILINGS).expect("forge request");
+    assert_eq!(asked.request, f::Request::Looked(f::Looked { project: PLAYGROUND_PROJECT, act: f::LookAct::Look }));
+    let answer = w::KeyedAnswer::FinalAnswer(w::Owned {
+        owner: keyed.owner,
+        version: wire::CLIENT_VERSION,
+        record: wire::answer(&f::Answer { outcome }),
+    });
+    let answered = host.report(Report::Heard(Heard::Answered {
+        exchange: *id,
+        status: 200,
+        body: answer.encode(&w::CEILINGS).expect("look answer"),
+        headers: Vec::new(),
+    }));
+    assert!(matches!(answered.asked.as_slice(), [Asked::Erase { .. }]));
+    quiet(host, Report::Carried { reports: Vec::new(), writes: answered.writes });
+    keyed.key
+}
+
 fn hidden_project(path: &[u8], assert_need: impl Fn(&skein_ui::Tree, bool)) {
-    let (mut host, goal, inbox) = opened_project(path);
+    let (mut host, OpenedProject { goal, inbox, .. }) = opened_project(path);
     let before = host.tree().nodes().to_vec();
     let main = main_text(host.tree());
     assert!(contains(&main, BEFORE) && !contains(&main, AFTER));
@@ -79,7 +140,13 @@ fn quiet(host: &mut Host, report: Report) {
     assert!(duties.asked.is_empty(), "no transport duty on the kept stream: {duties:?}");
 }
 
-fn opened_project(path: &[u8]) -> (Host, u64, u64) {
+struct OpenedProject {
+    goal: u64,
+    inbox: u64,
+    forges: Report,
+}
+
+fn opened_project(path: &[u8]) -> (Host, OpenedProject) {
     let bounds = limits::client_for(true);
     let hello = playground_hello(&bounds.client.domain);
     let mut host = Host::new(bounds, 11, Time::ZERO, Wall::EPOCH, 0, view::sign_in::Ways::NONE);
@@ -102,26 +169,28 @@ fn opened_project(path: &[u8]) -> (Host, u64, u64) {
                 .then(|| (*id, w::Batch::decode(&w::CEILINGS, &mut Reader::new(&call.body)).expect("startup batch")))
         })
         .expect("the hello sends the page's startup batch");
-    let (goal, inbox) = answer_startup(&mut host, id, batch);
+    quiet(&mut host, Report::Carried { reports: Vec::new(), writes: opened.writes });
+    let opened = answer_startup(&mut host, id, batch);
     assert!(host.root.forge().playground_running());
     assert!(!build(&mut host).is_empty(), "draw the open page");
-    (host, goal, inbox)
+    (host, opened)
 }
 
-fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch) -> (u64, u64) {
+fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch) -> OpenedProject {
     quiet(host, Report::Heard(Heard::Begun { exchange, status: 200 }));
     let mut goal = None;
     let mut inbox = None;
+    let mut forges = None;
     let mut deliveries = Vec::new();
     for (place, member) in batch.members.into_boxed().into_iter().enumerate() {
         let reply = match member {
             w::Member::Open(open) => {
-                if let Some(report) = initial_document(open, &mut goal, &mut inbox) {
+                if let Some(report) = initial_document(open, &mut goal, &mut inbox, &mut forges) {
                     deliveries.push(report);
                 }
                 w::OpenAnswer::Admitted.encode(&w::CEILINGS)
             }
-            w::Member::Read(read) => playground_read(read).encode(&w::CEILINGS),
+            w::Member::Read(read) => project_read(read).encode(&w::CEILINGS),
             w::Member::Close(_) => panic!("fresh page opens its watches"),
         }
         .expect("startup batch reply");
@@ -131,14 +200,38 @@ fn answer_startup(host: &mut Host, exchange: u32, batch: w::Batch) -> (u64, u64)
     for delivery in deliveries {
         quiet(host, delivery);
     }
-    (goal.expect("project goals watch"), inbox.expect("project needs watch"))
+    OpenedProject {
+        goal: goal.expect("project goals watch"),
+        inbox: inbox.expect("project needs watch"),
+        forges: forges.expect("forges watch"),
+    }
+}
+
+fn project_read(read: w::Owned) -> w::ReadAnswer {
+    if read.owner == w::Owner::Jig
+        && let w::Read::Tasks(_) = w::Read::decode(&w::CEILINGS, &mut Reader::new(&read.record)).expect("jig read")
+    {
+        let page = w::ReadValue::Tasks(w::TaskPage {
+            live: Box::new([]),
+            live_after: None,
+            ended: w::EndedGroup::Rows(w::EndedRows { rows: Box::new([]), after: None, cut: false }),
+            ended_mark: 0,
+        });
+        return w::ReadAnswer::Value(w::Owned { record: page.encode(&w::CEILINGS).expect("ended tasks"), ..read });
+    }
+    playground_read(read)
 }
 
 #[expect(
     clippy::wildcard_enum_match_arm,
     reason = "the fixture supplies only watches needed for the drawing under test"
 )]
-fn initial_document(open: w::Open, goal: &mut Option<u64>, inbox: &mut Option<u64>) -> Option<Report> {
+fn initial_document(
+    open: w::Open,
+    goal: &mut Option<u64>,
+    inbox: &mut Option<u64>,
+    forges: &mut Option<Report>,
+) -> Option<Report> {
     let watch = open.watch;
     let subject = &open.subject.record;
     match &open.subject.owner {
@@ -155,6 +248,16 @@ fn initial_document(open: w::Open, goal: &mut Option<u64>, inbox: &mut Option<u6
                 assert!(inbox.replace(watch).is_none());
                 Some(jig_delivery(watch, &needs(false), 1))
             }
+            w::Subject::Settings => Some(jig_delivery(
+                watch,
+                &w::DeliveryValue::Settings(w::SettingsDocument {
+                    newest: 0,
+                    settings: List::with_capacity(0),
+                    held: List::with_capacity(0),
+                    pending: List::with_capacity(0),
+                }),
+                1,
+            )),
             _ => None,
         },
         w::Owner::Family(family) => {
@@ -184,6 +287,34 @@ fn initial_document(open: w::Open, goal: &mut Option<u64>, inbox: &mut Option<u6
                     rows: List::with_capacity(0),
                     asked: List::with_capacity(0),
                     cut: false,
+                }),
+                f::Watch::Forges => {
+                    let record = wire::forges(&f::Forges {
+                        forges: List::with_capacity(0),
+                        full: List::with_capacity(0),
+                        linked: true,
+                    });
+                    *forges = Some(delivery(watch, w::Owned { record, ..open.subject }, 1));
+                    return None;
+                }
+                f::Watch::Status(_) => wire::project_status(&f::ProjectStatus {
+                    project: PLAYGROUND_PROJECT,
+                    landed: 1,
+                    main: 1,
+                    last_landed: None,
+                    last_main: None,
+                    read: None,
+                    read_main: 0,
+                    writing: false,
+                    recent_main: List::with_capacity(0),
+                    brief: None,
+                    previous: None,
+                    seen: 1,
+                    seen_main: 1,
+                    queued: 0,
+                    red: false,
+                    branch: b"main".as_slice().into(),
+                    unpaid: false,
                 }),
                 f::Watch::Dismissed => wire::dismissals(&f::Dismissals {
                     dismissed: List::from_boxed(Box::new([f::PersonFact::ToBegin(f::ToBegin {

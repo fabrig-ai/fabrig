@@ -128,9 +128,11 @@ pub struct Pages {
     watching: bool,
     accounts_watching: bool,
     live_me_digest: Option<[u8; 32]>,
+    hidden: bool,
     shown: u64,
     pub inbox: Option<inbox::Inbox>,
     pub home: Option<home::Home>,
+    quiet_looks: skein_lib::Set<jig_client::Key>,
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
     left_off: Option<launchpad::LeftOff>,
@@ -478,9 +480,11 @@ impl Pages {
             watching: false,
             accounts_watching: false,
             live_me_digest: None,
+            hidden: false,
             shown: 0,
             inbox: None,
             home: None,
+            quiet_looks: skein_lib::Set::with_capacity(u32::MAX),
             decided: decided::Store::new(),
             all_home: None,
             launchpad: false,
@@ -802,6 +806,11 @@ pub fn acted(pages: &mut Pages) {
 }
 #[expect(clippy::too_many_lines, reason = "one ordered dispatch routes page events and refreshes shared facts")]
 pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event, out: &mut Queue<Request>) {
+    if let Event::Told { told } = &event
+        && home::quiet_look_told(pages, told)
+    {
+        return;
+    }
     configure_stock_ways(pages, client);
     let event = terminal::prepare(pages, env, client, event, out);
     chat_inbox(pages, env, client, out);
@@ -1977,7 +1986,10 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
             activity::earliest(activity::earliest(remembered, inbox), pages.team.next_deadline()),
             pages.limit_settings.next_deadline(),
         ),
-        activity::earliest(activity::earliest(task, chat), pages.needs.next_deadline()),
+        activity::earliest(
+            activity::earliest(task, chat),
+            activity::earliest(pages.needs.next_deadline(), home::next_deadline(pages)),
+        ),
     )
 }
 #[must_use]
@@ -3171,6 +3183,9 @@ fn awaits_first_read(thread: &jig_client::thread::Thread) -> bool {
 fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<Request>) {
     match link {
         Link::SignedOut | Link::OutOfDate => {
+            if let Some(home) = &mut pages.home {
+                home.pause_looks();
+            }
             pages.live_me_digest = None;
             if let Some(page) = &mut pages.waits {
                 page.reset(out);
