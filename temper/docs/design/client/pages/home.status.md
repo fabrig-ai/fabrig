@@ -2,11 +2,6 @@
 
 2026-12-02. Where the tree's code lags or departs from [home.md](home.md).
 
-- **Not yet:** 1.1, *Home on any project* (*Nothing moves*, *Its mode*, *The switch*, *The top line*, *Refresh*, *The area*, *The headline*, *The brief*, *What left it*) and 1.3's table: a project's Home draws its kicker with "you last looked", a headline with the needs sentence, the brief's points as one paragraph, then Needs you, Decided for you and Where things stand; it has no switch, no mode, no read and no Refresh [in flight: change 31185].
-- **Not yet:** 1.1, *The look*: Home sends its look once, on entering, never every 10 minutes nor when shown again [in flight: change 31187].
-- **Not yet:** 1.1, *Its tiles* and *Its budget*: Dashboard's four tiles count nothing, and Home opens no `tasks` watch of the working, held or waiting class [in flight: change 31188].
-- **Not yet:** 1.1, *Progress*: no purpose's row, bar or figure [in flight: change 31189].
-- **Not yet:** 1.1, *Latest*: no landing's or start's row [in flight: change 31190].
 - **Design departs:** 1.1, *What left it*: the request of 2026-12-02 (draft-11) removes the words of "you last looked" with the rest; Home on All projects, which the same request leaves as it is, still says " · you last looked SPAN ago" in its kicker (`home-across-projects.md`, 1, *the kicker*), so that word stays, for that page alone.
 
 
