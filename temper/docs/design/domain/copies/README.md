@@ -68,8 +68,9 @@ copy and run as before (`../agent/agents.md`).
   assigned until both are made.
 - **Its record,** the forge's, keyed by the chat's task: the
   repository; the base; the copy's head and the offer's, as their
-  settled writes leave them; the last save, its outcome and when; its
-  offers (`offers.md`, 2); its change and the offer that change landed
+  settled writes leave them; `turn_from`, the head its latest turn
+  started from (`changes.md`, 2); the last save, its outcome and when;
+  its offers (`offers.md`, 2); its change and the offer that change landed
   (`offers.md`, 3); a repair's or a replay's due start (`offers.md`, 5
   and 6); and its asks.
 - **Written by its chat's runs alone,** one at a time, through the

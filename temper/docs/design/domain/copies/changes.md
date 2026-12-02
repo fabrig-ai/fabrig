@@ -11,8 +11,8 @@ it later (`../../draft/one-door.execution.md`, C5).
 ## 1. In one page
 
 - **Two spans** (2): `base`, from the copy's base to its head, all its
-  chat changed; and `turn`, its last turn, from the copy's head at the
-  previous turn's end to its head now.
+  chat changed; and `turn`, from the head recorded at the start of its
+  latest turn to its head now.
 - **The files** (3), found by comparing the two commits' trees: each
   added, removed, modified or renamed, with its lines added and removed,
   or named binary, or cut where a side is too long to read whole.
@@ -23,8 +23,9 @@ it later (`../../draft/one-door.execution.md`, C5).
   where it stops.
 - **Who reads it** (6): whoever may read the chat; anyone else is
   refused as `task show` refuses, with no forge read made.
-- **On the client's wire** (7), a read of its own, with nothing stored
-  and no version moving (8).
+- **On the client's wire** (7), a read of its own. The copy's record
+  keeps one defaulted member for the turn's start, and no version moves
+  (8).
 
 ## 2. Its two commits
 
@@ -33,11 +34,12 @@ it later (`../../draft/one-door.execution.md`, C5).
   deliveries left it.
 - **`from`** is, for `base`, the copy's base as its record keeps it: the
   landing branch's tip the copy was made at, or the one a replay moved it
-  onto (`offers.md`, 6). For `turn`, it is the copy's head at the end of
-  the turn before its last one, the head its last turn started from:
+  onto (`offers.md`, 6). For `turn`, it is `turn_from` in the copy's
+  record: the copy's head as each new attempt is assigned, even if a
+  turn parked without a save or replay report clearing the previous
+  assignment. A settled write or an answer leaves `turn_from` alone:
   while a turn runs, the read holds its changes so far, and once it
-  parks, all it changed. Where that head is kept is 11's first question;
-  while none is known, the span is refused (6).
+  parks, all it changed.
 - **Pinned:** every forge read is pinned to the two commits, so a copy
   that moves while the read runs changes nothing it answers. The answer
   names both, for a client to match against the copy it draws.
@@ -123,7 +125,9 @@ In this order, the first that holds answering:
    no forge read made.
 2. **A task with no live copy,** one that never held a copy or whose
    chat has ended: `task T holds no copy`.
-3. **A last turn not known** (2): `task T's last turn is not known yet`.
+3. **A last turn not known** (2): a `turn` read of a record without a
+   start, including a record from before this member was kept, is
+   refused until its next turn: `task T's last turn is not known yet`.
 4. **A forge read that fails:** refused naming the forge's error, as the
    documents' reads name it.
 
@@ -152,9 +156,10 @@ of another layout is refused at the hello (`../../protocol/wires.md`,
 
 ## 8. Upgrades
 
-- **Nothing stored and no version moving:** the read and its answer are
-  added to the client's wire under its fingerprint. The terminal and the
-  web are built with them and draw nothing new.
+- **One stored member and no version moving:** the copy's record gains
+  `turn_from`, the head its latest turn started from, defaulted to none.
+  An older record reads with no start until its next turn (6). The read
+  and its answer stay on the client's frozen wire (7).
 - **skein's line diff** diffs a long text changed in one place closely
   (`runtime/lib-bytes.md`, 1.4), so a work's documents' saves and
   `documents change` show such a change so too. Nothing reads back the
@@ -168,8 +173,13 @@ Focused, in the crates' own tests:
   change, with their lines, in path order.
 - **The diff,** whole, and for one file by its path and by a rename's
   former path.
-- **The last turn,** from its start to the head; refused while not
+- **The last turn:** assignment records the head, saves and answers
+  leave it alone, and the next assignment replaces it even if the
+  previous assignment was not cleared. The read pins its trees at
+  that start and the current head; it is refused while the start is not
   known.
+- **The record:** the binary's layout round trips the turn's start;
+  a layout from before this member was kept reads without one.
 - **Bounds:** 65 files listing 64 with `cut` naming the 65th; a walk
   past its pages stopping with `cut` where it stopped; a side past its
   bound counted `cut`; a diff past its bound stopping at a whole line,
@@ -193,12 +203,3 @@ Focused, in the crates' own tests:
 - **Reads together:** several forge reads in flight at once, where one
   at a time makes a large change slow; and one walk serving a pane's
   list and the diffs it asks after it.
-
-## 11. Open questions
-
-1. **Where the last turn starts** (2): nothing the copy keeps records its
-   head as a turn starts, and its history can't show where a turn began,
-   a turn ending on a delivery or changing nothing leaving no save
-   commit. Whether the copy's record keeps that head, one member with a
-   default, is the user's to decide, the request having asked for
-   nothing stored; until then `turn` is refused as not known (6).

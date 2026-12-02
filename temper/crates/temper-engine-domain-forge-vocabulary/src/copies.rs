@@ -261,6 +261,7 @@ pub struct CopyRecord {
     pub asks: Box<[u64]>,
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,
+    pub turn_from: Option<Commit>,
     pub milestones: Box<[MilestoneStart]>,
 }
 
@@ -296,7 +297,7 @@ impl CopyRecord {
     /// The pinned start of the latest turn, when known (domain/copies/changes.md, 2).
     #[must_use]
     pub const fn last_turn_start(&self) -> Option<Commit> {
-        None
+        self.turn_from
     }
 
     /// An offer's started task is a root of this chat's work (temper/docs/design/domain/copies/following.md, 2).
@@ -396,6 +397,7 @@ impl CopyRecord {
             asks: Box::new([]),
             saves_after: 0,
             turn: None,
+            turn_from: None,
             milestones: Box::default(),
         }
     }

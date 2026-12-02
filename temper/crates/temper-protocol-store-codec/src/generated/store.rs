@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x0c, 0x10, 0xaa, 0x9a, 0x65, 0xf3, 0x1b, 0xcb, 0x1e, 0x22, 0x03, 0xa4, 0x38, 0x3c, 0x91, 0x9c, 0x08, 0x41, 0x3e,
-    0x78, 0x17, 0x89, 0x4a, 0xd9, 0x7c, 0x9e, 0x03, 0x27, 0xbb, 0xc5, 0xb1, 0x92,
+    0x6e, 0xaf, 0xde, 0x77, 0x7f, 0x37, 0xe6, 0xfb, 0x08, 0x6a, 0x38, 0x84, 0xff, 0x45, 0xf6, 0x03, 0xea, 0x43, 0x72,
+    0x8b, 0x50, 0xcd, 0x7e, 0x79, 0x65, 0x00, 0xba, 0xb3, 0xa6, 0x67, 0x85, 0x21,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3152,6 +3152,7 @@ pub mod paths {
     pub const COPY_RECORD_OLDER_OFFERS: Path = Path::new("CopyRecord.older_offers");
     pub const COPY_RECORD_TRACKED_FROM: Path = Path::new("CopyRecord.tracked_from");
     pub const COPY_RECORD_MILESTONES: Path = Path::new("CopyRecord.milestones");
+    pub const COPY_RECORD_TURN_FROM: Path = Path::new("CopyRecord.turn_from");
     pub const COPY_RECORD_TAIL: Path = Path::new("CopyRecord (tail)");
     pub const LIMIT_HOLD_TASK: Path = Path::new("LimitHold.task");
     pub const LIMIT_HOLD_MEMBER: Path = Path::new("LimitHold.member");
@@ -8981,6 +8982,7 @@ pub struct CopyRecord {
     pub older_offers: List<OlderOffer>,
     pub tracked_from: u32,
     pub milestones: List<MilestoneStart>,
+    pub turn_from: Option<[u8; 32]>,
 }
 
 // Record: CopyRecord.
@@ -9014,11 +9016,13 @@ impl CopyRecord {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("MilestoneStart"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_record_milestones), item: 26, size: size_of::<MilestoneStart>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 27] },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 28 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 27, 29] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 648;
+    pub const ENCODED_AT_ZERO: u64 = 681;
 }
 
 impl Record for CopyRecord {
@@ -9061,6 +9065,7 @@ impl Record for CopyRecord {
         field::write(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, &self.older_offers, limits, out, paths::COPY_RECORD_OLDER_OFFERS)?;
         field::write(field::U32, &self.tracked_from, limits, out, paths::COPY_RECORD_TRACKED_FROM)?;
         field::write(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 96, item: field::Nested }, &self.milestones, limits, out, paths::COPY_RECORD_MILESTONES)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.turn_from, limits, out, paths::COPY_RECORD_TURN_FROM)?;
         Ok(())
     }
 
@@ -9084,6 +9089,7 @@ impl Record for CopyRecord {
             older_offers: field::read(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, limits, reader, paths::COPY_RECORD_OLDER_OFFERS)?,
             tracked_from: field::read(field::U32, limits, reader, paths::COPY_RECORD_TRACKED_FROM)?,
             milestones: field::read(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 96, item: field::Nested }, limits, reader, paths::COPY_RECORD_MILESTONES)?,
+            turn_from: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::COPY_RECORD_TURN_FROM)?,
         })
     }
 }
