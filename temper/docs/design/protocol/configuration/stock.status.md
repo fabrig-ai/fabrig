@@ -2,6 +2,8 @@
 
 2026-12-02. Where the tree's code lags or departs from [stock.md](stock.md).
 
+- **Not yet:** 5 and 6, "The stock's output is temper's 48,000": every stock model declares an output of 8,192, the scripted model's included, so C is 13,517 and K 54,068 ("Budgets in runs of the costliest model") [in flight: change 30821].
+
 
 
 
