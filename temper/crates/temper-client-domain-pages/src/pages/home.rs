@@ -631,6 +631,19 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
     }
     facts
 }
+
+/// To begin's ways step: `Some(true)` when done, `Some(false)` when left,
+/// and `None` until the project's document is delivered. A refused or ended watch leaves the step left.
+#[must_use]
+pub fn ways_step(project: u32, state: &super::stock_ways::State) -> Option<bool> {
+    use super::stock_ways::State;
+    match state {
+        State::Shown(panel) if panel.project == project => Some(panel.writing.is_some() || panel.own_ways),
+        State::Ended => Some(false),
+        State::Loading | State::Shown(_) => None,
+    }
+}
+
 #[must_use]
 pub fn repository(root: &dyn Root, project: u32) -> Repository {
     use forge::listed::Held;
