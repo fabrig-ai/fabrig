@@ -937,6 +937,7 @@ pub(crate) fn propose_run(
         state: tasks::ProposalState::Pending {
             holder: tasks::ProposalHolder::Policy { project: people::DEPLOYMENT, kind: tasks::ProposalKind::Settings },
             since: env.wall,
+            holding: None,
         },
     };
     // Preflight before retaining the full set; the child repeats its entrance check.

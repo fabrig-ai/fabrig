@@ -9,6 +9,9 @@ use jig_domain_core::test_access;
 use skein_forge::api::Read;
 use temper_protocol_worker_wire::v1 as wire;
 
+#[path = "work_documents/holdings.rs"]
+mod holdings;
+
 const CHANNEL: Token = Token::new(7);
 const REPO: &[u8] = b"org/repo";
 const CONTRACTS: &[u8] = b"contracts.md";
@@ -141,7 +144,10 @@ pub(super) fn edit(path: &[u8], edit: wire::DocumentEdit) -> wire::DocumentsChan
 }
 
 fn tell(world: &mut World, run: &engine::Assignment, landing: wire::DocumentsLanding) -> Option<wire::Answer> {
-    world.ask_worker((CHANNEL, run.task, run.attempt), &wire::Ask::Documents(wire::DocumentsEnd { landing }))
+    world.ask_worker(
+        (CHANNEL, run.task, run.attempt),
+        &wire::Ask::Documents(wire::DocumentsEnd { landing, phase: None }),
+    )
 }
 
 fn refused(words: &[u8]) -> wire::Answer {
@@ -605,5 +611,94 @@ fn a_malformed_handed_documents_parameter_refuses_the_change_start() {
     let tasks::HoldSource::Account { words, .. } = account.as_ref() else { panic!("a malformed parameter account") };
     assert!(words.starts_with(b"malformed handed documents parameter 23: expected TASK:COMMIT"));
     assert_eq!(world.assigned.len(), 1, "no producer starts");
+    world.close();
+}
+
+#[test]
+fn an_unsaved_documents_holding_survives_failure_and_settles_on_a_noop_delivery() {
+    let (mut world, first, _) = goal_branch::running_stock_goal();
+    let file_too_large = forge_top::CopyLanding::Explained(forge_top::CopyPushFailure {
+        repository: None,
+        reason: forge_top::CopyPushReason::TooLarge,
+        diagnostic: forge_top::CopyDiagnostic { output: b"draft.md is past its bound".as_slice().into(), cut: 0 },
+    });
+    park_with_documents(&mut world, &first, file_too_large.clone());
+    let kept = record(&world, first.task).unwrap().unsaved_holding.as_ref().expect("first unsaved run is held").clone();
+    assert_eq!(kept.holding.generation, 1);
+    assert_eq!(kept.holding.state, forge_top::HoldingState::Delivered);
+    assert_eq!(kept.line.as_ref(), format!("Your documents weren't saved as run {} ended: draft.md is past its bound. They stay empty; the edits since weren't kept.", first.task).as_bytes());
+    let second = invite_next(&mut world, &first, 188);
+    let noop = wire::Ask::Documents(wire::DocumentsEnd {
+        landing: wire::DocumentsLanding::Unchanged,
+        phase: Some(wire::DocumentsSavePhase::Delivery),
+    });
+    assert_eq!(world.ask_worker((CHANNEL, second.task, second.attempt), &noop), Some(wire::Answer::Kept));
+    assert_eq!(
+        record(&world, first.task).unwrap().unsaved_holding.as_ref(),
+        Some(&kept),
+        "a save without receipt settles nothing"
+    );
+    world.scripted_read_inbox(&second);
+    assert!(matches!(record(&world, first.task).unwrap().unsaved_holding.as_ref().unwrap().holding.state,
+        forge_top::HoldingState::Heard { attempt, .. } if u64::from(attempt) == second.attempt));
+    assert_eq!(world.ask_worker((CHANNEL, second.task, second.attempt), &noop), Some(wire::Answer::Kept));
+    assert_eq!(
+        record(&world, first.task).unwrap().unsaved_holding.as_ref().unwrap().holding.state,
+        forge_top::HoldingState::Settled
+    );
+
+    park_with_documents(&mut world, &second, file_too_large.clone());
+    let third = invite_next(&mut world, &second, 189);
+    world.scripted_read_inbox(&third);
+    let owed = record(&world, first.task).unwrap().unsaved_holding.as_ref().unwrap().clone();
+    assert_eq!(owed.holding.generation, 2);
+    park_with_documents(&mut world, &third, file_too_large);
+    assert_eq!(
+        record(&world, first.task).unwrap().unsaved_holding.as_ref(),
+        Some(&owed),
+        "repeat failure keeps the same generation and receipt"
+    );
+    let fourth = invite_next(&mut world, &third, 190);
+    park_with_documents(&mut world, &fourth, forge_top::CopyLanding::Moved);
+    assert_eq!(
+        record(&world, first.task).unwrap().unsaved_holding.as_ref().unwrap().holding.state,
+        forge_top::HoldingState::Settled,
+        "a stale save is done once heard"
+    );
+    world.close();
+}
+
+#[test]
+fn a_final_push_failure_keeps_the_prior_save_until_the_run_ends() {
+    let (mut world, first, _) = goal_branch::running_stock_goal();
+    let version = save(&mut world, &first, None, CONTRACTS, CONTENT, edit(CONTRACTS, wire::DocumentEdit::Added));
+    let before = record(&world, first.task).unwrap().saved.clone();
+    let item = first.workspace.documents.as_ref().unwrap();
+    let next = world.worker_commit(version, CONTRACTS, b"Revised notes");
+    assert_eq!(
+        ask_documents(
+            &mut world,
+            &first,
+            item,
+            &item.reference,
+            Some(translate::commit(version)),
+            translate::commit(next)
+        ),
+        Some(wire::Answer::Admitted)
+    );
+    let request = wire::Ask::Documents(wire::DocumentsEnd {
+        landing: wire::DocumentsLanding::Failed,
+        phase: Some(wire::DocumentsSavePhase::RunEnd),
+    });
+    assert_eq!(world.ask_worker((CHANNEL, first.task, first.attempt), &request), Some(wire::Answer::Kept));
+    let waiting = record(&world, first.task).unwrap();
+    assert_eq!(waiting.saved, before, "a told final push leaves the prior outcome until the end");
+    assert!(waiting.unsaved_holding.is_none());
+    assert_eq!(waiting.head, Some(translate::commit(version)));
+    park_with_documents(&mut world, &first, forge_top::CopyLanding::Failed);
+    let ended = record(&world, first.task).unwrap();
+    assert!(ended.ending.is_none());
+    assert_eq!(ended.saved.as_ref().unwrap().outcome, forge_top::CopyLanding::Failed);
+    assert_eq!(ended.unsaved_holding.as_ref().unwrap().holding.generation, 1);
     world.close();
 }

@@ -66,6 +66,7 @@ fn fixture_with_deletion(full: bool, proposal: bool, deleting: bool) -> (Domain,
             state: tasks::ProposalState::Pending {
                 holder: tasks::ProposalHolder::Policy { project: 1, kind: tasks::ProposalKind::Effect },
                 since: skein_lib::Wall::from_nanos(0),
+                holding: None,
             },
         }));
     }
@@ -94,28 +95,7 @@ fn fixture_with_deletion(full: bool, proposal: bool, deleting: bool) -> (Domain,
         &limits,
         records.as_slice(),
     );
-    let mut repository = adopted(1);
-    repository.project = 1;
-    domain.forge.restore_begin(env.wall);
-    step(&mut domain, &env, forge::Event::Restore { record: forge::Stored::Repository(repository) });
-    step(&mut domain, &env, super::connected_forge());
-    step(
-        &mut domain,
-        &env,
-        forge::Event::Restore {
-            record: forge::Stored::BranchHead(forge::BranchHead {
-                name: forge::Name {
-                    forge: 1,
-                    repository: 1,
-                    what: forge::What::Branch(Box::new([b"main".as_slice().into()])),
-                },
-                commit: BASE,
-                owned: false,
-            }),
-        },
-    );
-    step(&mut domain, &env, forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-    step(&mut domain, &env, forge::Event::CatchUp);
+    restore_forge(&mut domain, &env);
 
     let key = CallKey { task, attempt: 1, completion: 1, position: 0 };
     domain
@@ -137,6 +117,31 @@ fn fixture_with_deletion(full: bool, proposal: bool, deleting: bool) -> (Domain,
         step(&mut domain, &env, forge::Event::Enqueue { entry: entry(1, key.task) });
     }
     (domain, env, key)
+}
+
+fn restore_forge(domain: &mut Domain, env: &Env<Limits>) {
+    let mut repository = adopted(1);
+    repository.project = 1;
+    domain.forge.restore_begin(env.wall);
+    step(domain, env, forge::Event::Restore { record: forge::Stored::Repository(repository) });
+    step(domain, env, super::connected_forge());
+    step(
+        domain,
+        env,
+        forge::Event::Restore {
+            record: forge::Stored::BranchHead(forge::BranchHead {
+                name: forge::Name {
+                    forge: 1,
+                    repository: 1,
+                    what: forge::What::Branch(Box::new([b"main".as_slice().into()])),
+                },
+                commit: BASE,
+                owned: false,
+            }),
+        },
+    );
+    step(domain, env, forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    step(domain, env, forge::Event::CatchUp);
 }
 
 fn write() -> api::Write {

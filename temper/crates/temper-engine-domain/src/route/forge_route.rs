@@ -2859,7 +2859,9 @@ fn outputs_judging(
                 }
             }
             forge::Request::LandingNews { task, member, step } => landing_route::tell(domain, env, task, member, step),
-            forge::Request::WorkLanded { change, merge } => super::copy_hearing::landed(domain, env, change, merge),
+            forge::Request::WorkLanded { change, merge } => {
+                super::copy_hearing::landed(domain, env, change, merge, out);
+            }
             forge::Request::AskDropped { change, words } => landing_route::tell_change(domain, env, change, &words),
             forge::Request::FileRedFinding { task, goal, filing } => {
                 // A full findings table never holds the tier's judgement.
@@ -2877,8 +2879,8 @@ fn outputs_judging(
                     super::findings::Notice::Hand,
                 );
             }
-            forge::Request::FindingBackstop { findings } => {
-                super::findings::backstop::pass(domain, env, decision, &findings);
+            forge::Request::HoldingBackstop { owners } => {
+                super::findings::backstop::pass(domain, env, decision, &owners);
             }
             forge::Request::FailRepair { project, task, until } => {
                 super::findings::fail_repair(domain, project, task, until);

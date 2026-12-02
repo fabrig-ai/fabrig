@@ -28,6 +28,7 @@ pub struct DocumentsSummary {
     pub reference: Box<[u8]>,
     pub head: Option<Commit>,
     pub saved: Option<forge::CopySaveView>,
+    pub unsaved_holding: Option<forge::HoldingView>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -273,6 +274,10 @@ pub fn summary(row: &forge::Documents) -> DocumentsSummary {
     DocumentsSummary {
         reference: row.reference.clone(),
         head: row.head,
+        unsaved_holding: match &row.unsaved_holding {
+            Some(holding) => holding.view(),
+            None => None,
+        },
         saved: match &row.saved {
             Some(save) => Some(save.view()),
             None => None,

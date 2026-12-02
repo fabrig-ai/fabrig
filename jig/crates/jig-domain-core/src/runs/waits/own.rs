@@ -189,7 +189,8 @@ impl Own {
             self.records.insert(entry(core, limits, row, EntryKind::Escalation { revision }, at, since, hears));
         }
         if let Some(proposal) = &row.proposal
-            && let tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(task), since } = proposal.state
+            && let tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(task), since, .. } =
+                proposal.state
         {
             let kind = EntryKind::Proposal { proposer: Proposer::Task(row.number), number: proposal.number };
             let hears = self.hears(core, limits, row);
@@ -358,7 +359,7 @@ pub(super) fn policy_entry(row: &TaskRecord, inbox: &[Entry]) -> Option<Entry> {
         return None;
     }
     let proposal = row.proposal.as_ref()?;
-    let tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Policy { project, kind }, since } =
+    let tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Policy { project, kind }, since, .. } =
         proposal.state
     else {
         return None;

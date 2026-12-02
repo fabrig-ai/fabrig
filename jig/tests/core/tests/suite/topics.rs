@@ -164,6 +164,7 @@ fn holding_news_routes_to_the_owner_in_the_fence_decision() {
             subject: SUBJECT.into(),
             generation: GENERATION,
             line: b"Read the report".as_slice().into(),
+            wakes: true,
         }),
     ));
     let [holding] = live_row(&world, task).connector_holdings() else { panic!("the topic reached its holder") };
@@ -195,7 +196,7 @@ fn holding_news_routes_to_the_owner_in_the_fence_decision() {
                 Ask::Topics(topics::Ask::Holding { holder, subject, generation, news }),
             ) = request
             {
-                Some((*to, *holder, subject.as_ref(), *generation, *news))
+                Some((*to, *holder, subject.as_ref(), *generation, news.clone()))
             } else {
                 None
             }
@@ -229,6 +230,7 @@ fn a_connector_defer_is_answered_to_its_owner_in_the_same_decision() {
             subject: SUBJECT.into(),
             generation: GENERATION,
             line: b"Read the report".as_slice().into(),
+            wakes: true,
         }),
     ));
     let env = world.env();
@@ -255,13 +257,26 @@ fn a_connector_defer_is_answered_to_its_owner_in_the_same_decision() {
                 Ask::Topics(topics::Ask::Holding { holder, subject, generation, news }),
             ) = request
             {
-                Some((*to, *holder, subject.as_ref(), *generation, *news))
+                Some((*to, *holder, subject.as_ref(), *generation, news.clone()))
             } else {
                 None
             }
         })
         .collect();
-    assert_eq!(notifications, [(OWNER, task, SUBJECT, GENERATION, topics::HoldingNews::Deferred)]);
+    assert_eq!(
+        notifications,
+        [(
+            OWNER,
+            task,
+            SUBJECT,
+            GENERATION,
+            topics::HoldingNews::Deferred {
+                attempt: u32::try_from(attempt).expect("fixture attempt"),
+                until,
+                words: b"waiting for the report".as_slice().into(),
+            }
+        )]
+    );
     root::accept_engine_outputs(&mut world.domain, &env, out);
     world.drain();
     let row = live_row(&world, task);
@@ -284,7 +299,7 @@ fn hold(world: &mut World, task: u64, subject: &[u8], generation: u64, line: &[u
     use jig_domain_contract::{Up, topics};
     world.send(root::Event::connector_up(
         HOLDINGS_OWNER,
-        Up::Topics(topics::Up::Hold { task, subject: subject.into(), generation, line: line.into() }),
+        Up::Topics(topics::Up::Hold { task, subject: subject.into(), generation, line: line.into(), wakes: true }),
     ));
 }
 
@@ -343,7 +358,7 @@ fn first_fence(world: &mut World, read: Option<u64>) -> Vec<Receipt> {
             ) = request
             {
                 assert_eq!(*holder, task);
-                Some((subject.clone(), *generation, *news))
+                Some((subject.clone(), *generation, news.clone()))
             } else {
                 None
             }

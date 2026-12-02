@@ -898,6 +898,7 @@ fn offer(core: &mut Core, proposer: Proposer, number: u32) -> Box<[Output]> {
                 state: tasks::ProposalState::Pending {
                     holder: tasks::ProposalHolder::Policy { project: 0, kind: tasks::ProposalKind::Settings },
                     since: Wall::EPOCH,
+                    holding: None,
                 },
             }));
             tasks::Stored::History(history)

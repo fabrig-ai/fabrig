@@ -9,6 +9,87 @@ const WHY: &str = "grouping with 2/2";
 const HOUR: Duration = Duration::from_secs(60 * 60);
 const PACE: Duration = Duration::from_secs(30 * 60);
 const HORIZON: Duration = Duration::from_secs(6 * 60 * 60);
+const MESSAGE_FINDING: u8 = 174;
+const MESSAGE_WHY: &str = "grouping with 2/162";
+
+#[test]
+fn a_finding_deferred_by_message_keeps_its_reason_and_wakes_owed_when_met() {
+    let (mut world, run, receipt, at) = deferred_by_message();
+    let shown = world.scripted_call(
+        &run,
+        64,
+        engine::Tool::Finding(engine::FindingCall::Show { number: u32::from(MESSAGE_FINDING) }),
+    );
+    let words = temper_engine_smith::answer(&shown);
+    assert!(!words.error());
+    let expected = format!("deferred until Unix-epoch ns {}, because {MESSAGE_WHY}", at.as_nanos());
+    let text = words.text();
+    assert!(text.windows(expected.len()).any(|part| part == expected.as_bytes()), "{words:?}");
+    park_offline(&mut world, &run);
+    world.advance_to(skein_lib::Time::from_nanos(at.as_nanos()));
+    world.until(Until::Ready);
+    assert_eq!(live_task(&world, run.task).phase, tasks::Phase::Active(tasks::Active::Due));
+    assert_message_owed(&world, receipt);
+    world.close();
+}
+
+#[test]
+fn a_finding_deferred_by_message_returns_to_owed_when_its_timer_is_removed() {
+    let (mut world, run, receipt, _) = deferred_by_message();
+    let holding = live_task(&world, run.task)
+        .connector_holdings()
+        .iter()
+        .find(|holding| holding.subject.as_ref() == b"finding 2/174")
+        .expect("jig keeps the finding");
+    let subscription = holding.state.deferral.as_ref().and_then(|defer| defer.condition).expect("timer condition");
+    let input = format!(r#"{{"subscription":{subscription}}}"#);
+    let (error, words) = super::question_deferrals::host_write(&mut world, &run, b"unsubscribe", input, 2);
+    assert!(!error, "{}", String::from_utf8_lossy(&words));
+    assert!(
+        live_task(&world, run.task)
+            .connector_holdings()
+            .iter()
+            .any(|holding| holding.subject.as_ref() == b"finding 2/174" && holding.state.deferral.is_none())
+    );
+    assert_message_owed(&world, receipt);
+    world.close();
+}
+
+fn deferred_by_message() -> (World, engine::Assignment, FindingHeard, Wall) {
+    let (mut world, first) = red_findings::triager_after_finding(u32::from(MESSAGE_FINDING) - 1);
+    park(&mut world, &first);
+    file(&mut world, MESSAGE_FINDING);
+    let run = offered(&mut world, &first);
+    finish_turn(&mut world, &run, true);
+    let number = u32::from(MESSAGE_FINDING);
+    let HoldingState::Heard { attempt, at } = finding_holding(&world, number).state else {
+        panic!("the fence heard the finding")
+    };
+    let receipt = FindingHeard { attempt, at };
+    let at = later(&world, HOUR);
+    let nanos = at.as_nanos();
+    let input = format!(
+        r#"{{"form":"defer","holding":"finding 2/{number}","words":"{MESSAGE_WHY}","until":{{"at":{nanos}}}}}"#
+    );
+    assert_reply(
+        super::question_deferrals::host_write(&mut world, &run, b"message", input, 1),
+        false,
+        "finding 2/174 deferred",
+    );
+    let holding = finding_holding(&world, number);
+    assert_eq!(
+        holding.state,
+        HoldingState::Deferred { until: tasks::DeferUntil::At { at }, words: MESSAGE_WHY.as_bytes().into() }
+    );
+    assert_eq!((holding.heard, holding.due, holding.raised), (Some(receipt), None, false));
+    (world, run, receipt, at)
+}
+
+fn assert_message_owed(world: &World, receipt: FindingHeard) {
+    let holding = finding_holding(world, u32::from(MESSAGE_FINDING));
+    assert_eq!(holding.state, HoldingState::Heard { attempt: receipt.attempt, at: receipt.at });
+    assert!(holding.heard.is_none());
+}
 
 #[test]
 fn a_triagers_timer_defers_the_heard_finding_until_it_wakes_owed() {

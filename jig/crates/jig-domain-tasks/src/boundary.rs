@@ -134,8 +134,10 @@ pub struct HoldingEntry {
 /// The holding for which the entry is numbered.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum HoldingRef {
+    Decision { decision: crate::DecisionRef },
     Question { question: u64 },
     Connector { connector: u16, subject: Box<[u8]>, generation: u64 },
+    Message { message: u64 },
 }
 
 /// Work kept for a connector beside the holder's inbox.
@@ -146,6 +148,7 @@ pub struct ConnectorHolding {
     pub generation: u64,
     pub started: Wall,
     pub line: Box<[u8]>,
+    pub wakes: bool,
     pub entry: Option<u64>,
     pub state: crate::HoldingState,
 }
@@ -298,10 +301,10 @@ pub struct AgentPart {
     pub turn: u32,
     /// Directing words and answers taken by a run but not recorded, in increasing message order
     /// (jig/docs/design/domain/tasks/messages.md, 2).
-    pub unrecorded: Box<[Word]>,
+    pub unrecorded: Box<[crate::KeptMessage]>,
     /// Some attempt of this task committed a turn, so its next preparation must read its transcript.
     pub ever_turned: bool,
-    /// Newest unrecorded message that woke an idle park; 0 for none, never lowered
+    /// Stored idle-wake watermark; it wakes nothing.
     /// (jig/docs/design/domain/tasks/lifecycle.md, 2).
     pub words_woken: u64,
 }
@@ -800,7 +803,7 @@ impl TaskRecord {
     }
 
     #[must_use]
-    pub fn unrecorded(&self) -> &[Word] {
+    pub fn unrecorded(&self) -> &[crate::KeptMessage] {
         match self.agent() {
             Some(part) => &part.unrecorded,
             None => &[],
@@ -1778,6 +1781,7 @@ pub enum Event {
         subject: Box<[u8]>,
         generation: u64,
         line: Box<[u8]>,
+        wakes: bool,
     },
     /// A topics connector ends its matching generation.
     Settle {
@@ -1795,6 +1799,17 @@ pub enum Event {
         attempt: u32,
         until: crate::DeferUntil,
         words: Box<[u8]>,
+    },
+    /// The holder defers a holding named by its subject.
+    DeferSubject {
+        reply_to: ReplyTo,
+        task: u64,
+        subject: Box<[u8]>,
+        attempt: u32,
+        until: crate::DeferUntil,
+        words: Box<[u8]>,
+        // A numbered acknowledgement for a reader that does not know this form.
+        message: u64,
     },
     /// The core has numbered the deliveries in this decision.
     HoldingEntries {
@@ -2038,10 +2053,11 @@ pub enum Request {
         task: u64,
         word: Word,
     },
-    /// A question's holding and its condition committed without a delivery.
+    /// A holding and its condition committed without a delivery.
     Deferred {
         reply_to: ReplyTo,
-        question: u64,
+        message: u64,
+        subject: Option<Box<[u8]>>,
     },
     /// Resolve an unrecoverable outbox entry with the release in one decision.
     ResolveUncertain {

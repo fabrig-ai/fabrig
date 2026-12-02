@@ -133,8 +133,8 @@ enum FindingDeferUntil = f::findings::DeferUntil { at { at via s::wall } }
 record FindingHeard
 record FindingDeferred
 enum FindingHoldingState = f::findings::HoldingState { heard { at via s::wall } }
-record FindingHeld
-enum FindingDelivery = f::Delivery { held { since via s::wall } }
+record FindingHeld = f::HoldingView to record { since via s::wall }
+enum FindingDelivery = f::Delivery to record { held tuple }
 record FindingRow = f::FindingRow { at via s::wall }
 enum BlameStrength = f::BlameStrength
 record BlamedGoal = f::BlamedGoal

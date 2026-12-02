@@ -112,6 +112,7 @@ fn remap_op(op: &mut Op, moved: &[u64; 64]) {
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
         | Op::Defer { .. }
+        | Op::DeferHolding { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }
@@ -220,6 +221,7 @@ fn select_op(selected: &mut Selectors, op: &Op) {
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
         | Op::Defer { .. }
+        | Op::DeferHolding { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

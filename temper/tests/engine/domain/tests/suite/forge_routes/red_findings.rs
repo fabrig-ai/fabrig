@@ -8,6 +8,7 @@ mod outlook;
 mod owed;
 mod repairs;
 use super::*;
+pub(super) use repairs::save_in as save_finding_settings;
 use temper_engine_domain_world::{
     kinds,
     tier_runs::{self, LANDING_TICKS, RUN_TICKS, task, tier, until},
@@ -15,6 +16,11 @@ use temper_engine_domain_world::{
 
 pub(super) fn project_two_triager() -> (World, engine::Assignment) {
     repairs::project_two(b"Triage project two's findings", Vec::new(), None)
+}
+
+pub(super) fn triager_after_finding(number: u32) -> (World, engine::Assignment) {
+    let before = forge_top::Finding { state: forge_top::FindingState::Dropped, ..repairs::finding(number) };
+    repairs::project_two(b"Triage project two's findings", vec![before], None)
 }
 
 /// The first park with an owed finding can wake the holder with its reminder.

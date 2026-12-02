@@ -32,11 +32,20 @@ fn next_waiting_merges_words_and_decisions_in_number_order() {
         action: ProposalAction::Release { task: 3 },
         reason: Box::new([]),
         as_holder: false,
-        state: ProposalState::Pending { holder: ProposalHolder::Task(1), since: Wall::EPOCH },
+        state: ProposalState::Pending { holder: ProposalHolder::Task(1), since: Wall::EPOCH, holding: None },
     }));
     h.send(Event::HoldTask { task: 3, why: Hold::Budget });
-    crate::domain::task_mut(&mut h.domain, 3).expect("held").record.escalation =
-        Escalation::Waiting { revision: 1, holder: EscalationHolder::Task(1), entry: 7, since: Wall::EPOCH };
+    crate::domain::task_mut(&mut h.domain, 3).expect("held").record.escalation = Escalation::Waiting {
+        revision: 1,
+        holder: EscalationHolder::Task(1),
+        entry: 7,
+        since: Wall::EPOCH,
+        holding: None,
+    };
+    let mut out = skein_lib::Queue::uncapped();
+    for owner in [2, 3] {
+        crate::domain::publish(&mut h.domain, &h.env, owner, &mut out);
+    }
     let mut after = None;
     for expected in [3, 5, 7, 9] {
         let next = h.domain.next_waiting(1, after).expect("waiting message");

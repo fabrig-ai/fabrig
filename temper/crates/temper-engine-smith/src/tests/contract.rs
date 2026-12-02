@@ -292,10 +292,10 @@ fn kept_decided_calls_preserve_the_current_input() {
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"decided", input).unwrap() else {
         panic!("current call decodes")
     };
-    assert_eq!(wire::VERSION, 19);
+    assert_eq!(wire::VERSION, 20);
     for version in wire::FLOOR..wire::VERSION {
         // Kept declarations before v18 do not offer `answers`.
-        assert_eq!(CONTRACT.unchanged(version, b"decided"), version == 18, "version {version}");
+        assert_eq!(CONTRACT.unchanged(version, b"decided"), (18..=19).contains(&version), "version {version}");
         let Decoded::Call(kept) = decode(&CONTRACT, version, b"decided", input).unwrap() else {
             panic!("kept call decodes")
         };
@@ -323,4 +323,37 @@ fn version_fourteen_change_and_goal_keep_their_input() {
             assert_eq!(changes[0].work, engine::RoleWork::default());
         }
     }
+}
+
+#[test]
+fn message_holding_defer_requires_contract_twenty() {
+    use jig_domain_tasks::DeferUntil;
+    let by_subject = br#"{"form":"defer","holding":"finding 2/174","words":"Waiting.","until":{"task":9}}"#;
+    let by_question = br#"{"target":12,"form":"defer","question":17,"words":"Waiting.","until":{"task":9}}"#;
+    let words = b"Waiting.".as_slice();
+    for version in 16..20 {
+        assert_eq!(decode(&CONTRACT, version, b"message", by_subject).unwrap_err(), Problem::Range(b"holding"));
+        let Decoded::Call(call) = decode(&CONTRACT, version, b"message", by_question).unwrap() else {
+            panic!("question defer retained")
+        };
+        assert_eq!(
+            call.tool,
+            engine::Tool::Message {
+                target: 12,
+                form: engine::MessageForm::Defer { question: 17, until: DeferUntil::Task { task: 9 } },
+                words: words.into(),
+            }
+        );
+    }
+    let Decoded::Call(call) = decode(&CONTRACT, 20, b"message", by_subject).unwrap() else {
+        panic!("named holding defer")
+    };
+    assert_eq!(
+        call.tool,
+        engine::Tool::DeferHolding {
+            subject: b"finding 2/174".as_slice().into(),
+            until: DeferUntil::Task { task: 9 },
+            words: words.into(),
+        }
+    );
 }

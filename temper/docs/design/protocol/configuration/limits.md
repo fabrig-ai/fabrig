@@ -101,9 +101,10 @@
     with no override, the stock agent's derivations included
     (`derived.md`, section 3). It holds every stock figure at or above
     its recorded figure, but for the exceptions it names, each with its
-    reason: the sign-in's lifetime (above), and a worker's figures that
-    derive from its `slots` (`derived.md`, 5.2), which are held at dev's
-    `slots` instead.
+    reason: the sign-in's lifetime (above); a worker's figures that
+    derive from its `slots` (`derived.md`, 5.2), held at dev's `slots`;
+    and `root.loads.bytes` and `root.loads.reply_bytes`, held at dev's
+    turn plus this build's in-memory record size.
 - **The fixtures' `small` starts as it stands** against an agent of its size:
   smith's, whose run bounds (its directories, their names,
   its accounts) are smith's own and no configuration changes (smith's

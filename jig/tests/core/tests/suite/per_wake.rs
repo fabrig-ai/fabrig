@@ -264,8 +264,7 @@ fn an_undecided_escalation_wakes_its_part() {
     assert!(matches!(live_row(&world, child).escalation,
         tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(holder), .. } if holder == task));
     assert!(live_row(&world, task).inbox.is_empty(), "entries take no inbox room");
-    story::turn(&mut world, first, Some(entry.number));
-    story::park(&mut world, first, Some(entry.number));
+    story::park(&mut world, first, None);
     let next = world.assigned.as_ref().expect("undecided escalation wakes next run");
     assert_eq!(next.task, task);
     assert!(next.attempt > first.1);
@@ -569,8 +568,18 @@ fn a_reminder_reserves_start_room_before_older_words_but_keeps_number_order() {
     world.close();
 }
 
+fn assigned_message_reminder(world: &World) -> tasks::Word {
+    let assigned = world.assigned.as_ref().expect("reminder run");
+    assigned
+        .messages
+        .iter()
+        .find(|word| word.kind == tasks::MessageKind::HoldingReminder)
+        .expect("message reminder")
+        .clone()
+}
+
 #[test]
-fn an_unrecorded_answer_wakes_once_and_survives_in_the_brief_after_restart() {
+fn an_unrecorded_answer_reminds_and_survives_in_the_brief_after_restart() {
     const SEED: u64 = 872;
     let (mut world, run) = first(SEED, true, false);
     let tasks::Party::Task(caller) = live_row(&world, run.0).requester else { panic!("delegate's requester") };
@@ -586,9 +595,10 @@ fn an_unrecorded_answer_wakes_once_and_survives_in_the_brief_after_restart() {
     story::park(&mut world, run, Some(answer.number));
     assert_eq!(world.assigned.as_ref().expect("answer wake").task, run.0, "answer wakes its asker");
     let second = next_attempt(&world, run);
-    assert_assignment(&world, run.0, b"S", story::M1, &[]);
+    let reminder = assigned_message_reminder(&world);
+    assert_assignment(&world, run.0, b"S", story::M1, std::slice::from_ref(&reminder));
     let row = live_row(&world, run.0);
-    assert_eq!(row.last_message, answer.number, "the wake numbers no notice");
+    assert_eq!(row.last_message, answer.number, "the reminder is not an inbox message");
     assert_eq!(row.tries(), tasks::Tries::NONE);
     assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::EMPTY);
     let expected = format!(
@@ -599,7 +609,8 @@ fn an_unrecorded_answer_wakes_once_and_survives_in_the_brief_after_restart() {
         std::str::from_utf8(text).expect("answer's text")
     );
     assert_eq!(waiting(&world), Some(expected.as_bytes()));
-    story::park(&mut world, second, None);
+    story::turn(&mut world, second, Some(reminder.number));
+    story::park(&mut world, second, Some(reminder.number));
     assert_eq!(live_row(&world, run.0).phase, tasks::Phase::Active(tasks::Active::Idle));
     story::turn(&mut world, caller, Some(question.number));
     story::park(&mut world, caller, None);
@@ -683,12 +694,13 @@ fn unrecorded_person_words_survive_a_park_in_the_next_brief() {
     let tasks::Party::Person(person) = message.from else { panic!("person's message") };
     story::turn(&mut world, run, Some(message.number));
     assert!(live_row(&world, run.0).inbox.is_empty(), "the committed turn took the words");
-    assert_eq!(live_row(&world, run.0).unrecorded(), std::slice::from_ref(&message));
+    assert_eq!(live_row(&world, run.0).unrecorded().iter().map(|kept| &kept.word).collect::<Vec<_>>(), [&message]);
     story::park(&mut world, run, Some(message.number));
     let next = world.assigned.as_ref().expect("unrecorded words wake a fresh run");
     assert_eq!(next.task, run.0);
     assert!(next.attempt > run.1);
-    assert!(next.messages.is_empty(), "read words are not start messages");
+    let reminder = assigned_message_reminder(&world);
+    assert_eq!(next.messages.as_ref(), [reminder], "only the reminder, not the read words, is a start message");
     let expected = format!(
         "Words sent to you, not yet recorded, oldest first:\nPerson {person} wrote (message {0}); once it is in a spec or a note, mark_read messages=[{0}], or name {0} in that note's records:\nAlso add a /ready endpoint beside /health.\n",
         message.number
@@ -937,7 +949,6 @@ fn arriving_after_preparation(seed: u64, kind: Arriving) {
         live_row(&world, run.0).phase,
         live_row(&world, run.0).run().expect("hosted fixture").refusals
     );
-    let words_number = words.number;
     assert_assignment(&world, run.0, instructions, story::M2, &[words, arriving.clone()]);
     let second = world.assigned.as_ref().expect("prepared run claimed");
     let second = (second.task, second.attempt);
@@ -950,14 +961,15 @@ fn arriving_after_preparation(seed: u64, kind: Arriving) {
     let assignments = world.assignments.len();
     story::park(&mut world, second, Some(arriving.number));
     assert_eq!(world.assignments.len(), assignments, "the workspace completion still gates a later claim");
-    // A live timer leaves the question idle; only the directing words wake once.
+    // A live timer leaves the question idle; the directing words get their first reminder.
     assert_eq!(live_row(&world, run.0).phase, tasks::Phase::Active(tasks::Active::Preparing));
-    assert_eq!(live_row(&world, run.0).words_woken(), words_number);
-    let reminder = world.domain.take_workspace().expect("unrecorded words wake once");
+    let reminder = world.domain.take_workspace().expect("the first reminder for unrecorded words");
     world.send(reminder);
     let next = world.assigned.as_ref().expect("words reminder run");
     let next = (next.task, next.attempt);
-    story::park(&mut world, next, None);
+    let reminder = assigned_message_reminder(&world);
+    story::turn(&mut world, next, Some(reminder.number));
+    story::park(&mut world, next, Some(reminder.number));
     assert_eq!(live_row(&world, run.0).phase, tasks::Phase::Active(tasks::Active::Idle));
     assert!(world.domain.take_workspace().is_none());
     assert_eq!(live_row(&world, run.0).tries(), tasks::Tries::NONE);
@@ -1043,21 +1055,27 @@ fn covered_escalation(seed: u64) -> (World, (u64, u64), u64, tasks::Word) {
     let (mut world, first) = first(seed, true, true);
     let child = story::escalation(&mut world, first);
     let entry = world.inbound.last().expect("escalation relayed").clone();
-    story::turn(&mut world, first, Some(entry.number));
-    story::park(&mut world, first, Some(entry.number));
+    story::park(&mut world, first, None);
     assert_assignment(&world, first.0, b"S\n\nH", story::M2, std::slice::from_ref(&entry));
     assert_eq!(live_row(&world, first.0).offered(), tasks::Reasons::ESCALATION);
     let second = (first.0, live_row(&world, first.0).attempt);
     story::turn(&mut world, second, Some(entry.number));
-    park_with_entry(&mut world, second, child, &entry);
-    (world, second, child, entry)
-}
-
-fn park_with_entry(world: &mut World, run: (u64, u64), child: u64, entry: &tasks::Word) {
     let assignments = world.assignments.len();
-    story::park(world, run, Some(entry.number));
-    assert_eq!(world.assignments.len(), assignments, "a covered undecided entry must not assign another run");
-    assert_waiting_entry(world, run.0, child, entry);
+    story::park(&mut world, second, Some(entry.number));
+    assert_eq!(world.assignments.len(), assignments + 1, "a heard escalation is reminded at park");
+    let offer = world.assigned.as_ref().expect("reminder run");
+    let reminder = offer
+        .messages
+        .iter()
+        .find(|word| word.kind == tasks::MessageKind::HoldingReminder)
+        .expect("a reminder for the heard escalation");
+    assert_eq!(reminder.from, tasks::Party::Task(child));
+    let read = reminder.number;
+    let next_run = (offer.task, offer.attempt);
+    story::turn(&mut world, next_run, Some(read));
+    story::park(&mut world, next_run, Some(read));
+    assert_waiting_entry(&world, second.0, child, &entry);
+    (world, next_run, child, entry)
 }
 
 fn assert_waiting_entry(world: &World, holder: u64, child: u64, entry: &tasks::Word) {
@@ -1069,7 +1087,7 @@ fn assert_waiting_entry(world: &World, holder: u64, child: u64, entry: &tasks::W
             if task == holder && number == entry.number));
 }
 
-fn an_escalation_its_part_left_waits_for_a_change() {
+fn a_reminded_escalation_still_wakes_on_a_change() {
     let (mut world, run, child, entry) = covered_escalation(868);
     fixtures::ask(
         &mut world,
@@ -1093,10 +1111,11 @@ fn an_escalation_its_part_left_waits_for_a_change() {
     let next = (run.0, live_row(&world, run.0).attempt);
     story::turn(&mut world, next, Some(words.number));
     story::park(&mut world, next, Some(words.number));
-    assert_eq!(live_row(&world, run.0).words_woken(), words.number);
-    let reminder = (run.0, live_row(&world, run.0).attempt);
-    assert!(reminder.1 > next.1, "unrecorded directing words wake once");
-    story::park(&mut world, reminder, None);
+    let reminder_run = (run.0, live_row(&world, run.0).attempt);
+    assert!(reminder_run.1 > next.1, "unrecorded directing words wake their holder");
+    let reminder = assigned_message_reminder(&world);
+    story::turn(&mut world, reminder_run, Some(reminder.number));
+    story::park(&mut world, reminder_run, Some(reminder.number));
     assert_waiting_entry(&world, run.0, child, &entry);
     let revision = live_row(&world, child).revisions.hold;
     story::rehold(&mut world, child);
@@ -1115,7 +1134,7 @@ fn an_escalation_its_part_left_waits_for_a_change() {
     world.close();
 }
 
-fn a_covered_escalation_stays_parked_across_a_restart() {
+fn a_reminded_escalation_stays_parked_across_a_restart() {
     const SEED: u64 = 869;
     let (mut world, run, child, entry) = covered_escalation(SEED);
     let caller = fixtures::run(&world);
@@ -1123,7 +1142,7 @@ fn a_covered_escalation_stays_parked_across_a_restart() {
     world.stop();
     let assignments = world.assignments.len();
     world.restart_with(story::setup(SEED, true).configuration.expect("same configuration"));
-    assert_eq!(world.assignments.len(), assignments, "restoring a covered entry must not assign a run");
+    assert_eq!(world.assignments.len(), assignments, "restoring a hearing with a spent reminder must not assign a run");
     assert_waiting_entry(&world, run.0, child, &entry);
     world.close();
 }
@@ -1139,6 +1158,6 @@ fn per_wake_scenarios() {
     bundle.case("arriving_after_preparation_question", 866, || arriving_after_preparation(866, Arriving::Question));
     bundle.case("arriving_after_preparation_result", 870, || arriving_after_preparation(870, Arriving::Result));
     crate::bundle::case!(bundle, 867, a_goal_interrupted_in_its_first_cut_keeps_its_parts_and_choice);
-    crate::bundle::case!(bundle, 868, an_escalation_its_part_left_waits_for_a_change);
-    crate::bundle::case!(bundle, 869, a_covered_escalation_stays_parked_across_a_restart);
+    crate::bundle::case!(bundle, 868, a_reminded_escalation_still_wakes_on_a_change);
+    crate::bundle::case!(bundle, 869, a_reminded_escalation_stays_parked_across_a_restart);
 }

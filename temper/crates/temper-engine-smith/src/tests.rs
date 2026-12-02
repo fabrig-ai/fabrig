@@ -1213,7 +1213,8 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
 fn a_defer_answer_names_the_question_instead_of_a_sent_message() {
     const NUMBER: u64 = 41;
     for (deferred, expected) in [(false, b"Message 41 sent".as_slice()), (true, b"Question 41 deferred")] {
-        let rendered = answer(&temper_engine_domain::CallAnswer::Sent { message: NUMBER, deferred, passed: None });
+        let rendered =
+            answer(&temper_engine_domain::CallAnswer::Sent { message: NUMBER, deferred, passed: None, subject: None });
         assert_eq!(rendered.text(), expected);
         assert!(!rendered.error());
     }
@@ -4231,7 +4232,7 @@ fn deferral_refusals_name_the_horizon_holding_and_condition_room() {
         (tasks::Refusal::Busy, DeferralRefusal::ConditionRoom, b"Refused: task 23 busy".as_slice()),
     ] {
         let mut problem = tasks::Problem::new(Some(CALL_TASK), why);
-        problem.deferral = Some(deferral);
+        problem.set_deferral(Some(deferral), None);
         let rendered = answer(&engine::CallAnswer::MessageRefused(problem));
         assert_eq!(rendered.text(), expected);
         assert!(rendered.error());

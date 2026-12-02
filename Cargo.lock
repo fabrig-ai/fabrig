@@ -2505,8 +2505,11 @@ dependencies = [
  "jig-domain-people",
  "jig-domain-tasks",
  "jig-protocol-store-records",
+ "jig-protocol-store-tasks",
+ "jig-protocol-tools",
  "jig-tasks-kit",
  "jig-test-domain",
+ "skein-codec",
  "skein-lib",
  "skein-world",
 ]

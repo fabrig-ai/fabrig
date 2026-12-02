@@ -1,5 +1,5 @@
 //! A finding's named deferral and jig's answer (temper/docs/design/domain/finding-holdings.md, 6).
-use super::{Decision, Domain, Env, FindingHeard, Holder, HoldingState, Limits, forge_route, holding_subject};
+use super::{Decision, Domain, Env, Holder, HoldingState, Limits, holding_subject};
 use crate::route::{CallKey, route_engine_requests};
 use alloc::boxed::Box;
 use jig_domain_contract::{
@@ -7,8 +7,9 @@ use jig_domain_contract::{
     ops::{DeferUntil, DeferralRefusal},
     topics::{self, HoldingNews},
 };
-use skein_lib::{Decimal, Queue, bytes};
+use skein_lib::{Queue, bytes};
 use temper_engine_domain_forge::{FindingDone, FindingRefusal};
+use temper_engine_domain_reporting::findings::deferral::refusal_words;
 
 pub(in crate::route) fn defer(
     domain: &mut Domain,
@@ -41,17 +42,6 @@ pub(in crate::route) fn defer(
     if let Err(why) = exchange(domain, env, decision, (task, &subject, generation), up) {
         return Err(FindingRefusal::Words(refusal_words(&subject, why)));
     }
-    let row = domain.forge.finding(project, number).expect("admitted finding");
-    let mut holding = row.holding.clone().expect("admitted finding holding");
-    if let HoldingState::Heard { attempt, at } = holding.state {
-        holding.heard = Some(FindingHeard { attempt, at });
-    }
-    holding.state = HoldingState::Deferred { until, words: words.clone() };
-    holding.due = None;
-    holding.raised = false;
-    let mut out = Queue::uncapped();
-    domain.forge.keep_finding_holding(&env.limits.forge, project, number, holding, &mut out);
-    forge_route::outputs(domain, env, decision, &mut out);
     Ok(FindingDone::Deferred { until, words })
 }
 
@@ -83,9 +73,9 @@ fn exchange(
             && *current == generation
         {
             match news {
-                HoldingNews::Deferred => {
+                HoldingNews::Deferred { .. } => {
                     assert!(answer.replace(Ok(())).is_none(), "one deferral answer");
-                    continue;
+                    // The notice owns the write, just as when the holder calls message.
                 }
                 HoldingNews::DeferRefused { refusal } => {
                     assert!(answer.replace(Err(*refusal)).is_none(), "one deferral answer");
@@ -101,63 +91,4 @@ fn exchange(
     }
     route_engine_requests(domain, env, decision, routed);
     answer.expect("jig answers a connector deferral in its decision")
-}
-
-fn refusal_words(subject: &[u8], why: DeferralRefusal) -> Box<[u8]> {
-    const REFUSED: &[u8] = b"Refused: ";
-    match why {
-        DeferralRefusal::NotOpen { .. } => bytes::concat(&[REFUSED, subject, b" is not open"]),
-        DeferralRefusal::NotHeld { .. } | DeferralRefusal::HoldingNotHeld => {
-            bytes::concat(&[REFUSED, subject, b" is not held by this task; only its current holder defers it"])
-        }
-        DeferralRefusal::Words => bytes::concat(&[REFUSED, b"a deferral's words are 1 to 200 bytes on one line"]),
-        DeferralRefusal::Answer { question } => {
-            let q = Decimal::of(question);
-            bytes::concat(&[
-                REFUSED,
-                b"until answer ",
-                q.as_bytes(),
-                b": ",
-                q.as_bytes(),
-                b" is no open question of this task's",
-            ])
-        }
-        DeferralRefusal::Task { task } => bytes::concat(&[
-            REFUSED,
-            b"until task ",
-            Decimal::of(task).as_bytes(),
-            b": its end cannot be watched from here",
-        ]),
-        DeferralRefusal::AtPast => bytes::concat(&[REFUSED, b"until at: the time is not after now"]),
-        DeferralRefusal::AtHorizon { horizon } => bytes::concat(&[
-            REFUSED,
-            b"until at: the time is more than six hours ahead, past ",
-            Decimal::of(horizon).as_bytes(),
-        ]),
-        DeferralRefusal::Circle { .. } => {
-            bytes::concat(&[REFUSED, b"deferring ", subject, b" so would close a circle of deferrals"])
-        }
-        DeferralRefusal::ConditionRoom => bytes::concat(&[REFUSED, b"no room for the deferral's watch or timer"]),
-        DeferralRefusal::NoBound { .. } | DeferralRefusal::AtBound { .. } => {
-            unreachable!("connector holdings have no question bound")
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{DeferralRefusal, refusal_words};
-
-    #[test]
-    fn condition_refusals_do_not_claim_missing_watch_details() {
-        let subject = b"finding 2/1";
-        assert_eq!(
-            refusal_words(subject, DeferralRefusal::Task { task: 3 }).as_ref(),
-            b"Refused: until task 3: its end cannot be watched from here"
-        );
-        assert_eq!(
-            refusal_words(subject, DeferralRefusal::ConditionRoom).as_ref(),
-            b"Refused: no room for the deferral's watch or timer"
-        );
-    }
 }

@@ -53,10 +53,15 @@ pub(crate) fn category(kind: &MessageKind) -> u8 {
     }
 }
 
+fn quiet_holding(word: &Word) -> bool {
+    word.kind == MessageKind::Holding && !word.eligible
+}
+
 /// Every message wakes an agent holding a pending escalation (domain/tasks/messages.md, 3).
 pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
     let task = record(domain, number).expect("inbox task live");
     if crate::inbox::silent(task.executor(), task.requester, word)
+        || quiet_holding(word)
         || crate::questions::holdings::quiet_delivery(domain, task, word)
     {
         return WakeRule::Never;
@@ -65,7 +70,7 @@ pub(crate) fn rule(domain: &Domain, number: u64, word: &Word) -> WakeRule {
         crate::Executor::Agent { .. } => true,
         crate::Executor::Person(_) | crate::Executor::Procedure { .. } | crate::Executor::Job { .. } => false,
     };
-    if agent && crate::escalation::has_waiting(domain, number) {
+    if agent && crate::decision_holdings::active_escalation(domain, number) {
         return WakeRule::Immediate;
     }
     let live_run = match task.phase {
@@ -157,11 +162,15 @@ pub(crate) fn offered(domain: &Domain, number: u64, word: &Word) -> bool {
 /// The attempt's kept reasons and the kinds that wake this activation
 /// (jig/docs/design/domain/tasks/messages.md, 6).
 pub(crate) fn reasons(domain: &Domain, number: u64, inbox: &[Word]) -> crate::Reasons {
-    let mut reasons = match record(domain, number).expect("activation task live").run() {
+    let row = record(domain, number).expect("activation task live");
+    let mut reasons = match row.run() {
         Some(run) => run.reasons,
         None => crate::Reasons::FIRST,
     };
     for word in inbox {
+        if crate::words::is_entry(row, word) {
+            continue;
+        }
         let wakes = match rule(domain, number, word) {
             WakeRule::Immediate => true,
             WakeRule::Batch { .. } | WakeRule::Paced { .. } => word.eligible,
@@ -274,6 +283,21 @@ pub(crate) fn after_message(
 ) {
     let row = record(domain, number).expect("message task live");
     if crate::inbox::silent(row.executor(), row.requester, &word) || crate::gathering::executor(row.executor()) {
+        return;
+    }
+    if quiet_holding(&word) {
+        match row.phase {
+            Phase::Active(Active::Claimed { attempt } | Active::Running { attempt }) => {
+                if !row.llm_changed() && offered(domain, number, &word) {
+                    out.push(Request::Relay { task: number, attempt, previous, word });
+                }
+            }
+            Phase::Waiting
+            | Phase::Active(Active::Idle | Active::Due | Active::Preparing | Active::BackingOff { .. })
+            | Phase::Closing(_)
+            | Phase::Held { .. }
+            | Phase::Ended(_) => {}
+        }
         return;
     }
     let decision = match row.executor() {
@@ -417,11 +441,9 @@ pub(crate) fn after_step(domain: &mut Domain, env: &Env<Limits>, number: u64, ou
 /// An attempt's refusals end with it; unread messages keep their wake policy.
 pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
     let task = task_mut(domain, number).expect("answered task live");
-    let refused = match task.record.agent_mut() {
-        Some(agent) => core::mem::replace(&mut agent.refused, Box::new([])),
-        None => Box::new([]),
-    };
-    let offered = task.record.offered();
+    if let Some(agent) = task.record.agent_mut() {
+        agent.refused = Box::new([]);
+    }
     if record(domain, number).expect("answered task live").phase == Phase::Active(Active::Idle) {
         after_step(domain, env, number, out);
     }
@@ -433,24 +455,16 @@ pub(crate) fn after_run(domain: &mut Domain, env: &Env<Limits>, number: u64, out
     // precedence over waking again for that offer, never over a reminder.
     let closer_due = !row.connector_holdings().is_empty() && domain.closer_due(number);
     for entries in [
-        crate::proposals::waiting_for(domain, number),
-        crate::escalation::waiting_for(domain, number),
+        crate::decision_holdings::project(domain, number, true),
         crate::questions::waiting_for(domain, number),
         crate::connector_holdings::project(row),
+        crate::words::project(row),
     ] {
         for word in entries {
             if record(domain, number).expect("decision holder live").phase != Phase::Active(Active::Idle) {
                 return;
             }
             if closer_due && word.kind == MessageKind::Holding {
-                continue;
-            }
-            // A question delivery (and a holding entry) is taken only by a fence,
-            // unlike a decision offered under a part that covered it.
-            if !crate::questions::holdings::fenced_entry(&word.kind)
-                && crate::reasons::covered(&word, offered)
-                && !refused.contains(&word.number)
-            {
                 continue;
             }
             after_message(domain, env, number, None, word, out);

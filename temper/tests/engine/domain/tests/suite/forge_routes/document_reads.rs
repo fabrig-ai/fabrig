@@ -57,6 +57,8 @@ fn seed(world: &mut World, task: u64, head: Commit, reference: &[u8], kept: bool
     let saved = forge_top::CopySave { at: world.env.wall, outcome: forge_top::CopyLanding::Landed { commit: head } };
     let mut rows = vec![Record::Forge {
         row: Box::new(forge_top::Stored::Documents(forge_top::Documents {
+            ending: None,
+            unsaved_holding: None,
             work: task,
             repository,
             reference: reference.into(),
@@ -296,6 +298,8 @@ fn offered_documents_keep_the_pinned_history_before_and_after_the_first_save() {
         raw::Answer::Pushed(raw::Pushed::Pushed)
     );
     let source = forge_top::Documents {
+        ending: None,
+        unsaved_holding: None,
         work: CHAT,
         repository: forge_world::REPO,
         reference: read_ref.clone(),

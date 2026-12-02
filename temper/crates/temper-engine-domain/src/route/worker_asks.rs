@@ -69,8 +69,8 @@ pub(super) fn take_up(
             );
             return;
         }
-        Ask::Documents(outcome) => {
-            forge_route::push_admission::told_documents(domain, env, decision, asking, outcome);
+        Ask::Documents(outcome, phase) => {
+            forge_route::push_admission::told_documents(domain, env, decision, asking, outcome, phase);
             return;
         }
         Ask::Results(results) => {

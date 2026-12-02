@@ -84,7 +84,7 @@ ConnectStopped: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 Connected: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 Connection: ceilings encoded=1037 decoded=1024; at_most(3) encoded=22 decoded=3
 CopyAddresses: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
-CopyAnswer: ceilings encoded=95397175 decoded=99640288; at_most(3) encoded=1945 decoded=4024
+CopyAnswer: ceilings encoded=95397415 decoded=99640488; at_most(3) encoded=1988 decoded=4027
 CopyAsk: ceilings encoded=1044 decoded=1024; at_most(3) encoded=23 decoded=3
 CopyBusy: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyChange: ceilings encoded=28 decoded=16; at_most(3) encoded=15 decoded=3
@@ -126,7 +126,7 @@ DocumentsRefusal: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decod
 DocumentsShowAnswer: ceilings encoded=2494888 decoded=2496000; at_most(3) encoded=103 decoded=171
 DocumentsShowRead: ceilings encoded=77 decoded=64; at_most(3) encoded=16 decoded=3
 DocumentsShown: ceilings encoded=2494886 decoded=2496000; at_most(3) encoded=101 decoded=171
-DocumentsSummary: ceilings encoded=1071 decoded=1024; at_most(3) encoded=50 decoded=3
+DocumentsSummary: ceilings encoded=1311 decoded=1224; at_most(3) encoded=93 decoded=6
 DocumentsVersion: ceilings encoded=2494885 decoded=2496000; at_most(3) encoded=100 decoded=171
 DocumentsVersionsAnswer: ceilings encoded=821408 decoded=822000; at_most(3) encoded=149 decoded=177
 DocumentsVersionsPage: ceilings encoded=821405 decoded=822000; at_most(3) encoded=146 decoded=177
@@ -570,7 +570,7 @@ Stop: ceilings encoded=1417 decoded=1480; at_most(3) encoded=98 decoded=132
 Stopped: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 Suggestion: ceilings encoded=1153 decoded=1216; at_most(3) encoded=33 decoded=60
 SupersededOffer: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-TaskDetailsAnswer: ceilings encoded=95398250 decoded=99641312; at_most(3) encoded=1999 decoded=4027
+TaskDetailsAnswer: ceilings encoded=95398730 decoded=99641712; at_most(3) encoded=2085 decoded=4033
 TaskDetailsRead: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 TemplateGoal: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 TierAct: ceilings encoded=1029 decoded=1024; at_most(3) encoded=8 decoded=3

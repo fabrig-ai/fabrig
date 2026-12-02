@@ -42,6 +42,7 @@ pub(crate) const EMPTY: wire::Limits = wire::Limits {
     member_recipe_some: 0,
     member_symbols: 0,
     task_problem_recipe_some: 0,
+    task_problem_deferral_subject_some: 0,
     guide_workspace: 0,
     guide_commit: 0,
     guide_path: 0,
@@ -153,6 +154,7 @@ pub(crate) const EMPTY: wire::Limits = wire::Limits {
     task_interests_inbox: 0,
     task_interests_notice_credits: 0,
     task_interests_unrecorded_answers: 0,
+    task_interests_unrecorded_results: 0,
     task_interests_saved: 0,
     before_talk_started_from: 0,
     live_hot_started_from: 0,
@@ -214,6 +216,7 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         member_recipe_some: wire::CEILINGS.member_recipe_some,
         member_symbols: wire::CEILINGS.member_symbols,
         task_problem_recipe_some: wire::CEILINGS.task_problem_recipe_some,
+        task_problem_deferral_subject_some: wire::CEILINGS.task_problem_deferral_subject_some,
         guide_workspace: wire::CEILINGS.guide_workspace,
         guide_commit: wire::CEILINGS.guide_commit,
         guide_path: wire::CEILINGS.guide_path,
@@ -367,6 +370,7 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         live_hot_connector_holdings: domain.inbox_messages,
         task_interests_notice_credits: domain.inbox_messages,
         task_interests_unrecorded_answers: domain.inbox_messages.checked_add(2)?,
+        task_interests_unrecorded_results: domain.inbox_messages.checked_add(2)?,
         task_interests_saved: domain.saved_resources,
     };
     wire::check_limits(&limits).ok()?;
@@ -620,6 +624,43 @@ impl Context {
     pub(crate) fn new(limits: &wire::Limits, moved: Option<&[u64; 64]>) -> Self {
         Self { limits: *limits, moved: moved.copied() }
     }
+}
+
+// A Word's holding is only used in the task's unrecorded inbox members.
+// Activity and waiting inbox words use the bare translation.
+pub fn word_to_record(word: &domain::Word, context: &Context) -> Result<wire::Word, wire::Problem> {
+    Ok(wire::Word {
+        number: word.number,
+        from: mapped::party_to_record(&word.from),
+        kind: message_kind_to_record(&word.kind, context)?,
+        words: word.words.clone(),
+        at: word.at.as_nanos(),
+        hits: word.hits,
+        eligible: word.eligible,
+        passed: match &word.passed {
+            Some(passed) => Some(mapped::passed_to_record(passed)),
+            None => None,
+        },
+        each: word.each,
+        holding: None,
+    })
+}
+
+pub fn word_to_domain(word: wire::Word, context: &Context) -> Result<domain::Word, wire::Problem> {
+    Ok(domain::Word {
+        number: word.number,
+        from: mapped::party_to_domain(word.from),
+        kind: message_kind_to_domain(word.kind, context)?,
+        words: word.words,
+        at: skein_lib::Wall::from_nanos(word.at),
+        hits: word.hits,
+        eligible: word.eligible,
+        passed: match word.passed {
+            Some(passed) => Some(mapped::passed_to_domain(passed)),
+            None => None,
+        },
+        each: word.each,
+    })
 }
 
 #[must_use]

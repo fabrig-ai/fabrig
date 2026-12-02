@@ -163,11 +163,12 @@ pub enum Request {
         commit: Commit,
         admission: Admission,
     },
-    /// Tell the engine a finished documents push before doing anything else with the delivery.
+    /// Tell the engine a finished documents push or delivery no-op.
     TellDocuments {
         client: Token,
         hold: Token,
         outcome: Box<Landing>,
+        phase: DocumentsSavePhase,
     },
     WithdrawAdmission {
         client: Token,
@@ -574,6 +575,13 @@ pub struct Candidate {
 pub enum Combination {
     Combined { member: u64, commit: Commit, squash: bool, settled: Option<MemberConflict> },
     Conflict { member: u64, conflict: MemberConflict, left: Option<Left> },
+}
+
+/// At a delivery or as the run ends (temper/docs/design/domain/documents/README.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DocumentsSavePhase {
+    Delivery,
+    RunEnd,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

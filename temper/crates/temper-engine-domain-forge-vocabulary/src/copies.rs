@@ -1,7 +1,8 @@
 //! A holder's durable copy, its offers and the facts of a turn (temper/docs/design/domain/copies/README.md, 2).
+use crate::{FindingHolding, HoldingView};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
-use skein_lib::{Duration, Wall};
+use skein_lib::{Decimal, Duration, Wall, bytes};
 
 /// A person's standing offers (temper/docs/design/domain/copies/following.md, 7).
 pub const OFFERS_SUBJECT: u64 = 1 << 57;
@@ -77,6 +78,7 @@ pub struct CopyView {
     pub exits: Box<[CopyExitView]>,
     pub started: Box<[CopyStartedView]>,
     pub attended: bool,
+    pub repair_holding: Option<HoldingView>,
 }
 
 impl CopyView {
@@ -118,6 +120,11 @@ impl CopyView {
             if let Some(line) = &exit.line {
                 size = size.saturating_add(line.len());
             }
+        }
+        if let Some(holding) = &self.repair_holding
+            && let crate::HoldingState::Deferred { words, .. } = &holding.state
+        {
+            size = size.saturating_add(words.len());
         }
         size
     }
@@ -262,6 +269,50 @@ pub struct CopyRecord {
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,
     pub milestones: Box<[MilestoneStart]>,
+    /// Number of work lines sent, including those jig refused to hold.
+    pub work_lines: u64,
+    pub repair_holding: Option<CopyHolding>,
+}
+
+/// A copy holding reuses the finding's state, and keeps the original line for retries
+/// (temper/docs/design/domain/copies/holdings.md, 2 and 6).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyHolding {
+    pub holding: FindingHolding,
+    pub line: Box<[u8]>,
+}
+
+impl CopyHolding {
+    #[must_use]
+    pub fn view(&self) -> Option<HoldingView> {
+        if self.holding.state == crate::HoldingState::Settled { None } else { self.holding.view() }
+    }
+}
+
+pub const REPAIR_HOLDING_PREFIX: &[u8] = b"repair of change ";
+pub const UNSAVED_DOCUMENTS: &[u8] = b"unsaved documents";
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum CopyHoldingKind {
+    Repair(u64),
+    Documents,
+}
+
+impl CopyHoldingKind {
+    #[must_use]
+    pub fn subject(self) -> Box<[u8]> {
+        match self {
+            Self::Repair(change) => bytes::concat(&[REPAIR_HOLDING_PREFIX, Decimal::of(change).as_bytes()]),
+            Self::Documents => UNSAVED_DOCUMENTS.into(),
+        }
+    }
+}
+
+/// Keys in the forge's shared backstop page.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum HoldingOwner {
+    Finding { project: u32, number: u32 },
+    Copy { holder: u64, kind: CopyHoldingKind },
 }
 
 /// The way catalogue names at most this many ways in a revision.
@@ -391,6 +442,8 @@ impl CopyRecord {
             saves_after: 0,
             turn: None,
             milestones: Box::default(),
+            work_lines: 0,
+            repair_holding: None,
         }
     }
 }

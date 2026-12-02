@@ -99,11 +99,15 @@ mod funders;
 mod hold_origin;
 mod hold_words;
 pub use hold_words::{HOLD_WORDS, HoldWords, hold_words};
+pub use words::KeptMessage;
 mod holds;
 mod inbox;
 pub use inbox::words_address;
 mod words;
 pub use words::directing_words;
+mod decision_holdings;
+pub use decision_holdings::DecisionRef;
+pub use jig_domain_contract::ops::{Deferral, Heard, HoldingState};
 mod deferrals;
 pub use deferrals::DEFERRAL_WORDS;
 mod index;
@@ -123,9 +127,7 @@ mod placed;
 mod positions;
 pub use notice_room::NoticeCredit;
 pub use placed::{Mode, Owner, PlacedHold, Scope};
-pub use positions::{
-    AnswerLine, Deferral, Heard, HoldingState, ProposalRow, QuestionAnswerNotice, QuestionLine, QuestionResolution,
-};
+pub use positions::{AnswerLine, ProposalRow, QuestionAnswerNotice, QuestionLine, QuestionResolution};
 pub use questions::ANSWER_NOTICE_BYTES;
 mod charter_binding;
 mod person;

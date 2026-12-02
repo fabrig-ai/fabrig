@@ -934,7 +934,7 @@ fn a_replacement_claim_pairs_settled_answers_with_their_call_parts() {
     let previous = fresh(&mut core.counters, Family::Run).unwrap();
     let key = CallKey { task: TASK, attempt: previous, completion: 2, position: 1 };
     let unsettled = CallKey { position: 2, ..key };
-    let part = CallPart::Sent { message: 19, deferred: false, passed: None };
+    let part = CallPart::Sent { message: 19, deferred: false, passed: None, subject: None };
     let pending = CallPart::Effect { connector: SERVING, entry: 1, deadline: Wall::EPOCH, outcome: None };
     core.calls.seed_decision(key, part.clone());
     core.calls.seed_decision(unsettled, pending.clone());

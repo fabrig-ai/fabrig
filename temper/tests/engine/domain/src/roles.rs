@@ -467,6 +467,7 @@ impl World {
                     holder: tasks::EscalationHolder::Role { project: 1, role: 0 },
                     entry: self.store.header().messages.checked_add(1).expect("next durable message"),
                     since: self.environment.wall,
+                    holding: None,
                 };
                 record.changed = self.environment.wall;
                 changed.insert(record.number, record);

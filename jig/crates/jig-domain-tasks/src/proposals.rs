@@ -23,7 +23,7 @@ fn kind(action: &ProposalAction) -> ProposalKind {
     }
 }
 
-fn word(proposal: &Proposal, at: Wall) -> crate::Word {
+pub(crate) fn word(proposal: &Proposal, at: Wall) -> crate::Word {
     crate::Word {
         number: proposal.number,
         from: Party::Task(proposal.proposer),
@@ -41,30 +41,9 @@ fn word(proposal: &Proposal, at: Wall) -> crate::Word {
     }
 }
 
-/// The holder's decision entry is projected from its proposer's durable row.
-/// It never occupies or consumes an inbox reservation.
-pub(crate) fn waiting_for(domain: &Domain, holder: u64) -> Box<[crate::Word]> {
-    let mut waiting = skein_lib::List::with_capacity(domain.names.len());
-    for (number, _) in &domain.names {
-        let task = record(domain, *number).expect("indexed proposal owner");
-        if let Some(proposal) = &task.proposal {
-            match proposal.state {
-                ProposalState::Pending { holder: ProposalHolder::Task(target), since } if target == holder => {
-                    waiting.push(word(proposal, since)).expect("one proposal per live task");
-                }
-                ProposalState::Pending { .. }
-                | ProposalState::Accepted { .. }
-                | ProposalState::Rejected { .. }
-                | ProposalState::Withdrawn => {}
-            }
-        }
-    }
-    waiting.into_boxed()
-}
-
 fn wake_holder(domain: &mut Domain, env: &Env<Limits>, proposal: &Proposal, out: &mut Queue<Request>) {
     let (task, since) = match proposal.state {
-        ProposalState::Pending { holder: ProposalHolder::Task(task), since } => (task, since),
+        ProposalState::Pending { holder: ProposalHolder::Task(task), since, .. } => (task, since),
         ProposalState::Pending { .. }
         | ProposalState::Accepted { .. }
         | ProposalState::Rejected { .. }
@@ -419,7 +398,9 @@ pub(crate) fn rearm_all(domain: &mut Domain, env: &Env<Limits>) {
         let task = record(domain, *number).expect("live proposal owner");
         if let Some(proposal) = &task.proposal {
             match proposal.state {
-                ProposalState::Pending { holder: ProposalHolder::Task(_) | ProposalHolder::Person(_), since } => {
+                ProposalState::Pending {
+                    holder: ProposalHolder::Task(_) | ProposalHolder::Person(_), since, ..
+                } => {
                     pending.push((*number, since)).expect("pending tasks bounded");
                 }
                 ProposalState::Pending { holder: ProposalHolder::Policy { .. }, .. }
@@ -431,66 +412,6 @@ pub(crate) fn rearm_all(domain: &mut Domain, env: &Env<Limits>) {
     }
     for &(number, since) in &pending {
         arm(domain, env, number, since);
-    }
-}
-
-/// Once restoration has rearmed deadlines, make every durable task-holder
-/// entry visible again, except to an idle holder whose last run covered it.
-pub(crate) fn wake_restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
-    let mut waiting = skein_lib::List::with_capacity(env.limits.tasks);
-    for (number, _) in &domain.names {
-        let task = record(domain, *number).expect("restored name live");
-        if let Some(proposal) = &task.proposal {
-            match proposal.state {
-                ProposalState::Pending { holder: ProposalHolder::Task(_), .. } => {
-                    waiting.push((*number, proposal.number)).expect("one pending proposal per task");
-                }
-                ProposalState::Pending { .. }
-                | ProposalState::Accepted { .. }
-                | ProposalState::Rejected { .. }
-                | ProposalState::Withdrawn => {}
-            }
-        }
-    }
-    for &(proposer, number) in &waiting {
-        let proposal = context(domain, proposer, number).expect("restored pending proposal");
-        match proposal.state {
-            ProposalState::Pending { holder: ProposalHolder::Task(holder), since } => {
-                if let Some(row) = record(domain, holder)
-                    && row.phase == Phase::Active(crate::Active::Idle)
-                    && crate::reasons::covered(&word(&proposal, since), row.offered())
-                {
-                    continue;
-                }
-            }
-            ProposalState::Pending { .. }
-            | ProposalState::Accepted { .. }
-            | ProposalState::Rejected { .. }
-            | ProposalState::Withdrawn => {}
-        }
-        wake_holder(domain, env, &proposal, out);
-    }
-}
-
-/// A holder that becomes held or closing cannot decide its waiting entries.
-pub(crate) fn holder_unavailable(domain: &Domain, holder: u64, out: &mut Queue<Request>) {
-    for (proposer, _) in &domain.names {
-        let task = record(domain, *proposer).expect("indexed proposal owner");
-        if let Some(proposal) = &task.proposal {
-            match proposal.state {
-                ProposalState::Pending { holder: ProposalHolder::Task(target), .. } if target == holder => {
-                    out.push(Request::ProposalStalled {
-                        proposer: *proposer,
-                        proposal: proposal.number,
-                        holder: ProposalHolder::Task(holder),
-                    });
-                }
-                ProposalState::Pending { .. }
-                | ProposalState::Accepted { .. }
-                | ProposalState::Rejected { .. }
-                | ProposalState::Withdrawn => {}
-            }
-        }
     }
 }
 
@@ -536,7 +457,7 @@ pub(crate) fn stalled(
     if current != from || task_revision != revision || current == holder || task_revision == u64::MAX {
         return;
     }
-    proposal.state = ProposalState::Pending { holder, since: env.wall };
+    proposal.state = ProposalState::Pending { holder, since: env.wall, holding: None };
     task_mut(domain, proposer).expect("live proposal").record.proposal = Some(Box::new(proposal.clone()));
     crate::positions::history(domain, env, proposal, Party::Task(proposer), Change::ProposalPassed, out);
     publish(domain, env, proposer, out);
@@ -787,7 +708,7 @@ fn install(domain: &mut Domain, env: &Env<Limits>, proposal: Proposal, result: b
     publish(domain, env, number, out);
     let pending = context(domain, number, proposal_id).expect("proposal admitted");
     match pending.state {
-        ProposalState::Pending { holder: ProposalHolder::Task(_) | ProposalHolder::Person(_), since } => {
+        ProposalState::Pending { holder: ProposalHolder::Task(_) | ProposalHolder::Person(_), since, .. } => {
             arm(domain, env, number, since);
         }
         ProposalState::Pending { holder: ProposalHolder::Policy { .. }, .. } => {}
@@ -853,7 +774,7 @@ pub(crate) fn decide(
             (ProposalOutcome::Rejected, Change::ProposalRejected, None)
         }
         ProposalDecision::Pass { holder } => {
-            proposal.state = ProposalState::Pending { holder, since: env.wall };
+            proposal.state = ProposalState::Pending { holder, since: env.wall, holding: None };
             (ProposalOutcome::Passed, Change::ProposalPassed, Some(holder))
         }
     };

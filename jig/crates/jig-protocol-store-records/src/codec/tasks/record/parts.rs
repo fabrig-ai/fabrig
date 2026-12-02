@@ -142,6 +142,7 @@ fn check_agent(source: &wire::BeforeTalk, layout: Layout) -> Result<(), wire::Pr
     at_default(interests.result_followups.is_empty(), paths::TASK_INTERESTS_RESULT_FOLLOWUPS)?;
     at_default(interests.turn == 0, paths::TASK_INTERESTS_TURN)?;
     at_default(interests.unrecorded_answers.is_empty(), paths::TASK_INTERESTS_UNRECORDED_ANSWERS)?;
+    at_default(interests.unrecorded_results.is_empty(), paths::TASK_INTERESTS_UNRECORDED_RESULTS)?;
     for item in &interests.inbox {
         if let wire::InboxItem::Unrecorded(_) = item {
             return Err(paths::TASK_INTERESTS_INBOX.problem(skein_codec::Reason::Malformed));

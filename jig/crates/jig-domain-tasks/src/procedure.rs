@@ -45,6 +45,7 @@ pub(crate) fn stepped(
     crate::inbox::keep_refusals(domain, number, &[]);
     if let Some(read) = read {
         crate::questions::holdings::take(domain, number, read, None, step, env.wall);
+        crate::decision_holdings::take(domain, number, read, None, step, env.wall);
     }
     let live = task_mut(domain, number).expect("procedure step preflighted");
     if let Some(started_from) = checked.started_from {
@@ -54,7 +55,7 @@ pub(crate) fn stepped(
         live.record.spec.words = words;
     }
     live.record.attempt = step;
-    crate::inbox::take(&mut live.record, read, None, false);
+    crate::inbox::take(&mut live.record, read, None, None);
     live.procedure_offered = None;
     let woken = live.procedure_woken;
     live.procedure_woken = false;
@@ -217,7 +218,7 @@ fn check(
     }
     parent.attempt = step;
     parent.phase = Phase::Active(Active::Idle);
-    crate::inbox::take(&mut parent, read, None, false);
+    crate::inbox::take(&mut parent, read, None, None);
     let mut delegates = List::with_capacity(env.limits.delegates);
     for child in &parent.delegates {
         delegates.push(*child).expect("bounded delegates");

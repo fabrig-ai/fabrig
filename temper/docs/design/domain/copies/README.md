@@ -15,7 +15,8 @@ for its person to accept, by code. Its recipe is `[chat]` in
 `ways.toml`, or the stock's (`../../protocol/way-file.md`, 6.1). This
 document is the chat, its copy, its run, what it holds and its bounds;
 its exits, offers, accepts, its change's repairs and its move after
-landing are `offers.md`. The forge child keeps a copy's records, as it
+landing are `offers.md`; following its work is `following.md`; and the
+work its copy hands it as jig's holdings is `holdings.md`. The forge child keeps a copy's records, as it
 keeps a change's. The chats today's pages start, from templates, hold no
 copy and run as before (`../agent/agents.md`).
 
