@@ -70,12 +70,33 @@ mod confined {
     const WORKER: Fd = Fd::new(9);
     const MACHINE: Fd = Fd::new(10);
     const PROGRAMS: Fd = Fd::new(11);
+    const EXTERNAL: Fd = Fd::new(12);
+    const EXTERNAL_PARENT: &[u8] = b"/tmp/run-files";
+    const EXTERNAL_LAYOUT: &[u8] = b"/tmp/run-files/worker-files";
+
+    fn external_stand() -> WorkerStand {
+        let scratch = crate::ScratchReach { root: EXTERNAL, path: EXTERNAL_LAYOUT.into() };
+        let mut stand = fixtures::reach_stand_with_scratch(EXTERNAL_PARENT, scratch);
+        for path in [EXTERNAL_PARENT.to_vec(), EXTERNAL_LAYOUT.to_vec(), external_path(b"trash")] {
+            stand.below.tree.insert(path, Node::Directory);
+        }
+        stand.below.adopt_directory(EXTERNAL, EXTERNAL_LAYOUT);
+        stand
+    }
+
+    fn external_path(relative: &[u8]) -> Vec<u8> {
+        [EXTERNAL_LAYOUT, b"/", relative].concat()
+    }
 
     fn rule(root: Fd, path: impl AsRef<[u8]>, rights: Rights) -> Rule {
         Rule { root, path: path.as_ref().into(), rights }
     }
 
     fn common_rules(spawn: &Spawn) -> Vec<Rule> {
+        rules_with_scratch(rule(WORKER, &spawn.dir, Rights::FULL))
+    }
+
+    fn rules_with_scratch(scratch: Rule) -> Vec<Rule> {
         vec![
             rule(MACHINE, "usr", Rights::READ_EXECUTE),
             rule(MACHINE, "etc/ssl", Rights::READ_EXECUTE),
@@ -90,7 +111,7 @@ mod confined {
             rule(MACHINE, "proc", Rights::READ),
             rule(WORKER, "agent/temper", Rights::READ_EXECUTE),
             rule(WORKER, "agent/agent.json", Rights::READ),
-            rule(WORKER, &spawn.dir, Rights::FULL),
+            scratch,
         ]
     }
 
@@ -422,61 +443,89 @@ mod confined {
         );
     }
 
-    #[test]
-    fn scratch_lives_through_the_agent_exit_then_is_swept_on_reap() {
-        use fixtures::worker_peers::{AGENT_ERROR, AGENT_INPUT, AGENT_OUTPUT, AgentPeer};
-
-        let mut stand = fixtures::reach_stand(true);
-        start(&mut stand);
+    fn scratch_chat(stand: &mut WorkerStand) -> (Token, Spawn) {
+        start(stand);
         stand.worker.link(NOW, fixtures::chat_assignment());
-        let (owner, spawn) = fixtures::run_agent_spawn(&mut stand);
-        assert!(spawn.dir.starts_with(b"scratch/run-") && spawn.dir.ends_with(b"/scratch"), "{:?}", spawn.dir);
-        let private = spawn.dir.strip_suffix(b"/scratch").unwrap().to_vec();
-        let Some(Node::Directory) = stand.below.tree.get(spawn.dir.as_ref()) else { panic!("the directory exists") };
-        let nested = [spawn.dir.as_ref(), b"/file"].concat();
-        stand.below.tree.insert(nested.clone(), Node::File(Box::new([1])));
+        fixtures::run_agent_spawn(stand)
+    }
+
+    fn external_chat() -> (WorkerStand, Token, Spawn, Vec<u8>) {
+        let mut stand = external_stand();
+        let (owner, spawn) = scratch_chat(&mut stand);
+        let home = external_path(&spawn.dir);
+        (stand, owner, spawn, home)
+    }
+
+    fn run_directory(home: &[u8]) -> &[u8] {
+        home.strip_suffix(b"/scratch").expect("scratch is in the run directory")
+    }
+
+    fn exit_agent(stand: &mut WorkerStand, owner: Token, spawn: Spawn) {
+        use fixtures::worker_peers::AgentPeer;
         let agent = stand.worker.process_owner(owner).unwrap();
         stand.worker.io().push(io::Request::Spawn { owner, spawn });
         let _peer = AgentPeer::launch(&mut stand.worker, &fixtures::worker_agent(), agent, true);
         stand.worker.up(NOW, io::Event::Exited { owner, exit: io::kernel::Exit::Code(1) });
         stand.worker.iterate(NOW, Wall::EPOCH);
-        assert!(stand.worker.submitted().is_empty(), "exit is not the reap proof");
-        assert!(stand.below.tree.contains_key(&private));
+    }
+
+    fn reap_agent(stand: &mut WorkerStand, owner: Token) {
+        use fixtures::worker_peers::{AGENT_ERROR, AGENT_INPUT, AGENT_OUTPUT};
         for owner in [AGENT_INPUT, AGENT_OUTPUT, AGENT_ERROR, owner] {
             stand.worker.up(NOW, io::Event::Closed { owner });
         }
         while stand.worker.io().pop().is_some() {} // The fake served every pipe terminal above.
+    }
+
+    fn settle_reap(stand: &mut WorkerStand, moved: Option<(&[u8], &[u8])>) {
+        let mut set_aside = moved.is_none();
         for _ in 0_u16..1000 {
             if !stand.turn() {
                 assert!(stand.worker.agents_ended());
-                assert!(!stand.below.tree.contains_key(&private));
-                assert!(!stand.below.tree.contains_key(&nested));
-                assert!(stand.below.tree.keys().all(|path| !path.starts_with(b"trash/scratch-")));
+                assert!(set_aside, "the nested file moved to trash on the same filesystem");
                 return;
             }
+            if let Some((trash, name)) = moved {
+                set_aside |= stand.below.tree.keys().any(|path| path.starts_with(trash) && path.ends_with(name));
+            }
         }
-        panic!("reap and sweep settle");
+        panic!("retirement and sweep settle");
+    }
+
+    #[test]
+    fn scratch_lives_through_the_agent_exit_then_is_swept_on_reap() {
+        let mut stand = fixtures::reach_stand(true);
+        let (owner, spawn) = scratch_chat(&mut stand);
+        assert!(spawn.dir.starts_with(b"scratch/run-") && spawn.dir.ends_with(b"/scratch"), "{:?}", spawn.dir);
+        let private = run_directory(&spawn.dir).to_vec();
+        let Some(Node::Directory) = stand.below.tree.get(spawn.dir.as_ref()) else { panic!("the directory exists") };
+        let nested = [spawn.dir.as_ref(), b"/file"].concat();
+        stand.below.tree.insert(nested.clone(), Node::File(Box::new([1])));
+        exit_agent(&mut stand, owner, spawn);
+        assert!(stand.worker.submitted().is_empty(), "exit is not the reap proof");
+        assert!(stand.below.tree.contains_key(&private));
+        reap_agent(&mut stand, owner);
+        settle_reap(&mut stand, None);
+        assert!(!stand.below.tree.contains_key(&private));
+        assert!(!stand.below.tree.contains_key(&nested));
+        assert!(stand.below.tree.keys().all(|path| !path.starts_with(b"trash/scratch-")));
+    }
+
+    fn fail_spawn(stand: &mut WorkerStand, owner: Token) {
+        stand.worker.up(NOW, io::Event::Failed { owner, error: io::Error::Other });
+        stand.worker.iterate(NOW, Wall::EPOCH);
     }
 
     #[test]
     fn an_unspawned_agent_also_loses_its_scratch() {
         let mut stand = fixtures::reach_stand(true);
-        start(&mut stand);
-        stand.worker.link(NOW, fixtures::chat_assignment());
-        let (owner, spawn) = fixtures::run_agent_spawn(&mut stand);
-        let private = spawn.dir.strip_suffix(b"/scratch").unwrap();
-        stand.worker.up(NOW, io::Event::Failed { owner, error: io::Error::Other });
-        stand.worker.iterate(NOW, Wall::EPOCH);
+        let (owner, spawn) = scratch_chat(&mut stand);
+        let private = run_directory(&spawn.dir);
+        fail_spawn(&mut stand, owner);
         assert!(stand.below.tree.contains_key(private));
         stand.worker.up(NOW, io::Event::Closed { owner });
-        for _ in 0_u16..1000 {
-            if !stand.turn() {
-                assert!(stand.worker.agents_ended());
-                assert!(!stand.below.tree.contains_key(private));
-                return;
-            }
-        }
-        panic!("a refused spawn and its scratch settle");
+        settle_reap(&mut stand, None);
+        assert!(!stand.below.tree.contains_key(private));
     }
 
     #[test]
@@ -490,6 +539,78 @@ mod confined {
         let Some(Node::Directory) = stand.below.tree.get(b"scratch".as_slice()) else { panic!("the directory exists") };
         assert!(
             stand.below.tree.keys().all(|path| !path.starts_with(b"scratch/") && !path.starts_with(b"trash/scratch-"))
+        );
+    }
+
+    #[test]
+    fn a_confined_run_uses_only_its_private_external_scratch() {
+        let (stand, _, spawn, home) = external_chat();
+        assert_eq!(spawn.root, EXTERNAL);
+        let private = run_directory(&home);
+        // The stand checks the mode on each mkdir before completing it.
+        for path in [private, home.as_slice()] {
+            let Some(Node::Directory) = stand.below.tree.get(path) else {
+                panic!("missing external directory: {}", String::from_utf8_lossy(path));
+            };
+        }
+        assert!(!stand.below.tree.contains_key(b"scratch".as_slice()));
+        for name in [b"HOME=".as_slice(), b"TMPDIR="] {
+            assert!(spawn.env.contains(&[name, &home].concat().into_boxed_slice()));
+        }
+        assert_rules(&spawn, &rules_with_scratch(rule(EXTERNAL, &spawn.dir, Rights::FULL)));
+    }
+
+    #[test]
+    fn reaping_sets_aside_external_scratch_in_its_own_trash() {
+        let (mut stand, owner, spawn, home) = external_chat();
+        let private = run_directory(&home);
+        let nested = [home.as_slice(), b"/file"].concat();
+        stand.below.tree.insert(nested.clone(), Node::File(Box::new([1])));
+        let trash = external_path(b"trash/scratch-");
+        let name = nested.strip_prefix(external_path(b"scratch/").as_slice()).unwrap();
+
+        exit_agent(&mut stand, owner, spawn);
+        assert!(stand.below.tree.contains_key(private), "exit alone leaves scratch in place");
+        reap_agent(&mut stand, owner);
+        settle_reap(&mut stand, Some((&trash, name)));
+        assert!(!stand.below.tree.contains_key(private));
+        assert!(stand.below.tree.keys().all(|path| !path.starts_with(&trash)));
+    }
+
+    #[test]
+    fn an_unspawned_agent_loses_its_external_scratch() {
+        let (mut stand, owner, _, home) = external_chat();
+        let private = run_directory(&home);
+        let trash = external_path(b"trash/");
+        fail_spawn(&mut stand, owner);
+        stand.worker.up(NOW, io::Event::Closed { owner });
+        settle_reap(&mut stand, None);
+        assert!(!stand.below.tree.contains_key(private));
+        assert!(stand.below.tree.keys().all(|path| !path.starts_with(&trash)));
+    }
+
+    #[test]
+    fn start_sweeps_only_this_workers_external_scratch() {
+        let mut stand = external_stand();
+        for path in [b"scratch".as_slice(), b"scratch/first", b"scratch/first/program", b"scratch/second", b"trash/old"]
+        {
+            stand.below.tree.insert(external_path(path), Node::Directory);
+        }
+        stand.below.tree.insert(external_path(b"scratch/first/program/file"), Node::File(Box::new([1])));
+        let neighbor = [EXTERNAL_PARENT, b"/other-worker"].concat();
+        stand.below.tree.insert(neighbor.clone(), Node::Directory);
+        start(&mut stand);
+        let entries: Vec<_> =
+            stand.below.tree.keys().filter(|path| path.starts_with(EXTERNAL_PARENT)).cloned().collect();
+        assert_eq!(
+            entries,
+            [
+                EXTERNAL_PARENT.to_vec(),
+                neighbor,
+                EXTERNAL_LAYOUT.to_vec(),
+                external_path(b"scratch"),
+                external_path(b"trash")
+            ]
         );
     }
 }

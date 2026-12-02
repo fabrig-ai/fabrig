@@ -200,6 +200,15 @@ fn assigned(repository: bool) -> jig_protocol_worker_link::Request {
 
 // Fake every syscall below the same worker used by the admission tests.
 pub(crate) fn reach_stand(confined: bool) -> super::WorkerStand {
+    reach_stand_with(confined, None)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn reach_stand_with_scratch(parent: &[u8], scratch: crate::ScratchReach) -> super::WorkerStand {
+    reach_stand_with(true, Some((parent, scratch)))
+}
+
+fn reach_stand_with(confined: bool, external: Option<(&[u8], crate::ScratchReach)>) -> super::WorkerStand {
     use crate::settings::{Cache, Confinement, ReachSettings, Toolchain, Way};
     use skein_io::kernel::Fd;
 
@@ -207,6 +216,10 @@ pub(crate) fn reach_stand(confined: bool) -> super::WorkerStand {
     let mut settings = worker_settings();
     let mut runtime = super::worker_runtime();
     if confined {
+        let (parent, scratch) = match external {
+            Some((parent, scratch)) => (Some(parent.into()), Some(scratch)),
+            None => (None, None),
+        };
         settings.confinement = Confinement::Confined(Box::new(ReachSettings {
             machine: Box::new([b"/usr".as_slice().into(), b"/etc/ssl".as_slice().into()]),
             toolchains: Box::new([Toolchain {
@@ -243,12 +256,12 @@ pub(crate) fn reach_stand(confined: bool) -> super::WorkerStand {
                     key: b"reach.caches[3]".as_slice().into(),
                 },
             ]),
-            scratch: None,
+            scratch: parent,
         }));
         if !cfg!(target_os = "macos") {
             runtime.reach = Some(crate::ReachRuntime {
                 outside_path: Box::default(),
-                scratch: None,
+                scratch,
                 machine: Fd::new(10),
                 program: Some(crate::ProgramReach {
                     root: Fd::new(11),
