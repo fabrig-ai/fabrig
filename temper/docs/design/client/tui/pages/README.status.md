@@ -2,6 +2,7 @@
 
 2026-12-02. Where the tree's code lags or departs from [README.md](README.md).
 
+- **Not yet:** 2, *The TUI's own commands*: the launchpad's `/close` with a chat's row picked [in flight: change 31164].
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
   change 3434].
