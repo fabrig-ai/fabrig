@@ -765,7 +765,7 @@ fn milestone(world: &mut World) {
     request.approvals =
         Some(List::from_boxed(Box::new([w::WorkApproval { role: 0, people: 1, freshness: w::WorkFreshness::Clean }])));
     let gather = start(world, 106, request, MILESTONE);
-    let mut request = start_request(w::Command::Goal, 113_432, b"Polish the second example");
+    let mut request = start_request(w::Command::Goal, 148_632, b"Polish the second example");
     request.milestone = Some(gather);
     let at = world.assigned.len();
     let task = start(world, 107, request, MILESTONE);

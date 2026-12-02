@@ -4,12 +4,12 @@ use super::fixtures;
 #[test]
 fn stock_sources_equal_smiths_derivation() {
     use temper_service_core::derived::{STOCK, Sources};
-    let config = fixtures::stock_configuration(63_740, 48_000).unwrap();
+    let config = fixtures::stock_configuration(106_464, 128_000).unwrap();
     let agent = fixtures::parsed_agent(config);
     let sources = Sources::agent(&agent.declaration());
     assert_eq!(sources, STOCK);
-    assert_eq!(sources.turn, 18_431_842);
-    assert_eq!(sources.payload, 63_740);
+    assert_eq!(sources.turn, 21_079_010);
+    assert_eq!(sources.payload, 106_464);
 }
 
 #[test]

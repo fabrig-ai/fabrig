@@ -37,7 +37,7 @@ const ADD_GOAL: u8 = 107;
 const DELEGATE_CHANGE: u64 = 109;
 // Leave enough of the gathering's budget for the stock coordinator and its change.
 const MILESTONE_BUDGET: u64 = 200_000;
-const GOAL_BUDGET: u64 = 113_432;
+const GOAL_BUDGET: u64 = 148_632;
 const EXAMPLE: &[u8] = b"examples/second.md";
 const CONTENT: &[u8] = b"A second clear example.\n";
 // Cover branch/temper/** explicitly; without a rule the procedure defaults to waiting for CI.

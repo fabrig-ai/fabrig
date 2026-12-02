@@ -45,6 +45,7 @@ serde_json.workspace = true
 temper-agent-fixtures.workspace = true
 jig-protocol-config-fixtures.workspace = true
 smith-agent-shell.workspace = true
+smith-domain.workspace = true
 smith-local-service.workspace = true
 skein-world.workspace = true
 skein-scratch.workspace = true

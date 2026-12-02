@@ -395,18 +395,28 @@ guide and `.temper/hooks` as their hooks directory, and nothing else
   smith's sub-agents, inspect only, each a program session of its own
   (smith's `protocol/programs-claude-code.md`, 1.10).
   smith derives the host part from the agent's endpoints, each at
-  init's agent a window of 1,048,576 tokens and an output of 48,000,
+  init's agent a window of 1,048,576 tokens and an output of 128,000,
   the window and output every stock model declares
   (`../../protocol/configuration/stock.md`, 6). At smith's 4/5
   threshold, after two outputs and less smith's own part, half of the
   remaining room gives the host part and a quarter the offer (smith's
   `protocol/limits-derivation.md`, 1.9): ⌊(⌊1,048,576 × 4/5⌋ − 2 ×
-  48,000 − own) / 2⌋, 360,125 bytes, and the offer 180,062;
+  128,000 − own) / 2⌋, about 280,125 bytes, and the offer about 140,062;
   `temper-service`'s step tests hold the figures at init's agent. A
   stock model's room at its own output is the agent's room exactly,
   which smith's admission of a charter's models takes; the stock demo,
   temper's fake model, is declared with `gpt-6-luna`'s window and its
   own output of 8,192, so it leaves more.
+  **A model's output is at most its endpoint's.** The host that runs a
+  charter puts each model's output in its model entry as the smaller of
+  the model's and what its agent declares for the model's endpoint
+  (smith's `protocol/limits.md`, 2.1), so a model whose output passes
+  its endpoint's runs at the endpoint's and is never refused for it: a
+  deployment whose agent keeps an output below its models' replies up
+  to its agent's. A window is not fitted: a model whose window passes
+  its endpoint's still keeps the host out (jig's `domain/engine/fleet.md`,
+  5). The run's budget still prices the model's own output, so it stops
+  a run early rather than late.
   Every stock charter retains that rendered room, which holds the stock
   tools and the gathered brief with a whole spec. Delivery also enforces
   the separate combined ownership bound, shortening the brief when needed

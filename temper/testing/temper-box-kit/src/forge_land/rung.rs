@@ -212,7 +212,7 @@ fn compose_deployment(
     assert_eq!(value.jig.core.people.requests, 256);
     assert_eq!(value.jig.hub.turn_bytes, u64::from(turn));
     assert_eq!(value.limits.root.loads.loads, 32);
-    assert_eq!(worker["endpoints"][0]["limits"]["output"], 48_000);
+    assert_eq!(worker["endpoints"][0]["limits"]["output"], 128_000);
     assert_eq!(worker["endpoints"][0]["limits"]["reasoning_item"], 32_768);
     let providers = temper_agent_fixtures::providers::take(&mut value).expect("deployment providers");
     let setting = temper_agent_fixtures::compose_setting_in(&mut value, &worker, &providers, data, programs);

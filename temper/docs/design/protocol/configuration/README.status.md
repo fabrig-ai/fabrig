@@ -145,7 +145,7 @@ remain.
 The stage-one description and application gaps below remain separate.
 
 `settings-output.md`, section 1 has no known gap in the sub-agent answer's payload-derived
-room: smith derives 63,740 bytes for the stock and the reference,
+room: smith derives 106,464 bytes for the stock and 63,740 for the reference,
 with a floor of 4,096. Its profile table holds the answer
 equal to the outcome without changing the pinned T figures. A longer
 answer carries the omitted-byte count and asks for a new child with a

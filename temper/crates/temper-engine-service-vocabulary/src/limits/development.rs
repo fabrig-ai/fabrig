@@ -99,8 +99,7 @@ fn the_stock_covers_fabrigs_development_of_2026_11_16() {
             if name == "root.loads.bytes" || name == "root.loads.reply_bytes" {
                 // The record slot follows this build's in-memory layout, not the operator's build.
                 let slot = u64::try_from(size_of::<engine::Record>()).unwrap();
-                assert_eq!(current, DEV_TURN_BYTES + slot, "{document} {path}");
-                continue;
+                assert_eq!(current, u64::from(own.root.loads.transcript_bytes) + slot, "{document} {path}");
             }
             current
         };

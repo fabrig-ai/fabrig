@@ -31,7 +31,7 @@ fn resolve(input: &fixtures::Start) -> (config::Engine, startup::application::Me
 }
 fn document(goals: u32) -> fixtures::Start {
     let mut input = stock::generated();
-    (input.jig, input.own) = crate::limits::base(goals, STOCK.payload, STOCK).unwrap();
+    (input.jig, input.own) = crate::limits::base(goals, derived::TOOL_PAYLOAD_FLOOR, STOCK).unwrap();
     // Typed resolved figures are judged under the deployment's store envelope.
     input.jig.store = temper_engine_service::startup::deployment_store(None, STOCK).unwrap().store;
     input
@@ -52,7 +52,7 @@ fn jig_over(input: &mut fixtures::Start, values: serde_json::Value) {
 #[expect(clippy::disallowed_macros, reason = "test compares each out-of-envelope count's refusal words")]
 fn scaled_ties_and_caps_pass_todays_start_checks() {
     let input = stock::generated();
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(STOCK.payload, 48_000).unwrap());
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(STOCK.payload, 128_000).unwrap());
     let reader =
         startup::store_limits(&input.document, &config::Directories::working(), Some(&agent.declaration())).unwrap();
     let expected =
@@ -112,7 +112,7 @@ fn scaled_count_overrides_win_and_their_dependents_follow() {
     let mut input = document(20);
     input.own.checkout.workspaces = 4;
     input.own.git_component.operations = 4;
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap());
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     let checked = startup::checked_start_with_limits(
         &input,
         &config::Directories::working(),

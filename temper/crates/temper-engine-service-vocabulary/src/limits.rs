@@ -348,8 +348,8 @@ const BRIEF: engine::BriefLimits = engine::BriefLimits {
         holdings: jig_domain_core::CoreBriefBudgets::HOLDINGS_BYTES,
     },
     // Three 131,584-byte task, pull and review sections, cut within charter 5’s
-    // 317,043-byte stock host room after 64 titles and framing, with 66 bytes spare.
-    brief_bytes: 317_043 - 64 * (16 + 7) - 66,
+    // 237,516-byte stock host room after 64 titles and framing, with 66 bytes spare.
+    brief_bytes: 237_516 - 64 * (16 + 7) - 66,
     // Fabrig’s development of 2026-11-16: 300 seconds to gather sequential forge reads.
     gather: Duration::from_secs(300),
 };
@@ -368,7 +368,7 @@ pub fn stock() -> Limits {
     let shared = temper_service_core::limits::stock();
     let mut limits = Limits {
         live_goals: temper_service_core::derived::LIVE_GOALS,
-        tool_payload: temper_service_core::derived::STOCK.payload,
+        tool_payload: temper_service_core::derived::TOOL_PAYLOAD_FLOOR,
         picker: Picker { page: 30 },
         routes: Routes { query_bytes: 2048 },
         setup: temper_forge_setup::limits::host(),
@@ -406,7 +406,7 @@ pub fn store_base(
     if let Some((jig, own)) = typed {
         return Ok((*jig, *own));
     }
-    let (mut jig, own) = base(derived::STORE_LIVE_GOALS, derived::STOCK.payload, sources)?;
+    let (mut jig, own) = base(derived::STORE_LIVE_GOALS, derived::TOOL_PAYLOAD_FLOOR, sources)?;
     jig.store.store.value = u32::MAX;
     jig.store.store.page.bytes = u32::MAX;
     jig.store.secrets.value = u32::MAX;
@@ -785,7 +785,9 @@ mod making_tests {
 
     #[test]
     fn retention_overrides_reach_the_effective_core_limits() {
-        let mut jig = jig_protocol_config::stock();
+        use temper_service_core::derived::{self, STOCK};
+        let mut jig = derived::stock();
+        derived::engine(&mut jig, STOCK).unwrap();
         for (name, value) in [
             (b"retention.turns_ms".as_slice(), 13),
             (b"retention.records_ms".as_slice(), 23),
@@ -793,7 +795,9 @@ mod making_tests {
         ] {
             jig_protocol_config::overrides::apply(&mut jig, name, value).unwrap();
         }
-        let root = engine(&jig, &stock()).expect("coherent projected limits");
+        let mut own = stock();
+        derive(&mut own, STOCK).unwrap();
+        let root = engine(&jig, &own).expect("coherent projected limits");
         assert_eq!(root.retention, jig.core.retention);
         assert_eq!(engine::core_limits(&root).retention, jig.core.retention);
     }

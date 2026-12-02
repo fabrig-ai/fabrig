@@ -50,6 +50,6 @@ fn an_engine_without_an_agent_derives_from_stock() {
         &crate::stock::Given::Stock,
     )
     .unwrap();
-    assert_eq!(checked.engine.jig.limits.hub.turn_bytes, 18_431_842);
-    assert_eq!(checked.engine.jig.limits.core.tasks.message_bytes, 63_738);
+    assert_eq!(checked.engine.jig.limits.hub.turn_bytes, 21_079_010);
+    assert_eq!(checked.engine.jig.limits.core.tasks.message_bytes, 106_462);
 }

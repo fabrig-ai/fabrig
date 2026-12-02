@@ -183,7 +183,10 @@ fn box_worker_over(
 ) -> Result<Option<WorkerPart>, Problems> {
     let sources = match agent {
         Some(agent) => temper_service_core::derived::Sources::agent(agent),
-        None => temper_service_core::derived::STOCK,
+        None => temper_service_core::derived::Sources {
+            payload: temper_engine_service::figures::tool_payload(agents),
+            ..temper_service_core::derived::STOCK
+        },
     };
     let mut parsed = load_with_limits(document, directories, true, given, sources, limits)?
         .1

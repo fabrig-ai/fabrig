@@ -20,7 +20,7 @@ const PRODUCER_RUN: usize = 1;
 const ONE_MERGE: u32 = 1;
 const GOAL_BUDGET: u64 = 300; // Leaves 200 of the owner's 500 units for an outside chat.
 // The stock coordinator's 11K allowance at the fixture's Sol prices (K = 10,312).
-const STOCK_GOAL_BUDGET: u64 = 113_432;
+const STOCK_GOAL_BUDGET: u64 = 148_632;
 
 pub(super) const GOAL_PLAN_LINE: &str = "The goal's plan is .goal/ on the goal branch: Markdown files at its top level, \
                                         delivered as design, left out of what lands and kept on the goal's record.";

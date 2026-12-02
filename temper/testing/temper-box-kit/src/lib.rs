@@ -201,7 +201,7 @@ pub fn stock_agent(directory: &Path) {
     let mut agent = temper_agent_fixtures::read(directory);
     agent["profile"] = temper_agent_fixtures::stock(true)["profile"].clone();
     for endpoint in agent["endpoints"].as_array_mut().expect("endpoints") {
-        endpoint["limits"]["output"] = 48_000.into();
+        endpoint["limits"]["output"] = 128_000.into();
         endpoint["limits"]["reasoning_item"] = 65_536.into();
     }
     temper_agent_fixtures::install(directory, &agent);

@@ -9387,6 +9387,7 @@ dependencies = [
  "smith-agent-world",
  "smith-channel",
  "smith-charter",
+ "smith-domain",
  "smith-domain-run",
  "smith-host-domain",
  "smith-host-protocol",

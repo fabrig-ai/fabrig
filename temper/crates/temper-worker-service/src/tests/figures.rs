@@ -334,7 +334,7 @@ fn old_agent_payload_refuses_the_stock_event_carrier() {
     let found = startup::worker::check_worker_part(&mut part, &fixtures::files(), &agent).unwrap_err();
     let lines = startup::lines(&found);
     let text = core::str::from_utf8(&lines).unwrap();
-    assert!(text.contains("the engine's figures: hub.event_bytes 63738:"), "{text}");
+    assert!(text.contains("the engine's figures: hub.event_bytes 106462:"), "{text}");
 }
 
 #[test]

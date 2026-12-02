@@ -29,7 +29,7 @@ from the stock (`limits.md`, one stock).
 | Source | What it is | Where a process takes it |
 |---|---|---|
 | T | the agent's largest turn, which smith derives from the agent's profile and endpoints (smith's `protocol/limits-derivation.md`, 1.6) | a box and a worker take it from their agent's configuration, as today's checks do; an engine without an agent takes the stock agent's at the engine's P (`derived.md`, section 3) |
-| P | the larger of the limit `tool_payload` (`limit-settings.md`, 2.3) and the agent's own `declared.tool_payload` from the `agents` setting (`figures.md`, 5), each taking its stock value when absent | fixed at the engine's start; an `agents` edit above P is refused by name, naming the `tool_payload` limit to raise and restart with first |
+| P | the larger of the limit `tool_payload` (`limit-settings.md`, 2.3), whose stock, 63,740, is the least P a deployment takes, and the `declared.tool_payload` the `agents` setting names (`figures.md`, 5): the stock agent's (section 3) where the deployment kept the setting's default, its own where it changed it, and nothing where its value names none. So a deployment whose setting names a smaller payload than the stock agent's keeps it, as its workers' agents, pinned from the same setting, do, and their hello holds the engine's message bound (jig's `domain/engine/fleet.md`, 5) | fixed at the engine's start; an `agents` edit above P is refused by name, naming the `tool_payload` limit to raise and restart with first |
 | `live_goals` | the most goals live at once, the limit `live_goals` (`limit-settings.md`, 2.3), 40 in the stock, at most 100, the live goals the store is sized for (`limit-settings.md`, 3) | the engine and the box |
 | a worker's slots | the worker document's `slots` | the worker |
 | the stream bounds | `clients.streams` and `clients_http.streams`, after the document's overrides | the engine, in jig's reader (jig's `protocol/limits.md`, stream overrides) |
@@ -37,19 +37,29 @@ from the stock (`limits.md`, one stock).
 ## 3. The stock agent
 
 - **temper's stock agent is smith's `standard` profile with temper's
-  figures over it** (`../../draft/config.md`, 5.1). Its figures are
-  dev.fabrig.ai's agent's of 2026-11-16, which is the reference's: the
-  declared figures and endpoints that `temper-box init` writes in
-  `agent.json` (`../setup/init.md`, 6), with `tool_payload` 63,740 and
-  every endpoint's `output` 48,000 (`settings-output.md`, 1, the reference's
-  room).
-- **Its payload is 63,740, not 64 KiB.** skein's rule between a call's
-  payload and an answer, (payload + 260) × 6 ≤ output × 8, makes 63,740
-  the most that an output of 48,000 admits. 64 KiB would need an output
-  above 49,347 (`../../draft/config.status.md`, Design departs).
-- **Its T is 18,431,842 and its P 63,740.** temper's limits hold both as
-  the stock's sources, and a focused test holds each equal to smith's
-  derivation over the stock agent.
+  figures over it** (`../../draft/config.md`, 5.1): the `agents`
+  setting's default (`figures.md`, 5), dev.fabrig.ai's agent's figures
+  of 2026-11-16 and its endpoints (`../setup/init.md`, 6), but for two:
+  every endpoint's `output` is 128,000, the most each stock model allows
+  (`stock.md`, 6), and `tool_payload` is 106,464, the most smith admits
+  at that output (below). The reference keeps its own 48,000 and 63,740
+  (`reference.md`, 3).
+- **Its payload is 106,464, where the output alone would admit 170,406.**
+  skein's rule between a call's payload and an answer, (payload + 260) ×
+  6 ≤ output × 8, admits 170,406 at an output of 128,000. smith's
+  transcript bounds it first: a run's feedback is kept whole as one said
+  text, and its largest, a delivery's checks', is four times the charter
+  allowance, twice the payload, with a check's 49,152-byte tail, and 256
+  bytes more (smith's `protocol/limits-derivation.md`, 1.10). The
+  transcript's stored ceiling for a said text is 1,048,576 bytes, so
+  4 × (2 × payload + 49,152) + 256 ≤ 1,048,576 holds the payload to
+  106,464. That ceiling is a stored format's, and it stays
+  (`settings-output.md`, 2).
+- **Its T and P are smith's derivation over it:** P 106,464, and T the
+  largest turn smith derives, about 21,079,010 bytes, within the worker
+  wire's and the store's 33,554,432 (section 6). temper's limits hold
+  both as the stock's sources, and a focused test holds each equal to
+  smith's derivation over the stock agent, so the test's figure is T's.
 - **smith's own figures stay smith's.** smith's `standard` is sized for
   its own presets, whose smallest output, 32,000, bounds its payload at
   40 KiB (smith's `shell/settings.md`, 2.3). temper's figures go over it
@@ -130,7 +140,11 @@ writes only `slots`.
   past the u32 at 48), where jig's
   stock alone holds 64. It is never below dev's 36. Where temper's
   derived figures make a slot larger still, temper's base sets its own
-  lower `fleet.slots` by the same rule. The
+  lower `fleet.slots` by the same rule. A slot holds the start's
+  transcript, from T, and its inbox's and calls' frames, from P, so the
+  stock agent of section 3 makes it larger: temper's base keeps its
+  figure only where the link still holds it there, a focused test
+  holding the engine's link at the stock's figures within the u32. The
   engine's document needs neither `fleet.slots` nor `hub.slots`, and an
   override of either is still read.
 - **A worker's own link** caps its output at a u32 too: its places
@@ -188,8 +202,8 @@ writes only `slots`.
   - `Sources`: a record of `turn` (T), `payload` (P), `inbox` (the
     agent's unread messages per run) and `unacknowledged` (its turns
     held unacknowledged), each a `u32`.
-  - `STOCK`: the stock agent's `Sources`, which are 18,431,842, 63,740,
-    82 and 8 (section 3).
+  - `STOCK`: the stock agent's `Sources`, which are its T (section 3),
+    106,464, 82 and 8.
   - Taking a process's `Sources` from its agent's declaration, as
     today's checks read the agent.
 - **jig's reader** derives the stream carriers and a worker's hub slots
@@ -237,7 +251,7 @@ one another, and a unit takes its timeouts from the engine's.
   refused, naming both.
 - **Where twice a source passes a ceiling** of a wire or the store
   (jig's worker wire's `turn_body` of 33,554,432, and the store's
-  transcript ceiling, take no 2T at the stock's T of 18,431,842), the
+  transcript ceiling, take no 2T at the stock's T), the
   test checks the formula's arithmetic at twice, and today's check at
   the largest source that ceiling takes. At twice, it checks that the
   start refuses, naming the figure and its source, and never panics.

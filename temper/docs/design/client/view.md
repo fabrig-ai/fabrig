@@ -273,7 +273,7 @@ a chat's document's section is read within the view's `text_bytes`, which prices
 A line of a conversation holds words the store took, and they are `long_text` too:
 a person's message or reply, up to `people.words` (8,192 on `temper-box init`'s box),
 and an agent's message, question or answer and a result, up to
-`tasks.message_bytes` and `tasks.result_bytes` (63,738 on it). Each draws whole in
+`tasks.message_bytes` and `tasks.result_bytes` (106,462 on it). Each draws whole in
 the browser and the terminal, never cut (jig's `client/domain/client/README.md`, section
 13). The window's bytes do not move: a line weighs what it holds within
 `document_bytes`, including `LINE_ROOM` for each line and its parts, so a window

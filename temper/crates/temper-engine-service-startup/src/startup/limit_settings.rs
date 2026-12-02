@@ -88,7 +88,9 @@ impl LimitInputs {
             Some((jig, own)) => Some((jig, own)),
             None => None,
         };
-        match limits::store_base(typed, self.sources) {
+        // The persisted agents setting sizes runtime carriers, not the envelope
+        // that was already used to open and replay the store.
+        match limits::store_base(typed, limit_sources(self.agent.as_ref())) {
             Ok(base) => Ok(base),
             Err(found) => Err(Problems::jig(single(found), &Path::root())),
         }
@@ -109,7 +111,7 @@ fn limit_sources(agent: Option<&settings::Agent>) -> Sources {
     }
 }
 fn stock() -> Result<(config::Limits, limits::Limits), Problems> {
-    base(derived::LIVE_GOALS, derived::STOCK.payload, derived::STOCK)
+    base(derived::LIVE_GOALS, derived::TOOL_PAYLOAD_FLOOR, derived::STOCK)
 }
 fn base(goals: u32, payload: u32, source: Sources) -> Result<(config::Limits, limits::Limits), Problems> {
     match limits::base(goals, payload, source) {
@@ -419,13 +421,24 @@ fn jig_floors(base: &config::Limits, overrides: &[Override], repairs: bool) -> L
         b"core.resume_bytes",
         b"hub.transcript_bytes",
         b"hub.turn_queue_bytes",
-        b"io.output",
         b"hub.outcome_bytes",
         b"core.call_answer_bytes",
     ] {
         if let Some(has) = supplied(overrides, name) {
             carrier(&mut floors, name, has, jig_figure(base, &[], name), b"the source's derivation");
         }
+    }
+    let output = jig_figure(base, overrides, b"io.output");
+    let output_floor = u64::from(base.io.output);
+    // The engine sends its hub figures to the workers. Their outgoing turn
+    // frame must fit the shared room even when the hub cap is overridden.
+    let turn = jig_figure(base, overrides, b"hub.turn_bytes").max(base.hub.turn_bytes);
+    let inbox = jig_figure(base, overrides, b"tasks.run_inbox");
+    let turn_room = turn_frame(turn, inbox).unwrap_or(output_floor);
+    if turn_room > output_floor {
+        carrier(&mut floors, b"io.output", output, turn_room, b"the source's derivation (hub.turn_bytes frame)");
+    } else if supplied(overrides, b"io.output").is_some() {
+        carrier(&mut floors, b"io.output", output, output_floor, b"the source's derivation");
     }
     // These two carriers also follow explicitly overridden same-set sources.
     let message = jig_figure(base, overrides, b"tasks.message_bytes");
@@ -442,6 +455,13 @@ fn jig_floors(base: &config::Limits, overrides: &[Override], repairs: bool) -> L
         resume.checked_add(12_u64.checked_mul(resume / 4).expect("u32 resume carrier")).expect("u32 resume window");
     carrier(&mut floors, b"hub.transcript_bytes", transcript, needs, b"core.resume_bytes");
     floors
+}
+
+fn turn_frame(turn: u64, inbox: u64) -> Option<u64> {
+    use jig_protocol_worker_wire::{Record, v22};
+    let limits =
+        v22::Limits { turn_body: u32::try_from(turn).ok()?, turn_refused: u32::try_from(inbox).ok()?, ..v22::CEILINGS };
+    v22::Turn::encoded_bound(&limits)?.checked_add(8)
 }
 
 fn jig_figure(base: &config::Limits, overrides: &[Override], name: &[u8]) -> u64 {

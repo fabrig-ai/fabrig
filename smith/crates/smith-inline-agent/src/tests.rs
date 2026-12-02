@@ -1,6 +1,6 @@
 //! Entry-point and boundary ownership cases; clocks and values are supplied.
 use alloc::boxed::Box;
-use skein_lib::{Duration, Env, Id, List, Queue, Time, Token, Wall};
+use skein_lib::{Duration, Env, Id, Queue, Time, Token, Wall};
 use smith_domain::{self as smith, run};
 use smith_host_domain::{self as host, parent};
 
@@ -263,14 +263,29 @@ fn an_occupied_or_duplicate_client_is_refused_without_touching_its_live_slot() {
     }
 }
 
+fn parent_reply_text(length: usize) -> Box<[u8]> {
+    let mut body = skein_lib::bytes::zeroed(length);
+    body.fill(b'x');
+    body
+}
+
+#[test]
+fn a_parent_reply_at_the_stock_payload_stays_whole() {
+    // smith/docs/design/protocol/limits-derivation.md, 1.10: stock tool payload.
+    const HOST_REPLY_BYTES: usize = 106_464;
+    let body = parent_reply_text(HOST_REPLY_BYTES);
+    let relay = run::RelayName { owner: Token::new(1), attempt: 1 };
+    let reply = host::Reply::Host { error: true, body: body.clone() };
+    let event = crate::workspace::parent_answer(crate::workspace::Call::Host(relay), reply);
+    let Some(smith::Event::HostReturned { relay: returned, reply: run::HostReply::Answered(answer) }) = event else {
+        panic!("the reply is routed to the run as answered");
+    };
+    assert_eq!((returned, answer.into_parts()), (relay, (body, true)));
+}
+
 #[test]
 fn a_full_parent_reply_is_a_typed_too_large_terminal() {
-    let capacity = u32::try_from(run::HostAnswer::CAPACITY + 1).expect("small vocabulary cap");
-    let mut body = List::with_capacity(capacity);
-    for _ in 0..capacity {
-        body.push(b'x').expect("fixed checked capacity");
-    }
-    let reply = host::Reply::Host { error: false, body: body.into_boxed() };
+    let reply = host::Reply::Host { error: false, body: parent_reply_text(run::HostAnswer::CAPACITY + 1) };
     assert_eq!(translate::host_reply(reply), Some(run::HostReply::TooLarge));
 }
 

@@ -26,6 +26,7 @@ pub(super) fn inputs_for(is_box: bool) -> startup::LimitInputs {
         let stock = temper_service_core::derived::STOCK;
         declaration.turn_body = stock.turn;
         declaration.tool_payload = stock.payload;
+        declaration.bounds.message_bytes = temper_service_core::derived::message(stock.payload).unwrap();
         declaration.bounds.inbox = stock.inbox;
         declaration.bounds.unacknowledged = stock.unacknowledged;
         declaration
@@ -157,11 +158,11 @@ fn a_carrier_below_its_derivation_names_the_supplied_figure() {
     ) else {
         panic!("a carrier below its derivation started");
     };
-    assert_eq!(startup::lines(&found).as_ref(), b"tasks.message_bytes (setting limits): 1024 bytes, short of the source's derivation, 63738 bytes; put limits-held in the data directory to start at the stock\ntasks.result_bytes (setting limits): 1024 bytes, short of the source's derivation, 63738 bytes; put limits-held in the data directory to start at the stock\n");
+    assert_eq!(startup::lines(&found).as_ref(), b"tasks.message_bytes (setting limits): 1024 bytes, short of the source's derivation, 106462 bytes; put limits-held in the data directory to start at the stock\ntasks.result_bytes (setting limits): 1024 bytes, short of the source's derivation, 106462 bytes; put limits-held in the data directory to start at the stock\n");
 }
 #[test]
 fn carrier_floors_take_the_larger_agent_or_setting_payload() {
-    const STOCK_PAYLOAD: u32 = 63_740;
+    const STOCK_PAYLOAD: u32 = 106_464;
     const LARGER_PAYLOAD: u32 = 64_000;
     const SMALL_PAYLOAD: u32 = 4_096;
     let mut agent = inputs_for(true).agent.expect("local agent declaration");

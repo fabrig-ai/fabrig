@@ -1,5 +1,6 @@
 //! Smith payloads are translated in the worker layer (jig's
-//! protocol/channel/owners.md, 1.1 and 1.4).
+//! protocol/channel/owners.md, 1.1 and 1.4). The receiving charter's outputs
+//! follow temper/docs/design/domain/agent/charter.md, 5.
 use alloc::boxed::Box;
 use jig_domain_host as hub;
 use jig_protocol_worker_agents::route;
@@ -33,12 +34,31 @@ pub fn encode(value: Encodable, agent: &crate::settings::Agent) -> Encoded {
 }
 
 /// Decode the hub start, including its live ask (domain/worker/hosted-runs.md, 1.1, and domain/worker/README.md, 6).
+/// Set the receiving agent's effective outputs before fitting the brief.
 pub fn decode(
     run: Token,
     source: hub::Start,
     agent: &crate::settings::Agent,
 ) -> Result<Box<smith::Start>, hub::Undecoded> {
-    route::decode(run, source, &agent.limits, &agent.host_limits, &agent.endpoints, route::Evidence::Reply)
+    let mut start =
+        route::decode(run, source, &agent.limits, &agent.host_limits, &agent.endpoints, route::Evidence::Reply)?;
+    let mut charter = start.charter.into_value();
+    fit_output(&mut charter.llm, &agent.bounds.endpoints);
+    for model in &mut charter.models {
+        fit_output(model, &agent.bounds.endpoints);
+    }
+    start.charter =
+        smith::Charter::new(charter, agent.host_limits.charter_bytes).expect("output does not change ownership");
+    Ok(start)
+}
+
+fn fit_output(model: &mut smith_domain_run::charter::Llm, endpoints: &[jig_domain_link::EndpointBound]) {
+    for endpoint in endpoints {
+        if endpoint.endpoint == model.endpoint.0 {
+            model.output = model.output.min(endpoint.output);
+            break;
+        }
+    }
 }
 
 /// Resolve call names beside a decoded start; the worker domain keeps only bounded names.

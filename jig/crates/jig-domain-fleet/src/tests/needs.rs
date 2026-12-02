@@ -77,15 +77,13 @@ fn a_live_claims_reply_bound_is_its_hosts_hello() {
 }
 
 #[test]
-fn a_need_past_its_endpoints_window_or_output_falls_short() {
-    for (window, output, why) in [
-        (8191, 1024, AgentShortfall::Window { charter: 1, model: 0 }),
-        (8192, 1023, AgentShortfall::Output { charter: 1, model: 0 }),
-    ] {
-        let mut bounds = bounds_window(window);
-        bounds.endpoints[0].output = output;
-        assert_eq!(rejected(needs_window(8192), bounds), HelloRefusal::Agent { why });
-    }
+fn a_need_past_its_endpoints_window_falls_short_even_with_less_output() {
+    let mut bounds = bounds_window(8191);
+    bounds.endpoints[0].output = 1023;
+    assert_eq!(
+        rejected(needs_window(8192), bounds),
+        HelloRefusal::Agent { why: AgentShortfall::Window { charter: 1, model: 0 } }
+    );
 }
 #[test]
 fn a_need_on_no_served_endpoint_leaves_the_charter_ineligible() {
@@ -265,13 +263,21 @@ fn needs_at_their_byte_bound_construct_and_one_byte_past_is_refused() {
 }
 
 #[test]
-fn a_worker_whose_model_output_is_smaller_is_refused() {
+fn a_worker_with_smaller_output_is_admitted_and_places_the_run() {
     let mut bounds = bounds_window(8192);
     bounds.endpoints[0].output = 1023;
-    assert_eq!(
-        rejected(needs_window(8192), bounds),
-        HelloRefusal::Agent { why: AgentShortfall::Output { charter: 1, model: 0 } }
-    );
+    let needs = needs_window(8192);
+    let version = needs.charters[0].version;
+    assert_eq!(crate::shortfall(&needs, &bounds, HostKind::Worker), None);
+    let mut h = Harness::with_needs(LIMITS, needs.clone());
+    assert!(h.step(Event::Hello { worker: 0, channel: C1, hello: hello(bounds) }).is_empty());
+    assert_eq!(h.domain.workers(), 1);
+    assert!(h.domain.standing_refusal(Kinds::Workers).is_none());
+    assert_eq!(h.domain.probe(Kinds::Workers, 1, version, &needs.charters[0].models, &[], None).unwrap().channel, C1);
+    // Rebuilding eligibility from the admitted hello must not bring back output as a condition.
+    h.step(Event::Needs(needs));
+    assert_eq!(h.domain.bounds_refusal(version, Kinds::Workers), None);
+    assert_eq!(h.place(R1, A1, 1), C1);
 }
 #[test]
 fn a_worker_with_fewer_turns_than_a_charter_is_refused() {
@@ -581,15 +587,6 @@ fn a_refused_hello_says_why_and_what_each_side_holds() {
             AgentShortfall::Window { charter: 1, model: 0 },
             8192,
             4096,
-        ),
-        (
-            Bounds {
-                endpoints: Box::new([EndpointBound { output: 1023, ..adequate.endpoints[0].clone() }]),
-                ..adequate.clone()
-            },
-            AgentShortfall::Output { charter: 1, model: 0 },
-            1024,
-            1023,
         ),
         (Bounds { turns: 7, ..adequate.clone() }, AgentShortfall::Turns { charter: 1 }, 8, 7),
         (

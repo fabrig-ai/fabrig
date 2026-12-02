@@ -124,6 +124,93 @@ fn a_start_fits_against_the_prepared_workspaces_conflicts_and_schema_costs() {
     encode_grants(start, values, &agent).expect("the fitted start encodes with its prepared workspace");
 }
 
+#[test]
+fn a_start_caps_each_model_to_its_endpoints_output() {
+    use jig_domain_link::EndpointBound;
+    use smith_domain_run::charter::Endpoint;
+
+    // Catalogue and receiving declarations from domain/agent/charter.md, 5.
+    const CATALOGUE_OUTPUT: u32 = 128_000;
+    const AGENT_OUTPUT: u32 = 48_000;
+    const OTHER_OUTPUT: u32 = AGENT_OUTPUT / 2;
+    const BELOW_OUTPUT: u32 = AGENT_OUTPUT - 1;
+    const WINDOW: u32 = 1_048_576;
+
+    let mut agent = fixtures::worker_agent();
+    agent.endpoints = two_endpoints();
+    agent.bounds.endpoints = Box::new([
+        EndpointBound { endpoint: 1, window: WINDOW, output: AGENT_OUTPUT },
+        EndpointBound { endpoint: 2, window: WINDOW, output: OTHER_OUTPUT },
+    ]);
+    let mut charter = fixtures::charter();
+    charter.llm.account = Some(0); // The scripted Smith start's grant.
+    charter.llm.window = WINDOW;
+    charter.llm.output = CATALOGUE_OUTPUT;
+    let mut exact = charter.llm.clone();
+    exact.model = b"exact".as_slice().into();
+    exact.output = AGENT_OUTPUT;
+    let mut below = exact.clone();
+    below.model = b"below".as_slice().into();
+    below.output = BELOW_OUTPUT;
+    let mut other = charter.llm.clone();
+    other.model = b"other".as_slice().into();
+    other.endpoint = Endpoint(2);
+    charter.models = Box::new([exact, below, other]);
+    agent.run_limits.models = u32::try_from(charter.models.len()).unwrap();
+    let (run, mut start) = chat_start();
+    start.charter = smith_protocol_channel::encode_charter(&charter, &agent.limits.charter, &agent.endpoints).unwrap();
+    let start = crate::worker_route::decode(run, start, &agent).expect("the host decodes the start");
+    let start = crate::worker::fit_start(*start, &agent);
+    let values = smith_host_protocol::Values { paths: Box::default(), credentials: Box::default() };
+    let frame = encode_grants(start, values, &agent).expect("the start encodes for Smith");
+    let offset = frame.bytes().len() - usize::try_from(frame.body_len()).unwrap();
+    let received =
+        smith_channel::Start::decode(&agent.limits.bodies, &mut Reader::new(&frame.bytes()[offset..])).unwrap();
+    let received = smith_protocol_channel::decode_charter(&received.charter, &agent.limits.charter, &agent.endpoints)
+        .expect("Smith decodes the delivered charter");
+
+    charter.llm.output = AGENT_OUTPUT;
+    charter.models[2].output = OTHER_OUTPUT;
+    assert_eq!(received, charter, "only the main and second endpoint's over-limit outputs change");
+    smith_admits(received, &agent);
+}
+
+fn smith_admits(charter: smith_domain_run::Charter, agent: &crate::settings::Agent) {
+    use skein_lib::{Env, List, Queue};
+    use smith_domain as smith;
+    use smith_domain_run::charter::Endpoint;
+
+    let count = u32::try_from(agent.bounds.endpoints.len()).unwrap();
+    let mut endpoints = List::with_capacity(count);
+    let mut declarations = List::with_capacity(count);
+    for bound in &agent.bounds.endpoints {
+        let endpoint = Endpoint(bound.endpoint);
+        endpoints.push(endpoint).unwrap();
+        declarations
+            .push(smith::EndpointLimits {
+                endpoint,
+                window: bound.window,
+                output: bound.output,
+                protocol_allowance: 0,
+                head: Duration::from_secs(60),
+                idle: Duration::from_secs(30),
+            })
+            .unwrap();
+    }
+    let config = smith::Config {
+        endpoints: endpoints.into_boxed(),
+        limits: declarations.into_boxed(),
+        programs: Box::default(),
+    };
+    let limits = smith::Limits { run: agent.run_limits, ..smith_agent_world::LIMITS };
+    let mut domain = smith::Domain::new(&limits, config, true, 7);
+    let env = Env { limits, now: fixtures::NOW, wall: Wall::EPOCH };
+    let mut out = Queue::uncapped();
+    smith::step(&mut domain, &env, smith::Event::Start(smith_agent_world::fixture::start(charter, true)), &mut out);
+    let first = out.pop();
+    let Some(smith::Request::Admitted { .. }) = first else { panic!("Smith's start: {first:?}") };
+}
+
 use jig_domain_host as hub;
 use jig_protocol_worker_link as link;
 use jig_protocol_worker_wire::Part;
@@ -652,17 +739,21 @@ fn a_program_grant_lends_only_its_validated_name_without_a_table_entry() {
     }
 }
 
-#[test]
-fn multiple_models_and_providers_preserve_the_supplied_grant_list() {
-    use smith_host_domain as smith;
-    let mut agent = fixtures::worker_agent();
+fn two_endpoints() -> smith_protocol_channel::Endpoints {
     let mut endpoints = skein_lib::List::with_capacity(2);
     for (name, number) in [(b"fake".as_slice(), 1), (b"other", 2)] {
         endpoints
             .push(smith_protocol_channel::Endpoint { name: name.into(), number, dialect: fixtures::DIALECT })
             .unwrap();
     }
-    agent.endpoints = smith_protocol_channel::Endpoints::new(endpoints);
+    smith_protocol_channel::Endpoints::new(endpoints)
+}
+
+#[test]
+fn multiple_models_and_providers_preserve_the_supplied_grant_list() {
+    use smith_host_domain as smith;
+    let mut agent = fixtures::worker_agent();
+    agent.endpoints = two_endpoints();
     let mut charter = decoded_chat_start(&agent).charter.into_value();
     let mut main = charter.llm.clone();
     main.account = Some(7);

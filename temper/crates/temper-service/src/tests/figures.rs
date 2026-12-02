@@ -33,7 +33,7 @@ fn the_box_keeps_entries_then_its_own_home_and_path() {
         &serde_json::to_vec(&document).unwrap(),
         &jig_protocol_config::Directories::working(),
         &fixtures::stock_files(),
-        Some(&fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap())),
+        Some(&fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap())),
         &fixtures::seeds(),
         skein_lib::List::with_capacity(0),
         None,
@@ -49,7 +49,7 @@ fn the_box_keeps_entries_then_its_own_home_and_path() {
 fn the_box_builds_at_local_places_not_document_slots() {
     let mut document: serde_json::Value = serde_json::from_slice(&fixtures::stock_document()).unwrap();
     let directories = jig_protocol_config::Directories::working();
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap());
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     for (slots, places) in [(1_u32, 4), (4, 4), (1, 2), (4, 2), (41, 2)] {
         document["workers"][0]["slots"] = slots.into();
         let bytes = serde_json::to_vec(&document).unwrap();
@@ -86,6 +86,78 @@ fn the_box_builds_at_local_places_not_document_slots() {
         assert_eq!(worker.jig.slots, places);
         assert_eq!(prepared.root.host.slots, places);
         assert_eq!(prepared.link.sizes.slots, places);
+    }
+}
+
+#[test]
+fn a_box_takes_payload_from_the_agents_setting_over_the_limit_floor() {
+    use jig_domain_core::settings::fleet_needs;
+    use jig_domain_fleet::{HostKind, shortfall};
+
+    let document = fixtures::stock_document();
+    let directories = jig_protocol_config::Directories::working();
+    for (declared, output, payload, message, inbox) in [
+        (Some(106_464), 128_000, 106_464, 106_462, 8_729_884),
+        (Some(63_740), 48_000, 63_740, 63_738, 5_226_516),
+        (None, 48_000, 63_740, 63_738, 5_226_516),
+    ] {
+        let mut agents = crate::stock::agents();
+        let mut profile = skein_lib::List::with_capacity(agents.profile.len());
+        for mut figure in agents.profile.into_boxed() {
+            if figure.name.as_ref() == b"declared.tool_payload" {
+                let Some(declared) = declared else { continue };
+                figure.value = declared;
+            }
+            profile.push(figure).unwrap();
+        }
+        agents.profile = profile;
+        agents.fallback.output = output;
+        for endpoint in agents.endpoints.iter_mut() {
+            endpoint.limits.output = output;
+        }
+        let part = startup::box_worker(&document, &directories, &crate::stock::Given::Stock, &agents, 4, &[])
+            .unwrap()
+            .unwrap();
+        assert_eq!(part.limits.checkout.message_bytes, payload);
+        assert_eq!(part.worker.jig.limits.as_ref().unwrap().hub.event_bytes, u64::from(message));
+        if declared.is_none() {
+            // No declaration contributes to the carriers before Smith reads its own defaults.
+            continue;
+        }
+        let configuration: serde_json::Value = serde_json::from_slice(&document).unwrap();
+        let mut pinned = temper_agent_fixtures::with_figures(
+            &configuration,
+            &agents,
+            std::path::Path::new("/fixture/data"),
+            &crate::stock::providers(),
+        );
+        pinned["programs"] =
+            serde_json::json!({"claude_code":{"path":"/fixture/claude","directory":"/fixture/programs"}});
+        let agent =
+            fixtures::parsed_agent(smith_agent_shell::config::parse(&serde_json::to_vec(&pinned).unwrap()).unwrap());
+        let checked = startup::checked_start_with_worker(
+            &document,
+            &directories,
+            &fixtures::stock_files(),
+            Some(&agent),
+            &fixtures::seeds(),
+            skein_lib::List::with_capacity(0),
+            None,
+            &crate::stock::Given::Stock,
+            None,
+            Some(part),
+        )
+        .unwrap();
+        let jig = &checked.engine.jig;
+        assert_eq!(jig.limits.core.tasks.message_bytes, message);
+        assert_eq!(jig.limits.core.tasks.result_bytes, message);
+        assert_eq!(jig.limits.core.tasks.inbox_bytes, inbox);
+        assert_eq!(jig.limits.hub.event_bytes, u64::from(message));
+        assert_eq!(checked.engine.limits.checkout.message_bytes, payload);
+        let core = jig_protocol_config::core(jig, [7; 16], 7);
+        let needs = fleet_needs::configured(&core, &jig.limits.core);
+        assert_eq!(agent.declaration().bounds.message_bytes, message);
+        assert_eq!(shortfall(&needs, &agent.declaration().bounds, HostKind::Worker), None);
     }
 }
 
@@ -155,7 +227,7 @@ fn the_box_worker_takes_live_figures_and_waits_for_its_next_start_for_places() {
     let document = fixtures::stock_document();
     let directories = jig_protocol_config::Directories::working();
     let files = fixtures::stock_files();
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap());
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     let seeds = fixtures::seeds();
     let given = crate::stock::Given::Stock;
     let agents = crate::stock::agents();

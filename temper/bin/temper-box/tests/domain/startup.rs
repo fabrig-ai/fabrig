@@ -388,16 +388,16 @@ fn serve_refuses_an_explicit_call_bound_below_the_agents_call_input() {
     let mut document = owned_document();
     let agent = owned_agent(&document);
     let files = owned_files(&document);
-    // The owned agent declares tool_payload 63740; one below refuses, equality prepares.
+    // The owned agent declares tool_payload 106464; one below refuses, equality prepares.
     for (bound, expected) in [
         (
-            63739,
+            106_463,
             Some(concat!(
-                "engine.limits.overrides.core.call_answer_bytes: 63739 bytes, short of the agent's call input (profile.declared.tool_payload), 63740 bytes; raise it to at least 63740 bytes, or omit it to follow the agent's call input\n",
-                "engine.limits.overrides.core.call_answer_bytes: call input 63740 bytes; wire answer 63739 bytes; smith host_reply_bytes 63740 bytes\n",
+                "engine.limits.overrides.core.call_answer_bytes: 106463 bytes, short of the agent's call input (profile.declared.tool_payload), 106464 bytes; raise it to at least 106464 bytes, or omit it to follow the agent's call input\n",
+                "engine.limits.overrides.core.call_answer_bytes: call input 106464 bytes; wire answer 106463 bytes; smith host_reply_bytes 106464 bytes\n",
             )),
         ),
-        (63740, None),
+        (106_464, None),
     ] {
         document.jig_over("core.call_answer_bytes", bound);
         let prepared = support::admission_over(
@@ -458,12 +458,12 @@ fn serve_checks_the_owned_agents_admission_at_each_bound() {
         ("check_timeout", 60_000, None),
         (
             "tool_payload",
-            63739,
+            106_463,
             Some(
-                "workers[0].limits.overrides.hub.event_bytes: 63738 bytes, past agents setting declared.tool_payload less the 2-byte separator of 63737\n",
+                "workers[0].limits.overrides.hub.event_bytes: 106462 bytes, past agents setting declared.tool_payload less the 2-byte separator of 106461\n",
             ),
         ),
-        ("tool_payload", 63740, None),
+        ("tool_payload", 106_464, None),
         (
             "tool_payload",
             600,

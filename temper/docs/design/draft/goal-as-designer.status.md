@@ -21,7 +21,7 @@ section 5. The reference takes the permitted 63,740-byte fallback after
 `turn-in-transcript` refuses the larger pair. Its charter allowance is
 127,480, below the hub's 262,144: a whole fallback-sized spec fits,
 and a 131,072-byte section is cut at the worker. The fake-program table
-reaches 100,000 bytes; the remaining fake-program and live proof is `smith/docs/design/protocol/limits.status.md`, 11. The stock's figures stay as they are.
+reaches 100,000 bytes; the remaining fake-program and live proof is `smith/docs/design/protocol/limits.status.md`, 11. The stock's agent takes more than the reference: an output of 128,000, its models', and a payload of 106,464, the most smith's transcript admits there (`../protocol/configuration/derived.md`, section 3), the user's of 2026-12-02.
 
 - **Design lags:**
   - 1, 2, 3, 5, 7: `reference-code-production.md`, sections 1 to 5 and 12 to 14, with `reference-code-production.notes.md`, N12, N13, N16 and N23, and `archive/reference-case.md`: a goal's runs inspect, a designer's change writes every design, a spec is short and cites it, and each delegate's result wakes the goal; `archive/reference-case.md` still has the close-out land before the landing (its status). `reference-code-production.md` is read by tests and by stage one's judge (`temper/crates/temper-stage-one-tool/`), so folding this in changes their inputs.
@@ -60,7 +60,6 @@ reaches 100,000 bytes; the remaining fake-program and live proof is `smith/docs/
     landed into g by pull request: only the goal's own runs push to g (the
     user, 2026-11-10). The `"run"` form goes.
 - **Open:**
-  - 6: whether the stock's window and output follow the reference's, to settle with the owner of `model-catalogue.md`. Until then they stay the stock's.
   - 10: a spec past one call, what a
     designer reads of goals beside it, and a goal's own notes across
     its runs remain open.

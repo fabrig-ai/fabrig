@@ -617,8 +617,8 @@ fn program_offer_has_a_runnable_model_route_in_both_documents() {
         assert_eq!(endpoint["dialect"], 2, "Anthropic’s endpoint dialect");
         assert_eq!(endpoint["number"], 2);
     }
-    // The catalogue requests the endpoint's whole 48,000-token ceiling.
-    assert_eq!(model.model.output, 48_000);
+    // The catalogue requests the stock endpoint's whole 128,000-token ceiling.
+    assert_eq!(model.model.output, 128_000);
     let agent_limits = &agent_endpoint["limits"];
     for field in ["window", "output"] {
         let actual = if field == "window" { model.model.window } else { model.model.output };

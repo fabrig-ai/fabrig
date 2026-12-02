@@ -54,20 +54,20 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `root.journal.held` | count | 1,536 | next start | Sets the retained held-delivery count; the uncapped journal does not use it for admission. |
 | `root.journal.writes` | count | 12,288 | next start | Bounds unique writes per commit, including the saved deployment header; a decision has one fewer slot. |
 | `root.journal.deliveries` | count | 512 | next start | Sets the door output count used in the default admission watermark, without capping a decision. |
-| `root.journal.transcript_bytes` | bytes | 18,431,846 | next start | Bounds transcript bytes or a wrapped child row's owned bytes admitted to the journal. |
-| `root.journal.result_bytes` | bytes | 315,505 | next start | Bounds owned result text or assignment section text admitted to a held delivery. |
+| `root.journal.transcript_bytes` | bytes | 21,079,014 | next start | Bounds transcript bytes or a wrapped child row's owned bytes admitted to the journal. |
+| `root.journal.result_bytes` | bytes | 235,978 | next start | Bounds owned result text or assignment section text admitted to a held delivery. |
 | `root.journal.run_bytes` | bytes | 65,536 | next start | Bounds a run charter's owned bytes in a held assignment. |
 | `root.loads.loads` | count | 2 | next start | Bounds issued store loads, including abandoned reads awaiting their terminal answer. |
 | `root.loads.rows` | count | 2 | next start | Bounds rows requested and accepted in one incoming store page. |
-| `root.loads.bytes` | bytes | 18,432,082 | next start | Bounds a kept page prefix, counting record slots and their owned bytes. |
-| `root.loads.read_bytes` | bytes | 36,863,684 | next start | Bounds owned bytes one authenticated store read brings for a person. |
-| `root.loads.reply_bytes` | bytes | 18,432,082 | next start | Bounds a decoded store answer before its kept prefix is cut. |
-| `root.loads.transcript_bytes` | bytes | 18,431,842 | next start | Bounds a row's owned bytes, including transcripts and wrapped child rows, before the prefix is cut. |
+| `root.loads.bytes` | bytes | 21,079,250 | next start | Bounds a kept page prefix, counting record slots and their owned bytes. |
+| `root.loads.read_bytes` | bytes | 42,158,020 | next start | Bounds owned bytes one authenticated store read brings for a person. |
+| `root.loads.reply_bytes` | bytes | 21,079,250 | next start | Bounds a decoded store answer before its kept prefix is cut. |
+| `root.loads.transcript_bytes` | bytes | 21,079,010 | next start | Bounds a row's owned bytes, including transcripts and wrapped child rows, before the prefix is cut. |
 | `root.brief.briefs` | count | 2 | next start | Bounds briefs the root gathers at once. |
 | `root.brief.sections` | count | 10 | next start | Bounds brief sections the root gathers at once. |
 | `root.brief.parts` | count | 2 | next start | Bounds parts in one gathered brief section. |
 | `root.brief.read_bytes` | bytes | 131,584 | next start | Bounds bytes read for one gathered brief section. |
-| `root.brief.brief_bytes` | bytes | 315,505 | next start | Bounds the body of a gathered brief. |
+| `root.brief.brief_bytes` | bytes | 235,978 | next start | Bounds the body of a gathered brief. |
 | `root.brief.gather_ms` | milliseconds | 300,000 | next start | Bounds the time spent gathering a brief. |
 | `root.brief.budgets.task` | bytes | 131,584 | next start | Bounds task section bytes in a gathered brief. |
 | `root.brief.budgets.dependencies` | bytes | 128 | next start | Bounds dependency section bytes in a gathered brief. |
@@ -143,7 +143,7 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `forge.client.rate` | count | 100 | next start | Bounds requests allowed in one forge rate window. |
 | `forge.client.reserve` | count | 0 | next start | Reserves requests in the forge rate window for writes. |
 | `forge.client.window_ms` | milliseconds | 10,000 | next start | Sets the forge request rate window. |
-| `forge.client.op_bytes` | bytes | 63,738 | next start | Bounds owned bytes of one forge operation. |
+| `forge.client.op_bytes` | bytes | 106,462 | next start | Bounds owned bytes of one forge operation. |
 | `forge.client.answer_bytes` | bytes | 1,048,576 | next start | Bounds decoded bytes of one forge answer. |
 | `forge.client.rows` | count | 8 | next start | Bounds rows in one forge answer page. |
 | `forge.client.inbox` | count | 16 | next start | Bounds comment and review delivery stamps retained per resource. |
@@ -189,7 +189,7 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `checkout.preparations` | count | 1 | live | Bounds workspace preparations active at once on a worker, runs' and jobs' alike; the rest wait in order of arrival. |
 | `checkout.repositories` | count | 2 | next start | Bounds repositories named by one checkout specification. |
 | `checkout.name_bytes` | bytes | 256 | next start | Bounds a workstream key, repository name, remote or branch. |
-| `checkout.message_bytes` | bytes | 63,740 | live | Bounds a commit message's title and body together. |
+| `checkout.message_bytes` | bytes | 106,464 | live | Bounds a commit message's title and body together. |
 | `checkout.conflicts` | count | 512 | next start | Bounds conflicted paths per repository; zero disables merge starts. |
 | `checkout.path_bytes` | bytes | 255 | next start | Bounds one full relative conflicted path. |
 | `checkout.remote_timeout_ms` | milliseconds | 60,000 | live | Bounds a checkout operation that reaches the forge, including cloning, fetching and pushing. |
@@ -250,7 +250,7 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `forge_component.depth` | count | 16 | next start | Bounds JSON nesting followed in a forge response. |
 | `forge_component.chunk` | bytes | 4,096 | next start | Bounds bytes of a JSON string demanded at once. |
 | `forge_component.string_bytes` | bytes | 512 | next start | Bounds a retained forge name, title, context, description, link or path. |
-| `forge_component.body_bytes` | bytes | 127,497 | next start | Bounds a forge response body retained whole. |
+| `forge_component.body_bytes` | bytes | 212,945 | next start | Bounds a forge response body retained whole. |
 | `forge_component.inner` | count | 32 | next start | Bounds elements retained from a list within one forge document. |
 | `forge_component.target_bytes` | bytes | 4,096 | next start | Bounds a forge request target. |
 | `forge_component.repositories` | count | 6 | next start | Bounds repositories in the forge component's table. |

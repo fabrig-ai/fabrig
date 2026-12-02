@@ -523,6 +523,11 @@ words keeps them whole, and a run can answer in one call's worth:
 Each enters T through a sub-agent's feedback, which holds four times the
 larger of them (../domain/run.md, section 5): up to a `tool_payload` of 32,768
 the allowance stays 65,536, the outcome stays below it, and T doesn't move.
+The largest feedback, a delivery's checks', four times the allowance and
+a check's 49,152-byte tail, with 256 bytes more, is kept whole as one said
+text in the transcript (1.3), whose stored ceiling is 1,048,576 bytes, so
+`turn-in-transcript` admits a `tool_payload` of at most 106,464, whatever
+the output (`limits.md`, section 4).
 The answer's feedback, the answer at `answer_bytes` with its cut's words
 and its usage line, is within that feedback, so the answer moves no bound
 the outcome doesn't, and `render-in-result` holds it (`limits.md`, section 4).

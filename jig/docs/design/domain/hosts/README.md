@@ -106,8 +106,10 @@ Between the core's fleet and a host, whatever its shape:
     those whose turns or answers wait for acknowledgement; and its
     agent's bounds, by which the fleet admits it (../engine/fleet.md):
     the limits a run's start must meet (smith's `protocol/limits.md`):
-    the endpoints it serves, each with the largest window and output a
-    run's models may take on it; the most turns, spend, time and waiting a run
+    the endpoints it serves, each with the largest window a run's models
+    may take on it and the largest output it runs them at, a model's
+    larger output fitted to it in the run's charter (`../engine/fleet.md`,
+    5); the most turns, spend, time and waiting a run
     may have; its checks' timeout; the largest message a run takes, and
     how many its inbox holds; and how many turns it keeps unacknowledged.
     Its agent's bounds also name, if the application gives one, the

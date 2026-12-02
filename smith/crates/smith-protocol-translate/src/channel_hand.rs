@@ -84,3 +84,20 @@ pub(crate) fn invalid_start_to_record(value: &run::Invalid) -> wire::InvalidStar
         Invalid::Ripgrep => InvalidStart::Ripgrep,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_saved_host_reply_at_the_stock_payload_stays_whole() {
+        // smith/docs/design/protocol/limits-derivation.md, 1.10: stock tool payload.
+        const HOST_REPLY_BYTES: usize = 106_464;
+        let mut text = skein_lib::bytes::zeroed(HOST_REPLY_BYTES);
+        text.fill(b'x');
+        let saved = wire::SavedReply::Host(wire::HostReply { text: text.clone(), error: true });
+        let answer = channel::saved_reply_to_domain(saved).expect("saved reply fits the vocabulary");
+        let smith_domain::Answered::Host(answer) = answer else { panic!("a saved host answer") };
+        assert_eq!(answer.into_parts(), (text, true));
+    }
+}
