@@ -5,20 +5,20 @@
  One thing needs you.
 
  Where you left off
-   Hello   Add a CSV export to the report, a chat · today 09:00 · waiting on…
+   Hello   Add a CSV export to the report, a chat · today 09:00 · waiting on 1…
 
  Needs you
    ? Hello   Add a CSV export to the report: csv-export:…     /needs walks them
 
  Start
-   /draft    a design session that ends in a draft and a goal
-   /change   one change, run as Hello's way says
-   /ask      Ask temper
+   /draft   a design session that ends in a draft and a goal
+   /ask     Ask temper
+
 
 
 
 
 ────────────────────────────────────────────────────────────────────────────────
-❯ Ask for a change, or ask temper.  / for commands
+❯ What do you want to do in Hello?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · fake                                     1 needs you · /needs
