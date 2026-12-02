@@ -7,12 +7,19 @@ mod copy;
 
 const CHAT: u64 = 12;
 const PROJECT: u32 = 3;
+const NAMED: u64 = 4;
+const NAME: &[u8] = b"Away mode";
+const NAMED_NOTICE: &str = "Closed T4 · Away mode";
 
 fn task(title: &[u8], ended: bool) -> w::Task {
     task_facts(title, ended, None)
 }
 
 fn task_facts(title: &[u8], ended: bool, hold: Option<w::ChipHold>) -> w::Task {
+    task_with_name(CHAT, title, ended, hold, None)
+}
+
+fn task_with_name(number: u64, title: &[u8], ended: bool, hold: Option<w::ChipHold>, name: Option<&[u8]>) -> w::Task {
     let chip = if ended {
         records::owner_chip_record(w::ChipPhase::Ended, w::Phase::Ended)
     } else if let Some(hold) = &hold {
@@ -21,7 +28,7 @@ fn task_facts(title: &[u8], ended: bool, hold: Option<w::ChipHold>) -> w::Task {
             w::Phase::Held,
         )
     } else {
-        chat_chip(CHAT, title)
+        chat_chip(number, title)
     };
     let mut reader = Reader::new(chip.rows.as_ref());
     let mut rows = Vec::new();
@@ -30,8 +37,9 @@ fn task_facts(title: &[u8], ended: bool, hold: Option<w::ChipHold>) -> w::Task {
         if let w::Fact::Chip(row) = fact {
             let mut row = row;
             let mut fields = row.value;
-            fields.task = CHAT;
+            fields.task = number;
             fields.title = records::wire_text(title);
+            fields.name = name.map(Box::from);
             fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5 });
             if ended {
                 fields.phase = w::Phase::Ended;
@@ -275,6 +283,10 @@ fn escape_pause(words: &str) {
 }
 
 fn opened(title: &[u8]) -> (Host, u64) {
+    opened_task(CHAT, task(title, false))
+}
+
+fn opened_task(number: u64, task: w::Task) -> (Host, u64) {
     let (mut host, me_watch, _) = signed_host(true);
     let mut me = launchpad_me(true);
     me.retention = Duration::from_secs(1);
@@ -290,10 +302,10 @@ fn opened(title: &[u8]) -> (Host, u64) {
     me.projects = pieces(&projects);
     let duties = delivery(&mut host, me_watch, &w::DeliveryValue::Me(me));
     admit(&mut host, duties);
-    let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: CHAT } } });
+    let duties = give(&mut host, Event::Act { act: Act::Go { address: Address::Chat { task: number } } });
     let duties = admit_watches(&mut host, duties);
-    let watched = watch(&duties, &w::Subject::Task(w::SubjectTask { task: CHAT }));
-    let duties = delivery(&mut host, watched, &w::DeliveryValue::Task(Box::new(task(title, false))));
+    let watched = watch(&duties, &w::Subject::Task(w::SubjectTask { task: number }));
+    let duties = delivery(&mut host, watched, &w::DeliveryValue::Task(Box::new(task)));
     admit(&mut host, duties);
     (host, watched)
 }
@@ -346,6 +358,10 @@ fn chat_and_launchpad_restore_their_own_unsent_words() {
 }
 
 fn close(host: &mut Host) -> skein_lib::Token {
+    close_at(host, CHAT)
+}
+
+fn close_at(host: &mut Host, task: u64) -> skein_lib::Token {
     typed(host, b"/close");
     give(host, Event::Send);
     assert!(text(host).contains("Keep it open"));
@@ -367,7 +383,7 @@ fn close(host: &mut Host) -> skein_lib::Token {
     });
     let w::Ask::Compound(compound) = ask else { unreachable!() };
     assert_eq!(compound.project, PROJECT);
-    assert_eq!(host.root.pages().address(), &Address::Chat { task: CHAT });
+    assert_eq!(host.root.pages().address(), &Address::Chat { task });
     assert!(host.state().notice().is_none());
     *exchange
 }
@@ -409,6 +425,15 @@ fn a_done_close_goes_home_with_the_chats_notice_for_six_seconds() {
         host.report(Report::Due);
         assert!(host.state().notice().is_none());
     }
+}
+
+#[test]
+fn closing_the_named_chat_shows_its_name_in_the_notice() {
+    let (mut host, _) = opened_task(NAMED, task_with_name(NAMED, b"Watch the notifications", false, None, Some(NAME)));
+    let exchange = close_at(&mut host, NAMED);
+    done(&mut host, exchange);
+    let printed = text(&mut host);
+    assert!(printed.contains(NAMED_NOTICE), "{printed}");
 }
 
 #[test]
@@ -505,10 +530,15 @@ const SECOND_CHAT: Row = Row::Chat { task: OLDER };
 const HALF_WRITTEN: &[u8] = b"half written";
 
 fn launchpad_close_host(delegates: u32) -> Host {
+    let chip = chat_chip_with_delegates(NEWEST, NEWEST_TITLE, w::RunStage::Idle, Some(delegates));
+    launchpad_close_host_with_first(chip)
+}
+
+fn launchpad_close_host_with_first(first: w::Chip) -> Host {
     const RAIL_PARTS: u32 = 2; // The project's Chats rail requests two row parts.
     let mut rows = Vec::new();
-    for (task, title, activity, delegates) in [(NEWEST, NEWEST_TITLE, 2, delegates), (OLDER, OLDER_TITLE, 1, 0)] {
-        let chip = chat_chip_with_delegates(task, title, w::RunStage::Idle, Some(delegates));
+    let older = chat_chip_with_delegates(OLDER, OLDER_TITLE, w::RunStage::Idle, Some(0));
+    for (chip, activity) in [(first, 2), (older, 1)] {
         let mut row = records::task_line_record_with_chip(chip);
         row.project = PROJECT;
         row.last_activity = activity;
@@ -597,6 +627,16 @@ fn delete_asks_then_enter_sends_only_the_picked_close() {
     );
     assert!(skein_codec::piece::split(&mut operations).expect("compound ends at a piece boundary").is_none());
     assert_eq!(host.words(), HALF_WRITTEN);
+}
+
+#[test]
+fn closing_a_named_launchpad_row_shows_the_chats_name() {
+    let chip = task_with_name(NAMED, b"Watch the notifications", false, None, Some(NAME)).chip;
+    let mut host = launchpad_close_host_with_first(chip);
+    let exchange = close_from_row(&mut host, Row::Chat { task: NAMED });
+    done(&mut host, exchange);
+    let printed = text(&mut host);
+    assert!(printed.contains(NAMED_NOTICE), "{printed}");
 }
 
 #[test]

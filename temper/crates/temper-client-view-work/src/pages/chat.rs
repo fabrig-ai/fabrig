@@ -50,14 +50,12 @@ pub fn main(
     if let Some(chat) = root.pages().chat()
         && let Some(task) = chat.task(root.client())
     {
-        let short = crate::shared::heading(task.chip.title.bytes());
-        let whole = words.say(
-            Word::ChatTitle,
-            &[Hole::Number(chat.task), Hole::Name(skein_lib::bytes::copy_of(task.chip.title.bytes()))],
-        );
+        let (short, title) = crate::shared::chat_heading_parts(&task.chip);
+        let whole =
+            words.say(Word::ChatTitle, &[Hole::Number(chat.task), Hole::Name(skein_lib::bytes::copy_of(title))]);
         let numbered =
             words.say(Word::ChatTitle, &[Hole::Number(chat.task), Hole::Name(skein_lib::bytes::copy_of(&short))]);
-        let hint = if short.as_ref() == task.chip.title.bytes() { None } else { Some(task.chip.title.bytes()) };
+        let hint = if short.as_ref() == title { None } else { Some(title) };
         if terminal {
             let draft = if chat.draft.is_some() || chat.writing {
                 if chat.mode == temper_client_domain::pages::chat::document::Mode::Chat {

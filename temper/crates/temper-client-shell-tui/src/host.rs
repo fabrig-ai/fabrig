@@ -1426,11 +1426,11 @@ impl Host {
         let pages = self.root.pages();
         let jig_client::contract::ObjectKey::Task(task) = pages.confirmation()?.object else { return None };
         let line = pages.left_off()?.chat(self.root.client(), task)?;
-        let title = line.chip.title.bytes();
+        let title = shared::chat_row_title(&line.chip);
         Some(tui::Closing {
             task,
             project: line.project,
-            title: (!title.is_empty()).then(|| title.into()),
+            title: (!title.is_empty()).then_some(title),
             from: tui::CloseFrom::Row { next: self.view.adjacent_row(tui::Row::Chat { task }).flatten() },
         })
     }
@@ -1447,11 +1447,11 @@ impl Host {
                 return None;
             }
             let task = chat.task(self.root.client())?;
-            let title = task.chip.title.bytes();
+            let title = shared::chat_row_title(&task.chip);
             Some(tui::Closing {
                 task: chat.task,
                 project: task.project,
-                title: (!title.is_empty()).then(|| title.into()),
+                title: (!title.is_empty()).then_some(title),
                 from: tui::CloseFrom::Chat,
             })
         })

@@ -1586,6 +1586,16 @@ fn left_off_lines(view: &crate::View) -> List<Box<[u8]>> {
     lines
 }
 #[test]
+fn where_you_left_off_shows_the_chats_name() {
+    let mut row = line(CHAT, b"Disconnected status", BRIEF_AT, false);
+    row.chip.name = Some(c::Text::new(b"Away mode".as_slice().into(), c::TASK_NAME_BYTES).unwrap());
+    let root = home(None, &[row]);
+    let view = build(&root, &Tui::new(f::ADDRESS));
+    let lines = left_off_lines(&view);
+    assert!(lines.get(0).expect("named chat row").starts_with("Hello   Away mode, a chat · ".as_bytes()));
+}
+
+#[test]
 #[expect(clippy::too_many_lines, reason = "one table checks chat ordering and the goal at each boundary")]
 fn the_left_off_chats_are_ordered_and_bounded() {
     for (name, chats, expected) in [

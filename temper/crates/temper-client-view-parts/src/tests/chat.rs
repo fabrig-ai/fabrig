@@ -40,6 +40,48 @@ fn a_chats_heading_is_its_first_sentence_or_line_cut_on_a_word() {
 }
 
 #[test]
+fn a_chat_heading_keeps_sentences_in_a_short_name() {
+    let mut chip = fixtures::chats::line().chip;
+    chip.name = Some(fixtures::delegation::text(b"Away mode. Part two"));
+    assert_eq!(crate::shared::chat_heading(&chip).as_ref(), b"Away mode. Part two");
+}
+
+#[test]
+fn a_chat_heading_cuts_a_long_name_on_a_word() {
+    // Nineteen copies of "abcd " and the final "abcde" make 100 characters.
+    let name = b"abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcde";
+    let mut chip = fixtures::chats::line().chip;
+    chip.name = Some(fixtures::delegation::text(name));
+    let cut = "abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd…";
+    assert_eq!(crate::shared::chat_heading(&chip).as_ref(), cut.as_bytes());
+}
+
+#[test]
+fn an_unnamed_chat_heading_uses_the_titles_first_sentence() {
+    let mut chip = fixtures::chats::line().chip;
+    chip.title = fixtures::delegation::document(b"Ship it. Then rest.");
+    assert_eq!(crate::shared::chat_heading(&chip).as_ref(), b"Ship it.");
+}
+
+#[test]
+fn a_named_chat_row_cuts_its_name_to_eighty_characters() {
+    for (name, cut) in fixtures::row_titles() {
+        let mut chip = fixtures::chats::line().chip;
+        chip.name = Some(fixtures::delegation::text(name));
+        assert_eq!(crate::shared::chat_row_title(&chip).as_ref(), cut);
+    }
+}
+
+#[test]
+fn an_unnamed_chat_row_cuts_its_title_as_before() {
+    for (title, cut) in fixtures::row_titles() {
+        let mut chip = fixtures::chats::line().chip;
+        chip.title = fixtures::delegation::document(title);
+        assert_eq!(crate::shared::chat_row_title(&chip).as_ref(), cut);
+    }
+}
+
+#[test]
 #[expect(clippy::disallowed_macros, reason = "test constructs Unicode titles and their expected cuts")]
 fn a_row_title_is_cut_on_a_word_within_eighty_characters() {
     for (title, expected) in [

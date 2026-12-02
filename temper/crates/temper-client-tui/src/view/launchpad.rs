@@ -273,7 +273,10 @@ fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tic
             .push(LeftOff {
                 task: row.chip.task,
                 project: name(me, row.project).unwrap_or_default(),
-                title: copy_of(row.chip.title.bytes()),
+                title: match kind {
+                    LeftKind::Chat { .. } => shared::chat_row_title(&row.chip),
+                    LeftKind::Goal => copy_of(row.chip.title.bytes()),
+                },
                 kind,
                 at,
                 state: shared::chat_state(row, me, words.view()),

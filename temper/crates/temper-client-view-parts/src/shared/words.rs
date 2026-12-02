@@ -112,6 +112,34 @@ pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]
 pub fn heading(title: &[u8]) -> Box<[u8]> {
     crate::common::chat::short_title(title)
 }
+/// A chat's short heading, using its name where it has one.
+#[must_use]
+pub fn chat_heading(chip: &c::Chip) -> Box<[u8]> {
+    chat_heading_parts(chip).0
+}
+/// A chat's short heading and its whole words for the accessible name and hint
+/// (temper/docs/design/client/pages/chat/README.md, 1).
+#[must_use]
+pub fn chat_heading_parts(chip: &c::Chip) -> (Box<[u8]>, &[u8]) {
+    match &chip.name {
+        Some(name) => {
+            let whole = name.bytes();
+            (crate::common::chat::cut_title(whole, crate::common::chat::SHORT_TITLE, true), whole)
+        }
+        None => {
+            let whole = chip.title.bytes();
+            (heading(whole), whole)
+        }
+    }
+}
+/// A chat's name or title cut to the row bound (temper/docs/design/client/pages/chat/README.md, 1).
+#[must_use]
+pub fn chat_row_title(chip: &c::Chip) -> Box<[u8]> {
+    row_title(match &chip.name {
+        Some(name) => name.bytes(),
+        None => chip.title.bytes(),
+    })
+}
 /// A task's title on a line (temper/docs/design/client/pages/shared-behaviour.md, 1).
 #[must_use]
 pub fn row_title(title: &[u8]) -> Box<[u8]> {

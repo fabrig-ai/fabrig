@@ -238,7 +238,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 }
                 Some(Rule {
                     project,
-                    title: conversation::cut(&shared::heading(task.chip.title.bytes()), words),
+                    title: conversation::cut(&shared::chat_heading(&task.chip), words),
                     task: Some(chat.task),
                     place: crate::place(tui.address(), tui.front() || tui.boxed()),
                 })
