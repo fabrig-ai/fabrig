@@ -350,7 +350,7 @@ pub(crate) fn configure(value: &mut temper_playground::documents::Configuration)
 pub(crate) fn change_held(rows: &BTreeMap<root::Key, root::Record>) -> bool {
     rows.values().filter(|row| matches!(row,
         root::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(task)))
-            if matches!(task.executor, jig_domain_tasks::Executor::Procedure { .. })
+            if matches!(task.executor(), jig_domain_tasks::Executor::Procedure { .. })
                 && matches!(task.phase, jig_domain_tasks::Phase::Held { why: jig_domain_tasks::Hold::Budget, .. })
     )).count() == 1 && rows.values().any(|row| matches!(row,
         root::Record::Forge { row } if matches!(row.as_ref(), temper_engine_domain_forge::Stored::ChangeHot(change)

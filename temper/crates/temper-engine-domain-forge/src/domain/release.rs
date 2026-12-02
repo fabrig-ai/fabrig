@@ -289,7 +289,7 @@ fn outputs(
             | Request::FileVerdict { .. }
             | Request::ReturnFinding(_)
             | Request::SettleFindingHolding { .. }
-            | Request::FindingBackstop { .. }
+            | Request::HoldingBackstop { .. }
             | Request::FailRepair { .. }
             | Request::TierDecision { .. }
             | Request::Up(_)

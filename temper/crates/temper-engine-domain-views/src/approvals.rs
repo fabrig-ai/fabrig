@@ -1,8 +1,8 @@
 //! Each watcher's changes waiting on a person's approval (domain/forge/change/questions.md, 2).
 use alloc::boxed::Box;
 use jig_domain_core::{documents::Member, people::Role};
-use skein_lib::{List, bytes};
-use temper_engine_domain_forge as forge;
+use skein_lib::{Decimal, List, Wall, bytes};
+use temper_engine_domain_forge::{self as forge, settings};
 
 mod rows;
 pub use rows::{ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize, Approvals, FollowNeed, YourReview};
@@ -19,6 +19,67 @@ pub fn cut(rows: Box<[ApprovalRow]>, bound: u32) -> Approvals {
         }
     }
     Approvals { rows: kept.into_boxed(), more, follows: Box::new([]) }
+}
+
+/// Fit approval rows in the space left by the follow questions.
+#[must_use]
+pub fn with_follows(
+    rows: Box<[ApprovalRow]>,
+    follows: Box<[FollowNeed]>,
+    follow_bytes: usize,
+    name_bytes: u32,
+    delivery_bytes: u32,
+) -> Approvals {
+    let room = delivery_bytes.saturating_sub(u32::try_from(follow_bytes).unwrap_or(u32::MAX));
+    let mut document = cut(rows, approval_rows(name_bytes, room));
+    document.follows = follows;
+    document
+}
+
+/// Draw a person's standing Follow question from the observed owner wait.
+#[must_use]
+pub fn follow_need(
+    forge: &forge::Domain,
+    sign_off: skein_lib::Duration,
+    row: &forge::FollowRow,
+    setting: &settings::Follow,
+) -> Option<FollowNeed> {
+    let (entry, since, others) = forge.follow_owner_wait(row)?;
+    let forge::FollowState::Ended(words) = &entry.state else { return None };
+    let source = forge.repository(setting.source.repository)?;
+    let target = forge.repository(setting.target.repository)?;
+    let title = bytes::concat(&[
+        b"follow ",
+        Decimal::of(u64::from(row.follow)).as_bytes(),
+        b": ",
+        &source.owner,
+        b"/",
+        &source.name,
+        b" ",
+        branch(&setting.source.branch, &source.landing),
+        " → ".as_bytes(),
+        &target.owner,
+        b"/",
+        &target.name,
+        b" ",
+        branch(&setting.target.branch, &target.landing),
+    ]);
+    Some(FollowNeed {
+        project: row.project,
+        follow: row.follow,
+        task: row.task,
+        title: forge::text::fit(&title, 256, "…".as_bytes()),
+        after: entry.after,
+        change: entry.change,
+        words: forge::text::fit(words, 512, "…".as_bytes()),
+        others,
+        since,
+        bound: Wall::from_nanos(since.as_nanos().saturating_add(sign_off.as_nanos())),
+    })
+}
+
+fn branch<'a>(named: &'a [u8], landing: &'a [u8]) -> &'a [u8] {
+    if named.is_empty() { landing } else { named }
 }
 
 /// One wait as `party` sees it, or none (domain/forge/change/questions.md, 2).

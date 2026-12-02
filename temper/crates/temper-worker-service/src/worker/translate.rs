@@ -217,8 +217,9 @@ pub(crate) fn documents_landing_to_record(landing: &worker::Landing) -> v1::Docu
             v1::DocumentsLanding::Explained(worker_wire::push_failure_to_record(failure))
         }
         worker::Landing::Failed => v1::DocumentsLanding::Failed,
-        worker::Landing::Conflicted { .. } | worker::Landing::Refused | worker::Landing::Unchanged => {
-            unreachable!("a documents push ends only as landed, moved, explained, or failed")
+        worker::Landing::Unchanged => v1::DocumentsLanding::Unchanged,
+        worker::Landing::Conflicted { .. } | worker::Landing::Refused => {
+            unreachable!("a told documents save has no conflict or admission refusal")
         }
     }
 }
@@ -329,17 +330,21 @@ mod tests {
 
     #[test]
     fn documents_end_encodes_the_workers_push_failure() {
-        let bytes = ask(worker::Ask::Documents(worker::Landing::Explained {
-            failure: worker::PushFailure {
-                repository: None,
-                reason: worker::PushReason::Unreachable,
-                diagnostic: worker::PushDiagnostic::new(b"connection lost", 8),
+        let bytes = ask(worker::Ask::Documents(worker::DocumentsEnd {
+            phase: Some(worker::DocumentsSavePhase::RunEnd),
+            landing: worker::Landing::Explained {
+                failure: worker::PushFailure {
+                    repository: None,
+                    reason: worker::PushReason::Unreachable,
+                    diagnostic: worker::PushDiagnostic::new(b"connection lost", 8),
+                },
             },
         }));
         let mut reader = skein_lib::Reader::new(&bytes);
         assert_eq!(
             v1::Ask::decode(&v1::CEILINGS, &mut reader).unwrap(),
             v1::Ask::Documents(v1::DocumentsEnd {
+                phase: Some(v1::DocumentsSavePhase::RunEnd),
                 landing: v1::DocumentsLanding::Explained(v1::PushFailure {
                     repository: None,
                     reason: v1::PushReason::Unreachable,
@@ -405,7 +410,14 @@ mod tests {
         };
         let mut repositories = List::with_capacity(1);
         repositories.push(repository).expect("fixture repository");
-        v1::Items { read_goals: false, documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 }
+        v1::Items {
+            offer_answers: false,
+            read_goals: false,
+            documents: None,
+            repositories,
+            rerun: None,
+            hook_timeout_max_seconds: 3600,
+        }
     }
 
     #[test]

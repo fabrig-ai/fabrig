@@ -274,7 +274,7 @@ fn activity(core: &Core, row: &tasks::TaskRecord) -> (bool, Option<Wall>) {
             }
         }
         tasks::Phase::Active(tasks::Active::Idle) => {
-            let since = match row.news_wait {
+            let since = match row.news_wait() {
                 Some(wait) => wait.since,
                 None => row.phase_since,
             };

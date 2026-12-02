@@ -1,6 +1,12 @@
 use jig_client_protocol_wire::Record as _;
+#[path = "tests/back.rs"]
+mod back;
 #[path = "tests/close.rs"]
 mod close;
+#[path = "tests/copy.rs"]
+mod copy;
+#[path = "tests/copy_start.rs"]
+mod copy_start;
 
 #[path = "tests/talk.rs"]
 mod talk;
@@ -11,8 +17,12 @@ mod tell;
 #[path = "tests/own.rs"]
 mod own;
 
+#[path = "tests/editing.rs"]
+mod editing;
 #[path = "tests/events.rs"]
 mod events;
+#[path = "tests/follow.rs"]
+mod follow;
 #[path = "tests/goal.rs"]
 mod goal;
 #[path = "tests/lending.rs"]
@@ -339,9 +349,10 @@ fn control_t_records_the_frame_before_calls_are_shown() {
     };
     let (mut host, start) = facts.start();
     let mut recorder = Recorder::new(&facts);
-    let mut report = |host: &mut Host, now, report| {
-        host.clocks(now, Wall::EPOCH);
-        recorder.turn(now, Wall::EPOCH);
+    let mut report = |host: &mut Host, now: Time, report| {
+        let wall = Wall::from_nanos(now.as_nanos());
+        host.clocks(now, wall);
+        recorder.turn(now, wall);
         let mut asked = Vec::new();
         let mut pending = std::collections::VecDeque::from([report]);
         while let Some(report) = pending.pop_front() {
@@ -356,9 +367,10 @@ fn control_t_records_the_frame_before_calls_are_shown() {
     };
     report(&mut host, Time::ZERO, start);
     let hello = hello_for_me(&host, launchpad_me(true));
+    let live = Time::from_nanos(1);
     let mut duties = report(
         &mut host,
-        Time::from_nanos(1),
+        live,
         Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }),
     );
     let now = Time::from_nanos(host.env.limits.client.domain.backoff.first.as_nanos());
@@ -369,6 +381,9 @@ fn control_t_records_the_frame_before_calls_are_shown() {
     let chats = watch(&duties, &w::Subject::Tasks(subject));
     let tasks = tasks_with_parts(&home_tasks(false), 0);
     report(&mut host, now, delivery_report(chats, &w::DeliveryValue::Tasks(tasks)));
+    // The recorder's fake supplies the chat rows, not the other launchpad reads.
+    let now = now.max(live.saturating_add(START_WAIT));
+    report(&mut host, now, Report::Due);
     report(&mut host, now, Report::Key(Key::Up));
     report(&mut host, now, Report::Key(Key::Enter));
     assert_eq!(host.root.pages().address(), &Address::Chat { task: NEWEST });
@@ -581,7 +596,7 @@ fn approval_is_asked_once_per_opening() {
         host.frame();
         assert!(host.report(Report::Key(Key::Enter)).asked.is_empty(), "no second ask while asking");
         reply(&mut host, exchange, approval_bytes(b"WDJBMJHT", b""));
-        host.tell(temper_client_tui::Told::Link { link: jig_client::Link::Live });
+        host.tell(temper_client_tui::Told::Link { link: jig_client::Link::Live, at: host.env.wall });
         // A fresh screen replaces an ask the root still holds from the earlier opening.
         let duties =
             host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::SignedOut }));
@@ -1515,6 +1530,10 @@ fn signed_host(projects: bool) -> (Host, u64, Duties) {
 }
 
 fn signed_host_look(projects: bool, background: Option<Rgb>, boxed: bool) -> (Host, u64, Duties) {
+    signed_host_at(projects, background, boxed, Wall::EPOCH)
+}
+
+fn signed_host_at(projects: bool, background: Option<Rgb>, boxed: bool, wall: Wall) -> (Host, u64, Duties) {
     // These fixtures exercise the TUI, not the native shell's capacity checks.
     let native = temper_client_shell_terminal::limits::native();
     let view = temper_client_tui::limits(&native.client, &skein_ui::Limits::EMPTY, limits::PASTE).unwrap();
@@ -1534,12 +1553,45 @@ fn signed_host_look(projects: bool, background: Option<Rgb>, boxed: bool) -> (Ho
     let words = temper_client_tui::words::Words::english(shared, &native.client).unwrap();
     let mut host = Host::with_checked_words(&Settings { limits }, words, 7, Time::ZERO, Wall::EPOCH);
     start_look(&mut host, Some(Secret::new(Box::new([7; 40]))), background, boxed);
+    host.clocks(Time::ZERO, wall);
     let hello = hello_for_me(&host, launchpad_me(projects));
     let duties =
         host.report(Report::Heard(jig_client::Event::Streamed { message: jig_client::Streamed::Record(hello) }));
     let duties = admit(&mut host, duties);
     let me = watch(&duties, &w::Subject::Me);
     (host, me, duties)
+}
+
+const START_WAIT: Duration = Duration::from_secs(3);
+
+fn started_launchpad() -> Host {
+    let (mut host, _, _) = signed_host(true);
+    finish_launchpad_wait(&mut host);
+    host
+}
+
+// The row fixtures go Live at the epoch and only deliver the reads they exercise.
+fn finish_launchpad_wait(host: &mut Host) {
+    let now = host.env.now.max(Time::ZERO.saturating_add(START_WAIT));
+    host.clocks(now, Wall::from_nanos(START_WAIT.as_nanos()));
+    let duties = host.report(Report::Due);
+    admit(host, duties);
+}
+
+#[test]
+fn the_live_hosts_due_draws_the_launchpad_sections() {
+    const LIVE: Wall = Wall::from_nanos(Duration::from_secs(60).as_nanos());
+    const END: Wall = Wall::from_nanos(LIVE.as_nanos() + START_WAIT.as_nanos());
+    let (mut host, _, _) = signed_host_at(true, None, false, LIVE);
+    let reading = text(&mut host);
+    assert!(reading.contains("Reading Project…"), "{reading}");
+    assert!(!reading.lines().any(|line| line.trim() == "Start"), "{reading}");
+    assert_eq!(host.view.tick(), Some(END));
+    host.clocks(Time::ZERO.saturating_add(START_WAIT), END);
+    host.report(Report::Due);
+    let drawn = text(&mut host);
+    assert!(!drawn.contains("Reading Project…"), "{drawn}");
+    assert!(drawn.lines().any(|line| line.trim() == "Start"), "{drawn}");
 }
 
 const NEWEST: u64 = 9;
@@ -1553,6 +1605,11 @@ fn chat_chip(task: u64, title: &[u8]) -> w::Chip {
 }
 
 fn chat_chip_stage(task: u64, title: &[u8], stage: w::RunStage) -> w::Chip {
+    let leaves = stage == w::RunStage::Due;
+    chat_chip_with_delegates(task, title, stage, leaves.then_some(0))
+}
+
+fn chat_chip_with_delegates(task: u64, title: &[u8], stage: w::RunStage, delegates: Option<u32>) -> w::Chip {
     let working = stage == w::RunStage::Due;
     let chip = records::owner_chip_record(
         w::ChipPhase::Active(w::ChipPhaseActive { value: stage }),
@@ -1569,10 +1626,12 @@ fn chat_chip_stage(task: u64, title: &[u8], stage: w::RunStage) -> w::Chip {
             fields.title = records::wire_text(title);
             row.value = fields;
             fact = w::Fact::Chip(row);
-        } else if working && let w::Fact::ChipDetails(row) = fact {
+        } else if let Some(delegates) = delegates
+            && let w::Fact::ChipDetails(row) = fact
+        {
             let mut row = row;
             let mut fields = row.value;
-            fields.live_delegates = 0;
+            fields.live_delegates = delegates;
             row.value = fields;
             fact = w::Fact::ChipDetails(row);
         }
@@ -1672,6 +1731,7 @@ fn goal_host() -> Host {
             break;
         }
     }
+    finish_launchpad_wait(&mut host);
     host
 }
 
@@ -2055,36 +2115,11 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     let activity = read_exchange(&duties, "activity");
     let mut task = records::task_record();
     task.project = 3;
-    let chip = chat_chip(7, b"Choices");
-    let mut reader = Reader::new(chip.rows.as_ref());
-    let mut rows = Vec::new();
-    while let Some(bytes) = skein_codec::piece::split(&mut reader).unwrap() {
-        let mut fact = w::Fact::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
-        if let w::Fact::Chip(row) = fact {
-            let mut row = row;
-            let mut fields = row.value;
-            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5 });
-            row.value = fields;
-            fact = w::Fact::Chip(row);
-        } else if let w::Fact::ChipDetails(row) = fact {
-            let mut row = row;
-            let mut fields = row.value;
-            fields.live_delegates = 0;
-            row.value = fields;
-            fact = w::Fact::ChipDetails(row);
-        }
-        rows.push(fact);
-    }
-    task.chip = records::chip_from_rows(&rows);
+    task.chip = reply_chip();
     task.activity = 1;
     task.result = None;
     task.waits_on = w::WaitsOn::News;
-    let offer = w::Offered { act: w::ActKind::Message, admission: w::Admission::Allowed, effect: None };
-    let mut writer = Writer::new(
-        usize::try_from(offer.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture")).unwrap(),
-    );
-    offer.write(&jig_client_protocol_wire::CEILINGS, &mut writer).unwrap();
-    task.acts = pieces(&[writer.finish()]);
+    task.acts = message_offer();
     let duties = delivery(&mut host, task_watch, &w::DeliveryValue::Task(Box::new(task)));
     let duties = admit_watches(&mut host, duties);
     if let Some(page) = draft {
@@ -2112,6 +2147,37 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     host.frame();
     assert_eq!(temper_client_tui::reply_number(&host.view, b"3"), Some(Event::ReplyAside { turn: REPLY_TURN }));
     host
+}
+
+fn reply_chip() -> w::Chip {
+    let chip = chat_chip(7, b"Choices");
+    let mut reader = Reader::new(chip.rows.as_ref());
+    let mut rows = Vec::new();
+    while let Some(bytes) = skein_codec::piece::split(&mut reader).unwrap() {
+        let mut fact = w::Fact::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
+        if let w::Fact::Chip(row) = fact {
+            let mut row = row;
+            let mut fields = row.value;
+            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5 });
+            row.value = fields;
+            fact = w::Fact::Chip(row);
+        } else if let w::Fact::ChipDetails(row) = fact {
+            let mut row = row;
+            let mut fields = row.value;
+            fields.live_delegates = 0;
+            row.value = fields;
+            fact = w::Fact::ChipDetails(row);
+        }
+        rows.push(fact);
+    }
+    records::chip_from_rows(&rows)
+}
+
+fn message_offer() -> Box<[u8]> {
+    let offer = w::Offered { act: w::ActKind::Message, admission: w::Admission::Allowed, effect: None };
+    let mut writer = Writer::new(usize::try_from(offer.measure(&w::CEILINGS).expect("bounded fixture")).unwrap());
+    offer.write(&w::CEILINGS, &mut writer).expect("offer fits");
+    pieces(&[writer.finish()])
 }
 
 fn give(host: &mut Host, event: Event) -> Duties {
@@ -2199,6 +2265,32 @@ fn no_project_composer_accepts_commands() {
     no_project_lifecycle();
 }
 
+#[test]
+fn a_command_prefix_moves_and_acts_only_on_matching_rows() {
+    for keys in [&[][..], &[Key::Down, Key::Down, Key::Up][..]] {
+        let mut host = left_off_host();
+        key_words(&mut host, "/c");
+        for key in keys {
+            empty(&host.report(Report::Key(key.clone())));
+            assert_command_focus(&mut host, "/chats");
+        }
+        empty(&host.report(Report::Key(Key::Tab)));
+        assert_eq!(host.words(), b"/chats");
+    }
+    let mut host = left_off_host();
+    key_words(&mut host, "/c");
+    assert_command_focus(&mut host, "/chats");
+    empty(&host.report(Report::Key(Key::Enter)));
+    assert_eq!(host.root.pages().listing(), Some(terminal::Listing::Chats));
+    assert_eq!(host.words(), b"");
+}
+
+fn assert_command_focus(host: &mut Host, command: &str) {
+    let frame = text(host);
+    assert!(frame.lines().any(|line| line == "❯ /c"), "the composer keeps focus\n{frame}");
+    assert!(frame.lines().any(|line| line.starts_with(&format!("❯ {command} "))), "active {command}\n{frame}");
+}
+
 fn no_project_lifecycle() {
     for signing_out in [false, true] {
         let (mut host, me, _) = signed_host(false);
@@ -2266,15 +2358,8 @@ fn keys_typed_during_the_file_sign_in_stay_in_the_box() {
         assert!(text(&mut host).contains("❯ a"));
         let duties = host.report(Report::Key(Key::Enter));
         let duties = admit(&mut host, duties);
-        let asks = sent_ask(&duties);
-        let [(_, w::Ask::Create(create))] = asks.as_slice() else {
-            panic!("Enter after landing starts a chat: {asks:?}");
-        };
-        let mut reader = Reader::new(create.tasks.as_ref());
-        let bytes = skein_codec::piece::split(&mut reader).expect("task piece").expect("created task");
-        let task = w::NewTask::decode(&w::CEILINGS, &mut Reader::new(&bytes)).expect("new task");
-        assert_eq!(create.project, 3);
-        assert_eq!(task.spec.words.as_ref(), b"a");
+        let (_, work) = copy_start::one_start(&duties);
+        assert_eq!(work.words.as_ref(), b"a");
     }
 }
 
@@ -2520,9 +2605,11 @@ fn no_project_keys(words: &str) {
 #[test]
 fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     use temper_client_tui::Notice;
-    let (mut host, _, _) = signed_host(true);
+    let mut host = started_launchpad();
+    let started = host.env.now;
+    let lifetime = Duration::from_secs(6);
     let first = Notice::Unknown { words: b"/qiut".as_slice().into() };
-    let end = Time::ZERO.saturating_add(Duration::from_secs(6));
+    let end = started.saturating_add(lifetime);
     typed(&mut host, b"/qiut");
     empty(&give(&mut host, Event::Send));
     assert_eq!(host.state().notice(), Some(&first));
@@ -2543,19 +2630,20 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     typed(&mut host, b"/new");
     give(&mut host, Event::Send);
     assert_eq!(host.state().notice(), Some(&first), "/new leaves the notice");
-    host.clocks(Time::ZERO.saturating_add(Duration::from_secs(3)), Wall::EPOCH);
+    let replaced = started.saturating_add(Duration::from_secs(3));
+    host.clocks(replaced, Wall::from_nanos(replaced.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), Some(&first), "a due before the end leaves it");
     typed(&mut host, b"/other");
     give(&mut host, Event::Send);
     let second = Notice::Unknown { words: b"/other".as_slice().into() };
-    let later = Time::ZERO.saturating_add(Duration::from_secs(9));
+    let later = replaced.saturating_add(lifetime);
     assert_eq!(host.state().notice(), Some(&second));
     assert_eq!(host.deadline(), skein_lib::earliest(root::next_deadline(&host.root), Some(later)));
-    host.clocks(end, Wall::EPOCH);
+    host.clocks(end, Wall::from_nanos(end.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), Some(&second), "the replaced end cannot lower it");
-    host.clocks(later, Wall::EPOCH);
+    host.clocks(later, Wall::from_nanos(later.as_nanos()));
     host.report(Report::Due);
     assert_eq!(host.state().notice(), None);
     assert_eq!(host.deadline(), root::next_deadline(&host.root));
@@ -2564,15 +2652,16 @@ fn a_notice_stands_six_seconds_and_a_newer_replaces_it() {
     let (mut quiet, _, _) = signed_host(false);
     typed(&mut quiet, b"/zz");
     give(&mut quiet, Event::Send);
-    assert_eq!(quiet.deadline(), Some(end));
+    assert_eq!(quiet.deadline(), Some(Time::ZERO.saturating_add(lifetime)));
     for (words, seconds) in [(b"/zy".as_slice(), 6), (b"/zz".as_slice(), 7)] {
-        let (mut host, _, _) = signed_host(true);
+        let mut host = started_launchpad();
+        let end = host.env.now.saturating_add(Duration::from_secs(seconds));
         typed(&mut host, words);
         give(&mut host, Event::Send);
         assert_eq!(host.state().notice(), Some(&Notice::Unknown { words: words.into() }));
         assert_eq!((host.words()).len(), 0);
         assert_eq!((host.root.pages().notes()).len(), 0);
-        host.clocks(Time::ZERO.saturating_add(Duration::from_secs(seconds)), Wall::EPOCH);
+        host.clocks(end, Wall::from_nanos(end.as_nanos()));
         host.report(Report::Due);
         assert_eq!(host.state().notice(), None, "at and past the end");
     }
@@ -2613,7 +2702,7 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
         "dim words",
         "boxed",
         "unboxed",
-        "created chat",
+        "started copy chat",
         "show chat",
         "show ask",
         "show talk",
@@ -2700,25 +2789,21 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
                 })
             }
             "boxed" | "unboxed" => host.state().boxed() == (row == "boxed"),
-            "created chat" => {
+            "started copy chat" => {
                 typed(&mut host, b"Please help");
                 let duties = give(&mut host, Event::Send);
-                let asks = sent_ask(&duties);
-                if let Some((exchange, _)) = asks.first() {
-                    let before = host.state().focus();
-                    let duties = reply(&mut host, *exchange, created_bytes(9));
-                    host.root.pages().address() == &Address::Chat { task: 9 }
-                        && host.state().focus() > before
-                        && duties.asked.iter().any(|request| {
-                            if let Request::Exchange { message, .. } = request {
-                                !openings(message).is_empty()
-                            } else {
-                                false
-                            }
-                        })
-                } else {
-                    false
-                }
+                let (exchange, _) = copy_start::one_start(&duties);
+                let before = host.state().focus();
+                let duties = copy_start::answer(&mut host, exchange, copy_start::started());
+                host.root.pages().address() == &Address::Chat { task: NEWEST }
+                    && host.state().focus() > before
+                    && duties.asked.iter().any(|request| {
+                        if let Request::Exchange { message, .. } = request {
+                            !openings(message).is_empty()
+                        } else {
+                            false
+                        }
+                    })
             }
             "show without project" => {
                 let (mut host, _, _) = signed_host(false);
@@ -2772,6 +2857,7 @@ enum LaunchAt {
 
 #[derive(Debug)]
 enum LaunchWant {
+    Copy,
     Started { label: u32, words: &'static [u8], from: Address },
     Place(Own),
     Brief,
@@ -2782,7 +2868,7 @@ enum LaunchWant {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one table checks launchpad commands and refused starts")]
+#[expect(clippy::too_many_lines, reason = "one table checks launchpad commands and the words they send")]
 fn the_launchpad_takes_its_own_words() {
     for (words, at, want) in [
         (
@@ -2794,15 +2880,8 @@ fn the_launchpad_takes_its_own_words() {
                 from: Address::NewChat { draft: true },
             },
         ),
-        (
-            b"/change Add a CSV export".as_slice(),
-            LaunchAt::Home,
-            LaunchWant::Started { label: 8, words: b"Add a CSV export", from: Address::NewChat { draft: false } },
-        ),
         (b"/draft", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
         (b"/d", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
-        (b"/change", LaunchAt::Home, LaunchWant::Place(Own::Change)),
-        (b"/c", LaunchAt::Home, LaunchWant::Place(Own::Change)),
         (b"/", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
         (b"/ask", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/tell", LaunchAt::Home, LaunchWant::Place(Own::Tell)),
@@ -2811,38 +2890,21 @@ fn the_launchpad_takes_its_own_words() {
         (b"/needs", LaunchAt::Need, LaunchWant::Walk),
         (b"/open", LaunchAt::Home, LaunchWant::Opened),
         (
-            b"/ask What landed?",
+            b"/ask Please help",
             LaunchAt::Home,
-            LaunchWant::Started { label: 7, words: b"What landed?", from: Address::Home { project: 3 } },
+            LaunchWant::Started { label: 7, words: b"Please help", from: Address::Home { project: 3 } },
         ),
         (
             b"/ask What landed?",
             LaunchAt::NewChat,
             LaunchWant::Started { label: 7, words: b"What landed?", from: Address::Home { project: 3 } },
         ),
-        (
-            b"/chats 1",
-            LaunchAt::Home,
-            LaunchWant::Started { label: 7, words: b"/chats 1", from: Address::Home { project: 3 } },
-        ),
-        (
-            b"/chats 9",
-            LaunchAt::Home,
-            LaunchWant::Started { label: 7, words: b"/chats 9", from: Address::Home { project: 3 } },
-        ),
-        (
-            b"/new 1",
-            LaunchAt::Home,
-            LaunchWant::Started { label: 7, words: b"/new 1", from: Address::Home { project: 3 } },
-        ),
+        (b"/chats 1", LaunchAt::Home, LaunchWant::Copy),
+        (b"/chats 9", LaunchAt::Home, LaunchWant::Copy),
+        (b"/new 1", LaunchAt::Home, LaunchWant::Copy),
         (b"/br", LaunchAt::Home, LaunchWant::Brief),
         (b"Use a comma", LaunchAt::Aside, LaunchWant::Reply),
         (b"Use a comma", LaunchAt::AsideFromRow, LaunchWant::Reply),
-        (
-            b"Please help",
-            LaunchAt::Home,
-            LaunchWant::Started { label: 7, words: b"Please help", from: Address::Home { project: 3 } },
-        ),
     ] {
         let aside = matches!(at, LaunchAt::Aside | LaunchAt::AsideFromRow);
         let mut host = if matches!(at, LaunchAt::Aside | LaunchAt::AsideFromRow | LaunchAt::Need) {
@@ -2863,6 +2925,7 @@ fn the_launchpad_takes_its_own_words() {
         typed(&mut host, words);
         let duties = give(&mut host, Event::Send);
         match want {
+            LaunchWant::Copy => assert_eq!(copy_start::one_start(&duties).1.words.as_ref(), words),
             LaunchWant::Started { label, words: expected, from } => {
                 assert_eq!(host.root.pages().address(), &from, "{words:?}");
                 assert_eq!(host.state().notice(), None, "{words:?}");
@@ -2918,45 +2981,6 @@ fn the_launchpad_takes_its_own_words() {
                 assert_eq!((host.words()).len(), 0);
             }
         }
-    }
-    for missing_template in [true, false] {
-        let (mut host, me_watch, _) = signed_host(true);
-        if missing_template {
-            let mut me = launchpad_me(true);
-            let mut projects = Vec::new();
-            let mut reader = Reader::new(&me.projects);
-            while let Some(bytes) = skein_codec::piece::split(&mut reader).expect("project piece") {
-                let mut project = w::MeProject::decode(&w::CEILINGS, &mut Reader::new(&bytes)).expect("project");
-                project.templates = Box::default();
-                let project = project;
-                projects.push(project_bytes(&project));
-            }
-            me.projects = pieces(&projects);
-            delivery(&mut host, me_watch, &w::DeliveryValue::Me(me));
-        }
-        typed(&mut host, b"/change Add a CSV export");
-        let duties = give(&mut host, Event::Send);
-        let mut duties = admit(&mut host, duties);
-        if !missing_template {
-            if sent_ask(&duties).is_empty() {
-                host.clocks(host.env.now.saturating_add(host.env.limits.client.domain.requests.first), host.env.wall);
-                let more = host.report(Report::Due);
-                duties.asked.extend(admit(&mut host, more).asked);
-            }
-            let asks = sent_ask(&duties);
-            let [(exchange, _)] = asks.as_slice() else { panic!("one change start: {asks:?}") };
-            let answer = w::Final::Refused(w::Refused { refusal: w::Refusal::NotOffered, at: None });
-            reply(&mut host, *exchange, final_bytes(&answer));
-        }
-        assert_eq!(host.root.pages().address(), &Address::NewChat { draft: false }, "refusal stays with its composer");
-        assert_eq!(host.words(), b"Add a CSV export", "refused words retained");
-        let refusal = temper_client_view::shared::refusal(&host.root, host.view.words().view());
-        assert!(refusal.is_some(), "missing template={missing_template}: refusal drawn under box");
-        host.went(Address::Home { project: 3 });
-        assert!(
-            host.root.pages().chats().is_some_and(|chats| chats.refusal.is_none() && chats.outcome.is_none()),
-            "leaving NewChat drops refusal"
-        );
     }
 }
 
@@ -3167,13 +3191,7 @@ fn waiting_at(chat: bool) -> Host {
     let duties = if let Some(task_watch) = task_watch {
         let mut task = records::task_record();
         task.project = 3;
-        let offered = w::Offered { act: w::ActKind::Message, admission: w::Admission::Allowed, effect: None };
-        let mut writer = Writer::new(
-            usize::try_from(offered.measure(&jig_client_protocol_wire::CEILINGS).expect("bounded fixture"))
-                .expect("offer size"),
-        );
-        offered.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("offer fits");
-        task.acts = pieces(&[writer.finish()]);
+        task.acts = message_offer();
         task.chip = records::owner_chip_record(
             w::ChipPhase::Active(w::ChipPhaseActive { value: w::RunStage::Idle }),
             w::Phase::Active,
@@ -3244,6 +3262,9 @@ fn waiting_at(chat: bool) -> Host {
     offered.write(&jig_client_protocol_wire::CEILINGS, &mut writer).expect("offer fits");
     question.acts = pieces(&[writer.finish()]);
     read_reply(&mut host, query, &w::ReadValue::Question(question));
+    if !chat {
+        finish_launchpad_wait(&mut host);
+    }
     host
 }
 
@@ -3377,16 +3398,6 @@ fn background_single(request: &Request) -> Option<Report> {
         | Message::SignOut => unreachable!("background answer"),
     }
     Some(Report::Heard(jig_client::Event::Reply { exchange: *exchange, message: writer.finish() }))
-}
-
-fn one_asking_task(bytes: &[u8]) -> bool {
-    let mut reader = Reader::new(bytes);
-    let bytes = skein_codec::piece::split(&mut reader).expect("created task piece").expect("one task");
-    let task = w::NewTask::decode(&w::CEILINGS, &mut Reader::new(&bytes)).expect("created task");
-    reader.is_empty()
-        && task.spec.words.as_ref() == b"Please help"
-        && task.label == 7
-        && matches!( &task.executor, w::Executor::Agent(agent) if agent.charter == 5)
 }
 
 fn created_bytes(task: u64) -> Box<[u8]> {
@@ -3723,6 +3734,9 @@ fn home_with_brief(tasks: &w::Tasks, brief: bool) -> Host {
     if brief {
         deliver_brief(&mut host, &mut duties);
     }
+    // These fixtures exercise Home's rows and brief after the incomplete start reads.
+    host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));
+    host.draw();
     host.frame();
     host
 }

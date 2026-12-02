@@ -3,7 +3,7 @@ after project-landing
 tui see "then press Approve."
 tui approve
 tui see "Ask temper"
-tui see "/draft    a design session"
+tui see "/draft   a design session"
 tui mark
 tui key paste "/draft Plan a farewell line for hello."
 tui mark

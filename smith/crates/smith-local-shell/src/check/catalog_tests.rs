@@ -52,7 +52,11 @@ fn check_names_the_agents_rg_and_refuses_a_path_without_it() {
     let report = checked(&settings);
     assert_eq!(report.tools.get("rg"), Some(&rg), "report names commands' rg");
     let resolved = crate::fixture::ready(settings::resolve::resolve(&settings));
-    assert_eq!(resolved.agent.service.rg.as_ref(), rg.as_os_str().as_encoded_bytes(), "agent uses the reported rg");
+    assert_eq!(
+        resolved.agent.service.rg.as_deref(),
+        Some(rg.as_os_str().as_encoded_bytes()),
+        "agent uses the reported rg"
+    );
     std::fs::remove_file(&rg).expect("remove only rg");
     let Verdict::Refused(why) = super::report(&settings, skein_lib::Wall::EPOCH, &skein_shell::Clock::new()) else {
         panic!("check must refuse an rg absent from PATH, not use the run's fallback");

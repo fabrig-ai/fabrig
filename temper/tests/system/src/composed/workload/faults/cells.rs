@@ -148,7 +148,7 @@ fn arm_workload_cell(
             Ok(true)
         }
         Phase::Parked(park) if task == park.task && attempt != park.attempt => {
-            if attempt_end(store, park.task, park.attempt) != Some(tasks::EndKind::Parked) {
+            if attempt_end(store, park.task, park.attempt) != Some(&tasks::EndKind::Parked) {
                 return Err(format!("{}: {park:?} did not commit its parked end", cell.target.producer));
             }
             if !assignment
@@ -241,7 +241,7 @@ impl World {
                 let finished = self.workload.as_ref().expect("workload").assignments.iter().any(|assignment| {
                     assignment.task == park.task
                         && assignment.attempt > park.attempt
-                        && attempt_end(&self.store, park.task, assignment.attempt) == Some(tasks::EndKind::Finished)
+                        && attempt_end(&self.store, park.task, assignment.attempt) == Some(&tasks::EndKind::Finished)
                 });
                 if !finished || !self.workload_task_ended(park.task) {
                     return Err(format!(
@@ -260,10 +260,10 @@ impl World {
     }
 }
 
-fn attempt_end(store: &temper_engine_domain_world::store::Store, task: u64, attempt: u64) -> Option<tasks::EndKind> {
+fn attempt_end(store: &temper_engine_domain_world::store::Store, task: u64, attempt: u64) -> Option<&tasks::EndKind> {
     let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Attempt { task, attempt }));
     match store.rows.get(&key) {
-        Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Attempt(row)))) => row.end,
+        Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Attempt(row)))) => row.end.as_ref(),
         _ => None,
     }
 }

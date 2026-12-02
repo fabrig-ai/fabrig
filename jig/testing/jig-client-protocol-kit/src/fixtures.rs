@@ -329,7 +329,8 @@ pub const TURN_TEXT: &[u8] = b"abc";
 // The task owner includes its work stamp, charter binding and news wait.
 // The task owner's connector holdings slice occupies 16 inline bytes.
 // This allowance holds the turn with its task owner, but not the joined activity row.
-pub const TURN_OVERLAP_BYTES: u64 = 3_306;
+// The callable fixture charges 3,035 bytes alone and 3,275 bytes joined.
+pub const TURN_OVERLAP_BYTES: u64 = 3_200;
 #[must_use]
 pub fn turn_overlap_limits() -> jig_test_domain::Limits {
     let mut limits = owner_limits();

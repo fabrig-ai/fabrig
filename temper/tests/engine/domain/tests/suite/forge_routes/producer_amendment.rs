@@ -157,7 +157,7 @@ fn a_running_then_parked_producer_hears_and_works_to_its_amendments() {
             },
         );
         assert!(matches!(subscribed, engine::CallAnswer::Subscribed { .. }));
-        let turns = live_task(&world, producer.task).turn;
+        let turns = live_task(&world, producer.task).turn();
         assert!(
             live_task(&world, producer.task).inbox.is_empty(),
             "amendment read before parking: {:?}",

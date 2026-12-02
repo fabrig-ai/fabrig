@@ -76,7 +76,7 @@ fn words_during_a_turn_are_answered_once() {
     assert!(row.placed.is_none(), "no placed hold");
     assert_eq!(row.hold, 0, "no hold created");
     assert_eq!(row.result_position, 0, "text alone supplies no result");
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert_ne!(world.absence_tries(), []);
     assert!(world.absence_tries().iter().all(|tries| *tries == tasks::Tries::NONE), "no try spent before parking");
     assert!(!world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task)))));

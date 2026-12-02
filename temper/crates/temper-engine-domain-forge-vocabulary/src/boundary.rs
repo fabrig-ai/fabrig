@@ -2,6 +2,7 @@
 //! whole rows: the parent saves them in the decision and only then sends
 //! `Committed` for a new outbox entry (jig's domain/connectors-effects.md, 1.2).
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::tasks::NewsClass;
 use skein_lib::{List, Token};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_issues as issues;
@@ -828,6 +829,7 @@ pub struct AdoptedRow {
     pub owner: Box<[u8]>,
     pub name: Box<[u8]>,
     pub project: u32,
+    pub landing: Option<Box<[u8]>>,
 }
 
 /// What one forge still owes after a restart (domain/forge/catching-up.md, 5).
@@ -1160,6 +1162,22 @@ pub enum Topic {
         goal: u64,
     },
 }
+
+impl Topic {
+    /// Deliver each pull transition separately: successive transitions have the same generic words.
+    pub const fn delivers_each(&self) -> bool {
+        match self {
+            Self::Pull { .. } => true,
+            Self::Landings { .. }
+            | Self::Ci { .. }
+            | Self::Participation { .. }
+            | Self::Findings { .. }
+            | Self::Copy { .. }
+            | Self::Documents { .. } => false,
+        }
+    }
+}
+
 /// A subscriber's classification of observed news.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Class {
@@ -1170,6 +1188,18 @@ pub enum Class {
     /// The task has no need to hear this event.
     Dropped,
 }
+
+impl Class {
+    /// Translate the forge classification to jig's task inbox classification.
+    pub const fn news_class(self) -> NewsClass {
+        match self {
+            Self::Wakes => NewsClass::Wakes,
+            Self::Kept => NewsClass::Kept,
+            Self::Dropped => NewsClass::Dropped,
+        }
+    }
+}
+
 /// News delivered through a topic to task inboxes.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum News {
@@ -2418,6 +2448,22 @@ pub struct Documents {
     pub saved: Option<crate::CopySave>,
     /// The offering task until the work has a ref of its own.
     pub source: Option<u64>,
+    pub unsaved_holding: Option<crate::CopyHolding>,
+    pub ending: Option<DocumentsEnding>,
+}
+
+/// A final push settled before the run reports its documents save.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DocumentsEnding {
+    pub attempt: u64,
+    pub save: crate::CopySave,
+}
+
+/// The worker tells a push on either delivery or run end.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DocumentsSavePhase {
+    Delivery,
+    RunEnd,
 }
 
 /// The edits waiting on one admitted documents correction (temper/docs/design/domain/documents/README.md, 5).
@@ -3750,9 +3796,9 @@ pub enum Request {
         task: u64,
         generation: u64,
     },
-    /// One page of findings due for the backstop, earliest first.
-    FindingBackstop {
-        findings: Box<[(u32, u32)]>,
+    /// One page of holdings due for the backstop, earliest first.
+    HoldingBackstop {
+        owners: Box<[crate::HoldingOwner]>,
     },
     /// A live repair passed its wall deadline; ask jig to fail it once per start.
     FailRepair {

@@ -33,6 +33,7 @@ pub(crate) struct PendingCall {
     /// The worker's name for it, kept until the parent's answer.
     name: Box<[u8]>,
     writes: bool,
+    begun: Option<(u32, u32)>,
 }
 
 impl Domain {
@@ -134,6 +135,8 @@ pub struct CallRoute {
     pub attempt: Token,
     pub name: Box<[u8]>,
     pub writes: bool,
+    /// Completion and position, if the engine named the call when it began.
+    pub begun: Option<(u32, u32)>,
 }
 
 /// Fence a call, keeping only what binds its answer.
@@ -162,7 +165,7 @@ pub fn admit_call(
     }
     let id = domain
         .calls
-        .insert(PendingCall { attempt: id, name: copy_of(name), writes })
+        .insert(PendingCall { attempt: id, name: copy_of(name), writes, begun: None })
         .expect("room for a call was checked");
     Ok(ReplyTo::new(id.token()))
 }
@@ -171,6 +174,12 @@ pub fn admit_call(
 #[must_use]
 pub fn pending_call_name(domain: &Domain, token: Token) -> Option<&[u8]> {
     Some(&domain.calls.get(Id::from_token(token))?.name)
+}
+
+/// Bind the key's completion and position to an admitted reply that started running.
+pub fn mark_call_begun(domain: &mut Domain, reply: Token, completion: u32, position: u32) {
+    let entry = domain.calls.get_mut(Id::from_token(reply)).expect("the begun call was admitted");
+    entry.begun = Some((completion, position));
 }
 
 /// Retire a pending call once, returning its route only while still live.
@@ -183,12 +192,13 @@ pub fn answer_call(domain: &mut Domain, to: ReplyTo) -> Option<CallRoute> {
     let entry = domain.calls.get_mut(id).expect("the parent answers a call in flight, which is kept until it does");
     let owner = entry.attempt;
     let writes = entry.writes;
+    let begun = entry.begun;
     let name = mem::replace(&mut entry.name, Box::new([]));
     domain.calls.retire(id);
     match live(domain, owner) {
         Live::On(channel) => {
             let entry = domain.attempts.get(owner).expect("a live claim is tracked");
-            Some(CallRoute { channel, run: entry.run, attempt: entry.token, name, writes })
+            Some(CallRoute { channel, run: entry.run, attempt: entry.token, name, writes, begun })
         }
         Live::Adrift | Live::Not => {
             domain.facts.push(Fact::Dropped);

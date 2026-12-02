@@ -195,6 +195,12 @@ pub enum Tool {
         form: MessageForm,
         words: Box<[u8]>,
     },
+    /// Defer a holding named by its subject, without sending a word.
+    DeferHolding {
+        subject: Box<[u8]>,
+        until: tasks::DeferUntil,
+        words: Box<[u8]>,
+    },
     /// Record directing words of this run's own task.
     MarkRead {
         messages: Box<[u64]>,

@@ -90,7 +90,7 @@ fn inspection_uses_the_stalls_next_holder_rule() {
                 action: action.clone(),
                 reason: Box::new([]),
                 as_holder: false,
-                state: tasks::ProposalState::Pending { holder: current, since },
+                state: tasks::ProposalState::Pending { holder: current, since, holding: None },
             },
         },
     );

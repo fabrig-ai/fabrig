@@ -2,7 +2,8 @@
 //! (temper/docs/design/domain/forge/change/repairs.md and temper/docs/design/domain/forge/change/drift.md, 1 and temper/docs/design/domain/forge/branches.md).
 
 use super::{
-    Domain, EffectDescription, Env, Limits, List, ProcedureStep, append, append_change_replies, authority, forge, tasks,
+    Domain, EffectDescription, Env, Limits, List, ProcedureStep, append, append_change_replies, authority,
+    change_holds, forge, tasks,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Why;
@@ -118,162 +119,48 @@ pub(super) fn drift(domain: &mut Domain, task: u64, resource: &forge::Name) {
 }
 
 pub(crate) fn hold_as(domain: &mut Domain, task: u64, why: tasks::Hold, reason: &[u8]) {
-    let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
-    append(&mut words, reason);
-    if let Some(row) = domain.forge.change(task) {
-        append(&mut words, b" for branch ");
-        append(&mut words, &row.branch);
-        if let Some(repository) = domain.forge.repository(row.repository) {
-            append(&mut words, b" in ");
-            append(&mut words, &repository.owner);
-            append(&mut words, b"/");
-            append(&mut words, &repository.name);
-        }
-    }
-    recovery(domain, task, &mut words);
+    let words = change_holds::reason(&domain.forge, task, reason);
     crate::route::forge_up(
         domain,
         Up::Resources(resources::Up::Hold {
             fence: None,
             task,
             why,
-            source: Some(Box::new(source(domain, None, words.into_boxed()))),
+            source: Some(Box::new(source(domain, None, words))),
         }),
     );
 }
 
 pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
-    if let Some(row) = domain.forge.change(task)
-        && row.effect == super::forge_change::EffectResult::Failed
-        && let Some(account) = &row.effect_account
-    {
-        crate::route::forge_up(
-            domain,
-            Up::Resources(resources::Up::Hold {
-                fence: None,
-                task,
-                why: tasks::Hold::EffectFailed,
-                source: Some(Box::new(source(domain, Some(account.entry), account.words.clone()))),
-            }),
-        );
-    } else {
-        let words = match domain.forge.procedure_context(task) {
-            Some(context)
-                if let Some(words) = temper_engine_domain_procedures::registration::written_refusal(
-                    domain.config.write_kind,
-                    context,
-                ) =>
-            {
-                Some(words)
-            }
-            Some(context) if super::prepared_parameter_conflict(&context.spec.parameters) => {
-                Some(b"malformed prepared landing parameter 22: another source or producer was also given.".as_slice())
-            }
-            Some(context) if forge::routing::handed_documents(&context.spec.parameters).is_err() => {
-                Some(b"malformed handed documents parameter 23: expected TASK:COMMIT.".as_slice())
-            }
-            Some(context) => super::close::refusal(domain, context),
-            None => None,
-        };
-        hold(domain, task, words.unwrap_or(b"change procedure cannot start from its repository and branch parameters"));
-    }
+    let up = change_holds::start_refused(
+        &domain.forge,
+        domain.config.forge_connector,
+        domain.config.close_kind,
+        domain.config.write_kind,
+        task,
+    );
+    crate::route::forge_up(domain, Up::Resources(up));
 }
 
-/// A change keeps its roles' charters and choices (temper/docs/design/domain/forge/change/gates.md, 3).
 pub(in crate::route) fn hold_changed_charter(
     domain: &mut Domain,
     task: u64,
-    delegation: Option<temper_engine_domain_forge_change::Delegate>,
+    delegation: Option<super::forge_change::Delegate>,
     refusal: &Why,
 ) -> bool {
-    use temper_engine_domain_forge_change::{Delegate, GateKind};
-    let Some(row) = domain.forge.change(task) else { return false };
-    let (role, charter, choice): (&[u8], u32, _) = match delegation {
-        Some(Delegate::Gate { number, .. }) => {
-            let mut kind = None;
-            for gate in &row.change.gates {
-                if gate.number == number {
-                    kind = Some(gate.kind);
-                    break;
-                }
-            }
-            match kind {
-                Some(GateKind::Agent) => (b"review", row.review_charter, &row.review_llm),
-                Some(GateKind::Check) => (b"producer", row.producing_charter, &row.producing_llm),
-                Some(GateKind::Person | GateKind::Follow) | None => return false,
-            }
-        }
-        Some(Delegate::Produce | Delegate::Repair(_) | Delegate::Resolve { .. }) => {
-            (b"producer", row.producing_charter, &row.producing_llm)
-        }
-        Some(Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } | Delegate::Finish) | None => {
-            return false;
-        }
+    let Some(up) = change_holds::changed_charter(
+        &domain.forge,
+        &domain.work_settings,
+        &domain.models,
+        domain.config.forge_connector,
+        task,
+        delegation,
+        refusal,
+    ) else {
+        return false;
     };
-    let model_and_speed = match refusal {
-        Why::Denied { findings, .. }
-            if executor_refused(findings)
-                && (!domain
-                    .work_settings
-                    .rules()
-                    .ceiling
-                    .delegation
-                    .kinds
-                    .contains(&authority::Executor::Charter(charter))
-                    || domain.work_settings.offered(charter).is_none()) =>
-        {
-            None
-        }
-        Why::Problem(tasks::Problem { why: tasks::Refusal::Llm { model, why: tasks::LlmFault::Charter }, .. }) => {
-            Some((*model, None))
-        }
-        Why::Problem(tasks::Problem { why: tasks::Refusal::Llm { model, why: tasks::LlmFault::Speed }, .. }) => {
-            let Some(choice) = choice else { return false };
-            let Some(speed) = temper_engine_domain_procedures::change::refused_speed(&domain.models, *model, choice)
-            else {
-                return false;
-            };
-            Some((*model, Some(speed)))
-        }
-        Why::Moved { .. }
-        | Why::Problem(_)
-        | Why::Denied { .. }
-        | Why::Refusal(_)
-        | Why::Note(_)
-        | Why::HoldOwner { .. }
-        | Why::Again { .. }
-        | Why::Unavailable => {
-            return false;
-        }
-    };
-    let Some(words) = changed_charter_words(domain, role, charter, model_and_speed) else { return false };
-    crate::route::forge_up(
-        domain,
-        Up::Resources(resources::Up::Hold {
-            fence: None,
-            task,
-            why: tasks::Hold::Procedure,
-            source: Some(Box::new(tasks::HoldSource::Account {
-                connector: domain.config.forge_connector,
-                entry: None,
-                words,
-            })),
-        }),
-    );
+    crate::route::forge_up(domain, Up::Resources(up));
     true
-}
-
-fn changed_charter_words(
-    domain: &Domain,
-    role: &[u8],
-    charter: u32,
-    model_and_speed: Option<(u8, Option<skein_lib::Name<32>>)>,
-) -> Option<Box<[u8]>> {
-    hold_words::changed_charter_words(&domain.models, role, charter, model_and_speed)
-}
-
-fn executor_refused(findings: &[authority::Finding]) -> bool {
-    hold_words::executor_refused(findings)
 }
 
 use temper_engine_domain_procedures::hold_words;

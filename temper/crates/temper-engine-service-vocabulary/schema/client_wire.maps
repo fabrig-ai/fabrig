@@ -5,6 +5,7 @@ use c = temper_engine_domain_forge_change
 use d = temper_engine_domain
 use h = crate::family
 use history = temper_engine_domain_forge::history
+use prep = temper_engine_domain_forge::preparation
 use ways = temper_engine_domain::ways
 use reach = temper_protocol_reaches
 use api = skein_forge::api
@@ -133,8 +134,8 @@ enum FindingDeferUntil = f::findings::DeferUntil { at { at via s::wall } }
 record FindingHeard
 record FindingDeferred
 enum FindingHoldingState = f::findings::HoldingState { heard { at via s::wall } }
-record FindingHeld
-enum FindingDelivery = f::Delivery { held { since via s::wall } }
+record FindingHeld = f::HoldingView to record { since via s::wall }
+enum FindingDelivery = f::Delivery to record { held tuple }
 record FindingRow = f::FindingRow { at via s::wall }
 enum BlameStrength = f::BlameStrength
 record BlamedGoal = f::BlamedGoal
@@ -288,7 +289,9 @@ record HistoryJobFailed
 enum HistoryJobOutcome = history::JobOutcome
 record HistoryJobEnded
 enum HistoryWith = history::With
+enum HistoryHooksLeft = prep::HooksLeft
 record HistoryConflict
+record HistorySettled
 enum HistoryAsk = history::Ask
 record HistoryAsked
 enum HistoryDelegateOutcome = history::Answer
@@ -328,6 +331,7 @@ enum HistoryReply = history::Reply
 
 record MilestoneAnswer by hand
 record LimitHold by hand
+enum CopySince = d::CopySince to domain
 enum Read by hand
 # A readable holder and its standing offer (domain/copies/README.md, 6).
 enum CopyState = f::CopyState
@@ -345,6 +349,8 @@ record CopyWorkRed = f::CopyWorkRed
 record CopyWorkSuggestion = f::CopyWorkSuggestion
 record CopyWorkQuestion = f::CopyWorkQuestion
 record CopyStarted = f::CopyStartedView { reds slice, questions slice }
+record ChatRow = f::ChatRow { last_activity via s::wall, started slice }
+record Chats = f::Chats { rows slice }
 record CopyAsk = f::CopyAsk
 record CopyAnswer = f::CopyView { conflicts slice, asks slice, exits slice, offers slice, started slice }
 record DocumentsSummary = d::DocumentsSummary
@@ -352,6 +358,12 @@ record LinkedDocument = d::LinkedDocument
 record DocumentsVersion = d::DocumentsVersion { files slice }
 record DocumentsCommit = d::DocumentsCommit
 record DocumentsVersionsPage = d::DocumentsVersionsPage { commits slice }
+record CopyLineCounts = d::CopyLineCounts
+enum CopyLines = d::CopyLines { counted tuple }
+record CopyRenamed = d::CopyFileRename
+enum CopyFileChange = d::CopyFileChange { renamed tuple }
+record CopyChangedFile = d::CopyChangedFile
+record CopyChanges = d::CopyChanges { files slice }
 
 enum PlaygroundState by hand
 record PlaygroundAnswer by hand
@@ -381,6 +393,7 @@ enum LandingLeave by hand
 record PrefixGate by hand
 record PrefixJudgement = f::PrefixJudgement { gates slice }
 record TrainLanding = f::TrainLanding { ready_since via s::wall }
+record LandingSettlement by hand
 record Member by hand
 enum LandingWaitFor = f::LandingWaitFor
 enum LandingWaitThen = wait::AtBound

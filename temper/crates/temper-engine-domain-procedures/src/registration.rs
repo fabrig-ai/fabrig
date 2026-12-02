@@ -669,13 +669,13 @@ pub fn change_results(
     for word in &context.inbox {
         let tasks::Party::Task(child) = word.from else { continue };
         // A retired delegate's inbox terminal is not fresh evidence (change/repairs.md, A release).
-        let Some((current, kind)) = forge.change(task).expect("registered change").delegate else { continue };
+        let Some((current, ref kind)) = forge.change(task).expect("registered change").delegate else { continue };
         if child != current {
             continue;
         }
-        let writing = kind == forge_change::Delegate::Produce
+        let writing = *kind == forge_change::Delegate::Produce
             && forge::routing::written_parameter(&context.spec.parameters).is_some();
-        let failure = if writing || kind == forge_change::Delegate::Close || kind == forge_change::Delegate::Finish {
+        let failure = if writing || *kind == forge_change::Delegate::Close || *kind == forge_change::Delegate::Finish {
             crate::landing::failure(context, child, &word.kind)
         } else {
             None

@@ -90,8 +90,12 @@
   is present only for the invalid failure class. It names the saved
   contract-result kind: form, verdict, words, change or followups
   (`../../domain/tasks/lifecycle.md`, 7). With no saved kind it says unreadable
-  result, for an adapter's decode or translation failure. Every other
-  class omits it. This is the ended attempt's immutable fact, not the
+  result, for an adapter's decode or translation failure, or an answer
+  the engine couldn't read, and `RunEndFailed.unreadable`, `option text
+  128 = none`, carries why: the words the attempt's end kept
+  (`../../domain/tasks/lifecycle.md`, 12.1; `../../domain/engine/decoding.md`,
+  5), none for an end recorded before them. Every other
+  class omits both. This is the ended attempt's immutable fact, not the
   task's current retry context. Wire 20 carries charter overlays under `versions.md`, section 1.
 - **Every result kind a task hears crosses.** A delegate's result reaches
   its requester as a word whose kind names the result

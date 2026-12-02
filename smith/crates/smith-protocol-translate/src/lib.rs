@@ -54,7 +54,7 @@ pub use credentials::{GrantValue, program_name};
 pub use decode_charter::decode_charter;
 pub use delivery::saved_delivery;
 pub use endpoints::{Endpoint, Endpoints};
-pub use error::Error;
+pub use error::{DecodeResultError, Error, ResultPart};
 pub use host_path::host_path;
 pub use result::decode_declared;
 pub use result::encode_result;

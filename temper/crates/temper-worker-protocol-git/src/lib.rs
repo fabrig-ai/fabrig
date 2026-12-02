@@ -21,6 +21,7 @@ pub mod reds;
 pub mod ring;
 pub mod sequence;
 mod snapshot;
+pub mod staged;
 mod store_lock;
 #[doc(hidden)]
 pub mod testing;

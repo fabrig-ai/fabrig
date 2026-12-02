@@ -463,7 +463,7 @@ fn a_plans_project_has_its_brief_on_a_return_past_the_sitting() {
     let task = story.front.engine.task(run.task).expect("admitted status task");
     let tasks::Party::Task(parent) = task.requester else { panic!("status procedure parent") };
     assert_eq!(
-        story.front.engine.task(parent).expect("status procedure").executor,
+        story.front.engine.task(parent).expect("status procedure").executor(),
         tasks::Executor::Procedure { connector: fixtures::FORGE, code: STATUS_PROCEDURE }
     );
     story.front.engine.answer(
@@ -634,7 +634,7 @@ fn all_home_looks_per_entry_and_joins_both_status_procedures_briefs() {
             panic!("status procedure parent")
         };
         assert_eq!(
-            story.front.engine.task(parent).expect("status procedure").executor,
+            story.front.engine.task(parent).expect("status procedure").executor(),
             tasks::Executor::Procedure { connector: fixtures::FORGE, code: STATUS_PROCEDURE }
         );
         story.front.engine.answer(

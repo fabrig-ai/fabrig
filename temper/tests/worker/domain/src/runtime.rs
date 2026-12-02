@@ -425,7 +425,7 @@ impl World {
                     agent::Reply::Delivery(agent::Delivery::Delivered(_)) => {}
                     other @ (agent::Reply::Host { .. }
                     | agent::Reply::Delivery(
-                        agent::Delivery::Nothing | agent::Delivery::Stale | agent::Delivery::Failed(_),
+                        agent::Delivery::Nothing(_) | agent::Delivery::Stale | agent::Delivery::Failed(_),
                     )
                     | agent::Reply::Busy
                     | agent::Reply::Unavailable
@@ -485,7 +485,7 @@ impl World {
             }
             Op::Merge { theirs, .. } => {
                 assert_eq!(theirs.raw(), BASE);
-                Done::Conflicted { files: Box::new([Box::from(PATH)]), cut: false }
+                Done::conflicted(Box::new([Box::from(PATH)]), false)
             }
             Op::Commit { title, body, merging, .. } => {
                 self.stats.commits += 1;
@@ -498,7 +498,7 @@ impl World {
                 let parent = (self.settings.merging && self.stats.saves == 0).then_some(Commit::new(BASE));
                 assert_eq!(merging, parent);
                 if self.unresolved {
-                    Done::Conflicted { files: Box::new([Box::from(PATH)]), cut: false }
+                    Done::conflicted(Box::new([Box::from(PATH)]), false)
                 } else {
                     Done::Committed { commit: Commit::new(LANDED) }
                 }

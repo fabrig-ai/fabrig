@@ -61,9 +61,11 @@ record EditedDocument = e::EditedDocument to domain
 record DocumentsChange = e::DocumentsChange to domain { files slice }
 record Admit by hand
 enum DocumentsLanding = f::CopyLanding to domain { explained tuple }
+enum DocumentsSavePhase = f::DocumentsSavePhase to domain
 record DocumentsEnd by hand
 enum Ask by hand
 record Red = e::RunRed { head via own::head }
 record Reds by hand
 record Unadmitted by hand
+record Offered by hand
 enum Answer by hand

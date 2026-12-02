@@ -64,7 +64,7 @@ impl World {
         let bytes: usize = world.store.rows.values().filter_map(transcript_bytes).sum();
         assert!(bytes > 1_053_156, "valid saved turns cross the observed correlation: {bytes}");
         assert_eq!(world.observed.assignments, usize::from(EXCHANGES));
-        assert_eq!(world.long_task().tries, tasks::Tries::NONE, "these claims are not lost");
+        assert_eq!(world.long_task().tries(), tasks::Tries::NONE, "these claims are not lost");
         world.recover_description(mode);
     }
 
@@ -118,7 +118,7 @@ impl World {
         panic!(
             "unusable history did not recover: {:?}; tries={:?}; phase={:?}",
             self.observed,
-            self.long_task().tries,
+            self.long_task().tries(),
             self.long_task().phase
         );
     }
@@ -150,7 +150,7 @@ impl World {
             ),
             "Smith answers the description request"
         );
-        assert!(self.long_task().tries.lost == 0 && self.long_task().tries.invalid == 0);
+        assert!(self.long_task().tries().lost == 0 && self.long_task().tries().invalid == 0);
     }
 
     fn prompt_contains(&self, words: &[u8]) -> bool {

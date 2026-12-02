@@ -147,14 +147,25 @@ durable, with the result's fields. The host takes exactly that state, in
 each writable directory that changed, and does whatever delivering means
 to it: temper commits and pushes a branch; the local host commits a
 repository in place and keeps a plain directory's files as they are;
-another host might copy files out or attach them to a ticket.
+another host might copy files out or attach them to a ticket. Where
+delivering means more to the host than the tree, it delivers a directory
+unchanged as well: temper's chat offers its copy for an exit whether or
+not the copy changed (temper's `temper/docs/design/domain/copies/offers.md`, 2), so a
+delivery naming another exit, or whose documents alone changed, makes
+its offer.
 
 The host answers in smith's terms:
 
 - **delivered,** naming per directory what it made, as text the run
-  passes on (a commit, a branch's head, files kept);
-- **nothing,** when no directory changed, which is how a declared
-  change is checked to exist: the LLM is told its delivery failed;
+  passes on (a commit, a branch's head, files kept, an offer made);
+- **nothing,** when the host made nothing: no directory changed, and
+  nothing else the delivery means to the host is new, as a chat's
+  delivery the same as its standing offer. This is how a declared change
+  is checked to exist: the LLM is told its delivery failed. The host may
+  say why, in words of its own of at most 512 bytes, as a refusal's: the
+  answer the LLM reads, `nothing`, is then followed by
+  ` explanation="WORDS"`, quoted as a refusal's explanation is. A host
+  that gives none answers as before;
 - **refused,** for something the LLM can fix, naming it: a conflicted
   file that still holds a marker (1.3);
 - **failed,** with a reason (unreachable, refused by the target, timed

@@ -142,7 +142,7 @@ fn a_suspended_merge_job_records_no_failure_before_its_returned_attempt_succeeds
         "a suspended attempt adds no failed job history: {got:?}"
     );
     assert_eq!(got[0].what, h::What::Job { job: h::Job::Merge, task: first.run.raw() });
-    assert_eq!(live_task(&world, first.run.raw()).tries, tasks::Tries::NONE);
+    assert_eq!(live_task(&world, first.run.raw()).tries(), tasks::Tries::NONE);
     let returned = Token::new(8);
     let owner = world.assigned[0].clone();
     world.send(protocol::lost(CHANNEL));

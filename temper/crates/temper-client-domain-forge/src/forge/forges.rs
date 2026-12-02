@@ -132,6 +132,7 @@ pub struct Adoption {
     pub owner: Box<[u8]>,
     pub name: Box<[u8]>,
     pub project: u32,
+    pub landing: Option<Box<[u8]>>,
 }
 /// Public owned-forge versions and first-password file path (client/forge/deployment.md).
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -196,9 +196,24 @@ pub(super) fn pushed(
 ) -> State {
     let documents = held(holding);
     let item = &documents.item;
+    let phase = if saving(&push.to) { crate::DocumentsSavePhase::RunEnd } else { crate::DocumentsSavePhase::Delivery };
     let (saved, files) = match (step, done) {
         (Step::Scan, Done::InvalidDocuments(invalid)) => (Saved::Invalid(invalid), None),
-        (Step::Scan, Done::DocumentFiles { files }) if files == documents.files => (landing(Landing::Unchanged), None),
+        // An unchanged scan can tell without an admission. Unlike a write's
+        // settlement, that would start a new step.
+        (Step::Scan, Done::DocumentFiles { files })
+            if files == documents.files && asked == Asked::Nothing && push.expired(env.now) =>
+        {
+            return super::deadline_refused(holding, push, true, asked, out);
+        }
+        (Step::Scan, Done::DocumentFiles { files }) if files == documents.files => {
+            let tell = if phase == crate::DocumentsSavePhase::Delivery && asked == Asked::Nothing {
+                Some(Box::<[File]>::from([]))
+            } else {
+                None
+            };
+            (landing(Landing::Unchanged), tell)
+        }
         (Step::Scan, Done::DocumentFiles { files }) if asked == Asked::Nothing => {
             let title = title(item, &push.to);
             return run(
@@ -266,8 +281,8 @@ pub(super) fn pushed(
         (step, other) => unreachable!("documents {step:?} ended with {other:?}"),
     };
     if let Some(files) = files {
-        let Saved::Landing(outcome) = &saved else { unreachable!("only a push's terminal is told") };
-        out.push(Request::TellDocuments { client: holding.client, hold: id.token(), outcome: outcome.clone() });
+        let Saved::Landing(outcome) = &saved else { unreachable!("only a save outcome is told") };
+        out.push(Request::TellDocuments { client: holding.client, hold: id.token(), outcome: outcome.clone(), phase });
         let mut push = push;
         push.documents = Some(Box::new(saved));
         State::Pushing { push, step: PushStep::Documents(Step::Tell { files }), asked }
@@ -344,7 +359,9 @@ fn finish(
             | Landing::DesignMoving
             | Landing::DesignUnchecked
             | Landing::Conflicted { .. }
-            | Landing::Prefixes { .. } => false,
+            | Landing::Prefixes { .. }
+            | Landing::Offered { .. }
+            | Landing::OfferStanding { .. } => false,
         }
     } else {
         false
@@ -377,7 +394,7 @@ fn landing(landing: Landing) -> Saved {
 const fn saving(to: &To) -> bool {
     match to {
         To::Saved => true,
-        To::Branches { .. } | To::Unchecked => false,
+        To::Branches { .. } | To::Unchecked { .. } => false,
     }
 }
 
@@ -386,7 +403,7 @@ fn title(item: &Item, to: &To) -> Box<[u8]> {
     let run = Decimal::of(item.run);
     let end: &[u8] = match to {
         To::Saved => b" as it ended",
-        To::Branches { .. } | To::Unchecked => b" as it delivered",
+        To::Branches { .. } | To::Unchecked { .. } => b" as it delivered",
     };
     let parts = [b"Documents of task ".as_slice(), task.as_bytes(), b", saved by run ", run.as_bytes(), end];
     let mut size = 0_usize;

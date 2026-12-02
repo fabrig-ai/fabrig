@@ -1379,7 +1379,12 @@ fn github_adopted_rows() -> skein_lib::List<w::ForgeRow> {
     parts.repositories = skein_lib::List::with_capacity(1);
     parts
         .repositories
-        .push(w::Adoption { owner: b"sam".as_slice().into(), name: b"widget".as_slice().into(), project: f::PROJECT })
+        .push(w::Adoption {
+            owner: b"sam".as_slice().into(),
+            name: b"widget".as_slice().into(),
+            project: f::PROJECT,
+            landing: Some(b"main".as_slice().into()),
+        })
         .unwrap();
     *rows.get_mut(0).unwrap() = parts;
     rows

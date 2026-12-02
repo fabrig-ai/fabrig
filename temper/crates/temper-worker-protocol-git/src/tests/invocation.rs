@@ -315,6 +315,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             | Command::Copy(..)
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
+            | Command::Staged(_)
             | Command::Unmerged
             | Command::UpdateIndex { .. }
             | Command::Add

@@ -244,7 +244,12 @@ fn copy_row(number: u16, mode: w::Mode, addresses: &[&[u8]], project: Option<u32
     if let Some(project) = project {
         parts
             .repositories
-            .push(w::Adoption { project, owner: b"work".as_slice().into(), name: b"existing".as_slice().into() })
+            .push(w::Adoption {
+                project,
+                owner: b"work".as_slice().into(),
+                name: b"existing".as_slice().into(),
+                landing: Some(b"main".as_slice().into()),
+            })
             .unwrap();
     }
     parts

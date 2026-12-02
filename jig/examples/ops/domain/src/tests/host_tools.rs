@@ -1,14 +1,13 @@
 //! A typed host-tool reply shares its mutation's commit barrier.
 
-use super::{CHANNEL, call_name, started_chat, take};
+use super::{CHANNEL, Run, call_name, started_chat, take};
 use crate::{Event, Output, Store, step};
 use alloc::boxed::Box;
 use core::engine::host as port;
 use jig_domain_contract::ops;
 use jig_domain_core as core;
-use jig_domain_core::engine::host::Assemble;
+use jig_domain_core::engine::{Peer, host::Assemble};
 use jig_domain_core::test_access;
-use jig_domain_link as host;
 use skein_lib::{Duration, Queue, Token, Wall};
 
 #[test]
@@ -19,13 +18,14 @@ fn an_answer_from_the_decoder_leaves_under_the_original_address() {
     step(
         &mut domain,
         &env,
-        Event::Host {
-            channel: CHANNEL,
-            input: port::In::Call(Box::new(port::Call {
+        Event::Jig(core::Event::Host(
+            CHANNEL,
+            port::In::Call(Box::new(port::Call {
                 run: run.run,
                 attempt: run.attempt,
                 name: name.clone(),
                 tool: b"read".as_slice().into(),
+                input: Box::new([]),
                 writes: false,
                 deadline: Duration::from_secs(1),
                 decoded: port::Decoded::Answered(core::SettledAnswer::Host {
@@ -33,20 +33,20 @@ fn an_answer_from_the_decoder_leaves_under_the_original_address() {
                     body: words.as_slice().into(),
                 }),
             })),
-        },
+        )),
     );
     let out = take(&mut domain, &env);
     let [
-        Output::Host {
-            channel: CHANNEL,
-            output: crate::HostOutput::Link(host::LinkDown::Relayed { run: task, attempt, call, answer }),
-        },
+        Output::Jig(Peer::Host(
+            CHANNEL,
+            port::Down::Relayed { run: task, attempt, call, answer: Some(core::SettledCall { answer, .. }), .. },
+        )),
     ] = out.as_ref()
     else {
         panic!("one reply, no decode hand-out: {out:?}")
     };
     assert_eq!((*task, *attempt, call), (run.run, run.attempt, &name));
-    assert_eq!(*answer, host::Relayed::Answer { error: true, text: words.as_slice().into() });
+    assert_eq!(*answer, core::SettledAnswer::Host { error: true, body: words.as_slice().into() });
 }
 
 #[test]
@@ -71,6 +71,7 @@ fn a_refused_connector_read_is_answered_without_a_handout() {
         attempt: run.attempt,
         name: name.clone(),
         tool: Box::from(b"logs".as_slice()),
+        input: Box::new([]),
         writes: false,
         deadline: Duration::from_secs(1),
         decoded: port::Decoded::Staged {
@@ -167,29 +168,18 @@ fn subscription_answer(outputs: Box<[Output]>, key: core::CallKey) {
     let mut answered = false;
     for output in outputs {
         match output {
-            Output::Assemble(Assemble::Answer { key: called, part, .. }) => {
+            Output::Jig(Peer::Hosting(Assemble::Answer { key: called, part, .. })) => {
                 assert_eq!(called, key);
                 assert_eq!(part, core::CallPart::Subscribed { subscription: 1 });
                 answered = true;
             }
             Output::Commit { .. }
-            | Output::ConnectorLoad(_)
-            | Output::Store(_)
-            | Output::Party(_)
-            | Output::PartyNow(_)
-            | Output::Account(_)
+            | Output::Jig(_)
             | Output::Observability(_)
             | Output::Infrastructure(_)
             | Output::ApplicationDocument { .. }
-            | Output::ApplicationRead { .. }
             | Output::Application { .. }
-            | Output::IncidentAssociationRefused { .. }
-            | Output::Read { .. }
-            | Output::Host { .. }
             | Output::ToChild(_)
-            | Output::EngineApplication(_)
-            | Output::ProjectMade { .. }
-            | Output::Assemble(_)
             | Output::Stop => {}
         }
     }
@@ -203,13 +193,14 @@ fn a_tool_mutation_and_its_reply_part_share_one_commit() {
     step(
         &mut domain,
         &env,
-        Event::Host {
-            channel: CHANNEL,
-            input: port::In::Call(Box::new(port::Call {
+        Event::Jig(core::Event::Host(
+            CHANNEL,
+            port::In::Call(Box::new(port::Call {
                 run: run.run,
                 attempt: run.attempt,
                 name: call_name(key.attempt, 1, 0),
                 tool: b"subscribe".as_slice().into(),
+                input: Box::new([]),
                 writes: true,
                 deadline: Duration::from_secs(10),
                 decoded: port::Decoded::Act {
@@ -224,7 +215,7 @@ fn a_tool_mutation_and_its_reply_part_share_one_commit() {
                     }),
                 },
             })),
-        },
+        )),
     );
     let mut commit = None;
     for output in take(&mut domain, &env) {
@@ -239,13 +230,14 @@ fn a_tool_mutation_and_its_reply_part_share_one_commit() {
     subscription_answer(take(&mut domain, &env), key);
 }
 
-fn staged(run: &host::RunAssignment, attempt: Token, completion: u32) -> Event {
+fn staged(run: &Run, attempt: Token, completion: u32) -> Event {
     Event::StagedCall {
         channel: CHANNEL,
         call: Box::new(crate::StagedCall {
             key: core::CallKey { task: run.run.raw(), attempt: attempt.raw(), completion, position: 0 },
             name: call_name(attempt.raw(), completion, 0),
             tool: b"effect_restart".as_slice().into(),
+            input: br#"{"service":"prod/web","operation":1}"#.as_slice().into(),
             deadline: Duration::from_secs(30),
             body: crate::CallBody::Effect {
                 effect: jig_ops_domain_infrastructure::Effect::Restart {
@@ -269,13 +261,13 @@ fn a_staged_effect_is_forgotten_on_each_fence_or_moved_into_its_decision() {
     assert_eq!(test_access::core(&domain.engine).fleet.calls(), 0);
     let out = take(&mut domain, &env);
     let [
-        Output::Host {
-            output:
-                crate::HostOutput::Link(host::LinkDown::Relayed {
-                    answer: host::Relayed::Answer { error: true, .. }, ..
-                }),
-            ..
-        },
+        Output::Jig(Peer::Host(
+            _,
+            port::Down::Relayed {
+                answer: Some(core::SettledCall { answer: core::SettledAnswer::Host { error: true, .. }, .. }),
+                ..
+            },
+        )),
     ] = out.as_ref()
     else {
         panic!("one stale-call answer: {out:?}")

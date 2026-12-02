@@ -13,7 +13,7 @@ pub(crate) fn route_accepted_turn(
     record: crate::TurnRecord,
 ) -> Queue<Output> {
     let (task, attempt, turn) = (record.task, record.attempt, record.turn);
-    let refused = &core.tasks.task(task).expect("accepted turn task live").refused;
+    let refused = core.tasks.task(task).expect("accepted turn task live").refused();
     let proof = core.runs.proof_mut(task).expect("turn proof reserved before child mutation");
     assert!(proof.attempt == attempt, "turn callback retains its claim");
     let mut out = Queue::uncapped();

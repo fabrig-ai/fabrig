@@ -244,6 +244,7 @@ pub(crate) fn landing(landing: checkout::Landing) -> wire::Landing {
         },
         checkout::Landing::CaughtUpSaved { commit, .. }
         | checkout::Landing::Landed { commit }
+        | checkout::Landing::Offered { commit, .. }
         | checkout::Landing::Prefixes { commit, .. }
         | checkout::Landing::DesignMerged { commit, .. } => wire::Landing::Landed { commit: commit.raw() },
         checkout::Landing::Unadmitted { words } => wire::Landing::Explained {
@@ -254,7 +255,7 @@ pub(crate) fn landing(landing: checkout::Landing) -> wire::Landing {
             },
         },
         checkout::Landing::Moved => wire::Landing::Moved,
-        checkout::Landing::Unchanged => wire::Landing::Unchanged,
+        checkout::Landing::Unchanged | checkout::Landing::OfferStanding { .. } => wire::Landing::Unchanged,
         checkout::Landing::CaughtUp { .. }
         | checkout::Landing::DesignCode { .. }
         | checkout::Landing::DesignMoving
@@ -267,7 +268,7 @@ pub(crate) fn landing(landing: checkout::Landing) -> wire::Landing {
 pub(crate) const fn delivery_outcome(result: &agent::Delivery) -> host::DeliveryOutcome {
     match result {
         agent::Delivery::Delivered(_) => host::DeliveryOutcome::Delivered,
-        agent::Delivery::Nothing => host::DeliveryOutcome::Nothing,
+        agent::Delivery::Nothing(_) => host::DeliveryOutcome::Nothing,
         agent::Delivery::Stale => host::DeliveryOutcome::Stale,
         agent::Delivery::Refused(_) => host::DeliveryOutcome::Refused,
         agent::Delivery::Failed(_) => host::DeliveryOutcome::Failed,
@@ -460,7 +461,8 @@ pub const fn start_cause(why: &agent::RunInvalid) -> host::StartCause {
         | agent::RunInvalid::ProgramSpeed { .. }
         | agent::RunInvalid::Effort
         | agent::RunInvalid::Conversation
-        | agent::RunInvalid::Endpoint => host::StartCause::Other,
+        | agent::RunInvalid::Endpoint
+        | agent::RunInvalid::Ripgrep => host::StartCause::Other,
     }
 }
 

@@ -83,25 +83,19 @@ fn run_why_to_record(why: t::Why) -> w::RunWhy {
         t::Why::Changed => w::RunWhy::Changed,
     }
 }
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(
-        clippy::trivially_copy_pass_by_ref,
-        reason = "client maps borrow values even below Clippy's 64-bit size limit"
-    )
-)]
 pub(crate) fn run_end_to_record(value: &t::EndKind) -> w::RunEnd {
-    match *value {
+    match value {
         t::EndKind::Parked => w::RunEnd::Parked,
         t::EndKind::Finished => w::RunEnd::Finished,
         t::EndKind::Cancelled => w::RunEnd::Cancelled,
-        t::EndKind::Failed { class, invalid_result } => w::RunEnd::Failed(w::RunEndFailed {
-            class: chips::class(class),
-            invalid_reason: invalid_reason(class, invalid_result),
+        t::EndKind::Failed { class, invalid_result, unreadable } => w::RunEnd::Failed(w::RunEndFailed {
+            class: chips::class(*class),
+            invalid_reason: invalid_reason(*class, *invalid_result),
+            unreadable: if *class == t::Class::Invalid && invalid_result.is_none() { unreadable.clone() } else { None },
         }),
         t::EndKind::Refused => w::RunEnd::Refused,
         t::EndKind::Suspended { worker, why } => {
-            w::RunEnd::Suspended(w::RunEndSuspended { worker, why: mapped::suspend_why_to_record(&why) })
+            w::RunEnd::Suspended(w::RunEndSuspended { worker: *worker, why: mapped::suspend_why_to_record(why) })
         }
     }
 }

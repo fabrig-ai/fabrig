@@ -558,11 +558,18 @@ pub fn app_way_to_domain(record: temper_client_protocol_wire::v1::AppWay) -> cra
 
 #[must_use]
 pub fn adoption_to_domain(record: temper_client_protocol_wire::v1::Adoption) -> crate::forge::forges::Adoption {
-    let temper_client_protocol_wire::v1::Adoption { owner: field_000000, name: field_000001, project: field_000002 } = record;
+    let temper_client_protocol_wire::v1::Adoption { owner: field_000000, name: field_000001, project: field_000002, landing: field_000003 } = record;
     crate::forge::forges::Adoption {
         owner: field_000000,
         name: field_000001,
-        project: field_000002
+        project: field_000002,
+        landing: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

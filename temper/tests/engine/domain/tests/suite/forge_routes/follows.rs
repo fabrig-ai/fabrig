@@ -14,7 +14,7 @@ fn make(world: &mut World, requester: &engine::Assignment, template: u64, follow
         b"Port the source landing",
         Box::new([engine::Dependency::Existing(template)]),
     );
-    delegate.executor = source.executor;
+    delegate.executor = source.executor();
     delegate.spec.parameters.clone_from(&source.spec.parameters);
     if follows {
         let mut parameters = delegate.spec.parameters.into_vec();
@@ -88,7 +88,7 @@ fn ordinary_changes_still_start_early_without_a_follow_parameter() {
     early_start::report_checked_push(&mut world, &upstream, head);
     let producer = next_producer(&mut world, second);
     assert!(!ended(&world, first));
-    assert_eq!(live_task(&world, second).started_from.as_ref(), &[first]);
+    assert_eq!(live_task(&world, second).started_from(), &[first]);
     assert_eq!(
         producer.workspace.repositories[0].start,
         engine::ForgeStart::Merged { branch, heads: Box::new([translate::commit(head)]) }

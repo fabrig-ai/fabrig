@@ -63,7 +63,7 @@ fn each_act_is_its_event() {
 }
 
 #[test]
-fn up_enters_the_launchpad_list_but_other_arrows_go_to_the_key_reader() {
+fn up_and_down_enter_the_launchpad_list_but_not_on_other_screens() {
     use crate::{Arrow, Own, Row};
     use temper_client_domain::{Address, Event as DomainEvent, Place};
     let mut launchpad = f::live(Some(f::me(&[b"Hello"]))).0;
@@ -72,14 +72,37 @@ fn up_enters_the_launchpad_list_but_other_arrows_go_to_the_key_reader() {
     f::event(&mut chat, DomainEvent::Went { place: Place::Address(Address::Chat { task: 9 }) });
     for (root, up) in [
         (&f::signed_out(), None),
-        (&launchpad, Some(Event::Picked { row: Some(Row::Start { command: Own::Change }) })),
+        (&launchpad, Some(Event::Picked { row: Some(Row::Start { command: Own::Ask }) })),
         (&chat, None),
     ] {
         let mut view = f::view();
         f::build(&mut view, &Tui::new(f::ADDRESS), root);
         assert_eq!(crate::arrow(&view, Arrow::Up), up);
-        assert_eq!(crate::arrow(&view, Arrow::Down), None);
+        assert_eq!(crate::arrow(&view, Arrow::Down), up);
     }
+}
+
+#[test]
+fn left_at_the_box_start_names_back_for_each_kind_of_chat() {
+    use super::fixtures::conversation as c;
+    use crate::{Own, Told};
+
+    let mut tui = Tui::new(f::ADDRESS);
+    for (input, expected) in [
+        (c::Input::empty(), Event::Back),
+        (c::Input { session: true, ..c::Input::empty() }, Event::Back),
+        (c::Input { task: Some(Box::new(c::cancelled_task())), ..c::Input::empty() }, Event::Back),
+        (c::Input { talk: true, ..c::Input::empty() }, Event::Leave),
+    ] {
+        let mut view = f::view();
+        f::build(&mut view, &tui, &c::root(&input));
+        assert_eq!(crate::back(&view, view.box_node().unwrap(), 0), Some(expected));
+    }
+
+    tui.step(Told::Place { command: Some(Own::Draft) });
+    let mut view = f::view();
+    f::build(&mut view, &tui, &f::live(Some(f::me(&[b"Hello"]))).0);
+    assert_eq!(crate::back(&view, view.box_node().unwrap(), 0), Some(Event::Back));
 }
 
 #[test]
@@ -87,7 +110,6 @@ fn the_own_commands_have_their_names() {
     let mut failures = skein_lib::List::with_capacity(u32::try_from(crate::Own::ALL.len()).unwrap());
     for (command, name) in crate::Own::ALL.into_iter().zip([
         b"/draft".as_slice(),
-        b"/change",
         b"/talk",
         b"/ask",
         b"/brief",

@@ -95,8 +95,8 @@ pub fn run_workspace(
         None => None,
     };
     let inherited = match change {
-        Some(row) => match row.delegate {
-            Some((child, kind)) if child == context.task => Some((row, kind)),
+        Some(row) => match &row.delegate {
+            Some((child, kind)) if *child == context.task => Some((row, kind)),
             Some(_) | None => None,
         },
         None => None,
@@ -120,7 +120,7 @@ pub fn run_workspace(
     let pinned = if write {
         let Some((row, forge_change::Delegate::Produce)) = inherited else { return None };
         forge.written_parameter(row.task)?;
-        Some(row.kept?)
+        Some(row.kept.as_ref()?)
     } else {
         head_before
     };
@@ -203,7 +203,7 @@ pub fn run_workspace(
                 return None;
             }
             let (row, _) = inherited?;
-            forge.prepare_item(row.repository, row.branch.clone(), pinned?, row.task)?
+            forge.prepare_item(row.repository, row.branch.clone(), *pinned?, row.task)?
         } else {
             forge.workspace_item(seed)?
         };
@@ -309,7 +309,7 @@ pub fn run_workspace(
         let mut checkout = workspace_repository(item, push, save)?;
         if let Some(before) = pinned {
             checkout.push.as_ref()?;
-            checkout.expected = Some(before);
+            checkout.expected = Some(*before);
             checkout.save = None;
         }
         repositories.push(checkout).ok()?;
@@ -355,7 +355,7 @@ fn documents_only_workspace(
     forge: &forge::Domain,
     env: &Env<Limits>,
     context: &parts::Preparation,
-    inherited: Option<(&forge::ChangeRow, forge_change::Delegate)>,
+    inherited: Option<(&forge::ChangeRow, &forge_change::Delegate)>,
 ) -> Option<WorkspacePlan> {
     let mut run = crate::status::workspace(forge, context.project, context.task);
     let offered = match inherited {

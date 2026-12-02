@@ -382,8 +382,10 @@ pub(crate) fn left(
     if let Some(outcome) = documents
         && let Some(name) = crate::route::forge_route::push_admission::documents_destination(domain, task, attempt)
     {
-        if let forge::CopyLanding::Explained(_) | forge::CopyLanding::Moved | forge::CopyLanding::Failed =
-            outcome.as_ref()
+        if let forge::CopyLanding::Explained(_)
+        | forge::CopyLanding::Moved
+        | forge::CopyLanding::Failed
+        | forge::CopyLanding::Refused = outcome.as_ref()
         {
             // Reuse the copy's kept-news slot; a goal needs it only once a save fails.
             crate::route::forge_route::subscribe_copy(domain, env, task);

@@ -112,8 +112,9 @@ fn check_offer(forge: &skein_fake_peers::forge::Forge, text: &str, chat: u64, ba
     check_file(forge, head);
     let commit = forge.domain.object(head).expect("offer commit");
     assert_eq!(commit.message.split(|byte| *byte == b'\n').next(), Some(TITLE.as_bytes()));
-    let offer_line = format!("offer 1 for land: {} \"{TITLE}\",", commit_prefix(head, 7));
-    assert!(text.lines().any(|line| line.starts_with(&offer_line)), "{text}");
+    let offer =
+        format!("\noffer 1 for land: Land what you and the agent made, \"{TITLE}\"\n  {},", commit_prefix(head, 7));
+    assert!(text.contains(&offer), "{text}");
 }
 
 fn check_main(forge: &skein_fake_peers::forge::Forge, base: u64) {

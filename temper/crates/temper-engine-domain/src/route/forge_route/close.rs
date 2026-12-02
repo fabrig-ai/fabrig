@@ -6,21 +6,12 @@ use alloc::boxed::Box;
 use jig_domain_contract::ops::Op;
 use jig_domain_contract::procedures;
 
-pub(super) fn refusal(domain: &Domain, context: &tasks::RunContext) -> Option<&'static [u8]> {
-    temper_engine_domain_procedures::registration::close_refusal(
-        &domain.forge,
-        domain.config.forge_connector,
-        domain.config.close_kind,
-        context,
-    )
-}
-
 // The change, not the failed job, owns the hold.
 fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     let row = domain.forge.change(task)?;
-    let (child, kind) = row.delegate?;
-    let writing = kind == forge_change::Delegate::Produce && domain.forge.written_parameter(task).is_some();
-    if !writing && kind != forge_change::Delegate::Close && kind != forge_change::Delegate::Finish {
+    let (child, kind) = row.delegate.as_ref()?;
+    let writing = *kind == forge_change::Delegate::Produce && domain.forge.written_parameter(task).is_some();
+    if !writing && *kind != forge_change::Delegate::Close && *kind != forge_change::Delegate::Finish {
         return None;
     }
     let forge_change::State::Held {
@@ -30,12 +21,12 @@ fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     else {
         return None;
     };
-    let step = if kind == forge_change::Delegate::Finish {
+    let step = if *kind == forge_change::Delegate::Finish {
         forge_change::State::Taking { requested: false }
     } else {
         forge_change::State::Producing { requested: true }
     };
-    if **was == step && row.delegate_status == forge_change::Status::Failed { Some(child) } else { None }
+    if **was == step && row.delegate_status == forge_change::Status::Failed { Some(*child) } else { None }
 }
 
 pub(super) fn retire_on_hold(domain: &mut Domain, task: u64) -> Option<Op> {

@@ -9,6 +9,7 @@ use temper_engine_domain as engine;
 use temper_engine_smith::{Decoded, ForgeReadBounds, Problem};
 
 mod jig;
+mod result_reason;
 
 /// Decode one worker call using the configured model and repository names.
 #[must_use]
@@ -28,7 +29,7 @@ pub fn decode_configured(
         // The engine answers this from the envelope; do not read the name or input.
         engine::CallInput::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) })
     } else {
-        match decode(attempt, contract, (&name, &tool, input), models, catalogue, repositories) {
+        match decode(attempt, contract, (&name, &tool, &input), models, catalogue, repositories) {
             Ok(Decoded::Call(body)) => typed(body, limits, reply_bound),
             Ok(Decoded::Answered(answer)) => {
                 let (body, error) = answer.into_parts();
@@ -40,7 +41,7 @@ pub fn decode_configured(
             }
         }
     };
-    engine::IncomingCall { run, attempt, name, tool, writes, deadline, decoded }
+    engine::IncomingCall { run, attempt, name, tool, input, writes, deadline, decoded }
 }
 
 /// Translate a versioned tool already decoded to its typed input (also the
@@ -59,7 +60,7 @@ pub fn typed(body: engine::Call, limits: &engine::Limits, reply_bound: Option<u3
 fn decode(
     attempt: Token,
     contract: u16,
-    (name, tool, input): (&[u8], &[u8], Box<[u8]>),
+    (name, tool, input): (&[u8], &[u8], &[u8]),
     models: &[engine::Model],
     catalogue: &[core::settings::CatalogueModel],
     repositories: &[engine::RepositoryIdentity],
@@ -70,7 +71,9 @@ fn decode(
     if input.len() > run::HostInput::CAPACITY {
         return Err(Problem::TooLarge);
     }
-    let Some(input) = run::HostInput::attested(input) else { return Err(Problem::Malformed) };
+    let Some(input) = run::HostInput::attested(skein_lib::bytes::copy_of(input)) else {
+        return Err(Problem::Malformed);
+    };
     let name = run::CallName { activation: name.activation, completion: name.completion, position: name.position };
     temper_engine_smith::call_for_contract(contract, name, tool, &input, models, catalogue, repositories)
 }
@@ -268,25 +271,25 @@ pub fn answer(domain: &engine::Domain, up: host::LinkUp, parts: engine::Parts) -
 /// Decode a finished run's declared outcome into its task end.
 #[must_use]
 pub fn result(outcome: &[u8], change: Option<temper_engine_smith::ChangeResource>) -> tasks::End {
-    match smith_protocol_translate::decode_declared(outcome, &smith_charter::CEILINGS) {
-        Ok(outcome) => {
-            let spent = run::Spend {
-                turns: 0,
-                input: None,
-                output: None,
-                cache_read: None,
-                cache_write: None,
-                reasoning: None,
-                units: 0,
-            };
-            match temper_engine_smith::result(run::Answer::Accepted { outcome, spent, turns: 0 }, change) {
-                Ok(terminal) => terminal.end,
-                Err(_) => tasks::End::Failed(tasks::Class::Invalid),
-            }
-        }
-        Err(_) => tasks::End::Failed(tasks::Class::Invalid),
+    let outcome = match smith_protocol_translate::decode_declared(outcome, &smith_charter::CEILINGS) {
+        Ok(outcome) => outcome,
+        Err(error) => return result_reason::decode(error),
+    };
+    let spent = run::Spend {
+        turns: 0,
+        input: None,
+        output: None,
+        cache_read: None,
+        cache_write: None,
+        reasoning: None,
+        units: 0,
+    };
+    match temper_engine_smith::result(run::Answer::Accepted { outcome, spent, turns: 0 }, change) {
+        Ok(terminal) => terminal.end,
+        Err(problem) => result_reason::translate(problem),
     }
 }
+
 /// The hub carries a settled workspace delivery as host text.
 #[must_use]
 pub fn settled(answer: core::SettledAnswer) -> host::Relayed {

@@ -62,6 +62,7 @@ struct Child {
     closing: bool,
     stdout: Capped,
     tree_paths: Option<Box<crate::tree_paths::Stream>>,
+    conflict_listing: Option<Box<output::ConflictListing>>,
     missing: Option<Box<contents::Listing>>,
     stderr: ByteRing,
     dropped: u64,
@@ -164,6 +165,12 @@ impl Operation {
         let run_objects = if let Command::TreeMerge(Tree::Types { .. } | Tree::Import { .. }) = self.command {
             let Some(git::Op::Merge { at, .. }) = &self.op else { unreachable!("supplied tree merge") };
             Some(at)
+        } else if let Command::Staged(step) = &self.command
+            && step.run_objects()
+        {
+            let Some(git::Op::Commit { at, .. }) = &self.op else { unreachable!("staged commit") };
+            credentials = false;
+            Some(at)
         } else {
             None
         };
@@ -204,17 +211,28 @@ impl Operation {
         credentials: bool,
         run_objects: Option<&git::Place>,
     ) -> Box<[Box<[u8]>]> {
+        let run_index = if let Command::Staged(step) = &self.command
+            && step.run_index()
+        {
+            let Some(git::Op::Commit { at, .. }) = &self.op else { unreachable!("staged commit") };
+            Some(at)
+        } else if let Some(git::Op::Tracked { at, .. }) = &self.op
+            && let Command::Tracked { staged: None, .. } = self.command
+        {
+            Some(at)
+        } else {
+            None
+        };
+        let scan_index = if run_index.is_some() { None } else { self.scan_index.as_deref() };
         let env = invocation::environment_for(
             &settings.home,
             kind,
             self.identity.as_ref(),
             credentials,
-            self.scan_index.as_deref(),
+            scan_index,
             run_objects,
         );
-        if let Some(git::Op::Tracked { at, .. }) = &self.op
-            && let Command::Tracked { staged: None, .. } = self.command
-        {
+        if let Some(at) = run_index {
             let count = u32::try_from(env.len()).expect("bounded git environment");
             let mut entries = skein_lib::List::with_capacity(count.checked_add(1).expect("index path entry"));
             for entry in env {
@@ -326,6 +344,7 @@ impl Operation {
                 | Tree::Restore { .. },
             )
             | Command::Contents(Contents::Bases { .. } | Contents::Missing { .. })
+            | Command::Staged(_)
             | Command::Unmerged
             | Command::UpdateIndex { .. }
             | Command::Add
@@ -343,9 +362,10 @@ impl Operation {
         }
     }
     fn has_input(&self) -> bool {
-        match self.command {
-            Command::Documents(ref step) => step.has_input(),
-            Command::Overlay(ref step) => step.has_input(),
+        match &self.command {
+            Command::Staged(step) => step.has_input(),
+            Command::Documents(step) => step.has_input(),
+            Command::Overlay(step) => step.has_input(),
             Command::CommitTree { .. }
             | Command::UpdateIndex { .. }
             | Command::Project(crate::projection::Step::Make { .. })
@@ -403,6 +423,7 @@ impl Operation {
     }
     fn input(&self) -> Box<[u8]> {
         match &self.command {
+            Command::Staged(step) => step.input(),
             Command::Documents(step) => step.input(self.op.as_ref().expect("documents invocation")),
             Command::Overlay(step) => step.input(self.op.as_ref().expect("overlay invocation")),
             Command::UpdateIndex { paths } => paths.clone(),
@@ -463,44 +484,46 @@ impl Operation {
             )
             | Command::Contents(Contents::Bases { .. } | Contents::Missing { .. })
             | Command::IsAncestor { .. }
-            | Command::Push { .. } => match &self.op {
-                Some(git::Op::Commit { title, body, .. }) if self.has_input() => invocation::message(title, body),
-                Some(git::Op::ProjectHead { title, .. }) if self.has_input() => invocation::message(title, b""),
-                Some(git::Op::WriteFiles { request, .. }) if self.has_input() => {
-                    invocation::message(&request.message, b"")
-                }
-                Some(
-                    git::Op::Store { .. }
-                    | git::Op::Keep { .. }
-                    | git::Op::Make { .. }
-                    | git::Op::Clone { .. }
-                    | git::Op::Reds { .. }
-                    | git::Op::Reset { .. }
-                    | git::Op::Pack { .. }
-                    | git::Op::Point { .. }
-                    | git::Op::Fetch { .. }
-                    | git::Op::ProjectHead { .. }
-                    | git::Op::WriteFiles { .. }
-                    | git::Op::Counts { .. }
-                    | git::Op::Create { .. }
-                    | git::Op::CheckOut { .. }
-                    | git::Op::Replay { .. }
-                    | git::Op::FinishHook { .. }
-                    | git::Op::Look { .. }
-                    | git::Op::DiffPaths { .. }
-                    | git::Op::Tracked { .. }
-                    | git::Op::Message { .. }
-                    | git::Op::Brings { .. }
-                    | git::Op::IsAncestor { .. }
-                    | git::Op::Contents { .. }
-                    | git::Op::Merge { .. }
-                    | git::Op::Commit { .. }
-                    | git::Op::Push { .. }
-                    | git::Op::Documents { .. }
-                    | git::Op::PushLeased { .. },
-                )
-                | None => Box::from(&b""[..]),
-            },
+            | Command::Push { .. } => self.commit_input(),
+        }
+    }
+
+    fn commit_input(&self) -> Box<[u8]> {
+        match &self.op {
+            Some(git::Op::Commit { title, body, .. }) if self.has_input() => invocation::message(title, body),
+            Some(git::Op::ProjectHead { title, .. }) if self.has_input() => invocation::message(title, b""),
+            Some(git::Op::WriteFiles { request, .. }) if self.has_input() => invocation::message(&request.message, b""),
+            Some(
+                git::Op::Store { .. }
+                | git::Op::Keep { .. }
+                | git::Op::Make { .. }
+                | git::Op::Clone { .. }
+                | git::Op::Reds { .. }
+                | git::Op::Reset { .. }
+                | git::Op::Pack { .. }
+                | git::Op::Point { .. }
+                | git::Op::Fetch { .. }
+                | git::Op::ProjectHead { .. }
+                | git::Op::WriteFiles { .. }
+                | git::Op::Counts { .. }
+                | git::Op::Create { .. }
+                | git::Op::CheckOut { .. }
+                | git::Op::Replay { .. }
+                | git::Op::FinishHook { .. }
+                | git::Op::Look { .. }
+                | git::Op::DiffPaths { .. }
+                | git::Op::Tracked { .. }
+                | git::Op::Message { .. }
+                | git::Op::Brings { .. }
+                | git::Op::IsAncestor { .. }
+                | git::Op::Contents { .. }
+                | git::Op::Merge { .. }
+                | git::Op::Commit { .. }
+                | git::Op::Push { .. }
+                | git::Op::Documents { .. }
+                | git::Op::PushLeased { .. },
+            )
+            | None => Box::from(&b""[..]),
         }
     }
     pub fn accepts(&self, owner: Token) -> bool {
@@ -648,11 +671,19 @@ impl Operation {
                 // The raw message need not end with a newline.
                 false
             }
-            Command::Merge { .. }
+            // Staged::Unmerged only needs to know whether any entry is left.
+            Command::Staged(crate::staged::Step::Unmerged)
+            | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::TreeMerge(Tree::Merge { .. })
             | Command::Contents(Contents::Missing { .. } | Contents::Fetch { .. }) => false,
             Command::Reds(_)
+            | Command::Staged(
+                crate::staged::Step::Scan { .. }
+                | crate::staged::Step::Remove { .. }
+                | crate::staged::Step::WriteTree
+                | crate::staged::Step::Import { .. },
+            )
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }
             | Command::SnapshotFetch { .. }
@@ -732,6 +763,12 @@ impl Operation {
                     {
                         *cut |= child.dropped > 0;
                     }
+                    if let Some(listing) = &child.conflict_listing
+                        && let Next::End(git::Done::Conflicted { count, merge_hook_conflicted, .. }) = &mut next
+                    {
+                        *count = listing.count;
+                        *merge_hook_conflicted = listing.hook_conflicted;
+                    }
                     next
                 }
                 None => sequence::failed(git::Fault::Broken, &tail, child.stderr.dropped()),
@@ -744,12 +781,19 @@ impl Operation {
             Command::Project(step) => step.delimiter(),
             Command::Overlay(step) => step.delimiter(),
             Command::Unmerged
+            | Command::Staged(crate::staged::Step::Unmerged)
             | Command::DiffPaths { .. }
             | Command::GoalTree { .. }
             | Command::Tracked { .. }
             | Command::SnapshotCheck(invocation::SnapshotCheck::Drops { .. }) => 0,
             Command::Copy(command) => command.delimiter(),
-            Command::Reds(_)
+            Command::Staged(
+                crate::staged::Step::Scan { .. }
+                | crate::staged::Step::Remove { .. }
+                | crate::staged::Step::WriteTree
+                | crate::staged::Step::Import { .. },
+            )
+            | Command::Reds(_)
             | Command::SnapshotHead
             | Command::SnapshotMerge { .. }
             | Command::SnapshotFetch { .. }
@@ -844,6 +888,13 @@ impl Operation {
                         Some(op) => crate::tree_paths::Stream::for_command(&self.command, op, checkout.path_bytes),
                         None => None,
                     },
+                    conflict_listing: if self.command == Command::Unmerged
+                        && let Some(git::Op::Merge { .. }) = &self.op
+                    {
+                        Some(Box::new(output::ConflictListing::new()))
+                    } else {
+                        None
+                    },
                     missing: if let Command::Contents(Contents::Missing { previous, .. }) = self.command {
                         Some(Box::new(contents::Listing::new(previous)))
                     } else {
@@ -922,6 +973,9 @@ impl Operation {
                     match up {
                         stream::Up::Bytes(bytes) if i != 0 => {
                             if i == 1 {
+                                if let Some(listing) = &mut child.conflict_listing {
+                                    listing.feed(&bytes);
+                                }
                                 if let Some(paths) = &mut child.tree_paths {
                                     paths.feed(&bytes);
                                 } else if let Some(listing) = &mut child.missing {

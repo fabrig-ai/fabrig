@@ -65,11 +65,11 @@ pub(in crate::route) fn saved(domain: &mut Domain, record: &core::Record) {
     let end = match end {
         tasks::Ending::Done(result) => {
             let tasks::TaskResult::Approved { .. } = result else { return };
-            let Some(answer) = task.person_answer else { return };
+            let Some(answer) = task.person_answer() else { return };
             forge::OwnerAskEnd::Approved { by: answer.by, at: answer.at }
         }
         tasks::Ending::Failed { reason } => {
-            if task.person_answer.is_none() {
+            if task.person_answer().is_none() {
                 return;
             }
             forge::OwnerAskEnd::Declined { words: reason.clone() }

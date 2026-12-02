@@ -149,13 +149,13 @@ fn an_agent_finish_waits_for_live_delegates_unless_it_cancels_them() {
             "{out:?}"
         );
         let row = h.domain.task(1).expect("parent still live");
-        assert_eq!(row.tries, Tries::NONE);
-        assert_eq!(row.turn, 1);
-        assert_eq!(row.saved.as_ref(), saved.as_ref());
+        assert_eq!(row.tries(), Tries::NONE);
+        assert_eq!(row.turn(), 1);
+        assert_eq!(row.run().unwrap().saved.as_ref(), saved.as_ref());
         assert_eq!(row.numbers.spent, 2);
-        assert_eq!(row.run_reserved, 0);
-        assert_eq!(row.last_answer, Some(1));
-        assert_eq!(row.reasons, crate::Reasons::EMPTY);
+        assert_eq!(row.run_reserved(), 0);
+        assert_eq!(row.last_answer(), Some(1));
+        assert_eq!(row.run().unwrap().reasons, crate::Reasons::EMPTY);
         assert!(!h.stored.contains_key(&Key::Ended(1)));
         let end_kind = if cancel_delegates {
             let Phase::Closing(closing) = &row.phase else { unreachable!("cancelling finish closes") };
@@ -175,9 +175,9 @@ fn an_agent_finish_waits_for_live_delegates_unless_it_cancels_them() {
         assert!(h.stored.values().any(|stored| {
             if let Stored::Activity(activity) = stored
                 && activity.task == 1
-                && let Line::RunEnded { attempt: 1, end, .. } = activity.line
+                && let Line::RunEnded { attempt: 1, end, .. } = &activity.line
             {
-                end == end_kind
+                *end == end_kind
             } else {
                 false
             }

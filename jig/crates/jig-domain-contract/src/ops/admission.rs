@@ -192,6 +192,9 @@ pub enum DeferralRefusal {
         question: u64,
         bound: Wall,
     },
+    AtStall {
+        stall: Wall,
+    },
     AtHorizon {
         horizon: u64,
     },
@@ -202,6 +205,13 @@ pub enum DeferralRefusal {
     HoldingNotHeld,
     /// The connector deferral has no number or room for its condition.
     ConditionRoom,
+}
+
+/// Details kept only for a refused deferral.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct DeferralDetail {
+    check: Option<DeferralRefusal>,
+    subject: Option<Box<[u8]>>,
 }
 
 /// `Refusal` location and reason returned to the root; batch-wide failures may have no single task
@@ -222,7 +232,7 @@ pub struct Problem {
     pub capacity: Option<Capacity>,
     /// Bounded words naming the work, creator recipe, requested recipe and refusal.
     pub recipe: Option<Box<[u8]>>,
-    pub deferral: Option<DeferralRefusal>,
+    pub deferral: Option<Box<DeferralDetail>>,
 }
 
 impl QuestionAnswerer {
@@ -236,6 +246,21 @@ impl QuestionAnswerer {
 }
 
 impl Problem {
+    pub fn set_deferral(&mut self, check: Option<DeferralRefusal>, subject: Option<Box<[u8]>>) {
+        self.deferral =
+            if check.is_some() || subject.is_some() { Some(Box::new(DeferralDetail { check, subject })) } else { None };
+    }
+
+    #[must_use]
+    pub fn deferral_check(&self) -> Option<DeferralRefusal> {
+        self.deferral.as_ref()?.check
+    }
+
+    #[must_use]
+    pub fn deferral_subject(&self) -> Option<&[u8]> {
+        self.deferral.as_ref()?.subject.as_deref()
+    }
+
     #[must_use]
     pub fn recipe(task: Option<u64>, words: Box<[u8]>) -> Self {
         Self { task, why: Refusal::Contract, blocked_by: None, capacity: None, recipe: Some(words), deferral: None }

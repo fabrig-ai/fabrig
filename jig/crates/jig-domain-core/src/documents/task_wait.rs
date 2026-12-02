@@ -17,7 +17,7 @@ pub fn waiting(core: &Core, row: &tasks::TaskRecord) -> Option<TaskRunWait> {
         | tasks::Phase::Closing(_)
         | tasks::Phase::Ended(_) => return None,
     }
-    match row.executor {
+    match row.executor() {
         tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => return None,
         tasks::Executor::Job { kind } => return job_wait(core, row.number, kind),
         tasks::Executor::Agent { .. } => {}

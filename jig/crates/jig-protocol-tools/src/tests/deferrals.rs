@@ -75,7 +75,8 @@ fn a_deferral_refusal_names_the_failed_check() {
         (Some(DeferralRefusal::Circle { question: 4 }), Refusal::Circle { cut: false },
             b"Refused: deferring question 4 so would close a circle of deferrals"),
     ] {
-        let problem = Problem { deferral, ..Problem::new(Some(3), why) };
+        let mut problem = Problem::new(Some(3), why);
+        problem.set_deferral(deferral, None);
         let rendered = crate::render(&CallPart::MessageRefused(problem));
         assert!(rendered.error);
         assert_eq!(&*rendered.text, expected, "{deferral:?}");
@@ -94,9 +95,42 @@ fn a_deferral_refusal_names_the_failed_check() {
     let timer = crate::render(&CallPart::MessageRefused(room.clone()));
     assert_eq!(timer.text, ordinary.text, "an at timer's room refusal is unchanged");
     assert!(timer.error);
-    room.deferral = Some(DeferralRefusal::Task { task: 9 });
+    room.set_deferral(Some(DeferralRefusal::Task { task: 9 }), None);
     let watch = crate::render(&CallPart::MessageRefused(room));
     let detail = ordinary.text.strip_prefix(b"Refused: ").expect("ordinary refusal prefix");
     assert_eq!(watch.text, skein_lib::bytes::concat(&[b"Refused: until task 9: ", detail]));
     assert!(watch.error);
+}
+
+#[test]
+fn a_defer_takes_either_a_holding_or_the_question_and_asker() {
+    let input = br#"{"form":"defer","holding":"finding 2/174","words":"waiting","until":{"at":120}}"#;
+    let decoded = crate::decode(b"message", input, &LIMITS);
+    let Decoded::Act(op) = decoded else { panic!("a subject deferral: {decoded:?}") };
+    assert_eq!(
+        op,
+        Op::DeferHolding {
+            subject: b"finding 2/174".as_slice().into(),
+            until: DeferUntil::At { at: Wall::from_nanos(120) },
+            words: b"waiting".as_slice().into(),
+        }
+    );
+    for (input, field, why) in [
+        (
+            br#"{"form":"defer","holding":"finding 2/174","question":4,"words":"waiting","until":{"at":120}}"#
+                .as_slice(),
+            b"holding".as_slice(),
+            Why::Malformed,
+        ),
+        (
+            br#"{"form":"defer","holding":"finding 2/174","target":4,"words":"waiting","until":{"at":120}}"#,
+            b"holding",
+            Why::Malformed,
+        ),
+        (br#"{"form":"defer","holding":"finding 2/174","words":"waiting"}"#, b"until", Why::Missing),
+    ] {
+        let decoded = crate::decode(b"message", input, &LIMITS);
+        let Decoded::Problem(problem) = decoded else { panic!("rejected subject form: {decoded:?}") };
+        assert_eq!(problem, ParseProblem { field, why });
+    }
 }

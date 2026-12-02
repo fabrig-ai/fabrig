@@ -191,7 +191,7 @@ fn judge() -> change::Ask {
 }
 
 fn repair(candidate: [u8; 32]) -> change::Ask {
-    change::Ask::Repair { gate: 0, candidate, below: None }
+    change::Ask::Repair { gate: 0, candidate, settled: None, below: None }
 }
 
 #[test]

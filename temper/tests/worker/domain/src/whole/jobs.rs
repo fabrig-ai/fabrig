@@ -44,6 +44,15 @@ pub(super) struct Written {
     directory: Vec<u8>,
 }
 
+pub(super) struct PrepareHooks {
+    pub(super) merge: super::prepare::MergeHook,
+    pub(super) delay: u64,
+    pub(super) pre_trees: Option<(git::Commit, git::Commit)>,
+    pub(super) checks: Vec<temper_worker_domain::checkout::HookKind>,
+    pub(super) runs: Vec<temper_worker_domain::checkout::HookKind>,
+    pub(super) verification: Option<git::Done>,
+}
+
 pub(super) struct World {
     seed: u64,
     iteration: u64,
@@ -62,6 +71,7 @@ pub(super) struct World {
     pub(super) message_reads: Vec<git::Commit>,
     pub(super) cut_message: bool,
     pub(super) pre_merge_trees: Option<git::Trees>,
+    pub(super) prepare_hooks: Option<PrepareHooks>,
     pub(super) workspace: Option<Token>,
     pub(super) write_link: Option<Box<[u8]>>,
     pub(super) written_links: std::collections::BTreeSet<Vec<u8>>,
@@ -109,6 +119,7 @@ impl World {
             message_reads: Vec::new(),
             cut_message: false,
             pre_merge_trees: None,
+            prepare_hooks: None,
             workspace: None,
             write_link: None,
             written_links: std::collections::BTreeSet::new(),
@@ -155,19 +166,86 @@ impl World {
     }
 
     fn pre_merge_answer(
-        &self,
+        &mut self,
         op: temper_worker_domain::checkout::PreMerge,
     ) -> temper_worker_domain::checkout::PreMergeAnswer {
-        use temper_worker_domain::checkout::{PreMerge, PreMergeAnswer, PreMergeNote};
+        use super::prepare::{HOOK_SECONDS, MergeHook, SETTLED};
+        use temper_worker_domain::checkout::{HookKind, Left, PreMerge, PreMergeAnswer, PreMergeNote};
+        let note = |text: &[u8]| PreMergeNote::Said { text: text.into(), stderr: Box::new([]) };
         match op {
-            PreMerge::Check { at } => {
-                let path = [translate::path(&at).as_slice(), b"/.temper/hooks/pre-merge"].concat();
-                if self.disk.exists(&path) { PreMergeAnswer::Found { seconds: None } } else { PreMergeAnswer::Absent }
+            PreMerge::Check { at, kind, conflicted } => {
+                let path = [translate::path(&at).as_slice(), b"/", kind.path()].concat();
+                if let Some(hooks) = &mut self.prepare_hooks {
+                    hooks.checks.push(kind);
+                    if kind == HookKind::Merge {
+                        self.env.now =
+                            self.env.now.saturating_add(Duration::from_secs(std::mem::take(&mut hooks.delay)));
+                    }
+                }
+                if conflicted {
+                    return PreMergeAnswer::Refused { note: note(b"left in conflict") };
+                }
+                if !self.disk.exists(&path) {
+                    return PreMergeAnswer::Absent;
+                }
+                if kind == HookKind::Merge {
+                    let hooks = self.prepare_hooks.as_ref().expect("only a prepare checks merge on this lane");
+                    match hooks.merge {
+                        MergeHook::NoExecute => return PreMergeAnswer::Refused { note: note(b"not executable") },
+                        MergeHook::BadConfig => {
+                            return PreMergeAnswer::Refused { note: note(b"config.toml: not its form") };
+                        }
+                        _ => {}
+                    }
+                }
+                PreMergeAnswer::Found { seconds: self.prepare_hooks.as_ref().map(|_| HOOK_SECONDS) }
             }
-            PreMerge::Run { .. } => PreMergeAnswer::Ran {
-                trees: Some(self.pre_merge_trees.expect("a fake hook has three staged trees")),
-                note: PreMergeNote::Said { text: b"replayed the split".as_slice().into(), stderr: Box::new([]) },
-            },
+            PreMerge::Run { at, kind, head, base, .. } => {
+                let Some(hooks) = &mut self.prepare_hooks else {
+                    return PreMergeAnswer::Ran {
+                        trees: Some(self.pre_merge_trees.expect("a fake hook has three staged trees")),
+                        note: note(b"replayed the split"),
+                    };
+                };
+                hooks.runs.push(kind);
+                let repository = translate::path(&at);
+                let gitdir = temper_fake_checkout::git::directory(&self.disk, &repository);
+                assert_eq!(
+                    self.disk.content(&[gitdir.as_slice(), b"/temper-head"].concat()),
+                    Some(translate::fake(head).to_le_bytes().as_slice()),
+                    "the hook sees the member's HEAD"
+                );
+                if kind == HookKind::PreMerge {
+                    let trees =
+                        hooks.pre_trees.map(|(head, ancestor)| git::Trees { head, theirs: base, base: ancestor });
+                    return PreMergeAnswer::Ran { trees, note: note(b"pre-merge ran") };
+                }
+                assert_eq!(
+                    self.disk.content(&[gitdir.as_slice(), b"/MERGE_HEAD"].concat()),
+                    Some(translate::fake(base).to_le_bytes().as_slice()),
+                    "the hook sees the prefix as MERGE_HEAD"
+                );
+                let left = match hooks.merge {
+                    MergeHook::Settle | MergeHook::Unmerged => {
+                        for file in self.disk.tree(&[gitdir.as_slice(), b"/temper-conflicts"].concat()).into_values() {
+                            self.disk.write(&[repository.as_slice(), b"/", &file].concat(), SETTLED);
+                        }
+                        if hooks.merge == MergeHook::Unmerged {
+                            // Removing markers from the work tree is not staging.
+                            hooks.verification = Some(git::Done::conflicted(Box::new([]), false));
+                        }
+                        None
+                    }
+                    MergeHook::Left => Some(Left::Left),
+                    MergeHook::OtherExit => Some(Left::Failed),
+                    MergeHook::Time => Some(Left::Time),
+                    MergeHook::Marked => None, // Keep the fake git merge's marker lines.
+                    MergeHook::Absent | MergeHook::NoExecute | MergeHook::BadConfig => {
+                        panic!("a refused hook cannot run")
+                    }
+                };
+                PreMergeAnswer::MergeRan { left, note: note(b"merge ran") }
+            }
             PreMerge::Stop => panic!("this fake hook runs to completion"),
         }
     }
@@ -244,7 +322,12 @@ impl World {
                     | git::Op::Merge { .. } => {}
                 }
                 let write_at = if let git::Op::WriteFiles { at, .. } = &op { Some(translate::path(at)) } else { None };
-                let done = translate::perform(&mut self.forge, &mut self.disk, op);
+                let verify = if let git::Op::Commit { staged: true, .. } = op {
+                    self.prepare_hooks.as_mut().expect("only prepare hooks stage a tree").verification.take()
+                } else {
+                    None
+                };
+                let done = verify.unwrap_or_else(|| translate::perform(&mut self.forge, &mut self.disk, op));
                 if let Some(at) = write_at
                     && let git::Done::Committed { commit } = done
                 {

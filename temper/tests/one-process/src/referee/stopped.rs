@@ -53,8 +53,8 @@ pub(super) fn ready(scenario: Story, store: &Store, other: &[Proc]) -> Result<bo
         let number = if matches!(scenario, Story::CodingAtStop) {
             let Some(number) = producer(store) else { return Ok(false) };
             let row = task(store, number)?;
-            if row.saved.is_empty()
-                || row.turn == 0
+            if row.run().expect("hosted fixture").saved.is_empty()
+                || row.turn() == 0
                 || !matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { .. }))
             {
                 return Ok(false);
@@ -108,8 +108,8 @@ pub(super) fn at_signal(scenario: Story, store: &Store) -> Result<Stopped, Strin
             task: number,
             attempt: row.attempt,
             interrupted: 0,
-            tries: [row.tries; 2],
-            saved: [row.saved.clone(), row.saved.clone()],
+            tries: [row.tries(); 2],
+            saved: [row.run().expect("hosted fixture").saved.clone(), row.run().expect("hosted fixture").saved.clone()],
             change: counts(store, number).map(|counts| [counts.clone(), counts]),
             next: None,
             writers: Vec::new(),
@@ -134,13 +134,17 @@ pub(super) fn due_after_stop(stopped: &Stopped, store: &Store) -> Result<(), Str
     let row = task(store, stopped.task)?;
     if row.phase != tasks::Phase::Active(tasks::Active::Due)
         || row.attempt != stopped.attempt
-        || row.tries != stopped.tries[0]
-        || row.retry_notice.is_some()
+        || row.tries() != stopped.tries[0]
+        || row.run().expect("hosted fixture").retry_notice.is_some()
         || row.placed.is_some()
     {
         return Err(format!(
             "the interrupted attempt is due without spending a try, retrying or entering a hold: phase {:?}, attempt {}, tries {:?}, retry {:?}, hold {:?}",
-            row.phase, row.attempt, row.tries, row.retry_notice, row.placed
+            row.phase,
+            row.attempt,
+            row.tries(),
+            row.run().expect("hosted fixture").retry_notice,
+            row.placed
         ));
     }
     Ok(())
@@ -157,8 +161,8 @@ pub(super) fn next<'a>(stopped: &Stopped, store: &'a Store) -> Option<(u64, &'a 
 
 fn accounting(stopped: &mut Stopped, store: &Store) -> Result<(), String> {
     let row = task(store, stopped.task)?;
-    stopped.tries[1] = row.tries;
-    stopped.saved[1].clone_from(&row.saved);
+    stopped.tries[1] = row.tries();
+    stopped.saved[1].clone_from(&row.run().expect("hosted fixture").saved);
     if let Some(counts) = stopped.change.as_mut() {
         counts[1] = self::counts(store, stopped.task).ok_or_else(|| String::from("change remains"))?;
     }

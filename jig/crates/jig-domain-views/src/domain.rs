@@ -118,6 +118,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             crate::text::input(domain, env, crate::text::At { run, turn, offset }, id, tool, &input, out);
         }
         Event::Called { run, attempt, call } => crate::text::called(domain, env, run, attempt, call, out),
+        Event::CallEnded { run, attempt, identity } => crate::text::call_ended(domain, run, attempt, &identity),
         Event::TurnCommitted { run, attempt, turn } => crate::text::committed(domain, run, attempt, turn),
         Event::RunEnded { run } => crate::text::ended(domain, run),
         Event::Gone { subject, why } => watch::gone(domain, subject, why, out),

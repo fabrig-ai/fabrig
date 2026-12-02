@@ -125,6 +125,7 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::SnapshotReachable { .. }
             | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
+            | Command::Staged(_)
             | Command::Unmerged
             | Command::Add
             | Command::DiffIndex { .. }
@@ -334,6 +335,7 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         )
         | Command::Contents(_)
         | Command::TreeMerge(_)
+        | Command::Staged(_)
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add

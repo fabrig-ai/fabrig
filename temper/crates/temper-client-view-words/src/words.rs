@@ -1794,6 +1794,7 @@ pub enum Word {
     RunEndedInvalid,
     /// A run ended with a result the adapter could not read.
     RunEndedUnreadable,
+    RunEndedUnreadableWhy,
     Message,
     MessagePlaceholder,
     Send,
@@ -2462,7 +2463,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Nine attention phrases (temper/docs/design/client/forge/parts.md, 5).
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
 // Four answer refusal phrases (client/pages/needs-you-state.md, 1).
-const PHRASES: u32 = 3040;
+// An unreadable run end can include the recorded reason (client/pages/task.md, 2).
+const PHRASES: u32 = 3041;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2493,10 +2495,10 @@ const PHRASES: u32 = 3040;
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
-const SEGMENTS: u32 = 5715;
+const SEGMENTS: u32 = 5720;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71046;
-const ALL: [Word; 2281] = [
+const ENGLISH_BYTES: u32 = 71087;
+const ALL: [Word; 2282] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -4204,6 +4206,7 @@ const ALL: [Word; 2281] = [
     Word::RunWorker,
     Word::RunEndedInvalid,
     Word::RunEndedUnreadable,
+    Word::RunEndedUnreadableWhy,
     Word::Message,
     Word::MessagePlaceholder,
     Word::Send,
@@ -6620,6 +6623,7 @@ impl Word {
             Self::RunWorker => 4364,
             Self::RunEndedInvalid => 4183,
             Self::RunEndedUnreadable => 4184,
+            Self::RunEndedUnreadableWhy => 4365,
             Self::Message => 146,
             Self::MessagePlaceholder => 1077,
             Self::Send => 147,
@@ -7169,6 +7173,10 @@ const FOLLOW_WORDS: [Word; 12] = [
 ];
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
 fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
+    // The failed end's diagnostic has its own wire bound (jig/docs/design/protocol/client/wire.md, 1).
+    if word == Word::RunEndedUnreadableWhy && kind == HoleKind::Name {
+        return Ok(128);
+    }
     // A forge hold's cause can carry the panel's full authority reason.
     if word == Word::AttentionHeld && kind == HoleKind::Name && last {
         return Ok(temper_client_protocol_wire::v1::CEILINGS.authority_hold_reason);
@@ -9429,6 +9437,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::RunWorker => (&[b"worker ", b""], &[Name]),
         Word::RunEndedInvalid => (&[b"Run ", b" ended: its result broke its contract (", b")"], &[Number, Name]),
         Word::RunEndedUnreadable => (&[b"Run ", b" ended: its result couldn't be read"], &[Number]),
+        Word::RunEndedUnreadableWhy => (&[b"Run ", b" ended: its result couldn't be read: ", b""], &[Number, Name]),
         Word::Message => (&[b"Message"], &[]),
         Word::MessagePlaceholder => (&[b"Reply to T"], &[Number]),
         Word::Send => (&[b"Send"], &[]),

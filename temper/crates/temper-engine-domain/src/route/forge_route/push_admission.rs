@@ -168,7 +168,8 @@ pub(crate) fn ask(
             copy,
             &mut out,
         ) {
-            Ok(()) => Answer::Admitted,
+            Ok(Some(offer)) => Answer::Offered { number: offer.number, way: offer.way, standing: offer.standing },
+            Ok(None) => Answer::Admitted,
             Err(words) => Answer::Unadmitted { words },
         };
         super::outputs(domain, env, decision, &mut out);
@@ -244,6 +245,7 @@ pub(crate) fn told_documents(
     decision: &mut Decision,
     asking: Asking,
     outcome: forge::CopyLanding,
+    phase: Option<forge::DocumentsSavePhase>,
 ) {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
@@ -254,6 +256,7 @@ pub(crate) fn told_documents(
             &name,
             forge::Sender::Attempt { task, attempt },
             outcome,
+            phase,
             &mut out,
         ) {
             Ok(()) => Answer::Kept,

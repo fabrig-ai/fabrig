@@ -546,12 +546,19 @@ pub const TRIALS_SUBJECT: u64 = temper_engine_domain_trials::TRIALS_SUBJECT;
 /// Forge reads through party authorization (temper/docs/design/client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeRead {
+    Chats {
+        project: Option<u32>,
+    },
     Copy {
         task: u64,
     },
     Documents {
         task: u64,
         query: DocumentsRead,
+    },
+    CopyChanges {
+        task: u64,
+        query: CopyChangesQuery,
     },
     /// The service supplies rows after the root authorizes the read and counts held bytes.
     Limits {
@@ -620,6 +627,10 @@ pub struct WaysBatchAnswer {
     pub exits: Box<[forge::CopyExitView]>,
 }
 
+pub use temper_engine_domain_views::copy_changes::{
+    CopyChangedFile, CopyChanges, CopyChangesQuery, CopyFileChange, CopyFileRename, CopyLineCounts, CopyLines,
+    CopySince,
+};
 pub use temper_engine_domain_views::documents::{
     DocumentsCommit, DocumentsRead, DocumentsSummary, DocumentsVersion, DocumentsVersionsPage, LinkedDocument,
     TaskDetails,
@@ -636,10 +647,12 @@ pub struct HeldAreas {
 /// Typed forge read answers, encoded at the clients' boundary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeReadAnswer {
+    Chats(forge::Chats),
     Copy(Option<Box<forge::CopyView>>),
     TaskDetails(Box<TaskDetails>),
     DocumentsShow(Result<Box<DocumentsVersion>, Box<[u8]>>),
     DocumentsVersions(Result<Box<DocumentsVersionsPage>, Box<[u8]>>),
+    CopyChanges(Result<Box<CopyChanges>, Box<[u8]>>),
     Limits {
         after: Option<Box<[u8]>>,
         held: u64,

@@ -449,6 +449,7 @@ pub fn churn(limits: &Limits, seed: u64, rounds: u32, bound: u64) -> [u32; 18] {
                 idle: Duration::from_secs(30),
             }]),
         },
+        true,
         seed,
     );
     let mut measure = |domain: &mut Domain, env: &Env<Limits>, driver: &mut Driver, call: Point| {

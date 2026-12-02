@@ -65,9 +65,9 @@ impl Core {
             return Ok(());
         }
         let row = self.tasks.task(task).ok_or(tasks::Refusal::Unknown)?;
-        executor(row.executor, Some(choice))?;
+        executor(row.executor(), Some(choice))?;
         let payer = self.tasks.prospective_payer(funder.unwrap_or(row.funder), &[]).ok_or(tasks::Refusal::Funding)?;
-        self.account_preference(Some(choice), payer, row.project, row.kept_account)
+        self.account_preference(Some(choice), payer, row.project, row.kept_account())
     }
 }
 
@@ -128,8 +128,8 @@ impl Core {
             tasks::ProposalAction::Batch(batch) => self.proposed_accounts(batch),
             tasks::ProposalAction::Amend { task, amendment, .. } => {
                 let row = self.tasks.task(*task).ok_or(tasks::Refusal::Unknown)?;
-                executor(row.executor, amendment.llm.as_ref())?;
-                self.account_hint(amendment.llm.as_ref(), None, row.project, row.kept_account)
+                executor(row.executor(), amendment.llm.as_ref())?;
+                self.account_hint(amendment.llm.as_ref(), None, row.project, row.kept_account())
             }
             tasks::ProposalAction::Settings { .. }
             | tasks::ProposalAction::Effect { .. }

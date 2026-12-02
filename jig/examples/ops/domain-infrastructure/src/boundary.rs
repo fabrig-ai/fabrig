@@ -547,6 +547,55 @@ pub enum Event {
     System(SystemEvent),
 }
 
+/// The admission class of this connector's event.
+#[must_use]
+pub fn class(event: &Event) -> jig_domain_contract::Class {
+    use self::{Event as I, SystemEvent as S};
+    use jig_domain_contract::Class;
+    match event {
+        I::System(event) => match event {
+            S::Drift { .. } | S::ServiceDrift { .. } | S::EnvironmentDrift { .. } => Class::New,
+            S::Service { .. } | S::Environment { .. } | S::Pool { .. } | S::Applied { .. } | S::Looked { .. } => {
+                Class::Taken
+            }
+        },
+        I::ApplicationPrepare { .. } | I::Describe { .. } => Class::New,
+        I::ProcedureAdmission { .. }
+        | I::ResourceChanged { .. }
+        | I::ObservedServiceChanged { .. }
+        | I::Closed { .. }
+        | I::SendCloses
+        | I::ProcedureDelegateOutcome { .. }
+        | I::DocumentPrepare { .. }
+        | I::DocumentForget { .. }
+        | I::Document { .. }
+        | I::ReadDocument { .. }
+        | I::ApplicationDrop { .. }
+        | I::Application { .. }
+        | I::Close { .. }
+        | I::Release { .. }
+        | I::Names { .. }
+        | I::Unnamed { .. }
+        | I::StartProcedure { .. }
+        | I::Procedure { .. }
+        | I::DescribeProposal { .. }
+        | I::KeepProposal { .. }
+        | I::DropProposal { .. }
+        | I::Keep { .. }
+        | I::Drop { .. }
+        | I::Make { .. }
+        | I::MakeEntry { .. }
+        | I::ResolveEntry { .. }
+        | I::Restore { .. }
+        | I::RestoreDone
+        | I::ReadAfresh
+        | I::Restart
+        | I::Ask(_)
+        | I::Released(_)
+        | I::StageEffect { .. } => Class::Taken,
+    }
+}
+
 /// Calls to the fake production after the journal releases them.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum SystemRequest {
@@ -585,28 +634,34 @@ pub enum SystemEvent {
     Looked { key: Key, result: Looked },
 }
 
-/// Requests to the root and its journal.
+/// Outputs at the connector's step boundary (jig/docs/design/domain/connectors.md, 2).
 #[derive(Debug)]
 pub enum Out {
-    /// Load this connector's live records after the journal releases the request.
-    LoadRestore,
-    /// What this connector says to the engine in this decision.
     Up(jig_domain_contract::Up),
-    /// Feed an internal continuation back after its commit.
-    AfterCommit(Box<Event>),
-    /// Feed an internal continuation back in this decision.
-    Continue(Box<Event>),
-    /// An admitted client read's own held answer.
-    ClientRead { reply: skein_lib::ReplyTo, answer: Result<crate::ClientDocument, crate::DocumentMissing> },
-    /// Save a connector-owned record.
-    Save { record: Record },
-    /// Erase a connector-owned record.
-    Erase { key: RecordKey },
-    /// A call to the system below the connector.
-    System(SystemRequest),
-    /// Tell this connector's procedures that an owned resource changed.
-    Changed { resource: Resource },
+    Write(Write),
+    Held(Held),
+    Now(Now),
 }
+
+/// Changes to the connector's own records.
+#[derive(Debug)]
+pub enum Write {
+    Save { record: Record },
+    Erase { key: RecordKey },
+}
+
+/// Outputs that leave only after the decision is durable.
+#[derive(Debug)]
+pub enum Held {
+    LoadRestore,
+    System(SystemRequest),
+    ClientRead { reply: skein_lib::ReplyTo, answer: Result<crate::ClientDocument, crate::DocumentMissing> },
+    AfterCommit(Box<Event>),
+}
+
+/// Outputs that may leave through the journal's door.
+#[derive(Debug)]
+pub enum Now {}
 
 /// System-side outcomes before translation at the connector's port.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

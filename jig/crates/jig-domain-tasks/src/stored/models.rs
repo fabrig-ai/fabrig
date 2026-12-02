@@ -39,7 +39,9 @@ impl crate::Stored {
                 if let Some(value) = &mut row.proposal {
                     proposal(value, moved);
                 }
-                if let Some(value) = &mut row.recurring {
+                if let Some(part) = row.procedure_mut()
+                    && let Some(value) = &mut part.recurring
+                {
                     members(&mut value.template.batch, moved);
                 }
             }

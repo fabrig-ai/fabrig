@@ -4,6 +4,7 @@ mod effect_words;
 mod forge_user;
 mod history_read;
 mod landing_settings;
+mod news_delivery;
 mod purpose;
 mod rules_by_path;
 #[test]

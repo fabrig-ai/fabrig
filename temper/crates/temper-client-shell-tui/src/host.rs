@@ -22,6 +22,11 @@ pub const LOCAL_READS: u8 = 3;
 pub const LOCAL_AGAIN: Duration = Duration::from_secs(1);
 pub const EXPIRY_SLACK: Duration = Duration::from_secs(60);
 
+struct Attendance {
+    chat: u64,
+    renew: Time,
+}
+
 struct Need {
     held: bool,
     reads: u8,
@@ -170,7 +175,9 @@ pub struct Host {
     root_writes: Queue<bool>,
     boxed: bool,
     focus: Focus,
+    deleted: Box<[u8]>,
     frame: Frame,
+    conversation: Option<jig_client::Handle>,
     draft_shown: bool,
     mapping: jig_client_protocol_http::Mapping,
     credential: Option<Secret>,
@@ -179,6 +186,7 @@ pub struct Host {
     note: Option<Note>,
     need: Option<Need>,
     notice_end: Option<Time>,
+    attending: Option<Attendance>,
     local_signing: bool,
     asked_opening: Option<u64>,
     browse: bool,
@@ -228,7 +236,9 @@ impl Host {
             root_writes: Queue::uncapped(),
             boxed: false,
             focus: Focus::default(),
+            deleted: Box::default(),
             frame: Frame::new(limits.most),
+            conversation: None,
             draft_shown: false,
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
                 .expect("temper mapping"),
@@ -238,6 +248,7 @@ impl Host {
             note: None,
             need: None,
             notice_end: None,
+            attending: None,
             local_signing: false,
             asked_opening: None,
             browse: false,
@@ -294,6 +305,11 @@ impl Host {
             return duties;
         }
         let project = self.root.pages().project();
+        let due = matches!(report, Report::Due);
+        if matches!(&report, Report::Key(_)) && self.state().wanted_chat().is_some() {
+            // Even a key with no event keeps the focus where it was drawn.
+            self.tell(Told::WantChat { task: None });
+        }
         match report {
             Report::Listening { port } => self.listening(port, &mut duties),
             Report::Returned(returned) => duties.answer = Some(self.returned(&returned)),
@@ -337,7 +353,7 @@ impl Host {
                 } else if let Some(event) = self.back(&key) {
                     self.event(event, &mut duties);
                 } else {
-                    match list_command(&self.view, &key, &mut self.focus, &self.bounds) {
+                    match list_command(&self.view, &key, &mut self.focus, &mut self.deleted, &self.bounds) {
                         Command::Act { node, act } => {
                             if let Some(event) = tui::event(&self.view, node, act) {
                                 self.event(event, &mut duties);
@@ -418,7 +434,7 @@ impl Host {
         if credential.is_some() && state != Link::SignedOut {
             self.need = None;
         }
-        self.tell(Told::Link { link: state });
+        self.tell(Told::Link { link: state, at: self.env.wall });
         if credential != self.credential
             && (credential.is_some() || state == Link::SignedOut)
             && !self.need.as_ref().is_some_and(|need| need.held && state == Link::SignedOut)
@@ -444,6 +460,7 @@ impl Host {
         self.lending(&mut duties);
         self.tell_outcome();
         self.approval(&mut duties);
+        self.attend(due);
         root::settle(&mut self.root, &self.env, &mut self.out);
         self.route(&mut duties);
         if self.need.as_ref().is_some_and(|need| matches!(need.phase, Phase::Signing(None))) {
@@ -458,6 +475,26 @@ impl Host {
         duties
     }
 
+    fn attend(&mut self, due: bool) {
+        if self.closed {
+            return;
+        }
+        let shown = if self.stopping { None } else { tui::attended_chat(&self.root, self.state()) };
+        if let Some(attending) = &self.attending
+            && Some(attending.chat) != shown
+        {
+            let chat = attending.chat;
+            self.attending = None;
+            self.act(Act::Attend { chat, leave: true });
+        }
+        if let Some(chat) = shown
+            && self.attending.as_ref().is_none_or(|attending| due && attending.renew <= self.env.now)
+        {
+            self.attending = Some(Attendance { chat, renew: self.env.now.saturating_add(tui::limits::ATTEND) });
+            self.act(Act::Attend { chat, leave: false });
+        }
+    }
+
     fn refused(&self) -> bool {
         self.state.as_ref().is_some_and(|state| tui::refused(&self.root, state))
     }
@@ -469,6 +506,9 @@ impl Host {
         };
         self.theme = tui::theme(scheme, self.background);
         self.build_view();
+        if self.state().wanted_chat().is_some() && self.view.chat_return_seen() {
+            self.tell(Told::WantChat { task: None });
+        }
         if self.state().picked() != self.view.picked() {
             match self.view.picked() {
                 Some((row, in_list)) => self.tell(Told::Picked { row: Some(row), in_list }),
@@ -482,13 +522,16 @@ impl Host {
     }
 
     fn build_view(&mut self) {
-        tui::build(
+        tui::sync_offers(self.state.as_mut().expect("started TUI"), &self.root);
+        if tui::build(
             &mut self.view,
             self.state.as_ref().expect("started TUI"),
             &self.root,
             self.env.wall,
             &mut self.patches,
-        );
+        ) {
+            self.tell(Told::LaunchpadWaitEnded);
+        }
         self.patches.clear();
     }
 
@@ -769,9 +812,10 @@ impl Host {
             tui::Event::Typed { value } => {
                 self.tell(Told::TalkList { open: false });
                 if !value.is_empty()
-                    && let Some(tui::Event::Aside { object }) = tui::escape(&self.view)
+                    && let Some(event @ (tui::Event::Aside { .. } | tui::Event::OffersAside { .. })) =
+                        tui::escape(&self.view)
                 {
-                    self.event(tui::Event::Aside { object }, duties);
+                    self.event(event, duties);
                 }
                 self.tell(Told::ThemeList { open: false });
                 self.typed(value);
@@ -819,14 +863,7 @@ impl Host {
                 self.tell(Told::Cleared);
                 self.quit(duties);
             }
-            tui::Event::Command { command: TuiCommand::New } => {
-                self.pressed(TuiCommand::New.name());
-                if let Some(project) = self.root.pages().project() {
-                    self.went(Address::Home { project });
-                } else {
-                    self.tell(Told::Cleared);
-                }
-            }
+            tui::Event::Command { command: TuiCommand::New } => self.new_chat(None),
             tui::Event::Command { command: TuiCommand::Goal } => {
                 if tui::goal_offered(&self.root)
                     && let Some(chat) = self.root.pages().chat()
@@ -876,6 +913,10 @@ impl Host {
                     self.tell(Told::Aside { object: Some(object) });
                 }
             }
+            tui::Event::OffersAside { chat, through, refusal } => {
+                self.tell(Told::OffersAside { chat, through, refusal });
+            }
+            tui::Event::ShowOffers { chat } => self.tell(Told::ShowOffers { chat }),
             tui::Event::Accept { object, revision } => {
                 self.act(Act::Decide { object, revision, act: jig_client::contract::ActKind::Accept });
                 self.act(Act::Confirm);
@@ -888,6 +929,8 @@ impl Host {
                     self.went(Address::Home { project });
                 } else if self.state().place().is_some() {
                     self.change_place(None);
+                } else if let Address::Chat { task } = *self.root.pages().address() {
+                    self.new_chat(Some(task));
                 } else {
                     self.tell(Told::Cleared);
                 }
@@ -912,7 +955,7 @@ impl Host {
     fn own(&mut self, command: tui::Own, duties: &mut Duties) {
         self.clear_pick();
         match command {
-            tui::Own::Draft | tui::Own::Change | tui::Own::Ask | tui::Own::Tell => {
+            tui::Own::Draft | tui::Own::Ask | tui::Own::Tell => {
                 self.pressed(command.name());
                 self.change_place(Some(command));
             }
@@ -996,6 +1039,18 @@ impl Host {
             self.act(Act::ChatWords { words });
         } else {
             self.tell(Told::CommandWords { value: words });
+        }
+    }
+
+    fn new_chat(&mut self, wanted: Option<u64>) {
+        self.pressed(TuiCommand::New.name());
+        if let Some(project) = self.root.pages().project() {
+            self.went(Address::Home { project });
+            if wanted.is_some() {
+                self.tell(Told::WantChat { task: wanted });
+            }
+        } else {
+            self.tell(Told::Cleared);
         }
     }
 
@@ -1181,7 +1236,7 @@ impl Host {
                     .find(|command| tui::command_name(**command).starts_with(words))
                     .copied()
             };
-            if let Some(command @ (tui::Own::Draft | tui::Own::Change | tui::Own::Talk | tui::Own::Ask)) = own {
+            if let Some(command @ (tui::Own::Draft | tui::Own::Talk | tui::Own::Ask)) = own {
                 self.event(tui::Event::Own { command }, duties);
             } else if let Some(command) = root {
                 self.event(tui::Event::Command { command }, duties);
@@ -1224,6 +1279,8 @@ impl Host {
             return;
         } else if self.root.pages().chat().is_some() {
             self.act(Act::Send);
+        } else if let Address::Home { .. } = self.root.pages().address() {
+            self.act(Act::StartCopyChat);
         } else {
             self.act(Act::StartChat);
         }
@@ -1259,7 +1316,7 @@ impl Host {
 
     fn bare_own(&self) -> Option<tui::Own> {
         tui::offered_own(&self.root, self.state()).iter().copied().find(|command| match command {
-            tui::Own::Draft | tui::Own::Change | tui::Own::Ask | tui::Own::Tell => self
+            tui::Own::Draft | tui::Own::Ask | tui::Own::Tell => self
                 .words()
                 .strip_prefix(command.name())
                 .is_some_and(|rest| core::str::from_utf8(rest).is_ok_and(|rest| rest.chars().all(char::is_whitespace))),
@@ -1299,12 +1356,6 @@ impl Host {
         {
             let words = words.into();
             self.start_at(Address::NewChat { draft: true });
-            self.act(Act::ChatWords { words });
-            self.act(Act::StartChat);
-            self.tell(Told::Cleared);
-        } else if let Some(words) = words.strip_prefix(b"/change ").filter(|words| !words.is_empty()) {
-            let words = words.into();
-            self.start_at(Address::NewChat { draft: false });
             self.act(Act::ChatWords { words });
             self.act(Act::StartChat);
             self.tell(Told::Cleared);
@@ -1767,6 +1818,9 @@ impl Host {
 
     fn close(&mut self, duties: &mut Duties) {
         self.unlisten(duties);
+        // The native shell closes its exchanges in the same step as this duty;
+        // a new leave queued here would be dropped. Let that lease expire.
+        self.attending = None;
         self.closed = true;
         duties.close = true;
     }
@@ -1774,9 +1828,16 @@ impl Host {
     pub fn frame(&mut self) -> &Frame {
         if self.state.is_some() {
             let draft = self.view.pane_mode() == Some(root::pages::chat::document::Mode::Draft);
-            if draft != self.draft_shown {
-                self.focus.follow = !draft;
-                if draft {
+            let conversation = self.root.pages().chat().map(|chat| chat.document);
+            let changed = conversation != self.conversation;
+            if changed {
+                // End requests count from zero in each conversation.
+                self.focus.ended = 0;
+                self.conversation = conversation;
+            }
+            if changed || draft != self.draft_shown {
+                self.focus.follow = conversation.is_some() && !draft;
+                if changed || draft {
                     self.focus.scroll = 0;
                 }
                 self.draft_shown = draft;
@@ -1811,7 +1872,8 @@ impl Host {
             return Some(event);
         }
         let mut focus = self.focus;
-        match list_command(&self.view, key, &mut focus, &self.bounds) {
+        let mut deleted = self.deleted.clone();
+        match list_command(&self.view, key, &mut focus, &mut deleted, &self.bounds) {
             Command::Act { node, act } => tui::event(&self.view, node, act),
             Command::Nothing => self.key_without_act(key),
             Command::Moved | Command::Close => None,
@@ -1833,8 +1895,13 @@ impl Host {
             Key::Char(_)
             | Key::Paste(_)
             | Key::Backspace
+            | Key::AltBackspace
             | Key::Delete
             | Key::Left
+            | Key::ControlLeft
+            | Key::ControlRight
+            | Key::AltLeft
+            | Key::AltRight
             | Key::Home
             | Key::End
             | Key::PageUp
@@ -1850,7 +1917,7 @@ impl Host {
         if *key == Key::Escape {
             tui::escape(&self.view)
         } else if self.view.list_focused() && types(key) {
-            // Delete at the end and Backspace in an empty box edit no bytes.
+            // An editing key returns to the box even when it edits no bytes.
             Some(tui::Event::Picked { row: None })
         } else {
             None
@@ -1870,9 +1937,10 @@ impl Host {
             Phase::Again(at) => Some(at),
             Phase::Reading | Phase::Signing(_) => None,
         });
+        let renew = self.attending.as_ref().map(|attending| attending.renew);
         skein_lib::earliest(
             skein_lib::earliest(skein_lib::earliest(root::next_deadline(&self.root), tick), local),
-            self.notice_end,
+            skein_lib::earliest(self.notice_end, renew),
         )
     }
 }
@@ -1882,10 +1950,25 @@ impl Host {
 pub(crate) mod tests;
 
 fn types(key: &Key) -> bool {
-    matches!(key, Key::Char(_) | Key::Paste(_) | Key::Backspace | Key::Delete)
+    matches!(
+        key,
+        Key::Char(_)
+            | Key::Paste(_)
+            | Key::Backspace
+            | Key::Delete
+            | Key::AltBackspace
+            | Key::Control(b'd' | b'k' | b'u' | b'w' | b'y')
+            | Key::Alt('d')
+    )
 }
 
-fn list_command(view: &tui::View, key: &Key, focus: &mut Focus, bounds: &skein_ui::Limits) -> Command {
+fn list_command(
+    view: &tui::View,
+    key: &Key,
+    focus: &mut Focus,
+    deleted: &mut Box<[u8]>,
+    bounds: &skein_ui::Limits,
+) -> Command {
     if view.list_focused() {
         if types(key) {
             let Some(node) = view.box_node() else { return Command::Nothing };
@@ -1899,7 +1982,7 @@ fn list_command(view: &tui::View, key: &Key, focus: &mut Focus, bounds: &skein_u
             return Command::Nothing;
         }
     }
-    command(key, view.tree(), focus, bounds)
+    command(key, view.tree(), focus, deleted, bounds)
 }
 
 fn same_origin(origin: &tui::Origin, authority: &[u8]) -> bool {

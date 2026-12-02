@@ -856,6 +856,10 @@ fn host_within(host: &crate::HostDelivery, limits: &Limits) -> bool {
     match host {
         crate::HostDelivery::Asked { answer, .. } => match answer {
             crate::wire::Answer::Admitted => true,
+            crate::wire::Answer::Offered { way, .. } => match way {
+                Some(way) => way.len() <= 32,
+                None => true,
+            },
             crate::wire::Answer::Unadmitted { words } => {
                 words.len() <= skein_lib::usize_of(temper_engine_domain_forge::EFFECT_ACCOUNT_BYTES)
             }

@@ -607,7 +607,7 @@ fn a_blamed_top_by_test_briefs_both_sentences_before_and_after_restart() {
             if matches!(
                 super::light_rules::change_row(&world, change).change.state,
                 temper_engine_domain_forge_change::State::Repairing {
-                    why: temper_engine_domain_forge_change::Repair::LandingAt { below: Some(_), .. },
+                    why: temper_engine_domain_forge_change::Repair::LandingAt { settled: None, below: Some(_), .. },
                     ..
                 }
             ) {

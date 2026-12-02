@@ -359,8 +359,14 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
         host::Request::CancelRelay { run, attempt, call } => out.push(Request::CancelRelay { run, attempt, call }),
         host::Request::Prepare { owner, workspace } => workspace::prepare(domain, env, owner, workspace),
         host::Request::Abort { owner } => workspace::abort(domain, env, owner),
-        host::Request::DeliverUnchecked { owner, workspace } => {
-            workspace::write(domain, env, owner, workspace, Write::Unchecked);
+        host::Request::DeliverUnchecked { owner, workspace, deadline } => {
+            workspace::write(
+                domain,
+                env,
+                owner,
+                workspace,
+                Write::Unchecked { deadline: env.now.saturating_add(deadline) },
+            );
         }
         host::Request::Deliver { owner, workspace, title, body, context } => {
             workspace::write(domain, env, owner, workspace, Write::Push { title, body, way: context });
@@ -467,8 +473,8 @@ fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Requ
                 domain, env, client, hold, repository, branch, expected, commit, admission, out,
             );
         }
-        checkout::Request::TellDocuments { client, hold, outcome } => {
-            crate::push_admission::settled(domain, env, client, hold, *outcome, out);
+        checkout::Request::TellDocuments { client, hold, outcome, phase } => {
+            crate::push_admission::settled(domain, env, client, hold, (*outcome, phase), out);
         }
         checkout::Request::WithdrawAdmission { client } => crate::push_admission::withdraw(domain, client),
         checkout::Request::DependencyLanded { client, head } => {
@@ -487,7 +493,7 @@ fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Requ
             note_git(domain, owner, &op, out);
             out.push(Request::Io { owner, op, deadline });
         }
-        checkout::Request::PreMerge { client, hold, op } => jobs::pre_merge(domain, client, hold, op, out),
+        checkout::Request::PreMerge { client, hold, op } => jobs::pre_merge(domain, env, client, hold, op, out),
         checkout::Request::PreMergeNote { client, note } => jobs::pre_merge_note(domain, client, note, out),
         checkout::Request::Cancel { owner } => out.push(Request::CancelIo { owner }),
     }

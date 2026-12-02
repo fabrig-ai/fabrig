@@ -236,6 +236,20 @@ Chances are per mille, in `Config`, and drawn from the domain's seed.
   timer, kept by an image as all timed work is (2.7). So whoever
   commits a head decides how long its run waits for a runner and runs,
   as a shared runner's queue makes it on Forgejo.
+- **A held read:** `Config.held_reads`, a path or none, so that
+  whoever commits keeps a reader's call under way for a span they
+  state. A file read (`Read::File`) at a commit whose tree holds a file
+  at that path, the read's cue, waits when a line of the cue names the
+  read's path: it is answered that line's span after the call, in
+  place of its drawn latency. Each line is `SPAN PATH`: a SPAN as a
+  declared phase's (above), one space, then PATH, the rest of the line,
+  byte for byte as the read names it. A line that does not read so,
+  and a cue past the content limit, hold nothing; of two lines naming
+  one path, the first holds. A held read makes the draws an unheld one
+  makes, so every other call draws as it would, and its faults are
+  decided as before; it records no late fault. With no path
+  configured, or no cue at the read's commit, a read is answered as
+  before. `Config` is not kept in an image, so no image changes.
 - **A run's wait,** `Run.wait`, an `Option<JobWait>` as a job's `wait`
   is, follows its jobs as Forgejo words a run: none once a job runs,
   and once the run completes; else `Runner` while a job waits for a

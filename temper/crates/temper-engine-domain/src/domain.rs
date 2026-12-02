@@ -156,8 +156,8 @@ pub struct Domain {
     pub(crate) public_setting_revision: Option<u32>,
     pub(crate) decided_reads: Map<Token, crate::decided::Pending>,
     pub(crate) copy_reads: Map<Token, crate::route::copy_read::Pending>,
-    pub(crate) documents_admitting: Map<Token, crate::route::documents_read::Admission>,
-    pub(crate) documents_reading: Map<Token, crate::route::documents_read::Reading>,
+    pub(crate) task_forge_admitting: Map<Token, crate::route::documents_read::Admission>,
+    pub(crate) task_forge_reading: Map<Token, crate::route::documents_read::Reading>,
     pub(crate) approval_signers: Map<u32, List<u64>>,
     pub(crate) ways_drawn: skein_lib::Set<u32>,
     pub(crate) view_reads: temper_engine_domain_reporting::way_pages::Views,
@@ -886,8 +886,8 @@ impl Domain {
             revision_reads: Map::with_capacity(limits.loads.loads),
             decided_reads: Map::with_capacity(limits.loads.loads),
             copy_reads: Map::with_capacity(limits.loads.loads),
-            documents_admitting: Map::with_capacity(limits.loads.loads),
-            documents_reading: Map::with_capacity(limits.fleet.calls),
+            task_forge_admitting: Map::with_capacity(limits.loads.loads),
+            task_forge_reading: Map::with_capacity(limits.fleet.calls),
             approval_signers: Map::with_capacity(limits.people.projects),
             ways_drawn: skein_lib::Set::with_capacity(limits.people.projects),
             view_reads: temper_engine_domain_reporting::way_pages::Views::new(limits.loads.loads),
@@ -1077,8 +1077,8 @@ impl Domain {
             && self.answer_parts.is_empty()
             && self.archive_reads.is_empty()
             && self.revision_reads.is_empty()
-            && self.documents_admitting.is_empty()
-            && self.documents_reading.is_empty()
+            && self.task_forge_admitting.is_empty()
+            && self.task_forge_reading.is_empty()
             && self.history_reads.is_empty()
             && self.view_reads.is_empty()
             && self.store_answers.is_empty()

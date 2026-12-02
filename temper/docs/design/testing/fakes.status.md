@@ -1,9 +1,16 @@
 # fakes: status
 
-2026-11-30. Where the tree's code lags or departs from [fakes.md](fakes.md).
+2026-12-02. Where the tree's code lags or departs from [fakes.md](fakes.md).
 
 Unlisted sections have no known gap.
 
+- **Design departs:** 1 and 2: the request of 2026-12-02 (QA gaps 80
+  and 81) asked that the fake model's scripts hold a turn or a call's
+  result for some seconds, so that QA reads a chat's call under way.
+  The call under way is one the engine makes, and the model answers
+  none: a held reply leaves no call named. So the hold is the fake
+  forge's held read (2), which Ask temper's `see file` waits on, and
+  the model's turns stay as they were. Its requester chose it.
 
 - **Not yet:** 6: a fake mail sink, as mail itself (`../domain/forge/being-told.md`, 4).
 - **Not yet:** 3: the fake git program doesn't take `Tracked`'s scans, `UpdateIndex` (a merge's commit past `conflicts`), any of `Contents`' invocations (`../protocol/git-operations.md`, 1.15), `TreeMerge`'s own steps (its head's read, refused for its committer; its types, import, connected check, tree commits and restore), the paged `Unmerged` read (`diff-files --name-only -z --diff-filter=U` with its own index set by `GIT_INDEX_FILE`, refused by the broken rule `unexpected environment name`), or a push with `remote.origin.promisor=true` (a prepared head's lazy blobs): where the box or the one-process world reaches one, it exits as git's usage or the broken rule. The builders' test lists them.

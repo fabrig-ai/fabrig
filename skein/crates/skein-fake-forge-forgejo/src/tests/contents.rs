@@ -54,6 +54,44 @@ fn change(path: &[u8], content: &[u8], sha: Option<Box<[u8]>>) -> skein_forge::f
     skein_forge::forgejo::request::FileChange { path: boxed(path), content: boxed(content), sha }
 }
 #[test]
+fn raw_file_read_waits_for_the_commits_cue() {
+    use skein_lib::{Duration, Time, bytes};
+
+    const BODY: &[u8] = b"held bytes";
+    const HOLD: Duration = Duration::from_secs(7);
+    let mut h = empty();
+    h.fake_env.limits.held_reads = Some(boxed(b".fake-forge/reads"));
+    commit(&mut h, &[change(b"held.txt", BODY, None), change(b".fake-forge/reads", b"7s held.txt", None)]);
+    assert_eq!(h.status(), 201);
+    let fake::api::Answer::Commit(head) = h
+        .domain
+        .inspect(&h.fake_env.limits, b"work/hello", &fake::api::Read::Branch { branch: boxed(b"main") })
+        .expect("committed main")
+    else {
+        panic!("a branch head");
+    };
+    let sha = skein_forge::forgejo::id::write(&crate::routes::object(head));
+    let request = bytes::concat(&[
+        b"GET /api/v1/repos/work/hello/raw/held.txt?ref=",
+        &sha,
+        b" HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nAuthorization: token ",
+        fixtures::TOKEN,
+        b"\r\n\r\n",
+    ]);
+    let start = h.fake_env.now;
+    h.request(&request);
+    h.run_at(start);
+    assert!(h.output.is_empty());
+    assert_eq!(h.domain.next_deadline(), Some(start.saturating_add(HOLD)));
+    let due = start.saturating_add(HOLD);
+    h.run_at(Time::from_nanos(due.as_nanos().saturating_sub(1)));
+    assert!(h.output.is_empty());
+    h.run_at(due);
+    assert_eq!(h.status(), 200);
+    assert_eq!(h.body().as_ref(), BODY);
+}
+
+#[test]
 fn contents_post_creates_an_unborn_main_and_its_declared_check_succeeds() {
     let mut h = empty();
     let workflow = b"on:\n  push:\n    branches: [main]\n  pull_request:\njobs:\n  check:\n    runs-on: temper-host\n    steps:\n      - run: echo \"temper's starter check passed; replace this step with your own checks\"\n";

@@ -49,20 +49,20 @@ pub fn from_row(
     Ok(ChipDetails {
         dependencies: super::task_tree::dependency_rows(limits, row),
         project: row.project,
-        executor: row.executor,
+        executor: row.executor(),
         phase_since: row.phase_since,
-        run_since: row.run_since,
+        run_since: row.run_since(),
         attempt: if row.attempt == 0 { None } else { Some(row.attempt) },
-        retry: row.retry_notice.clone(),
+        retry: row.retry_notice().cloned(),
         wake: row.wake,
-        person_wait: row.person_wait,
+        person_wait: row.person_wait(),
         hold: super::task_tree::hold(limits, row, domain)?,
         budget: super::task_tree::budget(row),
         activity: row.activity,
         resources_cut: needs_resources && skein_lib::length::usize_of(resources.len()) < row.holdings.len(),
         resources,
         resources_observed: false,
-        procedure: match row.executor {
+        procedure: match row.executor() {
             tasks::Executor::Procedure { connector, code } => {
                 Some(Part { connector, kind: PartKind::Procedure, key: PartKey::Number(u64::from(code)) })
             }

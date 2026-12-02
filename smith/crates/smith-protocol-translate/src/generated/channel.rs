@@ -105,22 +105,12 @@ pub fn delivery_reason_to_domain(record: smith_channel::v14::DeliveryReason) -> 
     }
 }
 
-pub fn delivery_to_domain(record: smith_channel::v14::Delivery) -> Result<smith_domain::run::Delivery, smith_channel::v14::Problem> {
-    Ok(match record {
-        smith_channel::v14::Delivery::Delivered(held) => smith_domain::run::Delivery::Delivered(crate::channel_hand::delivered_to_domain(held)?),
-        smith_channel::v14::Delivery::Nothing => smith_domain::run::Delivery::Nothing,
-        smith_channel::v14::Delivery::Refused(held) => smith_domain::run::Delivery::Refused(crate::channel_hand::delivery_refusal_to_domain(held)?),
-        smith_channel::v14::Delivery::Failed(held) => smith_domain::run::Delivery::Failed(crate::channel_hand::delivery_failure_to_domain(held)),
-        smith_channel::v14::Delivery::Stale => smith_domain::run::Delivery::Stale,
-    })
-}
-
 pub fn saved_reply_to_domain(record: smith_channel::v14::SavedReply) -> Result<smith_domain::Answered, smith_channel::v14::Problem> {
     Ok(match record {
         smith_channel::v14::SavedReply::Host(held) => smith_domain::Answered::Host(crate::channel_hand::host_reply_to_domain(held)?),
         smith_channel::v14::SavedReply::Delivery(held) => smith_domain::Answered::Delivery(Box::new({
             let smith_channel::v14::DeliveryReply { value: held } = held;
-            delivery_to_domain(held)?
+            crate::channel_hand::delivery_to_domain(held)?
         })),
         smith_channel::v14::SavedReply::TooLarge => smith_domain::Answered::TooLarge,
     })

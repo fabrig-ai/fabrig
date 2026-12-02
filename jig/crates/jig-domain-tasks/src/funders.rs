@@ -69,7 +69,7 @@ pub(crate) fn funded_live(domain: &Domain, funder: u64) -> bool {
 pub(crate) fn source_live(domain: &Domain, funder: Funder) -> bool {
     for (number, _) in &domain.names {
         let task = record(domain, *number).expect("live name");
-        if task.funder == funder && task.recurring.is_some() {
+        if task.funder == funder && task.recurring().is_some() {
             return true;
         }
     }
@@ -108,7 +108,7 @@ pub(crate) fn can_reserve(
                             crate::Party::Task(task) => task,
                             crate::Party::Person(_) | crate::Party::Deployment { .. } => 0,
                         }
-                    && funder.result_proposal
+                    && funder.result_proposal()
                     && proposal_matches;
                 if !ancestor || funder.project != new.project || !(mutable(&funder.phase) || finishing_result) {
                     return false;
@@ -117,7 +117,7 @@ pub(crate) fn can_reserve(
                 if let Some((finishing, charge)) = direct_finish
                     && finishing == number
                 {
-                    let Some(reserved) = after.reserved.checked_sub(funder.run_reserved) else { return false };
+                    let Some(reserved) = after.reserved.checked_sub(funder.run_reserved()) else { return false };
                     let Some(spent) = after.spent.checked_add(charge) else { return false };
                     after.reserved = reserved;
                     after.spent = spent;

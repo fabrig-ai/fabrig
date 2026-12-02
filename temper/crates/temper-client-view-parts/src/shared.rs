@@ -18,7 +18,7 @@ pub use lists::{Choice, Confirmation, chats, confirmation, efforts, list_head, m
 pub use needs::{NeedAct, NeedMark, NeedPrompt, need_prompts};
 pub use question::{Question, QuestionChoice, question};
 pub use refusal::{Feedback, answer_feedback, composer_refusals, live_tasks_words, outcome_feedback};
-pub use refusal::{outcome_refusal, refusal, start_goal_refusal};
+pub use refusal::{core_refusal_words, outcome_refusal, refusal, start_goal_refusal};
 pub use words::{
     NeedKind, NeedLine, Run, RunCall, RunCount, RunLine, TerminalWord, after_title, all_home_headline, chat_state,
     closed_line, description, heading, hold_sentence, home_headline, joined_brief, need_line, note, offered,
@@ -34,6 +34,12 @@ pub fn model_account(root: &temper_client_domain::Domain, w: &crate::words::Word
         crate::common::accounts::account_words(root, w, row, source, false),
         source.kind == jig_client::contract::AccountKind::Program,
     ))
+}
+
+/// Whether the open chat is active, including while words stream (client/pages/README.md).
+#[must_use]
+pub fn active(root: &temper_client_domain::Domain, w: &crate::words::Words) -> bool {
+    crate::common::chats::active(root, w)
 }
 
 /// Whether the open chat's run line is under way (temper/docs/design/client/pages/README.md).

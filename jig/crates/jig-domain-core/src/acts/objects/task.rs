@@ -189,10 +189,10 @@ pub(crate) fn person(
     if !addressed {
         return Err(people::Refusal::Unknown);
     }
-    if let Some(answer) = row.person_answer {
+    if let Some(answer) = row.person_answer() {
         return Err(people::Refusal::Ended { how: people::Ending::Decided { by: answer.by, at: answer.at } });
     }
-    if let Some(by) = row.taken_by
+    if let Some(by) = row.taken_by()
         && by != party
     {
         return Err(people::Refusal::Taken { by });
@@ -216,21 +216,21 @@ pub(crate) fn person(
     }
     match act {
         Act::Take => {
-            if row.taken_by.is_none() {
+            if row.taken_by().is_none() {
                 Ok(())
             } else {
                 Err(people::Refusal::NotWaiting)
             }
         }
         Act::HandBack => {
-            if row.taken_by == Some(party) {
+            if row.taken_by() == Some(party) {
                 Ok(())
             } else {
                 Err(people::Refusal::NotWaiting)
             }
         }
         Act::Answer => {
-            if !direct && row.taken_by.is_none() {
+            if !direct && row.taken_by().is_none() {
                 return Err(people::Refusal::NotWaiting);
             }
             if row.delegates.is_empty() {
@@ -306,7 +306,7 @@ pub(crate) fn question(
             return Err(people::Refusal::Unknown);
         }
     } else {
-        match row.executor {
+        match row.executor() {
             tasks::Executor::Agent { .. } => {}
             tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => {
                 return Err(people::Refusal::NotOffered);

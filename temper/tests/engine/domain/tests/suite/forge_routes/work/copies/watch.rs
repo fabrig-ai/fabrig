@@ -67,7 +67,10 @@ fn a_copy_watch_follows_review_and_landing_of_its_handover() {
     let (chat, change) = handover(&mut world, b"Hand over the change");
     world.drain_cut();
     watch_copy(&mut world, chat);
-    assert_eq!(watched_copy(&mut world).started.as_slice()[0].state.as_ref(), b"landing");
+    let view = watched_copy(&mut world);
+    let [work] = view.started.as_slice() else { panic!("one handover: {view:?}") };
+    assert_eq!(work.state.as_ref(), b"landing");
+    assert_eq!(work.title, task_header(&mut world, change).0);
 
     deliver_change(&mut world, change, b"Small fix");
     assert_eq!(next_work(&mut world, |work| work.state.as_ref() == b"in review").task, change);
@@ -217,7 +220,7 @@ fn the_copy_and_offers_watches_close_at_the_start_of_the_stock_grace() {
     world.close();
 }
 
-fn start_close(world: &mut World, chat: u64) {
+pub(super) fn start_close(world: &mut World, chat: u64) {
     let task = chat.to_string();
     let args = [b"task".as_slice(), b"cancel", task.as_bytes(), b"End the chat", b"--key", b"close-with-grace"];
     let printed = temper_engine_domain_world::tier_task_show::call(world, &args, false, delegate::ctl_act);

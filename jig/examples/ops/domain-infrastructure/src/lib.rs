@@ -48,13 +48,14 @@ mod translate;
 
 pub use boundary::{
     Added, Admission, ApplyResult, Backend, CloseOutcome, Description, Effect, Entry, Environment, EnvironmentFact,
-    Event, Form, Hold, Key, Looked, Named, Out, Outcome, PROVISION_CODE, Party, Phase, Pool, Procedure, ProcedurePhase,
-    ProcedureSignal, ProcedureState, Purpose, Record, RecordKey, Recovery, Request, Resource, ResourceRole,
-    RestartStage, Service, ServiceFact, StepDecision, SystemEvent, SystemRequest, TEAR_DOWN_CODE,
+    Event, Form, Held, Hold, Key, Looked, Named, Now, Out, Outcome, PROVISION_CODE, Party, Phase, Pool, Procedure,
+    ProcedurePhase, ProcedureSignal, ProcedureState, Purpose, Record, RecordKey, Recovery, Request, Resource,
+    ResourceRole, RestartStage, Service, ServiceFact, StepDecision, SystemEvent, SystemRequest, TEAR_DOWN_CODE, Write,
+    class,
 };
 pub use domain::{Domain, fire_system, next_deadline, procedure_outcome, step_system};
 pub use limits::{Limits, Vocabulary, valid};
-pub use port::{fire, step};
+pub use port::{declaration, fire, step};
 pub use spec::{EffectKind, Executor, Holding, Kind, Parameter, Spec, effect_kinds, hold_kinds, holdings, procedure};
 
 #[cfg(test)]

@@ -378,6 +378,7 @@ fn a_commit_on_github_takes_the_values_author() {
         git::Op::Commit {
             always: false,
             snapshot: None,
+            staged: false,
             at: fixtures::git_place(),
             parent: git::Commit::new([1; 32]),
             merging: None,

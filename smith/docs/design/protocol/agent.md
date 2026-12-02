@@ -83,13 +83,35 @@ and pre-admission buffering to the run entrance (../domain/run-messages.md, sect
   a relative directory skipped, since a listing or a search runs in no
   directory of the commands'. The agent runs that file for every listing
   and search. Where the commands' environment has no `PATH`, or none of
-  its directories holds `rg`, it is `/usr/bin/rg`, so a configuration
-  that names no `PATH` runs as before. A listing or search still sees an
-  empty environment: the `PATH` says where `rg` is, never what it sees.
-  Finding it reads the file system alone and runs nothing; a file that
-  is not there by a listing's time fails that listing or search as a
-  spawn that fails. The configuration names no `rg`, so no generator of
-  it changes, and no format moves.
+  its directories holds `rg`, it is `/usr/bin/rg` where that is an
+  executable file, so a configuration that names no `PATH` runs as
+  before on a machine that has it; otherwise the agent has no `rg`. A
+  listing or search still sees an empty environment: the `PATH` says
+  where `rg` is, never what it sees. Finding it reads the file system
+  alone, by the file's metadata, and runs nothing; a file that is not
+  there by a listing's time fails that listing or search as a spawn
+  that fails. The configuration names no `rg`, so no generator of it
+  changes, and no format moves. The finding is one function of
+  `smith-agent-document`'s, which a host deciding whether its agents
+  will find `rg` calls too, so that both decide alike.
+- **A start that needs `rg` and has none is refused** (temper's
+  `temper/docs/design/draft/box-ripgrep.md`, 6): where the agent has no
+  `rg` and the run would be offered `list` or `search`, its families
+  holding inspect once its workspace is known (domain/tools.md, section
+  3), the start is refused invalid, `ripgrep`, its own kind of invalid
+  start on the channel (channel.md, section 4), after every check of
+  what the host sent and before admission: no admitted, no turn, no
+  spend. A run offered neither, one with no inspect or no workspace,
+  starts as before, since it never runs `rg`. Every host that words a
+  refused start words this one so, within jig's 128-byte reason:
+
+  ```
+  ripgrep (rg) not found on the agents' PATH or at /usr/bin/rg; list and search need it
+  ```
+
+  `smith check` keeps its own rule: an `rg` its `PATH` doesn't hold is
+  `tools.rg`, whatever `/usr/bin` holds (`../shell/commands.md`,
+  section 4).
 - **A version** is a digest of a file's content. Comparing it again before
   a store catches a change made meanwhile, by another session or anything
   else.

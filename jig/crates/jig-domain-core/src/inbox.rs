@@ -202,7 +202,7 @@ pub(crate) struct EndedChat {
 
 pub(crate) fn reply_refs(limits: &Limits, row: &tasks::TaskRecord, party: u64) -> Box<[people::ReplyRef]> {
     let mut refs = List::with_capacity(limits.tasks.inbox_messages);
-    for reply in &row.replies {
+    for reply in row.replies() {
         refs.push(people::ReplyRef {
             entry: people::Entry {
                 task: row.number,
@@ -304,7 +304,7 @@ impl Core {
     }
     /// A procedure's requester needs direct answers enabled unless a question passed to them.
     pub(crate) fn procedure_answers_off(&self, row: &tasks::TaskRecord, ticket: Option<tasks::QuestionTicket>) -> bool {
-        match row.executor {
+        match row.executor() {
             tasks::Executor::Procedure { .. } if !self.config.person_answers() => {}
             tasks::Executor::Procedure { .. }
             | tasks::Executor::Agent { .. }
@@ -346,7 +346,7 @@ impl Core {
             }
         }
         // Keep the application's direct-answer policy for agent questions that did not pass.
-        match row.executor {
+        match row.executor() {
             tasks::Executor::Agent { .. } => {}
             tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => {
                 return None;
@@ -373,13 +373,14 @@ impl Core {
             Some(through) => Some(through),
             None => self.people.conversation_seen(party, row.number),
         };
-        let line = if self.conversation_requester(row) == Some(party) && row.last_reply > 0 {
+        let line = if self.conversation_requester(row) == Some(party) && row.last_reply() > 0 {
             Some(crate::documents::task_line(self, limits, party, row, seen).expect("authorized archive owner"))
         } else {
             None
         };
         let chip = crate::documents::chip_from_row(limits, row).expect("ended chip has no whole resource paths");
-        let chat = EndedChat { party, project: row.project, at: row.ended_at, chip, line, last_reply: row.last_reply };
+        let chat =
+            EndedChat { party, project: row.project, at: row.ended_at, chip, line, last_reply: row.last_reply() };
         self.inbox.cache_ended_chat(&limits.people, &self.people, row.number, chat);
     }
 }
@@ -478,7 +479,7 @@ impl Core {
             }
         }
         if let Some(person) = self.conversation_requester(row) {
-            for reply in &row.replies {
+            for reply in row.replies() {
                 add(
                     &mut entries,
                     row,
@@ -490,7 +491,7 @@ impl Core {
         }
         if let Some(proposal) = &row.proposal {
             match proposal.state {
-                tasks::ProposalState::Pending { holder, since } => match holder {
+                tasks::ProposalState::Pending { holder, since, .. } => match holder {
                     tasks::ProposalHolder::Person(person) => add(
                         &mut entries,
                         row,
@@ -553,7 +554,7 @@ impl Core {
                 tasks::EscalationHolder::Task(_) => {}
             }
         }
-        if let Some(wait) = row.person_wait
+        if let Some(wait) = row.person_wait()
             && let Some(notice) = wait.notice
             && let tasks::Party::Person(person) = row.requester
         {
@@ -573,10 +574,10 @@ impl Core {
             | tasks::Phase::Closing(_)
             | tasks::Phase::Ended(_) => false,
         };
-        if answerable && let tasks::Executor::Person(first) = row.executor {
-            let wait = row.person_wait.expect("answerable person wait");
+        if answerable && let tasks::Executor::Person(first) = row.executor() {
+            let wait = row.person_wait().expect("answerable person wait");
             let kind = people::EntryKind::PersonTask;
-            if let Some(person) = row.taken_by {
+            if let Some(person) = row.taken_by() {
                 let role = self.people.role(person, row.project);
                 let since = match wait.offer {
                     Some(offer) if !crate::admission::person_task::address_matches(first, person, role) => offer.since,
@@ -612,21 +613,21 @@ pub(crate) fn valid_header(core: &Core, limits: &Limits, row: &tasks::TaskRecord
     if row.number == 0
         || row.number > deployment.tasks
         || row.project == 0
-        || row.last_reply > row.activity
-        || row.replies.len() > skein_lib::length::usize_of(limits.tasks.inbox_messages)
+        || row.last_reply() > row.activity
+        || row.replies().len() > skein_lib::length::usize_of(limits.tasks.inbox_messages)
     {
         return false;
     }
     let mut previous = None;
-    for (index, hint) in row.replies.iter().enumerate() {
+    for (index, hint) in row.replies().iter().enumerate() {
         if hint.number == 0
-            || hint.number > row.last_reply
+            || hint.number > row.last_reply()
             || hint.activity == 0
             || hint.activity > row.activity
             || hint.attempt == 0
             || hint.attempt > deployment.runs
             || hint.attempt > row.attempt
-            || (hint.attempt == row.attempt && hint.turn > row.turn)
+            || (hint.attempt == row.attempt && hint.turn > row.turn())
             || hint.turn == 0
         {
             return false;
@@ -636,14 +637,14 @@ pub(crate) fn valid_header(core: &Core, limits: &Limits, row: &tasks::TaskRecord
         {
             return false;
         }
-        for old in row.replies.iter().take(index) {
+        for old in row.replies().iter().take(index) {
             if old.number == hint.number || old.activity == hint.activity {
                 return false;
             }
         }
         previous = Some((hint.at, hint.number));
     }
-    row.last_reply == 0 || !row.replies.is_empty()
+    row.last_reply() == 0 || !row.replies().is_empty()
 }
 
 pub(crate) fn seen_conversation_loaded(
@@ -678,7 +679,7 @@ pub(crate) fn seen_conversation_loaded(
                     task,
                     party,
                     project: row.project,
-                    last_reply: row.last_reply,
+                    last_reply: row.last_reply(),
                     owner: crate::reads::forget::Owner::of_row(&row),
                 },
             });

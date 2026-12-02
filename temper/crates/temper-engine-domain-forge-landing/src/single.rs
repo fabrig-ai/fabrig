@@ -160,6 +160,7 @@ fn preparing(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) ->
                 member.head = Some(fresh.head);
                 member.base = Some(fresh.main);
                 member.candidate = None;
+                member.settled = None;
                 return done(
                     landing,
                     Decision::Prepare { member: position(index), head: fresh.head, main: fresh.main },
@@ -400,6 +401,7 @@ fn stale(mut landing: Landing, facts: &Facts) -> Stepped {
             && (member.head != Some(fresh.head) || member.base != Some(fresh.main) || fresh.merge == Status::Failed)
         {
             member.candidate = None;
+            member.settled = None;
             member.asked = None;
             for gate in &mut member.gates {
                 *gate = GateProof { proof: Proof::Unkeyed, posted: Posted::Nothing, faults: 0 };

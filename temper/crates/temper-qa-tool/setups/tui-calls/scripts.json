@@ -1,0 +1,48 @@
+{
+  "cued": [
+    {
+      "cue": "What goals does Hello have?",
+      "turns": [
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "goals"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "tool_calls",
+          "lines": [
+            {
+              "arguments": {
+                "address": "task 1"
+              },
+              "call": "see"
+            },
+            {
+              "arguments": {
+                "address": "help"
+              },
+              "call": "see"
+            }
+          ],
+          "tokens": 16
+        },
+        {
+          "finish": "stop",
+          "lines": [
+            {
+              "text": "Hello has no goals yet. This chat is task 1."
+            }
+          ],
+          "tokens": 12
+        }
+      ]
+    }
+  ]
+}

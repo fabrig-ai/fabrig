@@ -218,6 +218,7 @@ pub(super) fn queues(
             | Document::Drafts(_)
             | Document::Copy(_)
             | Document::Offers(_)
+            | Document::Chats(_)
             | Document::Changes(_)
             | Document::Follows(_)
             | Document::Status(_)

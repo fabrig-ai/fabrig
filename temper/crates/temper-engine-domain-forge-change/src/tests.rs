@@ -67,6 +67,7 @@ fn released(change: &Change, now: Wall) -> Change {
 pub(super) fn facts() -> Facts {
     Facts {
         copy_holder: None,
+        settled_prefix: None,
         failed_checks: 0,
         release_blocked: false,
         produced_nothing: None,
@@ -158,7 +159,7 @@ fn only_ci_failure_at_the_change_head_is_a_ci_repair() {
     assert!(!Repair::Gate(9).ci());
     assert!(!Repair::Review { head: HEAD }.ci());
     assert!(!Repair::Landing { gate: 3 }.ci());
-    assert!(!Repair::LandingAt { gate: 3, candidate: HEAD, below: None }.ci());
+    assert!(!Repair::LandingAt { gate: 3, candidate: HEAD, settled: None, below: None }.ci());
 }
 
 #[test]
@@ -378,15 +379,15 @@ fn a_moved_head_ends_only_an_idle_resolution_and_decides_afresh() {
     f.mergeable = Status::Failed;
     let waiting = Decision::Wait { until: Some(at(31)) };
     for (delegate, running, writer, head, status, expected) in [
-        (f.delegate, true, false, Some(NEW), Status::Pending, waiting),
-        (f.delegate, false, true, Some(NEW), Status::Pending, waiting),
-        (f.delegate, false, false, Some(HEAD), Status::Pending, waiting),
-        (f.delegate, false, false, None, Status::Pending, waiting),
-        (f.delegate, false, false, Some(NEW), Status::Passed, Decision::None),
-        (f.delegate, false, false, Some(NEW), Status::Failed, Decision::Hold(Cause::Failed)),
+        (f.delegate.clone(), true, false, Some(NEW), Status::Pending, waiting.clone()),
+        (f.delegate.clone(), false, true, Some(NEW), Status::Pending, waiting.clone()),
+        (f.delegate.clone(), false, false, Some(HEAD), Status::Pending, waiting.clone()),
+        (f.delegate.clone(), false, false, None, Status::Pending, waiting.clone()),
+        (f.delegate.clone(), false, false, Some(NEW), Status::Passed, Decision::None),
+        (f.delegate.clone(), false, false, Some(NEW), Status::Failed, Decision::Hold(Cause::Failed)),
         (Some(Delegate::Merge { base: BASE, from: Some(HEAD) }), false, false, Some(NEW), Status::Pending, waiting),
     ] {
-        f.delegate = delegate;
+        f.delegate = delegate.clone();
         f.writer_taken = writer;
         f.branch = head;
         let next = decide(&c, &f, &Heard { delegate: status, delegate_running: running, ..live });
@@ -403,15 +404,15 @@ fn a_moved_head_ends_only_an_idle_repair_and_decides_afresh() {
         Repair::Ci,
         Repair::Semantic,
         Repair::Landing { gate: 0 },
-        Repair::LandingAt { gate: 0, candidate: MERGE, below: None },
+        Repair::LandingAt { gate: 0, candidate: MERGE, settled: None, below: None },
         Repair::Gate(1),
         Repair::Review { head: HEAD },
     ] {
-        let mut c = change(State::Repairing { requested: true, why });
+        let mut c = change(State::Repairing { requested: true, why: why.clone() });
         c.repairs = 1;
         c.owns_turn = true;
         let mut f = facts();
-        f.delegate = Some(Delegate::Repair(why));
+        f.delegate = Some(Delegate::Repair(why.clone()));
         f.branch = Some(NEW);
         f.ci = Ci { head: NEW, status: Status::Failed };
         let live = Heard { delegate_live: true, ..heard() };
@@ -448,12 +449,12 @@ fn a_drift_hold_keeps_its_idle_repair_after_the_head_moves() {
         Repair::Ci,
         Repair::Semantic,
         Repair::Landing { gate: 0 },
-        Repair::LandingAt { gate: 0, candidate: MERGE, below: None },
+        Repair::LandingAt { gate: 0, candidate: MERGE, settled: None, below: None },
         Repair::Gate(9),
         Repair::Review { head: HEAD },
     ] {
         let c = change(State::Held {
-            was: Box::new(State::Repairing { requested: true, why }),
+            was: Box::new(State::Repairing { requested: true, why: why.clone() }),
             hold: crate::Hold::new(Cause::BranchMoved, Wall::EPOCH),
         });
         let f = Facts {
@@ -996,7 +997,7 @@ fn a_released_failed_repair_keeps_its_reason_and_checks_the_current_base() {
     {
         let mut held = c.clone();
         held.state = State::Held {
-            was: Box::new(State::Repairing { requested: true, why }),
+            was: Box::new(State::Repairing { requested: true, why: why.clone() }),
             hold: crate::Hold::new(Cause::Failed, Wall::EPOCH),
         };
         let reset = step(&released(&held, at(3)), &f, &h, at(3), &limits);
@@ -1431,12 +1432,12 @@ fn a_semantic_repair_keeps_clean_predecessors_until_its_push_is_taken() {
 #[test]
 fn ci_and_gate_repairs_clear_clean_predecessors_when_due() {
     for why in [Repair::Ci, Repair::Gate(9), Repair::Review { head: NEW }] {
-        let mut c = change(State::Repairing { requested: false, why });
+        let mut c = change(State::Repairing { requested: false, why: why.clone() });
         c.clean = Box::new([NEW]);
         let mut f = facts();
         f.ci.status = Status::Failed;
         let due = decide(&c, &f, &heard());
-        assert_eq!(due.decision, Decision::Delegate(Delegate::Repair(why)));
+        assert_eq!(due.decision, Decision::Delegate(Delegate::Repair(why.clone())));
         assert!(due.change.clean.is_empty(), "{why:?}");
     }
 }
@@ -2695,7 +2696,7 @@ fn temper_dir_is_a_gate_for_both_ways_and_only_the_queue_updates() {
         f.temper_dir = TemperDir::Fault { head: HEAD };
         let why = Repair::TemperDir { head: HEAD };
         let faulted = decide(&c, &f, &heard());
-        assert_eq!(faulted.decision, Decision::Delegate(Delegate::Repair(why)));
+        assert_eq!(faulted.decision, Decision::Delegate(Delegate::Repair(why.clone())));
         assert_eq!(faulted.change.repairs, 1);
         assert!(!why.ci());
         f.temper_dir = TemperDir::Passed;

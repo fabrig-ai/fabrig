@@ -402,7 +402,8 @@ fn live_children_clear_the_report_until_their_ends() {
     ] {
         let mut d = started();
         outputs(&mut d, Event::Change { row: opened(State::Checking { head: HEAD }) });
-        let admitted = outputs(&mut d, Event::Delegated { task: CHANGE, child: CHILD, kind, close_at: None });
+        let admitted =
+            outputs(&mut d, Event::Delegated { task: CHANGE, child: CHILD, kind: kind.clone(), close_at: None });
         let ended = outputs(&mut d, terminal(CHILD));
         assert_eq!(wait_report(&admitted, CHANGE), Some([].as_slice()), "{kind:?}");
         assert_eq!(

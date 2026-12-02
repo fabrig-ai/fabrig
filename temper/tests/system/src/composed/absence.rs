@@ -337,8 +337,8 @@ impl World {
             return;
         }
         for task in super::task_rows(&self.store) {
-            if self.absence.tries.last() != Some(&task.tries) {
-                self.absence.tries.push(task.tries);
+            if self.absence.tries.last() != Some(&task.tries()) {
+                self.absence.tries.push(task.tries());
             }
         }
         if self.absence.worker_running

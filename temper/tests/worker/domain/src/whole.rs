@@ -25,6 +25,7 @@ pub mod faults;
 pub mod head;
 pub mod jobs;
 pub mod merge;
+pub mod offers;
 pub mod orders;
 pub mod parts;
 pub mod pause;
@@ -71,6 +72,12 @@ pub struct Report {
     pub pauses: Vec<jig_domain_link::PauseState>,
 }
 
+#[derive(Clone, Copy)]
+enum HeldStep {
+    UncheckedCommit,
+    DocumentsPush,
+}
+
 struct World {
     run: Token,
     seed: u64,
@@ -93,6 +100,7 @@ struct World {
     /// The channel to the engine is open: what goes up reaches it.
     up: bool,
     hold_push: bool,
+    hold_for_deadline: Option<HeldStep>,
     restart_observer: Option<restarts::Observer>,
     held: Option<(Token, Op)>,
     pushes: u32,
@@ -111,6 +119,7 @@ struct World {
     report: Report,
     opening: Option<Box<agent::Start>>,
     documents: Option<bool>,
+    copy_offers: Option<offers::Copy>,
     documents_admits: Vec<wire::Ask>,
     documents_titles: Vec<Box<[u8]>>,
     document_settlements: Vec<wire::Landing>,
@@ -158,6 +167,7 @@ impl World {
             reading: false,
             up: false,
             hold_push: false,
+            hold_for_deadline: None,
             restart_observer: None,
             held: None,
             pushes: 0,
@@ -174,6 +184,7 @@ impl World {
             busy: Vec::new(),
             opening: None,
             documents: None,
+            copy_offers: None,
             documents_admits: Vec::new(),
             documents_titles: Vec::new(),
             document_settlements: Vec::new(),
@@ -247,6 +258,25 @@ impl World {
         Ok(())
     }
 
+    fn admit_ask(&mut self, ask: wire::Ask) -> Box<[u8]> {
+        if let Some(copy) = &mut self.copy_offers {
+            return copy.ask(ask);
+        }
+        assert_eq!(self.documents, Some(true));
+        let bytes: &[u8] = match ask {
+            wire::Ask::Documents(outcome) => {
+                self.document_settlements.push(outcome.landing);
+                b"tell documents"
+            }
+            ask @ wire::Ask::Admit { documents: Some(_), .. } => {
+                self.documents_admits.push(ask);
+                b"admit documents"
+            }
+            other => panic!("unexpected push ask: {other:?}"),
+        };
+        bytes.into()
+    }
+
     fn take(&mut self, request: Request) {
         match request {
             Request::Paused { state } => self.root_pauses.push(state),
@@ -254,26 +284,15 @@ impl World {
                 self.owed.push_back(Event::RedsAsk { owner, check, bytes: b"reds".as_slice().into() });
             }
             Request::AdmitAsk { client, cookie, ask } => {
-                assert_eq!(self.documents, Some(true));
-                let bytes: &[u8] = match ask {
-                    wire::Ask::Documents(outcome) => {
-                        self.document_settlements.push(outcome);
-                        b"tell documents"
-                    }
-                    ask @ wire::Ask::Admit { documents: Some(_), .. } => {
-                        self.documents_admits.push(ask);
-                        b"admit documents"
-                    }
-                    other => panic!("unexpected push ask: {other:?}"),
-                };
-                self.owed.push_back(Event::AdmitAsk { client, cookie, bytes: bytes.into() });
+                let bytes = self.admit_ask(ask);
+                self.owed.push_back(Event::AdmitAsk { client, cookie, bytes });
             }
             Request::AdmitAnswer { client, cookie, bytes } => {
                 let answer = match &*bytes {
                     b"admitted" => wire::Answer::Admitted,
                     b"kept" => wire::Answer::Kept,
                     b"unadmitted" => wire::Answer::Unadmitted { words: documents::UNADMITTED.into() },
-                    other => panic!("unexpected push answer: {other:?}"),
+                    bytes => self.copy_offers.as_ref().expect("only a copy receives an offer").decode(bytes),
                 };
                 self.owed.push_back(Event::AdmitAnswer { client, cookie, answer: Some(answer) });
             }
@@ -373,7 +392,11 @@ impl World {
             }
             // The scripted engine has no inherited reds for these delivery checks.
             host::LinkUp::Ask { run, attempt, number, bytes } => {
-                let answer = if bytes.as_ref() == b"admit documents" {
+                let answer = if let Some(copy) = &self.copy_offers
+                    && bytes.as_ref() != b"reds"
+                {
+                    copy.answer(&bytes)
+                } else if bytes.as_ref() == b"admit documents" {
                     host::AskAnswer::Bytes(b"admitted".as_slice().into())
                 } else if bytes.as_ref() == b"tell documents" {
                     self.document_tells.push(number);
@@ -432,6 +455,12 @@ impl World {
                 "the note precedes every fetch and check out"
             );
         }
+        if let Op::FinishHook { commit, .. } = op {
+            let copy = self.copy_offers.as_mut().expect("a copy reads its committed hooks");
+            let done = copy.read_hook(&self.forge.tree(translate::fake(commit)), commit);
+            self.owed.push_back(Event::Done { owner, done });
+            return;
+        }
         let keep = if let Op::Keep { workspace, mark } = &op { Some((*workspace, mark.clone())) } else { None };
         if let Op::Make { workspace, .. } = &op {
             self.workspace = Some(*workspace);
@@ -453,7 +482,16 @@ impl World {
         }
         let push = matches!(op, Op::Push { .. });
         self.pushes += u32::from(push);
-        if self.hold_push && push {
+        let wait_for_deadline = match self.hold_for_deadline {
+            Some(HeldStep::UncheckedCommit) => {
+                matches!(&op, Op::Commit { title, .. } if title.starts_with(b"Unchecked:"))
+            }
+            Some(HeldStep::DocumentsPush) => matches!(&op, Op::Documents { operation, .. }
+                if matches!(operation.as_ref(), temper_worker_domain::checkout::documents::Operation::Push { .. })),
+            None => false,
+        };
+        if wait_for_deadline || self.hold_push && push {
+            self.hold_for_deadline = None;
             assert!(self.held.replace((owner, op)).is_none());
         } else if let Some(done) =
             self.faults.perform(&mut self.forge, &mut self.disk, owner, op, self.env.now, deadline)
@@ -544,6 +582,9 @@ impl World {
                 if self.documents.is_none() {
                     assert_eq!(receipts.receipts().len(), 1);
                     assert_eq!(receipts.receipts()[0].directory(), 0);
+                }
+                if self.copy_offers.is_some() {
+                    return true; // The copy story checks both the offer and its receipt.
                 }
                 let Some(receipt) = receipts.receipts().iter().find(|receipt| receipt.directory() == 0) else {
                     return true; // A documents-only delivery has no repository receipt.
@@ -640,7 +681,11 @@ impl World {
 
     fn release_push(&mut self) -> Result<(), String> {
         self.hold_push = false;
-        let (owner, op) = self.held.take().expect("push held");
+        self.complete_held_io()
+    }
+
+    fn complete_held_io(&mut self) -> Result<(), String> {
+        let (owner, op) = self.held.take().expect("operation held");
         let done = translate::perform(&mut self.forge, &mut self.disk, op);
         self.event(Event::Done { owner, done })
     }
@@ -673,7 +718,7 @@ impl World {
         let reply = self.delivery_reply.take().expect("finishing delivery answered");
         match &reply {
             agent::Delivery::Delivered(_) => self.accept_change(change, 0)?,
-            agent::Delivery::Nothing => {} // smith refuses the finish and keeps the run live.
+            agent::Delivery::Nothing(_) => {} // smith refuses the finish and keeps the run live.
             reply => panic!("unexpected finishing delivery: {reply:?}"),
         }
         Ok(reply)
@@ -1217,7 +1262,7 @@ pub fn delivered_across_park(seed: u64, names_delivery: bool) -> Result<(), Stri
         assert!(matches!(reply, agent::Delivery::Delivered(_)), "the finishing delivery must be delivered: {reply:?}");
         world.gone()?;
     } else {
-        assert_eq!(reply, agent::Delivery::Nothing, "a clean tree is not the task's own delivery");
+        assert_eq!(reply, agent::Delivery::Nothing(None), "a clean tree is not the task's own delivery");
         assert!(world.answer.is_none(), "a nothing refusal leaves the agent running");
         world.park()?;
     }
@@ -1269,6 +1314,54 @@ pub fn unchecked_save_then_delivery(seed: u64) -> Result<(), String> {
     world.gone()?;
     assert!(world.answer.is_some());
     assert_eq!(world.domain.workspaces(), 0);
+    Ok(())
+}
+
+/// A watchdog stop still drains a pending save, then saves unfinished work and answers.
+pub fn stopped_agent_save_runs_past_deadline(seed: u64) -> Result<(), String> {
+    let mut world = World::new(seed);
+    world.env.limits.agent.no_progress = Duration::from_secs(6);
+    world.start()?;
+    world.hold_for_deadline = Some(HeldStep::UncheckedCommit);
+    let deadline = world.env.now.saturating_add(Duration::from_secs(2));
+    world.say(agent::Up::Call {
+        call: CALL,
+        name: agent::CallName { activation: ATTEMPT.raw(), completion: 1, position: 0 },
+        deadline,
+        ask: agent::Ask::Save,
+    })?;
+    assert!(matches!(world.held, Some((_, Op::Commit { .. }))));
+    world.env.now = deadline;
+    world.settle()?; // The expired call stops pausing the watchdog.
+    world.env.now = deadline.saturating_add(world.env.limits.agent.no_progress);
+    world.settle()?;
+    assert_eq!(world.report.drops, 1, "the watchdog stopped the agent");
+    world.gone()?;
+    assert_eq!(world.domain.agent().agents(), 1, "even a reaped agent waits for the save's answer");
+    assert_eq!(world.report.saves, 0, "the hub cannot touch the workspace while the save is pending");
+    assert!(world.answer.is_none());
+
+    world.complete_held_io()?;
+    assert_eq!(world.forge.branch(REMOTE, b"topic"), Some(world.first), "no unchecked push followed the commit");
+    assert_eq!(world.pushes, 1, "only the hub's unfinished-work push ran");
+    assert_eq!(world.deliveries, 0, "no successful delivery");
+    assert_eq!(world.domain.agent().agents(), 0, "the failed call was settled; smith could report the agent gone");
+    assert_eq!(world.report.saves, 1);
+    assert_eq!(world.domain.workspaces(), 0, "the hub released the workspace before answering");
+    let (answer, work, _) = world.answer.as_ref().expect("one engine answer after the agent was stopped");
+    assert!(matches!(
+        answer.ending,
+        host::Ending::Failed { failure: host::Failure::Agent(host::AgentFailure::NoProgress), .. }
+    ));
+    assert!(work.landed.is_empty(), "the unchecked save did not land");
+    let [saved] = work.saved.as_deref().expect("the hub saved the unfinished work") else { panic!("one repository") };
+    let tip = world.forge.branch(REMOTE, b"saved").expect("saved branch");
+    assert_eq!(saved.landing, wire::Landing::Landed { commit: translate::commit(tip).raw() });
+    assert_eq!(world.forge.tree(tip).get(PATH).expect("saved file"), b"edited\n");
+    world.event(Event::Link(host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT }))?;
+    world.event(Event::Shutdown { drain: true })?;
+    assert_eq!(world.stops, 1);
+    assert_eq!(world.domain.kept_answers(), 0);
     Ok(())
 }
 

@@ -313,7 +313,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             machine::add_pack(disk, &[path(&at).as_slice(), b"/.git"].concat());
             Done::Succeeded
         }
-        Op::Commit { at, mut parent, mut merging, mut always, title, body, identity: _, snapshot } => {
+        Op::Commit { at, mut parent, mut merging, mut always, title, body, identity: _, snapshot, .. } => {
             assert_cloned(disk, &at);
             assert!(!title.is_empty(), "a commit has a title");
             if let Some(snapshot) = &snapshot {
@@ -368,10 +368,9 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 Some(second) => {
                     match git::commit_merging(forge, disk, &path(&at), fake(parent), fake(second), &message) {
                         Ok(committed) => Done::Committed { commit: commit(committed) },
-                        Err(git::CommitFailure::Unresolved { files }) => Done::Conflicted {
-                            files: files.into_iter().map(Vec::into_boxed_slice).collect(),
-                            cut: false,
-                        },
+                        Err(git::CommitFailure::Unresolved { files }) => {
+                            Done::conflicted(files.into_iter().map(Vec::into_boxed_slice).collect(), false)
+                        }
                         Err(git::CommitFailure::NotFetched) => panic!("both merge parents are locally fetched"),
                     }
                 }
@@ -471,10 +470,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             if merged.conflicts.is_empty() {
                 Done::Merged
             } else {
-                Done::Conflicted {
-                    files: merged.conflicts.into_iter().map(Vec::into_boxed_slice).collect(),
-                    cut: false,
-                }
+                Done::conflicted(merged.conflicts.into_iter().map(Vec::into_boxed_slice).collect(), false)
             }
         }
         Op::Push { at, remote, commit, branch, expected, .. } => {
@@ -535,10 +531,10 @@ pub fn perform_within_capacity(
 ) -> Done {
     let merge = matches!(op, Op::Merge { .. });
     match perform_with_capacity(forge, disk, op, capacity) {
-        Done::Conflicted { files, cut } if merge => {
+        Done::Conflicted { files, cut, count, merge_hook_conflicted } if merge => {
             let most = usize::try_from(conflicts).expect("conflicts fits usize");
             let cut = cut || files.len() > most;
-            Done::Conflicted { files: files.into_iter().take(most).collect(), cut }
+            Done::Conflicted { files: files.into_iter().take(most).collect(), cut, count, merge_hook_conflicted }
         }
         done => done,
     }
@@ -569,7 +565,7 @@ fn snapshot_merge(
             .map(Vec::into_boxed_slice)
             .collect();
         if !files.is_empty() {
-            return Some(Done::Conflicted { files, cut: false });
+            return Some(Done::conflicted(files, false));
         }
     }
     let base = merge_kept::one_base(forge, first, second)?;

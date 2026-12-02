@@ -4,6 +4,7 @@ mod admission;
 mod entrance;
 mod loaded_notes;
 mod request_context;
+mod run_calls;
 use super::{environment, fixtures};
 use crate::engine::application;
 use crate::engine::{host::Assemble, hosts::HostWork};
@@ -151,6 +152,14 @@ fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
 }
 
 fn committed_claim_with_entrance(guide_limit: u32, judges_entrances: bool) -> (Engine, Env<Limits>, Assembled) {
+    committed_claim_with_calls(guide_limit, judges_entrances, tests::limits().fleet.calls)
+}
+
+fn committed_claim_with_calls(
+    guide_limit: u32,
+    judges_entrances: bool,
+    calls: u32,
+) -> (Engine, Env<Limits>, Assembled) {
     let planner = [WORKSPACE.0];
     let serving: &[u16] = if guide_limit == 0 { &[] } else { &planner };
     let configure = if judges_entrances {
@@ -160,7 +169,7 @@ fn committed_claim_with_entrance(guide_limit: u32, judges_entrances: bool) -> (E
     } else {
         |_: &mut crate::Config, _: &mut [jig_domain_contract::Declaration]| {}
     };
-    let (core, limits) = tests::tree_core_with_declarations(
+    let (core, mut limits) = tests::tree_core_with_declarations(
         Box::new([]),
         Box::new([]),
         &[],
@@ -169,6 +178,7 @@ fn committed_claim_with_entrance(guide_limit: u32, judges_entrances: bool) -> (E
         tests::limits().brief,
         configure,
     );
+    limits.fleet.calls = calls;
     let core = tests::make_tree_in(core, &limits);
     let (engine, env, claimed) = claim(core, &limits, guide_limit);
     let crate::ClaimedRun::Agent { assignment, kinds, version, .. } = claimed.run else { panic!("an agent claim") };
@@ -803,6 +813,7 @@ fn call(attempt: Token, name: &[u8], writes: bool, decoded: host::Decoded) -> ho
         attempt,
         name: name.into(),
         tool: b"message".as_slice().into(),
+        input: Box::new([]),
         writes,
         deadline: DEADLINE,
         decoded,
@@ -988,7 +999,7 @@ fn a_call_asked_again_before_rendering_carries_the_decided_part() {
     use jig_domain_contract::requests;
     let (mut engine, env, attempt) = assigned();
     let (to, key) = admit_staged(&mut engine, &env, attempt, b"first ask");
-    let part = crate::CallPart::Sent { message: 19, deferred: false, passed: None };
+    let part = crate::CallPart::Sent { message: 19, deferred: false, passed: None, subject: None };
     let mut out = step(&mut engine, &env, Event::Hosting(Hosting::Decided { to, key, part: part.clone() }));
     let Some(Request::Write(_)) = out.pop() else { panic!("the decision is written") };
     let Some(Request::Held(Peer::Hosting(Assemble::Answer { to, .. }))) = out.pop() else {
@@ -1620,7 +1631,13 @@ fn invalid_answer_parts_change_the_fleets_reading_not_the_wire_ending() {
     let mut ended = finished(attempt, 1, tasks::TaskResult::Report { words: b"result".as_slice().into() });
     ended.invalid = true;
     drop(host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended))));
-    assert_eq!(recorded(&engine).end, tasks::End::Failed(tasks::Class::Invalid));
+    assert_eq!(
+        recorded(&engine).end,
+        tasks::End::FailedWithReason {
+            class: tasks::Class::Invalid,
+            reason: Box::from(b"its answer's parts are past their bounds".as_slice()),
+        }
+    );
     engine::reclaim(&mut engine);
     let mut failed = false;
     while let Some(fact) = engine.core.fleet.pop_fact() {
@@ -1630,6 +1647,20 @@ fn invalid_answer_parts_change_the_fleets_reading_not_the_wire_ending() {
         }
     }
     assert!(failed, "fleet classified the fenced terminal");
+}
+
+#[test]
+fn an_ended_answer_without_an_application_end_says_why() {
+    let (mut engine, env, attempt) = assigned();
+    let ended = run_answer(attempt, link::Ending::Ended { outcome: Box::new([]), work: work() }, 1, None);
+    drop(host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended))));
+    assert_eq!(
+        recorded(&engine).end,
+        tasks::End::FailedWithReason {
+            class: tasks::Class::Invalid,
+            reason: Box::from(b"it ended with no end its application read".as_slice()),
+        }
+    );
 }
 
 fn ask(attempt: Token, decoded: host::Asked) -> host::In {

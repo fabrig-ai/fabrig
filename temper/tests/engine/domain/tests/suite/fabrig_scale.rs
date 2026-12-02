@@ -288,7 +288,7 @@ fn eighty_chats_are_funded_at_once() {
     for task in &chats {
         let row = live(&world, *task);
         assert_eq!(row.project, PROJECT);
-        assert_eq!(row.executor, tasks::Executor::Agent { charter: CHAT });
+        assert_eq!(row.executor(), tasks::Executor::Agent { charter: CHAT });
         assert_eq!(row.funder, funder);
         assert_eq!(row.numbers.budget, CHAT_SPEND);
         assert_eq!(row.numbers.spent, 0);

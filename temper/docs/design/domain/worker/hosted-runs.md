@@ -159,7 +159,8 @@ A hosted run's lifecycle is the hub's, in nine steps (jig's
 
 A push that lands while its run winds down is the run's result (smith's
 `domain/run-delivery.md`, 1.2). The hub arms no timers: each wait is bounded
-below it, by the deadlines of git operations, the agent's watchdog and
+below it, by the deadlines of git operations, an agent's save by its
+call's deadline (`checkouts-push.md`, 3), the agent's watchdog and
 wall time, and the grace of cancel, then kill.
 
 ### 1.3 Failures

@@ -201,6 +201,33 @@ fn admit_start(start: Start, limits: crate::Limits) -> Output {
 }
 
 #[test]
+fn saved_nothing_explanation_counts_against_answered_bytes() {
+    let tool = b"deliver";
+    let explanation = b"already offered";
+    let exact = skein_lib::len_u64(tool.len() + explanation.len());
+    let receiving = crate::Limits { answered_bytes: exact, ..limits() };
+    let source = || Start {
+        answered: Box::new([crate::AnsweredCall {
+            name: crate::CallName { activation: 1, completion: 1, position: 0 },
+            tool: Box::from(tool.as_slice()),
+            reply: crate::SavedReply::Delivery(Box::new(crate::Delivery::Nothing(Some(
+                crate::NothingWhy::new(Box::from(explanation.as_slice())).expect("bounded explanation"),
+            )))),
+        }]),
+        ..start()
+    };
+    let Output::Process(process::Request::Spawn { .. }) = admit_start(source(), receiving) else {
+        panic!("the explanation fits the exact answer budget");
+    };
+    let Output::Parent(parent::Request::Gone { end, .. }) =
+        admit_start(source(), crate::Limits { answered_bytes: exact - 1, ..receiving })
+    else {
+        panic!("the explanation must be priced before spawn");
+    };
+    assert_eq!(end, End::Invalid(crate::Invalid::Answered));
+}
+
+#[test]
 fn host_mount_metadata_admission_agrees_with_optional_workspace_and_git_kind() {
     let receiving = crate::Limits { directories: 2, conflicts: 2, path_bytes: 4096, ..limits() };
     let selected = Start {

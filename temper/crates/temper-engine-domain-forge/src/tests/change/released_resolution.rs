@@ -77,7 +77,7 @@ fn a_failed_delegates_terminal_and_words_are_retired_across_restore() {
         Delegate::Resolve { base: fixtures::BASE },
         Delegate::Merge { base: fixtures::BASE, from: Some(fixtures::HEAD) },
     ] {
-        let mut d = failed(kind);
+        let mut d = failed(kind.clone());
         let ended = d.change(fixtures::CHANGE).unwrap().clone();
         outputs(
             &mut d,
@@ -128,9 +128,12 @@ fn a_failed_delegates_terminal_and_words_are_retired_across_restore() {
             assert_eq!(domain.change(fixtures::CHANGE), Some(&released));
             gather(domain, FRESH);
             assert_eq!(domain.change(fixtures::CHANGE).unwrap().change.state, State::Checking { head: FRESH });
-            outputs(domain, Event::Delegated { task: fixtures::CHANGE, child: CHILD + 1, kind, close_at: None });
+            outputs(
+                domain,
+                Event::Delegated { task: fixtures::CHANGE, child: CHILD + 1, kind: kind.clone(), close_at: None },
+            );
             let replacement = domain.change(fixtures::CHANGE).unwrap();
-            assert_eq!(replacement.delegate, Some((CHILD + 1, kind)));
+            assert_eq!(replacement.delegate, Some((CHILD + 1, kind.clone())));
             assert_eq!(replacement.delegate_status, Status::Unknown);
             assert_eq!(replacement.producer_failure, None);
         }
@@ -140,7 +143,7 @@ fn a_failed_delegates_terminal_and_words_are_retired_across_restore() {
 #[test]
 fn a_refused_replacement_resolution_can_be_released_again() {
     let kind = Delegate::Resolve { base: fixtures::BASE };
-    let mut d = failed(kind);
+    let mut d = failed(kind.clone());
     release(&mut d, 1);
     outputs(&mut d, Event::DelegateAdmissionRefused { task: fixtures::CHANGE, kind });
     assert_eq!(

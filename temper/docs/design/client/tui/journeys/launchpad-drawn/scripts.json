@@ -1,34 +1,49 @@
 {
-  "asked": [
+  "cued": [
     {
-      "cue": "Add a CSV export to the report",
+      "cue": "## Task\n\nAdd a CSV export to the report",
       "turns": [
         {
           "lines": [
             {
-              "call": "goal",
+              "call": "write",
               "arguments": {
-                "words": "Choose the CSV export delimiter."
+                "path": "csv-export-plan.md",
+                "content": "Ask whether to use Comma or Semicolon.\n"
               }
             }
           ],
           "finish": "tool_calls",
           "tokens": 32
         },
-        "A CSV export question waits for you."
+        {
+          "lines": [
+            {
+              "call": "deliver",
+              "arguments": {
+                "fields": {
+                  "way": "hand-it-over",
+                  "title": "Choose the CSV export delimiter.",
+                  "body": "Ask the person to choose Comma or Semicolon before proceeding."
+                }
+              }
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 32
+        },
+        "The CSV export delimiter still needs a decision."
       ]
-    }
-  ],
-  "cued": [
+    },
     {
-      "cue": "Choose the CSV export delimiter.",
+      "cue": "## Task\n\nChoose the CSV export delimiter.",
       "turns": [
         {
           "lines": [
             {
               "call": "message",
               "arguments": {
-                "target": 2,
+                "target": 3,
                 "form": "question",
                 "words": "csv-export: comma or semicolon?\nChoice: Comma (recommended)\nChoice: Semicolon"
               }
@@ -52,9 +67,8 @@
             {
               "call": "finish",
               "arguments": {
-                "form": "report",
-                "text": "The CSV export delimiter is agreed.",
-                "fields": {}
+                "form": "failure",
+                "reason": "The delimiter is agreed; this scripted change writes no files."
               }
             }
           ],

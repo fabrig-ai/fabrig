@@ -163,6 +163,7 @@ fn retained_watch_loads_share_read_admission_and_reject_a_wrong_or_oversized_row
     for oversized in [false, true] {
         let (mut core, mut limits) = watch_core();
         limits.load_slots = 1;
+        core.loads = loads::Loads::new(read_slots(limits.load_slots), limits.load_slots, limits.tasks.tasks);
         let mut row = ended_row(&core, false);
         let load = open_retained(&mut core, &limits, Watched::Tree { task: RETAINED });
         let out = watch_outputs(

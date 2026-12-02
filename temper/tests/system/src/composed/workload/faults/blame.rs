@@ -27,11 +27,11 @@ impl World {
             let engine::Write::Save(engine::Record::Forge { row }) = write else { continue };
             match row.as_ref() {
                 forge::Stored::ChangeHot(row) => {
-                    if let Some((task, change::Delegate::Repair(why))) = row.delegate
-                        && f.repairs.insert(task)
+                    if let Some((task, change::Delegate::Repair(why))) = &row.delegate
+                        && f.repairs.insert(*task)
                     {
                         let candidate = match why {
-                            change::Repair::LandingAt { candidate, .. } => Some(candidate),
+                            change::Repair::LandingAt { candidate, .. } => Some(*candidate),
                             _ => row.change.last_head,
                         }
                         .expect("repair candidate");

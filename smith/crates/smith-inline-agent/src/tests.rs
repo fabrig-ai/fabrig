@@ -62,7 +62,7 @@ fn env() -> Env<Limits> {
 #[test]
 fn a_start_lending_a_program_source_is_refused_as_invalid_grants() {
     let env = env();
-    let mut agent = Domain::new(&env.limits, configuration(), 1);
+    let mut agent = Domain::new(&env.limits, configuration(), true, 1);
     let mut out = Queue::uncapped();
     let mut source = start();
     source.grants[0].form = host::Form::Program(host::SourceName::new(b"claude-code").expect("source name"));
@@ -82,7 +82,7 @@ fn a_start_lending_a_program_source_is_refused_as_invalid_grants() {
 #[test]
 fn empty_workspace_is_refused_before_a_slot_or_provider_request() {
     let env = env();
-    let mut agent = Domain::new(&env.limits, configuration(), 1);
+    let mut agent = Domain::new(&env.limits, configuration(), true, 1);
     let mut out = Queue::uncapped();
     let mut source = start();
     source.workspace = Some(Token::new(8));
@@ -102,7 +102,7 @@ fn empty_workspace_is_refused_before_a_slot_or_provider_request() {
 #[test]
 fn a_told_turn_keeps_the_roots_exact_concrete_value() {
     let env = env();
-    let mut agent = Domain::new(&env.limits, configuration(), 2);
+    let mut agent = Domain::new(&env.limits, configuration(), true, 2);
     let mut out = Queue::uncapped();
     step(&mut agent, &env, Input::Parent(parent::Event::Spawn { client: Token::new(1), start: start() }), &mut out);
     let Some(Output::Parent(parent::Request::Started { agent: handle, .. })) = out.pop() else {
@@ -165,7 +165,7 @@ fn a_told_turn_keeps_the_roots_exact_concrete_value() {
 fn cancel_fire_resume_terminal_and_reclaim_settle_exactly_once() {
     let mut env = env();
     env.limits.wall_time = Duration::from_secs(1);
-    let mut agent = Domain::new(&env.limits, configuration(), 3);
+    let mut agent = Domain::new(&env.limits, configuration(), true, 3);
     let mut out = Queue::uncapped();
     step(&mut agent, &env, Input::Parent(parent::Event::Spawn { client: Token::new(1), start: start() }), &mut out);
     let Some(Output::Parent(parent::Request::Started { agent: handle, .. })) = out.pop() else {
@@ -248,7 +248,7 @@ fn checked_limits_require_one_concrete_turn_and_positive_wall_time() {
 fn an_occupied_or_duplicate_client_is_refused_without_touching_its_live_slot() {
     let mut env = env();
     env.limits.slots = 1;
-    let mut domain = Domain::new(&env.limits, configuration(), 4);
+    let mut domain = Domain::new(&env.limits, configuration(), true, 4);
     let mut out = Queue::uncapped();
     step(&mut domain, &env, Input::Parent(parent::Event::Spawn { client: Token::new(1), start: start() }), &mut out);
     while out.pop().is_some() {}
@@ -281,7 +281,7 @@ fn a_slot_roots_undrained_facts_refuse_nothing_and_are_all_drained() {
     const LIFECYCLE_FACTS: u32 = 2; // One Opened per slot.
     for messages in [MESSAGE_COUNT, MESSAGE_COUNT * 2] {
         let env = env();
-        let mut domain = Domain::new(&env.limits, configuration(), 5);
+        let mut domain = Domain::new(&env.limits, configuration(), true, 5);
         let mut out = Queue::uncapped();
         let mut handles = [Token::new(0); 2];
         for client in 1_u32..=2 {
@@ -367,7 +367,7 @@ fn a_slot_roots_undrained_facts_refuse_nothing_and_are_all_drained() {
 #[test]
 fn pending_counts_separate_root_content_from_lifecycle_and_native_facts() {
     let env = env();
-    let mut agent = Domain::new(&env.limits, configuration(), 3);
+    let mut agent = Domain::new(&env.limits, configuration(), true, 3);
     let mut out = Queue::uncapped();
     let client = Token::new(1);
     assert_eq!(agent.pending_content(client), 0);
@@ -425,7 +425,7 @@ fn pending_counts_separate_root_content_from_lifecycle_and_native_facts() {
 #[test]
 fn workspace_routes_keep_equal_tokens_in_separate_lower_families() {
     let env = env();
-    let mut agent = Domain::new(&env.limits, configuration(), 91);
+    let mut agent = Domain::new(&env.limits, configuration(), true, 91);
     let mut out = Queue::uncapped();
     step(&mut agent, &env, Input::Parent(parent::Event::Spawn { client: Token::new(1), start: start() }), &mut out);
     let Some(Output::Parent(parent::Request::Started { agent: handle, .. })) = out.pop() else {
@@ -479,7 +479,7 @@ fn workspace_routes_keep_equal_tokens_in_separate_lower_families() {
 #[test]
 fn a_job_act_is_lowered_and_settles_with_its_done() {
     let env = env();
-    let mut agent = Domain::new(&env.limits, configuration(), 91);
+    let mut agent = Domain::new(&env.limits, configuration(), true, 91);
     let mut out = Queue::uncapped();
     step(&mut agent, &env, Input::Parent(parent::Event::Spawn { client: Token::new(1), start: start() }), &mut out);
     let Some(Output::Parent(parent::Request::Started { agent: handle, .. })) = out.pop() else {
@@ -502,7 +502,7 @@ fn a_job_act_is_lowered_and_settles_with_its_done() {
 #[test]
 fn probe_check_and_abort_route_once_and_wait_for_the_matching_terminal() {
     let env = env();
-    let mut agent = Domain::new(&env.limits, configuration(), 92);
+    let mut agent = Domain::new(&env.limits, configuration(), true, 92);
     let mut out = Queue::uncapped();
     step(&mut agent, &env, Input::Parent(parent::Event::Spawn { client: Token::new(1), start: start() }), &mut out);
     let Some(Output::Parent(parent::Request::Started { agent: handle, .. })) = out.pop() else {
@@ -585,7 +585,7 @@ fn directories_move_the_exact_io_root_into_the_run() {
 #[test]
 fn a_dropped_slot_keeps_a_command_right_until_its_terminal() {
     let env = env();
-    let mut agent = Domain::new(&env.limits, configuration(), 93);
+    let mut agent = Domain::new(&env.limits, configuration(), true, 93);
     let mut out = Queue::uncapped();
     step(&mut agent, &env, Input::Parent(parent::Event::Spawn { client: Token::new(1), start: start() }), &mut out);
     let Some(Output::Parent(parent::Request::Started { agent: handle, .. })) = out.pop() else {
@@ -752,7 +752,7 @@ fn invalid_limits_are_refused() {
 #[test]
 fn a_parent_drain_keeps_the_completion_and_tells_its_turn_before_cancelling() {
     let env = env();
-    let mut agent = Domain::new(&env.limits, configuration(), 1770);
+    let mut agent = Domain::new(&env.limits, configuration(), true, 1770);
     let mut out = Queue::uncapped();
     step(&mut agent, &env, Input::Parent(parent::Event::Spawn { client: Token::new(1), start: start() }), &mut out);
     let mut completion = None;

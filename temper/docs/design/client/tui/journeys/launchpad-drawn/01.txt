@@ -2,9 +2,9 @@
   ▄█▀▀   temper 0.0.0 (000000000000)
  ▄█▄█▄█  127.0.0.1:10001
 
- Start
-   /change   one change, run as Hello's way says
-   /ask      Ask temper
+ Reading Hello…
+
+
 
 
 
@@ -19,6 +19,6 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-❯ /change Add a CSV export to the report
+❯ Add a CSV export to the report
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · fake

@@ -134,16 +134,16 @@ fn concluded_gatherings_keep_the_first_word_refuse_batches_and_end_with_the_last
     let mut world = world();
     assert_eq!(world.make(Party::Task(1), vec![child(2), child(3)]), Reply::Made(vec![2, 3]));
     conclude(&mut world, PERSON);
-    let first = world.record(1).concluded.expect("concluding word");
+    let first = world.record(1).concluded().expect("concluding word");
     world.env.wall = Wall::from_nanos(200);
     conclude(&mut world, PERSON + 1);
-    assert_eq!(world.record(1).concluded, Some(first));
+    assert_eq!(world.record(1).concluded(), Some(first));
     assert!(matches!(world.make(Party::Task(1), vec![child(4)]), Reply::Refused(problem)
         if problem.why == t::Refusal::Concluded { at: first.at }));
     finish(&mut world, 2, TaskResult::Report { words: Box::new([1]) });
     assert!(matches!(world.record(1).phase, Phase::Active(_)));
     world.restart();
-    assert_eq!(world.record(1).concluded, Some(first));
+    assert_eq!(world.record(1).concluded(), Some(first));
     finish(&mut world, 3, TaskResult::Failure { reason: b"failed".as_slice().into() });
     report(&mut world, b"Concluded: 1 done, 1 failed, 0 cancelled.");
 }
@@ -324,16 +324,16 @@ fn concluding_an_empty_gathering_makes_one_as_allowed_closer() {
     let mut world = closer_world();
     conclude(&mut world, PERSON);
     let number = closer(&world);
-    let first = world.record(GATHERING).concluded;
+    let first = world.record(GATHERING).concluded();
     conclude(&mut world, PERSON + 1);
     let parent = world.record(GATHERING);
     let closer = world.record(number);
     assert!(matches!(parent.phase, Phase::Active(_)));
-    assert_eq!(parent.concluded, first);
+    assert_eq!(parent.concluded(), first);
     assert_eq!(parent.closer, Some(number));
     assert_eq!(parent.delegates.as_ref(), &[number]);
     assert_eq!(world.procedure_due(GATHERING), None);
-    assert_eq!(closer.executor, Executor::Procedure { connector: CLOSE.connector, code: CLOSE.code });
+    assert_eq!(closer.executor(), Executor::Procedure { connector: CLOSE.connector, code: CLOSE.code });
     assert_eq!(closer.requester, Party::Task(GATHERING));
     assert_eq!(closer.funder, Funder::Task(GATHERING));
     assert_eq!(closer.spec.words.as_ref(), t::CLOSER_WORDS);
@@ -363,7 +363,7 @@ fn a_concluded_gathering_awaits_root_work_before_making_its_closer() {
     let mut world = closer_world();
     live_party_delegate(&mut world);
     conclude(&mut world, PERSON);
-    let at = world.record(GATHERING).concluded.expect("concluded").at;
+    let at = world.record(GATHERING).concluded().expect("concluded").at;
     assert_eq!(
         world.make(Party::Task(GATHERING), vec![child(ROOT_DELEGATE)]),
         Reply::Refused(t::Problem::new(Some(GATHERING), t::Refusal::Concluded { at }))
@@ -414,7 +414,7 @@ fn closer_hold(world: &World, number: u64, outcome: &str) {
     let row = world.record(GATHERING);
     let explanation = t::hold_words(None, row).expect("closer's ending holds the gathering");
     assert!(explanation.bytes.starts_with(format!("Closer {number} {outcome}.").as_bytes()));
-    assert_eq!(row.tries, t::Tries::NONE);
+    assert_eq!(row.tries(), t::Tries::NONE);
     assert_eq!(row.closer, None);
 }
 

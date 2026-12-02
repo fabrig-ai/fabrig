@@ -132,6 +132,7 @@ impl Story {
             tasks::Funder::Pool { period, .. } | tasks::Funder::Period { period, .. } => period,
             tasks::Funder::Task(_) | tasks::Funder::Recurring { .. } => panic!("direct source task"),
         };
+        let executor = row.executor();
         let mut authority = row.authority;
         authority.budget.spend = 20;
         self.engine.driver.world.send(jig_test_domain::Event::connector_up(
@@ -151,7 +152,7 @@ impl Story {
                     deadline: tasks::Deadline::Named,
                     number,
                     project: row.project,
-                    executor: row.executor,
+                    executor,
                     llm: None,
                     spec: row.spec,
                     contract: row.contract,

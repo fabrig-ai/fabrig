@@ -325,6 +325,64 @@ fn a_change_hot_keeps_its_read_behind_wait_and_defaults_it_for_dev() {
 }
 
 #[test]
+fn a_copy_keeps_its_turn_start_and_defaults_it_for_an_older_layout() {
+    let repository = d::tag(fixtures::REPO.forge, fixtures::REPO.repository);
+    let mut copy = d::CopyRecord::new(8, repository, [1; 32]);
+    copy.copy_head = [3; 32];
+    copy.turn_from = Some([2; 32]);
+    let stored = d::Stored::Copy(Box::new(copy.clone()));
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(records::decode(&records::encode(&stored), &bounds).unwrap(), stored);
+    // DEV predates the copy family. Derive the previous copy layout without the new member.
+    let previous = fixtures::layouts::BINARY.replace(" turn_from: option fixed 32 = none", "");
+    let mut before = Dev::with_layout(&previous);
+    let row = before.row(&stored, "copy");
+    copy.turn_from = None;
+    assert_eq!(before.read(&row, "copy"), d::Stored::Copy(Box::new(copy)));
+}
+
+#[test]
+fn a_pending_offer_write_keeps_its_number_and_defaults_to_none_in_the_previous_layout() {
+    use d::writes::{Operation, Sender, WriteState, Writes, Written};
+    let mut row = Writes {
+        name: fixtures::named_branch(),
+        head: Some([1; 32]),
+        next: 2,
+        entries: Box::new([Written {
+            order: 1,
+            operation: Operation::Push { before: Some([1; 32]), after: [2; 32] },
+            sender: Sender::Attempt { task: 7, attempt: 9 },
+            state: WriteState::Admitted,
+            copy: Some(Box::new(d::CopyWrite::Offer {
+                base: [1; 32],
+                facts: d::OfferFacts {
+                    title: b"Checked title".as_slice().into(),
+                    body: b"Checked body".as_slice().into(),
+                    finish: d::FinishHook::Same,
+                    way: None,
+                    hook: None,
+                },
+                repairs: None,
+                exit: None,
+                number: Some(5),
+            })),
+        }]),
+    };
+    let stored = d::Stored::Writes(row.clone());
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(records::decode(&records::encode(&stored), &bounds).unwrap(), stored);
+    let previous = fixtures::layouts::BINARY
+        .replace("exit: option OfferExit = none number: option u32 = none", "exit: option OfferExit = none");
+    let mut before = Dev::with_layout(&previous);
+    let old = before.row(&stored, "writes");
+    let Some(d::CopyWrite::Offer { number, .. }) = row.entries.first_mut().unwrap().copy.as_deref_mut() else {
+        panic!("the pending offer");
+    };
+    *number = None;
+    assert_eq!(before.read(&old, "writes"), d::Stored::Writes(row));
+}
+
+#[test]
 fn dev_findings_default_blame_clearing_and_many() {
     converts("finding", finding());
 }

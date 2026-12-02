@@ -5,6 +5,37 @@ use skein_ui::{Role, Tree, phrases::Hole};
 
 const WIRE_STOPS: u32 = temper_client_protocol_wire::v1::CEILINGS.branch_path_stops;
 
+// Keep the supplied page's text bound larger than the TUI's own screens.
+pub(super) const LARGE_PAGE: skein_ui::Limits = skein_ui::Limits {
+    nodes: 1024,
+    depth: 64,
+    text_per_node: 1_048_576,
+    text_bytes: 8_388_608,
+    drawing_bytes: 512,
+    styles_per_node: 5,
+    patches: 4096,
+    bindings: 128,
+    slots: 32,
+    markdown_depth: 5,
+    scene_marks: 2,
+    scene_bytes: 256,
+};
+
+#[expect(clippy::arithmetic_side_effects, reason = "the fixture's known bounds fit in a u32")]
+pub(super) fn front_and_copy_without_accepts(domain: &temper_client_domain::Limits) -> (u32, u32) {
+    // /log and stopping each retain fifty lines, two nodes per extra line.
+    let front_text = 2 * 50 * 512 + 8192 + 4096;
+    let front_nodes = 192 + 2 * 50;
+    let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
+    let copy_text = domain.client.domain.text.max(forge.adoption_name).max(domain.forge.field_bytes)
+        + forge.adoption_landing_some
+        + 64
+        + forge.copy_answer_exits * (forge.chat_exit_headline + 4)
+        + domain.client.domain.delegates * (domain.client.domain.long_text + 64)
+        + 192;
+    (front_nodes + domain.client.domain.delegates + 4, front_text + copy_text)
+}
+
 pub(super) fn fits(tree: &Tree, limits: &skein_ui::Limits) {
     assert_eq!(skein_ui::outline::check(tree), None);
     assert!(tree.len() <= limits.nodes);
@@ -49,34 +80,29 @@ pub(super) fn fits(tree: &Tree, limits: &skein_ui::Limits) {
 #[expect(clippy::too_many_lines, reason = "one table checks all own phrases and both sources of the tree bound")]
 #[expect(clippy::disallowed_macros, reason = "boundary fixtures format full notice holes and their expected phrases")]
 fn the_trees_fit_their_limits() {
+    // The launchpad shows the four newest briefs, with three spaces when joined.
+    const BRIEFS: usize = 4;
+    const GAPS: usize = BRIEFS - 1;
     let domain = f::limits();
     let bounds = crate::limits(&domain, &skein_ui::Limits::EMPTY, 512).expect("fixture limits fit");
     assert!(skein_ui::valid(&bounds));
-    let chat = skein_ui::Limits {
-        nodes: 1024,
-        depth: 64,
-        text_per_node: 1_048_576,
-        text_bytes: 2_097_152,
-        drawing_bytes: 512,
-        styles_per_node: 5,
-        patches: 4096,
-        bindings: 128,
-        slots: 32,
-        markdown_depth: 5,
-        scene_marks: 2,
-        scene_bytes: 256,
-    };
-    // /log and stopping each retain fifty lines, two nodes per extra line.
-    let front_text = 2 * 50 * 512 + 8192 + 4096;
-    let front_nodes = 192 + 2 * 50;
-    let with_front = skein_ui::Limits {
-        nodes: chat.nodes + front_nodes,
-        text_bytes: chat.text_bytes + front_text,
+    let chat = LARGE_PAGE;
+    let (other_nodes, other_text) = front_and_copy_without_accepts(&domain);
+    let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
+    let title = 3 * forge.standing_offer_title;
+    let headline = 3 * forge.chat_exit_headline.max(forge.chat_exit_name);
+    // UTF-8 literals, up to 20 digits per task, and up to three bytes per wire byte.
+    let landed = 31 + 20 + title + (3 * forge.standing_offer_prompt_some + 3).max(1);
+    let started = 22 + 20 + headline + title + 21 + 21 + 20;
+    let extra_nodes = other_nodes + 16;
+    let with_tui = skein_ui::Limits {
+        nodes: chat.nodes + extra_nodes,
+        text_bytes: chat.text_bytes + other_text + 16 * landed.max(started),
         bindings: chat.bindings + 1,
-        patches: chat.patches + front_nodes * 4,
+        patches: chat.patches + extra_nodes * 4,
         ..chat
     };
-    assert_eq!(crate::limits(&domain, &chat, 512), Some(with_front));
+    assert_eq!(crate::limits(&domain, &chat, 512), Some(with_tui));
     let words = f::words();
     assert!(bounds.text_per_node >= u32::try_from(crate::BoxLine::MOST).unwrap());
     assert!(bounds.nodes >= 610);
@@ -91,7 +117,7 @@ fn the_trees_fit_their_limits() {
     let gave_up = skein_lib::bytes::concat(&[step.as_bytes(), b" gave up"]);
     let gave_up_note =
         skein_lib::bytes::concat(&[b"The box gave up: ", step.as_bytes(), b". /log shows why; Ctrl+C closes."]);
-    let change_start = skein_lib::bytes::concat(&[b"one change, run as ", title.as_bytes(), b"'s way says"]);
+    let box_start = skein_lib::bytes::concat(&[b"What do you want to do in ", title.as_bytes(), b"?  / for commands"]);
     // Seven scheme bytes, 64 authority bytes, seven path bytes and twenty task digits.
     let page_address = skein_lib::bytes::concat(&[b"http://", &[b'a'; 64], b"/tasks/18446744073709551615"]);
     let open_at = skein_lib::bytes::concat(&[b"Open ", &page_address, b" in your browser."]);
@@ -123,12 +149,11 @@ fn the_trees_fit_their_limits() {
         (Word::MoneyNeed, &[][..], "$".as_bytes()),
         (Word::SignOffNeed, &[][..], "✓".as_bytes()),
         (Word::StartHead, &[][..], "Start".as_bytes()),
-        (Word::ChangeCommand, &[][..], "One change, run as the project's way says".as_bytes()),
         (Word::BriefCommand, &[][..], "The brief, whole".as_bytes()),
         (Word::NeedsCommand, &[][..], "Walk what needs you".as_bytes()),
         (Word::OpenCommand, &[][..], "Open this on the web".as_bytes()),
         (Word::BriefMore, &[][..], " · /brief".as_bytes()),
-        (Word::BoxStart, &[][..], "Ask for a change, or ask temper.  / for commands".as_bytes()),
+        (Word::NewChat, &[][..], b"New chat".as_slice()),
         (Word::ToWalk, &[][..], "/needs".as_bytes()),
         (Word::Next, &[][..], "Next".as_bytes()),
         (Word::OpenOnWeb, &[][..], "Open it on the web".as_bytes()),
@@ -146,7 +171,7 @@ fn the_trees_fit_their_limits() {
         (Word::ThemeNoticeAutoNone, &[][..], b"Theme: auto, dark: your terminal doesn't say.".as_slice()),
         (Word::ThemeNoticeLight, &[][..], b"Theme: light.".as_slice()),
         (Word::ThemeNoticeDark, &[][..], b"Theme: dark.".as_slice()),
-        (Word::ChangeStart, &[Hole::Name(title.as_bytes().into())][..], &change_start),
+        (Word::BoxStart, &[Hole::Name(title.as_bytes().into())][..], &box_start),
         (Word::OpenAt, &[Hole::Name(page_address)][..], &open_at),
         (Word::BoxPurpose, &[][..], "a whole deployment on this machine".as_bytes()),
         (Word::WelcomeOpen, &[][..], "Welcome. Set temper up in your browser: open this link on this machine.".as_bytes()),
@@ -251,8 +276,8 @@ fn the_trees_fit_their_limits() {
     ] {
         // Only loopback offers the link field, including a full paste and its refusal.
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Link { link: jig_client::Link::Live });
-        tui.step(Told::Link { link: jig_client::Link::SignedOut });
+        tui.step(Told::Link { link: jig_client::Link::Live, at: skein_lib::Wall::EPOCH });
+        tui.step(Told::Link { link: jig_client::Link::SignedOut, at: skein_lib::Wall::EPOCH });
         if browser {
             tui.step(Told::Browse);
             tui.step(Told::Opened { opened: false });
@@ -288,12 +313,17 @@ fn the_trees_fit_their_limits() {
         fits(view.tree(), &bounds);
         assert_eq!(f::count(view.tree(), Role::TextField), 0);
     }
-    // Three left-off rows, five needs, Start and four whole briefs coexist at their bounds.
-    for bytes in [200_usize, 600] {
+    // Either brief header fits at its bound alongside three left-off rows, five needs and Start.
+    let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
+    let named_sentence = usize::try_from(domain.client.domain.text + 2 + forge.status_brief_sentence).unwrap();
+    let lede = usize::try_from(forge.status_brief_lede).unwrap();
+    for opened in [false, true] {
         use crate::view::{self, launchpad};
         let root = super::launchpad::home(None, &[]);
         let mut part = launchpad::read(&root, &tui, &words, f::NOW);
         part.project = Some(name.into());
+        // Replace the read's header, including its sign-in alert, with the full header.
+        part.lines.clear();
         part.lines
             .push(launchpad::Line {
                 role: Role::Paragraph,
@@ -301,18 +331,37 @@ fn the_trees_fit_their_limits() {
                 style: None,
             })
             .unwrap();
+        if opened {
+            for _project in 0..BRIEFS {
+                for length in [named_sentence, lede] {
+                    part.lines
+                        .push(launchpad::Line {
+                            role: Role::Paragraph,
+                            words: "b".repeat(length).as_bytes().into(),
+                            style: None,
+                        })
+                        .unwrap();
+                }
+            }
+        } else {
+            part.lines
+                .push(launchpad::Line {
+                    role: Role::Paragraph,
+                    words: "s".repeat(named_sentence * BRIEFS + GAPS).as_bytes().into(),
+                    style: None,
+                })
+                .unwrap();
+        }
+        let byline =
+            if opened { "written by the status agent 07:42" } else { "written by the status agent 07:42 · /brief" };
         part.lines
-            .push(launchpad::Line {
-                role: Role::Paragraph,
-                words: "s".repeat((32 + 2 + bytes) * 4 + 3).as_bytes().into(),
-                style: None,
-            })
+            .push(launchpad::Line { role: Role::Paragraph, words: byline.as_bytes().into(), style: Some(look::BYLINE) })
             .unwrap();
         part.lines
             .push(launchpad::Line {
-                role: Role::Paragraph,
-                words: b"written by the status agent 07:42 \xc2\xb7 /brief".as_slice().into(),
-                style: Some(look::BYLINE),
+                role: Role::Alert,
+                words: words.say(Word::NotKept, &[]),
+                style: Some(look::REFUSED),
             })
             .unwrap();
         for task in 0..3 {
@@ -341,24 +390,6 @@ fn the_trees_fit_their_limits() {
                 .unwrap();
         }
         part.needs = needs.into_boxed();
-        for _project in 0_u32..4 {
-            for length in [32 + 2 + 200, bytes] {
-                part.brief
-                    .push(launchpad::Line {
-                        role: Role::Paragraph,
-                        words: "b".repeat(length).as_bytes().into(),
-                        style: Some(look::NOTE),
-                    })
-                    .unwrap();
-            }
-        }
-        part.brief
-            .push(launchpad::Line {
-                role: Role::Paragraph,
-                words: b"written by the status agent 07:42".as_slice().into(),
-                style: Some(look::NOTE),
-            })
-            .unwrap();
         let foot = view::foot::read(&root, &tui, &words, f::NOW);
         view::signed(
             &mut view,
@@ -416,7 +447,9 @@ fn chat_views() -> crate::view::chat::Chat {
         wall: f::NOW,
         pane: None,
         to_end: 1,
+        intro: None,
         entries: Box::new([Entry::Viewed(pieces)]),
+        accepted: Box::default(),
         notes: foot::Notes { lines: Box::default(), gave_up: None, log: None, stopping: None, link: None },
     }
 }

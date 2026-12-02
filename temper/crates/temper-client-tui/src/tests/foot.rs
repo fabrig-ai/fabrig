@@ -361,7 +361,9 @@ fn draw(part: foot::Foot) -> crate::View {
             wall: f::NOW,
             pane: None,
             to_end: 0,
+            intro: None,
             entries: Box::default(),
+            accepted: Box::default(),
             notes: foot::read_notes(&root, &Tui::new(f::ADDRESS), &f::words()),
         })
     } else {
@@ -372,6 +374,45 @@ fn draw(part: foot::Foot) -> crate::View {
     let mut view = f::view();
     view::signed(&mut view, &view::Signed { body, foot: part }, &mut Queue::uncapped());
     view
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the frame assertions locate exact menu rows by their visible names")]
+fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
+    use skein_ui_screen::{Focus, Frame, Paint, Size, render};
+    let mut root = root(true, true, false, false, false);
+    act(&mut root, d::pages::Act::ChatWords { words: Box::from(*b"/c") });
+    let mut view = f::view();
+    f::build(&mut view, &Tui::new(f::ADDRESS), &root);
+    let size = Size { columns: 80, rows: 24 };
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        let [("bg", background), _, _, ("faint", faint), ..] = crate::theme::palette(scheme) else {
+            unreachable!("theme palette names its background and faint paint");
+        };
+        let theme = crate::theme(scheme, Some(background));
+        let mut focus = Focus::default();
+        let mut frame = Frame::new(size);
+        render(view.tree(), &theme, size, &mut focus, &mut frame);
+        let text = frame.text();
+        let text = core::str::from_utf8(&text).unwrap();
+        let chats = text.lines().position(|line| line.starts_with("❯ /chats ")).expect("first match is marked");
+        let draft = text
+            .lines()
+            .position(|line| line.starts_with("  /draft    A design session"))
+            .expect("faint command keeps its name and description");
+        assert!(chats > draft);
+        let active = frame.row(u16::try_from(chats).unwrap()).unwrap();
+        assert!(active.iter().all(|cell| cell.paint.back == theme.active.back), "active band");
+        let disabled = frame.row(u16::try_from(draft).unwrap()).unwrap();
+        assert_eq!((disabled[0].glyph, disabled[1].glyph), (' ', ' '));
+        let faint = Paint { fore: Some(faint), ..Paint::NONE };
+        for cell in &disabled[2..] {
+            if cell.glyph != ' ' {
+                assert_eq!(cell.paint, faint, "name and description are faint, not bold");
+            }
+        }
+        assert!(!text.contains("(disabled)"));
+    }
 }
 
 #[test]
@@ -428,7 +469,7 @@ fn command_paints(frame: &skein_ui_screen::Frame, active: &[u8], theme: &skein_u
             }
         }
     }
-    assert_eq!(commands, 12);
+    assert_eq!(commands, 11);
 }
 #[expect(clippy::disallowed_methods, reason = "test assertions search the rendered tree")]
 fn has(tree: &skein_ui::Tree, style: skein_ui::Style, words: &[u8]) -> bool {
@@ -489,19 +530,19 @@ fn a_named_handshake_failure_stands_on_the_sign_in_and_launchpads_state_line_unt
 fn the_foot_says_each_state() {
     let mut failures = List::with_capacity(32);
     for (name, project, chat, typed, listing, placeholder, commands) in [
-        ("launchpad", true, false, "", None, Some("Ask for a change, or ask temper.  / for commands"), &[][..]),
+        ("launchpad", true, false, "", None, Some("What do you want to do in Demo?  / for commands"), &[][..]),
         ("no project", false, false, "", None, Some("/ for commands"), &[][..]),
         ("chat", true, true, "", None, Some("Reply, or ← to leave."), &[][..]),
         ("chat prefix", true, true, "/c", None, None, &[Command::Close, Command::Chats][..]),
-        ("unknown", true, false, "/zz", None, Some("Ask for a change, or ask temper.  / for commands"), &[][..]),
-        ("whitespace", true, false, "/new ", None, Some("Ask for a change, or ask temper.  / for commands"), &[][..]),
+        ("unknown", true, false, "/zz", None, Some("What do you want to do in Demo?  / for commands"), &[][..]),
+        ("whitespace", true, false, "/new ", None, Some("What do you want to do in Demo?  / for commands"), &[][..]),
         (
             "unicode whitespace",
             true,
             false,
             "/new\u{a0}",
             None,
-            Some("Ask for a change, or ask temper.  / for commands"),
+            Some("What do you want to do in Demo?  / for commands"),
             &[][..],
         ),
         ("models", true, false, "", Some(Listing::Model), None, &[][..]),
@@ -539,7 +580,14 @@ fn the_foot_says_each_state() {
         let field = tree.nodes().iter().find(|node| node.role == Role::TextArea);
         let mut good = false;
         if let Some(field) = field {
-            good = field.name.as_deref() == Some(if chat { b"Message" } else { b"Ask temper" })
+            good = field.name.as_deref()
+                == Some(if chat {
+                    b"Message"
+                } else if project {
+                    b"New chat"
+                } else {
+                    b"Ask temper"
+                })
                 && field.placeholder.as_deref() == placeholder.map(str::as_bytes)
                 && field.value.as_ref().unwrap().text.as_ref() == typed.as_bytes()
                 && field.value.as_ref().unwrap().written == tui.box_written()
@@ -556,8 +604,9 @@ fn the_foot_says_each_state() {
             good &= menu.is_some_and(|node| {
                 node.name.as_deref() == Some(b"Commands") && node.states.as_slice().contains(&State::Options)
             });
-            good &= items.len() == commands.len();
-            for (item, command) in items.iter().zip(commands) {
+            let mut matching = items.iter().filter(|item| !tree.disabled(item.id));
+            for command in commands {
+                let item = matching.next().expect("matching command row");
                 good &= item.name.as_deref() == Some(crate::command_name(*command))
                     && item.styles.as_slice() == [look::COMMAND]
                     && item.description.as_deref()
@@ -568,6 +617,8 @@ fn the_foot_says_each_state() {
                         })
                     && crate::event(&view, item.id, Act::Press) == Some(TuiEvent::Command { command: *command });
             }
+            good &= matching.next().is_none();
+            good &= kept_command_rows(&mut root, &tui, &view);
         } else if let Some(listing) = listing {
             good &= menu.is_some_and(|node| node.states.as_slice().contains(&State::Options));
             good &= tree.nodes().iter().any(|node| {
@@ -613,6 +664,28 @@ fn the_foot_says_each_state() {
     note_states();
 }
 
+#[expect(clippy::disallowed_methods, reason = "the test compares all command names and words in draw order")]
+fn kept_command_rows(root: &mut Domain, tui: &Tui, narrowed: &crate::View) -> bool {
+    act(root, d::pages::Act::MessageWords { words: Box::from(*b"/") });
+    let mut whole = f::view();
+    f::build(&mut whole, tui, root);
+    let mut whole_items = whole.tree().nodes().iter().filter(|node| node.role == Role::MenuItem);
+    for item in narrowed.tree().nodes().iter().filter(|node| node.role == Role::MenuItem) {
+        let Some(before) = whole_items.next() else { return false };
+        if item.name != before.name || item.description != before.description {
+            return false;
+        }
+        if !item.name.as_deref().unwrap().starts_with(b"/c")
+            && (!item.states.as_slice().contains(&State::Disabled)
+                || item.styles.as_slice() != [look::FAINT]
+                || crate::event(narrowed, item.id, Act::Press).is_some())
+        {
+            return false;
+        }
+    }
+    whole_items.next().is_none()
+}
+
 #[expect(clippy::disallowed_methods, reason = "test assertions search and collect the rendered states and options")]
 #[expect(clippy::disallowed_types, reason = "test assertions collect the confirmation options")]
 fn read_states() {
@@ -629,13 +702,14 @@ fn read_states() {
         let part = foot::read(&root, &tui, &words, f::NOW);
         assert_eq!(part.composer.as_ref().unwrap().placeholder.as_ref(), placeholder.as_bytes(), "{name}");
         assert_eq!(part.paused, paused, "{name}");
-        assert_eq!(part.running.is_some(), running, "{name}");
-        let expected = part.running.clone();
-        let view = draw(part);
-        assert_eq!(view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), running, "{name}");
-        if let Some(expected) = expected {
-            assert!(has(view.tree(), look::RUNNING, &expected), "{name}");
-        }
+        let mut view = f::view();
+        f::build(&mut view, &tui, &root);
+        assert!(view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), "{name}");
+        assert_eq!(
+            view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::RUNNING)),
+            running,
+            "{name}"
+        );
     }
     for (link, wanted, style) in [
         (jig_client::Link::Offline, "● Offline", look::DOWN),
@@ -695,7 +769,7 @@ fn read_states() {
         ),
     ] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Link { link });
+        tui.step(Told::Link { link, at: skein_lib::Wall::EPOCH });
         tui.step(Told::Local { local });
         let mut view = f::view();
         let size = skein_ui_screen::Size { columns: 80, rows: 24 };
@@ -703,7 +777,7 @@ fn read_states() {
         let mut frame = skein_ui_screen::Frame::new(size);
         f::build(&mut view, &tui, &initial);
         skein_ui_screen::render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut focus, &mut frame);
-        tui.step(Told::Link { link: jig_client::Link::SignedOut });
+        tui.step(Told::Link { link: jig_client::Link::SignedOut, at: skein_lib::Wall::EPOCH });
         tui.step(Told::Local { local: next });
         f::build(&mut view, &tui, &f::signed_out());
         skein_ui_screen::render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut focus, &mut frame);
@@ -937,7 +1011,7 @@ fn quiet_states() {
     let part = foot::read(&root, &tui, &words, f::NOW);
     assert_eq!(
         part.composer.as_ref().unwrap().placeholder.as_ref(),
-        b"Ask for a change, or ask temper.  / for commands"
+        b"What do you want to do in Demo?  / for commands"
     );
     let view = draw(part);
     let bottom = view.tree().nodes().iter().find(|node| node.region == Some(look::BOTTOM)).unwrap();
@@ -1471,6 +1545,7 @@ fn reply_states() {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the frame's working region is checked beside its conversation keys")]
 fn calls_key_is_available_on_the_built_conversation() {
     assert_eq!(crate::calls_key(&f::view()), None);
     for (name, project, chat, state, words, expected) in [
@@ -1509,6 +1584,11 @@ fn calls_key_is_available_on_the_built_conversation() {
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
         assert_eq!(crate::calls_key(&view), expected, "{name}");
+        assert_eq!(
+            view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)),
+            expected.is_some(),
+            "{name}"
+        );
         if draft {
             assert_eq!(view.pane_mode(), Some(mode));
         }
@@ -1818,7 +1898,6 @@ fn note_states() {
     let notes: foot::Notes = foot::read_notes(&root, &tui, &words);
     let want = [
         "/draft   A design session that ends in a draft and a goal",
-        "/change  One change, run as the project's way says",
         "/ask     Ask temper",
         "/model   Change the model, from the next turn",
         "/effort  Change the effort",
@@ -2030,7 +2109,7 @@ fn the_launchpad_effort_list_changes_homes_choice() {
     let head = b"Effort. A change applies from the next turn.";
     let heading = f::find(view.tree(), Role::Text, head);
     assert_eq!(heading.styles.as_slice(), [look::LIST_HEAD]);
-    let field = f::find(view.tree(), Role::TextArea, b"Ask temper");
+    let field = f::find(view.tree(), Role::TextArea, b"New chat");
     assert!(f::index(view.tree(), field.id) < f::index(view.tree(), heading.id));
     for (name, index) in [(b"low".as_slice(), 0), (b"high".as_slice(), 1)] {
         let item = f::find(view.tree(), Role::MenuItem, name);
@@ -3099,14 +3178,6 @@ fn the_places_before_their_first_words_are_empty_chats() {
             include_bytes!("golden/not-started-ask-80x24-dark.txt").as_slice(),
         ),
         (
-            Own::Change,
-            "New change",
-            "Say the change, or ← to go back.",
-            Scheme::Dark,
-            "not-started-change-80x24-dark",
-            include_bytes!("golden/not-started-change-80x24-dark.txt").as_slice(),
-        ),
-        (
             Own::Draft,
             "Design session",
             "Say what to design, or ← to go back.",
@@ -3155,8 +3226,8 @@ fn the_places_before_their_first_words_are_empty_chats() {
         assert_eq!(rule.place, f::ADDRESS.authority());
         assert!(!part.launchpad);
         assert!(part.pane.is_none());
-        assert!(part.running.is_none());
         for node in view.tree().nodes() {
+            assert_ne!(node.region, Some(look::WORKING));
             assert_ne!(node.region, Some(look::TOP));
             assert_ne!(node.region, Some(look::HEADER));
             assert_ne!(node.region, Some(look::SECTIONS));

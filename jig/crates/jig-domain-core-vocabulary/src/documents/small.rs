@@ -28,7 +28,7 @@ pub fn chip_from_row(
 ) -> Result<Chip, Missing> {
     let number = row.number;
     let title = chip_title(row, limits.documents.text_bytes);
-    let executor = executor_kind(row.executor);
+    let executor = executor_kind(row.executor());
     let phase = match &row.phase {
         tasks::Phase::Waiting => {
             let mut dependencies = List::with_capacity(limits.documents.lines);
@@ -41,11 +41,11 @@ pub fn chip_from_row(
                 holds: !row.holds_taken && !row.holdings.is_empty(),
             }
         }
-        tasks::Phase::Active(active) => match row.executor {
+        tasks::Phase::Active(active) => match row.executor() {
             tasks::Executor::Person(address) => PhaseLine::Person {
                 address,
-                taken_by: row.taken_by,
-                since: match row.person_wait {
+                taken_by: row.taken_by(),
+                since: match row.person_wait() {
                     Some(wait) => Some(wait.since),
                     None => None,
                 },

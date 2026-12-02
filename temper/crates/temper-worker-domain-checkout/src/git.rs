@@ -253,6 +253,8 @@ pub enum Op {
         body: Box<[u8]>,
         identity: u32,
         snapshot: Option<Snapshot>,
+        /// Use the run's staged index, not its working files (prepare settlement).
+        staged: bool,
     },
     /// Push `commit` to `branch` on the forge, normally as a fast-forward:
     /// a branch that does not exist is created, and one that is not an
@@ -427,6 +429,8 @@ pub enum Done {
     Conflicted {
         files: Box<[Box<[u8]>]>,
         cut: bool,
+        count: u64,
+        merge_hook_conflicted: bool,
     },
     /// `Make`, `Store`, `Clone`, `Create`, `CheckOut`, `Push`: done as asked.
     Succeeded,
@@ -466,6 +470,25 @@ pub enum Done {
 }
 
 impl Done {
+    /// A complete in-memory listing, or a retained prefix when no full listing is available.
+    #[must_use]
+    pub fn conflicted(files: Box<[Box<[u8]>]>, cut: bool) -> Self {
+        let count = skein_lib::len_u64(files.len());
+        let mut merge_hook_conflicted = false;
+        let hook = crate::HookKind::Merge.path();
+        for path in &files {
+            if path.as_ref() == hook {
+                merge_hook_conflicted = true;
+            }
+            if let Some(rest) = hook.strip_prefix(path.as_ref())
+                && rest.starts_with(b"/")
+            {
+                merge_hook_conflicted = true;
+            }
+        }
+        Self::Conflicted { files, cut, count, merge_hook_conflicted }
+    }
+
     #[must_use]
     pub const fn paths(files: Box<[Box<[u8]>]>) -> Self {
         Self::Paths { files, goal_plan: None }

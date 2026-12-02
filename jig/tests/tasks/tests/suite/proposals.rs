@@ -18,7 +18,7 @@ fn a_proposal_reroute_only_applies_to_the_holder_and_revision_it_checked() {
         action: ProposalAction::Batch(Box::new([member])),
         reason: Box::from(&b"need one delegate"[..]),
         as_holder: false,
-        state: ProposalState::Pending { holder: ProposalHolder::Task(1), since: world.env.wall },
+        state: ProposalState::Pending { holder: ProposalHolder::Task(1), since: world.env.wall, holding: None },
     };
     let reply_to = world.to();
     world.send(Event::Propose { reply_to, proposal });
@@ -253,7 +253,7 @@ fn a_policy_proposal_is_decidable_past_its_unarmed_stall() {
     let holder = ProposalHolder::Policy { project: 1, kind: ProposalKind::Batch };
     let mut delegate = task(3, &[]);
     delegate.funder = Funder::Task(PROPOSER);
-    let state = ProposalState::Pending { holder, since: world.env.wall };
+    let state = ProposalState::Pending { holder, since: world.env.wall, holding: None };
     let proposal = Proposal {
         number: PROPOSAL,
         proposer: PROPOSER,

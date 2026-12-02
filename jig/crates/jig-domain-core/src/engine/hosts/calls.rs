@@ -13,7 +13,8 @@ use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, requests};
 use jig_domain_fleet::{self as fleet, CallRefused};
 use jig_domain_notes as notes;
-use skein_lib::{Env, Queue, ReplyTo, Token, Wall, bytes::copy_of};
+use jig_domain_views as views;
+use skein_lib::{Decimal, Env, Queue, ReplyTo, Token, Wall, bytes::copy_of};
 
 #[expect(clippy::too_many_lines, reason = "each decoded route shares one fleet, proof and record fence")]
 pub(in crate::engine) fn call(
@@ -24,7 +25,7 @@ pub(in crate::engine) fn call(
     out: &mut Queue<Request>,
 ) {
     engine.core.start_input();
-    let Call { run, attempt, name, tool, writes, deadline, decoded } = call;
+    let Call { run, attempt, name, tool, input, writes, deadline, decoded } = call;
     let open = !engine.core.stopping() && engine.core.start_failure().is_none();
     let to = match fleet::admit_call(
         &mut engine.core.fleet,
@@ -53,7 +54,7 @@ pub(in crate::engine) fn call(
     };
     let core = &mut engine.core;
     let decoded = if let Decoded::Answered(answer) = decoded {
-        answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
+        answer_call(core, env, to, Some(SettledCall { serial: 0, tool, answer }), out);
         return;
     } else {
         decoded
@@ -70,7 +71,7 @@ pub(in crate::engine) fn call(
     };
     if key.completion == 0 || !core.current_proof(key.task, key.attempt) {
         let answer = SettledAnswer::Host { error: true, body: copy_of(b"invalid call") };
-        answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
+        answer_call(core, env, to, Some(SettledCall { serial: 0, tool, answer }), out);
         drop_staged(decoded, out);
         return;
     }
@@ -83,32 +84,40 @@ pub(in crate::engine) fn call(
         }
         if !core.call_room(key) {
             out.push(Request::Now(Peer::Hosting(Assemble::CallRoomRefused { key, tool })));
-            answered(core, to, None, out);
+            answer_call(core, env, to, None, out);
             drop_staged(decoded, out);
             return;
         }
     }
     match decoded {
         Decoded::Act { op, carrying, .. } => {
-            if let Some(act) = core.run_act(key, to, *op, carrying) {
+            let reply = to.into_token();
+            if let Some(act) = core.run_act(key, ReplyTo::new(reply), *op, carrying) {
+                if core.calls.decision(key).is_none() {
+                    begin(core, env, key, reply, tool, input, out);
+                }
                 core_event(core, env, CoreEvent::Hosting(act), out);
             }
         }
         Decoded::Read { standing, read, .. } => {
-            let reader = Reader::Run { to, key, standing };
+            let reply = to.into_token();
+            if !recorded || core.calls.decision(key).is_none() {
+                begin(core, env, key, reply, tool, input, out);
+            }
+            let reader = Reader::Run { to: ReplyTo::new(reply), key, standing };
             core_event(core, env, CoreEvent::Read { reader, read }, out);
         }
         Decoded::Staged { connector, owner, checks, named_tasks, answers, .. } => {
             if !crate::request_context::fits(&env.limits, &named_tasks) {
                 drop_owner(connector, owner, out);
                 let answer = SettledAnswer::Host { error: true, body: copy_of(b"too many named tasks") };
-                answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
+                answer_call(core, env, to, Some(SettledCall { serial: 0, tool, answer }), out);
                 return;
             }
             let Some(caller) = caller(core, &env.limits, key.task) else {
                 drop_owner(connector, owner, out);
                 let answer = SettledAnswer::Host { error: true, body: copy_of(b"invalid call") };
-                answered(core, to, Some(SettledCall { serial: 0, tool, answer }), out);
+                answer_call(core, env, to, Some(SettledCall { serial: 0, tool, answer }), out);
                 return;
             };
             let part = if recorded { core.calls.decision(key) } else { None };
@@ -116,7 +125,7 @@ pub(in crate::engine) fn call(
             if disposition == requests::Disposition::Fresh {
                 if core.settling() && !recorded {
                     drop_owner(connector, owner, out);
-                    answered(core, to, None, out);
+                    answer_call(core, env, to, None, out);
                     return;
                 }
                 if let Some(admission) = admission::judge(core, env, key, &caller, checks) {
@@ -138,7 +147,20 @@ pub(in crate::engine) fn call(
             } else {
                 None
             };
-            let ask = requests::Ask::Call { owner, to, key, deadline, caller, disposition, named_tasks, answering };
+            let reply = to.into_token();
+            if disposition == requests::Disposition::Fresh {
+                begin(core, env, key, reply, tool, input, out);
+            }
+            let ask = requests::Ask::Call {
+                owner,
+                to: ReplyTo::new(reply),
+                key,
+                deadline,
+                caller,
+                disposition,
+                named_tasks,
+                answering,
+            };
             out.push(match disposition {
                 requests::Disposition::Decided => {
                     let part = core.calls.decision(key).expect("decided call has a retained part");
@@ -151,6 +173,36 @@ pub(in crate::engine) fn call(
         }
         Decoded::Answered(_) => unreachable!("an answer given at decode returned at the fleet fence"),
     }
+}
+
+fn identity(key: CallKey) -> views::CallIdentity {
+    views::CallIdentity {
+        owner: Token::new(key.attempt),
+        sequence: key.completion,
+        retry: 0,
+        id: copy_of(Decimal::of(u64::from(key.position)).as_bytes()),
+    }
+}
+
+fn begin(
+    core: &mut Core,
+    env: &Env<Limits>,
+    key: CallKey,
+    reply: Token,
+    tool: Box<[u8]>,
+    input: Box<[u8]>,
+    out: &mut Queue<Request>,
+) {
+    let identity = identity(key);
+    let bound = skein_lib::usize_of(env.limits.views.text_bytes);
+    let Some(room) = bound.checked_sub(identity.id.len()) else { return };
+    let Some(room) = room.checked_sub(tool.len()) else { return };
+    let cut = input.len() > room;
+    let input = if cut { copy_of(input.get(..room).expect("bounded input prefix")) } else { input };
+    let call = views::Call { identity, tool, input, cut, began: None };
+    fleet::mark_call_begun(&mut core.fleet, reply, key.completion, key.position);
+    let named = crate::routing::view::routes::run_call(core, env, Token::new(key.task), Token::new(key.attempt), call);
+    super::emit(core, env, named, out);
 }
 
 pub(super) fn caller(core: &Core, limits: &Limits, task: u64) -> Option<Box<requests::Caller>> {
@@ -227,7 +279,7 @@ fn key(run: Token, attempt: Token, completion: u32, position: u32) -> CallKey {
 
 pub(in crate::engine) fn rendered(
     core: &mut Core,
-    limits: &Limits,
+    env: &Env<Limits>,
     to: ReplyTo,
     key: CallKey,
     call: SettledCall,
@@ -238,10 +290,10 @@ pub(in crate::engine) fn rendered(
         return;
     }
     if core.stopping() {
-        answered(core, to, None, out);
+        answer_call(core, env, to, None, out);
         return;
     }
-    match core.calls.settle(&mut core.counters, limits, key, call) {
+    match core.calls.settle(&mut core.counters, &env.limits, key, call) {
         Ok((call, record)) => {
             if let Some(record) = record {
                 out.push(Request::Write(Write::Save(Record::Core(CoreRecord::Call(record)))));
@@ -263,13 +315,33 @@ pub(in crate::engine) fn rendered(
     }
 }
 
-pub(in crate::engine) fn answered(core: &mut Core, to: ReplyTo, answer: Option<SettledCall>, out: &mut Queue<Request>) {
-    if let Some(fleet::CallRoute { channel, run, attempt, name, writes }) = fleet::answer_call(&mut core.fleet, to) {
-        let channel = Channel(channel);
-        let source = relay_source(core, channel, run, attempt);
-        let peer = Peer::Host(channel, Down::Relayed { run, attempt, call: name, answer, source });
-        out.push(if writes { Request::Held(peer) } else { Request::Now(peer) });
+pub(in crate::engine) fn answer_call(
+    core: &mut Core,
+    env: &Env<Limits>,
+    to: ReplyTo,
+    answer: Option<SettledCall>,
+    out: &mut Queue<Request>,
+) {
+    if let Some(work) = answered(core, to, answer, out) {
+        let batch = crate::routing::host_follow_up(core, env, work);
+        super::emit(core, env, batch, out);
     }
+}
+
+pub(super) fn answered(
+    core: &mut Core,
+    to: ReplyTo,
+    answer: Option<SettledCall>,
+    out: &mut Queue<Request>,
+) -> Option<crate::vocabulary::Work> {
+    let fleet::CallRoute { channel, run, attempt, name, writes, begun } = fleet::answer_call(&mut core.fleet, to)?;
+    let channel = Channel(channel);
+    let source = relay_source(core, channel, run, attempt);
+    let peer = Peer::Host(channel, Down::Relayed { run, attempt, call: name, answer, source });
+    out.push(if writes { Request::Held(peer) } else { Request::Now(peer) });
+    let (completion, position) = begun?;
+    let key = key(run, attempt, completion, position);
+    Some(crate::vocabulary::Work::RunCallEnded { key, identity: identity(key) })
 }
 
 pub(in crate::engine) fn recall_loaded_note(

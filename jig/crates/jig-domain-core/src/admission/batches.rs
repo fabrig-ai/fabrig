@@ -281,7 +281,7 @@ impl Core {
 }
 
 fn procedure_approval(parent: &tasks::TaskRecord, member: &tasks::New) -> bool {
-    let tasks::Executor::Procedure { connector, .. } = parent.executor else { return false };
+    let tasks::Executor::Procedure { connector, .. } = parent.executor() else { return false };
     let tasks::Contract::Approval { part, .. } = &member.contract else { return false };
     let authority = &member.authority;
     part.connector == connector

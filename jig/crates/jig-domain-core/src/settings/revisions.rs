@@ -180,7 +180,7 @@ pub(crate) fn release_run(row: &tasks::TaskRecord, again: Option<bool>) -> Resul
     };
     if again.is_some()
         && !uncertain
-        && let tasks::Executor::Procedure { .. } = row.executor
+        && let tasks::Executor::Procedure { .. } = row.executor()
     {
         return Err(people::Refusal::NotOffered);
     }

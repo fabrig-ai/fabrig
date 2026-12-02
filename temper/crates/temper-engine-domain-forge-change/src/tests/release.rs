@@ -142,13 +142,13 @@ fn a_release_keeps_a_landings_repair_ask() {
     });
     held.way = Way::Turn;
     held.repairs = LIMITS.repairs;
-    let why = Repair::LandingAt { gate: 1, candidate: MERGE, below: None };
+    let why = Repair::LandingAt { gate: 1, candidate: MERGE, settled: None, below: None };
     let fresh = Facts {
         ask: Some(Handed {
             number: 1,
             landing: 19,
             round: 1,
-            ask: Ask::Repair { gate: 1, candidate: MERGE, below: None },
+            ask: Ask::Repair { gate: 1, candidate: MERGE, settled: None, below: None },
         }),
         landing: Some(19),
         ..facts()

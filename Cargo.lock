@@ -2379,7 +2379,6 @@ dependencies = [
  "jig-domain-host",
  "jig-domain-link",
  "jig-protocol-charter",
- "skein-codec",
  "skein-codegen",
  "skein-io",
  "skein-lib",
@@ -2505,8 +2504,11 @@ dependencies = [
  "jig-domain-people",
  "jig-domain-tasks",
  "jig-protocol-store-records",
+ "jig-protocol-store-tasks",
+ "jig-protocol-tools",
  "jig-tasks-kit",
  "jig-test-domain",
+ "skein-codec",
  "skein-lib",
  "skein-world",
 ]
@@ -6145,6 +6147,8 @@ dependencies = [
  "temper-engine-smith",
  "temper-fake",
  "temper-fake-git",
+ "temper-fetch",
+ "temper-fetch-shell",
  "temper-fixtures",
  "temper-forge-setup",
  "temper-forge-setup-shell",
@@ -6616,6 +6620,7 @@ version = "0.0.0"
 dependencies = [
  "skein-json",
  "skein-lib",
+ "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-client-tools-jig",
 ]
@@ -7294,6 +7299,7 @@ dependencies = [
  "temper-engine-domain-translate",
  "temper-engine-domain-views",
  "temper-engine-domain-ways",
+ "temper-engine-step-kit",
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
 ]
@@ -7401,7 +7407,6 @@ dependencies = [
  "temper-client-protocol-wire",
  "temper-engine-domain-forge",
  "temper-engine-domain-forge-change",
- "temper-engine-domain-limits",
  "temper-engine-domain-room",
  "temper-engine-domain-store",
  "temper-engine-domain-ways",
@@ -9283,8 +9288,10 @@ name = "temper-worker-domain-world"
 version = "0.0.0"
 dependencies = [
  "jig-domain-link",
+ "skein-fake-llm-domain",
  "skein-lib",
  "skein-world",
+ "smith-agent-world",
  "smith-channel",
  "smith-charter",
  "smith-domain-run",
@@ -9296,9 +9303,11 @@ dependencies = [
  "smith-transcript",
  "temper-fake-checkout",
  "temper-faults",
+ "temper-protocol-worker-wire",
  "temper-worker-checkout-world",
  "temper-worker-domain",
  "temper-worker-inspect",
+ "temper-worker-service",
 ]
 
 [[package]]

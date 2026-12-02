@@ -117,6 +117,77 @@ impl FindingHolding {
         Self { generation: 0, holder: None, since, state: HoldingState::Settled, due: None, raised: false, heard: None }
     }
 
+    #[must_use]
+    pub fn started(generation: u64, task: u64, since: Wall) -> Self {
+        Self {
+            generation,
+            holder: Some(task),
+            since,
+            state: HoldingState::Delivered,
+            due: Some(holding_next_due(since)),
+            raised: false,
+            heard: None,
+        }
+    }
+
+    #[must_use]
+    pub fn was_heard(&self) -> bool {
+        match &self.state {
+            HoldingState::Heard { .. } => true,
+            HoldingState::Deferred { .. } => self.heard.is_some(),
+            HoldingState::Blocked | HoldingState::Delivered | HoldingState::Settled => false,
+        }
+    }
+
+    #[must_use]
+    pub fn view(&self) -> Option<HoldingView> {
+        Some(HoldingView {
+            task: self.holder?,
+            generation: self.generation,
+            since: self.since,
+            state: self.state.clone(),
+            raised: self.raised,
+        })
+    }
+
+    /// Update the kept state from jig; the owner handles a holder's end.
+    pub fn notice(&mut self, news: jig_domain_contract::topics::HoldingNews) -> bool {
+        use jig_domain_contract::topics::HoldingNews;
+        match news {
+            HoldingNews::Refused if self.state == HoldingState::Delivered => self.state = HoldingState::Blocked,
+            HoldingNews::Heard { attempt, at } => match &self.state {
+                HoldingState::Delivered | HoldingState::Blocked => {
+                    self.state = HoldingState::Heard { attempt, at };
+                    self.due = None;
+                    self.raised = false;
+                }
+                HoldingState::Deferred { .. } if self.heard.is_none() => {
+                    self.heard = Some(FindingHeard { attempt, at });
+                }
+                HoldingState::Heard { .. } | HoldingState::Deferred { .. } | HoldingState::Settled => return false,
+            },
+            HoldingNews::Deferred { until, words, .. } => {
+                if let HoldingState::Heard { attempt, at } = self.state {
+                    self.heard = Some(FindingHeard { attempt, at });
+                }
+                self.state = HoldingState::Deferred { until, words };
+                self.due = None;
+                self.raised = false;
+            }
+            HoldingNews::DeferralEnded { .. } if let HoldingState::Deferred { .. } = self.state => {
+                self.state = match self.heard.take() {
+                    Some(receipt) => HoldingState::Heard { attempt: receipt.attempt, at: receipt.at },
+                    None => HoldingState::Delivered,
+                };
+            }
+            HoldingNews::Ended
+            | HoldingNews::Refused
+            | HoldingNews::DeferRefused { .. }
+            | HoldingNews::DeferralEnded { .. } => return false,
+        }
+        true
+    }
+
     /// Retire the holder, retaining the generation and start instant.
     pub fn settle(&mut self) -> Option<(u64, u64)> {
         let task = self.holder.take()?;
@@ -547,19 +618,32 @@ pub struct FindingRow {
     pub no_longer_run: Option<Box<[u8]>>,
     pub delivery: Option<Delivery>,
 }
+/// The receipt and delivery state on a holder's reads.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HoldingView {
+    pub task: u64,
+    pub generation: u64,
+    pub since: Wall,
+    pub state: HoldingState,
+    pub raised: bool,
+}
+
 /// A finding's delivery (temper/docs/design/domain/finding-holdings.md, 4 and 9).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Delivery {
     /// An earlier build's finding, open and held by a task.
     Unknown,
-    Held {
-        task: u64,
-        generation: u64,
-        since: Wall,
-        state: HoldingState,
-        raised: bool,
-    },
+    Held(HoldingView),
 }
+
+const HOLDING_PACE: u64 = 30 * 60 * 1_000_000_000;
+pub const HOLDING_RAISE_AFTER: u64 = 6 * 60 * 60 * 1_000_000_000;
+
+#[must_use]
+pub const fn holding_next_due(now: Wall) -> Wall {
+    Wall::from_nanos(now.as_nanos().saturating_add(HOLDING_PACE))
+}
+
 /// Clearing shown beside a finding (domain/red-findings.md, 6 and 10).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FindingClearing {
@@ -645,13 +729,7 @@ impl Finding {
 
     fn delivery(&self, holder: Holder) -> Option<Delivery> {
         if let Some(holding) = &self.holding {
-            return Some(Delivery::Held {
-                task: holding.holder?,
-                generation: holding.generation,
-                since: holding.since,
-                state: holding.state.clone(),
-                raised: holding.raised,
-            });
+            return Some(Delivery::Held(holding.view()?));
         }
         if self.cleared.is_some() {
             return None;

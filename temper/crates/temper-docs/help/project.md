@@ -104,7 +104,9 @@ you can change them as any setting (temper help settings).
   `project fund` raises its period spend or a role's;
   `project amend PROJECT --visibility public|private --key KEY`
   changes its visibility. The public page is a path under the
-  deployment's address. `project delete PROJECT --key KEY` deletes it.
+  deployment's address. `project role PROJECT PARTY ROLE --key KEY`
+  gives a party a role or, with `none`, takes it off the roster. Only
+  an owner can do this. `project delete PROJECT --key KEY` deletes the project.
 - **The client:** How work runs on the rail opens the project's process;
   on a phone, choose How work runs for PROJECT in the project switcher.
   Delete there deletes the project, for its owners. The switcher's
@@ -124,8 +126,9 @@ For the configuration members that need a restart, read `temper help configurati
   never the rest of a specification, instructions, inputs, results,
   conversations, or people's names. A title can hold what was said in a
   chat; see **Made public or private** under **How it changes**.
-- ctl's group `project` makes or removes a project, reads it and changes its spends and visibility:
-  no call renames a project or changes its roles.
+- ctl's group `project` makes or removes a project, reads it and changes
+  its spends, visibility and roles. No call renames a project.
+  `project role` with `none` never takes the only owner off the roster.
 - `forge setup` sets up the one owned Forgejo with its first repository.
   For a second project, read `forge list`, use `project make NAME --key KEY`,
   then `repository make --project PROJECT --forge FORGE ORG/NAME --until adopted --key KEY`.

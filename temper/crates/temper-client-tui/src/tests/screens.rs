@@ -284,8 +284,8 @@ fn the_sign_in_screen_says_each_line() {
     assert!(failures.is_empty(), "sign-in rows: {failures:?}");
     let root = f::signed_out();
     let mut tui = Tui::new(f::ADDRESS);
-    tui.step(Told::Link { link: Link::Live });
-    tui.step(Told::Link { link: Link::SignedOut });
+    tui.step(Told::Link { link: Link::Live, at: skein_lib::Wall::EPOCH });
+    tui.step(Told::Link { link: Link::SignedOut, at: skein_lib::Wall::EPOCH });
     let mut view = f::view();
     f::build(&mut view, &tui, &root);
     let signed_out = f::find(view.tree(), Role::Paragraph, b"Signed out.");

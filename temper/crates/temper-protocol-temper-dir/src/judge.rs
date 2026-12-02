@@ -40,7 +40,7 @@ pub fn judge_files_with_omissions(
 
 impl Reading {
     /// Judge the completed reading, including a reading stopped at a bound.
-    /// A way's line is held to its bound unless its file also reads byte for byte in `laid_on`.
+    /// A way's line bound and person-start offer rule are held unless its file reads byte for byte in `laid_on`.
     #[must_use]
     pub fn judge(&self, home: Home, deployment: &DeploymentCharters, laid_on: Option<&Reading>) -> Verdict {
         self.judge_with_way_faults(home, deployment, &[], laid_on)

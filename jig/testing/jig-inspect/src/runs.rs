@@ -14,7 +14,7 @@ pub(crate) fn placements(core: &Core, into: &mut Inspection) {
             && core
                 .tasks
                 .task(run.raw())
-                .is_none_or(|row| row.last_answer == Some(attempt.raw()) || matches!(row.phase, Phase::Ended(_)));
+                .is_none_or(|row| row.last_answer() == Some(attempt.raw()) || matches!(row.phase, Phase::Ended(_)));
         let key = relations::placement_key(run, attempt);
         into.related(Related { relation: PLACEMENTS.name, key: key.clone(), holds: PLACEMENT.holds });
         entries.push(Entry {

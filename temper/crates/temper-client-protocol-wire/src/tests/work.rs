@@ -193,6 +193,7 @@ fn work_wire_round_trips_without_moving_existing_tags() {
 fn copy_answer() -> w::CopyAnswer {
     w::CopyAnswer {
         attended: false,
+        repair_holding: None,
         started: List::with_capacity(0),
         offers: List::with_capacity(0),
         branch: b"temper/7/p7".as_slice().into(),
@@ -275,6 +276,7 @@ fn the_previous_copy_layout_defaults_work_facts() {
         questions: List::from_boxed(Box::new([w::CopyWorkQuestion { task: 43, number: 9, suggestion: None }])),
         answered: 2,
         cut: true,
+        title: b"A work root".as_slice().into(),
     }]));
     let encoded = answer.encode(&w::CEILINGS).unwrap();
     let mut workspace = Workspace::new();
@@ -293,6 +295,7 @@ fn the_previous_copy_layout_defaults_work_facts() {
     assert!(work.questions.is_empty());
     assert_eq!(work.answered, 0);
     assert!(!work.cut);
+    assert!(work.title.is_empty());
 }
 
 #[test]
@@ -396,6 +399,7 @@ fn documents_reads_and_answers_round_trip_at_the_frozen_version() {
     let answer = w::TaskDetailsAnswer {
         copy: None,
         documents: Some(w::DocumentsSummary {
+            unsaved_holding: None,
             reference: b"refs/temper/1/d7".as_slice().into(),
             head: Some([6; 32]),
             saved: Some(w::CopySaved { at: 91, outcome: w::CopySaveOutcome::Landed }),
@@ -441,4 +445,46 @@ fn write_ways_and_its_refusal_round_trip_whole() {
     let mut reader = Reader::new(&bytes);
     assert_eq!(w::Answer::decode(limits, &mut reader), Ok(answer));
     assert!(reader.is_empty());
+}
+
+#[test]
+fn copy_changes_reads_and_answers_round_trip_at_the_frozen_version() {
+    let limits = &w::CEILINGS;
+    for (since, path, diff) in
+        [(w::CopySince::Base, None, false), (w::CopySince::Turn, Some(b"src/\xff.rs".as_slice().into()), true)]
+    {
+        let request = w::Reading { read: w::Read::CopyChanges(w::CopyChangesRead { task: 71, since, path, diff }) };
+        let encoded = crate::reading(&request);
+        assert_eq!(crate::decode_reading(&encoded, limits), Some(request));
+    }
+    // The largest shape stays within one client document, including the former path of each rename.
+    let path = skein_lib::bytes::zeroed(4096);
+    let mut files = List::with_capacity(64);
+    for _ in 0_u32..64 {
+        files
+            .push(w::CopyChangedFile {
+                path: path.clone(),
+                change: w::CopyFileChange::Renamed(w::CopyRenamed { from: path.clone() }),
+                lines: w::CopyLines::Counted(w::CopyLineCounts { added: 0, removed: 0 }),
+            })
+            .unwrap();
+    }
+    for result in [
+        w::CopyChangesShown::Changes(w::CopyChanges {
+            from: [2; 32],
+            to: [3; 32],
+            files,
+            cut: Some(path.clone()),
+            diff: skein_lib::bytes::zeroed(262_144),
+            diff_cut: Some(path),
+        }),
+        w::CopyChangesShown::Refused(w::CopyChangesRefusal { words: b"forge timed out".as_slice().into() }),
+    ] {
+        let answer = w::CopyChangesAnswer { result };
+        let bytes = answer.encode(limits).unwrap();
+        assert!(bytes.len() < 1_048_576);
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(w::CopyChangesAnswer::decode(limits, &mut reader).unwrap(), answer);
+        assert!(reader.is_empty());
+    }
 }

@@ -80,13 +80,13 @@ fn a_required_child_section_keeps_its_failure_and_releases_preparation() {
         assert_eq!(dropped.as_slice(), [home, pull, workspace]);
         logged(&out, failure.clone());
         let (tries, allowance) = if class == tasks::Class::Transient {
-            (core.tasks.task(1).unwrap().tries.transient, limits.tasks.retries.transient.retries)
+            (core.tasks.task(1).unwrap().tries().transient, limits.tasks.retries.transient.retries)
         } else {
-            (core.tasks.task(1).unwrap().tries.infrastructure, limits.tasks.retries.infrastructure.retries)
+            (core.tasks.task(1).unwrap().tries().infrastructure, limits.tasks.retries.infrastructure.retries)
         };
         assert_eq!(tries, 1);
         assert_eq!(
-            core.tasks.task(1).unwrap().retry_notice,
+            core.tasks.task(1).unwrap().run().unwrap().retry_notice,
             Some(tasks::RetryNotice::Failed { class, count: 1, allowance, reason: Some(failure.reason()) })
         );
         assert!(core.preparation.contexts().is_empty());
@@ -111,7 +111,7 @@ fn an_exhausted_run_number_counts_as_permanent_and_tells_the_root() {
     };
     logged(&out, failure.clone());
     assert_eq!(
-        core.tasks.task(1).unwrap().retry_notice,
+        core.tasks.task(1).unwrap().run().unwrap().retry_notice,
         Some(tasks::RetryNotice::Failed {
             class: tasks::Class::Permanent,
             count: 1,
@@ -161,9 +161,9 @@ fn a_full_result_read_table_pauses_with_its_reason() {
         requests.push(request).unwrap();
     }
     logged(requests.as_slice(), failure.clone());
-    assert_eq!(core.tasks.task(1).unwrap().tries, tasks::Tries::NONE);
+    assert_eq!(core.tasks.task(1).unwrap().tries(), tasks::Tries::NONE);
     assert_eq!(
-        core.tasks.task(1).unwrap().retry_notice,
+        core.tasks.task(1).unwrap().run().unwrap().retry_notice,
         Some(tasks::RetryNotice::Refused { count: 1, reason: Some(failure.reason()) })
     );
 }
@@ -195,7 +195,7 @@ fn an_unread_core_section_counts_as_permanent() {
     let _out = crate::routing::run::preparation::route_preparation_failed(&mut core, &mut work, task, failure);
     let Some(Work::Tasks(event)) = work.pop() else { panic!("tasks failure route") };
     send_task(&mut core, &limits, event);
-    assert_eq!(core.tasks.task(1).unwrap().tries.permanent, 1);
+    assert_eq!(core.tasks.task(1).unwrap().tries().permanent, 1);
 }
 
 #[test]
@@ -225,10 +225,10 @@ fn a_full_proof_table_pauses_before_claiming_an_agent() {
     };
     logged(&out, failure.clone());
     assert_eq!(
-        core.tasks.task(1).unwrap().retry_notice,
+        core.tasks.task(1).unwrap().run().unwrap().retry_notice,
         Some(tasks::RetryNotice::Refused { count: 1, reason: Some(failure.reason()) })
     );
-    assert_eq!(core.tasks.task(1).unwrap().tries, tasks::Tries::NONE);
+    assert_eq!(core.tasks.task(1).unwrap().tries(), tasks::Tries::NONE);
     assert_eq!(core.tasks.task(1).unwrap().attempt, 0);
     assert!(core.runs.proof(1).is_none());
 }

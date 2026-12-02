@@ -539,7 +539,7 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
         tool: b"unavailable".as_slice().into(),
         answer: core::SettledAnswer::Host { error: true, body: b"kept host answer".as_slice().into() },
     };
-    let pending = core::CallPart::Sent { message: 7, deferred: false, passed: None };
+    let pending = core::CallPart::Sent { message: 7, deferred: false, passed: None, subject: None };
     let core = test_access::core_mut(&mut domain.engine);
     core.calls.seed_decision(rendered, core::CallPart::Unavailable);
     core.calls.seed_decision(unrendered, pending.clone());
@@ -557,7 +557,7 @@ fn a_replacement_assignment_carries_settled_and_unrendered_calls_once() {
         &[
             crate::CallRecord {
                 key: unrendered,
-                answer: crate::CallAnswer::Sent { message: 7, deferred: false, passed: None },
+                answer: crate::CallAnswer::Sent { message: 7, deferred: false, passed: None, subject: None },
                 settled: None
             },
             crate::CallRecord { key: rendered, answer: crate::CallAnswer::Unavailable, settled: Some(call.clone()) },
@@ -741,7 +741,7 @@ pub(crate) fn place_run_proof(domain: &mut Domain, task: u64, worker: Option<u32
             attempt,
             project: row.project,
             requester: row.requester,
-            executor: row.executor,
+            executor: row.executor(),
             contract: row.contract.clone(),
         };
         crate::link::keep_run(domain, task, facts);

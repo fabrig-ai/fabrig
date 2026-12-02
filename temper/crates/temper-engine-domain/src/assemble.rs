@@ -393,7 +393,7 @@ pub(crate) fn finish_brief_plan(
 
 fn plan_delegate(domain: &mut Domain, context: &parts::Preparation, parent: u64, plan: &mut List<parts::Section>) {
     let Some(row) = domain.forge.change(parent) else { return };
-    let Some((child, delegate)) = row.delegate else { return };
+    let Some((child, ref delegate)) = row.delegate else { return };
     if row.terminal() || child != context.task {
         return;
     }
@@ -403,7 +403,7 @@ fn plan_delegate(domain: &mut Domain, context: &parts::Preparation, parent: u64,
     let pull = forge::BriefSource::Pull { item, head };
     let why = match delegate {
         forge_change::Delegate::Repair(forge_change::Repair::Review { head: reviewed }) => {
-            Some(forge::BriefSource::Request { item, head, reviewed: forge::BriefCommit(reviewed) })
+            Some(forge::BriefSource::Request { item, head, reviewed: forge::BriefCommit(*reviewed) })
         }
         forge_change::Delegate::Repair(forge_change::Repair::Gate(_)) => {
             Some(forge::BriefSource::Reviews { item, head })

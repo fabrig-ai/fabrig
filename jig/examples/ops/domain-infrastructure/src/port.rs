@@ -4,14 +4,73 @@ use crate::translate::{
     infrastructure_outcome, infrastructure_spec, resource_role,
 };
 use crate::{
-    ClientDocument, ClientScope, CloseOutcome, DocumentMissing, Domain, Effect, Event, Hold, Limits, Named, Out,
-    ProcedureSignal, Record, Request, Resource, StepDecision, fire_system, step_system,
+    ClientDocument, ClientScope, CloseOutcome, DocumentMissing, Domain, Effect, Event, Held, Hold, Limits, Named, Out,
+    ProcedureSignal, Record, Request, Resource, StepDecision, Write, fire_system, step_system,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::{self as jig, effects, lifecycle, ops, parts, procedures, requests, resources};
 use ops::party::{ActStatus, Again};
 use requests::ApplicationScope;
 use skein_lib::{Duration, Env, List, Map, Queue, Token};
+
+/// The kinds and capabilities this connector declares for its configured backend.
+#[must_use]
+pub fn declaration(
+    number: jig::Connector,
+    backend: crate::Backend,
+    vocabulary: &crate::Vocabulary,
+) -> jig::Declaration {
+    jig::Declaration {
+        connector: number,
+        resources: hold_kinds(vocabulary),
+        effects: effect_kinds(vocabulary, backend),
+        projects_goals: false,
+        plans: false,
+        settings_revisions: false,
+        judges_entrances: false,
+        held_keys: 0,
+    }
+}
+
+fn effect_kinds(vocabulary: &crate::Vocabulary, backend: crate::Backend) -> Box<[effects::EffectKind]> {
+    let values = crate::effect_kinds(vocabulary, backend);
+    let mut kinds = List::with_capacity(u32::try_from(values.len()).expect("effect kinds"));
+    for value in values {
+        let form = match value.form {
+            crate::Form::Creation => effects::EffectForm::Creation,
+            crate::Form::Transition => effects::EffectForm::Transition,
+            crate::Form::Set => effects::EffectForm::Set,
+        };
+        let recovery = match value.recovery {
+            crate::Recovery::Keyed => effects::Recovery::Keyed,
+            crate::Recovery::Conditional => effects::Recovery::Conditional,
+            crate::Recovery::Unrecoverable => effects::Recovery::Unrecoverable,
+        };
+        kinds
+            .push(effects::EffectKind {
+                kind: value.kind,
+                form,
+                recovery,
+                waits_for_dependencies: value.waits_for_dependencies,
+            })
+            .expect("one kind per value");
+    }
+    kinds.into_boxed()
+}
+
+fn hold_kinds(vocabulary: &crate::Vocabulary) -> Box<[resources::ResourceKind]> {
+    let values = crate::hold_kinds(vocabulary);
+    let mut kinds = List::with_capacity(u32::try_from(values.len()).expect("hold kinds"));
+    for value in values {
+        let hold = match value.hold {
+            Hold::None => resources::Rule::Shared,
+            Hold::ExclusiveWait => resources::Rule::Exclusive { taken: resources::Taken::Waits },
+            Hold::PooledWait => resources::Rule::Pooled { taken: resources::Taken::Waits },
+        };
+        kinds.push(resources::ResourceKind { kind: value.kind, hold }).expect("one kind per value");
+    }
+    kinds.into_boxed()
+}
 
 #[derive(Debug)]
 pub(crate) struct State {
@@ -132,14 +191,14 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         | Event::Restart
         | Event::System(_)) => step_system(domain, env, system_event, &mut system),
     }
-    say_system(domain, system, out);
+    say_system(domain, env, system, out);
 }
 
 /// Fire the connector's due timer at its port.
 pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Out>) {
     let mut system = Queue::uncapped();
     fire_system(domain, env, &mut system);
-    say_system(domain, system, out);
+    say_system(domain, env, system, out);
 }
 
 fn ask_engine(
@@ -151,7 +210,7 @@ fn ask_engine(
 ) {
     match ask {
         jig::Ask::Lifecycle(ask) => match ask {
-            lifecycle::Ask::Restore { .. } => out.push(Out::LoadRestore),
+            lifecycle::Ask::Restore { .. } => out.push(Out::Held(Held::LoadRestore)),
             lifecycle::Ask::CatchUp => {
                 step_system(domain, env, Event::SendCloses, system);
                 step_system(domain, env, Event::ReadAfresh, system);
@@ -375,8 +434,8 @@ fn procedure(
                 },
                 system,
             );
-            say_system(domain, core::mem::replace(system, Queue::uncapped()), out);
-            out.push(Out::AfterCommit(Box::new(Event::Procedure { task, signal: ProcedureSignal::Step })));
+            say_system(domain, env, core::mem::replace(system, Queue::uncapped()), out);
+            out.push(Out::Held(Held::AfterCommit(Box::new(Event::Procedure { task, signal: ProcedureSignal::Step }))));
         }
         procedures::Ask::Seeded { .. } | procedures::Ask::PersonSeeded { .. } => {
             unreachable!("this connector does not ask for seeds")
@@ -444,7 +503,7 @@ fn documents(domain: &mut Domain, env: &Env<Limits>, ask: parts::Ask, out: &mut 
                 None => Err(DocumentMissing::Unknown),
             };
             domain.client_subjects.remove(&read);
-            out.push(Out::ClientRead { reply, answer });
+            out.push(Out::Held(Held::ClientRead { reply, answer }));
             return;
         }
         parts::Ask::Lines(ask) => {
@@ -492,10 +551,11 @@ fn say_resource(number: u16, project: u32, named: &Named, out: &mut Queue<Out>) 
     })));
 }
 
-fn say_system(domain: &mut Domain, mut system: Queue<Request>, out: &mut Queue<Out>) {
+fn say_system(domain: &mut Domain, env: &Env<Limits>, mut system: Queue<Request>, out: &mut Queue<Out>) {
     let number = domain.port.number;
-    for _ in 0..system.len() {
-        match system.pop().expect("connector output count") {
+    // A continuation within this decision appends more work to this connector's queue.
+    while let Some(request) = system.pop() {
+        match request {
             Request::Described { token, description } => say_effect(
                 out,
                 effects::Up::Described {
@@ -515,7 +575,7 @@ fn say_system(domain: &mut Domain, mut system: Queue<Request>, out: &mut Queue<O
                     },
                 );
                 if let Some(event) = crate::procedure_outcome(key, outcome) {
-                    out.push(Out::Continue(Box::new(event)));
+                    step_system(domain, env, event, &mut system);
                 }
             }
             Request::Closed { task } => say_effect(out, effects::Up::Closed { task }),
@@ -528,7 +588,7 @@ fn say_system(domain: &mut Domain, mut system: Queue<Request>, out: &mut Queue<O
                 )),
                 carried: None,
             })),
-            Request::Make { key } => out.push(Out::AfterCommit(Box::new(Event::Make { key }))),
+            Request::Make { key } => out.push(Out::Held(Held::AfterCommit(Box::new(Event::Make { key })))),
             Request::Step { task, decision } => {
                 let Some((step, code)) = domain.port.offers.remove(&task) else { continue };
                 let end = match decision {
@@ -575,7 +635,7 @@ fn say_system(domain: &mut Domain, mut system: Queue<Request>, out: &mut Queue<O
                 };
                 out.push(Out::Up(jig::Up::Lifecycle(lifecycle::Up::Done { stage })));
                 if stage == lifecycle::RestartStage::ReadAfresh {
-                    out.push(Out::Continue(Box::new(Event::Restart)));
+                    step_system(domain, env, Event::Restart, &mut system);
                 }
             }
             Request::ApplicationDone { request, token } => {
@@ -585,10 +645,10 @@ fn say_system(domain: &mut Domain, mut system: Queue<Request>, out: &mut Queue<O
                 out.push(Out::Up(jig::Up::Requests(requests::Up::Decided { request, outcome: Err(Again::Busy) })));
             }
             Request::Marked { subjects } => out.push(Out::Up(jig::Up::Requests(requests::Up::Marked { subjects }))),
-            Request::Save { record } => out.push(Out::Save { record }),
-            Request::Erase { key } => out.push(Out::Erase { key }),
-            Request::System(request) => out.push(Out::System(request)),
-            Request::Changed { resource } => out.push(Out::Changed { resource }),
+            Request::Save { record } => out.push(Out::Write(Write::Save { record })),
+            Request::Erase { key } => out.push(Out::Write(Write::Erase { key })),
+            Request::System(request) => out.push(Out::Held(Held::System(request))),
+            Request::Changed { resource } => step_system(domain, env, Event::ResourceChanged { resource }, &mut system),
             Request::Document { .. } | Request::ReadAnswered { .. } => unreachable!("documents cross the parts port"),
         }
     }

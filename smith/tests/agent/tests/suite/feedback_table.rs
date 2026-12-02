@@ -52,7 +52,7 @@ fn every_run_call_terminal_has_canonical_feedback() {
         (run::Returned::HostUnknown, "host-unknown", true),
         (run::Returned::HostRejected(run::HostProblem::Undeclared), "host-rejected reason=undeclared", true),
         (run::Returned::Delivered(delivered), "delivered\nreceipt directory=1 text=\"r\"", false),
-        (run::Returned::Nothing, "nothing", true),
+        (run::Returned::Nothing(None), "nothing", true),
         (run::Returned::DeliveryRefused(refusal), "delivery-refused explanation=\"review\" marker=none", true),
         (run::Returned::Accepted, "accepted", false),
         (

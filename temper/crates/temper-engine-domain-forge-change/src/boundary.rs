@@ -115,7 +115,7 @@ pub struct GateFailure {
 }
 
 /// Why a repair delegate is needed.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Repair {
     /// CI failed on the change's head.
     Ci,
@@ -130,7 +130,7 @@ pub enum Repair {
     /// Temper’s own check found faults in `.temper/` at this head.
     TemperDir { head: Commit },
     /// The failed prefix pins its receipt; a blamed unit also keeps the green context (domain/landing-search.md, 7).
-    LandingAt { gate: u16, candidate: Commit, below: Option<Below> },
+    LandingAt { gate: u16, candidate: Commit, below: Option<Below>, settled: Option<Settlement> },
     /// A project owner's request for changes in temper, at the head they answered for.
     Owner { head: Commit },
 }
@@ -138,7 +138,7 @@ pub enum Repair {
 impl Repair {
     /// Whether the repair was prompted by CI failing at the change's head.
     #[must_use]
-    pub fn ci(self) -> bool {
+    pub fn ci(&self) -> bool {
         match self {
             Self::Ci | Self::Semantic => true,
             Self::Gate(_)
@@ -161,6 +161,16 @@ pub struct Below {
     pub by_test: bool,
     /// The blamed unit was the round's top.
     pub top: bool,
+}
+
+/// The change's own conflict settled by hooks in the stack (domain/landing-search.md, 7).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Settlement {
+    pub earlier: bool,
+    /// Zero means the report did not name the files.
+    pub count: u32,
+    pub files: Box<[Box<[u8]>]>,
+    pub cut: bool,
 }
 
 /// A change landing in the green prefix, in stack order (domain/landing-search.md, 7).
@@ -481,6 +491,7 @@ pub enum Ask {
         gate: u16,
         candidate: Commit,
         below: Option<Below>,
+        settled: Option<Settlement>,
     },
     /// The landing's prefix is on the train's branch.
     Landed {
@@ -576,6 +587,8 @@ pub struct Facts {
     /// Pending dependencies in the order of the change's dependencies.
     pub pending: Box<[Pending]>,
     pub ask: Option<Handed>,
+    /// The live landing member's settled prefix, if any.
+    pub settled_prefix: Option<Commit>,
     pub landing: Option<u64>,
     pub branch: Option<Commit>,
     /// The change has a title or an existing pull request (domain/forge/change/README.md, 1).
@@ -713,7 +726,7 @@ pub struct Heard {
 }
 
 /// The delegate the top should create in the same decision.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Delegate {
     /// Produce and push the change's branch.
     Produce,
@@ -757,7 +770,7 @@ pub enum Effect {
 }
 
 /// What the top does with the procedure's one decision.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Decision {
     /// Taking refused its source; the top keeps its failure words (opened.md, 4).
     Failed,

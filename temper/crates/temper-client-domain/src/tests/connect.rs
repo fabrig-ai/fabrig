@@ -1147,8 +1147,12 @@ fn a_connected_forge_without_its_first_repository_continues_instead_of_starting_
 fn an_adopted_github_without_an_accepted_installation_does_not_offer_start_over() {
     let mut candidate =
         row(HERE, Kind::GitHub, Mode::Connected, C::Connected { id: 1, login: Box::default() }, Offer::NotOffered);
-    candidate.repositories =
-        Box::new([forges::Adoption { owner: b"acme".as_slice().into(), name: b"app".as_slice().into(), project: 1 }]);
+    candidate.repositories = Box::new([forges::Adoption {
+        owner: b"acme".as_slice().into(),
+        name: b"app".as_slice().into(),
+        project: 1,
+        landing: Some(b"main".as_slice().into()),
+    }]);
     assert!(connect::complete(&candidate));
     assert!(connect::unfinished(&[candidate], None).is_none());
 }

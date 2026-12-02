@@ -43,21 +43,23 @@ pub struct Domain {
     pub(crate) slots: Slab<Slot>,
     pub(crate) clients: Map<Token, Id<Slot>>,
     configuration: smith::Config,
+    rg_available: bool,
     pub(crate) lower: Queue<smith::Request>,
     facts: Queue<Fact>,
     seed: u64,
 }
 
 impl Domain {
-    /// Allocate routing containers from checked limits and configured model names.
+    /// Allocate routing containers from checked limits, configured model names and startup `rg` availability.
     #[must_use]
-    pub fn new(limits: &Limits, configuration: smith::Config, seed: u64) -> Self {
+    pub fn new(limits: &Limits, configuration: smith::Config, rg_available: bool, seed: u64) -> Self {
         assert!(crate::valid(limits), "inline capacities are representable");
         assert!(configuration.valid(&limits.smith), "configured endpoints and models fit every root");
         Self {
             slots: Slab::with_capacity(limits.slots),
             clients: Map::with_capacity(limits.slots),
             configuration,
+            rg_available,
             lower: Queue::uncapped(),
             facts: Queue::uncapped(),
             seed,
@@ -233,7 +235,12 @@ fn spawn(agent: &mut Domain, env: &Env<Limits>, client: Token, start: host::Star
         return;
     };
     let slot = Slot {
-        root: smith::Domain::new(&env.limits.smith, agent.configuration.clone(), agent.seed ^ client.raw()),
+        root: smith::Domain::new(
+            &env.limits.smith,
+            agent.configuration.clone(),
+            agent.rg_available,
+            agent.seed ^ client.raw(),
+        ),
         run: None,
         client,
         logical_run,

@@ -18,7 +18,7 @@ use crate::{
 #[must_use]
 pub fn step(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: &Limits) -> Stepped {
     let mut stepped = advance(change, facts, standing, now, limits);
-    if let Decision::Delegate(delegate) = stepped.decision
+    if let Decision::Delegate(delegate) = &stepped.decision
         && let Some(why) = missing(standing, delegate, facts.written)
     {
         // Keep the unrequested phase and its counters: no delegate was made.
@@ -147,6 +147,10 @@ fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: 
     advance_phase(change, next, facts, standing, now, limits)
 }
 
+fn same_repair(delegate: Option<&Delegate>, why: &Repair) -> bool {
+    if let Some(Delegate::Repair(held)) = delegate { held == why } else { false }
+}
+
 // Resolutions and repairs end at a moved head
 // (temper/docs/design/domain/forge/change/repairs.md, A resolution's moved head).
 fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
@@ -154,7 +158,7 @@ fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
         State::Resolving { requested: true, base } if facts.delegate == Some(Delegate::Resolve { base: *base }) => {
             Some(*base)
         }
-        State::Repairing { requested: true, why } if facts.delegate == Some(Delegate::Repair(*why)) => match why {
+        State::Repairing { requested: true, why } if same_repair(facts.delegate.as_ref(), why) => match why {
             Repair::Ci
             | Repair::Semantic
             | Repair::Landing { .. }
@@ -411,7 +415,7 @@ fn advance_phase(
         }
         State::Resolving { requested, base } => resolving(next, *requested, *base, facts, standing, now, limits),
         State::WaitingProducer { base } => waiting_producer(next, *base, facts, standing, now, limits),
-        State::Repairing { requested, why } => repairing(next, *requested, *why, facts, standing, now, limits),
+        State::Repairing { requested, why } => repairing(next, *requested, why.clone(), facts, standing, now, limits),
         State::Landing { head } => landing(next, *head, facts, standing, now, limits),
         State::Landed { .. }
         | State::Red { .. }
@@ -790,8 +794,9 @@ fn reenter(
 ) -> Stepped {
     let why = prior.cause;
     if why == Cause::RedStands
-        && let State::Repairing { why: repair, .. } = change.state
+        && let State::Repairing { why: repair, .. } = &change.state
     {
+        let repair = repair.clone();
         return release_red(change, repair, prior, facts, now);
     }
     if why == Cause::Rejected
@@ -818,7 +823,7 @@ fn reenter(
     };
     if !(ci_state(&change.state) && green_head(facts).is_some())
         && let Cause::Authority(prior) = why
-        && let Some(current) = missing(standing, delegate, facts.written)
+        && let Some(current) = missing(standing, &delegate, facts.written)
         && current.lack == prior.lack
     {
         return hold(change, Cause::Authority(AuthorityHold { released: true, ..current }), now);
@@ -1012,7 +1017,7 @@ fn reentry(change: &mut Change, was: &State, why: Cause, facts: &Facts, standing
             State::Producing { requested: false }
         }
         State::Repairing { why: repair, .. } if why == Cause::Failed => {
-            State::Repairing { requested: false, why: *repair }
+            State::Repairing { requested: false, why: repair.clone() }
         }
         State::Producing { .. }
         | State::Recreating { .. }
@@ -2166,7 +2171,7 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
             change.clean = Box::new([]);
         }
     }
-    change.state = State::Repairing { requested: true, why };
+    change.state = State::Repairing { requested: true, why: why.clone() };
     change.since = now;
     Stepped { took: None, change, decision: Decision::Delegate(Delegate::Repair(why)) }
 }
@@ -2444,7 +2449,7 @@ fn delegated(
 ) -> Stepped {
     if !requested {
         change.state = match delegate {
-            Delegate::Repair(why) => State::Repairing { requested: true, why },
+            Delegate::Repair(ref why) => State::Repairing { requested: true, why: why.clone() },
             Delegate::Resolve { base } | Delegate::Merge { base, .. } => State::Resolving { requested: true, base },
             Delegate::Produce | Delegate::Close | Delegate::Head { .. } | Delegate::Finish | Delegate::Gate { .. } => {
                 unreachable!("delegated phase has one kind")
@@ -2666,7 +2671,7 @@ fn put(words: &mut List<u8>, bytes: &[u8]) {
     }
 }
 
-fn missing(standing: &Heard, delegate: Delegate, written: bool) -> Option<AuthorityHold> {
+fn missing(standing: &Heard, delegate: &Delegate, written: bool) -> Option<AuthorityHold> {
     match delegate {
         Delegate::Gate { number: crate::FOLLOW_CHECK_GATE, .. } => return None,
         Delegate::Gate { .. }
@@ -2679,7 +2684,7 @@ fn missing(standing: &Heard, delegate: Delegate, written: bool) -> Option<Author
         | Delegate::Merge { .. } => {}
     }
 
-    let writes = written && delegate == Delegate::Produce;
+    let writes = written && *delegate == Delegate::Produce;
     if let Some(why) = standing.lacking
         && (!writes || why.lack != AuthorityLack::Spend)
     {
@@ -2777,9 +2782,9 @@ fn ready(
             }
             stepped
         }
-        Ask::Repair { gate, candidate, below } => handed_repair(
+        Ask::Repair { gate, candidate, below, settled } => handed_repair(
             change,
-            Repair::LandingAt { gate: *gate, candidate: *candidate, below: *below },
+            Repair::LandingAt { gate: *gate, candidate: *candidate, below: *below, settled: settled.clone() },
             handed.number,
             facts,
             now,
@@ -2906,13 +2911,13 @@ fn prepared(
     gating(change, head, &[], facts, now, limits)
 }
 
-/// A clean review given at the member's head carries to its conflict-free prefix.
+/// Allow a clean review to carry only when given a conflict-free member's head.
 #[must_use]
 pub fn prefix_verdict(
     change: &Change,
     gate: Gate,
     reports: &[crate::GateReport],
-    head: [u8; 32],
+    carry_from: Option<[u8; 32]>,
     prefix: [u8; 32],
     revision: u64,
 ) -> Status {
@@ -2920,7 +2925,8 @@ pub fn prefix_verdict(
     for report in reports {
         let clean = gate.kind != GateKind::Check
             && gate.freshness == Freshness::Clean
-            && (report.head == head || change.clean.contains(&report.head));
+            && carry_from.is_some()
+            && (carry_from == Some(report.head) || change.clean.contains(&report.head));
         if report.number == gate.number && report.at_revision(gate.kind, revision) && (report.head == prefix || clean) {
             match report.status {
                 Status::Failed => return Status::Failed,
@@ -2938,11 +2944,12 @@ fn judging(mut change: Change, facts: &Facts, standing: &Heard, now: Wall, limit
     if facts.branch.is_none() {
         return waiting(change, facts, now, limits);
     }
-    if let Some(Handed { number, ask: Ask::Repair { gate, candidate, below }, .. }) = facts.ask {
+    if let Some(Handed { number, ask: Ask::Repair { gate, candidate, below, settled }, .. }) = &facts.ask {
         if facts.live_gate.is_some() {
             return Stepped { took: None, change, decision: Decision::CancelGates { head: target.prefix } };
         }
-        return handed_repair(change, Repair::LandingAt { gate, candidate, below }, number, facts, now, limits);
+        let why = Repair::LandingAt { gate: *gate, candidate: *candidate, below: *below, settled: settled.clone() };
+        return handed_repair(change, why, *number, facts, now, limits);
     }
     if let Some(Handed { number, ask: Ask::Resolve { base }, .. }) = facts.ask {
         if standing.delegate_live {
@@ -2956,11 +2963,12 @@ fn judging(mut change: Change, facts: &Facts, standing: &Heard, now: Wall, limit
         }
     }
     let mut waiting_gate = false;
+    let carry_from = if facts.settled_prefix == Some(target.prefix) { None } else { Some(head) };
     for gate in &change.gates.clone() {
         if !gate.blocking && !stale_review(*gate, &facts.gates, facts.revision) {
             continue;
         }
-        match prefix_verdict(&change, *gate, &facts.gates, head, target.prefix, facts.revision) {
+        match prefix_verdict(&change, *gate, &facts.gates, carry_from, target.prefix, facts.revision) {
             Status::Failed if gate.blocking => {
                 return repair_due(change, Repair::Gate(gate.number), facts, now, limits);
             }

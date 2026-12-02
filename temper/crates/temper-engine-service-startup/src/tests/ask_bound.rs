@@ -272,7 +272,7 @@ fn connect(driver: &mut Driver, models: &[core::settings::CatalogueModel], endpo
 }
 
 fn opening(charter: run::Charter, limits: &run::Limits) -> run::Opening {
-    let mut domain = run::Domain::new(limits, 7);
+    let mut domain = run::Domain::new(limits, true, 7);
     let mut out = Queue::uncapped();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
     run::step(

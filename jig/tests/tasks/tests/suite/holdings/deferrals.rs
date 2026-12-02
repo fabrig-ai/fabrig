@@ -18,7 +18,7 @@ fn assigned(limits: &tasks::Limits, ended_by: tasks::EndedBy) -> World {
 }
 
 fn pending(world: &World) -> &tasks::HoldingState {
-    &world.record(HOLDER).connector_holdings[0].state
+    &world.record(HOLDER).connector_holdings()[0].state
 }
 
 fn read_offer(world: &mut World) {
@@ -86,13 +86,13 @@ fn a_connector_reminder_wakes_at_park_and_on_its_fence_pace() {
     for ended_by in [tasks::EndedBy::Requester, tasks::EndedBy::Standing] {
         let mut world = assigned(&LIMITS, ended_by);
         read_offer(&mut world);
-        let tries = world.record(HOLDER).tries;
+        let tries = world.record(HOLDER).tries();
         let activations = world.activations(HOLDER);
         stage_end(&mut world, tasks::End::Parked);
         assert!(world.staged_requests().iter().any(|request| matches!(request,
             tasks::Request::HoldingEntriesDue { task: HOLDER, entries } if entries.len() == 1)));
         commit(&mut world);
-        assert_eq!(world.record(HOLDER).tries, tries);
+        assert_eq!(world.record(HOLDER).tries(), tries);
         assert_eq!(world.activations(HOLDER), activations + 1);
         let number = reminder(&world);
         take_and_park(&mut world, &[number], LATER_FENCE);
@@ -116,7 +116,13 @@ fn answer(world: &mut World, generation: u64, until: DeferUntil, words: &[u8], r
 }
 
 fn defer(world: &mut World, until: DeferUntil) {
-    answer(world, 1, until, WHY, HoldingNews::Deferred);
+    answer(
+        world,
+        1,
+        until,
+        WHY,
+        HoldingNews::Deferred { attempt: u32::try_from(ATTEMPT).expect("fixture attempt"), until, words: WHY.into() },
+    );
 }
 
 fn watch() -> DeferUntil {
@@ -302,7 +308,7 @@ fn replacing_and_settling_a_connector_deferral_disarm_its_conditions() {
     assert!(world.staged_requests().iter().any(|request| matches!(request,
         tasks::Request::Save { record: tasks::Stored::Live(row) } if row.number == HOLDER && row.subscriptions.is_empty())));
     commit(&mut world);
-    assert!(world.record(HOLDER).connector_holdings.is_empty());
+    assert_eq!(world.record(HOLDER).connector_holdings(), []);
     assert!(world.record(HOLDER).subscriptions.is_empty());
 }
 
@@ -381,4 +387,35 @@ fn the_owner_ending_a_holding_gets_no_deferral_end_notice() {
         world.stage(event);
         assert_eq!(news(&world), []);
     }
+}
+
+#[test]
+fn an_unmet_subject_deferral_dies_and_reminds_at_six_hours() {
+    let mut world = assigned(&LIMITS, tasks::EndedBy::Requester);
+    delegate(&mut world);
+    question(&mut world, HOLDER, WATCHED);
+    let reply_to = world.to();
+    let until = DeferUntil::Answer { question: QUESTION };
+    let attempt = u32::try_from(ATTEMPT).expect("fixture attempt");
+    world.stage(tasks::Event::DeferSubject {
+        reply_to,
+        task: HOLDER,
+        subject: SUBJECT.into(),
+        until,
+        attempt,
+        words: WHY.into(),
+        message: QUESTION + 1,
+    });
+    assert_eq!(
+        news(&world),
+        [(CONNECTOR, HOLDER, SUBJECT.into(), 1, HoldingNews::Deferred { attempt, until, words: WHY.into() })]
+    );
+    commit(&mut world);
+    park(&mut world);
+    world.elapse(Duration::from_nanos(HORIZON.as_nanos() - 1));
+    idle(&world);
+    world.elapse(TICK);
+    assert!(pending(&world).deferral.is_none());
+    assert_eq!(pending(&world).mark, Some(world.env.wall));
+    reminder(&world);
 }

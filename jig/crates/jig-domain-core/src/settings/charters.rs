@@ -240,7 +240,7 @@ impl Core {
     /// The value read by this live agent's run, or its task before preparation.
     pub(crate) fn charter_version(&self, task: u64) -> Option<fleet::Version> {
         let row = self.tasks.task(task).expect("live agent task");
-        let charter = match row.executor {
+        let charter = match row.executor() {
             tasks::Executor::Agent { charter } => charter,
             tasks::Executor::Job { .. } => return None,
             tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => unreachable!("agent version"),
@@ -274,7 +274,7 @@ impl Core {
     pub fn charter_of(&self, task: u64) -> &Charter {
         let row = self.tasks.task(task).expect("live agent task");
         let revision = row.settings.run.unwrap_or(row.settings.task);
-        let charter = match row.executor {
+        let charter = match row.executor() {
             tasks::Executor::Agent { charter } => self.charter_at(charter, revision),
             tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => None,
         };
@@ -287,7 +287,7 @@ impl Core {
         if row.phase != tasks::Phase::Active(tasks::Active::Due) || self.calls.unsettled_effect(task) {
             return false;
         }
-        match row.executor {
+        match row.executor() {
             tasks::Executor::Agent { .. } => self.agent_ready(task, needs_load, now, wall),
             tasks::Executor::Job { kind } => crate::routing::run::jobs::ready(self, task, row, kind, (now, wall)),
             tasks::Executor::Procedure { .. } => true,
@@ -327,12 +327,13 @@ impl Core {
         let l = self.tasks.task(left).expect("due candidate is live");
         let r = self.tasks.task(right).expect("due candidate is live");
         // A procedure's relay belongs to the wake it feeds (domain/engine/preparation.md, 2).
-        if let tasks::Executor::Procedure { .. } = l.executor {
-            if let tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) = r.executor
+        if let tasks::Executor::Procedure { .. } = l.executor() {
+            if let tasks::Executor::Agent { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) =
+                r.executor()
             {
                 return true;
             }
-        } else if let tasks::Executor::Procedure { .. } = r.executor {
+        } else if let tasks::Executor::Procedure { .. } = r.executor() {
             return false;
         }
         let lp = match self.goal_of(l) {

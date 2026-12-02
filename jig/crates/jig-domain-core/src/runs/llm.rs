@@ -97,38 +97,24 @@ impl Core {
     }
 
     fn task_llm(&self, row: &tasks::TaskRecord, fallback: bool) -> Option<tasks::LlmChoice> {
-        if let Some(choice) = &row.llm {
-            if !row.reasons.meets(tasks::Reasons::FIRST)
+        let agent = row.agent()?;
+        let charter = agent.charter;
+        let revision = row.settings.run.unwrap_or(row.settings.task);
+        if let Some(choice) = &agent.llm {
+            if !agent.run.reasons.meets(tasks::Reasons::FIRST)
                 && let Some(later) = &choice.later
+                && let Some(charter) = self.charter_at(charter, revision)
+                && !charter.policy.resume
             {
-                let charter = match row.executor {
-                    tasks::Executor::Agent { charter } => Some(charter),
-                    tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => {
-                        None
-                    }
-                };
-                let revision = row.settings.run.unwrap_or(row.settings.task);
-                if let Some(charter) = charter
-                    && let Some(charter) = self.charter_at(charter, revision)
-                    && !charter.policy.resume
-                {
-                    return Some(tasks::LlmChoice {
-                        account: choice.account,
-                        main: later.main,
-                        subagents: later.subagents.clone(),
-                        later: None,
-                    });
-                }
+                return Some(tasks::LlmChoice {
+                    account: choice.account,
+                    main: later.main,
+                    subagents: later.subagents.clone(),
+                    later: None,
+                });
             }
             return Some(choice.clone());
         }
-        let charter = match row.executor {
-            tasks::Executor::Agent { charter } => charter,
-            tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => {
-                return None;
-            }
-        };
-        let revision = row.settings.run.unwrap_or(row.settings.task);
         let policy = &self.charter_at(charter, revision)?.policy;
         let mut choice = self.tasks.default_llm_at(charter, revision, row.authority.models)?;
         let payer = self.tasks.payer(row.number)?;
@@ -142,7 +128,7 @@ impl Core {
         }
         let coverage = self.account_coverage(payer, Some(row.project));
         let mut kept_provider = None;
-        if let Some(kept) = row.kept_account
+        if let Some(kept) = agent.kept_account
             && let Some(account) = self.accounts.account(kept)
         {
             for proof in &coverage {

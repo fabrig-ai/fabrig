@@ -241,7 +241,7 @@ pub(super) fn project(
                 .insert((u64::MAX.checked_sub(spent).expect("spent within u64"), row.number), row.number)
                 .expect("one ordered root per live task");
         }
-        if let Some(state) = &row.recurring {
+        if let Some(state) = &row.recurring() {
             if recurring.room() == 0 {
                 cut = true;
                 continue;

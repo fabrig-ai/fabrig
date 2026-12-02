@@ -11,7 +11,7 @@ fn a_stale_documents_end_is_refused_before_forge_take_up() {
     jig_domain_core::test_access::core_mut(&mut domain.engine).counters =
         jig_domain_core::Counters::new(domain.deployment());
     let asking = Asking { channel: CHANNEL, run: Token::new(task), attempt: Token::new(ATTEMPT + 1), number: 1 };
-    let end = Ask::Documents(CopyLanding::Landed { commit: [5; 32] });
+    let end = Ask::Documents(CopyLanding::Landed { commit: [5; 32] }, None);
     crate::try_step(&mut domain, &env, Event::Worker(WorkerInput::Ask { asking, decoded: Some(Box::new(end)) }))
         .expect("worker ask delivered");
     let mut out = Queue::uncapped();
@@ -43,7 +43,10 @@ fn a_documents_end_without_a_push_answers_without_a_decision() {
     let context =
         jig_domain_core::test_access::core(&domain.engine).tasks.run_context(task).expect("claimed task context");
     let owner = domain.fresh_part();
-    domain.host_calls.stage_ask(owner, Box::new(Ask::Documents(CopyLanding::Landed { commit: [5; 32] }))).unwrap();
+    domain
+        .host_calls
+        .stage_ask(owner, Box::new(Ask::Documents(CopyLanding::Landed { commit: [5; 32] }, None)))
+        .unwrap();
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     take_up(&mut domain, &env, &mut decision, owner, asking, &context, None);
 

@@ -121,8 +121,8 @@ impl Domain {
         }
         let mut rows = List::with_capacity(ordered.len());
         for ((since, task), (row, fact)) in &ordered {
-            let attention = match *fact {
-                ChangeFact::Held { since, cause } => parts::forge_held(since, cause),
+            let attention = match fact {
+                ChangeFact::Held { since, cause } => parts::forge_held(*since, *cause),
                 ChangeFact::Repairing { why, .. } => parts::repairing(why),
             };
             rows.push(ChangesAttending {

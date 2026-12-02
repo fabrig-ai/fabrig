@@ -136,7 +136,13 @@ pub(crate) fn run_configuration(
                     .into_boxed_slice(),
             ))
             .collect();
-        let deployment = super::setup::check_with(bytes, &jig_directories(directories), &given)?;
+        let dirs = jig_directories(directories);
+        let deployment = super::setup::check_with(bytes, &dirs, &given)?;
+        let ripgrep = temper_service::startup::box_worker_environment(bytes, &dirs, &given, environment)
+            .map_err(|why| String::from_utf8_lossy(&temper_service::startup::lines(&why)).into_owned())?
+            .and_then(|agents| {
+                crate::ripgrep::settings(&agents, directories, smith_agent_document::config::find_agent_rg)
+            });
         let (steps, limits) = configuration_steps_checked(directories, &deployment, first, record)?;
         let named = &deployment.named;
         let listeners = open_listeners(directories, &steps, held, &inherited, &mut owned)?;
@@ -151,6 +157,7 @@ pub(crate) fn run_configuration(
             word: crate::printed::running_word(environment),
             link_form: link_form(&std::io::stdout(), environment),
             first_link,
+            ripgrep,
             front,
             after_block: opening.after_block,
             log_lines: opening.log_lines,

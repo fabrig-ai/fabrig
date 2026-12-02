@@ -68,7 +68,7 @@ impl CheckProcess {
         let mut machine = Component::new(
             &limits,
             smith_protocol_machine::Environment::encode(&[], &limits).expect("environment"),
-            Box::from(b"/usr/bin/rg".as_slice()),
+            Some(Box::from(b"/usr/bin/rg".as_slice())),
         );
         machine.workspace(&smith_domain::run::Workspace {
             directories: Box::new([smith_domain::run::Directory {

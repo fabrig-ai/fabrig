@@ -28,12 +28,16 @@ pub fn escalation(source: &domain::Escalation) -> wire::Escalation {
         domain::Escalation::Routing { revision } => {
             wire::Escalation::Routing(wire::RoutingEscalation { revision: *revision })
         }
-        domain::Escalation::Waiting { revision, holder, entry, since } => {
+        domain::Escalation::Waiting { revision, holder, entry, since, holding } => {
             wire::Escalation::Waiting(wire::WaitingEscalation {
                 revision: *revision,
                 holder: mapped::escalation_holder_to_record(holder),
                 entry: *entry,
                 since: since.as_nanos(),
+                holding: match holding {
+                    Some(holding) => Some(super::holding_state_to_record(holding)),
+                    None => None,
+                },
             })
         }
         domain::Escalation::Rejected { revision, by, reason } => wire::Escalation::Rejected(wire::RejectedEscalation {
@@ -63,12 +67,16 @@ pub fn read_escalation(source: wire::Escalation) -> domain::Escalation {
             domain::Escalation::Routing { revision }
         }
         wire::Escalation::Waiting(source) => {
-            let wire::WaitingEscalation { revision, holder, entry, since } = source;
+            let wire::WaitingEscalation { revision, holder, entry, since, holding } = source;
             domain::Escalation::Waiting {
                 revision,
                 holder: mapped::escalation_holder_to_domain(holder),
                 entry,
                 since: Wall::from_nanos(since),
+                holding: match holding {
+                    Some(holding) => Some(Box::new(super::holding_state_to_domain(holding))),
+                    None => None,
+                },
             }
         }
         wire::Escalation::Rejected(source) => {

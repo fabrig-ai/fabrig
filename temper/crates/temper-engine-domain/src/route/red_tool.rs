@@ -78,12 +78,12 @@ pub(crate) fn call(
         },
         RedCall::List => unreachable!("list answered above"),
     };
-    forge_route::outputs(domain, env, decision, &mut out);
     if result.is_ok()
         && let Some(notice) = notice
     {
-        super::copy_hearing::keep(domain, notice);
+        super::copy_hearing::keep(domain, notice, &mut out);
     }
+    forge_route::outputs(domain, env, decision, &mut out);
     if let Err(why @ forge::RedRefusal::Full { .. }) = result {
         // The refusal itself is the account; its release belongs to the person.
         forge_up(

@@ -40,6 +40,8 @@ pub(crate) struct Setup {
     pub order_requests: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub watch_channel: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub without_rg: bool,
 }
 
 impl Default for Setup {
@@ -52,6 +54,7 @@ impl Default for Setup {
             output: 0,
             order_requests: false,
             watch_channel: false,
+            without_rg: false,
         }
     }
 }

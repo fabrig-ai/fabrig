@@ -87,13 +87,36 @@ fn a_decided_answer_is_rendered_as_smiths_text() {
 }
 #[test]
 fn a_result_that_does_not_decode_fails_its_attempt_invalid() {
-    for (bytes, expected) in [
-        (b"".as_slice(), tasks::End::Failed(tasks::Class::Invalid)),
-        (b"not a result", tasks::End::Failed(tasks::Class::Invalid)),
-        (&[0, 0, 0, 99], tasks::End::Failed(tasks::Class::Invalid)),
+    let version = smith_charter::wire::VERSION.to_be_bytes();
+    for (bytes, reason) in [
+        (b"".as_slice(), b"the record does not decode at RunResult (version): short".as_slice()),
+        (b"not a result", b"the record does not decode at RunResult (version): version"),
+        (&[0, 0, 0, 99], b"the record does not decode at RunResult (version): version"),
+        (version.as_slice(), b"the record does not decode at Form (tag): short"),
     ] {
         let end = crate::tools::result(bytes, None);
-        assert_eq!(end, expected, "{bytes:?}");
+        assert_eq!(end, tasks::End::FailedWithReason { class: tasks::Class::Invalid, reason: reason.into() });
+    }
+}
+
+#[test]
+fn a_result_with_incompatible_parts_says_what_it_carries() {
+    use smith_charter::{Form, Record, RunResult};
+
+    for (form, text, reason) in [
+        (Form::Change, b"change words".as_slice(), b"a change result carries text".as_slice()),
+        (Form::Verdict, b"".as_slice(), b"a verdict result carries no label".as_slice()),
+    ] {
+        let record = RunResult {
+            form,
+            label: None,
+            text: text.into(),
+            fields: skein_lib::List::with_capacity(0),
+            items: skein_lib::List::with_capacity(0),
+        };
+        let bytes = record.encode(&smith_charter::CEILINGS).expect("the codec accepts this record shape");
+        let end = crate::tools::result(&bytes, None);
+        assert_eq!(end, tasks::End::FailedWithReason { class: tasks::Class::Invalid, reason: reason.into() });
     }
 }
 
@@ -159,7 +182,13 @@ fn a_change_result_without_settled_resource_is_invalid() {
         smith_domain_run::outcome::Declared::Change(smith_domain_run::outcome::Change { fields: Box::new([]) });
     let bytes = smith_protocol_channel::encode_result(&change, &smith_charter::CEILINGS).unwrap();
     let end = crate::tools::result(&bytes, None);
-    assert_eq!(end, tasks::End::Failed(tasks::Class::Invalid));
+    assert_eq!(
+        end,
+        tasks::End::FailedWithReason {
+            class: tasks::Class::Invalid,
+            reason: b"it does not translate: the change has no settled resource".as_slice().into(),
+        }
+    );
 }
 
 #[test]
@@ -458,4 +487,22 @@ fn a_runs_measure_decodes_to_a_revisioned_named_act() {
     let key = core::CallKey { task: event.run.raw(), attempt: event.attempt.raw(), completion, position };
     assert_eq!(key, core::CallKey { task: 3, attempt: 7, completion: 2, position: 1 });
     assert_eq!(*op, jig_domain_contract::ops::Op::Measure { task: 41, revision: 2 });
+}
+
+#[test]
+fn decoded_reads_acts_and_staged_calls_keep_the_exact_relayed_input() {
+    use core::engine::host::Decoded;
+    for (tool, input) in [
+        (b"read_task".as_slice(), b"  { \"task\" : 5 }\n".as_slice()),
+        (b"release", b"\t{ \"target\" : 5 , \"revision\" : 1 } "),
+        (b"see", b" { \"address\" : \"proposal t3/4\" } \n"),
+    ] {
+        let event = decode(7, current_call(tool, input));
+        match (tool, event.decoded) {
+            (b"read_task", root::CallInput::Jig { decoded: Decoded::Read { .. }, .. })
+            | (b"release", root::CallInput::Jig { decoded: Decoded::Act { .. }, .. })
+            | (b"see", root::CallInput::Tool(_)) => assert_eq!(event.input.as_ref(), input),
+            (tool, decoded) => panic!("expected decoded route for {tool:?}: {decoded:?}"),
+        }
+    }
 }

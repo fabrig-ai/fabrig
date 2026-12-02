@@ -1088,7 +1088,7 @@ fn delivery_right_outlives_process_tree_and_eof_without_abandonment() {
             Reply::Delivery(if delivered {
                 Delivery::Delivered(receipts(b"durable effect"))
             } else {
-                Delivery::Nothing
+                Delivery::Nothing(None)
             }),
         );
         world.settled();
@@ -1112,7 +1112,8 @@ fn ordinary_earlier_landing_then_later_stop_remains_an_ordinary_answer() {
 #[test]
 fn every_delivery_terminal_survives_withdrawal_and_expired_deadline() {
     let terminals = [
-        Delivery::Nothing,
+        Delivery::Nothing(None),
+        Delivery::Nothing(Some(smith_host_domain::NothingWhy::new(Box::from(&b"nothing new"[..])).expect("words"))),
         Delivery::Stale,
         Delivery::Delivered(receipts(b"landed")),
         Delivery::Refused(smith_host_domain::DeliveryRefusal::new(None, Box::from(&b"reason"[..])).expect("refusal")),
@@ -1153,7 +1154,7 @@ fn every_delivery_terminal_survives_withdrawal_and_expired_deadline() {
                             assert_eq!(marker.path(), b"relative/file");
                         }
                     }
-                    Delivery::Nothing | Delivery::Failed(_) | Delivery::Stale => {}
+                    Delivery::Nothing(_) | Delivery::Failed(_) | Delivery::Stale => {}
                 }
             }
             Down::Answer { .. }
@@ -1315,7 +1316,7 @@ fn final_answers_cannot_abandon_parent_or_queued_delivery_terminals() {
             world.cleanup(Some(smith_host_domain::Exit::Code(0)));
             if !queued {
                 assert_eq!(world.seen.gone, None);
-                reply(&mut world, 20, Reply::Delivery(Delivery::Nothing));
+                reply(&mut world, 20, Reply::Delivery(Delivery::Nothing(None)));
             }
             world.settled();
         }

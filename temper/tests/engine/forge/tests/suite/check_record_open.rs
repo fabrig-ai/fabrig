@@ -97,13 +97,13 @@ fn a_gate_repair_names_its_failed_tests() {
     assert!(tests.iter().all(|test| !String::from_utf8_lossy(&step.log).contains(test)), "only the report names tests");
     assert!(calls.iter().any(|call| matches!(call, api::Op::Read(api::Read::Artifact { .. }))), "report read");
 
-    let why = change::Repair::LandingAt { gate, candidate: attempt.head, below: None };
+    let why = change::Repair::LandingAt { gate, candidate: attempt.head, settled: None, below: None };
     assert_eq!(
         changes::change_step_task(&mut world, CHANGE, 300, change::Status::Passed, Box::new([]), false, false),
-        change::Decision::Delegate(change::Delegate::Repair(why)),
+        change::Decision::Delegate(change::Delegate::Repair(why.clone())),
     );
     let head = translate::commit(world.branch(BRANCH));
-    let mut brief = world.repair_words(CHANGE, why).into_vec();
+    let mut brief = world.repair_words(CHANGE, &why).into_vec();
     brief.push(b'\n');
     brief.extend_from_slice(&world.ci_brief(CHANGE, head));
     let brief = String::from_utf8(brief).expect("repair brief text");

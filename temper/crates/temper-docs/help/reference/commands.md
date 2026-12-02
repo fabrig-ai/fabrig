@@ -511,6 +511,14 @@ Run temper-box serve as the box's step, on the listeners and the pipe the box gi
 
 As temper-engine internal forge-child, above.
 
+### temper-box internal fetch-ripgrep
+
+`temper-box internal fetch-ripgrep [DIRECTORIES]`
+
+Fetch the box's pinned ripgrep into its cache. Internal: it may change without notice.
+
+- `DIRECTORIES`: [--config CONFIG] [--data DATA] [--cache CACHE], anywhere among the arguments: the deployment's configuration, data and cache directories, each from its flag, else its variable, else its default.
+
 ### temper-box fake llm
 
 `temper-box fake llm [DIRECTORIES] [--ready PREFIX] [--seed N] [--observations FILE] [--strict]`

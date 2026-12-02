@@ -65,7 +65,7 @@ fn stop(driver: &mut Driver, run: &engine::Assignment) -> Wall {
     driver.send(protocol::up(FIRST, host::LinkUp::Draining, engine::Parts::none()));
     driver.send(protocol::shutdown(FIRST, run.task, run.attempt, 1));
     driver.pump();
-    let until = live(driver, run.task).suspension.expect("stopped run suspended").until;
+    let until = live(driver, run.task).suspension().expect("stopped run suspended").until;
     driver.send(protocol::lost(FIRST));
     driver.pump();
     until
@@ -103,7 +103,7 @@ fn a_stopped_chat_retries_elsewhere_with_a_fenced_journal() {
     assert_eq!(placements(&driver), [(FIRST, first.task, first.attempt), (OTHER, first.task, retry.attempt)]);
     assert!(retry.attempt > first.attempt);
     assert_eq!(retry.transcript.as_ref(), [Box::<[u8]>::from(COMMITTED)]);
-    assert_eq!(live(&driver, first.task).tries, tasks::Tries::NONE);
+    assert_eq!(live(&driver, first.task).tries(), tasks::Tries::NONE);
     driver.send(protocol::turn(FIRST, first.task, first.attempt, 2, 1, None, b"fenced"));
     driver.settle();
     finish(&mut driver, OTHER, &retry, b"done");
@@ -126,7 +126,7 @@ fn a_stopped_chat_retries_elsewhere_with_a_fenced_journal() {
         .iter()
         .filter_map(|row| match &row.line {
             tasks::Line::RunBegan { attempt, .. } => Some((*attempt, None)),
-            tasks::Line::RunEnded { attempt, end, .. } => Some((*attempt, Some(*end))),
+            tasks::Line::RunEnded { attempt, end, .. } => Some((*attempt, Some(end))),
             _ => None,
         })
         .collect();
@@ -134,9 +134,9 @@ fn a_stopped_chat_retries_elsewhere_with_a_fenced_journal() {
         runs,
         [
             (first.attempt, None),
-            (first.attempt, Some(tasks::EndKind::Suspended { worker: 1, why: tasks::SuspendWhy::Stopped })),
+            (first.attempt, Some(&tasks::EndKind::Suspended { worker: 1, why: tasks::SuspendWhy::Stopped })),
             (retry.attempt, None),
-            (retry.attempt, Some(tasks::EndKind::Finished)),
+            (retry.attempt, Some(&tasks::EndKind::Finished)),
         ],
         "complete journal: each attempt closes before the next opens"
     );

@@ -1,0 +1,1 @@
+From chat-documents-revise: the person accepted task 1's offer 1 for land, and change 2 landed the chat's copy (head 63cbe1e, notes/copy.txt) into work/hello's main after CI and an approving review. Task 1's documents stand at bd64a5d, its plan file, `copy-plan.md`, its one version, readable by ctl documents show and versions.

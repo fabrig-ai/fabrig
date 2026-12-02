@@ -1084,7 +1084,7 @@ impl Referee {
         {
             self.views.borrow_mut().resumed_tries = self.store.borrow().rows.values().find_map(|row| {
                 if let jig_test_domain::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(task))) = row {
-                    Some(task.tries)
+                    Some(task.tries())
                 } else {
                     None
                 }

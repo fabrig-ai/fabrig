@@ -124,7 +124,7 @@ fn task_record(number: u64, requester: tasks::Party, depth: u32, ended: bool) ->
     task.depth = depth;
     task.flags = tasks::Flags { listed: true, ..tasks::Flags::PLAIN };
     task.phase = tasks::Phase::Waiting;
-    task.run_since = None;
+    task.run_mut().expect("hosted fixture").run_since = None;
     if ended {
         task.phase =
             tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"done".as_slice().into() }));

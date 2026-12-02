@@ -304,7 +304,7 @@ fn a_party_fills_then_concludes_a_gathering_and_its_two_delegates_end_it() {
             jig_domain_contract::ops::Op::Conclude { task: G },
         ),
     );
-    let at = live_row(&world, G).concluded.expect("concluded").at;
+    let at = live_row(&world, G).concluded().expect("concluded").at;
     delegate(&mut world, 98, G, Box::new([people_member(b"too late", 1)]));
     refusal(&world, people::Refusal::Concluded { at });
     finish(&mut world); // the pre-existing chat frees the worker
@@ -890,6 +890,6 @@ fn a_gathering_beneath_a_chat_passes_its_delegates_questions_proposals_and_holds
         149,
         people::PartyIntent::one(people::ApplicationScope::Project(PROJECT), ops::Op::Conclude { task: G }),
     );
-    assert!(live_row(&world, G).concluded.is_some_and(|concluded| concluded.by == PARTY));
+    assert!(live_row(&world, G).concluded().is_some_and(|concluded| concluded.by == PARTY));
     assert_eq!(live_row(&world, G).delegates.as_ref(), &[A]);
 }

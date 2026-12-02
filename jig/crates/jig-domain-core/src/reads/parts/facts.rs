@@ -42,7 +42,7 @@ fn related(limits: &Limits, row: &tasks::TaskRecord) -> RelatedTask {
     RelatedTask {
         number: row.number,
         title: documents::chip_title(row, limits.documents.text_bytes.min(256)),
-        executor: row.executor,
+        executor: row.executor(),
         tracked: row.tracked,
         hold: hold(row),
         ended_at: row.ended_at,
@@ -151,12 +151,12 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
         delegates.push(child.clone()).expect("bounded tree");
     }
     let requester_chain = lineage(core, limits, row.project, row.requester);
-    let (goal, milestone) = place(row.number, row.tracked, row.executor, &requester_chain);
+    let (goal, milestone) = place(row.number, row.tracked, row.executor(), &requester_chain);
     let ended = row.ended_delegates;
     TaskFacts {
         task: row.number,
         root: Some(row.root),
-        executor: row.executor,
+        executor: row.executor(),
         hold: hold(row),
         hold_words: hold_words(&row.phase),
         requester_name: name(core, row.project, row.requester),
@@ -164,7 +164,7 @@ pub(in crate::reads) fn task(core: &Core, limits: &Limits, row: &tasks::TaskReco
         requester_chain,
         goal,
         milestone,
-        concluded_at: match row.concluded {
+        concluded_at: match row.concluded() {
             Some(value) => Some(value.at),
             None => None,
         },

@@ -5,7 +5,7 @@
 
 pub use crate::push::{PushDiagnostic, PushFailure, PushReason};
 use alloc::boxed::Box;
-pub use temper_worker_domain_checkout::goals;
+pub use temper_worker_domain_checkout::{DocumentsSavePhase, goals};
 
 /// Workspace items whose channel bytes did not decode (protocol/channel.md, 7).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -56,7 +56,13 @@ pub enum Ask {
     Landed {
         head: [u8; 32],
     },
-    Documents(Landing),
+    Documents(DocumentsEnd),
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub struct DocumentsEnd {
+    pub landing: Landing,
+    pub phase: Option<DocumentsSavePhase>,
 }
 
 #[derive(PartialEq, Eq, Debug)]
@@ -85,6 +91,7 @@ pub enum Answer {
     Unlanded,
     Admitted,
     Unadmitted { words: Box<[u8]> },
+    Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
     Reds { reds: Box<[Red]> },
 }
 

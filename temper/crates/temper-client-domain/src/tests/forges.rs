@@ -152,7 +152,12 @@ pub(super) fn wire_connection_row(
 ) -> w::ForgeRow {
     let mut repositories = List::with_capacity(1);
     repositories
-        .push(w::Adoption { owner: b"acme".as_slice().into(), name: b"app".as_slice().into(), project: 7 })
+        .push(w::Adoption {
+            owner: b"acme".as_slice().into(),
+            name: b"app".as_slice().into(),
+            project: 7,
+            landing: Some(b"main".as_slice().into()),
+        })
         .unwrap();
     w::ForgeRow {
         catching_up: None,
@@ -223,6 +228,7 @@ fn every_connection_decodes_into_the_forges_words() {
                 owner: b"acme".as_slice().into(),
                 name: b"app".as_slice().into(),
                 project: 7,
+                landing: Some(b"main".as_slice().into()),
             }]),
             owned: fixture_owned(m),
             admin: false,
@@ -243,6 +249,32 @@ fn every_connection_decodes_into_the_forges_words() {
     }
     assert!(rows(&Family { version: wire::CLIENT_VERSION + 1, ..record.clone() }, &fixtures::limits().forge).is_none());
     assert!(rows(&Family { family: wire::FORGE + 1, ..record }, &fixtures::limits().forge).is_none());
+}
+#[test]
+fn forge_rows_preserve_an_adoptions_optional_landing_branch() {
+    const FORGE: u16 = 1;
+    for (wire_landing, expected) in [(Some(Box::from(b"trunk".as_slice())), Some(b"trunk".as_slice())), (None, None)] {
+        let mut row = wire_connection_row(
+            FORGE,
+            w::Kind::Forgejo,
+            w::Mode::Connected,
+            w::Connection::NotConnected,
+            w::Offer::NotOffered,
+            None,
+        );
+        row.repositories.get_mut(0).unwrap().landing = wire_landing;
+        let record = Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::forges(&w::Forges {
+                forges: List::from_boxed(Box::new([row])),
+                full: List::with_capacity(0),
+                linked: false,
+            }),
+        };
+        let decoded = rows(&record, &fixtures::limits().forge).unwrap();
+        assert_eq!(decoded[0].repositories[0].landing.as_deref(), expected);
+    }
 }
 #[test]
 fn the_offer_drives_the_manual_words_and_setup_actions() {

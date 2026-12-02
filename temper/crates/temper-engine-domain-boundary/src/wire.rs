@@ -52,7 +52,7 @@ pub enum Ask {
     Landed {
         head: [u8; 32],
     },
-    Documents(temper_engine_domain_forge::CopyLanding),
+    Documents(temper_engine_domain_forge::CopyLanding, Option<temper_engine_domain_forge::DocumentsSavePhase>),
 }
 
 /// The address of an application ask and its answer.
@@ -71,5 +71,6 @@ pub enum Answer {
     Landed,
     Unlanded,
     Unadmitted { words: Box<[u8]> },
+    Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
     Reds { reds: Box<[RunRed]> },
 }
