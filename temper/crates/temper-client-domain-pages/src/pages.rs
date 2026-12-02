@@ -19,6 +19,7 @@ pub mod builders;
 pub mod calls;
 pub mod changes;
 pub mod chat;
+pub mod chat_name;
 pub mod drafts;
 mod ended;
 pub mod members;
@@ -151,6 +152,7 @@ pub struct Pages {
     has_goals: goals::HasGoals,
     start: Option<start_goal::StartGoal>,
     chat: Option<chat::Chat>,
+    chat_name: Option<Box<chat_name::ChatName>>,
     task: Option<task::Task>,
     accounts: accounts::Accounts,
     builders: builders::Builders,
@@ -281,6 +283,7 @@ pub enum Act {
     Remembered(remembered::Act),
     Told(told::Act),
     Switcher(switcher::Act),
+    ChatName(chat_name::Act),
     SignOut,
     Playground,
     RetryPlayground,
@@ -507,6 +510,7 @@ impl Pages {
             has_goals: goals::HasGoals::new(),
             start: None,
             chat: None,
+            chat_name: None,
             task: None,
             accounts: accounts::Accounts::default(),
             builders: builders::Builders::default(),
@@ -729,6 +733,10 @@ impl Pages {
     #[must_use]
     pub fn has_goals(&self, client: &Client, project: u32) -> bool {
         self.project == Some(project) && self.has_goals.has(client, project)
+    }
+    #[must_use]
+    pub fn chat_name(&self) -> Option<&chat_name::ChatName> {
+        self.chat_name.as_deref()
     }
     #[must_use]
     pub const fn chat(&self) -> Option<&chat::Chat> {
@@ -976,6 +984,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
             pages.rail_handles = RailHandles::None;
             pages.start = None;
             pages.switcher.close();
+            pages.chat_name = None;
             leave_project_needs(pages, out);
             if let Some(inbox) = pages.inbox.take() {
                 pages.next = pages.next.max(inbox.leave(out));
@@ -1029,6 +1038,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
             let me = pages.me(client);
             pages.switcher.act(me, pages.project, act, &mut pages.serial, out);
         }
+        Event::Act { act: Act::ChatName(act) } => chat_name::act(pages, act, out),
         Event::Act { act: Act::Finding(act) } => findings::act(pages, env, act, out),
         Event::Act { act: Act::TellWords { words } } => pages.tell_words = words,
         Event::Act { act: Act::Tell { project, words, about } } => tell::act(pages, env, project, &words, about, out),
@@ -1881,6 +1891,9 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
     }
+    if chat_name::told(pages, &told) {
+        return true;
+    }
     if project_needs_told(pages, client, &told, out) {
         return true;
     }
@@ -1931,6 +1944,7 @@ fn started(pages: &mut Pages, out: &mut Queue<Request>) {
     pages.address = Address::Inbox { filter: crate::address::Filter::ALL };
     pages.project = None;
     pages.switcher = switcher::Switcher::default();
+    pages.chat_name = None;
     if !pages.watching {
         pages.watching = true;
         out.push(Request::Client(jig_client::Event::Watch {
@@ -2124,6 +2138,7 @@ fn went(
         pages.waits = Some(waits::Waits::new(project, filter));
     }
     if changing {
+        pages.chat_name = None;
         pages.switcher.supersede();
         tell::remember(pages, client);
         if returned || !tell::showing(&address) {
@@ -2916,6 +2931,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::SendAmendment
         | Act::AmendAgain
         | Act::Switcher(_)
+        | Act::ChatName(_)
         | Act::Away(_)
         | Act::Terminal(_)
         | Act::Told(_)
@@ -3138,6 +3154,7 @@ fn me_changed(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
             pages.seeing = None;
             pages.choice = choice::Draft::default();
             pages.switcher = switcher::Switcher::default();
+            pages.chat_name = None;
             pages.models = models::Models::new();
         }
         pages.party = Some(me.party.number);
@@ -3235,6 +3252,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             pages.overturns = away::Overturns::new();
             pages.choice = choice::Draft::default();
             pages.switcher = switcher::Switcher::default();
+            pages.chat_name = None;
             pages.models = models::Models::new();
             pages.party = None;
             pages.project = None;

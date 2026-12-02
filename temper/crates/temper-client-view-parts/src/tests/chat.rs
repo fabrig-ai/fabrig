@@ -100,6 +100,22 @@ fn a_row_title_is_cut_on_a_word_within_eighty_characters() {
 }
 
 #[test]
+fn a_rename_uses_the_whole_name_or_short_heading() {
+    use jig_client::contract as c;
+    // Longer than the heading's 72 characters, with punctuation that also ends a sentence.
+    const LONG_NAME: &[u8] = b"Release planning. Notes about the next version, including updates from the team";
+    let mut chip = fixtures::task::document().chip;
+    chip.title = fixtures::delegation::document(b"Ship it! Then rest.");
+    for (name, expected) in [(Some(LONG_NAME), LONG_NAME), (None, b"Ship it!".as_slice())] {
+        chip.name = match name {
+            Some(name) => Some(c::Text::new(name.into(), c::TASK_NAME_BYTES).unwrap()),
+            None => None,
+        };
+        assert_eq!(crate::shared::name_to_edit(&chip).as_ref(), expected);
+    }
+}
+
+#[test]
 fn only_complete_words_with_no_body_are_only_the_title() {
     use jig_client::contract as c;
 

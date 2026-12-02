@@ -15,7 +15,7 @@ use skein_lib::List;
 use skein_ui::{Builder, Key, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
     Domain,
-    pages::{Act, chat::Chat, delegation},
+    pages::{Act, chat::Chat, chat_name, delegation},
 };
 fn text(b: &mut Builder, role: Role, value: &[u8]) {
     b.open(role);
@@ -86,6 +86,10 @@ pub fn main(
                 },
             );
         } else {
+            let heading = match rename(root, task) {
+                Some(name) => super::session::Heading::Rename(name),
+                None => super::session::Heading::Chat { whole: &whole, short: &short, numbered: &numbered, hint },
+            };
             super::session::top(
                 b,
                 root,
@@ -93,7 +97,7 @@ pub fn main(
                 bindings,
                 Some(task.project),
                 if asking { super::session::Path::Ask } else { super::session::Path::Chats },
-                super::session::Heading::Chat { whole: &whole, short: &short, numbered: &numbered, hint },
+                heading,
             );
             super::session::right(b);
             if task.result.is_some() || super::chats::ended(&task.chip) {
@@ -306,12 +310,28 @@ fn status_line(b: &mut Builder, root: &Domain, task: &c::Task, words: &Words) {
     b.text(Run::Plain, &name);
     b.close();
 }
+fn rename<'a>(root: &'a Domain, task: &c::Task) -> Option<&'a chat_name::ChatName> {
+    let name = root.pages().chat_name()?;
+    if name.task() == task.chip.task && name.project() == task.project { Some(name) } else { None }
+}
 fn bar_actions(b: &mut Builder, root: &Domain, task: &c::Task, words: &Words, bindings: &mut Bindings) {
-    if let Some(chat) = root.pages().chat()
-        && chat.talk().is_some()
-    {
+    let Some(chat) = root.pages().chat() else { return };
+    if chat.talk().is_some() {
         spend(b, task, words);
         return;
+    }
+    if rename(root, task).is_none() && chat.renamable(root.client()) {
+        control(
+            b,
+            bindings,
+            Role::Button,
+            &words.say(Word::Rename, &[]),
+            Act::ChatName(chat_name::Act::Open {
+                project: task.project,
+                task: task.chip.task,
+                words: crate::shared::name_to_edit(&task.chip),
+            }),
+        );
     }
     if is_paused(root, task) {
         if temper_client_domain::pages::chat::allowed(task, c::ActKind::Release) {
@@ -376,7 +396,11 @@ fn session_composer(
     } else if over != 0 {
         bindings.block_submissions();
     }
-    if chat.composer_focus != 0 && (!terminal || chat.shown.is_none()) && root.pages().switcher().renaming().is_none() {
+    if chat.composer_focus != 0
+        && (!terminal || chat.shown.is_none())
+        && root.pages().switcher().renaming().is_none()
+        && (terminal || rename(root, task).is_none())
+    {
         b.focus(chat.composer_focus);
     }
     // Opening and sending write the field; an edit keeps the browser's own value.

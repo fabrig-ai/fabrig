@@ -17,6 +17,15 @@ use temper_client_domain::{
     },
 };
 
+/// A chat's whole name, or its short heading, for the rename field.
+#[must_use]
+pub fn name_to_edit(chip: &c::Chip) -> Box<[u8]> {
+    match &chip.name {
+        Some(name) => name.bytes().into(),
+        None => heading(chip.title.bytes()),
+    }
+}
+
 /// A terminal phrase (temper/docs/design/client/pages/README.md, A chat's terminal).
 #[must_use]
 pub fn say(w: &Words, word: TerminalWord) -> Box<[u8]> {

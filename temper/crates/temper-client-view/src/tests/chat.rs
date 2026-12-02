@@ -2258,8 +2258,10 @@ fn a_chats_long_line_draws_whole() {
 // client/pages/README.md: this hold is the reader's own Stop on this chat.
 
 fn pause_root(paused: bool, own: bool, release: bool) -> temper_client_domain::Domain {
-    let (mut root, _, watch) =
-        fixtures::root_at(temper_client_domain::Address::Chat { task: TASK }, &fixtures::domain_limits());
+    bar_root(temper_client_domain::Address::Chat { task: TASK }, pause_task(paused, own, release))
+}
+
+fn pause_task(paused: bool, own: bool, release: bool) -> c::Task {
     let mut task = fixtures::task::document();
     task.chip.task = TASK;
     if paused {
@@ -2275,17 +2277,12 @@ fn pause_root(paused: bool, own: bool, release: bool) -> temper_client_domain::D
             task.acts.push(c::Offered { act, admission: c::Admission::Allowed, effect: None }).unwrap();
         }
     }
-    fixtures::root_event(
-        &mut root,
-        temper_client_domain::Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::Watched {
-                    watch: watch.unwrap(),
-                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task))),
-                },
-            },
-        },
-    );
+    task
+}
+
+fn bar_root(address: temper_client_domain::Address, task: c::Task) -> temper_client_domain::Domain {
+    let (mut root, _, watch) = fixtures::root_at(address, &fixtures::domain_limits());
+    deliver_chat(&mut root, watch.unwrap(), c::Delivery::Task(Box::new(task)));
     root
 }
 
@@ -2301,6 +2298,171 @@ fn a_running_chat_says_pause_and_close() {
             assert_eq!(crate::act(&mut view, id, skein_ui::Act::Press), Some(temper_client_domain::Action::Pages(act)));
         }
     }
+}
+
+const OTHER_REQUESTER: u64 = 74;
+const CHAT_TITLE: &[u8] = b"Ship it! Then rest.";
+const SHORT_TITLE: &[u8] = b"Ship it!";
+const CHAT_NAME: &[u8] = b"Release chat";
+
+fn renamable_task(paused: bool) -> c::Task {
+    let mut task = pause_task(paused, true, true);
+    task.requester = c::Requester::Person(PARTY);
+    task.chip.title = fixtures::delegation::document(CHAT_TITLE);
+    task.acts = fixtures::goal::offers(&[
+        c::ActKind::Amend,
+        c::ActKind::Stop,
+        c::ActKind::Cancel,
+        c::ActKind::Message,
+        c::ActKind::Release,
+    ]);
+    task
+}
+
+#[test]
+fn a_renamable_chat_offers_rename_before_pause_or_resume() {
+    use temper_client_domain::Address;
+    for (paused, next) in [(false, b"Pause".as_slice()), (true, b"Resume".as_slice())] {
+        let root = bar_root(Address::Chat { task: TASK }, renamable_task(paused));
+        let view = fixtures::browser_page_view(&root);
+        let nodes = view.tree().nodes();
+        let rename = named_position(nodes, Role::Button, Some(b"Rename")).expect("rename");
+        let next = named_position(nodes, Role::Button, Some(next)).expect("pause or resume");
+        assert!(rename < next);
+    }
+}
+
+#[test]
+fn rename_is_absent_for_nonrequesters_ended_chats_and_talks() {
+    use temper_client_domain::Address;
+    let chat = Address::Chat { task: TASK };
+    let standing_role = Address::Talk { project: fixtures::PROJECT, task: TASK };
+    for (address, requester, phase) in [
+        (chat.clone(), OTHER_REQUESTER, c::ChipPhase::Active(c::RunStage::Idle)),
+        (chat, PARTY, c::ChipPhase::Ended),
+        (standing_role, PARTY, c::ChipPhase::Active(c::RunStage::Idle)),
+    ] {
+        let mut task = renamable_task(false);
+        task.requester = c::Requester::Person(requester);
+        task.chip.phase = phase.compact();
+        task.chip.details.phase = phase;
+        let root = bar_root(address, task);
+        let view = fixtures::browser_page_view(&root);
+        assert!(fixtures::find(view.tree(), Role::Button, b"Rename").is_none());
+    }
+}
+
+fn open_chat_rename(root: &mut temper_client_domain::Domain) -> crate::View {
+    let mut view = fixtures::browser_page_view(root);
+    let button = fixtures::find(view.tree(), Role::Button, b"Rename").expect("rename on the bar");
+    let action = crate::act(&mut view, button, skein_ui::Act::Press).expect("open rename");
+    fixtures::root_event(root, temper_client_domain::Event::Act { action });
+    fixtures::build(&mut view, root);
+    view
+}
+
+fn rename_node<'a>(view: &'a crate::View, role: Role, name: &[u8]) -> &'a skein_ui::Node {
+    let id = fixtures::find(view.tree(), role, name).expect("rename control");
+    view.tree().find(id).unwrap()
+}
+
+fn rename_act(act: temper_client_domain::pages::chat_name::Act) -> temper_client_domain::Action {
+    temper_client_domain::Action::Pages(temper_client_domain::pages::Act::ChatName(act))
+}
+
+#[test]
+fn the_chat_rename_form_binds_its_field_save_and_escape() {
+    use skein_ui::Act;
+    use temper_client_domain::{Address, pages::chat_name::Act as R};
+    for (name, initial) in [(Some(CHAT_NAME), CHAT_NAME), (None, SHORT_TITLE)] {
+        let mut task = renamable_task(false);
+        task.chip.name = match name {
+            Some(name) => Some(c::Text::new(name.into(), c::TASK_NAME_BYTES).unwrap()),
+            None => None,
+        };
+        let mut root = bar_root(Address::Chat { task: TASK }, task);
+        let mut view = open_chat_rename(&mut root);
+        assert_eq!(skein_ui::outline::check(view.tree()), None);
+        let crumbs = styled(view.tree(), crate::look::CRUMBS);
+        let nodes = subtree(view.tree(), crumbs);
+        assert!(named_position(nodes, Role::Form, Some(b"Rename")).is_some());
+        assert!(named_position(nodes, Role::Heading { level: 1 }, None).is_none());
+        assert!(fixtures::find(view.tree(), Role::Button, b"Rename").is_none());
+        let field = rename_node(&view, Role::TextField, b"Rename");
+        assert_eq!(field.value.as_ref().unwrap().text.as_ref(), initial);
+        assert_eq!(field.focus, Some(0));
+        let field = field.id;
+        let save = rename_node(&view, Role::Button, b"Save").id;
+        let cancel = rename_node(&view, Role::Button, b"Cancel");
+        assert_eq!(cancel.shortcut, Some(skein_ui::Shortcut::ESCAPE));
+        let edited = b"Away mode".as_slice();
+        for (node, act, expected) in [
+            (field, Act::Input { value: edited.into() }, R::Words { words: edited.into() }),
+            (field, Act::Submit, R::Save),
+            (save, Act::Press, R::Save),
+            (cancel.id, Act::Press, R::Cancel),
+        ] {
+            assert_eq!(crate::act(&mut view, node, act), Some(rename_act(expected)));
+        }
+    }
+}
+
+#[test]
+fn cancelling_a_chat_rename_restores_the_heading_and_composer_focus() {
+    use temper_client_domain::{Address, Event, pages::chat_name::Act as R};
+    let mut root = bar_root(Address::Chat { task: TASK }, renamable_task(false));
+    let mut view = open_chat_rename(&mut root);
+    fixtures::root_event(
+        &mut root,
+        Event::Act { action: rename_act(R::Words { words: b"Changed".as_slice().into() }) },
+    );
+    fixtures::build(&mut view, &root);
+    let cancel = rename_node(&view, Role::Button, b"Cancel").id;
+    let action = crate::act(&mut view, cancel, skein_ui::Act::Press).unwrap();
+    let mut out = skein_lib::Queue::uncapped();
+    chat_event(&mut root, Event::Act { action }, &mut out);
+    assert!(out.is_empty());
+    fixtures::build(&mut view, &root);
+    assert!(fixtures::find(view.tree(), Role::Form, b"Rename").is_none());
+    assert!(fixtures::find(view.tree(), Role::Heading { level: 1 }, b"T9 \xc2\xb7 Ship it! Then rest.").is_some());
+    assert!(rename_node(&view, Role::TextArea, b"Message").focus.is_some());
+}
+
+#[test]
+fn a_refused_chat_rename_keeps_the_words_and_shows_why() {
+    use temper_client_domain::{Address, Event, pages::chat_name::Act as R};
+    let mut root = bar_root(Address::Chat { task: TASK }, renamable_task(false));
+    open_chat_rename(&mut root);
+    let edited = b"Away mode".as_slice();
+    fixtures::root_event(&mut root, Event::Act { action: rename_act(R::Words { words: edited.into() }) });
+    let mut out = skein_lib::Queue::uncapped();
+    chat_event(&mut root, Event::Act { action: rename_act(R::Save) }, &mut out);
+    chat_event(&mut root, Event::Client { event: jig_client::Event::Stored }, &mut out);
+    let attempt = fixtures::goal::sent_attempt(out);
+    let refusal = c::Refusal::NotRequester { person: OTHER_REQUESTER };
+    fixtures::root_event(
+        &mut root,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Final,
+                    answer: Some(jig_client::Answered::Jig(c::Answer::Refused { refusal, at: None })),
+                    why: None,
+                },
+            },
+        },
+    );
+    let view = fixtures::browser_page_view(&root);
+    let field = rename_node(&view, Role::TextField, b"Rename");
+    assert_eq!(field.value.as_ref().unwrap().text.as_ref(), edited);
+    let form = named_position(view.tree().nodes(), Role::Form, Some(b"Rename")).unwrap();
+    let nodes = subtree(view.tree(), form);
+    let field = named_position(nodes, Role::TextField, Some(b"Rename")).unwrap();
+    let why =
+        named_position(nodes, Role::Status, Some(b"Only person 74 talks with this task.")).expect("rename refusal");
+    assert!(field < why);
+    assert!(!rename_node(&view, Role::Button, b"Save").states.as_slice().contains(&skein_ui::State::Disabled));
 }
 
 #[test]

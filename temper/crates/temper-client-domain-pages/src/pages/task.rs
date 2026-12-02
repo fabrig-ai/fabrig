@@ -485,6 +485,7 @@ impl Task {
             | Act::StartCancel
             | Act::StartGoal
             | Act::Switcher(_)
+            | Act::ChatName(_)
             | Act::Away(_)
             | Act::Terminal(_)
             | Act::Told(_)
@@ -643,6 +644,7 @@ impl Task {
             | Act::StartCancel
             | Act::StartGoal
             | Act::Switcher(_)
+            | Act::ChatName(_)
             | Act::Away(_)
             | Act::Terminal(_)
             | Act::Told(_)

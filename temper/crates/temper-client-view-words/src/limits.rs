@@ -210,6 +210,8 @@ impl Limits {
             // Chats adds its intro (seven nodes), section head and repository tag
             // above the filters and empty words; rows retain borrowed lines and scalar keys.
             .checked_add(16)?
+            // Chat rename: form, field, two buttons and refusal with its text (client/pages/chat/README.md, 1).
+            .checked_add(6)?
             // A chat log holds its inner column and the working indicator with three dots.
             .checked_add(5)?
             // Start a chat heading and its text outside the playground start (2), and
@@ -244,6 +246,8 @@ impl Limits {
             .checked_add(skein_ui::markdown::max_text_bytes(receiving.long_text)?)?
             // One chat request, one composer and the Start goal request, each at long_text.
             .checked_add(receiving.long_text.checked_mul(3)?)?
+            // A rename's value opens with the name or a heading of up to 72 Unicode scalars (288 bytes).
+            .checked_add(jig_client::contract::TASK_NAME_BYTES.max(288))?
             // One question read whole.
             .checked_add(receiving.long_text)?
             .checked_add(text.checked_mul(24)?)?

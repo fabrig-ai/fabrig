@@ -108,6 +108,30 @@ fn told(root: &mut Domain, told: Told) -> Queue<Request> {
 }
 
 #[test]
+fn only_live_requesters_with_amend_can_rename_chats() {
+    const OTHER_REQUESTER: u64 = 74;
+    let chat = Address::Chat { task: f::chat::TASK };
+    let idle = c::ChipPhase::Active(c::RunStage::Idle);
+    for (address, requester, phase, amend, expected) in [
+        (chat.clone(), f::PARTY, idle.clone(), true, true),
+        (chat.clone(), OTHER_REQUESTER, idle.clone(), true, false),
+        (chat.clone(), f::PARTY, c::ChipPhase::Ended, true, false),
+        (chat, f::PARTY, idle.clone(), false, false),
+        (talk(), f::PARTY, idle, true, false),
+    ] {
+        let (mut root, watch, _) = open(address);
+        let mut task = f::chat::task();
+        task.requester = c::Requester::Person(requester);
+        f::chat::phase(&mut task, phase);
+        if amend {
+            task.acts = f::acts::offered(c::ActKind::Amend, c::Admission::Allowed);
+        }
+        document(&mut root, watch, task);
+        assert_eq!(root.pages().chat().unwrap().renamable(root.client()), expected);
+    }
+}
+
+#[test]
 fn talk_address_roundtrips_and_rejects_malformed_tasks() {
     let address = Address::Talk { project: 3, task: 7 };
     assert_eq!(crate::address::print(&address).as_ref(), b"/projects/3/talk/7");
