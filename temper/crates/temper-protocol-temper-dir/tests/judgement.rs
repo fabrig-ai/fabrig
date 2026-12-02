@@ -1291,10 +1291,19 @@ mod fuzzy {
                     ("['diff']", "'diff'", 3, "`takes`: an array of distinct offer input names"),
                 ],
             );
+            let person =
+                format!("headline = 'Ask {seed}'\nstart = 'ask'\ntakes = []\n[tasks.ask]\nexecutor = 'person'\n");
+            let person_takes = (
+                "takes = []",
+                pick(&mut rng, &["takes = ['words']", "takes = ['words', 'documents']"]),
+                3,
+                "`takes`: an accept can't start a person, so no chat offers this way; `ask` is a person",
+            );
             for (way, defaults, (from, to, line, why)) in [
                 (good.as_str(), None, old_member),
                 (with_gate.as_str(), Some(DEFAULTS), new_member),
                 (land.as_str(), None, take_member),
+                (person.as_str(), None, person_takes),
             ] {
                 let (reading, _) = project_with_defaults(way, defaults).read(FILE_BYTES);
                 let judged = reading.judge(Home::Here, &deployment, Some(&reading));
@@ -1307,8 +1316,8 @@ mod fuzzy {
 
                 let changed = way.replace(from, to);
                 let changed_defaults = defaults.map(|text| text.replace(from, to));
-                let (reading, _) = project_with_defaults(&changed, changed_defaults.as_deref()).read(FILE_BYTES);
-                let judged = reading.judge(Home::Here, &deployment, Some(&reading));
+                let (candidate, _) = project_with_defaults(&changed, changed_defaults.as_deref()).read(FILE_BYTES);
+                let judged = candidate.judge(Home::Here, &deployment, Some(&reading));
                 assert_eq!(judged.faults.len(), 1, "seed {seed}: {judged:?}");
                 assert_eq!(
                     (judged.faults[0].line, judged.faults[0].why.as_ref()),

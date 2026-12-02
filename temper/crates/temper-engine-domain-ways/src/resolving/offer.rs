@@ -89,13 +89,11 @@ fn delegate_offer_prompt(
     goals: &[OfferGoal],
     spend: Option<u128>,
 ) -> Box<[u8]> {
-    let question =
-        if start.executor == Executor::Gathering { b"Start this milestone?".as_slice() } else { b"Hand this over?" };
-    let mut words = b" It lands ".as_slice();
+    let mut words = b"It lands ".as_slice();
     let mut change = base_change(work, &start.name);
     if change.is_none() {
         if let Some(goal) = &start.gathers {
-            words = b" Each goal lands ";
+            words = b"Each goal lands ";
             change = base_change(work, goal);
         } else if let Executor::Agent { .. } = start.executor {
             for edge in start.delegates.as_deref().unwrap_or_default() {
@@ -103,14 +101,14 @@ fn delegate_offer_prompt(
                     && recipe.executor == Executor::Change
                     && let Some(landing) = base_change(work, &edge.recipe)
                 {
-                    words = b" Its changes land ";
+                    words = b"Its changes land ";
                     change = Some(landing);
                     break;
                 }
             }
         }
     }
-    prompt(question, goals, words, change.as_ref(), spend)
+    prompt(goals, words, change.as_ref(), spend)
 }
 
 fn base_change(work: &Resolved, name: &[u8]) -> Option<WayChange> {
@@ -128,40 +126,27 @@ fn base_change(work: &Resolved, name: &[u8]) -> Option<WayChange> {
 #[expect(clippy::manual_map, reason = "step code matches the optional budget without a callback")]
 pub fn landing_offer_prompt(change: &WayChange, spend: Option<u64>) -> Box<[u8]> {
     let spend = if let Some(spend) = spend { Some(u128::from(spend)) } else { None };
-    prompt(b"Land this?", &[], b" It lands ", Some(change), spend)
+    prompt(&[], b"It lands ", Some(change), spend)
 }
 
-fn prompt(
-    question: &[u8],
-    goals: &[OfferGoal],
-    words: &[u8],
-    change: Option<&WayChange>,
-    spend: Option<u128>,
-) -> Box<[u8]> {
+fn prompt(goals: &[OfferGoal], words: &[u8], change: Option<&WayChange>, spend: Option<u128>) -> Box<[u8]> {
     let mut measure = Writer::measure(usize::MAX);
-    write_prompt(question, goals, words, change, spend, &mut measure);
+    write_prompt(goals, words, change, spend, &mut measure);
     let mut out = Writer::new(measure.written());
-    write_prompt(question, goals, words, change, spend, &mut out);
+    write_prompt(goals, words, change, spend, &mut out);
     out.finish()
 }
 
-fn write_prompt(
-    question: &[u8],
-    goals: &[OfferGoal],
-    words: &[u8],
-    change: Option<&WayChange>,
-    spend: Option<u128>,
-    out: &mut Writer,
-) {
-    put(out, question);
+fn write_prompt(goals: &[OfferGoal], words: &[u8], change: Option<&WayChange>, spend: Option<u128>, out: &mut Writer) {
     if !goals.is_empty() {
         write_goals(goals, out);
+        put(out, b" ");
     }
     if let Some(change) = change {
         put(out, words);
         write_waits(change, out);
     } else {
-        put(out, b" It lands nothing by itself");
+        put(out, b"It lands nothing by itself");
     }
     put(out, b".");
     if let Some(spend) = spend {
@@ -172,7 +157,7 @@ fn write_prompt(
 }
 
 fn write_goals(goals: &[OfferGoal], out: &mut Writer) {
-    let mut separator = b" Its goals: ".as_slice();
+    let mut separator = b"Its goals: ".as_slice();
     for goal in goals {
         put(out, separator);
         put(out, &goal.name);
@@ -269,7 +254,7 @@ mod tests {
             16_384,
         )
         .unwrap();
-        assert_eq!(exit.prompt.as_ref(), b"Land this? It lands after CI, once up to date.");
+        assert_eq!(exit.prompt.as_ref(), b"It lands after CI, once up to date.");
     }
 
     fn gate(name: &[u8], path_only: bool, advisory: bool) -> WayGate {
@@ -295,16 +280,16 @@ mod tests {
         let one = Approval { role: 2, people: 1, freshness: Freshness::Exact };
         let two = Approval { role: 3, people: 2, freshness: Freshness::Clean };
         let cases: &[Case<'_>] = &[
-            (false, false, &[], &[], None, b"Land this? It lands at once."),
-            (false, true, &[], &[], None, b"Land this? It lands once up to date."),
-            (false, false, core::slice::from_ref(&review), &[], None, b"Land this? It lands after its review."),
-            (false, false, &[review.clone(), second], &[], None, b"Land this? It lands after its 2 reviews."),
-            (false, false, &[path, advisory], &[], None, b"Land this? It lands at once."),
-            (false, false, &[], &[one], None, b"Land this? It lands after 1 approval."),
-            (false, false, &[], &[two], None, b"Land this? It lands after 2 approvals."),
+            (false, false, &[], &[], None, b"It lands at once."),
+            (false, true, &[], &[], None, b"It lands once up to date."),
+            (false, false, core::slice::from_ref(&review), &[], None, b"It lands after its review."),
+            (false, false, &[review.clone(), second], &[], None, b"It lands after its 2 reviews."),
+            (false, false, &[path, advisory], &[], None, b"It lands at once."),
+            (false, false, &[], &[one], None, b"It lands after 1 approval."),
+            (false, false, &[], &[two], None, b"It lands after 2 approvals."),
             (
                 true, true, core::slice::from_ref(&review), &[one, two], Some(10_005),
-                b"Land this? It lands after CI, once up to date, after its review, after 1 approval, after 2 approvals. It may spend up to 100.05.",
+                b"It lands after CI, once up to date, after its review, after 1 approval, after 2 approvals. It may spend up to 100.05.",
             ),
         ];
         for &(ci, up_to_date, gates, approvals, spend, expected) in cases {
