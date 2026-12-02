@@ -361,6 +361,85 @@ fn run_state(writing: Option<c::RunText>) -> c::Delivery {
         call: None,
     }))
 }
+const HELD_INPUT: &[u8] = br#"{"address":"file work/hello held.txt qa-held"}"#;
+const CALL_BEGAN: skein_lib::Wall = skein_lib::Wall::from_nanos(3_000_000_000);
+
+fn held_call() -> c::CurrentCall {
+    c::CurrentCall {
+        identity: c::CallIdentity {
+            owner: skein_lib::Token::new(1),
+            sequence: 1,
+            retry: 0,
+            id: fixtures::acts::text(b"r1"),
+        },
+        tool: fixtures::acts::text(b"see"),
+        input: c::Text::new(HELD_INPUT.into(), u32::try_from(HELD_INPUT.len()).unwrap()).unwrap(),
+        cut: false,
+        began: Some(CALL_BEGAN),
+    }
+}
+
+#[test]
+fn a_chats_stream_names_the_call_before_the_first_turn_commits() {
+    let mut f = f::opened();
+    let watch = open_run(&mut f);
+    run_delivery(&mut f, watch, run_state(None));
+    let mut text = run_text(0, b"");
+    text.turn.number = 1;
+    text.call = Some(c::LiveCall::Raw(held_call()));
+    run_delivery(&mut f, watch, c::Delivery::Run(Box::new(text)));
+
+    let call = f.chat.current_call().expect("the streamed call is under way");
+    assert_eq!(call.tool.bytes(), b"see");
+    assert_eq!(call.input.bytes(), HELD_INPUT);
+    assert_eq!(call.began, Some(CALL_BEGAN));
+}
+
+#[test]
+fn a_chats_latest_run_delivery_sets_or_clears_the_call() {
+    let mut f = f::opened();
+    let watch = open_run(&mut f);
+    let mut text = run_text(0, b"");
+    text.call = Some(c::LiveCall::Raw(held_call()));
+    let streamed = c::Delivery::Run(Box::new(text.clone()));
+    let c::Delivery::RunState(mut state) = run_state(None) else { panic!("run state") };
+    let mut other = held_call();
+    other.identity.sequence = 2;
+    other.identity.id = fixtures::acts::text(b"r2");
+    other.tool = fixtures::acts::text(b"search");
+    other.input = fixtures::acts::text(br#"{"words":"held.txt"}"#);
+    state.call = Some(other);
+    let named = c::Delivery::RunState(state.clone());
+
+    run_delivery(&mut f, watch, streamed.clone());
+    assert_eq!(f.chat.current_call(), Some(&held_call()));
+    run_delivery(&mut f, watch, run_state(None));
+    assert_eq!(f.chat.current_call(), None, "a run state clears a streamed call");
+
+    run_delivery(&mut f, watch, named.clone());
+    assert_eq!(f.chat.current_call(), state.call.as_ref());
+    text.call = None;
+    run_delivery(&mut f, watch, c::Delivery::Run(Box::new(text.clone())));
+    assert_eq!(f.chat.current_call(), None, "a stream clears a run state's call");
+
+    run_delivery(&mut f, watch, streamed);
+    run_delivery(&mut f, watch, named);
+    assert_eq!(f.chat.current_call(), state.call.as_ref(), "a run state replaces a streamed call");
+
+    text.call = Some(c::LiveCall::Decoded(c::Call {
+        number: 1,
+        tool: fixtures::acts::text(b"see"),
+        input: fixtures::acts::text(b"{}"),
+        outcome: None,
+        failed: false,
+        answer: None,
+        objects: skein_lib::List::with_capacity(0),
+        parts: skein_lib::List::with_capacity(0),
+    }));
+    run_delivery(&mut f, watch, c::Delivery::Run(Box::new(text)));
+    assert_eq!(f.chat.current_call(), None, "decoded text names no current call");
+}
+
 #[test]
 fn a_chats_stream_suffix_extends_its_provisional_turn_until_committed() {
     let mut f = f::opened();

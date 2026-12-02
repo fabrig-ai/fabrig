@@ -1543,6 +1543,32 @@ fn after_run_began(millis: u64) -> Wall {
 }
 
 #[test]
+fn a_streamed_call_draws_before_the_first_turn_commits() {
+    const REQUEST: &[u8] = b"What does held.txt on qa-held say?";
+    const INPUT: &[u8] = br#"{"address":"file work/hello held.txt qa-held"}"#;
+    const NAME: &str = "Reading held.txt…";
+    const ARGUMENT: &str = "  └  file work/hello held.txt qa-held";
+    let mut task = task();
+    task.chip.title = c::DocumentText::complete(text(REQUEST));
+    task.spec.specification.words = c::DocumentText::complete(text(REQUEST));
+    let root = root(&Input {
+        working: true,
+        task: Some(Box::new(task)),
+        streamed: Some(current_call(b"see", INPUT, Some(RUN_BEGAN))),
+        ..Input::empty()
+    });
+    let tui = run_tui();
+    let mut view = view();
+    let printed = run_frame(&mut view, &tui, &root, after_run_began(100)).text();
+    let (row, name) = frame_row(&printed, NAME);
+    assert_eq!(name, "▸ Reading held.txt…");
+    assert_eq!(frame_row(&printed, ARGUMENT), (row + 1, ARGUMENT));
+
+    let printed = run_frame(&mut view, &tui, &root, after_run_began(2000)).text();
+    assert_eq!(frame_row(&printed, ARGUMENT).1, "  └  file work/hello held.txt qa-held · 2 s");
+}
+
+#[test]
 fn a_live_run_draws_its_argument_on_a_faint_branch() {
     let root = live_run(current_call(b"see", LIVE_TASK, Some(RUN_BEGAN)));
     let frame = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN);
