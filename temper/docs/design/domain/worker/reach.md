@@ -254,11 +254,14 @@ configuration with its way and its variables
   - **Why a permanent failure, not busy:** a busy refusal waits without
     bound and says nothing; this one reaches the task's reason, where a
     deployment's first try says what is missing.
-- **Unconfined only by name:** `reach.unconfined = true` asks for no
-  check and no reach, and the worker's runs spawn as they did before this
-  step, with no scratch and no variables of its own: each start event
-  says so (section 9). A configuration of an older form reads so
-  (`../../protocol/configuration/reach.md`, section 3).
+- **Unconfined by its word or by an absent table:** `reach.unconfined =
+  true` asks for no check and no reach, and the worker's runs spawn as
+  they did before this step, with no scratch and no variables of its own.
+  A file with no `[reach]` table reads so, as every file written before
+  this step (`../../protocol/configuration/reach.md`, section 3). Since
+  that file says no word, the worker's start line says its runs are
+  unconfined because its file has no `[reach]` table, and each run's
+  start event says the run is unconfined (section 9).
 - **Inside a container,** whether its seccomp profile admits Landlock's
   calls is this check's to find, and its words say so.
 
@@ -275,7 +278,8 @@ The worker's journal, where a deployment reads its notes:
   naming it, so that a first try says which toolchain is missing.
 - **At each run's agent spawn,** one line naming the run and its attempt
   and its reach: each granted path with its rights, its workspace's by
-  name and way; or that it is unconfined, by the configuration's word; or
+  name and way; or that it is unconfined, by the configuration's word or
+  its absent table; or
   on macOS that its commands are not confined. Each shared writable cache
   in its reach is named there too, as a cache writable between
   workstreams.

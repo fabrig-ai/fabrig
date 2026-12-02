@@ -88,7 +88,12 @@ does (`file.md`, section 6), and the binary does not start:
   show it.
 - **The frozen fixtures stay** (`file-formats.md`, section 7): format
   1's, with no `[reach]`, read as unconfined, which is what they meant.
-- **Whether this reading moves the format** is open (section 5).
+- **No format moves:** the table is an addition with a default, and no
+  file's format moves before temper's first release, nor for an addition
+  (`file-formats.md`, section 3; the user, 2026-12-01). So `temper.toml`
+  stays at format 1, and unconfined is said by an absent table as well
+  as by its word; the start line keeps it visible (section 3's first
+  point). Kept so by the goal's requester, 2026-12-02.
 
 ## 4. A worked example
 
@@ -171,14 +176,3 @@ variables = ["SCCACHE_DIR"]
   the reach, `~/.local/bin` had it been named there, is warned of in the
   worker's journal, and a command that reaches past its reach reads
   *permission denied*.
-
-## 5. Open questions
-
-- **A format for the reach** (`file-formats.md`, section 3): this design
-  reads a file with no `[reach]` table as unconfined, and moves no
-  format, as no format moves before temper's first release (the user,
-  2026-12-01). Moving `temper.toml` to format 2 would read every format 1
-  file as `reach.unconfined = true`, converted with a notice, and a
-  format 2 file as confined unless it says otherwise, so a file written
-  new without the table would be confined too. Asked of the user,
-  2026-12-02.
