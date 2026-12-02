@@ -708,7 +708,7 @@ impl World {
                                 }
                                 self.settings_answers.push((token, key, *answer));
                             }
-                            core::reads::RunReadKind::RelatedTaskText => {}
+                            core::reads::RunReadKind::RelatedTaskText | core::reads::RunReadKind::Models => {}
                         }
                     }
                     root::Request::Assemble(Assemble::Effect { to, key, part }) => {

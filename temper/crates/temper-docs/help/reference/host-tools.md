@@ -443,6 +443,15 @@ Offered where the run's charter names the settings family and its authority hold
   - `remove`: boolean. true instead of set or edit: withdraw the setting.
   - `reset`: boolean. true instead of set or edit: follow its default.
 
+## read_models
+
+Models a sub-agent may run on beyond the offer's named ones; from=next.
+
+A read.
+Offered where a run may give a sub-agent a model beyond its charter's named ones.
+
+- `from`: integer [1, 4294967295]. Model number from next; omit to start at the first.
+
 ## read_forge
 
 Repository reads; forge.client.rows/answer_bytes bounded. Compare names only; file by path. Each what: read_docs host-tools.

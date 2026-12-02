@@ -58,7 +58,11 @@ default-filter = """
   & not (kind(test) & test(/^fuzzy::/))
   & not binary(=live)
   & not binary(/^browser_/)
-  & not binary_id(=jig-core-world::suite)
+  & not (binary_id(=jig-core-world::suite) & not (
+    test(=models::a_run_reads_its_three_unnamed_models_in_order)
+    | test(=models::a_model_read_skips_withdrawals_at_and_after_from)
+    | test(=models::a_model_page_reserves_the_next_catalogue_number)
+  ))
 ) | (
   package(/^temper(-|$)/)
   & not test(/^tests::sign_in::fuzzy_/) & not ((kind(test) | package(=temper-engine-domain) | package(=temper-engine-domain-views) | package(=temper-worker-domain) | package(=temper-worker-domain-tooling) | package(=temper-config-shell) | package(=temper-settings-form)) & test(/^fuzzy::/))
@@ -69,7 +73,8 @@ default-filter = """
   & not binary(/^browser_/)
   & not (
     (binary_id(=temper-engine-domain-world::suite) & not (
-      test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time)
+      test(=forge_routes::goal_changes::a_rest_goal_reads_its_unnamed_model_offers)
+      | test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time)
       | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_added_run_after_the_switch)
       | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_dropped_run_after_the_switch)
       | test(=forge_routes::kept_specs::a_spec_that_decodes_at_no_layout_is_assigned_as_it_was_stored)

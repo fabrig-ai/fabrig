@@ -55,6 +55,10 @@ pub(crate) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                     };
                     super::host_route::read(domain, to, CallAnswer::TaskRead(answer));
                 }
+                core::reads::RunReadKind::Models => {
+                    let core::reads::Answer::Models(page) = *answer else { unreachable!("model inventory page") };
+                    super::host_route::read(domain, to, CallAnswer::ModelRead(page));
+                }
                 core::reads::RunReadKind::Proposal => {
                     let answer = core::ProposalRead::from_read(*answer).expect("settings proposal answer");
                     super::see::proposal::answered(domain, to, Box::new(answer));

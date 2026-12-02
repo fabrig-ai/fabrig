@@ -58,7 +58,7 @@ pub(crate) fn is_reading(domain: &Domain, right: Token) -> bool {
         },
         FlightRender::Plain
         | FlightRender::ProjectRead
-        | FlightRender::TaskRead
+        | FlightRender::RunRead
         | FlightRender::ForgeRead(_)
         | FlightRender::BranchFile { .. }
         | FlightRender::Settings { see: None, .. }
@@ -87,7 +87,7 @@ fn flight_context(render: &mut FlightRender) -> (&mut SeeFlight, u32) {
         FlightRender::Settings { see: Some(see), from, .. } => (see, *from),
         FlightRender::Plain
         | FlightRender::ProjectRead
-        | FlightRender::TaskRead
+        | FlightRender::RunRead
         | FlightRender::ForgeRead(_)
         | FlightRender::BranchFile { .. }
         | FlightRender::Settings { see: None, .. }

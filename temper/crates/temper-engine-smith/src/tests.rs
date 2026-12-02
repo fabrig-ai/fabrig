@@ -188,7 +188,7 @@ fn each_family_needs_both_charter_and_authority() {
         for (charter, authority, allowed) in
             [(family, all, true), (family, tasks::Tools(all.0 & !family.0), false), (tasks::Tools(0), all, false)]
         {
-            let offered = crate::calls::tools_for(Duration::from_secs(1), charter, authority, false);
+            let offered = crate::calls::tools_for(Duration::from_secs(1), charter, authority, false, false);
             let mut offered = offered.iter();
             if allowed {
                 for name in names {
@@ -211,7 +211,7 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
         (2_048, 1_024, &[]),
     ];
     for &(charter, authority, names) in rows {
-        let offered = crate::calls::tools_for(timeout, tasks::Tools(charter), tasks::Tools(authority), false);
+        let offered = crate::calls::tools_for(timeout, tasks::Tools(charter), tasks::Tools(authority), false, false);
         assert_eq!(offered.len(), names.len());
         for (tool, name) in offered.iter().zip(names) {
             assert_eq!(tool.name.as_ref(), *name);
@@ -228,7 +228,7 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
     }
     let all = engine::RunPolicy::EVERY_FAMILY;
     assert!(!engine::asking(all));
-    let offered = crate::calls::tools_for(timeout, all, all, false);
+    let offered = crate::calls::tools_for(timeout, all, all, false, false);
     for name in [b"see".as_slice(), b"document", b"remember"] {
         assert!(declaration_named(&offered, name).is_none());
     }
@@ -245,7 +245,7 @@ fn asking_charters_keep_their_own_forms_and_require_authority() {
 
 #[test]
 fn stock_coder_and_goal_offers_follow_their_family_intersection() {
-    let coder = crate::calls::tools_for(Duration::from_secs(1), tasks::Tools(514), tasks::Tools(514), false);
+    let coder = crate::calls::tools_for(Duration::from_secs(1), tasks::Tools(514), tasks::Tools(514), false, false);
     assert_eq!(coder.len(), 8);
     for tool in &coder {
         assert!(
@@ -255,7 +255,7 @@ fn stock_coder_and_goal_offers_follow_their_family_intersection() {
                 || tool.name.starts_with(b"read_")
         );
     }
-    let goal = crate::calls::tools_for(Duration::from_secs(1), tasks::Tools(1_023), tasks::Tools(4_007), false);
+    let goal = crate::calls::tools_for(Duration::from_secs(1), tasks::Tools(1_023), tasks::Tools(4_007), false, false);
     for name in [b"decide".as_slice(), b"decide_escalation", b"withdraw", b"propose", b"effect_forge"] {
         assert!(declaration_named(&goal, name).is_none(), "{name:?}");
     }
@@ -267,6 +267,7 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
         Duration::from_secs(10),
         engine::RunPolicy::EVERY_FAMILY,
         tasks::Tools(jig_domain_core::ToolFamilies::JIG.read.0),
+        false,
         false,
     );
     let mut decided = None;
@@ -285,6 +286,7 @@ fn declarations_name_no_asking_tool_the_caller_lacks() {
         Duration::from_secs(10),
         engine::RunPolicy::EVERY_FAMILY,
         tasks::Tools(jig_domain_core::ToolFamilies::JIG.control.0),
+        false,
         false,
     );
     let decided = declaration_named(&control, b"decided").expect("control declaration");
@@ -2642,6 +2644,7 @@ fn change_offers_its_plan_members_only_with_control() {
                 engine::RunPolicy::EVERY_FAMILY,
                 tasks::Tools(authority),
                 standing,
+                false,
             ));
             let schema = crate::json::parse(&tool.schema).expect("change schema");
             let properties = schema.required(b"properties").unwrap();
@@ -3972,6 +3975,7 @@ fn task_reads_declare_read_effect_and_decode_continuations() {
             engine::RunPolicy::EVERY_FAMILY,
             tasks::Tools(authority),
             false,
+            false,
         );
         let mut found = false;
         for declaration in &tools {
@@ -4001,6 +4005,65 @@ fn task_reads_declare_read_effect_and_decode_continuations() {
     }
     let _zero = decided(b"read_task", br#"{"task":0}"#).expect_err("positive task number");
     let _negative = decided(b"read_task", br#"{"task":23,"from":-1}"#).expect_err("nonnegative offset");
+}
+
+fn model_page(rows: Box<[jig_domain_core::reads::model_read::Row]>, next: Option<u32>) -> engine::CallAnswer {
+    engine::CallAnswer::ModelRead(Box::new(jig_domain_core::reads::model_read::Page { rows, next }))
+}
+
+#[test]
+fn model_pages_render_efforts_speeds_prices_and_a_cursor() {
+    use jig_domain_core::{Speed, reads::model_read::Row};
+    const EXPECTED: &[u8] = b"`gpt-6.2-sol`: efforts low, medium, high, at high; speeds fast, turbo, at standard; per 1,000,000 tokens: input 125, cached 12, output 1,000, cache writes 1,500; fast: input 200, cached 20, output 2,000; turbo: input 250, cached 25, output 10,000, cache writes 1,750\n`plain`: per 1,000,000 tokens: input 125, cached 12, output 1,000\nnext: 42";
+    let plain = engine::Model {
+        name: b"plain".as_slice().into(),
+        price_unit: 1_000_000,
+        input_price: 125,
+        cached_price: 12,
+        output_price: 1_000,
+        ..engine::Model::hole()
+    };
+    let rich = engine::Model {
+        name: b"gpt-6.2-sol".as_slice().into(),
+        efforts: Box::new([
+            Box::from(b"low".as_slice()),
+            Box::from(b"medium".as_slice()),
+            Box::from(b"high".as_slice()),
+        ]),
+        effort: Some(b"high".as_slice().into()),
+        cache_write_price: Some(1_500),
+        speeds: Box::new([
+            Speed {
+                name: b"fast".as_slice().into(),
+                also: Box::new([]),
+                input_price: 200,
+                cached_price: 20,
+                output_price: 2_000,
+                cache_write_price: None,
+            },
+            Speed {
+                name: b"turbo".as_slice().into(),
+                also: Box::new([]),
+                input_price: 250,
+                cached_price: 25,
+                output_price: 10_000,
+                cache_write_price: Some(1_750),
+            },
+        ]),
+        ..plain.clone()
+    };
+    let page = model_page(Box::new([Row { number: 7, model: rich }, Row { number: 8, model: plain }]), Some(42));
+    let limit = u32::try_from(EXPECTED.len()).expect("fixed page size");
+    let words = crate::answer_bounded(&page, limit);
+    assert_eq!((words.text(), words.error()), (EXPECTED, false));
+    let refused = crate::answer_bounded(&page, limit - 1);
+    assert!(refused.error(), "a short host bound refuses instead of cutting a line");
+}
+
+#[test]
+fn an_empty_model_page_names_the_absence_of_offers() {
+    let words = answer(&model_page(Box::new([]), None));
+    assert_eq!((words.text(), words.error()), (b"No model beyond the run's named ones is offered.".as_slice(), false));
 }
 
 fn held_task_read() -> jig_domain_core::reads::run_task::TaskRead {

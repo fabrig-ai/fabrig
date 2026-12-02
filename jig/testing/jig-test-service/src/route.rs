@@ -301,7 +301,7 @@ fn assemble(engine: &mut Engine, value: Assemble) {
                     engine.events.push(event);
                 }
             }
-            core::reads::RunReadKind::RelatedTaskText => engine.tools.forget(key),
+            core::reads::RunReadKind::RelatedTaskText | core::reads::RunReadKind::Models => engine.tools.forget(key),
             core::reads::RunReadKind::Requester => unreachable!("requester read delivered to party output"),
         },
         Assemble::Effect { to, key, part } => {

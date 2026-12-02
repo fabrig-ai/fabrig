@@ -1189,6 +1189,7 @@ pub fn task_budget(front: &mut Joint, task: u64) -> jig_domain_core::documents::
                 | reads::Answer::Page(_)
                 | reads::Answer::RunText(_)
                 | reads::Answer::RelatedTaskText(_)
+                | reads::Answer::Models(_)
                 | reads::Answer::Recalled { .. }
                 | reads::Answer::None(_) => None,
             }

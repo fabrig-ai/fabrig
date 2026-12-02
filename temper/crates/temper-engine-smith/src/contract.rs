@@ -29,6 +29,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v18.txt"),
     include_str!("../contract/host-tools-v19.txt"),
     include_str!("../contract/host-tools-v20.txt"),
+    include_str!("../contract/host-tools-v21.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     Adapter { version: 10, tool: b"note", map: identity },

@@ -2309,6 +2309,21 @@ impl World {
         self
     }
 
+    /// Add models on the scripted model's source, before the world's first input.
+    #[must_use]
+    pub fn with_extra_models(mut self, names: &[&[u8]]) -> Self {
+        assert_eq!(self.env.now, Time::ZERO, "models precede world startup");
+        assert!(!self.root.ready(), "models precede bootstrap");
+        let settings = &mut self.restart_config.core.settings;
+        let main = &settings.models[0];
+        settings.models = std::iter::once(main.clone())
+            .chain(names.iter().map(|name| engine::Model { name: (*name).into(), ..main.clone() }))
+            .collect();
+        self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
+            .expect("valid test model catalogue");
+        self
+    }
+
     /// Give the engine a clean prepare outcome as the scripted worker gives it.
     pub fn prepare_tick(&mut self) {
         self.tick();

@@ -48,8 +48,17 @@ pub fn decode_configured(
 /// domain world's protocol stand's entrance).
 #[must_use]
 pub fn typed(body: engine::Call, limits: &engine::Limits, reply_bound: Option<u32>) -> engine::CallInput {
-    let task_room = if let engine::Tool::ReadTask { .. } = &body.tool {
-        temper_engine_domain_limits::task_read_room(limits, reply_bound)
+    let task_room = if let engine::Tool::ReadTask { .. } | engine::Tool::ReadModels { .. } = &body.tool {
+        let room = temper_engine_domain_limits::task_read_room(limits, reply_bound);
+        if let engine::Tool::ReadModels { .. } = &body.tool {
+            // The core counts the tool name beside the rendered answer.
+            let core_body = limits
+                .call_answer_bytes
+                .saturating_sub(u32::try_from(b"read_models".len()).expect("fixed tool name fits u32"));
+            room.min(core_body).min(u32::try_from(run::HostAnswer::CAPACITY).expect("host answer capacity fits u32"))
+        } else {
+            room
+        }
     } else {
         0
     };

@@ -74,7 +74,7 @@ pub(crate) fn person_answer(answer: Answer) -> Answer {
             }
             Answer::Page(page)
         }
-        Answer::RunText(_) | Answer::RelatedTaskText(_) | Answer::Recalled { .. } => {
+        Answer::RunText(_) | Answer::RelatedTaskText(_) | Answer::Models(_) | Answer::Recalled { .. } => {
             unreachable!("not a requester read answer")
         }
         answer @ (Answer::TaskText(_)

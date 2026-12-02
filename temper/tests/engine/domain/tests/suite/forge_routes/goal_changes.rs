@@ -20,6 +20,10 @@ fn world() -> World {
 }
 
 fn world_with_turns(turns: u32) -> World {
+    world_for_goal(turns, &[])
+}
+
+fn world_for_goal(turns: u32, beyond: &[&[u8]]) -> World {
     let mut world = World::configured_limits(
         true,
         true,
@@ -31,6 +35,9 @@ fn world_with_turns(turns: u32) -> World {
     );
     world.env.limits.tasks.batch = u32::try_from(TWO_CHANGES).expect("two changes fit u32");
     world = world.with_landing_deployment(goal_landing_rules());
+    if !beyond.is_empty() {
+        world = world.with_extra_models(beyond);
+    }
     world.adopt();
     let mut hello = protocol::hello_slots(CHANNEL, 2, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: bounds, .. }, .. }) =
@@ -39,6 +46,7 @@ fn world_with_turns(turns: u32) -> World {
         panic!("worker hello")
     };
     bounds.bounds.turns = turns;
+    bounds.models = !beyond.is_empty();
     world.send(hello);
     world
 }
@@ -310,11 +318,12 @@ const PAGE_LINES: usize = 16;
 const DESIGN_LINES: usize = 32;
 const LINE_BYTES: usize = 64;
 
-fn inspecting_goal() -> (World, engine::Assignment, Box<[u8]>) {
+fn inspecting_goal(beyond: &[&[u8]]) -> (World, engine::Assignment, Box<[u8]>) {
     use jig_domain_core::settings as s;
-    let mut world = world_with_turns(32);
+    let mut world = world_for_goal(32, beyond);
     world.fake_env.limits.limits.content_bytes = 4096;
     let mut charter = walking::charter();
+    charter.rest = !beyond.is_empty();
     charter.policy.resume = false;
     charter.policy.modify = false;
     charter.policy.shell = false;
@@ -457,17 +466,25 @@ fn design_scripts(input: &[u8]) -> Box<[skein_fake_llm_domain::api::Script]> {
     ])
 }
 
-fn inspection_charter(run: &engine::Assignment) -> (smith_agent_world::Settings, smith_domain_run::Charter) {
+fn scripted_parent_charter(
+    run: &engine::Assignment,
+    cue: &[u8],
+) -> (smith_agent_world::Settings, smith_domain_run::Charter) {
     let mut settings = smith_agent_world::Settings::calm(251);
     settings.limits.run.host_reply_bytes = HOST_REPLY;
     let mut charter = temper_engine_smith::charter(run);
-    assert!(charter.grants.tools.inspect && !charter.grants.tools.modify);
-    assert!(charter.grants.deliver.is_none());
     settings.limits.run.host_tools = u32::try_from(charter.grants.host_tools.len()).expect("host tools");
     settings.limits.run.brief_sections = u32::try_from(charter.brief.sections.len()).expect("brief sections");
     charter.llm = smith_agent_world::scripted_charter(&settings).llm;
+    charter.instructions = cue.into();
+    (settings, charter)
+}
+
+fn inspection_charter(run: &engine::Assignment) -> (smith_agent_world::Settings, smith_domain_run::Charter) {
+    let (settings, mut charter) = scripted_parent_charter(run, b"@goal-design");
+    assert!(charter.grants.tools.inspect && !charter.grants.tools.modify);
+    assert!(charter.grants.deliver.is_none());
     charter.models = Box::new([]);
-    charter.instructions = b"@goal-design".as_slice().into();
     (settings, charter)
 }
 
@@ -544,7 +561,7 @@ fn assert_design_reads(agent: &smith_agent_world::World, marker: &[u8]) {
 
 #[test]
 fn a_goal_and_its_survey_read_designs_landed_on_g() {
-    let (mut world, goal, branch) = inspecting_goal();
+    let (mut world, goal, branch) = inspecting_goal(&[]);
     let main = branch_tip(&mut world, b"main");
     assert_eq!(branch_tip(&mut world, &branch), main, "g starts at main");
     assert_eq!(forge_hold(&world, &branch).expect("confirmed goal hold").task, goal.task);
@@ -554,5 +571,46 @@ fn a_goal_and_its_survey_read_designs_landed_on_g() {
     read_landed_design(&mut world, &goal, head, b"updated-design-final-line");
     assert_eq!(branch_tip(&mut world, b"main"), main, "main stays unchanged");
     assert!(!world.fake.object(main).expect("main tree").tree.contains_key(DESIGN));
+    world.close();
+}
+
+#[test]
+fn a_rest_goal_reads_its_unnamed_model_offers() {
+    use skein_fake_llm_domain::api::Script;
+    const BEYOND: &[&[u8]] = &[b"extra-a", b"extra-b"];
+    const TOOL: &[u8] = b"read_models";
+    const CUE: &[u8] = b"@goal-models";
+    const READ_COMPLETION: u32 = 200;
+    const AGENT_STEPS: u32 = 20_000;
+    const EXPECTED: &[u8] = b"`extra-a`: per 1,000 tokens: input 1, cached 1, output 1\n`extra-b`: per 1,000 tokens: input 1, cached 1, output 1\n";
+    let (mut world, goal, _) = inspecting_goal(BEYOND);
+    let (settings, charter) = scripted_parent_charter(&goal, CUE);
+    let (disk, workspace) = super::saved_retry::inspect(&mut world, &goal);
+    let scripts = Box::new([Script {
+        cue: CUE.into(),
+        turns: Box::new([
+            read_turn(TOOL, b"{}"),
+            read_turn(b"finish", br#"{"report":"Read the model offers","source":"workspace"}"#),
+        ]),
+    }]);
+    let mut agent = smith_agent_world::World::with_workspace_scripts_charter(
+        settings,
+        None,
+        Some(workspace),
+        disk,
+        scripts,
+        charter,
+    );
+    agent.enable_parent_host_calls();
+    agent.drive(AGENT_STEPS);
+    let pending = agent.pending_host_calls();
+    let [call] = pending.as_slice() else { panic!("one model inventory read: {:?}", agent.answer()) };
+    assert_eq!(call.tool.as_ref(), TOOL);
+    let answer = super::change_tool::named_read(&mut world, &goal, READ_COMPLETION, &call.tool, call.input.bytes());
+    let rendered = temper_engine_smith::answer(&answer);
+    assert_eq!((rendered.text(), rendered.error()), (EXPECTED, false));
+    agent.return_host_reply(call.relay, smith_domain_run::HostReply::Answered(rendered)).expect("model reply fits");
+    agent.run(AGENT_STEPS);
+    assert!(matches!(agent.answer(), smith_domain_run::Answer::Accepted { .. }));
     world.close();
 }

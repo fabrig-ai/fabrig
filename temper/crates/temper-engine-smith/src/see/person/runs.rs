@@ -252,6 +252,7 @@ pub(super) fn turn(task: u64, attempt: u64, turn: u32, answer: &Answer, lines: &
         | Answer::Waits(_)
         | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
+        | Answer::Models(_)
         | Answer::Recalled { .. }
         | Answer::Page(_) => None,
     };

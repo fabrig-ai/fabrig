@@ -149,9 +149,13 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
             .push(jig_protocol_charter::Section { title: item.title, text: item.text })
             .expect("bounded brief sections");
     }
+    let more = match assignment.run.carried_models {
+        engine::CarriedModels::Named { more, .. } => more,
+        engine::CarriedModels::All => false,
+    };
     let policy = &assignment.run.policy;
     let declarations = if stock_copy_chat(assignment) {
-        crate::calls::copy_chat_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools)
+        crate::calls::copy_chat_tools(policy.call_timeout, policy.tools, assignment.run.authority.tools, more)
     } else {
         crate::calls::tools_for_charter(
             assignment.charter,
@@ -159,6 +163,7 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
             policy.tools,
             assignment.run.authority.tools,
             assignment.run.ended_by == tasks::EndedBy::Standing,
+            more,
         )
     };
     let mut tools = List::with_capacity(u32::try_from(declarations.len()).expect("bounded host tools"));
@@ -189,10 +194,7 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
         hooks: Some(bytes::copy_of(b".temper/hooks")),
     });
     let mut charter = jig_protocol_charter::charter(charter).expect("bounded charter");
-    charter.more = match assignment.run.carried_models {
-        engine::CarriedModels::Named { more: true, .. } => Some(bytes::copy_of(MORE_LINE)),
-        engine::CarriedModels::All | engine::CarriedModels::Named { more: false, .. } => None,
-    };
+    charter.more = if more { Some(bytes::copy_of(MORE_LINE)) } else { None };
     for repository in &assignment.workspace.repositories {
         if repository.copy.is_some() {
             offer_way(&mut charter);

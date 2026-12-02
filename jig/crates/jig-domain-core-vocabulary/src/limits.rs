@@ -157,7 +157,7 @@ pub fn overlay_policy_bytes(overlay: &crate::settings::Overlay) -> Option<u64> {
 }
 
 /// A model's owned bytes, including its declared speeds and its chosen effort, at most its longest.
-fn model_owned_bytes(model: &crate::Model) -> Option<u64> {
+pub(crate) fn model_owned_bytes(model: &crate::Model) -> Option<u64> {
     let mut longest = 0_u64;
     let mut bytes = len_u64(model.name.len())
         .checked_add(len_u64(model.efforts.len()).checked_mul(sizeof(size_of::<Box<[u8]>>())?)?)?;

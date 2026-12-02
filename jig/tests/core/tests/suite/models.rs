@@ -369,6 +369,95 @@ fn beyond_marks_a_models_withdrawal_after_the_runs_revision() {
     fixtures::finish_chat(&mut world, 0, b"Done");
 }
 
+const MODELS_REPLY: Token = Token::new(800);
+const MODELS_COMPLETION: u32 = 20;
+const ALL_MODEL_LINES: u32 = 1024;
+// Fixture models share the scripted prices and no effort or speed declarations.
+const MODEL_LINE: &[u8] = b"`stock-3`: per 1,000 tokens: input 1, cached 1, output 1\n";
+const MODEL_CURSOR: &[u8] = b"next: 4";
+
+fn reading_run() -> (World, u64) {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    make(&mut world, signed, None);
+    (world, signed)
+}
+
+fn read_models(world: &mut World, from: u32, room: u32, cap: u32) -> core::reads::model_read::Page {
+    use core::engine::host::{Assemble, Hosting};
+    use core::reads::{Answer, Read, Reader, RunReadKind, Standing};
+    let key = world.call_key(MODELS_COMPLETION);
+    let input = core::Event::Hosting(Hosting::Read {
+        reader: Reader::Run { to: ReplyTo::new(MODELS_REPLY), key, standing: Standing::Itself },
+        read: Read::Models { from, room },
+    });
+    let env = world.env();
+    let limits = core::Limits { call_answer_bytes: cap, ..env.limits.engine };
+    let mut out = Queue::uncapped();
+    core::engine::step(world.domain.engine_mut(), &env.with(limits), input, &mut out);
+    let Some(core::Request::Now(Peer::Hosting(Assemble::Read {
+        to,
+        key: answered,
+        kind: RunReadKind::Models,
+        answer,
+        ..
+    }))) = out.pop()
+    else {
+        panic!("immediate models page: {out:?}");
+    };
+    assert_eq!((to.into_token(), answered), (MODELS_REPLY, key));
+    assert!(out.is_empty(), "the read makes no write or load");
+    let Answer::Models(page) = *answer else { panic!("models page: {answer:?}") };
+    *page
+}
+
+fn numbers(page: &core::reads::model_read::Page) -> Vec<u32> {
+    page.rows.iter().map(|row| row.number).collect()
+}
+
+#[test]
+fn a_run_reads_its_three_unnamed_models_in_order() {
+    let (mut world, _) = reading_run();
+    let page = read_models(&mut world, 0, ALL_MODEL_LINES, ALL_MODEL_LINES);
+    let rows: Vec<_> = page.rows.iter().map(|row| (row.number, row.model.name.as_ref())).collect();
+    assert_eq!(
+        (rows.as_slice(), page.next),
+        (&[(3, b"stock-3".as_slice()), (4, b"stock-4"), (5, b"stock-5")][..], None)
+    );
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_model_read_skips_withdrawals_at_and_after_from() {
+    const WITHDRAWN: u32 = 4;
+    let (mut world, signed) = reading_run();
+    apply(&mut world, signed, s::Item { setting: s::Setting::Model(WITHDRAWN), edit: s::Edit::Removed });
+    for (from, expected) in [(0, &[3, 5][..]), (3, &[3, 5][..]), (WITHDRAWN, &[5][..]), (LAST_UNNAMED, &[5][..])] {
+        let page = read_models(&mut world, from, ALL_MODEL_LINES, ALL_MODEL_LINES);
+        assert_eq!((numbers(&page).as_slice(), page.next), (expected, None), "from {from}");
+    }
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_model_page_reserves_the_next_catalogue_number() {
+    let (mut world, _) = reading_run();
+    let line = u32::try_from(MODEL_LINE.len()).expect("model line fixture");
+    let with_cursor = line + u32::try_from(MODEL_CURSOR.len()).expect("model continuation fixture");
+    for (from, room, cap, expected, next) in [
+        (0, ALL_MODEL_LINES, with_cursor, &[3][..], Some(4)),
+        (0, with_cursor, ALL_MODEL_LINES, &[3][..], Some(4)),
+        (0, with_cursor - 1, ALL_MODEL_LINES, &[][..], Some(3)),
+        (4, with_cursor, ALL_MODEL_LINES, &[4][..], Some(5)),
+        (5, line, ALL_MODEL_LINES, &[5][..], None),
+    ] {
+        let page = read_models(&mut world, from, room, cap);
+        assert_eq!((numbers(&page).as_slice(), page.next), (expected, next), "room {room}, cap {cap}, from {from}");
+    }
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
 fn assert_modern_projection(world: &mut World, signed: u64, key: u8, omitted: u64, count: u32) {
     make_choice(world, signed, key, None);
     let run = &world.assigned.as_ref().expect("modern assignment").run;

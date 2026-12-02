@@ -58,6 +58,7 @@ pub fn call_answer_payload(answer: CallAnswer) -> Result<forge::CallPayload, Cal
         CallAnswer::ForgeEffectRefused(error) => forge::CallPayload::Refused(error),
         CallAnswer::ForgeRead(answer) => forge::CallPayload::Read(answer),
         answer @ (CallAnswer::TaskRead(_)
+        | CallAnswer::ModelRead(_)
         | CallAnswer::ForgeEffectDenied { .. }
         | CallAnswer::ToolDenied { .. }
         | CallAnswer::EscalationDecided { .. }
