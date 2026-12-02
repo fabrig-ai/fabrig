@@ -13,6 +13,7 @@ open is listed in `README.md`, section 10.
 
 - `hosted-runs.md`: assignments, lifecycle and failures.
 - `agent-processes.md`: the worker's agent processes and their bounds.
+- `reach.md`: what a run's agent and its commands may reach, how the worker builds and checks it, and the runs it refuses.
 - `checkouts.md`: workspaces, their stores and holds, a workspace kept for its run, and the checkout's open questions.
 - `checkouts-prepare.md`: checkout preparation, starting points and failure diagnostics.
 - `checkouts-push.md`: delivery, saving and their open questions.

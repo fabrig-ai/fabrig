@@ -21,6 +21,7 @@ pub fn list_head(listing: Listing) -> &'static [u8] {
     match listing {
         Listing::Model => b"Model. A change applies from the next turn.",
         Listing::Effort => b"Effort. A change applies from the next turn.",
+        Listing::Speed => b"Speed. A change applies from the next turn.",
         Listing::Chats => b"Chats",
     }
 }
@@ -33,6 +34,12 @@ pub fn models(root: &Domain, _task: Option<&c::Task>, w: &Words) -> Box<[Choice]
 #[must_use]
 pub fn efforts(root: &Domain, _task: Option<&c::Task>, _w: &Words) -> Box<[Choice]> {
     crate::choice::picker::effort_choices(root)
+}
+/// "standard", then the chosen model's speeds, each with what it costs
+/// (temper/docs/design/client/pages/chat/composer.md, 1).
+#[must_use]
+pub fn speeds(root: &Domain, _task: Option<&c::Task>, w: &Words) -> Box<[Choice]> {
+    crate::choice::picker::speed_choices(root, w)
 }
 /// Live chats, newest first, without the open one (temper/docs/design/client/tui/pages/README.md, 2).
 #[must_use]

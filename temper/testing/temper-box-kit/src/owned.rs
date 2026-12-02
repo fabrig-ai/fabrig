@@ -855,6 +855,7 @@ impl Bounded {
             &self.seeds,
             Some(self.accounts()),
             Some(temper_service::WorkerRuntime {
+                reach: None,
                 root: skein_io::kernel::Fd::new(9),
                 path: b"/worker".as_slice().into(),
                 agent: temper_playground::documents::pinned_agent(),

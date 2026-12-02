@@ -119,7 +119,7 @@ pub fn operations() -> Vec<(&'static str, Scenario)> {
         (
             "make",
             scenario(
-                git::Op::Make { workspace: Token::new(7), stores: Box::new([]) },
+                git::Op::Make { workspace: Token::new(7), stores: Box::new([]), trees: true },
                 &[],
                 Expected::done(git::Done::Succeeded),
             ),

@@ -67,6 +67,7 @@ pub fn worker() -> crate::Worker {
         &worker_limits(),
         &worker_files(),
         crate::WorkerRuntime {
+            reach: None,
             root: skein_io::kernel::Fd::new(9),
             path: b"/worker".as_slice().into(),
             agent: pinned_agent(worker_settings().jig.agent.as_ref().expect("checked worker agent")),
@@ -196,4 +197,110 @@ fn assigned(repository: bool) -> jig_protocol_worker_link::Request {
         },
         parts,
     }
+}
+
+// Fake every syscall below the same worker used by the admission tests.
+pub(crate) fn reach_stand(confined: bool) -> super::WorkerStand {
+    reach_stand_with(confined, None)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn reach_stand_with_scratch(parent: &[u8], scratch: crate::ScratchReach) -> super::WorkerStand {
+    reach_stand_with(true, Some((parent, scratch)))
+}
+
+fn reach_stand_with(confined: bool, external: Option<(&[u8], crate::ScratchReach)>) -> super::WorkerStand {
+    use crate::settings::{Cache, Confinement, ReachSettings, Toolchain, Way};
+    use skein_io::kernel::Fd;
+
+    let mut stand = super::WorkerStand::new();
+    let mut settings = worker_settings();
+    let mut runtime = super::worker_runtime();
+    if confined {
+        let (parent, scratch) = match external {
+            Some((parent, scratch)) => (Some(parent.into()), Some(scratch)),
+            None => (None, None),
+        };
+        settings.confinement = Confinement::Confined(Box::new(ReachSettings {
+            machine: Box::new([b"/usr".as_slice().into(), b"/etc/ssl".as_slice().into()]),
+            toolchains: Box::new([Toolchain {
+                path: b"/toolchains/rust".as_slice().into(),
+                variables: Box::new([b"RUSTUP_HOME".as_slice().into()]),
+                key: b"reach.toolchains[0]".as_slice().into(),
+            }]),
+            caches: Box::new([
+                Cache {
+                    name: b"registry".as_slice().into(),
+                    way: Way::ReadOnly(b"/var/cache/registry".as_slice().into()),
+                    variables: Box::new([b"CARGO_HOME".as_slice().into()]),
+                    key: b"reach.caches[0]".as_slice().into(),
+                },
+                Cache {
+                    name: b"sccache".as_slice().into(),
+                    way: Way::Shared(b"/var/cache/sccache".as_slice().into()),
+                    variables: Box::new([b"SCCACHE_DIR".as_slice().into()]),
+                    key: b"reach.caches[1]".as_slice().into(),
+                },
+                Cache {
+                    name: b"cargo".as_slice().into(),
+                    way: Way::Workstream,
+                    variables: Box::new([
+                        b"CARGO_TARGET_DIR".as_slice().into(),
+                        b"CARGO_BUILD_BUILD_DIR".as_slice().into(),
+                    ]),
+                    key: b"reach.caches[2]".as_slice().into(),
+                },
+                Cache {
+                    name: b"npm".as_slice().into(),
+                    way: Way::Workstream,
+                    variables: Box::new([b"npm_config_cache".as_slice().into()]),
+                    key: b"reach.caches[3]".as_slice().into(),
+                },
+            ]),
+            scratch: parent,
+        }));
+        if !cfg!(target_os = "macos") {
+            runtime.reach = Some(crate::ReachRuntime {
+                outside_path: Box::default(),
+                scratch,
+                machine: Fd::new(10),
+                program: Some(crate::ProgramReach {
+                    root: Fd::new(11),
+                    directory: b"/programs".as_slice().into(),
+                    executable: b"/opt/bin/claude".as_slice().into(),
+                }),
+                extra: Box::new([]),
+            });
+        }
+    }
+    stand.require_reach = confined && !cfg!(target_os = "macos");
+    let mut limits = worker_limits();
+    limits.checkout.repositories = 2;
+    let mut agent = worker_agent();
+    agent.host_limits.directories = 3;
+    stand.worker = crate::Worker::new(&settings, &agent, &limits, &worker_files(), runtime, stand.seed).unwrap();
+    stand
+}
+
+#[expect(clippy::wildcard_enum_match_arm, reason = "anything but the observed agent goes to the existing fake IO")]
+pub(crate) fn run_agent_spawn(stand: &mut super::WorkerStand) -> (skein_lib::Token, skein_io::kernel::Spawn) {
+    use skein_io::Request;
+
+    for _ in 0_u16..1000 {
+        stand.worker.iterate(NOW, skein_lib::Wall::EPOCH);
+        for _ in 0..stand.worker.io().len() {
+            let request = stand.worker.io().pop().expect("queued IO");
+            stand.check_spawn(&request);
+            match request {
+                Request::Spawn { owner, spawn } if stand.worker.process_owner(owner).is_some() => {
+                    return (owner, spawn);
+                }
+                Request::Connect { .. } => {}
+                other => stand.below.out.io.push(other),
+            }
+        }
+        stand.drain_submitted();
+        stand.input();
+    }
+    panic!("the assigned run did not spawn its agent; first note: {:?}", stand.worker.notes().pop());
 }

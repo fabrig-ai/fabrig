@@ -548,6 +548,105 @@ fn selected_index(draft: &Draft) -> Option<u8> {
         None => None,
     }
 }
+fn speed(name: &[u8], output_price: u64) -> c::SettingSpeed {
+    c::SettingSpeed {
+        name: fixtures::acts::text(name),
+        also: List::with_capacity(0),
+        input_price: 1,
+        cached_price: 1,
+        cache_write_price: None,
+        output_price,
+    }
+}
+/// "first" declares fast and ultrafast, "second" fast alone, "third" none.
+fn me_with_speeds() -> c::Me {
+    let mut me = me();
+    let project = me.projects.get_mut(0).unwrap();
+    let mut first = project.models.get(0).unwrap().clone();
+    first.speeds = List::from_boxed(Box::new([speed(b"fast", 2), speed(b"ultrafast", 6)]));
+    let mut second = project.models.get(1).unwrap().clone();
+    second.speeds = List::from_boxed(Box::new([speed(b"fast", 2)]));
+    let mut third = project.models.get(1).unwrap().clone();
+    third.name = fixtures::acts::text(b"third");
+    project.models = List::from_boxed(Box::new([first, second, third]));
+    me
+}
+#[test]
+fn a_speed_press_on_a_task_sends_one_amendment() {
+    for (index, named) in [(Some(0), b"fast".as_slice()), (None, b"standard")] {
+        let (mut pages, client, task) = task_page_with_me(me_with_speeds());
+        let mut out = Queue::uncapped();
+        crate::pages::choice::act(&mut pages, &client, Act::Speed { index }, &mut out);
+        let asks = fixtures::acts::sent(&mut out);
+        let [c::Ask::Amend { task: number, change, .. }] = asks.as_ref() else { panic!("one amendment: {asks:?}") };
+        assert_eq!(*number, task.chip.task);
+        let mut expected = task.llm.clone().unwrap();
+        expected.main.speed = Some(fixtures::acts::text(named));
+        assert_eq!(change.llm, Some(expected), "the model and effort stay, the speed is {named:?}");
+    }
+}
+#[test]
+fn a_speed_on_the_launchpad_is_the_drafts_and_its_chats_take_it() {
+    use temper_client_protocol_wire::v1::{self as w, Record};
+    let mut me = me_with_speeds();
+    preview(&mut me, b"first", None);
+    let mut page = fixtures::chats::Page::new(me.clone(), crate::Address::NewChat { draft: false });
+    let mut out = Queue::uncapped();
+    crate::pages::choice::act(&mut page.pages, &page.client, Act::Speed { index: Some(1) }, &mut out);
+    assert!(out.is_empty(), "the launchpad's choice sends nothing");
+    let draft = page.pages.choice();
+    let ultrafast = Some(fixtures::acts::text(b"ultrafast"));
+    assert!(draft.picked);
+    assert_eq!(draft.requested.as_ref().unwrap().main.speed, ultrafast);
+
+    let asks = start(draft, &me);
+    let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
+    assert_eq!(tasks.get(0).unwrap().llm.as_ref().unwrap().main.speed, ultrafast);
+
+    let limits = fixtures::limits();
+    let mut chats = Chats::new(1);
+    chats.write(Box::from(*b"Hello"), &limits);
+    let mut out = Queue::with_capacity(OUTPUTS);
+    let mut serial = SERIAL;
+    chats.start_copy(&limits, &me, PROJECT, draft, &mut serial, &mut out);
+    let Some(crate::pages::Request::Client(jig_client::Event::Send {
+        request: jig_client::Ask::Family { record, .. },
+        ..
+    })) = out.pop()
+    else {
+        panic!("a copy's start is sent");
+    };
+    let mut reader = skein_lib::Reader::new(&record.bytes);
+    let w::Request::StartWork(work) = w::Requesting::decode(&w::CEILINGS, &mut reader).unwrap().request else {
+        panic!("a copy's start is StartWork");
+    };
+    assert_eq!(work.llm.unwrap().speed.as_deref(), Some(b"ultrafast".as_slice()));
+}
+#[test]
+fn a_model_press_keeps_a_speed_only_where_the_model_declares_it() {
+    let me = me_with_speeds();
+    for (named, index, kept) in [
+        (b"ultrafast".as_slice(), 1, None),
+        (b"fast", 1, Some(b"fast".as_slice())),
+        (b"standard", 1, Some(b"standard".as_slice())),
+        (b"standard", 2, None),
+    ] {
+        let mut original = choice(b"first");
+        original.main.speed = Some(fixtures::acts::text(named));
+        let mut draft = draft();
+        draft.reset(draft.context, Some(&original));
+        draft.edit(&me, Act::Model { index, account: None });
+        let main = &draft.requested.as_ref().unwrap().main;
+        let pressed = me.projects.get(0).unwrap().models.get(index).unwrap();
+        assert_eq!(main.model, pressed.name);
+        let speed = match &main.speed {
+            Some(speed) => Some(speed.bytes()),
+            None => None,
+        };
+        assert_eq!(speed, kept, "{named:?} on {:?}", pressed.name);
+        assert!(draft.valid(&me));
+    }
+}
 #[test]
 fn find_admits_its_bound_and_refuses_one_more_byte() {
     let me = me();

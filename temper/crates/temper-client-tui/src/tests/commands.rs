@@ -28,6 +28,16 @@ pub(super) fn model() -> c::MeModel {
         speed: None,
     }
 }
+fn speed(name: &[u8]) -> c::SettingSpeed {
+    c::SettingSpeed {
+        name: text(name),
+        also: List::with_capacity(0),
+        input_price: 0,
+        cached_price: 0,
+        cache_write_price: None,
+        output_price: 0,
+    }
+}
 fn template(number: u32) -> c::Template {
     c::Template {
         name: None,
@@ -51,6 +61,21 @@ fn template(number: u32) -> c::Template {
         resources: List::with_capacity(0),
     }
 }
+/// The chosen model's speeds, and whether the chat's choice can change.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Speeds {
+    None,
+    Changeable,
+    /// Declared, on a chat whose task offers no amendment.
+    Fixed,
+}
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "a row supplies the project, picker, chat, delegate and draft facts"
+)]
+fn root(project: bool, picker: bool, chat: bool, delegate: bool, draft: bool, efforts: bool) -> Domain {
+    root_with(project, picker, chat, delegate, draft, efforts, Speeds::None)
+}
 #[expect(
     clippy::fn_params_excessive_bools,
     reason = "a row supplies the project, picker, chat, delegate and draft facts"
@@ -59,7 +84,15 @@ fn template(number: u32) -> c::Template {
     clippy::too_many_lines,
     reason = "one fixture supplies the chat owner and its draft through their public events"
 )]
-fn root(project: bool, picker: bool, chat: bool, delegate: bool, draft: bool, efforts: bool) -> Domain {
+fn root_with(
+    project: bool,
+    picker: bool,
+    chat: bool,
+    delegate: bool,
+    draft: bool,
+    efforts: bool,
+    speeds: Speeds,
+) -> Domain {
     let mut me = f::me(if project { &[b"Demo"] } else { &[] });
     if let Some(project) = me.projects.get_mut(0) {
         project.templates = List::from_boxed(Box::new([template(1), template(5)]));
@@ -77,6 +110,9 @@ fn root(project: bool, picker: bool, chat: bool, delegate: bool, draft: bool, ef
             if !efforts {
                 model.efforts.clear();
                 model.effort = None;
+            }
+            if speeds != Speeds::None {
+                model.speeds = List::from_boxed(Box::new([speed(b"fast"), speed(b"ultrafast")]));
             }
             project.models = List::from_boxed(Box::new([model]));
         }
@@ -142,11 +178,14 @@ fn root(project: bool, picker: bool, chat: bool, delegate: bool, draft: bool, ef
             chip.task = 10;
             task.delegates.push(c::LiveDelegate { chip, takeover_budget: 0 }).unwrap();
         }
-        task.acts = List::from_boxed(Box::new([
-            c::Offered { act: c::ActKind::Amend, admission: c::Admission::Allowed, effect: None },
-            c::Offered { act: c::ActKind::Stop, admission: c::Admission::Allowed, effect: None },
-            c::Offered { act: c::ActKind::Cancel, admission: c::Admission::Allowed, effect: None },
-        ]));
+        let stop = c::Offered { act: c::ActKind::Stop, admission: c::Admission::Allowed, effect: None };
+        let cancel = c::Offered { act: c::ActKind::Cancel, admission: c::Admission::Allowed, effect: None };
+        task.acts = if speeds == Speeds::Fixed {
+            List::from_boxed(Box::new([stop, cancel]))
+        } else {
+            let amend = c::Offered { act: c::ActKind::Amend, admission: c::Admission::Allowed, effect: None };
+            List::from_boxed(Box::new([amend, stop, cancel]))
+        };
         task.llm = Some(c::LlmChoice {
             account: Some(1),
             main: c::ModelEffort { model: text(b"model"), effort: Some(text(b"high")), speed: None },
@@ -276,6 +315,42 @@ fn the_tui_offers_its_commands() {
     own_commands(&words);
     front_commands(&words);
     assert!(failures.is_empty(), "command rows: {failures:?}");
+}
+
+#[test]
+fn speed_is_offered_after_effort_while_the_chosen_model_has_speeds() {
+    use Command::{Chats, Close, Effort, Exit, Help, Model, New, Pause, Speed};
+    let words = f::words();
+    for (name, chat, speeds, want) in [
+        ("launchpad speeds", false, Speeds::Changeable, &[Model, Effort, Speed, New, Chats, Help, Exit][..]),
+        ("launchpad no speeds", false, Speeds::None, &[Model, Effort, New, Chats, Help, Exit][..]),
+        ("chat speeds", true, Speeds::Changeable, &[Model, Effort, Speed, Pause, Close, New, Chats, Help, Exit][..]),
+        ("chat no speeds", true, Speeds::None, &[Model, Effort, Pause, Close, New, Chats, Help, Exit][..]),
+        ("chat fixed", true, Speeds::Fixed, &[Pause, Close, New, Chats, Help, Exit][..]),
+    ] {
+        let mut root = root_with(true, true, chat, false, false, true, speeds);
+        assert_eq!(crate::offered(&root, &words).as_ref(), want, "{name}");
+        f::event(
+            &mut root,
+            Event::Act {
+                action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Help })),
+            },
+        );
+        let notes = crate::view::foot::read_notes(&root, &crate::Tui::new(f::ADDRESS), &words);
+        let mut help = None;
+        for line in &notes.lines {
+            if line.starts_with(b"/speed ") {
+                help = Some(line.as_ref());
+            }
+        }
+        let offered = want.contains(&Speed);
+        assert_eq!(help.is_some(), offered, "{name}: help lists /speed where it is offered");
+        if let Some(line) = help {
+            assert!(line.ends_with(b" Change the speed"), "{name}: {line:?}");
+        }
+    }
+    let talk = super::chat::talk_root("open");
+    assert!(!crate::offered(&talk, &words).contains(&Speed), "a talk offers none of a chat's own");
 }
 
 fn goal_commands(words: &crate::words::Words) {

@@ -177,9 +177,25 @@ fn the_configured_environment_reaches_the_seen_agents_command_spawn() {
     assert!(world.settle());
     let observed = world.command_environments();
     assert_eq!(observed.len(), 1, "the granted model call started one command");
-    let expected: &[Box<[u8]>] =
-        &[Box::from(b"BUILD_FLAG=configured=value".as_slice()), Box::from(b"EMPTY=".as_slice())];
-    assert_eq!(observed[0].as_ref(), expected);
+    let entries = observed[0].iter().map(AsRef::as_ref).collect::<Vec<_>>();
+    assert_eq!(entries, [b"BUILD_FLAG=configured=value".as_slice(), b"EMPTY=", b"HOME=/h", b"PATH=/usr/bin"]);
+    assert_eq!(world.exit(), Some(skein_io::kernel::Exit::Code(0)));
+    world.assert_agent_clean();
+}
+
+#[test]
+fn host_variables_overlay_the_agent_commands_configured_environment() {
+    let mut world = World::new(42, &charter());
+    world.configured_environment();
+    world.own_environment(&[b"HOME=/s", b"CARGO_HOME=/c", b"SMITH_REACH=1", b"TEMPER_INTERNAL_DUMP_LLM=/dump"]);
+    assert!(world.settle());
+    let observed = world.command_environments();
+    assert_eq!(observed.len(), 1, "the granted model call started one command");
+    let entries = observed[0].iter().map(AsRef::as_ref).collect::<Vec<_>>();
+    assert_eq!(
+        entries,
+        [b"BUILD_FLAG=configured=value".as_slice(), b"EMPTY=", b"HOME=/s", b"PATH=/usr/bin", b"CARGO_HOME=/c"]
+    );
     assert_eq!(world.exit(), Some(skein_io::kernel::Exit::Code(0)));
     world.assert_agent_clean();
 }

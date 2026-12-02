@@ -103,6 +103,94 @@ fn marked_start(state: git::KeptState) {
 }
 
 #[test]
+fn restart_keeps_caches_only_for_kept_or_held_workspaces() {
+    use skein_lib::Time;
+    use temper_worker_protocol_git::{Component, Event, Request};
+    use temper_worker_protocol_git_world::io::{Below, Script};
+
+    const KEPT: u64 = 7;
+    const HELD: u64 = 8;
+    const UNMARKED: u64 = 9;
+    let mut draw = fixtures::SEED;
+    let start = |tree, draw: &mut u64| {
+        let mut below =
+            Below::new(Script { invocations: [Invocation::captured("version")].into(), ..Script::default() });
+        below.tree.extend(tree);
+        let mut component =
+            Component::new(&fixtures::limits(), &fixtures::checkout(), fixtures::settings()).expect("valid limits");
+        component.set_workstream_caches(Box::new([b"cargo".as_slice().into(), b"npm".as_slice().into()]));
+        component.start(Time::ZERO, &mut below.out);
+        world::settle(&mut component, &mut below, Time::ZERO, draw);
+        assert_eq!(below.out.events.pop(), Some(Event::Started));
+        (component, below)
+    };
+    let stop = |mut component: Component, mut below: Below, draw: &mut u64| {
+        component.down(Time::ZERO, Request::Shutdown, &mut below.out);
+        world::settle(&mut component, &mut below, Time::ZERO, draw);
+        assert!(component.is_empty() && below.settled());
+        below.tree
+    };
+    let (mut component, mut below) = start(BTreeMap::new(), &mut draw);
+    for workspace in [KEPT, HELD, UNMARKED] {
+        for path in [format!("workspaces/{workspace}"), format!("gitdirs/{workspace}"), format!("caches/{workspace}")] {
+            below.tree.insert(path.into_bytes(), Node::Directory);
+        }
+        for name in ["cargo", "npm"] {
+            let path = format!("caches/{workspace}/{name}");
+            below.tree.insert(path.as_bytes().to_vec(), Node::Directory);
+            below.tree.insert(format!("{path}/package").into_bytes(), Node::File(path.into_bytes().into_boxed_slice()));
+        }
+    }
+    let marks = [(KEPT, git::KeptState::Kept, b"kept".as_slice()), (HELD, git::KeptState::Held, b"held".as_slice())];
+    for (workspace, state, key) in marks {
+        let workspace = Token::new(workspace);
+        let mark = git::Kept {
+            workspace,
+            key: key.into(),
+            state,
+            when: 42,
+            repositories: Box::new([git::KeptRepository {
+                name: b"app".as_slice().into(),
+                remote: b"remote".as_slice().into(),
+                commit: git::Commit::new([3; 32]),
+                merging: None,
+                unchecked: false,
+            }]),
+        };
+        component.down(
+            Time::ZERO,
+            Request::Io {
+                owner: fixtures::OWNER,
+                op: git::Op::Keep { workspace, mark: Some(mark) },
+                deadline: fixtures::DEADLINE,
+                identity: None,
+            },
+            &mut below.out,
+        );
+        world::settle(&mut component, &mut below, Time::ZERO, &mut draw);
+        below.out.events.pop().expect("mark written");
+    }
+    let tree = stop(component, below, &mut draw);
+    let (mut component, below) = start(tree, &mut draw);
+    let mut kept = component.take_kept();
+    kept.sort_unstable_by_key(|mark| mark.workspace.raw());
+    assert_eq!(kept.len(), marks.len());
+    for (mark, (workspace, state, key)) in kept.iter().zip(marks) {
+        assert_eq!((mark.workspace.raw(), mark.state, mark.key.as_ref()), (workspace, state, key));
+        for name in ["cargo", "npm"] {
+            let path = format!("caches/{workspace}/{name}");
+            let Some(Node::File(bytes)) = below.tree.get(format!("{path}/package").as_bytes()) else {
+                panic!("the marked cache keeps its package: {path}");
+            };
+            assert_eq!(bytes.as_ref(), path.as_bytes());
+        }
+    }
+    let path = format!("caches/{UNMARKED}");
+    assert!(!below.tree.keys().any(|entry| entry.starts_with(path.as_bytes())), "the unmarked cache slot is gone");
+    stop(component, below, &mut draw);
+}
+
+#[test]
 fn version_one_marks_are_read_and_unknown_versions_are_discarded() {
     for version in [1, 99] {
         let mut bytes = format!("temper-kept {version}\n").into_bytes();

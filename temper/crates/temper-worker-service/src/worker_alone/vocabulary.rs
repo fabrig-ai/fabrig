@@ -14,6 +14,20 @@ pub enum Stop {
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Note {
+    ReachPath {
+        path: Box<[u8]>,
+    },
+    FenceRefused {
+        run: u64,
+        attempt: u64,
+        why: Box<[u8]>,
+    },
+    /// A run agent's spawn policy (domain/worker/reach.md, 9).
+    AgentReach {
+        run: u64,
+        attempt: u64,
+        reach: SpawnReach,
+    },
     /// Each fetch, counts fetch and check out the checkout asks (domain/worker/hosted-runs.md, 1.3).
     Git {
         run: u64,
@@ -65,6 +79,11 @@ pub enum Note {
         attempt: u64,
         failure: jig_domain_host::Failure,
         detail: Box<[u8]>,
+    },
+    /// Scratch setup or disposal failed (domain/worker/reach.md, 5).
+    Scratch {
+        path: Box<[u8]>,
+        error: skein_io::kernel::Error,
     },
     /// An entry the git sweep could not remove (protocol/git-sweep.md, 3).
     Unswept {
@@ -123,4 +142,33 @@ pub enum Note {
         address: Box<core::net::SocketAddr>,
         reason: crate::Refusal,
     },
+}
+
+/// The reach asked for at a run agent's spawn.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum SpawnReach {
+    FenceUnavailable,
+    /// Confinement disabled by the worker's settings.
+    Unconfined,
+    /// No confinement is available on macOS.
+    MacOs,
+    /// The paths granted and the named shared caches among them.
+    Confined {
+        paths: Box<[GrantedPath]>,
+        shared: Box<[SharedCache]>,
+    },
+}
+
+/// One granted path as it is named to the operator.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct GrantedPath {
+    pub path: Box<[u8]>,
+    pub rights: skein_io::kernel::Rights,
+}
+
+/// A writable cache that is shared between workstreams.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct SharedCache {
+    pub name: Box<[u8]>,
+    pub path: Box<[u8]>,
 }

@@ -578,6 +578,7 @@ impl Worker {
         let mut spawned = Queue::uncapped();
         process.spawn(
             host::Launch {
+                reach: None,
                 program: self.program.clone(),
                 arguments: self.arguments.clone(),
                 environment: Box::default(),

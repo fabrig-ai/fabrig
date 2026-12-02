@@ -24,9 +24,9 @@ below is illustrative: its words and look are refined on the recording
   as_allowed { cap: none }, llm }`, family FORGE, keyed as every act of
   the root's is. The engine runs the project's `[chat]`, or the stock's
   (`../../../domain/copies/README.md`, 6; `../../../protocol/way-file.md`,
-  6.1). `llm` is the model and effort the launchpad's picker holds where
-  the person chose one there (`README.md`, 2, *Offered*: `/model` and
-  `/effort` on the launchpad), else none. No budget is asked: the chat
+  6.1). `llm` is the model, effort and speed the launchpad's picker holds where
+  the person chose one there (`README.md`, 2, *Offered*: `/model`,
+  `/effort` and `/speed` on the launchpad), else none. No budget is asked: the chat
   may spend what its person may (`../../../domain/copies/README.md`, 5).
 - **Its answer:** `Started { task }` opens the chat, the root at its
   `Chat { task }`, followed as a chat started from the launchpad is, the

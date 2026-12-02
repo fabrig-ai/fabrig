@@ -134,6 +134,17 @@ pub struct Root {
     pub descriptor: kernel::Fd,
 }
 
+/// The private parent for all program instances spawned by this agent (programs-claude-code.md, 1.1).
+#[derive(Clone, Debug)]
+pub enum RunFiles {
+    /// Use the `.runs` directory under the programs directory.
+    Programs,
+    /// Use the host's existing directory, whose descriptor stays open for this agent.
+    Host { path: Box<[u8]>, root: kernel::Fd },
+    /// The host named a directory that could not be opened.
+    Unavailable,
+}
+
 /// Fixed run startup and receiving bounds supplied by the owning service (5.1).
 pub struct Settings {
     /// Append the charter to the program's own prompt instead of replacing it.
@@ -142,6 +153,7 @@ pub struct Settings {
     pub path_bytes: u32,
     pub program: Programs,
     pub directory: Option<Root>,
+    pub run_files: RunFiles,
     pub workspace: Option<Root>,
     pub relay: Box<[u8]>,
     pub environment: Box<[Box<[u8]>]>,
@@ -276,6 +288,17 @@ impl core::fmt::Debug for Backend {
 }
 
 impl Backend {
+    /// Choose the file parent before serving any completion.
+    pub fn use_run_files(&mut self, run_files: RunFiles) {
+        self.settings.run_files = run_files;
+    }
+
+    /// The file parent shared with child backends of this agent.
+    #[must_use]
+    pub fn run_files(&self) -> &RunFiles {
+        &self.settings.run_files
+    }
+
     /// Keeps later program inputs, never environment or MCP configuration.
     pub fn keep_given(&mut self) {
         if self.given.is_none() {

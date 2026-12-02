@@ -4,6 +4,11 @@ use temper_service_shell::Served;
 use temper_worker_service::worker_alone as service;
 pub const SERVED: Served<service::Service> = Served {
     set_local_places: Some(service::Service::set_local_places),
+    with_kernel: Some(|service, kernel, file| {
+        if let Some(reason) = crate::worker::check_reach(kernel, file) {
+            service.restrict_failed(reason, temper_config_shell::FILE);
+        }
+    }),
     stages: &service::STAGES,
     iterate_stage: service::iterate_stage,
     resolve: |_| {},

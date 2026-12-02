@@ -33,15 +33,17 @@
     away, described by its closed line. A browser shows the line and a chevron;
     the terminal and the fake person read "Model: LINE" and find its content
     whole. On a phone the hint goes and the picker stays.
-  - *Its closed line* says the model and effort Create or the next run would
+  - *Its closed line* says the model, effort and speed Create or the next run would
     take, with no account: the draft's LLM choice, or with none the supplied
     `resolved_default` of the chat's template (jig's `client/domain/contract/documents.md`,
     1), an Ask temper chat's its charter's template, 5, any other's template 1;
     "the default model" where neither names one. "Claude" goes before the shown
     name of a model of the `anthropic` provider and no other provider's name
-    goes before one, so "Claude Opus `../accounts-words.md`, 1 · high" and "GPT-`../../line.md`, 1 Sol · high". Its
+    goes before one, so "Claude Opus 5.5 · high" and "GPT-6.2 Sol · high · ultrafast". Its
     effort is the one the choice names or, where it names none, that model's
-    default in the offer. What a task holds stays its own: a model the offer
+    default in the offer. Its speed, likewise the one the choice names or that
+    model's default speed in the offer, follows the effort only where it isn't
+    standard (the user's request of 2026-12-02). What a task holds stays its own: a model the offer
     leaves out is still named, and its wait says why (`../accounts-words.md`, 1).
   - *With no composer,* a closed chat, one with a result or ended, says it in its
     bar instead, in the bar's muted form where the number was: "T2 · GPT-6 Astra ·
@@ -72,7 +74,9 @@
     - Under each, a button per model `picker` shows, by its shown name, pressed
       where it is the choice, which draws a tick; "default", muted, on the model
       `resolved_default` names, under its first account. Pressing one takes it at
-      its default effort; where its provider has two accounts, also preferring
+      its default effort, keeping the choice's speed where the model declares it,
+      and `standard` where it declares any; any other speed goes, so that the
+      model's default speed is taken (the user's request of 2026-12-02). Where its provider has two accounts, it also prefers
       the account it is under. Pressing the row marked "default" returns to the
       draft's own choice where that names the same model or none.
     - A provider with no model in the offer is one line and no model, the
@@ -83,6 +87,19 @@
       playground's provider has a line only while the playground runs.
     - "Effort", a group of the chosen model's efforts as the provider says them,
       the chosen one pressed; none where the model declares none.
+    - "Speed", a group shown only while the chosen model declares speeds (the
+      user's request of 2026-12-02): "standard", then the model's speeds by name in
+      the offer's order. The current one is pressed: the one the choice names, else
+      the model's default speed in the offer, else standard. A faster speed costs
+      more, so each says, muted, what it costs:
+      - "standard": "the usual price";
+      - a speed: "N× the price", N its output price over the model's own, whole or
+        to one decimal rounded up ("2× the price", "6× the price", "2.5× the
+        price"), or "a higher price" where the model's own is zero; then, for a
+        model of the `anthropic` provider whose account (the choice's, else the
+        model's first) pays as "your subscription", " · from usage credits beyond
+        your plan", since fast mode there is paid from those
+        (`../../../draft/archive/model-speeds.md`, 9).
     - "All models" and how many the offer holds, where the picker shows fewer.
   - *All models* takes the menu's place: "‹ Models", back to it; a field "Find a
     model", matching any part of a shown name or a name, in any case; every model
@@ -92,7 +109,7 @@
     section 2). A model whose `new_until`
     is later than now has `.temper-model-tag`, "new", beside its shown name.
   - *A started chat:* the menu opens with "A change applies from the next turn."
-    One press of a model or an effort applies it, an amendment or, where the task
+    One press of a model, an effort or a speed applies it, an amendment or, where the task
     offers only that, a proposal. While it is sent that line says "Changing…";
     refused, it says why, and the choice is the chat's own again.
     An accepted amendment changing only the LLM choice sends no message and
@@ -116,7 +133,7 @@
     button. No usable model: `../accounts-words.md`, 1's "No model yet" above the composer, and no
     picker.
   - *The terminal:* the same list as lines, its headings and models in order, then
-    "Effort:" and its efforts beneath.
+    "Effort:" and its efforts beneath, then "Speed:" and its speeds.
 
   A task's wait for its account and a refused next run stay
   above the composer. An agent's task's page, which keeps its
@@ -155,6 +172,10 @@
   the last named completion, then the task's choice or its template's
   `resolved_default`; until caught up, no model line. A turn's missing
   effort stays unknown, never filled from today's offer.
+- **A closed page's speed** (1, *With no composer*; the user's request of
+  2026-12-02 asked for the closed line alone): its bar names the model and
+  effort, and no speed, since the speed that served a run is not shown
+  (`../../../draft/archive/model-speeds.md`, 10). Default: none.
 - **The closed model line after landing** (`../README.md`, `../task.md`, 2; the request
   `ui-model-line`): checking the muted header and taskbar in a browser and
   a real Ask temper chat remains after landing. Default: the view tables

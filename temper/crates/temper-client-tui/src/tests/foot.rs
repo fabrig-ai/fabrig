@@ -565,6 +565,7 @@ fn the_foot_says_each_state() {
             let command = match listing {
                 Listing::Model => Command::Model,
                 Listing::Effort => Command::Effort,
+                Listing::Speed => Command::Speed,
                 Listing::Chats => Command::Chats,
             };
             f::event(
@@ -629,6 +630,7 @@ fn the_foot_says_each_state() {
             let choices = match listing {
                 Listing::Model => shared::models(&root, None, view.words().view()),
                 Listing::Effort => shared::efforts(&root, None, view.words().view()),
+                Listing::Speed => shared::speeds(&root, None, view.words().view()),
                 Listing::Chats => shared::chats(&root, view.words().view()),
             };
             good &= items.len() == choices.len();
@@ -964,6 +966,31 @@ fn notice_states() {
     assert_eq!(part.notice.as_deref(), Some(proposed.as_slice()));
     assert!(foot::read_notes(&root, &tui, &words).lines.is_empty());
     assert!(has(draw(part).tree(), look::SIGNAL, proposed));
+}
+#[test]
+fn the_launchpads_quiet_line_names_a_speed_other_than_standard() {
+    let mut root = root_state(true, true, false, false, false, TaskState::Idle);
+    let mut me = root.pages().me(root.client()).unwrap().clone();
+    let model = me.projects.get_mut(0).unwrap().models.get_mut(0).unwrap();
+    model.shown = Some(text(b"GPT-6.2 Sol"));
+    model.speeds = List::from_boxed(Box::new([speed(b"fast"), speed(b"ultrafast")]));
+    model.speed = Some(text(b"ultrafast"));
+    // root_state's me arrives on the starting fixture's watch.
+    f::deliver(&mut root, skein_lib::Token::new(0), me);
+    let view = draw(foot::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW));
+    let (first, _) = f::bottom_halves(view.tree());
+    let left = f::text(view.tree(), first);
+    assert!(left.ends_with("· GPT-6.2 Sol · high · ultrafast".as_bytes()), "{left:?}");
+}
+fn speed(name: &[u8]) -> c::SettingSpeed {
+    c::SettingSpeed {
+        name: text(name),
+        also: List::with_capacity(0),
+        input_price: 0,
+        cached_price: 0,
+        cache_write_price: None,
+        output_price: 0,
+    }
 }
 #[expect(clippy::disallowed_methods, clippy::disallowed_types, reason = "quiet rows inspect their rendered parts")]
 #[expect(clippy::too_many_lines, reason = "one table checks quiet-line parts and width boundaries")]

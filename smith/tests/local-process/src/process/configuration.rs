@@ -190,6 +190,7 @@ fn configuration_for(
             endpoints,
             paths: policy.2,
             launch: service::Launch {
+                reach: None,
                 program: b"smith-agent".as_slice().into(),
                 arguments: Box::new([]),
                 environment: Box::new([]),

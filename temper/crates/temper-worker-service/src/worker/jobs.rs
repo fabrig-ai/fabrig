@@ -91,12 +91,6 @@ impl Jobs {
     }
 }
 impl Worker {
-    fn job_token(&mut self) -> Token {
-        let token = Token::new(self.prefix.checked_add(self.next).expect("worker owner range"));
-        self.next = self.next.checked_add(1).expect("worker owner sequence");
-        assert!(self.next < (1_u64 << 48_u32), "worker owner range");
-        token
-    }
     pub(crate) fn job_request(&mut self, owner: Token, op: Request) {
         match op {
             Request::Write { path, bytes, .. } => {
@@ -208,7 +202,7 @@ impl Worker {
         hook: &[u8],
         hooks: Hooks,
     ) -> Result<(), Box<[u8]>> {
-        let op = self.job_token();
+        let op = self.next_owner();
         let (check, kind) = hooks::Check::start(op, deadline, spawn, program, hook, hooks)?;
         self.jobs.checks.insert(owner, check).expect("root bounds job checks");
         self.submitted.push(io::kernel::Submit { op, kind });
@@ -222,7 +216,7 @@ impl Worker {
         time: Option<Timeout>,
         check: bool,
     ) {
-        let token = self.job_token();
+        let token = self.next_owner();
         let tail = self.env.limits.tooling.tail_bytes;
         let tail = if check { tail.min(self.payload.diagnostic_output) } else { tail };
         let mut process = Process::new(owner, deadline, tail, &self.path, &spawn);
@@ -239,7 +233,7 @@ impl Worker {
         if let Some(check) = self.jobs.checks.get_mut(&owner)
             && let Some(target) = check.stop(exit)
         {
-            let op = self.job_token();
+            let op = self.next_owner();
             self.jobs.checks.get_mut(&owner).expect("owned hook check").cancel = Some(op);
             self.submitted.push(io::kernel::Submit { op, kind: io::kernel::Op::Cancel { target } });
         }
@@ -262,7 +256,7 @@ impl Worker {
                 let _target = check.stop(Exit::Deadline);
             }
             if let Some(kind) = check.complete(answer) {
-                let op = self.job_token();
+                let op = self.next_owner();
                 self.jobs.checks.get_mut(&owner).expect("owned hook check").op = op;
                 self.submitted.push(io::kernel::Submit { op, kind });
                 return Ok(());
@@ -301,7 +295,7 @@ impl Worker {
         Ok(())
     }
     fn job_file(&mut self, file: files::File, kind: io::kernel::Op) {
-        let op = self.job_token();
+        let op = self.next_owner();
         self.jobs.files.insert(op, file).expect("root bounds job files");
         self.submitted.push(io::kernel::Submit { op, kind });
     }

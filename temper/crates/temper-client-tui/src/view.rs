@@ -811,10 +811,10 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
         Some(task) => task.delegates.is_empty(),
         None => false,
     };
-    let mut commands = List::with_capacity(13);
+    let mut commands = List::with_capacity(14);
     for command in Command::ALL {
         let screen = match command {
-            Command::Model | Command::Effort => project && picker,
+            Command::Model | Command::Effort | Command::Speed => project && picker,
             Command::Draft => match root.pages().chat() {
                 Some(chat) => chat.draft.is_some() || chat.writing,
                 None => false,

@@ -60,6 +60,7 @@ impl ProgramSource {
             SourceAsk::SignOut => program::SIGN_OUT,
         };
         let launch = program::Launch {
+            reach: None,
             program: programs.claude.clone(),
             arguments: Box::new([
                 Box::from(arguments.first().copied().expect("auth argument")),

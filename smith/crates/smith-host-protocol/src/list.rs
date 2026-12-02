@@ -50,6 +50,7 @@ impl ListRead {
             arguments.push(argument).expect("agent argument slot");
         }
         let launch = program::Launch {
+            reach: None,
             program: launch.program,
             arguments: arguments.into_boxed(),
             environment: launch.environment,

@@ -2,8 +2,9 @@
 //! Keeps one operation and its bounded edit operands, never permission policy.
 //! `start` and `file` return file effects or a terminal tool result; paths are
 //! resolved from the launch directory in the shared invocation file root.
+//! `Bash::run` is an executable-only effect for short, finite test commands.
 
-use std::path::Path;
+use std::{path::Path, process::Command};
 
 use serde_json::Value;
 use skein_io::file;
@@ -155,6 +156,32 @@ impl Act {
             }
             Operation::Write => unreachable!("writes start in the saving phase"),
         }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct Bash {
+    pub status: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+impl Bash {
+    pub fn run(command: &str) -> Self {
+        // The real fake is already in the program's directory, environment
+        // and confined tree. Only the executable face can run this effect.
+        match Command::new("/bin/sh").args(["-c", command]).output() {
+            Ok(output) => Self {
+                status: output.status.code(),
+                stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+                stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+            },
+            Err(error) => Self::failed(format!("could not start /bin/sh: {error}")),
+        }
+    }
+
+    pub fn failed(stderr: String) -> Self {
+        Self { status: None, stdout: String::new(), stderr }
     }
 }
 

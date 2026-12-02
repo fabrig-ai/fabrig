@@ -75,6 +75,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
         let choices = match listing {
             Listing::Model => shared::models(root, task, words.view()),
             Listing::Effort => shared::efforts(root, task, words.view()),
+            Listing::Speed => shared::speeds(root, task, words.view()),
             Listing::Chats => shared::chats(root, words.view()),
         };
         let mut items = List::with_capacity(u32::try_from(choices.len()).expect("choices fit"));

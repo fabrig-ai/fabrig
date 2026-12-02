@@ -45,7 +45,7 @@ fn committing(head: u64) -> Op {
     }
 }
 fn make() -> Op {
-    Op::Make { workspace: place().workspace, stores: Box::from([STORE]) }
+    Op::Make { workspace: place().workspace, stores: Box::from([STORE]), trees: true }
 }
 fn store() -> Op {
     Op::Store {

@@ -89,6 +89,8 @@ pub(crate) use linux as system;
 pub use group::unreaped_children;
 #[cfg(unix)]
 pub use kernel::{Backend, Chosen, Config, Kernel, OpenError, Wait};
+#[cfg(target_os = "linux")]
+pub use linux::open_path_root;
 #[cfg(unix)]
 pub use listeners::{
     ListenerCheck, ListenersRefusal, MAX_INHERITED_LISTENERS, inherited_listeners, listener_at, open_listener,

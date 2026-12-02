@@ -193,7 +193,7 @@ fn milestone_goal() -> (World, u64, engine::Assignment) {
     let (milestone, _, _) = started(start(&mut world, 151, request), GATHER);
     let mut request = call(Command::Goal, None);
     request.milestone = Some(milestone);
-    request.values.budget = Some(tasks::TemplateBudget::Amount(95_920));
+    request.values.budget = Some(tasks::TemplateBudget::Amount(113_432));
     let (goal, _, _) = started(start(&mut world, 152, request), GATHER);
     let run = assigned(&mut world, goal);
     (world, milestone, run)

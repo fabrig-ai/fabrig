@@ -394,13 +394,19 @@ guide and `.temper/hooks` as their hooks directory, and nothing else
   (`../../protocol/credentials-llm-accounts.md`, section 1). A run on a program has
   smith's sub-agents, inspect only, each a program session of its own
   (smith's `protocol/programs-claude-code.md`, 1.10).
-  The stock demo is temper's fake model, declared with `gpt-6-luna`'s
-  window, 1,048,576 tokens, and an output of 8,192, so it leaves every
-  charter the room luna does. At smith's 4/5 threshold, after two
-  outputs and less smith's own part, half of the remaining room gives
-  the host part and a quarter the offer (smith's `protocol/limits-derivation.md`,
-  1.9): ⌊(⌊1,048,576 × 4/5⌋ − 2 × 8,192 − own) / 2⌋, about 400,000
-  bytes; `temper-service`'s step tests hold the figure at init's agent.
+  smith derives the host part from the agent's endpoints, each at
+  init's agent a window of 1,048,576 tokens and an output of 48,000,
+  the window and output every stock model declares
+  (`../../protocol/configuration/stock.md`, 6). At smith's 4/5
+  threshold, after two outputs and less smith's own part, half of the
+  remaining room gives the host part and a quarter the offer (smith's
+  `protocol/limits-derivation.md`, 1.9): ⌊(⌊1,048,576 × 4/5⌋ − 2 ×
+  48,000 − own) / 2⌋, 360,125 bytes, and the offer 180,062;
+  `temper-service`'s step tests hold the figures at init's agent. A
+  stock model's room at its own output is the agent's room exactly,
+  which smith's admission of a charter's models takes; the stock demo,
+  temper's fake model, is declared with `gpt-6-luna`'s window and its
+  own output of 8,192, so it leaves more.
   Every stock charter retains that rendered room, which holds the stock
   tools and the gathered brief with a whole spec. Delivery also enforces
   the separate combined ownership bound, shortening the brief when needed

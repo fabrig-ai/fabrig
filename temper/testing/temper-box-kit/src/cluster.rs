@@ -248,14 +248,20 @@ impl Cluster {
     #[must_use]
     pub(crate) fn github_relay(scratch: &Path, git: std::net::SocketAddr) -> Self {
         let mut cluster = Self::read_from(scratch, &super::github::fixture());
-        cluster.specs.retain(|spec| spec["name"] != "forge");
-        for spec in &mut cluster.specs {
+        cluster.external_forge();
+        cluster.bind("proc.forge.ready.address", &git.to_string());
+        cluster
+    }
+
+    /// Use a story's already running forge instead of starting the fake member.
+    /// The caller binds `proc.forge.ready.address` before rendering files.
+    pub fn external_forge(&mut self) {
+        self.specs.retain(|spec| spec["name"] != "forge");
+        for spec in &mut self.specs {
             if let Some(after) = spec["after"].as_array_mut() {
                 after.retain(|name| name != "forge");
             }
         }
-        cluster.bind("proc.forge.ready.address", &git.to_string());
-        cluster
     }
 
     /// Compose a cluster description from its template with unopened artifact paths.

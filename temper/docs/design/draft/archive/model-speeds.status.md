@@ -1,6 +1,7 @@
 # Model speeds: status
 
-2026-11-27. Where the design lags or departs from [model-speeds.md](model-speeds.md).
+2026-12-02. Where the design lags or departs from [model-speeds.md](model-speeds.md).
 
 - **Design departs:**
   - 5: a model of OpenAI's dialect that declares speeds, run at the standard speed, gives its charter's LLM the speed `default`, at the model's own prices, where the draft has a standard run's LLM carry nothing (jig's `domain/engine/executors.md`, 1). The agent has nothing else to tell it that the model declares speeds, and sending `default` is what the draft asks for it. So such a run waits for a worker on a build that knows speeds, as a run at a faster speed does; a charter whose models declare no speeds still goes to an older worker as today. The goal's designer, 2026-11-27.
+  - 10, *Pickers*: the design has them, where the draft leaves them out. The web composer's picker has a "Speed" group after "Effort" (`temper/docs/design/client/pages/chat/composer.md`, 1, *The work's account and model*), and the TUI and the browser's terminal have `/speed` wherever `/effort` is (`temper/docs/design/client/tui/pages/README.md`, 2; `temper/docs/design/client/pages/chat/terminal.md`, 1). Each speed's words say what it costs, the closed line names a speed other than standard after the effort, and a model change that leaves a speed the new model doesn't declare takes that model's default speed. The user asked for both pickers on 2026-12-02: "fast/ultrafast for chatgpt and fast for claude", and "include the web picker too".

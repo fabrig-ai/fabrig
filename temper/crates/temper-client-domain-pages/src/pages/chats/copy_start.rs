@@ -40,7 +40,10 @@ impl Chats {
                         Some(effort) => Some(effort.bytes().into()),
                         None => None,
                     },
-                    speed: None,
+                    speed: match &choice.main.speed {
+                        Some(speed) => Some(speed.bytes().into()),
+                        None => None,
+                    },
                 }),
                 None => None,
             }

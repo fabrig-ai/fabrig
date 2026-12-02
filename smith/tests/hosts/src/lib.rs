@@ -142,7 +142,7 @@ fn io_limits() -> io::Limits {
     }
 }
 
-fn start(live: Option<host::channel::LiveAsk>) -> host::Start {
+fn start(live: Option<host::channel::LiveAsk>, charter: &[u8]) -> host::Start {
     host::Start {
         parts: Box::default(),
         tell_parts: false,
@@ -154,7 +154,7 @@ fn start(live: Option<host::channel::LiveAsk>) -> host::Start {
         workspace: None,
         charter: host::Charter::new(
             smith_protocol_translate::decode_charter(
-                &agent_fixture::charter(),
+                charter,
                 &smith_charter::CEILINGS,
                 &agent_fixture::configuration().channel_endpoints,
             )
@@ -183,6 +183,46 @@ impl HostService {
         wall: Wall,
         detail_bytes: u32,
         live: Option<host::channel::LiveAsk>,
+    ) -> HostService {
+        Self::starting(launch, now, wall, detail_bytes, start(live, &agent_fixture::charter()))
+    }
+
+    /// Constructs the sample host with one writable directory and shell authority.
+    #[cfg(target_os = "linux")] // The reached end-to-end story is Linux's.
+    #[must_use]
+    pub fn new_in_workspace(
+        launch: smith_local_service::Launch,
+        now: Time,
+        wall: Wall,
+        detail_bytes: u32,
+        workspace: &std::path::Path,
+    ) -> HostService {
+        let charter = agent_fixture::wire::edit_charter(&agent_fixture::charter(), |parts| {
+            parts.tools.families.shell = true;
+            agent_fixture::wire::budget(parts, 3, 16);
+        });
+        let mut start = start(None, &charter);
+        let root = Token::new(1);
+        start.workspace = Some(root);
+        start.directories = Box::new([host::Directory {
+            root,
+            name: b"work".as_slice().into(),
+            host: workspace.as_os_str().as_bytes().into(),
+            writable: true,
+            git: false,
+            conflicts: Box::new([]),
+            results: None,
+            hooks: None,
+        }]);
+        Self::starting(launch, now, wall, detail_bytes, start)
+    }
+
+    fn starting(
+        launch: smith_local_service::Launch,
+        now: Time,
+        wall: Wall,
+        detail_bytes: u32,
+        start: host::Start,
     ) -> HostService {
         let mut domain_limits = host_limits();
         domain_limits.detail_bytes = detail_bytes;
@@ -224,9 +264,7 @@ impl HostService {
         service.process_limits.transcript = agent_limits.channel.transcript;
         service.process_limits.channel.output_bytes =
             protocol::output_bytes(&service.process_limits).expect("host directional frame");
-        service
-            .domain_events
-            .push(host::Input::Parent(host::parent::Event::Spawn { client: Token::new(1), start: start(live) }));
+        service.domain_events.push(host::Input::Parent(host::parent::Event::Spawn { client: Token::new(1), start }));
         service
     }
 
@@ -384,17 +422,7 @@ impl HostService {
                 let mut process =
                     protocol::Process::new(owner, &self.process_limits, self.domain_env.limits.detail_bytes, endpoints)
                         .expect("bounded host process");
-                process.spawn(
-                    protocol::Launch {
-                        program: launch.program,
-                        arguments: launch.arguments,
-                        environment: launch.environment,
-                        root: launch.root,
-                        directory: launch.directory,
-                    },
-                    deadline,
-                    &mut self.io_requests,
-                );
+                process.spawn(launch, deadline, &mut self.io_requests);
                 self.process = Some(process);
             }
             host::Output::Parent(host::parent::Request::Started { .. }) => {
@@ -485,17 +513,20 @@ impl HostService {
             | host::Down::Drain { .. } => None,
         };
         let sent = match message {
-            host::Down::Start { start, window } => process.send_start(
-                start,
-                window,
-                protocol::Values {
-                    paths: Box::new([]),
-                    credentials: Box::new([smith_protocol_translate::GrantValue::Bearer(Box::from(&b"token"[..]))]),
-                },
-                token,
-                &mut self.process_events,
-                &mut self.io_requests,
-            ),
+            host::Down::Start { start, window } => {
+                let paths = start.directories.iter().map(|directory| directory.host.clone()).collect();
+                process.send_start(
+                    start,
+                    window,
+                    protocol::Values {
+                        paths,
+                        credentials: Box::new([smith_protocol_translate::GrantValue::Bearer(Box::from(&b"token"[..]))]),
+                    },
+                    token,
+                    &mut self.process_events,
+                    &mut self.io_requests,
+                )
+            }
             host::Down::Message { finish_requested, name, label, text } => process.send_message(
                 host::Message { finish_requested, name, label, text },
                 token,

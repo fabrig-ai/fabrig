@@ -43,6 +43,7 @@ impl UsageRead {
             arguments.push(Box::from(argument)).expect("usage argument slot");
         }
         let launch = program::Launch {
+            reach: None,
             program: programs.claude.clone(),
             arguments: arguments.into_boxed(),
             environment,
