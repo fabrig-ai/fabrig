@@ -217,7 +217,7 @@ A value in another form refuses the change's start as a malformed
 parameter; without it the change reads no handed documents.
 
 The files a change written from a batch of ways writes are bytes
-parameter 24, the write job's request exactly (`written.md`, 4.1), made
+parameter 24, the write job's request in base64 (`written.md`, 4.1), made
 by the root's expansion of `WriteWays` alone. Like a close step's, its
 producer is the job: the change makes its own branch at its landing
 branch's tip, the job's checkout, and a job that pushed nothing ends the

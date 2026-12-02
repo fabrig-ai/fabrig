@@ -60,9 +60,10 @@ made:
    last good tree's, byte for byte, it is refused, `ways_refused`, its
    one fault ``.temper/: the batch changes no file``. A page that keeps
    the ways as they are sends nothing.
-3. **Room:** the files to write (3), as parameter 24 holds them, past
-   the write kind's spec bound less the job spec's other bytes, or the
-   change's member past jig's bound on a task's spec, refuses it,
+3. **Room:** the files to write (3), as the write job's request holds
+   them (4.1), past the write kind's spec bound less the job spec's
+   other bytes, or the change's member, parameter 24's text counted, past
+   jig's bound on a task's spec, refuses it,
    `ways_refused`, its one fault ``.temper/: the files to write hold N
    bytes, past the M one change carries``, N and M in bytes.
 4. **The change:** built and sent to the core (4); the core's refusals
@@ -72,7 +73,13 @@ made:
 Its outcomes: `opened`, the change's task, once the core has made it;
 `ways_refused`; `core_refused`; or unknown, no longer held. It is keyed,
 kept and answered again under its key as `OpenChange` is (`opened.md`,
-2; `../adoption.md`, 13). A second write while one of the project's
+2; `../adoption.md`, 13), with one difference: the forge's stored table
+of kept answers has no case for `ways_refused`, and the goal that built
+this request changed no stored form, so a `ways_refused` is kept while
+the engine runs and not stored. After a restart its key answers
+unknown, as an answer no longer held does; it made nothing, so the page
+sends the batch again under a new key. `opened` and `core_refused` are
+stored as `OpenChange`'s are. A second write while one of the project's
 written changes lives is not refused: it makes a second change, and the
 two meet at landing as any two changes of the same files do.
 
@@ -127,12 +134,18 @@ two meet at landing as any two changes of the same files do.
 
 ### 4.1 Parameter 24, the files to write
 
-Bytes: the write job's request exactly, the worker wire's `WriteRequest`
-encoded as a versioned record, so that a later layout reads it by its
-fingerprint: `message`, the change's title, and `files`, at most 64,
-each a `WriteFile` with its `path` and `text`, in path order (3). The
-change's producer is the write job with this request; the start reads
-nothing else from it. A value that doesn't decode, a file outside
+Bytes: the write job's request in base64, the standard alphabet,
+padded. The request is the worker wire's `WriteRequest` encoded as a
+versioned record, so that a later layout reads it by its fingerprint:
+`message`, the change's title, and `files`, at most 64, each a
+`WriteFile` with its `path` and `text`, in path order (3). It is base64
+because jig holds a task's bytes parameters as UTF-8 text (its
+`valid_spec`, at admission), and a versioned record's bytes are not;
+decoded, it is the job's request exactly. One pair of functions beside
+the request's codec makes and reads it, for the root and the start
+alike. The change's producer is the write job with the decoded request;
+the start reads nothing else from it. A value that doesn't decode, from
+base64 or as the request, a file outside
 `.temper/ways.toml`, `.temper/ways/` or `.temper/charters/`, no file at
 all, parameter 24 beside parameter 3, 16, 17, 18, 19 or 22, or number
 parameter 11 of 1, refuses the change's start as a malformed parameter.
