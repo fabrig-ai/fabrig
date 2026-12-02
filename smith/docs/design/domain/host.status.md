@@ -11,9 +11,6 @@ closing location and message within the existing bound; the keeper
 remains a tail.
 
 - **Not yet:**
-  - 4, *With its host's reach and environment, where it gives them*: a
-    launch carries no reach, and `smith-host-protocol/src/process.rs`,
-    `Process::spawn`, asks io for none [in flight: change 30637].
   - 2, 9.1: live content in one process. The inline agent's LLM deltas
     never reach its owner: `smith-protocol-llm` hands deltas over only
     for a channel's ask, and `smith-local-service`'s `pop_live()` reads
