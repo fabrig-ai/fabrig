@@ -254,7 +254,17 @@
     },
     {
       "cue": "## Task\n\nAdd CSV export to widget\n[Report: at most ",
-      "turns": ["I can plan CSV export in this copy of widget."]
+      "turns": [
+        {
+          "lines": [
+            {
+              "text": "I can plan CSV export in this copy of widget."
+            }
+          ],
+          "finish": "stop",
+          "tokens": 12
+        }
+      ]
     }
   ],
   "listen": {

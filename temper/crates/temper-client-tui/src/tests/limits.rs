@@ -59,7 +59,9 @@ fn the_trees_fit_their_limits() {
         nodes: 1024,
         depth: 64,
         text_per_node: 1_048_576,
-        text_bytes: 2_097_152,
+        // Keep the supplied page's text bound larger than the TUI's own
+        // screens, which now reserve room for the standing offer list.
+        text_bytes: 8_388_608,
         drawing_bytes: 512,
         styles_per_node: 5,
         patches: 4096,
