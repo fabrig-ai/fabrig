@@ -1731,6 +1731,12 @@ impl World {
                 }
             }
             Delivery::Assigned { channel, assignment } => self.assigned(channel, assignment),
+            Delivery::ModelGiven { channel, given } => {
+                let at = self.lane(channel);
+                if self.absence.link_joined {
+                    self.deliver_link(at, link::model_given(*given));
+                }
+            }
             Delivery::Link { channel, down } => {
                 let at = self.lane(channel);
                 if !self.absence.link_joined {
