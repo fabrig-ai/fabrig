@@ -2,8 +2,8 @@
 
 These are native counting-allocator bytes, not browser memory or resident size.
 The playground binary's test holds the service's first-step held bytes from
-the 2026-11-14 worker-wire v8 table below, and its first-step peak and start
-held and peak from the 2026-11-29 startup store commits table, each with a
+the status charter measurement below, plus a quarter. Its first-step peak and
+start held and peak use the 2026-11-29 startup store commits table, each with a
 quarter's margin rounded up to two significant digits.
 The fake disk's start bound uses the 2026-11-25 "Stored stock charters at
 start" table below; the separate bounded-waits run is also recorded there.
@@ -19,13 +19,13 @@ From the repository root, with seed 7, the epoch wall clock, calm simulator,
 and trace off:
 
 ```sh
-tools/tiers/test -p temper-playground-world --test memory -E 'test(=story_as_world_at_its_first_step_and_start)' --no-capture </dev/null
+TEMPER_INTERNAL_BUNDLE=none tools/tiers/test -p temper-playground-world --test memory -E 'test(=story_as_world_at_its_first_step_and_start)' --no-capture </dev/null
 cargo nextest run -p temper-one-process-world --test memory --run-ignored only --no-capture </dev/null
 ```
 
 The playground measurement passes. The first step is one world step, including
 one turn of every admitted process. Start is the first idle boundary with
-nothing due now: 178 world steps in the current service table. The two snapshots
+nothing due now: 179 world steps in the status charter measurement. The two snapshots
 use separate identical worlds, so each disk can be destroyed and its retained heap
 measured separately.
 The service process contains both engine and worker; they are not separate
@@ -448,7 +448,7 @@ On that branch, only the exceeded `DISK_START_RETAINED` ceiling moved:
 significant digits, replacing 270,797. The merged code kept the 338,703-byte
 ceiling from the stored stock charters table. No runtime limit changed.
 
-### Current service table: startup store commits
+### Startup store commits
 
 Measured 2026-11-29 11:12:21 UTC (`date -u`) at commit
 `db1b8e10a1c17034565dd9db0535fe34043a4a84`. All comparisons stayed on in one
@@ -510,6 +510,48 @@ Only three service ceilings move. First-step peak 666,464 plus a quarter is
 1,194,802.5, rounded up to 1,200,000. Start peak 1,295,376 plus a quarter is
 1,619,220, rounded up to 1,700,000. First-step held stays at 470,000. No other
 ceiling or runtime limit moves.
+
+### Status charter at the first step
+
+Measured 2026-12-02 UTC at `3019b0b9d9ee` with the playground command
+above. With the full 1,521-byte status charter (stock charter 9), first-step
+service held was 470,816 bytes, 360 above the 470,456-byte ceiling. The
+first-step peak and the two outside-process measurements before start were
+already within their ceilings. The 2026-11-29 table's 460,691-byte held
+measurement is an earlier reference, not a charter-only comparison.
+
+To isolate the charter's cost, a local probe shortened only its instruction
+text by 512 bytes, leaving the schema, startup work and all comparisons
+unchanged. The full-text column is the follow-up run after restoring the
+charter and repinning first-step held; it passes all comparisons. Both runs
+reach the first step after one world step and start idle after 179.
+
+| Snapshot | Measurement | Shortened text (bytes) | Full text (bytes) |
+|---|---|---:|---:|
+| Before start | Prepared schemas retained | 740,878 | 740,878 |
+| Before start | Shared forge retained | 7,741 | 7,741 |
+| First step | Service held / peak | 469,792 / 792,373 | 470,816 / 794,933 |
+| First step | Fake LLM held / peak | 28,809 / 28,809 | 28,809 / 28,809 |
+| First step | Fake forge HTTP held / peak | 31,098 / 31,098 | 31,098 / 31,098 |
+| First step | Visitor held / peak | 1,062 / 1,076 | 1,062 / 1,076 |
+| First step | Fake disk retained | 4,509 | 4,509 |
+| Start idle | Service held / peak | 993,831 / 1,381,745 | 995,367 / 1,382,769 |
+| Start idle | Fake LLM held / peak | 29,545 / 29,545 | 29,545 / 29,545 |
+| Start idle | Fake forge HTTP held / peak | 31,839 / 31,883 | 31,839 / 31,883 |
+| Start idle | Visitor held / peak | 1,062 / 1,076 | 1,062 / 1,076 |
+| Start idle | Hosted git held / peak | 3,578 / 3,578 | 3,578 / 3,578 |
+| Start idle | Fake disk retained | 332,029 | 332,541 |
+
+The full text accounts for 1,024 more bytes held at the first step in this
+probe: jig keeps the configured charter and its resolved form. The status
+instructions already use a right-sized allocation; shortening them changes
+the specified charter, and removing one of the two owned forms would change
+how jig keeps and resolves all settings. There are no Home reads from the
+visitor in either snapshot. The prepared schemas grew to 740,878 bytes from
+736,025 in the 2026-11-29 table, but are outside the service's measured span.
+
+Only first-step service held moves to 470,816 plus a quarter, or 588,520
+bytes. No other ceiling or runtime limit moves.
 
 ## Halving the knobs
 

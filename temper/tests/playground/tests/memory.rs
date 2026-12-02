@@ -15,8 +15,9 @@ static HEAP: skein_heap::Counting = skein_heap::Counting;
 const SEED: u64 = 7;
 const STARTUP_STEPS: u64 = 10_000;
 
-// The service's first-step held pins the measured seed-7 heap with the model
-// wire records. Its other bounds use the 2026-11-29 startup store commits
+// The service's first-step held uses the status charter table in
+// temper/docs/development/playground-memory.md, plus a quarter. Its other
+// bounds use the 2026-11-29 startup store commits
 // table in temper/docs/development/playground-memory.md, each plus a quarter,
 // rounded up to two significant digits. The fake disk's start bound uses the 2026-11-25
 // "Stored stock charters at start" table. The bounded-waits measurement is
@@ -24,7 +25,7 @@ const STARTUP_STEPS: u64 = 10_000;
 // "Prepared schemas before start" table. The other nonservice
 // bounds keep the 2026-11-12 figures. Each uses a quarter's margin.
 // Bounds follow process names, not admission order.
-const SERVICE_FIRST_STEP_HELD: i64 = 470_456;
+const SERVICE_FIRST_STEP_HELD: i64 = 470_816 + 470_816 / 4;
 const SERVICE_FIRST_STEP_PEAK: i64 = 840_000;
 const LLM_FIRST_STEP_HELD: i64 = 27_449 + 27_449 / 4;
 const LLM_FIRST_STEP_PEAK: i64 = 27_449 + 27_449 / 4;

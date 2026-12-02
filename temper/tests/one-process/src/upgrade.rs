@@ -511,6 +511,9 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "pending_documents_change"),
     (Owner::Application, "temper-store", "pending_offer_documents"),
     (Owner::Application, "temper-store", "dismissed"), // PersonFact can hold Ways.
+    (Owner::Application, "temper-store", "project_facts"), // Recent main landings default to empty.
+    (Owner::Application, "temper-store", "looked"),    // The brief's read mark defaults to absent.
+    (Owner::Application, "temper-store", "person_brief"), // The sentence becomes the first point.
     (Owner::Application, "temper-store", "tier"),      // A stalled reason defaults to none.
     (Owner::Application, "temper-store", "finding"),   // A finding's holding defaults to none.
     (Owner::Application, "temper-store", "follow"),    // An entry's notice_owed defaults to false.
