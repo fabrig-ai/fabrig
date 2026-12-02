@@ -333,9 +333,7 @@ fn speed_is_offered_after_effort_while_the_chosen_model_has_speeds() {
         f::event(
             &mut root,
             Event::Act {
-                action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Run {
-                    command: Command::Help,
-                })),
+                action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Run { command: Help })),
             },
         );
         let notes = crate::view::foot::read_notes(&root, &crate::Tui::new(f::ADDRESS), &words);

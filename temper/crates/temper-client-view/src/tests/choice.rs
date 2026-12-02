@@ -864,7 +864,7 @@ fn speed(name: &[u8], output_price: u64) -> c::SettingSpeed {
         output_price,
     }
 }
-/// picker_fixture's offer with speeds: Opus 5.5, of `anthropic` and paid by its subscription,
+/// `picker_fixture`'s offer with speeds: Opus 5.5, of `anthropic` and paid by its subscription,
 /// at an output price of 20,000 with fast at 40,000; and GPT-6.2 Sol, paid by a key, at `sol`'s
 /// own price with fast at its second and ultrafast at 60,000, its default speed `default`.
 fn speeds_root(default: Option<&[u8]>, sol: (u64, u64)) -> (d::Domain, Token) {
