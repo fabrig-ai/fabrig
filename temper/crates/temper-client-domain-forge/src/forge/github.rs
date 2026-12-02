@@ -469,6 +469,7 @@ pub(crate) fn decode(outcome: &Outcome, linking: bool, limits: Limits) -> Option
                 | w::Outcome::Follow(_)
                 | w::Outcome::Opened(_)
                 | w::Outcome::OpenRefused(_)
+                | w::Outcome::WaysRefused(_)
                 | w::Outcome::OfferLanding(_)
                 | w::Outcome::Attended
                 | w::Outcome::OfferStarted(_)

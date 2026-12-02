@@ -51,6 +51,7 @@ impl Frame {
             | f::Request::TriageFinding(_)
             | f::Request::SetDraft(_)
             | f::Request::OpenChange(_)
+            | f::Request::WriteWays(_)
             | f::Request::Attend(_)
             | f::Request::AcceptOffer(_)
             | f::Request::TierAct(_)

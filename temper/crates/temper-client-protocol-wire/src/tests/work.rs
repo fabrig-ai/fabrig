@@ -406,3 +406,39 @@ fn documents_reads_and_answers_round_trip_at_the_frozen_version() {
     assert_eq!(w::TaskDetailsAnswer::decode(limits, &mut reader).unwrap(), answer);
     assert!(reader.is_empty());
 }
+
+#[test]
+fn write_ways_and_its_refusal_round_trip_whole() {
+    let limits = &w::CEILINGS;
+    let request = w::Requesting {
+        request: w::Request::WriteWays(w::WriteWays {
+            batch: w::WaysBatchRead {
+                project: 18,
+                offer: List::from_boxed(Box::new([b"quick".as_slice().into()])),
+                default: List::from_boxed(Box::new([w::WaysDefault {
+                    command: w::Command::Change,
+                    way: b"quick".as_slice().into(),
+                }])),
+                files: List::from_boxed(Box::new([w::BatchFile {
+                    path: b".temper/ways/quick.toml".as_slice().into(),
+                    text: Box::new([0xff]),
+                }])),
+            },
+        }),
+    };
+    let bytes = request.encode(limits).unwrap();
+    assert_eq!(crate::decode_requesting(&bytes, limits), Some(request));
+    let answer = w::Answer {
+        outcome: w::Outcome::WaysRefused(w::WaysRefused {
+            faults: List::from_boxed(Box::new([
+                b".temper/ways/quick.toml: malformed".as_slice().into(),
+                b".temper/: batch fault".as_slice().into(),
+            ])),
+            past: 3,
+        }),
+    };
+    let bytes = answer.encode(limits).unwrap();
+    let mut reader = Reader::new(&bytes);
+    assert_eq!(w::Answer::decode(limits, &mut reader), Ok(answer));
+    assert!(reader.is_empty());
+}

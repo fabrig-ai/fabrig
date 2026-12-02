@@ -149,6 +149,7 @@ fn restored(request: &Ask) -> bool {
     match request.request {
         w::Request::TierAct(_) => true,
         w::Request::OpenChange(_)
+        | w::Request::WriteWays(_)
         | w::Request::Attend(_)
         | w::Request::AcceptOffer(_)
         | w::Request::FollowAct(_)

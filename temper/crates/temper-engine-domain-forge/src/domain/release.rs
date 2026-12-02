@@ -553,20 +553,7 @@ fn applications(d: &mut Domain, repository: Repository, groups: &mut Queue<Box<[
     for _ in 0..rows.len() {
         let key = *rows.first().expect("counted release rows").0;
         let row = rows.remove(&key).expect("counted release rows");
-        if match &row.1 {
-            crate::ApplicationOutcome::Adopted(adopted) => adopted.repository == repository,
-            crate::ApplicationOutcome::CoreRefused(_)
-            | crate::ApplicationOutcome::ForgeRefused(_)
-            | crate::ApplicationOutcome::MakeKept
-            | crate::ApplicationOutcome::Follow(_)
-            | crate::ApplicationOutcome::Opened { .. }
-            | crate::ApplicationOutcome::OpenRefused(_)
-            | crate::ApplicationOutcome::OfferLanding { .. }
-            | crate::ApplicationOutcome::OfferStarted { .. }
-            | crate::ApplicationOutcome::LandRefused { .. }
-            | crate::ApplicationOutcome::Work(_)
-            | crate::ApplicationOutcome::MakeRefused(_) => false,
-        } {
+        if row.1.adopted_repository() == Some(repository) {
             erase(groups, Key::Application(key.raw()));
         } else {
             d.application.kept.insert(key, row).expect("retained application.kept");

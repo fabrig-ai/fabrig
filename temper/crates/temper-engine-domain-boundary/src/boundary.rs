@@ -477,6 +477,7 @@ pub struct TrialRow {
 pub enum Application {
     Checkpoint,
     OpenChange(forge::OpenChange),
+    WriteWays(Box<WaysBatchRead>),
     AcceptOffer(forge::AcceptOffer),
     Attend(forge::Attend),
     StartWork(Box<StartWork>),
@@ -509,6 +510,7 @@ pub enum ApplicationAnswer {
     Follow(Option<Box<[u8]>>),
     Make(forge::MakeAnswer),
     Adopt(forge::ApplicationOutcome),
+    WaysRefused { faults: Box<[Box<[u8]>]>, past: u32 },
     SetUp(forge::SetUpAnswer),
     RemoveForge(forge::RemoveAnswer),
     StartPlayground(forge::StartAnswer),

@@ -332,6 +332,7 @@ pub enum Answered {
     Follow(Option<Box<[u8]>>),
     Make(MakeAnswer),
     Adopt(ApplicationOutcome),
+    WaysRefused { faults: Box<[Box<[u8]>]>, past: u32 },
     Work(WorkOutcome),
     SetUp(SetUpAnswer),
     RemoveForge(RemoveAnswer),

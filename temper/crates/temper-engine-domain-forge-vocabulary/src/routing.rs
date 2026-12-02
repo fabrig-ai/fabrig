@@ -631,6 +631,9 @@ pub const PREPARED_SOURCE: u32 = 22;
 /// The documents snapshot given by an offer (temper/docs/design/domain/documents/README.md, 5).
 pub const HANDED_DOCUMENTS: u32 = 23;
 
+/// Base64 of the write job’s request (temper/docs/design/domain/forge/change/written.md, 4.1).
+pub const WRITTEN_FILES: u32 = 24;
+
 /// Parameter 23 did not hold one `TASK:COMMIT` value.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct MalformedHandedDocuments;

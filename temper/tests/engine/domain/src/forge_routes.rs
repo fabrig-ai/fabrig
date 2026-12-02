@@ -3465,6 +3465,7 @@ impl World {
                             && matches!(
                                 answer,
                                 engine::ApplicationAnswer::Work(_)
+                                    | engine::ApplicationAnswer::WaysRefused { .. }
                                     | engine::ApplicationAnswer::Attend(_)
                                     | engine::ApplicationAnswer::Adopt(
                                         forge_top::ApplicationOutcome::CoreRefused(_)

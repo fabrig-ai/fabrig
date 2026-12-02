@@ -78,6 +78,22 @@ pub fn head(goal: u64, source: &Commit, base: &Commit, bound: u32) -> Option<Box
     )
 }
 
+/// Space for a request inside the write job's commandless envelope
+/// (temper/docs/design/domain/worker/jobs.md, 2).
+#[must_use]
+pub fn write_request_room() -> u32 {
+    let empty = v1::JobSpec {
+        command: Box::new([]),
+        request: Box::new([]),
+        refusal: false,
+        result: DEFAULT_JOB_RESULT_BYTES,
+        outdated: false,
+        find: false,
+    };
+    let overhead = empty.measure(&v1::CEILINGS).expect("empty write job envelope fits");
+    temper_protocol_worker_wire::WRITE_SPEC_BYTES.saturating_sub(overhead)
+}
+
 fn encode(spec: &v1::JobSpec, bound: u32) -> Option<Box<[u8]>> {
     if !fits(spec, bound) {
         return None;

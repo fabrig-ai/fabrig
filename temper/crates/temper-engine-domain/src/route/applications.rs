@@ -52,6 +52,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
             people::ApplicationScope::Project(into.project)
         }
         Application::OpenChange(call) => people::ApplicationScope::Project(call.project),
+        Application::WriteWays(batch) => people::ApplicationScope::Project(batch.project),
         Application::AcceptOffer(call) => people::ApplicationScope::Project(call.project),
         Application::StartWork(call) => people::ApplicationScope::Project(call.project),
         Application::Forge(forge::Ask::SetDraft(call)) => people::ApplicationScope::Project(call.project),
@@ -89,6 +90,7 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
         }
         Application::Checkpoint
         | Application::OpenChange(_)
+        | Application::WriteWays(_)
         | Application::AcceptOffer(_)
         | Application::StartWork(_)
         | Application::MoveWork { .. }
@@ -138,6 +140,7 @@ fn named_tasks(domain: &Domain, request: &Application) -> Box<[u64]> {
         Application::TriageFinding(call) => super::findings::named_for(domain, call.project, &call.act),
         Application::Checkpoint
         | Application::OpenChange(_)
+        | Application::WriteWays(_)
         | Application::Tier(_)
         | Application::Follow { .. }
         | Application::Forge(_)
@@ -192,6 +195,11 @@ pub(super) fn admitted(
                 call,
                 facts.creating_offer.as_deref(),
             );
+        }
+        Application::WriteWays(batch) => {
+            return_unused(domain, carried);
+            let admission = super::work::Admission { request, token, retention };
+            super::written::admitted(domain, env, decision, admission, person, *batch, facts.creating_offer.as_deref());
         }
         Application::AcceptOffer(call) => {
             let caller = domain.milestone_caller.take().expect("the accept has its original key");
@@ -449,6 +457,7 @@ pub(super) fn answer(domain: &Domain, token: Token) -> Option<ApplicationAnswer>
         Some(forge::Answered::Make(answer)) => Some(ApplicationAnswer::Make(answer)),
         Some(forge::Answered::Adopt(answer)) => Some(ApplicationAnswer::Adopt(answer)),
         Some(forge::Answered::Work(answer)) => Some(ApplicationAnswer::Work(answer)),
+        Some(forge::Answered::WaysRefused { faults, past }) => Some(ApplicationAnswer::WaysRefused { faults, past }),
         Some(forge::Answered::SetUp(answer)) => Some(ApplicationAnswer::SetUp(answer)),
         Some(forge::Answered::RemoveForge(answer)) => Some(ApplicationAnswer::RemoveForge(answer)),
         Some(forge::Answered::StartPlayground(answer)) => Some(ApplicationAnswer::StartPlayground(answer)),

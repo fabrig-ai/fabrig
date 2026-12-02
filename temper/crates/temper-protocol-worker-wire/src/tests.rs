@@ -555,3 +555,25 @@ fn finish_records_preserve_the_request_and_each_answer() {
         assert_eq!(v1::FinishAnswer::decode(&limits, &mut Reader::new(&bytes)), Ok(answer));
     }
 }
+
+#[test]
+fn written_parameter_is_text_and_recovers_only_a_bounded_write_request() {
+    let mut request = v1::WriteRequest {
+        message: b"Change how work runs".as_slice().into(),
+        files: List::from_boxed(Box::new([
+            v1::WriteFile { path: b".temper/ways.toml".as_slice().into(), text: skein_lib::bytes::zeroed(65_536) },
+            v1::WriteFile { path: b".temper/ways/new.toml".as_slice().into(), text: Box::new([0xff]) },
+        ])),
+    };
+    let encoded = crate::encode_written_parameter(&request);
+    assert!(skein_lib::bytes::is_utf8(&encoded));
+    assert_eq!(crate::decode_written_parameter(&encoded), Some(crate::encode_write_request(&request)));
+    assert_eq!(crate::decode_written_parameter(b"?not-base64?"), None);
+    assert_eq!(crate::decode_written_parameter(b"bm90IGEgcmVxdWVzdA=="), None);
+    let room = usize::try_from(crate::WRITE_SPEC_BYTES).unwrap() - crate::encode_write_request(&request).len() + 1;
+    for (bytes, fits) in [(room, true), (room + 1, false)] {
+        request.files.get_mut(1).unwrap().text = skein_lib::bytes::zeroed(bytes);
+        let encoded = crate::encode_written_parameter(&request);
+        assert_eq!(crate::decode_written_parameter(&encoded).is_some(), fits);
+    }
+}

@@ -502,8 +502,8 @@ Replace: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 RepositoryFile: ceilings encoded=1518 decoded=1472; at_most(3) encoded=61 decoded=15
 RepositoryGates: ceilings encoded=2228494 decoded=2228480; at_most(3) encoded=20 decoded=6
 RepositoryMaking: ceilings encoded=3616 decoded=3584; at_most(3) encoded=44 decoded=12
-Request: ceilings encoded=23004 decoded=22928; at_most(3) encoded=160 decoded=96
-Requesting: ceilings encoded=23006 decoded=22928; at_most(3) encoded=162 decoded=96
+Request: ceilings encoded=4213632 decoded=4215976; at_most(3) encoded=160 decoded=252
+Requesting: ceilings encoded=4213634 decoded=4215976; at_most(3) encoded=162 decoded=252
 ReviewRead: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 RevisionSettingRead: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Role: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -614,6 +614,7 @@ WaysBatchRead: ceilings encoded=4213631 decoded=4215976; at_most(3) encoded=103 
 WaysDefault: ceilings encoded=37 decoded=32; at_most(3) encoded=8 decoded=3
 WaysPanel: ceilings encoded=48058147 decoded=48760056; at_most(3) encoded=4379 decoded=11898
 WaysRead: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
+WaysRefused: ceilings encoded=16456 decoded=16640; at_most(3) encoded=29 decoded=57
 WaysState: ceilings encoded=269 decoded=256; at_most(3) encoded=16 decoded=3
 WaysSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Welcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -628,4 +629,5 @@ WorkFreshness: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WorkLlm: ceilings encoded=4175 decoded=4160; at_most(3) encoded=24 decoded=9
 WorkMoved: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 WorkRefused: ceilings encoded=4612 decoded=4608; at_most(3) encoded=7 decoded=3
+WriteWays: ceilings encoded=4213631 decoded=4215976; at_most(3) encoded=103 decoded=252
 family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=4379 decoded=11898

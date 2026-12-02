@@ -189,23 +189,21 @@ fn batch_file(path: &[u8]) -> bool {
     false
 }
 
-#[must_use]
-pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs) -> WaysBatchAnswer {
-    let Composed { revision, offer, outside, .. } = composed;
-    let deployment = forge.deployment_charters();
-    let (verdict, omitted) = forge.judge_temper_revision_with_omissions(&revision);
-    let catalogue = offers::file(&revision, WAYS_TOML).expect("composed catalogue");
-    let defaults = method::read_ways_toml(&catalogue.bytes).ok();
-    let files = forge::revision_files(&revision);
-    let charters = forge::project_charters(files.as_slice());
-    let mut ways = List::uncapped();
-    let mut readable = List::uncapped();
+struct Judged {
+    by_path: Map<Box<[u8]>, List<Box<[u8]>>>,
+    faults: List<Box<[u8]>>,
+    omitted: Set<Box<[u8]>>,
+    past: u32,
+}
+
+fn judge(forge: &forge::Domain, composed: &Composed) -> Judged {
+    let (verdict, omitted) = forge.judge_temper_revision_with_omissions(&composed.revision);
     let mut by_path = Map::<Box<[u8]>, List<Box<[u8]>>>::uncapped();
     let mut faults = List::with_capacity(FAULTS);
     let mut room = FAULTS.saturating_sub(u32::try_from(verdict.faults.len()).expect("bounded judgement"));
     for fault in verdict.faults {
         let text = fault_text(&fault);
-        if !offered_file(&offer, &fault.path) {
+        if !offered_file(&composed.offer, &fault.path) {
             faults.push(text).expect("bounded judgement");
             continue;
         }
@@ -214,6 +212,57 @@ pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs) ->
         }
         by_path.get_mut(fault.path.as_ref()).expect("fault path retained").push(text).expect("bounded faults");
     }
+    let mut past = verdict.more;
+    for path in &composed.outside {
+        if room == 0 {
+            past = past.saturating_add(1);
+        } else {
+            faults
+                .push(bytes::concat(&[path, b": a batch holds ways' and charters' files alone"]))
+                .expect("checked batch fault room");
+            room = room.saturating_sub(1);
+        }
+    }
+    Judged { by_path, faults, omitted, past }
+}
+
+/// The same faults the preview draws: offered ways first, then the batch.
+#[must_use]
+pub fn refusal(forge: &forge::Domain, composed: &Composed) -> Option<forge::WaysRefusal> {
+    let Judged { by_path, faults: batch, omitted: _, mut past } = judge(forge, composed);
+    let mut faults = List::with_capacity(FAULTS);
+    for name in &composed.offer {
+        if let Some(row) = by_path.get(way_path(name).as_ref()) {
+            past = past.saturating_add(collect(&mut faults, row));
+        }
+    }
+    past = past.saturating_add(collect(&mut faults, &batch));
+    if faults.is_empty() && past == 0 { None } else { Some(forge::WaysRefusal { faults: faults.into_boxed(), past }) }
+}
+
+fn collect(into: &mut List<Box<[u8]>>, faults: &List<Box<[u8]>>) -> u32 {
+    let mut past = 0_u32;
+    for fault in faults {
+        if into.len() < FAULTS {
+            into.push(fault.clone()).expect("checked fault room");
+        } else {
+            past = past.saturating_add(1);
+        }
+    }
+    past
+}
+
+#[must_use]
+pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs) -> WaysBatchAnswer {
+    let Judged { by_path, faults, omitted, past } = judge(forge, &composed);
+    let Composed { revision, offer, .. } = composed;
+    let deployment = forge.deployment_charters();
+    let catalogue = offers::file(&revision, WAYS_TOML).expect("composed catalogue");
+    let defaults = method::read_ways_toml(&catalogue.bytes).ok();
+    let files = forge::revision_files(&revision);
+    let charters = forge::project_charters(files.as_slice());
+    let mut ways = List::uncapped();
+    let mut readable = List::uncapped();
     for name in &offer {
         let path = way_path(name);
         let row_faults =
@@ -247,17 +296,6 @@ pub fn draw(forge: &forge::Domain, composed: Composed, inputs: &ways::Inputs) ->
         }
         row.faults = row_faults;
         ways.push(row).expect("one row per offered name");
-    }
-    let mut past = verdict.more;
-    for path in outside {
-        if room == 0 {
-            past = past.saturating_add(1);
-        } else {
-            faults
-                .push(bytes::concat(&[&path, b": a batch holds ways' and charters' files alone"]))
-                .expect("checked batch fault room");
-            room = room.saturating_sub(1);
-        }
     }
     WaysBatchAnswer {
         ways: ways.into_boxed(),

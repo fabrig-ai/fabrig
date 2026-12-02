@@ -145,6 +145,17 @@ pub fn to_root(
                         request: root::Application::OpenChange(maps::open_change_to_domain(value)),
                     }));
                 }
+                w::Request::WriteWays(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::WriteWays(Box::new(maps::ways_batch_read_to_domain(value.batch))),
+                    }));
+                }
                 w::Request::Attend(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -292,6 +303,7 @@ pub fn to_root(
                         | w::Request::Reachable(_)
                         | w::Request::FollowAct(_)
                         | w::Request::OpenChange(_)
+                        | w::Request::WriteWays(_)
                         | w::Request::AcceptOffer(_)
                         | w::Request::Attend(_)
                         | w::Request::StartWork(_)
@@ -1052,6 +1064,9 @@ pub fn answer(
         }
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::Opened { task })) => {
             w::Outcome::Opened(w::Opened { task })
+        }
+        Some(root::ApplicationAnswer::WaysRefused { faults, past }) => {
+            w::Outcome::WaysRefused(w::WaysRefused { faults: List::from_boxed(faults), past })
         }
         Some(root::ApplicationAnswer::Adopt(forge::ApplicationOutcome::OpenRefused(reason))) => {
             if let forge::OpenRefusal::Several(names) = &reason

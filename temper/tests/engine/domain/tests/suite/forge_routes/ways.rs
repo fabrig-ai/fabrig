@@ -354,7 +354,7 @@ fn a_copied_reviewer_draws_only_the_floor_until_one_byte_changes() {
     world.close();
 }
 
-fn configured_world() -> World {
+pub(super) fn configured_world() -> World {
     configured_world_with(&goal_branch::stock_defaults())
 }
 
@@ -389,8 +389,11 @@ fn configured_world_with(defaults: &jig_domain_core::settings::Defaults) -> Worl
     world
 }
 
-fn world() -> World {
-    let mut world = configured_world();
+pub(super) fn world() -> World {
+    home(configured_world())
+}
+
+fn home(mut world: World) -> World {
     world.adopt();
     world.forge_reads = Some(Vec::new());
     world.work_answers = Some(Vec::new());
@@ -412,7 +415,7 @@ fn legacy_goal(world: &mut World) -> engine::Assignment {
     goal
 }
 
-fn stock_way(name: &[u8]) -> &'static [u8] {
+pub(super) fn stock_way(name: &[u8]) -> &'static [u8] {
     stock_ways().iter().find(|way| way.name == name).expect("stock way").text
 }
 
@@ -434,13 +437,13 @@ fn until<T>(world: &mut World, what: &str, observed: impl Fn(&World) -> Option<T
     panic!("did not observe {what}; call errors: {:?}", world.call_errors);
 }
 
-pub(super) fn application(world: &mut World, key: u8, request: w::Request) -> forge_top::WorkOutcome {
+pub(super) fn send_application(
+    world: &mut World,
+    key: u8,
+    scope: people::ApplicationScope,
+    request: &w::Requesting,
+) -> Token {
     let tag = Token::new(u64::from(key));
-    let scope = if matches!(request, w::Request::MoveWork(_)) {
-        people::ApplicationScope::Deployment
-    } else {
-        people::ApplicationScope::Project(PROJECT)
-    };
     let event = family::to_root(
         &jig_protocol_config::Directories::working(),
         jig_protocol_engine_clients::ToApplication::Request {
@@ -450,7 +453,7 @@ pub(super) fn application(world: &mut World, key: u8, request: w::Request) -> fo
             family: wire::FORGE,
             version: wire::CLIENT_VERSION,
             scope,
-            record: wire::requesting(&w::Requesting { request }),
+            record: wire::requesting(request),
             digest: [key; 32],
             carried: None,
         },
@@ -462,6 +465,16 @@ pub(super) fn application(world: &mut World, key: u8, request: w::Request) -> fo
     )
     .expect("client wire request");
     world.send(event);
+    tag
+}
+
+pub(super) fn application(world: &mut World, key: u8, request: w::Request) -> forge_top::WorkOutcome {
+    let scope = if matches!(request, w::Request::MoveWork(_)) {
+        people::ApplicationScope::Deployment
+    } else {
+        people::ApplicationScope::Project(PROJECT)
+    };
+    let tag = send_application(world, key, scope, &w::Requesting { request });
     let answer = until(world, "a work answer", |world| {
         world.work_answers.as_ref()?.iter().find_map(|(token, answer)| (*token == tag).then(|| answer.clone()))
     });
@@ -913,20 +926,22 @@ fn batch_home() -> World {
     batch_home_with(&[])
 }
 
+pub(super) fn batch_files() -> [(&'static [u8], Box<[u8]>); 6] {
+    [
+        (WAYS_PATH, BATCH_HOME_KEYS.into()),
+        (HAND_PATH, stock_way(HAND).into()),
+        (MILESTONE_PATH, stock_way(MILESTONE).into()),
+        (IMPLEMENTER_PATH, charter(b"implementer", BUILD_WORDS)),
+        (REVIEWER_PATH, charter(b"reviewer", REVIEW_WORDS)),
+        (GOAL_CHARTER_PATH, charter(b"goal", GOAL_WORDS)),
+    ]
+}
+
 fn batch_home_with(extra: &[(&[u8], &[u8])]) -> World {
     let mut world = world();
     let goal = legacy_goal(&mut world);
-    let build = charter(b"implementer", BUILD_WORDS);
-    let review = charter(b"reviewer", REVIEW_WORDS);
-    let plan = charter(b"goal", GOAL_WORDS);
-    let mut files: Vec<(&[u8], &[u8])> = vec![
-        (WAYS_PATH, BATCH_HOME_KEYS),
-        (HAND_PATH, stock_way(HAND)),
-        (MILESTONE_PATH, stock_way(MILESTONE)),
-        (IMPLEMENTER_PATH, &build),
-        (REVIEWER_PATH, &review),
-        (GOAL_CHARTER_PATH, &plan),
-    ];
+    let held = batch_files();
+    let mut files: Vec<_> = held.iter().map(|(path, text)| (*path, text.as_ref())).collect();
     files.extend_from_slice(extra);
     land_method(&mut world, &goal, 101, HAND_PATH, &files);
     goal_landing::finish_goal(&mut world, &goal);
@@ -935,7 +950,12 @@ fn batch_home_with(extra: &[(&[u8], &[u8])]) -> World {
     world
 }
 
-fn compose(world: &World, offer: &[&[u8]], defaults: &[(WorkCommand, &[u8])], files: &[(&[u8], &[u8])]) -> Composed {
+pub(super) fn compose(
+    world: &World,
+    offer: &[&[u8]],
+    defaults: &[(WorkCommand, &[u8])],
+    files: &[(&[u8], &[u8])],
+) -> Composed {
     prepare(
         world.root.forge(),
         WaysBatchRead {
@@ -951,7 +971,7 @@ fn compose(world: &World, offer: &[&[u8]], defaults: &[(WorkCommand, &[u8])], fi
     .expect("the batch composes over the home's retained tree")
 }
 
-fn preview(
+pub(super) fn preview(
     world: &mut World,
     offer: &[&[u8]],
     defaults: &[(w::Command, &[u8])],

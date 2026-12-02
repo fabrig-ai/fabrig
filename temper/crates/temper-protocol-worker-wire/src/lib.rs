@@ -237,6 +237,30 @@ pub fn decode_write_request(bytes: &[u8]) -> Option<v1::WriteRequest> {
     if reader.is_empty() { Some(request) } else { None }
 }
 
+/// Encode a write request as the change's UTF-8 parameter (temper/docs/design/domain/forge/change/written.md, 4.1).
+#[must_use]
+pub fn encode_written_parameter(value: &v1::WriteRequest) -> Box<[u8]> {
+    use skein_lib::{
+        Writer,
+        base64::{self, Alphabet},
+    };
+    let bytes = encode_write_request(value);
+    let size = u32::try_from(bytes.len()).expect("bounded write request");
+    let length = base64::encoded_len(Alphabet::Standard, size).expect("bounded parameter text");
+    let mut text = Writer::new(skein_lib::usize_of(length));
+    base64::encode(Alphabet::Standard, &bytes, &mut text).expect("measured base64 length");
+    text.finish()
+}
+
+/// Recover the exact worker request from parameter 24, checking its layout and bound.
+#[must_use]
+pub fn decode_written_parameter(text: &[u8]) -> Option<Box<[u8]>> {
+    use skein_lib::base64::{self, Alphabet};
+    let bytes = base64::decode(Alphabet::Standard, text, WRITE_SPEC_BYTES).ok()?;
+    let _request = decode_write_request(&bytes)?;
+    Some(bytes)
+}
+
 /// Check configuration's login and author rules (protocol/channel.md, section 6).
 #[must_use]
 pub fn valid(identity: &v1::Identity) -> bool {

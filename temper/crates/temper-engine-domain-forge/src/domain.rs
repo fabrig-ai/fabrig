@@ -762,6 +762,9 @@ impl Domain {
         if let Some((_, answer)) = self.setup_answers.get(&token) {
             return Some(crate::Answered::SetUp(*answer));
         }
+        if let Some((_, adoption::Kept::WaysRefused { faults, past })) = self.application.kept.get(&token) {
+            return Some(crate::Answered::WaysRefused { faults: faults.clone(), past: *past });
+        }
         match self.application_outcome(token) {
             Some(crate::ApplicationOutcome::Work(answer)) => Some(crate::Answered::Work(answer.clone())),
             Some(crate::ApplicationOutcome::Follow(words)) => Some(crate::Answered::Follow(words.clone())),
@@ -13164,20 +13167,9 @@ impl Domain {
             }
             RecordKind::Application => {
                 for (key, (_, outcome)) in &self.application.kept {
-                    if match outcome {
-                        crate::ApplicationOutcome::Adopted(row) => need.repository(row.repository),
-                        crate::ApplicationOutcome::CoreRefused(_)
-                        | crate::ApplicationOutcome::ForgeRefused(_)
-                        | crate::ApplicationOutcome::MakeKept
-                        | crate::ApplicationOutcome::Follow(_)
-                        | crate::ApplicationOutcome::Opened { .. }
-                        | crate::ApplicationOutcome::OpenRefused(_)
-                        | crate::ApplicationOutcome::OfferLanding { .. }
-                        | crate::ApplicationOutcome::OfferStarted { .. }
-                        | crate::ApplicationOutcome::LandRefused { .. }
-                        | crate::ApplicationOutcome::Work(_)
-                        | crate::ApplicationOutcome::MakeRefused(_) => false,
-                    } {
+                    if let Some(repository) = outcome.adopted_repository()
+                        && need.repository(repository)
+                    {
                         return Key::Application(key.raw());
                     }
                 }

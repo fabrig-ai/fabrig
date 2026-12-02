@@ -17,7 +17,7 @@ use jig_domain_contract::ops::Op;
 use temper_engine_domain_procedures::change::ChangeHead;
 pub(crate) use temper_engine_domain_procedures::change::ChangeRefused;
 pub use temper_engine_domain_procedures::change::{ChangeBuildRefused, ChangeOrigin};
-pub(super) use temper_engine_domain_procedures::change::{HandedSource, OpenedSource};
+pub(super) use temper_engine_domain_procedures::change::{HandedSource, OpenedInput, OpenedSource};
 use temper_engine_domain_procedures::delegates as procedure_delegates;
 use temper_engine_domain_procedures::effects as effect_routes;
 use temper_engine_domain_procedures::projection;

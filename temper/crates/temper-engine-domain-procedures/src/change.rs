@@ -692,11 +692,15 @@ pub fn build_change(
         ChangeHead::Held(_) => (false, true),
         ChangeHead::Own => (false, false),
     };
-    authority.grants =
-        match change_grants(connector, env, repository, &authority.grants, false, source.is_some() || prepared) {
-            Ok(grants) => grants,
-            Err(why) => return Err(ChangeBuildRefused::Task(why)),
-        };
+    let (taking, written, handed) = match source {
+        Some(OpenedSource { input: OpenedInput::Pushed { handed, .. }, .. }) => (true, false, handed.as_ref()),
+        Some(OpenedSource { input: OpenedInput::Written(_), .. }) => (prepared, true, None),
+        None => (prepared, false, None),
+    };
+    authority.grants = match change_grants(connector, env, repository, &authority.grants, false, taking) {
+        Ok(grants) => grants,
+        Err(why) => return Err(ChangeBuildRefused::Task(why)),
+    };
     let mut kinds = List::with_capacity(6);
     kinds.push(tasks::AuthorityExecutor::Charter(producer_charter)).expect("producer kind");
     if producer_charter != review_charter {
@@ -726,10 +730,13 @@ pub fn build_change(
     if prepared && terms.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::HEAD_KIND)) {
         kinds.push(tasks::AuthorityExecutor::Job(forge::HEAD_KIND)).expect("head kind");
     }
-    let handed = match source {
-        Some(source) => source.handed.as_ref(),
-        None => None,
-    };
+    if written {
+        let write = tasks::AuthorityExecutor::Job(forge::WRITE_KIND);
+        if !terms.delegation.kinds.contains(&write) {
+            return Err(ChangeBuildRefused::Task(tasks::Refusal::Executor));
+        }
+        kinds.push(write).expect("write kind");
+    }
     let way = match handed {
         Some(handed) => Some(handed.text.as_ref()),
         None => way,
@@ -751,11 +758,18 @@ pub fn build_change(
             return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
         }
     }
-    if let Some(source) = source
-        && (parameters.push(tasks::Parameter::Bytes { name: 10, value: source.title.clone() }).is_err()
-            || parameters.push(tasks::Parameter::Bytes { name: 19, value: source.parameter.clone() }).is_err())
-    {
-        return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
+    if let Some(source) = source {
+        let parameter = match &source.input {
+            OpenedInput::Pushed { parameter, .. } => tasks::Parameter::Bytes { name: 19, value: parameter.clone() },
+            OpenedInput::Written(files) => {
+                tasks::Parameter::Bytes { name: forge::routing::WRITTEN_FILES, value: files.clone() }
+            }
+        };
+        if parameters.push(tasks::Parameter::Bytes { name: 10, value: source.title.clone() }).is_err()
+            || parameters.push(parameter).is_err()
+        {
+            return Err(ChangeBuildRefused::Task(tasks::Refusal::Spec));
+        }
     }
     if let Some(handed) = handed
         && parameters.push(tasks::Parameter::Number { name: 20, value: handed.holder }).is_err()
@@ -914,8 +928,13 @@ impl ChangeOrigin {
 #[derive(Debug)]
 pub struct OpenedSource {
     pub title: Box<[u8]>,
-    pub parameter: Box<[u8]>,
-    pub handed: Option<HandedSource>,
+    pub input: OpenedInput,
+}
+
+#[derive(Debug)]
+pub enum OpenedInput {
+    Pushed { parameter: Box<[u8]>, handed: Option<HandedSource> },
+    Written(Box<[u8]>),
 }
 
 #[derive(Debug)]

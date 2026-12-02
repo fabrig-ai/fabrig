@@ -1575,6 +1575,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::StartWork(_)
                         | root::Application::MoveWork { .. }
                         | root::Application::OpenChange(_)
+                        | root::Application::WriteWays(_)
                         | root::Application::Attend(_)
                         | root::Application::AcceptOffer(_)
                         | root::Application::Tier(_)
@@ -5872,4 +5873,58 @@ fn a_findings_document_translates_every_delivery_state() {
     let bytes = family::document(forge::Document::Findings(value), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
     let doc = wire::decode_findings(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(doc.rows.as_slice(), expected.as_slice());
+}
+
+#[test]
+fn writing_ways_maps_the_batch_and_its_refusal() {
+    let event = forge_request(&w::Requesting {
+        request: w::Request::WriteWays(w::WriteWays {
+            batch: w::WaysBatchRead {
+                project: 19,
+                offer: List::from_boxed(Box::new([b"quick".as_slice().into()])),
+                default: List::from_boxed(Box::new([w::WaysDefault {
+                    command: w::Command::Change,
+                    way: b"quick".as_slice().into(),
+                }])),
+                files: List::from_boxed(Box::new([w::BatchFile {
+                    path: b".temper/ways/quick.toml".as_slice().into(),
+                    text: b"wrong".as_slice().into(),
+                }])),
+            },
+        }),
+    });
+    let root::Event::Party(root::PartyInput::Application { request, reply_to, sign_in, key, digest, .. }) = event
+    else {
+        panic!("a writing application")
+    };
+    assert_eq!((reply_to, sign_in, key, digest), (REPLY, 3, REQUEST_KEY, [7; 32]));
+    assert_eq!(
+        request,
+        root::Application::WriteWays(Box::new(root::WaysBatchRead {
+            project: 19,
+            offer: Box::new([b"quick".as_slice().into()]),
+            default: Box::new([root::WaysDefault {
+                command: root::WorkCommand::Change,
+                way: b"quick".as_slice().into()
+            }]),
+            files: Box::new([forge::DotTemperFile {
+                path: b".temper/ways/quick.toml".as_slice().into(),
+                bytes: b"wrong".as_slice().into()
+            }]),
+        }))
+    );
+    let faults: Box<[Box<[u8]>]> = Box::new([b".temper/ways/quick.toml: malformed".as_slice().into()]);
+    let jig = jig_protocol_config_fixtures::small().clients.wire;
+    let bytes = family::answer(
+        Some(root::ApplicationAnswer::WaysRefused { faults: faults.clone(), past: 3 }),
+        &w::CEILINGS,
+        &jig,
+    )
+    .unwrap();
+    let mut reader = Reader::new(&bytes);
+    assert_eq!(
+        w::Answer::decode(&w::CEILINGS, &mut reader).unwrap().outcome,
+        w::Outcome::WaysRefused(w::WaysRefused { faults: List::from_boxed(faults), past: 3 })
+    );
+    assert!(reader.is_empty());
 }
