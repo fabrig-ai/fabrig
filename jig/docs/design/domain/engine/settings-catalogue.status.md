@@ -1,7 +1,8 @@
 # settings-catalogue: status
 
-2026-11-27. Where the tree's code lags or departs from [settings-catalogue.md](settings-catalogue.md).
+2026-12-02. Where the tree's code lags or departs from [settings-catalogue.md](settings-catalogue.md).
 
+- **Not yet:** 1, *A charter's models are names, resolved*: there is no named part; a run's charter and the room take the whole resolution, the rest included.
 
 - **Not yet:** 2: a read changing only the displayed omitted count
   does not mark `me`. `routing/lists.rs`, `answered`, compares good-read

@@ -1,7 +1,8 @@
 # tools: status
 
-2026-11-30. Where the tree's code lags or departs from [tools.md](tools.md).
+2026-12-02. Where the tree's code lags or departs from [tools.md](tools.md).
 
+- **Not yet:** 5, *A run's models beyond its named ones*: no `read_models`, and no run's charter carries the offer's fixed line.
 - **Design departs:** 7, *decided*: the stock copy chat inherits a coder’s tools, so it is offered `decided` under Message, in its `answers` form alone, and not under the control family.
 
 
