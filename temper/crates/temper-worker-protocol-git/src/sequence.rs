@@ -77,6 +77,7 @@ pub fn first(op: &git::Op) -> Next {
         git::Op::Merge { trees: Some(_), .. } => Command::TreeMerge(tree_merge::Step::Head),
         git::Op::Contents { theirs, .. } => Command::Contents(contents::Step::Bases { theirs: *theirs }),
         git::Op::ProjectHead { base, .. } => Command::Project(crate::projection::Step::Base { commit: *base }),
+        git::Op::WriteFiles { request, .. } => crate::overlay::first(request),
         git::Op::Commit { snapshot: Some(_), .. } => Command::SnapshotHead,
         git::Op::Commit { staged: true, .. } => Command::Staged(crate::staged::Step::Unmerged),
         git::Op::Commit { merging, snapshot: None, .. } => {
@@ -132,6 +133,7 @@ pub fn after(
     match ran {
         Command::Documents(step) => return crate::documents::after(op, step, code, stdout, tail, cut),
         Command::Project(step) => return crate::projection::after(op, step, code, stdout, tail, cut),
+        Command::Overlay(step) => return crate::overlay::after(op, step, code, stdout, tail, cut),
         Command::Contents(step) => return contents::after(step, code, stdout, tail, cut),
         Command::TreeMerge(step) => return tree_merge::after(op, *step, code, stdout, tail, cut),
         Command::CountObjects { store } => {
@@ -194,6 +196,7 @@ pub fn after(
             | git::Op::Merge { .. }
             | git::Op::Commit { .. }
             | git::Op::ProjectHead { .. }
+            | git::Op::WriteFiles { .. }
             | git::Op::Push { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => unreachable!("origin is a look's invocation"),
@@ -333,6 +336,7 @@ pub fn after(
             | git::Op::Contents { .. }
             | git::Op::Merge { .. }
             | git::Op::ProjectHead { .. }
+            | git::Op::WriteFiles { .. }
             | git::Op::Push { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => {}
@@ -410,6 +414,7 @@ pub fn after(
             | git::Op::Merge { .. }
             | git::Op::Commit { .. }
             | git::Op::ProjectHead { .. }
+            | git::Op::WriteFiles { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => {}
         },
@@ -579,6 +584,7 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::Brings { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::ProjectHead { .. }
+        | git::Op::WriteFiles { .. }
         | git::Op::Push { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => None,
@@ -613,6 +619,7 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::Contents { .. }
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
+        | git::Op::WriteFiles { .. }
         | git::Op::Push { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => None,
@@ -672,6 +679,7 @@ fn remote(command: &Command) -> bool {
         | Command::Tracked { .. }
         | Command::WriteTree
         | Command::Project(_)
+        | Command::Overlay(_)
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
@@ -731,6 +739,7 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::PushLeased { .. }
         | git::Op::IsAncestor { .. }
         | git::Op::ProjectHead { .. }
+        | git::Op::WriteFiles { .. }
         | git::Op::Message { .. }
         | git::Op::Brings { .. }
         | git::Op::DiffPaths { .. }
@@ -829,6 +838,7 @@ pub(crate) fn after_view(
         | Command::Tracked { .. }
         | Command::WriteTree
         | Command::Project(_)
+        | Command::Overlay(_)
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }

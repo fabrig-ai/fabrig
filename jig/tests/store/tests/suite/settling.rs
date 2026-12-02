@@ -12,6 +12,7 @@ const FAMILY: KeptFamily = KeptFamily {
     types: &[ValueType { number: 0, root: "Growing", variant: None, keys: &[KeyRange { from: b"a", to: b"b" }] }],
     retired: &[],
     frames: None,
+    job_spec: None,
 };
 const SOURCE: OwnerSet =
     OwnerSet { owner: Owner::Application, name: "fixture-layouts", families: &[FAMILY], jobs: &[], level: Some(0) };

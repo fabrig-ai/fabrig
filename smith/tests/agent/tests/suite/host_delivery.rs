@@ -222,7 +222,10 @@ fn live_story() {
     let mut next = 0;
     let submission = submitted(&mut agent, &mut host, &mut next);
     cancel(&mut agent, &mut host, &submission, &mut next);
-    assert_eq!(agent.return_delivery(Token::new(u64::MAX), run::Delivery::Nothing), Err("no parent delivery right"));
+    assert_eq!(
+        agent.return_delivery(Token::new(u64::MAX), run::Delivery::Nothing(None)),
+        Err("no parent delivery right")
+    );
     host.event(Input::Parent(parent::Event::Answer {
         agent: host.agent(),
         call: submission.owner,
@@ -239,7 +242,7 @@ fn live_story() {
     agent
         .return_delivery(*call, run::Delivery::Delivered(root_receipt(receipts)))
         .expect("parent response reaches root");
-    assert_eq!(agent.return_delivery(*call, run::Delivery::Nothing), Err("parent terminal is already queued"));
+    assert_eq!(agent.return_delivery(*call, run::Delivery::Nothing(None)), Err("parent terminal is already queued"));
     let mut done = false;
     for _ in 0..2000 {
         done = agent.drive(1);
@@ -251,7 +254,7 @@ fn live_story() {
     assert!(done, "root and all its lower operations settle");
     assert_eq!(agent.delivery_submissions().len(), 1);
     assert_eq!(agent.pushes().len(), 1);
-    assert_eq!(agent.return_delivery(submission.owner, run::Delivery::Nothing), Err("no parent delivery right"));
+    assert_eq!(agent.return_delivery(submission.owner, run::Delivery::Nothing(None)), Err("no parent delivery right"));
     let answer = final_answer(&agent);
     assert!(host.lower.contains(Lower::Send), "reply Send remains outstanding through the final Turn");
     let sends = host.seen.down.len();
@@ -269,6 +272,39 @@ fn live_story() {
 #[test]
 fn root_delivery_receipt_turn_and_host_rights_settle_after_cancel() {
     live_story();
+}
+
+#[test]
+fn a_mid_run_delivery_reads_why_the_host_made_nothing_and_continues() {
+    use skein_fake_llm_domain::api::Part;
+
+    let mut agent = Agent::with_parent_deliveries(Settings { job: Job::MidReport, ..Settings::calm(941) });
+    for _ in 0..2000 {
+        assert!(!agent.drive(1));
+        if !agent.delivery_submissions().is_empty() {
+            break;
+        }
+    }
+    let [submission] = agent.delivery_submissions() else { panic!("one mid-run delivery") };
+    let words = "offer 3, way `milestone`, already stands at 0a1e…c4 with these documents: nothing new was offered";
+    let why = host::NothingWhy::new(words.as_bytes().into()).expect("bounded host words");
+    agent.return_delivery(submission.owner, host::Delivery::Nothing(Some(why))).expect("host answered once");
+    agent.run(2000);
+    let expected = br#"nothing explanation="offer 3, way `milestone`, already stands at 0a1e\xe2\x80\xa6c4 with these documents: nothing new was offered""#;
+    assert!(
+        agent
+            .prompts()
+            .last()
+            .expect("model continues after delivery")
+            .messages
+            .iter()
+            .flat_map(|message| &message.parts)
+            .any(|part| {
+                matches!(part, Part::ToolOutput { output, is_error: true, .. } if output.as_ref() == expected)
+            })
+    );
+    assert!(matches!(agent.answer(), run::Answer::Accepted { outcome: run::outcome::Declared::Report(_), .. }));
+    assert_eq!(agent.delivery_submissions().len(), 1);
 }
 
 #[test]

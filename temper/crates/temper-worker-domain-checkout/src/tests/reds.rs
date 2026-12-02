@@ -51,6 +51,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Op::Contents { .. }
             | Op::Merge { .. }
             | Op::ProjectHead { .. }
+            | Op::WriteFiles { .. }
             | Op::Commit { .. }
             | Op::Replay { .. }
             | Op::FinishHook { .. }

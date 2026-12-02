@@ -319,6 +319,7 @@ fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
             if good {
                 Ok(root::wire::JobSpec {
                     finish: None,
+                    write: None,
                     command: b"app/.temper/hooks/close".as_slice().into(),
                     request: b"{}".as_slice().into(),
                     refusal: true,
@@ -530,6 +531,52 @@ fn a_zero_byte_result_bound_reads_no_bytes() {
         );
         close_file(worker);
         assert_eq!(event(worker), Event::Read { owner: JOB, bytes: expected });
+    }
+}
+
+#[test]
+fn write_spec_decodes_the_request_at_the_whole_envelope_bound() {
+    use root::{tooling::WRITE_KIND, wire::Undecodable};
+    use temper_protocol_worker_wire::{
+        encode_write_request,
+        v1::{self, Record},
+    };
+    const BOUND: usize = 131_072;
+    const MESSAGE: &[u8] = b"write ways";
+    const WAYS: &[u8] = b".temper/ways.toml";
+    const CHARTER: &[u8] = b".temper/charters/implementer.md";
+    let mut request = v1::WriteRequest {
+        message: MESSAGE.into(),
+        files: skein_lib::List::from_boxed(Box::new([
+            v1::WriteFile { path: WAYS.into(), text: skein_lib::bytes::zeroed(65_536) },
+            v1::WriteFile { path: CHARTER.into(), text: Box::new([]) },
+        ])),
+    };
+    let mut spec = v1::JobSpec {
+        command: Box::new([]),
+        request: encode_write_request(&request),
+        result: 512,
+        refusal: false,
+        outdated: false,
+    };
+    let room = BOUND - spec.encode(&v1::CEILINGS).unwrap().len();
+    for (past, text) in [(0, room), (1, room + 1)] {
+        request.files.get_mut(1).unwrap().text = skein_lib::bytes::zeroed(text);
+        spec.request = encode_write_request(&request);
+        let bytes = spec.encode(&v1::CEILINGS).unwrap();
+        assert_eq!(bytes.len(), BOUND + past);
+        let decoded = crate::worker_route::job_spec(WRITE_KIND, &bytes, &v1::CEILINGS);
+        if past == 0 {
+            let decoded = decoded.unwrap();
+            assert!(decoded.request.is_empty(), "the typed request replaces its bytes");
+            let write = decoded.write.expect("write request decodes for kind 7");
+            assert_eq!(write.message.as_ref(), MESSAGE);
+            let [ways, charter] = write.files.as_ref() else { panic!("two files") };
+            assert_eq!((ways.path.as_ref(), ways.text.len()), (WAYS, 65_536));
+            assert_eq!((charter.path.as_ref(), charter.text.len()), (CHARTER, text));
+        } else {
+            assert_eq!(decoded.unwrap_err(), Undecodable);
+        }
     }
 }
 

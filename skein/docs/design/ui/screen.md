@@ -458,8 +458,11 @@ the most bytes of a paste:
 | `\r`, or `\n` | `Enter` |
 | `\t`; `ESC [ Z` | `Tab`; `BackTab` |
 | `0x7f`, or `0x08` | `Backspace` |
+| `ESC 0x7f`, or `ESC 0x08` | `AltBackspace` |
 | `ESC [ 3 ~` | `Delete` |
 | `ESC [ A` to `D`, or `ESC O A` to `D` | `Up`, `Down`, `Right`, `Left` |
+| `ESC [ 1 ; 5 D`; `ESC [ 1 ; 5 C` | `ControlLeft`; `ControlRight` |
+| `ESC [ 1 ; 3 D`; `ESC [ 1 ; 3 C` | `AltLeft`; `AltRight` |
 | `ESC [ H`, `ESC [ 1 ~`, `ESC O H`; `ESC [ F`, `ESC [ 4 ~`, `ESC O F` | `Home`; `End` |
 | `ESC [ 5 ~`; `ESC [ 6 ~` | `PageUp`; `PageDown` |
 | `0x01` to `0x1a` but the above | `Control` and its letter |
@@ -495,10 +498,11 @@ the most bytes of a paste:
 
 ### 6.2 The key reader
 
-`skein_ui_screen_terminal::command(key, tree, focus, limits)`: from one
-key, the view's last tree, the shell's focus and skein-ui's limits, one
-command: an act on a node (skein-ui's `Act`), the focus or the scroll
-moved, closing, or nothing. Pure, step code under the subset.
+`skein_ui_screen_terminal::command(key, tree, focus, deleted, limits)`:
+from one key, the view's last tree, the shell's focus, the last deletion
+(*The last deletion*) and skein-ui's limits, one command: an act on a
+node (skein-ui's `Act`), the focus or the scroll moved, closing, or
+nothing. Pure, step code under the subset.
 
 | Key | With the focus | Does |
 |---|---|---|
@@ -517,6 +521,14 @@ moved, closing, or nothing. Pure, step code under the subset.
 | `Backspace`, `Delete` | a text field or area | `Input` of its value without the character before or after the caret |
 | `Left`, `Right`, `Home`, `End` | a text field or area | the caret moved, by a character or to an end |
 | `Control` `a`; `Control` `e` | a text field or area | as `Home`; as `End` |
+| `Control` `b`; `f`; `d` | a text field or area | as `Left`; `Right`; `Delete` |
+| `Alt` `b`, `AltLeft`; `Alt` `f`, `AltRight` | a text field or area | as `ControlLeft`; as `ControlRight` |
+| `ControlLeft`; `ControlRight` | a text field or area | the caret moved back to the start of the word before it; forward past the end of the word after it; to the value's start or end where there is none (*Words*) |
+| `AltBackspace`; `Alt` `d` | a text field or area | `Input` of its value without what `ControlLeft`; `ControlRight` would move the caret across |
+| `Control` `w` | a text field or area | `Input` of its value without the blanks just before the caret and the run of non-blanks before them (*Words*) |
+| `Control` `k` | a text field or area | `Input` of its value without the text from the caret to its end; in a text area to its line's end, or the line break the caret is at |
+| `Control` `u` | a text field or area | `Input` of its value without the text from its start, in a text area its line's start, to the caret |
+| `Control` `y` | a text field or area | as `Paste` of the last deletion; nothing while it is empty |
 | `Control` `p`; `Control` `n` | anywhere | as `Up`; as `Down`, in each row above that takes those keys |
 | `Char` a letter or a digit | none, or not a field | `Press` of the first enabled node naming it as a shortcut with no modifier (README.md, 6.1) |
 | `Control`, `Alt` and a letter or a digit | anywhere | `Press` of the first enabled node naming it with the primary modifier or with Alt (README.md, 6.1) |
@@ -536,14 +548,35 @@ moved, closing, or nothing. Pure, step code under the subset.
   Control and Alt on every platform (section 11).
 - **Emacs's keys,** Control and `a`, `e`, `p` or `n`, which Claude Code
   and Codex take as a terminal sends them, Emacs's vterm among them (the
-  user's word of 2026-11-27): each is read as the key it stands for
-  before any other row, so that it never reaches a node's shortcut with
-  the primary modifier; `Control` `a` and `e` stand for `Home` and `End`
-  only while a text field or area has the focus, and are shortcuts'
-  letters elsewhere. `skein_ui_screen_terminal::alias(key: &Key, tree:
-  &Tree, focus: &Focus) -> Option<Key>`, pure, gives the key one stands
-  for, and `None` for any other key, so that an application that reads
-  some keys before the key reader reads them alike.
+  user's word of 2026-11-27), and a shell's editing keys, as readline
+  and Emacs take them (the user's word of 2026-12-02): each is read
+  before any other row, so that it never reaches a node's shortcut; all
+  but `Control` `p` and `n` are so only while a text field or area has
+  the focus, and shortcuts' letters, or nothing, elsewhere.
+  `skein_ui_screen_terminal::alias(key: &Key, tree: &Tree, focus:
+  &Focus) -> Option<Key>`, pure, gives the key one stands for in the
+  rows above, and `None` for any other key, those with no key of their
+  own among them (`Control` `w`, `k`, `u`, `y`, `Alt` `d`), so that an
+  application that reads some keys before the key reader reads them
+  alike.
+- **Words** are runs of letters and digits, Unicode's
+  (`char::is_alphanumeric`), as Emacs's are: any other character, a
+  line break among them, and a byte not of UTF-8 lie between them, so
+  a word move crosses lines. `Control` `w`'s word is a shell's: it runs
+  back to the previous blank, a space, a tab or a line break. In a field
+  whose entry is `Secret` (tree.md, 1.4) the whole value is one word,
+  and `Control` `w` deletes to its start, so that the mask shows no
+  word's edge.
+- **The last deletion,** `deleted: &mut Box<[u8]>`, is the key reader's
+  alone: the shell keeps it beside its focus, empty at its start, and
+  the renderer never reads it. Each `Input` that `AltBackspace`, `Alt`
+  `d`, `Control` `w`, `k` or `u` makes puts the text it takes out in
+  its place; one that would take out nothing is not made and leaves it.
+  `Backspace`, `Delete` and `Control` `d`, a character at a time, never
+  change it, and `Control` `y` puts it back as often as it is pressed.
+  Only the last is kept, never a ring, and two deletions in a row are
+  not joined (the user's word of 2026-12-02). It is not in `Focus`,
+  which the renderer reads and copies.
 
 ## 7. Drawing
 

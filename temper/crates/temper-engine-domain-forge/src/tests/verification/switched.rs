@@ -73,6 +73,42 @@ fn suspected_and_many_verdicts_name_only_the_released_landing() {
 }
 
 #[test]
+fn a_switch_keeps_the_many_landing_finding_even_after_it_has_taken_ids() {
+    let mut d = switched(policy::Blame::Owns(policy::Failures::Many));
+    let commit_text = commit_text(&LAST);
+    let hex = core::str::from_utf8(&commit_text).unwrap();
+    commit(
+        &mut d,
+        &VerdictFiling {
+            project: PROJECT,
+            kind: FindingKind::Red,
+            severity: Severity::High,
+            title: b"Red after landing on main: tier browser".as_slice().into(),
+            body: format!("Red after landing: tier browser run 5 blames landing {hex} on main: many failing.")
+                .into_bytes()
+                .into_boxed_slice(),
+            signature: FindingSignature {
+                repository: REPO,
+                source: TIER.into(),
+                ids: Box::new([b"x".as_slice().into()]),
+                first: Box::new([]),
+                many: false,
+            },
+            blame: Some(FindingBlame {
+                moved: None,
+                strength: BlameStrength::Suspected,
+                landings: Box::new([BlamedLanding { commit: LAST, goals: Box::new([]) }]),
+            }),
+            follow: None,
+        },
+    );
+    let original = d.finding(PROJECT, 1).unwrap().clone();
+    assert!(release(&mut d, SECOND).is_empty(), "the verification's many verdict is already filed");
+    assert!(d.landing_verification(REPO, &LAST).is_none());
+    assert_eq!(d.finding(PROJECT, 1), Some(&original));
+}
+
+#[test]
 fn repaired_cleared_unjudged_and_cleared_policy_release_file_nothing() {
     for state in 0_u8..4 {
         let mut d = switched(policy::Blame::Owns(failures(&[b"x", b"y"])));

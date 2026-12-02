@@ -1,5 +1,5 @@
 //! Registry rows and their commit operations (protocol/store/layouts.md, 3 and 5).
-use super::{Digest, Frame, Layouts, Order, Range, Row, RowKey, Text, Type, texts};
+use super::{Digest, Frame, Layouts, Order, Range, Row, RowKey, Text, Type, Unkeyed, texts};
 use crate::{KeptFamily, OpenRefusal, Store, ValueType, keys, registry_v1 as wire};
 use alloc::boxed::Box;
 use skein_codec::Record as _;
@@ -11,7 +11,10 @@ pub(super) fn open(store: &mut Store, layouts: &mut Layouts, empty: bool) -> Res
     let mut registered = false;
     for set in store.owner_sets.sets {
         for family in set.families {
-            registered |= !family.types.is_empty() || !family.retired.is_empty() || family.frames.is_some();
+            registered |= !family.types.is_empty()
+                || !family.retired.is_empty()
+                || family.frames.is_some()
+                || family.job_spec.is_some();
         }
     }
     if layouts.rows.is_empty() && !empty && registered {
@@ -141,16 +144,25 @@ pub(super) fn register(store: &Store, layouts: &mut Layouts, binary: &mut texts:
     }
     for set in store.owner_sets.sets {
         for family in set.families {
-            let Some(frames) = &family.frames else { continue };
             let refusal = OpenRefusal::Set { owner: set.owner };
-            let slot = Frame::owner(set.owner).ok_or(refusal.clone())?;
+            let (kind, root, number) = if let Some(frames) = family.frames {
+                let slot = Frame::owner(set.owner).ok_or(refusal.clone())?;
+                (Unkeyed::Frame(slot), frames.root, frames.number)
+            } else if let Some(spec) = family.job_spec {
+                (Unkeyed::JobSpec, spec.root, spec.number)
+            } else {
+                continue;
+            };
             let text = binary.text(family.name).ok_or(refusal.clone())?;
             texts::parse(layouts, text).ok_or(refusal.clone())?;
-            // The turn is opaque to the body plan; it moves by its own id.
-            let value = layout_row(layouts, binary, text, frames.root.as_bytes(), None, List::uncapped())
-                .ok_or(refusal.clone())?;
-            let (index, added) = register_type(layouts, family.name, frames.number, value).ok_or(refusal)?;
-            layouts.frame_types.set(slot, index);
+            // Frames' held turn and a task's spec each move by their own id.
+            let value =
+                layout_row(layouts, binary, text, root.as_bytes(), None, List::uncapped()).ok_or(refusal.clone())?;
+            let (index, added) = register_type(layouts, family.name, number, value).ok_or(refusal)?;
+            match kind {
+                Unkeyed::Frame(slot) => layouts.frame_types.set(slot, index),
+                Unkeyed::JobSpec => layouts.job_spec_type = Some(index),
+            }
             changed |= added;
         }
     }

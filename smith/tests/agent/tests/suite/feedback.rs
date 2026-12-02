@@ -125,6 +125,21 @@ fn opaque_receipts_diagnostics_markers_and_check_tail_are_lossless_ascii() {
 }
 
 #[test]
+fn nothing_keeps_its_spelling_and_quotes_opaque_explanations() {
+    let why = run::NothingWhy::new(bytes(&[0xff, b'"', b'\\', 0, b'\n'])).expect("bounded explanation");
+    for (why, expected) in
+        [(None, b"nothing".as_slice()), (Some(why), br#"nothing explanation="\xff\x22\x5c\x00\x0a""#)]
+    {
+        let cap = skein_lib::len_u64(expected.len());
+        assert_eq!(
+            feedback(run::Returned::Nothing(why.clone()), cap),
+            Ok(Feedback { text: bytes(expected), error: true })
+        );
+        assert_eq!(feedback(run::Returned::Nothing(why), cap - 1), Err(FeedbackRefusal::TooLarge));
+    }
+}
+
+#[test]
 fn exact_text_cap_accepts_whole_result_and_one_byte_less_refuses() {
     assert_eq!(feedback(run::Returned::Accepted, 7), Err(FeedbackRefusal::TooLarge));
     assert_eq!(feedback(run::Returned::Accepted, 8), Ok(Feedback { text: bytes(b"accepted"), error: false }));

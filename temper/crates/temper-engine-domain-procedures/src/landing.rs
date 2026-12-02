@@ -159,7 +159,15 @@ pub fn refusal_words(why: Option<tasks::Refusal>) -> &'static [u8] {
 
 #[must_use]
 pub fn preparation(forge: &forge::Domain, context: &tasks::RunContext) -> landing::Preparation {
-    let members = match forge.landing(context.task) {
+    let row = forge.landing(context.task);
+    let live_child = prepare_delegate_state(context);
+    if let Some(row) = row
+        && row.landing.round.ending.is_some()
+        && live_child.is_some()
+    {
+        return landing::Preparation::Running;
+    }
+    let members = match row {
         Some(row) => u32::try_from(row.landing.members.len()).expect("bounded members"),
         None => 0,
     };
@@ -172,7 +180,7 @@ pub fn preparation(forge: &forge::Domain, context: &tasks::RunContext) -> landin
                 return landing::Preparation::Failed;
             }
             if word.kind == tasks::MessageKind::Result(tasks::ResultKind::Job)
-                && match forge.landing(context.task) {
+                && match row {
                     Some(row) => row.landing.round.branch.is_empty(),
                     None => false,
                 }
@@ -185,7 +193,7 @@ pub fn preparation(forge: &forge::Domain, context: &tasks::RunContext) -> landin
             }
         }
     }
-    if let Some(child) = prepare_delegate_state(context) {
+    if let Some(child) = live_child {
         return match child.phase {
             tasks::Phase::Held { .. } => landing::Preparation::Failed,
             tasks::Phase::Active(_) | tasks::Phase::Waiting | tasks::Phase::Closing(_) => landing::Preparation::Running,
@@ -682,7 +690,9 @@ pub fn tell(
     step: forge::LandingNews,
 ) {
     let Some((change, words)) = forge.landing_news_words(task, member, step) else { return };
-    tell_change(forge, connector_number, work, env, change, &words);
+    // Each member hears the same hold, even when they share a goal.
+    let each = step == forge::LandingNews::Held;
+    tell_member(forge, connector_number, work, env, change, &words, each);
 }
 
 pub fn tell_change(
@@ -692,6 +702,18 @@ pub fn tell_change(
     env: &Env<Limits>,
     change: u64,
     words: &[u8],
+) {
+    tell_member(forge, connector_number, work, env, change, words, false);
+}
+
+fn tell_member(
+    forge: &forge::Domain,
+    connector_number: u16,
+    work: &mut Queue<Work>,
+    env: &Env<Limits>,
+    change: u64,
+    words: &[u8],
+    each: bool,
 ) {
     let Some(row) = forge.change(change) else { return };
     let Some(goal) = row.goal else { return };
@@ -703,7 +725,7 @@ pub fn tell_change(
             subscription: 0,
             topic: 0,
             class: tasks::NewsClass::Kept,
-            each: false,
+            each,
             words,
         }),
     ));

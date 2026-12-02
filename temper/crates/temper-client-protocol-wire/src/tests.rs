@@ -1402,6 +1402,21 @@ fn ways_panel_round_trips_gallery_and_defaults_missing_gallery() {
     assert_eq!(crate::decode_ways_panel(&current, &limits), Some(panel));
 }
 
+#[test]
+fn ways_panel_round_trips_written_change_and_defaults_the_previous_layout() {
+    let limits = v1::CEILINGS;
+    let mut panel = crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits).unwrap();
+    panel.writing = Some(v1::WaysWriting { task: 71, title: b"Change how work runs".as_slice().into() });
+    panel.own_ways = true;
+    let bytes = crate::ways_panel(&panel);
+    assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
+
+    let current = through_earlier_layout(b"WaysPanel", &bytes, " writing: option WaysWriting");
+    panel.writing = None;
+    panel.own_ways = false;
+    assert_eq!(crate::decode_ways_panel(&current, &limits), Some(panel));
+}
+
 fn through_earlier_layout(declaration: &[u8], bytes: &[u8], removed: &str) -> Box<[u8]> {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
@@ -2050,6 +2065,7 @@ fn dismiss_and_dismissals_round_trip() {
         }),
         v1::PersonFact::ToBegin(v1::ToBegin { project: u32::MAX }),
         v1::PersonFact::GoalFrom(v1::GoalFrom { project: u32::MAX, chat: u64::MAX, goal: u64::MAX, at: u64::MAX }),
+        v1::PersonFact::Ways(v1::WaysKept { project: u32::MAX }),
     ] {
         let dismiss = v1::Dismiss { what: what.clone() };
         let request = v1::Requesting { request: v1::Request::Dismiss(dismiss) };

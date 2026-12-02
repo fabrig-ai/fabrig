@@ -23,6 +23,7 @@ mod making;
 mod opened;
 pub(crate) mod playground;
 mod worker_asks;
+mod written;
 pub use host_route::{AskHow, HostDelivery, HostRequest};
 mod decided;
 pub(crate) mod document;

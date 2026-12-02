@@ -132,6 +132,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             Ask,
             Answer,
             FinishRequest,
+            WriteRequest,
             FinishAnswer,
         ]
     );

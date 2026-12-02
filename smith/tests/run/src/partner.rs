@@ -434,7 +434,7 @@ impl Partner {
             Returned::Crossed { .. } => self.tally.crossed_finishes += 1,
             Returned::Delivered(_) if mid_delivery => self.tally.delivered += 1,
             Returned::Accepted | Returned::Delivered(_) => self.tally.accepted += 1,
-            Returned::Nothing | Returned::DeliveryRefused(_) | Returned::DeliveryFailed { .. } => {
+            Returned::Nothing(_) | Returned::DeliveryRefused(_) | Returned::DeliveryFailed { .. } => {
                 self.tally.unpushed += 1;
             }
             Returned::Rejected { .. } => self.tally.rejected += 1,

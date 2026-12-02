@@ -150,6 +150,7 @@ fn assign(world: &mut World, head: u64, program: &[u8]) -> Result<(), String> {
         }),
         spec: Ok(wire::JobSpec {
             finish: None,
+            write: None,
             command: program.into(),
             request: REQUEST.into(),
             refusal: false,

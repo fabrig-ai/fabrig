@@ -10,6 +10,9 @@ version, path and SHA-256 for every current crate schema in that commit.
 Take the names and versions from `git grep '^family ' <build> -- '*/crates/*/schema/*.schema' ':!*/schema/kept/*'`
 and hash the bytes from `git show <build>:<path>`. The layout checks use
 this inventory to verify the kept texts when the checkout has no Git history.
+`temper-worker-wire` is in both inventories as a wire schema, but neither
+build registered the job spec's layout. Its stored family is new since both
+builds, so neither directory keeps a copy of its text.
 
 Both directories use these source paths at their respective build:
 

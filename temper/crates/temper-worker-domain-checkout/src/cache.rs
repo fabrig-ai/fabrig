@@ -587,6 +587,7 @@ impl Cache {
             | Op::Merge { at, .. }
             | Op::Contents { at, .. }
             | Op::ProjectHead { at, .. }
+            | Op::WriteFiles { at, .. }
             | Op::Commit { at, snapshot: Some(_), .. } => {
                 if let Some(clone) = self.repository_mut(workspace, &at.repository) {
                     clone.pack_operations = clone.pack_operations.saturating_add(1);

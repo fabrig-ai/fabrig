@@ -48,7 +48,9 @@ pub use owner_set::{JIG_STORE_SET, STORE_FAMILIES};
 mod owners;
 mod rehearsal;
 pub use owners::{SKEIN_SET, SMITH_SET};
-pub use upgrade::sets::{Frames, JIG, KeptFamily, KeptMap, Keys, Owner, OwnerSet, OwnerSets, Retired, ValueType};
+pub use upgrade::sets::{
+    Frames, JIG, JobSpecRoot, KeptFamily, KeptMap, Keys, Owner, OwnerSet, OwnerSets, Retired, ValueType,
+};
 mod reads;
 mod registry;
 pub use registry::{HeldLayout, judge_held_layout};
@@ -148,6 +150,7 @@ pub struct Store {
     registry: Box<registry::Layouts>,
     layout_work: Box<registry::ReadWork>,
     frame_work: Box<registry::ReadWork>,
+    spec_work: Option<Box<registry::ReadWork>>,
     /// Today's catalogue, overlaid at open and replaced before each catalogue commit.
     names: Box<[jig_domain_core_vocabulary::settings::ModelName]>,
     stores: Stores,
@@ -306,8 +309,9 @@ impl Store {
             stock_core: None,
             read_failure: None,
             registry: Box::new(registry::Layouts::new()),
-            layout_work: Box::new(registry::ReadWork::new()),
-            frame_work: Box::new(registry::ReadWork::new()),
+            layout_work: Box::new(registry::ReadWork::fit(skein_codec::layout::Workspace::new(), 0)),
+            frame_work: Box::new(registry::ReadWork::fit(skein_codec::layout::Workspace::new(), 0)),
+            spec_work: None,
             names: codec::names(models),
             opening_keys: skein_lib::Map::uncapped(),
             stores,

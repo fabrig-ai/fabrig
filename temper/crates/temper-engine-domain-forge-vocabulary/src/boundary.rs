@@ -2,6 +2,7 @@
 //! whole rows: the parent saves them in the decision and only then sends
 //! `Committed` for a new outbox entry (jig's domain/connectors-effects.md, 1.2).
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::tasks::NewsClass;
 use skein_lib::{List, Token};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_issues as issues;
@@ -332,6 +333,7 @@ pub enum Answered {
     Follow(Option<Box<[u8]>>),
     Make(MakeAnswer),
     Adopt(ApplicationOutcome),
+    WaysRefused { faults: Box<[Box<[u8]>]>, past: u32 },
     Work(WorkOutcome),
     SetUp(SetUpAnswer),
     RemoveForge(RemoveAnswer),
@@ -1160,6 +1162,22 @@ pub enum Topic {
         goal: u64,
     },
 }
+
+impl Topic {
+    /// Deliver each pull transition separately: successive transitions have the same generic words.
+    pub const fn delivers_each(&self) -> bool {
+        match self {
+            Self::Pull { .. } => true,
+            Self::Landings { .. }
+            | Self::Ci { .. }
+            | Self::Participation { .. }
+            | Self::Findings { .. }
+            | Self::Copy { .. }
+            | Self::Documents { .. } => false,
+        }
+    }
+}
+
 /// A subscriber's classification of observed news.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Class {
@@ -1170,6 +1188,18 @@ pub enum Class {
     /// The task has no need to hear this event.
     Dropped,
 }
+
+impl Class {
+    /// Translate the forge classification to jig's task inbox classification.
+    pub const fn news_class(self) -> NewsClass {
+        match self {
+            Self::Wakes => NewsClass::Wakes,
+            Self::Kept => NewsClass::Kept,
+            Self::Dropped => NewsClass::Dropped,
+        }
+    }
+}
+
 /// News delivered through a topic to task inboxes.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum News {
@@ -1320,6 +1350,7 @@ pub struct ChangeRow {
     pub prepared_base: Option<skein_forge::api::Commit>,
     pub goal_base_released: bool,
     pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
+    /// A taken source commit or the starting commit of a written change’s own branch.
     pub kept: Option<skein_forge::api::Commit>,
     pub copy_update: Option<Box<crate::CopyUpdate>>,
     pub regate: Option<Regate>,
@@ -3514,7 +3545,7 @@ pub enum Event {
         ending: Ending,
     },
     /// The close change keeps the failure, not the failed job, when it holds.
-    RetireFailedClose {
+    RetireFailedChangeJob {
         task: u64,
         child: u64,
     },

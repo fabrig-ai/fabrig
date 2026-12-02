@@ -65,6 +65,7 @@ fn old_sets() -> OwnerSets {
             _ => family.keys,
         },
         frames: None, // The earlier map-only registry.
+        job_spec: None,
         ..family
     });
     let smith = crate::KeptFamily { current: SMITH, frames: None, ..crate::SMITH_SET.families[0] };

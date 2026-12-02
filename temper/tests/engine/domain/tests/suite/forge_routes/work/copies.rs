@@ -206,21 +206,33 @@ fn ask_offer(
 
 fn deliver_as(world: &mut World, run: &engine::Assignment, commit: u64, facts: wire::OfferFacts) -> wire::Landing {
     let item = &run.workspace.repositories[0];
-    let checkout = item.copy.as_ref().expect("copy checkout");
     let head = translate::commit(commit);
-    // The worker's checked path stops before making an admission ask for the
-    // commit already offered (temper/docs/design/domain/worker/checkouts-push.md, 3).
-    if checkout.offer_head == head {
-        reply(world, run, engine::Parts::none());
-        return wire::Landing::Unchanged;
-    }
     let copy_branch = item.push.as_deref().expect("copy destination");
     if world.fake.branch(REPO_PATH, copy_branch) != Some(commit) {
         world.run_push(run, copy_branch, commit, 1);
     }
-    let branch = checkout.offer.as_ref();
+    let next = copy(world, run.task).next_offer;
+    let Some(wire::Answer::Offered(offer)) = ask_offer(world, run, commit, facts) else {
+        panic!("the delivery must name its offer");
+    };
+    if offer.standing {
+        assert_eq!(copy(world, run.task).next_offer, next);
+        assert_eq!(copy(world, run.task).offer(offer.number).expect("the standing offer").commit, head);
+        reply(world, run, engine::Parts::none());
+        return wire::Landing::Unchanged;
+    }
+    assert_eq!(offer.number, next, "the admission names the next offer");
+    assert_eq!(copy(world, run.task).next_offer, next + 1);
+    assert!(copy(world, run.task).offer(next).is_none(), "not kept before readback");
+    push_admitted_offer(world, run, commit, offer.number);
+    wire::Landing::Landed(wire::Commit { commit: head })
+}
+
+fn push_admitted_offer(world: &mut World, run: &engine::Assignment, commit: u64, number: u32) {
+    let item = &run.workspace.repositories[0];
+    let branch = item.copy.as_ref().expect("copy checkout").offer.as_ref();
     let expected = world.fake.branch(REPO_PATH, branch).expect("existing offer ref");
-    assert_eq!(ask_offer(world, run, commit, facts), Some(wire::Answer::Admitted));
+    let head = translate::commit(commit);
     assert_eq!(
         world.external_at(
             REPO_PATH,
@@ -236,13 +248,17 @@ fn deliver_as(world: &mut World, run: &engine::Assignment, commit: u64, facts: w
     };
     reply(world, run, temper_engine_service_vocabulary::translate::parts(Some(left), None, None));
     for _ in 0..BOUND {
-        if copy(world, run.task).offer_head == head {
+        if copy(world, run.task).offer(number).is_some() {
             break;
         }
         world.tick();
     }
-    assert_eq!(copy(world, run.task).offer_head, head, "delivery settled");
-    wire::Landing::Landed(wire::Commit { commit: head })
+    assert_eq!(
+        copy(world, run.task).offer(number).expect("settled offer").commit,
+        head,
+        "delivery settled under its number"
+    );
+    assert_eq!(copy(world, run.task).offer_head, head);
 }
 
 fn refuse_offer(world: &mut World, run: &engine::Assignment, commit: u64, way: Option<&[u8]>, words: &[u8]) {
@@ -952,9 +968,10 @@ fn an_old_pair_restores_its_copy_offers_and_accepts_by_the_work_recipe() {
     let branch = run.workspace.repositories[0].push.clone().expect("copy ref");
     let commit = world.run_push_edit(&run, &branch, b"chat.txt", b"old Pair's edit", 1);
     assert_eq!(
-        deliver_as(&mut world, &run, commit, offer_facts(wire::FinishHook::Same, Some(b"ship"), Some(HOOK))),
-        wire::Landing::Landed(wire::Commit { commit: translate::commit(commit) })
+        ask_offer(&mut world, &run, commit, offer_facts(wire::FinishHook::Same, Some(b"ship"), Some(HOOK))),
+        Some(wire::Answer::Offered(wire::Offered { number: 1, way: None, standing: false }))
     );
+    push_admitted_offer(&mut world, &run, commit, 1);
     let offer = copy(&world, task).offer.clone().expect("standing offer");
     assert_eq!(
         (offer.number, offer.way.as_deref(), offer.revision, offer.spend, offer.hook.as_deref()),
@@ -2008,7 +2025,7 @@ fn an_offer_pins_the_documents_head_its_delivery_checked() {
     let expected = world.fake.branch(REPO_PATH, offer_ref).expect("offer ref");
     assert_eq!(
         ask_offer(&mut world, &run, commit, offer_facts(wire::FinishHook::Other, None, Some(HOOK))),
-        Some(wire::Answer::Admitted)
+        Some(wire::Answer::Offered(wire::Offered { number: 1, way: Some(b"land".as_slice().into()), standing: false }))
     );
 
     // The observation may come later than the next documents save.

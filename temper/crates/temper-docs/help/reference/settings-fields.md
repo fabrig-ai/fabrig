@@ -423,7 +423,7 @@ Last segment: a one-member object.
 
 ## delegation
 The delegates a task may make.
-- kinds:[24] delegate;Who its delegates may be.
+- kinds:[26] delegate;Who its delegates may be.
 - tasks:u32;Tree's lifetime task count, not concurrent.
 - depth:u32;How far below it its tree may go; 0 allows no delegate.
 

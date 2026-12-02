@@ -103,6 +103,9 @@ pub fn run_workspace(
     };
     let modify = if let Some(policy) = context.workspace_policy {
         if workspace_disabled(policy) {
+            if context.executor == (tasks::Executor::Job { kind: forge::WRITE_KIND }) {
+                return None;
+            }
             return documents_only_workspace(forge, env, context, inherited);
         }
         policy.modify
@@ -113,6 +116,14 @@ pub fn run_workspace(
         Some((_, forge_change::Delegate::Head { before })) => Some(before),
         Some(_) | None => None,
     };
+    let write = context.executor == (tasks::Executor::Job { kind: forge::WRITE_KIND });
+    let pinned = if write {
+        let Some((row, forge_change::Delegate::Produce)) = inherited else { return None };
+        forge.written_parameter(row.task)?;
+        Some(row.kept.as_ref()?)
+    } else {
+        head_before
+    };
     if context.executor == (tasks::Executor::Job { kind: forge::HEAD_KIND }) && head_before.is_none() {
         return None;
     }
@@ -120,7 +131,7 @@ pub fn run_workspace(
         Some((row, _)) => forge.repository(row.repository),
         None => forge.home(context.project),
     };
-    if head_before.is_some() && adopted.is_none() {
+    if pinned.is_some() && adopted.is_none() {
         return None;
     }
     let mut selected = List::with_capacity(env.limits.forge.resources_per_task);
@@ -150,8 +161,8 @@ pub fn run_workspace(
             include_repository(&mut selected, &repository)?;
         }
     }
-    // The head job checks out its change's repository alone (worker/jobs.md, 2).
-    if head_before.is_none() {
+    // The head and write jobs check out their change's repository alone.
+    if pinned.is_none() {
         let context_repositories = forge.context_repositories(context.project, env.limits.forge.resources_per_task)?;
         for provider in &context_repositories {
             let repository = forge.repository(*provider)?.for_project(context.project)?;
@@ -187,7 +198,15 @@ pub fn run_workspace(
             run_branch,
             saved_branch,
         };
-        let mut item = forge.workspace_item(seed)?;
+        let mut item = if write {
+            if !repository.kinds.push {
+                return None;
+            }
+            let (row, _) = inherited?;
+            forge.prepare_item(row.repository, row.branch.clone(), *pinned?, row.task)?
+        } else {
+            forge.workspace_item(seed)?
+        };
         // Change delegates and copies need their branch to do their work.
         let skippable = inherited.is_none() && item.copy.is_none();
         let mut push = item.push.take();
@@ -288,15 +307,18 @@ pub fn run_workspace(
             names.push(name).ok()?;
         }
         let mut checkout = workspace_repository(item, push, save)?;
-        if let Some(before) = head_before {
+        if let Some(before) = pinned {
             checkout.push.as_ref()?;
             checkout.expected = Some(*before);
             checkout.save = None;
         }
         repositories.push(checkout).ok()?;
     }
-    let documents =
-        documents::workspace(forge, env, context, root, inherited, designs.as_slice(), repositories.as_slice());
+    let documents = if write {
+        None
+    } else {
+        documents::workspace(forge, env, context, root, inherited, designs.as_slice(), repositories.as_slice())
+    };
     if let Some(item) = &documents {
         workspace_bytes = workspace_bytes.checked_add(documents::item_bytes(item)?)?;
         if workspace_bytes > u64::from(env.limits.journal.run_bytes) {

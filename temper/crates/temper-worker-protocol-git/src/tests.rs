@@ -4,6 +4,7 @@ mod files;
 mod fixtures;
 mod invocation;
 mod output;
+mod overlay;
 mod paging;
 mod pre_merge;
 mod program;

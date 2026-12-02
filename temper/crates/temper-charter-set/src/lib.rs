@@ -9,7 +9,9 @@ use skein_lib::{List, Writer};
 
 mod charter;
 mod format;
-pub use charter::{CharterFault, CharterFile, FilePart, WritePart, read_charter, write_charter};
+pub use charter::{
+    CharterFault, CharterFile, FilePart, WritePart, copy_charter, read_charter, without_overlay, write_charter,
+};
 pub use format::{FormatFault, read_file};
 
 const PART_HEADING: &str = "## part, on:";

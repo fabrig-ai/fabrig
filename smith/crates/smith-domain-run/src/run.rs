@@ -1461,7 +1461,7 @@ fn tells_budget(result: &Returned) -> bool {
         | Returned::HostUnknown
         | Returned::HostRejected(_)
         | Returned::Delivered(_)
-        | Returned::Nothing
+        | Returned::Nothing(_)
         | Returned::DeliveryRefused(_)
         | Returned::Accepted
         | Returned::Rejected { .. }

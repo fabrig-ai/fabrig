@@ -22,6 +22,18 @@ pub(super) fn admitted(
 ) {
     let project = call.project;
     let member = member(domain, env, person, call, offer);
+    submit(domain, env, decision, super::work::Admission { request, token, retention }, project, member);
+}
+
+pub(super) fn submit(
+    domain: &mut Domain,
+    env: &Env<crate::Limits>,
+    decision: &mut crate::Decision,
+    admission: super::work::Admission,
+    project: u32,
+    member: Result<people::Member, forge::ApplicationOutcome>,
+) {
+    let super::work::Admission { request, token, retention } = admission;
     let outcome = match &member {
         Ok(_) => None,
         Err(outcome) => Some(outcome.clone()),
@@ -108,7 +120,10 @@ fn member(
         append(&mut source, at);
     }
     let words = words(person, &call, &base);
-    let source = forge_route::OpenedSource { title: call.title, parameter: source.into_boxed(), handed: None };
+    let source = forge_route::OpenedSource {
+        title: call.title,
+        input: forge_route::OpenedInput::Pushed { parameter: source.into_boxed(), handed: None },
+    };
     build(domain, env, offer, &repository, base, call.budget, words, source)
 }
 
@@ -136,7 +151,11 @@ pub(super) fn build(
         forge::OpenBudget::Amount(amount) => amount,
         forge::OpenBudget::AsAllowed => offer.budget.spend,
     };
-    let change = crate::ChangeCall::words(words, None);
+    let mut change = crate::ChangeCall::words(words, None);
+    match &source.input {
+        forge_route::OpenedInput::Written(_) => change.questions = Some(crate::ChangeQuestions::None),
+        forge_route::OpenedInput::Pushed { .. } => {}
+    }
     let origin = forge_route::ChangeOrigin { authority, tasks_left, source: Some(source) };
     let delegate = match temper_engine_domain_procedures::change::chat_change(
         &domain.forge,

@@ -59,7 +59,11 @@ path as the translation crate names it, and may start with an alias.
 - `context TYPE`: the type of the context that the by-hand functions
   marked `with context` take, and every generated function on the way
   to one passes on (4.1). Once; required where a function is marked,
-  and absent otherwise.
+  and absent otherwise. `context mut TYPE` passes it by unique
+  reference instead, for a by-hand function that works in it, such as
+  the workspace a store converts a value in as it reads it (jig's
+  `protocol/store/job-specs.md`, 4); a file gives one form or the
+  other, and a file giving `context TYPE` generates what it did.
 - `refuses PATH`: a function the generated code calls, a converter's
   direction (5) or a by-hand pair's (4.2), that may refuse, so returns
   a `Result`; one not marked returns its value. Any number, each
@@ -239,8 +243,9 @@ only for a shape that recurs (9).
   `follow_files_to_record`).
 
   `<decl>` the declaration's name in snake case, `R` its record, `D` the
-  domain's type, `C` the header's context and `Problem` the family's
-  generated problem, a path and a reason.
+  domain's type, `C` the header's context (`&mut C` where the file gives
+  `context mut`, 2) and `Problem` the family's generated problem, a path
+  and a reason.
 - **Refusals:** a converter's reason at the field's path, as the
   records' `paths` module names it; a count past `u32` as `Bound` at its
   field; a by-hand or nested refusal unchanged. A value past its limits

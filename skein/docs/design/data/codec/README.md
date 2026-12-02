@@ -484,10 +484,12 @@ pub fn generate(schema: &Schema) -> Output;
 - **The other layout's text travels with the data or with the peer,**
   never in the repository:
   - **a store's registry** holds the text of every layout a value is
-    at, its transcripts' frames among them, and converts each value as
-    it is read; its generated code reads and writes the version at a
-    value's head, which the store maps to and from the value's layout id
-    (jig's `protocol/store/layouts.md`);
+    at, its transcripts' frames and the jobs' specs it keeps among them,
+    and converts each value as it is read; its generated code reads and
+    writes the version at a value's head, which the store maps to and
+    from the value's layout id, and a spec names its layout's id beside
+    its bytes (jig's `protocol/store/layouts.md` and
+    `protocol/store/job-specs.md`);
   - **a worker** sends its wires' texts at its opening, and the engine
     converts each message both ways (jig's `protocol/channel/layouts.md`);
   - **a client** whose layouts differ from the engine's is refused by

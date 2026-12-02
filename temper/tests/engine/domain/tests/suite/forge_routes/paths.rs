@@ -17,7 +17,7 @@ const READER_SUBJECT: u64 = 8;
 const PROCESS_LINES: u32 = 2;
 const LINES: &[(&str, u32)] = &[("jig's small profile", 4), ("the process tier's override", PROCESS_LINES)];
 
-fn sign_in_reader(world: &mut World) {
+pub(super) fn sign_in_reader(world: &mut World) {
     let owner = world.signed_in.take().expect("owner session");
     world.send(engine::Event::Party(engine::PartyInput::SignedIn {
         until: None,

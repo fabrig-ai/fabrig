@@ -56,14 +56,21 @@ pub fn spawn_of(command: &Command) -> Spawn {
         | Command::Clean
         | Command::UpdateCounts { .. }
         | Command::DeleteCounts
-        | Command::Project(_) => None,
+        | Command::Project(_)
+        | Command::Overlay(_) => None,
         Command::Origin { .. } => Some(git::Kind::Look),
     };
     let mut pipes =
         vec![Pipe { child: 1, way: Way::Out, parent: None }, Pipe { child: 2, way: Way::Out, parent: None }];
     if matches!(
         command,
-        Command::CommitTree { .. } | Command::UpdateIndex { .. } | Command::Project(invocation::Project::Make { .. })
+        Command::CommitTree { .. }
+            | Command::UpdateIndex { .. }
+            | Command::Project(invocation::Project::Make { .. })
+            | Command::Overlay(
+                temper_worker_protocol_git::overlay::Step::Make { .. }
+                    | temper_worker_protocol_git::overlay::Step::Hash { .. }
+            )
     ) {
         pipes.insert(0, Pipe { child: 0, way: Way::In, parent: None });
     }

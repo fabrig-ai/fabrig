@@ -1,15 +1,15 @@
 //! Route ways reads and mark their documents when the inputs change
-//! (temper/docs/design/domain/forge/change/branch-path.md, 1).
+//! (temper/docs/design/domain/forge/change/branch-path.md, 1; temper/docs/design/domain/forge/change/written.md, 7).
 use super::{Decision, Domain, Env, Limits, page_reads};
 use crate::ways;
-use jig_domain_contract::{Up, requests};
+use jig_domain_contract::{Up, ops::RunContext, requests};
 use jig_domain_core::reads::ProjectFacts;
-use jig_domain_core_vocabulary::people::Kind;
+use jig_domain_core_vocabulary::{people::Kind, tasks};
 use skein_lib::{List, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_translate::project_ways;
 
-pub(super) mod batch;
+pub(crate) mod batch;
 pub(crate) mod view;
 
 pub(crate) fn inputs(
@@ -25,14 +25,55 @@ pub(crate) fn inputs(
 }
 
 pub(crate) fn document(domain: &Domain, project: u32, facts: &ProjectFacts, kind: Kind) -> ways::WaysDocument {
-    project_ways::document(
+    let mut document = project_ways::document(
         facts,
         &domain.forge,
         domain.config.forge_connector,
         project,
         kind,
         &domain.config.ways_stock,
-    )
+    );
+    document.writing = writing(domain, project);
+    document
+}
+
+fn writing(domain: &Domain, project: u32) -> Option<ways::WaysWriting> {
+    // The forge already keeps the core's live procedure snapshots in task number order.
+    let mut newest = None;
+    let contexts = domain.forge.procedure_contexts();
+    for context in &contexts {
+        if context.project == project
+            && let Some(title) = written_title(domain.config.forge_connector, context)
+        {
+            newest = Some((context.task, title));
+        }
+    }
+    let (task, title) = newest?;
+    Some(ways::WaysWriting { task, title: forge::text::fit(title, 256, "…".as_bytes()) })
+}
+
+fn written_title(connector: u16, context: &RunContext) -> Option<&[u8]> {
+    let change = tasks::Executor::Procedure { connector, code: temper_engine_domain_translate::CHANGE_CODE };
+    if context.executor != change {
+        return None;
+    }
+    let mut written = false;
+    let mut title = forge::DEFAULT_CHANGE_TITLE;
+    for parameter in &context.spec.parameters {
+        match parameter {
+            tasks::Parameter::Bytes { name: forge::routing::WRITTEN_FILES, .. } => written = true,
+            tasks::Parameter::Bytes { name: 10, value } if !value.is_empty() => title = value,
+            tasks::Parameter::Bytes { .. } | tasks::Parameter::Resource { .. } | tasks::Parameter::Number { .. } => {}
+        }
+    }
+    if written { Some(title) } else { None }
+}
+
+/// The core's Made and Ended notices bring the spec, including the write marker.
+pub(super) fn written_changed(domain: &mut Domain, context: &RunContext) {
+    if written_title(domain.config.forge_connector, context).is_some() {
+        mark(domain, context.project);
+    }
 }
 
 pub(super) fn read_document(

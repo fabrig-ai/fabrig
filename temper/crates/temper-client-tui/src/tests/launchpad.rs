@@ -1729,6 +1729,33 @@ fn chat_row(selected: Option<u64>) -> Option<crate::Row> {
 }
 
 #[test]
+fn the_launchpad_list_goes_round_through_the_box() {
+    use crate::{Arrow, Event as E, Own, Row};
+    let mut root = list_home();
+    let mut tui = Tui::new(f::ADDRESS);
+    f::event(
+        &mut root,
+        Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: b"half".as_slice().into() }) },
+    );
+    let first = Row::Chat { task: CHAT };
+    let last = Row::Start { command: Own::Ask };
+    let mut view = build(&root, &tui);
+    for (from, arrow, to) in [
+        (None, Arrow::Down, Some(first)),
+        (Some(first), Arrow::Up, None),
+        (None, Arrow::Up, Some(first)),
+        (Some(last), Arrow::Down, None),
+    ] {
+        pick(&mut tui, from, from.is_some());
+        crate::build(&mut view, &tui, &root, NOW, &mut Queue::uncapped());
+        assert_eq!(crate::arrow(&view, arrow), Some(E::Picked { row: to }), "{from:?}, {arrow:?}");
+    }
+    let empty = surface_root(SurfacePage::NoProject);
+    let view = build(&empty, &Tui::new(f::ADDRESS));
+    assert_eq!(crate::arrow(&view, Arrow::Down), None);
+}
+
+#[test]
 fn the_launchpad_keys_move_by_row_and_section() {
     use crate::{Arrow, Event as E, Own, Row};
     let mut root = list_home();
@@ -1743,14 +1770,12 @@ fn the_launchpad_keys_move_by_row_and_section() {
     let ask = Row::Start { command: Own::Ask };
     let mut view = build(&root, &tui);
     assert_eq!(crate::arrow(&view, Arrow::Up), Some(E::Picked { row: Some(first) }));
-    assert_eq!(crate::arrow(&view, Arrow::Down), None);
     f::event(
         &mut root,
         Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: b"half".as_slice().into() }) },
     );
     crate::build(&mut view, &tui, &root, NOW, &mut Queue::uncapped());
     for (arrow, row) in [
-        (Arrow::Up, Some(first)),
         (Arrow::Up, Some(first)),
         (Arrow::Down, Some(second)),
         (Arrow::Down, Some(Row::Goal { task: 7 })),

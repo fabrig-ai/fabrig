@@ -93,6 +93,13 @@ pub struct GalleryRow {
     pub path: Option<Path>,
 }
 
+/// The live change written from a batch of ways (temper/docs/design/domain/forge/change/written.md, 7).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaysWriting {
+    pub task: u64,
+    pub title: Box<[u8]>,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct WaysDocument {
     pub project: u32,
@@ -105,6 +112,8 @@ pub struct WaysDocument {
     pub files: Box<[RepositoryFile]>,
     pub offered: Box<[WayRow]>,
     pub gallery: Box<[GalleryRow]>,
+    pub writing: Option<WaysWriting>,
+    pub own_ways: bool,
 }
 
 /// The project's train methods held by its home's `ways.toml` (temper/docs/design/domain/landing-share.md, 4).

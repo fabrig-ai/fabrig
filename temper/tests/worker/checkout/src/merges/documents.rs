@@ -145,7 +145,8 @@ fn admit_at(request: Request, old: Option<u64>, source: Option<u64>) -> (Token, 
 }
 
 fn settle(world: &mut World, hold: Token) -> Request {
-    let tell = world.finish(Event::PushAdmission { hold, answer: Ok(()) }, false);
+    let tell =
+        world.finish(Event::PushAdmission { hold, answer: Ok(temper_worker_domain_checkout::Admitted::Push) }, false);
     let Request::TellDocuments { hold: asked, .. } = tell else {
         panic!("push ends are told before the write terminal: {tell:?}")
     };

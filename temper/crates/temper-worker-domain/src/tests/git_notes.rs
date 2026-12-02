@@ -40,6 +40,7 @@ fn prepare_done(op: &Op) -> Done {
         | Op::Contents { .. }
         | Op::Merge { .. }
         | Op::ProjectHead { .. }
+        | Op::WriteFiles { .. }
         | Op::Replay { .. }
         | Op::FinishHook { .. }
         | Op::Commit { .. }
@@ -76,6 +77,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             items: Ok(items),
             spec: Ok(wire::JobSpec {
                 finish: None,
+                write: None,
                 command: b"app/check".as_slice().into(),
                 request: Box::new([]),
                 refusal: false,

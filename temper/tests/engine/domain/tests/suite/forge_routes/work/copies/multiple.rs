@@ -70,6 +70,78 @@ pub(super) fn deliver_exit_with_body(
 }
 
 #[test]
+fn a_milestone_at_the_offer_head_keeps_its_number_and_documents() {
+    use super::super::super::work_documents::{edit, save};
+    for first_land in [false, true] {
+        let (mut world, task) = start_watched_chat();
+        let mut run = first_turn(&mut world, task);
+        let (_, offer_ref) = paths(&run);
+        let (commit, number) = if first_land {
+            let commit = deliver_exit(&mut world, &run, LAND, b"First patch");
+            run = say(&mut world, task, 191);
+            (commit, 2)
+        } else {
+            (world.fake.branch(REPO_PATH, &offer_ref).expect("offer made at the base"), 1)
+        };
+        let head = translate::commit(commit);
+        assert_eq!((copy(&world, task).copy_head, copy(&world, task).offer_head), (head, head));
+        let docs = save(&mut world, &run, None, b"goals.md", GOALS, edit(b"goals.md", wire::DocumentEdit::Added));
+        let mut facts = offer_facts(wire::FinishHook::None, Some(MILE), None);
+        facts.goals = goals_on_wire(GOALS);
+        let answer =
+            |number, standing| Some(wire::Answer::Offered(wire::Offered { number, way: Some(MILE.into()), standing }));
+        assert_eq!(ask_offer(&mut world, &run, commit, facts.clone()), answer(number, false));
+        let row = copy(&world, task);
+        assert_eq!(row.next_offer, number + 1);
+        assert!(row.offer(number).is_none());
+        push_admitted_offer(&mut world, &run, commit, number);
+        assert_eq!(world.fake.branch(REPO_PATH, &offer_ref), Some(commit));
+        let offer = copy(&world, task).offer(number).unwrap();
+        assert_eq!(
+            (offer.way.as_deref(), offer.documents, offer.state),
+            (Some(MILE), Some(translate::commit(docs)), State::Standing)
+        );
+        if first_land {
+            let land = copy(&world, task).offer(1).unwrap();
+            assert_eq!((land.way.as_deref(), land.commit, land.state), (Some(LAND), head, State::Standing));
+        } else {
+            assert_eq!(offer.commit, copy(&world, task).base);
+        }
+
+        let run = say(&mut world, task, 192);
+        let item = &run.workspace.repositories[0];
+        let name = forge_top::Name {
+            forge: item.provider.forge,
+            repository: item.provider.repository,
+            what: forge_top::routing::branch_what(&offer_ref, world.env.limits.forge.name_bytes).unwrap(),
+        };
+        let writes = Key::Forge(forge_top::Key::Writes(name.clone()));
+        let before = world.store.rows.get(&writes).cloned().expect("write history");
+        assert_eq!(ask_offer(&mut world, &run, commit, facts.clone()), answer(number, true));
+        assert_eq!(world.store.rows.get(&writes), Some(&before), "the standing answer admits no new write");
+        assert_eq!(copy(&world, task).next_offer, number + 1);
+        assert!(!world.store.rows.keys().any(|key| {
+            matches!(key, Key::Forge(forge_top::Key::PendingOfferDocuments { name: pending, .. }) if pending == &name)
+        }), "a standing match leaves no pending documents row");
+
+        let later_docs = save(
+            &mut world,
+            &run,
+            Some(docs),
+            b"draft.md",
+            b"Checked draft\n",
+            edit(b"draft.md", wire::DocumentEdit::Added),
+        );
+        assert_eq!(ask_offer(&mut world, &run, commit, facts), answer(number + 1, false));
+        push_admitted_offer(&mut world, &run, commit, number + 1);
+        let newer = copy(&world, task).offer(number + 1).unwrap();
+        assert_eq!((newer.commit, newer.documents), (head, Some(translate::commit(later_docs))));
+        assert!(copy(&world, task).offer(number).is_none(), "only the newer milestone stands");
+        world.close();
+    }
+}
+
+#[test]
 fn three_exits_keep_independent_offers_and_land_the_pinned_commit() {
     use super::super::super::work_documents::{edit, save};
     let (mut world, task) = start_watched_chat();

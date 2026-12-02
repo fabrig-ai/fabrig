@@ -1,7 +1,7 @@
 //! The connector's own writes, independent of the forge client's kept view
 //! (temper/docs/design/domain/forge/writes.md, sections 1–7).
 use super::{Domain, Limits, Name, Queue, Request, Stored, What, copy_branch, emit, from_client};
-use crate::{CopyPush, CopyWrite};
+use crate::{CopyPush, CopyWrite, OfferAdmission};
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_forge_client::{Resource, What as ClientWhat};
@@ -285,7 +285,8 @@ impl Domain {
         sender: Sender,
         out: &mut Queue<Request>,
     ) -> Result<(), Box<[u8]>> {
-        self.admit_worker_push(env, name, expected, commit, sender, CopyPush::default(), out)
+        self.admit_worker_push(env, name, expected, commit, sender, CopyPush::default(), out)?;
+        Ok(())
     }
 
     /// Admit the worker's push with its optional copy-only facts.
@@ -299,25 +300,57 @@ impl Domain {
         sender: Sender,
         push: CopyPush,
         out: &mut Queue<Request>,
-    ) -> Result<(), Box<[u8]>> {
+    ) -> Result<Option<OfferAdmission>, Box<[u8]>> {
         if documents::is_ref(name) {
             return Err(b"a documents ref needs a documents push".as_slice().into());
         }
-        let copy = match copy_branch::admission(self, name, expected, commit, sender, push) {
+        let mut copy = match copy_branch::admission(self, name, expected, sender, push) {
             Ok(copy) => copy,
             Err(words) => return Err(Box::from(words)),
         };
         let operation = Operation::Push { before: expected, after: commit };
-        let documents = if let (Some(CopyWrite::Offer { .. }), Sender::Attempt { task, .. }) = (copy.as_deref(), sender)
+        let mut documents = None;
+        let mut offer = None;
+        if let (Some(CopyWrite::Offer { exit, number, .. }), Sender::Attempt { task, .. }) =
+            (copy.as_deref_mut(), sender)
         {
-            match self.documents(task) {
-                Some(row) => row.head,
-                None => None,
+            if let Some(expected) = expected {
+                // The worker has read the lease. Recognize any earlier offer
+                // it proves before looking for a standing match.
+                self.confirm_offer_lease(name, expected, env.wall, out);
+                if !self.write_heads.is_empty() {
+                    super::drain(self, env, out);
+                }
             }
-        } else {
-            None
-        };
+            if let Some(row) = self.documents(task) {
+                documents = row.head;
+            }
+            let row = self.copy(task).expect("the admitted offer's copy");
+            let exit_way = match exit {
+                Some(exit) => Some(exit.way.as_ref()),
+                None => None,
+            };
+            let way = match exit_way {
+                Some(way) => Some(way.into()),
+                None => None, // A legacy Pair keeps its unnamed offer and its own recipe.
+            };
+            if let Some(standing) = row.newest_for_way(exit_way)
+                && standing.state == crate::CopyOfferState::Standing
+                && standing.commit == commit
+                && standing.documents == documents
+            {
+                return Ok(Some(OfferAdmission { number: standing.number, way, standing: true }));
+            }
+            if row.next_offer == u32::MAX {
+                return Err(b"the copy has no offer numbers left".as_slice().into());
+            }
+            *number = Some(row.next_offer);
+            offer = Some(OfferAdmission { number: row.next_offer, way, standing: false });
+        }
         let admitted = self.admit_with_head(name, operation, sender, None, copy, env.wall, out);
+        if let (Ok(_), Some(offer), Sender::Attempt { task, .. }) = (&admitted, &offer, sender) {
+            copy_branch::reserve(self, task, offer.number, out);
+        }
         if let (Ok(order), Some(commit)) = (&admitted, documents) {
             self.pending_offer_documents.insert((name.clone(), *order), commit).expect("one commit per admitted offer");
             emit(
@@ -337,8 +370,18 @@ impl Domain {
             super::drain(self, env, out);
         }
         match admitted {
-            Ok(_) => Ok(()),
+            Ok(_) => Ok(offer),
             Err(_) => Err(room_account(self, &env.limits, name)),
+        }
+    }
+
+    fn confirm_offer_lease(&mut self, name: &Name, expected: Commit, wall: Wall, out: &mut Queue<Request>) {
+        let Some(row) = self.writes.get_mut(name) else { return };
+        let previous = row.head;
+        let mut facts = List::uncapped();
+        if confirm_lease(row, expected, &mut facts) {
+            save_changed(row, previous, &mut self.write_heads, out);
+            copy_branch::settled(self, name, facts.into_boxed(), wall, out);
         }
     }
 
@@ -391,23 +434,10 @@ impl Domain {
         let mut leased = false;
         let mut facts = List::uncapped();
         if !documents_ref
+            && !is_offer(copy.as_deref())
             && let (Sender::Attempt { .. }, Operation::Push { before: Some(expected), .. }) = (sender, &operation)
         {
-            for prior in &mut row.entries {
-                if prior.state.unsettled()
-                    && let Operation::Push { after, .. } = prior.operation
-                    && after == *expected
-                {
-                    prior.state = WriteState::Confirmed;
-                    leased = true;
-                    if let Some(fact) = prior.copy.take() {
-                        facts.push((prior.order, after, *fact)).expect("one fact per settled write");
-                    }
-                }
-            }
-            if leased {
-                advance(row);
-            }
+            leased = confirm_lease(row, *expected, &mut facts);
         }
         let erase = if row.entries.len() < WRITES {
             None
@@ -441,6 +471,33 @@ impl Domain {
         }
         Ok(order)
     }
+}
+
+const fn is_offer(copy: Option<&CopyWrite>) -> bool {
+    match copy {
+        Some(CopyWrite::Offer { .. }) => true,
+        Some(CopyWrite::Rewind { .. }) | None => false,
+    }
+}
+
+fn confirm_lease(row: &mut Writes, expected: Commit, facts: &mut List<(u64, Commit, CopyWrite)>) -> bool {
+    let mut leased = false;
+    for prior in &mut row.entries {
+        if prior.state.unsettled()
+            && let Operation::Push { after, .. } = prior.operation
+            && after == expected
+        {
+            prior.state = WriteState::Confirmed;
+            leased = true;
+            if let Some(fact) = prior.copy.take() {
+                facts.push((prior.order, after, *fact)).expect("one fact per settled write");
+            }
+        }
+    }
+    if leased {
+        advance(row);
+    }
+    leased
 }
 
 pub(super) fn take_offer_documents(

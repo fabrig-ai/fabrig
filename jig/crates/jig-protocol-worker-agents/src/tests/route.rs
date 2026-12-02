@@ -22,7 +22,7 @@ fn delivery_evidence_disagreeing_with_its_outcome_is_invalid() {
     // DeliveryReply is unversioned and unchanged by smith's RunResult 3 -> 4.
     assert_eq!(bytes.as_ref(), &[1], "delivery evidence golden");
     for (row, outcome, evidence, expected) in [
-        ("agreeing", host::DeliveryOutcome::Nothing, bytes.as_ref(), Ok(agent::Delivery::Nothing)),
+        ("agreeing", host::DeliveryOutcome::Nothing, bytes.as_ref(), Ok(agent::Delivery::Nothing(None))),
         ("disagreeing", host::DeliveryOutcome::Delivered, bytes.as_ref(), Err(host::Undecoded::Evidence)),
         ("malformed", host::DeliveryOutcome::Nothing, &[255, 0, 1], Err(host::Undecoded::Evidence)),
     ] {

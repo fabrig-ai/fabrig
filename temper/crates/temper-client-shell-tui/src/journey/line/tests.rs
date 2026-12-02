@@ -264,6 +264,23 @@ fn records_have_their_exact_text_and_round_trip() {
 }
 
 #[test]
+fn shell_editing_key_words_write_and_read() {
+    for (variant, text) in [
+        (Key::AltBackspace, b"key alt-backspace none\n".as_slice()),
+        (Key::ControlLeft, b"key control-left none\n"),
+        (Key::ControlRight, b"key control-right none\n"),
+        (Key::AltLeft, b"key alt-left none\n"),
+        (Key::AltRight, b"key alt-right none\n"),
+    ] {
+        let line = key(variant);
+        let mut out = Vec::new();
+        line.write(&mut out);
+        assert_eq!(out.as_slice(), text);
+        assert!(lines(text).expect("editing key") == [line], "{text:?}: editing key round trip");
+    }
+}
+
+#[test]
 fn unreadable_rows_name_their_line() {
     let rows: &[(&str, &[u8], &str)] = &[
         ("another version", b"journey 5\n", "unsupported journey version"),

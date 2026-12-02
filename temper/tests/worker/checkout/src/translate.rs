@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use temper_fake_checkout::Checkout;
 use temper_fake_checkout::git::{self, Pushed, Remote, What};
 use temper_fake_git::merge_kept;
+pub use temper_fake_git::tree::{links, mark_link};
 use temper_worker_domain_checkout::{
     git::{Commit, Done, Fault, Missing, Op, Place, Trees},
     goal_plan::{Compare, Compared, Entry, Scan},
@@ -86,6 +87,7 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::Contents { at, .. }
         | Op::Merge { at, .. }
         | Op::ProjectHead { at, .. }
+        | Op::WriteFiles { at, .. }
         | Op::Commit { at, .. }
         | Op::Push { at, .. }
         | Op::PushLeased { at, .. } => Some(at.workspace),
@@ -106,6 +108,7 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::Counts { identity, .. }
         | Op::Create { identity, .. }
         | Op::ProjectHead { identity, .. }
+        | Op::WriteFiles { identity, .. }
         | Op::Commit { identity, .. }
         | Op::Push { identity, .. }
         | Op::PushLeased { identity, .. } => Some(*identity),
@@ -144,6 +147,7 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::PushLeased { remote, .. } => Some(remote),
         Op::Commit { snapshot, .. } => snapshot.as_ref().map(|snapshot| snapshot.remote.as_ref()),
         Op::ProjectHead { .. }
+        | Op::WriteFiles { .. }
         | Op::Reds { .. }
         | Op::Reset { .. }
         | Op::Pack { .. }
@@ -373,6 +377,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 }
             }
         }
+        Op::WriteFiles { at, tip, request, .. } => written(forge, disk, &at, tip, &request),
         Op::ProjectHead { at, tip, source, base, title, .. } => {
             let at = path(&at);
             let (tip, source, base) = (fake(tip), fake(source), fake(base));
@@ -586,6 +591,48 @@ fn snapshot_merge(
         fault: Fault::Refused,
         diagnostic: temper_worker_domain_checkout::git::PushDiagnostic::new(&message, 0).named(b"diff-index"),
     })
+}
+
+fn written(
+    forge: &mut impl Remote,
+    disk: &mut Checkout,
+    at: &Place,
+    tip: Commit,
+    request: &temper_worker_domain_checkout::write::Request,
+) -> Done {
+    let at = path(at);
+    let tip = fake(tip);
+    assert!(git::object_present(disk, &at, tip), "the write tip was fetched");
+    let original = forge.tree(tip);
+    let original_links = temper_fake_git::tree::links(disk, &at, tip);
+    let mut tree = original.clone();
+    let mut links = original_links.clone();
+    for file in &request.files {
+        for (i, _) in file.path.iter().enumerate().filter(|(_, byte)| **byte == b'/') {
+            let parent = &file.path[..i];
+            if original.contains_key(parent) {
+                let why = [parent, b": not a directory"].concat();
+                return Done::FailedWithOutput {
+                    fault: Fault::Refused,
+                    diagnostic: temper_worker_domain_checkout::git::PushDiagnostic::new(&why, 0),
+                };
+            }
+        }
+        let prefix = [file.path.as_ref(), b"/"].concat();
+        tree.retain(|name, _| !name.starts_with(&prefix));
+        links.retain(|name| name.as_slice() != file.path.as_ref() && !name.starts_with(&prefix));
+        tree.insert(file.path.to_vec(), file.text.to_vec());
+    }
+    if tree == original && links == original_links {
+        return Done::Unchanged;
+    }
+    let made = forge.store(tip, None, true, tree, &request.message).expect("the tip parents the overlay");
+    let object = [git::directory(disk, &at).as_slice(), format!("/objects/{made}").as_bytes()].concat();
+    disk.write(&object, b"");
+    for link in links {
+        temper_fake_git::tree::mark_link(disk, &at, made, &link);
+    }
+    Done::Committed { commit: commit(made) }
 }
 
 fn goal_path(path: &[u8]) -> bool {

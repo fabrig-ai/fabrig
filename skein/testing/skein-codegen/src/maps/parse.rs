@@ -1,6 +1,6 @@
 //! Line-aware maps grammar (data/codec/maps.md, 2).
 
-use super::{Direction, Item, Mapping, Maps, Mode, Shape, error};
+use super::{Context, Direction, Item, Mapping, Maps, Mode, Shape, error};
 use crate::{Error, Schema};
 
 #[derive(Clone)]
@@ -217,6 +217,7 @@ pub(super) fn parse(schema: &Schema, source: &str) -> Result<Maps, Error> {
                 maps.hand = Some(parser.word()?);
             }
             "context" if maps.context.is_none() => {
+                let mutable = parser.eat("mut");
                 let mut words = Vec::new();
                 while !matches!(parser.peek(), "" | "\n") {
                     words.push(parser.take()?.text);
@@ -224,7 +225,7 @@ pub(super) fn parse(schema: &Schema, source: &str) -> Result<Maps, Error> {
                 if words.is_empty() {
                     return Err(error(schema, token.line, "expected context type"));
                 }
-                maps.context = Some((token.line, words.join(" ")));
+                maps.context = Some(Context { line: token.line, ty: words.join(" "), mutable });
             }
             "direction" if direction.is_none() => {
                 parser.expect("to")?;
@@ -259,10 +260,10 @@ pub(super) fn parse(schema: &Schema, source: &str) -> Result<Maps, Error> {
             return Err(error(schema, line, format!("{path} marked twice")));
         }
     }
-    if let Some((line, _)) = &maps.context
+    if let Some(context) = &maps.context
         && maps.with_context.is_empty()
     {
-        return Err(error(schema, *line, "context requires a function marked with context"));
+        return Err(error(schema, context.line, "context requires a function marked with context"));
     }
     while parser.peek() != "" {
         if !matches!(parser.peek(), "record" | "enum") {

@@ -1,6 +1,6 @@
 # jobs: status
 
-2026-12-01. Where the tree's code lags or departs from [jobs.md](jobs.md).
+2026-12-02. Where the tree's code lags or departs from [jobs.md](jobs.md).
 
 
 

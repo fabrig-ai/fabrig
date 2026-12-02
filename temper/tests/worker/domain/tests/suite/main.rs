@@ -10,6 +10,7 @@ mod head;
 mod inspection;
 mod jobs;
 mod merge;
+mod offers;
 mod orders;
 mod prepare;
 mod restarts;
@@ -17,6 +18,7 @@ mod runtime;
 mod runtime_memory;
 mod whole;
 mod workload;
+mod write;
 
 mod fuzzy {
     mod restarts;

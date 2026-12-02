@@ -212,6 +212,38 @@ pub(super) fn is_landing_red(finding: &Finding) -> bool {
     finding.title.starts_with(LANDING_TITLE)
 }
 
+pub(super) fn landing_title(branch: &[u8], tier: &[u8]) -> Box<[u8]> {
+    super::joined(&[LANDING_TITLE, branch, b": tier ", tier])
+}
+
+pub(super) fn filed(d: &Domain, project: u32, repository: Repository, title: &[u8], commit: &Commit) -> bool {
+    let landing = super::joined(&[b" blames landing ", &crate::commit_text(commit), b" on "]);
+    for (_, finding) in d.findings(project) {
+        if finding.kind != FindingKind::Red || finding.title.as_ref() != title {
+            continue;
+        }
+        if let Some(signature) = &finding.signature
+            && signature.repository != repository
+        {
+            continue;
+        }
+        if let Some(blame) = &finding.blame
+            && blame.moved.is_none()
+        {
+            for landing in &blame.landings {
+                if landing.commit == *commit {
+                    return true;
+                }
+            }
+        }
+        // The filed words also identify a red whose blame moved or was not kept.
+        if skein_lib::bytes::find(&finding.body, &landing).is_some() {
+            return true;
+        }
+    }
+    false
+}
+
 fn file(
     d: &Domain,
     row: &TierRow,
@@ -224,16 +256,9 @@ fn file(
         RedOn::Landing { commit, branch, failing } => (commit, branch, failing),
         RedOn::Goal { .. } => unreachable!("landing red"),
     };
-    let title = super::joined(&[LANDING_TITLE, branch, b": tier ", &red.tier]);
-    // Match the filed words, including reds from before the signature and blame were kept.
-    let landing = super::joined(&[b" blames landing ", &crate::commit_text(commit), b" on "]);
-    for (_, finding) in d.findings(project) {
-        if finding.kind == FindingKind::Red
-            && finding.title == title
-            && skein_lib::bytes::find(&finding.body, &landing).is_some()
-        {
-            return None;
-        }
+    let title = landing_title(branch, &red.tier);
+    if filed(d, project, row.repository, &title, commit) {
+        return None;
     }
     let (ids, many): (Box<[p::TestId]>, bool) = match failing {
         p::Failures::Tests(ids) => (ids.clone(), false),

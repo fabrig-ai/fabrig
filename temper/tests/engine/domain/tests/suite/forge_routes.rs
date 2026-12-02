@@ -74,6 +74,7 @@ mod ways;
 #[path = "forge_routes/work.rs"]
 mod work;
 pub(crate) use work::{seeded_copy_accepts, seeded_multiple_exits};
+mod written;
 
 #[path = "forge_routes/context_projects.rs"]
 mod context_projects;
@@ -88,6 +89,7 @@ mod asks_no_one;
 
 mod delegate_amendment;
 mod kept_delegate;
+mod kept_specs;
 mod party_words;
 #[path = "forge_routes/plan_restart.rs"]
 mod plan_restart;

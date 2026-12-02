@@ -32,6 +32,7 @@ pub(super) fn family(owner: Owner) -> KeptFamily {
         keys: Box::leak(Box::new([keys])),
         map: KeptMap::Store,
         frames: None,
+        job_spec: None,
     }
 }
 pub(super) fn set(owner: Owner, family: KeptFamily, jobs: &'static [Job]) -> OwnerSet {
@@ -53,6 +54,7 @@ fn declared(set: OwnerSet) -> OwnerSets {
         current: TEXT,
         retired: &[],
         frames: None,
+        job_spec: None,
         map: KeptMap::Store,
         keys: Box::leak(Box::new([Keys { from, to, root: "Anchor" }])),
         types: types(vec![ValueType { number: 0, root: "Anchor", variant: None, keys: ranges(&[(from, to)]) }]),

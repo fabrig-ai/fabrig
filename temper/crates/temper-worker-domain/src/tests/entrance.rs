@@ -189,6 +189,146 @@ fn a_landed_receipt_says_pushed_at_which_head_on_which_branch() {
     );
 }
 
+const OFFER_COMMIT: crate::checkout::git::Commit = crate::checkout::git::Commit::new([0xab; 32]);
+const OFFER_HEX: &[u8] = b"abababababababababababababababababababababababababababababababab";
+const DETACHED: &[u8] = b"; your checkout stays detached, as expected";
+
+fn named_offer(number: u32, way: &[u8]) -> crate::checkout::Offer {
+    crate::checkout::Offer { number, way: Some(way.into()) }
+}
+
+#[test]
+fn a_copy_receipt_names_the_new_offer_whether_or_not_the_copy_moved() {
+    use crate::checkout::Landing;
+    for (number, way, copy_moved, expected) in [
+        (
+            1,
+            b"milestone".as_slice(),
+            false,
+            skein_lib::bytes::concat(&[b"offer 1, way `milestone`, at ".as_slice(), OFFER_HEX, DETACHED]),
+        ),
+        (
+            2,
+            b"milestone",
+            false,
+            skein_lib::bytes::concat(&[b"offer 2, way `milestone`, at ".as_slice(), OFFER_HEX, DETACHED]),
+        ),
+        (
+            7,
+            b"land",
+            true,
+            skein_lib::bytes::concat(&[
+                b"pushed ".as_slice(),
+                OFFER_HEX,
+                b" to branch copy; offer 7, way `land`",
+                DETACHED,
+            ]),
+        ),
+    ] {
+        let answer = crate::smith_delivery::landings(
+            &[Landing::Offered { commit: OFFER_COMMIT, offer: named_offer(number, way), copy_moved }],
+            &[Some(b"copy".as_slice().into())],
+            false,
+        );
+        let agent::Delivery::Delivered(delivered) = answer else { panic!("a new offer delivers: {answer:?}") };
+        let [receipt] = delivered.receipts() else { panic!("one copy receipt") };
+        assert_eq!((receipt.directory(), receipt.text()), (0, expected.as_ref()));
+    }
+}
+
+#[test]
+fn a_documents_only_change_delivers_the_copy_offer_as_well_as_the_documents() {
+    use crate::checkout::{Landing, documents::Saved, git::Commit};
+    let documents = Saved::Landing(Box::new(Landing::Landed { commit: Commit::new([0xcd; 32]) }));
+    let answer = crate::smith_delivery::landings_with_documents(
+        &[Landing::Offered { commit: OFFER_COMMIT, offer: named_offer(7, b"milestone"), copy_moved: false }],
+        &[Some(b"copy".as_slice().into())],
+        false,
+        Some((&documents, b"refs/temper/docs")),
+    );
+    let agent::Delivery::Delivered(delivered) = answer else { panic!("the checked copy and its documents deliver") };
+    let [copy, docs] = delivered.receipts() else { panic!("one receipt per delivered directory") };
+    assert_eq!(
+        (copy.directory(), copy.text()),
+        (0, skein_lib::bytes::concat(&[b"offer 7, way `milestone`, at ".as_slice(), OFFER_HEX, DETACHED]).as_ref())
+    );
+    assert_eq!((docs.directory(), docs.text()), (1, b"pushed cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd to branch refs/temper/docs; your checkout stays detached, as expected".as_slice()));
+}
+
+#[test]
+fn a_standing_offer_answers_nothing_with_its_number_way_and_commit() {
+    use crate::checkout::{Landing, documents::Saved};
+    let documents = Saved::Landing(Box::new(Landing::Unchanged));
+    let answer = crate::smith_delivery::landings_with_documents(
+        &[Landing::OfferStanding { commit: OFFER_COMMIT, offer: named_offer(7, b"milestone") }],
+        &[Some(b"copy".as_slice().into())],
+        false,
+        Some((&documents, b"refs/temper/docs")),
+    );
+    let agent::Delivery::Nothing(Some(why)) = answer else { panic!("no receipt for a matching offer: {answer:?}") };
+    assert_eq!(
+        why.explanation(),
+        skein_lib::bytes::concat(&[
+            b"offer 7, way `milestone`, already stands at ".as_slice(),
+            OFFER_HEX,
+            b" with these documents: nothing new was offered"
+        ])
+        .as_ref()
+    );
+}
+
+#[test]
+fn a_goals_refusal_explains_why_with_no_offer_receipt() {
+    use crate::checkout::{Landing, documents::Saved};
+    let documents = Saved::Landing(Box::new(Landing::Landed { commit: OFFER_COMMIT }));
+    let words =
+        b"temper did not admit the push to offer: documents/goals.md:3: a goal begins with a line `## NAME: TITLE`";
+    let answer = crate::smith_delivery::landings_with_documents(
+        &[Landing::Unadmitted { words: words.as_slice().into() }],
+        &[Some(b"copy".as_slice().into())],
+        false,
+        Some((&documents, b"refs/temper/docs")),
+    );
+    assert_eq!(
+        answer,
+        agent::Delivery::Refused(agent::DeliveryRefusal::new(None, words.as_slice().into()).expect("bounded refusal"))
+    );
+}
+
+#[test]
+fn an_unnamed_offer_omits_the_way_and_a_long_branch_is_dropped_before_the_offer() {
+    use crate::checkout::{Landing, Offer};
+    let without_branch = skein_lib::bytes::concat(&[b"pushed ".as_slice(), OFFER_HEX, b"; offer 4294967294", DETACHED]);
+    let room = agent::Receipt::CAPACITY - without_branch.len() - b" to branch ".len();
+    for (length, fits) in [(room, true), (room + 1, false)] {
+        let branch = "x".repeat(length);
+        let answer = crate::smith_delivery::landings(
+            &[Landing::Offered {
+                commit: OFFER_COMMIT,
+                offer: Offer { number: u32::MAX - 1, way: None },
+                copy_moved: true,
+            }],
+            &[Some(branch.as_bytes().into())],
+            false,
+        );
+        let agent::Delivery::Delivered(delivered) = answer else { panic!("unnamed offer delivers") };
+        let [receipt] = delivered.receipts() else { panic!("one copy receipt") };
+        let expected = if fits {
+            skein_lib::bytes::concat(&[
+                b"pushed ".as_slice(),
+                OFFER_HEX,
+                b" to branch ",
+                branch.as_bytes(),
+                b"; offer 4294967294",
+                DETACHED,
+            ])
+        } else {
+            without_branch.clone()
+        };
+        assert_eq!(receipt.text(), expected.as_ref());
+    }
+}
+
 #[test]
 fn a_sha1_receipt_spells_the_head_in_40_digits() {
     let mut commit = [0; 32];
@@ -250,7 +390,7 @@ fn a_branch_past_the_receipts_bound_leaves_its_words_out() {
 fn a_delivery_not_made_never_says_pushed() {
     for (landing, expected) in [
         (crate::checkout::Landing::Moved, agent::Delivery::Stale),
-        (crate::checkout::Landing::Unchanged, agent::Delivery::Nothing),
+        (crate::checkout::Landing::Unchanged, agent::Delivery::Nothing(None)),
         (
             crate::checkout::Landing::Failed,
             agent::Delivery::Failed(agent::DeliveryFailure {

@@ -347,6 +347,7 @@ pub struct StoryLimits {
     pub worker_settings: Option<Box<[jig_domain_core::settings::WorkerSetting]>>,
     pub close_kind: Option<bool>,
     pub head_job: bool,
+    pub write_job: bool,
     pub goal_closer: bool,
     pub goal_question_room: Option<GoalQuestionRoom>,
     /// Ceiling for a scripted change tree deeper than the default four levels.
@@ -466,7 +467,9 @@ fn declare_close_kind(config: &mut engine::Config, limits: &mut engine::Limits, 
     limits.tasks.inbox_bytes += growth * limits.tasks.inbox_messages;
     limits.forge.client.op_bytes = limits.forge.client.op_bytes.max(result);
     limits.journal.result_bytes = limits.journal.result_bytes.max(result);
-    config.core.jobs = Box::new([temper_engine_service_vocabulary::limits::close_bound()]);
+    let mut jobs = config.core.jobs.to_vec();
+    jobs.push(temper_engine_service_vocabulary::limits::close_bound());
+    config.core.jobs = jobs.into_boxed_slice();
     if authority {
         let kinds = &mut config.core.defaults.rules.ceiling.delegation.kinds;
         let mut extended = kinds.to_vec();
@@ -485,8 +488,7 @@ fn declare_close_kind(config: &mut engine::Config, limits: &mut engine::Limits, 
     limits.documents = paths::document_limits(limits.documents, limits);
 }
 
-fn configure_head_job(config: &mut engine::Config, limits: &mut engine::Limits) {
-    let bound = temper_engine_service_vocabulary::limits::head_bound();
+fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits, bound: jig_domain_link::JobBound) {
     limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(bound.spec);
     let result = limits.tasks.result_bytes.max(bound.result);
     let growth = result - limits.tasks.result_bytes;
@@ -497,7 +499,9 @@ fn configure_head_job(config: &mut engine::Config, limits: &mut engine::Limits) 
     config.core.jobs = jobs.into_boxed_slice();
     let kinds = &mut config.core.defaults.rules.ceiling.delegation.kinds;
     let mut extended = kinds.to_vec();
-    extended.push(authority::Executor::Job(bound.kind.0));
+    if !extended.contains(&authority::Executor::Job(bound.kind.0)) {
+        extended.push(authority::Executor::Job(bound.kind.0));
+    }
     let count = u32::try_from(extended.len()).expect("fixture executors");
     limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(count);
     limits.authority.executors = limits.authority.executors.max(count);
@@ -735,7 +739,7 @@ impl World {
             Box::new([7, 8].map(|user| people::InitialOwner { project: 1, identity: forge_top::user_key(1, user) }));
         let mut bootstrap = crate::oracle::config::copy(&self.restart_config);
         bootstrap.core.kinds = Box::new([]);
-        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), bootstrap, &self.env.limits);
+        self.store = crate::fixtures::restored_over(self.store.fresh(&self.env.limits), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("workload owners");
@@ -750,10 +754,21 @@ impl World {
         let mut bootstrap = crate::oracle::config::copy(&self.restart_config);
         bootstrap.core.defaults.brought = Box::new([]);
         bootstrap.core.kinds = Box::new([]);
-        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), bootstrap, &self.env.limits);
+        self.store = crate::fixtures::restored_over(self.store.fresh(&self.env.limits), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("project policy");
+        self
+    }
+
+    /// Open the world's store with the given build's owner sets before writing its first-start rows.
+    #[must_use]
+    pub fn with_owner_sets(mut self, sets: jig_protocol_store::OwnerSets) -> Self {
+        assert_eq!(self.iteration, 0, "owner sets precede the world's first tick");
+        let first = self.events.front_mut().expect("startup event");
+        assert!(matches!(first, engine::Event::Restart { .. }), "owner sets precede startup");
+        self.store = self.store.with_owner_sets(sets);
+        *first = engine::Event::Restart { pending: self.store.pending_generation };
         self
     }
 
@@ -1727,7 +1742,7 @@ impl World {
         if timing.goal_question_room.is_some() {
             store_limits = question_codec(limits);
         }
-        if timing.head_job {
+        if timing.head_job || timing.write_job {
             store_limits = *limits;
         }
         store_limits
@@ -1918,10 +1933,15 @@ impl World {
             CHANGE_WRITES
         };
         if timing.head_job {
-            configure_head_job(&mut config, &mut limits);
+            configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::head_bound());
+        }
+        if timing.write_job {
+            configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::write_bound());
+        }
+        if timing.head_job || timing.write_job {
             fit_close_carriers(&mut limits);
-            // The head-job fixture opens from the same configuration as its cold root.
-            bootstrap = crate::oracle::config::copy(&config);
+            // The job fixture opens from the same configuration as its cold root.
+            bootstrap = if timing.write_job { forge_bootstrap(&config) } else { crate::oracle::config::copy(&config) };
         }
         crate::oracle::config::size_landing_stock(&mut config.kinds_stock);
         let deployment = stock.and_then(|(_, _, deployment)| deployment);
@@ -1931,7 +1951,7 @@ impl World {
         } else {
             Self::plain_store(&store_limits, with_read, with_change)
         };
-        let store = crate::fixtures::restored_over(store, bootstrap, &limits);
+        let store = crate::fixtures::restored_over(store.stage_bootstrap(), bootstrap, &limits);
         if with_change {
             declare_forge_settings(&mut config, &limits);
         }
@@ -2116,7 +2136,7 @@ impl World {
             jig_test_profile::fixtures::Creating::new(&self.restart_config.core, self.env.limits.tasks.tree_tasks);
         let mut bootstrap = crate::oracle::config::copy(&self.restart_config);
         bootstrap.core.kinds = Box::new([]);
-        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), bootstrap, &self.env.limits);
+        self.store = crate::fixtures::restored_over(self.store.fresh(&self.env.limits), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid two-project configuration");
@@ -2173,7 +2193,7 @@ impl World {
         settings_owner(&mut self.restart_config, &self.env.limits, identity);
         let mut bootstrap = crate::oracle::config::copy(&self.restart_config);
         bootstrap.core.kinds = Box::new([]);
-        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), bootstrap, &self.env.limits);
+        self.store = crate::fixtures::restored_over(self.store.fresh(&self.env.limits), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid owner identity");
@@ -2192,7 +2212,7 @@ impl World {
         self.restart_config.core.owners = owners.into_boxed_slice();
         let mut bootstrap = crate::oracle::config::copy(&self.restart_config);
         bootstrap.core.kinds = Box::new([]);
-        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), bootstrap, &self.env.limits);
+        self.store = crate::fixtures::restored_over(self.store.fresh(&self.env.limits), bootstrap, &self.env.limits);
         self.store.seed(
             Box::new([Record::Forge {
                 row: Box::new(forge_top::Stored::Forge(forge_top::ForgeRecord {
@@ -2230,7 +2250,7 @@ impl World {
         config.core.settings.llm_providers.providers = Box::new([provider]);
         config.core.defaults.providers = jig_test_profile::fixtures::provider_references(&config.core.settings);
         self.store = crate::fixtures::first_start_over(
-            Store::with_limits(&self.env.limits),
+            self.store.fresh(&self.env.limits),
             forge_bootstrap(config),
             &self.env.limits,
         );
@@ -2258,7 +2278,7 @@ impl World {
         assert_eq!(self.env.now, Time::ZERO, "history bounds precede world startup");
         assert!(!self.root.ready(), "history bounds precede bootstrap");
         let rows = self.store.rows.values().cloned().collect();
-        self.store = Store::with_limits(&self.env.limits);
+        self.store = self.store.fresh(&self.env.limits);
         self.store.seed(rows, Box::new([]));
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
         self
@@ -2555,7 +2575,7 @@ impl World {
         assert_eq!(self.env.now, Time::ZERO);
         self.restart_config.core.jobs = Box::new([temper_engine_service_vocabulary::limits::finish_bound()]);
         let bootstrap = forge_bootstrap(&self.restart_config);
-        self.store = crate::fixtures::restored_over(Store::with_limits(&self.env.limits), bootstrap, &self.env.limits);
+        self.store = crate::fixtures::restored_over(self.store.fresh(&self.env.limits), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid finish job configuration");
@@ -2568,7 +2588,7 @@ impl World {
         assert_eq!(self.env.now, Time::ZERO, "attempt configuration precedes startup");
         crate::oracle::config::landing(&mut self.restart_config, 1).landing_attempts = bound;
         self.store = crate::fixtures::restored_over(
-            Store::with_limits(&self.env.limits),
+            self.store.fresh(&self.env.limits),
             forge_bootstrap(&self.restart_config),
             &self.env.limits,
         );
@@ -2590,7 +2610,7 @@ impl World {
         codec.authority = self.env.limits.authority;
         let mut bootstrap = crate::oracle::config::copy(&self.restart_config);
         bootstrap.core.kinds = Box::new([]);
-        self.store = crate::fixtures::restored_over(Store::with_limits(&codec), bootstrap, &self.env.limits);
+        self.store = crate::fixtures::restored_over(self.store.fresh(&codec), bootstrap, &self.env.limits);
         self.events = VecDeque::from([engine::Event::Restart { pending: self.store.pending_generation }]);
         self.root = engine::Domain::new(crate::oracle::config::copy(&self.restart_config), &self.env.limits)
             .expect("valid closer configuration");
@@ -2830,6 +2850,13 @@ impl World {
         self.restart_domain(crate::oracle::config::copy(&self.restart_config), true);
     }
 
+    /// Reopen the same directory under another build, then restart the engine over that open.
+    pub fn restart_with_owner_sets(&mut self, sets: jig_protocol_store::OwnerSets) {
+        assert!(self.pending.is_empty(), "API answers precede a restart");
+        self.store.restart_with_owner_sets(sets);
+        self.restart_same();
+    }
+
     /// Restart a release over the same store and peers, changing only its rules,
     /// policy 1 and brought list. The existing project's policy stays in the store.
     pub fn restart_with_delegation_defaults(&mut self, defaults: &jig_domain_core::settings::Defaults) {
@@ -2986,6 +3013,7 @@ impl World {
 
     #[expect(clippy::too_many_lines, reason = "one exhaustive root output table")]
     pub fn collect(&mut self) {
+        self.store.finish_bootstrap();
         for _ in 0..self.out.len() {
             let request = self.out.pop().expect("counted root output");
             let Some(request) = self.stored_read(request) else { continue };
@@ -3472,6 +3500,7 @@ impl World {
                             && matches!(
                                 answer,
                                 engine::ApplicationAnswer::Work(_)
+                                    | engine::ApplicationAnswer::WaysRefused { .. }
                                     | engine::ApplicationAnswer::Attend(_)
                                     | engine::ApplicationAnswer::Adopt(
                                         forge_top::ApplicationOutcome::CoreRefused(_)

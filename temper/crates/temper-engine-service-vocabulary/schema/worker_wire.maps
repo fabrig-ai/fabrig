@@ -67,4 +67,5 @@ enum Ask by hand
 record Red = e::RunRed { head via own::head }
 record Reds by hand
 record Unadmitted by hand
+record Offered by hand
 enum Answer by hand

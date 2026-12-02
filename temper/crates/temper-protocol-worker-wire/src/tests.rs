@@ -64,6 +64,10 @@ fn limits_take_each_bound_from_its_source_field() {
             documents_item_destination_some: 16,
             job_spec_command: 4096,
             job_spec_request: 1_048_576,
+            write_file_path: 256,
+            write_file_text: 65_536,
+            write_request_message: 256,
+            write_request_files: 64,
             repository_save_some: 16,
             guide_repository: 256,
             guide_commit: 256,
@@ -110,6 +114,7 @@ fn limits_take_each_bound_from_its_source_field() {
             goals_goals: v1::CEILINGS.goals_goals,
             goals_fault_why: v1::CEILINGS.goals_fault_why,
             unadmitted_words: 512,
+            offered_way_some: 32,
         }
     );
     let bounds = crate::Bounds { repositories: 65, ..fixtures::BOUNDS };
@@ -217,9 +222,9 @@ fn largest_parts_are_the_generated_encoded_bounds() {
     let largest = v1::Items::encoded_bound(&v1::CEILINGS).expect("ceiling bound");
     // At ceilings: 64 * 15,435-byte repositories (including the copy flag), a four-byte list length, the two-byte version,
     // the five-byte optional rerun bound (a one-byte tag and a four-byte value), and the
-    // four-byte hook_timeout_max_seconds ceiling and the one-byte read_goals field.
+    // four-byte hook_timeout_max_seconds ceiling and two one-byte capability flags.
     // The optional documents item adds a one-byte tag and an 8,269-byte DocumentsItem at ceilings.
-    assert_eq!(largest, 996_126);
+    assert_eq!(largest, 996_127);
     assert!(largest <= 1_048_576);
     let one_more =
         largest + u64::from(v1::CEILINGS.items_repositories) * (4 + u64::from(v1::CEILINGS.prefixes_branches_item));
@@ -281,6 +286,7 @@ fn largest_writable_items_count_the_own_delivery_head() {
         writable: true,
     };
     let items = v1::Items {
+        offer_answers: false,
         read_goals: true,
         documents: Some(documents),
         repositories,
@@ -508,6 +514,28 @@ fn prefixes_bound_the_branch_count_and_each_name_when_encoded_and_decoded() {
 }
 
 #[test]
+fn write_request_round_trips_two_files_and_rejects_other_bytes() {
+    let ask = v1::WriteRequest {
+        message: b"Compose methods".as_slice().into(),
+        files: List::from_boxed(Box::new([
+            v1::WriteFile { path: b".temper/ways.toml".as_slice().into(), text: b"ways".as_slice().into() },
+            v1::WriteFile { path: b".temper/charters/a.md".as_slice().into(), text: b"a\n\0b".as_slice().into() },
+        ])),
+    };
+    let bytes = crate::encode_write_request(&ask);
+    assert_eq!(&bytes[..2], &crate::wire::VERSION.to_be_bytes());
+    assert_eq!(crate::decode_write_request(&bytes), Some(ask));
+    for other in [
+        Box::from(&bytes[..bytes.len() - 1]),
+        skein_lib::bytes::concat(&[&bytes, b"\x00"]),
+        skein_lib::bytes::concat(&[&[0xff, 0xff], &bytes[2..]]),
+        Box::from(b"{}".as_slice()),
+    ] {
+        assert_eq!(crate::decode_write_request(&other), None);
+    }
+}
+
+#[test]
 fn finish_records_preserve_the_request_and_each_answer() {
     use skein_lib::Reader;
     let limits = fixtures::limits();
@@ -526,5 +554,27 @@ fn finish_records_preserve_the_request_and_each_answer() {
         let bytes = answer.encode(&limits).unwrap();
         assert_eq!(bytes.first(), Some(&tag));
         assert_eq!(v1::FinishAnswer::decode(&limits, &mut Reader::new(&bytes)), Ok(answer));
+    }
+}
+
+#[test]
+fn written_parameter_is_text_and_recovers_only_a_bounded_write_request() {
+    let mut request = v1::WriteRequest {
+        message: b"Change how work runs".as_slice().into(),
+        files: List::from_boxed(Box::new([
+            v1::WriteFile { path: b".temper/ways.toml".as_slice().into(), text: skein_lib::bytes::zeroed(65_536) },
+            v1::WriteFile { path: b".temper/ways/new.toml".as_slice().into(), text: Box::new([0xff]) },
+        ])),
+    };
+    let encoded = crate::encode_written_parameter(&request);
+    assert!(skein_lib::bytes::is_utf8(&encoded));
+    assert_eq!(crate::decode_written_parameter(&encoded), Some(crate::encode_write_request(&request)));
+    assert_eq!(crate::decode_written_parameter(b"?not-base64?"), None);
+    assert_eq!(crate::decode_written_parameter(b"bm90IGEgcmVxdWVzdA=="), None);
+    let room = usize::try_from(crate::WRITE_SPEC_BYTES).unwrap() - crate::encode_write_request(&request).len() + 1;
+    for (bytes, fits) in [(room, true), (room + 1, false)] {
+        request.files.get_mut(1).unwrap().text = skein_lib::bytes::zeroed(bytes);
+        let encoded = crate::encode_written_parameter(&request);
+        assert_eq!(crate::decode_written_parameter(&encoded).is_some(), fits);
     }
 }

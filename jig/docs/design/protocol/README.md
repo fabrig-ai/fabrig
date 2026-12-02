@@ -56,7 +56,10 @@ section 4. What is still open is listed in section 14.
 - **The application's parts stay the application's.** Where jig's records
   carry an application's value (a workspace's items, what a run left, an
   application's documents), they carry it as bytes the application
-  encodes, versions and decodes in its own protocol layer.
+  encodes, versions and decodes in its own protocol layer. A job's spec,
+  which a job made by one build carries to the next build's workers,
+  names the layout it was written at, and the store converts it as it
+  reads it (`store/job-specs.md`).
 - **Nothing is parsed in a domain.** Host tools' calls and runs' results
   are decoded, and calls' answers rendered, in the engine's protocol
   layer, for runs on workers and in the engine alike (`channel/owners.md`, 1.1

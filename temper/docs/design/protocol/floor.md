@@ -87,14 +87,21 @@ declared in `temper-engine-service-vocabulary`, upstream first:
 | `SKEIN_SET` | `jig-protocol-store` | 0 | `skein-oauth` |
 | `SMITH_SET` | `jig-protocol-store` | 0 | `smith-transcript` |
 | `JIG_SET` | `jig-protocol-accounts` | 6 | `JIG_STORE_SET`'s ten families, then `jig-accounts` |
-| `OWNER_SET` | `temper-protocol-store` | 14 | `temper-store`, `temper-secrets` |
+| `OWNER_SET` | `temper-protocol-store` | 14 | `temper-store`, `temper-secrets`, `temper-worker-wire` |
 
 - **`OwnerSet`, `OwnerSets` and `KeptFamily`** are jig's data contract
   (`jig/docs/design/protocol/store/opening-owners.md`, 1): current families and key ranges,
   registered value types, retired ranges, jobs and levels. A frames'
   family also carries its frames' root, number and the texts frames
   were written at before the registry; no set
-  carries a map patch history. `JIG_STORE_SET` owns the store's metadata;
+  carries a map patch history.
+- **The job spec's family:** `OWNER_SET` declares `temper-worker-wire`,
+  its `current` the worker wire crate's embedded text (`wires.md`, 3.1),
+  with no keys and no value types, its `job_spec` the root `JobSpec` at
+  number 0: the record jig's tasks keep as a job's spec, registered and
+  converted as it is read (jig's `protocol/store/job-specs.md`;
+  `wires.md`, 8). The guard (6) holds its value type as any family's,
+  at each build whose texts it keeps that declared it. `JIG_STORE_SET` owns the store's metadata;
   accounts appends its held family without the store naming that
   consumer.
 - **Keys** are whole map keys for upstream owners, relative to jig's

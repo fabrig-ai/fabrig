@@ -1,5 +1,5 @@
 //! Values carried by core rows in their own family (protocol/store/records.md, 1).
-use super::Context;
+use super::{Context, JobSpecs};
 use crate::generated::tasks as mapped;
 use crate::tasks_v13::{self as wire, Record};
 use alloc::boxed::Box;
@@ -108,20 +108,56 @@ fn deferral_fields(value: Option<tasks::DeferralRefusal>) -> (Option<wire::Defer
 }
 
 pub fn end(value: &tasks::End, limits: &Limits) -> Result<Box<[u8]>, wire::Problem> {
-    let value = wire::EndRecord { value: mapped::end_to_record(value, &Context::new(limits, None))? };
+    end_with_specs(value, limits, JobSpecs::Undeclared)
+}
+
+pub(crate) fn end_with_specs(
+    value: &tasks::End,
+    limits: &Limits,
+    specs: JobSpecs<'_>,
+) -> Result<Box<[u8]>, wire::Problem> {
+    let context = &mut Context::with_specs(limits, None, specs);
+    let value = wire::EndRecord { value: mapped::end_to_record(value, context)? };
     value.encode(limits)
 }
 pub fn read_end(bytes: &[u8], limits: &Limits) -> Result<tasks::End, wire::Problem> {
-    let value = wire::EndRecord::decode(limits, &mut Reader::new(bytes))?;
-    mapped::end_to_domain(value.value, &Context::new(limits, None))
+    read_end_with_specs(bytes, limits, JobSpecs::Undeclared)
+}
+
+pub(crate) fn read_end_with_specs(
+    bytes: &[u8],
+    limits: &Limits,
+    specs: JobSpecs<'_>,
+) -> Result<tasks::End, wire::Problem> {
+    let context = &mut Context::with_specs(limits, None, specs);
+    let value = wire::EndRecord::decode(&context.read_limits(), &mut Reader::new(bytes))?;
+    mapped::end_to_domain(value.value, context)
 }
 pub fn phase(value: &tasks::Phase, limits: &Limits) -> Result<Box<[u8]>, wire::Problem> {
-    let value = wire::PhaseRecord { value: mapped::phase_to_record(value, &Context::new(limits, None))? };
+    phase_with_specs(value, limits, JobSpecs::Undeclared)
+}
+
+pub(crate) fn phase_with_specs(
+    value: &tasks::Phase,
+    limits: &Limits,
+    specs: JobSpecs<'_>,
+) -> Result<Box<[u8]>, wire::Problem> {
+    let context = &mut Context::with_specs(limits, None, specs);
+    let value = wire::PhaseRecord { value: mapped::phase_to_record(value, context)? };
     value.encode(limits)
 }
 pub fn read_phase(bytes: &[u8], limits: &Limits) -> Result<tasks::Phase, wire::Problem> {
-    let value = wire::PhaseRecord::decode(limits, &mut Reader::new(bytes))?;
-    mapped::phase_to_domain(value.value, &Context::new(limits, None))
+    read_phase_with_specs(bytes, limits, JobSpecs::Undeclared)
+}
+
+pub(crate) fn read_phase_with_specs(
+    bytes: &[u8],
+    limits: &Limits,
+    specs: JobSpecs<'_>,
+) -> Result<tasks::Phase, wire::Problem> {
+    let context = &mut Context::with_specs(limits, None, specs);
+    let value = wire::PhaseRecord::decode(&context.read_limits(), &mut Reader::new(bytes))?;
+    mapped::phase_to_domain(value.value, context)
 }
 pub fn change(value: &tasks::Change, limits: &Limits) -> Result<Box<[u8]>, wire::Problem> {
     let value = wire::ChangeRecord { value: mapped::change_to_record(value) };

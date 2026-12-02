@@ -51,6 +51,7 @@ pub struct Tui {
     focus: u64,
     box_written: u64,
     picked: Option<(Row, bool)>,
+    wanted_chat: Option<u64>,
     place: Option<Own>,
     boxed: bool,
     front: bool,
@@ -212,6 +213,9 @@ pub enum Told {
         row: Option<Row>,
         in_list: bool,
     },
+    WantChat {
+        task: Option<u64>,
+    },
     Boxed,
     Cleared,
     Aside {
@@ -372,6 +376,7 @@ impl Tui {
             brief_shown: false,
             not_opened: None,
             picked: None,
+            wanted_chat: None,
             place: None,
             boxed: false,
             theme_choice: ThemeChoice::Auto,
@@ -776,6 +781,10 @@ impl Tui {
     pub const fn picked(&self) -> Option<(Row, bool)> {
         self.picked
     }
+    #[must_use]
+    pub const fn wanted_chat(&self) -> Option<u64> {
+        self.wanted_chat
+    }
     #[expect(clippy::manual_map, reason = "step code constructs the optional pick without a closure")]
     fn set_pick(&mut self, row: Option<Row>, in_list: bool) -> bool {
         let picked = match row {
@@ -1049,17 +1058,24 @@ impl Tui {
                     || self.box_written != written
                     || self.log_shown
                     || self.link_not_opened
-                    || self.picked.is_some();
+                    || self.picked.is_some()
+                    || self.wanted_chat.is_some();
                 let cleared = self.clear_launchpad();
                 self.log_shown = false;
                 self.link_not_opened = false;
                 self.picked = None;
+                self.wanted_chat = None;
                 self.focus = focus;
                 self.command_words = Box::default();
                 self.box_written = written;
                 changed || cleared
             }
             Told::Picked { row, in_list } => self.set_pick(row, in_list),
+            Told::WantChat { task } => {
+                let changed = self.wanted_chat != task;
+                self.wanted_chat = task;
+                changed
+            }
             Told::Boxed => {
                 let changed = !self.boxed;
                 self.boxed = true;

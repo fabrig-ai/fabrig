@@ -134,6 +134,7 @@ pub(super) fn connector_ask(
         Ask::Procedures(procedures::Ask::Made { context }) => {
             if connector == domain.config.forge_connector {
                 let task = context.task;
+                super::ways::written_changed(domain, &context);
                 if let Some(request) = domain.handed_made.remove(&task) {
                     super::land_offer::made(domain, env, request, &context);
                 }
@@ -179,7 +180,14 @@ pub(super) fn connector_ask(
         ) => {
             if connector == domain.config.forge_connector {
                 let (task, requester) = (context.task, context.requester);
-                let closing = if let tasks::Phase::Closing(_) = context.phase { Some(requester) } else { None };
+                let closing = match &context.phase {
+                    tasks::Phase::Ended(_) => {
+                        super::ways::written_changed(domain, &context);
+                        None
+                    }
+                    tasks::Phase::Closing(_) => Some(requester),
+                    tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => None,
+                };
                 forge_route::follow_route::spec_changed(domain, &context);
                 domain.forge.keep_procedure_context(context);
                 forge_route::procedure_changed(domain, env, decision, task);

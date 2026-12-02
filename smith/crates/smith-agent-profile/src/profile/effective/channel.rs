@@ -38,6 +38,7 @@ pub(super) fn bodies(inventory: &mut Inventory, limits: &smith_channel::Limits) 
         marker_path,
         delivery_refusal_explanation,
         delivery_failure_diagnostic,
+        nothing_why_explanation,
         host_reply_text,
         answered_call_tool,
         message_label,
@@ -92,6 +93,7 @@ pub(super) fn bodies(inventory: &mut Inventory, limits: &smith_channel::Limits) 
     inventory.value("marker_path", Value::Bytes(u64::from(marker_path)))?;
     inventory.value("delivery_refusal_explanation", Value::Bytes(u64::from(delivery_refusal_explanation)))?;
     inventory.value("delivery_failure_diagnostic", Value::Bytes(u64::from(delivery_failure_diagnostic)))?;
+    inventory.value("nothing_why_explanation", Value::Bytes(u64::from(nothing_why_explanation)))?;
     inventory.value("host_reply_text", Value::Bytes(u64::from(host_reply_text)))?;
     inventory.value("answered_call_tool", Value::Bytes(u64::from(answered_call_tool)))?;
     inventory.value("message_label", Value::Bytes(u64::from(message_label)))?;

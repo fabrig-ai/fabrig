@@ -120,7 +120,8 @@ fn classification(op: &Op, command: &Command, spawn: &Spawn) -> Result<(), Refus
         | Command::MergeBases { .. }
         | Command::BringsList { .. }
         | Command::IsAncestor { .. }
-        | Command::ReadMessage { .. } => Ok(()),
+        | Command::ReadMessage { .. }
+        | Command::Overlay(_) => Ok(()),
     }
 }
 
@@ -152,9 +153,11 @@ impl Examples {
         for command in commands {
             let environment = match &command {
                 Command::Documents(step) => Environment::Standard(documents::kind(step)),
-                Command::Clean | Command::Copy(Copy::Clean) | Command::Project(_) | Command::Version => {
-                    Environment::Standard(None)
-                }
+                Command::Clean
+                | Command::Copy(Copy::Clean)
+                | Command::Project(_)
+                | Command::Overlay(_)
+                | Command::Version => Environment::Standard(None),
                 Command::SnapshotFetch { .. } => Environment::Standard(Some(Kind::Fetch)),
                 Command::Unmerged if op.kind() == Kind::Merge => Environment::Standard(None),
                 Command::UpdateRef { .. } | Command::UpdateCounts { .. } | Command::DeleteCounts

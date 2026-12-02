@@ -54,7 +54,42 @@ pub(crate) struct Pending {
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     pending: Map<Token, Pending>,
-    pub(crate) kept: Map<Token, (Wall, ApplicationOutcome)>,
+    pub(crate) kept: Map<Token, (Wall, Kept)>,
+}
+
+/// A refused pending batch, with faults in the order the read gives them.
+#[derive(Hash, Debug)]
+pub struct WaysRefusal {
+    pub faults: Box<[Box<[u8]>]>,
+    pub past: u32,
+}
+
+#[derive(Hash, Debug)]
+pub(crate) enum Kept {
+    Stored(ApplicationOutcome),
+    WaysRefused { faults: Box<[Box<[u8]>]>, past: u32 },
+}
+
+impl Kept {
+    pub(crate) fn adopted_repository(&self) -> Option<api::Repository> {
+        match self {
+            Self::Stored(ApplicationOutcome::Adopted(row)) => Some(row.repository),
+            Self::Stored(
+                ApplicationOutcome::Follow(_)
+                | ApplicationOutcome::CoreRefused(_)
+                | ApplicationOutcome::ForgeRefused(_)
+                | ApplicationOutcome::MakeKept
+                | ApplicationOutcome::MakeRefused(_)
+                | ApplicationOutcome::Opened { .. }
+                | ApplicationOutcome::OpenRefused(_)
+                | ApplicationOutcome::Work(_)
+                | ApplicationOutcome::OfferLanding { .. }
+                | ApplicationOutcome::LandRefused { .. }
+                | ApplicationOutcome::OfferStarted { .. },
+            )
+            | Self::WaysRefused { .. } => None,
+        }
+    }
 }
 
 impl State {
@@ -66,7 +101,7 @@ impl State {
     ) -> Result<(), crate::RestoreFit> {
         let held = self.kept.len();
         let limit = self.kept.capacity();
-        match self.kept.insert(Token::new(token), (until, outcome)) {
+        match self.kept.insert(Token::new(token), (until, Kept::Stored(outcome))) {
             Ok(_) => Ok(()),
             Err(_) => Err(crate::RestoreFit {
                 family: Some(crate::RecordKind::Application),
@@ -108,6 +143,27 @@ impl Domain {
         }
         self.application.pending.insert(request, pending).expect("reserved opening flight");
         true
+    }
+
+    /// Keep a refusal without a store row (temper/docs/design/domain/forge/change/written.md, 2).
+    pub fn refuse_ways(
+        &mut self,
+        env: &Env<Limits>,
+        request: Token,
+        token: Token,
+        retention: Duration,
+        refusal: WaysRefusal,
+        out: &mut Queue<Request>,
+    ) {
+        if room(self, env, request, out) {
+            let until = Wall::from_nanos(env.wall.as_nanos().saturating_add(retention.as_nanos()));
+            let WaysRefusal { faults, past } = refusal;
+            self.application
+                .kept
+                .insert(token, (until, Kept::WaysRefused { faults, past }))
+                .expect("reserved application outcome");
+            out.push(Request::ApplicationDone { request, token });
+        }
     }
 
     /// Keep the accepted offer across the synchronous creation part.
@@ -339,8 +395,8 @@ impl Domain {
     #[must_use]
     pub fn application_outcome(&self, token: Token) -> Option<&ApplicationOutcome> {
         match self.application.kept.get(&token) {
-            Some((_, outcome)) => Some(outcome),
-            None => None,
+            Some((_, Kept::Stored(outcome))) => Some(outcome),
+            Some((_, Kept::WaysRefused { .. })) | None => None,
         }
     }
 }
@@ -554,7 +610,10 @@ pub(crate) fn finish(
 ) {
     let until = Wall::from_nanos(env.wall.as_nanos().saturating_add(pending.retention.as_nanos()));
     let row = Stored::Application { token: pending.token.raw(), until, outcome: outcome.clone() };
-    assert!(d.application.kept.insert(pending.token, (until, outcome)).is_ok(), "reserved application outcome");
+    assert!(
+        d.application.kept.insert(pending.token, (until, Kept::Stored(outcome))).is_ok(),
+        "reserved application outcome"
+    );
     out.push(Request::Save { record: row, release: None, read_afresh: None });
     out.push(Request::ApplicationDone { request, token: pending.token });
 }
@@ -1124,8 +1183,7 @@ pub(crate) fn room(d: &mut Domain, env: &Env<Limits>, request: Token, out: &mut 
         }
     }
     for token in expired.into_boxed() {
-        d.application.kept.remove(&token);
-        out.push(Request::Erase { key: Key::Application(token.raw()) });
+        remove_kept(d, token, out);
     }
     while d.application.kept.len().saturating_add(d.application.pending.len()) >= env.limits.applications
         && !d.application.kept.is_empty()
@@ -1142,14 +1200,20 @@ pub(crate) fn room(d: &mut Domain, env: &Env<Limits>, request: Token, out: &mut 
             }
         }
         let (_, token) = oldest.expect("nonempty kept answers");
-        d.application.kept.remove(&token);
-        out.push(Request::Erase { key: Key::Application(token.raw()) });
+        remove_kept(d, token, out);
     }
     if d.application.kept.len().saturating_add(d.application.pending.len()) >= env.limits.applications {
         again(request, people::Again::Busy, out);
         return false;
     }
     true
+}
+
+fn remove_kept(d: &mut Domain, token: Token, out: &mut Queue<Request>) {
+    match d.application.kept.remove(&token).expect("removing a retained answer") {
+        (_, Kept::Stored(_)) => out.push(Request::Erase { key: Key::Application(token.raw()) }),
+        (_, Kept::WaysRefused { .. }) => {}
+    }
 }
 
 impl Domain {

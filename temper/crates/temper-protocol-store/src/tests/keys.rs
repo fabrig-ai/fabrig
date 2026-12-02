@@ -300,13 +300,22 @@ fn dismissed_keys_use_family_thirty_four_and_round_trip() {
             assert!(keys::encode(&Key::Dismissed { party, what: previous }, u32::MAX).unwrap() < bytes);
             previous = what;
         }
+        let what = PersonFact::Ways { project };
+        let key = Key::Dismissed { party, what };
+        let bytes = keys::encode(&key, u32::MAX).expect("ways key");
+        let mut expected = skein_kv::KeyWriter::new(u32::MAX);
+        expected.tag(34).u64(party).tag(3).u64(u64::from(project));
+        assert_eq!(bytes, expected.finish().expect("fixed key fits"));
+        assert_eq!(keys::decode(&bytes, &fixtures::LIMITS), Some(key));
+        assert!(previous < what);
+        assert!(keys::encode(&Key::Dismissed { party, what: previous }, u32::MAX).unwrap() < bytes);
     }
 }
 
 #[test]
 fn dismissed_key_decoder_refuses_unknown_kind_width_and_trailing_bytes() {
     let mut unknown = skein_kv::KeyWriter::new(u32::MAX);
-    unknown.tag(34).u64(7).tag(3).u64(3);
+    unknown.tag(34).u64(7).tag(4).u64(3);
     let mut wide = skein_kv::KeyWriter::new(u32::MAX);
     wide.tag(34).u64(7).tag(0).u64(4_294_967_296);
     let mut trailing = skein_kv::KeyWriter::new(u32::MAX);

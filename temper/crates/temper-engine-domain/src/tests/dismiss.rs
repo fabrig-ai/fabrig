@@ -25,6 +25,25 @@ fn a_dismissal_is_of_the_project_it_names() {
     assert_eq!(test_access::core(&domain.engine).people.role(PARTY, 1), Some(people::Role::Observer));
     assert_eq!(test_access::core(&domain.engine).people.role(PARTY, 2), None);
     refused(&mut domain, &env, 2);
+
+    let what = forge::PersonFact::Ways { project: 2 };
+    let event = act(people::ApplicationScope::Project(1), Application::Dismiss { what });
+    crate::try_step(&mut domain, &env, event).unwrap();
+    assert_role_refused(&mut domain, &env);
+    assert!(domain.forge.dismissals(PARTY).is_empty());
+
+    let (mut domain, env) = signed_in(Some(people::Role::Observer), false);
+    let what = forge::PersonFact::Ways { project: 1 };
+    let event = act(people::ApplicationScope::Project(2), Application::Dismiss { what });
+    crate::try_step(&mut domain, &env, event).unwrap();
+    assert_eq!(
+        settle(&mut domain, &env).as_ref(),
+        [Request::Party(PartyRequest::Deliver(Delivery::Application {
+            to: ReplyTo::new(REPLY),
+            outcome: Some(ApplicationAnswer::Dismiss(forge::DismissAnswer::Dismissed)),
+        }))]
+    );
+    assert_eq!(domain.forge.dismissals(PARTY).as_ref(), [what]);
 }
 #[test]
 fn a_party_with_no_role_is_refused_before_the_connector() {

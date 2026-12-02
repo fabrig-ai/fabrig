@@ -1968,7 +1968,7 @@ mod merge_tests {
 
     /// temper/docs/design/domain/worker/jobs.md.
     #[test]
-    fn the_production_worker_declares_close_finish_and_head() {
+    fn the_production_worker_declares_close_finish_head_and_write() {
         let mut worker = crate::tests::fixtures::worker();
         let mut out = skein_lib::Queue::uncapped();
         temper_worker_domain::step(&mut worker.root, &worker.env, temper_worker_domain::Event::Ready, &mut out);
@@ -1986,8 +1986,10 @@ mod merge_tests {
             JobBound { kind: JobKind(5), spec: 4_096, result: 8_192, deadline: skein_lib::Duration::from_secs(86_400) };
         let head =
             JobBound { kind: JobKind(6), spec: 4_096, result: 512, deadline: skein_lib::Duration::from_secs(600) };
-        assert_eq!(hello.jobs.len(), 5, "only the supported kinds are declared");
-        assert_eq!(hello.jobs.get(2..), Some([close, finish, head].as_slice()));
+        let write =
+            JobBound { kind: JobKind(7), spec: 131_072, result: 512, deadline: skein_lib::Duration::from_secs(600) };
+        assert_eq!(hello.jobs.len(), 6, "only the supported kinds are declared");
+        assert_eq!(hello.jobs.get(2..), Some([close, finish, head, write].as_slice()));
         let kinds = crate::worker_settings::job_kinds();
         let kind = &kinds[2];
         assert_eq!(kind.bound, close);
@@ -2000,6 +2002,10 @@ mod merge_tests {
         let kind = &kinds[4];
         assert_eq!(kind.bound, head);
         assert_eq!(kind.verb.as_ref(), b"head");
+        assert!(kind.delivers);
+        let kind = &kinds[5];
+        assert_eq!(kind.bound, write);
+        assert_eq!(kind.verb.as_ref(), b"write");
         assert!(kind.delivers);
     }
     #[test]

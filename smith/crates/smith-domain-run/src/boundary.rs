@@ -39,7 +39,7 @@
 
 use alloc::boxed::Box;
 
-use crate::delivery::{CallName, Delivered, Delivery, DeliveryFailure, DeliveryRefusal};
+use crate::delivery::{CallName, Delivered, Delivery, DeliveryFailure, DeliveryRefusal, NothingWhy};
 
 use skein_lib::{Duration, ReplyTo, Time, Token};
 
@@ -492,8 +492,11 @@ pub enum Returned {
         /// Constructor-bounded host receipts, at most 64 unique writable mounts.
         Delivered,
     ),
-    /// Host found no changed writable directory; correctable LLM feedback.
-    Nothing,
+    /// The host made nothing; correctable LLM feedback.
+    Nothing(
+        /// Optional host explanation.
+        Option<NothingWhy>,
+    ),
     /// Host named correctable feedback, bounded by `DeliveryRefusal`. Any marker
     /// ordinal is revalidated against admitted writable mounts before forwarding.
     DeliveryRefused(

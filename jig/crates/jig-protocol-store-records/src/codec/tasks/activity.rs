@@ -57,20 +57,20 @@ pub fn read_result_kind(source: wire::ResultKind, limits: &wire::Limits) -> Resu
 
 /// Translate `MessageKind` to its durable value.
 pub fn message_kind(source: &domain::MessageKind, limits: &wire::Limits) -> Result<wire::MessageKind, wire::Problem> {
-    message_kind_to_record(source, &Context::new(limits, None))
+    message_kind_to_record(source, &mut Context::new(limits, None))
 }
 /// Read `MessageKind` from its durable value.
 pub fn read_message_kind(
     source: wire::MessageKind,
     limits: &wire::Limits,
 ) -> Result<domain::MessageKind, wire::Problem> {
-    message_kind_to_domain(source, &Context::new(limits, None))
+    message_kind_to_domain(source, &mut Context::new(limits, None))
 }
 
 // A connector offer lives on its holding, not in an inbox or an activity row.
 pub fn message_kind_to_record(
     source: &domain::MessageKind,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<wire::MessageKind, wire::Problem> {
     use domain::MessageKind as D;
     use wire::MessageKind as W;
@@ -118,7 +118,7 @@ pub fn message_kind_to_record(
 
 pub fn message_kind_to_domain(
     source: wire::MessageKind,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<domain::MessageKind, wire::Problem> {
     use domain::MessageKind as D;
     use wire::MessageKind as W;

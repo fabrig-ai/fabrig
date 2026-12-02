@@ -207,8 +207,10 @@ fn prepare(
     ]);
     let source = forge_route::OpenedSource {
         title: offer.offer.title.clone(),
-        parameter: bytes::concat(&[&branch, b":", &commit]),
-        handed: Some(forge_route::HandedSource { holder: call.task, text: text.into() }),
+        input: forge_route::OpenedInput::Pushed {
+            parameter: bytes::concat(&[&branch, b":", &commit]),
+            handed: Some(forge_route::HandedSource { holder: call.task, text: text.into() }),
+        },
     };
     opened::build(domain, env, creating, &repository, base, call.budget, words, source)
 }

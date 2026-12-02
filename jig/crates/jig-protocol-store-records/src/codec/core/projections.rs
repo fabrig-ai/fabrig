@@ -1,10 +1,10 @@
 //! Core durable rows translated exhaustively (protocol/store/records.md, 1).
-use super::{View, domain, maps, phase_bytes_to_domain, phase_bytes_to_record, too_large, wire};
+use super::{Context, View, domain, maps, phase_bytes_to_domain, phase_bytes_to_record, too_large, wire};
 use alloc::boxed::Box;
 use skein_lib::List;
 pub(crate) fn encode_projection_record(
     source: &domain::ProjectionRecord,
-    limits: &View,
+    context: &mut Context<'_>,
 ) -> Result<wire::ProjectionRecord, wire::Problem> {
     Ok(match source {
         domain::ProjectionRecord::GoalHot { goal, pending, changed, fed_at } => {
@@ -13,8 +13,8 @@ pub(crate) fn encode_projection_record(
                 number: *number,
                 project: *project,
                 priority: *priority,
-                phase: phase_bytes_to_record(phase, limits)?,
-                pending: encode_pending(pending, limits)?,
+                phase: phase_bytes_to_record(phase, context)?,
+                pending: encode_pending(pending, context.limits)?,
                 changed: *changed,
                 fed_at: *fed_at,
             })
@@ -25,7 +25,7 @@ pub(crate) fn encode_projection_record(
                 goal: *goal,
                 number: *number,
                 requester: maps::party_to_record(requester),
-                phase: phase_bytes_to_record(phase, limits)?,
+                phase: phase_bytes_to_record(phase, context)?,
             })
         }
         domain::ProjectionRecord::GoalWords { goal, task, words } => {
@@ -40,14 +40,14 @@ pub(crate) fn encode_projection_record(
         domain::ProjectionRecord::Milestone { goal, milestone } => {
             wire::ProjectionRecord::Milestone(wire::ProjectionMilestoneRow {
                 goal: *goal,
-                milestone: maps::projection_milestone_to_record(milestone, limits)?,
+                milestone: maps::projection_milestone_to_record(milestone, context)?,
             })
         }
     })
 }
 pub(crate) fn decode_projection_record(
     source: wire::ProjectionRecord,
-    limits: &View,
+    context: &mut Context<'_>,
 ) -> Result<domain::ProjectionRecord, wire::Problem> {
     Ok(match source {
         wire::ProjectionRecord::GoalHot(value) => {
@@ -57,7 +57,7 @@ pub(crate) fn decode_projection_record(
                     number,
                     project,
                     priority,
-                    phase: phase_bytes_to_domain(phase, limits)?,
+                    phase: phase_bytes_to_domain(phase, context)?,
                 },
                 pending: decode_pending(pending),
                 changed,
@@ -71,7 +71,7 @@ pub(crate) fn decode_projection_record(
                 task: domain::ProjectionTaskHot {
                     number,
                     requester: maps::party_to_domain(requester),
-                    phase: phase_bytes_to_domain(phase, limits)?,
+                    phase: phase_bytes_to_domain(phase, context)?,
                 },
             }
         }
@@ -90,7 +90,7 @@ pub(crate) fn decode_projection_record(
             let wire::ProjectionMilestoneRow { goal, milestone } = value;
             domain::ProjectionRecord::Milestone {
                 goal,
-                milestone: maps::projection_milestone_to_domain(milestone, limits)?,
+                milestone: maps::projection_milestone_to_domain(milestone, context)?,
             }
         }
     })

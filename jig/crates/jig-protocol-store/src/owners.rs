@@ -15,6 +15,7 @@ pub const SKEIN_SET: OwnerSet = OwnerSet {
         map: KeptMap::Secrets,
         keys: &[],
         frames: None,
+        job_spec: None,
     }],
 };
 
@@ -32,5 +33,6 @@ pub const SMITH_SET: OwnerSet = OwnerSet {
         map: KeptMap::Store,
         keys: &[],
         frames: Some(Frames { root: smith_transcript::ROOT, number: 0 }),
+        job_spec: None,
     }],
 };

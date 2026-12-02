@@ -621,6 +621,8 @@ pub struct Facts {
     pub follows: bool,
     /// A close job produces this change (temper/docs/design/domain/forge/change/README.md, 1).
     pub close: bool,
+    /// A write job produces this change. Its initial branch pin is `taken`.
+    pub written: bool,
     /// The goal and landing tips, both read by this step.
     pub close_tips: Option<CloseAt>,
     /// The tips read for the last close job that was admitted.

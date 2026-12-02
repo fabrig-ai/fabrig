@@ -15,7 +15,7 @@ use jig_domain_core_vocabulary::{
 };
 use skein_lib::{List, Reader, Wall};
 pub(crate) mod projections;
-use super::View;
+use super::{View, job_specs::JobSpecs};
 
 pub(super) fn limits(
     domain: &domain::Limits,
@@ -65,30 +65,57 @@ pub(super) fn limits(
     wire::check_limits(&core).ok()?;
     Some(core)
 }
+/// Ephemeral translation context for embedded tasks-family records.
+#[derive(Debug)]
+pub struct Context<'a> {
+    limits: &'a View,
+    specs: JobSpecs<'a>,
+}
+
 pub fn encode(row: &domain::CoreRecord, limits: &View) -> Result<Box<[u8]>, wire::Problem> {
-    row_to_record(row, limits)?.encode(&limits.core)
+    encode_with_specs(row, limits, JobSpecs::Undeclared)
+}
+pub(super) fn encode_with_specs(
+    row: &domain::CoreRecord,
+    limits: &View,
+    specs: JobSpecs<'_>,
+) -> Result<Box<[u8]>, wire::Problem> {
+    let value = value_to_record(row, &mut Context { limits, specs })?;
+    wire::Row { value }.encode(&limits.core)
 }
 pub fn decode(bytes: &[u8], limits: &View) -> Result<domain::CoreRecord, wire::Problem> {
-    row_to_domain(wire::Row::decode(&limits.core, &mut Reader::new(bytes))?, limits)
+    decode_with_specs(bytes, limits, JobSpecs::Undeclared)
 }
-pub(crate) fn row_to_record(value: &domain::CoreRecord, limits: &View) -> Result<wire::Row, wire::Problem> {
-    Ok(wire::Row { value: value_to_record(value, limits)? })
+pub(super) fn decode_with_specs(
+    bytes: &[u8],
+    limits: &View,
+    specs: JobSpecs<'_>,
+) -> Result<domain::CoreRecord, wire::Problem> {
+    let mut read = limits.core;
+    if specs.reading() {
+        // These carriers enclose task specs. Their contents are checked by
+        // the tasks codec after converting those specs, not at the old length.
+        read.phase_bytes_value = wire::CEILINGS.phase_bytes_value;
+        read.end_bytes_value = wire::CEILINGS.end_bytes_value;
+    }
+    let row = wire::Row::decode(&read, &mut Reader::new(bytes))?;
+    value_to_domain(row.value, &mut Context { limits, specs })
 }
-pub(crate) fn row_to_domain(value: wire::Row, limits: &View) -> Result<domain::CoreRecord, wire::Problem> {
-    value_to_domain(value.value, limits)
-}
-pub(crate) fn value_to_record(value: &domain::CoreRecord, limits: &View) -> Result<wire::Value, wire::Problem> {
+pub(crate) fn value_to_record(
+    value: &domain::CoreRecord,
+    context: &mut Context<'_>,
+) -> Result<wire::Value, wire::Problem> {
     Ok(match value {
-        domain::CoreRecord::Call(value) => wire::Value::Call(maps::call_record_to_record(value, limits)?),
+        domain::CoreRecord::Call(value) => wire::Value::Call(maps::call_record_to_record(value, context)?),
         domain::CoreRecord::Part(value) => wire::Value::Part(maps::part_record_to_record(value)),
         domain::CoreRecord::Settings(_) => return Err(wire::paths::VALUE_TAG.problem(skein_codec::Reason::Bound)),
         domain::CoreRecord::Deployment(value) => wire::Value::Deployment(maps::deployment_to_record(value)),
         domain::CoreRecord::Projection(value) => {
-            wire::Value::Projection(wire::ProjectionValue { value: projection_record_to_record(value, limits)? })
+            wire::Value::Projection(wire::ProjectionValue { value: projection_record_to_record(value, context)? })
         }
-        domain::CoreRecord::RunProof(value) => wire::Value::RunProof(maps::run_proof_to_record(value, limits)?),
+        domain::CoreRecord::RunProof(value) => wire::Value::RunProof(maps::run_proof_to_record(value, context)?),
         domain::CoreRecord::Turn(value) => wire::Value::Turn(maps::turn_record_to_record(value)),
-        domain::CoreRecord::Terminal(value) => wire::Value::Terminal(maps::terminal_record_to_record(value, limits)?),
+        domain::CoreRecord::Terminal(value) => wire::Value::Terminal(maps::terminal_record_to_record(value, context)?),
         domain::CoreRecord::ProposalDecision(value) => {
             wire::Value::ProposalDecision(maps::proposal_decision_record_to_record(value))
         }
@@ -97,17 +124,20 @@ pub(crate) fn value_to_record(value: &domain::CoreRecord, limits: &View) -> Resu
         }
     })
 }
-pub(crate) fn value_to_domain(value: wire::Value, limits: &View) -> Result<domain::CoreRecord, wire::Problem> {
+pub(crate) fn value_to_domain(
+    value: wire::Value,
+    context: &mut Context<'_>,
+) -> Result<domain::CoreRecord, wire::Problem> {
     Ok(match value {
-        wire::Value::Call(value) => domain::CoreRecord::Call(maps::call_record_to_domain(value, limits)?),
+        wire::Value::Call(value) => domain::CoreRecord::Call(maps::call_record_to_domain(value, context)?),
         wire::Value::Part(value) => domain::CoreRecord::Part(maps::part_record_to_domain(value)),
         wire::Value::Deployment(value) => domain::CoreRecord::Deployment(maps::deployment_to_domain(value)?),
         wire::Value::Projection(value) => {
-            domain::CoreRecord::Projection(projection_record_to_domain(value.value, limits)?)
+            domain::CoreRecord::Projection(projection_record_to_domain(value.value, context)?)
         }
-        wire::Value::RunProof(value) => domain::CoreRecord::RunProof(maps::run_proof_to_domain(value, limits)?),
+        wire::Value::RunProof(value) => domain::CoreRecord::RunProof(maps::run_proof_to_domain(value, context)?),
         wire::Value::Turn(value) => domain::CoreRecord::Turn(maps::turn_record_to_domain(value)),
-        wire::Value::Terminal(value) => domain::CoreRecord::Terminal(maps::terminal_record_to_domain(value, limits)?),
+        wire::Value::Terminal(value) => domain::CoreRecord::Terminal(maps::terminal_record_to_domain(value, context)?),
         wire::Value::ProposalDecision(value) => {
             domain::CoreRecord::ProposalDecision(maps::proposal_decision_record_to_domain(value))
         }
@@ -284,8 +314,11 @@ pub fn decode_delivery_outcome(value: wire::DeliveryOutcome) -> domain::Delivery
     maps::delivery_outcome_to_domain(value)
 }
 
-pub(crate) fn task_bytes_to_record(value: &tasks::Problem, limits: &View) -> Result<wire::TaskBytes, wire::Problem> {
-    let value = match crate::codec::tasks::carried::problem(value, &limits.tasks) {
+pub(crate) fn task_bytes_to_record(
+    value: &tasks::Problem,
+    context: &mut Context<'_>,
+) -> Result<wire::TaskBytes, wire::Problem> {
+    let value = match crate::codec::tasks::carried::problem(value, &context.limits.tasks) {
         Ok(value) => value,
         Err(error) => return Err(task_problem(error)),
     };
@@ -313,8 +346,11 @@ pub(crate) fn wait_floors_to_domain(value: wire::WaitFloors) -> Result<WaitFloor
     Ok(floors)
 }
 
-pub(crate) fn task_bytes_to_domain(value: wire::TaskBytes, limits: &View) -> Result<tasks::Problem, wire::Problem> {
-    match crate::codec::tasks::carried::read_problem(&value.value, &limits.tasks) {
+pub(crate) fn task_bytes_to_domain(
+    value: wire::TaskBytes,
+    context: &mut Context<'_>,
+) -> Result<tasks::Problem, wire::Problem> {
+    match crate::codec::tasks::carried::read_problem(&value.value, &context.limits.tasks) {
         Ok(value) => Ok(value),
         Err(error) => Err(task_problem(error)),
     }
@@ -332,15 +368,21 @@ pub(crate) fn settings_refusal_to_domain(value: wire::SettingsRefusal) -> Result
         Err(error) => Err(people_problem(error)),
     }
 }
-pub(crate) fn note_bytes_to_record(value: &notes::Entry, limits: &View) -> Result<wire::NoteBytes, wire::Problem> {
-    let value = match crate::codec::notes::encode(&notes::Record::Entry(value.clone()), &limits.notes) {
+pub(crate) fn note_bytes_to_record(
+    value: &notes::Entry,
+    context: &mut Context<'_>,
+) -> Result<wire::NoteBytes, wire::Problem> {
+    let value = match crate::codec::notes::encode(&notes::Record::Entry(value.clone()), &context.limits.notes) {
         Ok(value) => value,
         Err(error) => return Err(note_problem(error)),
     };
     Ok(wire::NoteBytes { value })
 }
-pub(crate) fn note_bytes_to_domain(value: wire::NoteBytes, limits: &View) -> Result<notes::Entry, wire::Problem> {
-    let record = match crate::codec::notes::decode(&value.value, &limits.notes) {
+pub(crate) fn note_bytes_to_domain(
+    value: wire::NoteBytes,
+    context: &mut Context<'_>,
+) -> Result<notes::Entry, wire::Problem> {
+    let record = match crate::codec::notes::decode(&value.value, &context.limits.notes) {
         Ok(value) => value,
         Err(error) => return Err(note_problem(error)),
     };
@@ -349,42 +391,67 @@ pub(crate) fn note_bytes_to_domain(value: wire::NoteBytes, limits: &View) -> Res
         notes::Record::Line(_) => Err(problem(skein_codec::Reason::Tag)),
     }
 }
-pub(crate) fn phase_bytes_to_record(value: &tasks::Phase, limits: &View) -> Result<wire::PhaseBytes, wire::Problem> {
-    let value = match crate::codec::tasks::carried::phase(value, &limits.tasks) {
-        Ok(value) => value,
-        Err(error) => return Err(task_problem(error)),
-    };
+pub(crate) fn phase_bytes_to_record(
+    value: &tasks::Phase,
+    context: &mut Context<'_>,
+) -> Result<wire::PhaseBytes, wire::Problem> {
+    let value =
+        match crate::codec::tasks::carried::phase_with_specs(value, &context.limits.tasks, context.specs.borrow()) {
+            Ok(value) => value,
+            Err(error) => return Err(task_problem(error)),
+        };
     Ok(wire::PhaseBytes { value })
 }
-pub(crate) fn phase_bytes_to_domain(value: wire::PhaseBytes, limits: &View) -> Result<tasks::Phase, wire::Problem> {
-    match crate::codec::tasks::carried::read_phase(&value.value, &limits.tasks) {
+pub(crate) fn phase_bytes_to_domain(
+    value: wire::PhaseBytes,
+    context: &mut Context<'_>,
+) -> Result<tasks::Phase, wire::Problem> {
+    match crate::codec::tasks::carried::read_phase_with_specs(
+        &value.value,
+        &context.limits.tasks,
+        context.specs.borrow(),
+    ) {
         Ok(value) => Ok(value),
         Err(error) => Err(task_problem(error)),
     }
 }
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "maps by-hand pairs borrow the domain value")]
-pub(crate) fn change_bytes_to_record(value: &tasks::Change, limits: &View) -> Result<wire::ChangeBytes, wire::Problem> {
-    let value = match crate::codec::tasks::carried::change(value, &limits.tasks) {
+pub(crate) fn change_bytes_to_record(
+    value: &tasks::Change,
+    context: &mut Context<'_>,
+) -> Result<wire::ChangeBytes, wire::Problem> {
+    let value = match crate::codec::tasks::carried::change(value, &context.limits.tasks) {
         Ok(value) => value,
         Err(error) => return Err(task_problem(error)),
     };
     Ok(wire::ChangeBytes { value })
 }
-pub(crate) fn change_bytes_to_domain(value: wire::ChangeBytes, limits: &View) -> Result<tasks::Change, wire::Problem> {
-    match crate::codec::tasks::carried::read_change(&value.value, &limits.tasks) {
+pub(crate) fn change_bytes_to_domain(
+    value: wire::ChangeBytes,
+    context: &mut Context<'_>,
+) -> Result<tasks::Change, wire::Problem> {
+    match crate::codec::tasks::carried::read_change(&value.value, &context.limits.tasks) {
         Ok(value) => Ok(value),
         Err(error) => Err(task_problem(error)),
     }
 }
-pub(crate) fn end_bytes_to_record(value: &tasks::End, limits: &View) -> Result<wire::EndBytes, wire::Problem> {
-    let value = match crate::codec::tasks::carried::end(value, &limits.tasks) {
+pub(crate) fn end_bytes_to_record(
+    value: &tasks::End,
+    context: &mut Context<'_>,
+) -> Result<wire::EndBytes, wire::Problem> {
+    let value = match crate::codec::tasks::carried::end_with_specs(value, &context.limits.tasks, context.specs.borrow())
+    {
         Ok(value) => value,
         Err(error) => return Err(task_problem(error)),
     };
     Ok(wire::EndBytes { value })
 }
-pub(crate) fn end_bytes_to_domain(value: wire::EndBytes, limits: &View) -> Result<tasks::End, wire::Problem> {
-    match crate::codec::tasks::carried::read_end(&value.value, &limits.tasks) {
+pub(crate) fn end_bytes_to_domain(
+    value: wire::EndBytes,
+    context: &mut Context<'_>,
+) -> Result<tasks::End, wire::Problem> {
+    match crate::codec::tasks::carried::read_end_with_specs(&value.value, &context.limits.tasks, context.specs.borrow())
+    {
         Ok(value) => Ok(value),
         Err(error) => Err(task_problem(error)),
     }

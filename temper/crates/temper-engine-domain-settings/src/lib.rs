@@ -7,4 +7,5 @@ extern crate alloc;
 pub mod charter_room;
 pub mod kinds;
 pub mod playground;
+pub mod stock_charters;
 pub mod work;

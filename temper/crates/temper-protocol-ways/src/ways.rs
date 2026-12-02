@@ -9,7 +9,7 @@ use crate::way_recipe::{chat, tasks};
 use crate::way_record::Text;
 use crate::way_stock::stock_chat;
 use crate::way_toml::{File, LIMITS, control_free, line, name_words, unknown};
-use crate::{Command, Defaults, Fault, Name, WAYS, WAYS_TOML, Way, WaysToml};
+use crate::{AgentCharter, Command, Defaults, Executor, Fault, Name, WAYS, WAYS_TOML, Way, WaysToml};
 use alloc::boxed::Box;
 use jig_domain_contract::recipes::is_name;
 use skein_lib::{List, Set, bytes, len_u64};
@@ -47,6 +47,37 @@ pub fn batch_ways_toml(old: &[u8], offer: &[Name], defaults: &[(Command, &[u8])]
         keys.quoted(command.name(), name);
     }
     bytes::concat(&[bom, &keys.finish(), rest.as_deref().unwrap_or(source)])
+}
+
+/// The charter files named by the way's agent recipes, in order of first use.
+#[must_use]
+pub fn charter_names(way: &Way) -> List<Name> {
+    let mut names = List::uncapped();
+    for recipe in &way.tasks {
+        if let Executor::Agent { charter, .. } = &recipe.executor {
+            match charter {
+                AgentCharter::Named(name) => add_charter(&mut names, name),
+                AgentCharter::Composed { instructions, parts } => {
+                    for name in instructions {
+                        add_charter(&mut names, name);
+                    }
+                    for part in parts {
+                        add_charter(&mut names, &part.file);
+                    }
+                }
+            }
+        }
+    }
+    names
+}
+
+fn add_charter(names: &mut List<Name>, name: &[u8]) {
+    for seen in names.as_slice() {
+        if seen.as_ref() == name {
+            return;
+        }
+    }
+    names.push(name.into()).expect("bounded charter names");
 }
 
 /// Read a retained way by stem, without checking its charter links against a tree.

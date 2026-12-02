@@ -37,3 +37,15 @@ pub const FRAME_TURN: &str = "family fixture-turn 2\nversioned record Turn { sai
 pub const FRAME_TURN_NEXT: &str =
     "family fixture-turn 2\nversioned record Turn { said: text 64 tokens: u32 = 0 extra: u32 = 7 }\n";
 pub const FRAME_TURN_RETYPED: &str = "family fixture-turn 2\nversioned record Turn { said: u64 tokens: u32 = 0 }\n";
+
+// A job spec's layout id is kept beside these unversioned values.
+pub const JOB_SPEC_FIRST: &str = "family jig-test-job-spec 2\nrecord Spec { command: bytes 64 }";
+pub const JOB_SPEC_DROPPABLE: &str =
+    "family jig-test-job-spec 2\nrecord Spec { command: bytes 64 droppable find: bool = false asks: bool = false }";
+pub const JOB_SPEC_CURRENT: &str = "family jig-test-job-spec 2\nrecord Spec { command: bytes 64 asks: bool = false }";
+pub const JOB_SPEC_LATER: &str =
+    "family jig-test-job-spec 2\nrecord Spec { command: bytes 64 asks: bool = false hint: bool = false }";
+pub const JOB_SPEC_UNDERIVED: &str = "family jig-test-job-spec 2\nrecord Spec { command: u64 }";
+pub const JOB_SPEC_ENUM: &str =
+    "family jig-test-job-spec 2\nrecord Command { value: bytes 64 }\nenum Spec { command: Command }";
+pub const JOB_SPEC_SECOND: &str = "family jig-test-second-spec 2\nrecord Spec { command: bytes 64 }";
