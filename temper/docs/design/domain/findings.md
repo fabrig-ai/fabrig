@@ -1,9 +1,12 @@
 # Findings and QA after landing
 
 Provisional, 2026-10-27, revised 2026-11-11 for
-`../draft/standing-roles.md`, sections 4 and 8. Something found that is
-not its finder's to fix now (a QA pass's finding, a flake, a red whose
-goal has ended, a review's follow-up, a person's word) is a finding:
+`../draft/standing-roles.md`, sections 4 and 8. Revised again on
+12-01 from `../draft/hint-backstop.md`: a finding a task holds is its
+holding (`finding-holdings.md`), and every red after landing is a
+finding. Something found that is
+not its finder's to fix now (a QA pass's finding, a flake, a red after
+landing, a review's follow-up, a person's word) is a finding:
 temper's record in its project, owned by its area's owner
 (`areas.md`), and projected as a labelled issue in the project's home,
 whose labels temper reads back, so that it can be triaged on the forge
@@ -39,9 +42,9 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
 - **Closed when its fix clears** (section 7): a landing whose change
   says `Fixes #n` closes finding n once the landing is cleared, not
   when it lands. A finding a person closes on the forge is closed in
-  temper. A red finding filed under `wait: landed` is blamed on its
-  landing and cleared by a run that passes its tests instead
-  (`red-findings.md`).
+  temper. A red finding a tier's run files, under `wait: landed` or
+  `wait: cleared`, is blamed on its landing and cleared by a run that
+  passes its tests instead (`red-findings.md`, sections 2 and 3).
 - **QA after landing** (section 8): marks (`QA:` trailers, a `qa`
   label), a chooser, one pass at a time per project on the newest
   cleared main, a tester with no forge effects whose findings are filed.
@@ -140,8 +143,8 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   filed anew, naming the open ones it overlaps. A delivery's check is a
   source as a tier or gate is, named `check`: its flake's signature is
   the repository, `check`, the test's key as its one id and no first line
-  (`forge/reds.md`, 5.8). Open is any state but `dropped`; a red
-  finding filed under `wait: landed` is open until cleared, whatever
+  (`forge/reds.md`, 5.8). Open is any state but `dropped`; a blamed
+  red finding (`red-findings.md`, 3) is open until cleared, whatever
   its state, and holds its ids while open (`red-findings.md`, section 7).
 - **Kept on the record** as options appended after its fields
   (`../protocol/store.md`, 2): `signature`, the repository (its forge
@@ -150,7 +153,7 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   most 512 bytes, in byte order), or none and `many` (`red-findings.md`,
   section 5), and the first line (at most 512 bytes, empty for a
   check's); and `seen`, the times a flake was seen, from 1. A finding
-  filed otherwise has neither. A red finding filed under `wait: landed`
+  filed otherwise has neither. A red finding a tier's run files
   keeps its blame and its clearing too (`red-findings.md`, section 9).
   The ids' two bounds are the
   signature's own, and a start holds `forge.tiers.failing_tests` and
@@ -182,9 +185,19 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
 
 - **Its owner** triages it: its area's owner, else the project's
   triager (kind 13), else the project's owners, by `areas.md`, section
-  4's rule. A finding that becomes a task's is news to it on the
+  4's rule. A finding that becomes a task's is that task's holding
+  (`finding-holdings.md`), and news to it on the
   project's findings topic (`forge/topics.md`, 1.1); one that becomes a
   person's is in their Needs you (`areas.md`, section 5).
+- **Each act settles** the holding it handles, in its decision, and one
+  that gives the finding a new task holder starts that one's
+  (`finding-holdings.md`, 3 and 5): a hand-off, a route or a repair
+  starts the next holder's; the backlog and a drop end it; an
+  escalation holds it until its end; `blame` settles nothing.
+- **Not now, said once:** the task holding a finding defers it with
+  `finding defer`, why and until what, at most six hours ahead
+  (`finding-holdings.md`, 6), rather than leaving it owed and reminded
+  every 30 minutes.
 - **Its acts,** by its holder or a project owner (`areas.md`, section
   7), a task's through its `finding` tool and a party's through `temper
   ctl` (section 9), each writing the finding's record, and its labels
@@ -199,7 +212,7 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   - **to the backlog:** `backlog`, until a later triage;
   - **dropped,** with a reason: `dropped`, the reason kept, and its
     issue closed with the reason as a comment;
-  - **repaired,** for red findings filed under `wait: landed`: one
+  - **repaired,** for blamed red findings (`red-findings.md`, 3): one
     repair goal for several, made as the triager's delegate and each
     routed to it, its attempt counted (`red-repairs.md`, section 4);
   - **blamed,** for the same: its blame moved to another landing or to
@@ -207,7 +220,9 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
 
   A red finding routed to a goal is judged at that goal's end, and goes
   back to its holder `new` where its tests still fail
-  (`red-repairs.md`, section 5).
+  (`red-repairs.md`, section 5). A finding routed to a goal is the
+  goal's holding while the goal is live, settled at its end
+  (`finding-holdings.md`, 5).
 - **News to a goal,** for a route: `Finding P/N for you: TITLE`, then
   its kind, severity and area as `areas.md`, section 5's second line,
   then its body, cut to `tasks.message_bytes` as there, through the
@@ -225,8 +240,9 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   body, names finding n in the project's home. The finding is closed,
   with a comment naming the landing, once that landing is cleared
   (after-landing.md, 5.3), not when it lands; a red landing closes
-  nothing until it is repaired. A red finding filed under `wait:
-  landed` is closed by no landing: a run that passes its tests clears
+  nothing until it is repaired. A blamed red finding, filed by a tier's
+  run under `wait: landed` or `wait: cleared` (`red-findings.md`, 3),
+  is closed by no landing: a run that passes its tests clears
   it, and the landing that names it is named in that run's comments
   (`red-findings.md`, section 6).
 - **The forge's own keywords** would close it at the merge: an owned
@@ -291,15 +307,20 @@ findings, kept in the store and never read back. What is open is `findings.md`, 
   PROJECT`. They are the forge's requests `FileFinding`, `HandFinding`
   and `TriageFinding`, its subject `findings` and its read `Finding`
   (`../client/forge/records.md`), and the agents' `finding` tool
-  (`agent/tools.md`).
-- **In the store:** `Finding` (by its project and number), `Mark` (by
+  (`agent/tools.md`), whose `defer` is the agents' alone, since a
+  person holds no holding (`finding-holdings.md`, 6). Every `show` and
+  `list` prints each holding's state (`finding-holdings.md`, 9).
+- **In the store:** `Finding` (by its project and number), its holding
+  an added member (`finding-holdings.md`, 10), `Mark` (by
   landing), `QaPass` (by its task), through the baseline's rules. A
   project keeps at most `forge.findings_per_project`
   (`../protocol/configuration/limits.md`): a filing past it erases the
   project's oldest finding that is `routed` or `dropped`, or cleared,
-  never an uncleared red finding filed under `wait: landed`, and with
-  none is refused, `the project's findings are full: K new`; a red of no
-  goal's so refused is not filed, and a red finding so refused waits on
+  never an uncleared red finding with a blame, filed under `wait:
+  landed` or `wait: cleared` (`red-findings.md`, 2), and with
+  none is refused, `the project's findings are full: K new`; a red
+  filed under `wait: cleared` so refused is not filed, and one filed
+  under `wait: landed` so refused waits on
   its tier's record (`red-findings.md`, section 7).
 - **Settings:** the project's areas and its triager are kinds 12 and 13
   (`../protocol/configuration/settings-kinds.md`, 1). The issue's projection

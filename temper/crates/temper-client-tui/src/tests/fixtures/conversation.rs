@@ -1,0 +1,621 @@
+//! Conversation activity and its public reads and watches.
+use super as f;
+use crate::tests::printed as p;
+use jig_client::{Down, UnlinkedRequest, contract as c};
+use skein_lib::{Env, List, Queue, Time, Wall};
+use temper_client_domain::pages::chat::Shown;
+use temper_client_domain::{self as d, Address, Domain, Event};
+use temper_client_protocol_wire::{self as wire, v1 as w};
+
+pub(in crate::tests) const TASK: u64 = 2;
+pub(in crate::tests) const DELEGATE: u64 = 7;
+pub(in crate::tests) const ATTEMPT: u64 = 44;
+const SIX_SECONDS: Wall = Wall::from_nanos(6_000_000_000);
+pub(in crate::tests) const REQUEST: &[u8] = b"What landed overnight?";
+
+pub(in crate::tests) fn text(bytes: &[u8]) -> c::Text {
+    c::Text::new(bytes.into(), chat_limits().client.domain.long_text).unwrap()
+}
+pub(in crate::tests) fn line(position: u64, activity: c::Activity) -> c::DecodedActivityLine {
+    c::DecodedActivityLine {
+        source: Box::new(c::ActivityLine { task: TASK, position, at: Wall::EPOCH, line: activity }),
+        decoded: None,
+    }
+}
+pub(in crate::tests) fn words(by: c::Requester, bytes: &[u8]) -> c::DecodedActivityLine {
+    line(1, c::Activity::Words { message: 1, by, kind: c::MessageKind::Words, words: text(bytes) })
+}
+pub(in crate::tests) fn call(number: u64, tool: &[u8], input: &[u8], failed: bool) -> c::Block {
+    c::Block::Call(c::Call {
+        number,
+        tool: text(tool),
+        input: text(input),
+        outcome: Some(text(b"denied\nprivate details")),
+        failed,
+        answer: None,
+        objects: List::with_capacity(0),
+        parts: List::with_capacity(0),
+    })
+}
+pub(in crate::tests) fn turn(blocks: &[c::Block]) -> c::DecodedActivityLine {
+    let mut turn = jig_client_protocol_link::translate::pages::activity_page(
+        jig_client_test_records::decoded_activity_record(),
+        &link(),
+    )
+    .unwrap()
+    .rows
+    .swap_remove(0)
+    .unwrap()
+    .decoded
+    .unwrap();
+    let c::TurnRead::Decoded(ref mut value) = turn.turn else { unreachable!() };
+    value.messages = List::from_boxed(Box::new([c::Message {
+        speaker: c::Speaker::Assistant,
+        blocks: List::from_boxed(blocks.into()),
+    }]));
+    turn.task = TASK;
+    turn.name = c::TurnName { attempt: ATTEMPT, number: 1 };
+    turn.at = SIX_SECONDS;
+    let mut row = line(1, c::Activity::Turn { reply: 1, attempt: ATTEMPT, turn: 1, read: None });
+    row.source.at = SIX_SECONDS;
+    row.decoded = Some(turn);
+    row
+}
+fn chat_limits() -> d::Limits {
+    let mut limits = f::limits();
+    // The run watch carries the task address in its bounded raw input.
+    limits.client.domain.text = 64;
+    limits.client.domain.long_text = 2048;
+    limits.client.domain.turn_text = 2048;
+    limits
+}
+pub(in crate::tests) fn chat_event(root: &mut Domain, event: Event) -> Queue<d::Request> {
+    let mut out = Queue::uncapped();
+    d::step(root, &Env { now: Time::ZERO, wall: f::NOW, limits: chat_limits() }, event, &mut out);
+    out
+}
+fn link() -> jig_client_protocol_link::Limits {
+    jig_client_protocol_link::Limits::new(chat_limits().client.domain, 8).unwrap()
+}
+pub(in crate::tests) fn task() -> c::Task {
+    let mut task =
+        jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link()).unwrap();
+    task.project = 1;
+    task.chip.task = TASK;
+    task.chip.title = c::DocumentText::complete(text(REQUEST));
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: ATTEMPT });
+    task.chip.phase = c::Phase::Active;
+    task.chip.details.details.live_delegates = 0;
+    task.requester = c::Requester::Person(73);
+    task.result = None;
+    task.run_wait = None;
+    task.waits_on = c::WaitsOn::Nothing;
+    task.delegates.clear();
+    task.proposals.clear();
+    task.flags.conversation = true;
+    task.activity = 1;
+    task.spec.specification.words = c::DocumentText::complete(text(REQUEST));
+    task
+}
+pub(in crate::tests) fn cancelled_task() -> c::Task {
+    let mut task = task();
+    task.chip.details.phase = c::ChipPhase::Ended;
+    task.chip.phase = c::Phase::Cancelled;
+    task.result = Some(c::TaskResult::Ending(Box::new(c::ChipEnding::Cancelled {
+        reason: c::DocumentText::complete(text(b"closed")),
+        result: None,
+        by: c::Requester::Person(73),
+        at: Wall::EPOCH,
+    })));
+    task
+}
+#[expect(clippy::struct_excessive_bools, reason = "fixture flags independently supply chat, prompt and document facts")]
+pub(in crate::tests) struct Input {
+    pub(in crate::tests) proposal: bool,
+    pub(in crate::tests) talk: bool,
+    pub(in crate::tests) now: bool,
+    pub(in crate::tests) weekly: bool,
+    pub(in crate::tests) task: Option<Box<c::Task>>,
+    pub(in crate::tests) rows: Box<[c::DecodedActivityLine]>,
+    pub(in crate::tests) writing: Option<&'static [u8]>,
+    pub(in crate::tests) current: Option<jig_client_protocol_wire::CurrentCall>,
+    pub(in crate::tests) working: bool,
+    pub(in crate::tests) older: bool,
+    pub(in crate::tests) shown: Option<Shown>,
+    pub(in crate::tests) question: bool,
+    pub(in crate::tests) count_question: bool,
+    pub(in crate::tests) session: bool,
+    pub(in crate::tests) asking: bool,
+    pub(in crate::tests) draft: bool,
+    pub(in crate::tests) body: Option<&'static [u8]>,
+    pub(in crate::tests) draft_title: Option<&'static [u8]>,
+    pub(in crate::tests) goal: Option<bool>,
+}
+impl Input {
+    pub(in crate::tests) fn empty() -> Self {
+        Self {
+            proposal: false,
+            talk: false,
+            now: false,
+            weekly: true,
+            task: None,
+            rows: Box::default(),
+            writing: None,
+            current: None,
+            working: false,
+            older: false,
+            shown: None,
+            question: false,
+            count_question: false,
+            session: false,
+            asking: false,
+            draft: false,
+            body: None,
+            draft_title: None,
+            goal: None,
+        }
+    }
+}
+pub(in crate::tests) fn current_call(
+    tool: &[u8],
+    input: &[u8],
+    began: Option<Wall>,
+) -> jig_client_protocol_wire::CurrentCall {
+    let mut call = jig_client_test_records::current_call_record();
+    call.tool = tool.into();
+    call.input = input.into();
+    if let Some(began) = began {
+        call.began = Some(began.as_nanos());
+    }
+    call
+}
+fn question_entry() -> c::InboxEntry {
+    c::InboxEntry {
+        parts: List::with_capacity(0),
+        card: None,
+        reply: None,
+        task: c::TaskLink::Stored { number: TASK, status: None },
+        project: Some(1),
+        object: c::InboxObject::Question { message: 1 },
+        activity: Some(1),
+        at: Some(f::NOW),
+        bound: None,
+        unread: None,
+        cursor: c::InboxCursor::Inbox { task: TASK, object: c::InboxObject::Question { message: 1 }, at: Some(f::NOW) },
+        projects: List::with_capacity(0),
+    }
+}
+fn activity_page(input: &Input, before: Option<c::Cursor>, answered: &mut bool) -> c::ActivityPage {
+    let rows = if before.is_some() {
+        assert!(input.older && *answered, "only the older fixture continues its first page");
+        List::with_capacity(0)
+    } else {
+        assert!(!*answered, "fixture requested its latest activity page twice");
+        *answered = true;
+        List::from_boxed(input.rows.clone())
+    };
+    c::ActivityPage {
+        rows,
+        cut: false,
+        before: if input.older { Some(c::Cursor::new(b"older".as_slice().into(), 32).unwrap()) } else { None },
+        after: None,
+    }
+}
+#[expect(clippy::wildcard_enum_match_arm, reason = "the fixture answers its task, activity and run documents alone")]
+#[expect(clippy::too_many_lines, reason = "the fixture answers chat and view reads through the root's events")]
+#[expect(clippy::manual_map, reason = "the read answer uses an explicit match rather than a closure")]
+pub(in crate::tests) fn root(input: &Input) -> Domain {
+    let mut root = d::unlinked(&chat_limits(), f::SEED);
+    chat_event(&mut root, Event::Client { event: jig_client::Event::StartUnlinked { kept: List::with_capacity(0) } });
+    chat_event(
+        &mut root,
+        Event::LookKept { look: d::pages::terminal::Look { terminal: true, ..d::pages::terminal::Look::default() } },
+    );
+    let mut opened = chat_event(
+        &mut root,
+        Event::Start {
+            address: if input.talk { Address::Talk { project: 1, task: TASK } } else { Address::Chat { task: TASK } },
+            kept: List::with_capacity(0),
+            with: Some(jig_client::With::Transport),
+        },
+    );
+    chat_event(
+        &mut root,
+        Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Served { served: true } } },
+    );
+    let mut out = Queue::uncapped();
+    let mut me = f::me(&[b"Hello"]);
+    if input.session || input.asking {
+        let mut template = crate::tests::foot::template(if input.session { 6 } else { 5 });
+        template.executor = c::TemplateExecutor::Charter(if input.session { 12 } else { 1 });
+        me.projects.get_mut(0).unwrap().templates = List::from_boxed(Box::new([template]));
+    }
+    let mut replies = chat_event(
+        &mut root,
+        Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch: skein_lib::Token::new(0),
+                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))),
+                },
+            },
+        },
+    );
+    while let Some(reply) = replies.pop() {
+        out.push(reply);
+    }
+    while let Some(request) = opened.pop() {
+        out.push(request);
+    }
+    let mut task = match &input.task {
+        Some(task) => task.as_ref().clone(),
+        None => task(),
+    };
+    task.activity = match input.rows.last() {
+        Some(row) => row.source.position,
+        None => 0,
+    };
+    if !input.working && task.result.is_none() && task.run_wait.is_none() {
+        task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
+        task.waits_on = c::WaitsOn::News;
+    }
+    if input.session {
+        task.chip.executor = c::ChipExecutor::Agent { charter: 12 };
+    }
+    if input.question {
+        task.waits_on =
+            c::WaitsOn::Party { whom: c::Whom::Person(73), entries: 1, task: TASK, kind: c::WaitedFor::Question };
+    }
+    let mut run = jig_client_test_records::run_state_record();
+    run.task = TASK;
+    run.attempt = Some(ATTEMPT);
+    run.committed_turn = 0;
+    if let Some(bytes) = input.writing {
+        let mut writing = jig_client_test_records::run_text_record();
+        writing.attempt = ATTEMPT;
+        writing.turn = jig_client_protocol_wire::ProvisionalTurnName { attempt: ATTEMPT, number: 2, retry: 0 };
+        writing.from = 0;
+        writing.through = u32::try_from(bytes.len()).unwrap();
+        writing.text = bytes.into();
+        run.writing = Some(writing);
+    }
+    run.call.clone_from(&input.current);
+    let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
+    let mut activity_answered = false;
+    while let Some(request) = out.pop() {
+        let up = match request {
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Proposal { .. }) },
+                    },
+            } if input.proposal => {
+                let mut proposal = jig_client_protocol_link::translate::objects::proposal(
+                    jig_client_test_records::pending_proposal_record(),
+                    &link(),
+                )
+                .unwrap();
+                proposal.project = 1;
+                proposal.reason = c::DocumentText::complete(text(b"Use plain conditions"));
+                proposal.acts = List::from_boxed(Box::new([c::Offered {
+                    act: c::ActKind::Accept,
+                    admission: c::Admission::Allowed,
+                    effect: None,
+                }]));
+                Some(jig_client::Up::ReadDone {
+                    read,
+                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Proposal(Box::new(proposal)))),
+                })
+            }
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
+                    },
+            } if input.talk => {
+                let watching = wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap();
+                if let w::Watch::Findings(_) = &watching.watch {
+                    let holder = w::Holder::Task(w::HolderTask { number: TASK });
+                    let owner = w::AreaOwner::Task(w::AreaTask { number: TASK });
+                    let areas = List::from_boxed(Box::new([w::AreaRow {
+                        name: b"vsr-rs".as_slice().into(),
+                        words: b"The port".as_slice().into(),
+                        owner: Some(owner.clone()),
+                        holder: Some(holder.clone()),
+                    }]));
+                    let value = w::Findings {
+                        project: 1,
+                        rows: List::with_capacity(0),
+                        areas,
+                        triager: if input.weekly { None } else { Some(owner) },
+                        holder,
+                        cut: false,
+                        areas_from: None,
+                    };
+                    Some(jig_client::Up::FamilyDelivered {
+                        watch,
+                        record: jig_client::Family {
+                            family: wire::FORGE,
+                            version: wire::CLIENT_VERSION,
+                            bytes: wire::findings(&value),
+                        },
+                        digest: [0; 32],
+                    })
+                } else {
+                    None
+                }
+            }
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Project { .. }) },
+                    },
+            } if input.talk => {
+                let mut project = crate::tests::launchpad::team::project();
+                if input.weekly {
+                    project.current_period = Some(c::PoolLedger {
+                        source: c::Funder::Period { project: 1, period: 1 },
+                        parent: None,
+                        numbers: c::Numbers { budget: 100, spent: 0, spent_below: 0, reserved: 0 },
+                        left: 100,
+                        began: Some(Wall::EPOCH),
+                        next: Some(Wall::from_nanos(604_800_000_000_000)),
+                        closed: false,
+                    });
+                }
+                Some(jig_client::Up::ReadDone {
+                    read,
+                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Project(Box::new(project)))),
+                })
+            }
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Notes { scope, .. }) },
+                    },
+            } if input.talk && input.now => {
+                let mut page = crate::tests::launchpad::team::now(scope);
+                let note = page.rows.get_mut(0).unwrap();
+                note.body = c::DocumentText::complete(text(
+                    b"two landings behind; porting the witness catch-up check, waiting on the handoff fix",
+                ));
+                note.changed = Some(Wall::from_nanos(418 * 60_000_000_000));
+                Some(jig_client::Up::ReadDone {
+                    read,
+                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(page)))),
+                })
+            }
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Notes { scope, .. }) },
+                    },
+            } if input.draft => Some(jig_client::Up::ReadDone {
+                read,
+                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(c::NotePage {
+                    rows: List::from_boxed(Box::new([c::Note {
+                        number: 1,
+                        revision: c::Revision { value: 1 },
+                        scope,
+                        description: c::DocumentText::complete(text(input.draft_title.unwrap_or(b"Migration"))),
+                        body: c::DocumentText::complete(text(input.body.unwrap_or(b"# Migration\nMove the cluster."))),
+                        writer: c::NoteAuthor::Task { task: TASK, attempt: ATTEMPT },
+                        tasks: List::with_capacity(0),
+                        changed: None,
+                        acts: List::with_capacity(0),
+                        cut: false,
+                    }])),
+                    before: None,
+                    after: None,
+                    cut: false,
+                })))),
+            }),
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. },
+                    },
+            } if input.question || input.count_question => Some(jig_client::Up::Watched {
+                watch,
+                event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(c::Inbox {
+                    party: 73,
+                    needs: if input.count_question {
+                        List::from_boxed(Box::new([question_entry()]))
+                    } else {
+                        List::with_capacity(0)
+                    },
+                    updates: List::with_capacity(0),
+                    next: None,
+                    cached_needs: u32::from(input.count_question),
+                    cached_updates: c::Count { value: 0, limited: false },
+                    results_seen: 0,
+                    updates_time_complete: true,
+                    selection: None,
+                }))),
+            }),
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down:
+                            Down::Open {
+                                watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task: TASK }), ..
+                            },
+                    },
+            } => Some(jig_client::Up::Watched {
+                watch,
+                event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task.clone()))),
+            }),
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down:
+                            Down::Open {
+                                watch,
+                                subject: jig_client::Watchable::Jig(c::Subject::Task { task: DELEGATE }),
+                                ..
+                            },
+                    },
+            } => {
+                let mut delegate = task.clone();
+                delegate.chip.task = DELEGATE;
+                delegate.chip.title = c::DocumentText::complete(text(b"Check the records"));
+                delegate.requester = c::Requester::Task(TASK);
+                Some(jig_client::Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(delegate))),
+                })
+            }
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down:
+                            Down::Open {
+                                watch,
+                                subject: jig_client::Watchable::Jig(c::Subject::Run { task: TASK, .. }),
+                                ..
+                            },
+                    },
+            } => Some(jig_client::Up::Watched {
+                watch,
+                event: c::WatchEvent::Delivered(c::Delivery::RunState(Box::new(run.clone()))),
+            }),
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Activity { before, .. }) },
+                    },
+            } => Some(jig_client::Up::ReadDone {
+                read,
+                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(Box::new(
+                    activity_page(input, before, &mut activity_answered),
+                )))),
+            }),
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Inbox { .. }) },
+                    },
+            } if input.question => Some(jig_client::Up::ReadDone {
+                read,
+                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(Box::new(c::InboxPage {
+                    rows: List::from_boxed(Box::new([question_entry()])),
+                    cut: false,
+                    before: None,
+                    after: None,
+                    selection: None,
+                })))),
+            }),
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down:
+                            Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task: _, message }) },
+                    },
+            } if input.question => Some(jig_client::Up::ReadDone {
+                read,
+                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Question(Box::new(c::Question {
+                    task: task.chip.clone(),
+                    from: None,
+                    message,
+                    words: c::DocumentText::complete(text(
+                        b"Which separator?\nChoice: Comma (recommended)\nChoice: Semicolon",
+                    )),
+                    since: f::NOW,
+                    acts: List::from_boxed(Box::new([c::Offered {
+                        act: c::ActKind::Answer,
+                        admission: c::Admission::Allowed,
+                        effect: None,
+                    }])),
+                    ending: None,
+                })))),
+            }),
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
+                    },
+            } if input.goal.is_some() => {
+                let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
+                    w::Watch::Forges => wire::forges(&w::Forges {
+                        forges: f::goal_forges(true),
+                        full: List::with_capacity(0),
+                        linked: false,
+                    }),
+                    w::Watch::Dismissed => {
+                        let mut dismissed = List::with_capacity(wire::DISMISSED);
+                        if input.goal == Some(true) {
+                            dismissed
+                                .push(w::PersonFact::GoalFrom(w::GoalFrom { project: 1, chat: TASK, goal: 25, at: 1 }))
+                                .unwrap();
+                        }
+                        wire::dismissals(&w::Dismissals { dismissed })
+                    }
+                    _ => continue,
+                };
+                Some(jig_client::Up::FamilyDelivered {
+                    watch,
+                    record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+                    digest: [0; 32],
+                })
+            }
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down {
+                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Chips { .. }), .. },
+                    },
+            } if input.goal == Some(true) => Some(jig_client::Up::Watched {
+                watch,
+                event: c::WatchEvent::Delivered(c::Delivery::Chips(List::from_boxed(Box::new([f::goal_chip(
+                    task.chip.clone(),
+                )])))),
+            }),
+            d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down { down: Down::Read { read, what: jig_client::Readable::Family { record, .. } } },
+            } => {
+                if input.goal.is_some() && f::ways_read(&record.bytes) {
+                    Some(jig_client::Up::ReadDone {
+                        read,
+                        result: jig_client::Readout::Family {
+                            family: wire::FORGE,
+                            record: Some(f::draft_setting(true)),
+                        },
+                    })
+                } else {
+                    let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
+                    if let w::Read::View(view) = &reading.read {
+                        assert_eq!(view.address.as_ref(), p::ADDRESS);
+                        let result = match &input.shown {
+                            None | Some(Shown::Asking) => None,
+                            Some(Shown::Failed) => {
+                                Some(jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)))
+                            }
+                            Some(Shown::Drawn(view)) => {
+                                let answer = w::ViewAnswer { view: *view.clone() };
+                                Some(jig_client::Readout::Family {
+                                    family: wire::FORGE,
+                                    record: Some(wire::view_answer(&answer)),
+                                })
+                            }
+                        };
+                        match result {
+                            Some(result) => Some(jig_client::Up::ReadDone { read, result }),
+                            None => None,
+                        }
+                    } else {
+                        None
+                    }
+                }
+            }
+            _ => None,
+        };
+        if let Some(up) = up {
+            let mut replies = chat_event(&mut root, Event::Client { event: jig_client::Event::Up { up } });
+            while let Some(reply) = replies.pop() {
+                out.push(reply);
+            }
+        }
+    }
+    root
+}

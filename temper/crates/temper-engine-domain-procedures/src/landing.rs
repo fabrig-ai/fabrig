@@ -539,7 +539,7 @@ pub fn lifecycle_saved(
         return;
     }
     wake_member(forge, connector_number, work, task.number);
-    if task.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
+    if task.executor() == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
         && let tasks::Party::Task(owner) = task.requester
         && forge.landing(owner).is_some()
     {

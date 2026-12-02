@@ -930,7 +930,7 @@ fn rendering_lays_end_alignment_bands_and_title_parts() {
             "options names without descriptions stay unpadded",
             fixtures::options(false, false, false),
             Size { columns: 24, rows: 8 },
-            "────────────────────────\n  Command: /\n  /model\n  /new\n  /chats (disabled)\n  /theme\n  /help\n────────────────────────\n",
+            "────────────────────────\n  Command: /\n  /model\n  /new\n  /chats\n  /theme\n  /help\n────────────────────────\n",
             &[(Position { row: 2, column: 8 }, Cell { glyph: ' ', paint: Paint::NONE })][..],
         ),
         ("exact room", fixtures::look_line(b"12345678", fixtures::END, None), line_size, "12345678\n", &[][..]),
@@ -1050,6 +1050,34 @@ fn rendering_lays_end_alignment_bands_and_title_parts() {
         }
     }
     assert!(failures.is_empty(), "{failures}");
+}
+
+#[test]
+fn a_two_column_mark_gap_hangs_the_whole_item() {
+    // Twenty columns leave seventeen for the words, enough to wrap both lines.
+    const SIZE: Size = Size { columns: 20, rows: 4 };
+    let mut theme = fixtures::theme();
+    for look in &mut theme.styles {
+        if look.style == fixtures::RUN {
+            look.mark = Some(crate::Mark { glyph: '└', paint: fixtures::DIM, gap: 2 });
+        }
+    }
+    let mut b = Builder::new(&LIMITS);
+    b.open(Role::Page);
+    b.open(Role::Item);
+    b.style(fixtures::RUN);
+    b.text(skein_ui::Run::Plain, b"alpha beta gamma delta epsilon");
+    b.open(Role::Paragraph);
+    b.text(skein_ui::Run::Plain, b"zeta later paragraph");
+    b.close();
+    b.close();
+    b.close();
+    let mut frame = Frame::new(SIZE);
+    render(&b.finish(), &theme, SIZE, &mut Focus::default(), &mut frame);
+    assert_eq!(
+        frame.text().as_ref(),
+        "└  alpha beta gamma\n   delta epsilon\n   zeta later\n   paragraph\n".as_bytes()
+    );
 }
 
 #[test]
@@ -1229,6 +1257,12 @@ fn active_name_paint_replaces_tokens_only_for_the_active_name() {
                 assert_eq!(cells[59].paint, theme.active.over(composed), "band");
             } else {
                 assert_eq!(cells[2].paint, composed, "inactive name");
+            }
+            if cells[3].glyph == 'c' {
+                assert_eq!((cells[0].glyph, cells[1].glyph), (' ', ' '), "disabled focus columns");
+                for cell in &cells[2..8] {
+                    assert_eq!(cell.paint, composed, "disabled name");
+                }
             }
         }
         assert_eq!(found, 5);

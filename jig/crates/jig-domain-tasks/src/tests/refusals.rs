@@ -1,14 +1,14 @@
-use super::revisions::{Harness, task};
+use super::revisions::{Harness, person_report, task};
 use crate::{Event, MessageKind, Party, Request};
 use alloc::boxed::Box;
 use skein_lib::Wall;
 
-fn refused_news(number: u64) -> crate::Word {
+fn refused_news(number: u64, words: &[u8]) -> crate::Word {
     crate::Word {
         number,
         from: Party::Task(1),
         kind: MessageKind::News { subscription: 10, class: crate::NewsClass::Wakes },
-        words: Box::new([]),
+        words: Box::from(words),
         at: Wall::EPOCH,
         hits: 1,
         eligible: false,
@@ -17,22 +17,34 @@ fn refused_news(number: u64) -> crate::Word {
     }
 }
 
-#[test]
-fn merging_refused_news_retires_its_refusal_and_relays_the_new_hint() {
+fn claimed_with_waiting_news(waiting: crate::Word) -> Harness {
     let mut h = Harness::new();
     h.make([task(1, &[])].into());
     let row = &mut crate::domain::task_mut(&mut h.domain, 1).expect("task").record;
     row.attempt = 1;
     row.phase = crate::Phase::Active(crate::Active::Claimed { attempt: 1 });
-    row.last_message = 1;
-    row.inbox = Box::new([refused_news(1)]);
-    row.refused = Box::new([1]);
+    row.last_message = waiting.number;
+    row.inbox = Box::new([waiting]);
+    h
+}
+
+fn claimed_with_refused_news(waiting: crate::Word) -> Harness {
+    let number = waiting.number;
+    let mut h = claimed_with_waiting_news(waiting);
+    let row = &mut crate::domain::task_mut(&mut h.domain, 1).expect("task").record;
+    row.agent_mut().expect("agent task").refused = Box::new([number]);
     row.subscriptions = Box::new([crate::Subscription {
         number: 10,
         kind: crate::SubscriptionKind::Topic { connector: 0, topic: 10 },
     }]);
-    let out = h.send(Event::Notice { task: 1, word: refused_news(2) });
-    assert!(h.domain.task(1).expect("task").refused.is_empty());
+    h
+}
+
+#[test]
+fn merging_refused_news_retires_its_refusal_and_relays_the_new_hint() {
+    let mut h = claimed_with_refused_news(refused_news(1, b"a"));
+    let out = h.send(Event::Notice { task: 1, word: refused_news(2, b"b") });
+    assert_eq!(h.domain.task(1).expect("task").refused(), []);
     let mut relayed = false;
     for request in &out {
         if let Request::Relay { word, .. } = request {
@@ -42,32 +54,42 @@ fn merging_refused_news_retires_its_refusal_and_relays_the_new_hint() {
     assert!(relayed);
 }
 
+/// A repeat leaves the waiting news as it was (jig/docs/design/domain/tasks/messages.md, 2).
+#[test]
+fn repeating_refused_news_keeps_the_waiting_hint_without_relay() {
+    let words = b"a";
+    let waiting = refused_news(1, words);
+    let mut h = claimed_with_refused_news(waiting.clone());
+    let out = h.send(Event::Notice { task: 1, word: refused_news(2, words) });
+    let row = h.domain.task(1).expect("task");
+    assert_eq!(row.refused(), &[waiting.number]);
+    assert_eq!(row.inbox.as_ref(), &[waiting]);
+    assert!(out.is_empty(), "a repeat must not relay or produce any other request");
+}
+
 #[test]
 fn an_answers_refusals_are_kept_without_a_turn_or_charge() {
-    let mut h = Harness::new();
-    h.make([task(1, &[])].into());
-    let row = &mut crate::domain::task_mut(&mut h.domain, 1).expect("task").record;
-    row.attempt = 1;
-    row.phase = crate::Phase::Active(crate::Active::Claimed { attempt: 1 });
-    row.last_message = 1;
-    row.inbox = Box::new([refused_news(1)]);
+    let mut h = claimed_with_waiting_news(refused_news(1, b""));
     let out = h.send(Event::Refusals { task: 1, attempt: 1, refused: Box::new([1]), offered: Some(1) });
     let row = h.domain.task(1).expect("task");
-    assert_eq!(row.refused.as_ref(), &[1]);
+    let agent = row.agent().expect("agent task");
+    assert_eq!(&*agent.refused, &[1]);
     assert_eq!(row.inbox.len(), 1);
-    assert_eq!((row.turn, row.run_spent), (0, 0));
+    assert_eq!((agent.turn, row.run_spent()), (0, 0));
     let mut kept = false;
     for request in &out {
         if let Request::Save { record: crate::Stored::Live(row) } = request {
-            kept |= row.refused.as_ref() == [1];
+            kept |= *row.agent().expect("agent task").refused == [1];
         }
     }
     assert!(kept, "answer refusal row is durable");
 }
 
+const JOB_EXECUTOR: crate::Executor = crate::Executor::Job { kind: 7 };
+
 fn job(number: u64) -> crate::New {
     let mut member = task(number, &[]);
-    member.executor = crate::Executor::Job { kind: 7 };
+    member.executor = JOB_EXECUTOR;
     member.spec.job =
         Some(Box::new(crate::JobSpec { bytes: Box::new([0xff]), deadline: skein_lib::Duration::from_secs(7) }));
     member.spec.words = Box::new([]);
@@ -103,6 +125,71 @@ fn admission(h: &mut Harness, creator: Party, member: crate::New) -> Option<crat
     None
 }
 
+#[test]
+fn admitted_tasks_hold_the_part_their_batch_named() {
+    use crate::{Executor, ExecutorPart, JobPart, PersonAddress};
+    const PARENT: u64 = 1;
+    const AGENT: u64 = 2;
+    const PERSON: u64 = 3;
+    const JOB: u64 = 4;
+    const PROCEDURE: Executor = Executor::Procedure { connector: 1, code: 1 };
+    const CHARTERED: Executor = Executor::Agent { charter: 1 };
+    const ADDRESS: PersonAddress = PersonAddress::Role(4);
+
+    let mut h = Harness::with_person_reports();
+    h.make(
+        [
+            crate::New { executor: PROCEDURE, ..task(PARENT, &[]) },
+            crate::New { executor: CHARTERED, ..task(AGENT, &[]) },
+            person_report(PERSON, &[], ADDRESS),
+        ]
+        .into(),
+    );
+    assert_eq!(admission(&mut h, Party::Task(PARENT), job(JOB)), None);
+
+    for (number, executor, expected) in [
+        (
+            PARENT,
+            PROCEDURE,
+            ExecutorPart::Procedure(crate::ProcedurePart {
+                connector: 1,
+                code: 1,
+                started_from: Box::new([]),
+                concluded: None,
+                room_wait: None,
+                recurring: None,
+            }),
+        ),
+        (AGENT, CHARTERED, ExecutorPart::new(CHARTERED)),
+        (
+            PERSON,
+            Executor::Person(ADDRESS),
+            ExecutorPart::Person(crate::PersonPart {
+                address: ADDRESS,
+                taken_by: None,
+                person_answer: None,
+                person_wait: Some(crate::PersonWait {
+                    since: Wall::EPOCH,
+                    stall: h.env.limits.person_stall,
+                    deadline: Wall::from_nanos(h.env.limits.person_stall.as_nanos()),
+                    notice: None,
+                    offer: None,
+                }),
+            }),
+        ),
+        (JOB, JOB_EXECUTOR, ExecutorPart::Job(JobPart { kind: 7, run: crate::HostedRun::initial() })),
+    ] {
+        let row = h.domain.task(number).expect("admitted task");
+        assert_eq!((&row.part, row.executor()), (&expected, executor));
+        let expected_run = match &expected {
+            ExecutorPart::Agent(part) => Some(&part.run),
+            ExecutorPart::Job(part) => Some(&part.run),
+            ExecutorPart::Procedure(_) | ExecutorPart::Person(_) => None,
+        };
+        assert_eq!(row.run(), expected_run);
+    }
+}
+
 /// A procedure makes its job with bounded bytes (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
 #[test]
 fn a_procedures_batch_admits_a_job_with_its_spec_and_contract() {
@@ -110,7 +197,7 @@ fn a_procedures_batch_admits_a_job_with_its_spec_and_contract() {
     let member = job(2);
     assert_eq!(admission(&mut h, Party::Task(1), member.clone()), None);
     let row = h.domain.task(2).unwrap();
-    assert_eq!(row.executor, member.executor);
+    assert_eq!(row.executor(), member.executor);
     assert_eq!(row.spec, member.spec);
     assert_eq!(row.contract, member.contract);
 }
@@ -121,13 +208,14 @@ fn a_job_is_refused_unless_a_procedure_makes_it() {
     for creator in [Party::Person(9), Party::Deployment { project: 1 }, Party::Task(1), Party::Task(2)] {
         let mut h = procedure();
         assert_eq!(admission(&mut h, Party::Task(1), job(2)), None);
-        crate::domain::task_mut(&mut h.domain, 1).unwrap().record.executor = crate::Executor::Agent { charter: 1 };
+        crate::domain::task_mut(&mut h.domain, 1).unwrap().record.part =
+            crate::ExecutorPart::new(crate::Executor::Agent { charter: 1 });
         assert_eq!(admission(&mut h, creator, job(3)), Some(crate::Refusal::Executor));
         assert!(h.domain.task(3).is_none());
     }
     let mut h = procedure();
-    crate::domain::task_mut(&mut h.domain, 1).unwrap().record.executor =
-        crate::Executor::Person(crate::PersonAddress::Person(9));
+    crate::domain::task_mut(&mut h.domain, 1).unwrap().record.part =
+        crate::ExecutorPart::new(crate::Executor::Person(crate::PersonAddress::Person(9)));
     assert_eq!(admission(&mut h, Party::Task(1), job(2)), Some(crate::Refusal::Executor));
     let mut h = procedure();
     assert_eq!(admission(&mut h, Party::Task(1), job(2)), None);
@@ -219,7 +307,7 @@ fn restoring_a_job_checks_its_spec_contract_and_creator() {
             2 => bad.contract = crate::Contract::Report { words: 16 },
             3 => bad.spec.job.as_mut().unwrap().deadline = skein_lib::Duration::ZERO,
             4 => bad.flags.conversation = true,
-            5 => bad.executor = crate::Executor::Agent { charter: 1 },
+            5 => bad.part = crate::ExecutorPart::new(crate::Executor::Agent { charter: 1 }),
             6 => bad.contract = crate::Contract::Job { bytes: 33 },
             _ => unreachable!(),
         }
@@ -239,7 +327,7 @@ fn restoring_a_job_checks_its_spec_contract_and_creator() {
         if let crate::Stored::Live(row) = &mut stored
             && row.number == 1
         {
-            row.executor = crate::Executor::Agent { charter: 1 };
+            row.part = crate::ExecutorPart::new(crate::Executor::Agent { charter: 1 });
         }
         crate::step(&mut cold, &h.env, Event::Restore { record: stored }, &mut out);
     }
@@ -385,9 +473,9 @@ fn a_job_refusal_pauses_without_a_try() {
     });
     let row = h.domain.task(2).unwrap();
     let crate::Phase::Active(crate::Active::BackingOff { .. }) = row.phase else { panic!("job backs off") };
-    assert_eq!(row.tries, crate::Tries::NONE);
-    assert_eq!(row.refusals, 1);
-    assert_eq!(row.last_answer, Some(1));
+    assert_eq!(row.tries(), crate::Tries::NONE);
+    assert_eq!(row.run().unwrap().refusals, 1);
+    assert_eq!(row.last_answer(), Some(1));
 }
 
 /// Jobs share procedures' LLM and recurring refusals (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
@@ -434,7 +522,7 @@ fn a_jobs_failure_reason_reaches_its_retry_notice_and_hold() {
         });
         let row = h.domain.task(2).unwrap();
         assert_eq!(
-            row.retry_notice,
+            row.run().unwrap().retry_notice,
             Some(crate::RetryNotice::Failed {
                 class: crate::Class::Transient,
                 count: u32::try_from(attempt).unwrap(),
@@ -459,7 +547,7 @@ fn a_job_recheck_releases_its_attempt_due_without_spending_a_try() {
     for cause in [crate::Cause::Unpriced, crate::Cause::Priced { cumulative: 0 }] {
         let mut h = running_job();
         let tries = crate::Tries { lost: 1, ..crate::Tries::NONE };
-        crate::domain::task_mut(&mut h.domain, 2).unwrap().record.tries = tries;
+        crate::domain::task_mut(&mut h.domain, 2).unwrap().record.run_mut().unwrap().tries = tries;
         h.send(Event::Activation {
             reads_project: false,
             reply_to: super::revisions::to(),
@@ -471,10 +559,10 @@ fn a_job_recheck_releases_its_attempt_due_without_spending_a_try() {
         });
         let row = h.domain.task(2).unwrap();
         assert_eq!(row.phase, crate::Phase::Active(crate::Active::Due));
-        assert_eq!(row.tries, tries);
-        assert_eq!(row.last_answer, Some(1));
-        assert_eq!(row.run_reserved, 0);
-        assert_eq!(row.refusals, 0);
+        assert_eq!(row.tries(), tries);
+        assert_eq!(row.last_answer(), Some(1));
+        assert_eq!(row.run_reserved(), 0);
+        assert_eq!(row.run().unwrap().refusals, 0);
     }
 }
 
@@ -485,7 +573,7 @@ fn a_suspended_job_records_its_worker_without_spending_a_try() {
         let mut h = running_job();
         h.env.wall = Wall::from_nanos(100_000_000_000);
         let tries = crate::Tries { lost: 1, ..crate::Tries::NONE };
-        crate::domain::task_mut(&mut h.domain, 2).unwrap().record.tries = tries;
+        crate::domain::task_mut(&mut h.domain, 2).unwrap().record.run_mut().unwrap().tries = tries;
         let end = crate::EndKind::Suspended { worker: 2, why: crate::SuspendWhy::Stopped };
         let out = h.send(Event::Activation {
             reads_project: false,
@@ -502,13 +590,19 @@ fn a_suspended_job_records_its_worker_without_spending_a_try() {
         });
         let row = h.domain.task(2).unwrap();
         assert_eq!(row.phase, crate::Phase::Active(crate::Active::Due));
-        assert_eq!((row.tries, row.refusals, row.retry_notice.as_ref()), (tries, 0, None));
-        assert_eq!((row.last_answer, row.run_reserved, row.open_attempt.as_ref()), (Some(1), 0, None));
         assert_eq!(
-            row.suspension,
+            (row.tries(), row.run().unwrap().refusals, row.run().unwrap().retry_notice.as_ref()),
+            (tries, 0, None)
+        );
+        assert_eq!(
+            (row.last_answer(), row.run_reserved(), row.run().unwrap().open_attempt.as_ref()),
+            (Some(1), 0, None)
+        );
+        assert_eq!(
+            row.suspension(),
             Some(crate::Suspension { worker: 2, since: h.env.wall, until: Wall::from_nanos(130_000_000_000) })
         );
-        assert_eq!(h.domain.suspension(2), row.suspension);
+        assert_eq!(h.domain.suspension(2), row.suspension());
         let crate::Stored::Attempt(attempt) = &h.stored[&crate::Key::Attempt { task: 2, attempt: 1 }] else {
             panic!("closed attempt");
         };
@@ -579,8 +673,9 @@ fn a_suspension_survives_preparation_and_closes_at_the_next_claim_or_hold() {
             assert_eq!(h.domain.task(2).unwrap().phase, crate::Phase::Active(crate::Active::Claimed { attempt: 2 }));
         }
         let row = h.domain.task(2).unwrap();
-        assert_eq!(row.suspension, None);
-        assert_eq!(row.suspended, 60_000_000_000);
+        let run = row.run().expect("hosted job");
+        assert_eq!(run.suspension, None);
+        assert_eq!(run.suspended, 60_000_000_000);
     }
 }
 
@@ -620,13 +715,13 @@ fn consecutive_restarted_ends_spend_a_lost_try_but_other_ends_clear_the_mark() {
             });
             let row = h.domain.task(2).unwrap();
             if index == 0 {
-                assert!(row.restarted);
-                assert_eq!(row.tries.lost, 0);
+                assert!(row.run().unwrap().restarted);
+                assert_eq!(row.tries().lost, 0);
             } else if middle.is_none() {
-                assert!(!row.restarted);
-                assert_eq!(row.tries.lost, 1);
+                assert!(!row.run().unwrap().restarted);
+                assert_eq!(row.tries().lost, 1);
                 let crate::Phase::Active(crate::Active::BackingOff { .. }) = row.phase else { panic!("lost backoff") };
-                assert_eq!(row.suspension, None);
+                assert_eq!(row.suspension(), None);
                 let crate::Stored::Attempt(attempt) = &h.stored[&crate::Key::Attempt { task: 2, attempt }] else {
                     panic!("closed attempt")
                 };
@@ -635,8 +730,8 @@ fn consecutive_restarted_ends_spend_a_lost_try_but_other_ends_clear_the_mark() {
                     Some(crate::EndKind::Failed { class: crate::Class::Lost, invalid_result: None })
                 );
             } else {
-                assert_eq!(row.restarted, index == 2);
-                assert_eq!(row.tries.lost, 0);
+                assert_eq!(row.run().unwrap().restarted, index == 2);
+                assert_eq!(row.tries().lost, 0);
                 assert_eq!(row.phase, crate::Phase::Active(crate::Active::Due));
             }
         }
@@ -668,8 +763,8 @@ fn infrastructure_backs_off_twelve_times_then_holds_with_its_reason() {
             end: crate::End::FailedWithReason { class: crate::Class::Infrastructure, reason: reason.clone() },
         });
         let row = h.domain.task(2).unwrap();
-        assert_eq!(row.tries.infrastructure, u32::try_from(attempt).unwrap());
-        assert_eq!(row.tries.transient, 0);
+        assert_eq!(row.tries().infrastructure, u32::try_from(attempt).unwrap());
+        assert_eq!(row.tries().transient, 0);
         if ceiling > 0 {
             let crate::Phase::Active(crate::Active::BackingOff { until }) = row.phase else {
                 panic!("infrastructure retries");
@@ -701,7 +796,7 @@ fn a_version_refusal_keeps_tries_and_its_reason_without_a_retry_bound() {
     for attempt in 1..=5 {
         let row = &mut crate::domain::task_mut(&mut h.domain, 2).unwrap().record;
         row.attempt = attempt;
-        row.tries = tries;
+        row.run_mut().unwrap().tries = tries;
         row.phase = crate::Phase::Active(crate::Active::Claimed { attempt });
         h.send(Event::Activation {
             reads_project: false,
@@ -713,19 +808,19 @@ fn a_version_refusal_keeps_tries_and_its_reason_without_a_retry_bound() {
             end: crate::End::RefusedWithReason { reason: reason.clone() },
         });
         let row = h.domain.task(2).unwrap();
-        assert_eq!(row.tries, tries);
+        assert_eq!(row.tries(), tries);
         assert_eq!(
-            row.retry_notice,
+            row.run().unwrap().retry_notice,
             Some(crate::RetryNotice::Refused { count: u32::try_from(attempt).unwrap(), reason: Some(reason.clone()) })
         );
         let crate::Phase::Active(crate::Active::BackingOff { .. }) = row.phase else {
             panic!("refusal pauses without a bound")
         };
-        assert_eq!(row.last_answer, Some(attempt));
+        assert_eq!(row.last_answer(), Some(attempt));
     }
-    let notice = h.domain.task(2).unwrap().retry_notice.clone();
+    let notice = h.domain.task(2).unwrap().run().unwrap().retry_notice.clone();
     h.restart();
-    assert_eq!(h.domain.task(2).unwrap().retry_notice, notice);
+    assert_eq!(h.domain.task(2).unwrap().run().unwrap().retry_notice, notice);
     let crate::Phase::Active(crate::Active::BackingOff { until }) = h.domain.task(2).unwrap().phase else {
         panic!("paused")
     };
@@ -750,5 +845,5 @@ fn a_version_refusal_keeps_tries_and_its_reason_without_a_retry_bound() {
         writes: Box::new([]),
     });
     assert_eq!(h.domain.task(2).unwrap().phase, crate::Phase::Active(crate::Active::Claimed { attempt: 6 }));
-    assert_eq!(h.domain.task(2).unwrap().tries, tries);
+    assert_eq!(h.domain.task(2).unwrap().tries(), tries);
 }

@@ -460,6 +460,7 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "pending_documents_change"),
     (Owner::Application, "temper-store", "pending_offer_documents"),
     (Owner::Application, "temper-store", "tier"), // A stalled reason defaults to none.
+    (Owner::Application, "temper-store", "finding"), // A finding's holding defaults to none.
     (Owner::Application, "temper-store", "follow"), // An entry's notice_owed defaults to false.
 ];
 

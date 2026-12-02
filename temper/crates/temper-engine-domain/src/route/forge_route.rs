@@ -2655,8 +2655,8 @@ fn outputs_judging(
                 super::diagnostics::emit(domain, crate::Fact::UnreadableAreas { project, commit });
             }
             forge::Request::SaveTemperRevision { row, moved, old_areas } => {
+                let project = row.project;
                 if let Some(areas) = old_areas {
-                    let project = row.project;
                     super::findings::areas_changed(domain, env, decision, project, &areas, out);
                     forge::findings::mark_findings(project, out);
                 }
@@ -2668,6 +2668,7 @@ fn outputs_judging(
                     &env.limits,
                     Write::Save(Record::Forge { row: Box::new(forge::Stored::DotTemperRevision(row)) }),
                 );
+                super::ways::mark(domain, project);
             }
             forge::Request::Save { mut record, release, read_afresh } => {
                 if let forge::Stored::Forge(_)
@@ -2860,23 +2861,31 @@ fn outputs_judging(
             forge::Request::LandingNews { task, member, step } => landing_route::tell(domain, env, task, member, step),
             forge::Request::WorkLanded { change, merge } => super::copy_hearing::landed(domain, env, change, merge),
             forge::Request::AskDropped { change, words } => landing_route::tell_change(domain, env, change, &words),
-            forge::Request::FileRedFinding { task, follow, mut finding } => {
-                if let Some(follow) = follow {
-                    finding.area = super::findings::follow_area(domain, env, finding.project, follow);
-                }
+            forge::Request::FileRedFinding { task, goal, filing } => {
                 // A full findings table never holds the tier's judgement.
-                let _answer = super::findings::file_finding(domain, env, decision, forge::Filer::Task(task), finding);
+                let _answer = super::findings::file_verdict(domain, env, decision, task, filing, goal);
+            }
+            forge::Request::SettleFindingHolding { project, number, task, generation } => {
+                super::findings::holdings::settle(domain, project, number, task, generation);
             }
             forge::Request::ReturnFinding(row) => {
-                let _answer =
-                    super::findings::commit(domain, env, decision, forge::FindingWrite { row, erase: None }, true);
+                let _answer = super::findings::commit(
+                    domain,
+                    env,
+                    decision,
+                    forge::FindingWrite { row, erase: None },
+                    super::findings::Notice::Hand,
+                );
+            }
+            forge::Request::FindingBackstop { findings } => {
+                super::findings::backstop::pass(domain, env, decision, &findings);
             }
             forge::Request::FailRepair { project, task, until } => {
                 super::findings::fail_repair(domain, project, task, until);
             }
             forge::Request::FileVerdict { task, filing } => {
                 // A full findings table never holds the tier's judgement.
-                let _answer = super::findings::file_verdict(domain, env, decision, task, filing);
+                let _answer = super::findings::file_verdict(domain, env, decision, task, filing, None);
             }
             forge::Request::News { task, subscription, news, class, .. } => {
                 // A subscribed reader need not be a procedure or a resource holder.

@@ -455,13 +455,13 @@ fn run_sources_bytes(sources: Option<&crate::RunSources>) -> Option<u64> {
 /// Borrowed complete heap footprint of one task record, including its boxed carrier.
 #[must_use]
 pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
-    let mut inbox_bytes = bytes(size_of_val(&*task.inbox))?.checked_add(bytes(size_of_val(&*task.refused))?)?;
-    inbox_bytes = inbox_bytes.checked_add(bytes(size_of_val(&*task.unrecorded))?)?;
-    for word in task.inbox.iter().chain(task.unrecorded.iter()) {
+    let mut inbox_bytes = bytes(size_of_val(&*task.inbox))?.checked_add(bytes(size_of_val(task.refused()))?)?;
+    inbox_bytes = inbox_bytes.checked_add(bytes(size_of_val(task.unrecorded()))?)?;
+    for word in task.inbox.iter().chain(task.unrecorded().iter()) {
         inbox_bytes = inbox_bytes.checked_add(word_bytes(word)?)?;
     }
-    let mut saved_bytes = bytes(size_of_val(&*task.saved))?;
-    for resource in &task.saved {
+    let mut saved_bytes = bytes(size_of_val(task.saved()))?;
+    for resource in task.saved() {
         saved_bytes = saved_bytes.checked_add(bytes(size_of_val(&*resource.path))?)?;
         for segment in &resource.path {
             saved_bytes = saved_bytes.checked_add(bytes(segment.len())?)?;
@@ -475,12 +475,12 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
     bytes(size_of::<TaskRecord>())?
         .checked_add(counts)?
         .checked_add(bytes(task.recipe.as_deref().unwrap_or_default().len())?)?
-        .checked_add(charter_ref_bytes(task.scope.as_ref())?)?
-        .checked_add(match &task.open_attempt {
+        .checked_add(charter_ref_bytes(task.scope())?)?
+        .checked_add(match task.open_attempt() {
             Some(open) => run_sources_bytes(open.sources.as_ref())?,
             None => 0,
         })?
-        .checked_add(match &task.retry_notice {
+        .checked_add(match task.retry_notice() {
             Some(crate::RetryNotice::Failed { reason, .. } | crate::RetryNotice::Refused { reason, .. }) => {
                 match reason {
                     Some(reason) => bytes(reason.len())?,
@@ -493,7 +493,7 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
             Some(grace) => bytes(grace.reason.len())?,
             None => 0,
         })?
-        .checked_add(match &task.recurring {
+        .checked_add(match &task.recurring() {
             Some(state) => {
                 let mut total = bytes(size_of::<crate::RecurringState>())?
                     .checked_add(bytes(size_of_val(&*state.template.batch))?)?
@@ -512,15 +512,15 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
             None => 0,
         })?
         .checked_add(spec_bytes(&task.spec)?)?
-        .checked_add(match &task.instructions {
+        .checked_add(match task.instructions() {
             Some(instructions) => bytes(instructions.len())?,
             None => 0,
         })?
-        .checked_add(llm_bytes(task.llm.as_ref())?)?
+        .checked_add(llm_bytes(task.llm())?)?
         .checked_add(authority_bytes(&task.authority)?)?
         .checked_add(contract_bytes(&task.contract)?)?
         .checked_add(phase_bytes(&task.phase)?)?
-        .checked_add(match &task.parked_result {
+        .checked_add(match task.parked_result() {
             Some(result) => result_bytes(result)?,
             None => 0,
         })?
@@ -538,12 +538,12 @@ pub fn task_bytes(task: &TaskRecord) -> Option<u64> {
         .checked_add(bytes(size_of_val(&*task.added))?)?
         .checked_add(holdings_bytes(&task.holdings)?)?
         .checked_add(bytes(size_of_val(&*task.delegates))?)?
-        .checked_add(bytes(size_of_val(&*task.result_followups))?)?
+        .checked_add(bytes(size_of_val(task.result_followups()))?)?
         .checked_add(bytes(size_of_val(&*task.references))?)?
         .checked_add(bytes(size_of_val(&*task.questions))?)?
         .checked_add(bytes(size_of_val(&*task.subscriptions))?)?
         .checked_add(bytes(size_of_val(&*task.waiting_on))?)?
-        .checked_add(bytes(size_of_val(&*task.replies))?)?
+        .checked_add(bytes(size_of_val(task.replies()))?)?
         .checked_add(bytes(size_of_val(&*task.question_lines))?)?
         .checked_add(bytes(size_of_val(&*task.notice_credits))?)?
         .checked_add(bytes(size_of_val(&*task.proposal_rows))?)?

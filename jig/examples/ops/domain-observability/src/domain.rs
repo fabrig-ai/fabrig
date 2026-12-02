@@ -13,6 +13,12 @@ struct Question {
     freshness: u64,
 }
 
+#[derive(Debug)]
+struct LiveRead {
+    max: u32,
+    staged: bool,
+}
+
 /// Observability's bounded working set, including the first count awaiting news
 /// (jig/docs/design/domain/connectors.md, 11).
 #[derive(Debug)]
@@ -36,7 +42,7 @@ pub struct Domain {
     staged: Map<Token, Effect>,
     pub(crate) effects: Map<Key, Entry>,
     judges: Map<Token, Question>,
-    reads: Map<Token, u32>,
+    reads: Map<Token, LiveRead>,
 }
 
 impl Domain {
@@ -599,19 +605,8 @@ pub fn step_system(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &m
         Event::Judge { token, requirement, service, freshness } => {
             question(domain, env, token, requirement, service, freshness, out);
         }
-        Event::Read { token, read } => {
-            let max = match &read {
-                Read::Logs { max_bytes, .. } | Read::Series { max_bytes, .. } | Read::Fired { max_bytes, .. } => {
-                    *max_bytes
-                }
-            };
-            if read_valid(&read, &env.limits) && domain.reads.len() < env.limits.reads {
-                domain.reads.insert(token, max).expect("read capacity checked");
-                out.push(Request::System(SystemRequest::Read { token, read }));
-            } else {
-                out.push(Request::Refused { token });
-            }
-        }
+        Event::Read { token, read } => start_read(domain, env, token, read, false, out),
+        Event::StagedRead { token, read } => start_read(domain, env, token, read, true, out),
         Event::Subscribe { task, topic, wake_at, keep_at } => {
             subscribe(domain, env, task, topic, wake_at, keep_at, out);
         }
@@ -719,11 +714,15 @@ pub fn step_system(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &m
             }
             SystemEvent::Alert { alert, own } => news(domain, env, alert, own, out),
             SystemEvent::ReadDone { token, bytes } => {
-                if let Some(max) = domain.reads.remove(&token) {
+                if let Some(LiveRead { max, staged }) = domain.reads.remove(&token) {
                     let limit = skein_lib::length::usize_of(max);
                     let size = bytes.len().min(limit);
                     let body = Box::<[u8]>::from(bytes.get(..size).expect("size within answer"));
-                    out.push(Request::Answer { token, bytes: body });
+                    if staged {
+                        out.push(Request::StagedReadAnswer { token, bytes: Some(body) });
+                    } else {
+                        out.push(Request::Answer { token, bytes: body });
+                    }
                 }
             }
             SystemEvent::Applied { key, attempt, outcome } => applied(domain, key, attempt, outcome, out),
@@ -733,6 +732,27 @@ pub fn step_system(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &m
     closing_complete(domain, out);
     restart_complete(domain, out);
     crate::client_documents::records_changed(domain, env, out);
+}
+
+fn start_read(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    token: Token,
+    read: Read,
+    staged: bool,
+    out: &mut Queue<Request>,
+) {
+    let max = match &read {
+        Read::Logs { max_bytes, .. } | Read::Series { max_bytes, .. } | Read::Fired { max_bytes, .. } => *max_bytes,
+    };
+    if read_valid(&read, &env.limits) && domain.reads.len() < env.limits.reads {
+        domain.reads.insert(token, LiveRead { max, staged }).expect("read capacity checked");
+        out.push(Request::System(SystemRequest::Read { token, read }));
+    } else if staged {
+        out.push(Request::StagedReadAnswer { token, bytes: None });
+    } else {
+        out.push(Request::Refused { token });
+    }
 }
 
 /// Rechecks uncertain keyed effects when their absolute retry deadline passes.

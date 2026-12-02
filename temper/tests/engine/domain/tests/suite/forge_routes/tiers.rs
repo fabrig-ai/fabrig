@@ -139,7 +139,7 @@ fn tier_done(world: &World, number: u64, expected: &str) {
         .values()
         .filter_map(|row| match row {
             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))
-                if matches!(row.executor, tasks::Executor::Procedure { connector: 0, code: 4 }) =>
+                if matches!(row.executor(), tasks::Executor::Procedure { connector: 0, code: 4 }) =>
             {
                 let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) = &row.phase else {
                     return None;

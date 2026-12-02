@@ -668,6 +668,7 @@ fn set_core(limits: &mut jig_domain_core_vocabulary::Limits, name: &[u8], value:
         notes,
         preferences,
         now,
+        holdings,
     } = brief_core_budgets;
     match name {
         b"settings.proposals" => {
@@ -717,6 +718,7 @@ fn set_core(limits: &mut jig_domain_core_vocabulary::Limits, name: &[u8], value:
         b"brief_core_budgets.notes" => *notes = count(value)?,
         b"brief_core_budgets.preferences" => *preferences = count(value)?,
         b"brief_core_budgets.now" => *now = count(value)?,
+        b"brief_core_budgets.holdings" => *holdings = count(value)?,
         _ => return Err(What::Override),
     }
     Ok(())

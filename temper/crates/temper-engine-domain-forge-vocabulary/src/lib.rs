@@ -112,11 +112,11 @@ pub use drafts::{
 };
 pub use findings::{
     AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, BlameMove, BlameStrength,
-    BlamedGoal, BlamedLanding, CheckFlake, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer, Finding,
-    FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone, FindingKind, FindingRefusal,
-    FindingRepair, FindingReply, FindingRow, FindingSignature, FindingState, FindingWrite, Findings, FindingsFilter,
-    HandFinding, HandFindingAnswer, Holder, RepairAct, RepairJudging, Severity, Triage, TriageFinding,
-    TriageFindingAnswer, VerdictFiling, findings_subject, owner,
+    BlamedGoal, BlamedLanding, CheckFlake, Delivery, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer,
+    Finding, FindingAnswer, FindingBlame, FindingCleared, FindingClearing, FindingDone, FindingHolding, FindingKind,
+    FindingRefusal, FindingRepair, FindingReply, FindingRow, FindingSignature, FindingState, FindingWrite, Findings,
+    FindingsFilter, HandFinding, HandFindingAnswer, Holder, HoldingState, RepairAct, RepairJudging, Severity, Triage,
+    TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
 };
 pub use follows::{
     FollowAct, FollowCommit, FollowEntry, FollowLag, FollowParity, FollowQuestion, FollowRefusal, FollowRow,
@@ -755,6 +755,9 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             }
             if let Some(repair) = &row.repair {
                 bytes = bytes.checked_add(findings::repair_bytes(repair)?)?;
+            }
+            if let Some(FindingHolding { state: HoldingState::Deferred { words, .. }, .. }) = &row.holding {
+                bytes = bytes.checked_add(skein_lib::len_u64(words.len()))?;
             }
             for field in [&row.area, &row.why, &row.reason].into_iter().flatten() {
                 bytes = bytes.checked_add(skein_lib::len_u64(field.len()))?;

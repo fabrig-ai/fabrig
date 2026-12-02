@@ -301,7 +301,7 @@ const ROOT: Root = Root {
         loads: 2,
         // Two rows per load page, bounding each owner read’s work.
         rows: 2,
-        // The whole note's 70,208 owned bytes and its 264-byte temper record slot.
+        // The whole note's 70,208 owned bytes and room for up to 264 carrier bytes.
         bytes: 70_472,
         // The same whole note and record slot fit the reply before source derivation.
         reply_bytes: 70_472,
@@ -345,6 +345,7 @@ const BRIEF: engine::BriefLimits = engine::BriefLimits {
         notes: 64,
         preferences: 2048,
         now: 4096,
+        holdings: jig_domain_core::CoreBriefBudgets::HOLDINGS_BYTES,
     },
     // Three 131,584-byte task, pull and review sections, cut within charter 5’s
     // 317,043-byte stock host room after 64 titles and framing, with 66 bytes spare.
@@ -540,7 +541,13 @@ pub fn engine_candidate(jig: &jig_protocol_config::Limits, limits: &Limits) -> e
         waits: jig.core.waits,
         journal: limits.root.journal,
         loads: limits.root.loads,
-        brief: limits.root.brief,
+        brief: engine::BriefLimits {
+            budgets: engine::BriefBudgets {
+                holdings: jig.core.brief_core_budgets.holdings,
+                ..limits.root.brief.budgets
+            },
+            ..limits.root.brief
+        },
         tasks: jig.core.tasks,
         authority: jig.core.authority,
         people: jig.core.people,

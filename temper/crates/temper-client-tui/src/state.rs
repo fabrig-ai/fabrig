@@ -2,7 +2,9 @@
 use crate::{BoxEnd, BoxLine, BoxStage, Own, Row, Scheme, limits, theme::ThemeChoice};
 use alloc::boxed::Box;
 use jig_client::contract::{ObjectKey, TurnName};
-use skein_lib::{List, Lru, Queue, Secret, Set, Wall, bytes::copy_of};
+use skein_lib::{Duration, List, Lru, Queue, Secret, Set, Wall, bytes::copy_of};
+
+const LAUNCHPAD_WAIT: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Download {
@@ -62,6 +64,8 @@ pub struct Tui {
     stop_asked: bool,
     printed: Option<Secret>,
     link_live: bool,
+    first_live: Option<Wall>,
+    launchpad_ended: bool,
     last_linked: Option<bool>,
     link_not_opened: bool,
     box_log: Queue<Box<[u8]>>,
@@ -243,7 +247,10 @@ pub enum Told {
     },
     Link {
         link: jig_client::Link,
+        at: Wall,
     },
+    /// A frame drew the launchpad after its start wait.
+    LaunchpadWaitEnded,
     Kept {
         written: bool,
     },
@@ -339,6 +346,8 @@ impl Tui {
             stop_asked: false,
             printed: None,
             link_live: false,
+            first_live: None,
+            launchpad_ended: false,
             last_linked: None,
             link_not_opened: false,
             box_log: Queue::with_capacity(limits::BOX_LOG),
@@ -784,7 +793,18 @@ impl Tui {
         self.local = local;
         changed
     }
-    fn set_link(&mut self, link: jig_client::Link) -> bool {
+    pub(crate) fn launchpad_deadline(&self) -> Option<Wall> {
+        let at = self.first_live?;
+        if self.launchpad_ended {
+            return None;
+        }
+        Some(Wall::from_nanos(at.as_nanos().saturating_add(LAUNCHPAD_WAIT.as_nanos())))
+    }
+    fn set_link(&mut self, link: jig_client::Link, at: Wall) -> bool {
+        let first = link == jig_client::Link::Live && self.first_live.is_none();
+        if first {
+            self.first_live = Some(at);
+        }
         match link {
             jig_client::Link::SignedOut => {
                 if self.linked {
@@ -821,7 +841,7 @@ impl Tui {
                 self.local = Local::Idle;
                 self.linked = true;
                 self.signed_out = false;
-                changed
+                changed || first
             }
         }
     }
@@ -1105,7 +1125,12 @@ impl Tui {
                 }
                 Signing::Idle | Signing::Refused(..) | Signing::Answered { .. } => false,
             },
-            Told::Link { link } => self.set_link(link),
+            Told::Link { link, at } => self.set_link(link, at),
+            Told::LaunchpadWaitEnded => {
+                // The frame already reflects this transition, so it needs no new revision.
+                self.launchpad_ended = true;
+                false
+            }
             Told::Kept { written } => {
                 let changed = self.unkept == written;
                 self.unkept = !written;

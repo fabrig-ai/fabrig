@@ -180,7 +180,7 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
 }
 
 fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, back: Option<Rgb>) -> Box<[StyleLook]> {
-    let star = Some(Mark { glyph: '✦', paint: fore(accent) });
+    let star = Some(Mark { glyph: '✦', paint: fore(accent), gap: 1 });
     let bold = Paint { bold: true, ..Paint::NONE };
     Box::new([
         style(look::TITLE, Paint { bold: true, ..fore(accent) }),
@@ -197,14 +197,14 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, back: Option<Rgb>) -> Bo
         style(look::SIGNAL, fore(accent)),
         StyleLook {
             band: back.is_some(),
-            mark: Some(Mark { glyph: '❯', paint: fore(if back.is_some() { dim } else { accent }) }),
+            mark: Some(Mark { glyph: '❯', paint: fore(if back.is_some() { dim } else { accent }), gap: 1 }),
             ..style(look::SAID, if back.is_some() { Paint { back, ..Paint::NONE } } else { fore(dim) })
         },
         StyleLook { mark: star, ..style(look::AGENT, Paint::NONE) },
-        StyleLook { mark: Some(Mark { glyph: '▸', paint: fore(dim) }), ..style(look::RUN, fore(dim)) },
-        StyleLook { mark: Some(Mark { glyph: ' ', paint: fore(dim) }), ..style(look::RUN_OFF, fore(dim)) },
+        StyleLook { mark: Some(Mark { glyph: '▸', paint: fore(dim), gap: 1 }), ..style(look::RUN, fore(dim)) },
+        StyleLook { mark: Some(Mark { glyph: ' ', paint: fore(dim), gap: 1 }), ..style(look::RUN_OFF, fore(dim)) },
         style(look::RUN_FAILED, fore(accent)),
-        StyleLook { mark: star, ..style(look::DOTS, fore(faint)) },
+        StyleLook { mark: Some(Mark { glyph: '└', paint: fore(faint), gap: 2 }), ..style(look::RESULT, Paint::NONE) },
         StyleLook { mark: star, ..style(look::RUNNING, fore(dim)) },
         style(look::END, Paint { reverse: true, ..Paint::NONE }),
         StyleLook { label: false, focused_value: Some(Paint::NONE), ..style(look::FIELD, Paint::NONE) },
@@ -214,18 +214,27 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, back: Option<Rgb>) -> Bo
         StyleLook { described: Some(fore(dim)), active_name: Some(Paint::NONE), ..style(look::COMMAND, bold) },
         style(look::NOTE, fore(dim)),
         StyleLook { spaced: true, ..style(look::SPACED, Paint::NONE) },
-        StyleLook { mark: Some(Mark { glyph: '✓', paint: fore(good) }), ..style(look::STEP_DONE, Paint::NONE) },
-        StyleLook { mark: Some(Mark { glyph: '▸', paint: fore(accent) }), ..style(look::BOX_STEP, Paint::NONE) },
-        StyleLook { mark: Some(Mark { glyph: '▸', paint: fore(accent) }), ..style(look::STEP_NOW, bold) },
-        StyleLook { mark: Some(Mark { glyph: '·', paint: fore(faint) }), ..style(look::STEP_AHEAD, fore(dim)) },
+        StyleLook {
+            mark: Some(Mark { glyph: '✓', paint: fore(good), gap: 1 }), ..style(look::STEP_DONE, Paint::NONE)
+        },
+        StyleLook {
+            mark: Some(Mark { glyph: '▸', paint: fore(accent), gap: 1 }),
+            ..style(look::BOX_STEP, Paint::NONE)
+        },
+        StyleLook { mark: Some(Mark { glyph: '▸', paint: fore(accent), gap: 1 }), ..style(look::STEP_NOW, bold) },
+        StyleLook {
+            mark: Some(Mark { glyph: '·', paint: fore(faint), gap: 1 }), ..style(look::STEP_AHEAD, fore(dim))
+        },
         style(look::MARK_CYAN, fore(rgb(0x00, 0xc4, 0xfe))),
         style(look::MARK_BLUE, fore(rgb(0x1b, 0x76, 0xfd))),
         style(look::MARK_VIOLET, fore(rgb(0x8e, 0x2c, 0xf8))),
-        StyleLook { mark: Some(Mark { glyph: '•', paint: Paint::NONE }), ..style(look::BULLETS, Paint::NONE) },
-        StyleLook { mark: Some(Mark { glyph: ' ', paint: Paint::NONE }), ..style(look::LEFT_OFF, Paint::NONE) },
+        StyleLook {
+            mark: Some(Mark { glyph: '•', paint: Paint::NONE, gap: 1 }), ..style(look::BULLETS, Paint::NONE)
+        },
+        StyleLook { mark: Some(Mark { glyph: ' ', paint: Paint::NONE, gap: 1 }), ..style(look::LEFT_OFF, Paint::NONE) },
         StyleLook {
             band: back.is_some(),
-            mark: Some(Mark { glyph: '❯', paint: fore(accent) }),
+            mark: Some(Mark { glyph: '❯', paint: fore(accent), gap: 1 }),
             ..style(look::PICKED, Paint { back, ..fore(accent) })
         },
         StyleLook { align: Align::End, ..style(look::RULE_TITLE, Paint::NONE) },

@@ -375,6 +375,45 @@ fn draw(part: foot::Foot) -> crate::View {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the frame assertions locate exact menu rows by their visible names")]
+fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
+    use skein_ui_screen::{Focus, Frame, Paint, Size, render};
+    let mut root = root(true, true, false, false, false);
+    act(&mut root, d::pages::Act::ChatWords { words: Box::from(*b"/c") });
+    let mut view = f::view();
+    f::build(&mut view, &Tui::new(f::ADDRESS), &root);
+    let size = Size { columns: 80, rows: 24 };
+    for scheme in [Scheme::Dark, Scheme::Light] {
+        let [("bg", background), _, _, ("faint", faint), ..] = crate::theme::palette(scheme) else {
+            unreachable!("theme palette names its background and faint paint");
+        };
+        let theme = crate::theme(scheme, Some(background));
+        let mut focus = Focus::default();
+        let mut frame = Frame::new(size);
+        render(view.tree(), &theme, size, &mut focus, &mut frame);
+        let text = frame.text();
+        let text = core::str::from_utf8(&text).unwrap();
+        let change = text.lines().position(|line| line.starts_with("❯ /change ")).expect("first match is marked");
+        let draft = text
+            .lines()
+            .position(|line| line.starts_with("  /draft    A design session"))
+            .expect("faint command keeps its name and description");
+        assert_eq!(change, draft.checked_add(1).unwrap());
+        let active = frame.row(u16::try_from(change).unwrap()).unwrap();
+        assert!(active.iter().all(|cell| cell.paint.back == theme.active.back), "active band");
+        let disabled = frame.row(u16::try_from(draft).unwrap()).unwrap();
+        assert_eq!((disabled[0].glyph, disabled[1].glyph), (' ', ' '));
+        let faint = Paint { fore: Some(faint), ..Paint::NONE };
+        for cell in &disabled[2..] {
+            if cell.glyph != ' ' {
+                assert_eq!(cell.paint, faint, "name and description are faint, not bold");
+            }
+        }
+        assert!(!text.contains("(disabled)"));
+    }
+}
+
+#[test]
 fn active_command_name_is_plain_weight() {
     use skein_ui_screen::{Focus, Frame, Size, render};
     let mut root = root(true, true, false, false, false);
@@ -556,8 +595,9 @@ fn the_foot_says_each_state() {
             good &= menu.is_some_and(|node| {
                 node.name.as_deref() == Some(b"Commands") && node.states.as_slice().contains(&State::Options)
             });
-            good &= items.len() == commands.len();
-            for (item, command) in items.iter().zip(commands) {
+            let mut matching = items.iter().filter(|item| !tree.disabled(item.id));
+            for command in commands {
+                let item = matching.next().expect("matching command row");
                 good &= item.name.as_deref() == Some(crate::command_name(*command))
                     && item.styles.as_slice() == [look::COMMAND]
                     && item.description.as_deref()
@@ -568,6 +608,8 @@ fn the_foot_says_each_state() {
                         })
                     && crate::event(&view, item.id, Act::Press) == Some(TuiEvent::Command { command: *command });
             }
+            good &= matching.next().is_none();
+            good &= kept_command_rows(&mut root, &tui, &view);
         } else if let Some(listing) = listing {
             good &= menu.is_some_and(|node| node.states.as_slice().contains(&State::Options));
             good &= tree.nodes().iter().any(|node| {
@@ -613,6 +655,28 @@ fn the_foot_says_each_state() {
     note_states();
 }
 
+#[expect(clippy::disallowed_methods, reason = "the test compares all command names and words in draw order")]
+fn kept_command_rows(root: &mut Domain, tui: &Tui, narrowed: &crate::View) -> bool {
+    act(root, d::pages::Act::MessageWords { words: Box::from(*b"/") });
+    let mut whole = f::view();
+    f::build(&mut whole, tui, root);
+    let mut whole_items = whole.tree().nodes().iter().filter(|node| node.role == Role::MenuItem);
+    for item in narrowed.tree().nodes().iter().filter(|node| node.role == Role::MenuItem) {
+        let Some(before) = whole_items.next() else { return false };
+        if item.name != before.name || item.description != before.description {
+            return false;
+        }
+        if !item.name.as_deref().unwrap().starts_with(b"/c")
+            && (!item.states.as_slice().contains(&State::Disabled)
+                || item.styles.as_slice() != [look::FAINT]
+                || crate::event(narrowed, item.id, Act::Press).is_some())
+        {
+            return false;
+        }
+    }
+    whole_items.next().is_none()
+}
+
 #[expect(clippy::disallowed_methods, reason = "test assertions search and collect the rendered states and options")]
 #[expect(clippy::disallowed_types, reason = "test assertions collect the confirmation options")]
 fn read_states() {
@@ -629,13 +693,14 @@ fn read_states() {
         let part = foot::read(&root, &tui, &words, f::NOW);
         assert_eq!(part.composer.as_ref().unwrap().placeholder.as_ref(), placeholder.as_bytes(), "{name}");
         assert_eq!(part.paused, paused, "{name}");
-        assert_eq!(part.running.is_some(), running, "{name}");
-        let expected = part.running.clone();
-        let view = draw(part);
-        assert_eq!(view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), running, "{name}");
-        if let Some(expected) = expected {
-            assert!(has(view.tree(), look::RUNNING, &expected), "{name}");
-        }
+        let mut view = f::view();
+        f::build(&mut view, &tui, &root);
+        assert!(view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)), "{name}");
+        assert_eq!(
+            view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::RUNNING)),
+            running,
+            "{name}"
+        );
     }
     for (link, wanted, style) in [
         (jig_client::Link::Offline, "● Offline", look::DOWN),
@@ -695,7 +760,7 @@ fn read_states() {
         ),
     ] {
         let mut tui = Tui::new(f::ADDRESS);
-        tui.step(Told::Link { link });
+        tui.step(Told::Link { link, at: skein_lib::Wall::EPOCH });
         tui.step(Told::Local { local });
         let mut view = f::view();
         let size = skein_ui_screen::Size { columns: 80, rows: 24 };
@@ -703,7 +768,7 @@ fn read_states() {
         let mut frame = skein_ui_screen::Frame::new(size);
         f::build(&mut view, &tui, &initial);
         skein_ui_screen::render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut focus, &mut frame);
-        tui.step(Told::Link { link: jig_client::Link::SignedOut });
+        tui.step(Told::Link { link: jig_client::Link::SignedOut, at: skein_lib::Wall::EPOCH });
         tui.step(Told::Local { local: next });
         f::build(&mut view, &tui, &f::signed_out());
         skein_ui_screen::render(view.tree(), &crate::theme(Scheme::Dark, None), size, &mut focus, &mut frame);
@@ -1471,6 +1536,7 @@ fn reply_states() {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the frame's working region is checked beside its conversation keys")]
 fn calls_key_is_available_on_the_built_conversation() {
     assert_eq!(crate::calls_key(&f::view()), None);
     for (name, project, chat, state, words, expected) in [
@@ -1509,6 +1575,11 @@ fn calls_key_is_available_on_the_built_conversation() {
         let mut view = f::view();
         f::build(&mut view, &tui, &root);
         assert_eq!(crate::calls_key(&view), expected, "{name}");
+        assert_eq!(
+            view.tree().nodes().iter().any(|node| node.region == Some(look::WORKING)),
+            expected.is_some(),
+            "{name}"
+        );
         if draft {
             assert_eq!(view.pane_mode(), Some(mode));
         }
@@ -1599,6 +1670,164 @@ fn the_calls_hint_follows_other_quiet_line_parts() {
         let (first, second) = f::bottom_halves(tree);
         assert_eq!(f::text(tree, first).as_ref(), left.as_bytes(), "{name}");
         assert_eq!(f::text(tree, second).as_ref(), right.as_bytes(), "{name}");
+    }
+}
+
+const CALLS_COLUMNS: u16 = 150; // The wide quiet line in chat.md, 1, Every call shown.
+const FOLDED_CALLS: &str = "Ctrl-t shows every call";
+const CALLS_AND_NEED: &str = "Ctrl-t shows every call · 1 needs you";
+const ONE_NEED: &str = "1 needs you";
+const DRAFT_CALLS: &str =
+    "pane: half · Ctrl-o widens · /goal starts a goal from the draft · Ctrl-t shows every call · 1 needs you";
+
+fn calls_run() -> c::Block {
+    f::conversation::call(1, b"see", br#"{"address":"goals"}"#, false)
+}
+
+fn chat_with_calls_and_a_need() -> Domain {
+    use f::conversation::{Input, root};
+    root(&Input { rows: f::ended_rows(&[calls_run()]), count_question: true, ..Input::empty() })
+}
+
+fn design_session_with_calls(mode: d::pages::chat::document::Mode) -> Domain {
+    use f::conversation::{Input, root};
+    let mut root = root(&Input {
+        rows: f::ended_rows(&[calls_run()]),
+        session: true,
+        draft: true,
+        goal: Some(false),
+        count_question: true,
+        ..Input::empty()
+    });
+    act(&mut root, d::pages::Act::Mode { mode });
+    root
+}
+
+fn calls_tui(columns: u16) -> Tui {
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns });
+    tui
+}
+
+fn quiet_right(view: &crate::View) -> Box<[u8]> {
+    let tree = view.tree();
+    f::text(tree, f::bottom_halves(tree).1)
+}
+
+#[test]
+fn the_folded_calls_hint_precedes_what_needs_you() {
+    let mut view = f::view();
+    f::build(&mut view, &calls_tui(CALLS_COLUMNS), &chat_with_calls_and_a_need());
+    assert_eq!(quiet_right(&view).as_ref(), CALLS_AND_NEED.as_bytes());
+    let hint = f::find(view.tree(), Role::Text, FOLDED_CALLS.as_bytes());
+    assert_eq!(hint.styles.as_slice(), &[look::HINT]);
+}
+
+#[test]
+fn the_folded_calls_hint_follows_the_pane_parts() {
+    use d::pages::chat::document::Mode;
+    const WIDE_DRAFT: u16 = 160; // Room for the model, drafter, goal, hint and need.
+    for (mode, right) in [
+        (Mode::Split, DRAFT_CALLS),
+        (
+            Mode::Draft,
+            "pane: all · Ctrl-o folds · /goal starts a goal from the draft · Ctrl-t shows every call · 1 needs you",
+        ),
+    ] {
+        let mut view = f::view();
+        f::build(&mut view, &calls_tui(WIDE_DRAFT), &design_session_with_calls(mode));
+        assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{mode:?}");
+    }
+}
+
+#[test]
+fn the_folded_calls_hint_follows_the_talk_cost() {
+    const TALK_WALL: skein_lib::Wall = skein_lib::Wall::from_nanos(9 * 60_000_000_000);
+    let root = f::talk_root("open", &[calls_run()]);
+    let mut tui = calls_tui(CALLS_COLUMNS);
+    tui.step(Told::ReplyAside { turn: super::chat::REPLY_TURN });
+    let mut view = f::view();
+    crate::build(&mut view, &tui, &root, TALK_WALL, &mut Queue::uncapped());
+    assert_eq!(quiet_right(&view).as_ref(), "this session 9 min · 42 · Ctrl-t shows every call".as_bytes());
+}
+
+#[test]
+fn a_call_under_way_offers_the_folded_calls_hint() {
+    use f::conversation::{Input, current_call, root};
+    let root = root(&Input {
+        working: true,
+        current: Some(current_call(b"see", br#"{"address":"goals"}"#, Some(f::NOW))),
+        ..Input::empty()
+    });
+    let mut view = f::view();
+    f::build(&mut view, &calls_tui(CALLS_COLUMNS), &root);
+    assert_eq!(quiet_right(&view).as_ref(), FOLDED_CALLS.as_bytes());
+}
+
+#[test]
+fn no_drawn_run_means_no_folded_calls_hint() {
+    use f::conversation::{Input, root, text};
+    for (name, block) in [
+        ("agent words", c::Block::Text(text(b"The change is ready."))),
+        ("card call", f::delegation_call()),
+        ("document write", f::note_call(b"document", "Note 1 revision 1 written · 7 lines".as_bytes(), false)),
+    ] {
+        let root = root(&Input { rows: f::ended_rows(&[block]), count_question: true, ..Input::empty() });
+        let mut view = f::view();
+        f::build(&mut view, &calls_tui(CALLS_COLUMNS), &root);
+        assert_eq!(quiet_right(&view).as_ref(), ONE_NEED.as_bytes(), "{name}");
+    }
+}
+
+#[test]
+fn toggling_calls_replaces_and_restores_the_folded_hint() {
+    let root = chat_with_calls_and_a_need();
+    let mut view = f::view();
+    let mut tui = calls_tui(CALLS_COLUMNS);
+    for (toggle, folded, right) in [
+        (false, true, CALLS_AND_NEED),
+        (true, false, "every call shown · Ctrl-t hides them · 1 needs you"),
+        (true, true, CALLS_AND_NEED),
+    ] {
+        if toggle {
+            tui.step(Told::Calls);
+        }
+        f::build(&mut view, &tui, &root);
+        assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{right}");
+        let tree = view.tree();
+        let page = f::text(tree, tree.nodes().first().unwrap());
+        assert_eq!(skein_lib::bytes::find(&page, FOLDED_CALLS.as_bytes()).is_some(), folded, "{right}");
+    }
+}
+
+#[test]
+fn the_folded_calls_hint_yields_before_the_quiet_line() {
+    const LEFT: &str = "● Live · Hello · the default model";
+    // Left half (34), right half (37), two spaces and two columns of padding.
+    const FIT: u16 = 75;
+    let root = chat_with_calls_and_a_need();
+    for (columns, right) in [(FIT, CALLS_AND_NEED), (FIT.checked_sub(1).unwrap(), ONE_NEED)] {
+        let mut view = f::view();
+        f::build(&mut view, &calls_tui(columns), &root);
+        let tree = view.tree();
+        let (left_half, right_half) = f::bottom_halves(tree);
+        assert_eq!(f::text(tree, left_half).as_ref(), LEFT.as_bytes(), "{columns}");
+        assert_eq!(f::text(tree, right_half).as_ref(), right.as_bytes(), "{columns}");
+    }
+}
+
+#[test]
+fn the_folded_calls_hint_yields_before_the_pane_goal() {
+    // Left half (44), right half (103), two spaces and two columns of padding.
+    const FIT: u16 = 151;
+    let root = design_session_with_calls(d::pages::chat::document::Mode::Split);
+    for (columns, right) in [
+        (FIT, DRAFT_CALLS),
+        (FIT.checked_sub(1).unwrap(), "pane: half · Ctrl-o widens · /goal starts a goal from the draft · 1 needs you"),
+    ] {
+        let mut view = f::view();
+        f::build(&mut view, &calls_tui(columns), &root);
+        assert_eq!(quiet_right(&view).as_ref(), right.as_bytes(), "{columns}");
     }
 }
 
@@ -2997,8 +3226,8 @@ fn the_places_before_their_first_words_are_empty_chats() {
         assert_eq!(rule.place, f::ADDRESS.authority());
         assert!(!part.launchpad);
         assert!(part.pane.is_none());
-        assert!(part.running.is_none());
         for node in view.tree().nodes() {
+            assert_ne!(node.region, Some(look::WORKING));
             assert_ne!(node.region, Some(look::TOP));
             assert_ne!(node.region, Some(look::HEADER));
             assert_ne!(node.region, Some(look::SECTIONS));

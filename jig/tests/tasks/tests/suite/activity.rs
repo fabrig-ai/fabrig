@@ -70,6 +70,7 @@ fn take(world: &mut World, turn: u32, read: u64, cumulative: u64) {
         read: Some(read),
         offered: Some(read),
         outstanding: Box::new([read]),
+        holding_offers: Box::new([]),
         cumulative,
     });
     assert_eq!(world.replies[&request.raw()], Reply::Turn(Accepted::New));

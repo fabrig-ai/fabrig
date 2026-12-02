@@ -692,7 +692,13 @@ enum FindingRefusal { no_area: FindingAreas, full: FindingCount, not_yours: Find
 
 record FindingRefused { why: FindingRefusal }
 
-enum FindingResult { filed: FindingHeld, handed: FindingHeld, routed: Number, backlog, dropped, refused: FindingRefused, repaired: Number, blamed, escalated: Number }
+record FindingAnswerCondition { question: u64 }
+record FindingTaskCondition { task: u64 }
+record FindingTimeCondition { at: u64 }
+enum FindingDeferUntil { answer: FindingAnswerCondition, task: FindingTaskCondition, at: FindingTimeCondition }
+record FindingHeard { attempt: u32 at: u64 }
+record FindingDeferred { until: FindingDeferUntil words: bytes 200 }
+enum FindingResult { filed: FindingHeld, handed: FindingHeld, routed: Number, backlog, dropped, refused: FindingRefused, repaired: Number, blamed, escalated: Number, deferred: FindingDeferred }
 
 record FindingReply { project: u32 number: u32 area: option bytes 32 result: FindingResult more: list 15 u32 = [] landing: option fixed 32 = none }
 record CallFollow { follow: u32 refusal: option bytes 8192 }
@@ -762,7 +768,9 @@ record FindingRepair { goal: u64 made: bool attempts: u8 cancelled: bool failing
 record FindingSignature { repository: Repository source: bytes 64 ids: list 64 bytes 512 first: bytes 512 many: bool = false }
 record VerdictFiling { project: u32 kind: FindingKind severity: Severity title: bytes 200 body: bytes 4096 signature: FindingSignature blame: option FindingBlame follow: option u32 }
 record TierRow { waiting: list 8 VerdictFiling = [] unkept: u32 = 0 many: option ManyTests observations: bytes 8192 repository: Repository tier: bytes 32 record: TierRecord task: option u64 requested: bool cancelled: bool purpose: option fixed 30 pending: list 1537 TierPending baseline: option TierPending branch: TierBranch probe: option TierProbeBranch flight: option TierFlight held: option TierFault runner_wait: bool = false hold: option TierHold result: option Receipt posting: option TierPosting received: bool goals: list 256 TierGoal goal: option u64 started: option u64 stalled: option bytes 512 = none }
-record Finding { project: u32 number: u32 kind: FindingKind severity: Severity area: option bytes 32 state: FindingState title: bytes 200 body: bytes 4096 filer: Filer at: u64 why: option bytes 200 hander: option Filer goal: option u64 reason: option bytes 400 signature: option FindingSignature seen: option u32 blame: option FindingBlame = none cleared: option FindingCleared = none repair: option FindingRepair = none escalation: option u64 = none }
+enum FindingHoldingState { delivered, blocked, heard: FindingHeard, deferred: FindingDeferred, settled }
+record FindingHolding { generation: u64 holder: option u64 since: u64 state: FindingHoldingState due: option u64 raised: bool heard: option FindingHeard = none }
+record Finding { project: u32 number: u32 kind: FindingKind severity: Severity area: option bytes 32 state: FindingState title: bytes 200 body: bytes 4096 filer: Filer at: u64 why: option bytes 200 hander: option Filer goal: option u64 reason: option bytes 400 signature: option FindingSignature seen: option u32 blame: option FindingBlame = none cleared: option FindingCleared = none repair: option FindingRepair = none escalation: option u64 = none holding: option FindingHolding = none }
 record Escalation { task: u64 project: u32 by: Filer findings: list 16 u32 repair: option bytes 120 answered: bool }
 record Device { party: u64 number: u32 endpoint: bytes 1024 p256dh: fixed 65 auth: fixed 16 label: bytes 60 at: u64 }
 # Temper's own branch writes (family 52).

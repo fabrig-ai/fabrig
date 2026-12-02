@@ -378,11 +378,12 @@ fn connector_holdings_read_empty_on_upgrade_and_drop_on_downgrade() {
     assert!(read(&kept_bytes(&mut disk, &mut current, PREVIOUS)).is_empty());
 
     let Record::Tasks(tasks::Stored::Live(mut row)) = row else { panic!("live fixture") };
-    row.connector_holdings = Box::new([
+    row.agent_mut().expect("agent task").connector_holdings = Box::new([
         tasks::ConnectorHolding {
             connector: 1,
             subject: b"review".as_slice().into(),
             generation: 3,
+            started: Wall::EPOCH,
             line: b"Review the report".as_slice().into(),
             entry: None,
             state: tasks::HoldingState { heard: Some(HEARD), mark: Some(HEARD.at), ..tasks::HoldingState::EMPTY },
@@ -391,6 +392,7 @@ fn connector_holdings_read_empty_on_upgrade_and_drop_on_downgrade() {
             connector: 1,
             subject: b"proof".as_slice().into(),
             generation: 1,
+            started: Wall::EPOCH,
             line: b"Proofread the report".as_slice().into(),
             entry: Some(70),
             state: tasks::HoldingState::EMPTY,

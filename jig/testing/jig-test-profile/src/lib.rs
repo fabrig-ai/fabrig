@@ -225,6 +225,7 @@ fn profile() -> root::Limits {
                 notes: 64,
                 preferences: 64,
                 now: 64,
+                holdings: 128,
             },
             accounts: accounts::Limits {
                 accounts: 1,

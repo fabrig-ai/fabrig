@@ -8,621 +8,24 @@ use crate::{
         foot, printed,
     },
 };
-use jig_client::{Down, UnlinkedRequest, contract as c};
-use skein_lib::{Duration, Env, List, Queue, Time, Wall};
+use jig_client::contract as c;
+use skein_lib::{Duration, List, Queue, Wall};
 use skein_ui::{Role, Style};
 use temper_client_domain::pages::chat::Shown;
-use temper_client_domain::{self as d, Address, Domain, Event};
-use temper_client_protocol_wire::{self as wire, v1 as w};
+use temper_client_domain::{self as d, Domain, Event};
 use temper_client_view_parts::shared;
 
-const TASK: u64 = 2;
-const DELEGATE: u64 = 7;
-const ATTEMPT: u64 = 44;
-const SIX_SECONDS: Wall = Wall::from_nanos(6_000_000_000);
-const REQUEST: &[u8] = b"What landed overnight?";
+pub(super) use f::conversation::chat_event;
+use f::conversation::{
+    ATTEMPT, DELEGATE, Input, REQUEST, TASK, call, cancelled_task, current_call, line, root, task, text, turn, words,
+};
+use f::note_call;
+
 const CARD_TITLE: &[u8] =
     b"Should README.md hold just \"hello world\", or keep its \"# hello\" heading with \"hello world\" below it?";
 const ANSWER: &[u8] = b"Three changes landed between 22:10 and 06:40:\n\n1. csv-export: the report's columns, the first of its three tasks.\n2. csv-export: the export button on the report page.\n3. fix-login: a session no longer ends when the forge restarts.\n\ncsv-export's last task waits on you: whether the file separates its\nvalues with a comma or a";
 const COMMITTED: &[u8] = b"Three changes landed between 22:10 and 06:40:\n\n1. csv-export: the report's columns, the first of its three tasks.\n2. csv-export: the export button on the report page.\n3. fix-login: a session no longer ends when the forge restarts.\n\ncsv-export's last task waits on you: whether the file separates its\nvalues with a comma or a semicolon. Most spreadsheets expect a comma.";
 
-fn text(bytes: &[u8]) -> c::Text {
-    c::Text::new(bytes.into(), chat_limits().client.domain.long_text).unwrap()
-}
-fn line(position: u64, activity: c::Activity) -> c::DecodedActivityLine {
-    c::DecodedActivityLine {
-        source: Box::new(c::ActivityLine { task: TASK, position, at: Wall::EPOCH, line: activity }),
-        decoded: None,
-    }
-}
-fn words(by: c::Requester, bytes: &[u8]) -> c::DecodedActivityLine {
-    line(1, c::Activity::Words { message: 1, by, kind: c::MessageKind::Words, words: text(bytes) })
-}
-fn call(number: u64, tool: &[u8], input: &[u8], failed: bool) -> c::Block {
-    c::Block::Call(c::Call {
-        number,
-        tool: text(tool),
-        input: text(input),
-        outcome: Some(text(b"denied\nprivate details")),
-        failed,
-        answer: None,
-        objects: List::with_capacity(0),
-        parts: List::with_capacity(0),
-    })
-}
-fn turn(blocks: &[c::Block]) -> c::DecodedActivityLine {
-    let mut turn = jig_client_protocol_link::translate::pages::activity_page(
-        jig_client_test_records::decoded_activity_record(),
-        &link(),
-    )
-    .unwrap()
-    .rows
-    .swap_remove(0)
-    .unwrap()
-    .decoded
-    .unwrap();
-    let c::TurnRead::Decoded(ref mut value) = turn.turn else { unreachable!() };
-    value.messages = List::from_boxed(Box::new([c::Message {
-        speaker: c::Speaker::Assistant,
-        blocks: List::from_boxed(blocks.into()),
-    }]));
-    turn.task = TASK;
-    turn.name = c::TurnName { attempt: ATTEMPT, number: 1 };
-    turn.at = SIX_SECONDS;
-    let mut row = line(1, c::Activity::Turn { reply: 1, attempt: ATTEMPT, turn: 1, read: None });
-    row.source.at = SIX_SECONDS;
-    row.decoded = Some(turn);
-    row
-}
-fn chat_limits() -> d::Limits {
-    let mut limits = f::limits();
-    // The run watch carries the task address in its bounded raw input.
-    limits.client.domain.text = 64;
-    limits.client.domain.long_text = 2048;
-    limits.client.domain.turn_text = 2048;
-    limits
-}
-pub(super) fn chat_event(root: &mut Domain, event: Event) -> Queue<d::Request> {
-    let mut out = Queue::uncapped();
-    d::step(root, &Env { now: Time::ZERO, wall: f::NOW, limits: chat_limits() }, event, &mut out);
-    out
-}
-fn link() -> jig_client_protocol_link::Limits {
-    jig_client_protocol_link::Limits::new(chat_limits().client.domain, 8).unwrap()
-}
-fn task() -> c::Task {
-    let mut task =
-        jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link()).unwrap();
-    task.project = 1;
-    task.chip.task = TASK;
-    task.chip.title = c::DocumentText::complete(text(REQUEST));
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
-    task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: ATTEMPT });
-    task.chip.phase = c::Phase::Active;
-    task.chip.details.details.live_delegates = 0;
-    task.requester = c::Requester::Person(73);
-    task.result = None;
-    task.run_wait = None;
-    task.waits_on = c::WaitsOn::Nothing;
-    task.delegates.clear();
-    task.proposals.clear();
-    task.flags.conversation = true;
-    task.activity = 1;
-    task.spec.specification.words = c::DocumentText::complete(text(REQUEST));
-    task
-}
-fn cancelled_task() -> c::Task {
-    let mut task = task();
-    task.chip.details.phase = c::ChipPhase::Ended;
-    task.chip.phase = c::Phase::Cancelled;
-    task.result = Some(c::TaskResult::Ending(Box::new(c::ChipEnding::Cancelled {
-        reason: c::DocumentText::complete(text(b"closed")),
-        result: None,
-        by: c::Requester::Person(73),
-        at: Wall::EPOCH,
-    })));
-    task
-}
-#[expect(clippy::struct_excessive_bools, reason = "fixture flags independently supply chat, prompt and document facts")]
-struct Input {
-    proposal: bool,
-    talk: bool,
-    now: bool,
-    weekly: bool,
-    task: Option<Box<c::Task>>,
-    rows: Box<[c::DecodedActivityLine]>,
-    writing: Option<&'static [u8]>,
-    current: Option<jig_client_protocol_wire::CurrentCall>,
-    working: bool,
-    older: bool,
-    shown: Option<Shown>,
-    question: bool,
-    session: bool,
-    asking: bool,
-    draft: bool,
-    body: Option<&'static [u8]>,
-    draft_title: Option<&'static [u8]>,
-    goal: Option<bool>,
-}
-impl Input {
-    fn empty() -> Self {
-        Self {
-            proposal: false,
-            talk: false,
-            now: false,
-            weekly: true,
-            task: None,
-            rows: Box::default(),
-            writing: None,
-            current: None,
-            working: false,
-            older: false,
-            shown: None,
-            question: false,
-            session: false,
-            asking: false,
-            draft: false,
-            body: None,
-            draft_title: None,
-            goal: None,
-        }
-    }
-}
-fn current_call(tool: &[u8], input: &[u8], began: Option<Wall>) -> jig_client_protocol_wire::CurrentCall {
-    let mut call = jig_client_test_records::current_call_record();
-    call.tool = tool.into();
-    call.input = input.into();
-    if let Some(began) = began {
-        call.began = Some(began.as_nanos());
-    }
-    call
-}
-fn activity_page(input: &Input, before: Option<c::Cursor>, answered: &mut bool) -> c::ActivityPage {
-    let rows = if before.is_some() {
-        assert!(input.older && *answered, "only the older fixture continues its first page");
-        List::with_capacity(0)
-    } else {
-        assert!(!*answered, "fixture requested its latest activity page twice");
-        *answered = true;
-        List::from_boxed(input.rows.clone())
-    };
-    c::ActivityPage {
-        rows,
-        cut: false,
-        before: if input.older { Some(c::Cursor::new(b"older".as_slice().into(), 32).unwrap()) } else { None },
-        after: None,
-    }
-}
-#[expect(clippy::wildcard_enum_match_arm, reason = "the fixture answers its task, activity and run documents alone")]
-#[expect(clippy::too_many_lines, reason = "the fixture answers chat and view reads through the root's events")]
-#[expect(clippy::manual_map, reason = "the read answer uses an explicit match rather than a closure")]
-fn root(input: &Input) -> Domain {
-    let mut root = d::unlinked(&chat_limits(), f::SEED);
-    chat_event(&mut root, Event::Client { event: jig_client::Event::StartUnlinked { kept: List::with_capacity(0) } });
-    chat_event(
-        &mut root,
-        Event::LookKept { look: d::pages::terminal::Look { terminal: true, ..d::pages::terminal::Look::default() } },
-    );
-    let mut opened = chat_event(
-        &mut root,
-        Event::Start {
-            address: if input.talk { Address::Talk { project: 1, task: TASK } } else { Address::Chat { task: TASK } },
-            kept: List::with_capacity(0),
-            with: Some(jig_client::With::Transport),
-        },
-    );
-    chat_event(
-        &mut root,
-        Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Served { served: true } } },
-    );
-    let mut out = Queue::uncapped();
-    let mut me = f::me(&[b"Hello"]);
-    if input.session || input.asking {
-        let mut template = super::foot::template(if input.session { 6 } else { 5 });
-        template.executor = c::TemplateExecutor::Charter(if input.session { 12 } else { 1 });
-        me.projects.get_mut(0).unwrap().templates = List::from_boxed(Box::new([template]));
-    }
-    let mut replies = chat_event(
-        &mut root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: jig_client::Up::Watched {
-                    watch: skein_lib::Token::new(0),
-                    event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me))),
-                },
-            },
-        },
-    );
-    while let Some(reply) = replies.pop() {
-        out.push(reply);
-    }
-    while let Some(request) = opened.pop() {
-        out.push(request);
-    }
-    let mut task = match &input.task {
-        Some(task) => task.as_ref().clone(),
-        None => task(),
-    };
-    task.activity = match input.rows.last() {
-        Some(row) => row.source.position,
-        None => 0,
-    };
-    if !input.working && task.result.is_none() {
-        task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
-        task.waits_on = c::WaitsOn::News;
-    }
-    if input.session {
-        task.chip.executor = c::ChipExecutor::Agent { charter: 12 };
-    }
-    if input.question {
-        task.waits_on =
-            c::WaitsOn::Party { whom: c::Whom::Person(73), entries: 1, task: TASK, kind: c::WaitedFor::Question };
-    }
-    let mut run = jig_client_test_records::run_state_record();
-    run.task = TASK;
-    run.attempt = Some(ATTEMPT);
-    run.committed_turn = 0;
-    if let Some(bytes) = input.writing {
-        let mut writing = jig_client_test_records::run_text_record();
-        writing.attempt = ATTEMPT;
-        writing.turn = jig_client_protocol_wire::ProvisionalTurnName { attempt: ATTEMPT, number: 2, retry: 0 };
-        writing.from = 0;
-        writing.through = u32::try_from(bytes.len()).unwrap();
-        writing.text = bytes.into();
-        run.writing = Some(writing);
-    }
-    run.call.clone_from(&input.current);
-    let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
-    let mut activity_answered = false;
-    while let Some(request) = out.pop() {
-        let up = match request {
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Proposal { .. }) },
-                    },
-            } if input.proposal => {
-                let mut proposal = jig_client_protocol_link::translate::objects::proposal(
-                    jig_client_test_records::pending_proposal_record(),
-                    &link(),
-                )
-                .unwrap();
-                proposal.project = 1;
-                proposal.reason = c::DocumentText::complete(text(b"Use plain conditions"));
-                proposal.acts = List::from_boxed(Box::new([c::Offered {
-                    act: c::ActKind::Accept,
-                    admission: c::Admission::Allowed,
-                    effect: None,
-                }]));
-                Some(jig_client::Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Proposal(Box::new(proposal)))),
-                })
-            }
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
-                    },
-            } if input.talk => {
-                let watching = wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap();
-                if let w::Watch::Findings(_) = &watching.watch {
-                    let holder = w::Holder::Task(w::HolderTask { number: TASK });
-                    let owner = w::AreaOwner::Task(w::AreaTask { number: TASK });
-                    let areas = List::from_boxed(Box::new([w::AreaRow {
-                        name: b"vsr-rs".as_slice().into(),
-                        words: b"The port".as_slice().into(),
-                        owner: Some(owner.clone()),
-                        holder: Some(holder.clone()),
-                    }]));
-                    let value = w::Findings {
-                        project: 1,
-                        rows: List::with_capacity(0),
-                        areas,
-                        triager: if input.weekly { None } else { Some(owner) },
-                        holder,
-                        cut: false,
-                        areas_from: None,
-                    };
-                    Some(jig_client::Up::FamilyDelivered {
-                        watch,
-                        record: jig_client::Family {
-                            family: wire::FORGE,
-                            version: wire::CLIENT_VERSION,
-                            bytes: wire::findings(&value),
-                        },
-                        digest: [0; 32],
-                    })
-                } else {
-                    None
-                }
-            }
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Project { .. }) },
-                    },
-            } if input.talk => {
-                let mut project = super::launchpad::team::project();
-                if input.weekly {
-                    project.current_period = Some(c::PoolLedger {
-                        source: c::Funder::Period { project: 1, period: 1 },
-                        parent: None,
-                        numbers: c::Numbers { budget: 100, spent: 0, spent_below: 0, reserved: 0 },
-                        left: 100,
-                        began: Some(Wall::EPOCH),
-                        next: Some(Wall::from_nanos(604_800_000_000_000)),
-                        closed: false,
-                    });
-                }
-                Some(jig_client::Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Project(Box::new(project)))),
-                })
-            }
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Notes { scope, .. }) },
-                    },
-            } if input.talk && input.now => {
-                let mut page = super::launchpad::team::now(scope);
-                let note = page.rows.get_mut(0).unwrap();
-                note.body = c::DocumentText::complete(text(
-                    b"two landings behind; porting the witness catch-up check, waiting on the handoff fix",
-                ));
-                note.changed = Some(Wall::from_nanos(418 * 60_000_000_000));
-                Some(jig_client::Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(page)))),
-                })
-            }
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Notes { scope, .. }) },
-                    },
-            } if input.draft => Some(jig_client::Up::ReadDone {
-                read,
-                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(Box::new(c::NotePage {
-                    rows: List::from_boxed(Box::new([c::Note {
-                        number: 1,
-                        revision: c::Revision { value: 1 },
-                        scope,
-                        description: c::DocumentText::complete(text(input.draft_title.unwrap_or(b"Migration"))),
-                        body: c::DocumentText::complete(text(input.body.unwrap_or(b"# Migration\nMove the cluster."))),
-                        writer: c::NoteAuthor::Task { task: TASK, attempt: ATTEMPT },
-                        tasks: List::with_capacity(0),
-                        changed: None,
-                        acts: List::with_capacity(0),
-                        cut: false,
-                    }])),
-                    before: None,
-                    after: None,
-                    cut: false,
-                })))),
-            }),
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Inbox { .. }), .. },
-                    },
-            } if input.question => Some(jig_client::Up::Watched {
-                watch,
-                event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(c::Inbox {
-                    party: 73,
-                    needs: List::with_capacity(0),
-                    updates: List::with_capacity(0),
-                    next: None,
-                    cached_needs: 0,
-                    cached_updates: c::Count { value: 0, limited: false },
-                    results_seen: 0,
-                    updates_time_complete: true,
-                    selection: None,
-                }))),
-            }),
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down:
-                            Down::Open {
-                                watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task: TASK }), ..
-                            },
-                    },
-            } => Some(jig_client::Up::Watched {
-                watch,
-                event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task.clone()))),
-            }),
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down:
-                            Down::Open {
-                                watch,
-                                subject: jig_client::Watchable::Jig(c::Subject::Task { task: DELEGATE }),
-                                ..
-                            },
-                    },
-            } => {
-                let mut delegate = task.clone();
-                delegate.chip.task = DELEGATE;
-                delegate.chip.title = c::DocumentText::complete(text(b"Check the records"));
-                delegate.requester = c::Requester::Task(TASK);
-                Some(jig_client::Up::Watched {
-                    watch,
-                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(delegate))),
-                })
-            }
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down:
-                            Down::Open {
-                                watch,
-                                subject: jig_client::Watchable::Jig(c::Subject::Run { task: TASK, .. }),
-                                ..
-                            },
-                    },
-            } => Some(jig_client::Up::Watched {
-                watch,
-                event: c::WatchEvent::Delivered(c::Delivery::RunState(Box::new(run.clone()))),
-            }),
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Activity { before, .. }) },
-                    },
-            } => Some(jig_client::Up::ReadDone {
-                read,
-                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Activity(Box::new(
-                    activity_page(input, before, &mut activity_answered),
-                )))),
-            }),
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down: Down::Read { read, what: jig_client::Readable::Jig(c::Read::Inbox { .. }) },
-                    },
-            } if input.question => Some(jig_client::Up::ReadDone {
-                read,
-                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Inbox(Box::new(c::InboxPage {
-                    rows: List::from_boxed(Box::new([c::InboxEntry {
-                        parts: List::with_capacity(0),
-                        card: None,
-                        reply: None,
-                        task: c::TaskLink::Stored { number: TASK, status: None },
-                        project: Some(1),
-                        object: c::InboxObject::Question { message: 1 },
-                        activity: Some(1),
-                        at: Some(f::NOW),
-                        bound: None,
-                        unread: None,
-                        cursor: c::InboxCursor::Inbox {
-                            task: TASK,
-                            object: c::InboxObject::Question { message: 1 },
-                            at: Some(f::NOW),
-                        },
-                        projects: List::with_capacity(0),
-                    }])),
-                    cut: false,
-                    before: None,
-                    after: None,
-                    selection: None,
-                })))),
-            }),
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down:
-                            Down::Read { read, what: jig_client::Readable::Jig(c::Read::Question { task: _, message }) },
-                    },
-            } if input.question => Some(jig_client::Up::ReadDone {
-                read,
-                result: jig_client::Readout::Jig(c::ReadResult::Value(c::ReadValue::Question(Box::new(c::Question {
-                    task: task.chip.clone(),
-                    from: None,
-                    message,
-                    words: c::DocumentText::complete(text(
-                        b"Which separator?\nChoice: Comma (recommended)\nChoice: Semicolon",
-                    )),
-                    since: f::NOW,
-                    acts: List::from_boxed(Box::new([c::Offered {
-                        act: c::ActKind::Answer,
-                        admission: c::Admission::Allowed,
-                        effect: None,
-                    }])),
-                    ending: None,
-                })))),
-            }),
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
-                    },
-            } if input.goal.is_some() => {
-                let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
-                    w::Watch::Forges => wire::forges(&w::Forges {
-                        forges: f::goal_forges(true),
-                        full: List::with_capacity(0),
-                        linked: false,
-                    }),
-                    w::Watch::Dismissed => {
-                        let mut dismissed = List::with_capacity(wire::DISMISSED);
-                        if input.goal == Some(true) {
-                            dismissed
-                                .push(w::PersonFact::GoalFrom(w::GoalFrom { project: 1, chat: TASK, goal: 25, at: 1 }))
-                                .unwrap();
-                        }
-                        wire::dismissals(&w::Dismissals { dismissed })
-                    }
-                    _ => continue,
-                };
-                Some(jig_client::Up::FamilyDelivered {
-                    watch,
-                    record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
-                    digest: [0; 32],
-                })
-            }
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down {
-                        down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Chips { .. }), .. },
-                    },
-            } if input.goal == Some(true) => Some(jig_client::Up::Watched {
-                watch,
-                event: c::WatchEvent::Delivered(c::Delivery::Chips(List::from_boxed(Box::new([f::goal_chip(
-                    task.chip.clone(),
-                )])))),
-            }),
-            d::Request::Unlinked {
-                request:
-                    UnlinkedRequest::Down { down: Down::Read { read, what: jig_client::Readable::Family { record, .. } } },
-            } => {
-                if input.goal.is_some() && f::ways_read(&record.bytes) {
-                    Some(jig_client::Up::ReadDone {
-                        read,
-                        result: jig_client::Readout::Family {
-                            family: wire::FORGE,
-                            record: Some(f::draft_setting(true)),
-                        },
-                    })
-                } else {
-                    let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();
-                    if let w::Read::View(view) = &reading.read {
-                        assert_eq!(view.address.as_ref(), p::ADDRESS);
-                        let result = match &input.shown {
-                            None | Some(Shown::Asking) => None,
-                            Some(Shown::Failed) => {
-                                Some(jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)))
-                            }
-                            Some(Shown::Drawn(view)) => {
-                                let answer = w::ViewAnswer { view: *view.clone() };
-                                Some(jig_client::Readout::Family {
-                                    family: wire::FORGE,
-                                    record: Some(wire::view_answer(&answer)),
-                                })
-                            }
-                        };
-                        match result {
-                            Some(result) => Some(jig_client::Up::ReadDone { read, result }),
-                            None => None,
-                        }
-                    } else {
-                        None
-                    }
-                }
-            }
-            _ => None,
-        };
-        if let Some(up) = up {
-            let mut replies = chat_event(&mut root, Event::Client { event: jig_client::Event::Up { up } });
-            while let Some(reply) = replies.pop() {
-                out.push(reply);
-            }
-        }
-    }
-    root
-}
 pub(super) const CHOICES: &[u8] = "One point is yours. Move at once, or side by side?\n\n1. Move it at once — no mixed state\n2. Side by side\n3. Tell me something else".as_bytes();
 pub(super) const REPLY_TURN: c::TurnName = c::TurnName { attempt: ATTEMPT, number: 1 };
 
@@ -670,44 +73,11 @@ pub(super) fn reply_root(case: &str) -> Domain {
     })
 }
 
-pub(super) const ROLE_CHOICES: &[u8] = "That's a rule for every port. Add it to my rules?\n\n1. Yes, add it — it applies from my next run\n2. Just for this port\n3. Tell it something else".as_bytes();
 pub(super) fn talk_root(case: &str) -> Domain {
-    let mut role = task();
-    role.chip.title = c::DocumentText::complete(text(b"Porter"));
-    role.budget.numbers.spent = 49;
-    role.budget.numbers.budget = 60;
-    role.talk =
-        if case == "closed" { None } else { Some(c::Talk { party: 73, opened: Wall::EPOCH, last: Wall::EPOCH }) };
-    if case == "proposal" {
-        role.proposals = List::from_boxed(Box::new([c::ProposalKey { proposer: c::Proposer::Party(11), number: 13 }]));
-    }
-    let mut rows = List::uncapped();
-    rows.push(words(c::Requester::Person(73), b"Earlier activity is private to an earlier talk")).unwrap();
-    if case != "unknown cost" {
-        rows.push(line(2, c::Activity::TalkOpened { party: 73 })).unwrap();
-    }
-    let mut said =
-        words(c::Requester::Person(73), b"Fine. From now on, port likely() and unlikely() as plain conditions.");
-    said.source.position = 3;
-    rows.push(said).unwrap();
-    let mut reply = turn(&[c::Block::Text(text(ROLE_CHOICES))]);
-    reply.source.position = 4;
-    rows.push(reply).unwrap();
-    for (position, spent) in [(5, 30), (6, 12)] {
-        rows.push(line(position, c::Activity::RunEnded { attempt: ATTEMPT, spent, end: c::RunEnd::Parked })).unwrap();
-    }
-    root(&Input {
-        proposal: case == "proposal",
-        talk: true,
-        now: case != "no Now",
-        weekly: case != "period",
-        task: Some(Box::new(role)),
-        rows: rows.into_boxed(),
-        ..Input::empty()
-    })
+    f::talk_root(case, &[])
 }
 
-fn view() -> crate::View {
+pub(super) fn view() -> crate::View {
     let words = f::words();
     let page = temper_client_view_words::Limits::of(&f::limits(), words.view()).unwrap();
     crate::View::new(&crate::limits(&f::limits(), &page.tree, 512).unwrap(), words)
@@ -742,7 +112,10 @@ fn draw_into(
     foot.needs = d::pages::needs::Count { count: 1, cut: false };
     foot.composer.as_mut().unwrap().placeholder = view.words().say(crate::words::Word::ChatReply, &[]);
     foot.composer.as_mut().unwrap().focus = 1;
-    foot.running = if list.is_some() { None } else { Some(b"working".as_slice().into()) };
+    if list.is_none() {
+        foot.working = view::working::Row::Active { since: Wall::EPOCH, wall: wall_ms(23_000) };
+        foot.pause = true;
+    }
     foot.list = list;
     view::signed(view, &view::Signed { body: view::Body::Chat(part), foot }, &mut Queue::uncapped());
 }
@@ -865,9 +238,9 @@ fn the_chat_draws_each_entry() {
             &[(look::SAID, "What landed overnight?"), (look::RUN, "Listing changes, reading 1 change…└  change 3")],
         ),
         row(
-            "three dots",
+            "no dots before the reply",
             Input { working: true, ..Input::empty() },
-            &[(look::SAID, "What landed overnight?"), (look::DOTS, "…")],
+            &[(look::SAID, "What landed overnight?")],
         ),
         row(
             "growing blocks",
@@ -982,7 +355,7 @@ fn the_chat_draws_each_entry() {
             .iter()
             .filter(|n| {
                 n.role == Role::Item
-                    && n.styles.as_slice().iter().any(|s| [look::SAID, look::AGENT, look::RUN, look::DOTS].contains(s))
+                    && n.styles.as_slice().iter().any(|s| [look::SAID, look::AGENT, look::RUN].contains(s))
             })
             .map(|n| (n.styles.as_slice()[0], f::text(tree, n)))
             .collect();
@@ -1345,6 +718,114 @@ fn agent_markdown_tables_share_columns() {
     }
 }
 
+// Enough room for the block fixtures and the composer without scrolling.
+const BLOCK_FRAME: skein_ui_screen::Size = skein_ui_screen::Size { columns: 80, rows: 40 };
+
+fn block_frame(entries: Box<[Entry]>) -> skein_ui_screen::Frame {
+    use skein_ui_screen::{Focus, Frame, render};
+    let view = draw(data(entries), None, BLOCK_FRAME.columns);
+    let mut frame = Frame::new(BLOCK_FRAME);
+    render(view.tree(), &crate::theme(Scheme::Dark, None), BLOCK_FRAME, &mut Focus::default(), &mut frame);
+    frame
+}
+
+#[test]
+fn agent_markdown_leaves_one_gap_only_between_blocks() {
+    let bytes = b"Where things stand:\n\n## Milestones in flight\n| Goal | State |\n|---|---|\n| csv | Running |\n\
+                  - one\n- two\n  - two, nested\n\n- three\n\n1. first\n2. second\n\n```\nline one\nline two\n```\n\nAll done.";
+    for growing in [false, true] {
+        let frame = block_frame(Box::new([
+            Entry::Agent { words: bytes.as_slice().into(), growing },
+            Entry::Said(b"Next".as_slice().into()),
+        ]));
+        let printed = frame.text();
+        assert_eq!(frame_row(&printed, "Where things stand").0, 0);
+        frame_rows(
+            &printed,
+            "Where things stand",
+            &[
+                "✦ Where things stand:",
+                "",
+                "  #### Milestones in flight",
+                "",
+                "  Goal │ State",
+                "  ─────┼────────",
+                "  csv  │ Running",
+                "",
+                "  • one",
+                "  • two",
+                "    • two, nested",
+                "",
+                "  • three",
+                "",
+                "  1. first",
+                "  2. second",
+                "",
+                "      `line one",
+                "      line two",
+                "      `",
+                "",
+                "  All done.",
+                "",
+                "❯ Next",
+            ],
+        );
+        let (last, words) = frame_row(&printed, "All done.");
+        let end = &frame.row(last).unwrap()[words.len()];
+        assert_eq!((end.glyph, end.paint.reverse), (' ', growing));
+    }
+}
+
+#[test]
+fn a_printed_view_keeps_its_own_rows_together() {
+    use temper_client_protocol_wire::v1 as w;
+    let path = p::path(&[
+        (w::Actor::Person, w::PathStep::Ask, b"ask for a change"),
+        (w::Actor::Code, w::PathStep::Check, b"check it"),
+    ]);
+    let charter = w::View::Charter(w::CharterView { charter: 1, card: p::card() });
+    let frame = block_frame(Box::new([Entry::Viewed(Box::new([
+        Piece::Text(b"First, the path:".as_slice().into()),
+        Piece::View(printed::Printed::Drawn(Box::new(w::View::Path(path)))),
+        Piece::Text(b"Here is the way:".as_slice().into()),
+        Piece::View(printed::Printed::Drawn(Box::new(p::way(false)))),
+        Piece::View(printed::Printed::Drawn(Box::new(charter))),
+        Piece::Text(b"Those are the rules.".as_slice().into()),
+    ]))]));
+    frame_rows(
+        &frame.text(),
+        "First, the path",
+        &[
+            "✦ First, the path:",
+            "",
+            "  ○ ask for a change",
+            "      ▪ check it",
+            "",
+            "  Here is the way:",
+            "",
+            "  You approve",
+            "  An agent makes each change; nothing reaches main until you approve it.",
+            "",
+            "  ○ you ask",
+            "  ✦ produce",
+            "      ▪ check",
+            "  ✦ repair",
+            "      ▪ check",
+            "  ○ you approve",
+            "  ✦ resolve",
+            "      ▪ merge",
+            "      ┃ main",
+            "",
+            "  The coding agent",
+            "  an agent",
+            "  Can:",
+            "    push its branch",
+            "",
+            "  Those are the rules.",
+        ],
+    );
+}
+
 // A later edit moves the lines written earlier in the turn before sections are found.
 #[expect(clippy::disallowed_macros, clippy::disallowed_types, reason = "table rows name their line changes")]
 #[test]
@@ -1427,6 +908,7 @@ fn panes_show_the_selected_mode() {
         assert_eq!(tree.nodes().iter().any(|n| n.region == Some(look::PANE)), shown == Some(Mode::Split), "{name}");
         assert_eq!(tree.nodes().iter().any(|n| n.role == Role::Log), shown != Some(Mode::Draft), "{name}");
         assert!(tree.nodes().iter().any(|n| n.region == Some(look::BOX)), "{name}");
+        assert!(tree.nodes().iter().any(|n| n.region == Some(look::WORKING)), "{name}");
         let open = shown == Some(Mode::Split) || shown == Some(Mode::Draft);
         assert_eq!(tree.nodes().iter().any(|n| n.role == Role::Code), draft && open, "{name}");
         assert!(!tree.nodes().iter().any(|n| n.role == Role::Drawing), "{name}: no pane drawing");
@@ -1494,13 +976,6 @@ fn drawings_stay_in_the_conversation_not_the_pane() {
     }
 }
 
-fn note_call(tool: &[u8], outcome: &[u8], failed: bool) -> c::Block {
-    let mut block = call(1, tool, b"{}", failed);
-    if let c::Block::Call(call) = &mut block {
-        call.outcome = Some(text(outcome));
-    }
-    block
-}
 #[test]
 #[expect(clippy::disallowed_macros, clippy::disallowed_types, reason = "write rows format tool outcomes")]
 fn pane_writes_select_successful_writes_to_its_note() {
@@ -1757,24 +1232,18 @@ fn goals_run(tasks: &[u64]) -> Box<[c::Block]> {
     calls.into_boxed()
 }
 fn live_run(current: jig_client_protocol_wire::CurrentCall) -> Domain {
+    let mut task = task();
+    task.made = RUN_BEGAN;
     root(&Input {
         working: true,
+        task: Some(Box::new(task)),
         rows: Box::new([turn(&goals_run(&EARLIER_TASKS))]),
         current: Some(current),
         ..Input::empty()
     })
 }
 fn ended_run(calls: &[c::Block]) -> Domain {
-    let mut turn = turn(calls);
-    turn.source.position = 2;
-    turn.source.at = Wall::from_nanos(Duration::from_secs(8).as_nanos());
-    root(&Input {
-        rows: Box::new([
-            line(1, c::Activity::RunBegan { attempt: ATTEMPT, why: c::RunWhy::Made, resumed: false, fresh: None }),
-            turn,
-        ]),
-        ..Input::empty()
-    })
+    root(&Input { rows: f::ended_rows(calls), ..Input::empty() })
 }
 fn run_tui() -> Tui {
     let mut tui = Tui::new(f::ADDRESS);
@@ -1782,10 +1251,19 @@ fn run_tui() -> Tui {
     tui
 }
 fn run_frame(view: &mut crate::View, tui: &Tui, root: &Domain, wall: Wall) -> skein_ui_screen::Frame {
-    let mut frame = skein_ui_screen::Frame::new(RUN_FRAME);
+    run_frame_at(view, tui, root, wall, RUN_FRAME)
+}
+fn run_frame_at(
+    view: &mut crate::View,
+    tui: &Tui,
+    root: &Domain,
+    wall: Wall,
+    size: skein_ui_screen::Size,
+) -> skein_ui_screen::Frame {
+    let mut frame = skein_ui_screen::Frame::new(size);
     crate::build(view, tui, root, wall, &mut Queue::uncapped());
     let theme = crate::theme(Scheme::Dark, Some(crate::theme::palette(Scheme::Dark)[0].1));
-    skein_ui_screen::render(view.tree(), &theme, RUN_FRAME, &mut skein_ui_screen::Focus::default(), &mut frame);
+    skein_ui_screen::render(view.tree(), &theme, size, &mut skein_ui_screen::Focus::default(), &mut frame);
     frame
 }
 #[expect(clippy::disallowed_methods, reason = "the frame's validated text is compared a row at a time")]
@@ -1797,6 +1275,234 @@ fn frame_row<'a>(frame: &'a [u8], contains: &str) -> (u16, &'a str) {
     }
     unreachable!("row is absent: {contains}");
 }
+fn wall_ms(millis: u64) -> Wall {
+    Wall::from_nanos(Duration::from_millis(millis).as_nanos())
+}
+
+// A non-integral start distinguishes the row's second boundaries from the wall's.
+const SAID_MS: u64 = 10_400;
+const ENDED_MS: u64 = SAID_MS + 65_000;
+const WORKING_AT_MS: u64 = SAID_MS + 23_400;
+const WORKING_ROW: &str = "✦ Working · 23 s · Esc stops it";
+const WORKED_ROW: &str = "Worked for 1 min";
+const REQUEST_MS: u64 = 400;
+
+fn working_task() -> c::Task {
+    let mut task = task();
+    task.made = wall_ms(REQUEST_MS);
+    task.acts = List::from_boxed(Box::new([
+        c::Offered { act: c::ActKind::Stop, admission: c::Admission::Allowed, effect: None },
+        c::Offered { act: c::ActKind::Message, admission: c::Admission::Allowed, effect: None },
+    ]));
+    task
+}
+
+fn working_rows(ended: bool) -> Box<[c::DecodedActivityLine]> {
+    let mut said = words(c::Requester::Person(73), b"Time this reply.\nOne\nTwo\nThree\nFour\nFive\nSix\nSeven\nEight");
+    said.source.at = wall_ms(SAID_MS);
+    if ended {
+        let mut end = line(2, c::Activity::RunEnded { attempt: ATTEMPT, end: c::RunEnd::Parked, spent: 0 });
+        end.source.at = wall_ms(ENDED_MS);
+        Box::new([said, end])
+    } else {
+        Box::new([said])
+    }
+}
+
+fn active_at_words() -> Domain {
+    root(&Input {
+        working: true,
+        writing: Some(b"Here is my reply."),
+        task: Some(Box::new(working_task())),
+        rows: working_rows(false),
+        ..Input::empty()
+    })
+}
+
+#[expect(clippy::disallowed_methods, reason = "the frame's validated text is compared a row at a time")]
+fn foot_rows(frame: &[u8]) -> (&str, &str, &str) {
+    let (_, rule) = frame_row(frame, "Hello / ");
+    let (body, _foot) = core::str::from_utf8(frame).unwrap().split_once(rule).unwrap();
+    let (head, row) = body.strip_suffix('\n').unwrap().rsplit_once('\n').unwrap();
+    let (body, blank) = head.rsplit_once('\n').unwrap();
+    (body, blank, row)
+}
+
+#[test]
+fn working_times_the_persons_words_on_the_fixed_row() {
+    let root = active_at_words();
+    let tui = run_tui();
+    let mut view = view();
+    for (millis, expected, next) in [
+        (WORKING_AT_MS, WORKING_ROW, SAID_MS + 24_000),
+        (SAID_MS + 125_000, "✦ Working · 2 min · Esc stops it", SAID_MS + 126_000),
+    ] {
+        let frame = run_frame(&mut view, &tui, &root, wall_ms(millis));
+        let printed = frame.text();
+        let (_, blank, row) = foot_rows(&printed);
+        assert_eq!((blank, row, view.tick()), ("", expected, Some(wall_ms(next))));
+        let mark = &frame.row(frame_row(&printed, expected).0).unwrap()[0];
+        assert_eq!(mark.paint.fore, Some(crate::theme::palette(Scheme::Dark)[4].1));
+        assert_eq!(
+            f::find(view.tree(), Role::Item, expected.strip_prefix("✦ ").unwrap().as_bytes()).styles.as_slice(),
+            &[look::RUNNING]
+        );
+        assert_eq!(f::find(view.tree(), Role::Text, " · Esc stops it".as_bytes()).styles.as_slice(), &[look::HINT]);
+    }
+}
+
+#[test]
+fn the_first_seen_clock_restarts_after_the_agent_stops() {
+    const SEEN_MS: u64 = ENDED_MS + 500;
+    let active = root(&Input { working: true, rows: working_rows(true), ..Input::empty() });
+    let idle = root(&Input { rows: working_rows(true), ..Input::empty() });
+    let mut tui = run_tui();
+    let mut view = view();
+    for (root, at, expected, refresh) in [
+        (&active, SEEN_MS, "✦ Working · 0 s", false),
+        (&active, SEEN_MS + 5_000, "✦ Working · 5 s", false),
+        (&idle, SEEN_MS + 6_000, WORKED_ROW, true),
+        (&active, SEEN_MS + 12_000, "✦ Working · 0 s", true),
+    ] {
+        // Force a rebuild for a different root's independently counted revision.
+        if refresh {
+            tui.step(Told::Went);
+        }
+        let frame = run_frame(&mut view, &tui, root, wall_ms(at));
+        assert_eq!(foot_rows(&frame.text()).2, expected);
+    }
+}
+
+#[test]
+fn only_the_working_row_shows_work_before_a_reply() {
+    let chat = root(&Input { working: true, task: Some(Box::new(working_task())), ..Input::empty() });
+    let talk = talk_root("working before a reply");
+    for (root, said, at, expected) in [
+        (&chat, REQUEST, REQUEST_MS + 5_000, "✦ Working · 5 s · Esc stops it"),
+        (
+            &talk,
+            b"Fine. From now on, port likely() and unlikely() as plain conditions.".as_slice(),
+            5_000,
+            "✦ Working · 5 s",
+        ),
+    ] {
+        let mut view = view();
+        let frame = run_frame(&mut view, &run_tui(), root, wall_ms(at));
+        let tree = view.tree();
+        // Match the whole log, not just its first entry, so even an unstyled ellipsis fails.
+        let log = f::find(tree, Role::Log, said);
+        let start = f::index(tree, log.id);
+        let end = start.checked_add(usize::try_from(log.size).unwrap()).unwrap();
+        let mut items = 0_usize;
+        for node in &tree.nodes()[start..end] {
+            if node.role == Role::Item {
+                assert_eq!(node.styles.as_slice(), &[look::SAID]);
+                items = items.checked_add(1).unwrap();
+            }
+        }
+        assert_eq!(items, 1);
+        assert_eq!(frame_row(&frame.text(), "✦ Working").1, expected);
+    }
+}
+
+fn send_again(root: &mut Domain) {
+    for action in [d::pages::Act::MessageWords { words: b"Again".as_slice().into() }, d::pages::Act::Send] {
+        chat_event(root, Event::Act { action: d::Action::Pages(action) });
+    }
+}
+
+#[test]
+fn undated_words_use_the_time_first_seen_working() {
+    let mut root = active_at_words();
+    send_again(&mut root);
+    let tui = run_tui();
+    let mut view = view();
+    for (at, expected) in
+        [(WORKING_AT_MS, "✦ Working · 0 s · Esc stops it"), (WORKING_AT_MS + 5_000, "✦ Working · 5 s · Esc stops it")]
+    {
+        let frame = run_frame(&mut view, &tui, &root, wall_ms(at));
+        assert_eq!(foot_rows(&frame.text()).2, expected);
+    }
+}
+
+#[test]
+fn a_send_clears_the_previous_replies_duration_until_work() {
+    let mut root = root(&Input { task: Some(Box::new(working_task())), rows: working_rows(true), ..Input::empty() });
+    send_again(&mut root);
+    let frame = run_frame(&mut view(), &run_tui(), &root, wall_ms(ENDED_MS));
+    assert_eq!(foot_rows(&frame.text()).2, "");
+}
+
+#[test]
+fn the_working_row_and_body_keep_their_height() {
+    // The thread fills this body, so losing a reserved row would expose more of it.
+    const SHORT: skein_ui_screen::Size = skein_ui_screen::Size { rows: 12, ..RUN_FRAME };
+    let empty = root(&Input { rows: working_rows(false), ..Input::empty() });
+    let ended = root(&Input { rows: working_rows(true), ..Input::empty() });
+    let mut delegate = task();
+    delegate.chip.details.details.live_delegates = 1;
+    let delegate = root(&Input { task: Some(Box::new(delegate)), rows: working_rows(true), ..Input::empty() });
+    let mut account = task();
+    account.chip.details.phase = c::ChipPhase::Active(c::RunStage::Due);
+    account.run_wait = Some(c::TaskRunWait::Account { account: None, source: None, why: c::TaskWaitWhy::Empty });
+    let account = root(&Input { task: Some(Box::new(account)), rows: working_rows(true), ..Input::empty() });
+    let active = active_at_words();
+    let tui = run_tui();
+    let wall = wall_ms(ENDED_MS);
+    let empty_frame = run_frame_at(&mut view(), &tui, &empty, wall, SHORT).text();
+    let (empty_body, _, _) = foot_rows(&empty_frame);
+    for (root, expected, same_body, style) in [
+        (&empty, "", Some(empty_body), None),
+        (&ended, WORKED_ROW, Some(empty_body), Some((Role::Paragraph, look::HINT))),
+        (&delegate, "✦ waiting on 1 delegate", Some(empty_body), Some((Role::Item, look::RUNNING))),
+        (&account, "✦ Waiting for an account", Some(empty_body), Some((Role::Item, look::RUNNING))),
+        (&active, "✦ Working · 1 min · Esc stops it", None, None),
+    ] {
+        let mut view = view();
+        let frame = run_frame_at(&mut view, &tui, root, wall, SHORT).text();
+        let (body, blank, row) = foot_rows(&frame);
+        let height = |body: &str| skein_lib::bytes::count(body.as_bytes(), b"\n", u32::MAX);
+        // The entire waiting row must match: no separator, time or Esc hint.
+        assert_eq!((height(body), blank, row), (height(empty_body), "", expected));
+        if let Some(expected_body) = same_body {
+            assert_eq!(body, expected_body);
+            assert_eq!(view.tick(), None);
+        }
+        if let Some((role, style)) = style {
+            let label = expected.strip_prefix("✦ ").unwrap_or(expected);
+            assert_eq!(f::find(view.tree(), role, label.as_bytes()).styles.as_slice(), &[style]);
+        }
+    }
+}
+
+#[test]
+fn a_narrow_working_row_loses_hint_before_time() {
+    let root = active_at_words();
+    let mut tui = run_tui();
+    // The full line takes 31 columns, the timed line 16, the mark and name 9.
+    for (columns, expected) in
+        [(31, WORKING_ROW), (30, "✦ Working · 23 s"), (16, "✦ Working · 23 s"), (15, "✦ Working")]
+    {
+        tui.step(Told::Size { columns });
+        let size = skein_ui_screen::Size { columns, ..RUN_FRAME };
+        let frame = run_frame_at(&mut view(), &tui, &root, wall_ms(WORKING_AT_MS), size).text();
+        let (row, words) = frame_row(&frame, "✦ Working");
+        let (rule, _) = frame_row(&frame, "──");
+        assert_eq!((words, row + 1), (expected, rule), "{columns} columns");
+    }
+}
+
+#[test]
+fn a_list_takes_escape_without_hiding_the_clock() {
+    let root = active_at_words();
+    let mut tui = run_tui();
+    tui.step(Told::ThemeList { open: true });
+    let mut view = view();
+    let frame = run_frame(&mut view, &tui, &root, wall_ms(WORKING_AT_MS));
+    assert_eq!(foot_rows(&frame.text()).2, "✦ Working · 23 s");
+    assert_eq!(crate::escape(&view), Some(crate::Event::Theme { choice: None }));
+}
+
 fn after_run_began(millis: u64) -> Wall {
     Wall::from_nanos(RUN_BEGAN.as_nanos().checked_add(Duration::from_millis(millis).as_nanos()).unwrap())
 }
@@ -1861,7 +1567,8 @@ fn the_run_mark_blinks_without_moving_the_name() {
     for (millis, expected, next) in [
         (100, "▸ Listing goals, reading 3 tasks…", 600),
         (599, "▸ Listing goals, reading 3 tasks…", 600),
-        (600, "  Listing goals, reading 3 tasks…", 1200),
+        (600, "  Listing goals, reading 3 tasks…", 1000),
+        (1000, "  Listing goals, reading 3 tasks…", 1200),
         (1200, "▸ Listing goals, reading 3 tasks…", 1800),
     ] {
         let frame = run_frame(&mut view, &tui, &root, after_run_began(millis));
@@ -1962,9 +1669,15 @@ fn toggling_calls_shows_the_whole_see_result_then_the_run_line_again() {
     ];
     frame_rows(&printed, "▸ see", &expected);
     assert_eq!(f::find(view.tree(), Role::Text, b"see").styles.as_slice(), &[look::NAME]);
-    assert_eq!(f::find(view.tree(), Role::Text, "└".as_bytes()).styles.as_slice(), &[look::FAINT]);
+    let tree = view.tree();
+    let first = f::find(tree, Role::Text, "task 28860 · waiting to retry".as_bytes());
+    let item = &tree.nodes()[f::index(tree, first.id) - 1];
+    assert_eq!(item.role, Role::Item);
+    assert_eq!(item.styles.as_slice(), &[look::RESULT]);
     let (row, _) = frame_row(&printed, "waiting to retry");
-    let dim = crate::theme::palette(Scheme::Dark)[2].1;
+    let palette = crate::theme::palette(Scheme::Dark);
+    assert_eq!(frame.row(row).unwrap()[2].paint.fore, Some(palette[3].1));
+    let dim = palette[2].1;
     for (offset, line) in expected[1..5].iter().enumerate() {
         for cell in &frame.row(row + u16::try_from(offset).unwrap()).unwrap()[5..line.chars().count()] {
             assert_eq!(cell.paint.fore, Some(dim));
@@ -1975,6 +1688,38 @@ fn toggling_calls_shows_the_whole_see_result_then_the_run_line_again() {
     let frame = run_frame(&mut view, &tui, &root, RUN_BEGAN);
     frame_rows(&frame.text(), "▸ Read task", &["▸ Read task 28860  8 s", "", "✦ There are five goals in flight."]);
     assert_eq!(skein_lib::bytes::find(&frame.text(), "└".as_bytes()), None);
+}
+
+#[test]
+fn shown_result_lines_and_wraps_hang_five_columns_in() {
+    // The width of the wrapped result in pages/chat.md, 1, with room for the foot.
+    const SIZE: skein_ui_screen::Size = skein_ui_screen::Size { columns: 120, rows: RUN_FRAME.rows };
+    const FIRST: &str = "task 19179, A task's record keeps one part per kind of executor · a goal · idle. Each kind has a private state and its own lifecycle.";
+    const SECOND: &str = "report: The design is written and four steps are being built in order: the executor part with a person's and a procedure's state, then a hosted run, then an …";
+    let summary = skein_lib::bytes::concat(&[FIRST.as_bytes(), b"\n", SECOND.as_bytes()]);
+    let root = ended_run(&[
+        call(1, b"see", br#"{"address":"task 19179"}"#, false),
+        c::Block::Result { call: 1, summary: text(&summary), failed: false },
+    ]);
+    let mut tui = run_tui();
+    tui.step(Told::Size { columns: SIZE.columns });
+    tui.step(Told::Calls);
+    let mut view = view();
+    let frame = run_frame_at(&mut view, &tui, &root, RUN_BEGAN, SIZE);
+    frame_rows(
+        &frame.text(),
+        "▸ see task 19179",
+        &[
+            "▸ see task 19179",
+            "  └  task 19179, A task's record keeps one part per kind of executor · a goal · idle. Each kind has a private state and",
+            "     its own lifecycle.",
+            "     report: The design is written and four steps are being built in order: the executor part with a person's and a",
+            "     procedure's state, then a hosted run, then an …",
+        ],
+    );
+    for line in [FIRST, SECOND] {
+        f::find(view.tree(), Role::Text, line.as_bytes());
+    }
 }
 
 #[test]
@@ -2018,15 +1763,18 @@ fn shown_calls_keep_order_outcomes_and_failed_result_lines() {
             "✦ Those are the results.",
         ],
     );
-    for words in [b"  failed: not permitted".as_slice(), b"   ask an administrator"] {
+    for words in [b"failed: not permitted".as_slice(), b"ask an administrator"] {
         assert_eq!(f::find(view.tree(), Role::Text, words).styles.as_slice(), &[look::RUN_FAILED]);
     }
 }
 
 #[test]
 fn only_the_shown_call_under_way_blinks() {
+    let mut task = task();
+    task.made = RUN_BEGAN;
     let root = root(&Input {
         working: true,
+        task: Some(Box::new(task)),
         rows: Box::new([turn(&[
             call(1, b"see", br#"{"address":"task 2"}"#, false),
             result(1, "task 2 · done\nfinished earlier", false),
@@ -2038,7 +1786,7 @@ fn only_the_shown_call_under_way_blinks() {
     tui.step(Told::Calls);
     let mut view = view();
     for (millis, mark, style, next) in
-        [(599, "▸ see task 3", look::RUN, 600), (600, "  see task 3", look::RUN_OFF, 1200)]
+        [(599, "▸ see task 3", look::RUN, 600), (600, "  see task 3", look::RUN_OFF, 1000)]
     {
         let frame = run_frame(&mut view, &tui, &root, after_run_began(millis));
         let printed = frame.text();
@@ -2071,10 +1819,6 @@ fn shown_calls_leave_an_accepted_finish_as_the_reply() {
 #[test]
 fn showing_calls_keeps_cards_and_text_but_not_their_calls_or_document_writes() {
     let key = c::ProposalKey { proposer: c::Proposer::Task(TASK), number: 13 };
-    let mut delegated = call(1, b"delegate", br#"{"title":"Check the records"}"#, false);
-    if let c::Block::Call(call) = &mut delegated {
-        call.objects = List::from_boxed(Box::new([c::ObjectKey::Task(DELEGATE)]));
-    }
     let mut proposed = call(2, b"propose", br#"{"reason":"Use plain conditions"}"#, false);
     if let c::Block::Call(call) = &mut proposed {
         call.objects = List::from_boxed(Box::new([c::ObjectKey::Proposal(key)]));
@@ -2083,7 +1827,7 @@ fn showing_calls_keeps_cards_and_text_but_not_their_calls_or_document_writes() {
         proposal: true,
         rows: Box::new([
             turn(&[
-                delegated,
+                f::delegation_call(),
                 proposed,
                 note_call(b"document", "Note 1 revision 1 written · 7 lines".as_bytes(), false),
                 c::Block::Text(text(b"Please review the proposal.")),

@@ -22,7 +22,7 @@ pub fn ended_of(task: u64, requester: tasks::Party) -> Record {
     row.spec.inputs = Box::new([]);
     row.references = Box::new([]);
     row.delegates = Box::new([]);
-    row.result_followups = Box::new([]);
+    row.agent_mut().expect("agent task").result_followups = Box::new([]);
     Record::Tasks(tasks::Stored::Ended(row))
 }
 
@@ -41,7 +41,7 @@ pub fn with_links(record: Record, dependencies: &[u64]) -> Record {
     row.spec.inputs = Box::from(dependencies);
     row.references = Box::from(dependencies);
     row.delegates = Box::from(dependencies);
-    row.result_followups = Box::from(dependencies);
+    row.agent_mut().expect("agent task").result_followups = Box::from(dependencies);
     Record::Tasks(tasks::Stored::Ended(row))
 }
 

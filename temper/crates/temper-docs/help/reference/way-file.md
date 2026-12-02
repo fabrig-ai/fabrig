@@ -35,7 +35,7 @@ If omitted: Required.
 
 Say what the way does.
 
-Form: 1 to 480 bytes of text with no control character.
+Form: 1 to 160 bytes of text with no control character.
 If omitted: No line.
 
 ### `start`

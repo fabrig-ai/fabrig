@@ -210,12 +210,12 @@ fn a_person_fills_and_concludes_a_milestone_with_a_waiting_goal() {
     let second = fixtures::done_task(&second);
     let whole = call(&mut front, &mut root, 4, &[b"milestone", b"whole", milestone_arg.as_bytes(), b"--key", b"whole"]);
     assert_eq!(whole.stdout.as_ref(), format!("done: task {milestone}, whole\n").as_bytes());
-    let concluded = front.engine.task(milestone).expect("milestone live").concluded;
+    let concluded = front.engine.task(milestone).expect("milestone live").concluded();
     let replay =
         call(&mut front, &mut root, 5, &[b"milestone", b"whole", milestone_arg.as_bytes(), b"--key", b"whole"]);
     assert_eq!(replay.stdout, whole.stdout);
     assert_eq!(
-        front.engine.task(milestone).expect("milestone live").concluded,
+        front.engine.task(milestone).expect("milestone live").concluded(),
         concluded,
         "the key keeps the first conclusion"
     );

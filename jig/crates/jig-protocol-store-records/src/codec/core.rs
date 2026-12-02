@@ -40,6 +40,7 @@ pub(super) fn limits(
         run_proof_accounts: tasks::MODELS,
         run_proof_credentials: domain.accounts.credentials,
         run_proof_outstanding: domain.tasks.run_inbox,
+        run_proof_holding_offers: domain.tasks.inbox_messages,
         turn_record_transcript: wire::CEILINGS.turn_record_transcript,
         wait_floors_entries: wire::CEILINGS.wait_floors_entries,
         part_record_body: wire::CEILINGS.part_record_body,

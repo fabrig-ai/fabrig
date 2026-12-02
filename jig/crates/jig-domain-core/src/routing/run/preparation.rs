@@ -99,17 +99,17 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     let project_words = super::parts::project_words(core, task);
     let row = core.tasks.task(task).expect("live task");
     let standing = row.flags.ended_by == tasks::EndedBy::Standing;
-    let own = row.instructions.as_deref();
+    let own = row.instructions();
     let mut session_end = None;
     let mut reasons = context.reasons;
     if standing {
-        if let Some(session) = row.session {
+        if let Some(session) = row.session() {
             if context.session_wake {
                 let model = &allowance.choice.policy.model;
                 session_end = tasks::session_end(
                     session,
                     tasks::SessionWake {
-                        talk: tasks::talk_state(row.talk, row.session, env.wall),
+                        talk: tasks::talk_state(row.talk(), row.session(), env.wall),
                         at: env.wall,
                         span: tasks::quiet_span(model.cache_life_ms),
                         bytes: transcript.bytes,
@@ -130,7 +130,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
                 reasons = session.reasons;
             }
         }
-        if row.session.is_none() || session_end.is_some() {
+        if row.session().is_none() || session_end.is_some() {
             resume = false;
         }
     }
@@ -182,6 +182,9 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         Box::new([])
     };
     let turns = if resume { core.resumed_turns(transcript) } else { Box::new([]) };
+    if turns.is_empty() {
+        proof.holding_offers = Box::from(core.preparation.holding_offers(task));
+    }
     let mut policy = allowance.choice.policy;
     let mut sources = List::with_capacity(tasks::MODELS.checked_add(1).expect("main source"));
     let mut models = List::with_capacity(tasks::MODELS.checked_add(1).expect("main model"));
@@ -526,6 +529,21 @@ pub(crate) fn plan_brief(
             required: true,
         })
         .expect("task brief room");
+    let row = core.tasks.task(task).expect("current preparation task");
+    if let Some(section) =
+        crate::runs::holdings::section(row.connector_holdings(), env.limits.brief_core_budgets.holdings)
+        && wanted.push(brief::Planned::Holdings(section)).is_err()
+    {
+        work.push(Work::PreparationFailed {
+            task,
+            failure: brief::GatherFailure {
+                fate: brief::GatherFate::Permanent,
+                section: b"holdings",
+                words: Box::from(b"does not fit the brief's slots".as_slice()),
+            },
+        });
+        return out;
+    }
     if wanted.room() > 0
         && let Some(text) = crate::read_brief_part(
             core,
@@ -664,7 +682,7 @@ fn window_moved(core: &Core, task: u64, accounts: &[authority::AccountBinding], 
 fn tail_wanted(core: &Core, task: u64, transient: bool) -> bool {
     let context = core.preparation.context(task).expect("brief owns a preparation context");
     let standing = context.ended_by == tasks::EndedBy::Standing;
-    if standing && core.tasks.task(task).expect("preparing task").retry_notice.is_none() {
+    if standing && core.tasks.task(task).expect("preparing task").retry_notice().is_none() {
         return false;
     }
     let transcript = core.runs.transcript(task).expect("brief owns a loaded transcript");

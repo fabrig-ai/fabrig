@@ -111,7 +111,7 @@ pub(super) fn resume(
     core.hosting.port.release_bytes(bytes);
     match continuation {
         Continuation::Fleet(event) => super::core_event(core, env, CoreEvent::Fleet(event), out),
-        Continuation::Relay { to, call } => calls::answered(core, to, Some(call), out),
+        Continuation::Relay { to, call } => calls::answer_call(core, env, to, Some(call), out),
     }
 }
 

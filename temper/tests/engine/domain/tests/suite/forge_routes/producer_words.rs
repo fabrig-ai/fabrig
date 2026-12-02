@@ -84,7 +84,7 @@ fn words_wake_the_same_parked_producer_after_its_question_was_answered() {
     );
     assert!(matches!(subscribed, engine::CallAnswer::Subscribed { .. }));
     assert!(live_task(&world, producer.task).inbox.is_empty());
-    let turns = live_task(&world, producer.task).turn;
+    let turns = live_task(&world, producer.task).turn();
     park_after_turn(&mut world, &resumed, None, turns);
     world.until(Until::Ready);
     assert_eq!(live_task(&world, producer.task).phase, tasks::Phase::Active(tasks::Active::Idle));
@@ -296,7 +296,7 @@ fn a_full_producer_inbox_holds_words_until_release_then_passes_once() {
         panic!("producer proof")
     };
     let read = proof.offered.expect("full inbox offered");
-    let turn = live_task(&world, producer.task).turn + 1;
+    let turn = live_task(&world, producer.task).turn() + 1;
     world.send(protocol::turn(
         Token::new(7),
         producer.task,

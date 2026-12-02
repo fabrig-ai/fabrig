@@ -245,7 +245,7 @@ const REACHES_KEY: Row =
 const WAY: &[Row] = &[
     FORMAT,
     row(b"headline", b"1 to 120 bytes of text with no control character", b"Required", b"Name the way for people."),
-    row(b"line", b"1 to 480 bytes of text with no control character", b"No line", b"Say what the way does."),
+    row(b"line", b"1 to 160 bytes of text with no control character", b"No line", b"Say what the way does."),
     row(b"start", b"A name in `tasks`", b"Required", b"Start this recipe when work takes the way."),
     row(
         b"tasks",

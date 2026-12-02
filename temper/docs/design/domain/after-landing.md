@@ -252,7 +252,10 @@ those IDs is known to be still failing; each is new (2026-11-04).
   failing tests blamed on it, the run, and the end of each failed job's
   log (skein's `Read::Job`). The goal repairs it as it makes any change;
   that change names the red landing (`repairs`), and its own landing
-  repairs it when a later run passes the failures.
+  repairs it when a later run passes the failures. The news is its
+  wake: the red is a finding too, routed to the lowest-numbered goal it
+  reached, which holds it until its end judges it (`red-findings.md`, 2,
+  *Under `wait: cleared`*).
 - **Under `wait: landed`** (section 6), no red of a tier following a
   named branch or the landing branch reaches a goal as news, whether
   the landing's goals have ended or still live: each is a red finding,

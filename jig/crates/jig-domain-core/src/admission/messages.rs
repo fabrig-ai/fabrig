@@ -19,13 +19,13 @@ pub(crate) fn with_builtin_procedures(configured: Box<[tasks::ProcedureTakes]>) 
 }
 
 pub(crate) fn reads(core: &Core, row: &tasks::TaskRecord, question: bool) -> bool {
-    match row.executor {
+    match row.executor() {
         tasks::Executor::Agent { .. } => {
             question
                 || crate::routing::run::parts::offered_kinds(
                     core.charter_of(row.number),
                     crate::routing::run::parts::project_words(core, row.number),
-                    row.instructions.is_some(),
+                    row.instructions().is_some(),
                     tasks::Reasons::ALL,
                     row.flags.ended_by == tasks::EndedBy::Standing,
                 )

@@ -37,7 +37,7 @@ pub(super) fn start(value: w::StartWork) -> root::StartWork {
     };
     root::StartWork {
         project: value.project,
-        command: command(value.command),
+        command: super::maps::command_to_domain(value.command),
         way: value.way,
         words: value.words,
         repository: match value.repository {
@@ -59,24 +59,6 @@ pub(super) fn start(value: w::StartWork) -> root::StartWork {
             Some(value) => Some(root::WorkLlm { model: value.model, effort: value.effort, speed: value.speed }),
             None => None,
         },
-    }
-}
-
-fn command(command: w::Command) -> root::WorkCommand {
-    match command {
-        w::Command::Chat => root::WorkCommand::Chat,
-        w::Command::Change => root::WorkCommand::Change,
-        w::Command::Goal => root::WorkCommand::Goal,
-        w::Command::Milestone => root::WorkCommand::Milestone,
-    }
-}
-
-fn record_command(command: root::WorkCommand) -> w::Command {
-    match command {
-        root::WorkCommand::Chat => w::Command::Chat,
-        root::WorkCommand::Change => w::Command::Change,
-        root::WorkCommand::Goal => w::Command::Goal,
-        root::WorkCommand::Milestone => w::Command::Milestone,
     }
 }
 
@@ -107,7 +89,7 @@ pub(super) fn ways(value: root::WorkWays, limits: &w::Limits) -> Option<Box<[u8]
             .push(w::OfferedWay {
                 name: row.name,
                 command: match row.command {
-                    Some(command) => Some(record_command(command)),
+                    Some(command) => Some(super::maps::command_to_record(&command)),
                     None => None,
                 },
                 headline: row.headline,

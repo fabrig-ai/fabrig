@@ -297,6 +297,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         }),
         RecordKind::Finding => Stored::Finding(Finding {
             escalation: None,
+            holding: None,
             project: 1,
             number: u32::try_from(n).expect("fixture number"),
             kind: FindingKind::Qa,

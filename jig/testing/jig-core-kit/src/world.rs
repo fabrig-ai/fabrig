@@ -817,11 +817,8 @@ impl World {
                 && self.events.is_empty()
                 && self.store.pending.is_empty()
                 && (!self.store.loading() || held_restore)
-                && (self.domain.quiescent()
-                    || held_restore
-                    || self.switch_held
-                    || !self.store.held.is_empty()
-                    || self.reads.as_ref().is_some_and(crate::reads::Parties::paused))
+                // Holding a read outside the root does not pause work the root still owes.
+                && (self.domain.quiescent() || held_restore || self.switch_held || !self.store.held.is_empty())
                 && self.watches.as_ref().is_none_or(crate::peers::WatchParties::quiescent)
             {
                 if !self.store.loading() && self.domain.ready() {

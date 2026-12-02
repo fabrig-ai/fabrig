@@ -223,7 +223,7 @@ fn narrowed_recurring() -> (Core, Limits, u64) {
         &Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
         CoreEvent::Tasks(tasks::Event::TickRecurring { task: RECURRING_TASK, period: PERIOD }),
     );
-    let number = core.tasks.task(RECURRING_TASK).unwrap().recurring.as_ref().unwrap().last_batch[0];
+    let number = core.tasks.task(RECURRING_TASK).unwrap().recurring().unwrap().last_batch[0];
     (core, limits, number)
 }
 

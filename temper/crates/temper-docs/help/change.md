@@ -83,8 +83,9 @@ After release, `reopening` reopens its pull; `recreating` pushes its missing bra
 stalled`, `its repairs are spent`, `its resolutions are spent`, `its
 updates are spent`, `its branch was moved on the forge`, `its branch
 is missing on the forge`, `its pull request was closed on the forge`,
-`its pull request was retargeted on the forge`, `a delegate or a write
-failed for good`, or `a person rejected a gate`. Release resets counts
+`its pull request was retargeted on the forge`, `a change stopped:
+its agent failed, or the forge refused a push`, or `a person rejected a
+gate`. Release resets counts
 and resumes the held step. Failed coders and repairs get fresh delegates for that reason, spending a task;
 repairs use the reset limit. Without authority for one, it holds.
 Cancelled delegates hold likewise; their tasks say so.

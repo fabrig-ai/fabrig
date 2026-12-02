@@ -241,7 +241,7 @@ impl Driver {
                     }
                 }
                 Stage::Parking => {
-                    if current.last_answer != Some(park.attempt) {
+                    if current.last_answer() != Some(park.attempt) {
                         continue;
                     }
                     if current.phase != tasks::Phase::Active(tasks::Active::Idle) || current.questions.is_empty() {

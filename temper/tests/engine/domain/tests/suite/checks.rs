@@ -244,7 +244,7 @@ fn a_live_prepare_job_passes_at_the_root() {
             test_access::core(world.root.test_engine())
                 .tasks
                 .task(**child)
-                .is_some_and(|row| row.executor == tasks::Executor::Job { kind: forge::PREPARE_KIND })
+                .is_some_and(|row| row.executor() == tasks::Executor::Job { kind: forge::PREPARE_KIND })
         })
         .expect("prepare child");
     assert!(wait.wakes.contains(&Wake::Waiter(format!("task {child}"))));
@@ -845,8 +845,8 @@ fn a_live_task_room_wait_names_the_tasks_that_can_free_slots() {
     let (mut world, large, _, task) = super::forge_routes::reviews::pending_large_with_alpha_and_beta(8);
     world.advance_ticks(80);
     let row = test_access::core(world.root.test_engine()).tasks.task(task).expect("waiting change");
-    assert_eq!(row.room_wait.map(|wait| wait.room), Some(tasks::LiveRoom::Deployment));
-    let reviewer = world.root.forge().change(large).expect("reviewed change").delegate.clone().expect("reviewer").0;
+    assert_eq!(row.room_wait().map(|wait| wait.room), Some(tasks::LiveRoom::Deployment));
+    let reviewer = world.root.forge().change(large).expect("reviewed change").delegate.as_ref().expect("reviewer").0;
     let inspection = inspect(&world);
     let wait = inspection.waits().iter().find(|wait| wait.waiter == format!("task {task}")).expect("room wait");
     assert!(wait.wakes.contains(&Wake::Waiter(format!("task {reviewer}"))));
@@ -866,7 +866,7 @@ fn live_tasks_do_not_wake_a_change_without_a_room_wait() {
     let original = driver.root.forge().change(51).expect("change").clone();
     let producer = original.delegate.clone().expect("live delegate").0;
     assert!(test_access::core(driver.root.test_engine()).tasks.task(producer).is_some());
-    assert_eq!(test_access::core(driver.root.test_engine()).tasks.task(51).expect("change task").room_wait, None);
+    assert_eq!(test_access::core(driver.root.test_engine()).tasks.task(51).expect("change task").room_wait(), None);
     // Freeze a lost delegate registration, not an admission refusal. Other
     // live tasks cannot supply the missing registration's wake.
     let mut row = original.clone();

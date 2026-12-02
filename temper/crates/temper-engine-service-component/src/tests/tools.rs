@@ -141,6 +141,7 @@ fn owned_capacity_refusal_preserves_the_opaque_address_without_a_tool_effect() {
                 attempt: Token::new(run.attempt),
                 name: name.into(),
                 tool: b"settings".as_slice().into(),
+                input: Box::new([]),
                 writes: false,
                 deadline: skein_lib::Duration::from_secs(1),
                 decoded: root::CallInput::Tool(root::Call {

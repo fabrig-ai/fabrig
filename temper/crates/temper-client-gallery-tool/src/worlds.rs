@@ -1125,6 +1125,7 @@ fn world_in_layout(
                         | v1::Read::TaskDetails(_)
                         | v1::Read::DocumentsShow(_)
                         | v1::Read::DocumentsVersions(_)
+                        | v1::Read::WaysBatch(_)
                         | v1::Read::Copy(_) => {}
                     }
                 }
@@ -5970,6 +5971,7 @@ pub(super) fn home_away_decisions(name: &str, project: u32) -> Box<[u8]> {
         }
         rows.push(w::Decision {
             goal: None,
+            goal_title: None,
             number,
             task,
             at: now - minutes * 60_000_000_000,

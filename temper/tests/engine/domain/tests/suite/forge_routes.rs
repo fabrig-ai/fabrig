@@ -157,7 +157,7 @@ mod stall_hold;
 mod result;
 
 mod findings_cleared;
-mod red_findings;
+pub(crate) mod red_findings;
 #[path = "forge_routes/tiers.rs"]
 mod tiers;
 mod triager_prover;
@@ -207,6 +207,7 @@ mod early_start;
 mod follows;
 
 mod delivered_change;
+mod finding_deferrals;
 #[path = "forge_routes/goal_questions.rs"]
 mod goal_questions;
 #[path = "forge_routes/question_deferrals.rs"]
@@ -1127,8 +1128,8 @@ fn a_required_section_past_its_deadline_counts_as_infrastructure_without_an_atte
             let Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) = stored else { continue };
             if row.number != chat
                 && row.number != producer
-                && matches!(row.executor, tasks::Executor::Agent { .. })
-                && row.tries.infrastructure > 0
+                && matches!(row.executor(), tasks::Executor::Agent { .. })
+                && row.tries().infrastructure > 0
             {
                 repair = Some(row.clone());
                 break;
@@ -1152,10 +1153,10 @@ fn a_required_section_past_its_deadline_counts_as_infrastructure_without_an_atte
         )
     });
     assert_eq!(repair.attempt, 0, "no claim was made");
-    assert_eq!(repair.tries.infrastructure, 1, "a late required section counts in its class");
-    assert_eq!(repair.tries.permanent, 0);
-    assert_eq!(repair.tries.transient, 0);
-    assert!(matches!(&repair.retry_notice,
+    assert_eq!(repair.tries().infrastructure, 1, "a late required section counts in its class");
+    assert_eq!(repair.tries().permanent, 0);
+    assert_eq!(repair.tries().transient, 0);
+    assert!(matches!(&repair.run().expect("hosted fixture").retry_notice,
         Some(tasks::RetryNotice::Failed { class: tasks::Class::Infrastructure, count: 1, reason: Some(reason), .. })
         if reason.as_ref() == b"ci: not gathered by its deadline"));
     assert_eq!(world.assigned.len(), 2, "repair was never assigned");
@@ -1176,7 +1177,7 @@ fn an_amendment_while_gathering_discards_the_old_brief_without_claiming() {
             let Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) = stored else { continue };
             if row.number != chat
                 && row.number != producer
-                && matches!(row.executor, tasks::Executor::Agent { .. })
+                && matches!(row.executor(), tasks::Executor::Agent { .. })
                 && row.phase == tasks::Phase::Active(tasks::Active::Preparing)
                 && world
                     .pending
@@ -1254,10 +1255,10 @@ fn an_amendment_while_gathering_discards_the_old_brief_without_claiming() {
         };
         if row.last_message == 2 {
             assert_eq!(row.spec.words.as_ref(), b"revised repair");
-            assert_eq!(row.refusals, 0, "a stale brief does not count as a refusal");
+            assert_eq!(row.run().expect("hosted fixture").refusals, 0, "a stale brief does not count as a refusal");
             assert!(matches!(row.phase, tasks::Phase::Active(tasks::Active::Due | tasks::Active::Preparing)));
             assert_eq!(row.attempt, 0, "old preparation was not claimed");
-            assert_eq!(row.tries, tasks::Tries::NONE);
+            assert_eq!(row.tries(), tasks::Tries::NONE);
             assert_eq!(world.assigned.len(), 2);
             world.advance_ticks(250);
             // The amended repair may prepare again; the abandoned preparation may never claim.
@@ -1348,7 +1349,13 @@ fn a_review_whose_forge_reads_take_seconds_is_prepared_once() {
         }
     }
     let row = live_task(&world, review);
-    assert_eq!(row.refusals, 0, "first preparation: task={review}, phase={:?}, attempt={}", row.phase, row.attempt);
+    assert_eq!(
+        row.run().expect("hosted fixture").refusals,
+        0,
+        "first preparation: task={review}, phase={:?}, attempt={}",
+        row.phase,
+        row.attempt
+    );
     let assignments: Vec<_> = world.assigned.iter().filter(|assignment| assignment.task == review).collect();
     let [assignment] = assignments.as_slice() else { panic!("review assigned once: {assignments:?}") };
     assert!(world.env.now.as_nanos() - preparing.as_nanos() > Duration::from_secs(1).as_nanos());
@@ -1499,7 +1506,13 @@ fn a_review_whose_forge_reads_take_seconds_is_prepared_once_and_merges() {
     }
     assert!(changed_while_preparing, "the pull's Changed reaches its owner during the review gather");
     let row = live_task(&world, review);
-    assert_eq!(row.refusals, 0, "first preparation: task={review}, phase={:?}, attempt={}", row.phase, row.attempt);
+    assert_eq!(
+        row.run().expect("hosted fixture").refusals,
+        0,
+        "first preparation: task={review}, phase={:?}, attempt={}",
+        row.phase,
+        row.attempt
+    );
     let assignments: Vec<_> = world.assigned.iter().filter(|assignment| assignment.task == review).collect();
     let [assignment] = assignments.as_slice() else { panic!("review assigned once: {assignments:?}") };
     assert!(world.env.now.as_nanos() - preparing.as_nanos() > Duration::from_secs(1).as_nanos());
@@ -1634,8 +1647,8 @@ fn a_large_conflicting_pull_is_sized_before_its_brief_deadline() {
     else {
         panic!("live resolver")
     };
-    assert_eq!(row.tries.transient, 0);
-    assert_eq!(row.tries.permanent, 0);
+    assert_eq!(row.tries().transient, 0);
+    assert_eq!(row.tries().permanent, 0);
     world.close();
 }
 

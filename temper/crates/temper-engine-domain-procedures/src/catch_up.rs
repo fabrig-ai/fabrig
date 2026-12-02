@@ -135,7 +135,7 @@ fn branch_holder<'a>(
 
 #[must_use]
 pub fn is_catch_up(connector: u16, row: &tasks::TaskRecord) -> bool {
-    if !row.application_delegate || row.executor != (tasks::Executor::Procedure { connector, code: CHANGE_CODE }) {
+    if !row.application_delegate || row.executor() != (tasks::Executor::Procedure { connector, code: CHANGE_CODE }) {
         return false;
     }
     change_text(&row.spec.parameters, 16).is_some()

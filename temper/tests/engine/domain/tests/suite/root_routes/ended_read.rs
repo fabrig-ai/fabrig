@@ -75,7 +75,7 @@ fn an_ended_conversations_read_position_survives_a_restart() {
     else {
         panic!("ended conversation row")
     };
-    assert_eq!((position.seen, row.last_reply), (1, 2));
+    assert_eq!((position.seen, row.last_reply()), (1, 2));
     assert_eq!(Some(position.unread), Some(jig_domain_core::documents::Count::Known(1)));
 }
 

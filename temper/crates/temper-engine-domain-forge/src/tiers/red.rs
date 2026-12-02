@@ -1,5 +1,9 @@
 //! A red reaches its goals with bounded log ends (temper/docs/design/domain/after-landing.md, 7, and temper/docs/design/domain/after-landing-storage.md, 1).
-use crate::{Class, Domain, JobLog, Limits, News, RedNews, RedOn, Request, Subscriber, TierRow, Topic, Verification};
+use super::filing;
+use crate::findings::{BlameStrength, Finding, FindingBlame, FindingKind, FindingSignature, VerdictFiling};
+use crate::{
+    Class, Domain, JobLog, Limits, News, RedNews, RedOn, Request, Severity, Subscriber, TierRow, Topic, Verification,
+};
 use alloc::boxed::Box;
 use skein_forge::api::{self, Commit, Repository};
 use skein_lib::{Env, List, Queue, Token};
@@ -13,13 +17,21 @@ pub(super) enum Fetch {
     Done(Box<[JobLog]>),
 }
 
-pub(super) fn landings(d: &Domain, row: &TierRow, verdict: &p::Verdict) -> Box<[(Commit, p::Failures)]> {
+#[derive(Debug)]
+pub(super) struct NewRed {
+    commit: Commit,
+    failing: p::Failures,
+    strength: BlameStrength,
+}
+
+pub(super) fn landings(d: &Domain, row: &TierRow, verdict: &p::Verdict) -> Box<[NewRed]> {
     let run = row.record.run.as_ref().expect("judged range");
     let mut reds = List::with_capacity(u32::try_from(run.landings.len()).expect("bounded range"));
     for (landing, blame) in run.landings.iter().zip(&verdict.landings) {
-        let failing = match blame {
+        let (failing, strength) = match blame {
             p::Blame::Cleared => continue,
-            p::Blame::Owns(failing) | p::Blame::Suspect(failing) => failing,
+            p::Blame::Owns(failing) => (failing, BlameStrength::Owned),
+            p::Blame::Suspect(failing) => (failing, BlameStrength::Suspected),
         };
         let mut prior_red = false;
         if let Some(verification) = d.verifications.get(&(row.repository, landing.commit)) {
@@ -36,7 +48,8 @@ pub(super) fn landings(d: &Domain, row: &TierRow, verdict: &p::Verdict) -> Box<[
             }
         }
         if !prior_red {
-            reds.push((landing.commit, failing.clone())).expect("one red per landing");
+            reds.push(NewRed { commit: landing.commit, failing: failing.clone(), strength })
+                .expect("one red per landing");
         }
     }
     reds.into_boxed()
@@ -147,7 +160,7 @@ fn jobs(run: api::Run, bytes: u32, answer_bytes: u32) -> Fetch {
 pub(super) fn landed(
     d: &Domain,
     row: &TierRow,
-    reds: &[(Commit, p::Failures)],
+    reds: &[NewRed],
     logs: &[JobLog],
     message_bytes: u32,
     out: &mut Queue<Request>,
@@ -155,12 +168,7 @@ pub(super) fn landed(
     let tier = super::configured(d, row).expect("configured tier");
     let branch = super::followed(d, row.repository, &tier).expect("landing tier branch");
     let topic = Topic::Landings { repository: row.repository, branch: branch.clone() };
-    let project = d.repositories.get(&row.repository).expect("adopted tier repository").project;
-    let ends_landed = match d.after_landing(project) {
-        Some(after) => after.wait == temper_engine_domain_forge_change::Wait::Landed,
-        None => false,
-    };
-    for (commit, failing) in reds {
+    for NewRed { commit, failing, strength } in reds {
         let verification = d.verifications.get(&(row.repository, *commit));
         let result = row.result.as_ref().expect("kept final receipt");
         let red = RedNews {
@@ -172,15 +180,17 @@ pub(super) fn landed(
             logs: Box::from(logs),
         };
         let mut told = List::with_capacity(d.subscriptions.capacity());
+        let mut goal = None;
         for (_, subscriber) in &d.subscriptions {
-            if ends_landed {
-                break;
-            }
             let Some(verification) = verification else { break };
             if told.as_slice().contains(&subscriber.task) || !receives(d, subscriber, verification, &topic) {
                 continue;
             }
             told.push(subscriber.task).expect("bounded subscribers");
+            goal = Some(match goal {
+                Some(previous) => u64::min(previous, subscriber.task),
+                None => subscriber.task,
+            });
             out.push(Request::News {
                 task: subscriber.task,
                 subscription: subscriber.number,
@@ -189,52 +199,66 @@ pub(super) fn landed(
                 class: Class::Wakes,
             });
         }
-        if told.is_empty() {
-            file(d, row, &red, message_bytes, out);
+        if let Some(filing) = file(d, row, &red, *strength, message_bytes) {
+            out.push(Request::FileRedFinding { task: row.task.expect("tier task"), goal, filing });
         }
     }
 }
 
-fn file(d: &Domain, row: &TierRow, red: &RedNews, message_bytes: u32, out: &mut Queue<Request>) {
-    let Some(repository) = d.repositories.get(&row.repository) else { return };
-    let (commit, branch) = match &red.on {
-        RedOn::Landing { commit, branch, .. } => (commit, branch),
+const LANDING_TITLE: &[u8] = b"Red after landing on ";
+
+// Among tier reds, only `wait: cleared` uses this title, even after enumeration or a blame move.
+pub(super) fn is_landing_red(finding: &Finding) -> bool {
+    finding.title.starts_with(LANDING_TITLE)
+}
+
+fn file(
+    d: &Domain,
+    row: &TierRow,
+    red: &RedNews,
+    strength: BlameStrength,
+    message_bytes: u32,
+) -> Option<VerdictFiling> {
+    let project = d.repositories.get(&row.repository).expect("adopted tier repository").project;
+    let (commit, branch, failing) = match &red.on {
+        RedOn::Landing { commit, branch, failing } => (commit, branch, failing),
         RedOn::Goal { .. } => unreachable!("landing red"),
     };
-    let mut title = List::uncapped();
-    for part in [b"Red after landing on ".as_slice(), branch, b": tier ", &red.tier] {
-        for byte in part {
-            title.push(*byte).expect("bounded tier and branch names");
-        }
-    }
-    let title = title.into_boxed();
-    // The run and failing tests may change; the landing and tier identify the filing.
-    let mut landing = List::uncapped();
-    for part in [b" blames landing ".as_slice(), &crate::commit_text(commit), b" on "] {
-        for byte in part {
-            landing.push(*byte).expect("fixed landing marker");
-        }
-    }
-    for (_, finding) in d.findings(repository.project) {
-        if finding.kind == crate::FindingKind::Red
+    let title = super::joined(&[LANDING_TITLE, branch, b": tier ", &red.tier]);
+    // Match the filed words, including reds from before the signature and blame were kept.
+    let landing = super::joined(&[b" blames landing ", &crate::commit_text(commit), b" on "]);
+    for (_, finding) in d.findings(project) {
+        if finding.kind == FindingKind::Red
             && finding.title == title
-            && skein_lib::bytes::find(&finding.body, landing.as_slice()).is_some()
+            && skein_lib::bytes::find(&finding.body, &landing).is_some()
         {
-            return;
+            return None;
         }
     }
-    out.push(Request::FileRedFinding {
-        task: row.task.expect("tier task"),
-        follow: follow(d, row.repository, commit),
-        finding: crate::FileFinding {
-            project: repository.project,
-            kind: crate::FindingKind::Red,
-            severity: crate::Severity::High,
-            area: None,
-            title,
-            body: crate::red_news_words(red, message_bytes.min(4096)),
+    let (ids, many): (Box<[p::TestId]>, bool) = match failing {
+        p::Failures::Tests(ids) => (ids.clone(), false),
+        p::Failures::Many => (Box::new([]), true),
+    };
+    Some(VerdictFiling {
+        project,
+        kind: FindingKind::Red,
+        severity: Severity::High,
+        title,
+        body: crate::red_news_words(red, message_bytes.min(4096)),
+        signature: FindingSignature {
+            repository: row.repository,
+            source: row.tier.clone(),
+            ids,
+            first: filing::log_first(&red.logs),
+            many,
         },
-    });
+        blame: Some(FindingBlame {
+            moved: None,
+            strength,
+            landings: Box::new([filing::landing(d, row, *commit, &d.landing.limits)]),
+        }),
+        follow: follow(d, row.repository, commit),
+    })
 }
 
 /// The lowest-numbered kept member naming a follow wins (domain/forge/follows.md, 6).

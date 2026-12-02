@@ -354,6 +354,7 @@ fn call(task: u64, attempt: u64) -> root::Event {
             attempt: Token::new(attempt),
             name: b"held call".as_slice().into(),
             tool: b"read".as_slice().into(),
+            input: Box::new([]),
             writes: false,
             deadline: Duration::from_secs(1),
             decoded: core::engine::host::Decoded::Answered(core::SettledAnswer::Host {

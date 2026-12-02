@@ -33,6 +33,7 @@ enum Waiting {
 #[derive(Hash, Debug)]
 pub(crate) struct Loads {
     read_flights: Map<Token, reads::Pending>,
+    waiting_reads: Queue<Box<reads::WaitingRead>>,
     work_flights: Map<Token, WorkFlight>,
     // One sequence for both lanes, so an old token cannot reach another flight.
     next_token: u64,
@@ -49,6 +50,7 @@ impl Loads {
         // plus load_slots. Work terminals free storage before any continuation.
         Self {
             read_flights: Map::with_capacity(read_slots),
+            waiting_reads: Queue::with_capacity(load_slots),
             work_flights: Map::with_capacity(load_slots),
             next_token: 0,
             retired_reads: 0,
@@ -72,13 +74,47 @@ impl Loads {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.reads() == 0
+            && self.waiting_reads.is_empty()
             && self.work_flights.is_empty()
             && !self.retired_work
             && self.waiting.is_empty()
             && self.note_retry.is_none()
     }
 
-    pub(crate) fn read_slots_full(&self) -> bool {
+    fn read_room(&self) -> bool {
+        self.reads() < self.waiting_reads.capacity()
+    }
+
+    /// A new flight cannot use room owed to a waiting read.
+    pub(crate) fn accepts_new_read(&self) -> bool {
+        !self.has_waiting_reads() && self.read_room()
+    }
+
+    pub(crate) fn waiting_read_ready(&self) -> bool {
+        self.has_waiting_reads() && self.read_room()
+    }
+
+    pub(crate) fn has_waiting_reads(&self) -> bool {
+        !self.waiting_reads.is_empty()
+    }
+
+    pub(crate) fn waiting_read_count(&self) -> u32 {
+        self.waiting_reads.len()
+    }
+
+    pub(crate) fn wait_read(&mut self, waiting: reads::WaitingRead) -> Option<reads::WaitingRead> {
+        if self.waiting_reads.room() == 0 {
+            return Some(waiting);
+        }
+        self.waiting_reads.push(Box::new(waiting));
+        None
+    }
+
+    pub(crate) fn take_waiting_read(&mut self) -> Option<Box<reads::WaitingRead>> {
+        self.waiting_reads.pop()
+    }
+
+    fn read_slots_full(&self) -> bool {
         self.reads() == self.read_flights.capacity()
     }
 
@@ -110,6 +146,12 @@ impl Loads {
     /// A continued relation load borrows the read's slot, but needs a fresh reply name.
     pub(crate) fn continue_read(&mut self, load: Token) -> Token {
         let pending = self.read_flights.remove(&load).expect("continuing read");
+        self.insert_read(pending).expect("continuation owns its slot")
+    }
+
+    /// The next range uses the same slot and a fresh reply name.
+    pub(crate) fn replace_read(&mut self, load: Token, pending: reads::Pending) -> Token {
+        drop(self.read_flights.remove(&load).expect("continuing read owns its slot"));
         self.insert_read(pending).expect("continuation owns its slot")
     }
 

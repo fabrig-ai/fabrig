@@ -2,6 +2,7 @@
 //! (`jig/docs/design/domain/engine/vocabulary.md`, 2 and 2.6).
 
 use alloc::boxed::Box;
+pub use jig_domain_contract::Class;
 use jig_domain_contract::{Ask, Connector, Released, Up};
 use skein_lib::Token;
 
@@ -18,17 +19,6 @@ pub enum Event {
     Resume(Resume),
     /// An accounts component's event or an application's credential grant.
     Account(jig_domain_accounts::Event),
-}
-
-/// How a root admits an engine input (jig/docs/design/domain/engine/vocabulary.md, 2.1).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Class {
-    /// Finishes or advances admitted work, taken at any backlog.
-    Taken,
-    /// New work, handed back unchanged at the watermark.
-    New,
-    /// A public read, answered busy at the public watermark.
-    Public,
 }
 
 /// The admission class of an engine input.

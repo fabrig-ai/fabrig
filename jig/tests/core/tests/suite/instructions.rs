@@ -99,7 +99,7 @@ fn an_instruction_amendment_releases_only_the_displayed_hold_and_keeps_the_new_i
         w.people_answers.last(),
         Some(&people::Reply::Outcome(people::Outcome::Amended { task, released: true }))
     );
-    assert_eq!(story::row(&w, task).instructions.as_deref(), Some(b"".as_slice()));
+    assert_eq!(story::row(&w, task).instructions(), Some(b"".as_slice()));
     assert_eq!(story::row(&w, task).revisions.spec, 1);
     assert_eq!(w.assigned.as_ref().expect("the agent run is assigned").run.policy.instructions.as_ref(), b"");
     request(
@@ -124,5 +124,5 @@ fn an_instruction_amendment_releases_only_the_displayed_hold_and_keeps_the_new_i
             why: people::Why::Refusal(people::Refusal::Moved { now: people::Moved::Spec { revision: 1 } })
         })))
     ));
-    assert_eq!(story::row(&w, task).instructions.as_deref(), Some(b"".as_slice()));
+    assert_eq!(story::row(&w, task).instructions(), Some(b"".as_slice()));
 }

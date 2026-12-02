@@ -85,22 +85,26 @@ fn a_choice_is_kept_through_a_restart_amended_and_given_to_a_delegate() {
         ..choice(effort(0, Some(1)), &[effort(1, None), effort(2, Some(0))])
     };
     assert_eq!(world.make(LLM_REQUESTER, vec![chosen(1, 0b111, first.clone())]), Reply::Made(vec![1]));
-    assert_eq!(world.record(1).llm, Some(first));
+    assert_eq!(world.record(1).agent().expect("agent task").llm, Some(first));
     world.restart();
 
     let second = choice(effort(2, Some(0)), &[]);
     assert!(!matches!(amend(&mut world, 1, None, Some(second.clone())), Reply::Refused(_)));
-    assert_eq!(world.record(1).llm, Some(second.clone()));
-    assert_eq!(world.record(1).llm.as_ref().unwrap().later, None, "an amendment replaces the whole choice");
+    assert_eq!(world.record(1).agent().expect("agent task").llm, Some(second.clone()));
+    assert_eq!(
+        world.record(1).agent().expect("agent task").llm.as_ref().unwrap().later,
+        None,
+        "an amendment replaces the whole choice"
+    );
     assert!(!matches!(amend(&mut world, 1, None, None), Reply::Refused(_)), "no choice leaves it unchanged");
-    assert_eq!(world.record(1).llm, Some(second.clone()));
+    assert_eq!(world.record(1).agent().expect("agent task").llm, Some(second.clone()));
 
     let mut child = chosen(2, 0b010, choice(effort(1, None), &[]));
     child.funder = jig_domain_tasks::Funder::Task(1);
     assert_eq!(world.make(Party::Task(1), vec![child]), Reply::Made(vec![2]));
-    assert_eq!(world.record(2).llm, Some(choice(effort(1, None), &[])));
+    assert_eq!(world.record(2).agent().expect("agent task").llm, Some(choice(effort(1, None), &[])));
     world.restart();
-    assert_eq!(world.record(1).llm, Some(second));
+    assert_eq!(world.record(1).agent().expect("agent task").llm, Some(second));
 }
 
 #[test]
@@ -288,7 +292,7 @@ fn an_amendment_s_choice_and_a_narrowed_authority_are_checked_against_each_other
     assert_eq!(world.make(LLM_REQUESTER, vec![chosen(1, 0b011, kept.clone())]), Reply::Made(vec![1]));
     refused(&amend(&mut world, 1, None, Some(choice(effort(2, Some(0)), &[]))), 2, LlmFault::Authority);
     refused(&amend(&mut world, 1, Some(allowing(0b001)), None), 1, LlmFault::Authority);
-    assert_eq!(world.record(1).llm, Some(kept));
+    assert_eq!(world.record(1).agent().expect("agent task").llm, Some(kept));
     assert_eq!(world.record(1).authority.models, Models::Named(0b011));
 
     let mut procedure = task(2, &[]);

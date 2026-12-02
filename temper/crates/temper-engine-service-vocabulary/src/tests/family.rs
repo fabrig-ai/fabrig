@@ -3266,12 +3266,18 @@ fn ways_path() -> (ways::Path, w::BranchPath) {
         ways::Fact { label: b"Asked to".as_slice().into(), value: b"Make the change.".as_slice().into() },
         ways::Fact { label: b"Charter".as_slice().into(), value: b"charter 3".as_slice().into() },
     ]);
-    let card = ways::Card { who: b"an agent".as_slice().into(), name: b"the coder".as_slice().into(), facts };
+    let card = ways::Card {
+        who: b"an agent".as_slice().into(),
+        name: b"the coder".as_slice().into(),
+        facts,
+        line: Some(b"Make the change.".as_slice().into()),
+    };
     let mut wire_facts = List::with_capacity(4);
     for fact in &card.facts {
         wire_facts.push(w::Fact { label: fact.label.clone(), value: fact.value.clone() }).unwrap();
     }
-    let wire_card = w::Card { who: card.who.clone(), name: card.name.clone(), facts: wire_facts };
+    let wire_card =
+        w::Card { who: card.who.clone(), name: card.name.clone(), facts: wire_facts, line: card.line.clone() };
     let mut stops = List::uncapped();
     let mut wire_stops = List::with_capacity(7);
     for (actor, step, words, opens, wire_actor, wire_step, wire_opens, needed, over) in [
@@ -3371,8 +3377,13 @@ fn ways_path() -> (ways::Path, w::BranchPath) {
     let repository = Some(Box::from(b"acme/shop".as_slice()));
     let branch: Box<[u8]> = Box::from(b"main".as_slice());
     (
-        ways::Path { repository: repository.clone(), branch: branch.clone(), stops: stops.into_boxed() },
-        w::BranchPath { repository, branch, stops: wire_stops },
+        ways::Path {
+            repository: repository.clone(),
+            branch: branch.clone(),
+            stops: stops.into_boxed(),
+            gathered: None,
+        },
+        w::BranchPath { repository, branch, stops: wire_stops, gathered: None },
     )
 }
 
@@ -3424,6 +3435,8 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         }),
         may_change: true,
         files: Box::default(),
+        offered: Box::default(),
+        gallery: Box::default(),
     }
 }
 
@@ -3558,17 +3571,18 @@ fn ways_and_view_answers_preserve_paths_cards_and_items() {
 fn ways_and_views_refuse_over_bound_values_without_cutting_them() {
     let (path, _) = ways_path();
     for limits in [
-        w::Limits { branch_path_repository_some: 8, ..w::CEILINGS },
-        w::Limits { branch_path_branch: 3, ..w::CEILINGS },
-        w::Limits { branch_path_stops: 3, ..w::CEILINGS },
-        w::Limits { stop_words: 6, ..w::CEILINGS },
-        w::Limits { card_who: 7, ..w::CEILINGS },
-        w::Limits { card_name: 8, ..w::CEILINGS },
-        w::Limits { card_facts: 3, ..w::CEILINGS },
-        w::Limits { fact_label: 7, ..w::CEILINGS },
-        w::Limits { fact_value: 15, ..w::CEILINGS },
+        &w::Limits { branch_path_repository_some: 8, ..w::CEILINGS },
+        &w::Limits { branch_path_branch: 3, ..w::CEILINGS },
+        &w::Limits { branch_path_stops: 3, ..w::CEILINGS },
+        &w::Limits { stop_words: 6, ..w::CEILINGS },
+        &w::Limits { card_who: 7, ..w::CEILINGS },
+        &w::Limits { card_name: 8, ..w::CEILINGS },
+        &w::Limits { card_facts: 3, ..w::CEILINGS },
+        &w::Limits { fact_label: 7, ..w::CEILINGS },
+        &w::Limits { fact_value: 15, ..w::CEILINGS },
+        &w::Limits { card_line_some: 15, ..w::CEILINGS },
     ] {
-        assert!(family::ways_panel(ways_document(&path), &limits).is_none(), "panel: {limits:?}");
+        assert!(family::ways_panel(ways_document(&path), limits).is_none(), "panel: {limits:?}");
         assert!(
             family::forge_read(
                 root::ForgeReadAnswer::View(Box::new(ways::View::Proposal {
@@ -3576,22 +3590,22 @@ fn ways_and_views_refuse_over_bound_values_without_cutting_them() {
                     after: path.clone(),
                 })),
                 &[],
-                &limits
+                limits
             )
             .is_none(),
             "view: {limits:?}"
         );
     }
     for limits in [
-        w::Limits { stock_way_name: 8, ..w::CEILINGS },
-        w::Limits { stock_way_line: 11, ..w::CEILINGS },
-        w::Limits { stock_way_items: 1, ..w::CEILINGS },
-        w::Limits { ways_panel_ways: 2, ..w::CEILINGS },
-        w::Limits { setting_value_value: 3, ..w::CEILINGS },
-        w::Limits { project_words_headline: 1, ..w::CEILINGS },
-        w::Limits { project_words_lede: 1, ..w::CEILINGS },
+        &w::Limits { stock_way_name: 8, ..w::CEILINGS },
+        &w::Limits { stock_way_line: 11, ..w::CEILINGS },
+        &w::Limits { stock_way_items: 1, ..w::CEILINGS },
+        &w::Limits { ways_panel_ways: 2, ..w::CEILINGS },
+        &w::Limits { setting_value_value: 3, ..w::CEILINGS },
+        &w::Limits { project_words_headline: 1, ..w::CEILINGS },
+        &w::Limits { project_words_lede: 1, ..w::CEILINGS },
     ] {
-        assert!(family::ways_panel(ways_document(&path), &limits).is_none(), "panel: {limits:?}");
+        assert!(family::ways_panel(ways_document(&path), limits).is_none(), "panel: {limits:?}");
     }
 }
 
@@ -3890,6 +3904,17 @@ fn the_worst_small_changes_document_fits_its_decision() {
 }
 
 #[test]
+fn the_worst_ways_batch_answer_fits_its_decision() {
+    let limits = crate::limits::stock();
+    let delivery_bytes = limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes);
+    let worst = w::WaysBatchAnswer::encoded_bound(&w::CEILINGS).unwrap();
+    assert!(
+        worst <= u64::from(delivery_bytes),
+        "WaysBatchAnswer: {worst} encoded bytes; decision allowance: {delivery_bytes}"
+    );
+}
+
+#[test]
 fn the_worst_small_ways_document_fits_its_decision() {
     // A stock headline's bound (temper/docs/design/protocol/configuration/settings.md, 8).
     const HEADLINE_BYTES: u32 = 120;
@@ -3900,6 +3925,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         worst_view <= u64::from(delivery_bytes),
         "ViewAnswer: {worst_view} encoded bytes; decision allowance: {delivery_bytes}"
     );
+    // The panel's stock and own paths aren't nested and have no gathering band.
     let card = worst_ways_card();
     let mut stops = List::uncapped();
     for _ in 0..ways::STOPS {
@@ -3921,6 +3947,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         repository: Some(skein_lib::bytes::concat(&[&owner, b"/", &name])),
         branch: repeated(b'b', limits.forge.name_bytes),
         stops: stops.into_boxed(),
+        gathered: None,
     };
     let project = 7;
     let kind7 = forge::settings::ProjectWays { drafts: true, goals: true, changes: true, way: u32::MAX };
@@ -3953,6 +3980,9 @@ fn the_worst_small_ways_document_fits_its_decision() {
     for _ in 0..w::CEILINGS.path_rules_rows {
         rows.push(row.clone()).unwrap();
     }
+    let nested = worst_nested_ways_path(&path);
+    let offered = worst_offered_ways(&nested);
+    let gallery = worst_gallery_rows(&nested);
     let document = ways::WaysDocument {
         rules: ways::PathRules { rows: rows.into_boxed(), note: repeated(b'n', w::CEILINGS.path_rules_note) },
         project,
@@ -3965,10 +3995,14 @@ fn the_worst_small_ways_document_fits_its_decision() {
         }),
         may_change: true,
         files: worst_ways_files(),
+        offered,
+        gallery,
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(panel.files.len(), w::CEILINGS.ways_panel_files);
+    assert_eq!(panel.offered.len(), w::CEILINGS.ways_panel_offered);
+    assert_worst_gallery(&panel);
     assert_eq!(panel.rules.rows.len(), w::CEILINGS.path_rules_rows);
     assert_eq!(panel.rules.note.len(), usize::try_from(w::CEILINGS.path_rules_note).unwrap());
     assert_eq!(wire::decode_ways_panel(&bytes, &w::CEILINGS), Some(panel));
@@ -3982,6 +4016,81 @@ fn the_worst_small_ways_document_fits_its_decision() {
         "WaysPanel: {} encoded bytes; decision allowance: {delivery_bytes}",
         bytes.len()
     );
+}
+
+fn assert_worst_gallery(panel: &w::WaysPanel) {
+    assert_eq!(panel.gallery.as_slice().len(), temper_protocol_ways::gallery().len());
+    for (row, entry) in panel.gallery.as_slice().iter().zip(temper_protocol_ways::gallery()) {
+        if entry.kind == ways::GalleryKind::Way && entry.needs.is_none() {
+            assert_eq!(row.path.as_ref().unwrap().stops.len(), w::CEILINGS.branch_path_stops);
+        } else {
+            assert!(row.path.is_none());
+        }
+    }
+}
+
+fn worst_nested_ways_path(own: &ways::Path) -> ways::Path {
+    let mut stops = List::with_capacity(w::CEILINGS.branch_path_stops);
+    for _ in 0..w::CEILINGS.branch_path_stops {
+        stops.push(own.stops.first().unwrap().clone()).unwrap();
+    }
+    ways::Path {
+        stops: stops.into_boxed(),
+        gathered: Some(ways::Gathered { first: 2, end: 24, recipe: repeated(b'r', w::CEILINGS.gathered_recipe) }),
+        ..own.clone()
+    }
+}
+
+fn worst_offered_ways(path: &ways::Path) -> Box<[ways::WayRow]> {
+    use forge::CopyExitTake::{Branch, Diff, Documents, Words};
+
+    // A watch draws only good rows; exercise the row's full wire bounds here.
+    let mut faults = List::with_capacity(w::CEILINGS.way_row_faults);
+    for _ in 0..w::CEILINGS.way_row_faults {
+        faults.push(repeated(b'f', w::CEILINGS.way_row_faults_item)).unwrap();
+    }
+    let row = ways::WayRow {
+        name: repeated(b'n', w::CEILINGS.way_row_name),
+        headline: repeated(b'h', w::CEILINGS.way_row_headline),
+        line: Some(repeated(b'l', w::CEILINGS.way_row_line_some)),
+        exit: Some(forge::CopyExitKind::Delegate),
+        takes: Box::new([Diff, Branch, Words, Documents]),
+        path: Some(path.clone()),
+        faults: faults.into_boxed(),
+    };
+    let mut rows = List::with_capacity(w::CEILINGS.ways_panel_offered);
+    for _ in 0..w::CEILINGS.ways_panel_offered {
+        rows.push(row.clone()).unwrap();
+    }
+    rows.into_boxed()
+}
+
+fn worst_gallery_rows(nested: &ways::Path) -> Box<[ways::GalleryRow]> {
+    let path = ways::Path {
+        repository: Some(repeated(b'r', w::CEILINGS.branch_path_repository_some)),
+        branch: repeated(b'b', w::CEILINGS.branch_path_branch),
+        ..nested.clone()
+    };
+    let mut files = List::with_capacity(w::CEILINGS.gallery_row_files);
+    for _ in 0..w::CEILINGS.gallery_row_files {
+        files.push(repeated(b'f', w::CEILINGS.gallery_row_files_item)).unwrap();
+    }
+    let files = files.into_boxed();
+    let mut rows = List::with_capacity(w::CEILINGS.ways_panel_gallery);
+    // Use the compiled gallery's row and path counts, with every field at its byte and list bounds.
+    for entry in temper_protocol_ways::gallery() {
+        let held = entry.needs.is_some();
+        rows.push(ways::GalleryRow {
+            name: repeated(b'n', w::CEILINGS.gallery_row_name),
+            kind: entry.kind,
+            line: repeated(b'l', w::CEILINGS.gallery_row_line),
+            needs: Some(repeated(b'n', w::CEILINGS.gallery_row_needs_some)),
+            files: files.clone(),
+            path: if entry.kind == ways::GalleryKind::Way && !held { Some(path.clone()) } else { None },
+        })
+        .unwrap();
+    }
+    rows.into_boxed()
 }
 
 fn worst_ways_files() -> Box<[ways::RepositoryFile]> {
@@ -4013,9 +4122,10 @@ fn worst_ways_card() -> ways::Card {
     ways::Card {
         who: "an agent · repairs what a check or a review found, then goes back through them".as_bytes().into(),
         name: b"the coding agent".as_slice().into(),
+        line: Some(repeated(b'l', w::CEILINGS.card_line_some)),
         facts: Box::new([
             ways::Fact { label: b"Model".as_slice().into(), value: repeated(b'm', value_bytes) },
-            ways::Fact { label: b"Can".as_slice().into(), value: ways::can(true, true, true, true, false).into() },
+            ways::Fact { label: b"Can".as_slice().into(), value: ways::can(true, true, true, true, false) },
             ways::Fact {
                 label: b"Asked to".as_slice().into(),
                 value: repeated(b'a', u32::try_from(ways::ASKED).unwrap()),
@@ -4192,7 +4302,10 @@ fn their_documents_encode() {
             took: 1,
             why: b"Fits".as_slice().into(),
         });
+        let goal_title: Option<Box<[u8]>> =
+            if goal.is_some() { Some(b"Repair the parser test".as_slice().into()) } else { None };
         let row = forge::DecisionView {
+            goal_title: goal_title.clone(),
             goal,
             number: 12,
             task: 51,
@@ -4280,6 +4393,7 @@ fn their_documents_encode() {
         assert_eq!(
             got.rows.as_slice(),
             &[w::Decision {
+                goal_title,
                 goal,
                 number: 12,
                 task: 51,
@@ -4887,12 +5001,14 @@ fn finding_row_pair() -> (forge::FindingRow, w::FindingRow) {
                 at: skein_lib::Wall::from_nanos(19),
             }),
             no_longer_run: None,
+            delivery: None,
         },
         w::FindingRow {
             goal: Some(820),
             reason: Some(b"duplicate".as_slice().into()),
             cleared: Some(w::FindingClearing { tier: b"slow".as_slice().into(), run: 17, at: 19 }),
             no_longer_run: None,
+            delivery: None,
             number: 27,
             kind: w::FindingKind::Red,
             severity: w::Severity::Medium,
@@ -5782,4 +5898,57 @@ fn full_tables_reach_the_client_wire_with_their_wall_and_words() {
             },
         ]
     );
+}
+
+#[test]
+fn a_findings_document_translates_every_delivery_state() {
+    use forge::findings::{DeferUntil, Delivery, HoldingState};
+    use skein_lib::Wall;
+    use w::{FindingDeferUntil as Until, FindingDelivery as WireDelivery, FindingHoldingState as WireState};
+
+    let held =
+        |state, raised| Some(Delivery::Held { task: 17817, generation: 2, since: Wall::from_nanos(10), state, raised });
+    let wire_held = |state, raised| {
+        Some(WireDelivery::Held(w::FindingHeld { task: 17817, generation: 2, since: 10, state, raised }))
+    };
+    let deferred = |until, expected| {
+        let words = b"grouping with 2/162".as_slice();
+        (
+            held(HoldingState::Deferred { until, words: words.into() }, false),
+            wire_held(WireState::Deferred(w::FindingDeferred { until: expected, words: words.into() }), false),
+        )
+    };
+    let pairs = [
+        (None, None),
+        (Some(Delivery::Unknown), Some(WireDelivery::Unknown)),
+        (held(HoldingState::Delivered, true), wire_held(WireState::Delivered, true)),
+        (held(HoldingState::Blocked, false), wire_held(WireState::Blocked, false)),
+        (
+            held(HoldingState::Heard { attempt: 3, at: Wall::from_nanos(20) }, false),
+            wire_held(WireState::Heard(w::FindingHeard { attempt: 3, at: 20 }), false),
+        ),
+        deferred(DeferUntil::Answer { question: 41 }, Until::Answer(w::FindingAnswerCondition { question: 41 })),
+        deferred(DeferUntil::Task { task: 57 }, Until::Task(w::FindingTaskCondition { task: 57 })),
+        deferred(DeferUntil::At { at: Wall::from_nanos(30) }, Until::At(w::FindingTimeCondition { at: 30 })),
+        (held(HoldingState::Settled, false), wire_held(WireState::Settled, false)),
+    ];
+    let mut rows = List::with_capacity(u32::try_from(pairs.len()).unwrap());
+    let mut expected = List::with_capacity(u32::try_from(pairs.len()).unwrap());
+    for (delivery, wire_delivery) in pairs {
+        let (row, wire_row) = finding_row_pair();
+        rows.push(forge::FindingRow { delivery, ..row }).unwrap();
+        expected.push(w::FindingRow { delivery: wire_delivery, ..wire_row }).unwrap();
+    }
+    let value = forge::Findings {
+        project: 3,
+        rows: rows.into_boxed(),
+        areas: Box::new([]),
+        triager: None,
+        holder: forge::Holder::Party(19),
+        cut: false,
+        areas_from: None,
+    };
+    let bytes = family::document(forge::Document::Findings(value), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
+    let doc = wire::decode_findings(&bytes, &w::CEILINGS).unwrap();
+    assert_eq!(doc.rows.as_slice(), expected.as_slice());
 }

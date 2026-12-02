@@ -1413,6 +1413,7 @@ pub fn finding() -> top::Finding {
     }
     top::Finding {
         escalation: None,
+        holding: None,
         project: u32::MAX,
         number: u32::MAX,
         kind: top::FindingKind::Feedback,

@@ -653,8 +653,10 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
     assert_eq!(super::tracked_ancestor(&domain, tasks::Party::Task(number)), Some(number));
     assert_eq!(temper_engine_domain_procedures::registration::milestone_of(&context, Some(number)), None);
     let mut gathering = test_access::core(&domain.engine).tasks.task(number).unwrap().clone();
-    gathering.executor =
-        tasks::Executor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
+    gathering.part = tasks::ExecutorPart::new(tasks::Executor::Procedure {
+        connector: jig_domain_core::RECURRING,
+        code: jig_domain_core::GATHERING,
+    });
     gathering.flags.ended_by = tasks::EndedBy::Requester;
     let mut domain = crate::Domain::new(crate::tests::resume_fixture::config(7), &env.limits).unwrap();
     let mut out = skein_lib::Queue::uncapped();
@@ -669,7 +671,7 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
     let mut goal = gathering;
     goal.number = number + 1;
     goal.requester = tasks::Party::Task(number);
-    goal.executor = executor;
+    goal.part = tasks::ExecutorPart::new(executor);
     tasks::step(
         &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
@@ -684,7 +686,7 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
         .map(|row| jig_domain_contract::ops::AncestorContext {
             task: row.number,
             requester: row.requester,
-            executor: row.executor,
+            executor: row.executor(),
             contract: row.contract.clone(),
             work: None,
             flags: row.flags,
@@ -1922,6 +1924,7 @@ fn planned_ci_repair(why: super::forge_change::Repair) -> smith_domain_run::Brie
                 (b"Task", text)
             }
             Planned::Connector { .. } => panic!("two repair sections"),
+            Planned::Holdings(_) => panic!("no holdings in the repair-context fixture"),
         };
         rendered.push(smith_domain_run::Section { title: title.into(), text: text[..size].into() }).unwrap();
     }
@@ -2251,7 +2254,7 @@ fn a_forge_hold_save_and_clear_mark_the_changes_chat() {
     let ledger = *source.funding(chat.funder).expect("fixture period");
     let mut child = chat.clone();
     child.number = CHANGE;
-    child.executor = tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE };
+    child.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE });
     child.requester = tasks::Party::Task(chat.number);
     child.depth = 1;
     chat.delegates = Box::new([CHANGE]);
@@ -2942,7 +2945,7 @@ fn form_turn_landing(domain: &mut super::Domain, env: &skein_lib::Env<super::Lim
 fn a_landing_by_turn_starts_while_the_period_is_reserved_whole() {
     let (domain, _, landing) = reserved_turn_landing();
     let row = test_access::core(&domain.engine).tasks.task(landing.landing.task).expect("zero-budget landing admitted");
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 0, code: super::LANDING_CODE });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 0, code: super::LANDING_CODE });
     assert_eq!(row.numbers.budget, 0);
     assert_eq!(row.spec.words.as_ref(), b"Land Change");
 }
@@ -3789,7 +3792,7 @@ fn live_delegate_amendment(
     let mut child = change.clone();
     child.number = LIVE_DELEGATE;
     child.requester = tasks::Party::Task(task);
-    child.executor = delegate.executor;
+    child.part = tasks::ExecutorPart::new(delegate.executor);
     child.spec = delegate.spec;
     child.contract = delegate.contract;
     child.phase = phase;
@@ -5218,7 +5221,7 @@ fn pending_dependencies_distinguish_changes_elsewhere_and_other_tasks() {
         row.waiting_on = Box::new([8]);
         let mut upstream = template.clone();
         upstream.number = 8;
-        upstream.executor = executor;
+        upstream.part = tasks::ExecutorPart::new(executor);
         upstream.waiting_on = if kept { Box::new([9]) } else { Box::new([]) };
         let task_env = env.with(env.limits.tasks);
         for row in [row, upstream] {
@@ -5833,16 +5836,16 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
     let root = found.expect("job spec root");
     assert_eq!(root.wire, wire::FAMILY);
     assert_eq!(root.declaration, "JobSpec");
-    for (bytes, refusal) in [
-        (super::forge::jobs::close(b"repo", b"{}", 4096).expect("close spec"), true),
-        (super::forge::jobs::merge(b"repo", &[3; 32], &[4; 32], 4096).expect("merge spec"), false),
-    ] {
+    let close = super::forge::jobs::close(b"repo", b"{}", 4096).expect("close spec");
+    let merge = super::forge::jobs::merge(b"repo", &[3; 32], &[4; 32], 4096).expect("merge spec");
+    for (bytes, command, refusal) in
+        [(close, b"repo/.temper/hooks/close".as_slice(), true), (merge, b"repo/.temper/hooks/merge".as_slice(), false)]
+    {
         let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("JobSpec bytes");
-        assert_ne!(spec.command.as_ref(), []);
+        assert_eq!(spec.command.as_ref(), command);
         assert_ne!(spec.request.as_ref(), []);
         assert_eq!(spec.refusal, refusal);
         assert_eq!(spec.outdated, refusal);
-        assert!(spec.find, "the deployed worker still needs the discovery flag");
     }
 }
 
@@ -6838,7 +6841,7 @@ fn prepare_child(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>
     child.number = 100;
     child.requester = tasks::Party::Task(task);
     child.delegates = Box::new([]);
-    child.executor = tasks::Executor::Job { kind: super::forge::PREPARE_KIND };
+    child.part = tasks::ExecutorPart::new(tasks::Executor::Job { kind: super::forge::PREPARE_KIND });
     child.spec.words = Box::new([]);
     child.spec.parameters = Box::new([]);
     child.spec.inputs = Box::new([]);

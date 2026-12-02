@@ -360,7 +360,9 @@ pub(crate) fn notice(domain: &mut Domain, env: &Env<Limits>, number: u64, word: 
     {
         return;
     }
-    if deferral_notice(domain, env, number, subscription_number, &word.kind, out) {
+    if domain.repeated_news(&env.limits, number, &word)
+        || deferral_notice(domain, env, number, subscription_number, &word.kind, out)
+    {
         return;
     }
     let prepared = crate::inbox::prepare(domain, &env.limits, number, word, crate::inbox::Admission::Merged)

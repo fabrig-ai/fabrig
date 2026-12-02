@@ -118,6 +118,7 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
                 w::CharterView {
                     charter,
                     card: w::Card {
+                        line: None,
                         name: name.as_bytes().into(),
                         who: who.as_bytes().into(),
                         facts: List::from_boxed(
@@ -217,6 +218,8 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
             own: path(false),
             may_change: case.may_change,
             files: List::with_capacity(0),
+            offered: List::with_capacity(0),
+            gallery: List::with_capacity(0),
         };
         up(
             &mut root,
@@ -267,6 +270,7 @@ fn path(draft: bool) -> w::BranchPath {
                 w::Opens::Nothing
             };
             let card = w::Card {
+                line: None,
                 who: b"from the engine".as_slice().into(),
                 name: name.as_bytes().into(),
                 facts: List::from_boxed(Box::new([w::Fact {
@@ -285,7 +289,12 @@ fn path(draft: bool) -> w::BranchPath {
             }
         })
         .collect();
-    w::BranchPath { repository: None, branch: b"main".as_slice().into(), stops: List::from_boxed(stops) }
+    w::BranchPath {
+        gathered: None,
+        repository: None,
+        branch: b"main".as_slice().into(),
+        stops: List::from_boxed(stops),
+    }
 }
 fn view(root: &d::Domain, browser: bool) -> crate::View {
     let words = if browser { f::browser_words() } else { f::words() };
@@ -901,6 +910,8 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
                 words: None,
                 may_change: false,
                 files: List::with_capacity(0),
+                offered: List::with_capacity(0),
+                gallery: List::with_capacity(0),
                 rules: w::PathRules { rows: List::from_boxed(rows.clone().into_boxed_slice()), note: note.into() },
             };
             up(
@@ -1165,6 +1176,8 @@ fn deliver_landing_panel(root: &mut d::Domain, watch: Token, files: List<w::Repo
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
         may_change: false,
         files,
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
     };
     up(
         root,

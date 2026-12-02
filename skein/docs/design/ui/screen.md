@@ -115,8 +115,12 @@ host chose (its own design says how).
     region's inner start to its inner end (5.3);
   - *a label* (`label`): whether a text field or a text area under it
     lays its name before its value, as by default, or not (5.4);
-  - *a mark* (`mark`), or none: a glyph and its paint, laid in place of
-    `- ` before an unnumbered item under it (5.3);
+  - *a mark* (`mark`), or none: a glyph, its paint and its gap (`gap`),
+    the spaces laid after the glyph, at least one, laid in place of
+    `- ` before an unnumbered item under it, the item's rows hanging
+    after the gap (5.3). A gap past one is how an application hangs
+    rows at a column that nesting, two columns a level, can't reach,
+    with no spaces in the text, so that a wrap keeps the hang;
   - *its descriptions' paint* (`described`), or none: the paint a node
     under it lays its description in, over its region's, in place of the
     tokens' own (5.3);
@@ -145,7 +149,7 @@ host chose (its own design says how).
   node, and the mask drawn for each character of a secret's value.
 - **Checked:** `Theme::valid` refuses two looks for one region or one
   token, a glyph that is not one cell wide (section 5) or is a
-  control character, and a side region whose `percent` is not 1 to 99,
+  control character, a mark whose gap is zero, and a side region whose `percent` is not 1 to 99,
   whose arrangement is `Spread`, or whose border has sides or draws its
   title. The renderer takes only a valid theme.
 
@@ -289,7 +293,11 @@ the tree's nodes and the frame's cells.
     to the longest name among the menu's items and three more, then the
     first line of its description, cut at the row's end; each part in its
     own nodes' paints. Its name says no `(selected)`: the active item is
-    shown, not said. The active item (5.4) has the focus mark in its
+    shown, not said; nor `(disabled)`: a disabled item keeps its row and
+    its place, in its own nodes' paints, and is never active (5.4) nor
+    reached by the keys (6.2), so that a menu keeps its rows still while
+    its consumer puts items out of reach, showing them by their paint.
+    The active item (5.4) has the focus mark in its
     focus columns, the focus's paint over its cells, and the theme's
     active paint across the menu's inner width beneath them, as a band;
     the others' focus columns are blank. A menu with no field before it
@@ -314,10 +322,14 @@ the tree's nodes and the frame's cells.
   paint, before its text is laid on them; its indentation and a short
   line's end are painted with it.
 - **A mark:** an unnumbered item under a token whose look gives a mark is
-  laid with the mark's glyph and a space where the text shell writes
-  `- `, the glyph in the mark's paint over the item's; its later lines
-  and blocks hang at the same indentation as under `- `. A numbered item
-  keeps its number.
+  laid with the mark's glyph and its gap, that many spaces, where the
+  text shell writes `- `, the glyph in the mark's paint over the item's;
+  its leading text follows on the mark's row, and its later lines, its
+  blocks and every wrap of them hang after the gap, under its words: at
+  the same indentation as under `- ` for a gap of one, a column further
+  for each more. So a mark with a gap of two stands its item's every row
+  three columns in from the mark's own. A numbered item keeps its
+  number, and an item with no mark hangs as under `- `.
 - **A description's paint:** a node under a token whose look gives a
   `described` paint lays its description in that paint over its
   region's, in place of its tokens' paints, so that a name and its words

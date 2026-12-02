@@ -63,7 +63,7 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
         match request {
             Output::Port(Request::AskApplication(_)) => unreachable!("this fixture does not judge party acts"),
             Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) if row.number == 1 => {
-                assert_eq!(row.room_wait, Some(wait));
+                assert_eq!(row.room_wait(), Some(wait));
                 assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
                 saved = saved.checked_add(1).unwrap();
             }
@@ -90,7 +90,7 @@ fn a_refused_procedure_batch_keeps_its_room_wait_write_with_the_refusal() {
         }
     }
     assert_eq!((saved, refused), (1, 1));
-    assert_eq!(core.tasks.task(1).unwrap().room_wait, Some(wait));
+    assert_eq!(core.tasks.task(1).unwrap().room_wait(), Some(wait));
     assert!(core.tasks.procedure_due(1).is_none());
 }
 

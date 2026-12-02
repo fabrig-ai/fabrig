@@ -352,6 +352,7 @@ fn the_floor_is_smiths_measure_of_the_six_profile_sections() {
         notes: 23,
         preferences: 10_000,
         now: 10_000,
+        holdings: 10_000,
     };
     for budgets in [shipped, jig_protocol_config::stock().core.brief_core_budgets, varied] {
         for limits in [Some(measured_limits()), None] {

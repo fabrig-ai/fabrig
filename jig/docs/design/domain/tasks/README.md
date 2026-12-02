@@ -14,6 +14,7 @@ that stands, its budget per period, its sessions and its Now,
 requester concludes, `gatherings.md`. What
 is still open is listed in `README.md`, section 8.
 
+- [`record.md`](record.md): a task's record, its common fields and one part for its executor, and how it is stored.
 - [`lifecycle-holds.md`](lifecycle-holds.md): failures and placed holds.
 - [`lifecycle-endings.md`](lifecycle-endings.md): added dependencies and ending a task.
 - [`stuck.md`](stuck.md): a parked task whose every wake is dead, or that has none, judged when it parks.
@@ -93,7 +94,8 @@ What it does not know, and how it is told:
 ## 3. A task
 
 What the store keeps of a task, and the tasks child domain holds while
-it is live:
+it is live. The record holds this as its common fields and one part for
+its executor (`record.md`):
 
 - **Its number,** given by the core, never reused, and its project.
 - **Its spec:** words, bounded; its typed parameters, numbers and texts,

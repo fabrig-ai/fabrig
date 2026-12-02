@@ -64,7 +64,7 @@ pub(crate) fn saved(domain: &mut Domain, record: &jig_domain_core::Record, answe
     }
     let jig_domain_core::Record::Tasks(tasks::Stored::Ended(child)) = record else { return };
     let tasks::Party::Task(owner) = child.requester else { return };
-    let job = match child.executor {
+    let job = match child.executor() {
         tasks::Executor::Job { kind } if kind == forge::PREPARE_KIND => Job::Prepare,
         tasks::Executor::Job { kind } if kind == forge::MERGE_KIND => Job::Merge,
         tasks::Executor::Agent { .. }

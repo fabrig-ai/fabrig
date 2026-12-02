@@ -233,7 +233,7 @@ fn assert_no_tries(world: &World) {
     else {
         panic!("the closed chat is ended")
     };
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
 }
 
 fn assert_interrupted(world: &World, attempt: u64) {

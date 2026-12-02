@@ -1,5 +1,5 @@
 # way-file: status
 
-2026-11-30. Where temper's code lags or departs from [way-file.md](way-file.md).
+2026-12-01. Where temper's code lags or departs from [way-file.md](way-file.md).
 
 No gap.

@@ -51,7 +51,7 @@ fn account_claim() -> Box<[Write]> {
     let Record::Tasks(jig_domain_tasks::Stored::Live(mut task)) = root::live_task(LIVE + 1) else {
         unreachable!("live task fixture")
     };
-    task.kept_account = Some(7);
+    task.agent_mut().expect("agent fixture").kept_account = Some(7);
     let Record::Core(CoreRecord::RunProof(mut proof)) = root::run_proof(LIVE + 1) else {
         unreachable!("claim fixture")
     };

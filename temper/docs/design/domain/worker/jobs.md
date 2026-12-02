@@ -97,8 +97,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
   checkout, the repository's `.temper/hooks/merge`, and one without it
   has none (`../../protocol/hooks.md`, 4.2, 4.3 and 5), so the spec's
   command is the repository's name, `/`, then `.temper/hooks/merge`,
-  the kind having the worker find it, and its `find` set for the build
-  dev.fabrig.ai runs, read past by this build's worker
+  the kind having the worker find it, no field of the spec asking
   (`../../protocol/wires.md`, 8). On exit 0 the delivery commits
   the tree as the merge, both parents, and pushes it as a fast-forward
   onto the branch the item names as writable, a resolution's push; a
@@ -127,8 +126,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   checkout, as the merge kind's is: the repository's `.temper/hooks/close`,
   and one without it has none (`../../protocol/hooks.md`, 4.2, 4.3 and
   5), so the spec's command is the repository's name, `/`, then
-  `.temper/hooks/close`, found by the kind, its `find` set, as the merge
-  kind's are, and its request the close request's bytes, which the engine writes whole. Its spec asks for a
+  `.temper/hooks/close`, found by the kind, as the merge kind's is, and
+  its request the close request's bytes, which the engine writes whole. Its spec asks for a
   typed refusal, `JobSpec`'s `refusal` true, and for an outdated
   finding, its `outdated` true (`../../protocol/wires.md`, 8). When
   asked for a refusal the worker sets `TEMPER_CLOSE_REFUSAL=3` and
@@ -154,8 +153,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   decided on 2026-11-27 to give the goal more of the failures at once and
   keep workers that declare 512 eligible on result size.
 - **A hook is found and checked before it runs** (`../../protocol/hooks.md`,
-  2.2, 2.3 and 4.3): at a merge or close job, by its kind and whatever
-  its spec's `find`, the worker looks for the repository's
+  2.2, 2.3 and 4.3): at a merge or close job, by its kind, the worker
+  looks for the repository's
   `.temper/hooks/` and the kind's hook in the job's checkout, without
   following a link, and runs the hook or nothing, answering none; a
   merge or close spec naming another command is refused at its start.

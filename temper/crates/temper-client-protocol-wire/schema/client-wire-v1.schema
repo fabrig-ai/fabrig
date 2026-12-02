@@ -83,7 +83,7 @@ record DecidedEnd { at: u64 done: bool }
 record DecidedTask { title: bytes 256 milestone: option ChangeFrom ended: option DecidedEnd }
 record Answered { asker: u64 question: u64 head: option bytes 64 }
 record Suggestion { options: list 6 bytes 120 took: u8 why: bytes 400 }
-record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach facts: option DecidedTask = none goal: option u64 = none answered: option Answered = none }
+record Decision { number: u32 task: u64 at: u64 question: bytes 400 took: bytes 120 why: bytes 400 overturned: bool reach: Reach facts: option DecidedTask = none goal: option u64 = none answered: option Answered = none goal_title: option bytes 256 = none }
 record Asked { number: u32 task: u64 at: u64 reach: Reach answered: option Answered = none suggestion: option Suggestion = none }
 versioned record Decisions { project: u32 rows: list 128 Decision asked: list 128 Asked cut: bool }
 enum OverturnRefusal { already, unknown }
@@ -147,7 +147,16 @@ enum Holder { task: HolderTask, party: HolderParty, role: HolderRole }
 record FindingNotYours { holder: Holder }
 enum Filer { task: HolderTask, party: HolderParty }
 record FindingClearing { tier: bytes 64 run: u64 at: u64 }
-record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none }
+record FindingAnswerCondition { question: u64 }
+record FindingTaskCondition { task: u64 }
+record FindingTimeCondition { at: u64 }
+enum FindingDeferUntil { answer: FindingAnswerCondition, task: FindingTaskCondition, at: FindingTimeCondition }
+record FindingHeard { attempt: u32 at: u64 }
+record FindingDeferred { until: FindingDeferUntil words: text 200 }
+enum FindingHoldingState { delivered, blocked, heard: FindingHeard, deferred: FindingDeferred, settled }
+record FindingHeld { task: u64 generation: u64 since: u64 state: FindingHoldingState raised: bool }
+enum FindingDelivery { unknown, held: FindingHeld }
+record FindingRow { number: u32 kind: FindingKind severity: Severity area: option text 32 state: FindingState title: text 200 holder: Holder at: u64 why: option text 200 hander: option Filer goal: option u64 reason: option text 400 cleared: option FindingClearing no_longer_run: option bytes 64 = none delivery: option FindingDelivery = none }
 enum BlameStrength { owned, suspected, unblamed, moved }
 record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal }
@@ -293,10 +302,11 @@ record OpensGate { number: u32 charter: u32 }
 record OpensTier { name: bytes 32 }
 enum Opens { nothing, charter: OpensCharter, rule: OpensRule, gate: OpensGate, tier: OpensTier, queue, turn }
 record Fact { label: text 32 value: text 184 }
-record Card { who: text 128 name: text 64 facts: list 4 Fact }
+record Card { who: text 128 name: text 64 facts: list 4 Fact line: option text 184 = none }
 record Stop { actor: Actor step: PathStep words: text 64 needed: bool over: text 16 opens: Opens card: Card }
-record BranchPath { repository: option bytes 2048 branch: bytes 1024 stops: list 24 Stop }
-# A project's stock ways, watched (client/forge/records.md; protocol/configuration/settings.md, 8).
+record Gathered { first: u32 end: u32 recipe: text 32 }
+record BranchPath { repository: option bytes 2048 branch: bytes 1024 stops: list 32 Stop gathered: option Gathered = none }
+# A project's ways, watched (client/forge/records.md, 13; protocol/configuration/settings.md, 8).
 record CharterWords { line: text 120 }
 record ProjectWords { headline: text 120 lede: text 480 }
 record WayRole { charter: u32 words: text 480 budget: u64 running: bool }
@@ -305,7 +315,12 @@ record WaysSubject { project: u32 }
 # Rules by path (client/forge/records.md, A project's ways).
 record PathRule { paths: text 256 review: text 64 sign_off: text 64 lands: text 64 }
 record PathRules { rows: list 9 PathRule note: text 160 }
-versioned record WaysPanel { project: u32 ways: list 4 StockWay current: option u32 own: BranchPath words: option ProjectWords rules: PathRules may_change: bool files: list 16 RepositoryFile = [] }
+enum ExitKind { landing, delegate }
+enum ExitTake { diff, branch, words, documents }
+record WayRow { name: text 32 headline: text 120 line: option text 480 exit: option ExitKind takes: list 4 ExitTake path: option BranchPath faults: list 16 text 1024 = [] }
+enum GalleryKind { way, defaults, floor, grant }
+record GalleryRow { name: text 32 kind: GalleryKind line: text 256 needs: option text 256 files: list 8 text 256 path: option BranchPath }
+versioned record WaysPanel { project: u32 ways: list 4 StockWay current: option u32 own: BranchPath words: option ProjectWords rules: PathRules may_change: bool files: list 16 RepositoryFile = [] offered: list 64 WayRow = [] gallery: list 32 GalleryRow = [] }
 # A view, read when shown (client/forge/records.md and client/pages/chat/conversation.md, 3).
 record ViewRead { project: u32 address: text 512 }
 record WayView { name: text 64 line: text 256 path: BranchPath current: bool }
@@ -410,23 +425,25 @@ versioned record LimitHoldsAnswer { rows: list 32 LimitHold next: option u64 }
 record WaysRead { project: u32 = 0 }
 record OwnWays { revision: u64 = 0 source: text 256 = "" }
 enum WaysState { unread, stock, own: OwnWays }
-record OfferedWay { name: text 32 = "" command: option Command = none headline: text 120 = "" line: option text 480 = none default: bool = false ignored: list 8 text 480 = [] }
+record OfferedWay { name: text 32 = "" command: option Command = none headline: text 120 = "" line: option text 160 = none default: bool = false ignored: list 8 text 480 = [] }
 versioned record Ways { state: WaysState = unread refused: option text 1024 = none offered: list 64 OfferedWay = [] ignored: list 8 text 480 = [] }
 
 record CopyRead { task: u64 }
 record TaskDetailsRead { task: u64 }
 record DocumentsShowRead { task: u64 at: option bytes 64 = none }
 record DocumentsVersionsRead { task: u64 page: u32 = 1 }
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead }
+record WaysDefault { command: Command way: text 32 }
+record BatchFile { path: text 256 text: bytes 65536 }
+record WaysBatchRead { project: u32 offer: list 64 text 32 default: list 3 WaysDefault files: list 64 BatchFile }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead }
 versioned record Reading { read: Read }
 
 # temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
 enum CopyState { pairing, paused, asks_you, landing, landed, closed }
 enum CopySaveOutcome { conflicted, explained, landed, moved, failed, refused, unchanged }
 record CopySaved { at: u64 outcome: CopySaveOutcome }
-enum ExitKind { landing, delegate }
-enum ExitTake { diff, branch, words, documents }
-record ChatExit { name: text 32 kind: ExitKind headline: text 120 line: option text 480 takes: list 4 ExitTake }
+record ChatExit { name: text 32 kind: ExitKind headline: text 120 line: option text 160 takes: list 4 ExitTake }
+versioned record WaysBatchAnswer { ways: list 64 WayRow faults: list 16 text 1024 past: u32 exits: list 64 ChatExit }
 record OfferGoal { name: text 32 title: text 120 after: list 16 text 32 budget: u64 budget_line: option u32 = none words: text 4096 }
 record StandingOffer { number: u32 commit: fixed 32 title: text 240 saves_after: u32 prompt was waits: option text 8192 way: option text 32 = none documents: option fixed 32 = none goals: list 16 OfferGoal = [] }
 record StandingOfferRow { chat: u64 number: u32 way: option text 32 = none title: text 240 prompt: option text 8192 = none attended: bool = false }

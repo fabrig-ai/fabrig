@@ -11,7 +11,7 @@ use skein_lib::List;
 /// Read the charter and offer for an agent on this project's path.
 #[must_use]
 #[expect(clippy::manual_map, reason = "keep the model effort decision explicit in step code")]
-pub fn agent(facts: &ProjectFacts, number: u32) -> Option<ways::Agent> {
+pub fn agent(facts: &ProjectFacts, number: u32, in_copy: bool) -> Option<ways::Agent> {
     let charter = charter(facts, number)?;
     let order = order(&facts.models, charter);
     let (selected, usable) = select(order.as_slice(), facts.offer.as_slice());
@@ -47,19 +47,39 @@ pub fn agent(facts: &ProjectFacts, number: u32) -> Option<ways::Agent> {
         model: name,
         effort,
         usable,
-        can: ways::can(
-            charter.workspace.inspect,
-            charter.workspace.modify,
-            charter.workspace.shell,
-            charter.agents,
-            charter.workspace.tools.0 & jig_domain_core::ToolFamilies::JIG.settings != 0,
-        )
-        .into(),
-        asked: ways::first_sentence(
-            &charter.instructions.bytes,
-            ways::ASKED.checked_sub("“”".len()).expect("quote room"),
-        ),
+        can: can_words(charter, in_copy),
+        asked: ways::first_sentence(&charter.instructions.bytes, ways::asked_room()),
     })
+}
+
+/// The charter of template 1 only when it holds temper's copy resource.
+#[must_use]
+pub fn chat_charter(facts: &ProjectFacts, connector: u16) -> Option<u32> {
+    use jig_domain_core_vocabulary::people::TemplateExecutor;
+    const CHAT: u32 = 1;
+    for template in &facts.templates {
+        if template.number == CHAT {
+            for symbol in &template.resources {
+                if symbol.connector == connector && symbol.symbol == crate::COPY_SYMBOL {
+                    return match template.executor {
+                        TemplateExecutor::Charter(number) => Some(number),
+                        TemplateExecutor::Chosen => None,
+                    };
+                }
+            }
+        }
+    }
+    None
+}
+
+pub(super) fn can_words(charter: &CharterFacts, in_copy: bool) -> Box<[u8]> {
+    let workspace = &charter.workspace;
+    let settings = workspace.tools.0 & jig_domain_core::ToolFamilies::JIG.settings != 0;
+    if in_copy {
+        ways::chat_can(workspace.inspect, workspace.modify, workspace.shell, charter.agents, settings)
+    } else {
+        ways::can(workspace.inspect, workspace.modify, workspace.shell, charter.agents, settings)
+    }
 }
 
 #[expect(clippy::manual_find, reason = "step code scans the charter facts without callbacks")]

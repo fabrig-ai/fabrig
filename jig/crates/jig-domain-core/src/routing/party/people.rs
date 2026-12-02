@@ -682,7 +682,7 @@ pub(crate) fn tag_people_part(
                                     routed.work.push(Work::People(people::Event::ConversationSeen {
                                         project: row.project,
                                         request,
-                                        last_reply: row.last_reply,
+                                        last_reply: row.last_reply(),
                                     }));
                                 } else {
                                     routed.work.push(Work::People(people::Event::Decided {
@@ -759,7 +759,7 @@ impl Core {
 fn seen_words(core: &Core, work: &mut Queue<Work>, request: skein_lib::Token, person: u64, task: u64, through: u64) {
     use jig_domain_tasks as tasks;
     let outcome = if let Some(row) = core.tasks.task(task) {
-        let address = match (row.taken_by, row.executor, row.requester) {
+        let address = match (row.taken_by(), row.executor(), row.requester) {
             (Some(taker), tasks::Executor::Person(_), _) => Some(tasks::PersonAddress::Person(taker)),
             (None, tasks::Executor::Person(address), _) => Some(address),
             (_, _, tasks::Party::Person(person)) => Some(tasks::PersonAddress::Person(person)),

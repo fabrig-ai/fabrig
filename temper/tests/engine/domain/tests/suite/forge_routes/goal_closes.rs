@@ -417,7 +417,6 @@ fn finish_close(world: &mut World, close: u64, branch: &[u8], job: &host::JobAss
     let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("close job spec");
     assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/close");
     assert!(spec.refusal);
-    assert!(spec.find, "the deployed worker still needs the discovery flag");
     assert_eq!(Some(spec.request.as_ref()), row(world, close).close.as_deref());
     for _ in 0..STEPS {
         if world.pending.is_empty() {
@@ -1038,7 +1037,7 @@ fn park_goal_spent(world: &mut World, run: &engine::Assignment, spent: u64) {
 
 fn answer_parked(world: &mut World, run: &engine::Assignment, spent: u64) {
     world.scripted_read_inbox(run);
-    let turns = live_task(world, run.task).turn;
+    let turns = live_task(world, run.task).turn();
     let mut event =
         world.protocol.answer(CHANNEL, run.task, run.attempt, spent, tasks::End::Parked, engine::Parts::none());
     let engine::Event::Worker(engine::WorkerInput::Link {
@@ -1054,7 +1053,7 @@ fn answer_parked(world: &mut World, run: &engine::Assignment, spent: u64) {
 
 pub(super) fn awakened(world: &mut World, goal: u64) -> engine::Assignment {
     let run = next_goal_run(world, goal);
-    assert!(live_task(world, goal).reasons.contains(tasks::Reasons::ESCALATION));
+    assert!(live_task(world, goal).run().expect("hosted fixture").reasons.contains(tasks::Reasons::ESCALATION));
     run
 }
 
@@ -1130,7 +1129,7 @@ fn a_failing_close_command_wakes_the_goal_once() {
         matches!(live_task(&world, first).escalation, tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(holder), .. } if holder == goal.task),
         "goal phase {:?}; reasons {:?}; funding {:?}; escalation {:?}",
         context.phase,
-        context.reasons,
+        context.run().expect("hosted fixture").reasons,
         context.numbers,
         live_task(&world, first).escalation
     );

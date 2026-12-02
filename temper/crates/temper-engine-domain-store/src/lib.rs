@@ -43,5 +43,5 @@ pub enum RedToolAnswer {
 pub enum FindingToolAnswer {
     Write(forge::FindingReply),
     List(forge::Findings),
-    Show { project: u32, number: u32, finding: Option<forge::FindingAnswer> },
+    Show { project: u32, number: u32, finding: Option<Box<forge::FindingAnswer>> },
 }

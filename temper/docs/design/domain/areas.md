@@ -165,6 +165,14 @@ project its areas' names and words, kind 14 their owners by name.
   another's.
 - **Kept:** what fits no area the triager keeps, and triages as any
   owner does (`findings.md`, section 6).
+- **A task holds it** (`finding-holdings.md`): in the decision that
+  files, hands, routes or moves a finding to a task, the root starts the
+  finding's holding at that task, whatever its news does, and the
+  holding is what the task heard or not, owes, defers or settled
+  (`finding-holdings.md`, 3 to 6). Its entry wakes the task at once and
+  its brief lists it; the news below only wakes, and the findings'
+  backstop signals again what stays unheard (`finding-holdings.md`, 7
+  and 8).
 - **A task hears** through the project's findings topic
   (`forge/topics.md`, 1.1): in the decision that files or hands a
   finding to a task, the root subscribes that task to `findings {
@@ -191,19 +199,22 @@ project its areas' names and words, kind 14 their owners by name.
   triager waiting on four people's answers in stock holds the findings
   topic too, whether it watched them first or took the topic first.
   A holder whose own subscriptions fill the room is refused it as any
-  topic is, and keeps the finding unheard, as below. Finding news is
+  topic is, and has no news, as below. Finding news is
   queued separately while the task's inbox has room. When it lacks
   room, news falls back to the merged slot reserved by the subscription
-  (jig's `domain/tasks/messages.md`, 2). A goal a finding is routed to
+  (jig's `domain/tasks/messages.md`, 2), where a later finding's news
+  replaces it: harmless, since each finding is its holding, not its
+  news. A goal a finding is routed to
   is subscribed the same way (`findings.md`, section 6).
 - **A finding never waits on it.** A filing, a hand-off or a route is
   written whatever its holder's room, and refused only for its own
   (`findings.md`, section 4). Where the subscription can't be made,
   the holder's room or its inbox having no room for its slot, or the forge's
   subscriptions full (`forge.subscriptions`), the finding is written
-  and its holder isn't told: it reads it with its `finding` tool's
-  `list` (section 7), and its next finding asks for the subscription
-  again. A task keeps the subscription until it ends. One without it,
+  and its holder gets no news: its holding is delivered all the same,
+  offered by its entry and its brief (`finding-holdings.md`, 3), its
+  `finding` tool's `list` (section 7) shows it, and its next finding
+  asks for the subscription again. A task keeps the subscription until it ends. One without it,
   as a task that held findings before this rule or one whose run
   unsubscribed it, is subscribed at its next finding, under the number
   the forge keeps for it where it keeps one.
@@ -219,7 +230,9 @@ project its areas' names and words, kind 14 their owners by name.
   `new` or `backlog`, that it didn't hold before the save hears one news,
   `Findings on project P are yours now: N1, N2, …`, their numbers in
   order, cut to `tasks.message_bytes` with `and K more`, through the
-  same subscription, made as above.
+  same subscription, made as above. Each moved finding's holding moves
+  in that decision: its old holder's settled, its new holder's started
+  where it is a task (`finding-holdings.md`, 3 and 5).
 
 ## 6. The triager
 
@@ -277,8 +290,9 @@ project its areas' names and words, kind 14 their owners by name.
 | `file` | a party with a role in the project; an agent task of the project, by its tool | a new finding, `new`, its owner by section 4, who hears it (section 5) |
 | `hand` | the finding's holder, or a party of it; a project owner | its area set, its why kept, its new owner told |
 | `route`, `backlog`, `drop` | the same | `findings.md`, section 6 |
-| `repair`, `blame` | the same, on red findings filed under `wait: landed` | `red-repairs.md`, sections 3 and 4 |
+| `repair`, `blame` | the same, on blamed red findings (`red-findings.md`, 3) | `red-repairs.md`, sections 3 and 4 |
 | `escalate` | the findings' holder | a person task asking about them, made by code, holding them while it is open: `escalations.md` |
+| `defer` | the task holding its live holding: its holder, or the goal it is routed to | its holding deferred until what it names and why, six hours at most: `finding-holdings.md`, 6 |
 | `list`, `show`, `areas` | anyone of the project | the project's findings, one whole, the areas with their owners and holders |
 
 - **A party of a holder:** the party itself; a party holding the role;

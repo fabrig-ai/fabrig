@@ -45,6 +45,7 @@ fn a_read_fence_takes_only_offered_words() {
         read: Some(2),
         offered: Some(1),
         outstanding: Box::new([1]),
+        holding_offers: Box::new([]),
         cumulative: 1,
     });
     assert!(matches!(&world.replies[&call], Reply::Refused(problem) if problem.why == Refusal::Read));
@@ -59,6 +60,7 @@ fn a_read_fence_takes_only_offered_words() {
         read: Some(1),
         offered: Some(1),
         outstanding: Box::new([1]),
+        holding_offers: Box::new([]),
         cumulative: 1,
     });
     assert_eq!(world.replies[&call], Reply::Turn(Accepted::New));
@@ -138,6 +140,7 @@ fn goal_turn(world: &mut World, attempt: u64, turn: u32, entry: Option<u64>) {
     let reply_to = world.to();
     let call = reply_to.into_token().raw();
     world.send(Event::Turn {
+        holding_offers: Box::new([]),
         reply_to: ReplyTo::new(Token::new(call)),
         task: 1,
         attempt,
@@ -386,12 +389,12 @@ fn a_persons_words_left_unread_wake_the_task_as_its_run_ends() {
 fn a_runs_refusals_end_with_its_attempt() {
     for end in [End::Parked, End::Failed(jig_domain_tasks::Class::Transient), End::Refused] {
         let mut world = refused_world(95);
-        assert_eq!(world.record(1).refused.as_ref(), [1]);
+        assert_eq!(world.record(1).refused(), [1]);
         assert_eq!(world.terminal(1, end), Reply::Acknowledged(Accepted::New));
-        assert!(world.record(1).refused.is_empty());
+        assert_eq!(world.record(1).refused(), []);
         assert_eq!(world.record(1).inbox[0].number, 1);
         world.restart();
-        assert!(world.record(1).refused.is_empty());
+        assert_eq!(world.record(1).refused(), []);
     }
 }
 
@@ -545,7 +548,7 @@ fn an_inbox_filling_merges_news_refuses_words_and_still_takes_a_result() {
                 number,
                 from: Party::Task(2),
                 kind: MessageKind::News { subscription: 10, class: NewsClass::Kept },
-                words: Box::new([]),
+                words: Box::new([u8::try_from(number).expect("distinct news words")]),
                 at: Wall::EPOCH,
                 hits: 1,
                 eligible: false,
@@ -663,7 +666,7 @@ fn procedure_news(world: &mut World, number: u64) {
             number,
             from: Party::Task(1),
             kind: MessageKind::News { subscription: 10, class: NewsClass::Wakes },
-            words: Box::new([]),
+            words: Box::new([u8::try_from(number).expect("distinct news words")]),
             at: world.env.wall,
             hits: 1,
             eligible: false,
@@ -1000,12 +1003,13 @@ fn refusal_turn(world: &mut World, turn: u32, read: u64, offered: u64, refused: 
     let outstanding = row
         .inbox
         .iter()
-        .filter(|word| word.number <= offered && !row.refused.contains(&word.number))
+        .filter(|word| word.number <= offered && !row.refused().contains(&word.number))
         .map(|word| word.number)
         .collect();
     let reply_to = world.to();
     let call = reply_to.into_token().raw();
     world.send(Event::Turn {
+        holding_offers: Box::new([]),
         reply_to: ReplyTo::new(Token::new(call)),
         task: 1,
         attempt: 1,
@@ -1039,7 +1043,7 @@ fn a_refused_word_survives_a_later_fence() {
     let mut world = refused_world(91);
     advance_fence(&mut world);
     assert_eq!(inbox_numbers(&world), [1]);
-    assert_eq!(world.record(1).refused.as_ref(), [1]);
+    assert_eq!(world.record(1).refused(), [1]);
 }
 
 #[test]
@@ -1066,5 +1070,54 @@ fn a_refused_word_survives_a_restart_and_a_later_fence() {
     world.restart();
     advance_fence(&mut world);
     assert_eq!(inbox_numbers(&world), [1]);
-    assert_eq!(world.record(1).refused.as_ref(), [1]);
+    assert_eq!(world.record(1).refused(), [1]);
+}
+
+#[test]
+fn repeated_merged_news_leaves_the_message_and_task_unchanged() {
+    const WATCH: u64 = 1;
+    const SUBSCRIPTION: u64 = 10;
+    const FIRST: u64 = 1;
+    const REPEAT: u64 = 2;
+    const START: Wall = Wall::from_nanos(10);
+    const LATER: Wall = Wall::from_nanos(11);
+    const WORDS: &[u8] = b"The report changed";
+    let mut world = World::new(486, LIMITS);
+    let mut watch = task(WATCH, &[]);
+    watch.flags.ended_by = jig_domain_tasks::EndedBy::Requester;
+    watch.flags.conversation = true;
+    watch.wake.news = WakeRule::Batch { count: 2, age: skein_lib::Duration::from_secs(60) };
+    world.make(PERSON_PARTY, vec![watch]);
+    world.claim_task(WATCH);
+    let reply_to = world.to();
+    world.send(Event::SubscribeTopic {
+        reply_to,
+        task: WATCH,
+        subscription: Subscription { number: SUBSCRIPTION, kind: SubscriptionKind::Topic { connector: 0, topic: 10 } },
+    });
+    world.terminal(WATCH, End::Parked);
+    let activations = world.activations(WATCH);
+    for (number, at) in [(FIRST, START), (REPEAT, LATER)] {
+        world.env.wall = at;
+        world.send(Event::Notice {
+            task: WATCH,
+            word: Word {
+                number,
+                from: Party::Task(WATCH),
+                kind: MessageKind::News { subscription: SUBSCRIPTION, class: NewsClass::Wakes },
+                words: WORDS.into(),
+                at,
+                hits: 1,
+                eligible: false,
+                each: false,
+                passed: None,
+            },
+        });
+    }
+    let [still_waiting] = world.record(WATCH).inbox.as_ref() else { panic!("one merged message") };
+    assert_eq!(
+        (still_waiting.number, still_waiting.hits, still_waiting.at, still_waiting.eligible),
+        (FIRST, 1, START, false)
+    );
+    assert_eq!(world.activations(WATCH), activations);
 }

@@ -78,6 +78,7 @@ fn turn(
         refused: refused.into(),
         offered: offers.last().map(|word| word.number),
         outstanding: offers.iter().map(|word| word.number).collect(),
+        holding_offers: Box::new([]),
         cumulative,
     });
     out.iter()
@@ -87,6 +88,21 @@ fn turn(
             _ => None,
         })
         .expect("one turn admission terminal")
+}
+
+#[test]
+fn a_committed_turn_updates_the_agent_part() {
+    let mut h = running_holder();
+    let agent = h.domain.task(HOLDER).unwrap().agent().expect("agent task");
+    assert_eq!((agent.turn, agent.last_reply), (FIRST_TURN, 1));
+
+    assert_eq!(turn(&mut h, READING_TURN, None, TURN_SPEND, &[], &[]), Ok(Accepted::New));
+    let row = h.domain.task(HOLDER).unwrap();
+    let agent = row.agent().expect("agent task");
+    assert_eq!((agent.turn, agent.last_reply), (READING_TURN, 2));
+    let [new, old] = &*agent.replies else { panic!("expected one hint per committed turn") };
+    assert_eq!((new.number, new.activity, new.attempt, new.turn), (2, row.activity, ATTEMPT, READING_TURN));
+    assert_eq!((old.number, old.attempt, old.turn), (1, ATTEMPT, FIRST_TURN));
 }
 
 #[test]
@@ -130,7 +146,7 @@ fn decided_escalation_entries_remain_readable_by_their_holder() {
         });
         let admitted = turn(&mut h, READING_TURN, Some(read), TURN_SPEND, &offered, &[]);
         let holder = h.domain.task(HOLDER).expect("holder live");
-        results.push((name, decided, admitted, holder.turn, holder.run_spent));
+        results.push((name, decided, admitted, holder.turn(), holder.run_spent()));
         expected.push((name, Some(outcome), Ok(Accepted::New), READING_TURN, TURN_SPEND));
     }
     assert_eq!(results, expected);
@@ -180,7 +196,7 @@ fn decided_proposal_entries_remain_readable_by_their_holder() {
         });
         let admitted = turn(&mut h, READING_TURN, Some(read), TURN_SPEND, &offered, &[]);
         let holder = h.domain.task(HOLDER).expect("holder live");
-        results.push((name, decided, admitted, holder.turn, holder.run_spent));
+        results.push((name, decided, admitted, holder.turn(), holder.run_spent()));
         expected.push((name, Some(outcome), Ok(Accepted::New), READING_TURN, TURN_SPEND));
     }
     assert_eq!(results, expected);
@@ -253,6 +269,7 @@ fn holes_and_consumed_words_cannot_advance_or_charge() {
         refused: Box::new([]),
         offered: Some(NEXT_ENTRY),
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         cumulative: TURN_SPEND + 1,
     });
     assert!(out.iter().any(|request| match request {
@@ -322,6 +339,7 @@ fn wrong_attempt_and_oversized_offer_evidence_cannot_advance_or_charge() {
             refused: Box::new([]),
             offered: offers.last().copied(),
             outstanding: offers.into(),
+            holding_offers: Box::new([]),
             cumulative: TURN_SPEND,
         });
         assert!(out.iter().any(|request| match request {
@@ -351,7 +369,7 @@ fn a_run_refuses_an_offered_escalation_and_it_stays_pending() {
     // A later turn and its publication must retain the earlier refusal.
     assert_eq!(turn(&mut h, READING_TURN + 1, None, TURN_SPEND, &[], &[]), Ok(Accepted::New));
     h.restart();
-    assert_eq!(h.domain.task(HOLDER).unwrap().refused.as_ref(), [ENTRY]);
+    assert_eq!(h.domain.task(HOLDER).unwrap().refused(), [ENTRY]);
     assert_eq!(h.domain.task(CHILD).unwrap().escalation, pending);
     assert!(h.domain.next_waiting(HOLDER, None).is_none());
 }
@@ -385,7 +403,7 @@ fn a_run_refuses_an_offered_proposal_and_it_stays_pending() {
     assert!(h.domain.next_waiting(HOLDER, None).is_none());
     assert_eq!(turn(&mut h, READING_TURN + 1, None, TURN_SPEND, &[], &[]), Ok(Accepted::New));
     h.restart();
-    assert_eq!(h.domain.task(HOLDER).unwrap().refused.as_ref(), [ENTRY]);
+    assert_eq!(h.domain.task(HOLDER).unwrap().refused(), [ENTRY]);
     assert_eq!(h.domain.task(CHILD).unwrap().proposal, pending);
     assert!(h.domain.next_waiting(HOLDER, None).is_none());
 }

@@ -51,7 +51,7 @@ pub fn class(event: &Event) -> Class {
                 | Up::Prepared { .. }
                 | Up::Fact { .. }
                 | Up::Unauthorized { .. }
-                // A later change of this goal relays usage; it is admitted work.
+                // Usage is a notice from an admitted agent; the worker does not relay it.
                 | Up::Usage { .. }
                 | Up::Limited { .. }
                 | Up::Refused { .. }

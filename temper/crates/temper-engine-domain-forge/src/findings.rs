@@ -6,6 +6,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Queue, Wall};
 pub use temper_engine_domain_forge_vocabulary::findings::*;
+pub(crate) mod backstop;
 mod escalating;
 pub(crate) mod judging;
 mod repairing;
@@ -23,6 +24,23 @@ impl Domain {
         }
         self.findings.as_deref_mut().expect("finding table opened")
     }
+    pub(crate) fn keep_finding_row(&mut self, limits: &Limits, row: Finding) {
+        let key = (row.project, row.number);
+        let due = backstop::key(&row);
+        let previous = self.finding_rows_mut(limits).insert(key, row).expect("admitted finding room");
+        let previous = match &previous {
+            Some(row) => backstop::key(row),
+            None => None,
+        };
+        backstop::replace(self, previous, due);
+    }
+
+    fn remove_finding_row(&mut self, project: u32, number: u32) -> Option<Finding> {
+        let row = self.findings.as_mut()?.remove(&(project, number))?;
+        backstop::replace(self, backstop::key(&row), None);
+        Some(row)
+    }
+
     /// The areas used by every finding decision and read (domain/areas.md, 2).
     #[must_use]
     pub fn project_areas(&self, project: u32) -> AreasInForce {
@@ -276,6 +294,7 @@ impl Domain {
                 blame: None,
                 repair: None,
                 escalation: None,
+                holding: Some(FindingHolding::unassigned(at)),
                 cleared: None,
             },
             erase,
@@ -469,8 +488,29 @@ impl Domain {
         };
         Ok(FindingBlame { strength: BlameStrength::Moved, landings, moved: Some(BlameMove { by, why: act.why }) })
     }
+    /// Store the finding's current connector holding, without changing its triage or blame.
+    pub fn keep_finding_holding(
+        &mut self,
+        limits: &Limits,
+        project: u32,
+        number: u32,
+        holding: FindingHolding,
+        out: &mut Queue<Request>,
+    ) {
+        let row = self.finding_rows_mut(limits).get_mut(&(project, number)).expect("holding's finding is kept");
+        let previous = backstop::key(row);
+        row.holding = Some(holding);
+        let due = backstop::key(row);
+        out.push(Request::Save { record: Stored::Finding(row.clone()), release: None, read_afresh: None });
+        backstop::replace(self, previous, due);
+        mark_findings(project, out);
+    }
+
     pub fn commit_finding(&mut self, limits: &Limits, write: FindingWrite, out: &mut Queue<Request>) {
         let FindingWrite { mut row, erase } = write;
+        if row.cleared.is_some() {
+            retire_holding(&mut row, out);
+        }
         if row.state != FindingState::New || row.cleared.is_some() {
             row.escalation = None;
         }
@@ -500,11 +540,13 @@ impl Domain {
 
         blame_marks(&row, &mut subjects, &mut part_tasks);
         if let Some(number) = erase {
-            self.finding_rows_mut(limits).remove(&(row.project, number));
+            if let Some(mut old) = self.remove_finding_row(row.project, number) {
+                retire_holding(&mut old, out);
+            }
             out.push(Request::Erase { key: Key::Finding { project: row.project, number } });
         }
         let project = row.project;
-        self.finding_rows_mut(limits).insert((project, row.number), row.clone()).expect("judged finding room");
+        self.keep_finding_row(limits, row.clone());
         out.push(Request::Save { record: Stored::Finding(row), release: None, read_afresh: None });
         mark_findings(project, out);
         let mut batch = List::with_capacity(crate::MARKED);
@@ -562,6 +604,13 @@ fn blame_marks(row: &Finding, subjects: &mut Map<u64, ()>, part_tasks: &mut Map<
     }
 }
 
+fn retire_holding(row: &mut Finding, out: &mut Queue<Request>) {
+    let holding = row.holding.get_or_insert(FindingHolding::unassigned(row.at));
+    if let Some((task, generation)) = holding.settle() {
+        out.push(Request::SettleFindingHolding { project: row.project, number: row.number, task, generation });
+    }
+}
+
 pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Request>) {
     d.erase_project_escalations(project, out);
     let mut numbers = List::with_capacity(d.finding_rows().len());
@@ -572,7 +621,9 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
         return;
     }
     for number in numbers.into_boxed() {
-        d.findings.as_mut().expect("erasing held findings").remove(&(project, number));
+        if let Some(mut row) = d.remove_finding_row(project, number) {
+            retire_holding(&mut row, out);
+        }
         out.push(Request::Erase { key: Key::Finding { project, number } });
     }
     if d.finding_rows().is_empty() {

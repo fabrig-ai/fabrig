@@ -3,15 +3,19 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use alloc::boxed::Box;
 use jig_domain_core::reads::ProjectFacts;
-use jig_domain_core_vocabulary::people::TemplateExecutor;
+use jig_domain_core_vocabulary::{ProjectCharter, people::TemplateExecutor};
 use skein_lib::{Decimal, List, Map, bytes};
 use temper_engine_domain_forge::{self as forge, settings};
-use temper_engine_domain_ways as ways;
+use temper_engine_domain_ways::{self as ways, work::offers};
+use temper_protocol_temper_dir::{FloorReviewer, Way, WaysToml};
 
 mod agents;
 mod charter;
+mod gallery;
 mod rule;
-pub use agents::{agent, select};
+#[cfg(test)]
+mod tests;
+pub use agents::{agent, chat_charter, select};
 pub use charter::charter_card;
 pub use rule::rule_card;
 
@@ -86,7 +90,7 @@ pub fn inputs(
         if held {
             continue;
         }
-        if let Some(agent) = agent(facts, number) {
+        if let Some(agent) = agent(facts, number, false) {
             agents.push(agent).expect("three named charters at most");
         }
     }
@@ -101,7 +105,55 @@ pub fn inputs(
         by: forge.landing_way(project),
         roles: ordered.into_boxed(),
         agents: agents.into_boxed(),
+        card_charters: card_charters(forge, facts, project),
     }
+}
+
+fn card_charters(forge: &forge::Domain, facts: &ProjectFacts, project: u32) -> ways::CardCharters {
+    let mut deployment = List::uncapped();
+    for charter in &facts.charters {
+        if let Some(name) = &charter.name {
+            deployment
+                .push(ways::CharterLine {
+                    name: name.clone(),
+                    line: ways::instruction_line(&charter.instructions.bytes),
+                })
+                .expect("settings bound the deployment's named charters");
+        }
+    }
+    let mut files = List::uncapped();
+    if let Some(revision) = forge.temper_revision(project) {
+        for file in &revision.files {
+            files.push((file.path.as_ref(), file.bytes.as_ref())).expect("the retained tree is bounded");
+        }
+    }
+    ways::CardCharters {
+        deployment: deployment.into_boxed(),
+        project: read_card_lines(files.as_slice()),
+        gallery: Box::default(),
+    }
+}
+
+/// Card words from a tree's charter files. Fill the project or gallery source with these;
+/// the gallery source identifies the entry's own charters, not the project's.
+#[must_use]
+#[expect(clippy::disallowed_methods, reason = "the shared project charter parser takes UTF-8 text")]
+pub fn read_card_lines(files: &[(&[u8], &[u8])]) -> Box<[ways::CharterLine]> {
+    let mut lines = List::uncapped();
+    for &(path, body) in files {
+        let Some(name) = path.strip_prefix(b".temper/charters/") else { continue };
+        let Some(name) = name.strip_suffix(b".md") else { continue };
+        if let Ok(text) = core::str::from_utf8(body)
+            && let Ok(charter) = temper_protocol_temper_dir::read_charter_file(text)
+        {
+            let line = match charter.line {
+                Some(line) => line.into_boxed_bytes(),
+                None => ways::instruction_line(charter.instructions.as_bytes()),
+            };
+            lines.push(ways::CharterLine { name: name.into(), line }).expect("the tree bounds its charters");
+        }
+    }
+    lines.into_boxed()
 }
 
 fn holders(facts: &ProjectFacts, role: u32) -> u32 {
@@ -291,7 +343,63 @@ fn role_name(number: u32) -> Box<[u8]> {
     }
 }
 
-/// Draw the project's path and the paths it could take with each stock way.
+/// Draw one offered way over the reader's branch and landing rules.
+#[must_use]
+#[expect(clippy::manual_map, reason = "step code projects optional paths and exits without closures")]
+pub fn way_row(
+    way: &Way,
+    defaults: &WaysToml,
+    reviewer: Option<&FloorReviewer>,
+    charters: &[ProjectCharter],
+    inputs: &ways::Inputs,
+) -> ways::WayRow {
+    let path = if let Some(start) = ways::candidate_start(way, defaults, reviewer, charters) {
+        let with_start = ways::Inputs { start: ways::Start::Way(Box::new(start)), ..inputs.clone() };
+        Some(ways::derive(&with_start))
+    } else {
+        None
+    };
+    let exit =
+        if let Some(kind) = temper_protocol_ways::exit_kind(way) { Some(offers::exit_kind_view(kind)) } else { None };
+    ways::WayRow {
+        name: way.name.clone(),
+        headline: way.headline.clone(),
+        line: way.line.clone(),
+        exit,
+        takes: offers::exit_takes_view(&way.takes),
+        path,
+        faults: Box::default(),
+    }
+}
+
+fn offered(forge: &forge::Domain, project: u32, inputs: &ways::Inputs) -> Box<[ways::WayRow]> {
+    let Ok(catalog) = offers::catalog(forge.home(project), forge.temper_revision(project)) else {
+        return Box::default();
+    };
+    let Ok(offered) = offers::read_offered(&catalog) else { return Box::default() };
+    let stock;
+    let (defaults, charters) = match &catalog {
+        offers::Catalog::Stock => {
+            stock = temper_protocol_ways::stock_ways_toml();
+            (&stock, Box::default())
+        }
+        offers::Catalog::Own { ways, row, .. } => {
+            let mut files = List::with_capacity(u32::try_from(row.files.len()).expect("bounded revision files"));
+            for file in &row.files {
+                files.push((file.path.as_ref(), file.bytes.as_ref())).expect("one entry per file");
+            }
+            (ways.as_ref(), forge::project_charters(files.as_slice()))
+        }
+    };
+    let reviewer = forge.deployment_charters().reviewer.as_ref();
+    let mut rows = List::with_capacity(u32::try_from(offered.len()).expect("bounded catalogue"));
+    for way in &offered {
+        rows.push(way_row(way, defaults, reviewer, &charters, inputs)).expect("one row per offered way");
+    }
+    rows.into_boxed()
+}
+
+/// Draw the project's path, its offered ways, the gallery and the paths of the stock presets.
 #[must_use]
 pub fn document(
     facts: &ProjectFacts,
@@ -339,6 +447,8 @@ pub fn document(
         rules: ways::rules_by_path(&own_inputs),
         may_change: facts.role == jig_domain_core_vocabulary::people::Role::Owner,
         files: repository_files(forge, project),
+        offered: offered(forge, project, &own_inputs),
+        gallery: gallery::document(forge, project, &own_inputs),
     }
 }
 

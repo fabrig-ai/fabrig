@@ -121,7 +121,14 @@ impl Preparation {
     pub(crate) fn planning_mut(&mut self, task: u64) -> Option<&mut Planning> {
         match self.sections.get_mut(&task)? {
             Sections::Planning(plan) => Some(plan),
-            Sections::Complete(_) => None,
+            Sections::Complete { .. } => None,
+        }
+    }
+
+    pub(crate) fn holding_offers(&self, task: u64) -> &[u64] {
+        match self.sections.get(&task) {
+            Some(Sections::Complete { holding_offers, .. }) => holding_offers,
+            Some(Sections::Planning(_)) | None => &[],
         }
     }
 

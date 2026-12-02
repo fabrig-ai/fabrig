@@ -165,7 +165,9 @@ fn assert_fresh_brief_tail(cut: bool) {
         1,
         contract::Up::Parts(parts::Up::Planned { task: 1, sections: Box::new([]), workspace: parts::Workspace::None }),
     );
-    let Some(crate::routing::run::briefs::Sections::Complete(sections)) = core.preparation.sections().get(&1) else {
+    let Some(crate::routing::run::briefs::Sections::Complete { order: sections, .. }) =
+        core.preparation.sections().get(&1)
+    else {
         panic!("completed brief")
     };
     for section in sections {
@@ -246,8 +248,8 @@ fn assert_prepares(
     fresh: Option<tasks::Fresh>,
 ) {
     core.settings.configured_mut().tail_bytes = tail_bytes;
-    let tries = core.tasks.task(1).unwrap().tries;
-    let refusals = core.tasks.task(1).unwrap().refusals;
+    let tries = core.tasks.task(1).unwrap().tries();
+    let refusals = core.tasks.task(1).unwrap().run().unwrap().refusals;
     runs::run_choice::host(&mut core, limits, Token::new(7), &[b"scripted"]);
     let mut accounts_out = Queue::uncapped();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.accounts };
@@ -295,8 +297,8 @@ fn assert_prepares(
     assert!(prepared && began, "window prepares and claims a run");
     assert_eq!(core.runs.proof(1).unwrap().window.is_some(), resume);
     assert_eq!(core.runs.proof(1).unwrap().endpoint, Some(1));
-    assert_eq!(core.tasks.task(1).unwrap().tries, tries);
-    assert_eq!(core.tasks.task(1).unwrap().refusals, refusals);
+    assert_eq!(core.tasks.task(1).unwrap().tries(), tries);
+    assert_eq!(core.tasks.task(1).unwrap().run().unwrap().refusals, refusals);
 }
 
 fn open_window() -> (Core, Limits) {

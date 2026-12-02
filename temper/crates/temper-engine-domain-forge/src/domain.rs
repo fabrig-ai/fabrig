@@ -321,6 +321,7 @@ pub struct Domain {
     pub(crate) aways: Map<(u64, u32), crate::Away>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
+    pub(crate) finding_due: Set<(skein_lib::Wall, u32, u32)>,
     pub(crate) escalations: Map<u64, crate::Escalation>,
     pub(crate) repairs_asked: Set<u64>,
     pub(crate) reds: Map<(u64, Box<[u8]>), crate::Red>,
@@ -1205,6 +1206,7 @@ impl Domain {
             aways: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
             findings: None,
+            finding_due: Set::with_capacity(l.findings()),
             escalations: Map::uncapped(),
             repairs_asked: Set::with_capacity(l.findings()),
             reds: Map::with_capacity(l.branch_reds.checked_mul(l.holds).expect("checked red capacity")),
@@ -1531,6 +1533,7 @@ impl Domain {
             crate::waits::forming_deadline(self),
             crate::history::sweep::deadline(self),
             crate::findings::judging::deadline(self),
+            crate::findings::backstop::deadline(self),
             self.room.deadline,
             crate::closer::deadline(self),
             crate::waits::follow::deadline(self),
@@ -3158,6 +3161,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         return;
     }
     crate::findings::judging::fire(d, env.wall, out);
+    crate::findings::backstop::fire(d, env.wall, out);
     crate::history::sweep::fire(d, env.wall, out);
     crate::playground::expire(d, env.now, out);
     brief::expire(d, env.now, out);
@@ -12159,11 +12163,7 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         Stored::Escalation(row) => {
             d.escalations.insert(row.task, row).expect("restored escalations");
         }
-        Stored::Finding(row) => {
-            d.finding_rows_mut(&env.limits)
-                .insert((row.project, row.number), row)
-                .expect("restored finding room checked");
-        }
+        Stored::Finding(row) => d.keep_finding_row(&env.limits, row),
         Stored::Decided(row) => {
             d.decisions.insert((row.project, row.number), row).expect("restored decision room checked");
         }

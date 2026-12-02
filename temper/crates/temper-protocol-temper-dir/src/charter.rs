@@ -4,9 +4,10 @@ use alloc::boxed::Box;
 use alloc::string::ToString;
 use jig_domain_core_vocabulary::tasks::{REASON_NAMES, Reasons};
 use jig_domain_core_vocabulary::{CharterPart, ProjectCharter, limits::parts_owned_bytes};
-use skein_lib::{Decimal, List, Writer, bytes, len_u64};
+use skein_lib::{Decimal, List, bytes, len_u64};
 use temper_charter_set::FormatFault;
 use temper_engine_domain_room::WakeRoom;
+use temper_protocol_ways::judgement::grouped;
 
 /// Room left for a project charter by one named settings charter.
 #[derive(Debug, Hash, PartialEq, Eq)]
@@ -46,7 +47,7 @@ pub(crate) fn check(path: &[u8], body: &[u8], deployment: &DeploymentCharters, r
             return;
         }
     };
-    let file = match read(text) {
+    let file = match read_charter_file(text) {
         Ok(file) => file,
         Err(fault) => {
             report.add(path, fault.line, fault.to_string().into_bytes().into_boxed_slice());
@@ -97,7 +98,11 @@ pub(crate) fn check(path: &[u8], body: &[u8], deployment: &DeploymentCharters, r
 }
 
 #[expect(clippy::disallowed_methods, reason = "the charter parser takes UTF-8 reason names")]
-fn read(text: &str) -> Result<temper_charter_set::CharterFile, temper_charter_set::CharterFault> {
+/// Read one charter file, including its presentation metadata.
+///
+/// # Errors
+/// The project file does not conform to format 1.
+pub fn read_charter_file(text: &str) -> Result<temper_charter_set::CharterFile, temper_charter_set::CharterFault> {
     let mut reasons = [""; REASON_NAMES.len()];
     for (slot, name) in reasons.iter_mut().zip(REASON_NAMES) {
         *slot = core::str::from_utf8(name).expect("jig's reason names are ASCII");
@@ -122,7 +127,7 @@ fn parts(parts: Box<[temper_charter_set::FilePart]>) -> Box<[CharterPart]> {
 /// # Errors
 /// The charter cannot be read as a project file.
 pub fn read_project_charter(name: &[u8], text: &str) -> Result<ProjectCharter, temper_charter_set::CharterFault> {
-    let file = read(text)?;
+    let file = read_charter_file(text)?;
     let settings = match file.settings {
         Some(settings) => settings.into_boxed_bytes(),
         None => Box::from(name),
@@ -178,18 +183,4 @@ fn wake_words(charter: &[u8], wake: WakeRoom, bytes: u64) -> Box<[u8]> {
         b"` leaves them ",
         &grouped(wake.bytes.unwrap_or(0)),
     ])
-}
-
-fn grouped(value: u64) -> Box<[u8]> {
-    let digits = Decimal::of(value);
-    let digits = digits.as_bytes();
-    let commas = digits.len().saturating_sub(1).checked_div(3).expect("nonzero group size");
-    let mut out = Writer::new(digits.len().saturating_add(commas));
-    for (index, &digit) in digits.iter().enumerate() {
-        if index != 0 && digits.len().saturating_sub(index).is_multiple_of(3) {
-            out.put(b",").expect("comma counted");
-        }
-        out.put(&[digit]).expect("digit counted");
-    }
-    out.finish()
 }

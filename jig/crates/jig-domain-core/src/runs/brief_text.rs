@@ -92,9 +92,11 @@ pub fn read_brief_part(core: &Core, limits: BriefTextLimits, task: u64, part: Br
         | BriefPart::Delegates
         | BriefPart::Attempts
         | BriefPart::Preferences
-        | BriefPart::Now => false,
+        | BriefPart::Now
+        | BriefPart::Holdings => false,
     };
-    let read = task_section(core, task, part, limits.parts, limits.read_bytes);
+    let bytes = if part == BriefPart::Holdings { limits.read_bytes.min(limits.brief_bytes) } else { limits.read_bytes };
+    let read = task_section(core, task, part, limits.parts, bytes);
     let parts = match read {
         BriefRead::Got(parts) => parts,
         BriefRead::Failed => return None,
@@ -204,6 +206,19 @@ fn task_section(core: &Core, task: u64, part: BriefPart, parts: u32, bytes: u32)
             Some(text) => BriefRead::Got(Box::new([text_part(&text, b"", b"", b"", bytes)])),
             None => BriefRead::Failed,
         },
+        BriefPart::Holdings => {
+            let section = match core.tasks.task(task) {
+                Some(row) => super::holdings::section(row.connector_holdings(), bytes),
+                None => None,
+            };
+            match section {
+                Some(section) => match section.render(bytes) {
+                    Some(rendered) => BriefRead::Got(Box::new([BriefFragment { bytes: rendered.text, left: 0 }])),
+                    None => BriefRead::Failed,
+                },
+                None => BriefRead::Failed,
+            }
+        }
         BriefPart::TranscriptTail => match core.runs.transcript(task) {
             Some(transcript) => tail_read(transcript, bytes),
             None => BriefRead::Failed,
@@ -331,7 +346,7 @@ fn waiting_read(core: &Core, task: u64, carried: u32, bytes: u32) -> BriefRead {
             questions.push(question).expect("open question subset");
         }
     }
-    waiting_text(core, &questions, &row.unrecorded, bytes)
+    waiting_text(core, &questions, row.unrecorded(), bytes)
 }
 
 fn waiting_text(
@@ -917,7 +932,7 @@ mod tests {
                 row.funder = tasks::Funder::Task(9);
             }
             if number == 2 {
-                row.unrecorded = Box::new([
+                row.agent_mut().expect("agent task").unrecorded = Box::new([
                     tasks::Word {
                         number: 77,
                         from: tasks::Party::Person(42),
@@ -1110,7 +1125,7 @@ mod tests {
             }
         }
         assert!(recorded_reply);
-        assert!(core.tasks.task(2).expect("recorded task").unrecorded.is_empty());
+        assert_eq!(core.tasks.task(2).expect("recorded task").unrecorded(), []);
         let BriefRead::Got(parts) = waiting_read(&core, 2, 0, 4096) else { panic!("empty waiting text") };
         assert!(parts.is_empty(), "no questions or unrecorded words means no waiting fragment");
         assert!(

@@ -35,7 +35,7 @@ fn discover(worker: &mut Worker, program: &[u8], verb: &[u8], hooks: Hooks) {
     request_with_hooks(worker, Box::new([program.into(), verb.into(), REQUEST.into()]), JOB_TIME, hooks);
 }
 
-fn request_from_wire(worker: &mut Worker, program: &[u8], verb: &[u8], find: bool) {
+fn request_from_wire(worker: &mut Worker, program: &[u8], verb: &[u8]) {
     let kind = if verb == b"merge" { JobKind(3) } else { JobKind(4) };
     let spec = v1::JobSpec {
         command: program.strip_prefix(b"workspaces/7/").unwrap().into(),
@@ -43,7 +43,6 @@ fn request_from_wire(worker: &mut Worker, program: &[u8], verb: &[u8], find: boo
         refusal: false,
         result: 512,
         outdated: false,
-        find,
     };
     let bytes = spec.encode(&v1::CEILINGS).unwrap();
     let spec = crate::worker_route::job_spec(kind, &bytes, &v1::CEILINGS).expect("wire spec decodes");
@@ -97,7 +96,7 @@ fn steps(worker: &mut Worker, rows: impl IntoIterator<Item = Step>) {
 fn a_merge_hook_runs_after_its_executable_is_checked() {
     let mut stand = fixtures::started_worker();
     let worker = &mut stand.worker;
-    request_from_wire(worker, MERGE, b"merge", false);
+    request_from_wire(worker, MERGE, b"merge");
     steps(
         worker,
         [
@@ -217,13 +216,11 @@ const MOMENTS: [(&[u8], &[u8]); 2] = [(MERGE, b"merge"), (CLOSE, b"close")];
 #[test]
 fn discovery_leaves_an_absent_moment_alone() {
     for (program, moment) in MOMENTS {
-        for find in [false, true] {
-            let mut stand = fixtures::started_worker();
-            let worker = &mut stand.worker;
-            request_from_wire(worker, program, moment, find);
-            steps(worker, [directory(), open_file(moment, Err(Error::NotFound)), close(HOOKS)]);
-            refused(worker, Exit::Absent, b"");
-        }
+        let mut stand = fixtures::started_worker();
+        let worker = &mut stand.worker;
+        request_from_wire(worker, program, moment);
+        steps(worker, [directory(), open_file(moment, Err(Error::NotFound)), close(HOOKS)]);
+        refused(worker, Exit::Absent, b"");
     }
 }
 
@@ -234,13 +231,11 @@ const NO_DIRECTORY: [Error; 3] = [Error::NotFound, Error::NotADirectory, Error::
 fn a_checkout_without_a_hooks_directory_answers_none() {
     for (program, moment) in MOMENTS {
         for error in NO_DIRECTORY {
-            for find in [false, true] {
-                let mut stand = fixtures::started_worker();
-                let worker = &mut stand.worker;
-                request_from_wire(worker, program, moment, find);
-                step(worker, Step { result: Err(error), ..directory() }, Time::ZERO);
-                refused(worker, Exit::Absent, b"");
-            }
+            let mut stand = fixtures::started_worker();
+            let worker = &mut stand.worker;
+            request_from_wire(worker, program, moment);
+            step(worker, Step { result: Err(error), ..directory() }, Time::ZERO);
+            refused(worker, Exit::Absent, b"");
         }
     }
 }

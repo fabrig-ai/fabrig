@@ -50,7 +50,7 @@ pub(crate) fn report(
 pub(crate) fn task_saved(core: &Core, task: u64, out: &mut Queue<Output>) {
     let Some(report) = core.waits.report(task) else { return };
     let Some(row) = core.tasks.task(task) else { return };
-    let tasks::Executor::Procedure { connector, .. } = row.executor else { return };
+    let tasks::Executor::Procedure { connector, .. } = row.executor() else { return };
     for wait in report {
         if wait.kind == WaitKind::SignOff {
             tell(core, connector, task, out);
@@ -73,7 +73,7 @@ fn admit(core: &Core, connector: u16, task: u64, waits: &[Reported]) -> Result<(
     if let tasks::Phase::Ended(_) = row.phase {
         return Err(ReportRefusal::NotLive);
     }
-    let tasks::Executor::Procedure { connector: owner, .. } = row.executor else {
+    let tasks::Executor::Procedure { connector: owner, .. } = row.executor() else {
         return Err(ReportRefusal::NotProcedure);
     };
     if owner != connector {

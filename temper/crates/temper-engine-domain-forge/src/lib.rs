@@ -106,10 +106,10 @@ pub use away::{
     decided_subject,
 };
 pub use findings::{
-    AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, EscalateAct, Escalation,
-    FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer, FindingDone, FindingKind, FindingRefusal,
-    FindingReply, FindingRow, FindingState, FindingWrite, Findings, HandFinding, HandFindingAnswer, Holder, RepairAct,
-    Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
+    AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, Delivery, EscalateAct,
+    Escalation, FileFinding, FileFindingAnswer, Filer, Finding, FindingAnswer, FindingDone, FindingKind,
+    FindingRefusal, FindingReply, FindingRow, FindingState, FindingWrite, Findings, HandFinding, HandFindingAnswer,
+    Holder, RepairAct, Severity, Triage, TriageFinding, TriageFindingAnswer, VerdictFiling, findings_subject, owner,
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod dismissed;
@@ -189,6 +189,7 @@ pub mod runs;
 mod views;
 pub use reconcile::{MissingLink, Need, RecordKind};
 pub mod resources;
+pub use domain::temper_dir::{project_charters, revision_files};
 pub use settings::ForgeCharters;
 pub use temper_engine_domain_forge_vocabulary::settings;
 pub use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, FloorReviewer, WakeRoom};

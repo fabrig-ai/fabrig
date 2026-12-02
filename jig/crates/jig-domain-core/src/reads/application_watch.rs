@@ -132,7 +132,7 @@ pub(crate) fn finish(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>
 pub(crate) fn refused(core: &Core, task: u64) -> Option<Request> {
     let watch = core.watches.application().watches.get(&task)?;
     let row = visible(core, task, watch.party)?;
-    let took = row.kept_account;
+    let took = row.kept_account();
     let account = took.unwrap_or(watch.account);
     let owned = super::application::held_by(core, account, Holder::Party(watch.party));
     let limit = if (took.is_some() || owned)

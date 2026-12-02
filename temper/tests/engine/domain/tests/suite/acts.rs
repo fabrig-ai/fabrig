@@ -46,7 +46,7 @@ fn moment(store: &mut Store, when: When) {
         let mut producer = jig_protocol_store_kit::task_record();
         producer.number = 8;
         producer.requester = tasks::Party::Task(7);
-        producer.executor = tasks::Executor::Agent { charter: 2 };
+        producer.part = tasks::ExecutorPart::new(tasks::Executor::Agent { charter: 2 });
         producer.contract = tasks::Contract::Change { connector: 1, kind: 2, words: 128, choices: Box::new([]) };
         producer.phase = tasks::Phase::Active(tasks::Active::Idle);
         if when == When::Asked {

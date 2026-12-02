@@ -4277,6 +4277,10 @@ fn named_finding_answers_keep_the_deciding_snapshot_and_its_owned_bytes() {
         Ok(Done::Routed(99)),
         Ok(Done::Backlog),
         Ok(Done::Dropped),
+        Ok(Done::Deferred {
+            until: forge::findings::DeferUntil::Task { task: 46 },
+            words: b"grouping".as_slice().into(),
+        }),
         Err(Refused::NoArea(Box::new([b"tests".as_slice().into(), b"ui".as_slice().into()]))),
         Err(Refused::NotYours(Holder::Task(42))),
         Err(Refused::Full(256)),

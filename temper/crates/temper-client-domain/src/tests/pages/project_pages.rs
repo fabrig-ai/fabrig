@@ -569,6 +569,7 @@ fn role_pages_read_the_named_view_once_and_keep_the_answer() {
         event(&mut f, Event::Went { address: address.clone() });
         assert_eq!(view_read(&mut f.out), None);
         let card = w::Card {
+            line: None,
             name: b"the reviewer".as_slice().into(),
             who: b"an agent".as_slice().into(),
             facts: List::with_capacity(0),

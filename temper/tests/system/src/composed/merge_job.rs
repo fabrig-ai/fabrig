@@ -402,11 +402,11 @@ impl World {
             tasks::Class::Lost,
             tasks::Class::Invalid,
         ];
-        let failures = classes.iter().map(|class| row.tries.of(*class)).sum();
+        let failures = classes.iter().map(|class| row.tries().of(*class)).sum();
         if let tasks::Phase::Ended(tasks::Ending::Done(result)) = &row.phase {
             Some((tasks::End::Finished { result: result.clone(), cancel_delegates: false }, failures))
         } else {
-            let class = classes.into_iter().find(|class| row.tries.of(*class) != 0)?;
+            let class = classes.into_iter().find(|class| row.tries().of(*class) != 0)?;
             Some((tasks::End::Failed(class), failures))
         }
     }

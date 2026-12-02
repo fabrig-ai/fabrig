@@ -184,7 +184,7 @@ fn a_goal_defers_a_relayed_question_until_its_requester_answers() {
 }
 
 fn park(world: &mut World, run: &engine::Assignment) {
-    park_after_turn(world, run, None, live_task(world, run.task).turn);
+    park_after_turn(world, run, None, live_task(world, run.task).turn());
 }
 
 fn ask_relay(world: &mut World, producer: &engine::Assignment, change: u64, goal: u64) -> (u64, u64) {
@@ -243,7 +243,7 @@ fn met_run(world: &mut World, goal: &engine::Assignment, change: u64, relay: u64
         "{:?}",
         run.messages
     );
-    assert!(live_task(world, goal.task).reasons.contains(tasks::Reasons::QUESTION));
+    assert!(live_task(world, goal.task).run().expect("hosted fixture").reasons.contains(tasks::Reasons::QUESTION));
     let waiting = run
         .sections
         .iter()
@@ -354,7 +354,17 @@ fn defer(
     let input = format!(
         r#"{{"target":{asker},"question":{question},"form":"defer","words":"{REASON}","until":{{"at":{at}}}}}"#
     );
-    let completion = live_task(world, run.task).turn + 1;
+    host_write(world, run, b"message", input, position)
+}
+
+pub(super) fn host_write(
+    world: &mut World,
+    run: &engine::Assignment,
+    tool: &[u8],
+    input: String,
+    position: u32,
+) -> (bool, Box<[u8]>) {
+    let completion = live_task(world, run.task).turn() + 1;
     let name: Box<[u8]> = [run.attempt.to_be_bytes().as_slice(), &completion.to_be_bytes(), &position.to_be_bytes()]
         .concat()
         .into_boxed_slice();
@@ -366,7 +376,7 @@ fn defer(
             run: Token::new(run.task),
             attempt: Token::new(run.attempt),
             call: name.clone(),
-            tool: b"message".as_slice().into(),
+            tool: tool.into(),
             input: input.into_bytes().into_boxed_slice(),
             writes: true,
             deadline: Duration::from_secs(10),

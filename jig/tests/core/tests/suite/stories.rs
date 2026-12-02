@@ -1523,12 +1523,13 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
     choice.dependencies = Box::new([core::Dependency::Existing(input)]);
     let choice = delegate(&mut world, parent, 2, choice);
     let revision = live_row(&world, choice).revisions.person;
-    assert_eq!(live_row(&world, choice).person_wait, None);
+    assert_eq!(live_row(&world, choice).person_wait(), None);
     finish(&mut world, input_run, b"input arrived");
-    let waiting = live_row(&world, choice).person_wait.expect("dependency completion starts the person wait");
+    let waiting = live_row(&world, choice).person_wait().expect("dependency completion starts the person wait");
     assert_eq!(waiting.stall, limits.engine.tasks.person_stall);
     world.advance(skein_lib::Duration::from_secs(2));
-    let notice = live_row(&world, choice).person_wait.expect("retained wait").notice.expect("root numbers stall news");
+    let notice =
+        live_row(&world, choice).person_wait().expect("retained wait").notice.expect("root numbers stall news");
     let news =
         live_row(&world, parent.0).inbox.iter().find(|word| word.number == notice.message).expect("committed news");
     assert_eq!(news.kind, tasks::MessageKind::PersonStalled { task: choice });
@@ -1604,7 +1605,7 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
     );
     ask_as(&mut world, second_sign_in, 66, answer.clone());
     assert_eq!(world.people_answers.last(), Some(&taken));
-    assert_eq!(live_row(&world, choice).taken_by, Some(first_person));
+    assert_eq!(live_row(&world, choice).taken_by(), Some(first_person));
     ask(
         &mut world,
         67,
@@ -1613,10 +1614,14 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
             jig_domain_contract::ops::Op::HandBackPerson { task: choice },
         ),
     );
-    assert_eq!(live_row(&world, choice).taken_by, None);
-    let waiting = live_row(&world, choice).person_wait;
+    assert_eq!(live_row(&world, choice).taken_by(), None);
+    let waiting = live_row(&world, choice).person_wait();
     world.restart_with(person_world_fixture(160).0);
-    assert_eq!(live_row(&world, choice).person_wait, waiting, "handoff and restart preserve the same wait and notice");
+    assert_eq!(
+        live_row(&world, choice).person_wait(),
+        waiting,
+        "handoff and restart preserve the same wait and notice"
+    );
     ask_as(
         &mut world,
         second_sign_in,
@@ -1642,7 +1647,7 @@ fn a_person_answering_a_person_task_whose_inputs_changed_is_refused_as_moved() {
     else {
         panic!("ended person task")
     };
-    let winner = row.person_answer.expect("retained first answer");
+    let winner = row.person_answer().expect("retained first answer");
     assert_eq!(winner.by, second_person);
     let ended = people::Reply::Outcome(people::Outcome::refused(people::Refusal::Ended {
         how: people::Ending::Decided { by: winner.by, at: winner.at },
@@ -2044,7 +2049,7 @@ fn a_person_approving_a_different_state_or_wrong_revision_is_refused_as_moved() 
                 now: people::Moved::Person { revision }
             })))
         );
-        assert_eq!(live_row(&world, task).person_answer, None);
+        assert_eq!(live_row(&world, task).person_answer(), None);
         assert!(!world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))));
     }
     ask(
@@ -2223,7 +2228,7 @@ fn approval_state_and_explanation_share_the_person_answer_byte_bound() {
         world.people_answers.last(),
         Some(&people::Reply::Refused(people::Refusal::Limit { which: people::LimitKind::Words }))
     );
-    assert_eq!(live_row(&world, task).person_answer, None);
+    assert_eq!(live_row(&world, task).person_answer(), None);
     assert!(!world.store.rows.contains_key(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task)))));
     ask(
         &mut world,

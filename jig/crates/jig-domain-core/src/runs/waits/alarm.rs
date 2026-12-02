@@ -201,7 +201,7 @@ pub(crate) fn refresh(core: &mut Core) {
         // observation, or a host, slot, account or credential can change.
         let observed = activity(core, row);
         let changing = match row.phase {
-            Phase::Active(Active::Due) => match row.executor {
+            Phase::Active(Active::Due) => match row.executor() {
                 tasks::Executor::Agent { .. } => true,
                 tasks::Executor::Job { .. } | tasks::Executor::Person(_) | tasks::Executor::Procedure { .. } => false,
             },
@@ -276,7 +276,7 @@ pub(crate) fn fire(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
         }
     };
     let quiet_wakes = match row.phase {
-        Phase::Active(Active::Idle) => match row.news_wait {
+        Phase::Active(Active::Idle) => match row.news_wait() {
             Some(wait) => wait.quiet_wakes,
             None => 0,
         },
@@ -356,7 +356,7 @@ fn agenda(core: &Core, row: &TaskRecord, observed: (bool, Option<Wall>)) -> Opti
 
 fn moving_cap(core: &Core, row: &TaskRecord, deadline: Option<Wall>) -> Option<Wall> {
     let at = deadline?;
-    if row.suspension.is_some() && at > core.decision.wall() { Some(at) } else { None }
+    if row.suspension().is_some() && at > core.decision.wall() { Some(at) } else { None }
 }
 
 fn may_wait_for_run_or_news(row: &TaskRecord, parked: Option<Wall>) -> bool {
@@ -364,7 +364,7 @@ fn may_wait_for_run_or_news(row: &TaskRecord, parked: Option<Wall>) -> bool {
         return true;
     }
     match row.phase {
-        Phase::Active(Active::Due) => match row.executor {
+        Phase::Active(Active::Due) => match row.executor() {
             tasks::Executor::Agent { .. } => true,
             tasks::Executor::Job { .. } | tasks::Executor::Person(_) | tasks::Executor::Procedure { .. } => false,
         },

@@ -305,7 +305,7 @@ pub(crate) fn fill_live_room(world: &mut World) -> Vec<u64> {
         }));
         world.oracle_settle();
         let task = world.store.header().tasks;
-        assert_eq!(live_task(world, task).executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+        assert_eq!(live_task(world, task).executor(), tasks::Executor::Person(tasks::PersonAddress::Role(0)));
         fillers.push(task);
     }
     assert!(fillers.len() >= 2, "landing and prepare each need a returned place");
@@ -461,7 +461,7 @@ fn a_chats_change_lands_by_turn() {
         )
     });
     let row = task_row(&world, landing).expect("landing task");
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 0, code: 3 });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 0, code: 3 });
     assert_eq!(row.requester, tasks::Party::Deployment { project: 1 });
     assert_eq!(row.spec.words.as_ref(), b"Land Small fix");
     assert!(row.dependencies.is_empty());
@@ -1418,7 +1418,7 @@ fn a_prepare_job_waits_for_a_worker_with_enough_time() {
         .find_map(|record| match record {
             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))
                 if task.requester == tasks::Party::Task(row.landing.task)
-                    && task.executor == (tasks::Executor::Job { kind: forge_top::PREPARE_KIND }) =>
+                    && task.executor() == (tasks::Executor::Job { kind: forge_top::PREPARE_KIND }) =>
             {
                 Some(task.number)
             }

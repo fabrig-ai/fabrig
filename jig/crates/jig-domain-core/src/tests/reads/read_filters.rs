@@ -220,10 +220,11 @@ fn each_inbox_kind_selects_its_owner_objects_and_the_cursor_keeps_that_kind() {
             read: None,
             offered: None,
             outstanding: Box::new([]),
+            holding_offers: Box::new([]),
             cumulative: 1,
         },
     );
-    assert_eq!(core.tasks.task(1).unwrap().replies.len(), 1, "the reply has an owner-issued activity position");
+    assert_eq!(core.tasks.task(1).unwrap().replies().len(), 1, "the reply has an owner-issued activity position");
     let mut out = Queue::uncapped();
     let kinds = [
         people::EntryKind::Proposal { proposer: Proposer::Task(1), number: 1 },

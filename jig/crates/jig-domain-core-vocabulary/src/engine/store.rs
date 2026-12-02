@@ -112,13 +112,6 @@ pub struct Cursor {
 
 /// A store write of the core or its start.
 #[derive(Hash, Debug)]
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(
-        clippy::large_enum_variant,
-        reason = "durable run proofs carry placement evidence; writes retain the shared record vocabulary"
-    )
-)]
 pub enum Write {
     /// Drop a task transcript whole with its places (jig/docs/design/protocol/store/transcripts.md, 5, jig/docs/design/protocol/store/growth.md, 1.1;
     /// jig/docs/design/domain/people/acts.md, 2).

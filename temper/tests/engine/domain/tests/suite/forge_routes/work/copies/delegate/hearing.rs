@@ -368,7 +368,7 @@ fn a_copy_chat_hears_the_closer_but_not_a_change_into_the_goal() {
     else {
         panic!("worker answer")
     };
-    answer.turns = live_task(&world, goal.task).turn;
+    answer.turns = live_task(&world, goal.task).turn();
     world.send(event);
     let closer = (0..BOUND)
         .find_map(|_| {

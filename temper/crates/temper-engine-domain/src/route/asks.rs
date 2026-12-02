@@ -650,10 +650,15 @@ pub(super) fn connector_ask(
             super::ways::project_released(domain, project);
             forward(domain, Ask::Lifecycle(lifecycle::Ask::ReleaseProject { project }));
         }
+        Ask::Topics(topics::Ask::Holding { holder, subject, generation, news }) => {
+            if connector == domain.config.forge_connector {
+                super::findings::holdings::notice(domain, env, decision, (holder, &subject, generation), news);
+            }
+        }
         ask @ (Ask::Parts(parts::Ask::DropDocument { .. })
         | Ask::Resources(resources::Ask::Unname { .. })
         | Ask::Effects(effects::Ask::Resolve { .. } | effects::Ask::DropProposal { .. })
-        | Ask::Topics(topics::Ask::Ended { .. } | topics::Ask::Holding { .. })
+        | Ask::Topics(topics::Ask::Ended { .. })
         | Ask::Procedures(procedures::Ask::WaitsRefused { .. })
         | Ask::Projections(projections::Ask::Forget { .. })
         | Ask::Settings(

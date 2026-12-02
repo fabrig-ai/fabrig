@@ -23,7 +23,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
             continue;
         }
         let Some(record) = core.tasks.task(task) else { continue };
-        let agent = match record.executor {
+        let agent = match record.executor() {
             tasks::Executor::Agent { .. } => true,
             tasks::Executor::Job { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => false,
         };
@@ -65,6 +65,7 @@ pub(crate) fn start(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>) 
         out.push(Output::Port(Request::Held(Peer::Application(application::Out::Restarting { wait }))));
     }
     core.lifecycle.begin_stopping();
+    crate::reads::stop_waiting(core, &mut out);
     crate::start::port::stop(core);
     if let Some(owner) = crate::loads::discard_waiting(core) {
         let event = jig_domain_notes::Event::LoadFailed { owner };
@@ -204,6 +205,7 @@ pub(super) fn gate_work(core: &Core, work: Work) -> Result<Work, Queue<Output>> 
         | Work::Account(_)
         | Work::Notes(_)
         | Work::EffectStart { .. }
+        | Work::RunCallEnded { .. }
         | Work::Answer { .. }
         | Work::ObserveFundingPeriod { .. }
         | Work::MoveStanding { .. }
@@ -287,7 +289,7 @@ impl Core {
         self.views.reclaim();
         self.watches.reclaim();
         self.loads.reclaim();
-        crate::reads::parts::retry::reclaimed(self);
+        crate::reads::parts::retry::room_freed(self);
     }
 
     /// Discard expendable child observations without changing a decision.

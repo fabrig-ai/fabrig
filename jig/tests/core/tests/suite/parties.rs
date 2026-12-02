@@ -216,12 +216,12 @@ fn a_partys_batch_of_an_agents_task_and_a_person_task_is_made() {
     person.dependencies = Box::new([people::Dependency::Batch(FIRST_MEMBER)]);
     create(&mut world, Box::new([agent, person]));
     assert_eq!(live_row(&world, LAST).dependencies.as_ref(), &[FIRST]);
-    assert_eq!(live_row(&world, LAST).person_wait, None);
+    assert_eq!(live_row(&world, LAST).person_wait(), None);
     assert_eq!(person_inbox(&mut world), Vec::<u64>::new());
     finish(&mut world);
     assert_eq!(world.assigned.as_ref().expect("batch agent").task, FIRST);
     finish(&mut world);
-    assert_eq!(live_row(&world, LAST).executor, tasks::Executor::Person(tasks::PersonAddress::Role(MEMBER_ROLE)));
+    assert_eq!(live_row(&world, LAST).executor(), tasks::Executor::Person(tasks::PersonAddress::Role(MEMBER_ROLE)));
     assert_eq!(person_inbox(&mut world), vec![LAST]);
 }
 #[test]
@@ -1168,7 +1168,7 @@ fn a_partys_gathering_is_created_and_concluded_with_cancel_tree_reach() {
             Some(&people::Reply::Outcome(people::Outcome::Created { first: FIRST, last: FIRST, given: None }))
         );
         assert!(world.procedure_inputs.is_empty(), "the gathering never asks a connector to step");
-        assert_eq!(live_row(&world, FIRST).concluded, None);
+        assert_eq!(live_row(&world, FIRST).concluded(), None);
         if case == 1 {
             other_party(&mut world, people::Role::Member);
         }

@@ -473,7 +473,7 @@ impl World {
     }
 
     fn person_stall_due(&mut self, task: u64) {
-        let wait = self.record(task).person_wait.expect("due person task");
+        let wait = self.record(task).person_wait().expect("due person task");
         let offer = self.person_stall_next(wait);
         let message = if wait.notice.is_none() {
             self.message = self.message.checked_add(1).expect("stall message number room");
@@ -489,7 +489,7 @@ impl World {
         match request {
             Request::PersonStallDue { task } => self.person_stall_due(*task),
             Request::PersonStallRestored { task } => {
-                let wait = self.record(*task).person_wait.expect("restored person task");
+                let wait = self.record(*task).person_wait().expect("restored person task");
                 let may_pass = self.person_stall_next(wait).is_some();
                 tasks::step(
                     &mut self.domain,
@@ -1257,7 +1257,7 @@ impl World {
                     self.stops.insert((task, attempt));
                 }
                 Request::Adopt { task, attempt, kept } => {
-                    assert_eq!(kept, self.record(task).turn, "adoption carries durable turn fence");
+                    assert_eq!(kept, self.record(task).turn(), "adoption carries durable turn fence");
                     self.runs.insert(task, attempt);
                     self.observe(Seen::Assigned {
                         task,
@@ -1440,7 +1440,7 @@ impl World {
                 if self
                     .domain
                     .task(task)
-                    .is_some_and(|row| row.executor == Executor::Procedure { connector: u16::MAX, code: 2 }) =>
+                    .is_some_and(|row| row.executor() == Executor::Procedure { connector: u16::MAX, code: 2 }) =>
             {
                 Some(PERSON)
             }
@@ -1664,6 +1664,13 @@ impl World {
 
     /// Advance the controlled world clock and run the task timers once.
     pub fn elapse(&mut self, by: Duration) {
+        self.stage_elapse(by);
+        self.durable();
+        self.deliver();
+    }
+
+    /// Advance once but hold the timer decision for inspection before commitment.
+    pub fn stage_elapse(&mut self, by: Duration) {
         self.env.wall = Wall::from_nanos(self.env.wall.as_nanos().saturating_add(by.as_nanos()));
         self.env.now = self.env.now.saturating_add(by);
         tasks::fire(&mut self.domain, &self.env, &mut self.out);
@@ -1671,8 +1678,6 @@ impl World {
             self.route_hint(&request);
             self.pending.push(request);
         }
-        self.durable();
-        self.deliver();
     }
 
     fn project_deadlines(&mut self) {
@@ -1845,6 +1850,7 @@ fn story_run(seed: u64, w: &mut World, choices: Option<Story>) -> Result<(), Str
         read: None,
         offered: None,
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         cumulative: 5,
     });
     w.referee.check_holding(seed)?;

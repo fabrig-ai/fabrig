@@ -192,7 +192,7 @@ fn preparation_reason_restore_refuses_one_byte_past_its_named_bound() {
         ] {
             let mut row = world.record(OWNER).clone();
             row.phase = phase;
-            row.retry_notice = retry_notice;
+            row.run_mut().expect("hosted fixture").retry_notice = retry_notice;
             let mut domain = jig_tasks_world::domain(&LIMITS, SEED);
             let mut out = Queue::uncapped();
             tasks::step(&mut domain, &world.env, Event::Restore { record: Stored::Live(Box::new(row)) }, &mut out);

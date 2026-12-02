@@ -25,7 +25,7 @@ fn own_procedure() -> (Engine, Env<Limits>) {
     member.executor = tasks::Executor::Procedure { connector: DECLARER.0, code: 1 };
     fixtures::make_batch(&mut core, &limits, OWNER_PARTY, Box::new([member]));
     assert_eq!(
-        core.tasks.task(TARGET).unwrap().executor,
+        core.tasks.task(TARGET).unwrap().executor(),
         tasks::Executor::Procedure { connector: DECLARER.0, code: 1 }
     );
     (Engine::from_core(core), Env { limits, now: Time::ZERO, wall: Wall::EPOCH })

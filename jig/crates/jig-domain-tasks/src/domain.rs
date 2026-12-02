@@ -6,7 +6,7 @@
 //! full retained results or root shadows.
 use crate::context::{Notice, notice};
 use crate::{
-    Active, Event, Fact, Limits, MakeOrigin, New, Party, Phase, Problem, Refusal, Request, Stored, TaskRecord, Tries,
+    Active, Event, Fact, Limits, MakeOrigin, New, Party, Phase, Problem, Refusal, Request, Stored, TaskRecord,
 };
 use alloc::boxed::Box;
 use skein_lib::{Deadlines, Env, Id, List, Map, Queue, ReplyTo, Rng, Slab, Time, Wall};
@@ -219,7 +219,7 @@ impl Domain {
                 Phase::Ended(_) => continue,
                 Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Held { .. } => {}
             }
-            let charter = match row.executor {
+            let charter = match row.executor() {
                 crate::Executor::Agent { charter } => charter,
                 crate::Executor::Procedure { .. } | crate::Executor::Person(_) | crate::Executor::Job { .. } => {
                     continue;
@@ -235,7 +235,7 @@ impl Domain {
             }
             let incompatible = match models {
                 None => true,
-                Some(models) => match &row.llm {
+                Some(models) => match row.llm() {
                     None => !crate::llm::any_allowed(models, row.authority.models),
                     Some(choice) => {
                         let mut fits = models.contains(&choice.main.model);
@@ -429,7 +429,7 @@ impl Domain {
 
     /// Dependencies do not delay a configured kept start (domain/connectors-procedures.md, 1.1).
     pub(crate) fn dependencies_ready(&self, row: &TaskRecord) -> bool {
-        row.waiting_on.is_empty() || self.starts_kept(row.executor)
+        row.waiting_on.is_empty() || self.starts_kept(row.executor())
     }
 
     /// Borrow the configured charters and their models admitted by this task hub.
@@ -467,7 +467,7 @@ impl Domain {
     /// Current opaque executor identity for root procedure routing.
     #[must_use]
     pub fn executor(&self, task: u64) -> Option<crate::Executor> {
-        Some(record(self, task)?.executor)
+        Some(record(self, task)?.executor())
     }
 
     /// Stable tree root for a connector's task-scoped names.
@@ -520,7 +520,7 @@ impl Domain {
     /// Worker and window of the task's open suspension (domain/engine/executors.md, 6.2).
     #[must_use]
     pub fn suspension(&self, task: u64) -> Option<crate::Suspension> {
-        record(self, task)?.suspension
+        record(self, task)?.suspension()
     }
 
     /// Reservation a new requester must fund, including this task's live reservations
@@ -632,7 +632,7 @@ impl Domain {
         let mut numbers = List::with_capacity(self.names.capacity());
         for (number, _) in &self.names {
             let row = record(self, *number).expect("live name");
-            if row.project == project && row.recurring.is_some() {
+            if row.project == project && row.recurring().is_some() {
                 numbers.push(*number).expect("one identity per task");
             }
         }
@@ -672,18 +672,18 @@ impl Domain {
     /// Borrow a recurring task's durable template for root authority checks.
     #[must_use]
     pub fn recurring_template(&self, task: u64) -> Option<&crate::RecurringTemplate> {
-        Some(&record(self, task)?.recurring.as_ref()?.template)
+        Some(&record(self, task)?.recurring()?.template)
     }
 
     pub(crate) fn is_gathering(&self, task: u64) -> bool {
         let Some(row) = record(self, task) else { return false };
-        crate::gathering::executor(row.executor)
+        crate::gathering::executor(row.executor())
     }
 
     /// A gathering reports party delegates, while its tree includes the application's work too.
     #[must_use]
     pub fn live_delegate_count(&self, row: &TaskRecord) -> u32 {
-        if !crate::gathering::executor(row.executor) {
+        if !crate::gathering::executor(row.executor()) {
             return u32::try_from(row.delegates.len()).expect("live delegates bounded by u32");
         }
         let mut count = 0_u32;
@@ -705,10 +705,10 @@ impl Domain {
         if record.phase != Phase::Active(Active::Due) {
             return None;
         }
-        if record.recurring.is_some() || crate::gathering::executor(record.executor) {
+        if record.recurring().is_some() || crate::gathering::executor(record.executor()) {
             return None;
         }
-        match record.executor {
+        match record.executor() {
             crate::Executor::Agent { .. } | crate::Executor::Person(_) | crate::Executor::Job { .. } => None,
             crate::Executor::Procedure { connector, code } => Some((connector, code, record.attempt.checked_add(1)?)),
         }
@@ -779,7 +779,7 @@ impl Domain {
             && !crate::run::ends::pending(&[], record.flags).open()
             && !crate::run::ends::kept(self, task).blocks_claims()
             && match record.phase {
-                Phase::Waiting | Phase::Active(_) => match record.executor {
+                Phase::Waiting | Phase::Active(_) => match record.executor() {
                     crate::Executor::Agent { .. } => true,
                     crate::Executor::Procedure { .. } | crate::Executor::Person(_) | crate::Executor::Job { .. } => {
                         false
@@ -801,7 +801,7 @@ impl Domain {
     pub fn result_proposal(&self, proposer: u64, number: u64) -> bool {
         match record(self, proposer) {
             Some(row) => match &row.proposal {
-                Some(proposal) => row.result_proposal && proposal.number == number,
+                Some(proposal) => row.result_proposal() && proposal.number == number,
                 None => false,
             },
             None => false,
@@ -1275,7 +1275,18 @@ fn step_with_facts(
         Event::RecordWords { reply_to, task, messages } => {
             crate::words::record(domain, env, reply_to, task, &messages, out);
         }
-        Event::Turn { reply_to, task, attempt, turn, read, refused, offered, outstanding, cumulative } => {
+        Event::Turn {
+            reply_to,
+            task,
+            attempt,
+            turn,
+            read,
+            refused,
+            offered,
+            outstanding,
+            holding_offers,
+            cumulative,
+        } => {
             crate::admission::turn(
                 domain,
                 env,
@@ -1288,6 +1299,7 @@ fn step_with_facts(
                     refusals: refused,
                     offered,
                     outstanding,
+                    holding_offers,
                     cumulative,
                 },
                 out,
@@ -1332,7 +1344,7 @@ fn step_with_facts(
             crate::Cause::Unpriced => match end {
                 crate::End::FinishedWithFollowups { .. } => {
                     let job = match record(domain, task) {
-                        Some(row) => crate::batch::matches_job(row.executor),
+                        Some(row) => crate::batch::matches_job(row.executor()),
                         None => false,
                     };
                     if job {
@@ -1459,11 +1471,12 @@ pub fn deadline(record: &TaskRecord, wall: Wall) -> Option<Wall> {
 
 pub(crate) fn moved_deadline(record: &TaskRecord, deadline: Option<Wall>, wall: Wall) -> Option<Wall> {
     let deadline = deadline?;
-    let age = match record.suspension {
+    let Some(run) = record.run() else { return Some(deadline) };
+    let age = match run.suspension {
         Some(suspension) => wall.as_nanos().saturating_sub(suspension.since.as_nanos()),
         None => 0,
     };
-    Some(Wall::from_nanos(deadline.as_nanos().saturating_add(record.suspended).saturating_add(age)))
+    Some(Wall::from_nanos(deadline.as_nanos().saturating_add(run.suspended).saturating_add(age)))
 }
 
 /// Expire at most one due retry deadline using `env.now` after successful restoration, then advance
@@ -1491,13 +1504,13 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
             Phase::Active(Active::Due | Active::Idle) if crate::person::deadline(task).is_some() => {
                 out.push(Request::PersonStallDue { task: number });
             }
-            Phase::Active(Active::Due) if task.record.suspension.is_some() => {
+            Phase::Active(Active::Due) if task.record.suspension().is_some() => {
                 task.alarm = None;
                 activate(domain, number, out);
             }
             Phase::Active(Active::BackingOff { .. }) => {
                 task.record.phase = crate::run::ends::for_question(&task.record, question)
-                    .amended(task.record.executor, Phase::Active(Active::Due));
+                    .amended(task.record.executor(), Phase::Active(Active::Due));
                 let due = task.record.phase == Phase::Active(Active::Due);
                 publish(domain, env, number, out);
                 if due {
@@ -1526,10 +1539,10 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
 /// Changed connector facts wake an idle procedure or survive its pending step.
 pub(crate) fn wake_procedure(domain: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     let Some(row) = record(domain, task) else { return };
-    if crate::gathering::executor(row.executor) {
+    if crate::gathering::executor(row.executor()) {
         return;
     }
-    match row.executor {
+    match row.executor() {
         crate::Executor::Procedure { .. } => {}
         crate::Executor::Agent { .. } | crate::Executor::Person(_) | crate::Executor::Job { .. } => return,
     }
@@ -1624,7 +1637,7 @@ impl Domain {
         for word in crate::questions::waiting_for(self, number) {
             last = last.max(word.number);
         }
-        for holding in &task.connector_holdings {
+        for holding in task.connector_holdings() {
             last = last.max(holding.entry.unwrap_or(0)).max(holding.state.reminder.unwrap_or(0));
             if let Some(deferral) = &holding.state.deferral {
                 last = last.max(deferral.met.unwrap_or(0));
@@ -1647,7 +1660,7 @@ fn task_fact(row: &TaskRecord) -> jig_domain_contract::settings::Task {
         project: row.project,
         label: row.label,
         phase: row.phase.clone(),
-        executor: row.executor,
+        executor: row.executor(),
     }
 }
 
@@ -1658,7 +1671,7 @@ fn milestone(
     sources: Option<crate::ClaimSources>,
     out: &mut Queue<Request>,
 ) {
-    let starts_kept = domain.starts_kept(record(domain, number).expect("milestone task live").executor);
+    let starts_kept = domain.starts_kept(record(domain, number).expect("milestone task live").executor());
     let task = task_mut(domain, number).expect("milestone task is live");
     if task.observed_phase.as_ref() == Some(&task.record.phase) {
         return;
@@ -1692,7 +1705,7 @@ fn milestone(
             }
             Some(Phase::Waiting) if task.record.due_reason != crate::Why::Released => crate::Why::Ready,
             Some(Phase::Held { .. }) => crate::Why::Released,
-            Some(Phase::Active(Active::BackingOff { .. })) => crate::Why::Retry { tries: task.record.tries },
+            Some(Phase::Active(Active::BackingOff { .. })) => crate::Why::Retry { tries: task.record.tries() },
             Some(
                 Phase::Waiting
                 | Phase::Closing(_)
@@ -1821,7 +1834,7 @@ pub(crate) fn schedule_alarm(domain: &mut Domain, env: &Env<Limits>, number: u64
     let person_deadline = crate::person::deadline(task);
     let until = match task.record.phase {
         Phase::Active(Active::Due | Active::Idle) if person_deadline.is_some() => person_deadline,
-        Phase::Active(Active::Due) => match task.record.suspension {
+        Phase::Active(Active::Due) => match task.record.suspension() {
             Some(suspension) if suspension.until > env.wall => Some(suspension.until),
             Some(_) | None => None,
         },
@@ -1886,7 +1899,7 @@ pub(crate) fn save_cold(task: &Task, out: &mut Queue<Request>) {
             previous.spec != task.record.spec
                 || previous.contract != task.record.contract
                 || previous.authority != task.record.authority
-                || previous.instructions != task.record.instructions
+                || previous.instructions() != task.record.instructions()
         }
     };
     if changed {
@@ -1900,7 +1913,10 @@ fn cold(task: &Task) -> Stored {
         spec: Box::new(task.record.spec.clone()),
         contract: task.record.contract.clone(),
         authority: task.record.authority.clone(),
-        instructions: task.record.instructions.clone(),
+        instructions: match task.record.instructions() {
+            Some(words) => Some(Box::from(words)),
+            None => None,
+        },
     }
 }
 
@@ -1982,8 +1998,9 @@ pub(crate) fn remember_result_followups(domain: &mut Domain, limits: &Limits, nu
         identities.push(member.number).expect("admitted result batch");
     }
     let row = &mut task_mut(domain, number).expect("admitted result creator").record;
-    assert!(row.result_followups.is_empty(), "one admitted result batch");
-    row.result_followups = identities.into_boxed();
+    let agent = row.agent_mut().expect("result follow-ups admit an agent");
+    assert!(agent.result_followups.is_empty(), "one admitted result batch");
+    agent.result_followups = identities.into_boxed();
 }
 
 /// Construct a whole batch after its entrance and funding were preflighted in this decision.
@@ -2109,7 +2126,7 @@ pub(crate) fn make_admitted(
         let ledger = match archived {
             Some(funder) => Some(funder),
             None => {
-                if record(domain, root_number).expect("live root").recurring.is_some() {
+                if record(domain, root_number).expect("live root").recurring().is_some() {
                     Some(crate::Funder::Recurring {
                         project: current_period.project,
                         task: root_number,
@@ -2146,34 +2163,38 @@ pub(crate) fn make_admitted(
         } else {
             inherited_work
         };
+        let mut part = crate::ExecutorPart::new(crate::bound_executor(new.executor, bindings, at));
+        match &mut part {
+            crate::ExecutorPart::Agent(agent) => {
+                agent.scope = match bindings.get(at) {
+                    Some(Some(binding)) => Some(binding.scope.clone()),
+                    Some(None) | None => None,
+                };
+                agent.llm = new.llm;
+            }
+            crate::ExecutorPart::Procedure(_) | crate::ExecutorPart::Person(_) | crate::ExecutorPart::Job(_) => {}
+        }
+        if let Some(template) = new.recurring {
+            let crate::ExecutorPart::Procedure(procedure) = &mut part else {
+                unreachable!("recurring template was admitted for a procedure");
+            };
+            procedure.recurring = Some(Box::new(crate::RecurringState {
+                template: *template,
+                last_batch: Box::new([]),
+                last_period: 0,
+                pending_period: None,
+            }));
+        }
         let task = Task::new(TaskRecord {
             work,
             recipe: new.recipe,
             recipe_counts: Box::new([]),
-            concluded: None,
             application_delegate,
-            session: None,
-            talk: None,
-            activation_open: false,
             closer: None,
-            parked_result: None,
-            reasons: crate::Reasons::FIRST,
-            offered: crate::Reasons::ALL,
             asked_requester: false,
-            words_woken: 0,
-            unrecorded: Box::new([]),
-            open_attempt: None,
-            suspension: None,
-            suspended: 0,
-            restarted: false,
-            news_wait: None,
             placed: None,
             settings: crate::SettingsRevision { task: domain.newest, run: None },
             charters,
-            scope: match bindings.get(at) {
-                Some(Some(binding)) => Some(binding.scope.clone()),
-                Some(None) | None => None,
-            },
             label: new.label,
             flags: new.flags,
             last_activity: env.wall,
@@ -2182,53 +2203,27 @@ pub(crate) fn make_admitted(
             question_lines: Box::new([]),
             hold: 0,
             proposal_rows: Box::new([]),
-            instructions: None,
-            llm: new.llm,
-            kept_account: None,
-            refused: Box::new([]),
             grace: None,
             created_at: env.wall,
             changed: env.wall,
             phase_since: env.wall,
             held_since: None,
-            run_since: None,
-            retry_notice: None,
             ended_at: None,
             revision: 0,
             revisions: crate::Revisions { hold: 0, spec: 0, person: 0 },
             milestone: 0,
             activity: 0,
             due_reason: crate::Why::Made,
-            narrowing: false,
-            llm_changed: false,
             result_position: 0,
-            last_reply: 0,
-            replies: Box::new([]),
             escalation: crate::Escalation::Unheld { revision: 0 },
             proposal: None,
-            result_proposal: false,
             number,
             project: new.project,
             requester: creator,
-            run_spent: 0,
-            run_reserved: 0,
             root: root.unwrap_or(number),
             depth,
-            executor: crate::bound_executor(new.executor, bindings, at),
-            taken_by: None,
-            person_answer: None,
-            person_wait: None,
-            result_followups: Box::new([]),
+            part,
             tracked: new.tracked,
-            recurring: match new.recurring {
-                Some(template) => Some(Box::new(crate::RecurringState {
-                    template: *template,
-                    last_batch: Box::new([]),
-                    last_period: 0,
-                    pending_period: None,
-                })),
-                None => None,
-            },
             spec: new.spec,
             contract: new.contract,
             authority: new.authority,
@@ -2240,30 +2235,20 @@ pub(crate) fn make_admitted(
             hold_wait_since: None,
             hold_bound_since: None,
             dependencies: new.dependencies,
-            started_from: Box::new([]),
             added: Box::new([]),
             delegates: Box::new([]),
             references: Box::new([]),
             questions: Box::new([]),
-            connector_holdings: Box::new([]),
             notice_credits: Box::new([]),
             subscriptions: Box::new([]),
             wake: new.wake,
-            turn: 0,
             last_message: 0,
             inbox: Box::new([]),
-            saved: Box::new([]),
-            ever_turned: false,
             made: 1,
             attempt: 0,
-            last_answer: None,
-            tries: Tries::NONE,
-            invalid_result: None,
-            refusals: 0,
-            room_wait: None,
             phase: Phase::Waiting,
         });
-        match task.record.executor {
+        match task.record.executor() {
             crate::Executor::Agent { .. } => {
                 domain.live_agents = domain.live_agents.checked_add(1).expect("bounded live agents");
             }

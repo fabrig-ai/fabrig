@@ -77,7 +77,7 @@ fn a_program_finish_with_live_delegates_parks_without_a_try() {
     assert_eq!(parent_terminals[0].end, jig_domain_tasks::End::Parked);
     let task = run.task.as_ref().expect("parent remains live");
     assert_eq!(task.phase, jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Idle));
-    assert_eq!(task.tries, jig_domain_tasks::Tries::NONE);
+    assert_eq!(task.tries(), jig_domain_tasks::Tries::NONE);
     assert_eq!(task.delegates.as_ref(), [2]);
     assert_eq!(run.delegates.len(), 1);
     assert_eq!(run.delegates[0].number, 2);

@@ -619,3 +619,96 @@ fn check_flakes_file_with_a_signature_and_count_only_equal_open_flakes_in_the_pr
     assert_eq!(write.row.number, 2);
     assert_eq!(write.row.seen, Some(1));
 }
+
+#[test]
+fn a_backstop_page_breaks_ties_by_project_then_number() {
+    let mut d = active_domain();
+    let later = Wall::from_nanos(20);
+    let early = Wall::from_nanos(10);
+    let mut row = blamed_red(1, FindingState::New);
+    let mut holding = FindingHolding::unassigned(Wall::EPOCH);
+    holding.generation = 1;
+    holding.holder = Some(41);
+    holding.state = HoldingState::Delivered;
+    for project in [2, 1] {
+        for number in (1..=20).rev() {
+            row.project = project;
+            row.number = number;
+            holding.due = Some(if (project, number) == (2, 20) { early } else { later });
+            row.holding = Some(holding.clone());
+            d.keep_finding_row(&LIMITS, row.clone());
+        }
+    }
+    let mut expected = List::with_capacity(32);
+    expected.push((2, 20)).unwrap();
+    for number in 1..=20 {
+        expected.push((1, number)).unwrap();
+    }
+    for number in 1..=11 {
+        expected.push((2, number)).unwrap();
+    }
+    let out = fire_at(&mut d, &env(), later);
+    let mut pages = List::with_capacity(1);
+    for output in &out {
+        if let Request::FindingBackstop { findings } = output {
+            pages.push(findings.as_ref()).expect("one page a fire");
+        }
+    }
+    assert_eq!(pages.as_slice(), [expected.as_slice()]);
+}
+
+#[test]
+fn finding_row_projects_the_holding_or_its_legacy_delivery() {
+    use crate::findings::{DeferUntil, Delivery, FindingHolding, HoldingState};
+
+    let d = domain();
+    let mut finding = blamed_red(174, FindingState::New);
+    let since = Wall::from_nanos(10);
+    let area_holder = Holder::Party(4);
+    for (state, raised) in [
+        (HoldingState::Delivered, true),
+        (HoldingState::Blocked, false),
+        (HoldingState::Heard { attempt: 3, at: Wall::from_nanos(20) }, false),
+        (
+            HoldingState::Deferred {
+                until: DeferUntil::Answer { question: 41 },
+                words: b"grouping with 2/162".as_slice().into(),
+            },
+            false,
+        ),
+        (HoldingState::Settled, false),
+    ] {
+        finding.holding = Some(FindingHolding {
+            holder: Some(17817),
+            generation: 2,
+            since,
+            state: state.clone(),
+            due: None,
+            raised,
+            heard: None,
+        });
+        let row = d.finding_row(&finding, area_holder);
+        assert_eq!(row.holder, area_holder);
+        assert_eq!(row.delivery, Some(Delivery::Held { task: 17817, generation: 2, since, state, raised }));
+    }
+
+    finding.holding = Some(FindingHolding::unassigned(since));
+    assert_eq!(d.finding_row(&finding, Holder::Task(57)).delivery, None);
+
+    finding.holding = None;
+    for (state, holder, expected) in [
+        (FindingState::New, Holder::Task(57), Some(Delivery::Unknown)),
+        (FindingState::New, area_holder, None),
+        (FindingState::New, Holder::Role(0), None),
+        (FindingState::Routed, area_holder, Some(Delivery::Unknown)),
+        (FindingState::Backlog, Holder::Task(57), None),
+        (FindingState::Dropped, Holder::Task(57), None),
+    ] {
+        finding.state = state;
+        finding.goal = if state == FindingState::Routed { Some(17817) } else { None };
+        assert_eq!(d.finding_row(&finding, holder).delivery, expected, "{state:?}, {holder:?}");
+    }
+    finding.state = FindingState::New;
+    finding.cleared = Some(FindingCleared { run: 13, at: since });
+    assert_eq!(d.finding_row(&finding, Holder::Task(57)).delivery, None);
+}

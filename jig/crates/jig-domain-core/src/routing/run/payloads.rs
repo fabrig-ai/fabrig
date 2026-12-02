@@ -122,7 +122,7 @@ pub(crate) fn route_answer(
     };
     let proof = core.runs.proof_mut(run.raw()).expect("terminal proof pre-reserved");
     proof.terminal =
-        Some(crate::TerminalRecord { task: run.raw(), attempt: attempt.raw(), cumulative, end: end.clone() });
+        Some(Box::new(crate::TerminalRecord { task: run.raw(), attempt: attempt.raw(), cumulative, end: end.clone() }));
     let token =
         core.flights.internal(crate::routing::flight::Internal::Answer { task: run.raw(), attempt: attempt.raw() });
     work.push(Work::Tasks(tasks::Event::Activation {
@@ -331,6 +331,7 @@ pub(crate) fn route_turn(
         refused: refused.into_boxed(),
         offered: proof.offered,
         outstanding: proof.outstanding.clone(),
+        holding_offers: proof.holding_offers.clone(),
         cumulative: record.spent,
     };
     super::super::task::admit_turn(core, env, admission, record)

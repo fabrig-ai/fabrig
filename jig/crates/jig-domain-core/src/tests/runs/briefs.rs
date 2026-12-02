@@ -432,12 +432,12 @@ fn a_connector_refusal_pauses_without_a_try_and_drops_the_workspace_and_sections
     assert!(now(&out).is_empty());
     let row = test_access::core(&engine).tasks.task(TASK).unwrap();
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("paused preparation") };
-    let Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }) = &row.retry_notice else {
+    let Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason) }) = &row.run().unwrap().retry_notice else {
         panic!("the refusal is remembered");
     };
     assert_eq!(reason.as_ref(), b"claim: refused");
     assert_eq!(row.attempt, 0);
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert_eq!(row.numbers.reserved, 0);
     assert!(test_access::core(&engine).runs.proof(TASK).is_none());
 }
@@ -684,7 +684,7 @@ fn a_writer_wait_lands_the_claim_and_restores_the_previous_proof() {
     assert_eq!(engine.core.tasks.writer(&slot).unwrap().writer, tasks::Writer::Effect { entry: IN_FLIGHT });
     let row = engine.core.tasks.task(TASK).unwrap();
     let tasks::Phase::Active(tasks::Active::BackingOff { .. }) = row.phase else { panic!("paused preparation") };
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     drop(finish_decision(&mut engine.core, &env));
 }
 
@@ -755,7 +755,7 @@ fn claim_rechecks_kept_optional_writes_before_taking_slots() {
     assert!(test_access::core(&engine).tasks.writer(&slot).is_none());
     let row = test_access::core(&engine).tasks.task(TASK).unwrap();
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
 
     let out = finish_index(&mut engine, &env, TASK);
     let [(SERVING, parts::Ask::Plan(fresh))] = parts_asks(&out).as_slice() else { panic!("new plan: {out:?}") };
@@ -1033,7 +1033,7 @@ fn a_required_plan_with_too_few_slots_fails_permanently_and_drops_all_sections()
     };
     assert_eq!(failure.fate, parts::Fate::Permanent);
     assert_eq!(failure.reason().as_ref(), b"brief: no room for its required sections");
-    assert_eq!(test_access::core(&engine).tasks.task(TASK).unwrap().tries.permanent, 1);
+    assert_eq!(test_access::core(&engine).tasks.task(TASK).unwrap().tries().permanent, 1);
 }
 
 #[test]
@@ -1228,7 +1228,7 @@ fn stopping_and_settling_let_the_brief_complete_but_do_not_prepare_the_run() {
         assert!(now(&out).is_empty(), "no next preparation step: {out:?}");
         assert_no_claim(test_access::core(&engine), TASK);
         assert!(test_access::core(&engine).brief.is_idle());
-        let Some(Sections::Complete(_)) = test_access::core(&engine).preparation.sections().get(&TASK) else {
+        let Some(Sections::Complete { .. }) = test_access::core(&engine).preparation.sections().get(&TASK) else {
             panic!("brief stayed complete")
         };
     }

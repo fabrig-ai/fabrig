@@ -288,6 +288,8 @@ fn outputs(
             | Request::FileRedFinding { .. }
             | Request::FileVerdict { .. }
             | Request::ReturnFinding(_)
+            | Request::SettleFindingHolding { .. }
+            | Request::FindingBackstop { .. }
             | Request::FailRepair { .. }
             | Request::TierDecision { .. }
             | Request::Up(_)

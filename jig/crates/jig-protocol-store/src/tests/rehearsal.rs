@@ -284,10 +284,9 @@ fn way_started_gathering() -> (jig_domain_tasks::TaskRecord, jig_domain_core_voc
     let mut gathering = fixtures::task_record();
     gathering.number = 15;
     gathering.root = 15;
-    gathering.executor = tasks::Executor::Procedure { connector: RECURRING, code: GATHERING };
+    gathering.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: RECURRING, code: GATHERING });
     gathering.flags = tasks::Flags { ended_by: tasks::EndedBy::Requester, ..tasks::Flags::PLAIN };
     gathering.proposal = None;
-    gathering.recurring = None;
     gathering.work = gathering.number;
     gathering.recipe = Some(name.clone());
     let work = Record::Tasks(tasks::Stored::Work(Box::new(tasks::WorkRecord {

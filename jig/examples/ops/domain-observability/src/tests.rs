@@ -60,6 +60,52 @@ fn fact(at: u64, load: u8) -> Fact {
 }
 
 #[test]
+fn observability_classes_entrances_by_the_work_they_owe() {
+    use jig_domain_contract::{Ask, Class, lifecycle};
+
+    let token = Token::new(1);
+    let alert = Alert { number: 12, service: service(), severity: 3 };
+    let cases = [
+        (Event::System(SystemEvent::Alert { alert: alert.clone(), own: false }), Class::New),
+        (Event::System(SystemEvent::Alert { alert, own: true }), Class::Taken),
+        (Event::System(SystemEvent::HealthChanged { service: service() }), Class::New),
+        (Event::System(SystemEvent::Found { key: Key::procedure([1; 16], 1, 2), found: true }), Class::Taken),
+        (Event::Subscribe { task: 1, topic: Topic::Alerts(service()), wake_at: 5, keep_at: 1 }, Class::New),
+        (Event::Ask(Ask::Lifecycle(lifecycle::Ask::CatchUp)), Class::Taken),
+        (Event::Read { token, read: logs(16) }, Class::Taken),
+        (Event::StagedRead { token, read: logs(16) }, Class::Taken),
+    ];
+    for (event, expected) in cases {
+        assert_eq!(class(&event), expected, "{event:?}");
+    }
+}
+
+#[test]
+fn observability_declares_one_keyed_silence_kind() {
+    use jig_domain_contract::{Connector, Declaration, effects};
+
+    let vocabulary = Vocabulary { silence_effect: 17, ..Vocabulary::reference() };
+    assert_eq!(
+        declaration(Connector(9), &vocabulary),
+        Declaration {
+            connector: Connector(9),
+            resources: Box::new([]),
+            effects: Box::new([effects::EffectKind {
+                kind: 17,
+                form: effects::EffectForm::Set,
+                recovery: effects::Recovery::Keyed,
+                waits_for_dependencies: false,
+            }]),
+            projects_goals: false,
+            plans: false,
+            settings_revisions: false,
+            judges_entrances: false,
+            held_keys: 0,
+        },
+    );
+}
+
+#[test]
 fn a_fresh_observed_verdict_uses_this_connectors_facts() {
     let mut domain = Domain::new(&limits());
     let token = Token::new(1);
@@ -539,6 +585,7 @@ fn has_request(requests: &Queue<Request>, expected: ExpectedRequest) -> bool {
             | Request::Restarted { .. }
             | Request::Verdict { .. }
             | Request::Answer { .. }
+            | Request::StagedReadAnswer { .. }
             | Request::News { .. }
             | Request::Health { .. }
             | Request::Triage { .. }
@@ -897,6 +944,44 @@ fn port_event(domain: &mut Domain, input: Event) -> Queue<Out> {
     out
 }
 
+fn logs(max_bytes: u32) -> Read {
+    Read::Logs { service: service(), window: Window { from: 0, through: 1 }, filter: Box::new([]), max_bytes }
+}
+
+#[test]
+fn a_staged_reads_answer_stays_in_the_decision() {
+    let mut domain = Domain::new(&limits());
+    let token = Token::new(1);
+    let read = logs(4);
+    let mut sent = port_event(&mut domain, Event::StagedRead { token, read: read.clone() });
+    let Some(Out::Now(Now::System(SystemRequest::Read { token: named, read: asked }))) = sent.pop() else {
+        panic!("a bounded read goes through the journal's door");
+    };
+    assert_eq!((named, asked), (token, read));
+    assert!(sent.is_empty());
+    let mut answered =
+        port_event(&mut domain, Event::System(SystemEvent::ReadDone { token, bytes: Box::from(*b"line two") }));
+    let Some(Out::StagedReadAnswer { token: named, bytes: Some(bytes) }) = answered.pop() else {
+        panic!("a staged read answers the engine in this decision");
+    };
+    assert_eq!((named, bytes.as_ref()), (token, &b"line"[..]));
+    assert!(answered.is_empty());
+}
+
+#[test]
+fn only_a_staged_reads_refusal_leaves_the_connector() {
+    let mut domain = Domain::new(&limits());
+    let token = Token::new(1);
+    let invalid = logs(limits().answer_bytes.checked_add(1).expect("one byte over the read limit"));
+    assert!(port_event(&mut domain, Event::Read { token, read: invalid.clone() }).is_empty());
+    let mut refused = port_event(&mut domain, Event::StagedRead { token, read: invalid });
+    let Some(Out::StagedReadAnswer { token: named, bytes: None }) = refused.pop() else {
+        panic!("a staged read refusal answers the engine in this decision");
+    };
+    assert_eq!(named, token);
+    assert!(refused.is_empty());
+}
+
 #[test]
 fn the_port_describes_its_prepared_effect_and_makes_only_the_released_entry() {
     use jig_domain_contract::{self as jig, effects};
@@ -938,19 +1023,23 @@ fn the_port_describes_its_prepared_effect_and_makes_only_the_released_entry() {
             roster: None,
         })),
     );
-    let Some(Out::Save { record: Record::Outbox(entry) }) = kept.pop() else { panic!("Keep saves the outbox entry") };
+    let Some(Out::Write(Write::Save { record: Record::Outbox(entry) })) = kept.pop() else {
+        panic!("Keep saves the outbox entry")
+    };
     assert_eq!(entry.project, Some(9));
     assert_eq!(entry.effect, effect);
     for item in &kept {
-        if let Out::System(_) = item {
+        if let Out::Held(Held::System(_)) = item {
             panic!("Keep cannot send an effect to the system");
         }
     }
     assert!(port_event(&mut domain, Event::Released(jig::Released::Make { entry: 4 })).is_empty());
     let mut made = port_event(&mut domain, Event::Released(jig::Released::Make { entry: 3 }));
-    let Some(Out::Save { record: Record::Outbox(entry) }) = made.pop() else { panic!("Make saves the attempt") };
+    let Some(Out::Write(Write::Save { record: Record::Outbox(entry) })) = made.pop() else {
+        panic!("Make saves the attempt")
+    };
     assert_eq!((entry.number, entry.phase), (3, Phase::Sent));
-    let Some(Out::System(SystemRequest::Silence { key, effect: sent, .. })) = made.pop() else {
+    let Some(Out::Held(Held::System(SystemRequest::Silence { key, effect: sent, .. }))) = made.pop() else {
         panic!("Make sends the typed effect")
     };
     assert_eq!(key.task, 7);

@@ -177,15 +177,15 @@ fn a_person_task_is_taken_handed_back_and_answered() {
     assert!(!world.activations.contains(&1), "a person task does not claim a worker");
 
     assert_eq!(response(&mut world, |reply_to| Event::TakePerson { reply_to, task: 1, person: 10 }), Reply::Done);
-    assert_eq!(world.record(1).taken_by, Some(10));
+    assert_eq!(world.record(1).taken_by(), Some(10));
     assert!(matches!(
         response(&mut world, |reply_to| Event::TakePerson { reply_to, task: 1, person: 11 }),
         Reply::Refused(_)
     ));
     world.restart();
-    assert_eq!(world.record(1).taken_by, Some(10));
+    assert_eq!(world.record(1).taken_by(), Some(10));
     assert_eq!(response(&mut world, |reply_to| Event::HandBackPerson { reply_to, task: 1, person: 10 }), Reply::Done);
-    assert_eq!(world.record(1).taken_by, None);
+    assert_eq!(world.record(1).taken_by(), None);
     assert_eq!(response(&mut world, |reply_to| Event::TakePerson { reply_to, task: 1, person: 11 }), Reply::Done);
     assert!(matches!(
         response(&mut world, |reply_to| Event::AnswerPerson {
@@ -217,7 +217,8 @@ fn a_direct_person_task_accepts_only_its_addressees_answer() {
     let new = report_task(1, &[], PersonAddress::Person(RECIPIENT));
     assert_eq!(world.make(PERSON_PARTY, vec![new]), Reply::Made(vec![1]));
     world.elapse(skein_lib::Duration::from_secs(1));
-    let notice = world.record(1).person_wait.expect("answerable wait").notice.expect("personal requester was notified");
+    let notice =
+        world.record(1).person_wait().expect("answerable wait").notice.expect("personal requester was notified");
     let tasks::Line::Notified { recipient, word } = &notified(&world, 1).line else { panic!() };
     assert_eq!(*recipient, PERSON_PARTY);
     assert_eq!(word.number, notice.message);
@@ -255,23 +256,23 @@ fn a_persons_wait_starts_after_dependencies_and_notifies_its_requester_once_acro
     assert_eq!(world.make(PERSON_PARTY, vec![task(1, &[])]), Reply::Made(vec![1]));
     let person = report_task(2, &[3], PersonAddress::Role(REPORT_ROLE));
     assert_eq!(world.make(Party::Task(1), vec![person, task(3, &[])]), Reply::Made(vec![2, 3]));
-    assert_eq!(world.record(2).person_wait, None);
+    assert_eq!(world.record(2).person_wait(), None);
     world.elapse(skein_lib::Duration::from_secs(5));
     world.claim_fresh(3);
     world.finish(3);
     world.settle(3);
-    let wait = world.record(2).person_wait.expect("person becomes answerable after its dependency");
+    let wait = world.record(2).person_wait().expect("person becomes answerable after its dependency");
     assert_eq!(wait.since, skein_lib::Wall::from_nanos(5_000_000_000));
     assert_eq!(wait.deadline, skein_lib::Wall::from_nanos(15_000_000_000));
     assert_eq!(wait.stall, limits.person_stall);
     assert_eq!(wait.notice, None);
     world.send(Event::PersonStallNotice { task: 2, message: Some(100), offer: None });
-    assert_eq!(world.record(2).person_wait, Some(wait), "a premature root notice cannot shorten the wait");
+    assert_eq!(world.record(2).person_wait(), Some(wait), "a premature root notice cannot shorten the wait");
     world.elapse(skein_lib::Duration::from_secs(9));
     world.restart();
     assert_eq!(response(&mut world, |reply_to| Event::TakePerson { reply_to, task: 2, person: 10 }), Reply::Done);
     assert_eq!(response(&mut world, |reply_to| Event::HandBackPerson { reply_to, task: 2, person: 10 }), Reply::Done);
-    assert_eq!(world.record(2).person_wait, Some(wait), "claims do not restart the question");
+    assert_eq!(world.record(2).person_wait(), Some(wait), "claims do not restart the question");
     response(&mut world, |reply_to| Event::Place {
         reply_to,
         hold: tasks::PlacedHold {
@@ -288,7 +289,7 @@ fn a_persons_wait_starts_after_dependencies_and_notifies_its_requester_once_acro
         },
     });
     world.elapse(skein_lib::Duration::from_secs(1));
-    assert_eq!(world.record(2).person_wait, Some(wait), "held tasks do not send a stall notice");
+    assert_eq!(world.record(2).person_wait(), Some(wait), "held tasks do not send a stall notice");
     world.restart();
     assert_eq!(
         response(&mut world, |reply_to| Event::Release {
@@ -299,7 +300,7 @@ fn a_persons_wait_starts_after_dependencies_and_notifies_its_requester_once_acro
         Reply::Done
     );
     world.elapse(skein_lib::Duration::ZERO);
-    let noticed = world.record(2).person_wait.expect("waiting facts retained");
+    let noticed = world.record(2).person_wait().expect("waiting facts retained");
     let notice = noticed.notice.expect("deadline issued a notice");
     assert_eq!(notice.at, wait.deadline);
     let delivered: Vec<_> = world
@@ -323,7 +324,7 @@ fn a_persons_wait_starts_after_dependencies_and_notifies_its_requester_once_acro
     );
     world.restart();
     world.elapse(skein_lib::Duration::from_secs(1));
-    assert_eq!(world.record(2).person_wait, Some(noticed));
+    assert_eq!(world.record(2).person_wait(), Some(noticed));
     assert_eq!(
         world.record(1).inbox.iter().filter(|word| word.kind == tasks::MessageKind::PersonStalled { task: 2 }).count(),
         1
@@ -349,19 +350,19 @@ fn a_person_delegate(seed: u64, last: Option<PersonAddress>) -> World {
 fn person_stalls_pass_from_the_offer_time_and_stop_at_the_last_holder() {
     for last in [Some(POLICY_ROLE), None] {
         let mut world = a_person_delegate(235, last);
-        assert_eq!(world.record(2).person_wait.unwrap().offer, None);
+        assert_eq!(world.record(2).person_wait().unwrap().offer, None);
         world.elapse(HOUR);
-        let offered = world.record(2).person_wait.unwrap();
+        let offered = world.record(2).person_wait().unwrap();
         assert_eq!(offered.offer, Some(tasks::PersonOffer { holder: REQUESTER, since: world.env.wall }));
         assert_eq!(offered.notice.unwrap().at, world.env.wall);
-        assert_eq!(world.record(2).executor, Executor::Person(ADDRESSEE));
+        assert_eq!(world.record(2).executor(), Executor::Person(ADDRESSEE));
         let onward = world.env.now.saturating_add(HOUR);
         world.elapse(HALF_HOUR);
         world.restart();
-        assert_eq!(world.record(2).person_wait, Some(offered));
+        assert_eq!(world.record(2).person_wait(), Some(offered));
         assert_eq!(world.next_deadline(), Some(onward), "restore projects the offer's own clock");
         world.elapse(HALF_HOUR);
-        let final_wait = world.record(2).person_wait.unwrap();
+        let final_wait = world.record(2).person_wait().unwrap();
         let last_offer =
             last.map_or(offered.offer, |holder| Some(tasks::PersonOffer { holder, since: world.env.wall }));
         assert_eq!(final_wait.offer, last_offer);
@@ -369,7 +370,7 @@ fn person_stalls_pass_from_the_offer_time_and_stop_at_the_last_holder() {
         assert_eq!(world.next_deadline(), None, "a final holder arms no further stall alarm");
         world.elapse(HOUR);
         world.restart();
-        assert_eq!(world.record(2).person_wait, Some(final_wait));
+        assert_eq!(world.record(2).person_wait(), Some(final_wait));
         assert_eq!(world.next_deadline(), None);
         assert_eq!(
             world
@@ -387,7 +388,7 @@ fn person_stalls_pass_from_the_offer_time_and_stop_at_the_last_holder() {
 fn readdressing_an_offered_task_restarts_its_clock_but_not_its_notice() {
     let mut world = a_person_delegate(236, Some(POLICY_ROLE));
     world.elapse(HOUR);
-    let old = world.record(2).person_wait.unwrap();
+    let old = world.record(2).person_wait().unwrap();
     assert!(old.offer.is_some());
     world.elapse(HALF_HOUR);
     let new_address = PersonAddress::Person(7);
@@ -418,16 +419,16 @@ fn readdressing_an_offered_task_restarts_its_clock_but_not_its_notice() {
         }),
         Reply::Done
     );
-    let renewed = world.record(2).person_wait.unwrap();
-    assert_eq!(world.record(2).executor, Executor::Person(new_address));
+    let renewed = world.record(2).person_wait().unwrap();
+    assert_eq!(world.record(2).executor(), Executor::Person(new_address));
     assert_eq!(renewed.since, world.env.wall);
     assert_eq!(renewed.offer, None);
     assert_eq!(renewed.notice, old.notice);
     world.restart();
     world.elapse(HALF_HOUR);
-    assert_eq!(world.record(2).person_wait, Some(renewed), "the previous offer no longer arms a clock");
+    assert_eq!(world.record(2).person_wait(), Some(renewed), "the previous offer no longer arms a clock");
     world.elapse(HALF_HOUR);
-    let offered_again = world.record(2).person_wait.unwrap();
+    let offered_again = world.record(2).person_wait().unwrap();
     assert_eq!(offered_again.offer, Some(tasks::PersonOffer { holder: REQUESTER, since: world.env.wall }));
     assert_eq!(offered_again.notice, old.notice);
     assert_eq!(
@@ -511,7 +512,7 @@ fn an_approval_exceeding_the_tasks_result_bound_leaves_it_answerable() {
         }),
         Reply::Refused(_)
     ));
-    assert_eq!(world.record(1).person_answer, None);
+    assert_eq!(world.record(1).person_answer(), None);
     assert_eq!(
         response(&mut world, |reply_to| Event::AnswerPerson {
             reply_to,

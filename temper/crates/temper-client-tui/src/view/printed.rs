@@ -28,6 +28,8 @@ pub(crate) fn read(address: &[u8], shown: Option<&Shown>) -> Printed {
     }
 }
 pub(crate) fn draw(b: &mut Builder, printed: &Printed, words: &Words) {
+    // One block in the caller's spaced group, with its own layout inside.
+    b.open(Role::Group);
     match printed {
         Printed::Asking(address) => text(
             b,
@@ -78,6 +80,7 @@ pub(crate) fn draw(b: &mut Builder, printed: &Printed, words: &Words) {
             w::View::NotDrawn(value) => text(b, Role::Paragraph, &value.words, None),
         },
     }
+    b.close();
 }
 fn print_path(b: &mut Builder, path: &w::BranchPath) {
     for stop in &path.stops {

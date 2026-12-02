@@ -8,6 +8,7 @@ use temper_protocol_temper_dir::{Home, Reading, Touch, Verdict};
 
 mod path_bound;
 pub(crate) use path_bound::judge as judge_tree;
+pub use path_bound::{project_charters, revision_files};
 
 use super::{PendingStep, StepStage, finish_step, gather_read, prepared_head, step_evidence};
 use crate::{
@@ -678,50 +679,49 @@ fn next(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: PendingSte
         return;
     }
     let pair = Pair::at(&pending).expect("judgement has endpoints");
-    let reader = if let Some(head) = pending.temper_dir.faulted_head.take() {
-        // Both judgements must use the deployment's current charters.
-        if let Some(red) = tree_fault(d, repo, &head, &env.limits) {
-            if let Some(below) = tree_fault(d, repo, &reader, &env.limits) {
-                inherited(&mut pending, pair.base, &below);
-            } else {
-                pending.temper_dir.fact = change::TemperDir::Fault { head: pair.head };
-                pending.temper_dir.fault = fault_words(FaultAt::Head(pair.head), &red, 65_536);
+    let (head, mut base) =
+        if let Some(head) = pending.temper_dir.faulted_head.take() { (head, Some(reader)) } else { (reader, None) };
+    // Rejudge after reading the base so all judgements use the current charters.
+    if tree_fault(d, repo, &head, &env.limits, None).is_some() {
+        if base.is_none() && pair.head != pair.base {
+            let reading = match pending.temper_dir.base_listing.take() {
+                Some(base) => base,
+                None => {
+                    let Some(reading) = crate::workflows::temper_reading(d, env, repo, pair.base) else {
+                        finish_step(d, env, pending, out);
+                        return;
+                    };
+                    Box::new(reading)
+                }
+            };
+            if !tree_uncovered(&reading)
+                && let Some(read) = reading.next()
+            {
+                pending.temper_dir.faulted_head = Some(head);
+                pending.temper_dir.reading = Some(reading);
+                ask(d, env, owner, pending, StepStage::TemperDir, read, out);
+                return;
             }
+            base = Some(reading);
+        }
+        let below = base.as_deref().unwrap_or(&head);
+        if let Some(fault) = tree_fault(d, repo, below, &env.limits, Some(below)) {
+            inherited(&mut pending, pair.base, &fault);
             finish_step(d, env, pending, out);
             return;
         }
-        head
-    } else if let Some(fault) = tree_fault(d, repo, &reader, &env.limits) {
-        let base = match pending.temper_dir.base_listing.take() {
-            Some(base) => base,
-            None => {
-                let Some(reading) = crate::workflows::temper_reading(d, env, repo, pair.base) else {
-                    finish_step(d, env, pending, out);
-                    return;
-                };
-                Box::new(reading)
-            }
-        };
-        if pair.head == pair.base {
-            inherited(&mut pending, pair.base, &fault);
-        } else if let Some(read) = base.next() {
-            pending.temper_dir.faulted_head = Some(reader);
-            pending.temper_dir.reading = Some(base);
-            ask(d, env, owner, pending, StepStage::TemperDir, read, out);
-            return;
-        } else if let Some(below) = tree_fault(d, repo, &base, &env.limits) {
-            inherited(&mut pending, pair.base, &below);
-        } else {
+        // A shared head and base already passed laid on itself.
+        if let Some(base) = base.as_deref()
+            && let Some(fault) = tree_fault(d, repo, &head, &env.limits, Some(base))
+        {
             pending.temper_dir.fact = change::TemperDir::Fault { head: pair.head };
             pending.temper_dir.fault = fault_words(FaultAt::Head(pair.head), &fault, 65_536);
+            finish_step(d, env, pending, out);
+            return;
         }
-        finish_step(d, env, pending, out);
-        return;
-    } else {
-        reader
-    };
+    }
     let probed = d.temper_dir_probes.get(&pending.task).expect("judgement follows the probe");
-    let ci = CiEvidence { touched: pending.temper_dir.touch == Touch::Ci, present: reader.ci_present() == Some(true) };
+    let ci = CiEvidence { touched: pending.temper_dir.touch == Touch::Ci, present: head.ci_present() == Some(true) };
     keep_pass(
         d,
         env,
@@ -741,11 +741,12 @@ pub(crate) fn tree_fault(
     repo: skein_forge::api::Repository,
     reader: &Reading,
     limits: &Limits,
+    laid_on: Option<&Reading>,
 ) -> Option<Verdict> {
     if tree_uncovered(reader) {
         return None;
     }
-    let verdict = judge_tree(d, repo, reader, limits);
+    let verdict = judge_tree(d, repo, reader, limits, laid_on);
     if verdict.faults.is_empty() { None } else { Some(verdict) }
 }
 

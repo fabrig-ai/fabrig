@@ -13,7 +13,7 @@ mod parser;
 mod string;
 
 pub use document::{Array, DateTimeKind, Document, Entry, Table, TableKind, Text, Value, ValueKind, document_bound};
-pub use parser::parse;
+pub use parser::{parse, without_root_keys};
 
 #[cfg(test)]
 mod tests;

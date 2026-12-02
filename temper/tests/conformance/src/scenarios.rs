@@ -490,7 +490,7 @@ impl ScenarioApplication for Temper {
                                     t.numbers,
                                     t.funder,
                                     t.delegates.clone(),
-                                    t.recurring.clone()
+                                    t.recurring()
                                 )),
                                 _ => None,
                             })

@@ -623,6 +623,13 @@ pub fn to_root(
                             None
                         }
                     }
+                    w::Read::WaysBatch(read) => {
+                        if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
+                            forge_settings_query(w::Read::WaysBatch(read))
+                        } else {
+                            None
+                        }
+                    }
                     w::Read::Milestone(read) => {
                         if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
                             forge_settings_query(w::Read::Milestone(read))
@@ -1744,6 +1751,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
         }
         root::ForgeReadAnswer::History(value) => history::answer(value, limits),
         root::ForgeReadAnswer::Ways(value) => work::ways(*value, limits),
+        root::ForgeReadAnswer::WaysBatch(value) => maps::ways_batch_answer_to_record(&value).ok()?.encode(limits).ok(),
         root::ForgeReadAnswer::Milestone(value) => milestones::answer(value, limits),
         root::ForgeReadAnswer::Finding(value) => findings::read_answer(value, limits),
         root::ForgeReadAnswer::View(view) => ways::view_answer(&view, limits),
@@ -1809,6 +1817,7 @@ fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
         w::Read::Limits(value) => Some(root::ForgeRead::Limits { after: value.after }),
         w::Read::LimitHolds(value) => Some(root::ForgeRead::LimitHolds { after: value.after }),
         w::Read::Ways(value) => Some(root::ForgeRead::Ways { project: value.project }),
+        w::Read::WaysBatch(value) => Some(root::ForgeRead::WaysBatch(Box::new(maps::ways_batch_read_to_domain(value)))),
         w::Read::History(value) => Some(root::ForgeRead::History(history::query(value)?)),
         w::Read::Finding(value) => Some(root::ForgeRead::Finding { project: value.project, number: value.number }),
         w::Read::Milestone(value) => Some(root::ForgeRead::Milestone { project: value.project, task: value.task }),

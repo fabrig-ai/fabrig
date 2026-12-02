@@ -30,7 +30,7 @@ fn assigned(world: &mut World) -> engine::Assignment {
         }
     }
     let assigned = world.assigned.get(2).expect("the slow section still assigned its run").clone();
-    assert_eq!(live_task(world, assigned.task).tries, tasks::Tries::NONE);
+    assert_eq!(live_task(world, assigned.task).tries(), tasks::Tries::NONE);
     assigned
 }
 

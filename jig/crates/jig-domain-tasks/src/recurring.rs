@@ -19,7 +19,7 @@ pub(crate) fn tick(domain: &mut Domain, env: &Env<Limits>, task: u64, period: u6
         return;
     }
     let Some(row) = record(domain, task) else { return };
-    let Some(state) = &row.recurring else { return };
+    let Some(state) = &row.recurring() else { return };
     if state.last_period >= period || !active(&row.phase) {
         return;
     }
@@ -39,7 +39,8 @@ pub(crate) fn tick(domain: &mut Domain, env: &Env<Limits>, task: u64, period: u6
     }
     if live_delegates {
         let row = &mut task_mut(domain, task).expect("live recurring task").record;
-        let state = row.recurring.as_mut().expect("core template");
+        let part = row.procedure_mut().expect("recurring task is a procedure");
+        let state = part.recurring.as_mut().expect("core template");
         state.last_period = period;
         state.pending_period = match choice {
             RecurringOverlap::Skip => None,
@@ -60,7 +61,7 @@ pub(crate) fn after_delegate(domain: &mut Domain, env: &Env<Limits>, task: u64, 
     if !row.delegates.is_empty() {
         return;
     }
-    let Some(state) = &row.recurring else { return };
+    let Some(state) = &row.recurring() else { return };
     let Some(period) = state.pending_period else { return };
     let members = u32::try_from(state.template.batch.len()).expect("bounded template batch");
     let row = &mut task_mut(domain, task).expect("recurring task live").record;
@@ -83,7 +84,7 @@ pub(crate) fn make_batch(
         return;
     }
     let Some(row) = record(domain, task) else { return };
-    let Some(state) = &row.recurring else { return };
+    let Some(state) = &row.recurring() else { return };
     if !active(&row.phase)
         || !row.delegates.is_empty()
         || period < state.last_period
@@ -146,7 +147,9 @@ pub(crate) fn make_batch(
     for _ in 0..saves.len() {
         out.push(saves.pop().expect("saved ledger count"));
     }
-    let state = task_mut(domain, task).expect("recurring task live").record.recurring.as_mut().expect("template");
+    let row = &mut task_mut(domain, task).expect("recurring task live").record;
+    let part = row.procedure_mut().expect("recurring task is a procedure");
+    let state = part.recurring.as_mut().expect("template");
     state.last_period = period;
     state.last_batch = numbers.into();
     state.pending_period = None;

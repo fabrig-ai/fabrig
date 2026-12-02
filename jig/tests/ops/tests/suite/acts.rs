@@ -18,7 +18,7 @@ fn provisioning_with(config: &Config) -> Harness<Ops> {
     world.drain().expect("ops startup");
     jig_ops_world::conformance::send(
         &mut world,
-        root::Event::Party(core::engine::party::In::SignIn {
+        root::Event::Jig(jig_domain_core::Event::Party(core::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(601)),
@@ -27,19 +27,21 @@ fn provisioning_with(config: &Config) -> Harness<Ops> {
                 login: b"developer".as_slice().into(),
                 name: Box::new([]),
             },
-        }),
+        })),
     );
     world.drain().expect("the configured developer owner signs in");
     let pool =
         world.systems.infrastructure(infra::SystemRequest::Pool { pool: infra::Pool(b"staging".as_slice().into()) });
     for event in pool {
-        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+        world.send(jig_ops_world::conformance::Entrance::Event(root::Event::Infrastructure(infra::Event::System(
+            event,
+        ))));
     }
     world.drain().expect("the staging pool reports its available slots");
     let sign_in = world.systems.outside.sign_in.expect("developer signed in");
     jig_ops_world::conformance::send(
         &mut world,
-        root::Event::Party(core::engine::party::In::Act {
+        root::Event::Jig(jig_domain_core::Event::Party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = {
                     let intent = chat(b"@environment_close");
@@ -74,7 +76,7 @@ fn provisioning_with(config: &Config) -> Harness<Ops> {
             }),
             carrying: None,
             models: Box::new([]),
-        }),
+        })),
     );
     world.drain().expect("a real chat delegates an environment and another live task");
     let live: Vec<_> = world

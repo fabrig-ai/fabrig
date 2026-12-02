@@ -21,6 +21,7 @@ fn turn(world: &mut World, task: u64, attempt: u64, turn: u32, read: Option<u64>
         read,
         offered: None,
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         cumulative,
     })
 }
@@ -182,7 +183,7 @@ fn priced_admissions_refuse_before_spending_and_adoption_carries_kept_turns() {
     }
     assert_eq!(turn(&mut w, 1, 1, 1, None, 20), Reply::Turn(Accepted::New));
     w.restart();
-    assert_eq!(w.record(1).turn, 1);
+    assert_eq!(w.record(1).turn(), 1);
     assert_eq!(w.runs.get(&1), Some(&1));
     let before = w.records.clone();
     assert!(matches!(turn(&mut w, 1, 1, 1, None, 20), Reply::Refused(problem) if problem.why == Refusal::Turn));
@@ -211,10 +212,10 @@ fn priced_terminals_charge_but_live_delegates_park_without_a_try() {
         Reply::Acknowledged(Accepted::New)
     );
     assert_eq!(w.record(1).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(w.record(1).tries, tasks::Tries::NONE);
+    assert_eq!(w.record(1).tries(), tasks::Tries::NONE);
     assert_eq!(w.record(1).delegates.as_ref(), [2]);
     assert_eq!(w.record(1).numbers.spent, 20);
-    assert_eq!(w.record(1).run_reserved, 0);
+    assert_eq!(w.record(1).run_reserved(), 0);
     assert!(w.results.is_empty());
     let reply_to = w.to();
     w.send(Event::Message {
@@ -250,7 +251,7 @@ fn priced_terminals_charge_but_live_delegates_park_without_a_try() {
         Reply::Acknowledged(Accepted::New)
     );
     assert_eq!(w.record(1).numbers.spent, 20);
-    assert_eq!(w.record(1).tries.invalid, 1);
+    assert_eq!(w.record(1).tries().invalid, 1);
     w.advance();
     w.claim(1, 3);
     w.terminal(1, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true });
@@ -263,13 +264,13 @@ fn priced_turns_cannot_spend_beyond_the_claimed_allowance() {
     let mut w = World::new(75, LIMITS);
     w.make(PERSON_PARTY, vec![task(1, &[])]);
     w.claim_task(1);
-    assert_eq!(w.record(1).run_reserved, 100);
+    assert_eq!(w.record(1).run_reserved(), 100);
     let before = w.records.clone();
     assert!(matches!(turn(&mut w,1,1,1,None,101),Reply::Refused(problem) if problem.why==Refusal::Funding));
     assert_eq!(w.records, before);
     assert_eq!(turn(&mut w, 1, 1, 1, None, 100), Reply::Turn(Accepted::New));
     assert_eq!(w.record(1).numbers.spent, 100);
-    assert_eq!(w.record(1).run_reserved, 0);
+    assert_eq!(w.record(1).run_reserved(), 0);
     let before = w.records.clone();
     assert!(matches!(turn(&mut w,1,1,2,None,101),Reply::Refused(problem) if problem.why==Refusal::Funding));
     assert_eq!(w.records, before);
@@ -282,7 +283,7 @@ fn a_claim_holds_only_its_capped_allowance_and_returns_the_unused_part() {
     w.claim_budget(1, 1, 40);
     assert_eq!(w.record(1).numbers, Numbers { budget: 100, spent: 0, spent_below: 0, reserved: 40 });
     assert_eq!(turn(&mut w, 1, 1, 1, None, 10), Reply::Turn(Accepted::New));
-    assert_eq!(w.record(1).run_reserved, 30);
+    assert_eq!(w.record(1).run_reserved(), 30);
     assert_eq!(w.record(1).numbers.reserved, 30);
     assert!(matches!(turn(&mut w,1,1,2,None,41),Reply::Refused(problem) if problem.why==Refusal::Funding));
     assert_eq!(
@@ -295,7 +296,7 @@ fn a_claim_holds_only_its_capped_allowance_and_returns_the_unused_part() {
         ),
         Reply::Acknowledged(Accepted::New)
     );
-    assert_eq!(w.record(1).run_reserved, 0);
+    assert_eq!(w.record(1).run_reserved(), 0);
     assert_eq!(w.record(1).numbers, Numbers { budget: 100, spent: 15, spent_below: 0, reserved: 0 });
     w.restart();
     assert_eq!(w.record(1).numbers.reserved, 0);
@@ -473,6 +474,6 @@ fn an_amendment_accepted_by_another_funder_funds_its_task_anew() {
     assert_eq!((world.record(1).funder, world.record(1).numbers.budget), (second, 14));
     assert_eq!(ledger(&world, second).numbers.reserved, 14);
     assert_eq!(turn(&mut world, 1, 1, 2, None, 4), Reply::Turn(Accepted::New));
-    assert_eq!((world.record(1).numbers.spent, world.record(1).run_spent), (1, 4));
+    assert_eq!((world.record(1).numbers.spent, world.record(1).run_spent()), (1, 4));
     world.restart();
 }

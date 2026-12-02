@@ -465,7 +465,7 @@ fn a_dependency_result_moves_only_its_person_tasks_revision_and_ended_rows_keep_
     assert!(out.iter().any(|request| match request {
         Request::Save { record: Stored::Ended(row) }
             if row.revisions == Revisions { hold: 0, spec: 0, person: 1 }
-                && row.person_answer == Some(crate::PersonAnswer { by: 10, at: test.env.wall }) =>
+                && row.person_answer() == Some(crate::PersonAnswer { by: 10, at: test.env.wall }) =>
             true,
         _ => false,
     }));
@@ -558,6 +558,7 @@ fn activity_keeps_whole_words_after_a_committed_turn_takes_them() {
         read: Some(1),
         offered: Some(1),
         outstanding: Box::new([1]),
+        holding_offers: Box::new([]),
         cumulative: 1,
     });
     assert!(test.domain.task(1).unwrap().inbox.is_empty());
@@ -713,7 +714,7 @@ fn a_measured_procedure_is_due_with_its_hold_revision_after_restore() {
     assert_eq!(test.domain.procedure_due(1), Some((1, 7, 1)));
     assert_eq!(row.due_reason, crate::Why::Measured);
     assert_eq!(row.revisions.hold, revision);
-    assert_eq!(row.tries, crate::Tries::NONE);
+    assert_eq!(row.tries(), crate::Tries::NONE);
 }
 
 #[test]
@@ -765,7 +766,7 @@ fn words_release_a_stop_before_its_cancelled_run_answers() {
         crate::Phase::Active(crate::Active::Running { attempt: 1 }) => true,
         _ => false,
     });
-    assert!(test.domain.task(1).unwrap().narrowing, "retain the cancelled attempt until its terminal");
+    assert!(test.domain.task(1).unwrap().run().unwrap().narrowing, "retain the cancelled attempt until its terminal");
     let out = test.send(Event::Activation {
         reads_project: false,
         reply_to: to(),
@@ -809,7 +810,7 @@ fn words_release_a_stop_before_its_cancelled_run_answers() {
         reply_to: to(),
         by: Party::Person(9),
     });
-    assert!(test.domain.task(1).unwrap().narrowing);
+    assert!(test.domain.task(1).unwrap().run().unwrap().narrowing);
     assert_eq!(test.domain.task(1).unwrap().due_reason, crate::Why::Narrowed);
     test.send(Event::Activation {
         reads_project: false,
@@ -1056,28 +1057,28 @@ fn lifecycle_wall_times_keep_the_first_start_through_duplicate_reports_holds_and
         budget: 10,
         writes: Box::new([]),
     });
-    assert_eq!(h.domain.task(1).unwrap().run_since, None);
+    assert_eq!(h.domain.task(1).unwrap().run_since(), None);
     h.env.wall = Wall::from_nanos(11);
     h.send(Event::Started { task: 1, attempt: 1 });
     let started = Some(Wall::from_nanos(11));
     h.env.wall = Wall::from_nanos(13);
     h.send(Event::Started { task: 1, attempt: 1 });
     h.send(Event::Started { task: 1, attempt: 2 });
-    assert_eq!(h.domain.task(1).unwrap().run_since, started);
+    assert_eq!(h.domain.task(1).unwrap().run_since(), started);
     assert_eq!(h.domain.task(1).unwrap().phase_since, Wall::from_nanos(11));
     h.env.wall = Wall::from_nanos(17);
     h.send(Event::HoldTask { task: 1, why: Hold::Budget });
     h.route(1, EscalationHolder::Person(9), 1);
     h.restart();
     assert_eq!(h.domain.task(1).unwrap().phase_since, Wall::from_nanos(17));
-    assert_eq!(h.domain.task(1).unwrap().run_since, started);
+    assert_eq!(h.domain.task(1).unwrap().run_since(), started);
     h.env.wall = Wall::from_nanos(19);
     h.send(Event::Release {
         reply_to: to(),
         by: Party::Person(9),
         operation: Release { task: 1, revision: None, again: None, message: None },
     });
-    assert_eq!(h.domain.task(1).unwrap().run_since, started);
+    assert_eq!(h.domain.task(1).unwrap().run_since(), started);
     assert_eq!(h.domain.task(1).unwrap().phase_since, Wall::from_nanos(19));
 }
 
@@ -1111,17 +1112,17 @@ fn retry_observations_distinguish_attempt_failures_from_preparation_refusals_and
         cause: crate::Cause::Unpriced,
     });
     let failed = Some(crate::RetryNotice::Failed { class: crate::Class::Lost, count: 1, allowance: 2, reason: None });
-    assert_eq!(h.domain.task(1).unwrap().retry_notice, failed);
+    assert_eq!(h.domain.task(1).unwrap().run().unwrap().retry_notice, failed);
     assert_eq!(h.domain.task(1).unwrap().phase_since, Wall::from_nanos(20));
     h.env.wall = Wall::from_nanos(23);
     h.send(Event::Prepare { reply_to: to(), task: 2 });
     h.send(Event::PreparationPaused { task: 2, reason: b"brief: no brief slot is free".as_slice().into() });
     let refused =
         Some(crate::RetryNotice::Refused { count: 1, reason: Some(b"brief: no brief slot is free".as_slice().into()) });
-    assert_eq!(h.domain.task(2).unwrap().retry_notice, refused);
+    assert_eq!(h.domain.task(2).unwrap().run().unwrap().retry_notice, refused);
     h.restart();
-    assert_eq!(h.domain.task(1).unwrap().retry_notice, failed);
-    assert_eq!(h.domain.task(2).unwrap().retry_notice, refused);
+    assert_eq!(h.domain.task(1).unwrap().run().unwrap().retry_notice, failed);
+    assert_eq!(h.domain.task(2).unwrap().run().unwrap().retry_notice, refused);
     assert_eq!(h.domain.task(2).unwrap().phase_since, Wall::from_nanos(23));
 }
 
@@ -1353,7 +1354,7 @@ fn an_amended_speed_reads_the_tasks_charter_version() {
         }),
         "{refused:?}"
     );
-    assert_eq!(h.domain.task(TASK).unwrap().llm, Some(choice));
+    assert_eq!(h.domain.task(TASK).unwrap().llm(), Some(&choice));
 }
 
 #[test]
@@ -2001,8 +2002,8 @@ fn a_bound_creation_checks_and_records_the_effective_executor_without_changing_i
             &mut out,
         );
         let row = test.domain.task(10).expect("only the effective charter is offered");
-        assert_eq!(row.executor, Executor::Agent { charter: 1 });
-        assert_eq!(row.scope.as_ref(), Some(&reference));
+        assert_eq!(row.executor(), Executor::Agent { charter: 1 });
+        assert_eq!(row.scope(), Some(&reference));
         assert_eq!(row.charters, 7);
         assert_eq!(asked.executor, Executor::Agent { charter: 2 });
         assert_eq!(asked.charter.as_ref(), Some(&reference));

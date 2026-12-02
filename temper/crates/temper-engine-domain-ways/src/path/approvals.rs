@@ -215,5 +215,10 @@ pub(super) fn approval_card(inputs: &Inputs, held: &[Held], landings: &[Landing]
         b"code counts the sign-offs at this head".as_slice()
     };
     facts.push(fact(b"Counts", counts)).expect("approval facts");
-    card("a person · decides whether it lands".as_bytes(), &approval.role.name, facts.into_boxed())
+    card(
+        "a person · decides whether it lands".as_bytes(),
+        &approval.role.name,
+        facts.into_boxed(),
+        b"People in this role sign off before the change can land.",
+    )
 }

@@ -45,7 +45,14 @@ fn goal_and_producer_openings_keep_their_selected_instructions_and_document_comm
         }));
         root.settle();
         let mut assignment = root.last_assignment();
-        assert!(root.task(assignment.task).expect("started task").reasons.contains(tasks::Reasons::FIRST));
+        assert!(
+            root.task(assignment.task)
+                .expect("started task")
+                .run()
+                .expect("hosted fixture")
+                .reasons
+                .contains(tasks::Reasons::FIRST)
+        );
         assert!(assignment.run.policy.instructions.starts_with(BASE));
         assert!(skein_lib::bytes::find(&assignment.run.policy.instructions, FIRST).is_some());
         let mut sections = assignment.sections.to_vec();

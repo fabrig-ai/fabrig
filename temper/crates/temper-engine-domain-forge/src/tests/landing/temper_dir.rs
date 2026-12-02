@@ -7,6 +7,7 @@
 )]
 use super::*;
 use crate::history;
+use crate::tests::check_temper_dir::{LONG_LINE_FAULT, LONG_WAY, edited_long_way, ways_with_long_lines};
 use crate::tests::temper_revision::{GOOD, PROJECT, World, file};
 use skein_fake_forge_domain::{api as raw, commit_bytes, commit_count};
 use skein_forge::api::{self, Answer, Commit, Error, Op, Read, Write};
@@ -126,16 +127,17 @@ impl Turn {
             } else {
                 format!("temper/1/l61-{}", index.checked_add(1).unwrap()).into_bytes()
             };
-            let path = match unit {
-                Unit::Unchanged => format!("src/member{index}"),
-                Unit::Changed | Unit::Fault => format!(".temper/ways/member{index}.toml"),
+            let (path, bytes) = match unit {
+                Unit::Unchanged => (format!("src/member{index}").into_bytes(), GOOD.to_vec()),
+                Unit::Changed | Unit::Fault => (format!(".temper/ways/member{index}.toml").into_bytes(), GOOD.to_vec()),
+                Unit::WritesLongWay => (LONG_WAY.to_vec(), edited_long_way()),
             };
             fork(&mut forge, own.as_bytes(), base);
-            let head = forge.push(own.as_bytes(), path.as_bytes(), GOOD);
+            let head = forge.push(own.as_bytes(), &path, &bytes);
             let pull = open(&mut forge, own.as_bytes());
             install_change(&mut d, change, own.as_bytes(), pull, head);
             fork(&mut forge, &prefix, candidate);
-            candidate = forge.push(&prefix, path.as_bytes(), GOOD);
+            candidate = forge.push(&prefix, &path, &bytes);
             if let Unit::Fault = unit {
                 candidate = forge.push(&prefix, METHOD, BAD);
             }
@@ -167,15 +169,19 @@ impl Turn {
     }
 
     fn roots(&self) -> Vec<Commit> {
-        let mut roots = Vec::new();
+        self.file_heads(b".temper")
+    }
+
+    fn file_heads(&self, path: &[u8]) -> Vec<Commit> {
+        let mut heads = Vec::new();
         for read in &self.reads {
-            if let Read::File { head, path, .. } = read
-                && path.as_ref() == b".temper"
+            if let Read::File { head, path: found, .. } = read
+                && found.as_ref() == path
             {
-                roots.push(*head);
+                heads.push(*head);
             }
         }
-        roots
+        heads
     }
 
     fn probed(&self) -> Vec<Commit> {
@@ -474,6 +480,7 @@ enum Unit {
     Unchanged,
     Changed,
     Fault,
+    WritesLongWay,
 }
 
 #[derive(Clone, Copy)]
@@ -800,6 +807,57 @@ fn one_suspect_repairs_without_a_probe_and_the_survivor_lands_next_round() {
     turn.repair(SECOND, red, green);
     turn.land_next_round();
     assert_eq!(turn.d.change(FIRST).unwrap().change.repairs, 0);
+}
+
+#[test]
+fn the_turn_lands_way_edits_beside_untouched_long_lines() {
+    let units = [Unit::Changed, Unit::Changed];
+    let mut turn = Turn::blame_with(false, &units, ways_with_long_lines());
+    let requests = turn.step(91, ReadFault::None);
+    assert_eq!(turn.file_heads(LONG_WAY), [turn.candidate, turn.base], "rejudge without rereading files");
+    let members = evidence(&requests, 91);
+    assert_eq!(members.len(), units.len());
+    for member in members {
+        assert_eq!(
+            member.facts.temper_dir.check,
+            TemperDirCheck::Passed { tree: turn.candidate, ci: CiEvidence::default() }
+        );
+    }
+    turn.merge(91);
+    for change in [FIRST, SECOND] {
+        assert_eq!(turn.d.change(change).unwrap().change.repairs, 0);
+    }
+}
+
+#[test]
+fn the_turn_blames_only_the_unit_that_writes_the_long_way() {
+    let mut turn =
+        Turn::blame_with(false, &[Unit::Changed, Unit::WritesLongWay, Unit::Changed], ways_with_long_lines());
+    let (green, red) = (turn.prefix(0), turn.prefix(1));
+    turn.step(91, ReadFault::None);
+    assert_eq!(turn.file_heads(LONG_WAY), [turn.candidate, turn.base, green, red]);
+    let row = turn.d.landing(TASK).unwrap();
+    assert_eq!(row.landing.members[1].left, Some(policy::Leave::TemperDir { red, green }));
+    assert_eq!(row.landing.round.ending, Some(policy::RoundEnd::Leave));
+    assert_eq!(turn.forge.branch_tip(MAIN), turn.base);
+    for index in [0, 2] {
+        assert_eq!(row.landing.members[index].left, None);
+    }
+    let change = turn.d.change(SECOND).unwrap();
+    let why = change::Repair::TemperDir { head: change.change.last_head.unwrap() };
+    assert_eq!(change.change.state, change::State::Repairing { requested: false, why });
+    assert_eq!(
+        change.temper_dir_fault.as_deref().expect("repair account"),
+        &[
+            b"temper's check of .temper/ at ",
+            commit_text(&red).as_ref(),
+            b", above ",
+            commit_text(&green).as_ref(),
+            b":\n",
+            LONG_LINE_FAULT,
+        ]
+        .concat()
+    );
 }
 
 #[test]

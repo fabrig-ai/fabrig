@@ -121,5 +121,5 @@ fn a_chat_with_a_refused_hello_says_why_and_starts_nothing() {
         })
         .expect("the refused chat stays live");
     assert_eq!(chat.attempt, NO_ATTEMPT, "no run was assigned");
-    assert_eq!(chat.tries, tasks::Tries::NONE);
+    assert_eq!(chat.tries(), tasks::Tries::NONE);
 }

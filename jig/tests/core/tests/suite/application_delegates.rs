@@ -155,7 +155,7 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     world.send(root::Event::connector_up(CONNECTOR, jig::Up::Procedures(make)));
     let row = live_row(&world, number);
     assert_eq!((row.work, row.recipe.as_deref(), row.application_delegate), (parent, None, true));
-    assert_eq!(row.executor, PROCEDURE);
+    assert_eq!(row.executor(), PROCEDURE);
     assert_eq!(row.authority.delegation.depth + 1, context.authority.delegation.depth);
     assert_eq!(row.authority.delegation.kinds, context.authority.delegation.kinds);
 

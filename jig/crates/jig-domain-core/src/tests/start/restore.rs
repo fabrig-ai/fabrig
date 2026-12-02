@@ -178,6 +178,6 @@ fn adopted_runs_reach_the_fleet_without_a_root_event() {
     assert!(core.lifecycle.adoptions_idle());
     assert!(core.runs.restored_unreported(2).is_some());
     assert_eq!(core.fleet.attempts(), 1);
-    assert_eq!(core.tasks.task(1).expect("engine claim settled").refusals, 1);
+    assert_eq!(core.tasks.task(1).expect("engine claim settled").run().unwrap().refusals, 1);
     assert!(!core.start_opened());
 }

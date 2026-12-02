@@ -183,8 +183,8 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
   ends the task past its closer: the closer's success, its failures
   past the task's run tries, a run's own failures past its tries, or a
   cancel do.
-- **Its parked result is its closer's to report.** The task's record
-  keeps it, `TaskRecord.parked_result: Option<TaskResult>`, none until
+- **Its parked result is its closer's to report.** The agent task's
+  part keeps it (`record.md`, 2), `AgentPart.parked_result: Option<TaskResult>`, none until
   a run's finish is parked, while the task lives and through restart
   (`../../protocol/store/records.md`, 1); jig reads no word of it. The
   closer's procedure reads it from its task's record when it reports,
@@ -209,6 +209,14 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
   while it lives, stays idle, numbers no notice and spends no run try.
   A refused making (a budget or a limit reached) holds the task, its
   words naming the closer's refusal (6).
+- **A connector's holding does not hold it off.** For its closer, rule
+  2 counts every other awaited thing but no connector's holding the
+  task holds, heard or not: the holding ends with the task, its owner
+  told `ended` (`holdings.md`, 2), so an application may keep a holding
+  at a task its closer ends until that end (temper's
+  `domain/finding-holdings.md`, 5, a routed goal's end). Its
+  reminders still wake the task as any entry does. The notice of a task
+  its result ends still waits for its holdings (`lifecycle.md`, 2).
 - **Also when its last awaited thing ends while it is idle.** A
   delegate's end, an answer or a watch's end that leaves an idle task
   nothing to await, by the same conditions, makes its closer too, with

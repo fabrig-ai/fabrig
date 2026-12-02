@@ -190,6 +190,7 @@ fn measure_saturated_payloads_graph_backoff_held_closing_retirement_and_restore_
                 read: None,
                 offered: None,
                 outstanding: Box::new([]),
+                holding_offers: Box::new([]),
                 cumulative: 7,
             });
             for turn in 2..=l.inbox_messages {
@@ -203,11 +204,12 @@ fn measure_saturated_payloads_graph_backoff_held_closing_retirement_and_restore_
                     read: None,
                     offered: None,
                     outstanding: Box::new([]),
+                    holding_offers: Box::new([]),
                     cumulative: 7,
                 });
                 assert!(!m.refused);
             }
-            assert_eq!(m.d.task(number).expect("live task").replies.len(), l.inbox_messages as usize);
+            assert_eq!(m.d.task(number).expect("live task").replies().len(), l.inbox_messages as usize);
             let reply_to = m.to();
             m.event(Event::Activation {
                 reads_project: false,
@@ -393,6 +395,7 @@ fn saturated_finite_sources_and_oversized_refusals_fit_without_input_copies() {
         read: Some(1),
         offered: None,
         outstanding: Box::new([]),
+        holding_offers: Box::new([]),
         cumulative: 5,
     });
     assert!(m.refused);
@@ -410,7 +413,7 @@ fn borrowed_stored_bytes_matches_allocator_for_every_retained_row() {
         reason: b"finish".as_slice().into(),
         message: 1,
     });
-    record.refused = Box::new([1, 2]);
+    record.agent_mut().expect("agent task").refused = Box::new([1, 2]);
     record.questions = Box::new([tasks::QuestionCredit {
         number: 3,
         answerer: Party::Task(4),
@@ -432,7 +435,7 @@ fn borrowed_stored_bytes_matches_allocator_for_every_retained_row() {
     record.dependencies = Box::new([1, 2, 3]);
     record.waiting_on = Box::new([2, 3]);
     record.delegates = Box::new([4, 5]);
-    record.result_followups = Box::new([6, 7]);
+    record.agent_mut().expect("agent task").result_followups = Box::new([6, 7]);
     let ending = tasks::Ending::Cancelled {
         by: tasks::Party::Person(1),
         at: skein_lib::Wall::from_nanos(0),
@@ -455,7 +458,7 @@ fn borrowed_stored_bytes_matches_allocator_for_every_retained_row() {
     let mut rows = world.records.values().cloned().collect::<Vec<_>>();
     rows.push(Stored::Live(Box::new(record.clone())));
     let mut preparation = record.clone();
-    preparation.retry_notice =
+    preparation.run_mut().expect("hosted fixture").retry_notice =
         Some(tasks::RetryNotice::Refused { count: 1, reason: Some(b"brief: no slot is free".as_slice().into()) });
     preparation.phase = tasks::Phase::Held {
         was: tasks::Was::Active(tasks::Active::Due),
@@ -523,8 +526,7 @@ fn measure_the_complete_maximum_recurring_batch_and_retained_ids_fit_the_owner_b
             .d
             .task(1)
             .expect("recurring master live")
-            .recurring
-            .as_ref()
+            .recurring()
             .expect("recurring template retained")
             .last_batch
             .as_ref(),
@@ -546,8 +548,7 @@ fn measure_the_complete_maximum_recurring_batch_and_retained_ids_fit_the_owner_b
             .d
             .task(1)
             .expect("recurring master live")
-            .recurring
-            .as_ref()
+            .recurring()
             .expect("recurring template retained")
             .last_batch
             .as_ref(),

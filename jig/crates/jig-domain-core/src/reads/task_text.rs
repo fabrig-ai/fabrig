@@ -25,9 +25,9 @@ pub fn task_text_from_row(
         TaskTextField::Specification => row.spec.words.as_ref(),
         TaskTextField::Result => report(row).ok_or(Why::Unknown)?,
         TaskTextField::Instructions => {
-            let tasks::Executor::Agent { charter } = row.executor else { return Err(Why::Unknown) };
-            match &row.instructions {
-                Some(words) => words.as_ref(),
+            let tasks::Executor::Agent { charter } = row.executor() else { return Err(Why::Unknown) };
+            match row.instructions() {
+                Some(words) => words,
                 None => &core.charter_at(charter, row.settings.task).ok_or(Why::Unknown)?.policy.instructions,
             }
         }

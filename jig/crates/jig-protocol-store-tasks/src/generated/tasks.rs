@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x93, 0xe0, 0x20, 0xde, 0x4d, 0xe4, 0x30, 0x99, 0x53, 0xd2, 0x91, 0xb6, 0xfe, 0xbd, 0x0e, 0x92, 0xf3, 0xe3, 0x3a,
-    0x76, 0x2b, 0x3f, 0xf0, 0x95, 0xe8, 0x0d, 0x0f, 0x3d, 0xd0, 0xdb, 0x98, 0xba,
+    0x9c, 0x22, 0x56, 0x46, 0x5a, 0x11, 0x04, 0x06, 0x6b, 0x2e, 0x27, 0x88, 0xf5, 0x67, 0xd9, 0x9d, 0x2f, 0xc3, 0x6a,
+    0x86, 0x58, 0x53, 0x95, 0x99, 0x37, 0x45, 0x3f, 0xa6, 0x14, 0x7a, 0xb6, 0x99,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1694,6 +1694,7 @@ pub mod paths {
     pub const CONNECTOR_HOLDING_LINE: Path = Path::new("ConnectorHolding.line");
     pub const CONNECTOR_HOLDING_ENTRY: Path = Path::new("ConnectorHolding.entry");
     pub const CONNECTOR_HOLDING_STATE: Path = Path::new("ConnectorHolding.state");
+    pub const CONNECTOR_HOLDING_STARTED: Path = Path::new("ConnectorHolding.started");
     pub const CONNECTOR_HOLDING_TAIL: Path = Path::new("ConnectorHolding (tail)");
     pub const QUESTION_OFFER_HOLDER: Path = Path::new("QuestionOffer.holder");
     pub const QUESTION_OFFER_SINCE: Path = Path::new("QuestionOffer.since");
@@ -17652,6 +17653,7 @@ pub struct ConnectorHolding {
     pub line: Box<[u8]>,
     pub entry: Option<u64>,
     pub state: HoldingState,
+    pub started: u64,
 }
 
 // Record: ConnectorHolding.
@@ -17664,11 +17666,12 @@ impl ConnectorHolding {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Named("HoldingState"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 104;
+    pub const ENCODED_AT_ZERO: u64 = 112;
 }
 
 impl Record for ConnectorHolding {
@@ -17699,6 +17702,7 @@ impl Record for ConnectorHolding {
         field::write(field::Bytes { limit: limits.connector_holding_line.min(CEILINGS.connector_holding_line) }, &self.line, limits, out, paths::CONNECTOR_HOLDING_LINE)?;
         field::write(field::Optional { item: field::U64 }, &self.entry, limits, out, paths::CONNECTOR_HOLDING_ENTRY)?;
         field::write(field::Nested, &self.state, limits, out, paths::CONNECTOR_HOLDING_STATE)?;
+        field::write(field::U64, &self.started, limits, out, paths::CONNECTOR_HOLDING_STARTED)?;
         Ok(())
     }
 
@@ -17710,6 +17714,7 @@ impl Record for ConnectorHolding {
             line: field::read(field::Bytes { limit: limits.connector_holding_line.min(CEILINGS.connector_holding_line) }, limits, reader, paths::CONNECTOR_HOLDING_LINE)?,
             entry: field::read(field::Optional { item: field::U64 }, limits, reader, paths::CONNECTOR_HOLDING_ENTRY)?,
             state: field::read(field::Nested, limits, reader, paths::CONNECTOR_HOLDING_STATE)?,
+            started: field::read(field::U64, limits, reader, paths::CONNECTOR_HOLDING_STARTED)?,
         })
     }
 }
@@ -20336,7 +20341,7 @@ impl Record for TaskRecord {
         field::write(field::Optional { item: field::Nested }, &self.concluded, limits, out, paths::TASK_RECORD_CONCLUDED)?;
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::TASK_RECORD_WORK)?;
         field::write(field::Boolean, &self.application_delegate, limits, out, paths::TASK_RECORD_APPLICATION_DELEGATE)?;
-        field::write(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 25, item: field::Nested }, &self.connector_holdings, limits, out, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?;
+        field::write(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 33, item: field::Nested }, &self.connector_holdings, limits, out, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?;
         Ok(())
     }
 
@@ -20347,7 +20352,7 @@ impl Record for TaskRecord {
             concluded: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_CONCLUDED)?,
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_RECORD_WORK)?,
             application_delegate: field::read(field::Boolean, limits, reader, paths::TASK_RECORD_APPLICATION_DELEGATE)?,
-            connector_holdings: field::read(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 25, item: field::Nested }, limits, reader, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?,
+            connector_holdings: field::read(field::Sequence { limit: limits.task_record_connector_holdings.min(CEILINGS.task_record_connector_holdings), minimum: 33, item: field::Nested }, limits, reader, paths::TASK_RECORD_CONNECTOR_HOLDINGS)?,
         })
     }
 }
@@ -20715,7 +20720,7 @@ impl Record for LiveHot {
         field::write(field::Optional { item: field::Nested }, &self.parked_result, limits, out, paths::LIVE_HOT_PARKED_RESULT)?;
         field::write(field::Optional { item: field::Nested }, &self.work, limits, out, paths::LIVE_HOT_WORK)?;
         field::write(field::Boolean, &self.application_delegate, limits, out, paths::LIVE_HOT_APPLICATION_DELEGATE)?;
-        field::write(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 25, item: field::Nested }, &self.connector_holdings, limits, out, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?;
+        field::write(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 33, item: field::Nested }, &self.connector_holdings, limits, out, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?;
         Ok(())
     }
 
@@ -20738,7 +20743,7 @@ impl Record for LiveHot {
             parked_result: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_PARKED_RESULT)?,
             work: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LIVE_HOT_WORK)?,
             application_delegate: field::read(field::Boolean, limits, reader, paths::LIVE_HOT_APPLICATION_DELEGATE)?,
-            connector_holdings: field::read(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 25, item: field::Nested }, limits, reader, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?,
+            connector_holdings: field::read(field::Sequence { limit: limits.live_hot_connector_holdings.min(CEILINGS.live_hot_connector_holdings), minimum: 33, item: field::Nested }, limits, reader, paths::LIVE_HOT_CONNECTOR_HOLDINGS)?,
         })
     }
 }

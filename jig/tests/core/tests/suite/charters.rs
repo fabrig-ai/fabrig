@@ -231,7 +231,7 @@ fn a_task_waits_while_its_charters_account_is_unusable() {
     assert_eq!(world.assigned.as_ref().expect("chat stays assigned").task, chat);
     assert!(world.store.rows.values().any(|row| matches!(row,
         root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task)))
-        if task.executor == tasks::Executor::Agent { charter: 2 } && task.attempt == 0)));
+        if task.executor() == tasks::Executor::Agent { charter: 2 } && task.attempt == 0)));
     world.grant_account(2);
     assert_eq!(world.assigned.as_ref().expect("delegate after grant").charter, 2);
 }
@@ -288,7 +288,7 @@ fn a_restart_restores_a_task_on_the_second_charter() {
         .values()
         .find_map(|row| match row {
             root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task)))
-                if task.executor == tasks::Executor::Agent { charter: 2 } =>
+                if task.executor() == tasks::Executor::Agent { charter: 2 } =>
             {
                 Some(task.number)
             }
@@ -462,7 +462,7 @@ fn a_restart_settles_an_engine_charters_claim_at_once() {
     assert!(world.domain.ready(), "restart does not wait for a worker hello");
     assert!(world.store.rows.values().any(|record| matches!(record,
         root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))
-        if row.number == task && row.tries.lost == 1)));
+        if row.number == task && row.tries().lost == 1)));
 }
 
 fn worker_with_affinity(world: &mut World, task: u64) {
@@ -503,7 +503,7 @@ fn delegate_task(world: &World) -> u64 {
         .values()
         .find_map(|row| match row {
             root::Record::Core(core::Record::Tasks(tasks::Stored::Live(task)))
-                if task.executor == tasks::Executor::Agent { charter: 2 } =>
+                if task.executor() == tasks::Executor::Agent { charter: 2 } =>
             {
                 Some(task.number)
             }
@@ -590,7 +590,7 @@ fn a_task_created_without_an_llm_choice_keeps_none_and_its_run_uses_the_default(
             root::Record::Core(_) | root::Record::Connector { .. } => None,
         })
         .expect("durable chat");
-    assert_eq!(chat.llm, None, "its run check resolves the default");
+    assert_eq!(chat.llm(), None, "its run check resolves the default");
     assert_eq!(assignment.run.policy.model.name.as_ref(), b"scripted");
     assert_eq!(assignment.run.policy.model.effort.as_deref(), Some(b"low".as_slice()), "its first declared effort");
 }

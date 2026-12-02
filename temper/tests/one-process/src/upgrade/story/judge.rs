@@ -390,7 +390,7 @@ impl skein_world::Referee<Proc> for Judge {
                         if let temper_engine_domain::Record::Core(Record::Tasks(jig_domain_tasks::Stored::Live(task))) =
                             row
                         {
-                            Some((task.number, task.attempt, task.turn, &task.phase))
+                            Some((task.number, task.attempt, task.turn(), &task.phase))
                         } else {
                             None
                         }

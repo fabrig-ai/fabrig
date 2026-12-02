@@ -162,8 +162,23 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
         tasks::Ending::Done(tasks::TaskResult::Report { words }) => Some(words.as_ref()),
         tasks::Ending::Done(_) | tasks::Ending::Failed { .. } | tasks::Ending::Cancelled { .. } => None,
     };
+    let Some(escalation) = domain.forge.escalation(row.number).cloned() else { return };
+    if escalation.answered {
+        return;
+    }
     let mut out = Queue::uncapped();
     domain.forge.end_escalation(&env.limits.forge, row.number, report, &mut out);
+    let roster = super::roster(domain, env, escalation.project);
+    for &number in &escalation.findings {
+        if super::holds(domain, escalation.project, number, escalation.by, roster.as_ref()) == Ok(true)
+            && let Some(finding) = domain.forge.finding(escalation.project, number)
+            && finding.state == forge::FindingState::New
+            && finding.cleared.is_none()
+        {
+            let recipient = super::holdings::new_recipient(domain, finding, roster.as_ref());
+            super::holdings::reassign(domain, env, (escalation.project, number), recipient, &mut out);
+        }
+    }
     forge_route::outputs(domain, env, decision, &mut out);
 }
 

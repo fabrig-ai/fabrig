@@ -28,7 +28,7 @@ pub fn decode_configured(
         // The engine answers this from the envelope; do not read the name or input.
         engine::CallInput::Answered(core::SettledAnswer::Host { error: true, body: Box::new([]) })
     } else {
-        match decode(attempt, contract, (&name, &tool, input), models, catalogue, repositories) {
+        match decode(attempt, contract, (&name, &tool, &input), models, catalogue, repositories) {
             Ok(Decoded::Call(body)) => typed(body, limits, reply_bound),
             Ok(Decoded::Answered(answer)) => {
                 let (body, error) = answer.into_parts();
@@ -40,7 +40,7 @@ pub fn decode_configured(
             }
         }
     };
-    engine::IncomingCall { run, attempt, name, tool, writes, deadline, decoded }
+    engine::IncomingCall { run, attempt, name, tool, input, writes, deadline, decoded }
 }
 
 /// Translate a versioned tool already decoded to its typed input (also the
@@ -59,7 +59,7 @@ pub fn typed(body: engine::Call, limits: &engine::Limits, reply_bound: Option<u3
 fn decode(
     attempt: Token,
     contract: u16,
-    (name, tool, input): (&[u8], &[u8], Box<[u8]>),
+    (name, tool, input): (&[u8], &[u8], &[u8]),
     models: &[engine::Model],
     catalogue: &[core::settings::CatalogueModel],
     repositories: &[engine::RepositoryIdentity],
@@ -70,7 +70,9 @@ fn decode(
     if input.len() > run::HostInput::CAPACITY {
         return Err(Problem::TooLarge);
     }
-    let Some(input) = run::HostInput::attested(input) else { return Err(Problem::Malformed) };
+    let Some(input) = run::HostInput::attested(skein_lib::bytes::copy_of(input)) else {
+        return Err(Problem::Malformed);
+    };
     let name = run::CallName { activation: name.activation, completion: name.completion, position: name.position };
     temper_engine_smith::call_for_contract(contract, name, tool, &input, models, catalogue, repositories)
 }

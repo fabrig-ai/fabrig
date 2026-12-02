@@ -597,7 +597,7 @@ fn missing_charter_refuses_on_the_application_port_at_link() {
     let mut rows = live_rows();
     for row in &mut rows {
         if let Record::Tasks(tasks::Stored::Live(task)) = row {
-            task.executor = tasks::Executor::Agent { charter: MISSING };
+            task.part = tasks::ExecutorPart::new(tasks::Executor::Agent { charter: MISSING });
         }
     }
     let mut world = World::new(rows, 2);
@@ -1050,7 +1050,7 @@ fn a_restored_gathering_hold_tells_its_recipe_and_executor() {
     let mut rows = List::with_capacity(ROWS);
     for mut row in live_rows() {
         if let Record::Tasks(tasks::Stored::Live(task)) = &mut row {
-            task.executor = executor;
+            task.part = tasks::ExecutorPart::new(executor);
             task.flags = flags;
             task.work = TASK;
             task.recipe = Some(RECIPE.into());
