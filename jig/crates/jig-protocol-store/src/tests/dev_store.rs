@@ -858,12 +858,24 @@ fn earlier_task_parts_default_to_no_work_and_current_parts_keep_the_work() {
     assert_eq!(restored.recipe_counts, row.recipe_counts);
 }
 
-#[test]
-fn old_task_rows_read_without_names_and_current_rows_keep_them() {
+fn dev_task_layouts() -> (schema::Schema, schema::Schema) {
     let family = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-tasks").unwrap();
     let previous = TEXTS.iter().find(|(name, _)| *name == family.name).unwrap().1;
-    let current = schema::parse(family.current.as_bytes()).unwrap();
-    let old = schema::parse(previous.as_bytes()).unwrap();
+    (schema::parse(previous.as_bytes()).unwrap(), schema::parse(family.current.as_bytes()).unwrap())
+}
+
+fn through_dev_task_layout(old: &schema::Schema, current: &schema::Schema, variant: &[u8], bytes: &[u8]) -> Box<[u8]> {
+    let from = current.root(b"Row", Some(variant)).unwrap();
+    let before = old.root(b"Row", Some(variant)).unwrap();
+    let downgrade = Plan::between(Mode::Keep, current, from, &[], old, before, &[]).unwrap();
+    let upgrade = Plan::derive(old, before, &[], current, from, &[]).unwrap();
+    let old_bytes = convert_layout(&downgrade, bytes);
+    convert_layout(&upgrade, &old_bytes)
+}
+
+#[test]
+fn old_task_rows_read_without_names_and_current_rows_keep_them() {
+    let (old, current) = dev_task_layouts();
     let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
     let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
     let mut live = fixtures::task_record();
@@ -891,15 +903,25 @@ fn old_task_rows_read_without_names_and_current_rows_keep_them() {
             let (tasks::Stored::Live(row) | tasks::Stored::Ended(row)) = restored.unwrap() else { panic!("task row") };
             row.name
         };
-        let from = current.root(b"Row", Some(variant)).unwrap();
-        let before = old.root(b"Row", Some(variant)).unwrap();
-        let downgrade = Plan::between(Mode::Keep, &current, from, &[], &old, before, &[]).unwrap();
-        let upgrade = Plan::derive(&old, before, &[], &current, from, &[]).unwrap();
-        let old_bytes = convert_layout(&downgrade, &encode(row.clone()));
-        assert_eq!(decode(&convert_layout(&upgrade, &old_bytes)), None);
+        let restored = through_dev_task_layout(&old, &current, variant, &encode(row.clone()));
+        assert_eq!(decode(&restored), None);
 
         let name = Some(Box::from(b"Away mode".as_slice()));
         row.name = name.clone();
         assert_eq!(decode(&encode(row)), name);
     }
+}
+
+#[test]
+fn an_older_task_summary_reads_without_a_name() {
+    let (old, current) = dev_task_layouts();
+    let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
+    let Record::Tasks(tasks::Stored::Ended(ended)) = fixtures::ended_task(TASKS[0]) else { panic!("ended fixture") };
+    let row = tasks::Stored::Summary(Box::new(tasks::TaskSummary::of(&ended)));
+    let bytes = codec::tasks::encode(&row, &limits, &[]).unwrap();
+    let restored = through_dev_task_layout(&old, &current, b"summary", &bytes);
+    let tasks::Stored::Summary(summary) = codec::tasks::decode(&restored, &limits, &[]).unwrap() else {
+        panic!("summary row")
+    };
+    assert_eq!(summary.name, None);
 }
