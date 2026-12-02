@@ -131,6 +131,7 @@ pub(crate) fn config() -> Config {
         endpoints: smith_protocol_translate::Endpoints::new(List::with_capacity(0)),
         paths: Box::new([]),
         launch: Launch {
+            reach: None,
             program: Box::from(&b"smith"[..]),
             arguments: Box::from([Box::from(&b"agent"[..]), Box::from(&b"agent.json"[..])]),
             environment: Box::new([]),

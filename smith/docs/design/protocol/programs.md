@@ -263,8 +263,11 @@ conditions. smith keeps each as a rule of its own:
   host is so readable by the runs on that host, and a subscription
   serves one person: a host that keeps a person's program logins takes
   only runs that person's accounts pay for, until a run's tree is
-  contained from the logins. A host that serves one person is
-  unaffected.
+  contained from the logins. A host's reach (agent.md, section 3) that
+  grants the run its own source's directory alone keeps every other
+  login out of its commands' reach, but not its own source's, which its
+  program must read (`temper/docs/design/draft/confinement.md`, 5.3). A
+  host that serves one person is unaffected.
 - **Managed settings,** which a machine's administrator sets for Claude
   Code, still apply above the settings the agent writes, and are outside
   its reach. A host runs program runs only on a machine whose managed

@@ -402,11 +402,21 @@ fn seek(fd: i32, to: libc::off_t, whence: i32) -> Result<libc::off_t, i32> {
 /// error number: `ENOTDIR` when `path` is not a directory, `EINVAL` when
 /// it holds a NUL.
 pub fn open_root(path: &Path) -> Result<Fd, i32> {
+    open_directory(path, libc::O_RDONLY)
+}
+
+/// A directory anchor for relative opens that does not read the directory
+/// itself. The caller must not use it as a listing cursor.
+pub fn open_path_root(path: &Path) -> Result<Fd, i32> {
+    open_directory(path, libc::O_PATH | libc::O_NOFOLLOW)
+}
+
+fn open_directory(path: &Path, way: libc::c_int) -> Result<Fd, i32> {
     let Ok(path) = CString::new(path.as_os_str().as_bytes()) else {
         return Err(libc::EINVAL);
     };
     // SAFETY: `path` is a NUL-terminated string that lives across the call.
-    let fd = unsafe { libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC) };
+    let fd = unsafe { libc::open(path.as_ptr(), way | libc::O_DIRECTORY | libc::O_CLOEXEC) };
     if fd < 0 { Err(last_errno()) } else { Ok(Fd::new(fd)) }
 }
 

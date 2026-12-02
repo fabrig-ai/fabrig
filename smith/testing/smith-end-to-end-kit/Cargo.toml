@@ -19,6 +19,7 @@ smith-fake-claude.workspace = true
 smith-agent-world.workspace = true
 skein-scratch.workspace = true
 smith-hosts-world = { path = "../../tests/hosts" }
+smith-host-domain.workspace = true
 toml.workspace = true
 smith-events.workspace = true
 smith-bench = { path = "../../benchmarks" }

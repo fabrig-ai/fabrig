@@ -30,7 +30,7 @@ pub enum Case {
     Ordinary,
     /// Let a scripted conversation reach its domain terminal.
     Turns,
-    /// Finish with competing host login variables in the configured environment.
+    /// Finish with competing host login variables in the configured and inherited environment.
     Credentials,
     /// Hold wait until the host brings a message.
     Waiting,
@@ -329,7 +329,6 @@ fn environment(case: Case) -> Vec<smith_protocol_machine::Variable> {
     if case == Case::Credentials {
         variables.extend(
             [
-                ("ANTHROPIC_API_KEY", "key-for-work"),
                 ("ANTHROPIC_AUTH_TOKEN", "token-for-work"),
                 ("CLAUDE_CODE_OAUTH_TOKEN", "token-for-work"),
                 ("CLAUDE_CODE_USE_BEDROCK", "1"),
@@ -390,28 +389,30 @@ fn make_agent(spawn: &Spawn, inherited: &Inherited) -> Proc {
     let fd = inherited.pipes.iter().find(|(child, _)| *child == 2).expect("agent stderr").1;
     let (errors, capture) = crate::AgentErrors::pipe(fd);
     let pipe = |number| inherited.pipes.iter().find(|(child, _)| *child == number).expect("agent pipe").1;
-    let mut agent = smith_agent_shell::Agent::new(
-        smith_agent_shell::config::Configuration {
-            memory: configuration.limits.memory,
-            service: configuration,
-            trace: if case.workspace() {
-                Some(smith_agent_shell::trace::TraceConfig {
-                    path: "/home/events.jsonl".into(),
-                    capture: if case.captures() {
-                        smith_protocol_events::sinks::Capture::Everything
-                    } else {
-                        smith_protocol_events::sinks::Capture::None
-                    },
-                    delivery: smith_protocol_events::sinks::Delivery::Complete,
-                })
-            } else {
-                None
-            },
-            profile: room::profile(case),
-            declarations: room::declarations(case),
-            program: None,
-            program_endpoints: std::collections::BTreeSet::new(),
+    let mut configuration = smith_agent_shell::config::Configuration {
+        memory: configuration.limits.memory,
+        service: configuration,
+        trace: if case.workspace() {
+            Some(smith_agent_shell::trace::TraceConfig {
+                path: "/home/events.jsonl".into(),
+                capture: if case.captures() {
+                    smith_protocol_events::sinks::Capture::Everything
+                } else {
+                    smith_protocol_events::sinks::Capture::None
+                },
+                delivery: smith_protocol_events::sinks::Delivery::Complete,
+            })
+        } else {
+            None
         },
+        profile: room::profile(case),
+        declarations: room::declarations(case),
+        program: None,
+        program_endpoints: std::collections::BTreeSet::new(),
+    };
+    let host_reach = crate::apply_spawn_environment(&mut configuration, spawn);
+    let mut agent = smith_agent_shell::Agent::with_host_places(
+        configuration,
         smith_agent_shell::Resources {
             input: pipe(0),
             output: pipe(1),
@@ -438,6 +439,8 @@ fn make_agent(spawn: &Spawn, inherited: &Inherited) -> Proc {
                 directory: inherited.roots.first().map(|(_, fd)| *fd),
             }),
         },
+        host_reach,
+        smith_protocol_program::backend::RunFiles::Programs,
         Box::new(errors),
     )
     .expect("program agent starts");
@@ -977,6 +980,9 @@ fn spawn_parent(
             Box::new([serde_json::to_vec(&case).expect("case arguments").into()]),
             options.refresh.cloned(),
         );
+        if case == Case::Credentials {
+            parent.give_environment(&[b"CARGO_HOME=/c", b"ANTHROPIC_API_KEY=fixture-credential"]);
+        }
         if let Some(dumps) = options.dumps {
             parent.dump_to(dumps);
         }

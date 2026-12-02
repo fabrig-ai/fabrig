@@ -9,7 +9,7 @@ fn scripted_serve<T>(
     shape: temper_config_shell::Shape,
     text: &[u8],
     is_executable: impl Fn(&std::path::Path) -> bool,
-    prepare: impl FnOnce(&[u8], &temper_config_shell::Programs) -> Result<T, String>,
+    prepare: impl FnOnce(&super::configuration::Read, &temper_config_shell::Programs) -> Result<T, String>,
 ) -> Result<T, String> {
     let facts = temper_config_shell::Facts { login: "tester".into(), hostname: "fixture".into(), provider_key: false };
     let read =
@@ -64,7 +64,8 @@ fn toml_serve_passes_checked_programs_beside_the_document() {
             temper_config_shell::Shape::Standalone,
             text.as_bytes(),
             |path| path == program,
-            |bytes, programs| {
+            |read, programs| {
+                let bytes = &read.document;
                 assert_eq!(programs.git.as_deref(), Some(program));
                 assert_eq!(programs.claude.as_deref(), Some(program));
                 assert_eq!(programs.forgejo.as_deref(), Some(program));

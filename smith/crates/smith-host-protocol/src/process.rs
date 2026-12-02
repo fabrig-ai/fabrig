@@ -7,7 +7,7 @@
 
 use alloc::boxed::Box;
 use skein_channel::{Lower, LowerEvent, StreamMode};
-use skein_io::{Event as IoEvent, Request as IoRequest, kernel};
+use skein_io::{Error as IoError, Event as IoEvent, Request as IoRequest, kernel};
 use skein_lib::{List, Queue, Time, Token, stream};
 use smith_host_domain::channel;
 
@@ -20,6 +20,11 @@ const IO_TAG: u8 = 8;
 mod tests;
 
 pub use smith_protocol_program::Launch;
+
+#[expect(clippy::disallowed_macros, reason = "render the kernel's bounded reach diagnostic verbatim")]
+fn reach_detail(why: kernel::Unenforced) -> Box<[u8]> {
+    alloc::format!("{why}").into_bytes().into_boxed_slice()
+}
 
 /// Process and channel observations for the host service.
 #[derive(Debug, PartialEq, Eq)]
@@ -68,6 +73,7 @@ pub struct Process {
     channel_ended: bool,
     stderr_demanded: bool,
     tail: List<u8>,
+    reach_failure: Option<kernel::Unenforced>,
     channel_events: Queue<Received>,
     channel_below: Queue<Lower>,
 }
@@ -99,6 +105,7 @@ impl Process {
             channel_ended: false,
             stderr_demanded: false,
             tail: List::with_capacity(detail_bytes),
+            reach_failure: None,
             channel_events: Queue::uncapped(),
             channel_below: Queue::uncapped(),
         })
@@ -112,7 +119,7 @@ impl Process {
         below.push(IoRequest::Spawn {
             owner: self.io_owner,
             spawn: kernel::Spawn {
-                reach: None,
+                reach: launch.reach,
                 program: launch.program,
                 args: launch.arguments,
                 env: launch.environment,
@@ -319,8 +326,8 @@ impl Process {
                     self.read_stderr(below);
                 }
             }
-            IoEvent::Failed { owner, .. } if owner == self.io_owner && self.child.is_none() => {
-                self.state = State::Failing;
+            IoEvent::Failed { owner, error } if owner == self.io_owner && self.child.is_none() => {
+                self.spawn_failed(error);
             }
             IoEvent::Failed { owner, .. } if owner == self.io_owner => {
                 if self.state == State::Opening {
@@ -501,6 +508,13 @@ impl Process {
         self.tail = next;
     }
 
+    fn spawn_failed(&mut self, error: IoError) {
+        if let IoError::Reach(why) = error {
+            self.reach_failure = Some(why);
+        }
+        self.state = State::Failing;
+    }
+
     fn tree_ended(
         &mut self,
         exit: Option<kernel::Exit>,
@@ -552,7 +566,10 @@ impl Process {
         if self.state == State::Ready && !self.channel_ended {
             return;
         }
-        let detail = self.tail.to_boxed();
+        let detail = match self.reach_failure {
+            Some(why) => reach_detail(why),
+            None => self.tail.to_boxed(),
+        };
         match self.state {
             State::Spawning | State::Opening | State::Failing => {
                 above.push(ProcessEvent::Unspawned { agent: self.agent, detail });

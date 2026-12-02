@@ -1,5 +1,5 @@
 //! The one key table (temper/docs/design/protocol/configuration/file.md, 3–5).
-use crate::Shape;
+use crate::{CacheWay, Shape, reach};
 use Shape::{EngineAlone as E, Standalone as S, WorkerAlone as W};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,14 +13,21 @@ pub enum Form {
     Format,
     Table,
     Members,
-    Records,
+    Records(Option<usize>),
+    Boolean,
     Socket,
     Origin,
     Address,
     Name,
     Visible(usize),
     DataPath,
-    AbsolutePath,
+    AbsolutePath(usize),
+    ReachMachine,
+    ReachVariables,
+    ReachVariable,
+    CacheName,
+    CacheWay,
+    Restrict,
     ConfigPath,
     Login,
     Forge,
@@ -35,13 +42,29 @@ pub enum Form {
     Services,
 }
 impl Form {
+    pub(crate) const fn is_records(self) -> bool {
+        matches!(self, Self::Members | Self::Records(_))
+    }
+
+    pub(crate) fn list_item(self) -> Option<Self> {
+        if self == Self::ReachMachine {
+            Some(Self::AbsolutePath(reach::PATH_BYTES))
+        } else if self == Self::ReachVariables {
+            Some(Self::ReachVariable)
+        } else {
+            None
+        }
+    }
+
     #[must_use]
     pub fn words(self) -> String {
         match self {
             Self::Format => "a whole number from 1 to the newest format".into(),
             Self::Table => "a table".into(),
             Self::Members => "an array of 1 to 64 member tables".into(),
-            Self::Records => "an array of tables".into(),
+            Self::Records(None) => "an array of tables".into(),
+            Self::Records(Some(max)) => format!("an array of 0 to {max} tables"),
+            Self::Boolean => "a boolean".into(),
             Self::Socket => "a socket address on loopback, such as \"127.0.0.1:7100\"".into(),
             Self::Origin => "an origin within 267 bytes; the start checks its form".into(),
             Self::Address => "an address of 3 to 254 visible ASCII bytes with one @".into(),
@@ -51,7 +74,21 @@ impl Form {
             Self::ConfigPath => {
                 "a nonempty configuration path, no NUL or relative .. component, at most 4096 bytes".into()
             }
-            Self::AbsolutePath => "an absolute path, no NUL, at most 1048576 bytes".into(),
+            Self::AbsolutePath(max) => format!("an absolute path, no NUL, at most {max} bytes"),
+            Self::ReachMachine => format!(
+                "1 to {} paths each taking {}",
+                reach::MACHINE_PATHS,
+                Self::AbsolutePath(reach::PATH_BYTES).words()
+            ),
+            Self::ReachVariables => {
+                format!("0 to {} variable names; {}", reach::VARIABLES, Self::ReachVariable.words())
+            }
+            Self::ReachVariable => {
+                "a nonempty name without = or NUL, not HOME or TMPDIR or starting with SMITH_".into()
+            }
+            Self::CacheName => format!("1 to {} bytes of ASCII letters, digits, - and _", reach::CACHE_NAME_BYTES),
+            Self::CacheWay => CacheWay::words(),
+            Self::Restrict => "\"absent\", \"disabled\" or \"helper\"".into(),
             Self::Login => {
                 "a login of 1 to 40 ASCII letters, digits, -, _ or ., starting and ending alphanumeric".into()
             }
@@ -262,7 +299,7 @@ pub static ROWS: &[Row] = &[
         "sign_in.forges",
         Public,
         &[S, E],
-        Records,
+        Records(None),
         "none",
         "each Forgejo whose sign-in goes through temper",
         &["application.sign_in.forges"],
@@ -322,7 +359,7 @@ pub static ROWS: &[Row] = &[
         "openid.clients",
         Public,
         &[S, E],
-        Records,
+        Records(None),
         "none",
         "each client of the provider",
         &["engine.clients.provider.clients"],
@@ -380,12 +417,12 @@ pub static ROWS: &[Row] = &[
         Parent
     ),
     row!("programs", Public, &[S, W], Table, "found or fetched", "programs by their paths", &[], No),
-    row!("programs.git", Public, &[S, W], AbsolutePath, "found on PATH", "the git executable", &[], No),
+    row!("programs.git", Public, &[S, W], AbsolutePath(1_048_576), "found on PATH", "the git executable", &[], No),
     row!(
         "programs.claude",
         Public,
         &[S, W],
-        AbsolutePath,
+        AbsolutePath(1_048_576),
         "found on PATH or fetched",
         "the Claude executable",
         &[],
@@ -395,14 +432,134 @@ pub static ROWS: &[Row] = &[
         "programs.directory",
         Public,
         &[S, W],
-        AbsolutePath,
+        AbsolutePath(1_048_576),
         "programs in the data directory",
         "the directory holding program source logins",
         &[],
         No
     ),
-    row!("programs.forgejo", Public, &[S], AbsolutePath, "fetched at set-up", "the Forgejo executable", &[], No),
-    row!("programs.runner", Public, &[S], AbsolutePath, "fetched at set-up", "the Forgejo runner executable", &[], No),
+    row!(
+        "programs.forgejo",
+        Public,
+        &[S],
+        AbsolutePath(1_048_576),
+        "fetched at set-up",
+        "the Forgejo executable",
+        &[],
+        No
+    ),
+    row!(
+        "programs.runner",
+        Public,
+        &[S],
+        AbsolutePath(1_048_576),
+        "fetched at set-up",
+        "the Forgejo runner executable",
+        &[],
+        No
+    ),
+    row!(
+        "reach",
+        Public,
+        &[S, W],
+        Table,
+        "absent: unconfined",
+        "confine runs using the stock reach unless overridden below",
+        &[],
+        No
+    ),
+    row!(
+        "reach.unconfined",
+        Public,
+        &[S, W],
+        Form::Boolean,
+        "false with [reach], true without it",
+        "let runs reach what the worker's user can",
+        &[],
+        No
+    ),
+    row!(
+        "reach.scratch",
+        Public,
+        &[S, W],
+        AbsolutePath(reach::PATH_BYTES),
+        "scratch in the worker's root",
+        "the parent of each run's own scratch directory",
+        &[],
+        No
+    ),
+    row!(
+        "reach.machine",
+        Public,
+        &[S, W],
+        Form::ReachMachine,
+        "the stock paths",
+        "replaces the whole list of machine paths runs may read and execute",
+        &[],
+        No
+    ),
+    row!(
+        "reach.toolchains",
+        Public,
+        &[S, W],
+        Records(Some(reach::ENTRIES)),
+        "none",
+        "each toolchain runs may read and execute",
+        &[],
+        No
+    ),
+    row!(
+        "reach.toolchains[].path",
+        Public,
+        &[S, W],
+        AbsolutePath(reach::PATH_BYTES),
+        "required",
+        "the toolchain's path",
+        &[],
+        Parent
+    ),
+    row!(
+        "reach.toolchains[].variables",
+        Public,
+        &[S, W],
+        Form::ReachVariables,
+        "none",
+        "variables naming this path; unique across reach",
+        &[],
+        No
+    ),
+    row!("reach.caches", Public, &[S, W], Records(Some(reach::ENTRIES)), "none", "each cache runs may use", &[], No),
+    row!("reach.caches[].name", Public, &[S, W], Form::CacheName, "required", "the cache's unique name", &[], Parent),
+    row!(
+        "reach.caches[].way",
+        Public,
+        &[S, W],
+        Form::CacheWay,
+        "required",
+        "whether the cache is read-only, writable per workstream, or writable and shared",
+        &[],
+        Parent
+    ),
+    row!(
+        "reach.caches[].path",
+        Public,
+        &[S, W],
+        AbsolutePath(reach::PATH_BYTES),
+        "required for read-only and shared",
+        "the cache's path; not allowed for workstream caches",
+        &[],
+        No
+    ),
+    row!(
+        "reach.caches[].variables",
+        Public,
+        &[S, W],
+        Form::ReachVariables,
+        "none",
+        "variables naming the run's cache path; unique across reach",
+        &[],
+        No
+    ),
     row!(
         "environment",
         Public,
@@ -418,13 +575,23 @@ pub static ROWS: &[Row] = &[
         "internal.bundle",
         Internal,
         &[S, E],
-        AbsolutePath,
+        AbsolutePath(1_048_576),
         "the binary's own bundle",
         "a client bundle of another build",
         &["application.clients.bundle"],
         No
     ),
-    row!("test", Test, &[S, E], Table, "the real services", "test services", &[], No),
+    row!("test", Test, &[S, E, W], Table, "the real services", "test services", &[], No),
+    row!(
+        "test.restrict",
+        Test,
+        &[S, W],
+        Form::Restrict,
+        "the kernel's answer",
+        "a fake startup check failure",
+        &[],
+        No
+    ),
     row!("test.github", Test, &[S, E], Table, "github.com's", "a fake GitHub", &["application.test.github"], No),
     row!(
         "test.github.api",

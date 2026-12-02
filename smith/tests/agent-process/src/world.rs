@@ -146,6 +146,13 @@ impl Parent {
         parent
     }
 
+    pub(crate) fn give_environment(&mut self, environment: &[&[u8]]) {
+        let mut startup = self.submissions.pop().expect("parent spawn");
+        let Op::Spawn { spawn } = &mut startup.kind else { panic!("initial spawn") };
+        spawn.env = environment.iter().map(|entry| Box::from(*entry)).collect();
+        self.submissions.push(startup);
+    }
+
     pub(crate) fn dump_to(&mut self, settings: &DumpSettings) {
         let mut startup = self.submissions.pop().expect("parent spawn");
         let Op::Spawn { spawn } = &mut startup.kind else { panic!("initial spawn") };
@@ -540,6 +547,14 @@ fn agent_configuration(setup: Setup) -> smith_agent_service::Config {
                         value: b"configured=value".as_slice().into(),
                     },
                     smith_protocol_machine::Variable { name: b"EMPTY".as_slice().into(), value: Box::new([]) },
+                    smith_protocol_machine::Variable {
+                        name: b"HOME".as_slice().into(),
+                        value: b"/h".as_slice().into(),
+                    },
+                    smith_protocol_machine::Variable {
+                        name: b"PATH".as_slice().into(),
+                        value: b"/usr/bin".as_slice().into(),
+                    },
                 ],
                 &configuration.limits.machine,
             )
@@ -579,7 +594,7 @@ fn make(spawn: &Spawn, inherited: &Inherited) -> Proc {
     } else {
         let fd = inherited.pipes.iter().find(|(child, _)| *child == 2).expect("stderr").1;
         let (errors, capture) = crate::AgentErrors::pipe(fd);
-        let mut agent = crate::configured(configuration, 7, inherited, errors.clone());
+        let mut agent = crate::configured(configuration, 7, inherited, errors.clone(), spawn);
         dump_agent(&mut agent, spawn);
         Proc::Agent(Box::new(capture.host(agent)), errors)
     }
@@ -1000,6 +1015,7 @@ pub struct World {
     window: u32,
     parts_after: Option<Duration>,
     environment: bool,
+    own_environment: &'static [&'static [u8]],
     records: Vec<smith_events::Record>,
     trace_bytes: Box<[u8]>,
     message: Option<smith_channel::Message>,
@@ -1062,6 +1078,7 @@ impl World {
             window: 8,
             parts_after: None,
             environment: false,
+            own_environment: &[],
             records: Vec::new(),
             trace_bytes: Box::new([]),
             message: None,
@@ -1194,6 +1211,11 @@ impl World {
             tools.families = smith_charter::Families { inspect: true, modify: false, shell: true, agents: false };
             parts.tools = tools;
         });
+    }
+
+    /// Give the spawned agent a fixture environment for the command scenario.
+    pub fn own_environment(&mut self, environment: &'static [&'static [u8]]) {
+        self.own_environment = environment;
     }
 
     /// Machine-seam observations of commands spawned by the agent.
@@ -1503,6 +1525,9 @@ impl World {
                     parts_after: self.parts_after,
                 },
             );
+            if !self.own_environment.is_empty() {
+                parent.give_environment(self.own_environment);
+            }
             if let Some(dumps) = &self.dumps {
                 parent.dump_to(dumps);
             }

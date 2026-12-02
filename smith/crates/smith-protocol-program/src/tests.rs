@@ -286,6 +286,7 @@ fn command() -> (Command, Queue<io::Request>) {
     let command = Command::new(
         OWNER,
         Launch {
+            reach: None,
             program: b"claude".as_slice().into(),
             arguments: Box::new([]),
             environment: Box::new([]),
@@ -438,6 +439,7 @@ fn cancellation_before_spawn_stops_the_late_child() {
 #[test]
 fn command_launch_debug_omits_environment_values() {
     let launch = Launch {
+        reach: None,
         program: b"/claude".as_slice().into(),
         arguments: Box::new([]),
         environment: Box::new([b"PATH=/hidden-path".as_slice().into()]),

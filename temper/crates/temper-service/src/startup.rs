@@ -1009,12 +1009,12 @@ fn checked_start_over(
     if let Some(agent) = &declaration {
         parsed.compose(agent)?;
     }
-    let applied_limits = match part {
+    let (applied_limits, confinement) = match part {
         Some(part) => {
             parsed.workers = Box::new([part.worker.jig]);
-            Some(part.limits)
+            (Some(part.limits), part.worker.confinement)
         }
-        None => None,
+        None => (None, temper_worker_service::settings::Confinement::Unconfined),
     };
     check_files(&parsed, files)?;
     let mut problems = Problems::empty();
@@ -1090,7 +1090,8 @@ fn checked_start_over(
     }
     let not_set_up = List::with_capacity(0);
 
-    let worker = checked_worker(parsed.workers, parsed.application.workers, &parsed.engine, &shared, agent)?;
+    let worker =
+        checked_worker(parsed.workers, parsed.application.workers, &parsed.engine, &shared, agent, confinement)?;
 
     let store_limits = match envelope {
         Some(store) => *store,
@@ -1443,12 +1444,13 @@ fn checked_worker(
     engine: &config::Engine,
     limits: &crate::worker_settings::Limits,
     agent: Option<&settings::Agent>,
+    confinement: temper_worker_service::settings::Confinement,
 ) -> Result<Option<(settings::Worker, crate::worker_settings::Prepared)>, Problems> {
     let mut problems = Problems::empty();
     if let Some(agent) = agent {
         let worker = workers.into_iter().next().expect("one worker checked");
         let own = own.into_iter().next().expect("one application worker checked");
-        let mut worker = settings::Worker { jig: worker, root: own.root, git: own.git };
+        let mut worker = settings::Worker { jig: worker, root: own.root, git: own.git, confinement };
         worker.jig.limits.as_mut().expect("checked worker limits").hub.source_interval = worker.jig.check_interval;
         checks::worker(&crate::worker_settings::root_limits(&worker, agent, limits), &mut problems);
         checks::grants(engine, worker.jig.limits.as_ref().expect("checked worker limits"), agent, &mut problems);

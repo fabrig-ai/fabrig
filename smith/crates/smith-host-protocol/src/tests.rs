@@ -195,6 +195,7 @@ pub(super) fn process_limits() -> Limits {
 pub(super) fn launch() -> crate::Launch {
     use alloc::boxed::Box;
     crate::Launch {
+        reach: None,
         program: Box::from(&b"smith"[..]),
         arguments: Box::from([Box::from(&b"agent"[..])]),
         environment: Box::from([Box::from(&b"LANG=C"[..])]),
@@ -220,10 +221,65 @@ fn spawn_has_three_credential_free_standard_pipes() {
     assert_eq!(&*spawn.program, b"smith");
     assert_eq!(&*spawn.args[0], b"agent");
     assert_eq!(&*spawn.env[0], b"LANG=C");
+    assert_eq!(spawn.reach, None);
     assert_eq!(spawn.pipes.len(), 3);
     assert_eq!(spawn.pipes[0], kernel::Pipe { child: 0, way: kernel::Way::In, parent: None });
     assert_eq!(spawn.pipes[1], kernel::Pipe { child: 1, way: kernel::Way::Out, parent: None });
     assert_eq!(spawn.pipes[2], kernel::Pipe { child: 2, way: kernel::Way::Out, parent: None });
+}
+
+fn two_rule_reach() -> skein_io::kernel::Reach {
+    use skein_io::kernel::{Fd, Reach, Rights, Rule};
+
+    Reach {
+        abi: Reach::ABI,
+        rules: Box::new([
+            Rule { root: Fd::new(4), path: b"workspace".as_slice().into(), rights: Rights::FULL },
+            Rule { root: Fd::new(5), path: b"usr".as_slice().into(), rights: Rights::READ_EXECUTE },
+        ]),
+    }
+}
+
+#[test]
+fn a_two_rule_reach_reaches_io_unchanged() {
+    let mut launch = launch();
+    let reach = Box::new(two_rule_reach());
+    launch.reach = Some(reach.clone());
+    let mut process =
+        crate::Process::new(skein_lib::Token::new(7), &process_limits(), 8, endpoints()).expect("channel");
+    let mut below = Queue::with_capacity(1);
+    process.spawn(launch, skein_lib::Time::from_nanos(100), &mut below);
+    let Some(skein_io::Request::Spawn { spawn, .. }) = below.pop() else { panic!("one lower spawn") };
+    assert_eq!(spawn.reach, Some(reach));
+}
+
+#[test]
+fn refused_reach_reports_the_kernel_words_in_unspawned() {
+    use skein_io::{Error as IoError, Event as IoEvent, kernel};
+    use skein_lib::{Time, Token};
+
+    let agent = Token::new(7);
+    let mut process = crate::Process::new(agent, &process_limits(), 8, endpoints()).expect("channel");
+    let owner = process.io_owner();
+    let mut below = Queue::with_capacity(1);
+    let mut above = Queue::with_capacity(1);
+    let mut launch = launch();
+    launch.reach = Some(Box::new(two_rule_reach()));
+    process.spawn(launch, Time::from_nanos(100), &mut below);
+    below.pop().expect("one lower spawn");
+    process.from_io(
+        Time::from_nanos(2),
+        IoEvent::Failed { owner, error: IoError::Reach(kernel::Unenforced::Rule { index: 1, errno: 2_i32 }) },
+        &mut above,
+        &mut below,
+    );
+    assert!(above.is_empty());
+    process.from_io(Time::from_nanos(2), IoEvent::Closed { owner }, &mut above, &mut below);
+    assert_eq!(above.pop(), Some(crate::ProcessEvent::Unspawned {
+        agent,
+        detail: b"reach rule 1 failed: ENOENT (2); check its root, path and rights, and let the container's seccomp profile admit Landlock calls".as_slice().into(),
+    }));
+    assert!(above.is_empty());
 }
 
 #[test]

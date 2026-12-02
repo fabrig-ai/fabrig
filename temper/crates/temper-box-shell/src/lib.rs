@@ -510,6 +510,7 @@ fn prepare_with_store(
         owned,
         true,
         &temper_config_shell::Programs::default(),
+        &temper_config_shell::Reach::default(),
     )
 }
 /// The kernel operations a standalone start keeps in flight at most (its ring's size),

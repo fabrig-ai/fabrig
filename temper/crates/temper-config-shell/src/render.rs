@@ -1,6 +1,6 @@
 //! The file's canonical spelling, with comments from the rows (file.md, 7).
 use crate::{
-    File, Shape, Transport, binary,
+    File, Reach, Shape, Transport, binary,
     formats::{FIRST, Formats, KEY, PRODUCTION},
     rows::{self, Form, Row},
 };
@@ -44,8 +44,7 @@ fn table(out: &mut String, value: &Table, fields: &[(&str, &Row)], path: &str, s
     for &(key, row) in fields {
         if let Some(value) = value.get(key)
             && row.form != Form::Table
-            && row.form != Form::Members
-            && row.form != Form::Records
+            && !row.form.is_records()
             && row.form != Form::Environment
         {
             writeln!(out, "{key} = {}   # {}", spelling(value), row.line).expect("string");
@@ -66,7 +65,7 @@ fn table(out: &mut String, value: &Table, fields: &[(&str, &Row)], path: &str, s
                 }
                 table(out, value, &fields, &path, shape, file);
             }
-            Form::Members | Form::Records => {
+            Form::Members | Form::Records(_) => {
                 let fields = children(&format!("{}[]", row.key), shape);
                 for value in value.as_array().expect("typed records") {
                     writeln!(out, "\n[[{path}]]   # {}", row.line).expect("string");
@@ -80,13 +79,20 @@ fn table(out: &mut String, value: &Table, fields: &[(&str, &Row)], path: &str, s
                 }
             }
             Form::Format
+            | Form::Boolean
             | Form::Socket
             | Form::Origin
             | Form::Address
             | Form::Name
             | Form::Visible(_)
             | Form::DataPath
-            | Form::AbsolutePath
+            | Form::AbsolutePath(_)
+            | Form::ReachMachine
+            | Form::ReachVariables
+            | Form::ReachVariable
+            | Form::CacheName
+            | Form::CacheWay
+            | Form::Restrict
             | Form::ConfigPath
             | Form::Login
             | Form::Forge
@@ -127,7 +133,8 @@ fn spelling(value: &Value) -> String {
         Value::Table(t) => {
             format!("{{ {} }}", t.iter().map(|(k, v)| format!("{k} = {}", spelling(v))).collect::<Vec<_>>().join(", "))
         }
-        Value::Float(_) | Value::Boolean(_) | Value::Datetime(_) => unreachable!("typed configuration values"),
+        Value::Boolean(b) => b.to_string(),
+        Value::Float(_) | Value::Datetime(_) => unreachable!("typed configuration values"),
     }
 }
 fn put(table: &mut Table, key: &str, value: Option<String>) {
@@ -155,6 +162,56 @@ fn transport(value: &Transport) -> Value {
 fn strings(values: &[String]) -> Value {
     Value::Array(values.iter().cloned().map(Value::String).collect())
 }
+fn reach_values(reach: &Reach) -> Table {
+    let mut table = Table::new();
+    if reach.unconfined {
+        table.insert("unconfined".into(), Value::Boolean(true));
+    }
+    put(&mut table, "scratch", reach.scratch.clone());
+    if let Some(machine) = &reach.machine {
+        table.insert("machine".into(), strings(machine));
+    }
+    if !reach.toolchains.is_empty() {
+        table.insert(
+            "toolchains".into(),
+            Value::Array(
+                reach
+                    .toolchains
+                    .iter()
+                    .map(|entry| Value::Table(reach_entry(Some(&entry.path), &entry.variables)))
+                    .collect(),
+            ),
+        );
+    }
+    if !reach.caches.is_empty() {
+        table.insert(
+            "caches".into(),
+            Value::Array(
+                reach
+                    .caches
+                    .iter()
+                    .map(|entry| {
+                        let mut item = reach_entry(entry.path.as_deref(), &entry.variables);
+                        put(&mut item, "name", Some(entry.name.clone()));
+                        put(&mut item, "way", Some(entry.way.word().into()));
+                        Value::Table(item)
+                    })
+                    .collect(),
+            ),
+        );
+    }
+    table
+}
+
+fn reach_entry(path: Option<&str>, variables: &[String]) -> Table {
+    let mut entry = Table::new();
+    put(&mut entry, "path", path.map(str::to_owned));
+    if !variables.is_empty() {
+        entry.insert("variables".into(), strings(variables));
+    }
+    entry
+}
+
 fn values(file: &File) -> Table {
     let mut root = Table::new();
     put(&mut root, "listen", file.listen.map(|a| a.to_string()));
@@ -211,6 +268,9 @@ fn values(file: &File) -> Table {
     if !t.is_empty() {
         group(&mut root, "programs", t);
     }
+    if file.reach.present {
+        group(&mut root, "reach", reach_values(&file.reach));
+    }
     if !file.environment.is_empty() {
         group(&mut root, "environment", Table::new());
     }
@@ -220,6 +280,7 @@ fn values(file: &File) -> Table {
         group(&mut root, "internal", t);
     }
     let mut t = Table::new();
+    put(&mut t, "restrict", file.test.restrict.map(|answer| answer.word().into()));
     if let Some(g) = &file.test.github {
         let mut v = Table::new();
         put(&mut v, "api", Some(g.api.clone()));

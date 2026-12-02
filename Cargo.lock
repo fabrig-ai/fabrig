@@ -5059,6 +5059,7 @@ dependencies = [
  "smith-bench",
  "smith-events",
  "smith-fake-claude",
+ "smith-host-domain",
  "smith-hosts-world",
  "smith-local-process-world",
  "smith-local-shell",
@@ -5938,6 +5939,7 @@ dependencies = [
  "smith-agent-shell",
  "smith-agent-world",
  "smith-domain-run",
+ "smith-fake-claude",
  "smith-host-domain",
  "smith-protocol-program",
  "temper-agent-fixtures",
@@ -9223,9 +9225,18 @@ version = "0.0.0"
 name = "temper-worker"
 version = "0.0.0"
 dependencies = [
+ "jig-protocol-worker-wire",
+ "serde_json",
+ "skein-channel",
  "skein-fail-stop",
+ "skein-io",
+ "skein-lib",
  "skein-scratch",
+ "skein-shell",
+ "temper-box-kit",
  "temper-config-shell",
+ "temper-process-guard",
+ "temper-protocol-worker-wire",
  "temper-version",
  "temper-worker-shell",
 ]

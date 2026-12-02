@@ -41,6 +41,12 @@ pub(crate) fn agents_path(
     }
 }
 
+pub(crate) fn directory_on_path(environment: &[Box<[u8]>], cache: &[u8]) -> Option<Box<[u8]>> {
+    let path = environment.iter().find_map(|entry| entry.strip_prefix(b"PATH="))?;
+    let fetched = directory(cache);
+    path.split(|byte| *byte == b':').any(|entry| entry == fetched.as_ref()).then_some(fetched)
+}
+
 pub(crate) fn fetch(directories: &Directories, environment: &[EnvironmentEntry]) -> Result<u8, String> {
     use skein_forge::forgejo::pin::Platform;
 

@@ -102,9 +102,11 @@ Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushi
     gives it a worker's directory made afresh from its store, and its
     `.git` becomes the run's, never read, nothing in it trusted, so
     nothing in it cleaned.
-  - **What it does not close:** a run's command can still write the
-    worker's directory or a store itself, as the worker's user, until
-    confinement's fence keeps it out (`../../draft/confinement.md`, 5.2).
+  - **What the fence closes:** a run's reach grants the run's git the
+    objects it borrows, read-only, and nothing else of the worker's
+    directory or the store (`reach.md`, section 2), so a run's command
+    can write neither. A worker whose runs are unconfined by its
+    configuration leaves both within its commands' reach, as its user's.
 
 ## 4. Kept packed
 

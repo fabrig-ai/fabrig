@@ -111,6 +111,7 @@ pub fn settings(
         relay: config.relay.clone(),
         parent: config.parent,
         directory: None,
+        run_files: backend::RunFiles::Programs,
         workspace: None,
         path_bytes: limits.domain.session.tools.host_path_bytes,
         environment: environment.command_entries(),

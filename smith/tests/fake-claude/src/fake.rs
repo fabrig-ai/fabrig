@@ -83,6 +83,7 @@ pub struct Fake {
     mcp: crate::mcp::Mcp,
     now: Time,
     delayed_init: Option<(Time, Vec<u8>)>,
+    pub(crate) real_commands: bool,
 }
 
 pub(crate) fn limits() -> Limits {
@@ -251,6 +252,7 @@ impl Fake {
             mcp: crate::mcp::Mcp::new(),
             now: Time::ZERO,
             delayed_init: None,
+            real_commands: false,
         };
         if !configured {
             fake.effects(commands::error("CLAUDE_CONFIG_DIR is not set", 2));
@@ -301,6 +303,15 @@ impl Fake {
                 ),
                 Effect::McpCall { id, tool, input } => self.mcp.call(id, tool, input),
                 Effect::McpCancel => self.mcp.cancel(),
+                Effect::Bash(command) => {
+                    let result = if self.real_commands {
+                        crate::act::Bash::run(&command)
+                    } else {
+                        crate::act::Bash::failed("Bash runs only in the executable fake".into())
+                    };
+                    let effects = self.command.as_mut().expect("active print command").bash(command, result);
+                    self.effects(effects);
+                }
                 Effect::End(code) => self.end(code),
             }
         }

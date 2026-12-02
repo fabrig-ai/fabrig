@@ -196,6 +196,108 @@ fn smith_agent_spawned_by_the_sample_host_answers() {
     support::sample_host::run();
 }
 
+#[cfg(target_os = "linux")] // Landlock is Linux's.
+#[test]
+fn smith_agent_shell_is_denied_outside_its_reach_and_the_run_answers() {
+    use skein_fake_llm_domain::api::{Line, Part, Query, Script};
+    use skein_io::kernel::{Reach, Rights, Rule};
+    use std::path::Path;
+
+    fn parts(query: &Query) -> impl Iterator<Item = &Part> {
+        query.messages.iter().flat_map(|message| message.parts.iter())
+    }
+
+    const OUTSIDE_TEXT: &[u8] = b"the ungranted file's own text";
+    let scratch = Scratch::new();
+    let workspace = scratch.path().join("work");
+    let temporary = scratch.path().join("run-scratch");
+    let outside = scratch.path().join("outside.txt");
+    std::fs::create_dir(&workspace).expect("writable workspace");
+    std::fs::create_dir(&temporary).expect("writable run scratch");
+    std::fs::write(&outside, OUTSIDE_TEXT).expect("file beside the workspace, outside the reach");
+
+    let quoted = outside.to_str().expect("UTF-8 test path").replace('\'', "'\\''");
+    let arguments = serde_json::json!({"command": format!("cat '{quoted}'")});
+    let calls = |name: &[u8], arguments: &[u8]| {
+        smith_agent_world::fixture::calls(Box::new([Line::Call { name: name.into(), arguments: arguments.into() }]), 1)
+    };
+    let script = Script {
+        cue: Box::new([]),
+        turns: Box::new([
+            calls(b"shell", arguments.to_string().as_bytes()),
+            calls(b"finish", br#"{"form":"report","text":"Continued after the command","fields":{}}"#),
+        ]),
+    };
+    let queries = support::sample_host::run_reached(&scratch, &workspace, script, |root, agent, document| {
+        let rule = |path: &Path, rights| {
+            // RESOLVE_BENEATH cannot follow absolute links; grant the resolved target.
+            let path = path.canonicalize().unwrap_or_else(|error| panic!("reach path {}: {error}", path.display()));
+            Rule {
+                root,
+                path: path.strip_prefix("/").expect("absolute grant").as_os_str().as_encoded_bytes().into(),
+                rights,
+            }
+        };
+        let mut rules = vec![
+            rule(&workspace, Rights::FULL),                            // The shell's working tree.
+            rule(&temporary, Rights::FULL), // The run's private writable scratch, not its parent.
+            rule(agent, Rights::READ_FILE.union(Rights::EXECUTE)), // The shipped agent, not its build directory.
+            rule(document, Rights::READ_FILE), // The agent's startup configuration.
+            rule(&scratch.path().join("root.der"), Rights::READ_FILE), // Trust the fake HTTPS provider.
+            rule(Path::new("/proc"), Rights::READ), // Process bookkeeping.
+            rule(Path::new("/usr"), Rights::READ_EXECUTE), // System programs and libraries.
+        ];
+        // Shell and dynamic loader paths, including on split-/usr machines.
+        for path in ["/bin", "/lib", "/lib64", "/usr/lib"] {
+            if Path::new(path).exists() {
+                rules.push(rule(Path::new(path), Rights::READ_EXECUTE));
+            }
+        }
+        for device in ["/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom"] {
+            rules.push(rule(Path::new(device), Rights::READ_WRITE_FILE));
+        }
+        Reach { abi: Reach::ABI, rules: rules.into_boxed_slice() }
+    });
+
+    for query in &queries {
+        let mut contents = parts(query).map(|part| match part {
+            Part::Opaque { bytes } => bytes,
+            Part::Text { text } => text,
+            Part::ToolCall { arguments, .. } => arguments,
+            Part::ToolOutput { output, .. } => output,
+        });
+        assert!(
+            skein_lib::bytes::find(&query.system, OUTSIDE_TEXT).is_none()
+                && contents.all(|bytes| skein_lib::bytes::find(bytes, OUTSIDE_TEXT).is_none()),
+            "the outside file's contents must never reach the provider"
+        );
+    }
+    let [_, later] = queries.as_slice() else { panic!("shell and finish need two requests, saw {}", queries.len()) };
+    let call = parts(later)
+        .find_map(|part| match part {
+            Part::ToolCall { id, name, .. } if name.as_ref() == b"shell" => Some(id),
+            Part::Opaque { .. } | Part::Text { .. } | Part::ToolCall { .. } | Part::ToolOutput { .. } => None,
+        })
+        .expect("the next request repeats the shell call");
+    let output = parts(later)
+        .find_map(|part| match part {
+            Part::ToolOutput { id, output, .. } if id == call => Some(output),
+            Part::Opaque { .. } | Part::Text { .. } | Part::ToolCall { .. } | Part::ToolOutput { .. } => None,
+        })
+        .expect("the next request carries the shell result");
+    let output = std::str::from_utf8(output).expect("shell result text");
+    let exit = output.lines().next().and_then(|line| line.strip_prefix("Error: exit code "));
+    assert!(
+        exit.and_then(|code| code.parse::<u8>().ok()).is_some_and(|code| code != 0),
+        "nonzero command exit: {output}"
+    );
+    // The head and tail of the command output can split a long absolute path.
+    assert!(
+        output.contains("cat: ") && output.contains("outside.txt") && output.contains(": Permission denied"),
+        "cat was denied the outside file: {output}"
+    );
+}
+
 #[test]
 fn smith_check_json_shows_each_value_with_its_layer() {
     let scratch = Scratch::new();

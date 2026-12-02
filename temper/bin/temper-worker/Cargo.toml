@@ -20,10 +20,22 @@ path = "tests/suite/main.rs"
 temper-version.workspace = true
 temper-worker-shell.workspace = true
 skein-fail-stop.workspace = true
+skein-shell.workspace = true
 
 [dev-dependencies]
 temper-config-shell.workspace = true
 skein-scratch.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+jig-protocol-worker-wire.workspace = true
+serde_json.workspace = true
+skein-channel.workspace = true
+skein-io.workspace = true
+skein-lib.workspace = true
+temper-box-kit.workspace = true
+temper-process-guard.workspace = true
+temper-protocol-worker-wire.workspace = true
+
 [lints.rust] # binary: tools/lints/design.md, 2.2
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"

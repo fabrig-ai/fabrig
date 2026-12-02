@@ -12,6 +12,7 @@ mod worker_git;
 mod worker_job_answers;
 mod worker_orders;
 mod worker_parts;
+mod worker_reach;
 mod worker_slots;
 
 mod checks;
