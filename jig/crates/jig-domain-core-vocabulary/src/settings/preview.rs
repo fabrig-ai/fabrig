@@ -6,11 +6,16 @@ use crate::{Charter, Limits};
 use alloc::boxed::Box;
 use skein_lib::{List, Map};
 
+#[cfg(test)]
+#[path = "preview/tests.rs"]
+mod tests;
+
 /// The settings values an entrance judgement can use. No revision history or other engine state is copied.
 #[derive(Hash, Debug)]
 pub struct PreviewValues {
     defaults: Map<Setting, Default>,
     changes: Map<Setting, Changed>,
+    left_out: Map<Setting, Default>,
     capabilities: Option<CharterCapabilities>,
 }
 
@@ -29,7 +34,7 @@ impl PreviewValues {
                 changes.insert(setting, value.clone()).expect("uncapped preview changes");
             }
         }
-        Self { defaults, changes, capabilities: current.charter_capabilities }
+        Self { defaults, changes, left_out: current.left_out.clone(), capabilities: current.charter_capabilities }
     }
 
     /// The charter and catalogue values of a configuration, before any restore.
@@ -56,12 +61,17 @@ impl PreviewValues {
                 )
                 .expect("uncapped model defaults");
         }
-        Self { defaults, changes: Map::uncapped(), capabilities }
+        Self { defaults, changes: Map::uncapped(), left_out: Map::with_capacity(0), capabilities }
     }
 
     #[must_use]
     pub const fn preview(&self) -> Preview<'_> {
-        Preview { defaults: &self.defaults, changes: &self.changes, charter_capabilities: self.capabilities }
+        Preview {
+            defaults: &self.defaults,
+            changes: &self.changes,
+            left_out: &self.left_out,
+            charter_capabilities: self.capabilities,
+        }
     }
 }
 
@@ -82,6 +92,7 @@ const fn carried(setting: Setting) -> bool {
 pub struct Preview<'a> {
     pub(super) defaults: &'a Map<Setting, Default>,
     pub(super) changes: &'a Map<Setting, Changed>,
+    pub(super) left_out: &'a Map<Setting, Default>,
     charter_capabilities: Option<CharterCapabilities>,
 }
 
@@ -91,6 +102,7 @@ impl<'a> Preview<'a> {
         Self {
             defaults: &current.defaults,
             changes: &current.changes,
+            left_out: &current.left_out,
             charter_capabilities: current.charter_capabilities,
         }
     }
@@ -127,10 +139,17 @@ impl<'a> Preview<'a> {
     pub(super) fn overlay_value(self, defaults: bool, items: &'a [Item], setting: Setting) -> Option<&'a Value> {
         match check::edit(items, setting) {
             Some(Edit::Set(value)) => Some(value),
-            Some(Edit::Removed) => None,
-            Some(Edit::Reset) => self.base_value(true, setting),
+            Some(Edit::Removed) => self.returned_default(items, setting),
+            Some(Edit::Reset) => self.base_value(true, setting).or(self.returned_default(items, setting)),
             None => self.base_value(defaults, setting),
         }
+    }
+
+    /// The binary's value where these items return an omitted stock default.
+    #[must_use]
+    pub fn returned_default(self, items: &[Item], setting: Setting) -> Option<&'a Value> {
+        super::returns::for_stock(self, items, setting)?;
+        Some(&self.left_out.get(&setting)?.value)
     }
 
     pub(super) fn offered_values(self, defaults: bool, items: &[Item]) -> List<Setting> {

@@ -32,9 +32,10 @@ fn start_at(
     work: &mut Queue<Work>,
     act: Box<Act>,
     models: Box<[Box<[u8]>]>,
-    change: Box<s::Change>,
+    mut change: Box<s::Change>,
     model: bool,
 ) -> Queue<Output> {
+    change.items = s::returns::complete(core.settings.current(), change.items);
     let room = route_writes(&env.limits)
         .expect("validated settings room")
         .saturating_sub(1)
@@ -166,12 +167,17 @@ pub(crate) fn admitted(core: &mut Core, env: &Env<Limits>, routed: &mut Routed, 
 /// An out-of-shape refusal (domain/engine/settings.md, 2): `at` is the position in
 /// `items` of the last item naming `failure.setting`, or 0 when none does.
 pub(crate) fn malformed_refusal(items: &[s::Item], failure: s::Failure) -> people::Refusal {
-    let mut at = 0;
-    for (position, item) in items.iter().enumerate() {
-        if item.setting == failure.setting {
-            at = u32::try_from(position).expect("bounded settings position");
-        }
+    malformed_at(s::returns::position_of(items, failure.setting).unwrap_or(0), failure)
+}
+
+fn change_refusal(core: &Core, limits: &Limits, items: &[s::Item], failure: s::Failure) -> people::Refusal {
+    match s::check::return_position(core.settings.current(), items, failure, limits) {
+        Some(at) => malformed_at(at, failure),
+        None => malformed_refusal(items, failure),
     }
+}
+
+fn malformed_at(at: u32, failure: s::Failure) -> people::Refusal {
     people::Refusal::NotWellFormed {
         at,
         why: people::Malformed::Settings { setting: failure.setting, fault: failure.fault, detail: failure.detail },
@@ -197,26 +203,22 @@ fn preflight(
     if change.against != core.settings.current().newest() {
         return Err(people::Refusal::Stale { newest: core.settings.current().newest() });
     }
-    if proposal.is_some() {
-        // Accepting a restore can bring back a default hidden by the current charter.
-        for item in &change.items {
-            if let (s::Setting::Charter(_), s::Edit::Reset) = (item.setting, &item.edit) {
-                if let Some((at, setting, _)) = core.charter_room_edit(&env.limits, &change.items) {
-                    return Err(people::Refusal::Judged {
-                        at,
-                        setting,
-                        why: b"charter leaves too little room for its brief".as_slice().into(),
-                    });
-                }
-                break;
-            }
-        }
+    // A restore can bring back a default charter or model not judged at its entrance.
+    if proposal.is_some()
+        && rechecks_room(core.settings.current(), &change.items)
+        && let Some((at, setting, _)) = core.charter_room_edit(&env.limits, &change.items)
+    {
+        return Err(people::Refusal::Judged {
+            at,
+            setting,
+            why: b"charter leaves too little room for its brief".as_slice().into(),
+        });
     }
     if let Err(failure) = s::check::check_edits(core.settings.current(), &change.items, &env.limits) {
         return Err(malformed_refusal(&change.items, failure));
     }
     if let Err(failure) = s::application::check(core, &change.items) {
-        return Err(malformed_refusal(&change.items, failure));
+        return Err(change_refusal(core, &env.limits, &change.items, failure));
     }
     for item in &change.items {
         let removed = match item.edit {
@@ -278,8 +280,21 @@ fn preflight(
         &env.limits,
     ) {
         Ok(()) => project_policy::check(core, &env.limits, &change.items),
-        Err(failure) => Err(malformed_refusal(&change.items, failure)),
+        Err(failure) => Err(change_refusal(core, &env.limits, &change.items, failure)),
     }
+}
+
+fn rechecks_room(current: &s::Current, items: &[s::Item]) -> bool {
+    let preview = s::preview::Preview::new(current);
+    for item in items {
+        if let (s::Setting::Charter(_), s::Edit::Reset) = (item.setting, &item.edit) {
+            return true;
+        }
+        if s::returns::for_holder(preview, items, item.setting).is_some() {
+            return true;
+        }
+    }
+    false
 }
 
 pub(crate) struct Judged {
@@ -329,6 +344,7 @@ fn decide_with(
     if change.against != previous {
         return Err(people::Refusal::Stale { newest: previous });
     }
+    change.items = s::returns::complete(core.settings.current(), change.items);
     preflight(core, env, &change, proposal)?;
     if kept.is_empty() && !project_policy::changes(core, &change.items) {
         return Err(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::SettingsUnchanged });
@@ -344,7 +360,7 @@ fn decide_with(
         s::Decider::FirstStart | s::Decider::Release | s::Decider::List { .. } => {}
     }
     if let Err(failure) = s::application::references(core.settings.current(), &change.items, &kept) {
-        return Err(malformed_refusal(&change.items, failure));
+        return Err(change_refusal(core, &env.limits, &change.items, failure));
     }
     let mut jig_items = skein_lib::List::with_capacity(u32::try_from(change.items.len()).expect("bounded items"));
     for item in change.items {
@@ -391,7 +407,7 @@ fn decide_with(
     let mut workers = false;
     let mut providers = false;
     for item in &change.items {
-        if s::changes_current(core.settings.current(), core::slice::from_ref(item)) {
+        if s::change::item_changes(core.settings.current(), &change.items, item) {
             match item.setting {
                 s::Setting::Charter(_) => charters = true,
                 s::Setting::Template(_) | s::Setting::Policy(_) => templates = true,
@@ -440,7 +456,7 @@ fn decide_with(
     } else {
         None
     };
-    let mut writes = s::apply(core.settings.current_mut(), &change.items, number);
+    let (mut writes, _model_moves) = s::apply(core.settings.current_mut(), &change.items, number);
     let mut implicit = skein_lib::List::with_capacity(env.limits.tasks.charters);
     for item in version_items {
         if s::check::edit(&change.items, item.setting).is_none() {
@@ -596,20 +612,22 @@ pub(super) fn proposal_check(
     if change.against != against {
         return Err(people::Refusal::NotOffered);
     }
-    if let Err(failure) = s::application::check(core, &change.items) {
-        return Err(malformed_refusal(&change.items, failure));
+    let completed = s::returns::completed(core.settings.current(), &change.items);
+    let items = completed.as_deref().unwrap_or(&change.items);
+    if let Err(failure) = s::application::check(core, items) {
+        return Err(change_refusal(core, &env.limits, items, failure));
     }
     if let Err(failure) = s::check_change(
         core.settings.current(),
-        &change.items,
+        items,
         core.settings.configured(),
         core.config.connectors(),
         &env.limits,
     ) {
-        return Err(malformed_refusal(&change.items, failure));
+        return Err(change_refusal(core, &env.limits, items, failure));
     }
-    project_policy::check(core, &env.limits, &change.items)?;
-    if !project_policy::has_approver(core, &change.items) {
+    project_policy::check(core, &env.limits, items)?;
+    if !project_policy::has_approver(core, items) {
         return Err(people::Refusal::Authority {
             lacking: people::Lack::Approver,
             proposable: Some(people::Accepter::Nobody),
@@ -618,7 +636,7 @@ pub(super) fn proposal_check(
     if core.settings.proposals().len() >= env.limits.settings.proposals {
         return Err(people::Refusal::Limit { which: people::LimitKind::SettingsProposals });
     }
-    if has_application(&change.items) && core.settings.current().keys.checked_add(1).is_none() {
+    if has_application(items) && core.settings.current().keys.checked_add(1).is_none() {
         return Err(people::Refusal::Limit { which: people::LimitKind::Arithmetic });
     }
     Ok(change)
@@ -843,22 +861,24 @@ fn move_tasks(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, from:
 }
 
 pub(super) fn prepare_proposal(core: &mut Core, env: &Env<Limits>, against: u32, items: Box<[s::Item]>) {
+    let completed = s::returns::completed(core.settings.current(), &items);
+    let checked = completed.as_deref().unwrap_or(&items);
     let mut extra = 0_usize;
-    for item in &items {
+    for item in checked {
         if s::is_project_policy(item.setting) {
             extra = 1;
         }
     }
-    let input = if !has_application(&items) && !project_policy::changes(core, &items) {
+    let input = if !has_application(checked) && !project_policy::changes(core, checked) {
         Err(people::Malformed::SettingsUnchanged)
-    } else if items.len() > skein_lib::length::usize_of(jig_domain_tasks::SETTINGS_ITEMS).saturating_add(extra) {
+    } else if checked.len() > skein_lib::length::usize_of(jig_domain_tasks::SETTINGS_ITEMS).saturating_add(extra) {
         Err(people::Malformed::Settings {
-            setting: items.first().expect("past item bound").setting,
+            setting: checked.first().expect("past item bound").setting,
             fault: s::Fault::Count,
             detail: None,
         })
     } else {
-        match s::check::check_edits(core.settings.current(), &items, &env.limits) {
+        match s::check::check_edits(core.settings.current(), checked, &env.limits) {
             Ok(()) => Ok(Box::new(s::Proposal { key: None, applications: Box::default(), against, items })),
             Err(failure) => Err(people::Malformed::Settings {
                 setting: failure.setting,
@@ -904,7 +924,9 @@ pub(crate) fn propose_run(
 ) -> Queue<Output> {
     use jig_domain_tasks as tasks;
     let s::Proposed { against, items, reason } = change;
-    if let Some((_, _, failure)) = core.charter_room_edit(&env.limits, &items) {
+    let completed = s::returns::completed(core.settings.current(), &items);
+    let checked = completed.as_deref().unwrap_or(&items);
+    if let Some((_, _, failure)) = core.charter_room_edit(&env.limits, checked) {
         use crate::engine::{Peer, Request, host::Assemble};
         core.calls.release_pending_call(key);
         let mut out = Queue::uncapped();
@@ -973,7 +995,8 @@ pub(crate) fn accept(
         .expect("settings decision room")
         .saturating_sub(1)
         .saturating_sub(people::outputs_bound(&env.limits.people));
-    let change = s::application::proposal_change(core, set, running)?;
+    let mut change = s::application::proposal_change(core, set, running)?;
+    change.items = s::returns::complete(core.settings.current(), change.items);
     if has_application(&change.items) {
         preflight(core, env, &change, Some(key))?;
         s::application::start(

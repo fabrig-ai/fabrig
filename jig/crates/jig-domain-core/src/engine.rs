@@ -76,6 +76,8 @@ fn charter_admitted(core: &Core, limits: &Limits, input: party::In, out: &mut Qu
             return Some(input);
         }
     };
+    let completed = crate::settings::returns::completed(core.settings.current(), items);
+    let items = completed.as_deref().unwrap_or(items);
     let Some((at, setting, failure)) = core.charter_room_edit(limits, items) else { return Some(input) };
     let party::In::Act { act, .. } = input else { unreachable!("checked party act") };
     let contract::ops::Actor::Party { reply: to, .. } = act.by else { unreachable!("checked party actor") };

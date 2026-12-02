@@ -534,19 +534,15 @@ fn past_its_bound_a_charter_leaves_models_out() {
     }
 }
 
-#[test]
-fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
-    let (mut world, signed) = setup(1);
-    let stock = entry(&world, 1);
-    let value = added(&world, 33);
+fn settings_requests(world: &mut World, signed: u64, items: Box<[s::Item]>) -> Queue<core::Request> {
+    let against = world.domain.settings().newest();
     let env = world.env().with(world.env().limits.engine);
     let mut out = Queue::uncapped();
     core::engine::step(
         world.domain.engine_mut(),
         &env,
         {
-            let change =
-                Box::new(s::Change { against: 1, items: Box::new([set(value.clone())]), running: s::Running::Stays });
+            let change = Box::new(s::Change { against, items, running: s::Running::Stays });
             jig_domain_core::Event::Party(jig_domain_core::engine::party::In::Act {
                 act: Box::new(jig_domain_contract::ops::Act::one(
                     jig_domain_contract::ops::Actor::Party {
@@ -567,6 +563,15 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
         },
         &mut out,
     );
+    out
+}
+
+#[test]
+fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
+    let (mut world, signed) = setup(1);
+    let stock = entry(&world, 1);
+    let value = added(&world, 33);
+    let mut out = settings_requests(&mut world, signed, Box::new([set(value.clone())]));
     let mut told = 0;
     let mut head = None;
     let mut committed = false;
@@ -591,6 +596,235 @@ fn a_change_asks_the_root_to_tell_the_catalogue_before_its_commit() {
     assert_eq!(head, Some(2));
     assert!(committed);
     world.broken(); // Inspecting the core's output bypasses the root's journal in this story.
+}
+
+const STOCK: u32 = 9;
+const OWN: u32 = 64;
+const STOCK_POSITION: u8 = 8;
+const RETURN_KEY: u8 = 41;
+
+#[derive(Clone, Copy)]
+struct StockReturn {
+    own: u32,
+    withdrawn: bool,
+    occupied: bool,
+    charter_speed: Option<&'static [u8]>,
+}
+
+fn held_default(case: StockReturn) -> (World, root::Config, s::CatalogueModel) {
+    let (mut release, limits) = configured(1);
+    let mut world = crate::settings_support::start_with(64, jig_core_world::clone_configuration(&release), limits);
+    let mut stock = entry(&world, 1);
+    stock.number = STOCK;
+    stock.model.name = b"shared-model".as_slice().into();
+    let mut own = stock.clone();
+    own.number = case.own;
+    own.picker = false;
+    own.source = s::ModelSource::Person;
+    own.withdrawn = case.withdrawn;
+    if let Some(speed) = case.charter_speed {
+        let fast = catalogue_fast(&own.model);
+        own.model.speeds = Box::new([fast]);
+        let charter = &mut release.core.defaults.charters[0];
+        charter.policy.model = stock.model.clone();
+        charter.policy.model.speed = Some(speed.into());
+    } else if !case.withdrawn && !case.occupied {
+        release.core.defaults.charters[0].policy.model = stock.model.clone();
+    }
+    release.core.defaults.charters[0].rest = false;
+    release.core.defaults.models = Box::new([entry(&world, 1), stock.clone()]);
+    release.core.settings.models = s::catalogue::rows(&release.core.defaults.models);
+    let mut rows = vec![stored_model(own)];
+    if case.occupied {
+        rows.push(stored_model(added(&world, STOCK)));
+    }
+    world.seed(rows.into_boxed_slice());
+    restart(&mut world, jig_core_world::clone_configuration(&release));
+    (world, release, stock)
+}
+
+fn stored_model(value: s::CatalogueModel) -> root::Record {
+    record(s::Record::Changed {
+        setting: s::Setting::Model(value.number),
+        changed: s::Changed { revision: 1, value: Some(s::Value::Model(Box::new(value))) },
+    })
+}
+
+fn return_item(number: u32, edit: s::Edit) -> s::Item {
+    s::Item { setting: s::Setting::Model(number), edit }
+}
+
+#[test]
+fn removing_or_resetting_the_holder_installs_the_stock_default() {
+    for (own, withdrawn, edit) in [
+        (OWN, false, s::Edit::Removed),
+        (OWN, false, s::Edit::Reset),
+        (STOCK, false, s::Edit::Removed),
+        (STOCK, false, s::Edit::Reset),
+        (OWN, true, s::Edit::Removed),
+        (OWN, true, s::Edit::Reset),
+    ] {
+        let case = StockReturn { own, withdrawn, occupied: false, charter_speed: None };
+        let (mut world, release, stock) = held_default(case);
+        let against = world.domain.settings().newest();
+        let next = against + 1;
+        let signed = sign_in(&mut world);
+        let asked = return_item(own, edit);
+        let reply = change(&mut world, signed, RETURN_KEY, against, Box::new([asked.clone()]));
+        changed(&reply, next);
+        let stock_setting = s::Setting::Model(STOCK);
+        let own_setting = s::Setting::Model(own);
+        let saved = key(s::Key::Default(stock_setting));
+        let stock_value = s::Value::Model(Box::new(stock));
+        assert_eq!(world.domain.settings().lookup(stock_setting), (Some(&stock_value), Some((false, next))));
+        assert!(!world.store.rows.contains_key(&key(s::Key::Changed(own_setting))));
+        if own != STOCK {
+            assert_eq!(world.domain.settings().value(own_setting), None);
+            let items = &revision(&world, next, false).items;
+            assert_eq!(items[0].setting, asked.setting);
+            assert_eq!(items[0].edit, asked.edit);
+            assert_eq!(
+                items[1],
+                s::RevisionItem { setting: stock_setting, edit: s::Edit::Reset, replaced: s::Replaced::NotOffered }
+            );
+        }
+        if !withdrawn {
+            let core = domain_test::core_mut(&mut world.domain);
+            assert_eq!(core.tasks.charter_models(1, next), Some([STOCK_POSITION].as_slice()));
+        }
+        assert_eq!(
+            world.store.rows.get(&saved),
+            Some(&record(s::Record::Default {
+                setting: stock_setting,
+                default: s::Default { value: stock_value.clone(), revision: next },
+            }))
+        );
+        restart(&mut world, release);
+        assert_eq!(world.domain.settings().newest(), next);
+        assert_eq!(world.domain.settings().lookup(stock_setting), (Some(&stock_value), Some((false, next))));
+    }
+}
+
+const RETURN_TEMPLATE: s::Setting = s::Setting::Template(1);
+
+fn template_for_own_model(world: &World) -> core::Template {
+    const OWN_POSITION: u8 = 63;
+    let mut template = world.domain.settings().template(1).expect("chat template").clone();
+    let main = tasks::ModelEffort { model: OWN_POSITION, effort: None, speed: None };
+    template.llm = Some(tasks::LlmChoice { main, account: None, later: None, subagents: Box::default() });
+    template
+}
+
+#[test]
+fn the_revision_records_the_completed_set_and_its_previous_value() {
+    let case = StockReturn { own: OWN, withdrawn: false, occupied: false, charter_speed: None };
+    let (mut world, _, _) = held_default(case);
+    let signed = sign_in(&mut world);
+    let mut before = template_for_own_model(&world);
+    let old = s::Value::Template(Box::new(before.clone()));
+    apply(&mut world, signed, s::Item { setting: RETURN_TEMPLATE, edit: s::Edit::Set(old.clone()) });
+    let against = world.domain.settings().newest();
+    let removal = return_item(OWN, s::Edit::Removed);
+    let reply = change(&mut world, signed, RETURN_KEY, against, Box::new([removal]));
+    let next = against + 1;
+    changed(&reply, next);
+    before.llm.as_mut().expect("own model choice").main.model = STOCK_POSITION;
+    assert_eq!(
+        revision(&world, next, false).items.last(),
+        Some(&s::RevisionItem {
+            setting: RETURN_TEMPLATE,
+            edit: s::Edit::Set(s::Value::Template(Box::new(before))),
+            replaced: s::Replaced::Value(old),
+        })
+    );
+}
+
+#[test]
+fn a_pending_return_keeps_its_choice_across_restart() {
+    const PROPOSE_KEY: u8 = 42;
+    let case = StockReturn { own: OWN, withdrawn: false, occupied: false, charter_speed: None };
+    let (mut world, release, _) = held_default(case);
+    let signed = sign_in(&mut world);
+    let against = world.domain.settings().newest();
+    let template = template_for_own_model(&world);
+    let items = Box::new([
+        return_item(OWN, s::Edit::Removed),
+        s::Item { setting: RETURN_TEMPLATE, edit: s::Edit::Set(s::Value::Template(Box::new(template))) },
+    ]);
+    let reply = propose(&mut world, signed, PROPOSE_KEY, against, items);
+    let proposal = proposed(&reply);
+    restart(&mut world, release);
+    let signed = sign_in(&mut world);
+    let reply = decide(
+        &mut world,
+        signed,
+        RETURN_KEY,
+        OWNER,
+        proposal,
+        people::ProposalDecision::Accept,
+        Some(people::Running::Stays),
+    );
+    assert!(
+        matches!(
+            reply,
+            people::Reply::Outcome(people::Outcome::ProposalDecided { choice: people::ProposalChoice::Accepted, .. })
+        ),
+        "{reply:?}"
+    );
+    let configured = world.domain.settings().template(1).expect("chat template");
+    assert_eq!(configured.llm.as_ref().expect("stock model choice").main.model, STOCK_POSITION);
+}
+
+#[test]
+fn an_occupied_stock_number_leaves_the_holder_withdrawn() {
+    let case = StockReturn { own: OWN, withdrawn: false, occupied: true, charter_speed: None };
+    let (mut world, _, _) = held_default(case);
+    let other = entry(&world, STOCK);
+    let signed = sign_in(&mut world);
+    apply(&mut world, signed, return_item(OWN, s::Edit::Removed));
+    assert!(entry(&world, OWN).withdrawn);
+    assert_eq!(entry(&world, STOCK), other);
+    assert!(!world.store.rows.contains_key(&key(s::Key::Default(s::Setting::Model(STOCK)))));
+}
+
+#[test]
+fn returning_an_unsupported_speed_refuses_at_the_holder() {
+    let case = StockReturn { own: OWN, withdrawn: false, occupied: false, charter_speed: Some(b"fast") };
+    let (mut world, _, _) = held_default(case);
+    let signed = sign_in(&mut world);
+    let against = world.domain.settings().newest();
+    let before = settings_rows(&world);
+    let items = Box::new([template_edit(&world, 6), return_item(OWN, s::Edit::Removed)]);
+    let reply = change(&mut world, signed, RETURN_KEY, against, items);
+    assert_eq!(
+        reply,
+        people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotWellFormed {
+            at: 1,
+            why: people::Malformed::Settings {
+                setting: s::Setting::Charter(1),
+                fault: s::Fault::Reference,
+                detail: None
+            },
+        }))
+    );
+    assert_eq!(settings_rows(&world), before);
+}
+
+#[test]
+fn the_return_tells_the_catalogue_only_the_stock_number() {
+    let case = StockReturn { own: OWN, withdrawn: false, occupied: false, charter_speed: None };
+    let (mut world, _, stock) = held_default(case);
+    let signed = sign_in(&mut world);
+    let items = Box::new([return_item(OWN, s::Edit::Removed)]);
+    let mut out = settings_requests(&mut world, signed, items);
+    let mut catalogue = None;
+    while let Some(request) = out.pop() {
+        if let core::Request::Now(Peer::Application(application::Out::Catalogue { models })) = request {
+            assert!(catalogue.replace(models).is_none());
+        }
+    }
+    assert_eq!(catalogue.as_deref(), Some([entry(&world, 1), stock].as_slice()));
+    world.broken(); // The test observes the core's output before the root's journal.
 }
 
 #[test]

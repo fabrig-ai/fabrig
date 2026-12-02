@@ -57,11 +57,34 @@ pub(crate) fn version_items(
             Some(charter) => resolved(&charter, &models, limits),
             None => None,
         };
-        if after.as_ref() != Some(current.resolved_charter(number).expect("offered resolution")) {
+        let before = current.resolved_charter(number).expect("offered resolution");
+        if after.as_ref() != Some(before) || reindexed(current, items, before) {
             result.push(Item { setting, edit: Edit::Set(value.clone()) }).expect("implicit charter items");
         }
     }
     result.into_boxed()
+}
+
+// The resolved charter stores model records by name, not their positions.
+fn reindexed(current: &Current, items: &[Item], charter: &Charter) -> bool {
+    if current.left_out.is_empty() {
+        return false;
+    }
+    let preview = super::preview::Preview::new(current);
+    for item in items {
+        if let Some(ret) = super::returns::for_holder(preview, items, item.setting)
+            && ret.own != ret.stock
+            && let Some(value) = current.value(ret.own)
+            && let Some(model) = value.as_model()
+        {
+            for choice in core::iter::once(&charter.policy.model).chain(charter.policy.alternatives.iter()) {
+                if choice.name == model.model.name {
+                    return true;
+                }
+            }
+        }
+    }
+    false
 }
 
 /// Stamp resolutions changed indirectly; their stored charter stays as set.

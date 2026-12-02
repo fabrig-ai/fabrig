@@ -12,6 +12,9 @@ use crate::{
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, Env, Time};
 
+#[path = "tests/returns.rs"]
+mod model_returns;
+
 fn numbered_value(current: &Current, kind: Setting, number: u32) -> (Setting, Value) {
     let mut value = current.value(kind).unwrap().clone();
     let setting = match &mut value {
@@ -526,7 +529,7 @@ fn decision_edits_apply_each_kind_over_defaults_and_additions() {
         assert_eq!(current.value(setting), Some(&original));
         assert_eq!(current.changes.get(&setting).unwrap().revision, 2);
         let reset = [Item { setting, edit: Edit::Reset }];
-        let writes = apply(&mut current, &reset, 3);
+        let (writes, _) = apply(&mut current, &reset, 3);
         let mut saved_reset = false;
         for write in writes.as_slice() {
             if let crate::Write::Save(crate::Record::Core(CoreRecord::Settings(Record::Default {
@@ -1455,7 +1458,7 @@ fn removing_a_model_withdraws_it_and_keeps_its_number() {
     let items = [Item { setting: Setting::Model(33), edit: Edit::Removed }];
     assert_eq!(check_change(&current, &items, &settings, &[1, 2], &limits), Ok(()));
     assert!(changes_current(&current, &items));
-    let writes = apply(&mut current, &items, 3);
+    let (writes, _) = apply(&mut current, &items, 3);
     value.withdrawn = true;
     assert_eq!(current.value(Setting::Model(33)), Some(&Value::Model(Box::new(value.clone()))));
     assert!(current.offered().as_slice().contains(&Setting::Model(33)));

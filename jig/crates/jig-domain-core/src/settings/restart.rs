@@ -256,6 +256,8 @@ impl Core {
         if self.settings.restore.ready || self.lifecycle.restore_failure().is_some() {
             return self.lifecycle.restore_failure().is_none();
         }
+        // Only defaults still present can be judged or recorded as additions by this release.
+        self.omit_held_model_names();
         if let Err(failure) = self.restored_charter_room(&env.limits) {
             self.refuse_restore(crate::start::Failure::CharterRoom(failure));
             return false;
@@ -276,8 +278,6 @@ impl Core {
                 return false;
             }
         }
-        // Only defaults still present can be recorded as additions by this release.
-        self.omit_held_model_names();
         for (&setting, _) in &self.settings.current.defaults {
             if !self.settings.restore.defaults.contains_key(&setting) {
                 assert!(self.settings.restore.pending.insert(setting, true).is_ok(), "bounded added default");
@@ -345,8 +345,10 @@ impl Core {
                 }
             }
         }
-        for setting in &omitted {
-            self.settings.current.defaults.remove(setting);
+        for &setting in &omitted {
+            let default = self.settings.current.defaults.remove(&setting).expect("omitted supplied model");
+            let previous = self.settings.current.left_out.insert(setting, default).expect("stock model count");
+            assert!(previous.is_none(), "one omission per stock model number");
         }
     }
 

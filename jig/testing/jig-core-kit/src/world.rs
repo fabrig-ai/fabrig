@@ -736,8 +736,8 @@ impl World {
                         }
                     }
                     notice @ root::Request::ApplicationNow(_) if self.manual => self.released.push(notice),
+                    root::Request::StoreCatalogue { names } => self.store.catalogue(names),
                     root::Request::Workers(_)
-                    | root::Request::StoreCatalogue { .. }
                     | root::Request::ClientsCatalogue { .. }
                     | root::Request::ApplicationNow(_) => {}
                     root::Request::Busy { event } => self.busy_events.push(*event),
