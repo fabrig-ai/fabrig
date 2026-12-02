@@ -2,13 +2,6 @@
 
 2026-12-02. Where the tree's code lags or departs from [settings-catalogue.md](settings-catalogue.md).
 
-- **Not yet:** 1: a stock model's return for its name: the left-out
-  defaults kept, the items completed before every check, the own model's
-  change erased and the stock default stored, and the moves the decision
-  holds [in flight: change 31074].
-- **Not yet:** 1: live work following a return: live tasks' choices,
-  authorities and pending proposals' members, live projects' policies,
-  and the rows saved [in flight: change 31075].
 - **Design departs:** 1: from the request of 2026-12-02 that an own
   model give its name back. A task's stored choice follows the name
   because the returning decision saves its live row, not "as a restart's

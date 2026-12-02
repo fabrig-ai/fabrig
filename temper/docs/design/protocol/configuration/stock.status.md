@@ -13,9 +13,6 @@
 
 
 
-- **Not yet:** 8: removing or resetting a deployment's own model that
-  holds a left-out stock model's name, admitted with the stock model
-  back [in flight: change 31076].
 
 - **Not yet:** charter 13 and template 7, a standing role's, its host families and wake policy, and the stock models' prompt cache's life, `cache_life_ms` 300,000 but the scripted model's (`../../domain/agent/standing.md`, sections 2 and 4).
 
