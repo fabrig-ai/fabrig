@@ -9,6 +9,19 @@
 - **Not yet:** 1: live work following a return: live tasks' choices,
   authorities and pending proposals' members, live projects' policies,
   and the rows saved [in flight: change 31075].
+- **Design departs:** 1: from the request of 2026-12-02 that an own
+  model give its name back. A task's stored choice follows the name
+  because the returning decision saves its live row, not "as a restart's
+  remap already does": the store keeps a task's choice by its number,
+  and a restart remaps only masks and template choices by name
+  (`../../protocol/store/records.md`, 1). Decided by the goal's design.
+- **Design departs:** 1: from the same request's "a running task keeps
+  what it runs with until its run ends". That holds for a change that
+  moves running work. A task the change leaves on its revision runs, at
+  the stock model's number, with its charter version's record of the
+  name until it moves (`settings.md`, 4), as after any change of a
+  model, since revisions alone decide what a task's runs are given.
+  Decided by the goal's design.
 
 - **Not yet:** 2: a read changing only the displayed omitted count
   does not mark `me`. `routing/lists.rs`, `answered`, compares good-read
