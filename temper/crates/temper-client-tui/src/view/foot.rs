@@ -165,6 +165,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Some(command) => crate::words::place(command),
         None => None,
     };
+    let project_name = project_name(root, project);
     let placeholder = if let Some((_title, placeholder)) = place_words {
         words.say(placeholder, &[])
     } else if let Some(talking) = talking {
@@ -174,8 +175,10 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         )
     } else if chat.is_some() {
         words.say(if ended { Word::Ended } else { Word::ChatReply }, &[])
-    } else if project.is_some() {
-        words.say(Word::BoxStart, &[])
+    } else if project.is_some()
+        && let Some(name) = &project_name
+    {
+        words.say(Word::BoxStart, &[Hole::Name(name.clone())])
     } else {
         shared::say(words.view(), TerminalWord::Commands)
     };
@@ -204,7 +207,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     }
     let rule = if let Some((title, _placeholder)) = place_words {
         Some(Rule {
-            project: project_name(root, project).unwrap_or_default(),
+            project: project_name.clone().unwrap_or_default(),
             title: words.say(title, &[]),
             task: None,
             place: crate::place(tui.address(), tui.front() || tui.boxed()),
@@ -276,6 +279,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                         None => {
                             if chat.is_some() {
                                 Word::Message
+                            } else if project.is_some() {
+                                Word::NewChat
                             } else {
                                 Word::AskTemper
                             }
@@ -315,7 +320,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         },
         box_state: front::box_state(tui, words),
         playground: front::playground(root, project),
-        project: project_name(root, project),
+        project: project_name,
         paused,
         calls: if tui.calls_shown() && super::conversation_drawn(root, tui) { Calls::Shown } else { Calls::None },
         pause: talking.is_none() && shared::offered(root, task, Command::Pause),

@@ -1449,6 +1449,7 @@ impl Chat {
             | Act::ChatWords { .. }
             | Act::AskHow
             | Act::StartChat
+            | Act::StartCopyChat
             | Act::AcceptOffer { .. }
             | Act::Attend { .. }
             | Act::WayTab { .. }

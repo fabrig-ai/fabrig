@@ -195,7 +195,7 @@ fn a_tui_drafts_pane_cycles_and_key_links_print_repeatably() {
         r#"walk 2
 after w
 tui approve
-tui see "/draft    a design session"
+tui see "/draft   a design session"
 tui key paste "/draft Design a small checklist."
 tui key enter
 tui see "Tell it something else"

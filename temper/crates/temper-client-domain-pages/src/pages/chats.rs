@@ -1,5 +1,8 @@
 //! Chats and their document provenance (temper/docs/design/client/pages/README.md).
 //! Live rows are borrowed from the client; closed rows are one bounded read page.
+mod copy_start;
+pub use copy_start::CopyRefusal;
+
 use super::{
     Request,
     chat::document::{Mode, WRITE_THIS_UP},
@@ -44,6 +47,8 @@ pub struct Chats {
     pub page: Option<TaskPage>,
     pub refusal: Option<jig_client::shapes::NotOffered>,
     pub outcome: Option<jig_client::Outcome>,
+    pub copy_refusal: Option<CopyRefusal>,
+    starting_copy: bool,
     pub(crate) opening: Option<(u64, Mode)>,
     starting_mode: Mode,
     keep_words: bool,
@@ -72,6 +77,8 @@ impl Chats {
             page: None,
             refusal: None,
             outcome: None,
+            copy_refusal: None,
+            starting_copy: false,
             opening: None,
             starting_mode: Mode::Chat,
             keep_words: false,
@@ -429,6 +436,7 @@ impl Chats {
         } else {
             jig_client::shapes::chat_from(me, project, template, words)
         };
+        self.copy_refusal = None;
         match ask {
             Ok(mut ask) => {
                 if let c::Ask::Create { tasks, .. } = &mut ask

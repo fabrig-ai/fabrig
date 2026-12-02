@@ -3,7 +3,7 @@ use super::*;
 
 #[test]
 fn an_own_composer_opens_and_advances_its_write() {
-    for command in [Own::Draft, Own::Change, Own::Ask] {
+    for command in [Own::Draft, Own::Ask] {
         let (mut host, _, _) = signed_host(true);
         host.tell(Told::Walk { first: None });
         let before = host.state().box_written();
@@ -270,7 +270,7 @@ fn a_commands_list_takes_arrows_before_the_launchpad_list() {
     assert_eq!(host.state().picked(), Some((Row::Chat { task: NEWEST }, false)));
     assert_eq!(host.event_of(&Key::Down), None);
     host.report(Report::Key(Key::Down));
-    assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Change }));
+    assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Ask }));
     assert_eq!(host.event_of(&Key::Up), None);
     host.report(Report::Key(Key::Up));
     assert_eq!(host.event_of(&Key::Enter), Some(Event::Own { command: Own::Draft }));
@@ -331,13 +331,13 @@ fn a_goal_row_opens_its_page() {
 }
 
 #[test]
-fn a_change_row_opens_its_place() {
+fn an_ask_row_opens_its_place() {
     let mut host = started_launchpad();
     for key in [Key::Enter, Key::Right] {
-        give(&mut host, Event::Picked { row: Some(Row::Start { command: Own::Change }) });
-        assert_eq!(host.event_of(&key), Some(Event::Own { command: Own::Change }));
+        give(&mut host, Event::Picked { row: Some(Row::Start { command: Own::Ask }) });
+        assert_eq!(host.event_of(&key), Some(Event::Own { command: Own::Ask }));
         host.report(Report::Key(key));
-        assert_eq!(host.state().place(), Some(Own::Change));
+        assert_eq!(host.state().place(), Some(Own::Ask));
         assert_eq!(host.state().picked(), None);
         assert!(host.frame().cursor().is_some());
         give(&mut host, Event::Back);
@@ -426,19 +426,6 @@ fn typed_home_words_reach_the_composer() {
 }
 
 #[test]
-fn sending_home_words_creates_one_asking_task() {
-    let (mut host, _, _) = signed_host(true);
-    typed(&mut host, b"Please help");
-    let duties = give(&mut host, Event::Send);
-    let asks = sent_ask(&duties);
-    assert_eq!(asks.len(), 1);
-    assert!(
-        matches!(&asks[0].1, w::Ask::Create(create) if create.project == 3 && one_asking_task(create.tasks.as_ref()))
-    );
-    assert!(host.state().box_written() > 0);
-}
-
-#[test]
 fn typed_chat_words_reach_the_composer() {
     let (mut host, _, _) = signed_host(true);
     let passed = {
@@ -475,17 +462,16 @@ fn sending_chat_words_emits_one_message() {
 
 #[test]
 fn an_unknown_command_is_noticed_and_cleared() {
-    let (mut host, _, _) = signed_host(true);
-    let passed = {
-        typed(&mut host, b"/zz");
+    for words in [b"/zz".as_slice(), b"/change"] {
+        let (mut host, _, _) = signed_host(true);
+        typed(&mut host, words);
+        host.frame();
         let before = host.state().box_written();
-        let duties = give(&mut host, Event::Send);
-        duties.asked.is_empty()
-            && host.state().notice() == Some(&temper_client_tui::Notice::Unknown { words: b"/zz".as_slice().into() })
-            && host.root.pages().chats().is_some_and(|chat| chat.words.is_empty())
-            && host.state().box_written() > before
-    };
-    assert!(passed);
+        empty(&host.report(Report::Key(Key::Enter)));
+        assert_eq!(host.state().notice(), Some(&temper_client_tui::Notice::Unknown { words: words.into() }));
+        assert_eq!(host.words(), b"");
+        assert!(host.state().box_written() > before);
+    }
 }
 
 #[test]

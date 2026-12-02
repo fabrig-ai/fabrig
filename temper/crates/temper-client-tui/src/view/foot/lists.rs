@@ -363,7 +363,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
     let mut items = List::with_capacity(u32::try_from(capacity).expect("commands fit"));
     for command in &own {
         match command {
-            Own::Draft | Own::Change | Own::Talk | Own::Ask => {
+            Own::Draft | Own::Talk | Own::Ask => {
                 items.push(own_item(*command, words)).expect("own commands counted");
             }
             Own::Web => {
@@ -404,7 +404,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     Own::Brief | Own::Needs | Own::Open | Own::Web | Own::Tell => {
                         items.push(own_item(*command, words)).expect("own commands counted");
                     }
-                    Own::Draft | Own::Change | Own::Talk | Own::Ask | Own::Theme => {}
+                    Own::Draft | Own::Talk | Own::Ask | Own::Theme => {}
                 }
             }
         }
@@ -414,7 +414,6 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
 fn own_item(command: Own, words: &Words) -> OptionItem {
     let word = match command {
         Own::Draft => Word::DraftCommand,
-        Own::Change => Word::ChangeCommand,
         Own::Talk => Word::TalkCommand,
         Own::Ask => Word::AskTemper,
         Own::Brief => Word::BriefCommand,

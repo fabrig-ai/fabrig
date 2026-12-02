@@ -312,8 +312,8 @@ fn goal_commands(words: &crate::words::Words) {
 }
 
 fn front_commands(words: &crate::words::Words) {
-    let all_front = ["/change", "/ask", "/new", "/chats", "/open", "/web", "/tell", "/theme", "/help", "/log", "/quit"];
-    let all_other = ["/change", "/ask", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"];
+    let all_front = ["/ask", "/new", "/chats", "/open", "/web", "/tell", "/theme", "/help", "/log", "/quit"];
+    let all_other = ["/ask", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"];
     for (name, front, prefix, active, expected) in [
         ("in front", true, "/", None, all_front.as_slice()),
         ("log prefix", true, "/l", Some("/log"), all_front.as_slice()),
@@ -401,8 +401,8 @@ fn own_commands(words: &crate::words::Words) {
             true,
             false,
             &[
-                "/draft", "/change", "/ask", "/model", "/effort", "/new", "/chats", "/brief", "/needs", "/open",
-                "/tell", "/theme", "/help", "/quit",
+                "/draft", "/ask", "/model", "/effort", "/new", "/chats", "/brief", "/needs", "/open", "/tell",
+                "/theme", "/help", "/quit",
             ][..],
         ),
         (
@@ -413,9 +413,9 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/draft", "/change", "/ask", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"][..],
+            &["/draft", "/ask", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"][..],
         ),
-        ("c prefix", true, true, "/c", false, true, false, &["/change", "/chats"][..]),
+        ("c prefix", true, true, "/c", false, true, false, &["/chats"][..]),
         ("b prefix", true, true, "/b", false, true, false, &["/brief"][..]),
         ("no brief", false, true, "/b", false, true, false, &[][..]),
         ("no needs", true, false, "/n", false, true, false, &["/new"][..]),
@@ -440,8 +440,8 @@ fn own_commands(words: &crate::words::Words) {
             true,
             true,
             &[
-                "/draft", "/change", "/ask", "/new", "/chats", "/brief", "/needs", "/open", "/web", "/tell", "/theme",
-                "/help", "/log", "/quit",
+                "/draft", "/ask", "/new", "/chats", "/brief", "/needs", "/open", "/web", "/tell", "/theme", "/help",
+                "/log", "/quit",
             ][..],
         ),
     ] {
@@ -479,7 +479,6 @@ fn own_commands(words: &crate::words::Words) {
             assert_eq!(item.name.as_ref(), expected.as_bytes(), "{name}");
             for (own, description) in [
                 (Own::Draft, "A design session that ends in a draft and a goal"),
-                (Own::Change, "One change, run as the project's way says"),
                 (Own::Ask, "Ask temper"),
                 (Own::Brief, "The brief, whole"),
                 (Own::Needs, "Walk what needs you"),
@@ -520,7 +519,6 @@ fn own_commands(words: &crate::words::Words) {
         if name == "brief and need" {
             for line in [
                 b"/draft   A design session that ends in a draft and a goal".as_slice(),
-                b"/change  One change, run as the project's way says",
                 b"/ask     Ask temper",
                 b"/brief   The brief, whole",
                 b"/needs   Walk what needs you",
@@ -539,8 +537,7 @@ fn own_commands(words: &crate::words::Words) {
     );
     let part = crate::view::foot::read(&root, &Tui::new(f::ADDRESS), words, f::NOW);
     let list = part.list.unwrap();
-    let expected =
-        ["/change", "/ask", "/model", "/effort", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"];
+    let expected = ["/ask", "/model", "/effort", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"];
     for (item, expected) in list.items.iter().zip(expected) {
         assert_eq!(item.name.as_ref(), expected.as_bytes());
     }

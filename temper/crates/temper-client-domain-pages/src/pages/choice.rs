@@ -61,6 +61,8 @@ pub struct Draft {
     pub context: Option<Context>,
     pub original: Option<c::LlmChoice>,
     pub requested: Option<c::LlmChoice>,
+    /// An explicit model or effort selection, even when it matches the default.
+    pub picked: bool,
     pub pending: Option<Key>,
     pub outcome: Option<Outcome>,
     /// The menu is on All models.
@@ -78,6 +80,7 @@ impl Default for Draft {
             context: None,
             original: None,
             requested: None,
+            picked: false,
             pending: None,
             outcome: None,
             all: false,
@@ -126,6 +129,7 @@ impl Draft {
             self.context = context;
             self.original = original.cloned();
             self.requested = original.cloned();
+            self.picked = false;
             self.outcome = None;
         }
     }
@@ -225,12 +229,14 @@ impl Draft {
                 if self.default_row(me) == Some(index) && default_account && original_model {
                     self.context = Context::unselected(self.context);
                     self.requested = self.original.clone();
+                    self.picked = true;
                     self.outcome = None;
                     return;
                 }
                 let Some(context) = &mut self.context else { return };
                 let Ok(index) = u8::try_from(index) else { return };
                 context.select(Some(index));
+                self.picked = true;
                 if let Some(choice) = &mut self.requested {
                     choice.account = account;
                     choice.main =
@@ -253,6 +259,7 @@ impl Draft {
                 }
                 let Some(choice) = &mut self.requested else { return };
                 choice.main.effort = Some(effort.clone());
+                self.picked = true;
             }
             Act::All => self.all = true,
             Act::Back => self.all = false,

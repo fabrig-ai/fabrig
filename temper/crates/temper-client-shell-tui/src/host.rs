@@ -914,7 +914,7 @@ impl Host {
     fn own(&mut self, command: tui::Own, duties: &mut Duties) {
         self.clear_pick();
         match command {
-            tui::Own::Draft | tui::Own::Change | tui::Own::Ask | tui::Own::Tell => {
+            tui::Own::Draft | tui::Own::Ask | tui::Own::Tell => {
                 self.pressed(command.name());
                 self.change_place(Some(command));
             }
@@ -1183,7 +1183,7 @@ impl Host {
                     .find(|command| tui::command_name(**command).starts_with(words))
                     .copied()
             };
-            if let Some(command @ (tui::Own::Draft | tui::Own::Change | tui::Own::Talk | tui::Own::Ask)) = own {
+            if let Some(command @ (tui::Own::Draft | tui::Own::Talk | tui::Own::Ask)) = own {
                 self.event(tui::Event::Own { command }, duties);
             } else if let Some(command) = root {
                 self.event(tui::Event::Command { command }, duties);
@@ -1226,6 +1226,8 @@ impl Host {
             return;
         } else if self.root.pages().chat().is_some() {
             self.act(Act::Send);
+        } else if let Address::Home { .. } = self.root.pages().address() {
+            self.act(Act::StartCopyChat);
         } else {
             self.act(Act::StartChat);
         }
@@ -1261,7 +1263,7 @@ impl Host {
 
     fn bare_own(&self) -> Option<tui::Own> {
         tui::offered_own(&self.root, self.state()).iter().copied().find(|command| match command {
-            tui::Own::Draft | tui::Own::Change | tui::Own::Ask | tui::Own::Tell => self
+            tui::Own::Draft | tui::Own::Ask | tui::Own::Tell => self
                 .words()
                 .strip_prefix(command.name())
                 .is_some_and(|rest| core::str::from_utf8(rest).is_ok_and(|rest| rest.chars().all(char::is_whitespace))),
@@ -1301,12 +1303,6 @@ impl Host {
         {
             let words = words.into();
             self.start_at(Address::NewChat { draft: true });
-            self.act(Act::ChatWords { words });
-            self.act(Act::StartChat);
-            self.tell(Told::Cleared);
-        } else if let Some(words) = words.strip_prefix(b"/change ").filter(|words| !words.is_empty()) {
-            let words = words.into();
-            self.start_at(Address::NewChat { draft: false });
             self.act(Act::ChatWords { words });
             self.act(Act::StartChat);
             self.tell(Told::Cleared);

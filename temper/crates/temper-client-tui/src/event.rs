@@ -53,7 +53,6 @@ pub const EXIT: &[u8] = b"/exit";
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Own {
     Draft,
-    Change,
     Talk,
     Ask,
     Brief,
@@ -64,23 +63,12 @@ pub enum Own {
     Theme,
 }
 impl Own {
-    pub const ALL: [Own; 10] = [
-        Own::Draft,
-        Own::Change,
-        Own::Talk,
-        Own::Ask,
-        Own::Brief,
-        Own::Needs,
-        Own::Open,
-        Own::Web,
-        Own::Tell,
-        Own::Theme,
-    ];
+    pub const ALL: [Own; 9] =
+        [Own::Draft, Own::Talk, Own::Ask, Own::Brief, Own::Needs, Own::Open, Own::Web, Own::Tell, Own::Theme];
     #[must_use]
     pub const fn name(self) -> &'static [u8] {
         match self {
             Self::Draft => b"/draft",
-            Self::Change => b"/change",
             Self::Talk => b"/talk",
             Self::Ask => b"/ask",
             Self::Brief => b"/brief",

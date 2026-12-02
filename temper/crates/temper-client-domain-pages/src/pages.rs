@@ -289,6 +289,7 @@ pub enum Act {
         words: Box<[u8]>,
     },
     StartChat,
+    StartCopyChat,
     AcceptOffer {
         offer: u32,
     },
@@ -1089,6 +1090,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
             }
         }
         Event::Act { act: Act::StartChat } => start_chat(pages, env, client, out),
+        Event::Act { act: Act::StartCopyChat } => start_copy_chat(pages, env, client, out),
         Event::Act { act: Act::AcceptOffer { offer } } => {
             if let Address::Chat { task } = pages.address
                 && let Some(chat) = &mut pages.chat
@@ -1754,6 +1756,11 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         } else {
             open.failed = Some(outcome.clone());
         }
+    }
+    if let Some(chats) = &mut pages.chats
+        && chats.copy_told(&told, &pages.address, &env.limits, out)
+    {
+        return true;
     }
     if pages.tell.told(&told, client, env.limits.forge) {
         tell::outcome(pages, env.now);
@@ -2927,6 +2934,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::ChatWords { .. }
         | Act::AskHow
         | Act::StartChat
+        | Act::StartCopyChat
         | Act::AcceptOffer { .. }
         | Act::Attend { .. }
         | Act::WayTab { .. }
@@ -3238,6 +3246,17 @@ fn start_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Q
             let draft = pages.address == (Address::NewChat { draft: true });
             chats.start(env, me, pages.project, &pages.choice, draft, &mut pages.serial, out);
         }
+    }
+}
+
+fn start_copy_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    let Address::Home { project } = pages.address else { return };
+    if !pages.launchpad {
+        return;
+    }
+    let Some(me) = pages.me(client) else { return };
+    if let Some(chats) = &mut pages.chats {
+        chats.start_copy(&env.limits, me, project, &pages.choice, &mut pages.serial, out);
     }
 }
 

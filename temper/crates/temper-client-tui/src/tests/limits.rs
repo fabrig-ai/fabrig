@@ -94,7 +94,7 @@ fn the_trees_fit_their_limits() {
     let gave_up = skein_lib::bytes::concat(&[step.as_bytes(), b" gave up"]);
     let gave_up_note =
         skein_lib::bytes::concat(&[b"The box gave up: ", step.as_bytes(), b". /log shows why; Ctrl+C closes."]);
-    let change_start = skein_lib::bytes::concat(&[b"one change, run as ", title.as_bytes(), b"'s way says"]);
+    let box_start = skein_lib::bytes::concat(&[b"What do you want to do in ", title.as_bytes(), b"?  / for commands"]);
     // Seven scheme bytes, 64 authority bytes, seven path bytes and twenty task digits.
     let page_address = skein_lib::bytes::concat(&[b"http://", &[b'a'; 64], b"/tasks/18446744073709551615"]);
     let open_at = skein_lib::bytes::concat(&[b"Open ", &page_address, b" in your browser."]);
@@ -126,12 +126,11 @@ fn the_trees_fit_their_limits() {
         (Word::MoneyNeed, &[][..], "$".as_bytes()),
         (Word::SignOffNeed, &[][..], "✓".as_bytes()),
         (Word::StartHead, &[][..], "Start".as_bytes()),
-        (Word::ChangeCommand, &[][..], "One change, run as the project's way says".as_bytes()),
         (Word::BriefCommand, &[][..], "The brief, whole".as_bytes()),
         (Word::NeedsCommand, &[][..], "Walk what needs you".as_bytes()),
         (Word::OpenCommand, &[][..], "Open this on the web".as_bytes()),
         (Word::BriefMore, &[][..], " · /brief".as_bytes()),
-        (Word::BoxStart, &[][..], "Ask for a change, or ask temper.  / for commands".as_bytes()),
+        (Word::NewChat, &[][..], b"New chat".as_slice()),
         (Word::ToWalk, &[][..], "/needs".as_bytes()),
         (Word::Next, &[][..], "Next".as_bytes()),
         (Word::OpenOnWeb, &[][..], "Open it on the web".as_bytes()),
@@ -149,7 +148,7 @@ fn the_trees_fit_their_limits() {
         (Word::ThemeNoticeAutoNone, &[][..], b"Theme: auto, dark: your terminal doesn't say.".as_slice()),
         (Word::ThemeNoticeLight, &[][..], b"Theme: light.".as_slice()),
         (Word::ThemeNoticeDark, &[][..], b"Theme: dark.".as_slice()),
-        (Word::ChangeStart, &[Hole::Name(title.as_bytes().into())][..], &change_start),
+        (Word::BoxStart, &[Hole::Name(title.as_bytes().into())][..], &box_start),
         (Word::OpenAt, &[Hole::Name(page_address)][..], &open_at),
         (Word::BoxPurpose, &[][..], "a whole deployment on this machine".as_bytes()),
         (Word::WelcomeOpen, &[][..], "Welcome. Set temper up in your browser: open this link on this machine.".as_bytes()),

@@ -921,7 +921,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
     if landing(root) {
         return Box::new([Own::Theme]);
     }
-    let mut commands = List::with_capacity(10);
+    let mut commands = List::with_capacity(u32::try_from(Own::ALL.len()).expect("own commands fit"));
     let web = web_offered(root, tui);
     if welcome::shown(root, tui) {
         if web {
@@ -945,7 +945,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         for command in Own::ALL {
             let offered = match command {
                 Own::Draft => temper_client_domain::pages::drafts_offered(root, project),
-                Own::Change | Own::Ask | Own::Open | Own::Tell => true,
+                Own::Ask | Own::Open | Own::Tell => true,
                 Own::Talk => talk::available(root, project),
                 Own::Theme => false,
                 Own::Web => web,

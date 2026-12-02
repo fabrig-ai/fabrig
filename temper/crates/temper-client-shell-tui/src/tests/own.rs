@@ -152,12 +152,10 @@ fn at(screen: Screen) -> Host {
 fn an_own_name_opens_its_empty_place() {
     for (screen, command, prefix) in [
         (Screen::Home, Own::Draft, None),
-        (Screen::Home, Own::Change, None),
         (Screen::Home, Own::Ask, None),
         (Screen::Home, Own::Tell, None),
         (Screen::Chat, Own::Tell, None),
         (Screen::Talk, Own::Tell, None),
-        (Screen::Home, Own::Change, Some("/ch")),
     ] {
         for sent in [false, true] {
             let mut host = at(screen);
@@ -192,11 +190,8 @@ fn an_own_name_opens_its_empty_place() {
 #[test]
 fn an_offered_name_with_only_whitespace_opens_its_empty_place() {
     for (screen, words) in [
-        (Screen::Home, "/change "),
         (Screen::Home, "/ask "),
         (Screen::Home, "/draft "),
-        (Screen::Home, "/change   "),
-        (Screen::Home, "/change\t\u{2003}"),
         (Screen::Home, "/tell "),
         (Screen::Chat, "/tell "),
         (Screen::Talk, "/tell "),
@@ -287,7 +282,6 @@ fn ask_restores_its_own_words_until_the_start_succeeds() {
 fn first_words_start_the_places_chat_and_a_refusal_can_be_sent_again() {
     for (command, from, label, expected) in [
         (Own::Ask, Address::Home { project: 3 }, 7, b"fix the README".as_slice()),
-        (Own::Change, Address::NewChat { draft: false }, 8, b"fix the README".as_slice()),
         (
             Own::Draft,
             Address::NewChat { draft: true },
@@ -408,9 +402,9 @@ fn commands_keep_the_place_but_navigation_and_sign_out_end_it() {
     host.report(Report::Key(Key::Enter));
     assert_eq!(host.state().place(), Some(Own::Ask));
     assert!(host.root.pages().listing().is_none());
-    typed(&mut host, b"/change");
+    typed(&mut host, b"/tell");
     give(&mut host, Event::Send);
-    assert_eq!(host.state().place(), Some(Own::Change));
+    assert_eq!(host.state().place(), Some(Own::Tell));
     typed(&mut host, b"/new");
     give(&mut host, Event::Send);
     assert_eq!(host.state().place(), None);
@@ -445,7 +439,7 @@ fn a_places_empty_box_has_no_launchpad_or_pane_keys() {
     }
 }
 
-fn picker_host() -> Host {
+pub(super) fn picker_host() -> Host {
     let (mut host, watch, _) = signed_host(true);
     let model = w::MeModel {
         new_until: None,
@@ -456,8 +450,8 @@ fn picker_host() -> Host {
         provider: None,
         window: 8192,
         output: 1024,
-        efforts: List::with_capacity(0),
-        effort: None,
+        efforts: List::from_boxed(Box::new([b"low".as_slice().into(), b"high".as_slice().into()])),
+        effort: Some(b"low".as_slice().into()),
         prices: w::MePrices { input: 1, cached: 1, cache_write: None, output: 1, unit: 1 },
         description: None,
         shown: None,

@@ -811,19 +811,12 @@ fn same_words(a: &[u8], b: &[u8]) -> bool {
         .eq(b.split(|byte| *byte == b' ').filter(|word| !word.is_empty()))
 }
 fn start_lines(lines: &mut List<&'static [u8]>, project: Option<&[u8]>, drafts: bool) {
-    if let Some(project) = project {
+    if project.is_some() {
         lines.push(b"Start").unwrap();
         if drafts {
-            lines.push(b"/draft    a design session that ends in a draft and a goal").unwrap();
+            lines.push(b"/draft   a design session that ends in a draft and a goal").unwrap();
         }
-        lines
-            .push(if project == b"Demo" {
-                b"/change   one change, run as Demo's way says"
-            } else {
-                b"/change   one change, run as Hello's way says"
-            })
-            .unwrap();
-        lines.push(b"/ask      Ask temper").unwrap();
+        lines.push(if drafts { b"/ask     Ask temper" } else { b"/ask   Ask temper" }).unwrap();
     }
 }
 #[test]
@@ -1036,7 +1029,7 @@ fn the_launchpad_says_each_state() {
         let mut good =
             text.len() == expected.len() && view.tick() == tick && skein_ui::outline::check(view.tree()).is_none();
         for (text, expected) in text.iter().zip(&expected) {
-            good &= same_words(text, expected);
+            good &= if expected.starts_with(b"/") { text.as_ref() == *expected } else { same_words(text, expected) };
         }
         let mut bound = 0_u32;
         for node in view.tree().nodes() {
@@ -1746,7 +1739,6 @@ fn the_launchpad_keys_move_by_row_and_section() {
     let held = Row::Need { object: c::ObjectKey::Question { task: ENDED_CHAT, message: 1 } };
     let role = Row::Role { project: PROJECT, task: 40 };
     let draft = Row::Start { command: Own::Draft };
-    let change = Row::Start { command: Own::Change };
     let talk = Row::Start { command: Own::Talk };
     let ask = Row::Start { command: Own::Ask };
     let mut view = build(&root, &tui);
@@ -1766,7 +1758,6 @@ fn the_launchpad_keys_move_by_row_and_section() {
         (Arrow::Down, Some(held)),
         (Arrow::Down, Some(role)),
         (Arrow::Down, Some(draft)),
-        (Arrow::Down, Some(change)),
         (Arrow::Down, Some(talk)),
         (Arrow::Down, Some(ask)),
         (Arrow::Down, None),
@@ -1817,7 +1808,6 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
             E::Act { act: Act::Go { address: Address::Talk { project: PROJECT, task: 40 } } },
         ),
         (Row::Start { command: Own::Draft }, E::Own { command: Own::Draft }),
-        (Row::Start { command: Own::Change }, E::Own { command: Own::Change }),
         (Row::Start { command: Own::Talk }, E::Own { command: Own::Talk }),
         (Row::Start { command: Own::Ask }, E::Own { command: Own::Ask }),
     ] {
@@ -1953,12 +1943,12 @@ fn the_launchpad_surface_follows_the_displayed_facts() {
         (
             "brief and need",
             SurfacePage::Home { brief: true, needs: true },
-            &[Own::Draft, Own::Change, Own::Ask, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Draft, Own::Ask, Own::Brief, Own::Needs, Own::Open, Own::Tell, Own::Theme][..],
         ),
         (
             "neither",
             SurfacePage::Home { brief: false, needs: false },
-            &[Own::Draft, Own::Change, Own::Ask, Own::Open, Own::Tell, Own::Theme][..],
+            &[Own::Draft, Own::Ask, Own::Open, Own::Tell, Own::Theme][..],
         ),
         ("chat", SurfacePage::Chat, &[Own::Open, Own::Tell, Own::Theme][..]),
         ("no project", SurfacePage::NoProject, &[Own::Theme][..]),
