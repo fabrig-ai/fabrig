@@ -1,6 +1,6 @@
 //! The screens' and chat page's bound (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
 use crate::words::Word;
-use temper_client_domain::Limits as Domain;
+use temper_client_domain::{Limits as Domain, pages::chat::ACCEPTS};
 
 pub const BOX_LOG: u32 = 50;
 pub const LOG_LINE: u32 = 512;
@@ -64,8 +64,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     let offer_side = Word::OfferOpens.capacity(domain)?.max(Word::OfferStarts.capacity(domain)?);
     let prompt = forge.standing_offer_prompt_some.checked_mul(3)?;
     let offer_text = offers.checked_mul(offer_name.checked_add(offer_side)?.checked_add(prompt)?)?;
-    let accept = Word::OfferLanded.capacity(domain)?.checked_add(Word::OfferWaits.capacity(domain)?)?;
-    line = line.max(offer_name).max(accept);
+    line = line.max(offer_name);
     let named = domain.client.domain.text.checked_add(2)?;
     let brief = named.checked_add(forge.status_brief_sentence)?.checked_add(1)?.checked_add(forge.status_brief_lede)?;
     // Four named sentences, separated by spaces. The open header replaces them with four whole briefs.
@@ -152,14 +151,22 @@ fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -
         .checked_add(forge.copy_answer_exits.checked_mul(forge.chat_exit_headline.checked_add(4)?)?)?;
     // One unbound line per live delegate, plus two nodes each for the opening paragraph and the quiet line part.
     let delegates = domain.client.domain.delegates;
-    let copy_nodes = delegates.checked_add(4)?;
+    let copy_nodes = delegates.checked_add(4)?.checked_add(ACCEPTS)?;
     let close_line = domain.client.domain.long_text.checked_add(64)?;
     // The delegate lines, the longer confirmation's head, its numbered choices, and the change hint.
     let copy_foot = delegates.checked_mul(close_line)?.checked_add(192)?;
+    // Each answered accept is one node, with the longer of the two line forms.
+    let stop = Word::OfferFullStop.capacity(domain)?;
+    let landed = Word::OfferLanded.capacity(domain)?.checked_add(Word::OfferWaits.capacity(domain)?.max(stop))?;
+    let started = Word::OfferStarted
+        .capacity(domain)?
+        .checked_add(Word::OfferThisWork.capacity(domain)?)?
+        .checked_add(Word::OfferAfter.capacity(domain)?.max(stop))?;
+    let accepted = landed.max(started);
     Some(skein_ui::Limits {
         nodes: copy_nodes,
-        text_per_node: copy_intro.max(close_line),
-        text_bytes: copy_intro.checked_add(copy_foot)?,
+        text_per_node: copy_intro.max(close_line).max(accepted),
+        text_bytes: copy_intro.checked_add(copy_foot)?.checked_add(ACCEPTS.checked_mul(accepted)?)?,
         patches: copy_nodes.checked_mul(4)?,
         ..skein_ui::Limits::EMPTY
     })

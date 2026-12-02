@@ -13,6 +13,8 @@ pub enum Copy<'a> {
     Held(&'a w::CopyAnswer),
 }
 
+pub const ACCEPTS: u32 = 16;
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Accept {
     pub offer: w::StandingOffer,
@@ -64,7 +66,7 @@ impl Chat {
         }
     }
 
-    /// The accepts this page sent, in sending order.
+    /// The latest accepts this page sent, in sending order.
     #[must_use]
     pub fn accepts(&self) -> &[Accept] {
         match &self.copy {
@@ -79,7 +81,8 @@ impl Chat {
         }
         let handle = handle(self.next);
         self.next = self.next.checked_add(1).expect("chat handles fit");
-        self.copy = Some(Watching { handle, read: Read::Unknown, accepts: List::uncapped(), pending: None });
+        self.copy =
+            Some(Watching { handle, read: Read::Unknown, accepts: List::with_capacity(ACCEPTS), pending: None });
         let bytes = wire::watching(&w::Watching { watch: w::Watch::Copy(w::CopySubject { task: self.task }) });
         out.push(Request::Client(jig_client::Event::Watch {
             handle,
@@ -121,7 +124,12 @@ impl Chat {
         });
         let Some(request) = forge::family::scoped_request(c::Scope::Project(project), request, &limits) else { return };
         let accept = Accept { offer: offer.clone(), exit: exit(held, offer).cloned(), answer: Accepted::Asked };
-        copy.accepts.push(accept).expect("accept history is uncapped");
+        if let Err(mut accept) = copy.accepts.push(accept) {
+            // Shift from the newest end so the pending accept stays last.
+            for previous in copy.accepts.iter_mut().rev() {
+                core::mem::swap(previous, &mut accept);
+            }
+        }
         copy.pending = Some(send(request, serial, out));
     }
 

@@ -2,7 +2,7 @@
 //! (temper/docs/design/client/pages/README.md and temper/docs/design/client/pages/chat/conversation.md, 2).
 mod copy;
 pub(super) use copy::attend;
-pub use copy::{Accept, Accepted, Copy};
+pub use copy::{ACCEPTS, Accept, Accepted, Copy};
 pub mod document;
 pub mod doing;
 mod request;

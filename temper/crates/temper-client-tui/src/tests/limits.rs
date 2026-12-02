@@ -5,6 +5,37 @@ use skein_ui::{Role, Tree, phrases::Hole};
 
 const WIRE_STOPS: u32 = temper_client_protocol_wire::v1::CEILINGS.branch_path_stops;
 
+// Keep the supplied page's text bound larger than the TUI's own screens.
+pub(super) const LARGE_PAGE: skein_ui::Limits = skein_ui::Limits {
+    nodes: 1024,
+    depth: 64,
+    text_per_node: 1_048_576,
+    text_bytes: 8_388_608,
+    drawing_bytes: 512,
+    styles_per_node: 5,
+    patches: 4096,
+    bindings: 128,
+    slots: 32,
+    markdown_depth: 5,
+    scene_marks: 2,
+    scene_bytes: 256,
+};
+
+#[expect(clippy::arithmetic_side_effects, reason = "the fixture's known bounds fit in a u32")]
+pub(super) fn front_and_copy_without_accepts(domain: &temper_client_domain::Limits) -> (u32, u32) {
+    // /log and stopping each retain fifty lines, two nodes per extra line.
+    let front_text = 2 * 50 * 512 + 8192 + 4096;
+    let front_nodes = 192 + 2 * 50;
+    let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
+    let copy_text = domain.client.domain.text.max(forge.adoption_name).max(domain.forge.field_bytes)
+        + forge.adoption_landing_some
+        + 64
+        + forge.copy_answer_exits * (forge.chat_exit_headline + 4)
+        + domain.client.domain.delegates * (domain.client.domain.long_text + 64)
+        + 192;
+    (front_nodes + domain.client.domain.delegates + 4, front_text + copy_text)
+}
+
 pub(super) fn fits(tree: &Tree, limits: &skein_ui::Limits) {
     assert_eq!(skein_ui::outline::check(tree), None);
     assert!(tree.len() <= limits.nodes);
@@ -55,36 +86,18 @@ fn the_trees_fit_their_limits() {
     let domain = f::limits();
     let bounds = crate::limits(&domain, &skein_ui::Limits::EMPTY, 512).expect("fixture limits fit");
     assert!(skein_ui::valid(&bounds));
-    let chat = skein_ui::Limits {
-        nodes: 1024,
-        depth: 64,
-        text_per_node: 1_048_576,
-        // Keep the supplied page's text bound larger than the TUI's own
-        // screens, which now reserve room for the standing offer list.
-        text_bytes: 8_388_608,
-        drawing_bytes: 512,
-        styles_per_node: 5,
-        patches: 4096,
-        bindings: 128,
-        slots: 32,
-        markdown_depth: 5,
-        scene_marks: 2,
-        scene_bytes: 256,
-    };
-    // /log and stopping each retain fifty lines, two nodes per extra line.
-    let front_text = 2 * 50 * 512 + 8192 + 4096;
-    let front_nodes = 192 + 2 * 50;
+    let chat = LARGE_PAGE;
+    let (other_nodes, other_text) = front_and_copy_without_accepts(&domain);
     let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
-    let copy_text = domain.client.domain.text.max(forge.adoption_name).max(domain.forge.field_bytes)
-        + forge.adoption_landing_some
-        + 64
-        + forge.copy_answer_exits * (forge.chat_exit_headline + 4)
-        + domain.client.domain.delegates * (domain.client.domain.long_text + 64)
-        + 192;
-    let extra_nodes = front_nodes + domain.client.domain.delegates + 4;
+    let title = 3 * forge.standing_offer_title;
+    let headline = 3 * forge.chat_exit_headline.max(forge.chat_exit_name);
+    // UTF-8 literals, up to 20 digits per task, and up to three bytes per wire byte.
+    let landed = 31 + 20 + title + (3 * forge.standing_offer_prompt_some + 3).max(1);
+    let started = 22 + 20 + headline + title + 21 + 21 + 20;
+    let extra_nodes = other_nodes + 16;
     let with_tui = skein_ui::Limits {
         nodes: chat.nodes + extra_nodes,
-        text_bytes: chat.text_bytes + front_text + copy_text,
+        text_bytes: chat.text_bytes + other_text + 16 * landed.max(started),
         bindings: chat.bindings + 1,
         patches: chat.patches + extra_nodes * 4,
         ..chat

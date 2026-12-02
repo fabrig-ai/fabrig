@@ -11,7 +11,10 @@ use jig_client::{Answered, Down, Family, UnlinkedRequest, Up, Watchable, contrac
 use skein_lib::{Env, List, Queue, RequestEnvelope, Time, Token};
 use skein_ui::Role;
 use skein_ui_screen::{Focus, Frame, Size};
-use temper_client_domain::{self as d, Domain, pages::Act};
+use temper_client_domain::{
+    self as d, Domain,
+    pages::{Act, chat::ACCEPTS},
+};
 use temper_client_protocol_wire::{
     self as wire,
     v1::{self as w, Record},
@@ -315,6 +318,61 @@ fn accepted_offers_follow_entries_and_delegate_cards() {
     let mut lines = vec!["Try both changes", card];
     lines.extend(expected.iter().map(String::as_str));
     in_order(&printed, &lines);
+}
+
+#[test]
+fn a_full_accept_history_fits_the_tree_limits() {
+    let mut h = CopyChat::new(&c::Input::empty());
+    let forge = d::forge::wire_limits(&h.limits.forge).unwrap();
+    let title = "t".repeat(usize::try_from(forge.standing_offer_title).unwrap());
+    let headline = "h".repeat(usize::try_from(forge.chat_exit_headline).unwrap());
+    let mut standing = copy();
+    standing.offer = Some(offer(2, title.as_bytes(), Some(b"handoff"), None));
+    standing.exits = List::from_boxed(Box::new([exit(b"handoff", headline.as_bytes(), w::ExitKind::Delegate)]));
+    h.deliver(&standing);
+    for _ in 0..ACCEPTS {
+        let pending = h.accept(2);
+        h.reply(
+            pending,
+            w::Outcome::OfferStarted(w::OfferStarted {
+                task: u64::MAX,
+                after: Some(u64::MAX),
+                goals: List::with_capacity(0),
+            }),
+        );
+    }
+    // Draw the saved accepts, not the standing offer used to give them their words.
+    let mut current = copy();
+    current.offer = None;
+    h.deliver(&current);
+    crate::sync_offers(&mut h.tui, &h.root);
+
+    let page = super::limits::LARGE_PAGE;
+    let bounds = crate::limits(&h.limits, &page, 512).unwrap();
+    let mut view = crate::View::new(&bounds, f::words());
+    crate::build(&mut view, &h.tui, &h.root, f::NOW, &mut Queue::uncapped());
+    let tree = view.tree();
+    super::limits::fits(tree, &bounds);
+    let mut nodes = 0;
+    let mut bytes = 0;
+    let expected = format!(
+        "● You accepted {}: T{}, {}, is this chat's work once change T{} lands.",
+        headline,
+        u64::MAX,
+        title,
+        u64::MAX,
+    );
+    for node in tree.nodes() {
+        if node.role == Role::Paragraph && f::text(tree, node).as_ref() == expected.as_bytes() {
+            nodes += 1;
+            bytes += node.text_bytes();
+        }
+    }
+    assert_eq!(nodes, ACCEPTS);
+    // The lines must fit their own allowance, not spare room in the page fixture.
+    let (other_nodes, other_text) = super::limits::front_and_copy_without_accepts(&h.limits);
+    assert!(bounds.nodes >= page.nodes + other_nodes + nodes);
+    assert!(bounds.text_bytes >= page.text_bytes + other_text + bytes);
 }
 
 #[test]

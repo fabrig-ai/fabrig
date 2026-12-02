@@ -3,7 +3,7 @@ use crate::{
     Address,
     pages::{
         self, Act, Event, Pages, Request,
-        chat::{Accepted, Chat, Copy},
+        chat::{ACCEPTS, Accepted, Chat, Copy},
     },
 };
 use jig_client::{Answered, Ask, Down, Family, Handle, Key, Told, UnlinkedRequest, Up, Watchable, contract as c};
@@ -367,6 +367,36 @@ fn each_accept_keeps_its_snapshot_and_only_its_key_can_answer_it() {
     h.went(Address::AllHome);
     h.went(CHAT);
     assert_eq!(h.chat().accepts(), []);
+}
+
+#[test]
+fn accept_history_keeps_the_latest_in_sending_order() {
+    let mut h = Harness::new(true, CHAT);
+    let (_, watch) = h.open_copy();
+    let mut copy = record();
+    for number in 1..=ACCEPTS + 2 {
+        let mut standing = offer(None);
+        standing.number = number;
+        copy.offer = Some(standing);
+        h.deliver(watch, Some(&copy));
+        let requests = h.act(Act::AcceptOffer { offer: number });
+        let [(key, ask)] = requests.as_ref() else { panic!("one accept: {requests:?}") };
+        let attempt = h.send(*key, ask);
+        let pending = h.chat().accepts().last().unwrap();
+        assert_eq!(pending.offer.number, number);
+        assert_eq!(pending.answer, Accepted::Asked);
+        let task = CHANGE + u64::from(number);
+        h.answer(attempt, w::Outcome::OfferLanding(w::OfferLanding { task }));
+
+        if number > ACCEPTS {
+            let accepts = h.chat().accepts();
+            assert_eq!(accepts.len(), usize::try_from(ACCEPTS).unwrap());
+            for (accept, kept) in accepts.iter().zip(number - ACCEPTS + 1..=number) {
+                assert_eq!(accept.offer.number, kept);
+                assert_eq!(accept.answer, Accepted::Landing { task: CHANGE + u64::from(kept) });
+            }
+        }
+    }
 }
 
 #[test]

@@ -613,7 +613,10 @@ impl Slot {
             Self::LogLine => crate::limits::LOG_LINE.saturating_mul(3),
             Self::OfferTitle => temper_client_protocol_wire::v1::CEILINGS.standing_offer_title.saturating_mul(3),
             Self::OfferPrompt => temper_client_protocol_wire::v1::CEILINGS.standing_offer_prompt_some.saturating_mul(3),
-            Self::OfferHeadline => temper_client_protocol_wire::v1::CEILINGS.chat_exit_headline.saturating_mul(3),
+            Self::OfferHeadline => {
+                let forge = &temper_client_protocol_wire::v1::CEILINGS;
+                forge.chat_exit_headline.max(forge.chat_exit_name).saturating_mul(3)
+            }
             Self::End => 40,
             Self::Title => domain.client.domain.text,
             Self::Address => 267,

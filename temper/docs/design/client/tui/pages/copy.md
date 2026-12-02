@@ -160,9 +160,11 @@ An offer · Enter accepts it
   asked: the prompt says what the work may spend. While an accept is
   asked, Enter on the list sends nothing more; an Enter after its
   answer is another accept, with a key of its own.
-- **Its line,** once answered, in the conversation after its entries and
-  cards and before the terminal's notes, in the order answered: "●" and
-  the TUI's words, in a note's look (`tui-note`):
+- **Its line.** The page keeps the latest sixteen accepts. Once answered,
+  their lines draw in the conversation after its entries and cards and
+  before the terminal's notes, in sending order. At the bound a newer
+  accept takes the oldest one's place, drawing its line once answered.
+  Each line is "●" and the TUI's words, in a note's look (`tui-note`):
   - *A landing exit's,* `OfferLanding { task }`: "● You accepted it:
     change TN, TITLE, WAITS.", TITLE the offer's title and WAITS the
     first sentence of its prompt that begins "It ", without "It " and its
