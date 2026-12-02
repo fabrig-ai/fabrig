@@ -269,7 +269,8 @@ The worker's journal, where a deployment reads its notes:
 - **At its start,** one line: its runs are confined; or it cannot confine
   them, the `Unenforced`'s words, and that runs with a workspace or a
   program source are refused; or they are unconfined by
-  `reach.unconfined`; or, on macOS, commands are not confined. And for
+  `reach.unconfined`, or because the file has no `[reach]`; or, on
+  macOS, commands are not confined. And for
   each directory of the agents' `PATH` that no rule grants, one warning
   naming it, so that a first try says which toolchain is missing.
 - **At each run's agent spawn,** one line naming the run and its attempt

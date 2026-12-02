@@ -5,6 +5,7 @@
 - **Not yet:** 1, *Its build places too, and its bound counts only them*: fabrig's check takes a hold's first line as held, a `waiting` line included, and tells smith of no wait (`tools/tiers/run`, `hold`) [in flight: change 9657].
 - **Not yet:** 1, *Its build places too, and its bound counts only them*: smith counts a check's bound from its start, its waits included (`smith-domain-run/src/land.rs`, `next`) [in flight: change 9658].
 - **Not yet:** 1, *The base's build has a target of its own*: the check's base runs inherit its `CARGO_TARGET_DIR`, or none (`tools/pre-pr/pre_pr.py`, `judge_base`) [in flight: change 9655].
+- **Not yet:** 1, *Spawned with its run's reach*: every run's agent is spawned with no reach, from the worker's root, with no environment of the run's own (`temper-worker-service/src/worker.rs`, `process_spawn`) [in flight: change 30637].
 
 `agent-processes.md`, section 1's agent program is the worker's named program: the box's
 `temper-box internal agent AGENT.json` or a deployment's `temper-agent

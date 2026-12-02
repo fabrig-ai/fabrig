@@ -78,10 +78,10 @@ does (`file.md`, section 6), and the binary does not start:
 - **A file with no `[reach]` table reads as `reach.unconfined = true`,**
   as every file written before this step: the build that brings the
   reach changes no deployment's runs by itself, and a deployment turns
-  confinement on, and off again, by its file alone. Each start that
-  reads such a file says so once on stderr, `temper.toml: reach: absent,
-  so runs are unconfined; add [reach] to confine them (temper-worker
-  help config)`, the binary's own name, and the start goes on.
+  confinement on, and off again, by its file alone. The worker's start
+  line says its runs are unconfined, and that the file has no `[reach]`
+  (`../../domain/worker/reach.md`, section 9); the read prints no notice
+  of its own, so a deployment's output is unchanged until it starts.
 - **A file with a `[reach]` table is confined** unless it says
   `unconfined = true`. `init` writes the table, with its comment, so a
   file written new is confined unless it says otherwise; help's examples
