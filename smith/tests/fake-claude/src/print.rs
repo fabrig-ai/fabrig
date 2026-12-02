@@ -542,6 +542,7 @@ impl Print {
                             | Step::CallChecked { .. }
                             | Step::Builtin { .. }
                             | Step::Act { .. }
+                            | Step::Bash { .. }
                             | Step::Together(_)
                             | Step::AllAtOnce(_)
                     ) {
@@ -634,6 +635,10 @@ impl Print {
                 }
                 Step::Act { tool, input } => {
                     effects.extend(self.tool(tool, input, ToolAction::Act, thinking));
+                    return effects;
+                }
+                Step::Bash { command } => {
+                    effects.extend(self.bash(command, thinking));
                     return effects;
                 }
                 Step::Together(steps) => {
@@ -732,6 +737,10 @@ impl Print {
         (id, assistant)
     }
 
+    fn bash(&mut self, command: String, thinking: Option<u64>) -> Vec<Effect> {
+        self.tool("Bash".into(), json!({"command":command}), ToolAction::Bash, thinking)
+    }
+
     fn tool(&mut self, tool: String, input: Value, action: ToolAction, thinking: Option<u64>) -> Vec<Effect> {
         if matches!(action, ToolAction::Act) && !["Read", "Write", "Edit"].contains(&tool.as_str()) {
             return error("Act requires Read, Write or Edit", 1);
@@ -828,8 +837,10 @@ impl Print {
                         effects.push(Effect::Seen(Seen::Called { tool: pending.tool.clone(), error: failed }));
                         text
                     }
-                    ToolAction::Scripted(_) | ToolAction::Act => {
-                        let decision = if failed { Decision::Unreadable } else { decision(&text, &pending.input) };
+                    ToolAction::Scripted(_) | ToolAction::Act | ToolAction::Bash => {
+                        let reply =
+                            if failed { Value::Null } else { serde_json::from_str(&text).unwrap_or(Value::Null) };
+                        let decision = decision(&reply, &pending.input);
                         effects.push(Effect::Seen(Seen::Prompted {
                             tool: pending.tool.clone(),
                             decision: decision.clone(),
@@ -856,6 +867,15 @@ impl Print {
                                     }
                                     return effects;
                                 }
+                                ToolAction::Bash => {
+                                    if let Some(command) = reply["updatedInput"]["command"].as_str() {
+                                        self.pending = Some(pending);
+                                        effects.push(Effect::Bash(command.into()));
+                                        return effects;
+                                    }
+                                    failed = true;
+                                    "Bash requires a command string".into()
+                                }
                                 ToolAction::Server => unreachable!("server calls do not ask permission"),
                             },
                             Decision::Deny(message) => {
@@ -873,6 +893,20 @@ impl Print {
                 effects
             }
         }
+    }
+
+    pub fn bash_result(&mut self, command: String, result: crate::act::Bash) -> Vec<Effect> {
+        let pending = self.pending.take().expect("allowed Bash call");
+        let status = result.status.map_or_else(|| "unavailable".into(), |code| code.to_string());
+        let text = format!("exit status: {status}\nstdout:\n{}\nstderr:\n{}", result.stdout, result.stderr);
+        let mut effects = vec![Effect::Seen(Seen::Bash {
+            command,
+            status: result.status,
+            stdout: result.stdout,
+            stderr: result.stderr,
+        })];
+        effects.extend(self.tool_result(pending.id, text, result.status != Some(0)));
+        effects
     }
 
     fn acted(&mut self, path: String, outcome: crate::act::Outcome) -> Vec<Effect> {
@@ -922,7 +956,8 @@ impl Print {
                     }
                     self.tool(tool, input, ToolAction::Act, None)
                 }
-                _ => return error("Together requires Call, CallChecked, Builtin or Act", 1),
+                Step::Bash { command } => self.bash(command, None),
+                _ => return error("Together requires Call, CallChecked, Builtin, Act or Bash", 1),
             };
             let pending = self.pending.take().expect("tool prepared");
             let name = if pending.action.builtin() {
@@ -1132,19 +1167,19 @@ enum ToolAction {
     Server,
     Scripted(String),
     Act,
+    Bash,
 }
 
 impl ToolAction {
     fn builtin(&self) -> bool {
         match self {
             Self::Server => false,
-            Self::Scripted(_) | Self::Act => true,
+            Self::Scripted(_) | Self::Act | Self::Bash => true,
         }
     }
 }
 
-fn decision(text: &str, input: &Value) -> Decision {
-    let Ok(value) = serde_json::from_str::<Value>(text) else { return Decision::Unreadable };
+fn decision(value: &Value, input: &Value) -> Decision {
     match value["behavior"].as_str() {
         Some("allow") if value["updatedInput"].is_object() => {
             Decision::Allow { unchanged: value["updatedInput"] == *input }

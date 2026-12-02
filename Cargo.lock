@@ -5940,6 +5940,7 @@ dependencies = [
  "smith-agent-shell",
  "smith-agent-world",
  "smith-domain-run",
+ "smith-fake-claude",
  "smith-host-domain",
  "smith-protocol-program",
  "temper-agent-fixtures",

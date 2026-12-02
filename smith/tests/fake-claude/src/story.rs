@@ -252,7 +252,7 @@ pub enum Step {
     Hang,
     /// Waits through interrupts until termination.
     Deaf,
-    /// Emits one assistant message, then runs its Call, CallChecked, Builtin or Act steps in order.
+    /// Emits one assistant message, then runs its Call, CallChecked, Builtin, Act or Bash steps in order.
     Together(Vec<Step>),
     /// Emits one assistant message and sends every Call or CallChecked before reading replies by ID.
     AllAtOnce(Vec<Step>),
@@ -267,6 +267,8 @@ pub enum Step {
     /// Asks permission, then performs Read, Write or Edit in the launch directory;
     /// a denial returns its message without touching the file.
     Act { tool: String, input: serde_json::Value },
+    /// Asks permission for Bash, then runs a short command in the real fake process.
+    Bash { command: String },
 }
 
 /// A turn's terminal message, or its process exit without a result.
@@ -401,6 +403,8 @@ pub enum Seen {
     UnreadableSettings,
     /// An allowed built-in operation completed or failed, without file contents.
     Acted { tool: String, path: String, error: bool },
+    /// An allowed Bash command's exit code and captured output; no code on signal or launch failure.
+    Bash { command: String, status: Option<i32>, stdout: String, stderr: String },
     /// A streamed assistant call reported independently of MCP.
     ReportedCall { tool: String },
     /// A server tool call and whether its result failed, without its input.

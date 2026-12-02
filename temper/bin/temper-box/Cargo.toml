@@ -116,6 +116,7 @@ temper-client-shell-web.workspace = true
 smith-agent-world.workspace = true
 smith-domain-run.workspace = true
 smith-protocol-program.workspace = true
+smith-fake-claude.workspace = true
 temper-client-world = { path = "../../tests/client" }
 temper-engine-smith.workspace = true
 jig-protocol-engine-clients.workspace = true

@@ -23,6 +23,7 @@ pub(crate) enum Effect {
     McpStart { configuration: serde_json::Value, directory: String },
     McpCall { id: String, tool: String, input: serde_json::Value },
     McpCancel,
+    Bash(String),
     End(u8),
 }
 
@@ -100,6 +101,13 @@ impl Command {
         match self {
             Self::Print(state) => state.mcp(notice),
             Self::Status(_) | Self::Login(_) | Self::Logout(_) | Self::Unknown => Vec::new(),
+        }
+    }
+
+    pub fn bash(&mut self, command: String, result: crate::act::Bash) -> Vec<Effect> {
+        match self {
+            Self::Print(state) => state.bash_result(command, result),
+            Self::Status(_) | Self::Login(_) | Self::Logout(_) | Self::Unknown => unreachable!("Bash in print mode"),
         }
     }
 
