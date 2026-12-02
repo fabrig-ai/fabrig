@@ -1,7 +1,8 @@
 # task: status
 
-2026-11-24. Where the tree's code lags or departs from [task.md](task.md).
+2026-12-02. Where the tree's code lags or departs from [task.md](task.md).
 
+- **Not yet:** 2: an unreadable run end draws no `: WHY` from its recorded words [in flight: change 30401].
 
 Section 2's run-ended activity line names the invalid contract kind or
 says its result could not be read. The view's renderer table distinguishes

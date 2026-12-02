@@ -1,6 +1,8 @@
 # hosts: status
 
-2026-12-01. Where jig's code lags or departs from [README.md](README.md).
+2026-12-02. Where jig's code lags or departs from [README.md](README.md).
+
+- **Not yet:** 7: *Delivery*: `Ask::Save` and `Request::DeliverUnchecked` carry no deadline [in flight: change 30398].
 
 - **Not yet:** 3, 4, 5.2, 9: `smith-inline-agent` as a hub's agent
   capability, and the engine's own slots' worker root, the hub and

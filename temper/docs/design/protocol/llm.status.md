@@ -1,7 +1,8 @@
 # llm: status
 
-2026-11-29. Where temper's code lags or departs from [llm.md](llm.md).
+2026-12-02. Where temper's code lags or departs from [llm.md](llm.md).
 
+- **Not yet:** 5: *A run's result*: a result that doesn't decode or translate ends `Failed(Invalid)`, its error's words dropped [in flight: change 30399].
 
 - **Not yet:** 3: Anthropic's keys beside Claude Code's program, a run's source choosing its endpoint (jig's `domain/accounts-sources.md`, 1) [in flight: change 928].
 - **Not yet:** 3: init's Anthropic provider offering keys on its direct endpoint (setup/init.md, 6) [in flight: change 929].
