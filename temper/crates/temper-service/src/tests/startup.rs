@@ -491,7 +491,7 @@ fn jigs_problems_keep_their_paths_under_engine() {
 #[test]
 fn a_box_without_document_limits_starts_at_the_stock_budget_and_worker_figures() {
     let document = super::stock::generated();
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap());
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     let part = crate::startup::box_worker_with_agent(
         &document,
         &config::Directories::working(),
@@ -525,7 +525,7 @@ fn a_box_without_document_limits_starts_at_the_stock_budget_and_worker_figures()
     let mut stock = crate::limits::stock();
     stock.checkout.workspaces = 4;
     stock.git_component.operations = 4;
-    stock.checkout.message_bytes = 63_740;
+    stock.checkout.message_bytes = 106_464;
     let worker = crate::limits::worker(&stock);
     let (settings, prepared) = checked.worker.as_ref().unwrap();
     assert_eq!(settings.jig.limits.as_ref().unwrap().hub.run_calls, 48);
@@ -569,7 +569,7 @@ fn a_zero_typed_transcript_budget_refuses_the_start() {
 }
 
 fn eight_slot_start(input: &fixtures::Start) -> Result<crate::startup::CheckedStart, Problems> {
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap());
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     crate::startup::checked_start_with_limits(
         input,
         &config::Directories::working(),
@@ -634,7 +634,7 @@ fn typed_box_start_names_what_to_raise_for_eight_slots() {
 #[test]
 fn limit_settings_reach_the_box_workers_checkout_git_and_peer() {
     let input = super::stock::generated();
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap());
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     let directories = config::Directories::working();
     let inputs = crate::startup::LimitInputs::new(
         &input,
@@ -1177,7 +1177,7 @@ fn startup_requires_room_for_the_core_and_two_charter_documents() {
 fn capacity_overrides_name_the_failed_dependency() {
     let initial = super::stock::generated();
     let mut stock = initial.jig;
-    stock.core.tasks.inbox_bytes = 63_738;
+    stock.core.tasks.inbox_bytes = 106_462;
     stock.core.notes.scopes = 32;
     for (member, value, causes) in [
         (b"tasks.project_tasks".as_slice(), 64, &[][..]),
@@ -1188,7 +1188,7 @@ fn capacity_overrides_name_the_failed_dependency() {
         ),
         (b"documents.lines", 8, &[][..]),
         (b"tasks.tree_tasks", 128, &[][..]),
-        (b"tasks.message_bytes", 63_739, &["tasks.message_bytes", "63739", "tasks.inbox_bytes", "63739"]),
+        (b"tasks.message_bytes", 106_463, &["tasks.message_bytes", "106463", "tasks.inbox_bytes", "106463"]),
         (b"authority.grants", 30, &["authority.grants", "30", "notes.scopes", "33"]),
     ] {
         let given = jig_domain_core::settings::Override {

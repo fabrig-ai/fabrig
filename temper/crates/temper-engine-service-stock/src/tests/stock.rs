@@ -2727,6 +2727,14 @@ fn the_stock_ceiling_needs_both_executor_limits() {
 #[test]
 fn agents_default_is_declared() {
     let stock = crate::stock::agents();
+    assert_eq!(stock.fallback.output, 128_000);
+    assert_eq!(stock.endpoints.len(), 4);
+    for name in [b"openai".as_slice(), b"anthropic", b"anthropic-api", b"demo"] {
+        let endpoint = stock.endpoints.iter().find(|entry| entry.endpoint.as_ref() == name).unwrap();
+        assert_eq!(endpoint.limits.output, 128_000, "{name:?}");
+    }
+    let payload = stock.profile.iter().find(|item| item.name.as_ref() == b"declared.tool_payload").unwrap();
+    assert_eq!(payload.value, 106_464);
     let engine = fixtures::engine();
     let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
     let kinds = crate::stock::kinds(&limits, 1);

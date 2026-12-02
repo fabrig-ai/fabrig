@@ -130,8 +130,8 @@ fn a_fresh_init_names_the_standard_profiles() {
     assert!(document["workers"][0].get("limits").is_none());
     let (_, limits) = generated();
     assert_eq!(limits.tasks.inbox_messages, 82);
-    assert_eq!(limits.tasks.message_bytes, 63_738);
-    assert_eq!(limits.tasks.result_bytes, 63_738);
+    assert_eq!(limits.tasks.message_bytes, 106_462);
+    assert_eq!(limits.tasks.result_bytes, 106_462);
     assert_eq!(limits.tasks.inbox_bytes, limits.tasks.inbox_messages * limits.tasks.message_bytes);
 }
 

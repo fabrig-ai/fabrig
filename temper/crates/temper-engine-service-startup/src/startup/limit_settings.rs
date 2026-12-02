@@ -88,7 +88,9 @@ impl LimitInputs {
             Some((jig, own)) => Some((jig, own)),
             None => None,
         };
-        match limits::store_base(typed, self.sources) {
+        // The persisted agents setting sizes runtime carriers, not the envelope
+        // that was already used to open and replay the store.
+        match limits::store_base(typed, limit_sources(self.agent.as_ref())) {
             Ok(base) => Ok(base),
             Err(found) => Err(Problems::jig(single(found), &Path::root())),
         }
@@ -109,7 +111,7 @@ fn limit_sources(agent: Option<&settings::Agent>) -> Sources {
     }
 }
 fn stock() -> Result<(config::Limits, limits::Limits), Problems> {
-    base(derived::LIVE_GOALS, derived::STOCK.payload, derived::STOCK)
+    base(derived::LIVE_GOALS, derived::TOOL_PAYLOAD_FLOOR, derived::STOCK)
 }
 fn base(goals: u32, payload: u32, source: Sources) -> Result<(config::Limits, limits::Limits), Problems> {
     match limits::base(goals, payload, source) {

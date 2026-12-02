@@ -14,15 +14,15 @@ use smith_domain_run as run;
 
 // Measured host room for charter 5; the stock brief reserves framing for
 // 64 section titles and keeps at least 66 bytes to spare.
-const CHARTER_5_HOST_ROOM: u32 = 317_519;
-const STOCK_BRIEF_BYTES: u32 = 315_505;
+const CHARTER_5_HOST_ROOM: u32 = 237_516;
+const STOCK_BRIEF_BYTES: u32 = 235_978;
 const FRAMING: u32 = 64 * (16 + 7);
 const MARGIN: u32 = 66;
 const REFERENCE_SPEC_BYTES: usize = 63_740;
 
 fn configured() -> smith_agent_shell::config::Configuration {
     let mut configuration =
-        fixtures::stock_configuration(63_740, 48_000).expect("stock agent with local fake destinations");
+        fixtures::stock_configuration(106_464, 128_000).expect("stock agent with local fake destinations");
     // These profile measurements use inert direct endpoints, with no program process.
     configuration.service.program = None;
     configuration.service.domain.programs = Box::default();
@@ -187,14 +187,14 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
     // The largest provider framing includes 32 speed-name bytes and 18
     // bytes for the service_tier key and JSON punctuation. The host and
     // messages each give up 25 bytes before messages split into two offers.
-    const HOST_PART: u64 = 360_036;
-    const OFFER_BYTES: u32 = 180_018;
+    const HOST_PART: u64 = 280_033;
+    const OFFER_BYTES: u32 = 140_017;
     let configuration = configured();
     let limits = configuration.service.limits.domain.run;
     assert_eq!(limits.host_part, HOST_PART);
-    assert_eq!(limits.room, 742_860);
+    assert_eq!(limits.room, 582_860);
     assert_eq!(limits.offer_bytes, OFFER_BYTES);
-    assert_eq!(configuration.service.limits.channel.bodies.turn_body, 18_431_842);
+    assert_eq!(configuration.service.limits.channel.bodies.turn_body, 21_079_010);
 
     for (number, open) in [
         (1, false),
@@ -243,7 +243,7 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
             const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 62_159;
             assert_eq!(original.owned_bytes().unwrap(), CHARTER_5_WITH_SMALL_BRIEF_OWNED);
 
-            assert_eq!(receiving, 127_319, "the joint bound also owns the directory’s hook metadata");
+            assert_eq!(receiving, 212_767, "the joint bound also owns the directory’s hook metadata");
             assert!(original.owned_bytes().unwrap() <= receiving, "the goal's smaller offer keeps its maximal brief");
         }
         if original.owned_bytes().unwrap() > receiving {
@@ -356,7 +356,13 @@ fn the_stock_brief_with_a_whole_spec_fits_both_receiving_bounds() {
         temper_protocol_brief::fit_brief(&mut charter, mounted.as_ref(), &limits);
         assert!(charter.owned_bytes().unwrap() <= run::charter_room(mounted.as_ref(), &limits).unwrap());
         assert!(run::brief_bytes(&charter.brief).unwrap() <= u64::from(remaining));
-        assert!(charter.brief.sections[0].text.ends_with(b" bytes; whole: the task's activity]\n"));
+        let task = &charter.brief.sections[0].text;
+        let spec = task.get(..131_072).expect("receiving fitting keeps the whole spec");
+        assert!(spec.iter().all(|byte| *byte == b's'));
+        assert!(
+            charter.brief.sections.iter().any(|section| skein_lib::bytes::find(&section.text, b"; whole: ").is_some()),
+            "excess context is marked cut"
+        );
         assert_eq!(
             without_brief(charter),
             without_brief(whole),
@@ -440,17 +446,17 @@ fn whole_spec_sections(
     task.extend_from_slice(b"\nContract: Change\n[This task: 1, in project 1]\nRequester: task 1\n");
     task.resize(usize::try_from(brief.budgets.task).unwrap(), b' ');
     assert_eq!(&task[..spec.len()], spec);
-    // Gathering keeps the whole task, What you hold and pull, then reviews within the total.
-    let reviews = brief
+    // Keep the whole task and What you hold; share the rest between the pull and reviews.
+    let room = brief
         .brief_bytes
         .checked_sub(brief.budgets.task)
         .unwrap()
         .checked_sub(brief.budgets.holdings)
         .unwrap()
-        .checked_sub(brief.budgets.pull)
-        .unwrap()
         .checked_sub(other)
         .unwrap();
+    let pull = (room / 2).min(brief.budgets.pull);
+    let reviews = room.checked_sub(pull).unwrap();
     assert!(reviews <= brief.budgets.reviews);
     let mut sections = vec![
         BriefSection {
@@ -463,7 +469,7 @@ fn whole_spec_sections(
         },
         BriefSection {
             kind: BriefKind::Forge(ForgeBriefKind::Pull),
-            body: BriefBody::Text(vec![b'p'; usize::try_from(brief.budgets.pull).unwrap()].into()),
+            body: BriefBody::Text(vec![b'p'; usize::try_from(pull).unwrap()].into()),
         },
         BriefSection {
             kind: BriefKind::Forge(ForgeBriefKind::Reviews),
@@ -526,7 +532,7 @@ fn measure_worker() {
         git: Some(b"/bin/git".as_slice().into()),
         confinement: temper_worker_service::settings::Confinement::Unconfined,
     };
-    let agent = worker_agent(fixtures::stock_configuration(63_740, 48_000).expect("stock agent"));
+    let agent = worker_agent(fixtures::stock_configuration(106_464, 128_000).expect("stock agent"));
     let mut files = crate::settings::Files { entries: skein_lib::List::with_capacity(1) };
     files
         .entries

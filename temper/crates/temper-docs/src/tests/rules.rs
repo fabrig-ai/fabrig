@@ -502,6 +502,8 @@ fn deployment_explains_tool_payload_and_its_dependencies() {
         "declared.tool_payload",
         "per piece",
         "4,487",
+        "106,464",
+        "128,000",
         "63,740",
         "input-answer",
         "99876",

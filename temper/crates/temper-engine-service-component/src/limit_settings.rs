@@ -190,6 +190,7 @@ impl Store {
             let settings::Value::AgentFigures(agents) = agents else { return Err(bad(b"agents")) };
             temper_engine_service_vocabulary::figures::tool_payload(&agents)
         } else {
+            // No stored change: the stock agents setting is in force.
             temper_service_core::derived::STOCK.payload
         };
         let (jig_taken, temper_taken) = held.unwrap_or((&jig, &temper));

@@ -9,7 +9,7 @@ fn item(name: &[u8], value: u64) -> Override {
 #[test]
 fn a_box_gives_its_worker_the_resolved_engine_and_shared_figures() {
     let input = stock::generated();
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap());
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     let declaration = agent.declaration();
     let directories = jig_protocol_config::Directories::working();
     let seeds = fixtures::seeds();

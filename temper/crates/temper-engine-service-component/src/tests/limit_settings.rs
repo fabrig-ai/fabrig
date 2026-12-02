@@ -514,6 +514,53 @@ fn agents_with_payload(payload: u32) -> f::AgentFigures {
 }
 
 #[test]
+fn restart_separates_the_default_agents_payload_from_the_limit_stock() {
+    let input = inputs();
+    let mut store = opening(&input, None);
+    let state = store.resolve_settings(input, None).unwrap();
+    assert_restart_carriers(&state.in_force, 106_464, 106_462, 8_729_884);
+    let envelope = state.in_force.store;
+    let mut smaller = agents_with_payload(63_740);
+    smaller.fallback.output = 48_000;
+    for endpoint in smaller.endpoints.iter_mut() {
+        endpoint.limits.output = 48_000;
+    }
+    for agents in [smaller, {
+        let mut agents = crate::stock::agents();
+        agents.profile = List::with_capacity(0);
+        agents
+    }] {
+        let input = inputs();
+        let mut store = opening(&input, None);
+        let state = store.resolve_settings(input, None).unwrap();
+        let mut service = build(store, state);
+        fixtures::restart(&mut service);
+        let value = f::Value::AgentFigures(agents);
+        let size = temper_engine_smith::kinds::size(&value);
+        let row = forge::Stored::Setting(f::SettingRow {
+            key: f::SettingKey { kind: 21, scope: 0, number: 1, slot: f::SettingSlot::Change },
+            edit: f::Edit::Set(f::SizedValue { value, size }),
+        });
+        save_rows(&mut service, Box::new([]), Box::new([]), &[row]);
+        let input = inputs();
+        let mut store = opening(&input, Some(kept(service)));
+        let state = store.resolve_settings(input, None).unwrap();
+        assert_restart_carriers(&state.in_force, 63_740, 63_738, 5_226_516);
+        assert_eq!(state.in_force.store, envelope, "the runtime setting does not move the opening limits");
+    }
+}
+
+fn assert_restart_carriers(resolved: &crate::limit_settings::Resolved, payload: u32, message: u32, inbox: u32) {
+    assert_eq!(resolved.temper.tool_payload, 63_740);
+    assert_eq!(resolved.payload, payload);
+    assert_eq!(resolved.jig.core.tasks.message_bytes, message);
+    assert_eq!(resolved.jig.core.tasks.result_bytes, message);
+    assert_eq!(resolved.jig.core.tasks.inbox_bytes, inbox);
+    assert_eq!(resolved.jig.hub.event_bytes, u64::from(message));
+    assert_eq!(resolved.temper.checkout.message_bytes, payload);
+}
+
+#[test]
 fn restart_derives_carriers_from_the_larger_of_the_limit_and_stored_agents_payload() {
     for (floor, expected) in [(8192, 32_000), (48_000, 48_000)] {
         let input = inputs();

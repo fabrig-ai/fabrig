@@ -7,22 +7,22 @@ use temper_protocol_worker_wire as payload;
 const RUN: Token = Token::new(43);
 #[test]
 fn a_resolution_past_its_workers_charter_allowance_starts_cut() {
-    // Standard hub, smith's floor, and the stock agent's reference-sized allowance
+    // Standard hub, smith's floor, and the stock agent's allowance
     // (temper/docs/design/domain/agent/tools.md; temper/docs/design/protocol/configuration/settings-output.md, 1).
     // The smaller hub proves its bound still holds.
     const STANDARD: u64 = 262_144;
     const FLOOR: u64 = 65_536;
-    const REFERENCE: u64 = 127_480;
+    const STOCK_CHARTER_BYTES: u64 = 212_928;
     // Both sides of a large generated file, past each receiving allowance.
-    const PULL_BYTES: usize = 200_000;
-    const STOCK_PAYLOAD: u32 = 63_740;
-    const STOCK_OUTPUT: u32 = 48_000;
+    const PULL_BYTES: usize = 300_000;
+    const STOCK_PAYLOAD: u32 = 106_464;
+    const STOCK_OUTPUT: u32 = 128_000;
     let stock = fixtures::parsed_agent(fixtures::stock_configuration(STOCK_PAYLOAD, STOCK_OUTPUT).unwrap());
     assert_eq!(crate::assignment::WORKER_CHARTER_BYTES, FLOOR);
-    assert_eq!(stock.host_limits.charter_bytes, REFERENCE);
+    assert_eq!(stock.host_limits.charter_bytes, STOCK_CHARTER_BYTES);
     // The smaller hub holds the fixture's fixed charter, title and one cut line.
     let mut minimum = temper_engine_smith::charter(&fixtures::resolution_with_pull(PULL_BYTES));
-    minimum.brief.sections.first_mut().unwrap().text = b"\n[cut 200000 bytes; whole: read_issues]\n".as_slice().into();
+    minimum.brief.sections.first_mut().unwrap().text = b"\n[cut 300000 bytes; whole: read_issues]\n".as_slice().into();
     let encoded = smith_protocol_translate::encode_charter(
         &minimum,
         &smith_charter::CEILINGS,
@@ -44,8 +44,15 @@ fn a_resolution_past_its_workers_charter_allowance_starts_cut() {
     assert!(smaller_hub < FLOOR);
     let rows = [
         ("engine_alone_under_standard", STANDARD, None, FLOOR, FLOOR, 0),
-        ("local_agent_takes_more", STANDARD, Some(REFERENCE), REFERENCE, REFERENCE, FLOOR),
-        ("hub_below_its_agent", smaller_hub, Some(REFERENCE), REFERENCE, smaller_hub, 0),
+        (
+            "local_agent_takes_more",
+            STANDARD,
+            Some(STOCK_CHARTER_BYTES),
+            STOCK_CHARTER_BYTES,
+            STOCK_CHARTER_BYTES,
+            FLOOR,
+        ),
+        ("hub_below_its_agent", smaller_hub, Some(STOCK_CHARTER_BYTES), STOCK_CHARTER_BYTES, smaller_hub, 0),
     ];
     let mut outcomes = skein_lib::List::with_capacity(u32::try_from(rows.len()).unwrap());
     for (name, hub, local, worker, bound, more_than) in rows {

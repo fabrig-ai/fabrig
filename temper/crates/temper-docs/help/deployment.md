@@ -119,8 +119,12 @@ a change is taken at the engine's next start.
 **Writing larger pieces:** the `agents` setting’s
 `declared.tool_payload` bounds bytes per piece: a write's
 content, or an edit's combined old snippets and combined new snippets,
-each separately. A 4,487-byte design edit fits the shipped 63,740-byte
-profile. This is a deployment setting; changing a charter cannot raise it.
+each separately. A 4,487-byte design edit fits the shipped 106,464-byte
+profile, whose endpoints each declare 128,000 output tokens. This is a
+deployment setting; changing a charter cannot raise it. At restart, the
+payload carriers use the larger of the declared payload and the
+`temper-limits` override `tool_payload` (63,740 bytes by default).
+An `agents` value without a payload adds nothing to that minimum.
 
 Keep these coupled values in the `temper-limits` and `limits` settings aligned
 (`temper ctl settings show`, then `temper ctl settings apply`); they are not

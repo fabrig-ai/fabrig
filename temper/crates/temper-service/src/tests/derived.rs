@@ -51,13 +51,14 @@ fn names(found: &[u8], figure: &[u8], source: &[u8]) {
 }
 #[test]
 fn stock_engine_link_cap_holds_the_fleet_ceiling() {
-    let (_, _, jig, own) = case(1);
+    let (jig, own) = limits::base(derived::LIVE_GOALS, derived::TOOL_PAYLOAD_FLOOR, STOCK).unwrap();
     let mut settings = fixtures::engine();
     settings.jig.limits = jig;
     settings.limits = own;
     let limits = crate::workers::limits(&settings).expect("stock engine link");
-    let sizes = limits.sizes;
-    let cap = jig_protocol_worker_wire::sizes::engine_cap(&sizes, limits.room).unwrap();
+    assert_eq!(limits.sizes.slots, 32);
+    let cap = jig_protocol_worker_wire::sizes::engine_cap(&limits.sizes, limits.room).expect("fits the u32");
+    assert_eq!(cap.bytes, 1_180_630_612);
     assert!(cap.bytes >= limits.room, "room for a fitted assignment and its notices");
 }
 
