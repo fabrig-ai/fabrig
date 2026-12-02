@@ -172,7 +172,14 @@ it spends a try of the permanent class, an assignment its host found
 invalid (../tasks/lifecycle-holds.md, 1), as any invalid start but a refused transcript
 does, so that a host that refuses the same start every time ends its
 task's tries rather than spawning an agent for ever. No model gave
-anything, so none is ever the invalid class, which is a result's. An
+anything, so none is ever the invalid class, which is a result's. Its
+words, the host's wording of smith's refusal (`jig-protocol-worker-agents`
+words each kind of smith's invalid start, smith's `ripgrep` in smith's
+own words, smith's `protocol/agent.md`, section 2) and then the tail of
+the agent's error output, are the try's reason, their head within
+`REASON_BYTES`: kept on its retry notice and, past the tries, as the
+hold's words (../tasks/lifecycle-holds.md, 1), so a person sees why the
+start was refused wherever a held task's cause is shown. An
 agent that refuses a start for want of room, as smith does when it is
 busy, says so (`FromAgent::StartBusy`), and the hub answers the start
 refused busy, as at its entrance: no failure, placed again
