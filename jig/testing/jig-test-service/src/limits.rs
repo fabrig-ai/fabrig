@@ -3,7 +3,6 @@
 use jig_test_connector as connector;
 use jig_test_domain as root;
 use skein_lib::Duration;
-use smith_charter::Record;
 
 pub const SMALL: connector::Limits = connector::Limits {
     tasks: 8,
@@ -130,10 +129,8 @@ fn workers(jig: &jig_protocol_config::Limits) -> jig_protocol_engine_workers::Li
         call_name: u32::try_from(core.fleet.call_name_bytes).expect("call name bound"),
         tool_name: ceilings.call_tool,
         call_input: core.call_answer_bytes,
-        model_record: u32::try_from(
-            smith_charter::Llm::encoded_bound(&smith_charter::CEILINGS).expect("bounded model record"),
-        )
-        .expect("channel byte bound"),
+        model_record: u32::try_from(jig_protocol_charter::model_record_bound().expect("bounded model record"))
+            .expect("channel byte bound"),
         model_refusal: ceilings.model_words_words,
         answer: core.call_answer_bytes,
         result: u32::try_from(hub.outcome_bytes).expect("channel byte bound"),

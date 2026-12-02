@@ -46,7 +46,6 @@ jig-domain-fleet.workspace = true
 jig-domain-tasks.workspace = true
 jig-protocol-accounts.workspace = true
 jig-protocol-charter.workspace = true
-smith-charter.workspace = true
 jig-protocol-tools.workspace = true
 jig-protocol-worker-wire.workspace = true
 jig-protocol-engine-workers.workspace = true
@@ -56,6 +55,7 @@ skein-heap.workspace = true
 jig-client.workspace = true
 skein-world.workspace = true
 skein-fake-channel.workspace = true
+smith-charter.workspace = true
 smith-transcript.workspace = true
 smith-domain-session.workspace = true
 

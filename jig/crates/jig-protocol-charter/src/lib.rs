@@ -7,6 +7,8 @@
 #![forbid(unsafe_code)]
 extern crate alloc;
 
+use smith_charter::Record;
+
 #[rustfmt::skip]
 mod generated {
     pub mod channel {
@@ -48,4 +50,10 @@ pub use smith_domain_run::Mode;
 #[must_use]
 pub const fn limits() -> smith_charter::v5::Limits {
     smith_charter::v5::CEILINGS
+}
+
+/// The encoded bound of one standalone `Llm` at the charter ceilings (jig/docs/design/protocol/channel/README.md, 10).
+#[must_use]
+pub fn model_record_bound() -> Option<u64> {
+    smith_charter::Llm::encoded_bound(&limits())
 }
