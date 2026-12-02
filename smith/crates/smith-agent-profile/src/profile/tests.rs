@@ -175,6 +175,20 @@ fn forty_eight_calls_per_response_derive_with_two_models() {
             262_144,
             131_072,
         ),
+        (63_740, 128_000, Ok(19_711_842), 127_480, 63_740),
+        (106_464, 128_000, Ok(21_079_010), 212_928, 106_464),
+        // One byte past the stock payload makes delivery feedback exceed said_text.
+        (
+            106_465,
+            128_000,
+            Err(Refusal::Broken {
+                check: Check::TurnInTranscript,
+                left: LimitName::deployment(Layer::Session, "said_text").value(Value::Bytes(1_048_584)),
+                right: LimitName::deployment(Layer::Transcript, "said_text").value(Value::Bytes(1_048_576)),
+            }),
+            212_930,
+            106_465,
+        ),
     ] {
         selected.declared.tool_payload = tool_payload;
         for endpoint in &mut configuration.endpoints {
@@ -187,19 +201,23 @@ fn forty_eight_calls_per_response_derive_with_two_models() {
                 assert_eq!(limits.domain.run.run_bytes, run_bytes);
                 assert_eq!(limits.domain.run.outcome_bytes, outcome_bytes);
                 assert_eq!(u64::from(limits.domain.run.answer_bytes), limits.domain.run.outcome_bytes);
+                assert_eq!(limits.domain.run.host_reply_bytes, tool_payload);
+                assert_eq!(limits.channel.bodies.host_reply_text, tool_payload);
                 let turn = limits.channel.bodies.turn_body;
                 assert_eq!(turn, expected);
                 assert!(turn <= TURN_BODY_CEILING);
                 eprintln!("T {turn}");
             }
-            Err(expected) => assert_eq!(derived.expect_err("larger output exceeds transcript text"), expected),
+            Err(expected) => assert_eq!(derived.expect_err("larger payload exceeds transcript text"), expected),
         }
     }
 }
 
 #[test]
 fn child_answers_follow_the_declared_piece_through_receiving_and_rendering() {
-    for (payload, output, answer_bytes) in [(256, 512, 4096), (10_662, 8_192, 10_662), (63_740, 48_000, 63_740)] {
+    for (payload, output, answer_bytes) in
+        [(256, 512, 4096), (10_662, 8_192, 10_662), (63_740, 48_000, 63_740), (106_464, 128_000, 106_464)]
+    {
         let mut selected = profile();
         selected.declared.tool_payload = payload;
         let mut configuration = declarations();

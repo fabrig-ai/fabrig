@@ -392,24 +392,74 @@ mod tests {
     use super::*;
     use crate::component::CallKey;
 
-    #[test]
-    fn a_lost_channel_settles_already_sent_calls_one_at_a_time() {
-        let mut limits = crate::fixture::small();
-        limits.calls = 2;
+    // smith/docs/design/protocol/limits-derivation.md, 1.10: stock tool payload.
+    const HOST_REPLY_BYTES: u32 = 106_464;
+    const HOST_CALL: CallKey = CallKey { activation: 1, completion: 1, position: 0 };
+    const HOST_RELAY: run::RelayName = run::RelayName { owner: Token::new(5), attempt: 1 };
+
+    fn channel_with_host_call(limits: &crate::Limits) -> Component {
         let mut channel = Component::new(
-            &limits,
+            limits,
             skein_channel::StreamMode::Two,
             crate::Endpoints::new(skein_lib::List::with_capacity(0)),
         )
         .expect("channel");
-        let relay = run::RelayName { owner: Token::new(5), attempt: 1 };
         channel
             .calls
-            .insert(
-                CallKey { activation: 1, completion: 1, position: 0 },
-                CallRoute::Host { relay, send: Token::new(10), withdrawn: false },
-            )
+            .insert(HOST_CALL, CallRoute::Host { relay: HOST_RELAY, send: Token::new(10), withdrawn: false })
             .expect("call room");
+        channel
+    }
+
+    fn tool_answer(length: u32) -> smith_channel::HostAnswer {
+        let mut text = skein_lib::bytes::zeroed(usize::try_from(length).expect("fixture length fits"));
+        text.fill(b'x');
+        smith_channel::HostAnswer {
+            name: channel::call_name_to_record(&HOST_CALL.domain()),
+            reply: smith_channel::Reply::Host(smith_channel::HostReply { error: true, text }),
+        }
+    }
+
+    fn receive_tool_answer(answer: &smith_channel::HostAnswer, events: &mut Queue<Heard>) -> Result<(), Broken> {
+        let mut limits = crate::fixture::small();
+        limits.calls = 1;
+        limits.bodies.host_reply_text = HOST_REPLY_BYTES;
+        let start_bytes = smith_channel::Start::encoded_bound(&limits.bodies).expect("fixture Start bound");
+        limits.start_bytes = u32::try_from(start_bytes).expect("fixture frame");
+        let mut channel = channel_with_host_call(&limits);
+        let body = answer.encode(&smith_channel::CEILINGS).expect("wire accepts the fixture");
+        channel.host_answer(&body, events)
+    }
+
+    #[test]
+    fn a_host_reply_at_the_receiving_bound_arrives_whole() {
+        let answer = tool_answer(HOST_REPLY_BYTES);
+        let mut events = Queue::uncapped();
+        let Ok(()) = receive_tool_answer(&answer, &mut events) else {
+            panic!("the reply fits the channel's receiving bound");
+        };
+        let Some(Heard::Event { event }) = events.pop() else {
+            panic!("a host terminal is routed to the run");
+        };
+        let smith_domain::Event::HostReturned { relay, reply: run::HostReply::Answered(received) } = *event else {
+            panic!("the channel carries the reply as answered");
+        };
+        let smith_channel::Reply::Host(sent) = answer.reply else { panic!("a host reply fixture") };
+        assert_eq!((relay, received.into_parts()), (HOST_RELAY, (sent.text, sent.error)));
+    }
+
+    #[test]
+    fn a_host_reply_past_the_receiving_bound_is_not_routed() {
+        let mut events = Queue::uncapped();
+        assert!(receive_tool_answer(&tool_answer(HOST_REPLY_BYTES + 1), &mut events).is_err());
+        assert!(events.is_empty());
+    }
+
+    #[test]
+    fn a_lost_channel_settles_already_sent_calls_one_at_a_time() {
+        let mut limits = crate::fixture::small();
+        limits.calls = 2;
+        let mut channel = channel_with_host_call(&limits);
         channel
             .calls
             .insert(
@@ -430,7 +480,10 @@ mod tests {
         };
         assert_eq!(
             *event,
-            smith_domain::Event::HostReturned { relay, reply: run::HostReply::Unanswered(run::Unanswered::Lost) }
+            smith_domain::Event::HostReturned {
+                relay: HOST_RELAY,
+                reply: run::HostReply::Unanswered(run::Unanswered::Lost),
+            }
         );
         assert!(channel.has_work());
         channel.fire(&mut events, &mut below);

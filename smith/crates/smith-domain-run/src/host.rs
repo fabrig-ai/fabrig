@@ -95,7 +95,7 @@ pub struct HostAnswer {
 
 impl HostAnswer {
     /// Absolute text cap; the run also enforces its receiving reply limit.
-    pub const CAPACITY: usize = 65_536;
+    pub const CAPACITY: usize = 262_144;
 
     /// Seal protocol-attested UTF-8 host text up to the vocabulary cap. The sender
     /// validates encoding before this size-only constructor. Empty result/error text is
