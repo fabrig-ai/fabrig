@@ -404,6 +404,13 @@ loopback (skein's `testing/fakes/forge.md`, section 5). temper's worlds add:
   may open with phases, as `wait 40m run 5m pass`, so a change's wait
   for a runner shows on a box (skein's `testing/fakes/forge.md`, 2.3;
   `../domain/forge/change/stalls.md`, 2).
+- **A held read, as a process:** the document's `held_reads`, a path as
+  `declared`'s PATH, is the domain's (skein's `testing/fakes/forge.md`,
+  2.3; `../protocol/setup/playground.md`, 9): a file read waits the span
+  that file, at the read's commit, gives its path, as `7s held.txt`.
+  The file is the fake's cue alone, as `.fake-forge/ci` is, never a
+  temper feature: QA keeps a chat's call under way with it
+  (`qa/setups.md`, 3).
 - **Its gates and its merges, as a process:** the document of `temper-box
   fake forge --document FILE` may name, beside its repositories:
   - **`workflows`,** dispatch-only workflows (skein's

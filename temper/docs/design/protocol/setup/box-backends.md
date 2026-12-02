@@ -168,6 +168,13 @@ document's `made_ci` are `{"declared": ".fake-forge/ci"}`
 (`../../testing/fakes.md`, 2), so a head holding no `.fake-forge/ci`
 passes `check`, as every head did, and a person's commit decides a
 head's verdict by what it holds, on every repository a walk makes there.
+Their file reads may wait, the same way: each document's `held_reads` is
+`.fake-forge/reads` (`playground.md`, 9), so a commit holding no such
+file is read at once, as every commit was, and one holding it holds
+each read it lists for the span it gives (skein's
+`testing/fakes/forge.md`, 2.3). That file is the fake's cue alone, no
+temper feature; a QA setup keeps a chat's call under way with it
+(`../../testing/qa/setups.md`, 3).
 
 **Sources to copy** (`../../draft/repository-copies.md`, 6): the `fake forgejo`
 peer's document names two, and `box: copy source ADDRESS` prints each

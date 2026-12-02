@@ -541,6 +541,14 @@ them as it does any Forgejo.
   (skein's `testing/fakes/forge.md`, 2.3). Each at most 60000; absent, 0, as the
   box's fakes and a runner's run.
 
+  The forge's document may also hold `held_reads`, here alone and never
+  in a deployment's document: a path as a declared cue's PATH
+  (`../../testing/fakes.md`, 2), or null, as when absent. It is skein's
+  `Config.held_reads` (skein's `testing/fakes/forge.md`, 2.3): a file
+  read waits the span that the file at that path, in the read commit's
+  tree, gives the read's path. The box's derivation gives
+  `.fake-forge/reads` (`box-backends.md`, 1).
+
   `temper-box fake llm --document FILE [--scripts SCRIPTS] [--strict]`:
   with `--scripts`, SCRIPTS, a JSON object of `cued`, `asked` and
   `otherwise`, each optional, absent as empty, and each as the LLM
