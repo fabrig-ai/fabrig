@@ -45,9 +45,13 @@ stay `landing.md`'s, and its events `landing-history.md`'s.
   is its members still in the landing, unlanded, with no prefix in the
   round, in landing order: the members its prepare decision marks asked.
 - **The fact** is the policy's `Preparation`
-  (`temper-engine-domain-forge-landing`), which the root's `preparation`
-  reads (`temper-engine-domain`, `route/forge_route/landing_route.rs`)
-  in this order, the first case that holds deciding:
+  (`temper-engine-domain-forge-landing`), read by `preparation` in
+  `temper-engine-domain-procedures`. A round that is ending (its
+  `Round.ending` set, as a release of the landing's own hold sets it,
+  `landing.md`, 4.2) reads any live prepare child, a held one
+  included, as `Running`, before anything else: it waits for that child
+  to end before its cleanup and its next ask (section 6). Otherwise it
+  reads in this order, the first case that holds deciding:
   1. **An answer in the inbox:** the landing task's inbox holds a
      prepare child's answer. A failure, or a report the round cannot
      read, is `Failed`; a single landing's conflict is `Conflict`, as
@@ -172,7 +176,14 @@ stay `landing.md`'s, and its events `landing-history.md`'s.
   while the round waits; an absent prepare is asked once (section 5).
   The marks are not cleared by it, and no one need act after it.
 - **`released`** (`landing.md`, 4.2) still means the release of the
-  landing's own hold, which prepares again in a new round.
+  landing's own hold, which prepares again in a new round. While the
+  old round's prepare child lives, held past its tries or under a
+  person's hold among them, the ending round reads it `Running`
+  (section 2) and waits: it asks for no replacement, which the
+  landing's one delegate slot would refuse, leaving the landing due
+  with nothing to do. The child's end, its cancellation among them,
+  wakes the landing, whose cleanup then runs and whose new round asks
+  its prepare once (section 5).
 
 ## 7. Testing
 
@@ -203,7 +214,11 @@ Focused and fuzzy suites alone, each test failing first:
      answer is read, and nothing is asked again;
   4. a stop and release at preparing with the prepare absent, its child
      ended with no answer while the landing is stopped: the release asks
-     it once.
+     it once;
+  5. a landing released while its prepare child lives, held past its
+     tries, with room for one delegate alone: the round waits, asking
+     nothing, while the child lives; the child's cancellation wakes it,
+     and it asks one replacement, which prepares, and the round lands.
 
 ## 8. Later
 

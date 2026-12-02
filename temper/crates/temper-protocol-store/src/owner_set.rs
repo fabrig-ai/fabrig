@@ -1,6 +1,9 @@
-//! Temper's map rows (temper/docs/design/protocol/floor.md, 3;
+//! Temper's map rows and kept job specs (temper/docs/design/protocol/floor.md, 3;
 //! temper/docs/design/protocol/store.md, 3).
-use jig_protocol_store::{Converts, Job, KeptFamily, KeptMap, KeyRange, Keys, Layouts, Owner, OwnerSet, ValueType};
+use jig_protocol_store::{
+    Converts, Job, JobSpecRoot, KeptFamily, KeptMap, KeyRange, Keys, Layouts, Owner, OwnerSet, ValueType,
+};
+use temper_protocol_worker_wire::wire;
 
 const STORE_FAMILY: &str = "temper-store";
 const WRITES_TYPE: u16 = 52;
@@ -485,6 +488,7 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                 Keys { from: &[131], to: &[132], root: "Row" },
             ],
             frames: None,
+            job_spec: None,
         },
         KeptFamily {
             retired: &[],
@@ -494,6 +498,17 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
             map: KeptMap::Secrets,
             keys: &[Keys { from: &[], to: &[0x80], root: "Stored" }],
             frames: None,
+            job_spec: None,
+        },
+        KeptFamily {
+            name: wire::FAMILY,
+            map: KeptMap::Store,
+            keys: &[],
+            frames: None,
+            job_spec: Some(JobSpecRoot { root: "JobSpec", number: 0 }),
+            current: wire::TEXT,
+            types: &[],
+            retired: &[],
         },
     ],
 };

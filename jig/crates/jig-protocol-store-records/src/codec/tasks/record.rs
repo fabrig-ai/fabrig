@@ -38,20 +38,19 @@ fn read_optional_retry_notice(source: Option<wire::RetryNotice>) -> Option<domai
 
 fn optional_proposal(
     source: Option<&domain::Proposal>,
-    limits: &wire::Limits,
-    moved: Option<&[u64; 64]>,
+    context: &mut Context<'_>,
 ) -> Result<Option<wire::Proposal>, wire::Problem> {
     match source {
-        Some(source) => Ok(Some(mapped::proposal_to_record(source, &Context::new(limits, moved))?)),
+        Some(source) => Ok(Some(mapped::proposal_to_record(source, context)?)),
         None => Ok(None),
     }
 }
 fn read_optional_proposal(
     source: Option<wire::Proposal>,
-    limits: &wire::Limits,
+    context: &mut Context<'_>,
 ) -> Result<Option<Box<domain::Proposal>>, wire::Problem> {
     match source {
-        Some(source) => Ok(Some(Box::new(mapped::proposal_to_domain(source, &Context::new(limits, None))?))),
+        Some(source) => Ok(Some(Box::new(mapped::proposal_to_domain(source, context)?))),
         None => Ok(None),
     }
 }
@@ -84,20 +83,19 @@ fn read_optional_person_wait(source: Option<wire::PersonWait>) -> Option<domain:
 
 fn optional_recurring(
     source: Option<&domain::RecurringState>,
-    limits: &wire::Limits,
-    moved: Option<&[u64; 64]>,
+    context: &mut Context<'_>,
 ) -> Result<Option<wire::RecurringState>, wire::Problem> {
     match source {
-        Some(source) => Ok(Some(mapped::recurring_state_to_record(source, &Context::new(limits, moved))?)),
+        Some(source) => Ok(Some(mapped::recurring_state_to_record(source, context)?)),
         None => Ok(None),
     }
 }
 fn read_optional_recurring(
     source: Option<wire::RecurringState>,
-    limits: &wire::Limits,
+    context: &mut Context<'_>,
 ) -> Result<Option<Box<domain::RecurringState>>, wire::Problem> {
     match source {
-        Some(source) => Ok(Some(Box::new(mapped::recurring_state_to_domain(source, &Context::new(limits, None))?))),
+        Some(source) => Ok(Some(Box::new(mapped::recurring_state_to_domain(source, context)?))),
         None => Ok(None),
     }
 }
@@ -200,7 +198,7 @@ fn read_replies(source: List<wire::ReplyHint>) -> Box<[domain::ReplyHint]> {
 fn holdings(source: &[domain::Holding], limits: &wire::Limits) -> Result<List<wire::Holding>, wire::Problem> {
     let mut members = List::with_capacity(limits.task_interests_holdings);
     for member in source {
-        let member = mapped::holding_to_record(member, &Context::new(limits, None))?;
+        let member = mapped::holding_to_record(member, &mut Context::new(limits, None))?;
         if members.push(member).is_err() {
             return Err(problem(wire::paths::TASK_INTERESTS_HOLDINGS));
         }
@@ -210,7 +208,9 @@ fn holdings(source: &[domain::Holding], limits: &wire::Limits) -> Result<List<wi
 fn read_holdings(source: List<wire::Holding>, limits: &wire::Limits) -> Result<Box<[domain::Holding]>, wire::Problem> {
     let mut members = List::with_capacity(source.len());
     for member in source.into_boxed() {
-        members.push(mapped::holding_to_domain(member, &Context::new(limits, None))?).expect("same number of members");
+        members
+            .push(mapped::holding_to_domain(member, &mut Context::new(limits, None))?)
+            .expect("same number of members");
     }
     Ok(members.into_boxed())
 }
@@ -253,7 +253,7 @@ fn inbox(
     if count > usize_of(limits.task_interests_inbox) {
         return Err(problem(wire::paths::TASK_INTERESTS_INBOX));
     }
-    let context = &Context::new(limits, None);
+    let context = &mut Context::new(limits, None);
     let mut items = List::with_capacity(limits.task_interests_inbox);
     let mut answers = List::with_capacity(limits.task_interests_unrecorded_answers);
     let mut results = List::with_capacity(limits.task_interests_unrecorded_results);
@@ -329,7 +329,7 @@ fn read_inbox(
     if count > limits.task_interests_inbox {
         return Err(problem(wire::paths::TASK_INTERESTS_INBOX));
     }
-    let context = &Context::new(limits, None);
+    let context = &mut Context::new(limits, None);
     let mut words = List::with_capacity(source.len());
     let mut credits = List::with_capacity(source.len());
     let mut kept = skein_lib::Map::with_capacity(count);
@@ -361,7 +361,7 @@ fn read_inbox(
 fn read_kept(
     kept: &mut skein_lib::Map<u64, domain::KeptMessage>,
     mut word: wire::Word,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<(), wire::Problem> {
     let state = match word.holding.take() {
         Some(state) => super::holding_state_to_domain(state),
@@ -398,11 +398,8 @@ fn read_saved(
 
 /// Translate every retained task field.
 // The live and ended tags without a talk keep this payload.
-fn before_talk(
-    source: &domain::TaskRecord,
-    limits: &wire::Limits,
-    moved: Option<&[u64; 64]>,
-) -> Result<wire::BeforeTalk, wire::Problem> {
+fn before_talk(source: &domain::TaskRecord, context: &mut Context<'_>) -> Result<wire::BeforeTalk, wire::Problem> {
+    let limits = context.limits;
     let initial = domain::HostedRun::initial();
     let hosted = source.run().unwrap_or(&initial);
     Ok(wire::BeforeTalk {
@@ -416,15 +413,15 @@ fn before_talk(
         words_woken: source.words_woken(),
         held_since: value::wall(source.held_since),
         history: task_history(source, hosted, limits)?,
-        run: task_run(source, hosted, limits, moved)?,
-        definition: task_definition(source, limits, moved)?,
+        run: task_run(source, hosted, context)?,
+        definition: task_definition(source, context)?,
         started_from: phase::references(
             source.started_from(),
             limits.before_talk_started_from,
             wire::paths::BEFORE_TALK_STARTED_FROM,
         )?,
         interests: task_interests(source, hosted, limits)?,
-        outcome: task_outcome(source, hosted, limits)?,
+        outcome: task_outcome(source, hosted, context)?,
     })
 }
 
@@ -498,9 +495,9 @@ const fn news_wait(wait: Option<domain::NewsWait>) -> Option<wire::NewsWait> {
 fn task_run(
     source: &domain::TaskRecord,
     hosted: &domain::HostedRun,
-    limits: &wire::Limits,
-    moved: Option<&[u64; 64]>,
+    context: &mut Context<'_>,
 ) -> Result<wire::TaskRun, wire::Problem> {
+    let limits = context.limits;
     Ok(wire::TaskRun {
         milestone: source.milestone,
         activity: source.activity,
@@ -513,7 +510,7 @@ fn task_run(
         last_reply: source.last_reply(),
         replies: replies(source.replies(), limits)?,
         escalation: state::escalation(&source.escalation),
-        proposal: optional_proposal(source.proposal.as_deref(), limits, moved)?,
+        proposal: optional_proposal(source.proposal.as_deref(), context)?,
         result_proposal: source.result_proposal(),
         number: source.number,
         project: source.project,
@@ -530,9 +527,9 @@ fn task_run(
 
 fn task_definition(
     source: &domain::TaskRecord,
-    limits: &wire::Limits,
-    moved: Option<&[u64; 64]>,
+    context: &mut Context<'_>,
 ) -> Result<wire::TaskDefinition, wire::Problem> {
+    let limits = context.limits;
     Ok(wire::TaskDefinition {
         label: source.label,
         flags: mapped::flags_to_record(&source.flags),
@@ -544,11 +541,11 @@ fn task_definition(
         taken_by: source.taken_by(),
         person_answer: optional_person_answer(source.person_answer().as_ref()),
         person_wait: optional_person_wait(source.person_wait().as_ref()),
-        recurring: optional_recurring(source.recurring(), limits, moved)?,
+        recurring: optional_recurring(source.recurring(), context)?,
         tracked: source.tracked,
-        spec: value::spec(&source.spec, limits)?,
+        spec: value::spec_with(&source.spec, context)?,
         contract: value::contract(&source.contract, limits)?,
-        authority: value::authority(&source.authority, limits, moved)?,
+        authority: value::authority(&source.authority, limits, context.moved)?,
         numbers: mapped::numbers_to_record(&source.numbers),
         funder: mapped::funder_to_record(&source.funder),
         dependencies: dependencies(&source.dependencies, limits)?,
@@ -609,31 +606,33 @@ fn task_interests(
 fn task_outcome(
     source: &domain::TaskRecord,
     hosted: &domain::HostedRun,
-    limits: &wire::Limits,
+    context: &mut Context<'_>,
 ) -> Result<wire::TaskOutcome, wire::Problem> {
-    let context = &Context::new(limits, None);
     Ok(wire::TaskOutcome {
         attempt: source.attempt,
         last_answer: hosted.last_answer,
         tries: mapped::tries_to_record(&hosted.tries),
         invalid_result: optional_invalid(hosted.invalid_result),
         refusals: hosted.refusals,
-        phase: mapped::phase_to_record(&source.phase, context)?,
+        phase: mapped::phase_to_record(&source.phase, &mut context.without_model_moves())?,
         room_wait: room_wait(source.room_wait()),
     })
 }
 /// Read every retained task field.
-pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Result<domain::TaskRecord, wire::Problem> {
-    read_before_talk_at(source, limits, Layout::Ended)
+pub(super) fn read_before_talk(
+    source: wire::BeforeTalk,
+    context: &mut Context<'_>,
+) -> Result<domain::TaskRecord, wire::Problem> {
+    read_before_talk_at(source, context, Layout::Ended)
 }
 
 #[expect(clippy::too_many_lines, reason = "one durable record reconstructs the common fields and its executor part")]
 fn read_before_talk_at(
     source: wire::BeforeTalk,
-    limits: &wire::Limits,
+    context: &mut Context<'_>,
     layout: Layout,
 ) -> Result<domain::TaskRecord, wire::Problem> {
-    let context = &Context::new(limits, None);
+    let limits = context.limits;
     parts::check(&source, layout)?;
     let wire::BeforeTalk {
         activation_open,
@@ -686,7 +685,7 @@ fn read_before_talk_at(
             person.person_wait = read_optional_person_wait(definition.person_wait);
         }
         domain::ExecutorPart::Procedure(procedure) => {
-            procedure.recurring = read_optional_recurring(definition.recurring, limits)?;
+            procedure.recurring = read_optional_recurring(definition.recurring, context)?;
             procedure.started_from = phase::read_references(started_from);
             procedure.room_wait = read_room_wait(outcome.room_wait);
         }
@@ -751,7 +750,7 @@ fn read_before_talk_at(
         due_reason: value::read_why(run.due_reason),
         result_position: run.result_position,
         escalation: state::read_escalation(run.escalation),
-        proposal: read_optional_proposal(run.proposal, limits)?,
+        proposal: read_optional_proposal(run.proposal, context)?,
         number: run.number,
         project: run.project,
         requester: mapped::party_to_domain(run.requester),
@@ -759,7 +758,7 @@ fn read_before_talk_at(
         depth: definition.depth,
         part,
         tracked: definition.tracked,
-        spec: value::read_spec(definition.spec, limits)?,
+        spec: value::read_spec_with(definition.spec, context)?,
         contract: value::read_contract(definition.contract, limits)?,
         authority: value::read_authority(definition.authority, limits)?,
         numbers: mapped::numbers_to_domain(definition.numbers),
@@ -850,12 +849,20 @@ pub fn task_record(
     limits: &wire::Limits,
     moved: Option<&[u64; 64]>,
 ) -> Result<wire::TaskRecord, wire::Problem> {
+    task_record_with(source, &mut Context::new(limits, moved))
+}
+
+pub(super) fn task_record_with(
+    source: &domain::TaskRecord,
+    context: &mut Context<'_>,
+) -> Result<wire::TaskRecord, wire::Problem> {
+    let limits = context.limits;
     let talk = match source.talk() {
         Some(talk) => Some(mapped::talk_to_record(&talk)),
         None => None,
     };
     Ok(wire::TaskRecord {
-        record: before_talk(source, limits, moved)?,
+        record: before_talk(source, context)?,
         talk,
         concluded: concluded(source.concluded()),
         work: work_stamp(source, limits)?,
@@ -868,17 +875,20 @@ pub fn task_record(
     })
 }
 
-pub fn read_task_record(source: wire::TaskRecord, limits: &wire::Limits) -> Result<domain::TaskRecord, wire::Problem> {
-    read_task_record_at(source, limits, Layout::Ended)
+pub(super) fn read_task_record(
+    source: wire::TaskRecord,
+    context: &mut Context<'_>,
+) -> Result<domain::TaskRecord, wire::Problem> {
+    read_task_record_at(source, context, Layout::Ended)
 }
 
 fn read_task_record_at(
     source: wire::TaskRecord,
-    limits: &wire::Limits,
+    context: &mut Context<'_>,
     layout: Layout,
 ) -> Result<domain::TaskRecord, wire::Problem> {
     parts::check_outer(&source, layout)?;
-    let mut record = read_before_talk_at(source.record, limits, layout)?;
+    let mut record = read_before_talk_at(source.record, context, layout)?;
     restore_work(&mut record, source.work);
     if let Some(procedure) = record.procedure_mut() {
         procedure.concluded = read_concluded(source.concluded);
@@ -895,29 +905,28 @@ fn read_task_record_at(
 }
 
 // Live parts (jig/docs/design/protocol/store/parts.md, 2).
-pub fn live_cold(
+pub(super) fn live_cold(
     spec: &domain::Spec,
     contract: &domain::Contract,
     authority: &domain::Authority,
-    instructions: &Option<Box<[u8]>>,
-    limits: &wire::Limits,
-    moved: Option<&[u64; 64]>,
+    instructions: Option<&[u8]>,
+    context: &mut Context<'_>,
 ) -> Result<wire::LiveCold, wire::Problem> {
+    let limits = context.limits;
     Ok(wire::LiveCold {
-        spec: value::spec(spec, limits)?,
+        spec: value::spec_with(spec, context)?,
         contract: value::contract(contract, limits)?,
-        authority: value::authority(authority, limits, moved)?,
-        instructions: instructions.clone(),
+        authority: value::authority(authority, limits, context.moved)?,
+        instructions: match instructions {
+            Some(bytes) => Some(Box::from(bytes)),
+            None => None,
+        },
     })
 }
 
 #[expect(clippy::too_many_lines, reason = "exhaustive placement of every task field before encoding its hot part")]
-pub fn live_hot(
-    source: &domain::TaskRecord,
-    limits: &wire::Limits,
-    moved: Option<&[u64; 64]>,
-) -> Result<wire::LiveHot, wire::Problem> {
-    let context = &Context::new(limits, None);
+pub(super) fn live_hot(source: &domain::TaskRecord, context: &mut Context<'_>) -> Result<wire::LiveHot, wire::Problem> {
+    let limits = context.limits;
     let domain::TaskRecord {
         work: _,
         recipe: _,
@@ -1007,7 +1016,7 @@ pub fn live_hot(
         ended_at: value::wall(*ended_at),
         revision: *revision,
     };
-    let run = task_run(source, hosted, limits, moved)?;
+    let run = task_run(source, hosted, context)?;
     let definition = wire::HotDefinition {
         label: *label,
         flags: mapped::flags_to_record(flags),
@@ -1019,7 +1028,7 @@ pub fn live_hot(
         taken_by: source.taken_by(),
         person_answer: optional_person_answer(source.person_answer().as_ref()),
         person_wait: optional_person_wait(source.person_wait().as_ref()),
-        recurring: optional_recurring(source.recurring(), limits, moved)?,
+        recurring: optional_recurring(source.recurring(), context)?,
         tracked: *tracked,
         numbers: mapped::numbers_to_record(numbers),
         funder: mapped::funder_to_record(funder),
@@ -1062,7 +1071,7 @@ pub fn live_hot(
         tries: mapped::tries_to_record(&hosted.tries),
         invalid_result: optional_invalid(hosted.invalid_result),
         refusals: hosted.refusals,
-        phase: mapped::phase_to_record(phase, context)?,
+        phase: mapped::phase_to_record(phase, &mut context.without_model_moves())?,
         room_wait: room_wait(source.room_wait()),
     };
     Ok(wire::LiveHot {
@@ -1143,10 +1152,10 @@ fn hot_added(source: &[domain::Added], limits: &wire::Limits) -> Result<List<wir
 
 /// Join the hot and cold fields, then translate the live record (protocol/store/parts.md, 2).
 #[expect(clippy::too_many_lines, reason = "every hot and cold field is named in the whole record join")]
-pub fn read_live(
+pub(super) fn read_live(
     hot: wire::LiveHot,
     cold: wire::LiveCold,
-    limits: &wire::Limits,
+    context: &mut Context<'_>,
 ) -> Result<domain::TaskRecord, wire::Problem> {
     let wire::LiveHot {
         work,
@@ -1274,13 +1283,13 @@ pub fn read_live(
     parts::check_parked_result(&record.definition.executor, parked_result.is_some())?;
     let mut row = read_task_record_at(
         wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings },
-        limits,
+        context,
         Layout::Hot,
     )?;
     if let Some(agent) = row.agent_mut()
         && let Some(result) = parked_result
     {
-        agent.parked_result = Some(super::task_result_to_domain(result, &Context::new(limits, None))?);
+        agent.parked_result = Some(super::task_result_to_domain(result, context)?);
     }
     Ok(row)
 }
@@ -1328,7 +1337,7 @@ pub(super) fn encode_recipes(
     limits: &wire::Limits,
 ) -> Result<Option<wire::Recipes>, wire::Problem> {
     match source {
-        Some(source) => Ok(Some(mapped::recipes_to_record(source, &Context::new(limits, None))?)),
+        Some(source) => Ok(Some(mapped::recipes_to_record(source, &mut Context::new(limits, None))?)),
         None => Ok(None),
     }
 }
@@ -1338,7 +1347,7 @@ pub(super) fn decode_recipes(
     limits: &wire::Limits,
 ) -> Result<Option<Box<domain::Recipes>>, wire::Problem> {
     match source {
-        Some(source) => Ok(Some(Box::new(mapped::recipes_to_domain(source, &Context::new(limits, None))?))),
+        Some(source) => Ok(Some(Box::new(mapped::recipes_to_domain(source, &mut Context::new(limits, None))?))),
         None => Ok(None),
     }
 }

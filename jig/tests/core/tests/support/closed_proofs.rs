@@ -14,6 +14,7 @@ const TURN: KeptFamily = KeptFamily {
     map: KeptMap::Store,
     keys: &[],
     frames: Some(jig_protocol_store::Frames { root: TURN_ROOT, number: 0 }),
+    job_spec: None,
 };
 const FIXTURE: OwnerSet =
     OwnerSet { jobs: &[], owner: Owner::Smith, name: FIXTURE_SMITH_OWNER, families: &[TURN], level: Some(0) };

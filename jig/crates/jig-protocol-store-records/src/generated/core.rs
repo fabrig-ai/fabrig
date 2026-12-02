@@ -1002,7 +1002,7 @@ pub fn moved_to_domain(record: crate::core_v6::Moved) -> jig_domain_core_vocabul
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
-pub fn call_part_to_record(value: &jig_domain_core_vocabulary::CallPart, context: &crate::codec::View) -> Result<crate::core_v6::CallPart, crate::core_v6::Problem> {
+pub fn call_part_to_record(value: &jig_domain_core_vocabulary::CallPart, context: &mut crate::codec::core::Context<'_>) -> Result<crate::core_v6::CallPart, crate::core_v6::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::CallPart::Again { task: field_000000, required: field_000001 } => crate::core_v6::CallPart::Again(crate::core_v6::CallPartAgain {
             task: *field_000000,
@@ -1200,7 +1200,7 @@ pub fn call_part_to_record(value: &jig_domain_core_vocabulary::CallPart, context
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
-pub fn call_part_to_domain(record: crate::core_v6::CallPart, context: &crate::codec::View) -> Result<jig_domain_core_vocabulary::CallPart, crate::core_v6::Problem> {
+pub fn call_part_to_domain(record: crate::core_v6::CallPart, context: &mut crate::codec::core::Context<'_>) -> Result<jig_domain_core_vocabulary::CallPart, crate::core_v6::Problem> {
     Ok(match record {
         crate::core_v6::CallPart::Again(held) => {
             let crate::core_v6::CallPartAgain { task: field_000000, required: field_000001 } = held;
@@ -1493,7 +1493,7 @@ pub fn call_part_to_domain(record: crate::core_v6::CallPart, context: &crate::co
     })
 }
 
-pub fn call_record_to_record(value: &jig_domain_core_vocabulary::CallRecord, context: &crate::codec::View) -> Result<crate::core_v6::CallRecord, crate::core_v6::Problem> {
+pub fn call_record_to_record(value: &jig_domain_core_vocabulary::CallRecord, context: &mut crate::codec::core::Context<'_>) -> Result<crate::core_v6::CallRecord, crate::core_v6::Problem> {
     let jig_domain_core_vocabulary::CallRecord { key: field_000000, part: field_000001, settled: field_000002 } = value;
     Ok(crate::core_v6::CallRecord {
         key: call_key_to_record(field_000000),
@@ -1508,7 +1508,7 @@ pub fn call_record_to_record(value: &jig_domain_core_vocabulary::CallRecord, con
     })
 }
 
-pub fn call_record_to_domain(record: crate::core_v6::CallRecord, context: &crate::codec::View) -> Result<jig_domain_core_vocabulary::CallRecord, crate::core_v6::Problem> {
+pub fn call_record_to_domain(record: crate::core_v6::CallRecord, context: &mut crate::codec::core::Context<'_>) -> Result<jig_domain_core_vocabulary::CallRecord, crate::core_v6::Problem> {
     let crate::core_v6::CallRecord { key: field_000000, part: field_000001, settled: field_000002 } = record;
     Ok(jig_domain_core_vocabulary::CallRecord {
         key: call_key_to_domain(field_000000),
@@ -1720,7 +1720,7 @@ pub fn milestone_id_to_domain(record: crate::core_v6::MilestoneId) -> jig_domain
     }
 }
 
-pub fn projection_milestone_to_record(value: &jig_domain_core_vocabulary::ProjectionMilestone, context: &crate::codec::View) -> Result<crate::core_v6::ProjectionMilestone, crate::core_v6::Problem> {
+pub fn projection_milestone_to_record(value: &jig_domain_core_vocabulary::ProjectionMilestone, context: &mut crate::codec::core::Context<'_>) -> Result<crate::core_v6::ProjectionMilestone, crate::core_v6::Problem> {
     let jig_domain_core_vocabulary::ProjectionMilestone { identity: field_000000, phase: field_000001, change: field_000002, words: field_000003 } = value;
     Ok(crate::core_v6::ProjectionMilestone {
         identity: milestone_id_to_record(field_000000),
@@ -1742,7 +1742,7 @@ pub fn projection_milestone_to_record(value: &jig_domain_core_vocabulary::Projec
     })
 }
 
-pub fn projection_milestone_to_domain(record: crate::core_v6::ProjectionMilestone, context: &crate::codec::View) -> Result<jig_domain_core_vocabulary::ProjectionMilestone, crate::core_v6::Problem> {
+pub fn projection_milestone_to_domain(record: crate::core_v6::ProjectionMilestone, context: &mut crate::codec::core::Context<'_>) -> Result<jig_domain_core_vocabulary::ProjectionMilestone, crate::core_v6::Problem> {
     let crate::core_v6::ProjectionMilestone { identity: field_000000, phase: field_000001, change: field_000002, words: field_000003 } = record;
     Ok(jig_domain_core_vocabulary::ProjectionMilestone {
         identity: milestone_id_to_domain(field_000000),
@@ -1764,7 +1764,7 @@ pub fn projection_milestone_to_domain(record: crate::core_v6::ProjectionMileston
     })
 }
 
-pub fn terminal_record_to_record(value: &jig_domain_core_vocabulary::TerminalRecord, context: &crate::codec::View) -> Result<crate::core_v6::TerminalRecord, crate::core_v6::Problem> {
+pub fn terminal_record_to_record(value: &jig_domain_core_vocabulary::TerminalRecord, context: &mut crate::codec::core::Context<'_>) -> Result<crate::core_v6::TerminalRecord, crate::core_v6::Problem> {
     let jig_domain_core_vocabulary::TerminalRecord { task: field_000000, attempt: field_000001, cumulative: field_000002, end: field_000003 } = value;
     Ok(crate::core_v6::TerminalRecord {
         task: *field_000000,
@@ -1774,7 +1774,7 @@ pub fn terminal_record_to_record(value: &jig_domain_core_vocabulary::TerminalRec
     })
 }
 
-pub fn terminal_record_to_domain(record: crate::core_v6::TerminalRecord, context: &crate::codec::View) -> Result<jig_domain_core_vocabulary::TerminalRecord, crate::core_v6::Problem> {
+pub fn terminal_record_to_domain(record: crate::core_v6::TerminalRecord, context: &mut crate::codec::core::Context<'_>) -> Result<jig_domain_core_vocabulary::TerminalRecord, crate::core_v6::Problem> {
     let crate::core_v6::TerminalRecord { task: field_000000, attempt: field_000001, cumulative: field_000002, end: field_000003 } = record;
     Ok(jig_domain_core_vocabulary::TerminalRecord {
         task: field_000000,
@@ -1857,7 +1857,7 @@ pub fn account_binding_to_domain(record: crate::core_v6::AccountBinding) -> jig_
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
-pub fn run_proof_to_record(value: &jig_domain_core_vocabulary::RunProof, context: &crate::codec::View) -> Result<crate::core_v6::RunProof, crate::core_v6::Problem> {
+pub fn run_proof_to_record(value: &jig_domain_core_vocabulary::RunProof, context: &mut crate::codec::core::Context<'_>) -> Result<crate::core_v6::RunProof, crate::core_v6::Problem> {
     let jig_domain_core_vocabulary::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018 } = value;
     Ok(crate::core_v6::RunProof {
         task: *field_000000,
@@ -1967,7 +1967,7 @@ pub fn run_proof_to_record(value: &jig_domain_core_vocabulary::RunProof, context
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
-pub fn run_proof_to_domain(record: crate::core_v6::RunProof, context: &crate::codec::View) -> Result<jig_domain_core_vocabulary::RunProof, crate::core_v6::Problem> {
+pub fn run_proof_to_domain(record: crate::core_v6::RunProof, context: &mut crate::codec::core::Context<'_>) -> Result<jig_domain_core_vocabulary::RunProof, crate::core_v6::Problem> {
     let crate::core_v6::RunProof { task: field_000000, attempt: field_000001, conversation: field_000002, endpoint: field_000003, accounts: field_000004, placement: field_000005, account_failure: field_000006, account_terminal: field_000007, credentials: field_000008, window: field_000009, crossed: field_000010, host: field_000011, offered: field_000012, outstanding: field_000013, turn: field_000014, terminal: field_000015, worker: field_000016, kept_part: field_000017, holding_offers: field_000018 } = record;
     Ok(jig_domain_core_vocabulary::RunProof {
         task: field_000000,

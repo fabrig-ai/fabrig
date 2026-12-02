@@ -1,5 +1,5 @@
 //! A held row's judgement, without a map census (protocol/store/layouts.md, 5.3).
-use super::{conversion, derive, frame_type, history_type};
+use super::{conversion, derive, history_type, unkeyed_type};
 use crate::registry::{Layouts, Row, Text, texts, variant};
 use crate::{JobLayout, OwnerSets, Unplanned};
 use alloc::boxed::Box;
@@ -38,8 +38,8 @@ pub fn judge_held_layout(
             }
         }
     }
-    let frame = frame_type(sets, family, number);
-    let ty = match frame {
+    let unkeyed = unkeyed_type(sets, family, number);
+    let ty = match unkeyed {
         Some((_, ty)) if kept.held.is_empty() => ty,
         Some(_) => return Err(Unplanned::Text),
         None => *declaration.ok_or(Unplanned::Undeclared)?,
@@ -71,7 +71,7 @@ pub fn judge_held_layout(
     };
     let current = binary.text(family).ok_or(Unplanned::Text)?;
     let held =
-        if frame.is_some() { List::uncapped() } else { binary.held(&mut layouts, current).ok_or(Unplanned::Text)? };
+        if unkeyed.is_some() { List::uncapped() } else { binary.held(&mut layouts, current).ok_or(Unplanned::Text)? };
     let why = match derive(&mut binary, &layouts, &row, current, &ty, &held, None) {
         Ok(None) => return Ok(HeldLayout::Planned),
         Ok(Some(plan)) if plan.keeps() || Workspace::new().fit(&plan) => return Ok(HeldLayout::Planned),

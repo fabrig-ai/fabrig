@@ -68,7 +68,15 @@ default-filter = """
   & not (binary(=live_github_managed) & test(=managed_ready_client))
   & not binary(/^browser_/)
   & not (
-    (binary_id(=temper-engine-domain-world::suite) & not test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time))
+    (binary_id(=temper-engine-domain-world::suite) & not (
+      test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time)
+      | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_added_run_after_the_switch)
+      | test(=forge_routes::kept_specs::a_prepare_and_a_close_job_made_before_a_field_was_dropped_run_after_the_switch)
+      | test(=forge_routes::kept_specs::a_spec_that_decodes_at_no_layout_is_assigned_as_it_was_stored)
+      | test(=forge_routes::landing::a_landing_completes_with_production_owner_sets)
+      | test(=forge_routes::landing::a_receipt_from_before_the_switch_reads_at_the_current_layout)
+      | test(=forge_routes::landing::restarts::a_landing_released_while_its_prepare_lives_waits_then_asks_once)
+    ))
     | binary_id(=temper-one-process-world::suite)
     | binary_id(=temper-client-world::suite)
   )

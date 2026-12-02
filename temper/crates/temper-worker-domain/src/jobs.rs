@@ -25,7 +25,7 @@ pub(crate) struct Spec {
     deadline: Duration,
     attempt_deadline: Time,
     pre_merge: Option<Box<[u8]>>,
-    value: Option<Result<wire::JobSpec, wire::Undecodable>>,
+    value: Option<wire::JobSpec>,
 }
 
 #[derive(Debug)]
@@ -84,8 +84,15 @@ pub(crate) fn assign(
     if let Err(why) = checked {
         return refuse(domain, run, attempt, why, env, out);
     }
-    let own = match &spec {
-        Ok(spec) if job.kind == JobKind(1) && spec.command.is_empty() => {
+    let Ok(spec) = spec else {
+        let why = if job.kind == tooling::FINISH_KIND { b"finish job spec".as_slice() } else { b"job spec".as_slice() };
+        return refuse(domain, run, attempt, why, env, out);
+    };
+    let own = match job.kind {
+        JobKind(1) => {
+            if !spec.command.is_empty() {
+                return refuse(domain, run, attempt, b"prepare command", env, out);
+            }
             let Some(request) = prepare::decode(&spec.request) else {
                 return refuse(domain, run, attempt, b"prepare request", env, out);
             };
@@ -94,8 +101,7 @@ pub(crate) fn assign(
             }
             Some(Own::Prepare(Box::new(request)))
         }
-        Ok(_) if job.kind == JobKind(1) => return refuse(domain, run, attempt, b"prepare command", env, out),
-        Ok(spec) if job.kind == tooling::HEAD_KIND => {
+        tooling::HEAD_KIND => {
             if !spec.command.is_empty() {
                 return refuse(domain, run, attempt, b"head command", env, out);
             }
@@ -107,10 +113,7 @@ pub(crate) fn assign(
             }
             Some(Own::Head(Box::new(request)))
         }
-        Err(wire::Undecodable) if job.kind == tooling::HEAD_KIND => {
-            return refuse(domain, run, attempt, b"job spec", env, out);
-        }
-        Ok(_) | Err(wire::Undecodable) => None,
+        JobKind(_) => None,
     };
     if crate::assignment::has_prefixes(&items) {
         match &own {
@@ -121,8 +124,7 @@ pub(crate) fn assign(
         }
     }
     let finish = if job.kind == tooling::FINISH_KIND {
-        let Ok(spec) = &spec else { return refuse(domain, run, attempt, b"finish job spec", env, out) };
-        match finish::admit(spec, &items) {
+        match finish::admit(&spec, &items) {
             Ok(finish) => Some(finish),
             Err(why) => return refuse(domain, run, attempt, why, env, out),
         }
@@ -135,11 +137,7 @@ pub(crate) fn assign(
         refused(domain, run, attempt, host::JobRefusal::Busy, out);
         return;
     }
-    let request = match &spec {
-        Ok(spec) => spec.request.as_ref(),
-        Err(wire::Undecodable) => b"",
-    };
-    let title = commit_title(job.kind, request);
+    let title = commit_title(job.kind, &spec.request);
     let result = match &own {
         Some(Own::Head(_)) => Some((Box::from(b"".as_slice()), 0)),
         Some(Own::Prepare(_)) | None => None,
@@ -202,10 +200,6 @@ pub(crate) fn run(
         return start_refused(domain, env, owner, b"built-in job result");
     }
     let spec = spec.value.take().expect("a job starts once");
-    let spec = match spec {
-        Ok(spec) => spec,
-        Err(wire::Undecodable) => return start_refused(domain, env, owner, b"job spec"),
-    };
     let Some(workspace) = workspace else {
         return start_refused(domain, env, owner, b"job workspace");
     };

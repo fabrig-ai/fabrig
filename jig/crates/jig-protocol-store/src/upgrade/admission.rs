@@ -79,12 +79,48 @@ pub(crate) fn bounds(sets: &OwnerSets, prepared: &[Schema]) -> Result<List<Schem
     }
     let mut current = List::with_capacity(families);
     keys(sets, prepared, &mut current)?;
+    check_job_spec(sets, prepared, current.as_slice())?;
     super::types::check(sets, prepared, current.as_slice())?;
     crate::jobs::admission::check(sets)?;
     check_frames(sets, prepared, current.as_slice())?;
     holds(sets, prepared, current.as_slice())?;
     Ok(current)
 }
+fn check_job_spec(sets: &OwnerSets, prepared: &[Schema], current: &[Schema]) -> Result<(), Owner> {
+    use skein_codec::schema::Shape;
+    let mut seen = false;
+    for set in sets.sets {
+        let refusal = set.owner;
+        for family in set.families {
+            let Some(spec) = family.job_spec else { continue };
+            if seen
+                || set.owner != Owner::Application
+                || !family.keys.is_empty()
+                || family.frames.is_some()
+                || !family.types.is_empty()
+            {
+                return Err(refusal);
+            }
+            for retired in family.retired {
+                if retired.number == spec.number {
+                    return Err(refusal);
+                }
+            }
+            let schema = schemas::get(prepared, current, family.current.as_bytes()).ok_or(refusal)?;
+            let root = schema.root(spec.root.as_bytes(), None).ok_or(refusal)?;
+            if schema.spelled(schema.family()) != family.name.as_bytes() {
+                return Err(refusal);
+            }
+            match schema.declaration(root.decl).shape {
+                Shape::Record { .. } => {}
+                Shape::Enum { .. } => return Err(refusal),
+            }
+            seen = true;
+        }
+    }
+    Ok(())
+}
+
 /// The two transcript roots are owners' data, checked even at equal levels.
 fn check_frames(sets: &OwnerSets, prepared: &[Schema], current: &[Schema]) -> Result<(), Owner> {
     let mut smith = None;
