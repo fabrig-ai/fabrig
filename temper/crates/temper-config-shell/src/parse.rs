@@ -310,7 +310,7 @@ impl Reader<'_> {
         let path = format!("{entry}.path");
         match (way, value.get("path").is_some()) {
             (CacheWay::Workstream, true) => {
-                self.refusal.push(&path, self.keys.line(&path), "not allowed for a workstream cache")
+                self.refusal.push(&path, self.keys.line(&path), "not allowed for a workstream cache");
             }
             (CacheWay::ReadOnly | CacheWay::Shared, false) => {
                 self.refusal.push(
@@ -417,6 +417,7 @@ fn valid(value: &Value, form: Form) -> bool {
                 && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
         }),
         Form::CacheWay => value.as_str().and_then(CacheWay::from_word).is_some(),
+        Form::Restrict => value.as_str().and_then(crate::Restrict::from_word).is_some(),
         Form::Forge => value.as_integer().is_some_and(|n| (1..=65535).contains(&n)),
         Form::Addresses => {
             value.as_array().is_some_and(|a| a.iter().all(|v| v.as_integer() == Some(1) || v.as_integer() == Some(3)))
@@ -571,6 +572,7 @@ fn file(value: &Value, mut environment: Vec<(usize, String, String)>) -> File {
         environment: environment.into_iter().map(|(_, k, v)| (k, v)).collect(),
         internal: Internal { bundle: path(value, "internal.bundle") },
         test: Test {
+            restrict: lookup(value, "test.restrict").and_then(Value::as_str).and_then(crate::Restrict::from_word),
             github: lookup(value, "test.github").map(|v| TestGitHub {
                 api: text(v, "api").expect("checked API"),
                 transport: transport(v.get("transport").expect("checked transport")),

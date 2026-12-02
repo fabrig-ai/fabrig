@@ -86,6 +86,7 @@ fn key(row: &Row) -> String {
         | Form::ReachVariable
         | Form::CacheName
         | Form::CacheWay
+        | Form::Restrict
         | Form::ConfigPath
         | Form::Login
         | Form::Forge

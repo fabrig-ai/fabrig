@@ -27,6 +27,7 @@ pub enum Form {
     ReachVariable,
     CacheName,
     CacheWay,
+    Restrict,
     ConfigPath,
     Login,
     Forge,
@@ -87,6 +88,7 @@ impl Form {
             }
             Self::CacheName => format!("1 to {} bytes of ASCII letters, digits, - and _", reach::CACHE_NAME_BYTES),
             Self::CacheWay => CacheWay::words(),
+            Self::Restrict => "\"absent\", \"disabled\" or \"helper\"".into(),
             Self::Login => {
                 "a login of 1 to 40 ASCII letters, digits, -, _ or ., starting and ending alphanumeric".into()
             }
@@ -579,7 +581,17 @@ pub static ROWS: &[Row] = &[
         &["application.clients.bundle"],
         No
     ),
-    row!("test", Test, &[S, E], Table, "the real services", "test services", &[], No),
+    row!("test", Test, &[S, E, W], Table, "the real services", "test services", &[], No),
+    row!(
+        "test.restrict",
+        Test,
+        &[S, W],
+        Form::Restrict,
+        "the kernel's answer",
+        "a fake startup check failure",
+        &[],
+        No
+    ),
     row!("test.github", Test, &[S, E], Table, "github.com's", "a fake GitHub", &["application.test.github"], No),
     row!(
         "test.github.api",

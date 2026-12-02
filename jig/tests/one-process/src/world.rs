@@ -226,16 +226,20 @@ fn start_service_with_agent(
         connector: limits.root.connector,
     }
 }
-pub(super) fn agent(_spawn: &skein_io::kernel::Spawn, inherited: &Inherited) -> Proc {
-    agent_with(inherited, channel::agent_configuration())
+pub(super) fn agent(spawn: &skein_io::kernel::Spawn, inherited: &Inherited) -> Proc {
+    agent_with(spawn, inherited, channel::agent_configuration())
 }
-fn drawn_agent(_spawn: &skein_io::kernel::Spawn, inherited: &Inherited) -> Proc {
-    agent_with(inherited, fixtures::drawn::agent_configuration())
+fn drawn_agent(spawn: &skein_io::kernel::Spawn, inherited: &Inherited) -> Proc {
+    agent_with(spawn, inherited, fixtures::drawn::agent_configuration())
 }
-fn agent_with(inherited: &Inherited, configuration: smith_agent_service::Config) -> Proc {
+fn agent_with(
+    spawn: &skein_io::kernel::Spawn,
+    inherited: &Inherited,
+    configuration: smith_agent_service::Config,
+) -> Proc {
     let stderr = inherited.pipes.iter().find(|(child, _)| *child == 2).expect("agent stderr").1;
     let (errors, capture) = smith_agent_process_world::AgentErrors::pipe(stderr);
-    let host = smith_agent_process_world::configured(configuration, fixtures::SEED, inherited, errors);
+    let host = smith_agent_process_world::configured(configuration, fixtures::SEED, inherited, errors, spawn);
     Proc::Agent { host: Box::new(capture.host(host)) }
 }
 pub(super) struct Machine(pub(super) skein_fake_machine::Machine);

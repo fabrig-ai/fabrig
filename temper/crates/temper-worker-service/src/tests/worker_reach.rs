@@ -200,6 +200,99 @@ mod confined {
     }
 
     #[test]
+    fn a_failed_fence_refuses_only_workspace_or_program_assignments_before_prepare() {
+        use jig_domain_host::{Ending, Invalid, LinkDown, Refusal, StartCause};
+        use jig_domain_link::{Form, Grant, SourceName};
+        use skein_io::kernel::Unenforced;
+        const WHY: &[u8] = b"this worker cannot confine its runs: Landlock is absent (ENOSYS); run Linux 6.12 or later built with Landlock and let the container's seccomp profile admit Landlock calls; fix that, or set reach.unconfined = true in its temper.toml";
+        for (row, confined, failure, workspace, source, refused) in [
+            ("workspace", true, true, true, false, true),
+            ("program source", true, true, false, true, true),
+            ("neither", true, true, false, false, false),
+            ("checked", true, false, true, false, false),
+            ("unconfined", false, false, true, false, false),
+        ] {
+            let mut stand = fixtures::reach_stand(confined);
+            if failure {
+                stand.worker.restrict_failed(Unenforced::Absent);
+                stand.require_reach = false;
+            }
+            start(&mut stand);
+            let record = if workspace { fixtures::repository_assignment() } else { fixtures::chat_assignment() };
+            let jig_protocol_worker_link::Request::Down { down: LinkDown::Assign { mut assignment }, parts } = record
+            else {
+                panic!("run assignment");
+            };
+            if source {
+                assignment.assignment.grants = Box::new([Grant {
+                    form: Form::Program(SourceName::new(b"alice").unwrap()),
+                    account: 1,
+                    generation: 1,
+                    valid: skein_lib::Duration::from_secs(30),
+                }]);
+            }
+            if !workspace && !refused {
+                stand.worker.link(
+                    NOW,
+                    jig_protocol_worker_link::Request::Down { down: LinkDown::Assign { assignment }, parts },
+                );
+                let (_, spawn) = fixtures::run_agent_spawn(&mut stand);
+                assert!(spawn.reach.is_none(), "a plain chat runs without the unavailable fence");
+                assert_eq!(
+                    reach_note(&mut stand),
+                    Note::AgentReach { run: 7, attempt: 2, reach: SpawnReach::FenceUnavailable }
+                );
+                continue;
+            }
+            let worker = &mut stand.worker;
+            let items = if workspace {
+                fixtures::one_repository()
+            } else {
+                wire::Workspace {
+                    repositories: Box::new([]),
+                    documents: None,
+                    hook_timeout_max_seconds: 3600,
+                    rerun: None,
+                }
+            };
+            let mut out = Queue::uncapped();
+            root::step(&mut worker.root, &worker.env, root::Event::Assign { assignment, items: Ok(items) }, &mut out);
+            if refused {
+                let note = out.pop().expect("refusal has a journal line");
+                let root::Request::FenceRefused { run, attempt, why } = &note else {
+                    panic!("{row}: {note:?}");
+                };
+                assert_eq!((run.raw(), attempt.raw(), why.as_ref()), (7, 2, WHY), "{row}");
+                worker.notes().clear();
+                worker.route(note);
+                assert_eq!(worker.notes().pop(), Some(Note::FenceRefused { run: 7, attempt: 2, why: WHY.into() }));
+                let Some(root::Request::Answer { answer, preparation: None, .. }) = out.pop() else {
+                    panic!("{row}: invalid start answer");
+                };
+                let bound = usize::try_from(worker.env.limits.host.detail_bytes).unwrap().min(WHY.len());
+                assert_eq!(
+                    answer.ending,
+                    Ending::Refused(Refusal::Invalid(Invalid::Start {
+                        cause: StartCause::Other,
+                        why: WHY[..bound].into(),
+                    })),
+                    "{row}"
+                );
+                assert!(out.is_empty(), "{row}: no prepare or spawn");
+                assert_eq!(worker.root.host().hosted(), 0, "{row}: no slot taken");
+            } else {
+                let mut prepares = false;
+                for request in &out {
+                    if let root::Request::Io { .. } = request {
+                        prepares = true;
+                    }
+                }
+                assert!(prepares, "{row}: workspace preparation proceeds");
+            }
+        }
+    }
+
+    #[test]
     fn reach_grants_the_prepared_workspace_borrowed_objects_and_private_caches() {
         let mut stand = fixtures::reach_stand(true);
         start(&mut stand);

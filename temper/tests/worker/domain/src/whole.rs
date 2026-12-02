@@ -254,6 +254,7 @@ impl World {
         Ok(())
     }
 
+    #[expect(clippy::too_many_lines, reason = "the world routes the worker domain's requests exhaustively")]
     fn take(&mut self, request: Request) {
         match request {
             Request::Paused { state } => self.root_pauses.push(state),
@@ -344,7 +345,10 @@ impl World {
                     observer.signals.push(note);
                 }
             }
-            Request::ResultsIgnored { .. } | Request::AgentStopped { .. } | Request::Unprepared { .. } => {}
+            Request::ResultsIgnored { .. }
+            | Request::AgentStopped { .. }
+            | Request::Unprepared { .. }
+            | Request::FenceRefused { .. } => {}
             Request::EncodeGuides { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }

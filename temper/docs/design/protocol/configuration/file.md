@@ -161,6 +161,7 @@ Help lists neither; the `configuration` page lists both, each marked
 | `[internal]` `bundle` | internal | S E | an absolute directory | the binary's own bundle | a client bundle of another build |
 | `[test.github]` `api`, `transport`, `remote`, `web`, `git` | test | S E | `api` `"HOST:PORT"`, a socket address or a host name and port; `transport` `"plaintext"`, to a loopback socket alone, or `{ server_name = "...", trust = "..." }`, `trust` a configuration path or absent for the machine's roots; `remote`, `web` URL bases with no final slash; `git` a data path, optional | github.com's | a fake GitHub (`../setup/place.md`, 7) |
 | `[test.google]` `issuer`, `authorization`, `token`, `keys`, `transport` | test | S E | URLs within `sign_in.url_bytes`; `transport` as `[test.github]`'s; with `[sign_in.google]` alone | Google's | a fake issuer for Google's sign-in |
+| `[test]` `restrict` | test | S W | `"absent"`, `"disabled"` or `"helper"` | the kernel's answer | a fake failure of the worker's confinement check; ignored on macOS and by unconfined workers |
 | `[test.push]` `services` | test | S E | 1 to 8 origins; with `[push]` alone | Google's, Mozilla's and Apple's | fake push services |
 
 Each carries the bounds and checks its member has today (`engine.md`;

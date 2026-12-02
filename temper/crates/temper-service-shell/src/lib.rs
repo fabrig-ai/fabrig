@@ -133,6 +133,7 @@ pub type Ending<S> = fn(&S, &str, bool, &Directories, &[u8]) -> (String, u8);
 /// The shell owns scheduling and output; these plain functions supply the service's operations and words.
 pub struct Served<S> {
     pub set_local_places: Option<fn(&mut S, u32)>,
+    pub with_kernel: Option<fn(&mut S, &mut Kernel, &temper_config_shell::File)>,
     pub stages: &'static [service::Stage],
     pub iterate_stage: fn(&mut S, service::Stage, skein_lib::Time, skein_lib::Wall),
     pub resolve: fn(&mut S),
@@ -172,7 +173,12 @@ pub fn run<S, B, A>(
     served: Served<S>,
     clock: &Clock,
     before: impl FnOnce(usize) -> Result<B, String>,
-    prepare: impl FnOnce(&[u8], &temper_config_shell::Programs, &mut Vec<Fd>, B) -> Result<Prepared<S, A>, String>,
+    prepare: impl FnOnce(
+        &configuration::Read,
+        &temper_config_shell::Programs,
+        &mut Vec<Fd>,
+        B,
+    ) -> Result<Prepared<S, A>, String>,
     adopt: impl FnOnce(&mut S, &mut Vec<Fd>, A) -> Result<(), String>,
 ) -> Result<Exit, String> {
     run_inner(binary, directories, shape, environment, served, clock, before, prepare, adopt)
@@ -187,7 +193,12 @@ fn run_inner<S, B, A>(
     served: Served<S>,
     clock: &Clock,
     before: impl FnOnce(usize) -> Result<B, String>,
-    prepare: impl FnOnce(&[u8], &temper_config_shell::Programs, &mut Vec<Fd>, B) -> Result<Prepared<S, A>, String>,
+    prepare: impl FnOnce(
+        &configuration::Read,
+        &temper_config_shell::Programs,
+        &mut Vec<Fd>,
+        B,
+    ) -> Result<Prepared<S, A>, String>,
     adopt: impl FnOnce(&mut S, &mut Vec<Fd>, A) -> Result<(), String>,
 ) -> Result<Exit, String> {
     let disk = if served.set_local_places.is_some() { disk::Budget::read(environment)? } else { None };
@@ -197,7 +208,7 @@ fn run_inner<S, B, A>(
     let programs = read.programs()?;
     let mut owned = listeners.iter().map(|(fd, _)| *fd).collect::<Vec<_>>();
     let Prepared { mut service, store, adoption } =
-        match prepare_serve(&read, &programs, |bytes, programs| prepare(bytes, programs, &mut owned, input)) {
+        match prepare_serve(&read, &programs, |read, programs| prepare(read, programs, &mut owned, input)) {
             Ok(prepared) => prepared,
             Err(why) => {
                 close(owned);
@@ -230,6 +241,9 @@ fn run_inner<S, B, A>(
             return Err(why);
         }
     };
+    if let Some(with_kernel) = served.with_kernel {
+        with_kernel(&mut service, &mut kernel, &read.file);
+    }
     let mut host = Host::with_binary(binary, service, served, directories.clone(), environment);
     host.store = store;
     host.link_file = link_file;
@@ -260,9 +274,9 @@ pub fn serve_error(binary: &str, why: &str) -> String {
 fn prepare_serve<T>(
     read: &configuration::Read,
     programs: &temper_config_shell::Programs,
-    prepare: impl FnOnce(&[u8], &temper_config_shell::Programs) -> Result<T, String>,
+    prepare: impl FnOnce(&configuration::Read, &temper_config_shell::Programs) -> Result<T, String>,
 ) -> Result<T, String> {
-    read.prepare(|bytes| prepare(bytes, programs))
+    read.prepare(|_| prepare(read, programs))
 }
 
 fn local_link(directories: &Directories, environment: &[EnvironmentEntry]) -> Option<std::path::PathBuf> {

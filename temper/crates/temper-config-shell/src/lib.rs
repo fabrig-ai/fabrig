@@ -107,6 +107,32 @@ pub struct Test {
     pub github: Option<TestGitHub>,
     pub google: Option<TestGoogle>,
     pub push_services: Option<Vec<String>>,
+    pub restrict: Option<Restrict>,
+}
+/// A test worker's simulated failure to restrict a tree.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Restrict {
+    Absent,
+    Disabled,
+    Helper,
+}
+impl Restrict {
+    pub(crate) fn from_word(word: &str) -> Option<Self> {
+        match word {
+            "absent" => Some(Self::Absent),
+            "disabled" => Some(Self::Disabled),
+            "helper" => Some(Self::Helper),
+            _ => None,
+        }
+    }
+
+    pub(crate) const fn word(self) -> &'static str {
+        match self {
+            Self::Absent => "absent",
+            Self::Disabled => "disabled",
+            Self::Helper => "helper",
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TestGitHub {

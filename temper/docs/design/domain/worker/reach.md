@@ -165,7 +165,9 @@ gives them (`../../draft/confinement.md`, 6.2):
   (`../../protocol/git.md`, section 2), otherwise the directory
   `reach.scratch` names, which the worker's start makes private if
   absent and checks as it checks its root. Its name is the worker's,
-  unique among its runs.
+  unique among its runs. Beneath an explicit parent the worker keeps its
+  own scratch and trash together, on the same filesystem, so that it can
+  set a run's directory aside without touching other users of the parent.
 - **It holds two directories:** `scratch`, the run's `HOME` and `TMPDIR`
   and its agent's working directory; and, on a program source,
   `program`, where smith keeps the run's files for its program, its

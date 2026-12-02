@@ -3,7 +3,7 @@
 use alloc::boxed::Box;
 use jig_protocol_config::{Problems, What};
 use skein_io::kernel::{Fd, Reach, Rights, Rule};
-use skein_lib::{Decimal, List, Token, bytes::concat};
+use skein_lib::{Decimal, List, Queue, Token, bytes::concat};
 use smith_host_domain::{Form, SourceName, Start};
 use smith_host_protocol::Launch;
 use temper_worker_domain::{Domain, checkout::git};
@@ -11,7 +11,7 @@ use temper_worker_protocol_git::invocation;
 
 use crate::{
     settings::{Confinement, ReachSettings, Way},
-    worker_alone::{GrantedPath, SharedCache, SpawnReach},
+    worker_alone::{GrantedPath, Note, SharedCache, SpawnReach},
 };
 
 /// Roots and paths resolved by the shell for a confined worker.
@@ -20,9 +20,19 @@ pub struct ReachRuntime {
     /// A descriptor for `/`.
     pub machine: Fd,
     pub program: Option<ProgramReach>,
+    pub scratch: Option<ScratchReach>,
     /// Absolute, resolved paths and rights for files named by the pinned agent
     /// document, and for the fetched ripgrep directory when it is on PATH.
     pub extra: Box<[GrantedPath]>,
+    /// Agents' PATH entries not covered by a startup grant.
+    pub outside_path: Box<[Box<[u8]>]>,
+}
+
+/// The worker's private run-file layout in a configured scratch parent.
+#[derive(Debug)]
+pub struct ScratchReach {
+    pub root: Fd,
+    pub path: Box<[u8]>,
 }
 
 /// The programs root and the executable that serves its named sources.
@@ -50,13 +60,21 @@ pub(super) fn configure(
         Confinement::Confined(settings) => {
             use crate::worker_settings::problem;
 
-            if settings.scratch.is_some() {
-                return Err(problem(b"reach", What::Because(b"only the worker's default scratch parent is supported")));
-            }
             let runtime = runtime.ok_or(problem(b"reach", What::Missing))?;
             Ok((Some(Confined { settings: settings.clone(), runtime }), SpawnReach::Unconfined))
         }
     }
+}
+
+pub(super) fn startup_notes(confined: &mut Option<Confined>) -> Queue<Note> {
+    let mut notes = Queue::uncapped();
+    if let Some(reach) = confined {
+        let paths = core::mem::replace(&mut reach.runtime.outside_path, Box::new([]));
+        for path in paths {
+            notes.push(Note::ReachPath { path });
+        }
+    }
+    notes
 }
 
 #[derive(Debug)]
@@ -89,9 +107,14 @@ impl Confined {
             };
             builder.rule(launch.root, relative, relative, rights);
         }
+        let (scratch_root, scratch_path) = match &self.runtime.scratch {
+            Some(root) => (root.root, root.path.as_ref()),
+            None => (launch.root, worker_path),
+        };
         let scratch = concat(&[b"scratch/", run_directory, b"/scratch"]);
-        let home = absolute(worker_path, &scratch);
-        builder.rule(launch.root, &scratch, &scratch, Rights::FULL);
+        let home = absolute(scratch_path, &scratch);
+        let display = if self.runtime.scratch.is_some() { home.as_ref() } else { scratch.as_ref() };
+        builder.rule(scratch_root, &scratch, display, Rights::FULL);
         builder.bind(b"HOME", &home);
         builder.bind(b"TMPDIR", &home);
         builder.bind(b"SMITH_REACH", b"1");
@@ -107,9 +130,12 @@ impl Confined {
         }
         if program_files {
             let program = concat(&[b"scratch/", run_directory, b"/program"]);
-            builder.rule(launch.root, &program, &program, Rights::FULL_BUT_EXECUTE);
-            builder.bind(b"SMITH_PROGRAM_FILES", &absolute(worker_path, &program));
+            let files = absolute(scratch_path, &program);
+            let display = if self.runtime.scratch.is_some() { files.as_ref() } else { program.as_ref() };
+            builder.rule(scratch_root, &program, display, Rights::FULL_BUT_EXECUTE);
+            builder.bind(b"SMITH_PROGRAM_FILES", &files);
         }
+        launch.root = scratch_root;
         launch.directory = scratch;
         launch.environment = builder.environment.into_boxed();
         launch.reach = Some(Box::new(Reach { abi: Reach::ABI, rules: builder.rules.into_boxed() }));
@@ -157,7 +183,7 @@ impl Confined {
                 builder.bind(variable, path);
             }
         }
-        for device in [b"/dev/null".as_slice(), b"/dev/zero", b"/dev/full", b"/dev/random", b"/dev/urandom"] {
+        for device in crate::settings::REACH_DEVICES {
             builder.absolute(device, Rights::READ_WRITE_FILE);
         }
         builder.absolute(b"/proc", Rights::READ);
@@ -205,6 +231,11 @@ fn beneath<'a>(parent: &[u8], path: &'a [u8]) -> Option<&'a [u8]> {
     path.strip_prefix(parent.strip_suffix(b"/").unwrap_or(parent))?.strip_prefix(b"/")
 }
 
+/// Resolved paths compare component by component, not by a bare byte prefix.
+fn covers(parent: &[u8], child: &[u8]) -> bool {
+    parent == child || parent == b"/" || beneath(parent, child).is_some()
+}
+
 struct Builder {
     machine: Fd,
     rules: List<Rule>,
@@ -229,6 +260,19 @@ impl Builder {
     }
 
     fn absolute(&mut self, path: &[u8], rights: Rights) {
+        // The shell counted these absolute grants without rules already covered by ancestors.
+        for entry in &self.paths {
+            if entry.path.starts_with(b"/") && entry.rights.contains(rights) && covers(&entry.path, path) {
+                return;
+            }
+        }
+        for index in (0..self.paths.len()).rev() {
+            let entry = self.paths.get(index).expect("granted path");
+            if entry.path.starts_with(b"/") && rights.contains(entry.rights) && covers(path, &entry.path) {
+                self.rules.swap_remove(index).expect("rule beside each path");
+                self.paths.swap_remove(index).expect("covered path");
+            }
+        }
         self.rule(self.machine, path.strip_prefix(b"/").expect("prepared absolute rule path"), path, rights);
     }
 

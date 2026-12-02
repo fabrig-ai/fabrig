@@ -21,7 +21,14 @@ pub fn alone(
     owned: &mut Vec<skein_io::kernel::Fd>,
     environment: &[EnvironmentEntry],
 ) -> Result<service::worker_alone::Service, String> {
-    alone_with_programs(directories, bytes, owned, environment, &temper_config_shell::Programs::default())
+    alone_with_programs(
+        directories,
+        bytes,
+        owned,
+        environment,
+        &temper_config_shell::Programs::default(),
+        &temper_config_shell::Reach::default(),
+    )
 }
 
 /// A TOML start supplies its checked program paths beside the document.
@@ -31,9 +38,11 @@ pub(crate) fn alone_with_programs(
     owned: &mut Vec<skein_io::kernel::Fd>,
     environment: &[EnvironmentEntry],
     programs: &temper_config_shell::Programs,
+    reach: &temper_config_shell::Reach,
 ) -> Result<service::worker_alone::Service, String> {
     let mut part = part(directories, bytes, environment, programs)?;
     inputs(&mut part, directories, &std::env::current_exe().map_err(|why| why.to_string())?)?;
+    configure_reach(&mut part, reach, directories, programs)?;
     let files = temper_service_shell::read_files(core::mem::take(&mut part.files), skein_shell::effective_user())?;
     let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
     let fetch = service::fetch::Fetch::new(&part.worker, &files, seed).map_err(|why| {
@@ -126,7 +135,7 @@ fn from_figures_with_programs(
         user,
         environment,
     )?;
-    runtime.reach = prepare_reach(&part.worker.confinement, &prepared, sources.dump.as_deref(), None, owned)?;
+    runtime.reach = prepare_reach(&part, &runtime, &prepared, sources.dump.as_deref(), None, owned)?;
     let mut service = service::startup::worker_alone(part, files, &prepared.agent, runtime, seed)
         .map_err(|why| String::from_utf8_lossy(&temper_service_core::startup::problems::lines(&why)).into_owned())?;
     if sources.reuse {
@@ -165,15 +174,29 @@ pub fn root(
     root_with(worker, configuration, user, owned, skein_shell::symlink_stat, skein_shell::make_root, pin)
 }
 
+/// Resolve and check the file-only reach beside the composed worker settings.
+pub fn configure_reach(
+    part: &mut service::startup::WorkerPart,
+    file: &temper_config_shell::Reach,
+    directories: &Directories,
+    programs: &temper_config_shell::Programs,
+) -> Result<(), String> {
+    part.worker.confinement = reach::configuration::settings(file, directories, programs, part)?;
+    Ok(())
+}
+
+pub use reach::check::check_reach;
+
 /// Open the roots and resolve the pinned agent's additional grants for a confined worker.
 pub fn prepare_reach(
-    confinement: &service::settings::Confinement,
+    part: &service::startup::WorkerPart,
+    runtime: &service::WorkerRuntime,
     agent: &agent::Prepared,
     dump: Option<&[u8]>,
     ripgrep: Option<&Path>,
     owned: &mut Vec<Fd>,
 ) -> Result<Option<service::ReachRuntime>, String> {
-    reach::prepare(confinement, agent, dump, ripgrep, owned)
+    reach::prepare(part, runtime, agent, dump, ripgrep, owned)
 }
 
 fn root_with(

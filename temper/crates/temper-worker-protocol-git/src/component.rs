@@ -825,7 +825,13 @@ impl Component {
         }
         self.maintain(again, out);
     }
-    /// Sweep a directory another worker component set aside in the same trash.
+    /// Include the private trash beside a worker's external scratch in the same
+    /// bounded sweep. The worker keeps both roots open until we have drained.
+    pub fn sweep_scratch_also(&mut self, root: kernel::Fd, trash: kernel::Fd, path: Box<[u8]>) {
+        self.directories.scratch_trash = Some(crate::files::ScratchTrash { root, trash, path });
+    }
+
+    /// Sweep a directory another worker component set aside in the worker's trash.
     pub fn sweep_trash(&mut self, out: &mut Outputs) {
         self.maintain(true, out);
     }

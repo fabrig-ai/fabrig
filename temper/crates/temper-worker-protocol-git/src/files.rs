@@ -25,6 +25,7 @@ pub(crate) struct Directories {
     pub mark_file: Option<Fd>,
     pub marks: List<git::Kept>,
     pub trash: Option<Fd>,
+    pub scratch_trash: Option<ScratchTrash>,
     pub workspaces: Option<Fd>,
     pub gitdirs: Option<Fd>,
     pub caches: Option<Fd>,
@@ -32,6 +33,13 @@ pub(crate) struct Directories {
     pub stores: Option<Fd>,
     pub making: Option<Fd>,
     pub serial: u64,
+}
+/// Borrowed until the git component has drained its last sweep.
+#[derive(Debug)]
+pub(crate) struct ScratchTrash {
+    pub root: Fd,
+    pub trash: Fd,
+    pub path: Box<[u8]>,
 }
 impl Directories {
     pub fn new(serial: u64) -> Directories {
@@ -42,6 +50,7 @@ impl Directories {
             mark_file: None,
             marks: List::uncapped(),
             trash: None,
+            scratch_trash: None,
             workspaces: None,
             gitdirs: None,
             caches: None,
@@ -52,9 +61,12 @@ impl Directories {
         }
     }
     fn rename(&mut self, from_dir: Fd, from: Box<[u8]>) -> Op {
+        self.rename_to(from_dir, from, self.trash.expect("trash opened"))
+    }
+    fn rename_to(&mut self, from_dir: Fd, from: Box<[u8]>, to_dir: Fd) -> Op {
         let to = Box::from(Decimal::of(self.serial).as_bytes());
         self.serial = self.serial.checked_add(1).expect("trash serial lifetime");
-        Op::Rename { from_dir, from, to_dir: self.trash.expect("trash opened"), to, no_replace: true }
+        Op::Rename { from_dir, from, to_dir, to, no_replace: true }
     }
 }
 #[derive(Debug)]
@@ -315,8 +327,12 @@ impl Task {
         if !stop && complete.result == Err(Error::Exists) {
             match &complete.kind {
                 Op::Rename { from_dir, from, to_dir, no_replace, .. } => {
-                    if *no_replace && Some(*to_dir) == dirs.trash {
-                        return Action::Run(dirs.rename(*from_dir, from.clone()));
+                    let scratch = match &dirs.scratch_trash {
+                        Some(scratch) => scratch.trash == *to_dir,
+                        None => false,
+                    };
+                    if *no_replace && (Some(*to_dir) == dirs.trash || scratch) {
+                        return Action::Run(dirs.rename_to(*from_dir, from.clone(), *to_dir));
                     }
                 }
                 Op::HardLink { .. }

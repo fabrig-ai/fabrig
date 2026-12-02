@@ -61,7 +61,8 @@ S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys 
 | `[environment]` | S W | public | a table of strings; names nonempty without = or NUL, values without NUL | PATH and HOME appended where absent | one line for each variable |
 | `[internal]` | S E | internal | a table | the binary's own | internal build inputs |
 | `internal.bundle` | S E | internal | an absolute path, no NUL, at most 1048576 bytes | the binary's own bundle | a client bundle of another build |
-| `[test]` | S E | test | a table | the real services | test services |
+| `[test]` | S E W | test | a table | the real services | test services |
+| `test.restrict` | S W | test | "absent", "disabled" or "helper" | the kernel's answer | a fake startup check failure |
 | `[test.github]` | S E | test | a table | github.com's | a fake GitHub |
 | `test.github.api` | S E | test | a socket address or HOST:PORT | required | the fake GitHub's API |
 | `test.github.transport` | S E | test | "plaintext" on loopback, or { server_name = "...", trust = "..." } | required | the fake GitHub's transport |

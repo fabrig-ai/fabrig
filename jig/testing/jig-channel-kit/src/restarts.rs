@@ -252,11 +252,11 @@ fn orphan_exit_bound() -> Duration {
     smith_agent_profile::orphan_exit(&limits).expect("the restart agent's orphan exit derives")
 }
 
-pub(crate) fn agent(_: &kernel::Spawn, inherited: &skein_world::Inherited) -> Proc {
+pub(crate) fn agent(spawn: &kernel::Spawn, inherited: &skein_world::Inherited) -> Proc {
     let config = agent_configuration();
     let fd = inherited.pipes.iter().find(|(child, _)| *child == 2).expect("stderr").1;
     let (errors, capture) = smith_agent_process_world::AgentErrors::pipe(fd);
-    let agent = smith_agent_process_world::configured(config, fixtures::SEED, inherited, errors.clone());
+    let agent = smith_agent_process_world::configured(config, fixtures::SEED, inherited, errors.clone(), spawn);
     Proc::Agent {
         host: Box::new(capture.host(agent)),
         errors,

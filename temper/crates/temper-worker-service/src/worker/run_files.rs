@@ -229,6 +229,10 @@ impl Files {
         self.closing.is_some()
     }
 
+    pub const fn trash(&self) -> Option<Fd> {
+        self.trash
+    }
+
     pub fn take_fd(&mut self) -> Option<Fd> {
         match self.parent.take() {
             Some(fd) => Some(fd),

@@ -9220,9 +9220,18 @@ version = "0.0.0"
 name = "temper-worker"
 version = "0.0.0"
 dependencies = [
+ "jig-protocol-worker-wire",
+ "serde_json",
+ "skein-channel",
  "skein-fail-stop",
+ "skein-io",
+ "skein-lib",
  "skein-scratch",
+ "skein-shell",
+ "temper-box-kit",
  "temper-config-shell",
+ "temper-process-guard",
+ "temper-protocol-worker-wire",
  "temper-version",
  "temper-worker-shell",
 ]

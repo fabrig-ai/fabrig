@@ -277,6 +277,7 @@ pub(super) mod adapter_tests {
     }
     pub(crate) const SERVED: Served<OneStage> = Served {
         set_local_places: None,
+        with_kernel: None,
         stages: &[temper_service_core::Stage::Route],
         iterate_stage: |service, stage, now, wall| {
             assert_eq!(stage, temper_service_core::Stage::Route);

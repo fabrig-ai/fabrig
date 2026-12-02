@@ -65,7 +65,9 @@ does (`file.md`, section 6), and the binary does not start:
   - **the scratch's parent,** where the file names one, is checked so
     too, and made private (0o700) if absent; an existing one must be the
     process's user's, private, and not reached through a link at its
-    name, as the worker's root is (`worker.md`, section 1);
+    name, as the worker's root is (`worker.md`, section 1). It must not
+    overlap a configured machine, toolchain or cache path: such a rule
+    could grant another run's files;
   - **within skein's bounds:** the rules a run can need, and its spawn's
     environment, as `../../domain/worker/reach.md`, section 4 counts
     them: `temper.toml: reach: a run may need 71 rules, past skein's 64;

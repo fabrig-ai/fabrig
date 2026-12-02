@@ -68,6 +68,16 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
             line.push('\n');
             line
         }
+        service::Note::ReachPath { path } => {
+            let mut line = String::from("reach: the agents' PATH names ");
+            escape_detail(&mut line, &path);
+            line.push_str(", outside the reach\n");
+            line
+        }
+        service::Note::FenceRefused { run, attempt, why } => {
+            let why = String::from_utf8_lossy(&why);
+            format!("{binary} worker: run {run} attempt {attempt} refused: {why}\n")
+        }
         service::Note::AgentReach { run, attempt, reach } => reach_line(run, attempt, reach),
         service::Note::Paused { state, drain } => pause_line(binary, state, drain),
         service::Note::FiguresTaken { figures } => figure_line("taken live", &figures),
@@ -163,6 +173,7 @@ fn reach_line(run: u64, attempt: u64, reach: service::SpawnReach) -> String {
 
     let mut line = format!("run {run} attempt {attempt}: ");
     match reach {
+        service::SpawnReach::FenceUnavailable => line.push_str("unconfined: the worker cannot confine runs"),
         service::SpawnReach::Unconfined => line.push_str("unconfined, by reach.unconfined"),
         service::SpawnReach::MacOs => line.push_str("commands are not confined on macOS"),
         service::SpawnReach::Confined { paths, shared } => {

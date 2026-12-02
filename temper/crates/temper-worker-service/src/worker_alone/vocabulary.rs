@@ -14,6 +14,14 @@ pub enum Stop {
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Note {
+    ReachPath {
+        path: Box<[u8]>,
+    },
+    FenceRefused {
+        run: u64,
+        attempt: u64,
+        why: Box<[u8]>,
+    },
     /// A run agent's spawn policy (domain/worker/reach.md, 9).
     AgentReach {
         run: u64,
@@ -139,12 +147,16 @@ pub enum Note {
 /// The reach asked for at a run agent's spawn.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum SpawnReach {
+    FenceUnavailable,
     /// Confinement disabled by the worker's settings.
     Unconfined,
     /// No confinement is available on macOS.
     MacOs,
     /// The paths granted and the named shared caches among them.
-    Confined { paths: Box<[GrantedPath]>, shared: Box<[SharedCache]> },
+    Confined {
+        paths: Box<[GrantedPath]>,
+        shared: Box<[SharedCache]>,
+    },
 }
 
 /// One granted path as it is named to the operator.

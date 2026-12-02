@@ -36,6 +36,7 @@ use crate::workspace::{Items, Workspace};
 #[derive(Debug)]
 pub struct Domain {
     pub(crate) host: host::Hub,
+    pub(crate) fence_refusal: Option<Box<[u8]>>,
     pub(crate) checkout: checkout::Domain,
     pub(crate) push_admits: crate::push_admission::Admits,
     pub(crate) agent: agent::Domain,
@@ -102,6 +103,16 @@ pub struct Domain {
 }
 
 impl Domain {
+    /// Before serving, record why starts that rely on the fence must be refused.
+    pub fn refuse_without_fence(&mut self, detail: Box<[u8]>) {
+        self.fence_refusal = Some(detail);
+    }
+
+    #[must_use]
+    pub const fn fence_unavailable(&self) -> bool {
+        self.fence_refusal.is_some()
+    }
+
     /// The hosted attempt and the start smith holds until its agent opens.
     #[must_use]
     pub fn spawning(&self, owner: Token) -> Option<(Hosting, &agent::Start)> {
@@ -227,6 +238,7 @@ impl Domain {
         let agents = limits.agent.agents;
         Domain {
             host: host::Hub::new(&limits.host),
+            fence_refusal: None,
             checkout: checkout::Domain::new(&limits.checkout),
             push_admits: crate::push_admission::Admits::new(slots),
             agent: agent::Domain::new(&limits.agent),

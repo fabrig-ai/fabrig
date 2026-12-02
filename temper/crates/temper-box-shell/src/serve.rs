@@ -12,6 +12,7 @@ use temper_service as service;
 use temper_service_shell::{close, jig_directories, serve_error};
 use temper_shell::directories::{Directories, EnvironmentEntry};
 use temper_worker_shell::{agent, worker};
+#[cfg(test)]
 pub fn prepare(
     binary: &str,
     environment: &[EnvironmentEntry],
@@ -21,8 +22,18 @@ pub fn prepare(
     owned: &mut Vec<Fd>,
     programs: &temper_config_shell::Programs,
 ) -> Result<Service, String> {
-    prepare_with_store(binary, environment, working, directories, bytes, owned, false, programs)
-        .map(|(service, _)| service)
+    prepare_with_store(
+        binary,
+        environment,
+        working,
+        directories,
+        bytes,
+        owned,
+        false,
+        programs,
+        &temper_config_shell::Reach::default(),
+    )
+    .map(|(service, _)| service)
 }
 #[expect(clippy::too_many_arguments, reason = "the start carries file-only program paths beside its document")]
 pub fn prepare_with_store(
@@ -34,6 +45,7 @@ pub fn prepare_with_store(
     owned: &mut Vec<Fd>,
     sizing: bool,
     programs: &temper_config_shell::Programs,
+    reach: &temper_config_shell::Reach,
 ) -> Result<(Service, Box<[u8]>), String> {
     prepare_with_limits(
         binary,
@@ -53,6 +65,7 @@ pub fn prepare_with_store(
         &[],
         None,
         programs,
+        reach,
     )
     .map(|(service, store, _)| (service, store))
 }
@@ -79,6 +92,7 @@ pub fn prepare_with_limits(
     projects: &[jig_protocol_config::Project],
     limits: Option<(&jig_protocol_config::Limits, &service::limits::Limits)>,
     programs: &temper_config_shell::Programs,
+    reach: &temper_config_shell::Reach,
 ) -> Result<(Service, Box<[u8]>, u32), String> {
     let given = crate::scripted::given(directories, given, crate::scripted::address(environment)?);
     let given = &given;
@@ -150,6 +164,7 @@ pub fn prepare_with_limits(
                         part.named.program = program.as_os_str().as_encoded_bytes().into();
                         part.worker.jig.agent.as_mut().expect("derived agent").program.clone_from(&part.named.program);
                     }
+                    worker::configure_reach(part, reach, directories, programs)?;
                     let named = worker.as_mut().expect("box worker named");
                     named.program.clone_from(&part.named.program);
                     named.arguments.clone_from(&part.named.arguments);
@@ -229,6 +244,7 @@ pub fn prepare_with_limits(
         };
         // Match the environment already pinned in the agent document, without looking up rg again.
         rebuilt.environment = core::mem::take(&mut part.environment);
+        core::mem::swap(&mut rebuilt.worker.confinement, &mut part.worker.confinement);
         box_inputs_worker(&mut rebuilt, directories)?;
         if let Some(program) = program {
             rebuilt.named.program = program.as_os_str().as_encoded_bytes().into();
@@ -239,14 +255,13 @@ pub fn prepare_with_limits(
     if let (Some(part), Some(agent), Some(runtime)) = (&part, &agent, &mut runtime) {
         let rg = crate::ripgrep::directory_on_path(&agent.environment, &directories.cache);
         let dump = sources.as_ref().and_then(|sources| sources.dump.as_deref());
-        runtime.reach =
-            match worker::prepare_reach(&part.worker.confinement, agent, dump, rg.as_deref().map(path), owned) {
-                Ok(reach) => reach,
-                Err(why) => {
-                    engine::close_limits_store(&mut store)?;
-                    return Err(why);
-                }
-            };
+        runtime.reach = match worker::prepare_reach(part, runtime, agent, dump, rg.as_deref().map(path), owned) {
+            Ok(reach) => reach,
+            Err(why) => {
+                engine::close_limits_store(&mut store)?;
+                return Err(why);
+            }
+        };
     }
     let start = service::startup::checked_start_with_resolved(
         bytes,
@@ -601,7 +616,18 @@ pub(crate) fn prepare_in_with_read(
     prepare_in_read(binary, read(directories, temper_config_shell::Shape::Standalone), |read| {
         let mut owned = Vec::new();
         let result = read.programs().and_then(|programs| {
-            prepare(binary, environment, working, directories, &read.document, &mut owned, &programs)
+            prepare_with_store(
+                binary,
+                environment,
+                working,
+                directories,
+                &read.document,
+                &mut owned,
+                false,
+                &programs,
+                &read.file.reach,
+            )
+            .map(|(service, _)| service)
         });
         if result.is_err() {
             close(owned);
@@ -733,6 +759,7 @@ pub fn prepare_owned_in_with_inputs_and_limits(
         projects,
         limits,
         &programs,
+        &read.file.reach,
     )
     .map(|(service, _, _)| service);
     match result {
@@ -829,13 +856,13 @@ pub fn run(
         crate::served::SERVED,
         &skein_shell::Clock::new(),
         |listeners| box_inputs(boxed, listeners),
-        |bytes, programs, owned, input| {
+        |read, programs, owned, input| {
             prepare_with_limits(
                 binary,
                 environment,
                 working,
                 directories,
-                bytes,
+                &read.document,
                 owned,
                 boxed,
                 record,
@@ -848,6 +875,7 @@ pub fn run(
                 &[],
                 None,
                 programs,
+                &read.file.reach,
             )
             .map(|(service, store, line_bytes)| temper_service_shell::Prepared {
                 service,

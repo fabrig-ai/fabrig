@@ -14,6 +14,9 @@ pub struct Worker {
     pub confinement: Confinement,
 }
 
+/// Device files every confined run may read and write (domain/worker/reach.md, 2).
+pub const REACH_DEVICES: &[&[u8]] = &[b"/dev/null", b"/dev/zero", b"/dev/full", b"/dev/random", b"/dev/urandom"];
+
 /// Which reach the worker asks for at each run's agent spawn (domain/worker/reach.md, 2).
 #[derive(Clone, Debug)]
 pub enum Confinement {

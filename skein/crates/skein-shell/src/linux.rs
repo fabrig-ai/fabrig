@@ -50,7 +50,7 @@ pub(crate) use sync::{
     clock_nanos, decode_addr, domain, last_errno, list, lock, opened, random, socklen_of, zeroed_storage,
 };
 pub(crate) use sync::{close as close_unchecked, local_addr as getsockname, set_option as setsockopt};
-pub use sync::{open_append, open_root, prepare_output, process_id};
+pub use sync::{open_append, open_path_root, open_root, prepare_output, process_id};
 
 /// An `EINTR` is returned, not retried (runtime/readiness.md, 4).
 pub(crate) fn socket(family: Family) -> Result<Fd, i32> {

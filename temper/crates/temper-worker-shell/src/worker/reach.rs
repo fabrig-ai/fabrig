@@ -1,5 +1,7 @@
 //! The roots and supplemental paths a confined worker holds from startup
-//! (temper/docs/design/domain/worker/reach.md, 2–3).
+//! (temper/docs/design/domain/worker/reach.md, 2–4 and 8–9).
+pub(super) mod check;
+pub(super) mod configuration;
 use std::{
     fs,
     os::unix::{ffi::OsStrExt, fs::DirBuilderExt},
@@ -7,23 +9,25 @@ use std::{
 };
 
 use skein_io::kernel::{Fd, Rights};
-use temper_worker_service::{ProgramReach, ReachRuntime, settings::Confinement, worker_alone::GrantedPath};
+use temper_worker_service::{
+    ProgramReach, ReachRuntime, ScratchReach, WorkerRuntime, settings::Confinement, startup::WorkerPart,
+    worker_alone::GrantedPath,
+};
 
 use super::{agent, path};
 
 pub(super) fn prepare(
-    confinement: &Confinement,
+    part: &WorkerPart,
+    runtime: &WorkerRuntime,
     agent: &agent::Prepared,
     dump: Option<&[u8]>,
     ripgrep: Option<&Path>,
     owned: &mut Vec<Fd>,
 ) -> Result<Option<ReachRuntime>, String> {
+    let Confinement::Confined(settings) = &part.worker.confinement else { return Ok(None) };
+    configuration::command_bound(settings, &runtime.path, &runtime.agent.program, &runtime.agent.arguments, dump)?;
     if cfg!(target_os = "macos") {
-        return Ok(None);
-    }
-    let Confinement::Confined(settings) = confinement else { return Ok(None) };
-    if settings.scratch.is_some() {
-        return Err("reach.scratch: this worker supports only the default scratch parent".into());
+        return configuration::rule_bound(settings, part.limits.checkout.repositories, &[]).map(|()| None);
     }
     let document = agent::decoded_bytes(&agent.bytes)?;
     let (trust, trace) = document.file_paths();
@@ -65,7 +69,35 @@ pub(super) fn prepare(
         .transpose()?;
     let machine = skein_shell::open_root(Path::new("/")).map_err(|why| format!("reach: open /: errno {why}"))?;
     owned.push(machine);
-    Ok(Some(ReachRuntime { machine, program, extra: extra.into_boxed_slice() }))
+    configuration::rule_bound(settings, part.limits.checkout.repositories, &extra)?;
+    let outside_path = configuration::outside_path(settings, &extra, &agent.environment);
+    let scratch =
+        settings.scratch.as_deref().map(|directory| external(path(directory), &runtime.path, owned)).transpose()?;
+    Ok(Some(ReachRuntime { machine, program, scratch, extra: extra.into_boxed_slice(), outside_path }))
+}
+
+const SCRATCH_PREFIX: &str = ".temper-worker-";
+const SCRATCH_NAME_BYTES: usize = SCRATCH_PREFIX.len() + 64;
+
+fn external(parent: &Path, worker: &[u8], owned: &mut Vec<Fd>) -> Result<ScratchReach, String> {
+    use std::fmt::Write as _;
+    use temper_shell::directories::make_private;
+    let user = skein_shell::effective_user();
+    // Put layout and trash on the same filesystem, in this worker's own
+    // directory. A sweep must not inspect other workers' or the user's files.
+    let worker = resolved(path(worker))?;
+    let mut name = SCRATCH_PREFIX.to_owned();
+    for byte in skein_lib::sha256::digest(worker.as_os_str().as_bytes()) {
+        write!(name, "{byte:02x}").expect("scratch directory name");
+    }
+    let directory = parent.join(name);
+    let named = |why| format!("temper.toml: reach.scratch: {why}");
+    make_private(&directory, user).map_err(named)?;
+    make_private(&directory.join("trash"), user).map_err(named)?;
+    let root =
+        skein_shell::open_root(&directory).map_err(|why| named(format!("{}: errno {why}", directory.display())))?;
+    owned.push(root);
+    Ok(ScratchReach { root, path: bytes(&directory) })
 }
 
 fn prepare_trace(trace: &Path) -> Result<(), String> {
@@ -90,7 +122,15 @@ fn make_directory(directory: &Path) -> Result<(), String> {
 }
 
 fn resolved(path: &Path) -> Result<PathBuf, String> {
-    path.canonicalize().map_err(|why| format!("reach: {}: {why}", path.display()))
+    let resolved = path.canonicalize().map_err(|why| format!("reach: {}: {why}", path.display()))?;
+    if resolved.as_os_str().as_bytes().len() > skein_io::kernel::Reach::PATH {
+        return Err(format!(
+            "reach: {}: resolved path exceeds skein's {} bytes",
+            path.display(),
+            skein_io::kernel::Reach::PATH
+        ));
+    }
+    Ok(resolved)
 }
 
 fn grant(path: &Path, rights: Rights) -> GrantedPath {

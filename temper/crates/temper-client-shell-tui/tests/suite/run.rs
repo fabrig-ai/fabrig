@@ -68,6 +68,7 @@ struct World {
     engine: Option<Engine>,
     outcome: Outcome,
     spawns: usize,
+    reaches: Vec<skein_sim::machine::Reach>,
     draining: bool,
     refuse_save: bool,
     refuse_remove: bool,
@@ -268,6 +269,7 @@ impl World {
             engine,
             outcome,
             spawns: 0,
+            reaches: Vec::new(),
             draining: false,
             refuse_save: false,
             refuse_remove: false,
@@ -539,12 +541,8 @@ impl World {
                 self.saved += 1;
             }
             if let Ask::Spawn { program, args, reach, .. } = &call.ask {
-                if reach.is_some() {
-                    answers.push(Answer {
-                        ticket: call.ticket,
-                        result: Err(io::kernel::Error::Reach(io::kernel::Unenforced::Unsupported)),
-                    });
-                    continue;
+                if let Some(reach) = reach.as_deref() {
+                    self.reaches.push(reach.clone());
                 }
                 if args.first().is_some_and(|arg| arg.as_ref() == b"program-login") && self.login_refused {
                     answers.push(Answer { ticket: call.ticket, result: Err(io::kernel::Error::NotFound) });

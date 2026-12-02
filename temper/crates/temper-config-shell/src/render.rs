@@ -92,6 +92,7 @@ fn table(out: &mut String, value: &Table, fields: &[(&str, &Row)], path: &str, s
             | Form::ReachVariable
             | Form::CacheName
             | Form::CacheWay
+            | Form::Restrict
             | Form::ConfigPath
             | Form::Login
             | Form::Forge
@@ -279,6 +280,7 @@ fn values(file: &File) -> Table {
         group(&mut root, "internal", t);
     }
     let mut t = Table::new();
+    put(&mut t, "restrict", file.test.restrict.map(|answer| answer.word().into()));
     if let Some(g) = &file.test.github {
         let mut v = Table::new();
         put(&mut v, "api", Some(g.api.clone()));

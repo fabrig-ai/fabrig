@@ -80,6 +80,9 @@ impl Service {
             self.worker.drain();
         }
     }
+    pub fn restrict_failed(&mut self, why: skein_io::kernel::Unenforced) {
+        self.worker.restrict_failed(why);
+    }
     pub fn notes(&mut self) -> &mut Queue<Note> {
         self.worker.notes()
     }

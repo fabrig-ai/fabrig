@@ -653,7 +653,7 @@ fn run_configured(
         .map_err(|errno| format!("kernel seed failed (errno {errno})"))
         .inspect_err(|why| diagnostic(errors.as_mut(), why))?;
     let programs = match configuration.program.as_ref() {
-        Some(program) => Some(open_program(program, errors.as_mut())?),
+        Some(program) => Some(open_program(program, places.reach, places.program_files.is_some(), errors.as_mut())?),
         None => None,
     };
     if let Some(program) = &mut configuration.service.program {
@@ -667,7 +667,11 @@ fn run_configured(
         }
     }
     let run_files = if programs.is_some() {
-        places.program_files.map_or(RunFiles::Programs, open_run_files)
+        match places.program_files {
+            Some(path) => open_run_files(path),
+            None if places.reach => RunFiles::Unavailable,
+            None => RunFiles::Programs,
+        }
     } else {
         RunFiles::Programs
     };
@@ -710,7 +714,12 @@ fn open_run_files(path: Box<[u8]>) -> RunFiles {
 }
 
 #[cfg(unix)]
-fn open_program(program: &config::Program, errors: &mut dyn Write) -> Result<ProgramResources, String> {
+fn open_program(
+    program: &config::Program,
+    host_reach: bool,
+    has_source: bool,
+    errors: &mut dyn Write,
+) -> Result<ProgramResources, String> {
     open_program_with(
         program,
         errors,
@@ -719,8 +728,21 @@ fn open_program(program: &config::Program, errors: &mut dyn Write) -> Result<Pro
             let entropy = skein_shell::crypto_seed().map_err(|error| format!("program entropy: {error}"))?;
             Ok((relay, entropy))
         },
-        crate::program::private_directory,
-        skein_shell::open_root,
+        |directory| {
+            if host_reach && !has_source {
+                return Ok(false);
+            }
+            crate::program::private_directory(directory)
+        },
+        |directory| {
+            // A reached program may open its own source beneath this anchor,
+            // not list the other sources in the programs directory.
+            #[cfg(target_os = "linux")]
+            if host_reach {
+                return skein_shell::open_path_root(directory);
+            }
+            skein_shell::open_root(directory)
+        },
     )
 }
 

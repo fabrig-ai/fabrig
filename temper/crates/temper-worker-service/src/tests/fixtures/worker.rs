@@ -247,6 +247,8 @@ pub(crate) fn reach_stand(confined: bool) -> super::WorkerStand {
         }));
         if !cfg!(target_os = "macos") {
             runtime.reach = Some(crate::ReachRuntime {
+                outside_path: Box::default(),
+                scratch: None,
                 machine: Fd::new(10),
                 program: Some(crate::ProgramReach {
                     root: Fd::new(11),

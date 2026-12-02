@@ -5,7 +5,7 @@ mod diagnostics;
 mod jobs;
 mod reach;
 mod run_files;
-pub use reach::{ProgramReach, ReachRuntime};
+pub use reach::{ProgramReach, ReachRuntime, ScratchReach};
 mod start_hooks;
 #[path = "worker/testing.rs"]
 pub(crate) mod testing;
@@ -174,7 +174,8 @@ impl Worker {
             .or(Err(problem(b"limits", What::Bound)))?;
         let slots = config.slots;
         let git = crate::worker_git::Git::new(settings, limits, &runtime.path, runtime.root, seed)?;
-        let (reach, spawn_mode) = reach::configure(&settings.confinement, runtime.reach)?;
+        let (mut reach, spawn_mode) = reach::configure(&settings.confinement, runtime.reach)?;
+        let notes = reach::startup_notes(&mut reach);
         let scratch_slots = if reach.is_some() { slots } else { 0 };
         let operations = worker_settings::operations(git.component.limits(), scratch_slots)
             .ok_or(problem(b"limits", What::Bound))?;
@@ -239,7 +240,7 @@ impl Worker {
                     last_refusal: None,
                 })),
             },
-            notes: Queue::uncapped(),
+            notes,
             socket: None,
             prefix: prepared.prefix,
             next: 2,
@@ -257,6 +258,17 @@ impl Worker {
             aborted: None,
         })
     }
+    /// Install the startup probe's failure before the service receives assignments.
+    #[expect(clippy::disallowed_macros, reason = "the refusal carries the kernel's diagnostic words")]
+    pub fn restrict_failed(&mut self, why: io::kernel::Unenforced) {
+        assert!(!self.started && self.reach.is_some(), "only a confined worker probes at startup");
+        let words = alloc::format!(
+            "this worker cannot confine its runs: {why}; fix that, or set reach.unconfined = true in its temper.toml"
+        );
+        self.root.refuse_without_fence(words.into_bytes().into_boxed_slice());
+        self.spawn_mode = SpawnReach::FenceUnavailable;
+    }
+
     pub fn built_from(&mut self, figures: jig_protocol_worker_wire::Figures) {
         self.figures = Some(figures);
         self.last_figures = None;
@@ -1039,6 +1051,13 @@ impl Worker {
                 }
             }
             root::Request::Link(up) => self.link_down(self.env.now, link::Event::Up { up, parts: Box::default() }),
+            root::Request::FenceRefused { run, attempt, why } => {
+                self.notes.push(crate::worker_alone::Note::FenceRefused {
+                    run: run.raw(),
+                    attempt: attempt.raw(),
+                    why,
+                });
+            }
             root::Request::Answer { run, attempt, answer, work, preparation } => {
                 self.run_answer(run, attempt, answer, &work, preparation.as_ref());
             }
@@ -1127,10 +1146,19 @@ impl Worker {
         owner
     }
 
+    fn scratch_root(&self) -> Option<Fd> {
+        if let Some(reach) = &self.reach
+            && let Some(scratch) = &reach.runtime.scratch
+        {
+            return Some(scratch.root);
+        }
+        self.directory
+    }
+
     pub(super) fn start_run_files(&mut self) {
-        if self.reach.is_some() {
+        if self.reach.is_some() && !self.root.fence_unavailable() {
             let owner = self.next_owner();
-            self.run_files.start(self.directory.expect("prepared worker root"), owner, &mut self.submitted);
+            self.run_files.start(self.scratch_root().expect("prepared scratch root"), owner, &mut self.submitted);
         } else {
             self.git.ready = true;
         }
@@ -1147,7 +1175,9 @@ impl Worker {
         };
         let owner = self.next_owner();
         let spawning = self.root.spawning(agent);
-        if let Some(confined) = &self.reach {
+        if let Some(confined) = &self.reach
+            && !self.root.fence_unavailable()
+        {
             let (hosting, start) = spawning.expect("a confined spawn is a hosted attempt");
             let name = reach::run_name(owner);
             let plan = match confined.plan(&self.root, start, &self.path, &self.configuration, &name, launch) {
@@ -1405,6 +1435,13 @@ impl Worker {
         match outcome {
             run_files::Outcome::Pending => {}
             run_files::Outcome::Ready => {
+                if let Some(reach) = &self.reach
+                    && let Some(scratch) = &reach.runtime.scratch
+                {
+                    let trash = self.run_files.trash().expect("open scratch trash");
+                    let path = skein_lib::bytes::concat(&[&scratch.path, b"/trash"]);
+                    self.git.component.sweep_scratch_also(scratch.root, trash, path);
+                }
                 self.git.ready = true;
                 self.sweep_run_files();
             }
@@ -1545,10 +1582,13 @@ impl Worker {
         if let Some(fd) = self.run_files.take_fd() {
             return Some(fd);
         }
-        if let Some(reach) = &mut self.reach
-            && let Some(program) = reach.runtime.program.take()
-        {
-            return Some(program.root);
+        if let Some(reach) = &mut self.reach {
+            if let Some(program) = reach.runtime.program.take() {
+                return Some(program.root);
+            }
+            if let Some(scratch) = reach.runtime.scratch.take() {
+                return Some(scratch.root);
+            }
         }
         match self.reach.take() {
             Some(reach) => Some(reach.runtime.machine),
@@ -1557,7 +1597,7 @@ impl Worker {
     }
 
     pub fn complete(&mut self, now: Time, complete: io::kernel::Complete) -> Result<(), io::kernel::Complete> {
-        let complete = if let Some(root) = self.directory {
+        let complete = if let Some(root) = self.scratch_root() {
             match self.run_files.complete(now, root, self.aborted.is_some(), complete, &mut self.submitted) {
                 Ok(outcome) => {
                     self.files_outcome(outcome);
