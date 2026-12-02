@@ -113,7 +113,12 @@ fn project_rows(count: u32, repository: &[u8]) -> List<temper_client_protocol_wi
     row.repositories = List::with_capacity(count);
     for _ in 0..count {
         row.repositories
-            .push(w::Adoption { owner: b"work".as_slice().into(), name: repository.into(), project: f::PROJECT })
+            .push(w::Adoption {
+                owner: b"work".as_slice().into(),
+                name: repository.into(),
+                project: f::PROJECT,
+                landing: Some(b"main".as_slice().into()),
+            })
             .unwrap();
     }
     let mut rows = List::with_capacity(1);

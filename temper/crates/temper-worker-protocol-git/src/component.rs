@@ -482,6 +482,16 @@ impl Component {
                 let command = if merging.is_some() { Command::Unmerged } else { Command::Add };
                 Next::Run(command)
             }
+            Next::Scan { files, cut } => {
+                let operation = self.slots.get(id).expect("live scan");
+                if let Some(git::Op::Commit { staged: true, .. }) = &operation.op
+                    && (!cut || operation.scan_index.is_some())
+                {
+                    Next::Run(Command::Staged(crate::staged::Step::Scan { files, cut }))
+                } else {
+                    Next::Scan { files, cut }
+                }
+            }
             other @ (Next::ReadDocuments
             | Next::WriteDocuments { .. }
             | Next::Results { .. }
@@ -495,7 +505,6 @@ impl Component {
             | Next::View { .. }
             | Next::RemakeView { .. }
             | Next::Alternates { .. }
-            | Next::Scan { .. }
             | Next::WriteMergeHead { .. }) => other,
         };
         match next {

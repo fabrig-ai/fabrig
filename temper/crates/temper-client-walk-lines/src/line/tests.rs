@@ -10,6 +10,22 @@ fn mark_parses_prints_and_takes_no_fields() {
 }
 
 #[test]
+fn shell_editing_key_words_parse_in_walks() {
+    for (word, key) in [
+        ("alt-backspace", Key::AltBackspace),
+        ("control-left", Key::ControlLeft),
+        ("control-right", Key::ControlRight),
+        ("alt-left", Key::AltLeft),
+        ("alt-right", Key::AltRight),
+    ] {
+        let source = format!("tui key {word}");
+        let line = Line::parse(source.as_bytes()).expect("editing key");
+        assert_eq!(line.record(), &Record::Tui(Tui::Key(key)));
+        assert_eq!(line.print(), source.as_bytes());
+    }
+}
+
+#[test]
 fn tui_journey_lines_parse_print_are_kept_and_take_no_fields() {
     for (source, record) in [("tui mark", Tui::Mark), ("tui approve", Tui::Approve)] {
         let line = Line::parse(source.as_bytes()).expect("TUI journey line");

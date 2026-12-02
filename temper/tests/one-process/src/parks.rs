@@ -160,7 +160,7 @@ impl Driver {
                 attempt,
             }));
             assert!(
-                matches!(store.rows.get(&key), Some(Record::Core(core::Record::Tasks(Stored::Attempt(row)))) if row.end == Some(end)),
+                matches!(store.rows.get(&key), Some(Record::Core(core::Record::Tasks(Stored::Attempt(row)))) if row.end.as_ref() == Some(&end)),
                 "durable attempt {attempt} ended {end:?}"
             );
         }

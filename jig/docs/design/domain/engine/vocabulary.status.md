@@ -1,8 +1,15 @@
 # vocabulary: status
 
-2026-11-30. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+2026-12-01. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
 
-- **Not yet:** 2.3: temper's Home status census, a leaver's standing roles, the copy sweep's idle holders and trials' rows still read the core through `Engine::core` (`peers.md`, 9).
+- **Design departs:** 2.2: `Request` has `AskApplication` and
+  `AskDecided` beside the draft's four marks
+  (`temper/docs/design/draft/jig-domain-api.md`, 4.2 and 4.3). Why: an
+  application's judgement of a party's role or settings act is its own
+  rule, which no connector owns and the contract's `Ask` can't address,
+  and a decided call's part is the engine's record, which the contract
+  can't name. Built during the milestone with no design of its own;
+  designed by goal 19181's designer, 2026-12-01.
 - **Design departs:** 2.1: the engine has `finish`, `seal` and
   `reclaim` beside the draft's five functions
   (`temper/docs/design/draft/jig-domain-api.md`, 4.1 and 4.5). Why: a

@@ -71,7 +71,7 @@ fn a_landing_meets_the_kept_delegates_added_dependency_before_its_only_run() {
     }
     let landed = goal_landing::ended(&world, change).expect("change ended before dependent's first run");
     assert!(matches!(landed.phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
-    assert!(live_task(&world, kept).run_since.expect("dependent started") >= landed.ended_at.expect("landing ended"));
+    assert!(live_task(&world, kept).run_since().expect("dependent started") >= landed.ended_at.expect("landing ended"));
     assert_eq!(world.merges, 1);
     let run = world.assigned.iter().find(|run| run.task == kept).expect("kept delegate assigned").clone();
     assert!(live_task(&world, kept).waiting_on.is_empty());

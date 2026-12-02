@@ -161,10 +161,10 @@ mod tests {
     fn a_delivery_asked_again_under_its_name_gets_its_first_answer() {
         let name = CallName { activation: 2, completion: 3, position: 1 };
         let record =
-            DeliveryRecord { name, state: crate::DeliveryState::Answer(Delivery::Nothing), landed: Box::new([]) };
+            DeliveryRecord { name, state: crate::DeliveryState::Answer(Delivery::Nothing(None)), landed: Box::new([]) };
         let mut records = skein_lib::Map::with_capacity(1);
         records.insert(name, record).expect("one entry");
-        assert_eq!(cached(&records, name), Some(Delivery::Nothing));
+        assert_eq!(cached(&records, name), Some(Delivery::Nothing(None)));
         assert_eq!(cached(&records, CallName { activation: 2, completion: 4, position: 1 }), None);
     }
 }

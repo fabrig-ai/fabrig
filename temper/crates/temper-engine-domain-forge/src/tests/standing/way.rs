@@ -287,7 +287,7 @@ fn gating_decision(d: &mut Domain) -> change::Decision {
     let requests = fixtures::ordinary_method_probes(d, &env(), gathered);
     for request in &requests {
         if let Request::ChangeDecision { task: CHANGE, decision, .. } = request {
-            return *decision;
+            return decision.clone();
         }
     }
     panic!("no decision: {requests:?}");
@@ -320,7 +320,7 @@ fn an_advisory_way_review_reports_without_repairing_or_holding_the_merge() {
         let mut d = gated_change(blocking, Freshness::Exact);
         let number = way_gate_number(0);
         let kind = change::Delegate::Gate { number, head: HEAD };
-        assert_eq!(gating_decision(&mut d), change::Decision::Delegate(kind));
+        assert_eq!(gating_decision(&mut d), change::Decision::Delegate(kind.clone()));
         report_review(&mut d, kind, change::Status::Failed);
         let panel = d.panel(CHANGE, ApplicationScope::Project(5), env().wall, &LIMITS).unwrap();
         assert_eq!((panel.gates[0].blocking, panel.gates[0].verdict), (blocking, change::Status::Failed));
@@ -419,7 +419,7 @@ fn a_lensed_deployment_review_runs_beside_the_floor_review() {
     gate.lens = Some(b"data safety".as_slice().into());
     for number in [1, way_gate_number(0)] {
         let kind = change::Delegate::Gate { number, head: HEAD };
-        assert_eq!(gating_decision(&mut d), change::Decision::Delegate(kind));
+        assert_eq!(gating_decision(&mut d), change::Decision::Delegate(kind.clone()));
         report_review(&mut d, kind, change::Status::Passed);
     }
     assert_eq!(gating_decision(&mut d), change::Decision::Ready);
@@ -439,7 +439,7 @@ fn a_deployment_review_with_its_own_model_runs_beside_the_floor_review() {
     });
     for number in [1, way_gate_number(0)] {
         let kind = change::Delegate::Gate { number, head: HEAD };
-        assert_eq!(gating_decision(&mut d), change::Decision::Delegate(kind));
+        assert_eq!(gating_decision(&mut d), change::Decision::Delegate(kind.clone()));
         report_review(&mut d, kind, change::Status::Passed);
     }
     assert_eq!(gating_decision(&mut d), change::Decision::Ready);

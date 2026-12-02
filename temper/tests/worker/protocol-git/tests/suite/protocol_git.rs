@@ -354,8 +354,8 @@ fn delivery_refuses_a_marker_on_the_last_private_index_page() {
         let contents = if file == last { b"unresolved:\n<<<<<<< ours\n".as_slice() } else { b"resolved\n" };
         scenario.files.insert(path, Node::File(contents.into()));
     }
-    scenario.expected = Expected::done(git::Done::Conflicted { files: Box::new([last.as_slice().into()]), cut: false })
-        .after_remove(SCAN_INDEX);
+    scenario.expected =
+        Expected::done(git::Done::conflicted(Box::new([last.as_slice().into()]), false)).after_remove(SCAN_INDEX);
 
     let mut world = world::World::new(fixtures::SEED, BTreeMap::new());
     let layout_files = world.below.open_files();

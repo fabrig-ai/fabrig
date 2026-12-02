@@ -57,7 +57,7 @@ fn a_local_domain_with_every_line_slot_full_stays_under_its_ceiling() {
     let meter = Meter::new();
     let mut out = Queue::<Request>::uncapped();
     meter.start();
-    let mut domain = local::Domain::new(config, &env.limits, 83).expect("valid local domain");
+    let mut domain = local::Domain::new(config, &env.limits, true, 83).expect("valid local domain");
     meter.check(meter.end(), FULL_LOCAL_CEILING, &env.limits);
     for _ in 0..env.limits.smith.run.messages {
         meter.start();

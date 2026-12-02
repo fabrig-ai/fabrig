@@ -248,8 +248,8 @@ Nothing the core decides depends on a view arriving.
   (`../../client/domain/contract/parts.md`, 5): a watch whose making
   answered a part `Busy` for want of the core's load slots waits on them,
   and one with a part a connector answered `Busy` waits on that connector.
-  The core marks a watch waiting on its slots changed once they have room,
-  and a watch waiting on a connector at the connector's `parts::Up::Freed`,
+  The core marks a watch waiting on its slots changed once they have room
+  with no read waiting for it (`decisions.md`, 1.3), and a watch waiting on a connector at the connector's `parts::Up::Freed`,
   routed by the root through `Event::Connector`; a making that answers no part
   busy ends the wait. What a watch waits on is kept with it, bounded by the
   watches. A connector sends `Freed` once the loads that refused a part have
@@ -403,3 +403,49 @@ section 3):
   call being written and the call being made are never retained together.
   A new turn or retry clears it, and committed or fenced turns cannot
   change it. Deliveries carry the current input suffix whole as `writing`.
+- **The call a run is making** is the engine's own, whatever the run's
+  host: the current-call slot names a host call of the run's live attempt
+  from the moment the engine starts running it until its answer leaves
+  for the host, so from its start until its result is in. It starts once
+  the fleet has admitted it and its fences have passed (`decoding.md`, 2
+  and 3), as it becomes the run's act or read or its connector takes it
+  up; a call answered at decode, from its record, or refused before it
+  runs is named by none. Its answer leaves through the one path every
+  answer takes (`decoding.md`, 3, *Every path disposes*). The slot names
+  it with:
+  - **its identity,** opaque to every reader, which keys a fold by it
+    (`../../client/domain/contract/watches.md`, 1.3): the attempt as its
+    owner, its key's completion as its sequence, retry 0, and its key's
+    position in decimal ASCII digits as its id, so unique within the
+    attempt;
+  - **its tool and its input,** as the run wrote them (the call's
+    envelope, `decoding.md`, 3): the input's first bytes within the
+    slot's id + tool + input allowance, cut past it;
+  - **`began`,** the engine's wall as the views take the call: its start.
+    The call named again with the same identity keeps it; any other
+    identity starts its own. No host supplies it.
+
+  A later call replaces it, so with calls side by side the slot names the
+  latest begun. An answer clears the slot only while it names that call,
+  so an earlier call's answer leaves a later one named. A turn's commit
+  leaves it; input of a later call, a new turn or retry, and the run's
+  end clear it, as for the call being written. Each change to the slot
+  marks the run's document changed, so its followers are sent it as any
+  document is (`../../client/domain/contract/watches.md`, 1.2), after a
+  turn's commit too. A tool begun that a host
+  hands up (`../hosts/hub.md`, 5) is named in the same slot by the same
+  rules. Nothing of it is stored, and the client's wire carries it in
+  its form as it is (`RunState.call`): `began` now says when the call
+  began to run.
+
+## 7. Later
+
+- **A call the agent runs in its own process,** one of smith's own tools,
+  a sub-agent, or a save or delivery its hub serves, reaches the engine
+  only as a count, so no run's slot names it. Naming it takes smith's
+  channel reporting a call begun and ended with its name, tool and input,
+  which smith's facts, content-free, do not carry (smith's
+  `protocol/channel.md`, 8 and 12).
+- **Counting each call as it starts,** and naming calls side by side
+  rather than the latest, take a slot per call in the run's document and
+  on the client's wire.

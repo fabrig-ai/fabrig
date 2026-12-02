@@ -391,6 +391,7 @@ fn the_repository_context_links_into_its_project() {
                     owner: b"work".as_slice().into(),
                     name: b"hello".as_slice().into(),
                     project: fixtures::PROJECT,
+                    landing: Some(b"main".as_slice().into()),
                 })
                 .unwrap();
         }

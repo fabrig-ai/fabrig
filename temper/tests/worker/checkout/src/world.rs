@@ -1165,6 +1165,9 @@ impl World {
                     stats.push_refused += 1;
                 }
                 Landing::Aborted => stats.landings_aborted += 1,
+                Landing::Offered { .. } | Landing::OfferStanding { .. } => {
+                    unreachable!("this world does not admit copy offers")
+                }
             }
         }
         client.landings.push((saved, landings));
@@ -1750,7 +1753,7 @@ fn describe_event(event: &Event) -> String {
         Event::Cut { hold } => format!("cut {}", hold.raw()),
         Event::Keep { hold } => format!("keep {}", hold.raw()),
         Event::Release { hold } => format!("release {}", hold.raw()),
-        Event::PushUnchecked { hold } => format!("save unchecked {}", hold.raw()),
+        Event::PushUnchecked { hold, .. } => format!("save unchecked {}", hold.raw()),
         Event::Reds { hold, action } => format!("reds {} {action:?}", hold.raw()),
         Event::Done { owner, done } => format!("done {} {done:?}", owner.raw()),
     }

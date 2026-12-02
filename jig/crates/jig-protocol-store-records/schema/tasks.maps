@@ -53,6 +53,11 @@ with context h::spec_to_record
 with context h::task_result_to_domain
 with context h::task_result_to_record
 
+refuses h::word_to_record
+refuses h::word_to_domain
+with context h::word_to_record
+with context h::word_to_domain
+
 record Number stands for value
 record Person stands for person
 record Project
@@ -201,7 +206,14 @@ enum Phase = d::Phase { active tuple, closing tuple, held { source boxed }, ende
 enum ProposalKind = d::ProposalKind
 record PolicyHolder
 enum ProposalHolder = d::ProposalHolder { task tuple, person tuple }
-record PendingProposal { since via s::wall }
+record AnswerMessage
+record DeferTask
+record DeferAt
+enum DeferUntil = d::DeferUntil { at { at via s::wall } }
+record Deferral = d::Deferral { since via s::wall }
+record Heard = d::Heard { at via s::wall }
+record HoldingState by hand
+record PendingProposal { since via s::wall, holding boxed }
 record AcceptedProposal
 record RejectedProposal
 enum ProposalState = d::ProposalState
@@ -257,7 +269,6 @@ enum SettingsOutcome = d::SettingsOutcome
 record SettingsDecisionMessage
 record EffectMessage
 record AmendmentMessage
-record AnswerMessage
 record NoticeMessage
 record TimerMessage
 record NewsMessage
@@ -265,7 +276,7 @@ record ResultMessage stands for kind
 record MetMessage
 enum MessageKind by hand # connector offers have no durable kind
 record Passed = d::Passed
-record Word = d::Word { at via s::wall }
+record Word by hand
 enum InvalidResult = d::InvalidResult
 record FailedEnd
 enum SuspendWhy = d::SuspendWhy
@@ -314,12 +325,6 @@ record PersonOffer = d::PersonOffer { since via s::wall }
 record PersonWait = d::PersonWait { since via s::wall, deadline via s::wall }
 record RecurringState = d::RecurringState { last_batch slice }
 record QuestionRelay = d::QuestionRelay
-record DeferTask
-record DeferAt
-enum DeferUntil = d::DeferUntil { at { at via s::wall } }
-record Deferral = d::Deferral { since via s::wall }
-record Heard = d::Heard { at via s::wall }
-record HoldingState by hand
 record ConnectorHolding = d::ConnectorHolding { started via s::wall }
 record QuestionOffer = d::QuestionOffer { since via s::wall }
 record QuestionCredit = d::QuestionCredit

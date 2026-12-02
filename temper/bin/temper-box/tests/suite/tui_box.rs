@@ -171,6 +171,7 @@ enum Phase {
     WaitingForToken,
     SettingUp,
     Project,
+    Offer,
     Chat,
     Question,
     Stopping,
@@ -249,10 +250,17 @@ impl Referee<Root> for Judge {
                     }
                     self.phase = Phase::Project;
                 }
-                Phase::Project if terminal.screen.has(b"playground") && !terminal.writing => {
+                Phase::Project if terminal.screen.has(b"What do you want to do in ") && !terminal.writing => {
                     terminal.bytes.clear();
+                    terminal.keys(b"Add CSV export to widget\r");
+                    self.phase = Phase::Offer;
+                }
+                Phase::Offer
+                    if terminal.screen.has("Hand it over · Export widget's table as CSV".as_bytes())
+                        && !terminal.writing =>
+                {
                     terminal.screen.watch(b"waiting on 1 delegate");
-                    terminal.keys(b"/change Add CSV export to widget\r");
+                    terminal.keys(b"\r");
                     self.phase = Phase::Chat;
                 }
                 Phase::Chat if terminal.screen.seen(b"waiting on 1 delegate") && !terminal.writing => {
@@ -274,6 +282,7 @@ impl Referee<Root> for Judge {
                 | Phase::WaitingForToken
                 | Phase::SettingUp
                 | Phase::Project
+                | Phase::Offer
                 | Phase::Chat
                 | Phase::Question
                 | Phase::Stopping
@@ -335,8 +344,7 @@ fn run(case: Case, name: &str) {
     let initialized = box_link::command(root, "init").arg("--box").output().expect("initialize box");
     assert!(initialized.status.success());
     if matches!(case, Case::Working) {
-        // /change starts the project's chat template, which delegates; Ask temper does not.
-        // Hold the CSV change at landing so it stays a live delegate after the chat parks.
+        // Hold the accepted CSV hand-over at landing so it stays live after the chat parks.
         fs::write(root.join("data/landing-held"), b"").expect("hold landings for the working sitting");
     }
     support::own_listener_files(&root.join("config"));

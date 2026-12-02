@@ -105,7 +105,7 @@ pub fn tries(world: &World) -> tasks::Tries {
     let root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) = &world.store.rows[&key] else {
         panic!("live chat")
     };
-    row.tries
+    row.tries()
 }
 pub fn activity(world: &World) -> Vec<tasks::Line> {
     world
@@ -151,7 +151,7 @@ fn a_window_resumes_only_on_its_claimed_endpoint() {
         let previous = world.domain.core().runs.proof(task).expect("restored proof").clone();
         assert!(!previous.window.expect("saved open window").closed);
         let tries = f::tries(&world);
-        let refusals = jig_core_world::fixtures::live_row(&world, task).refusals;
+        let refusals = jig_core_world::fixtures::live_row(&world, task).run().expect("hosted fixture").refusals;
         world.say(87);
         let assigned = world.assigned.as_ref().expect("prepared run");
         assert_eq!(assigned.run.policy.resume, resume);
@@ -160,7 +160,7 @@ fn a_window_resumes_only_on_its_claimed_endpoint() {
         assert_eq!(f::proof(&world).endpoint, Some(assigned.run.policy.model.endpoint));
         assert_eq!(f::proof(&world).endpoint, Some(1));
         assert_eq!(f::tries(&world), tries);
-        assert_eq!(jig_core_world::fixtures::live_row(&world, task).refusals, refusals);
+        assert_eq!(jig_core_world::fixtures::live_row(&world, task).run().expect("hosted fixture").refusals, refusals);
         assert_eq!(world.domain.take_brief_failure(), None);
         assert!(
             matches!(f::activity(&world).last(), Some(tasks::Line::RunBegan { resumed, fresh, .. }) if *resumed == resume && *fresh == if resume { None } else { Some(tasks::Fresh::Moved) })

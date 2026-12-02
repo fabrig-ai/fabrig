@@ -73,13 +73,14 @@ pub fn call_parts() -> Box<[core::CallPart]> {
         C::Sent {
             message: 3,
             deferred: false,
+            subject: None,
             passed: Some(jig_domain_core_vocabulary::MessagePass {
                 addressed: 2,
                 reader: tasks::Party::Person(1),
                 question: false,
             }),
         },
-        C::Sent { message: 3, deferred: true, passed: None },
+        C::Sent { message: 3, deferred: true, passed: None, subject: None },
         C::Introduced,
         C::MessageRefused(tasks::Problem::new(Some(2), tasks::Refusal::Unread { question: true })),
         C::MessageRefused(problem()),

@@ -71,25 +71,7 @@ fn random_worlds_settle_with_every_client_heard() {
             prepares.insert(kind);
             for (saved, landings) in &client.landings {
                 for landing in landings {
-                    let kind = match landing {
-                        Landing::CaughtUp { .. }
-                        | Landing::CaughtUpSaved { .. }
-                        | Landing::CaughtUpConflict { .. }
-                        | Landing::DesignMerged { .. }
-                        | Landing::DesignConflict { .. }
-                        | Landing::DesignCode { .. }
-                        | Landing::DesignMoving
-                        | Landing::DesignUnchecked
-                        | Landing::Conflicted { .. } => panic!("this fixture prepares one checkout branch"),
-                        Landing::Landed { .. } | Landing::Prefixes { .. } => "landed",
-                        Landing::Moved => "moved",
-                        Landing::Unadmitted { .. }
-                        | Landing::Refused
-                        | Landing::Explained { fault: Fault::Refused, .. } => "refused",
-                        Landing::Failed | Landing::Explained { .. } => "failed",
-                        Landing::Unchanged => "unchanged",
-                        Landing::Aborted => "aborted",
-                    };
+                    let kind = landing_kind(landing);
                     lands.insert(format!("{} {kind}", if *saved { "save" } else { "push" }));
                 }
             }
@@ -150,4 +132,26 @@ fn settings(seed: u64) -> Settings {
     settings.checkout.preparations =
         u32::try_from(Rng::new(seed).between(1, u64::from(settings.checkout.workspaces))).expect("small");
     settings
+}
+
+fn landing_kind(landing: &Landing) -> &'static str {
+    match landing {
+        Landing::CaughtUp { .. }
+        | Landing::CaughtUpSaved { .. }
+        | Landing::CaughtUpConflict { .. }
+        | Landing::DesignMerged { .. }
+        | Landing::DesignConflict { .. }
+        | Landing::DesignCode { .. }
+        | Landing::DesignMoving
+        | Landing::DesignUnchecked
+        | Landing::Conflicted { .. } => panic!("this fixture prepares one checkout branch"),
+        Landing::Landed { .. } | Landing::Prefixes { .. } => "landed",
+        Landing::Moved => "moved",
+        Landing::Unadmitted { .. } | Landing::Refused | Landing::Explained { fault: Fault::Refused, .. } => "refused",
+        Landing::Failed | Landing::Explained { .. } => "failed",
+        Landing::Unchanged => "unchanged",
+        Landing::Aborted => "aborted",
+        Landing::Offered { .. } => "offered",
+        Landing::OfferStanding { .. } => "standing offer",
+    }
 }

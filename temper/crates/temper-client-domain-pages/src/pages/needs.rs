@@ -18,6 +18,7 @@ pub const ANSWERED_ON_NEEDS: Duration = Duration::from_secs(600);
 pub const ANSWERED_ON_HOME: Duration = Duration::from_secs(120);
 /// Session memory holds at most 64 answered lines, Later marks and refusals each.
 const CAPACITY: u32 = 64;
+const LAUNCHPAD_ROWS: usize = 5;
 
 /// One open card of Needs you: an inbox card, an approval or a follow's owner ask
 /// (temper/docs/design/client/pages/needs-you.md, 1.2).
@@ -73,6 +74,34 @@ impl Need<'_> {
         }
     }
 }
+// The launchpad only needs a prefix of the same stable order, without allocating per frame.
+enum Selection<'a> {
+    All(List<Need<'a>>),
+    Listed([Option<(Need<'a>, (bool, Wall))>; LAUNCHPAD_ROWS]),
+}
+impl<'a> Selection<'a> {
+    fn add(&mut self, session: &Session, inbox: &Inbox, need: Need<'a>) {
+        match self {
+            Self::All(needs) => needs.push(need).expect("open needs fit"),
+            Self::Listed(needs) => {
+                let mut next = (need, session.order(inbox, need));
+                let mut placed = false;
+                for slot in needs {
+                    if let Some(held) = slot {
+                        if placed || next.1 < held.1 {
+                            core::mem::swap(&mut next, held);
+                            placed = true;
+                        }
+                    } else {
+                        *slot = Some(next);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
+
 // Only a live or held follow gets an ask. If a delivery doesn't name its task,
 // the ended change can still identify the card, but it does not offer Later.
 fn follow_key(row: &forge::approvals::FollowNeed) -> Option<u64> {
@@ -469,13 +498,34 @@ impl Session {
         let needs = self.existing_needs(inbox, approvals);
         let mut ordered = Map::with_capacity(needs.len());
         for (index, need) in needs.iter().enumerate() {
-            ordered.insert((self.later(need.object()), need.at(inbox), index), *need).expect("one key per need");
+            ordered.insert((self.order(inbox, *need), index), *need).expect("one key per need");
         }
         let mut open = List::with_capacity(needs.len());
         for (_, need) in &ordered {
             open.push(*need).expect("ordered needs fit");
         }
         open.into_boxed()
+    }
+    fn order(&self, inbox: &Inbox, need: Need<'_>) -> (bool, Wall) {
+        (self.later(need.object()), need.at(inbox))
+    }
+    pub(super) fn launchpad_answered(&self, inbox: &Inbox, approvals: &Approvals) -> bool {
+        for card in inbox.needs() {
+            if !self.answered_here(card.object) && card.page.is_none() {
+                return false;
+            }
+        }
+        let mut selected = Selection::Listed([None; LAUNCHPAD_ROWS]);
+        self.select(inbox, approvals, &mut selected);
+        let Selection::Listed(listed) = selected else { unreachable!("select preserves its mode") };
+        for entry in listed {
+            if let Some((Need::Card(card), _)) = entry
+                && !card.task_answered()
+            {
+                return false;
+            }
+        }
+        true
     }
     pub(super) fn existing_needs<'a>(&self, inbox: &'a Inbox, approvals: &'a Approvals) -> List<Need<'a>> {
         if !inbox.known() {
@@ -488,10 +538,15 @@ impl Session {
             .expect("inbox and approvals fit")
             .checked_add(u32::try_from(approvals.follows().len()).expect("follow asks fit"))
             .expect("inbox, approvals and follow asks fit");
-        let mut needs = List::with_capacity(capacity);
+        let mut selected = Selection::All(List::with_capacity(capacity));
+        self.select(inbox, approvals, &mut selected);
+        let Selection::All(needs) = selected else { unreachable!("select preserves its mode") };
+        needs
+    }
+    fn select<'a>(&self, inbox: &'a Inbox, approvals: &'a Approvals, selected: &mut Selection<'a>) {
         for card in inbox.needs() {
             if !self.answered_here(card.object) {
-                needs.push(Need::Card(card)).expect("inbox cards fit");
+                selected.add(self, inbox, Need::Card(card));
             }
         }
         for row in approvals.rows() {
@@ -499,7 +554,7 @@ impl Session {
                 && (inbox.filter.project.is_none() || inbox.filter.project == Some(row.project))
                 && inbox.takes_goal(row.goal)
             {
-                needs.push(Need::Approval(row)).expect("approval rows fit");
+                selected.add(self, inbox, Need::Approval(row));
             }
         }
         if inbox.filter.kind.is_none() && inbox.filter.goal.is_none() {
@@ -507,11 +562,10 @@ impl Session {
                 if (inbox.filter.project.is_none() || inbox.filter.project == Some(row.project))
                     && let Some(key_task) = follow_key(row)
                 {
-                    needs.push(Need::Follow { row, key_task }).expect("follow asks fit");
+                    selected.add(self, inbox, Need::Follow { row, key_task });
                 }
             }
         }
-        needs
     }
     /// The shown one among the merged open cards of Needs you.
     #[must_use]

@@ -138,16 +138,16 @@ fn a_repair_with_neither_section_ends_held_naming_the_reason() {
     start(&mut world, &producer, &branch);
     for _ in 0..STEPS {
         world.tick();
-        if repair(&world).is_some_and(|row| row.retry_notice.is_some()) {
+        if repair(&world).is_some_and(|row| row.run().expect("hosted fixture").retry_notice.is_some()) {
             break;
         }
     }
     let row = repair(&world).expect("repair task");
     assert!(
-        matches!(&row.retry_notice, Some(tasks::RetryNotice::Failed { class: tasks::Class::Permanent, count: 1, allowance, reason: Some(reason) })
+        matches!(&row.run().expect("hosted fixture").retry_notice, Some(tasks::RetryNotice::Failed { class: tasks::Class::Permanent, count: 1, allowance, reason: Some(reason) })
         if reason.as_ref() == REASON && *allowance == world.env.limits.tasks.retries.permanent.retries),
         "{:?}",
-        row.retry_notice
+        row.run().expect("hosted fixture").retry_notice
     );
     assert_eq!(row.attempt, 0);
     let task = row.number;
@@ -171,7 +171,7 @@ fn a_repair_with_neither_section_ends_held_naming_the_reason() {
         row.phase
     );
     assert_eq!(row.attempt, 0);
-    assert_eq!(row.tries.permanent, allowance + 1);
+    assert_eq!(row.tries().permanent, allowance + 1);
     assert_eq!(world.assigned.len(), 2, "no attempt starts with neither forge section");
     let revision = row.revisions.hold;
     let tasks::Party::Task(change) = row.requester else { panic!("repair belongs to change") };
@@ -198,7 +198,7 @@ fn a_repair_with_neither_section_ends_held_naming_the_reason() {
     assert!(matches!(change_row.change.state, temper_engine_domain_forge_change::State::Repairing { .. }));
     let panel = world.oracle_document(world.signed_in.expect("owner"), 1, change).expect("change panel");
     let forge_top::Document::Change(panel) = panel else { panic!("change panel") };
-    assert_eq!(panel.step, forge_top::PanelStep::Repairing(temper_engine_domain_forge_change::Repair::Ci));
+    assert_eq!(panel.step, forge_top::PanelStep::Repairing(temper_client_protocol_wire::v1::Reason::Ci));
     assert_eq!(panel.hold, None, "the repair's failure hold is independent of the change's stall");
     world.fail_brief_reads = None;
     world.send(engine::Event::Party(engine::PartyInput::Act {
@@ -292,20 +292,20 @@ fn repair_pauses(error: Error, reason_words: &[u8]) {
         world.tick();
         observed.extend(facts(&mut world));
         if repair(&world).is_some_and(
-            |row| matches!(row.retry_notice, Some(tasks::RetryNotice::Refused { count, .. }) if count > allowance),
+            |row| matches!(row.run().expect("hosted fixture").retry_notice, Some(tasks::RetryNotice::Refused { count, .. }) if count > allowance),
         ) {
             break;
         }
     }
     let row = repair(&world).expect("repair task");
     assert!(
-        matches!(&row.retry_notice, Some(tasks::RetryNotice::Refused { count, reason: Some(reason) }) if *count > allowance && reason.as_ref() == reason_words),
+        matches!(&row.run().expect("hosted fixture").retry_notice, Some(tasks::RetryNotice::Refused { count, reason: Some(reason) }) if *count > allowance && reason.as_ref() == reason_words),
         "{:?}",
-        row.retry_notice
+        row.run().expect("hosted fixture").retry_notice
     );
     assert!(!matches!(row.phase, tasks::Phase::Held { .. }));
-    assert_eq!(row.tries.permanent, 0);
-    assert_eq!(row.tries.transient, 0);
+    assert_eq!(row.tries().permanent, 0);
+    assert_eq!(row.tries().transient, 0);
     assert_eq!(row.attempt, 0);
     assert_eq!(world.assigned.len(), 2);
     let task = row.number;

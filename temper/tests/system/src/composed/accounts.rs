@@ -577,12 +577,14 @@ impl World {
                     (row.number == task
                         && (matches!(row.phase, tasks::Phase::Held { .. })
                             || (row.phase == tasks::Phase::Active(tasks::Active::Due)
-                                && row.kept_account.is_some_and(|account| self.source_held(account)))))
+                                && row.kept_account().is_some_and(|account| self.source_held(account)))))
                     .then_some(row)
                 }) {
                     return Err(format!(
                         "goal stayed on account {:?}, phase {:?}, tries {:?}",
-                        row.kept_account, row.phase, row.tries
+                        row.kept_account(),
+                        row.phase,
+                        row.tries()
                     ));
                 }
             }
@@ -618,7 +620,7 @@ impl World {
         self.store.rows.values().find_map(|row| match row {
             engine::Record::Core(jig_domain_core::Record::Tasks(
                 tasks::Stored::Live(row) | tasks::Stored::Ended(row),
-            )) if row.number == task => row.kept_account,
+            )) if row.number == task => row.kept_account(),
             _ => None,
         })
     }
@@ -685,7 +687,7 @@ impl World {
             && self.store.rows.values().any(|row| {
                 matches!(row,
             engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
-                if row.kept_account == Some(fault.account) && row.phase == tasks::Phase::Active(tasks::Active::Due))
+                if row.kept_account() == Some(fault.account) && row.phase == tasks::Phase::Active(tasks::Active::Due))
             })
         {
             fault.hit.get_or_insert(story.steps);
@@ -825,7 +827,7 @@ impl World {
                 .filter_map(|row| match row {
                     engine::Record::Core(jig_domain_core::Record::Tasks(
                         tasks::Stored::Live(row) | tasks::Stored::Ended(row),
-                    )) => Some((row.number, row.phase.clone(), row.tries)),
+                    )) => Some((row.number, row.phase.clone(), row.tries())),
                     _ => None,
                 })
                 .collect::<Vec<_>>()

@@ -36,14 +36,14 @@ enum Finish {
 }
 
 fn unchanged_reply(w: &World, replies: &[ReplyHint]) {
-    assert_eq!(w.record(CHAT).last_reply, 1);
-    assert_eq!(w.record(CHAT).replies.as_ref(), replies);
+    assert_eq!(w.record(CHAT).last_reply(), 1);
+    assert_eq!(w.record(CHAT).replies(), replies);
 }
 
 fn resumed(w: &World, expected: Resume, replies: &[ReplyHint]) {
     assert_eq!(w.record(CHAT).phase, Phase::Active(expected.phase));
-    assert_eq!(w.record(CHAT).tries, expected.tries);
-    assert_eq!(w.record(CHAT).refusals, expected.refusals);
+    assert_eq!(w.record(CHAT).tries(), expected.tries);
+    assert_eq!(w.record(CHAT).run().expect("hosted fixture").refusals, expected.refusals);
     assert_eq!(w.activations(CHAT), expected.activations);
     assert!(!w.results.contains_key(&CHAT));
     assert!(!w.records.contains_key(&Key::Ended(CHAT)));
@@ -72,7 +72,7 @@ fn twins(resume: impl Fn(&mut World), expected: Resume, wake: fn(&mut World)) {
             });
         }
         commit_turn(&mut w, FIRST_ATTEMPT, None);
-        let replies = w.record(CHAT).replies.clone();
+        let replies = w.record(CHAT).replies().to_vec();
         let (turn_key, turn) = w
             .records
             .iter()
@@ -90,17 +90,17 @@ fn twins(resume: impl Fn(&mut World), expected: Resume, wake: fn(&mut World)) {
         if let Some(read) = w.record(CHAT).inbox.last().map(|word| word.number) {
             commit_turn(&mut w, NEXT_ATTEMPT, Some(read));
         }
-        let replies = w.record(CHAT).replies.clone();
-        let last_reply = w.record(CHAT).last_reply;
+        let replies = w.record(CHAT).replies().to_vec();
+        let last_reply = w.record(CHAT).last_reply();
         assert_eq!(w.terminal(CHAT, raw_finish()), Reply::Acknowledged(Accepted::New));
         match finish {
             Finish::Parks => {
                 assert_eq!(w.record(CHAT).phase, Phase::Active(Active::Idle));
-                assert_eq!(w.record(CHAT).tries, Tries::NONE);
-                assert_eq!(w.record(CHAT).refusals, 0);
-                assert_eq!(w.record(CHAT).last_answer, Some(NEXT_ATTEMPT));
-                assert_eq!(w.record(CHAT).last_reply, last_reply);
-                assert_eq!(w.record(CHAT).replies, replies);
+                assert_eq!(w.record(CHAT).tries(), Tries::NONE);
+                assert_eq!(w.record(CHAT).run().expect("hosted fixture").refusals, 0);
+                assert_eq!(w.record(CHAT).last_answer(), Some(NEXT_ATTEMPT));
+                assert_eq!(w.record(CHAT).last_reply(), last_reply);
+                assert_eq!(w.record(CHAT).replies(), replies);
                 assert!(!w.results.contains_key(&CHAT));
                 assert!(!w.records.contains_key(&Key::Ended(CHAT)));
                 assert!(!w.records.values().any(|row| matches!(row, Stored::Result(row) if row.task == CHAT)));
@@ -112,10 +112,10 @@ fn twins(resume: impl Fn(&mut World), expected: Resume, wake: fn(&mut World)) {
                 assert_eq!(w.results[&CHAT], ending);
                 let Stored::Ended(row) = &w.records[&Key::Ended(CHAT)] else { panic!("finite ended record") };
                 assert_eq!(row.phase, Phase::Ended(ending));
-                assert_eq!(row.tries, expected.tries);
-                assert_eq!(row.refusals, expected.refusals);
-                assert_eq!(row.last_reply, last_reply);
-                assert_eq!(row.replies, replies);
+                assert_eq!(row.tries(), expected.tries);
+                assert_eq!(row.run().expect("hosted fixture").refusals, expected.refusals);
+                assert_eq!(row.last_reply(), last_reply);
+                assert_eq!(row.replies(), replies);
             }
         }
         assert_eq!(w.activations(CHAT), activations);

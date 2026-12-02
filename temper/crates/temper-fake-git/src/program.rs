@@ -151,6 +151,7 @@ impl<T: Transport> Git<T> {
                 | Command::Fetch { .. }
                 | Command::FetchCounts { .. }
                 | Command::Create { .. }
+                | Command::Staged(_)
                 | Command::Unmerged
                 | Command::DiffPaths { .. }
                 | Command::GoalTree { .. }
@@ -253,6 +254,7 @@ impl<T: Transport> Git<T> {
             | Command::MergeHistory { .. }
             | Command::SnapshotMerge { .. }
             | Command::Copy(CopyCommand::Quit | CopyCommand::Head)
+            | Command::Staged(_)
             | Command::IsAncestor { .. } => false,
             Command::Copy(
                 CopyCommand::HookDirectory { .. } | CopyCommand::HookEntries { .. } | CopyCommand::HookLink { .. },

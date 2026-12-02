@@ -638,10 +638,10 @@ fn a_supplied_identity_reaches_main_and_children_with_ordinals_never_reused() {
 #[test]
 fn absent_identities_draw_deterministically_only_for_admitted_unspecified_starts() {
     let mut first = Harness::new(LIMITS);
-    first.domain = Domain::new(&LIMITS, 91);
+    first.domain = Domain::new(&LIMITS, true, 91);
     let (_, _, first_opening) = identity_open(&mut first, None);
     let mut same = Harness::new(LIMITS);
-    same.domain = Domain::new(&LIMITS, 91);
+    same.domain = Domain::new(&LIMITS, true, 91);
     let mut invalid = charter();
     invalid.budget.turns = 0;
     let refused = same.step(carried_start(invalid, Box::default(), None));
@@ -650,7 +650,7 @@ fn absent_identities_draw_deterministically_only_for_admitted_unspecified_starts
     let (_, _, same_opening) = identity_open(&mut same, None);
     assert_eq!(first_opening.identity, same_opening.identity, "a refused start does not consume randomness");
     let mut supplied = Harness::new(LIMITS);
-    supplied.domain = Domain::new(&LIMITS, 91);
+    supplied.domain = Domain::new(&LIMITS, true, 91);
     let (_, _, opening) = identity_open(&mut supplied, Some(crate::Identity::new([255; 16])));
     assert_eq!(opening.identity.bytes(), [255; 16]);
     let (_, _, opening) = identity_open(&mut supplied, None);
@@ -658,7 +658,7 @@ fn absent_identities_draw_deterministically_only_for_admitted_unspecified_starts
     let (_, _, next) = identity_open(&mut first, None);
     assert_ne!(next.identity, first_opening.identity, "successive admissions draw independent opaque bytes");
     let mut different = Harness::new(LIMITS);
-    different.domain = Domain::new(&LIMITS, 92);
+    different.domain = Domain::new(&LIMITS, true, 92);
     assert_ne!(identity_open(&mut different, None).2.identity, first_opening.identity);
 }
 

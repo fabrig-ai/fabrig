@@ -127,6 +127,7 @@ fn families(repository: api::Repository, project: u32, n: u32) -> Vec<(Key, Stor
         unit: 0,
         branch: b"temper/x".as_slice().into(),
         combined: None,
+        settled: None,
         recorded: false,
         told: false,
         judging: false,

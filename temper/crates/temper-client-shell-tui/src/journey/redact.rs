@@ -67,11 +67,16 @@ pub fn fields_mut(line: &mut Line) -> Vec<(&mut Box<[u8]>, Framing)> {
                 | Key::Tab
                 | Key::BackTab
                 | Key::Backspace
+                | Key::AltBackspace
                 | Key::Delete
                 | Key::Up
                 | Key::Down
                 | Key::Left
                 | Key::Right
+                | Key::ControlLeft
+                | Key::ControlRight
+                | Key::AltLeft
+                | Key::AltRight
                 | Key::Home
                 | Key::End
                 | Key::PageUp

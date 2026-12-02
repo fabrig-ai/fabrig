@@ -288,7 +288,7 @@ impl Meeting {
                 }
                 self.landed += 1;
             }
-            Delivery::Stale | Delivery::Failed(_) | Delivery::Refused(_) | Delivery::Nothing => {
+            Delivery::Stale | Delivery::Failed(_) | Delivery::Refused(_) | Delivery::Nothing(_) => {
                 judge.check(tree.is_empty(), "an unsuccessful push lands nothing");
             }
         }

@@ -10,9 +10,9 @@ pub(crate) enum Wait {
     Connectors(List<u16>),
 }
 
-pub(super) fn slots(core: &mut Core, watcher: Token, limit: u32) {
+pub(super) fn slots(core: &mut Core, watcher: Token) {
     core.flights.watch_binding_mut(watcher).expect("making watch").parts = Wait::Slots;
-    core.watches.wait_for_part_slot(limit);
+    core.watches.wait_for_part_slot();
 }
 
 pub(super) fn connector(core: &mut Core, watcher: Token, source: u16) {
@@ -43,8 +43,8 @@ pub(crate) fn freed(core: &mut Core, source: u16) {
     }
 }
 
-pub(crate) fn reclaimed(core: &mut Core) {
-    if !core.watches.part_slot_freed(core.loads.reads()) {
+pub(crate) fn room_freed(core: &mut Core) {
+    if !core.loads.accepts_new_read() || !core.watches.take_part_slot_wait() {
         return;
     }
     for (id, _) in core.flights.iter() {

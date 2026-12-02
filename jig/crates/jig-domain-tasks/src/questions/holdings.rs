@@ -185,6 +185,7 @@ pub(crate) fn restore_heard(domain: &mut Domain, env: &Env<Limits>) {
                 updated |= date_undated_receipt(offer.holding.as_mut(), env.wall);
             }
         }
+        updated |= crate::words::restore(row, env.wall);
         if updated {
             changed(domain, holder);
         }
@@ -256,11 +257,11 @@ pub(crate) fn take(domain: &mut Domain, holder: u64, read: u64, offered: Option<
         let question = position.message;
         let holding = position.holding.as_ref();
         let hearing = !heard(holding)
-            && crate::inbox::fence_takes(question, read, offered, &row.refused)
+            && crate::inbox::fence_takes(question, read, offered, row.refused())
             && has_word(row, question);
         let mut change =
             Taken { owner: holder, question, location: Location::First, hearing, reminder: false, met: false };
-        change.include_entries(holding, read, offered, &row.refused);
+        change.include_entries(holding, read, offered, row.refused());
         if change.any() {
             taken.push(change).expect("bounded fence");
         }
@@ -270,13 +271,13 @@ pub(crate) fn take(domain: &mut Domain, holder: u64, read: u64, offered: Option<
         let offer = credit.offer.as_ref().expect("passed question retains offer");
         let holding = offer.holding.as_ref();
         let hearing = if let Some(relay) = &offer.relay {
-            !heard(holding) && crate::inbox::fence_takes(relay.entry, read, offered, &row.refused)
+            !heard(holding) && crate::inbox::fence_takes(relay.entry, read, offered, row.refused())
         } else {
             false
         };
         let mut change =
             Taken { owner: asker, question, location: Location::Passed, hearing, reminder: false, met: false };
-        change.include_entries(holding, read, offered, &row.refused);
+        change.include_entries(holding, read, offered, row.refused());
         if change.any() {
             taken.push(change).expect("bounded fence");
         }
@@ -337,6 +338,23 @@ pub(crate) fn numbered(
         let question = match &entry.holding {
             HoldingRef::Question { question } if mutable => *question,
             HoldingRef::Question { .. } => continue,
+            HoldingRef::Decision { decision } => {
+                if let Some(stall) = decision.stall(domain, &env.limits, holder, env.wall) {
+                    out.push(stall);
+                    continue;
+                }
+                if mutable && let Some(word) = crate::decision_holdings::numbered(domain, env, holder, numbered) {
+                    words.push(word).expect("numbered entries fit");
+                }
+                continue;
+            }
+            HoldingRef::Message { message } => {
+                if mutable && let Some(word) = crate::words::numbered(domain, &env.limits, holder, *message, numbered) {
+                    words.push(word).expect("numbered entries fit");
+                    changed(domain, holder);
+                }
+                continue;
+            }
             HoldingRef::Connector { .. } => {
                 if (mutable || entry.kind == HoldingEntryKind::Offer)
                     && let Some(word) = crate::connector_holdings::numbered(domain, &env.limits, holder, numbered, out)
@@ -381,10 +399,6 @@ pub(crate) fn numbered(
     for word in words.into_boxed() {
         crate::wake::received(domain, env, holder, None, word, out);
     }
-}
-
-pub(crate) fn fenced_entry(kind: &MessageKind) -> bool {
-    if let MessageKind::PassedQuestion { .. } | MessageKind::Holding = kind { true } else { holding_entry(kind) }
 }
 
 /// Whether this projection has priority in the run's start list.

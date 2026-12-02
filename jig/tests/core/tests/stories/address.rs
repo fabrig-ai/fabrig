@@ -140,8 +140,8 @@ fn a_person_task_is_readdressed_after_durability_and_the_previous_taker_cannot_a
         })))
     );
     w.restart_with(person_world_fixture(185).0);
-    assert_eq!(live_row(&w, task).executor, tasks::Executor::Person(tasks::PersonAddress::Person(second)));
-    assert_eq!(live_row(&w, task).taken_by, None);
+    assert_eq!(live_row(&w, task).executor(), tasks::Executor::Person(tasks::PersonAddress::Person(second)));
+    assert_eq!(live_row(&w, task).taken_by(), None);
     ask_as(&mut w, first_sign_in, 187, request);
     assert_eq!(
         w.people_answers.last(),
@@ -211,8 +211,8 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
         Some(&people::Reply::Outcome(people::Outcome::Amended { task, released: true }))
     );
     let row = live_row(&w, task);
-    assert_eq!(row.executor, tasks::Executor::Person(tasks::PersonAddress::Role(1)));
-    assert_eq!(row.taken_by, None);
+    assert_eq!(row.executor(), tasks::Executor::Person(tasks::PersonAddress::Role(1)));
+    assert_eq!(row.taken_by(), None);
     assert_eq!(row.revisions.spec, 1);
     assert_eq!(row.revisions.person, 1);
     assert!(!matches!(row.phase, tasks::Phase::Held { .. }));
@@ -268,7 +268,7 @@ fn address_and_spec_and_exact_hold_release_are_one_decision_and_stale_address_re
             now: people::Moved::Hold { revision: now, reason: people::HoldReason::Budget },
         })))
     );
-    assert_eq!(live_row(&w, task).executor, tasks::Executor::Person(tasks::PersonAddress::Role(1)));
+    assert_eq!(live_row(&w, task).executor(), tasks::Executor::Person(tasks::PersonAddress::Role(1)));
     assert_eq!(live_row(&w, task).spec.words.as_ref(), b"second question");
     w.close();
 }

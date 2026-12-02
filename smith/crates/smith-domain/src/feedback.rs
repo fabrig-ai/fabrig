@@ -58,7 +58,7 @@ pub fn feedback(returned: Returned, max_bytes: u64) -> Result<Feedback, Feedback
         | Returned::HostReportedTooLarge
         | Returned::HostRejected(_)
         | Returned::Delivered(_)
-        | Returned::Nothing
+        | Returned::Nothing(_)
         | Returned::DeliveryRefused(_)
         | Returned::Accepted
         | Returned::Rejected { .. }
@@ -118,6 +118,7 @@ pub fn feedback_bound(limits: &run::Limits) -> Option<u64> {
         .checked_add(u64::try_from(run::DeliveryRefusal::CAPACITY).ok()?)?
         .checked_mul(4)?
         .checked_add(256)?;
+    let nothing = u64::try_from(run::NothingWhy::CAPACITY).ok()?.checked_mul(4)?.checked_add(256)?;
     let mut usage = Text { len: Some(0), writer: None };
     render_usage(
         &mut usage,
@@ -130,7 +131,16 @@ pub fn feedback_bound(limits: &run::Limits) -> Option<u64> {
     render_child_marker(&mut marker, u64::MAX, Stop::MaxTokens);
     let marker = u64::try_from(marker.len?).ok()?;
     let child = u64::from(limits.answer_bytes).checked_add(marker)?.checked_add(suffix)?;
-    Some(problems.max(checks).max(receipts).max(refusal).max(child).max(u64::from(limits.host_reply_bytes)).max(4096))
+    Some(
+        problems
+            .max(checks)
+            .max(receipts)
+            .max(refusal)
+            .max(nothing)
+            .max(child)
+            .max(u64::from(limits.host_reply_bytes))
+            .max(4096),
+    )
 }
 
 fn render(text: &mut Text, returned: &Returned) {
@@ -156,7 +166,7 @@ fn render(text: &mut Text, returned: &Returned) {
             });
         }
         Returned::Delivered(delivered) => render_receipts(text, delivered),
-        Returned::Nothing => text.put(b"nothing"),
+        Returned::Nothing(why) => render_nothing(text, why.as_ref()),
         Returned::DeliveryRefused(refusal) => render_delivery_refusal(text, refusal),
         Returned::Accepted => text.put(b"accepted"),
         Returned::Rejected { problems } => {
@@ -246,9 +256,16 @@ fn render_receipts(text: &mut Text, delivered: &run::Delivered) {
     }
 }
 
+fn render_nothing(text: &mut Text, why: Option<&run::NothingWhy>) {
+    text.put(b"nothing");
+    if let Some(why) = why {
+        render_explanation(text, why.explanation());
+    }
+}
+
 fn render_delivery_refusal(text: &mut Text, refusal: &run::DeliveryRefusal) {
-    text.put(b"delivery-refused explanation=");
-    text.bytes(refusal.explanation());
+    text.put(b"delivery-refused");
+    render_explanation(text, refusal.explanation());
     match refusal.marker() {
         Some(marker) => {
             text.put(b" marker-directory=");
@@ -258,6 +275,11 @@ fn render_delivery_refusal(text: &mut Text, refusal: &run::DeliveryRefusal) {
         }
         None => text.put(b" marker=none"),
     }
+}
+
+fn render_explanation(text: &mut Text, explanation: &[u8]) {
+    text.put(b" explanation=");
+    text.bytes(explanation);
 }
 
 fn render_checks(

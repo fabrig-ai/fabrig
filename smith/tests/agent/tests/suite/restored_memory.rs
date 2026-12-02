@@ -510,6 +510,7 @@ impl Counted {
                     idle: Duration::from_secs(30),
                 }]),
             },
+            true,
             41,
         );
         let measured = meter.end();
@@ -790,6 +791,7 @@ impl Counted {
                     idle: Duration::from_secs(30),
                 }]),
             },
+            true,
             42,
         ));
         let measured = self.meter.end();

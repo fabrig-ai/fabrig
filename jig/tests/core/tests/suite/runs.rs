@@ -159,13 +159,13 @@ fn window_page_case(seed: u64, bodies: &[&[u8]], resume: bool, tail: Option<&[u8
         world.turn(u32::try_from(index + 1).expect("fixture turn number"), 0, None, body);
     }
     world.park_for_message(0);
-    let tries = jig_core_world::fixtures::live_row(&world, task).tries;
-    let refusals = jig_core_world::fixtures::live_row(&world, task).refusals;
+    let tries = jig_core_world::fixtures::live_row(&world, task).tries();
+    let refusals = jig_core_world::fixtures::live_row(&world, task).run().expect("hosted fixture").refusals;
     let assignments = world.assignments.len();
     world.say(91);
     assert_eq!(world.domain.take_brief_failure(), None, "a turn's size must not fail its brief");
-    assert_eq!(jig_core_world::fixtures::live_row(&world, task).tries, tries);
-    assert_eq!(jig_core_world::fixtures::live_row(&world, task).refusals, refusals);
+    assert_eq!(jig_core_world::fixtures::live_row(&world, task).tries(), tries);
+    assert_eq!(jig_core_world::fixtures::live_row(&world, task).run().expect("hosted fixture").refusals, refusals);
     assert_eq!(world.assignments.len(), assignments + 1, "assigned without retry_due");
     let assignment = world.assigned.as_ref().expect("woken chat assigned at once");
     assert_eq!(assignment.run.policy.resume, resume);
@@ -745,8 +745,11 @@ fn an_untooled_program_leaves_each_place_until_a_worker_reopens() {
         let reason: Box<[u8]> =
             b"claude_code started without smith's tools: account claude-alice on worker box-1".as_slice().into();
         let row = world.domain.core().tasks.task(task).unwrap().clone();
-        assert_eq!(row.tries, tasks::Tries::NONE);
-        assert_eq!(row.retry_notice, Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason.clone()) }));
+        assert_eq!(row.tries(), tasks::Tries::NONE);
+        assert_eq!(
+            row.run().expect("hosted fixture").retry_notice,
+            Some(tasks::RetryNotice::Refused { count: 1, reason: Some(reason.clone()) })
+        );
         assert!(matches!(row.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
         assert!(world.store.rows.values().any(|row| matches!(row,
         root::Record::Core(core::Record::Core(core::CoreRecord::Terminal(terminal)))
@@ -811,7 +814,7 @@ fn an_untooled_program_leaves_each_place_until_a_worker_reopens() {
         };
         assert_eq!(world.received_grant().unwrap().0, channel);
         assert!(world.attempt() > last);
-        assert_eq!(world.domain.core().tasks.task(task).unwrap().tries, tasks::Tries::NONE);
+        assert_eq!(world.domain.core().tasks.task(task).unwrap().tries(), tasks::Tries::NONE);
         assert_eq!(funding_wait(&mut world, task), None);
     }
 }
@@ -833,41 +836,64 @@ fn host_ending(world: &mut World, ending: jig_domain_host::Ending, spent: u64) {
         jig_domain_host::RunAnswer {
             read: None,
             refused: Box::new([]),
-            turns: world.domain.core().tasks.task(world.task()).expect("answer's task").turn,
+            turns: world.domain.core().tasks.task(world.task()).expect("answer's task").turn(),
             spent,
             ending,
         },
     );
 }
 
-/// jig/docs/design/domain/hosts/hub.md, 3: an invalid start names what was wrong.
-#[test]
-fn an_invalid_starts_reason_reaches_its_permanent_failure_hold() {
+fn hold_after_invalid_starts<'a>(world: &'a mut World, why: &[u8]) -> &'a tasks::TaskRecord {
     use jig_domain_host as host;
-    let mut world = World::new(Setup { seed: 144, ..Setup::default() });
     let task = world.task();
-    let why = b"assignment cannot encode: charter.fixed_owned 82,884, bound 65,536, wire ceiling 67,108,864";
     let allowance = world.env().limits.engine.tasks.retries.permanent.retries;
     for count in 0..=allowance {
         if count > 0 {
             world.retry_due();
         }
         host_ending(
-            &mut world,
+            world,
             host::Ending::Refused(host::Refusal::Invalid(host::Invalid::Start {
                 cause: host::StartCause::Other,
-                why: Box::from(why.as_slice()),
+                why: Box::from(why),
             })),
             0,
         );
     }
     let row = world.domain.core().tasks.task(task).expect("held task");
-    assert_eq!(row.tries.permanent, allowance + 1);
+    assert_eq!(row.tries(), tasks::Tries { permanent: allowance + 1, ..tasks::Tries::NONE });
+    row
+}
+
+/// jig/docs/design/domain/hosts/hub.md, 3: an invalid start names what was wrong.
+#[test]
+fn an_invalid_starts_reason_reaches_its_permanent_failure_hold() {
+    let mut world = World::new(Setup { seed: 144, ..Setup::default() });
+    let why = b"assignment cannot encode: charter.fixed_owned 82,884, bound 65,536, wire ceiling 67,108,864";
+    let row = hold_after_invalid_starts(&mut world, why);
     let tasks::Phase::Held { why: held, source: Some(source), .. } = &row.phase else {
         panic!("exhausted invalid starts have a hold source");
     };
     assert_eq!(*held, tasks::Hold::Failures(tasks::Class::Permanent));
     assert_eq!(**source, tasks::HoldSource::Preparation { words: Box::from(why.as_slice()) });
+}
+
+/// jig/docs/design/domain/hosts/charters.md, 4: a missing ripgrep reason survives in the hold.
+#[test]
+fn a_ripgrep_start_refusal_remains_visible_on_its_hold() {
+    const WHY: &[u8] = b"ripgrep (rg) not found on the agents' PATH or at /usr/bin/rg; list and search need it";
+    let mut world = World::new(Setup { seed: 144, ..Setup::default() });
+    let diagnostic = [WHY, b"\ncleanup diagnostic"].concat();
+    let row = hold_after_invalid_starts(&mut world, &diagnostic);
+    let tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Permanent), source: Some(source), .. } =
+        &row.phase
+    else {
+        panic!("exhausted ripgrep refusals have a permanent failure hold");
+    };
+    let tasks::HoldSource::Preparation { words } = source.as_ref() else { panic!("hold keeps the preparation reason") };
+    assert!(words.starts_with(WHY));
+    let explanation = tasks::hold_words(None, row).expect("hold has words");
+    assert!(explanation.bytes.starts_with(&[b"It ran out of tries for permanent failures: ".as_slice(), WHY].concat()));
 }
 
 #[test]
@@ -885,11 +911,11 @@ fn an_unrelated_infrastructure_try_does_not_disable_a_later_windows_resume() {
         0,
     );
     let task = world.domain.core().tasks.task(world.task()).expect("live chat");
-    assert_eq!(task.tries.infrastructure, 1);
-    assert_eq!(task.tries.transient, 0);
+    assert_eq!(task.tries().infrastructure, 1);
+    assert_eq!(task.tries().transient, 0);
     assert!(matches!(task.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
     assert_eq!(
-        task.retry_notice,
+        task.run().expect("hosted fixture").retry_notice,
         Some(tasks::RetryNotice::Failed {
             class: tasks::Class::Infrastructure,
             count: 1,
@@ -905,7 +931,7 @@ fn an_unrelated_infrastructure_try_does_not_disable_a_later_windows_resume() {
     let assignment = world.assigned.as_ref().expect("retry resumes the open window");
     assert_eq!(assignment.conversation, conversation);
     assert_eq!(assignment.transcript.as_ref(), [Box::<[u8]>::from(&b"window after preparation retry"[..])]);
-    assert_eq!(world.domain.core().tasks.task(world.task()).expect("live chat").tries.infrastructure, 1);
+    assert_eq!(world.domain.core().tasks.task(world.task()).expect("live chat").tries().infrastructure, 1);
 }
 
 #[test]
@@ -936,7 +962,7 @@ fn unusable_history_closes_its_committed_window_before_the_retry() {
         assert!(fresh.transcript.is_empty());
         assert_eq!(fresh.conversation, fresh.attempt);
         assert_eq!(run_helpers::tail(&world), Some(b"saved tail".as_slice()));
-        assert_eq!(world.domain.core().tasks.task(world.task()).expect("live chat").tries.transient, 1);
+        assert_eq!(world.domain.core().tasks.task(world.task()).expect("live chat").tries().transient, 1);
     }
 }
 
@@ -1383,14 +1409,14 @@ fn named_model_failures_retry_and_hold_with_only_the_calls_words() {
                 0,
             );
             let task = world.domain.core().tasks.task(world.task()).expect("live chat");
-            assert_eq!(task.tries.of(class), count);
+            assert_eq!(task.tries().of(class), count);
             if class == tasks::Class::Infrastructure {
-                assert_eq!(task.tries.run, run_tries);
+                assert_eq!(task.tries().run, run_tries);
             }
             if count <= allowance {
                 assert!(matches!(task.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
                 assert_eq!(
-                    task.retry_notice,
+                    task.run().expect("hosted fixture").retry_notice,
                     Some(tasks::RetryNotice::Failed { class, count, allowance, reason: Some(words.into()) })
                 );
                 world.retry_due();

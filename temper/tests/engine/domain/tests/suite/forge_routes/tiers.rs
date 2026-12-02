@@ -139,7 +139,7 @@ fn tier_done(world: &World, number: u64, expected: &str) {
         .values()
         .filter_map(|row| match row {
             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))
-                if matches!(row.executor, tasks::Executor::Procedure { connector: 0, code: 4 }) =>
+                if matches!(row.executor(), tasks::Executor::Procedure { connector: 0, code: 4 }) =>
             {
                 let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) = &row.phase else {
                     return None;
@@ -434,8 +434,23 @@ fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() 
         matches!(change(world, number).change.state, State::Red { .. }) && tier(world).posting.is_none()
     });
     assert_eq!(tier(&world).record.sequence, 5);
-    assert!(red_findings::findings(&world).is_empty(), "a goals red under cleared is news, not a finding");
     let commit = merge(&world, number);
+    let rows = red_findings::findings(&world);
+    let [finding] = rows.as_slice() else { panic!("one finding under cleared: {rows:?}") };
+    assert_eq!(finding.title.as_ref(), b"Red after landing on main: tier slow");
+    assert_eq!((finding.state, finding.goal), (forge_top::FindingState::Routed, Some(goal.task)));
+    let red_news = tier_runs::red_news(&world, goal.task);
+    let [notice] = red_news.as_slice() else { panic!("one red notice: {red_news:?}") };
+    let body = String::from_utf8_lossy(&finding.body);
+    let commit_text = forge_top::commit_text(&commit);
+    let commit_text = std::str::from_utf8(&commit_text).unwrap();
+    let first = format!("Red after landing: tier slow run 5 blames landing {commit_text} on main: 2 failing.");
+    assert_eq!(body.lines().next(), Some(first.as_str()));
+    assert_eq!(&finding.body, &notice.words);
+    assert!(body.contains("\nx\ny\n"), "{body}");
+    assert!(body.contains("Run: "), "{body}");
+    assert!(body.contains("End of job "), "{body}");
+    let finding = (*finding).clone();
     until(&mut world, LANDING_TICKS, "restart cut", restart_cut);
     world.restart_with_change_wait(temper_engine_domain_forge_change::Wait::Landed);
     until(&mut world, LANDING_TICKS, "switched change ended", |world| {
@@ -449,9 +464,7 @@ fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() 
             .rows
             .contains_key(&Key::Forge(forge_top::Key::Verification { repository: forge_world::REPO, commit }))
     );
-    let rows = red_findings::findings(&world);
-    let [finding] = rows.as_slice() else { panic!("one switched finding: {rows:?}") };
-    assert_eq!(finding.title.as_ref(), b"2 tests fail in slow since R2 landed");
+    assert_eq!(red_findings::findings(&world), [&finding], "the switch keeps the original finding and body");
     assert_eq!(
         finding.blame,
         Some(forge_top::FindingBlame {
@@ -467,24 +480,12 @@ fn switching_a_red_landing_files_its_verdict_once_and_holds_the_next_runs_ids() 
             }])
         })
     );
-    assert_eq!(
-        finding.signature,
-        Some(forge_top::FindingSignature {
-            repository: forge_world::REPO,
-            source: b"slow".as_slice().into(),
-            ids: Box::new([b"x".as_slice().into(), b"y".as_slice().into()]),
-            first: Box::new([]),
-            many: false
-        })
-    );
-    let short = forge_top::commit_text(&commit);
-    let short = std::str::from_utf8(&short[..12]).unwrap();
-    let body = String::from_utf8_lossy(&finding.body);
-    let first = format!("slow run 5 blamed landing {short} on main before its project ended changes at landing.");
-    assert_eq!(body.lines().next(), Some(first.as_str()));
-    assert!(!body.contains("Run: "));
-    assert!(!body.contains("End of job "));
-    let finding = (*finding).clone();
+    let signature = finding.signature.as_ref().expect("tier signature");
+    assert_eq!(signature.repository, forge_world::REPO);
+    assert_eq!(signature.source.as_ref(), b"slow");
+    assert_eq!(signature.ids.as_ref(), [Box::from(b"x".as_slice()), Box::from(b"y".as_slice())]);
+    assert!(!signature.many);
+    assert!(!signature.first.is_empty(), "the original failing job's log is available");
     fake::advance(&mut world.fake, &world.fake_env, b"org/repo", b"main", b"file", b"unrelated", 1).unwrap();
     until(&mut world, RUN_TICKS * 3, "inherited red judged", |world| {
         tier(world).record.sequence == 6 && tier(world).posting.is_none()

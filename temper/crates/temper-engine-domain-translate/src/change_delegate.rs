@@ -181,7 +181,7 @@ impl Inputs<'_> {
         };
         parameters.push(tasks::Parameter::Bytes { name: 2, value: base }).ok()?;
         parameters.push(tasks::Parameter::Bytes { name: 3, value: branch }).ok()?;
-        let failure = match kind {
+        let failure = match &kind {
             forge_change::Delegate::Repair(why) => self.forge.landing_failure(task, why),
             forge_change::Delegate::Produce
             | forge_change::Delegate::Close
@@ -191,7 +191,7 @@ impl Inputs<'_> {
             | forge_change::Delegate::Resolve { .. }
             | forge_change::Delegate::Merge { .. } => None,
         };
-        let choices: Box<[tasks::Verdict]> = if let forge_change::Delegate::Repair(why) = kind
+        let choices: Box<[tasks::Verdict]> = if let forge_change::Delegate::Repair(why) = &kind
             && repair_flake(why, failure.as_ref())
         {
             Box::from([tasks::Verdict {
@@ -200,7 +200,7 @@ impl Inputs<'_> {
                 followups: 0,
                 fields: Box::new([]),
             }])
-        } else if let forge_change::Delegate::Repair(why) = kind
+        } else if let forge_change::Delegate::Repair(why) = &kind
             && repair_no_test(why, failure.as_ref())
         {
             Box::from([tasks::Verdict {
@@ -283,14 +283,15 @@ impl Inputs<'_> {
                 )
             }
         };
-        let (executor, charter_scope, charter) = match temper_engine_domain_ways::work::change::delegate(row, kind) {
-            Some((executor, scope, reference)) => (executor, scope, reference),
-            None => (executor, charter_scope, None),
-        };
+        let (executor, charter_scope, charter) =
+            match temper_engine_domain_ways::work::change::delegate(row, kind.clone()) {
+                Some((executor, scope, reference)) => (executor, scope, reference),
+                None => (executor, charter_scope, None),
+            };
         let change = self.core.tasks.task(task)?;
         let words = delegate_words(
             row,
-            kind,
+            &kind,
             (change.revisions.spec, &change.spec.words),
             questions,
             failure.as_ref(),

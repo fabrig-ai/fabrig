@@ -269,7 +269,7 @@ pub(crate) fn task_rows(rows: &BTreeMap<Key, Record>) -> impl Iterator<Item = &t
 impl Store {
     pub(crate) fn has_due_change(&self) -> bool {
         live_task_rows(&self.rows).any(|row| {
-            matches!(row.executor, tasks::Executor::Procedure { code: 2, .. })
+            matches!(row.executor(), tasks::Executor::Procedure { code: 2, .. })
                 && row.phase == tasks::Phase::Active(tasks::Active::Due)
         })
     }
@@ -539,7 +539,7 @@ impl Store {
                         spec: Box::new(row.spec.clone()),
                         contract: row.contract.clone(),
                         authority: row.authority.clone(),
-                        instructions: row.instructions.clone(),
+                        instructions: row.instructions().map(Box::from),
                     },
                 ))));
             }

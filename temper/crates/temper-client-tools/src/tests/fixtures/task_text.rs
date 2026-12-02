@@ -66,7 +66,7 @@ pub(crate) fn source_task(words: &[u8]) -> (core::engine::Engine, core::Limits, 
     );
     let Some(row) = core.tasks.task(1) else { panic!("synthetic task: {made:?}") };
     let mut row = row.clone();
-    row.instructions = Some(Box::from(words));
+    row.agent_mut().expect("synthetic agent task").instructions = Some(Box::from(words));
     (engine, limits, row)
 }
 

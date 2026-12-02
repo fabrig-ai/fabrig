@@ -382,6 +382,7 @@ fn the_handover_producers_question_waits_with_the_chat_for_its_person() {
     let view = world.party_copy(PROJECT, chat).expect("chat copy");
     let [work] = view.started.as_ref() else { panic!("one handover") };
     assert_eq!(work.state.as_ref(), b"asks you");
+    assert_eq!(work.title, task_header(&mut world, change).0);
     assert_eq!(
         work.questions.as_ref(),
         &[forge_top::CopyWorkQuestion { task: change, number: message, suggestion: None }]
@@ -587,7 +588,7 @@ fn close_handover(world: &mut World, chat: u64) {
 fn wait_person_question(world: &mut World, change: u64) -> u64 {
     for _ in 0..BOUND {
         for &child in &live_task(world, change).delegates {
-            if let tasks::Executor::Person(_) = live_task(world, child).executor {
+            if let tasks::Executor::Person(_) = live_task(world, child).executor() {
                 return child;
             }
         }
@@ -622,7 +623,7 @@ fn a_closed_chats_handover_asks_its_person_by_a_person_task() {
     let (mut world, change, producer, question, person_task) = closed_handover_question();
     let row = live_task(&world, person_task);
     assert_eq!(row.requester, tasks::Party::Task(change));
-    assert_eq!(row.executor, tasks::Executor::Person(tasks::PersonAddress::Person(CHAT_PERSON)));
+    assert_eq!(row.executor(), tasks::Executor::Person(tasks::PersonAddress::Person(CHAT_PERSON)));
     let words = str::from_utf8(IMPLEMENTATION_QUESTION).expect("question fixture");
     assert_eq!(row.spec.words.as_ref(), format!("Change {change} asks (question {question}): {words}").as_bytes());
     let intent = people::PartyIntent::one(
@@ -882,7 +883,7 @@ fn park_pushed(world: &mut World, run: &engine::Assignment, commit: skein_forge:
     else {
         panic!("worker answer")
     };
-    answer.turns = live_task(world, run.task).turn;
+    answer.turns = live_task(world, run.task).turn();
     world.send(event);
     world.drain_cut();
 }
@@ -934,7 +935,7 @@ fn a_copy_chat_answers_its_handover_in_one_commit_and_replays() {
         Some(1)
     );
     let body = engine::Call {
-        completion: live_task(&world, chat.task).turn + 1,
+        completion: live_task(&world, chat.task).turn() + 1,
         position: 1,
         tool: decided::question_tool(question),
     };
@@ -1109,7 +1110,7 @@ fn a_person_who_answers_first_leaves_the_late_decided_row_without_another_answer
     world.scripted_read_inbox(&chat);
     let tool = decided::question_tool(question);
     let engine::Tool::Decided(call) = tool.clone() else { panic!("decided call") };
-    let completion = live_task(&world, chat.task).turn + 1;
+    let completion = live_task(&world, chat.task).turn() + 1;
     // Resume at the forge boundary: the question passed the root's open check before the person answered.
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Decided {
         to: ReplyTo::new(Token::new(201)),

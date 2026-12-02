@@ -1720,8 +1720,9 @@ impl World {
         expected: u64,
         commit: u64,
         facts: top::CopyPush,
-    ) {
-        self.top
+    ) -> Option<top::OfferAdmission> {
+        let answer = self
+            .top
             .admit_worker_push(
                 &self.env,
                 name,
@@ -1733,6 +1734,7 @@ impl World {
             )
             .expect("copy push admitted");
         self.take_top();
+        answer
     }
 
     /// Unlike an outside move, this delivery belongs to a scripted attempt.
@@ -1931,8 +1933,8 @@ impl World {
         self.prepare_subset(task, squash, &positions)
     }
     pub fn prepare_subset(&mut self, task: u64, squash: bool, positions: &[usize]) -> u64 {
-        let row = self.landing(task).clone();
-        let mut base = row
+        let base = self
+            .landing(task)
             .landing
             .members
             .iter()
@@ -1940,6 +1942,12 @@ impl World {
             .find_map(|m| m.base)
             .map(translate::number)
             .expect("round base");
+        self.prepare_subset_from(task, squash, positions, base)
+    }
+
+    /// Continue stacking from a prefix the scripted worker has pushed but the landing has not yet taken.
+    pub fn prepare_subset_from(&mut self, task: u64, squash: bool, positions: &[usize], mut base: u64) -> u64 {
+        let row = self.landing(task).clone();
         for (index, member) in row.landing.members.iter().enumerate() {
             if member.left.is_some() || member.landed.is_some() {
                 continue;
@@ -2589,7 +2597,7 @@ impl World {
                 | top::Request::FileVerdict { .. }
                 | top::Request::ReturnFinding(_)
                 | top::Request::SettleFindingHolding { .. }
-                | top::Request::FindingBackstop { .. }
+                | top::Request::HoldingBackstop { .. }
                 | top::Request::FailRepair { .. }
                 | top::Request::WithdrawOwnerAsk { .. }
                 | top::Request::Reviewed { .. }
@@ -3003,6 +3011,7 @@ pub fn fake_config() -> forge::Config {
         },
         latency_min: Duration::from_millis(10),
         latency_max: Duration::from_millis(50),
+        held_reads: None,
         settle_min: Duration::from_secs(2),
         settle_max: Duration::from_secs(2),
         late: 0,

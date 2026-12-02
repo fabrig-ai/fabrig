@@ -59,10 +59,10 @@ fn an_open_chats_text_reply_ends_its_turn_after_one_call() {
         else {
             panic!("the chat remains live");
         };
-        assert_eq!(live.tries, tasks::Tries::NONE);
+        assert_eq!(live.tries(), tasks::Tries::NONE);
         assert_eq!(live.phase, tasks::Phase::Active(tasks::Active::Idle), "the chat waits for words");
         assert_eq!(live.attempt, attempt);
-        assert_eq!(live.last_answer, Some(attempt));
+        assert_eq!(live.last_answer(), Some(attempt));
         assert!(!world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task)))));
     }
 }
@@ -121,7 +121,7 @@ fn an_open_chat_reads_then_replies_and_waits() {
         panic!("task 1 remains live");
     };
     assert_eq!(live.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(live.tries, tasks::Tries::NONE);
+    assert_eq!(live.tries(), tasks::Tries::NONE);
 }
 
 #[test]
@@ -164,7 +164,7 @@ fn a_finite_chats_text_reply_is_nudged_and_finishes_with_its_report() {
             words: Box::from(&b"The composed run answered."[..]),
         }))
     );
-    assert_eq!(ended.tries, tasks::Tries::NONE, "the nudge spends no try");
+    assert_eq!(ended.tries(), tasks::Tries::NONE, "the nudge spends no try");
     let mut replies = 0;
     let mut terminals = 0;
     for row in world.store.rows.values() {

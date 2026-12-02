@@ -55,6 +55,8 @@ pub(super) fn preparation_detail(
                 candidate::Step::Advance | candidate::Step::Restore => b"check out prefix",
                 candidate::Step::MainCheckout => b"check out round base",
                 candidate::Step::MainMerge => b"merge onto round base",
+                candidate::Step::HookCheckout => b"check out member for hooks",
+                candidate::Step::HookMerge { .. } => b"merge prefix into member",
                 candidate::Step::Merge => b"merge member",
                 candidate::Step::Brings => b"compare upstream",
                 candidate::Step::Message => b"read member head message",

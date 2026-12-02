@@ -61,7 +61,7 @@ fn park_reminder(world: &mut World, prior: (u64, u64), question: u64, previous_e
     let [reminder] = next.messages.as_ref() else { panic!("one holding reminder") };
     assert_eq!(reminder.kind, tasks::MessageKind::QuestionReminder { question });
     assert!(reminder.number > previous_entry);
-    assert_eq!(live_row(world, next_run.0).tries, tasks::Tries::NONE);
+    assert_eq!(live_row(world, next_run.0).tries(), tasks::Tries::NONE);
     let number = reminder.number;
     park(world, next_run, Some(number));
     assert_eq!(live_row(world, next_run.0).phase, tasks::Phase::Active(tasks::Active::Idle));
@@ -142,7 +142,7 @@ fn a_coordinator_watching_its_asker_is_woken() {
     world.fire_due(before_now, before);
     let row = live_row(&world, coordinator);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert_eq!(running(&world, coordinator), last_run, "no extra run between the last paced reminder and the bound");
     let credit = live_row(&world, child).questions.first().expect("question remains open");
     assert_eq!(credit.number, question);

@@ -149,6 +149,7 @@ pub(crate) fn request(
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
         | Op::Defer { .. }
+        | Op::DeferHolding { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }
@@ -222,6 +223,7 @@ pub(crate) fn request(
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
         | Op::Defer { .. }
+        | Op::DeferHolding { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

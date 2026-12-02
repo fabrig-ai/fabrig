@@ -118,7 +118,7 @@ fn closer(world: &mut World, task: u64) -> u64 {
         world.tick();
     }
     let row = live_task(world, task);
-    panic!("T{task} did not make a closer: {:?}, {:?}, {:?}", row.phase, row.flags, row.parked_result)
+    panic!("T{task} did not make a closer: {:?}, {:?}, {:?}", row.phase, row.flags, row.parked_result())
 }
 
 fn conclude(world: &mut World, milestone: u64) -> u64 {
@@ -378,7 +378,7 @@ fn ask_landing_question(world: &mut World, repair: &engine::Assignment, landing:
             repair.charter, repair.run.policy.tools, task.authority.tools
         )
     };
-    let turns = live_task(world, repair.task).turn;
+    let turns = live_task(world, repair.task).turn();
     super::park_after_turn(world, repair, None, turns);
     message
 }

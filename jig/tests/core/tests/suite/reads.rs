@@ -148,17 +148,30 @@ fn an_inbox_longer_than_the_engine_holds_pages_from_the_store() {
     );
 }
 
-fn a_read_when_loads_are_full_is_busy() {
+fn a_read_waits_while_loads_are_full_until_the_queue_is_full() {
     let mut world = world(765);
     world.reads.as_mut().expect("party").hold_loads = true;
     ask(&mut world, 200, reads::Read::Task { task: 1000 });
     assert_eq!(world.reads.as_ref().expect("party").loads.len(), 1);
     ask(&mut world, 201, reads::Read::Turn { task: 1001, attempt: 1, turn: 1 });
+    let parties = world.reads.as_ref().expect("party");
+    assert!(parties.receipts.is_empty(), "the second read waits unanswered");
+    assert_eq!(parties.loads.len(), 1, "the second read has not loaded yet");
+    ask(&mut world, 202, reads::Read::Task { task: 1002 });
     assert_eq!(latest(&world), &reads::Answer::None(reads::Why::Busy));
-    assert_eq!(world.reads.as_ref().expect("party").loads.len(), 1, "busy keeps no second load");
+    assert_eq!(world.reads.as_ref().expect("party").loads.len(), 1, "busy sends no load");
+    let task = world.assigned.as_ref().expect("chat").task;
+    ask(&mut world, 203, reads::Read::Task { task });
+    assert!(matches!(latest(&world), reads::Answer::Document(_)), "a live read never waits for a slot");
     complete(&mut world);
     assert_eq!(latest(&world), &reads::Answer::None(reads::Why::Unknown));
-    ask(&mut world, 202, reads::Read::Task { task: 1002 });
+    let parties = world.reads.as_ref().expect("party");
+    assert_eq!(parties.loads.len(), 1);
+    assert_eq!(parties.loads[0].1.scope, reads::Scope::Turn { task: 1001, attempt: 1, turn: 1 });
+    complete(&mut world);
+    assert_eq!(latest(&world), &reads::Answer::None(reads::Why::Unknown));
+    assert_eq!(world.reads.as_ref().expect("party").receipts.len(), 4);
+    ask(&mut world, 204, reads::Read::Task { task: 1003 });
     assert_eq!(world.reads.as_ref().expect("party").loads.len(), 1, "the terminal freed its load slot");
     complete(&mut world);
 }
@@ -169,7 +182,7 @@ fn five_independent_read_stories_fit_the_shared_process_budget() {
     a_task_read_after_it_ended_says_how_and_by_whom();
     a_conversation_reads_whole_from_its_end_after_its_words_were_taken();
     an_inbox_longer_than_the_engine_holds_pages_from_the_store();
-    a_read_when_loads_are_full_is_busy();
+    a_read_waits_while_loads_are_full_until_the_queue_is_full();
     a_read_after_the_sign_in_ended_is_answered_signed_out();
     a_read_whose_sign_in_ends_while_it_loads_is_signed_out();
     crate::read_support::a_backward_wall_correction_keeps_reply_paging_whole_after_restart();
@@ -1380,7 +1393,7 @@ fn an_application_answers_as_the_conversation_even_across_restart() {
         Some(core::Request::Ask(source, jig::Ask::Requests(jig::requests::Ask::Reserved { request: got, reserved: true })))
         if source == connector && got == request
     ));
-    let core::CallPart::Sent { message, deferred: false, passed: None } =
+    let core::CallPart::Sent { message, deferred: false, passed: None, subject: None } =
         application_answer(&mut world, key, delegate, question)
     else {
         panic!("application answer: {:?}", world.answers.last());
@@ -1479,7 +1492,7 @@ fn with_the_switch_off_the_application_uses_the_ordinary_answer() {
     let delegate = chat_task(&world);
     let question = task_only_question(&mut world, director, delegate);
     let key = run_key(&world, delegate, 1);
-    let core::CallPart::Sent { message, deferred: false, passed: None } =
+    let core::CallPart::Sent { message, deferred: false, passed: None, subject: None } =
         application_answer(&mut world, key, director, question)
     else {
         panic!("ordinary answer: {:?}", world.answers.last());
@@ -1625,17 +1638,17 @@ fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
     let result = tasks::TaskResult::Report { words: b"delivered".as_slice().into() };
     world.end(tasks::End::Finished { result: result.clone(), cancel_delegates: false }, 0);
     let parent = live_row(&world, task);
-    assert_eq!(parent.parked_result, Some(result));
+    assert_eq!(parent.parked_result(), Some(&result));
     let closer = parent.closer.expect("core numbered and made the closer");
     assert_eq!(world.domain.core().counters.deployment().tasks, tasks + 1);
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(parent.tries, tasks::Tries::NONE);
+    assert_eq!(parent.tries(), tasks::Tries::NONE);
     assert_eq!(parent.last_message, 0);
     assert_eq!(world.domain.core().counters.deployment().messages, messages);
     assert_eq!(parent.attempt, attempt);
     assert_eq!(parent.delegates.as_ref(), [closer]);
     let row = live_row(&world, closer);
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 1, code: 6 });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 1, code: 6 });
     assert_eq!(row.requester, tasks::Party::Task(task));
     assert_eq!(row.spec.words.as_ref(), tasks::CLOSER_WORDS);
     assert_eq!(world.assignments.len(), before);

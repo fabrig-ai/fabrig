@@ -41,6 +41,7 @@ impl Memory {
                     idle: Duration::from_secs(300),
                 }]),
             },
+            true,
             5,
         );
         Self { driver, domain, env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, out, meter }

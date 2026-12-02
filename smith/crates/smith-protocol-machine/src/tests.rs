@@ -25,10 +25,14 @@ fn component() -> Component {
 }
 
 fn configured_component(variables: &[crate::Variable]) -> Component {
+    component_with_rg(variables, Some(Box::from(b"/fixture/bin/rg".as_slice())))
+}
+
+fn component_with_rg(variables: &[crate::Variable], rg: Option<Box<[u8]>>) -> Component {
     let mut component = Component::new(
         &limits(),
         crate::Environment::encode(variables, &limits()).expect("configured environment fits"),
-        Box::from(b"/fixture/bin/rg".as_slice()),
+        rg,
     );
     component.workspace(&run::Workspace {
         directories: Box::new([run::Directory {
@@ -963,6 +967,26 @@ fn a_cancel_before_spawn_reaches_group_close_and_waits_for_every_terminal() {
     component.from_below(&later, BelowEvent::Pipe(Event::Closed { owner: Token::new(97) }), &mut to_domain, &mut below);
     assert_eq!(to_domain.pop(), Some(ToDomain::Done { owner, done: tools::Done::Cancelled }));
     assert!(to_domain.is_empty());
+}
+
+/// Missing rg fails like a failed spawn (smith/docs/design/protocol/agent.md, 2).
+#[test]
+fn a_listing_or_search_without_rg_fails_without_io() {
+    let owner = Token::new(50);
+    let mut harness =
+        Harness { component: component_with_rg(&[], None), above: Queue::uncapped(), below: Queue::uncapped() };
+    for op in [
+        tools::Op::List { at: place(b"src"), depth: tools::Depth::Whole, glob: None, max: 1, max_bytes: 64 },
+        tools::Op::Search { at: place(b"src"), pattern: b"needle".as_slice().into(), glob: None, hits: 1, bytes: 64 },
+    ] {
+        harness.operate(owner, op, Time::from_nanos(u64::MAX));
+        assert_eq!(
+            harness.above.pop(),
+            Some(ToDomain::Done { owner, done: tools::Done::Failed { fault: tools::Fault::Other } })
+        );
+        assert!(harness.above.is_empty());
+        assert!(harness.below.is_empty());
+    }
 }
 
 #[expect(clippy::too_many_lines, reason = "entry-point fixture orders directory, spawn, pipes and child terminals")]

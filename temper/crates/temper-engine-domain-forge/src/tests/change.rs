@@ -410,7 +410,7 @@ fn answer_running_ci(d: &mut Domain, clock: &Env<Limits>) -> temper_engine_domai
     let out = waits::answer_gather(d, clock, Some(skein_forge::api::RunState::Running));
     for request in &out {
         if let Request::ChangeDecision { task: fixtures::CHANGE, decision, .. } = request {
-            return *decision;
+            return decision.clone();
         }
     }
     panic!("the CI gather should decide: {out:?}");
@@ -448,7 +448,7 @@ fn decide_without_a_title(d: &mut Domain, clock: &Env<Limits>) -> temper_engine_
     }
     for request in &out {
         if let Request::ChangeDecision { task: fixtures::CHANGE, decision, .. } = request {
-            return *decision;
+            return decision.clone();
         }
     }
     panic!("the gather should decide: {out:?}");
@@ -639,7 +639,7 @@ fn a_connection_wait_excludes_unanswered_time_but_keeps_prior_stall_time() {
                 decided |= *request
                     == Request::ChangeDecision {
                         task: fixtures::CHANGE,
-                        decision,
+                        decision: decision.clone(),
                         entry: None,
                         evidence: None,
                         close_at: None,
@@ -1827,9 +1827,15 @@ fn only_ci_and_landing_repairs_that_change_nothing_keep_their_successful_delegat
         (change::Repair::Gate(9), change::Status::Failed),
         (change::Repair::Review { head: fixtures::HEAD }, change::Status::Failed),
         (change::Repair::Landing { gate: 9 }, change::Status::Passed),
-        (change::Repair::LandingAt { gate: 9, candidate: fixtures::HEAD, below: None }, change::Status::Passed),
+        (
+            change::Repair::LandingAt { gate: 9, candidate: fixtures::HEAD, settled: None, below: None },
+            change::Status::Passed,
+        ),
     ] {
-        let mut d = delegate_waiting(change::State::Repairing { requested: true, why }, change::Delegate::Repair(why));
+        let mut d = delegate_waiting(
+            change::State::Repairing { requested: true, why: why.clone() },
+            change::Delegate::Repair(why),
+        );
         producer_terminal(&mut d, true);
         assert_eq!(d.change(fixtures::CHANGE).expect("change").delegate_status, expected);
     }
@@ -1853,7 +1859,7 @@ fn only_the_active_successful_repair_supplies_an_account() {
         row.delegate = Some((52, change::Delegate::Repair(change::Repair::Ci)));
         row.delegate_status = change::Status::Pending;
         row.change.state = change::State::Repairing { requested: true, why: change::Repair::Ci };
-        row.result.repaired(change::Repair::Ci, Some(fixtures::HEAD), LIMITS.client.answer_bytes);
+        row.result.repaired(&change::Repair::Ci, Some(fixtures::HEAD), LIMITS.client.answer_bytes);
         row.report = b"exports CSV".as_slice().into();
         outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
         outputs(
@@ -2231,7 +2237,7 @@ fn a_delegate_result_starts_the_stall_at_its_end_but_a_gate_does_not() {
         change::Delegate::Merge { base: fixtures::BASE, from: Some(fixtures::HEAD) },
         change::Delegate::Gate { number: 1, head: fixtures::HEAD },
     ] {
-        let mut d = delegate_waiting(change::State::Producing { requested: true }, kind);
+        let mut d = delegate_waiting(change::State::Producing { requested: true }, kind.clone());
         producer_terminal(&mut d, false);
         let expected =
             if kind == (change::Delegate::Gate { number: 1, head: fixtures::HEAD }) { Wall::EPOCH } else { env().wall };
@@ -3002,17 +3008,17 @@ fn failed_head_jobs_are_read_once_and_only_runner_faults_run_again() {
     let repair = Decision::Delegate(Delegate::Repair(Repair::Ci));
     let hold = Decision::Hold(Cause::Runner);
     for (name, failed_step, attempt, bound, check_state, cancelled, mixed, missing, expected, account) in [
-        ("set-up", Some(0), 1, 1, Check::Failed, false, false, false, again, Some("set-up failed")),
-        ("distinct runs", Some(0), 1, 1, Check::Failed, false, false, false, again, Some("set-up failed")),
-        ("one job exhausted", Some(0), 1, 1, Check::Failed, false, false, false, hold, None),
-        ("completion", Some(3), 1, 1, Check::Failed, false, false, false, again, Some("completion failed")),
-        ("no step", None, 1, 1, Check::Failed, false, false, false, again, Some("no step failed")),
-        ("unreadable", Some(0), 1, 1, Check::Failed, false, false, false, repair, None),
-        ("workflow", Some(1), 1, 1, Check::Failed, false, false, false, repair, None),
-        ("mixed", Some(0), 1, 1, Check::Failed, false, true, false, repair, None),
-        ("bound", Some(0), 2, 1, Check::Failed, false, false, false, hold, None),
+        ("set-up", Some(0), 1, 1, Check::Failed, false, false, false, again.clone(), Some("set-up failed")),
+        ("distinct runs", Some(0), 1, 1, Check::Failed, false, false, false, again.clone(), Some("set-up failed")),
+        ("one job exhausted", Some(0), 1, 1, Check::Failed, false, false, false, hold.clone(), None),
+        ("completion", Some(3), 1, 1, Check::Failed, false, false, false, again.clone(), Some("completion failed")),
+        ("no step", None, 1, 1, Check::Failed, false, false, false, again.clone(), Some("no step failed")),
+        ("unreadable", Some(0), 1, 1, Check::Failed, false, false, false, repair.clone(), None),
+        ("workflow", Some(1), 1, 1, Check::Failed, false, false, false, repair.clone(), None),
+        ("mixed", Some(0), 1, 1, Check::Failed, false, true, false, repair.clone(), None),
+        ("bound", Some(0), 2, 1, Check::Failed, false, false, false, hold.clone(), None),
         ("disabled", Some(0), 1, 0, Check::Failed, false, false, false, hold, None),
-        ("cancelled", Some(0), 1, 1, Check::Failed, true, false, false, again, Some("cancelled")),
+        ("cancelled", Some(0), 1, 1, Check::Failed, true, false, false, again.clone(), Some("cancelled")),
         ("no job", Some(0), 1, 1, Check::Failed, false, false, true, repair, None),
         ("passed", Some(0), 2, 1, Check::Passed, false, false, false, Decision::Ready, None),
         ("pending", Some(0), 1, 1, Check::Pending, false, false, false, Decision::Wait { until: None }, None),
@@ -3772,7 +3778,7 @@ fn a_capacity_refusal_retries_only_the_unanswered_read_and_keeps_the_gather() {
     let answered = fixtures::answer_ordinary_at(&mut d, &clock, pull, Ok(Answer::Pull(fixtures::open_pull())));
     for request in &answered {
         if let Request::ChangeDecision { decision, .. } = request {
-            decisions.push(*decision).expect("uncapped decisions");
+            decisions.push(decision.clone()).expect("uncapped decisions");
         }
     }
     for _ in 0_u32..8 {
@@ -3791,7 +3797,7 @@ fn a_capacity_refusal_retries_only_the_unanswered_read_and_keeps_the_gather() {
         };
         for request in &fixtures::answer_ordinary_at(&mut d, &clock, call, Ok(answer)) {
             if let Request::ChangeDecision { decision, .. } = request {
-                decisions.push(*decision).expect("uncapped decisions");
+                decisions.push(decision.clone()).expect("uncapped decisions");
             }
         }
     }
@@ -4084,7 +4090,7 @@ fn failed_delegates_retain_their_task_ending_and_recovery_without_a_live_slot() 
         (judging, c::Delegate::Gate { number: 1, head: fixtures::HEAD }, "judgement"),
     ] {
         for reason in [b"the delegate cannot finish".as_slice(), b"".as_slice(), &[b'x'; 8192]] {
-            let mut d = delegate_waiting(state.clone(), kind);
+            let mut d = delegate_waiting(state.clone(), kind.clone());
             outputs(
                 &mut d,
                 Event::DelegateResult {

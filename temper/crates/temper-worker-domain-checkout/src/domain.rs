@@ -143,7 +143,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::Prepare { client, spec } => hold::prepare(domain, env, client, spec, false, out),
         Event::PrepareMergeJob { client, spec } => hold::prepare(domain, env, client, spec, true, out),
         Event::PreMerge { hold, answer } => hold::pre_merge::answer(domain, env, hold, answer, out),
-        Event::PushUnchecked { hold } => hold::unchecked(domain, env, hold, out),
+        Event::PushUnchecked { hold, deadline } => hold::unchecked(domain, env, hold, deadline, out),
         Event::Push { hold, message, way } => hold::push(domain, env, hold, message, way, out),
         Event::Save { hold, message } => hold::save(domain, env, hold, message, out),
         Event::Abort { hold } => hold::abort(domain, env, hold, out),

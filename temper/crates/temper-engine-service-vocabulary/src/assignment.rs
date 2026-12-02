@@ -262,7 +262,6 @@ fn encode_charter(charter: &smith_domain_run::Charter, encoding: &Encoding) -> R
         Error::Codec(_) => "charter.codec",
         Error::Channel(_) => "charter.channel",
         Error::InvalidSavedAnswer => "charter.saved_answer",
-        Error::InvalidResult => "charter.result",
         Error::Transcript(_) | Error::TranscriptBody(_) => "charter.transcript",
         Error::Order => "charter.order",
         Error::Calls => "charter.calls",

@@ -692,7 +692,7 @@ fn a_named_openai_model_waits_on_the_claude_box() {
             why: core::documents::TaskWaitWhy::Empty,
         })
     );
-    assert!(world.driver.task(task).unwrap().kept_account.is_none());
+    assert!(world.driver.task(task).unwrap().kept_account().is_none());
 }
 
 #[test]
@@ -701,7 +701,7 @@ fn adding_chatgpt_keeps_the_chats_claude_account() {
     let task = world.create(1, None);
     world.worker();
     let first = world.assert_claim(task, CLAUDE);
-    let account = world.driver.task(task).unwrap().kept_account.expect("claimed Claude account");
+    let account = world.driver.task(task).unwrap().kept_account().expect("claimed Claude account");
     world.add_openai();
     let document = world.document(task);
     assert_eq!(world.main(&document), CLAUDE);
@@ -709,7 +709,7 @@ fn adding_chatgpt_keeps_the_chats_claude_account() {
     world.driver.say(task, 21);
     let next = world.assert_claim(task, CLAUDE);
     assert_ne!(first.attempt, next.attempt);
-    assert_eq!(world.driver.task(task).unwrap().kept_account, Some(account));
+    assert_eq!(world.driver.task(task).unwrap().kept_account(), Some(account));
     assert_eq!(next.run.accounts.first().map(|binding| binding.account), Some(account));
 }
 

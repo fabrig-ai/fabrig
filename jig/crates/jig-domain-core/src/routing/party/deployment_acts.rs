@@ -42,7 +42,7 @@ pub(crate) fn start(
             // A procedure must use its envelope, even from its own connector.
             let mut out = Queue::uncapped();
             if let Some(row) = core.tasks.task(*task)
-                && let tasks::Executor::Procedure { connector, .. } = row.executor
+                && let tasks::Executor::Procedure { connector, .. } = row.executor()
                 && source == Some(connector)
             {
                 out = crate::routing::effect::procedure::refused(
@@ -214,6 +214,7 @@ pub(crate) fn route(
         | Op::HandBackPerson { .. }
         | Op::AnswerPerson { .. }
         | Op::Defer { .. }
+        | Op::DeferHolding { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

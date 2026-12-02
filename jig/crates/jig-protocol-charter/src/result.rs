@@ -25,6 +25,16 @@ pub enum Unreadable {
     Form,
 }
 
+impl Unreadable {
+    #[must_use]
+    pub const fn words(self) -> &'static [u8] {
+        match self {
+            Self::Malformed => b"its result does not decode",
+            Self::Form => b"its result's form does not translate",
+        }
+    }
+}
+
 pub fn result(bytes: &[u8]) -> Result<RunResult, Unreadable> {
     let mut reader = Reader::new(bytes);
     let Ok(value) = smith_charter::RunResult::decode(&CEILINGS, &mut reader) else {

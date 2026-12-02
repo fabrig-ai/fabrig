@@ -378,6 +378,7 @@ forge, temper adds:
   - `client/tui/pages/refused.md`: the screen for a build the engine refuses.
   - `client/tui/pages/launchpad.md`: the launchpad and its needs walk.
   - `client/tui/pages/chat.md`: a chat's conversation and question.
+  - `client/tui/pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
   - `client/tui/pages/design-session.md`: the draft pane, reply choices and starting a goal.
 - **`cli/`:** temper's command lines: each binary's package, crate,
   table, help, exits and environment, and the test set its tests read

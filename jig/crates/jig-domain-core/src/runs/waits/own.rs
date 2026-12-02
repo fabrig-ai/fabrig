@@ -189,7 +189,8 @@ impl Own {
             self.records.insert(entry(core, limits, row, EntryKind::Escalation { revision }, at, since, hears));
         }
         if let Some(proposal) = &row.proposal
-            && let tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(task), since } = proposal.state
+            && let tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(task), since, .. } =
+                proposal.state
         {
             let kind = EntryKind::Proposal { proposer: Proposer::Task(row.number), number: proposal.number };
             let hears = self.hears(core, limits, row);
@@ -240,7 +241,7 @@ impl Own {
         let wait = if let Phase::Active(tasks::Active::BackingOff { until }) = row.phase {
             // Backoff has a reset but need not have a source to name.
             TaskRunWait::Account {
-                account: row.kept_account,
+                account: row.kept_account(),
                 source: None,
                 why: TaskWaitWhy::Source(TaskSourceState::Later { until: Some(until) }),
             }
@@ -358,7 +359,7 @@ pub(super) fn policy_entry(row: &TaskRecord, inbox: &[Entry]) -> Option<Entry> {
         return None;
     }
     let proposal = row.proposal.as_ref()?;
-    let tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Policy { project, kind }, since } =
+    let tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Policy { project, kind }, since, .. } =
         proposal.state
     else {
         return None;
@@ -527,7 +528,7 @@ fn party_fact(row: &TaskRecord, fact: Entry) -> Option<Entry> {
     match fact.kind {
         EntryKind::PersonTask => {
             let current = person_place(row, fact)?;
-            if row.taken_by.is_none() && fact.whom != current.whom { None } else { Some(current) }
+            if row.taken_by().is_none() && fact.whom != current.whom { None } else { Some(current) }
         }
         EntryKind::Question { .. } | EntryKind::Escalation { .. } | EntryKind::Proposal { .. } => Some(fact),
         EntryKind::Words { .. } | EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => None,
@@ -535,7 +536,7 @@ fn party_fact(row: &TaskRecord, fact: Entry) -> Option<Entry> {
 }
 
 fn person_place(row: &TaskRecord, mut fact: Entry) -> Option<Entry> {
-    if let Some(offer) = row.person_wait?.offer {
+    if let Some(offer) = row.person_wait()?.offer {
         fact.whom = crate::inbox::person_whom(row.project, offer.holder);
         fact.at = offer.since;
     }
@@ -618,7 +619,7 @@ fn entry(
         EntryKind::Escalation { .. } => party_clock(core, since, limits.tasks.escalation_stall, None, then),
         EntryKind::Proposal { .. } => proposal_clock(core, limits, since, then),
         EntryKind::PersonTask => {
-            party_clock(core, since, row.person_wait.expect("answerable person interval").stall, None, then)
+            party_clock(core, since, row.person_wait().expect("answerable person interval").stall, None, then)
         }
         EntryKind::Words { .. } | EntryKind::Reply { .. } | EntryKind::ChatReply { .. } => {
             unreachable!("a reply is not a wait")

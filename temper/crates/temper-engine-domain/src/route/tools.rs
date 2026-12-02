@@ -268,6 +268,7 @@ pub(crate) fn relay_payload(
                 None,
             );
         }
+        Tool::DeferHolding { .. } => unreachable!("deferrals are decoded into operations"),
         Tool::Message { target, form, words } => {
             let kind = match form {
                 MessageForm::Words => {

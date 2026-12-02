@@ -1051,8 +1051,8 @@ impl Worker {
                 self.git_request(temper_worker_protocol_git::Request::CancelIo { owner });
             }
             root::Request::PreMerge { job, op } => self.pre_merge_request(job, op),
-            root::Request::PreMergeNote { run, attempt, text, stderr } => {
-                self.pre_merge_note(run, attempt, text, stderr);
+            root::Request::PreMergeNote { run, attempt, prepare, text, stderr } => {
+                self.pre_merge_note(run, attempt, prepare, text, stderr);
             }
             root::Request::Job { owner, op } => {
                 self.job_request(owner, op);
@@ -1831,8 +1831,12 @@ mod merge_tests {
     }
     #[test]
     fn prepare_is_declared_on_the_worker() {
-        let bound =
-            JobBound { kind: JobKind(1), spec: 16_384, result: 4_096, deadline: skein_lib::Duration::from_secs(600) };
+        let bound = JobBound {
+            kind: JobKind(1),
+            spec: 16_384,
+            result: 4_096,
+            deadline: skein_lib::Duration::from_secs(86_400),
+        };
         let mut worker = crate::tests::fixtures::worker();
         let mut out = skein_lib::Queue::uncapped();
         temper_worker_domain::step(&mut worker.root, &worker.env, temper_worker_domain::Event::Ready, &mut out);

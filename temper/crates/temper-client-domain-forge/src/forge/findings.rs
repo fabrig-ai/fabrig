@@ -95,12 +95,7 @@ pub fn document(record: &Family, limits: &Limits) -> Option<w::Findings> {
 
 #[must_use]
 pub fn request(project: u32, request: w::Request, limits: Limits) -> Option<Ask> {
-    let bounds = wire_limits(&limits)?;
-    let record = w::Requesting { request };
-    Some(Ask::Family {
-        scope: c::Scope::Project(project),
-        record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes: record.encode(&bounds).ok()? },
-    })
+    super::family::scoped_request(c::Scope::Project(project), request, &limits)
 }
 
 #[must_use]

@@ -136,6 +136,36 @@ pub fn paths(stdout: &[u8], checkout: &checkout::Limits) -> Option<Box<[Box<[u8]
     listed_paths(stdout, checkout, false)
 }
 
+/// Counts complete names even after the retained sample's stdout cap.
+#[derive(Debug)]
+pub(crate) struct ConflictListing {
+    pub(crate) count: u64,
+    pub(crate) hook_conflicted: bool,
+    matched: bool,
+    len: usize,
+}
+
+impl ConflictListing {
+    pub(crate) const fn new() -> Self {
+        Self { count: 0, hook_conflicted: false, matched: true, len: 0 }
+    }
+
+    pub(crate) fn feed(&mut self, bytes: &[u8]) {
+        let hook = checkout::HookKind::Merge.path();
+        for byte in bytes {
+            if *byte == 0 {
+                self.count = self.count.saturating_add(1);
+                self.hook_conflicted |= self.matched && (hook.len() == self.len || hook.get(self.len) == Some(&b'/'));
+                self.len = 0;
+                self.matched = true;
+            } else if self.matched {
+                self.matched = hook.get(self.len) == Some(byte);
+                self.len = self.len.saturating_add(1);
+            }
+        }
+    }
+}
+
 /// The first checkout-bounded paths, dropping a last incomplete path (protocol/git-operations.md, 1.6).
 #[must_use]
 pub(crate) fn conflict_paths(stdout: &[u8], checkout: &checkout::Limits) -> Option<Box<[Box<[u8]>]>> {

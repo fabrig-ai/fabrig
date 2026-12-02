@@ -139,6 +139,7 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         | Command::MergeHistory { .. }
         | Command::Contents(_)
         | Command::TreeMerge(_)
+        | Command::Staged(_)
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add

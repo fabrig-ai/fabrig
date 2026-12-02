@@ -370,7 +370,7 @@ fn job_children(world: &World, change: u64) -> Vec<u64> {
                 return None;
             };
             (row.requester == tasks::Party::Task(change)
-                && row.executor == (tasks::Executor::Job { kind: forge_top::WRITE_KIND }))
+                && row.executor() == (tasks::Executor::Job { kind: forge_top::WRITE_KIND }))
             .then_some(row.number)
         })
         .collect()
@@ -451,7 +451,7 @@ fn push_written(world: &mut World, task: u64, tip: u64, job: &host::JobAssignmen
     let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut reader).expect("write job spec");
     assert!(reader.is_empty());
     assert_eq!(spec.request, decode_written_parameter(encoded).expect("decoded parameter"));
-    assert!(spec.command.is_empty() && !spec.find && !spec.refusal && !spec.outdated);
+    assert!(spec.command.is_empty() && !spec.refusal && !spec.outdated);
     let request = decode_write_request(&spec.request).expect("write request");
     let mut tree: std::collections::BTreeMap<_, _> = world
         .fake

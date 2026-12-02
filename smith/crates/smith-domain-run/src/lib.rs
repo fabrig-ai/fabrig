@@ -95,7 +95,7 @@ pub use workspace::{Directory, HOOK_FAULT_BYTES, HookTime, HookTimes, Workspace}
 
 pub use delivery::{
     CallName, Delivered, Delivery, DeliveryFailure, DeliveryReason, DeliveryRefusal, DeliveryStatus, Diagnostic,
-    MAX_DIRECTORIES, Marker, Receipt,
+    MAX_DIRECTORIES, Marker, NothingWhy, Receipt,
 };
 
 pub use host::{HostAnswer, HostEffect, HostInput, HostProblem, HostReply, HostTool, RelayName, Unanswered};

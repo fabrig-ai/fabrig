@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x85, 0x6f, 0xab, 0x52, 0x3f, 0x1e, 0x04, 0xb7, 0xfa, 0x5d, 0xea, 0xda, 0xfa, 0x3a, 0x2e, 0x65, 0xba, 0x88, 0x03,
-    0x4c, 0x38, 0xd1, 0x20, 0x3e, 0x0b, 0x16, 0x80, 0x42, 0x44, 0xbe, 0x04, 0x16,
+    0x33, 0x2a, 0x5a, 0xb6, 0x12, 0xa8, 0x12, 0xd5, 0x28, 0x37, 0x8a, 0x3c, 0x95, 0x36, 0xf9, 0x0e, 0x54, 0xe8, 0xb9,
+    0x90, 0x6e, 0xe0, 0xdb, 0x3b, 0xdc, 0xd7, 0xd5, 0xf0, 0x5e, 0xe2, 0xbd, 0x3d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -42,6 +42,8 @@ pub struct Limits {
     pub copy_files_files: u32,
     pub copy_files_files_item: u32,
     pub copy_diagnostic_output: u32,
+    pub finding_deferred_words: u32,
+    pub copy_holding_line: u32,
     pub documents_reference: u32,
     pub offer_goal_name: u32,
     pub offer_goal_title: u32,
@@ -139,6 +141,8 @@ pub struct Limits {
     pub live_record_reviews: u32,
     pub live_record_echoes: u32,
     pub landing_below_changes: u32,
+    pub landing_settlement_files: u32,
+    pub landing_settlement_files_item: u32,
     pub gating_asked: u32,
     pub no_change_words: u32,
     pub judgement_branch: u32,
@@ -424,7 +428,6 @@ pub struct Limits {
     pub finding_areas_names: u32,
     pub finding_areas_names_item: u32,
     pub finding_words_words: u32,
-    pub finding_deferred_words: u32,
     pub finding_reply_area_some: u32,
     pub finding_reply_more: u32,
     pub call_follow_refusal_some: u32,
@@ -524,6 +527,8 @@ pub const CEILINGS: Limits = Limits {
     copy_files_files: 1_024,
     copy_files_files_item: 4_096,
     copy_diagnostic_output: 512,
+    finding_deferred_words: 200,
+    copy_holding_line: 256,
     documents_reference: 1_024,
     offer_goal_name: 32,
     offer_goal_title: 120,
@@ -621,6 +626,8 @@ pub const CEILINGS: Limits = Limits {
     live_record_reviews: 65_536,
     live_record_echoes: 65_536,
     landing_below_changes: 4,
+    landing_settlement_files: 8,
+    landing_settlement_files_item: 4_096,
     gating_asked: 1_024,
     no_change_words: 65_536,
     judgement_branch: 4_096,
@@ -906,7 +913,6 @@ pub const CEILINGS: Limits = Limits {
     finding_areas_names: 16,
     finding_areas_names_item: 32,
     finding_words_words: 1_024,
-    finding_deferred_words: 200,
     finding_reply_area_some: 32,
     finding_reply_more: 15,
     call_follow_refusal_some: 8_192,
@@ -1006,6 +1012,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "copy_files_files",
     "copy_files_files_item",
     "copy_diagnostic_output",
+    "finding_deferred_words",
+    "copy_holding_line",
     "documents_reference",
     "offer_goal_name",
     "offer_goal_title",
@@ -1103,6 +1111,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "live_record_reviews",
     "live_record_echoes",
     "landing_below_changes",
+    "landing_settlement_files",
+    "landing_settlement_files_item",
     "gating_asked",
     "no_change_words",
     "judgement_branch",
@@ -1388,7 +1398,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "finding_areas_names",
     "finding_areas_names_item",
     "finding_words_words",
-    "finding_deferred_words",
     "finding_reply_area_some",
     "finding_reply_more",
     "call_follow_refusal_some",
@@ -1492,6 +1501,8 @@ impl Limits {
             self.copy_files_files,
             self.copy_files_files_item,
             self.copy_diagnostic_output,
+            self.finding_deferred_words,
+            self.copy_holding_line,
             self.documents_reference,
             self.offer_goal_name,
             self.offer_goal_title,
@@ -1589,6 +1600,8 @@ impl Limits {
             self.live_record_reviews,
             self.live_record_echoes,
             self.landing_below_changes,
+            self.landing_settlement_files,
+            self.landing_settlement_files_item,
             self.gating_asked,
             self.no_change_words,
             self.judgement_branch,
@@ -1874,7 +1887,6 @@ impl Limits {
             self.finding_areas_names,
             self.finding_areas_names_item,
             self.finding_words_words,
-            self.finding_deferred_words,
             self.finding_reply_area_some,
             self.finding_reply_more,
             self.call_follow_refusal_some,
@@ -1979,6 +1991,8 @@ impl Limits {
             copy_files_files: self.copy_files_files.min(most),
             copy_files_files_item: self.copy_files_files_item.min(most),
             copy_diagnostic_output: self.copy_diagnostic_output.min(most),
+            finding_deferred_words: self.finding_deferred_words.min(most),
+            copy_holding_line: self.copy_holding_line.min(most),
             documents_reference: self.documents_reference.min(most),
             offer_goal_name: self.offer_goal_name.min(most),
             offer_goal_title: self.offer_goal_title.min(most),
@@ -2076,6 +2090,8 @@ impl Limits {
             live_record_reviews: self.live_record_reviews.min(most),
             live_record_echoes: self.live_record_echoes.min(most),
             landing_below_changes: self.landing_below_changes.min(most),
+            landing_settlement_files: self.landing_settlement_files.min(most),
+            landing_settlement_files_item: self.landing_settlement_files_item.min(most),
             gating_asked: self.gating_asked.min(most),
             no_change_words: self.no_change_words.min(most),
             judgement_branch: self.judgement_branch.min(most),
@@ -2361,7 +2377,6 @@ impl Limits {
             finding_areas_names: self.finding_areas_names.min(most),
             finding_areas_names_item: self.finding_areas_names_item.min(most),
             finding_words_words: self.finding_words_words.min(most),
-            finding_deferred_words: self.finding_deferred_words.min(most),
             finding_reply_area_some: self.finding_reply_area_some.min(most),
             finding_reply_more: self.finding_reply_more.min(most),
             call_follow_refusal_some: self.call_follow_refusal_some.min(most),
@@ -2463,6 +2478,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::COPY_FILES_FILES,
     paths::COPY_FILES_FILES,
     paths::COPY_DIAGNOSTIC_OUTPUT,
+    paths::FINDING_DEFERRED_WORDS,
+    paths::COPY_HOLDING_LINE,
     paths::DOCUMENTS_REFERENCE,
     paths::OFFER_GOAL_NAME,
     paths::OFFER_GOAL_TITLE,
@@ -2560,6 +2577,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::LIVE_RECORD_REVIEWS,
     paths::LIVE_RECORD_ECHOES,
     paths::LANDING_BELOW_CHANGES,
+    paths::LANDING_SETTLEMENT_FILES,
+    paths::LANDING_SETTLEMENT_FILES,
     paths::GATING_ASKED,
     paths::NO_CHANGE_WORDS,
     paths::JUDGEMENT_BRANCH,
@@ -2845,7 +2864,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FINDING_AREAS_NAMES,
     paths::FINDING_AREAS_NAMES,
     paths::FINDING_WORDS_WORDS,
-    paths::FINDING_DEFERRED_WORDS,
     paths::FINDING_REPLY_AREA,
     paths::FINDING_REPLY_MORE,
     paths::CALL_FOLLOW_REFUSAL,
@@ -3065,12 +3083,42 @@ pub mod paths {
     pub const OFFER_WORK_TASK: Path = Path::new("OfferWork.task");
     pub const OFFER_WORK_TAIL: Path = Path::new("OfferWork (tail)");
     pub const COPY_OFFER_STATE_TAG: Path = Path::new("CopyOfferState (tag)");
+    pub const FINDING_ANSWER_CONDITION_QUESTION: Path = Path::new("FindingAnswerCondition.question");
+    pub const FINDING_ANSWER_CONDITION_TAIL: Path = Path::new("FindingAnswerCondition (tail)");
+    pub const FINDING_TASK_CONDITION_TASK: Path = Path::new("FindingTaskCondition.task");
+    pub const FINDING_TASK_CONDITION_TAIL: Path = Path::new("FindingTaskCondition (tail)");
+    pub const FINDING_TIME_CONDITION_AT: Path = Path::new("FindingTimeCondition.at");
+    pub const FINDING_TIME_CONDITION_TAIL: Path = Path::new("FindingTimeCondition (tail)");
+    pub const FINDING_DEFER_UNTIL_TAG: Path = Path::new("FindingDeferUntil (tag)");
+    pub const FINDING_HEARD_ATTEMPT: Path = Path::new("FindingHeard.attempt");
+    pub const FINDING_HEARD_AT: Path = Path::new("FindingHeard.at");
+    pub const FINDING_HEARD_TAIL: Path = Path::new("FindingHeard (tail)");
+    pub const FINDING_DEFERRED_UNTIL: Path = Path::new("FindingDeferred.until");
+    pub const FINDING_DEFERRED_WORDS: Path = Path::new("FindingDeferred.words");
+    pub const FINDING_DEFERRED_TAIL: Path = Path::new("FindingDeferred (tail)");
+    pub const FINDING_HOLDING_STATE_TAG: Path = Path::new("FindingHoldingState (tag)");
+    pub const FINDING_HOLDING_GENERATION: Path = Path::new("FindingHolding.generation");
+    pub const FINDING_HOLDING_HOLDER: Path = Path::new("FindingHolding.holder");
+    pub const FINDING_HOLDING_SINCE: Path = Path::new("FindingHolding.since");
+    pub const FINDING_HOLDING_STATE: Path = Path::new("FindingHolding.state");
+    pub const FINDING_HOLDING_DUE: Path = Path::new("FindingHolding.due");
+    pub const FINDING_HOLDING_RAISED: Path = Path::new("FindingHolding.raised");
+    pub const FINDING_HOLDING_HEARD: Path = Path::new("FindingHolding.heard");
+    pub const FINDING_HOLDING_TAIL: Path = Path::new("FindingHolding (tail)");
+    pub const COPY_HOLDING_HOLDING: Path = Path::new("CopyHolding.holding");
+    pub const COPY_HOLDING_LINE: Path = Path::new("CopyHolding.line");
+    pub const COPY_HOLDING_TAIL: Path = Path::new("CopyHolding (tail)");
+    pub const DOCUMENTS_ENDING_ATTEMPT: Path = Path::new("DocumentsEnding.attempt");
+    pub const DOCUMENTS_ENDING_SAVE: Path = Path::new("DocumentsEnding.save");
+    pub const DOCUMENTS_ENDING_TAIL: Path = Path::new("DocumentsEnding (tail)");
     pub const DOCUMENTS_WORK: Path = Path::new("Documents.work");
     pub const DOCUMENTS_REPOSITORY: Path = Path::new("Documents.repository");
     pub const DOCUMENTS_REFERENCE: Path = Path::new("Documents.reference");
     pub const DOCUMENTS_HEAD: Path = Path::new("Documents.head");
     pub const DOCUMENTS_SAVED: Path = Path::new("Documents.saved");
     pub const DOCUMENTS_SOURCE: Path = Path::new("Documents.source");
+    pub const DOCUMENTS_UNSAVED_HOLDING: Path = Path::new("Documents.unsaved_holding");
+    pub const DOCUMENTS_ENDING: Path = Path::new("Documents.ending");
     pub const DOCUMENTS_TAIL: Path = Path::new("Documents (tail)");
     pub const OFFER_GOAL_NAME: Path = Path::new("OfferGoal.name");
     pub const OFFER_GOAL_TITLE: Path = Path::new("OfferGoal.title");
@@ -3152,6 +3200,9 @@ pub mod paths {
     pub const COPY_RECORD_OLDER_OFFERS: Path = Path::new("CopyRecord.older_offers");
     pub const COPY_RECORD_TRACKED_FROM: Path = Path::new("CopyRecord.tracked_from");
     pub const COPY_RECORD_MILESTONES: Path = Path::new("CopyRecord.milestones");
+    pub const COPY_RECORD_WORK_LINES: Path = Path::new("CopyRecord.work_lines");
+    pub const COPY_RECORD_REPAIR_HOLDING: Path = Path::new("CopyRecord.repair_holding");
+    pub const COPY_RECORD_TURN_FROM: Path = Path::new("CopyRecord.turn_from");
     pub const COPY_RECORD_TAIL: Path = Path::new("CopyRecord (tail)");
     pub const LIMIT_HOLD_TASK: Path = Path::new("LimitHold.task");
     pub const LIMIT_HOLD_MEMBER: Path = Path::new("LimitHold.member");
@@ -3562,9 +3613,15 @@ pub mod paths {
     pub const LANDING_BELOW_BY_TEST: Path = Path::new("LandingBelow.by_test");
     pub const LANDING_BELOW_TOP: Path = Path::new("LandingBelow.top");
     pub const LANDING_BELOW_TAIL: Path = Path::new("LandingBelow (tail)");
+    pub const LANDING_SETTLEMENT_EARLIER: Path = Path::new("LandingSettlement.earlier");
+    pub const LANDING_SETTLEMENT_COUNT: Path = Path::new("LandingSettlement.count");
+    pub const LANDING_SETTLEMENT_FILES: Path = Path::new("LandingSettlement.files");
+    pub const LANDING_SETTLEMENT_CUT: Path = Path::new("LandingSettlement.cut");
+    pub const LANDING_SETTLEMENT_TAIL: Path = Path::new("LandingSettlement (tail)");
     pub const LANDING_REPAIR_AT_GATE: Path = Path::new("LandingRepairAt.gate");
     pub const LANDING_REPAIR_AT_CANDIDATE: Path = Path::new("LandingRepairAt.candidate");
     pub const LANDING_REPAIR_AT_BELOW: Path = Path::new("LandingRepairAt.below");
+    pub const LANDING_REPAIR_AT_SETTLED: Path = Path::new("LandingRepairAt.settled");
     pub const LANDING_REPAIR_AT_TAIL: Path = Path::new("LandingRepairAt (tail)");
     pub const REPAIR_TAG: Path = Path::new("Repair (tag)");
     pub const REPAIR_VALUE_WHY: Path = Path::new("RepairValue.why");
@@ -3686,6 +3743,7 @@ pub mod paths {
     pub const LANDING_REPAIR_ASK_GATE: Path = Path::new("LandingRepairAsk.gate");
     pub const LANDING_REPAIR_ASK_CANDIDATE: Path = Path::new("LandingRepairAsk.candidate");
     pub const LANDING_REPAIR_ASK_BELOW: Path = Path::new("LandingRepairAsk.below");
+    pub const LANDING_REPAIR_ASK_SETTLED: Path = Path::new("LandingRepairAsk.settled");
     pub const LANDING_REPAIR_ASK_TAIL: Path = Path::new("LandingRepairAsk (tail)");
     pub const LANDING_PREFIX_PREFIX: Path = Path::new("LandingPrefix.prefix");
     pub const LANDING_PREFIX_TAIL: Path = Path::new("LandingPrefix (tail)");
@@ -4029,6 +4087,7 @@ pub mod paths {
     pub const LANDING_MEMBER_TOLD: Path = Path::new("LandingMember.told");
     pub const LANDING_MEMBER_JUDGING: Path = Path::new("LandingMember.judging");
     pub const LANDING_MEMBER_LEAVE_TOLD: Path = Path::new("LandingMember.leave_told");
+    pub const LANDING_MEMBER_SETTLED: Path = Path::new("LandingMember.settled");
     pub const LANDING_MEMBER_TAIL: Path = Path::new("LandingMember (tail)");
     pub const LANDING_ROUND_END_TAG: Path = Path::new("LandingRoundEnd (tag)");
     pub const LANDING_RECORD_HOLD_MEMBER: Path = Path::new("LandingRecordHold.member");
@@ -4879,9 +4938,14 @@ pub mod paths {
     pub const HISTORY_JOB_ENDED_OUTCOME: Path = Path::new("HistoryJobEnded.outcome");
     pub const HISTORY_JOB_ENDED_TAIL: Path = Path::new("HistoryJobEnded (tail)");
     pub const HISTORY_WITH_TAG: Path = Path::new("HistoryWith (tag)");
+    pub const HISTORY_HOOKS_LEFT_TAG: Path = Path::new("HistoryHooksLeft (tag)");
     pub const HISTORY_CONFLICT_WITH: Path = Path::new("HistoryConflict.with");
     pub const HISTORY_CONFLICT_FILES: Path = Path::new("HistoryConflict.files");
+    pub const HISTORY_CONFLICT_LEFT: Path = Path::new("HistoryConflict.left");
     pub const HISTORY_CONFLICT_TAIL: Path = Path::new("HistoryConflict (tail)");
+    pub const HISTORY_SETTLED_WITH: Path = Path::new("HistorySettled.with");
+    pub const HISTORY_SETTLED_FILES: Path = Path::new("HistorySettled.files");
+    pub const HISTORY_SETTLED_TAIL: Path = Path::new("HistorySettled (tail)");
     pub const HISTORY_ASK_TAG: Path = Path::new("HistoryAsk (tag)");
     pub const HISTORY_ASKED_ASK: Path = Path::new("HistoryAsked.ask");
     pub const HISTORY_ASKED_TASK: Path = Path::new("HistoryAsked.task");
@@ -5169,19 +5233,6 @@ pub mod paths {
     pub const FINDING_REFUSAL_TAG: Path = Path::new("FindingRefusal (tag)");
     pub const FINDING_REFUSED_WHY: Path = Path::new("FindingRefused.why");
     pub const FINDING_REFUSED_TAIL: Path = Path::new("FindingRefused (tail)");
-    pub const FINDING_ANSWER_CONDITION_QUESTION: Path = Path::new("FindingAnswerCondition.question");
-    pub const FINDING_ANSWER_CONDITION_TAIL: Path = Path::new("FindingAnswerCondition (tail)");
-    pub const FINDING_TASK_CONDITION_TASK: Path = Path::new("FindingTaskCondition.task");
-    pub const FINDING_TASK_CONDITION_TAIL: Path = Path::new("FindingTaskCondition (tail)");
-    pub const FINDING_TIME_CONDITION_AT: Path = Path::new("FindingTimeCondition.at");
-    pub const FINDING_TIME_CONDITION_TAIL: Path = Path::new("FindingTimeCondition (tail)");
-    pub const FINDING_DEFER_UNTIL_TAG: Path = Path::new("FindingDeferUntil (tag)");
-    pub const FINDING_HEARD_ATTEMPT: Path = Path::new("FindingHeard.attempt");
-    pub const FINDING_HEARD_AT: Path = Path::new("FindingHeard.at");
-    pub const FINDING_HEARD_TAIL: Path = Path::new("FindingHeard (tail)");
-    pub const FINDING_DEFERRED_UNTIL: Path = Path::new("FindingDeferred.until");
-    pub const FINDING_DEFERRED_WORDS: Path = Path::new("FindingDeferred.words");
-    pub const FINDING_DEFERRED_TAIL: Path = Path::new("FindingDeferred (tail)");
     pub const FINDING_RESULT_TAG: Path = Path::new("FindingResult (tag)");
     pub const FINDING_REPLY_PROJECT: Path = Path::new("FindingReply.project");
     pub const FINDING_REPLY_NUMBER: Path = Path::new("FindingReply.number");
@@ -5360,15 +5411,6 @@ pub mod paths {
     pub const TIER_ROW_STARTED: Path = Path::new("TierRow.started");
     pub const TIER_ROW_STALLED: Path = Path::new("TierRow.stalled");
     pub const TIER_ROW_TAIL: Path = Path::new("TierRow (tail)");
-    pub const FINDING_HOLDING_STATE_TAG: Path = Path::new("FindingHoldingState (tag)");
-    pub const FINDING_HOLDING_GENERATION: Path = Path::new("FindingHolding.generation");
-    pub const FINDING_HOLDING_HOLDER: Path = Path::new("FindingHolding.holder");
-    pub const FINDING_HOLDING_SINCE: Path = Path::new("FindingHolding.since");
-    pub const FINDING_HOLDING_STATE: Path = Path::new("FindingHolding.state");
-    pub const FINDING_HOLDING_DUE: Path = Path::new("FindingHolding.due");
-    pub const FINDING_HOLDING_RAISED: Path = Path::new("FindingHolding.raised");
-    pub const FINDING_HOLDING_HEARD: Path = Path::new("FindingHolding.heard");
-    pub const FINDING_HOLDING_TAIL: Path = Path::new("FindingHolding (tail)");
     pub const FINDING_PROJECT: Path = Path::new("Finding.project");
     pub const FINDING_NUMBER: Path = Path::new("Finding.number");
     pub const FINDING_KIND: Path = Path::new("Finding.kind");
@@ -5465,6 +5507,7 @@ pub mod paths {
     pub const COPY_WRITE_OFFER_FACTS: Path = Path::new("CopyWriteOffer.facts");
     pub const COPY_WRITE_OFFER_REPAIRS: Path = Path::new("CopyWriteOffer.repairs");
     pub const COPY_WRITE_OFFER_EXIT: Path = Path::new("CopyWriteOffer.exit");
+    pub const COPY_WRITE_OFFER_NUMBER: Path = Path::new("CopyWriteOffer.number");
     pub const COPY_WRITE_OFFER_TAIL: Path = Path::new("CopyWriteOffer (tail)");
     pub const COPY_WRITE_TAG: Path = Path::new("CopyWrite (tag)");
     pub const DOCUMENT_EDIT_TAG: Path = Path::new("DocumentEdit (tag)");
@@ -8232,6 +8275,579 @@ impl Record for CopyOfferState {
     }
 }
 
+// Type: FindingAnswerCondition.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingAnswerCondition {
+    pub question: u64,
+}
+
+// Record: FindingAnswerCondition.
+impl FindingAnswerCondition {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for FindingAnswerCondition {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_ANSWER_CONDITION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingAnswerCondition")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingAnswerCondition")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.question, limits, out, paths::FINDING_ANSWER_CONDITION_QUESTION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            question: field::read(field::U64, limits, reader, paths::FINDING_ANSWER_CONDITION_QUESTION)?,
+        })
+    }
+}
+
+// Type: FindingTaskCondition.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingTaskCondition {
+    pub task: u64,
+}
+
+// Record: FindingTaskCondition.
+impl FindingTaskCondition {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for FindingTaskCondition {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_TASK_CONDITION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingTaskCondition")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingTaskCondition")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::FINDING_TASK_CONDITION_TASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::FINDING_TASK_CONDITION_TASK)?,
+        })
+    }
+}
+
+// Type: FindingTimeCondition.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingTimeCondition {
+    pub at: u64,
+}
+
+// Record: FindingTimeCondition.
+impl FindingTimeCondition {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for FindingTimeCondition {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_TIME_CONDITION_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingTimeCondition")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingTimeCondition")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.at, limits, out, paths::FINDING_TIME_CONDITION_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            at: field::read(field::U64, limits, reader, paths::FINDING_TIME_CONDITION_AT)?,
+        })
+    }
+}
+
+// Type: FindingDeferUntil.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum FindingDeferUntil {
+    Answer(FindingAnswerCondition),
+    Task(FindingTaskCondition),
+    At(FindingTimeCondition),
+}
+
+// Record: FindingDeferUntil.
+impl FindingDeferUntil {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("FindingAnswerCondition"),
+        skein_codec::bounds::Node::Named("FindingTaskCondition"),
+        skein_codec::bounds::Node::Named("FindingTimeCondition"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for FindingDeferUntil {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_DEFER_UNTIL_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingDeferUntil")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingDeferUntil")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Answer(value) => { field::put(out, &[0], paths::FINDING_DEFER_UNTIL_TAG)?; value.write(limits, out) },
+            Self::Task(value) => { field::put(out, &[1], paths::FINDING_DEFER_UNTIL_TAG)?; value.write(limits, out) },
+            Self::At(value) => { field::put(out, &[2], paths::FINDING_DEFER_UNTIL_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::FINDING_DEFER_UNTIL_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Answer(FindingAnswerCondition::read(limits, reader)?)),
+            1 => Ok(Self::Task(FindingTaskCondition::read(limits, reader)?)),
+            2 => Ok(Self::At(FindingTimeCondition::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::FINDING_DEFER_UNTIL_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: FindingHeard.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingHeard {
+    pub attempt: u32,
+    pub at: u64,
+}
+
+// Record: FindingHeard.
+impl FindingHeard {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for FindingHeard {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_HEARD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHeard")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHeard")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.attempt, limits, out, paths::FINDING_HEARD_ATTEMPT)?;
+        field::write(field::U64, &self.at, limits, out, paths::FINDING_HEARD_AT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            attempt: field::read(field::U32, limits, reader, paths::FINDING_HEARD_ATTEMPT)?,
+            at: field::read(field::U64, limits, reader, paths::FINDING_HEARD_AT)?,
+        })
+    }
+}
+
+// Type: FindingDeferred.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingDeferred {
+    pub until: FindingDeferUntil,
+    pub words: Box<[u8]>,
+}
+
+// Record: FindingDeferred.
+impl FindingDeferred {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("FindingDeferUntil"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_deferred_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 13;
+}
+
+impl Record for FindingDeferred {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_DEFERRED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingDeferred")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingDeferred")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.until, limits, out, paths::FINDING_DEFERRED_UNTIL)?;
+        field::write(field::Bytes { limit: limits.finding_deferred_words.min(CEILINGS.finding_deferred_words) }, &self.words, limits, out, paths::FINDING_DEFERRED_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            until: field::read(field::Nested, limits, reader, paths::FINDING_DEFERRED_UNTIL)?,
+            words: field::read(field::Bytes { limit: limits.finding_deferred_words.min(CEILINGS.finding_deferred_words) }, limits, reader, paths::FINDING_DEFERRED_WORDS)?,
+        })
+    }
+}
+
+// Type: FindingHoldingState.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum FindingHoldingState {
+    Delivered,
+    Blocked,
+    Heard(FindingHeard),
+    Deferred(FindingDeferred),
+    Settled,
+}
+
+// Record: FindingHoldingState.
+impl FindingHoldingState {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("FindingHeard"),
+        skein_codec::bounds::Node::Named("FindingDeferred"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 14;
+}
+
+impl Record for FindingHoldingState {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_HOLDING_STATE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHoldingState")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHoldingState")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Delivered => field::put(out, &[0], paths::FINDING_HOLDING_STATE_TAG),
+            Self::Blocked => field::put(out, &[1], paths::FINDING_HOLDING_STATE_TAG),
+            Self::Heard(value) => { field::put(out, &[2], paths::FINDING_HOLDING_STATE_TAG)?; value.write(limits, out) },
+            Self::Deferred(value) => { field::put(out, &[3], paths::FINDING_HOLDING_STATE_TAG)?; value.write(limits, out) },
+            Self::Settled => field::put(out, &[4], paths::FINDING_HOLDING_STATE_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::FINDING_HOLDING_STATE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Delivered),
+            1 => Ok(Self::Blocked),
+            2 => Ok(Self::Heard(FindingHeard::read(limits, reader)?)),
+            3 => Ok(Self::Deferred(FindingDeferred::read(limits, reader)?)),
+            4 => Ok(Self::Settled),
+            5..=u8::MAX => Err(Problem { path: paths::FINDING_HOLDING_STATE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: FindingHolding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct FindingHolding {
+    pub generation: u64,
+    pub holder: Option<u64>,
+    pub since: u64,
+    pub state: FindingHoldingState,
+    pub due: Option<u64>,
+    pub raised: bool,
+    pub heard: Option<FindingHeard>,
+}
+
+// Record: FindingHolding.
+impl FindingHolding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("FindingHoldingState"),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("FindingHeard"),
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 4, 6, 7, 9] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 62;
+}
+
+impl Record for FindingHolding {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINDING_HOLDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHolding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHolding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.generation, limits, out, paths::FINDING_HOLDING_GENERATION)?;
+        field::write(field::Optional { item: field::U64 }, &self.holder, limits, out, paths::FINDING_HOLDING_HOLDER)?;
+        field::write(field::U64, &self.since, limits, out, paths::FINDING_HOLDING_SINCE)?;
+        field::write(field::Nested, &self.state, limits, out, paths::FINDING_HOLDING_STATE)?;
+        field::write(field::Optional { item: field::U64 }, &self.due, limits, out, paths::FINDING_HOLDING_DUE)?;
+        field::write(field::Boolean, &self.raised, limits, out, paths::FINDING_HOLDING_RAISED)?;
+        field::write(field::Optional { item: field::Nested }, &self.heard, limits, out, paths::FINDING_HOLDING_HEARD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            generation: field::read(field::U64, limits, reader, paths::FINDING_HOLDING_GENERATION)?,
+            holder: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_HOLDING_HOLDER)?,
+            since: field::read(field::U64, limits, reader, paths::FINDING_HOLDING_SINCE)?,
+            state: field::read(field::Nested, limits, reader, paths::FINDING_HOLDING_STATE)?,
+            due: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_HOLDING_DUE)?,
+            raised: field::read(field::Boolean, limits, reader, paths::FINDING_HOLDING_RAISED)?,
+            heard: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_HOLDING_HEARD)?,
+        })
+    }
+}
+
+// Type: CopyHolding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyHolding {
+    pub holding: FindingHolding,
+    pub line: Box<[u8]>,
+}
+
+// Record: CopyHolding.
+impl CopyHolding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("FindingHolding"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_holding_line) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 66;
+}
+
+impl Record for CopyHolding {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_HOLDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyHolding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyHolding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.holding, limits, out, paths::COPY_HOLDING_HOLDING)?;
+        field::write(field::Bytes { limit: limits.copy_holding_line.min(CEILINGS.copy_holding_line) }, &self.line, limits, out, paths::COPY_HOLDING_LINE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            holding: field::read(field::Nested, limits, reader, paths::COPY_HOLDING_HOLDING)?,
+            line: field::read(field::Bytes { limit: limits.copy_holding_line.min(CEILINGS.copy_holding_line) }, limits, reader, paths::COPY_HOLDING_LINE)?,
+        })
+    }
+}
+
+// Type: DocumentsEnding.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DocumentsEnding {
+    pub attempt: u64,
+    pub save: CopySave,
+}
+
+// Record: DocumentsEnding.
+impl DocumentsEnding {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("CopySave"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 49;
+}
+
+impl Record for DocumentsEnding {
+    type Limits = Limits;
+    const TAIL: Path = paths::DOCUMENTS_ENDING_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DocumentsEnding")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DocumentsEnding")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.attempt, limits, out, paths::DOCUMENTS_ENDING_ATTEMPT)?;
+        field::write(field::Nested, &self.save, limits, out, paths::DOCUMENTS_ENDING_SAVE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            attempt: field::read(field::U64, limits, reader, paths::DOCUMENTS_ENDING_ATTEMPT)?,
+            save: field::read(field::Nested, limits, reader, paths::DOCUMENTS_ENDING_SAVE)?,
+        })
+    }
+}
+
 // Type: Documents.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Documents {
@@ -8241,6 +8857,8 @@ pub struct Documents {
     pub head: Option<[u8; 32]>,
     pub saved: Option<CopySave>,
     pub source: Option<u64>,
+    pub unsaved_holding: Option<CopyHolding>,
+    pub ending: Option<DocumentsEnding>,
 }
 
 // Record: Documents.
@@ -8255,11 +8873,15 @@ impl Documents {
         skein_codec::bounds::Node::Option { item: 5 },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 7 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8] },
+        skein_codec::bounds::Node::Named("CopyHolding"),
+        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Named("DocumentsEnding"),
+        skein_codec::bounds::Node::Option { item: 11 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8, 10, 12] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 102;
+    pub const ENCODED_AT_ZERO: u64 = 219;
 }
 
 impl Record for Documents {
@@ -8290,6 +8912,8 @@ impl Record for Documents {
         field::write(field::Optional { item: field::Fixed::<32> }, &self.head, limits, out, paths::DOCUMENTS_HEAD)?;
         field::write(field::Optional { item: field::Nested }, &self.saved, limits, out, paths::DOCUMENTS_SAVED)?;
         field::write(field::Optional { item: field::U64 }, &self.source, limits, out, paths::DOCUMENTS_SOURCE)?;
+        field::write(field::Optional { item: field::Nested }, &self.unsaved_holding, limits, out, paths::DOCUMENTS_UNSAVED_HOLDING)?;
+        field::write(field::Optional { item: field::Nested }, &self.ending, limits, out, paths::DOCUMENTS_ENDING)?;
         Ok(())
     }
 
@@ -8301,6 +8925,8 @@ impl Record for Documents {
             head: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::DOCUMENTS_HEAD)?,
             saved: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DOCUMENTS_SAVED)?,
             source: field::read(field::Optional { item: field::U64 }, limits, reader, paths::DOCUMENTS_SOURCE)?,
+            unsaved_holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DOCUMENTS_UNSAVED_HOLDING)?,
+            ending: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DOCUMENTS_ENDING)?,
         })
     }
 }
@@ -8983,6 +9609,9 @@ pub struct CopyRecord {
     pub older_offers: List<OlderOffer>,
     pub tracked_from: u32,
     pub milestones: List<MilestoneStart>,
+    pub work_lines: u64,
+    pub repair_holding: Option<CopyHolding>,
+    pub turn_from: Option<[u8; 32]>,
 }
 
 // Record: CopyRecord.
@@ -9016,11 +9645,16 @@ impl CopyRecord {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("MilestoneStart"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_record_milestones), item: 26, size: size_of::<MilestoneStart>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 27] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("CopyHolding"),
+        skein_codec::bounds::Node::Option { item: 29 },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 31 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 7, 9, 11, 13, 15, 17, 18, 20, 22, 24, 25, 27, 28, 30, 32] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 648;
+    pub const ENCODED_AT_ZERO: u64 = 756;
 }
 
 impl Record for CopyRecord {
@@ -9063,6 +9697,9 @@ impl Record for CopyRecord {
         field::write(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, &self.older_offers, limits, out, paths::COPY_RECORD_OLDER_OFFERS)?;
         field::write(field::U32, &self.tracked_from, limits, out, paths::COPY_RECORD_TRACKED_FROM)?;
         field::write(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 96, item: field::Nested }, &self.milestones, limits, out, paths::COPY_RECORD_MILESTONES)?;
+        field::write(field::U64, &self.work_lines, limits, out, paths::COPY_RECORD_WORK_LINES)?;
+        field::write(field::Optional { item: field::Nested }, &self.repair_holding, limits, out, paths::COPY_RECORD_REPAIR_HOLDING)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.turn_from, limits, out, paths::COPY_RECORD_TURN_FROM)?;
         Ok(())
     }
 
@@ -9086,6 +9723,9 @@ impl Record for CopyRecord {
             older_offers: field::read(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, limits, reader, paths::COPY_RECORD_OLDER_OFFERS)?,
             tracked_from: field::read(field::U32, limits, reader, paths::COPY_RECORD_TRACKED_FROM)?,
             milestones: field::read(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 96, item: field::Nested }, limits, reader, paths::COPY_RECORD_MILESTONES)?,
+            work_lines: field::read(field::U64, limits, reader, paths::COPY_RECORD_WORK_LINES)?,
+            repair_holding: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_RECORD_REPAIR_HOLDING)?,
+            turn_from: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::COPY_RECORD_TURN_FROM)?,
         })
     }
 }
@@ -16647,12 +17287,76 @@ impl Record for LandingBelow {
     }
 }
 
+// Type: LandingSettlement.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandingSettlement {
+    pub earlier: bool,
+    pub count: u32,
+    pub files: List<Box<[u8]>>,
+    pub cut: bool,
+}
+
+// Record: LandingSettlement.
+impl LandingSettlement {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landing_settlement_files_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_settlement_files), item: 2, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 10;
+}
+
+impl Record for LandingSettlement {
+    type Limits = Limits;
+    const TAIL: Path = paths::LANDING_SETTLEMENT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingSettlement")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingSettlement")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.earlier, limits, out, paths::LANDING_SETTLEMENT_EARLIER)?;
+        field::write(field::U32, &self.count, limits, out, paths::LANDING_SETTLEMENT_COUNT)?;
+        field::write(field::Sequence { limit: limits.landing_settlement_files.min(CEILINGS.landing_settlement_files), minimum: 4, item: field::Bytes { limit: limits.landing_settlement_files_item.min(CEILINGS.landing_settlement_files_item) } }, &self.files, limits, out, paths::LANDING_SETTLEMENT_FILES)?;
+        field::write(field::Boolean, &self.cut, limits, out, paths::LANDING_SETTLEMENT_CUT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            earlier: field::read(field::Boolean, limits, reader, paths::LANDING_SETTLEMENT_EARLIER)?,
+            count: field::read(field::U32, limits, reader, paths::LANDING_SETTLEMENT_COUNT)?,
+            files: field::read(field::Sequence { limit: limits.landing_settlement_files.min(CEILINGS.landing_settlement_files), minimum: 4, item: field::Bytes { limit: limits.landing_settlement_files_item.min(CEILINGS.landing_settlement_files_item) } }, limits, reader, paths::LANDING_SETTLEMENT_FILES)?,
+            cut: field::read(field::Boolean, limits, reader, paths::LANDING_SETTLEMENT_CUT)?,
+        })
+    }
+}
+
 // Type: LandingRepairAt.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LandingRepairAt {
     pub gate: u16,
     pub candidate: [u8; 32],
     pub below: Option<LandingBelow>,
+    pub settled: Option<LandingSettlement>,
 }
 
 // Record: LandingRepairAt.
@@ -16662,11 +17366,13 @@ impl LandingRepairAt {
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Named("LandingBelow"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Named("LandingSettlement"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 73;
+    pub const ENCODED_AT_ZERO: u64 = 84;
 }
 
 impl Record for LandingRepairAt {
@@ -16694,6 +17400,7 @@ impl Record for LandingRepairAt {
         field::write(field::U16, &self.gate, limits, out, paths::LANDING_REPAIR_AT_GATE)?;
         field::write(field::Fixed::<32>, &self.candidate, limits, out, paths::LANDING_REPAIR_AT_CANDIDATE)?;
         field::write(field::Optional { item: field::Nested }, &self.below, limits, out, paths::LANDING_REPAIR_AT_BELOW)?;
+        field::write(field::Optional { item: field::Nested }, &self.settled, limits, out, paths::LANDING_REPAIR_AT_SETTLED)?;
         Ok(())
     }
 
@@ -16702,6 +17409,7 @@ impl Record for LandingRepairAt {
             gate: field::read(field::U16, limits, reader, paths::LANDING_REPAIR_AT_GATE)?,
             candidate: field::read(field::Fixed::<32>, limits, reader, paths::LANDING_REPAIR_AT_CANDIDATE)?,
             below: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_REPAIR_AT_BELOW)?,
+            settled: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_REPAIR_AT_SETTLED)?,
         })
     }
 }
@@ -16734,7 +17442,7 @@ impl Repair {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 74;
+    pub const ENCODED_AT_ZERO: u64 = 85;
 }
 
 impl Record for Repair {
@@ -16801,7 +17509,7 @@ impl RepairValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 74;
+    pub const ENCODED_AT_ZERO: u64 = 85;
 }
 
 impl Record for RepairValue {
@@ -16974,7 +17682,7 @@ impl Delegate {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 75;
+    pub const ENCODED_AT_ZERO: u64 = 86;
 }
 
 impl Record for Delegate {
@@ -17043,7 +17751,7 @@ impl DelegateRef {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 83;
+    pub const ENCODED_AT_ZERO: u64 = 94;
 }
 
 impl Record for DelegateRef {
@@ -17522,7 +18230,7 @@ impl Repairing {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 75;
+    pub const ENCODED_AT_ZERO: u64 = 86;
 }
 
 impl Record for Repairing {
@@ -18957,6 +19665,7 @@ pub struct LandingRepairAsk {
     pub gate: u16,
     pub candidate: [u8; 32],
     pub below: Option<LandingBelow>,
+    pub settled: Option<LandingSettlement>,
 }
 
 // Record: LandingRepairAsk.
@@ -18966,11 +19675,13 @@ impl LandingRepairAsk {
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Named("LandingBelow"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Named("LandingSettlement"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 73;
+    pub const ENCODED_AT_ZERO: u64 = 84;
 }
 
 impl Record for LandingRepairAsk {
@@ -18998,6 +19709,7 @@ impl Record for LandingRepairAsk {
         field::write(field::U16, &self.gate, limits, out, paths::LANDING_REPAIR_ASK_GATE)?;
         field::write(field::Fixed::<32>, &self.candidate, limits, out, paths::LANDING_REPAIR_ASK_CANDIDATE)?;
         field::write(field::Optional { item: field::Nested }, &self.below, limits, out, paths::LANDING_REPAIR_ASK_BELOW)?;
+        field::write(field::Optional { item: field::Nested }, &self.settled, limits, out, paths::LANDING_REPAIR_ASK_SETTLED)?;
         Ok(())
     }
 
@@ -19006,6 +19718,7 @@ impl Record for LandingRepairAsk {
             gate: field::read(field::U16, limits, reader, paths::LANDING_REPAIR_ASK_GATE)?,
             candidate: field::read(field::Fixed::<32>, limits, reader, paths::LANDING_REPAIR_ASK_CANDIDATE)?,
             below: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_REPAIR_ASK_BELOW)?,
+            settled: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_REPAIR_ASK_SETTLED)?,
         })
     }
 }
@@ -19132,7 +19845,7 @@ impl LandingAsk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 74;
+    pub const ENCODED_AT_ZERO: u64 = 85;
 }
 
 impl Record for LandingAsk {
@@ -19199,7 +19912,7 @@ impl LandingHanded {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 88;
+    pub const ENCODED_AT_ZERO: u64 = 99;
 }
 
 impl Record for LandingHanded {
@@ -19309,7 +20022,7 @@ impl Change {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 520;
+    pub const ENCODED_AT_ZERO: u64 = 531;
 }
 
 impl Record for Change {
@@ -25279,6 +25992,7 @@ pub struct LandingMember {
     pub told: bool,
     pub judging: bool,
     pub leave_told: bool,
+    pub settled: Option<LandingSettlement>,
 }
 
 // Record: LandingMember.
@@ -25311,11 +26025,13 @@ impl LandingMember {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 22, 23, 24, 25, 26] },
+        skein_codec::bounds::Node::Named("LandingSettlement"),
+        skein_codec::bounds::Node::Option { item: 27 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 22, 23, 24, 25, 26, 28] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 252;
+    pub const ENCODED_AT_ZERO: u64 = 263;
 }
 
 impl Record for LandingMember {
@@ -25358,6 +26074,7 @@ impl Record for LandingMember {
         field::write(field::Boolean, &self.told, limits, out, paths::LANDING_MEMBER_TOLD)?;
         field::write(field::Boolean, &self.judging, limits, out, paths::LANDING_MEMBER_JUDGING)?;
         field::write(field::Boolean, &self.leave_told, limits, out, paths::LANDING_MEMBER_LEAVE_TOLD)?;
+        field::write(field::Optional { item: field::Nested }, &self.settled, limits, out, paths::LANDING_MEMBER_SETTLED)?;
         Ok(())
     }
 
@@ -25381,6 +26098,7 @@ impl Record for LandingMember {
             told: field::read(field::Boolean, limits, reader, paths::LANDING_MEMBER_TOLD)?,
             judging: field::read(field::Boolean, limits, reader, paths::LANDING_MEMBER_JUDGING)?,
             leave_told: field::read(field::Boolean, limits, reader, paths::LANDING_MEMBER_LEAVE_TOLD)?,
+            settled: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_MEMBER_SETTLED)?,
         })
     }
 }
@@ -26926,7 +27644,7 @@ impl Record for LandingState {
         field::write(field::U64, &self.task, limits, out, paths::LANDING_STATE_TASK)?;
         field::write(field::U32, &self.project, limits, out, paths::LANDING_STATE_PROJECT)?;
         field::write(field::Nested, &self.phase, limits, out, paths::LANDING_STATE_PHASE)?;
-        field::write(field::Sequence { limit: limits.landing_state_members.min(CEILINGS.landing_state_members), minimum: 44, item: field::Nested }, &self.members, limits, out, paths::LANDING_STATE_MEMBERS)?;
+        field::write(field::Sequence { limit: limits.landing_state_members.min(CEILINGS.landing_state_members), minimum: 45, item: field::Nested }, &self.members, limits, out, paths::LANDING_STATE_MEMBERS)?;
         field::write(field::U16, &self.preparation, limits, out, paths::LANDING_STATE_PREPARATION)?;
         field::write(field::U32, &self.stale_proofs, limits, out, paths::LANDING_STATE_STALE_PROOFS)?;
         field::write(field::Bytes { limit: limits.landing_state_branch.min(CEILINGS.landing_state_branch) }, &self.branch, limits, out, paths::LANDING_STATE_BRANCH)?;
@@ -26943,7 +27661,7 @@ impl Record for LandingState {
             task: field::read(field::U64, limits, reader, paths::LANDING_STATE_TASK)?,
             project: field::read(field::U32, limits, reader, paths::LANDING_STATE_PROJECT)?,
             phase: field::read(field::Nested, limits, reader, paths::LANDING_STATE_PHASE)?,
-            members: field::read(field::Sequence { limit: limits.landing_state_members.min(CEILINGS.landing_state_members), minimum: 44, item: field::Nested }, limits, reader, paths::LANDING_STATE_MEMBERS)?,
+            members: field::read(field::Sequence { limit: limits.landing_state_members.min(CEILINGS.landing_state_members), minimum: 45, item: field::Nested }, limits, reader, paths::LANDING_STATE_MEMBERS)?,
             preparation: field::read(field::U16, limits, reader, paths::LANDING_STATE_PREPARATION)?,
             stale_proofs: field::read(field::U32, limits, reader, paths::LANDING_STATE_STALE_PROOFS)?,
             branch: field::read(field::Bytes { limit: limits.landing_state_branch.min(CEILINGS.landing_state_branch) }, limits, reader, paths::LANDING_STATE_BRANCH)?,
@@ -26968,7 +27686,7 @@ impl LandingAskSlot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 75;
+    pub const ENCODED_AT_ZERO: u64 = 86;
 }
 
 impl Record for LandingAskSlot {
@@ -39246,11 +39964,81 @@ impl Record for HistoryWith {
     }
 }
 
+// Type: HistoryHooksLeft.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum HistoryHooksLeft {
+    Left,
+    None,
+    Failed,
+    Time,
+    Deadline,
+}
+
+// Record: HistoryHooksLeft.
+impl HistoryHooksLeft {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for HistoryHooksLeft {
+    type Limits = Limits;
+    const TAIL: Path = paths::HISTORY_HOOKS_LEFT_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HistoryHooksLeft")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HistoryHooksLeft")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Left => field::put(out, &[0], paths::HISTORY_HOOKS_LEFT_TAG),
+            Self::None => field::put(out, &[1], paths::HISTORY_HOOKS_LEFT_TAG),
+            Self::Failed => field::put(out, &[2], paths::HISTORY_HOOKS_LEFT_TAG),
+            Self::Time => field::put(out, &[3], paths::HISTORY_HOOKS_LEFT_TAG),
+            Self::Deadline => field::put(out, &[4], paths::HISTORY_HOOKS_LEFT_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::HISTORY_HOOKS_LEFT_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Left),
+            1 => Ok(Self::None),
+            2 => Ok(Self::Failed),
+            3 => Ok(Self::Time),
+            4 => Ok(Self::Deadline),
+            5..=u8::MAX => Err(Problem { path: paths::HISTORY_HOOKS_LEFT_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: HistoryConflict.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct HistoryConflict {
     pub with: HistoryWith,
     pub files: u32,
+    pub left: Option<HistoryHooksLeft>,
 }
 
 // Record: HistoryConflict.
@@ -39258,11 +40046,13 @@ impl HistoryConflict {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("HistoryWith"),
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Named("HistoryHooksLeft"),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 5;
+    pub const ENCODED_AT_ZERO: u64 = 7;
 }
 
 impl Record for HistoryConflict {
@@ -39289,6 +40079,7 @@ impl Record for HistoryConflict {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.with, limits, out, paths::HISTORY_CONFLICT_WITH)?;
         field::write(field::U32, &self.files, limits, out, paths::HISTORY_CONFLICT_FILES)?;
+        field::write(field::Optional { item: field::Nested }, &self.left, limits, out, paths::HISTORY_CONFLICT_LEFT)?;
         Ok(())
     }
 
@@ -39296,6 +40087,61 @@ impl Record for HistoryConflict {
         Ok(Self {
             with: field::read(field::Nested, limits, reader, paths::HISTORY_CONFLICT_WITH)?,
             files: field::read(field::U32, limits, reader, paths::HISTORY_CONFLICT_FILES)?,
+            left: field::read(field::Optional { item: field::Nested }, limits, reader, paths::HISTORY_CONFLICT_LEFT)?,
+        })
+    }
+}
+
+// Type: HistorySettled.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HistorySettled {
+    pub with: HistoryWith,
+    pub files: u32,
+}
+
+// Record: HistorySettled.
+impl HistorySettled {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("HistoryWith"),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for HistorySettled {
+    type Limits = Limits;
+    const TAIL: Path = paths::HISTORY_SETTLED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HistorySettled")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HistorySettled")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.with, limits, out, paths::HISTORY_SETTLED_WITH)?;
+        field::write(field::U32, &self.files, limits, out, paths::HISTORY_SETTLED_FILES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            with: field::read(field::Nested, limits, reader, paths::HISTORY_SETTLED_WITH)?,
+            files: field::read(field::U32, limits, reader, paths::HISTORY_SETTLED_FILES)?,
         })
     }
 }
@@ -41085,6 +41931,7 @@ pub enum HistoryWhat {
     Held(HistoryHold),
     Released(HistoryHold),
     After(HistoryAfter),
+    Settled(HistorySettled),
 }
 
 // Record: HistoryWhat.
@@ -41123,7 +41970,8 @@ impl HistoryWhat {
         skein_codec::bounds::Node::Named("HistoryHold"),
         skein_codec::bounds::Node::Named("HistoryHold"),
         skein_codec::bounds::Node::Named("HistoryAfter"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32] },
+        skein_codec::bounds::Node::Named("HistorySettled"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -41186,6 +42034,7 @@ impl Record for HistoryWhat {
             Self::Held(value) => { field::put(out, &[30], paths::HISTORY_WHAT_TAG)?; value.write(limits, out) },
             Self::Released(value) => { field::put(out, &[31], paths::HISTORY_WHAT_TAG)?; value.write(limits, out) },
             Self::After(value) => { field::put(out, &[32], paths::HISTORY_WHAT_TAG)?; value.write(limits, out) },
+            Self::Settled(value) => { field::put(out, &[33], paths::HISTORY_WHAT_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -41225,7 +42074,8 @@ impl Record for HistoryWhat {
             30 => Ok(Self::Held(HistoryHold::read(limits, reader)?)),
             31 => Ok(Self::Released(HistoryHold::read(limits, reader)?)),
             32 => Ok(Self::After(HistoryAfter::read(limits, reader)?)),
-            33..=u8::MAX => Err(Problem { path: paths::HISTORY_WHAT_TAG, reason: skein_codec::Reason::Tag }),
+            33 => Ok(Self::Settled(HistorySettled::read(limits, reader)?)),
+            34..=u8::MAX => Err(Problem { path: paths::HISTORY_WHAT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -43507,7 +44357,7 @@ impl ChangeHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2055;
+    pub const ENCODED_AT_ZERO: u64 = 2077;
 }
 
 impl Record for ChangeHot {
@@ -44102,325 +44952,6 @@ impl Record for FindingRefused {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             why: field::read(field::Nested, limits, reader, paths::FINDING_REFUSED_WHY)?,
-        })
-    }
-}
-
-// Type: FindingAnswerCondition.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct FindingAnswerCondition {
-    pub question: u64,
-}
-
-// Record: FindingAnswerCondition.
-impl FindingAnswerCondition {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
-}
-
-impl Record for FindingAnswerCondition {
-    type Limits = Limits;
-    const TAIL: Path = paths::FINDING_ANSWER_CONDITION_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingAnswerCondition")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingAnswerCondition")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.question, limits, out, paths::FINDING_ANSWER_CONDITION_QUESTION)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            question: field::read(field::U64, limits, reader, paths::FINDING_ANSWER_CONDITION_QUESTION)?,
-        })
-    }
-}
-
-// Type: FindingTaskCondition.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct FindingTaskCondition {
-    pub task: u64,
-}
-
-// Record: FindingTaskCondition.
-impl FindingTaskCondition {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
-}
-
-impl Record for FindingTaskCondition {
-    type Limits = Limits;
-    const TAIL: Path = paths::FINDING_TASK_CONDITION_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingTaskCondition")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingTaskCondition")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.task, limits, out, paths::FINDING_TASK_CONDITION_TASK)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            task: field::read(field::U64, limits, reader, paths::FINDING_TASK_CONDITION_TASK)?,
-        })
-    }
-}
-
-// Type: FindingTimeCondition.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct FindingTimeCondition {
-    pub at: u64,
-}
-
-// Record: FindingTimeCondition.
-impl FindingTimeCondition {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
-}
-
-impl Record for FindingTimeCondition {
-    type Limits = Limits;
-    const TAIL: Path = paths::FINDING_TIME_CONDITION_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingTimeCondition")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingTimeCondition")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.at, limits, out, paths::FINDING_TIME_CONDITION_AT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            at: field::read(field::U64, limits, reader, paths::FINDING_TIME_CONDITION_AT)?,
-        })
-    }
-}
-
-// Type: FindingDeferUntil.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum FindingDeferUntil {
-    Answer(FindingAnswerCondition),
-    Task(FindingTaskCondition),
-    At(FindingTimeCondition),
-}
-
-// Record: FindingDeferUntil.
-impl FindingDeferUntil {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("FindingAnswerCondition"),
-        skein_codec::bounds::Node::Named("FindingTaskCondition"),
-        skein_codec::bounds::Node::Named("FindingTimeCondition"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
-}
-
-impl Record for FindingDeferUntil {
-    type Limits = Limits;
-    const TAIL: Path = paths::FINDING_DEFER_UNTIL_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingDeferUntil")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingDeferUntil")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Answer(value) => { field::put(out, &[0], paths::FINDING_DEFER_UNTIL_TAG)?; value.write(limits, out) },
-            Self::Task(value) => { field::put(out, &[1], paths::FINDING_DEFER_UNTIL_TAG)?; value.write(limits, out) },
-            Self::At(value) => { field::put(out, &[2], paths::FINDING_DEFER_UNTIL_TAG)?; value.write(limits, out) },
-        }
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::FINDING_DEFER_UNTIL_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Answer(FindingAnswerCondition::read(limits, reader)?)),
-            1 => Ok(Self::Task(FindingTaskCondition::read(limits, reader)?)),
-            2 => Ok(Self::At(FindingTimeCondition::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::FINDING_DEFER_UNTIL_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
-// Type: FindingHeard.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct FindingHeard {
-    pub attempt: u32,
-    pub at: u64,
-}
-
-// Record: FindingHeard.
-impl FindingHeard {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 12;
-}
-
-impl Record for FindingHeard {
-    type Limits = Limits;
-    const TAIL: Path = paths::FINDING_HEARD_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHeard")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHeard")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.attempt, limits, out, paths::FINDING_HEARD_ATTEMPT)?;
-        field::write(field::U64, &self.at, limits, out, paths::FINDING_HEARD_AT)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            attempt: field::read(field::U32, limits, reader, paths::FINDING_HEARD_ATTEMPT)?,
-            at: field::read(field::U64, limits, reader, paths::FINDING_HEARD_AT)?,
-        })
-    }
-}
-
-// Type: FindingDeferred.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct FindingDeferred {
-    pub until: FindingDeferUntil,
-    pub words: Box<[u8]>,
-}
-
-// Record: FindingDeferred.
-impl FindingDeferred {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("FindingDeferUntil"),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_deferred_words) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 13;
-}
-
-impl Record for FindingDeferred {
-    type Limits = Limits;
-    const TAIL: Path = paths::FINDING_DEFERRED_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingDeferred")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingDeferred")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.until, limits, out, paths::FINDING_DEFERRED_UNTIL)?;
-        field::write(field::Bytes { limit: limits.finding_deferred_words.min(CEILINGS.finding_deferred_words) }, &self.words, limits, out, paths::FINDING_DEFERRED_WORDS)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            until: field::read(field::Nested, limits, reader, paths::FINDING_DEFERRED_UNTIL)?,
-            words: field::read(field::Bytes { limit: limits.finding_deferred_words.min(CEILINGS.finding_deferred_words) }, limits, reader, paths::FINDING_DEFERRED_WORDS)?,
         })
     }
 }
@@ -47740,152 +48271,6 @@ impl Record for TierRow {
     }
 }
 
-// Type: FindingHoldingState.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum FindingHoldingState {
-    Delivered,
-    Blocked,
-    Heard(FindingHeard),
-    Deferred(FindingDeferred),
-    Settled,
-}
-
-// Record: FindingHoldingState.
-impl FindingHoldingState {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Named("FindingHeard"),
-        skein_codec::bounds::Node::Named("FindingDeferred"),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 14;
-}
-
-impl Record for FindingHoldingState {
-    type Limits = Limits;
-    const TAIL: Path = paths::FINDING_HOLDING_STATE_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHoldingState")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHoldingState")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Delivered => field::put(out, &[0], paths::FINDING_HOLDING_STATE_TAG),
-            Self::Blocked => field::put(out, &[1], paths::FINDING_HOLDING_STATE_TAG),
-            Self::Heard(value) => { field::put(out, &[2], paths::FINDING_HOLDING_STATE_TAG)?; value.write(limits, out) },
-            Self::Deferred(value) => { field::put(out, &[3], paths::FINDING_HOLDING_STATE_TAG)?; value.write(limits, out) },
-            Self::Settled => field::put(out, &[4], paths::FINDING_HOLDING_STATE_TAG),
-        }
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::FINDING_HOLDING_STATE_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Delivered),
-            1 => Ok(Self::Blocked),
-            2 => Ok(Self::Heard(FindingHeard::read(limits, reader)?)),
-            3 => Ok(Self::Deferred(FindingDeferred::read(limits, reader)?)),
-            4 => Ok(Self::Settled),
-            5..=u8::MAX => Err(Problem { path: paths::FINDING_HOLDING_STATE_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
-// Type: FindingHolding.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct FindingHolding {
-    pub generation: u64,
-    pub holder: Option<u64>,
-    pub since: u64,
-    pub state: FindingHoldingState,
-    pub due: Option<u64>,
-    pub raised: bool,
-    pub heard: Option<FindingHeard>,
-}
-
-// Record: FindingHolding.
-impl FindingHolding {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Named("FindingHoldingState"),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Named("FindingHeard"),
-        skein_codec::bounds::Node::Option { item: 8 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 4, 6, 7, 9] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 62;
-}
-
-impl Record for FindingHolding {
-    type Limits = Limits;
-    const TAIL: Path = paths::FINDING_HOLDING_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHolding")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FindingHolding")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U64, &self.generation, limits, out, paths::FINDING_HOLDING_GENERATION)?;
-        field::write(field::Optional { item: field::U64 }, &self.holder, limits, out, paths::FINDING_HOLDING_HOLDER)?;
-        field::write(field::U64, &self.since, limits, out, paths::FINDING_HOLDING_SINCE)?;
-        field::write(field::Nested, &self.state, limits, out, paths::FINDING_HOLDING_STATE)?;
-        field::write(field::Optional { item: field::U64 }, &self.due, limits, out, paths::FINDING_HOLDING_DUE)?;
-        field::write(field::Boolean, &self.raised, limits, out, paths::FINDING_HOLDING_RAISED)?;
-        field::write(field::Optional { item: field::Nested }, &self.heard, limits, out, paths::FINDING_HOLDING_HEARD)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            generation: field::read(field::U64, limits, reader, paths::FINDING_HOLDING_GENERATION)?,
-            holder: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_HOLDING_HOLDER)?,
-            since: field::read(field::U64, limits, reader, paths::FINDING_HOLDING_SINCE)?,
-            state: field::read(field::Nested, limits, reader, paths::FINDING_HOLDING_STATE)?,
-            due: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_HOLDING_DUE)?,
-            raised: field::read(field::Boolean, limits, reader, paths::FINDING_HOLDING_RAISED)?,
-            heard: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FINDING_HOLDING_HEARD)?,
-        })
-    }
-}
-
 // Type: Finding.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Finding {
@@ -49216,6 +49601,7 @@ pub struct CopyWriteOffer {
     pub facts: OfferFacts,
     pub repairs: Option<CopyRepair>,
     pub exit: Option<OfferExit>,
+    pub number: Option<u32>,
 }
 
 // Record: CopyWriteOffer.
@@ -49227,11 +49613,13 @@ impl CopyWriteOffer {
         skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Named("OfferExit"),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 163;
+    pub const ENCODED_AT_ZERO: u64 = 168;
 }
 
 impl Record for CopyWriteOffer {
@@ -49260,6 +49648,7 @@ impl Record for CopyWriteOffer {
         field::write(field::Nested, &self.facts, limits, out, paths::COPY_WRITE_OFFER_FACTS)?;
         field::write(field::Optional { item: field::Nested }, &self.repairs, limits, out, paths::COPY_WRITE_OFFER_REPAIRS)?;
         field::write(field::Optional { item: field::Nested }, &self.exit, limits, out, paths::COPY_WRITE_OFFER_EXIT)?;
+        field::write(field::Optional { item: field::U32 }, &self.number, limits, out, paths::COPY_WRITE_OFFER_NUMBER)?;
         Ok(())
     }
 
@@ -49269,6 +49658,7 @@ impl Record for CopyWriteOffer {
             facts: field::read(field::Nested, limits, reader, paths::COPY_WRITE_OFFER_FACTS)?,
             repairs: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_WRITE_OFFER_REPAIRS)?,
             exit: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_WRITE_OFFER_EXIT)?,
+            number: field::read(field::Optional { item: field::U32 }, limits, reader, paths::COPY_WRITE_OFFER_NUMBER)?,
         })
     }
 }
@@ -49290,7 +49680,7 @@ impl CopyWrite {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 164;
+    pub const ENCODED_AT_ZERO: u64 = 169;
 }
 
 impl Record for CopyWrite {
@@ -49644,7 +50034,7 @@ impl Written {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 297;
+    pub const ENCODED_AT_ZERO: u64 = 302;
 }
 
 impl Record for Written {
@@ -50453,7 +50843,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2056;
+    pub const ENCODED_AT_ZERO: u64 = 2078;
 }
 
 impl Record for Value {
@@ -50626,7 +51016,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2058;
+    pub const ENCODED_AT_ZERO: u64 = 2080;
 }
 
 impl Record for Row {
@@ -50782,6 +51172,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CopyFiles", nodes: CopyFiles::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyFrom", nodes: CopyFrom::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyHold", nodes: CopyHold::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyHolding", nodes: CopyHolding::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyIntent", nodes: CopyIntent::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyLanding", nodes: CopyLanding::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyOffer", nodes: CopyOffer::SHAPE },
@@ -50827,6 +51218,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "DocumentFile", nodes: DocumentFile::SHAPE },
     skein_codec::bounds::Declaration { name: "Documents", nodes: Documents::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentsChange", nodes: DocumentsChange::SHAPE },
+    skein_codec::bounds::Declaration { name: "DocumentsEnding", nodes: DocumentsEnding::SHAPE },
     skein_codec::bounds::Declaration { name: "DocumentsTopic", nodes: DocumentsTopic::SHAPE },
     skein_codec::bounds::Declaration { name: "DotGoal", nodes: DotGoal::SHAPE },
     skein_codec::bounds::Declaration { name: "DotTemperFile", nodes: DotTemperFile::SHAPE },
@@ -50959,6 +51351,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "HistoryGateEnded", nodes: HistoryGateEnded::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryGateVerdict", nodes: HistoryGateVerdict::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryHold", nodes: HistoryHold::SHAPE },
+    skein_codec::bounds::Declaration { name: "HistoryHooksLeft", nodes: HistoryHooksLeft::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryInLanding", nodes: HistoryInLanding::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryJob", nodes: HistoryJob::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryJobEnded", nodes: HistoryJobEnded::SHAPE },
@@ -50988,6 +51381,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "HistoryRoundCause", nodes: HistoryRoundCause::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryRoundEnded", nodes: HistoryRoundEnded::SHAPE },
     skein_codec::bounds::Declaration { name: "HistorySearched", nodes: HistorySearched::SHAPE },
+    skein_codec::bounds::Declaration { name: "HistorySettled", nodes: HistorySettled::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryTurn", nodes: HistoryTurn::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryUnready", nodes: HistoryUnready::SHAPE },
     skein_codec::bounds::Declaration { name: "HistoryUnreadyStep", nodes: HistoryUnreadyStep::SHAPE },
@@ -51063,6 +51457,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "LandingSearched", nodes: LandingSearched::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingSelectedGate", nodes: LandingSelectedGate::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingSelection", nodes: LandingSelection::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandingSettlement", nodes: LandingSettlement::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingState", nodes: LandingState::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingStuck", nodes: LandingStuck::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingStuckHold", nodes: LandingStuckHold::SHAPE },
@@ -51408,6 +51803,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.copy_files_files,
     CEILINGS.copy_files_files_item,
     CEILINGS.copy_diagnostic_output,
+    CEILINGS.finding_deferred_words,
+    CEILINGS.copy_holding_line,
     CEILINGS.documents_reference,
     CEILINGS.offer_goal_name,
     CEILINGS.offer_goal_title,
@@ -51505,6 +51902,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.live_record_reviews,
     CEILINGS.live_record_echoes,
     CEILINGS.landing_below_changes,
+    CEILINGS.landing_settlement_files,
+    CEILINGS.landing_settlement_files_item,
     CEILINGS.gating_asked,
     CEILINGS.no_change_words,
     CEILINGS.judgement_branch,
@@ -51790,7 +52189,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.finding_areas_names,
     CEILINGS.finding_areas_names_item,
     CEILINGS.finding_words_words,
-    CEILINGS.finding_deferred_words,
     CEILINGS.finding_reply_area_some,
     CEILINGS.finding_reply_more,
     CEILINGS.call_follow_refusal_some,

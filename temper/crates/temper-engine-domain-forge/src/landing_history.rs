@@ -1,5 +1,5 @@
 //! Round transitions, per member (temper/docs/design/domain/landing-history.md, 2.2, 3.2–3.3).
-use crate::{Domain, LandingRow, Request, history};
+use crate::{Domain, LandingRow, Request, history, preparation::Prepared};
 use alloc::boxed::Box;
 use skein_lib::{List, Queue, Wall};
 use temper_engine_domain_forge_landing as policy;
@@ -76,15 +76,38 @@ fn formed(d: &mut Domain, wall: Wall, row: &LandingRow, out: &mut Queue<Request>
     }
 }
 
-fn departed(d: &mut Domain, wall: Wall, before: &LandingRow, after: &LandingRow, out: &mut Queue<Request>) {
+fn settled(d: &mut Domain, wall: Wall, before: &LandingRow, after: &LandingRow, out: &mut Queue<Request>) {
     for (old, member) in before.landing.members.iter().zip(&after.landing.members) {
+        if old.candidate.is_none()
+            && member.candidate.is_some()
+            && let Some(settled) = &member.settled
+            && settled.count != 0
+        {
+            let with = if settled.earlier { history::With::Earlier } else { history::With::Branch };
+            let mut event = step(after, member, history::What::Settled { with, files: settled.count });
+            event.head = member.head;
+            event.base = member.base;
+            d.write_event(wall, member.change, event, out);
+        }
+    }
+}
+
+fn departed(
+    d: &mut Domain,
+    wall: Wall,
+    before: &LandingRow,
+    after: &LandingRow,
+    outcomes: &[Prepared],
+    out: &mut Queue<Request>,
+) {
+    for (index, (old, member)) in before.landing.members.iter().zip(&after.landing.members).enumerate() {
         if old.left.is_some() {
             continue;
         }
         let Some(cause) = member.left else { continue };
         let with = match cause {
-            policy::Leave::Conflict => Some(history::With::Branch),
-            policy::Leave::EarlierConflict => Some(history::With::Earlier),
+            policy::Leave::Conflict => Some((history::With::Branch, policy::Outcome::Conflict)),
+            policy::Leave::EarlierConflict => Some((history::With::Earlier, policy::Outcome::EarlierConflict)),
             policy::Leave::HeadMoved { .. }
             | policy::Leave::Cancelled
             | policy::Leave::Held
@@ -95,8 +118,15 @@ fn departed(d: &mut Domain, wall: Wall, before: &LandingRow, after: &LandingRow,
             | policy::Leave::Unit { .. }
             | policy::Leave::Dependency { .. } => None,
         };
-        if let Some(with) = with {
-            let mut event = step(before, old, history::What::Conflict { with, files: 0 });
+        if let Some((with, outcome)) = with {
+            let mut left = None;
+            for prepared in outcomes {
+                if usize::from(prepared.member) == index && prepared.outcome == outcome {
+                    left = prepared.left;
+                    break;
+                }
+            }
+            let mut event = step(before, old, history::What::Conflict { with, files: 0, left });
             event.operation = history::Operation::Own;
             event.head = old.head;
             event.base = old.base;
@@ -181,9 +211,11 @@ pub(crate) fn transition(
     wall: Wall,
     before: &LandingRow,
     after: &LandingRow,
+    outcomes: &[Prepared],
     out: &mut Queue<Request>,
 ) {
-    departed(d, wall, before, after, out);
+    settled(d, wall, before, after, out);
+    departed(d, wall, before, after, outcomes, out);
     if after.landing.preparation != before.landing.preparation {
         formed(d, wall, after, out);
     }

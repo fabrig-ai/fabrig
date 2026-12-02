@@ -9,5 +9,6 @@ mod machine;
 mod pipe;
 mod ready;
 mod restart;
+mod ripgrep;
 mod sink;
 mod terminal;

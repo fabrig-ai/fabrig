@@ -6,6 +6,28 @@ use temper_protocol_worker_wire::v1 as wire;
 use temper_protocol_worker_wire::v1::Record;
 
 #[test]
+fn offer_admission_answers_cross_from_the_engine_to_the_worker() {
+    let limits = fixtures::wire_limits();
+    for (number, way, standing) in
+        [(7, Some(b"milestone".as_slice()), false), (3, Some(b"land".as_slice()), true), (9, None, false)]
+    {
+        let way = match way {
+            Some(way) => Some(Box::<[u8]>::from(way)),
+            None => None,
+        };
+        let bytes = temper_engine_service::translate::answer(
+            root::wire::Answer::Offered { number, way: way.clone(), standing },
+            &limits,
+        )
+        .unwrap();
+        assert_eq!(
+            temper_worker_service::translate::answer(&bytes, &limits),
+            Some(temper_worker_domain::wire::Answer::Offered { number, way, standing })
+        );
+    }
+}
+
+#[test]
 fn a_workspace_reaches_items_with_each_remote_made_from_its_base() {
     let assignment = fixtures::assignment_with(fixtures::repository(7, b"acme", b"shop"));
     let limits = fixtures::wire_limits();
@@ -325,8 +347,14 @@ fn a_repositorys_account_reaches_the_workers_domain() {
     let mut repositories = List::with_capacity(1);
     let repository = original.repositories.get(0).unwrap().clone();
     repositories.push(wire::Repository { account: Some(19), ..repository }).unwrap();
-    let items =
-        wire::Items { read_goals: false, documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 };
+    let items = wire::Items {
+        offer_answers: false,
+        read_goals: false,
+        documents: None,
+        repositories,
+        rerun: None,
+        hook_timeout_max_seconds: 3600,
+    };
     let bytes = temper_protocol_worker_wire::items(&items);
     let decoded = wire::Items::decode(&limits, &mut skein_lib::Reader::new(&bytes)).unwrap();
     assert_eq!(translate::workspace(Some(&decoded)), expected);

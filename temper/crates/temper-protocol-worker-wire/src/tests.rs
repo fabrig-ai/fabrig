@@ -114,6 +114,7 @@ fn limits_take_each_bound_from_its_source_field() {
             goals_goals: v1::CEILINGS.goals_goals,
             goals_fault_why: v1::CEILINGS.goals_fault_why,
             unadmitted_words: 512,
+            offered_way_some: 32,
         }
     );
     let bounds = crate::Bounds { repositories: 65, ..fixtures::BOUNDS };
@@ -134,7 +135,6 @@ fn a_job_specs_fields_stop_at_their_bounds_when_encoded_and_decoded() {
                 refusal: false,
                 result: 512,
                 outdated: false,
-                find: true,
             };
             let bytes = skein_lib::bytes::zeroed(length);
             if path == JOB_SPEC_COMMAND {
@@ -222,9 +222,9 @@ fn largest_parts_are_the_generated_encoded_bounds() {
     let largest = v1::Items::encoded_bound(&v1::CEILINGS).expect("ceiling bound");
     // At ceilings: 64 * 15,435-byte repositories (including the copy flag), a four-byte list length, the two-byte version,
     // the five-byte optional rerun bound (a one-byte tag and a four-byte value), and the
-    // four-byte hook_timeout_max_seconds ceiling and the one-byte read_goals field.
+    // four-byte hook_timeout_max_seconds ceiling and two one-byte capability flags.
     // The optional documents item adds a one-byte tag and an 8,269-byte DocumentsItem at ceilings.
-    assert_eq!(largest, 996_126);
+    assert_eq!(largest, 996_127);
     assert!(largest <= 1_048_576);
     let one_more =
         largest + u64::from(v1::CEILINGS.items_repositories) * (4 + u64::from(v1::CEILINGS.prefixes_branches_item));
@@ -286,6 +286,7 @@ fn largest_writable_items_count_the_own_delivery_head() {
         writable: true,
     };
     let items = v1::Items {
+        offer_answers: false,
         read_goals: true,
         documents: Some(documents),
         repositories,

@@ -73,7 +73,7 @@ impl HostReply {
                     .expect("maximum sealed opaque receipt")]))
                 .expect("one changed directory"),
             ),
-            Self::Nothing => run::Delivery::Nothing,
+            Self::Nothing => run::Delivery::Nothing(None),
             Self::Refused => run::Delivery::Refused(
                 run::DeliveryRefusal::new(
                     Some(run::Marker::new(0, b"src/answer.rs".as_slice().into()).expect("relative marker")),
@@ -563,7 +563,7 @@ impl<B: Backend> World<B> {
             settings: *settings,
             now: Time::ZERO,
             rng: Rng::new(settings.seed ^ 0x0b),
-            agent: agent::Domain::new(&settings.limits, config, settings.seed ^ 0x17),
+            agent: agent::Domain::new(&settings.limits, config, true, settings.seed ^ 0x17),
             stage,
             backend,
             parent_deliveries: false,

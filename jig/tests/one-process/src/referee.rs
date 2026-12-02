@@ -288,9 +288,9 @@ impl Referee {
             *self.chat_outcome.borrow_mut() = Some(ChatOutcome {
                 calls,
                 claims: task.attempt,
-                tries: task.tries,
+                tries: task.tries(),
                 phase: task.phase.clone(),
-                last_reply: task.last_reply,
+                last_reply: task.last_reply(),
                 reply,
                 mode: service.wire.mode.clone(),
                 idle_elapsed: false,
@@ -456,7 +456,7 @@ pub(super) fn lost_tries(store: &Store) -> u32 {
         .rows
         .values()
         .filter_map(|row| match row {
-            root::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(task))) => Some(task.tries.lost),
+            root::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(task))) => Some(task.tries().lost),
             _ => None,
         })
         .sum()

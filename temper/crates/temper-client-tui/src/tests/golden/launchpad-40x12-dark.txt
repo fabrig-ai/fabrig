@@ -4,10 +4,10 @@
 
  4 pieces of work landed across two
  projects. One thing needs you.
- shop: Coupons are two of three in.
- Hello: csv-export is two of three
+ shop: One change landed in shop.
+ Hello: 3 changes landed overnight.
 ────────────────────────────────────────
-❯ Ask for a change, or ask temper.  / fo
+❯ What do you want to do in Hello?  / fo
 ────────────────────────────────────────
  ● Live · Hello             1 needs you
 --

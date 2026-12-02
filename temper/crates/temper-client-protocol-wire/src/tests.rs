@@ -516,6 +516,23 @@ fn forges_rows(numbers: &[u16], connection: &v1::Connection) -> v1::Forges {
 }
 
 #[test]
+fn previous_forge_rows_default_the_adoptions_landing_branch() {
+    const FORGE: u16 = 1;
+    let mut previous = forges_rows(&[FORGE], &v1::Connection::NotConnected);
+    previous.forges.get_mut(0).unwrap().repositories = List::from_boxed(Box::new([v1::Adoption {
+        owner: b"work".as_slice().into(),
+        name: b"hello".as_slice().into(),
+        project: 1,
+        landing: None,
+    }]));
+    let mut current = previous.clone();
+    current.forges.get_mut(0).unwrap().repositories.get_mut(0).unwrap().landing = Some(b"trunk".as_slice().into());
+    let bytes = crate::forges(&current);
+    let bytes = through_earlier_layout(b"Forges", &bytes, " landing: option bytes 1024");
+    assert_eq!(crate::decode_forges(&bytes, &v1::CEILINGS), Some(previous));
+}
+
+#[test]
 fn catching_up_round_trips_on_both_documents_at_version_46() {
     assert_eq!(crate::CLIENT_VERSION, 47);
     let progress =
@@ -1364,7 +1381,7 @@ fn ways_panel_round_trips_offered_paths_and_defaults_missing_rows() {
     let bytes = crate::ways_panel(&panel);
     assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
 
-    let current = ways_panel_through_earlier_layout(&bytes, " offered: list 64 WayRow");
+    let current = through_earlier_layout(b"WaysPanel", &bytes, " offered: list 64 WayRow");
     panel.offered = List::with_capacity(0);
     assert_eq!(crate::decode_ways_panel(&current, &limits), Some(panel));
 }
@@ -1380,7 +1397,7 @@ fn ways_panel_round_trips_gallery_and_defaults_missing_gallery() {
     let bytes = crate::ways_panel(&panel);
     assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
 
-    let current = ways_panel_through_earlier_layout(&bytes, " gallery: list 32 GalleryRow");
+    let current = through_earlier_layout(b"WaysPanel", &bytes, " gallery: list 32 GalleryRow");
     panel.gallery = List::with_capacity(0);
     assert_eq!(crate::decode_ways_panel(&current, &limits), Some(panel));
 }
@@ -1394,13 +1411,13 @@ fn ways_panel_round_trips_written_change_and_defaults_the_previous_layout() {
     let bytes = crate::ways_panel(&panel);
     assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel.clone()));
 
-    let current = ways_panel_through_earlier_layout(&bytes, " writing: option WaysWriting");
+    let current = through_earlier_layout(b"WaysPanel", &bytes, " writing: option WaysWriting");
     panel.writing = None;
     panel.own_ways = false;
     assert_eq!(crate::decode_ways_panel(&current, &limits), Some(panel));
 }
 
-fn ways_panel_through_earlier_layout(bytes: &[u8], removed: &str) -> Box<[u8]> {
+fn through_earlier_layout(declaration: &[u8], bytes: &[u8], removed: &str) -> Box<[u8]> {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
         schema,
@@ -1413,8 +1430,8 @@ fn ways_panel_through_earlier_layout(bytes: &[u8], removed: &str) -> Box<[u8]> {
     let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", suffix.as_bytes()]);
     let old = schema::parse(&previous).unwrap();
     let new = schema::parse(source.as_bytes()).unwrap();
-    let old_root = old.root(b"WaysPanel", None).unwrap();
-    let new_root = new.root(b"WaysPanel", None).unwrap();
+    let old_root = old.root(declaration, None).unwrap();
+    let new_root = new.root(declaration, None).unwrap();
     let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
     let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
     let mut work = Workspace::new();

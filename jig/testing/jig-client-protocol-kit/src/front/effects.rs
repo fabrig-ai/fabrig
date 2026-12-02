@@ -33,7 +33,7 @@ impl Protocol {
         let Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))) = owner.store.rows.get(&key) else {
             panic!("admitted task stored")
         };
-        assert_eq!(row.run_reserved, RUN_ALLOWANCE);
+        assert_eq!(row.run_reserved(), RUN_ALLOWANCE);
         let mut authority = row.authority.clone();
         authority.budget.spend = DELEGATE_BUDGET;
         authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };

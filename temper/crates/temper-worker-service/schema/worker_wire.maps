@@ -59,9 +59,11 @@ record EditedDocument = w::EditedDocument to record
 record DocumentsChange = w::DocumentsChange to record { files slice }
 record Admit
 enum DocumentsLanding by hand
-record DocumentsEnd stands for landing
+enum DocumentsSavePhase = w::DocumentsSavePhase to record
+record DocumentsEnd = w::DocumentsEnd to record
 enum Ask = w::Ask to record { results tuple, documents tuple }
 record Red = w::Red { head via own::head }
 record Reds { reds slice }
 record Unadmitted
+record Offered
 enum Answer = w::Answer

@@ -301,6 +301,7 @@ fn marks_disable_the_projects_and_copying_repositories() {
             project: PROJECT,
             owner: b"acme".as_slice().into(),
             name: b"repo-1".as_slice().into(),
+            landing: Some(b"main".as_slice().into()),
         }]);
         row.makings = Box::new([forge::making::Making {
             org: b"acme".as_slice().into(),
@@ -517,6 +518,7 @@ fn empty_making_has_the_name_and_existing_projects_get_no_home() {
             project: PROJECT,
             owner: b"acme".as_slice().into(),
             name: b"home".as_slice().into(),
+            landing: Some(b"main".as_slice().into()),
         }]);
     }
     progress(&mut side, env().limits, &mut Queue::uncapped());
@@ -714,6 +716,7 @@ fn copy_again_does_not_free_an_adopted_name() {
             project: PROJECT,
             owner: b"acme".as_slice().into(),
             name: b"again".as_slice().into(),
+            landing: Some(b"main".as_slice().into()),
         }]);
     }
     reopen(

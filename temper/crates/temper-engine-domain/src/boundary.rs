@@ -6,7 +6,8 @@ use skein_lib::Token;
 pub(crate) use temper_engine_domain_boundary::delivery_output;
 pub use temper_engine_domain_boundary::{
     APPROVALS_SUBJECT, Application, ApplicationAnswer, ApprovalPerson, ApprovalRow, ApprovalSet, ApprovalSize,
-    Approvals, Assignment, BriefBody, BriefKind, BriefSection, CheckpointWhy, Checkpointed, DocumentEdit,
+    Approvals, Assignment, BriefBody, BriefKind, BriefSection, CheckpointWhy, Checkpointed, CopyChangedFile,
+    CopyChanges, CopyChangesQuery, CopyFileChange, CopyFileRename, CopyLineCounts, CopyLines, CopySince, DocumentEdit,
     DocumentsChange, DocumentsCommit, DocumentsItem, DocumentsRead, DocumentsSummary, DocumentsVersion,
     DocumentsVersionsPage, EditedDocument, Event, Fact, FollowNeed, ForgeBriefKind, ForgeRead, ForgeReadAnswer,
     ForgeRepository, ForgeStart, ForgeWorkspace, HeldAreas, JobDiagnostic, JobDiagnosticEnding, JournalStop, Link,

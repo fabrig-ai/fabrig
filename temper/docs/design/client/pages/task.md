@@ -91,7 +91,10 @@ acts on it as its document offers (4).
   fresh: ". Any other is "Run N began". An invalid run's end adds ": its result broke its contract
   (KIND)", naming form, verdict, words, change or followups from its
   recorded cause. An invalid end without a contract kind adds ": its
-  result couldn't be read" (jig's `protocol/client/wire.md`, section 1).
+  result couldn't be read" (jig's `protocol/client/wire.md`, section 1),
+  then ": WHY" where the end kept why (`RunEndFailed.unreadable`), as
+  "Run 3 ended: its result couldn't be read: a change result carries
+  text"; an end recorded before it reads as before.
   Other failure classes add no invalid-result cause.
 - **The conversation,** from the task's bounded thread (jig-client's
   `thread`), read as the chat's page reads it, is drawn as work, not as

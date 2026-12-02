@@ -216,8 +216,16 @@ fn released_documents_are_kept_from_the_pinned_root_and_erased_with_the_work() {
     );
     w.restore_home();
     let tip = w.tip();
-    let mut documents =
-        Documents { work: GOAL, repository: REPO, reference: REFERENCE.into(), head: None, saved: None, source: None };
+    let mut documents = Documents {
+        work: GOAL,
+        repository: REPO,
+        reference: REFERENCE.into(),
+        head: None,
+        saved: None,
+        source: None,
+        unsaved_holding: None,
+        ending: None,
+    };
     w.event(Event::Restore { record: Stored::Documents(documents.clone()) });
     w.event(Event::Release { task: GOAL, root: GOAL, ending: ReleaseEnding::Done, reason: None, entry: 1 });
     assert!(w.plans.is_empty(), "a release with no saved head keeps nothing");

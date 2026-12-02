@@ -2,11 +2,12 @@ walk 2
 after project-landing
 tui see "then press Approve."
 tui approve
-tui see "Ask for a change, or ask temper."
-tui key paste "/change Add a CSV export to the report"
+tui see "What do you want to do in Hello?"
+tui key paste "Add a CSV export to the report"
 tui mark
 tui key enter
-tui see "A CSV export question waits for you."
+tui see "1. Hand it over"
+tui key enter
 tui see "csv-export: comma or semicolon?"
 tui key paste "/new"
 tui mark

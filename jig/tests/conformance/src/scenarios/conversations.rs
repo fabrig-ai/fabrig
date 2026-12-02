@@ -143,7 +143,7 @@ pub(super) fn cancel(world: &mut World, index: usize) -> Result<(), Violation> {
     check(
         matches!(world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Live(task)))),
         Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))))
-        if row.phase == tasks::Phase::Active(tasks::Active::Idle) && row.last_answer.is_some()),
+        if row.phase == tasks::Phase::Active(tasks::Active::Idle) && row.last_answer().is_some()),
         "conversation did not park before cancellation",
     )?;
     ask(

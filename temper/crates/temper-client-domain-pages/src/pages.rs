@@ -289,6 +289,14 @@ pub enum Act {
         words: Box<[u8]>,
     },
     StartChat,
+    StartCopyChat,
+    AcceptOffer {
+        offer: u32,
+    },
+    Attend {
+        chat: u64,
+        leave: bool,
+    },
     /// Start Ask temper with its explanation, leaving the composer alone.
     AskHow,
     /// Show a tab of Ask temper's ways in place (client/pages/README.md).
@@ -430,6 +438,11 @@ impl Default for Pages {
 impl Pages {
     pub fn enable_launchpad(&mut self, out: &mut Queue<Request>) {
         self.launchpad = true;
+        if let Address::Chat { .. } = self.address
+            && let Some(chat) = &mut self.chat
+        {
+            chat.watch_copy(out);
+        }
         if let Some(reads) = &mut self.all_home {
             reads.stop_follows(out);
         }
@@ -1077,6 +1090,20 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
             }
         }
         Event::Act { act: Act::StartChat } => start_chat(pages, env, client, out),
+        Event::Act { act: Act::StartCopyChat } => start_copy_chat(pages, env, client, out),
+        Event::Act { act: Act::AcceptOffer { offer } } => {
+            if let Address::Chat { task } = pages.address
+                && let Some(chat) = &mut pages.chat
+                && chat.task == task
+            {
+                chat.accept_offer(offer, client, env.limits.forge, &mut pages.serial, out);
+            }
+        }
+        Event::Act { act: Act::Attend { chat, leave } } => {
+            if pages.launchpad {
+                chat::attend(chat, leave, env.limits.forge, &mut pages.serial, out);
+            }
+        }
         Event::Act { act: Act::AskHow } => ask_how(pages, env, client, out),
         Event::Act { act: Act::WayTab { project, tab } } => {
             if (pages.address == (Address::Ask { project }) || pages.address == (Address::Settings { project }))
@@ -1730,6 +1757,11 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
             open.failed = Some(outcome.clone());
         }
     }
+    if let Some(chats) = &mut pages.chats
+        && chats.copy_told(&told, &pages.address, &env.limits, out)
+    {
+        return true;
+    }
     if pages.tell.told(&told, client, env.limits.forge) {
         tell::outcome(pages, env.now);
         return true;
@@ -1852,6 +1884,11 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         }
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
+    }
+    if let Some(chat) = &mut pages.chat
+        && chat.copy_told(client, &told, env.limits.forge)
+    {
+        return true;
     }
     page_told(pages, env, client, told, out)
 }
@@ -2351,6 +2388,8 @@ fn went(
             let mut chat = chat::Chat::new(task, opening, pages.next, &env.limits, out);
             if let Address::Talk { project, .. } = address {
                 chat.in_talk(project, client, out);
+            } else if pages.launchpad {
+                chat.watch_copy(out);
             }
             if started {
                 chat.composer_focus = 1;
@@ -2895,6 +2934,9 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::ChatWords { .. }
         | Act::AskHow
         | Act::StartChat
+        | Act::StartCopyChat
+        | Act::AcceptOffer { .. }
+        | Act::Attend { .. }
         | Act::WayTab { .. }
         | Act::WayStop { .. }
         | Act::UseWay { .. }
@@ -3204,6 +3246,17 @@ fn start_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Q
             let draft = pages.address == (Address::NewChat { draft: true });
             chats.start(env, me, pages.project, &pages.choice, draft, &mut pages.serial, out);
         }
+    }
+}
+
+fn start_copy_chat(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
+    let Address::Home { project } = pages.address else { return };
+    if !pages.launchpad {
+        return;
+    }
+    let Some(me) = pages.me(client) else { return };
+    if let Some(chats) = &mut pages.chats {
+        chats.start_copy(&env.limits, me, project, &pages.choice, &mut pages.serial, out);
     }
 }
 

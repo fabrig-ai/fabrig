@@ -43,11 +43,11 @@ fn an_empty_ci_repair_runs_one_job_again_at_its_head_without_updating() {
 fn an_empty_ci_repair_without_a_job_holds_even_behind_its_base() {
     for why in [Repair::Ci, Repair::Semantic] {
         for updates in [0, LIMITS.updates] {
-            let c = Change { updates, ready_since: Some(at(0)), ..repairing(why) };
+            let c = Change { updates, ready_since: Some(at(0)), ..repairing(why.clone()) };
             let f = Facts { ci: Ci { head: HEAD, status: Status::Failed }, contains_base: Status::Failed, ..facts() };
             let next = decide(&c, &f, &Heard { delegate: Status::Passed, ..heard() });
             assert_eq!(next.decision, Decision::Hold(Cause::RedStands));
-            assert_eq!(next.change.state, ci_hold(why));
+            assert_eq!(next.change.state, ci_hold(why.clone()));
             assert_eq!(next.change.last_head, Some(HEAD));
             assert_eq!((next.change.repairs, next.change.updates), (1, updates));
             let red = Facts { rerun: true, ..f };
@@ -106,7 +106,7 @@ fn an_empty_ci_repair_at_green_ends_as_a_green_repair() {
 }
 
 const LANDING_REASONS: [Repair; 2] =
-    [Repair::Landing { gate: 9 }, Repair::LandingAt { candidate: NEW, gate: 9, below: None }];
+    [Repair::Landing { gate: 9 }, Repair::LandingAt { candidate: NEW, gate: 9, settled: None, below: None }];
 
 fn landing_endings() -> [Heard; 3] {
     let passed = Heard { delegate: Status::Passed, ..heard() };
@@ -117,7 +117,7 @@ fn landing_endings() -> [Heard; 3] {
 fn unchanged_landing_repairs_check_again_at_the_same_head() {
     for why in LANDING_REASONS {
         for terminal in landing_endings() {
-            let next = decide(&repairing(why), &Facts { regate: true, ..facts() }, &terminal);
+            let next = decide(&repairing(why.clone()), &Facts { regate: true, ..facts() }, &terminal);
             assert_eq!(next.decision, Decision::None);
             assert_eq!(next.change.state, State::Checking { head: HEAD });
             assert_eq!(next.change.last_head, Some(HEAD));
@@ -130,12 +130,12 @@ fn unchanged_landing_repairs_check_again_at_the_same_head() {
 fn a_landing_repair_without_its_receipt_holds_red_stands() {
     for why in LANDING_REASONS {
         for terminal in landing_endings() {
-            let held = decide(&repairing(why), &facts(), &terminal);
+            let held = decide(&repairing(why.clone()), &facts(), &terminal);
             assert_eq!(held.decision, Decision::Hold(Cause::RedStands));
             assert_eq!(
                 held.change.state,
                 State::Held {
-                    was: Box::new(State::Repairing { requested: false, why }),
+                    was: Box::new(State::Repairing { requested: false, why: why.clone() }),
                     hold: crate::Hold {
                         judged: Some(crate::Judged { head: HEAD, spec: 0 }),
                         ..crate::Hold::new(Cause::RedStands, at(1))
@@ -169,10 +169,10 @@ fn a_flake_release_checks_then_gates_without_a_repair() {
 #[test]
 fn a_failed_landing_repair_release_asks_a_fresh_repair() {
     let why = Repair::Landing { gate: 9 };
-    let held = decide(&repairing(why), &facts(), &Heard { delegate: Status::Failed, ..heard() });
+    let held = decide(&repairing(why.clone()), &facts(), &Heard { delegate: Status::Failed, ..heard() });
     assert_eq!(held.decision, Decision::Hold(Cause::Failed));
     let lifted = decide(&held.change, &facts(), &Heard { released: true, ..heard() });
-    assert_eq!(lifted.change.state, State::Repairing { requested: false, why });
+    assert_eq!(lifted.change.state, State::Repairing { requested: false, why: why.clone() });
     let repair = decide(&lifted.change, &facts(), &heard());
     assert_eq!(repair.decision, Decision::Delegate(Delegate::Repair(why)));
     assert_eq!(repair.change.repairs, 2);
@@ -188,7 +188,7 @@ fn failed_repairs_and_non_ci_empty_repairs_still_hold() {
         Repair::Gate(9),
         Repair::Review { head: HEAD },
         Repair::Landing { gate: 9 },
-        Repair::LandingAt { candidate: HEAD, gate: 9, below: None },
+        Repair::LandingAt { candidate: HEAD, gate: 9, settled: None, below: None },
     ] {
         let f = Facts { rerun: true, ci: Ci { head: HEAD, status: Status::Failed }, ..facts() };
         let next = decide(&repairing(why), &f, &Heard { delegate: Status::Failed, ..heard() });
@@ -200,7 +200,7 @@ fn failed_repairs_and_non_ci_empty_repairs_still_hold() {
 fn a_moved_landing_repair_is_a_push_not_a_regate() {
     for why in LANDING_REASONS {
         for terminal in landing_endings() {
-            let mut c = repairing(why);
+            let mut c = repairing(why.clone());
             // A push report can already have updated the policy's last head.
             c.last_head = Some(NEW);
             let f = Facts { branch: Some(NEW), repair_head: Some(HEAD), ..facts() };
@@ -213,15 +213,19 @@ fn a_moved_landing_repair_is_a_push_not_a_regate() {
 }
 
 fn failed_landing_ask(recheck: crate::Recheck) -> Facts {
-    Facts { ask: Some(handed(crate::Ask::Repair { gate: 9, candidate: NEW, below: None })), recheck, ..facts() }
+    Facts {
+        ask: Some(handed(crate::Ask::Repair { gate: 9, candidate: NEW, settled: None, below: None })),
+        recheck,
+        ..facts()
+    }
 }
 
 #[test]
 fn only_the_taken_measurement_holds_at_the_landing_ask() {
     let c = change(State::Ready { head: HEAD, ready_since: at(0) });
-    let why = LANDING_REASONS[1];
+    let why = LANDING_REASONS[1].clone();
     for (recheck, expected) in [
-        (crate::Recheck::None, Decision::Delegate(Delegate::Repair(why))),
+        (crate::Recheck::None, Decision::Delegate(Delegate::Repair(why.clone()))),
         (crate::Recheck::Owed, Decision::Delegate(Delegate::Repair(why))),
         (crate::Recheck::Taken, Decision::Hold(Cause::RedStands)),
     ] {
@@ -233,9 +237,9 @@ fn only_the_taken_measurement_holds_at_the_landing_ask() {
 
 #[test]
 fn an_amended_release_asks_a_fresh_repair_for_the_judged_reason() {
-    for why in [LANDING_REASONS[1], Repair::Ci, Repair::Semantic] {
-        let was = State::Repairing { requested: false, why };
-        let mut held = change(ci_hold(why));
+    for why in [LANDING_REASONS[1].clone(), Repair::Ci, Repair::Semantic] {
+        let was = State::Repairing { requested: false, why: why.clone() };
+        let mut held = change(ci_hold(why.clone()));
         (held.repairs, held.resolutions, held.updates) = (1, LIMITS.resolutions, LIMITS.updates);
         let released = released(&held, at(1));
         assert_eq!(released.state, held.state, "the judgement waits for the fresh gather");

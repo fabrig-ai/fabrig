@@ -1,5 +1,36 @@
 use super::*;
 
+/// The inspected families require a startup finding only when mounted (smith/docs/design/protocol/agent.md, 2).
+#[test]
+fn inspect_over_a_workspace_without_rg_is_refused_before_admission() {
+    let mut harness = Harness::with_rg(LIMITS, false);
+    assert_eq!(answered(harness.start(1, charter())), (1, Answer::Refused(Refusal::Invalid(Invalid::Ripgrep))));
+    assert_eq!(harness.domain.runs(), 0);
+    assert_eq!(harness.domain.conversations(), 0);
+}
+
+#[test]
+fn rg_is_required_only_for_a_mounted_inspect_grant() {
+    for (rg_available, inspect, mounted) in [(false, false, true), (false, true, false), (true, true, true)] {
+        let mut policy = charter();
+        policy.grants.tools.inspect = inspect;
+        let mut harness = Harness::with_rg(LIMITS, rg_available);
+        let workspace = if mounted { Some(workspace()) } else { None };
+        let requests = harness.start_workspace(1, policy, workspace);
+        let Some(Request::Admitted { .. }) = requests.first() else { panic!("expected admission: {requests:?}") };
+    }
+}
+
+#[test]
+fn invalid_charters_are_refused_before_checking_for_rg() {
+    let policy = Charter { budget: Budget { turns: 0, ..BUDGET }, ..charter() };
+    let mut harness = Harness::with_rg(LIMITS, false);
+    assert_eq!(
+        answered(harness.start(1, policy)),
+        (1, Answer::Refused(Refusal::Invalid(Invalid::Budget(crate::BudgetRefusal::Empty(crate::Part::Turns)))))
+    );
+}
+
 #[test]
 fn starts_beyond_the_run_or_conversation_slots_are_refused_as_busy() {
     let mut harness = Harness::new(Limits { runs: 1, ..LIMITS });

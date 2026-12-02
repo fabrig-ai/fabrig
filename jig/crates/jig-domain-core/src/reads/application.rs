@@ -22,7 +22,7 @@ pub(crate) fn facts(core: &Core, read: Read) -> Facts {
                     if row.project == DEPLOYMENT
                         && row.requester == (tasks::Party::Deployment { project: DEPLOYMENT })
                         && let Some(task) = core.tasks.task(row.number)
-                        && task.executor == (tasks::Executor::Agent { charter })
+                        && task.executor() == (tasks::Executor::Agent { charter })
                         && !is_ended(&task.phase)
                     {
                         numbers.push(row.number).expect("one number per live task");

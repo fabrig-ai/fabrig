@@ -139,7 +139,7 @@ impl<'a> View<'a> {
         {
             for child in task.delegates.iter().rev() {
                 if let Some(child) = test_access::core(root.test_engine()).tasks.task(*child)
-                    && child.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
+                    && child.executor() == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
                     && !matches!(child.phase, tasks::Phase::Ended(_))
                 {
                     return vec![Wake::Waiter(task_name(child.number))];

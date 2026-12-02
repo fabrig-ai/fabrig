@@ -26,6 +26,17 @@ use resources::ResourceKind;
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Connector(pub u16);
 
+/// How a root admits an input (jig/docs/design/domain/engine/vocabulary.md, 2.1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Class {
+    /// Finishes or advances admitted work, taken at any backlog.
+    Taken,
+    /// New work, handed back unchanged at the watermark.
+    New,
+    /// A public read, answered busy at the public watermark.
+    Public,
+}
+
 /// What a connector declares to the engine at construction (jig/docs/design/domain/connectors.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "each optional connector capability is independent")]

@@ -47,7 +47,7 @@ use core::mem;
 use crate::wire;
 use jig_domain_host as host;
 use skein_lib::bytes::copy_of;
-use skein_lib::{Env, Id, List, Map, Queue, Token};
+use skein_lib::{Env, Id, List, Map, Queue, Time, Token};
 use smith_host_domain as agent;
 use temper_worker_domain_checkout as checkout;
 
@@ -490,7 +490,7 @@ pub(crate) fn save(domain: &mut Domain, env: &Env<Limits>, owner: Token, workspa
 /// A push or a save, as the host asks it.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Write {
-    Unchecked,
+    Unchecked { deadline: Time },
     Push { title: Box<[u8]>, body: Box<[u8]>, way: Option<Box<[u8]>> },
     Save,
 }
@@ -722,7 +722,9 @@ fn matches_landed(landing: &checkout::Landing) -> bool {
         | checkout::Landing::DesignMoving
         | checkout::Landing::DesignUnchecked
         | checkout::Landing::Conflicted { .. }
-        | checkout::Landing::Prefixes { .. } => false,
+        | checkout::Landing::Prefixes { .. }
+        | checkout::Landing::Offered { .. }
+        | checkout::Landing::OfferStanding { .. } => false,
     }
 }
 
@@ -730,15 +732,16 @@ fn matches_landed(landing: &checkout::Landing) -> bool {
 fn record_landings(next: &mut Items, landings: &[checkout::Landing], unchecked: bool) {
     for (index, landing) in landings.iter().enumerate() {
         let (commit, checked) = match landing {
-            checkout::Landing::Landed { commit } | checkout::Landing::DesignMerged { commit, .. } => {
-                (commit, !unchecked)
-            }
+            checkout::Landing::Landed { commit }
+            | checkout::Landing::DesignMerged { commit, .. }
+            | checkout::Landing::Offered { commit, .. } => (commit, !unchecked),
             checkout::Landing::CaughtUpSaved { commit, .. } => (commit, false),
             checkout::Landing::Prefixes { commit, .. } => (commit, true),
             checkout::Landing::CaughtUp { .. }
             | checkout::Landing::CaughtUpConflict { .. }
             | checkout::Landing::Moved
             | checkout::Landing::Unchanged
+            | checkout::Landing::OfferStanding { .. }
             | checkout::Landing::Conflicted { .. }
             | checkout::Landing::DesignConflict { .. }
             | checkout::Landing::DesignCode { .. }
@@ -855,11 +858,11 @@ fn abandon(hold: Token, then: &mut Then) -> State {
 /// Ready, push or save: asked of the checkout, for the host's `owner`.
 fn asked(hold: Token, directory: Token, owner: Token, write: Write, then: &mut Then) -> State {
     let unchecked = match &write {
-        Write::Unchecked => true,
+        Write::Unchecked { .. } => true,
         Write::Push { .. } | Write::Save => false,
     };
     then.checkout = Some(match write {
-        Write::Unchecked => checkout::Event::PushUnchecked { hold },
+        Write::Unchecked { deadline } => checkout::Event::PushUnchecked { hold, deadline },
         Write::Push { title, body, way } => {
             checkout::Event::Push { hold, message: checkout::Message { title, body }, way }
         }
@@ -1288,14 +1291,22 @@ mod tests {
                 checkout::Landing::Landed { commit },
                 true,
             ),
-            (Write::Unchecked, checkout::Landing::Landed { commit }, false),
-            (Write::Unchecked, checkout::Landing::CaughtUpSaved { commit, tip: commit }, false),
+            (Write::Unchecked { deadline: Time::from_nanos(u64::MAX) }, checkout::Landing::Landed { commit }, false),
+            (
+                Write::Unchecked { deadline: Time::from_nanos(u64::MAX) },
+                checkout::Landing::CaughtUpSaved { commit, tip: commit },
+                false,
+            ),
             (
                 Write::Push { title: Box::new([]), body: Box::new([]), way: None },
                 checkout::Landing::Landed { commit },
                 true,
             ),
-            (Write::Unchecked, checkout::Landing::Prefixes { commit, branch: Box::from(b"prefix".as_slice()) }, true),
+            (
+                Write::Unchecked { deadline: Time::from_nanos(u64::MAX) },
+                checkout::Landing::Prefixes { commit, branch: Box::from(b"prefix".as_slice()) },
+                true,
+            ),
             (
                 Write::Push { title: Box::new([]), body: Box::new([]), way: None },
                 checkout::Landing::DesignMerged { commit, tip: commit },

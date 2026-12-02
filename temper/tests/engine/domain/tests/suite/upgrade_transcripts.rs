@@ -71,12 +71,12 @@ fn fresh(assignment: &engine::Assignment) {
 
 fn no_failure_charged(driver: &Driver, task: u64) {
     let row = driver.task(task).expect("live chat");
-    let tries = &row.tries;
+    let tries = &row.tries();
     assert_eq!(
         (tries.transient, tries.permanent, tries.run, tries.agent, tries.lost, tries.invalid),
         (0, 0, 0, 0, 0, 0)
     );
-    assert_eq!(row.refusals, 0);
+    assert_eq!(row.run().expect("hosted fixture").refusals, 0);
 }
 
 fn tail(assignment: &engine::Assignment) -> Option<&[u8]> {

@@ -312,26 +312,18 @@ fn goal_commands(words: &crate::words::Words) {
 }
 
 fn front_commands(words: &crate::words::Words) {
-    for (name, front, prefix, expected) in [
-        (
-            "in front",
-            true,
-            "/",
-            &["/change", "/ask", "/new", "/chats", "/open", "/web", "/tell", "/theme", "/help", "/log", "/quit"][..],
-        ),
-        ("log prefix", true, "/l", &["/log"][..]),
-        ("q prefix", false, "/q", &["/quit"][..]),
-        ("qu prefix", false, "/qu", &["/quit"][..]),
-        ("exit prefix", false, "/ex", &[][..]),
-        ("exi prefix", false, "/exi", &[][..]),
-        ("exit alias", false, "/exit", &[][..]),
-        (
-            "out of front",
-            false,
-            "/",
-            &["/change", "/ask", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"][..],
-        ),
-        ("log out of front", false, "/l", &[][..]),
+    let all_front = ["/ask", "/new", "/chats", "/open", "/web", "/tell", "/theme", "/help", "/log", "/quit"];
+    let all_other = ["/ask", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"];
+    for (name, front, prefix, active, expected) in [
+        ("in front", true, "/", None, all_front.as_slice()),
+        ("log prefix", true, "/l", Some("/log"), all_front.as_slice()),
+        ("q prefix", false, "/q", Some("/quit"), all_other.as_slice()),
+        ("qu prefix", false, "/qu", Some("/quit"), all_other.as_slice()),
+        ("exit prefix", false, "/ex", None, &[][..]),
+        ("exi prefix", false, "/exi", None, &[][..]),
+        ("exit alias", false, "/exit", None, &[][..]),
+        ("out of front", false, "/", None, all_other.as_slice()),
+        ("log out of front", false, "/l", None, &[][..]),
     ] {
         let mut root = root(true, false, false, false, false, false);
         f::event(
@@ -355,6 +347,7 @@ fn front_commands(words: &crate::words::Words) {
         assert_eq!(items.len(), expected.len(), "{name}");
         for (item, expected) in items.iter().zip(expected) {
             assert_eq!(item.name.as_ref(), expected.as_bytes(), "{name}");
+            assert_eq!(item.disabled, active.is_some() && active != Some(*expected), "{name}: {expected}");
             if *expected == "/log" {
                 assert_eq!(item.words.as_ref(), b"The box's recent log");
                 assert_eq!(item.event, crate::Event::Log);
@@ -367,6 +360,31 @@ fn front_commands(words: &crate::words::Words) {
             }
         }
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test compares the rendered command rows in order")]
+fn the_brief_prefix_keeps_all_offered_command_rows() {
+    use skein_ui::{Role, State};
+    let mut root = super::launchpad::home_read(Some(true), &[], false, None);
+    let tui = crate::Tui::new(f::ADDRESS);
+    let [whole, narrowed] = [b"/".as_slice(), b"/b"].map(|prefix| {
+        f::event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: prefix.into() }) });
+        let mut view = f::view();
+        f::build(&mut view, &tui, &root);
+        view
+    });
+    let mut before = whole.tree().nodes().iter().filter(|node| node.role == Role::MenuItem);
+    let mut brief = false;
+    for node in narrowed.tree().nodes().iter().filter(|node| node.role == Role::MenuItem) {
+        assert_eq!(node.name, before.next().expect("command in the whole list").name);
+        let matches = node.name.as_deref() == Some(b"/brief");
+        brief |= matches;
+        assert_eq!(node.states.as_slice().contains(&State::Disabled), !matches, "{:?}", node.name);
+        assert_eq!(node.styles.as_slice(), [if matches { crate::look::COMMAND } else { crate::look::FAINT }]);
+    }
+    assert!(brief, "the brief is a match");
+    assert!(before.next().is_none(), "every offered command keeps its row");
 }
 
 #[expect(clippy::disallowed_methods, reason = "command rows inspect help names, padding and key order")]
@@ -383,8 +401,8 @@ fn own_commands(words: &crate::words::Words) {
             true,
             false,
             &[
-                "/draft", "/change", "/ask", "/model", "/effort", "/new", "/chats", "/brief", "/needs", "/open",
-                "/tell", "/theme", "/help", "/quit",
+                "/draft", "/ask", "/model", "/effort", "/new", "/chats", "/brief", "/needs", "/open", "/tell",
+                "/theme", "/help", "/quit",
             ][..],
         ),
         (
@@ -395,9 +413,9 @@ fn own_commands(words: &crate::words::Words) {
             false,
             true,
             false,
-            &["/draft", "/change", "/ask", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"][..],
+            &["/draft", "/ask", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"][..],
         ),
-        ("c prefix", true, true, "/c", false, true, false, &["/change", "/chats"][..]),
+        ("c prefix", true, true, "/c", false, true, false, &["/chats"][..]),
         ("b prefix", true, true, "/b", false, true, false, &["/brief"][..]),
         ("no brief", false, true, "/b", false, true, false, &[][..]),
         ("no needs", true, false, "/n", false, true, false, &["/new"][..]),
@@ -422,8 +440,8 @@ fn own_commands(words: &crate::words::Words) {
             true,
             true,
             &[
-                "/draft", "/change", "/ask", "/new", "/chats", "/brief", "/needs", "/open", "/web", "/tell", "/theme",
-                "/help", "/log", "/quit",
+                "/draft", "/ask", "/new", "/chats", "/brief", "/needs", "/open", "/web", "/tell", "/theme", "/help",
+                "/log", "/quit",
             ][..],
         ),
     ] {
@@ -455,12 +473,12 @@ fn own_commands(words: &crate::words::Words) {
             Some(list) => list.items.as_ref(),
             None => &[],
         };
-        assert_eq!(items.len(), expected.len(), "{name}: {items:?}");
-        for (item, expected) in items.iter().zip(expected) {
+        assert_eq!(items.iter().filter(|item| !item.disabled).count(), expected.len(), "{name}: {items:?}");
+        assert_eq!(part.list.is_none(), expected.is_empty(), "{name}");
+        for (item, expected) in items.iter().filter(|item| !item.disabled).zip(expected) {
             assert_eq!(item.name.as_ref(), expected.as_bytes(), "{name}");
             for (own, description) in [
                 (Own::Draft, "A design session that ends in a draft and a goal"),
-                (Own::Change, "One change, run as the project's way says"),
                 (Own::Ask, "Ask temper"),
                 (Own::Brief, "The brief, whole"),
                 (Own::Needs, "Walk what needs you"),
@@ -490,18 +508,17 @@ fn own_commands(words: &crate::words::Words) {
                 names.push(line.split(|b| *b == b' ').next().unwrap()).unwrap();
             }
         }
-        // Help is unfiltered even when the box contains a command prefix.
-        if prefix == "/" {
-            assert_eq!(usize::try_from(names.len()).unwrap(), expected.len(), "help {name}");
-            for (found, expected) in names.iter().zip(expected) {
-                assert_eq!(*found, expected.as_bytes(), "help {name}");
+        // Help and the standing list keep every offered command, in the same order.
+        if part.list.is_some() {
+            assert_eq!(usize::try_from(names.len()).unwrap(), items.len(), "help {name}");
+            for (found, item) in names.iter().zip(items) {
+                assert_eq!(*found, item.name.as_ref(), "help {name}");
             }
         }
         assert!(!notes.lines.iter().any(|line| line.as_ref() == b"n walks what needs you"), "help {name}");
         if name == "brief and need" {
             for line in [
                 b"/draft   A design session that ends in a draft and a goal".as_slice(),
-                b"/change  One change, run as the project's way says",
                 b"/ask     Ask temper",
                 b"/brief   The brief, whole",
                 b"/needs   Walk what needs you",
@@ -520,8 +537,7 @@ fn own_commands(words: &crate::words::Words) {
     );
     let part = crate::view::foot::read(&root, &Tui::new(f::ADDRESS), words, f::NOW);
     let list = part.list.unwrap();
-    let expected =
-        ["/change", "/ask", "/model", "/effort", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"];
+    let expected = ["/ask", "/model", "/effort", "/new", "/chats", "/open", "/tell", "/theme", "/help", "/quit"];
     for (item, expected) in list.items.iter().zip(expected) {
         assert_eq!(item.name.as_ref(), expected.as_bytes());
     }
@@ -578,16 +594,16 @@ fn check_startup_commands(
     let all_front = [theme, help, log, quit];
     let all_other = [theme, help, quit];
     let all = if front { all_front.as_slice() } else { all_other.as_slice() };
-    for (prefix, expected) in [
-        (b"/".as_slice(), all),
-        (b"/l", if front { core::slice::from_ref(&log) } else { &[] }),
-        (b"/q", core::slice::from_ref(&quit)),
-        (b"/w", &[]),
-        (b"/n", &[]),
-        (b"/e", &[]),
-        (b"/exit", &[]),
-        (b"/x", &[]),
-        (b"/theme x", &[]),
+    for (prefix, active, expected) in [
+        (b"/".as_slice(), None, all),
+        (b"/l", Some(log.0), if front { all } else { &[] }),
+        (b"/q", Some(quit.0), all),
+        (b"/w", None, &[]),
+        (b"/n", None, &[]),
+        (b"/e", None, &[]),
+        (b"/exit", None, &[]),
+        (b"/x", None, &[]),
+        (b"/theme x", None, &[]),
     ] {
         if root.pages().chats().is_some() {
             f::event(root, Event::Act { action: d::Action::Pages(d::pages::Act::ChatWords { words: prefix.into() }) });
@@ -603,6 +619,7 @@ fn check_startup_commands(
             for (item, (command, description)) in items.iter().zip(expected) {
                 assert_eq!(item.name.as_ref(), *command, "{name}: {prefix:?}");
                 assert_eq!(item.words.as_ref(), *description, "{name}: {prefix:?}");
+                assert_eq!(item.disabled, active.is_some() && active != Some(*command), "{name}: {prefix:?}");
             }
         }
     }

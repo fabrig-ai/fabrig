@@ -163,7 +163,7 @@ fn live(store: &Store) -> impl Iterator<Item = &TaskRecord> {
 pub(crate) fn in_flight(store: &Store) -> Option<&TaskRecord> {
     live(store).find(|task| {
         task.spec.words.starts_with(b"Golden coding in flight")
-            && task.turn > 0
+            && task.turn() > 0
             && matches!(task.phase, tasks::Phase::Active(tasks::Active::Running { .. }))
     })
 }
@@ -372,7 +372,7 @@ fn assert_history(store: &Store) -> Result<(), String> {
             _ => None,
         })
         .ok_or_else(|| String::from("kept ended task"))?;
-    if task.session.is_some() {
+    if task.session().is_some() {
         return Err(String::from("kept task has no session"));
     }
     let charter = rows
@@ -852,9 +852,9 @@ fn restart_history(store: &Store) -> Result<(), String> {
     if !live(store).any(|task| {
         task.number == 7
             && task.attempt == 6
-            && task.turn == 1
+            && task.turn() == 1
             && task.phase == tasks::Phase::Active(tasks::Active::Due)
-            && task.session.is_none()
+            && task.session().is_none()
     }) {
         return Err(String::from("signal-stopped coding task due at the same attempt on a plain reopen"));
     }

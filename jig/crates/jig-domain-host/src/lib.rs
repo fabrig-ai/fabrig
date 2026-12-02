@@ -2,10 +2,11 @@
 //! on the slots of a worker or an engine. It admits assignments, asks an
 //! optional application workspace to prepare and serve deliveries, supervises
 //! an agent capability, and answers after both have settled. It keeps turns
-//! and answers until the core acknowledges them. The root translates the link
-//! to the core, workspace and agent capabilities; an engine root gives it a
-//! direct link that is never lost and no workspace. The agent may be a process
-//! or an inline agent, and the host does not distinguish them.
+//! and answers until the core acknowledges them. The worker's root translates
+//! between the hub and its workspace and agent capabilities. Every host reaches
+//! the engine by its hosts' port; the engine's own slots are a worker in its process
+//! (jig/docs/design/domain/engine/vocabulary.md, 2.7; jig/docs/design/domain/hosts/README.md, 3).
+//! The agent may be a process or an inline agent, and the host does not distinguish them.
 //! The same slots host jobs through the root's job capability (jig/docs/design/domain/hosts/hub.md, 9),
 //! without an agent or a save.
 //! The run lifecycle arms no timers; its callers bound each wait. The source

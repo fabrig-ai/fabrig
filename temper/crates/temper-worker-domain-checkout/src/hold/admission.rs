@@ -1,7 +1,7 @@
 //! The destination read and lease for a push the engine must admit
 //! (temper/docs/design/domain/worker/checkouts-push.md, 1).
 use super::{
-    Asked, Hold, Holding, Push, PushStep, State, To, borrowed, branch_of, candidate, design, nth, offer, place, tips,
+    Asked, Hold, Holding, Push, PushStep, State, To, borrowed, branch_of, candidate, design, nth, place, tips,
 };
 use crate::git::{Commit, Done, Fault, Into, Missing, Op, Want};
 use crate::{Admission, FinishHook, Landing, Limits, Message, Request, goals};
@@ -11,7 +11,7 @@ use skein_lib::{Env, Id, Queue, Writer};
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(super) enum Target {
     Branch { repository: u32 },
-    Offer { repository: u32, finish: FinishHook, hook: Option<Box<[u8]>>, goals: goals::Delivery },
+    Offer { repository: u32, finish: FinishHook, hook: Option<Box<[u8]>>, goals: goals::Delivery, copy_moved: bool },
     Prefix { repository: u32, member: u32 },
     Design { delivery: design::Delivery },
 }
@@ -38,10 +38,10 @@ impl Target {
         }
     }
 
-    pub(super) const fn step(&self) -> PushStep {
+    pub(super) fn step(&self) -> PushStep {
         match self {
             Self::Branch { repository } => PushStep::Push { repository: *repository },
-            Self::Offer { repository, .. } => PushStep::Offer { repository: *repository, step: offer::Step::Push },
+            Self::Offer { .. } => unreachable!("an offer push carries the admitted offer"),
             Self::Prefix { repository, member } => PushStep::Prefix { repository: *repository, member: *member },
             Self::Design { delivery } => PushStep::Design { delivery: *delivery, step: design::Step::Push },
         }
@@ -154,7 +154,7 @@ fn guarded(to: &To, holding: &Holding, repository: u32, found: Option<Commit>) -
     let expected = match to {
         To::Saved if !nth(holding, repository).copy => return false,
         To::Saved => tips(holding, repository).expected.or(nth(holding, repository).expected),
-        To::Branches { .. } | To::Unchecked => tips(holding, repository).expected,
+        To::Branches { .. } | To::Unchecked { .. } => tips(holding, repository).expected,
     };
     expected.is_some() && found != expected
 }
@@ -176,7 +176,7 @@ pub(super) fn request(
             hook: hook.take(),
             way: match &push.to {
                 To::Branches { way } => way.clone(),
-                To::Saved | To::Unchecked => unreachable!("only checked delivery can offer"),
+                To::Saved | To::Unchecked { .. } => unreachable!("only checked delivery can offer"),
             },
         },
         Target::Branch { .. } | Target::Prefix { .. } | Target::Design { .. } => Admission::Ordinary,

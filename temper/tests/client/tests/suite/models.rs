@@ -294,7 +294,7 @@ fn a_models_list_arrives_fails_narrows_and_keeps_the_persons_switch() {
         let person = world.root(chat).person();
         person.pages().chat().unwrap().task(person.client()).unwrap().chip.task
     };
-    let choice = world.front().engine.task(task).unwrap().llm.clone();
+    let choice = world.front().engine.task(task).unwrap().llm().cloned();
     let owner = world.client(fixtures::PARTY, fixtures::chats_page());
     super::model::follow(
         &mut world,
@@ -377,7 +377,11 @@ fn a_models_list_arrives_fails_narrows_and_keeps_the_persons_switch() {
             "read {at}"
         );
         assert_eq!(world.front().me_deliveries > deliveries, me_moves, "read {at}: me changes only with its offer");
-        assert_eq!(world.front().engine.task(task).unwrap().llm, choice, "read {at}: a task keeps its choice");
+        assert_eq!(
+            world.front().engine.task(task).unwrap().llm(),
+            choice.as_ref(),
+            "read {at}: a task keeps its choice"
+        );
         let person = world.root(chat).person();
         assert_eq!(
             person.pages().chat().unwrap().task(person.client()).unwrap().llm.as_ref().unwrap().main.model.bytes(),

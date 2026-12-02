@@ -295,7 +295,7 @@ pub(crate) fn tag_fleet(
                     }
                 }
                 // The fleet has already classified a crossed claim's end.
-                let job = match core.tasks.task(run.raw()).expect("lost task").executor {
+                let job = match core.tasks.task(run.raw()).expect("lost task").executor() {
                     tasks::Executor::Job { .. } => true,
                     tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) => {
                         false
@@ -657,7 +657,7 @@ pub(crate) fn remember_due(core: &mut Core, task: u64, needs_load: bool) {
     if let Some(row) = core.tasks.task(task)
         && row.phase == tasks::Phase::Active(tasks::Active::Due)
         && core.tasks.recurring_template(task).is_none()
-        && row.executor != (tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING })
+        && row.executor() != (tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING })
     {
         core.preparation.remember_due(task, needs_load);
     }

@@ -841,7 +841,7 @@ mod older {
         ] {
             let limits = crate::tests::limits();
             let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.clone() };
-            let mut domain = Domain::new(crate::tests::config(), &limits, 71).expect("loading parent");
+            let mut domain = Domain::new(crate::tests::config(), &limits, true, 71).expect("loading parent");
             let mut out = Queue::uncapped();
             let reason = crate::StoreFailure::OlderBuild { why };
             crate::step(&mut domain, &env, Event::StoreFailed { turn: None, reason }, &mut out);
@@ -1038,7 +1038,7 @@ fn a_store_failure_while_a_delivered_answer_saves_tells_the_person() {
 fn a_store_failure_while_a_reconciled_answer_saves_exits_with_its_notice() {
     let limits = crate::tests::limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.clone() };
-    let mut domain = Domain::new(plain_delivery_config(), &limits, 71).expect("loading chat");
+    let mut domain = Domain::new(plain_delivery_config(), &limits, true, 71).expect("loading chat");
     let mut out = Queue::uncapped();
     crate::resume(&mut domain, &env, &mut out);
     let Some(Request::Load) = out.pop() else { panic!("initial load") };

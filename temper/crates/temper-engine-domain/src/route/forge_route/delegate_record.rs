@@ -1,8 +1,9 @@
 //! Repair verdicts during a pending step and recovery on release read the
 //! delegate's durable terminal (temper/docs/design/domain/forge/change/repairs.md, 1).
 use super::{
-    Decision, Delivery, Domain, Env, Limits, ProcedureStep, Record, StepEnd, Token, emit, entry_numbers, forge,
-    forge_change, tasks,
+    Decision, Delivery, Domain, Env, Limits, ProcedureStep, Record, StepEnd, Token,
+    change_holds::{is_release, release_reason},
+    emit, entry_numbers, forge, forge_change, tasks,
 };
 use crate::boundary::Read;
 use alloc::boxed::Box;
@@ -23,7 +24,7 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
         return;
     }
     let Some(row) = domain.forge.change(task) else { return };
-    let Some((child, kind @ forge_change::Delegate::Repair(_))) = row.delegate else { return };
+    let Some((child, ref kind @ forge_change::Delegate::Repair(_))) = row.delegate else { return };
     if ended.number != child || row.frozen() || !super::repair_verdict(kind, *code) {
         return;
     }
@@ -41,27 +42,10 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     }
 }
 
-pub(super) fn release_reason(why: DueReason) -> bool {
-    why == DueReason::Released || why == DueReason::Measured
-}
-
-pub(super) fn is_release(domain: &Domain, task: u64) -> bool {
-    let Some(record) = domain.forge.procedure_context(task) else { return false };
-    let Some(row) = domain.forge.change(task) else { return false };
-    if !release_reason(record.due_reason) {
-        return false;
-    }
-    let revision = record.revisions.hold;
-    match &row.task_release {
-        Some(release) => revision > release.revision,
-        None => true,
-    }
-}
-
 /// Save the connector's release in the task release decision, before any activation
 /// (temper/docs/design/domain/root.md, 4.1).
 pub(in crate::route) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) -> bool {
-    if !is_release(domain, task) {
+    if !is_release(&domain.forge, task) {
         return false;
     }
     let record = domain.forge.procedure_context(task).expect("released task");
@@ -122,7 +106,7 @@ pub(crate) fn start(
         None => false,
     };
     let Some(row) = domain.forge.change(task) else { return false };
-    let Some((child, kind)) = row.delegate else { return false };
+    let Some((child, ref kind)) = row.delegate else { return false };
     let mut stale_question = false;
     for question in &row.questions.open {
         stale_question |= question.asker == child;
@@ -201,7 +185,8 @@ pub(crate) fn loaded(
     let Some(record) = domain.forge.procedure_context(task) else { return };
     let Some((_, _, due)) = domain.forge.offered_step(task) else { return };
     let Some(row) = domain.forge.change(task) else { return };
-    let Some((expected, kind)) = row.delegate else { return };
+    let Some((expected, ref kind)) = row.delegate else { return };
+    let kind = kind.clone();
     let released_at = match &row.task_release {
         Some(release) => Some(release.at),
         None => None,
@@ -244,7 +229,7 @@ pub(crate) fn loaded(
         (at, None) => at,
         (None, Some(_)) => None,
     };
-    super::super::forge_event(domain, env, decision, result_event(task, child, kind, ending, ended_at));
+    super::super::forge_event(domain, env, decision, result_event(task, child, &kind, ending, ended_at));
     if let Some(context) = domain.forge.procedure_context(task).cloned()
         && !super::start_recovered_change(domain, env, &context, Some((child, ended_at)))
     {
@@ -255,7 +240,7 @@ pub(crate) fn loaded(
 fn result_event(
     task: u64,
     child: u64,
-    kind: forge_change::Delegate,
+    kind: &forge_change::Delegate,
     ending: &tasks::Ending,
     ended_at: Option<skein_lib::Wall>,
 ) -> forge::Event {
@@ -277,7 +262,7 @@ fn result_event(
 
 fn terminal(
     ending: &tasks::Ending,
-    kind: forge_change::Delegate,
+    kind: &forge_change::Delegate,
 ) -> (forge_change::Status, bool, bool, bool, bool, bool, Box<[u8]>) {
     use forge_change::Status::{Failed, Passed};
     match ending {
@@ -318,7 +303,7 @@ mod tests {
             words: b"test a::t x passed again".as_slice().into(),
         });
         assert_eq!(
-            terminal(&ending, forge_change::Delegate::Repair(forge_change::Repair::Landing { gate: 0 })),
+            terminal(&ending, &forge_change::Delegate::Repair(forge_change::Repair::Landing { gate: 0 })),
             (
                 forge_change::Status::Passed,
                 false,
@@ -329,7 +314,7 @@ mod tests {
                 b"test a::t x passed again".as_slice().into()
             )
         );
-        assert!(!terminal(&ending, forge_change::Delegate::Gate { number: 1, head: [0; 32] }).2);
+        assert!(!terminal(&ending, &forge_change::Delegate::Gate { number: 1, head: [0; 32] }).2);
     }
 
     #[test]
@@ -340,7 +325,7 @@ mod tests {
             words: b"the build failed before tests".as_slice().into(),
         });
         assert_eq!(
-            terminal(&ending, forge_change::Delegate::Repair(forge_change::Repair::Landing { gate: 0 })),
+            terminal(&ending, &forge_change::Delegate::Repair(forge_change::Repair::Landing { gate: 0 })),
             (
                 forge_change::Status::Passed,
                 false,
@@ -352,7 +337,7 @@ mod tests {
             )
         );
         assert_eq!(
-            terminal(&ending, forge_change::Delegate::Repair(forge_change::Repair::Ci)).0,
+            terminal(&ending, &forge_change::Delegate::Repair(forge_change::Repair::Ci)).0,
             forge_change::Status::Failed
         );
     }
@@ -365,7 +350,7 @@ mod tests {
             words: b"Needs a repair".as_slice().into(),
         });
         assert_eq!(
-            terminal(&ending, forge_change::Delegate::Gate { number: 1, head: [0; 32] }),
+            terminal(&ending, &forge_change::Delegate::Gate { number: 1, head: [0; 32] }),
             (forge_change::Status::Failed, false, false, false, false, false, b"Needs a repair".as_slice().into())
         );
     }

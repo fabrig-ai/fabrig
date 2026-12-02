@@ -517,7 +517,7 @@ pub fn initial_change_title(parameters: &[tasks::Parameter]) -> Box<[u8]> {
 /// 3 an optional already-pushed branch, 4 the pull body, 5 priority, and 10 the pull title.
 pub fn change_delegate_status(
     kind: &tasks::MessageKind,
-    delegate: forge_change::Delegate,
+    delegate: &forge_change::Delegate,
 ) -> Option<(forge_change::Status, bool, bool)> {
     match kind {
         tasks::MessageKind::Result(
@@ -568,7 +568,7 @@ pub fn change_delegate_status(
 
 // Every live pushing child counts, even after a gate takes the current delegate slot
 // (temper/docs/design/domain/forge/change/repairs.md). Jig keeps these through their terminals.
-pub fn repair_verdict(kind: forge_change::Delegate, code: u32) -> bool {
+pub fn repair_verdict(kind: &forge_change::Delegate, code: u32) -> bool {
     match kind {
         forge_change::Delegate::Repair(
             forge_change::Repair::Landing { .. } | forge_change::Repair::LandingAt { .. },

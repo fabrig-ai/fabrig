@@ -62,8 +62,8 @@ fn an_account_rank_keeps_the_owner_and_changes_its_next_delegate() {
         .collect();
     ranked.sort_unstable();
     assert_eq!(ranked, [(0, SECOND_LLM_ACCOUNT), (1, FIRST_LLM_ACCOUNT)]);
-    assert_eq!(live(&driver, owner.task).kept_account, Some(FIRST_LLM_ACCOUNT));
-    assert_eq!(live(&driver, child).kept_account, Some(SECOND_LLM_ACCOUNT));
+    assert_eq!(live(&driver, owner.task).kept_account(), Some(FIRST_LLM_ACCOUNT));
+    assert_eq!(live(&driver, child).kept_account(), Some(SECOND_LLM_ACCOUNT));
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn an_agent_amends_its_delegate_to_the_default_model_without_effort() {
     );
     assert_eq!(live(&driver, child).revisions.spec, 1);
     assert_eq!(
-        live(&driver, child).llm.as_ref().expect("explicit choice").main,
+        live(&driver, child).llm().expect("explicit choice").main,
         tasks::ModelEffort { model: 0, effort: None, speed: None }
     );
     assert_eq!(

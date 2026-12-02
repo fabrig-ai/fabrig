@@ -99,8 +99,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
   checkout, the repository's `.temper/hooks/merge`, and one without it
   has none (`../../protocol/hooks.md`, 4.2, 4.3 and 5), so the spec's
   command is the repository's name, `/`, then `.temper/hooks/merge`,
-  the kind having the worker find it, and its `find` set for the build
-  dev.fabrig.ai runs, read past by this build's worker
+  the kind having the worker find it, no field of the spec asking
   (`../../protocol/wires.md`, 8). On exit 0 the delivery commits
   the tree as the merge, both parents, and pushes it as a fast-forward
   onto the branch the item names as writable, a resolution's push; a
@@ -129,8 +128,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   checkout, as the merge kind's is: the repository's `.temper/hooks/close`,
   and one without it has none (`../../protocol/hooks.md`, 4.2, 4.3 and
   5), so the spec's command is the repository's name, `/`, then
-  `.temper/hooks/close`, found by the kind, its `find` set, as the merge
-  kind's are, and its request the close request's bytes, which the engine writes whole. Its spec asks for a
+  `.temper/hooks/close`, found by the kind, as the merge kind's is, and
+  its request the close request's bytes, which the engine writes whole. Its spec asks for a
   typed refusal, `JobSpec`'s `refusal` true, and for an outdated
   finding, its `outdated` true (`../../protocol/wires.md`, 8). When
   asked for a refusal the worker sets `TEMPER_CLOSE_REFUSAL=3` and
@@ -156,8 +155,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   decided on 2026-11-27 to give the goal more of the failures at once and
   keep workers that declare 512 eligible on result size.
 - **A hook is found and checked before it runs** (`../../protocol/hooks.md`,
-  2.2, 2.3 and 4.3): at a merge or close job, by its kind and whatever
-  its spec's `find`, the worker looks for the repository's
+  2.2, 2.3 and 4.3): at a merge or close job, by its kind, the worker
+  looks for the repository's
   `.temper/hooks/` and the kind's hook in the job's checkout, without
   following a link, and runs the hook or nothing, answering none; a
   merge or close spec naming another command is refused at its start.
@@ -175,7 +174,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
 - **The prepare kind,** kind 1, verb `prepare`, delivering, built as
   temper's own merge train for a round's stack (`../landing-prepare.md`, 1.2),
   the project's prepare command not yet. Its spec's
-  command is empty, which names temper's own: the job runs no process.
+  command is empty, which names temper's own: the job runs no process
+  but the repository's hooks on a member whose merge conflicts (below).
   Its request is `../../protocol/tooling.md`, 4's, read by the worker. Its
   checkout holds one repository, the train's, under its own name,
   writable to the prepare's branches alone, prepared as a base with
@@ -204,21 +204,90 @@ smith's agent processes, and declares in its hello the kinds it runs:
     4); a member it merges reads none.
 
   A head that does not merge cleanly is no failure, whatever `combine`
-  says: the merge is abandoned, the member skipped, and the next merged
-  onto the same prefix. The job first merges that head onto `main`, the
-  round's base, from a clean checkout of it, to tell the conflict
-  apart: `"with": "branch"` when that merge conflicts too, its files
-  that merge's, and `"with": "member"` when it is clean, its files the
-  stack's; a member whose prefix below is `main` itself is `"branch"`
-  with no second merge. Once every member is merged or skipped, the job
+  says. The merge is abandoned, and the job first merges that head
+  onto `main`, the round's base, from a clean checkout of it, to tell
+  the conflict apart: `"with": "branch"` when that merge conflicts too,
+  its files that merge's, and `"with": "member"` when it is clean, its
+  files the stack's; a member whose prefix below is `main` itself is
+  `"branch"` with no second merge. That merge runs no hook, and its
+  kind and files are the conflict's, whatever the hooks do next. Then,
+  where the request asks for the hooks (`hooks`), the job settles the
+  member as `../landing-prepare.md`, 1.4 says, one hook at a time and
+  each only where the clock allows (below):
+  1. **`pre-merge`:** the member's head checked out, clean. Where it
+     holds `.temper/hooks/pre-merge`, found, checked and timed as at a
+     merge job (`../../protocol/hooks.md`, 2.2, 2.3 and 4.3), the
+     worker fetches the contents of the prefix below's tree and of
+     their merge bases' trees (`../../protocol/git-operations.md`,
+     1.15), runs it, and merges the trees it gives in step 2. A hook
+     that gives none, fails or runs past its time gives nothing, as at
+     a merge job (`../../protocol/tooling.md`, 4.3), and the head is
+     checked out again, clean. A failure of the fetch is the job's, as
+     a failed fetch of a head is.
+  2. **The merge:** the prefix below merged into the head, not
+     committed (`../../protocol/git-operations.md`, 1.6), HEAD the
+     member's head and MERGE_HEAD the prefix below. With nothing in
+     conflict, the member is settled.
+  3. **`merge`:** otherwise `.temper/hooks/merge`, found in the merge
+     in progress, checked and timed as at a merge job
+     (`../../protocol/hooks.md`, 2.2, 2.3 and 4.3), runs. Exit 0 with no
+     file unmerged and none still marked settles the member.
+  4. **Settled:** the tree the hooks staged in the index, nothing else
+     of the work tree, is committed as the member's prefix by its way
+     (above): under `merge`, two parents, the prefix below first and
+     the head second; under `squash`, the prefix below alone. It is
+     the prefix the next member is merged onto, and it is reused or
+     pushed as any member's is. **Left:** otherwise the merge is
+     abandoned, the prefix below checked out again, clean, and the
+     member skipped with the conflict and why the hooks left it.
+
+  Each hook runs in the job's directory, laid out as a merge job's,
+  with its arguments, environment and `PATH`
+  (`../../protocol/tooling.md`, 2 and 3), and the merge's request,
+  `{"version":1,"head":"HEAD","base":"PREFIX"}`, HEAD the member's head
+  and PREFIX the prefix below, written before it runs. `request.json`
+  and any `result.json` are removed once the hook has ended. The job
+  reads `pre-merge`'s result as a merge job does, and no result of
+  `merge`'s: its exit code and the index decide. Why a member is left,
+  its conflict's `left` (`../../protocol/tooling.md`, 4):
+  - `left`: `merge` exited 3;
+  - `none`: the merge in progress holds no `.temper/hooks/merge`
+    (`../../protocol/hooks.md`, 4.2);
+  - `failed`: the hook refused by `../../protocol/hooks.md`, 2.2, a
+    fault of its `config.toml`, the hook left in conflict, any other
+    exit or a signal, or exit 0 leaving a file unmerged or marked;
+  - `time`: `merge` ran past its time and was killed with its group;
+  - `deadline`: the clock had no room for `pre-merge` or `merge`.
+
+  **One clock per attempt:** before each hook the job reads what is
+  left of its deadline, counted from the attempt's start, and runs the
+  hook only where that covers the hook's time, its `config.toml`'s or
+  ten minutes, cut at the ceiling the items carry
+  (`../../protocol/hooks.md`, 2.3), and a margin for what is still to
+  come: 60 seconds, and 60 more for each member of the request from
+  this one to the last, for its commit, the stacking above it and the
+  pushes. Otherwise the member is left, `deadline`, and every member
+  of the attempt that conflicts after it is left so too, with no hook
+  run. The worker's log line for the job names each hook it ran
+  or did not run, its time and any cut, and `pre-merge`'s TEXT
+  (`../../protocol/tooling.md`, 4.3), which the prepare's result does
+  not carry. A request without `hooks`
+  runs none, and its conflicts carry no `left`.
+
+  Once every member is merged or skipped, the job
   ends with exit 0's result where at least one member combined,
-  `{"combined": [{"member": N, "by": "merge" | "squash"}], "conflicts":
-  [{"member": N, "with": "branch" | "member", "files": [PATH], "cut":
-  BOOL}]}`, `conflicts` left out when none, and delivers each combined
+  `{"combined": [{"member": N, "by": "merge" | "squash", "settled":
+  {"with": "branch" | "member", "count": N, "files": [PATH], "cut":
+  BOOL}}], "conflicts": [{"member": N, "with": "branch" | "member",
+  "files": [PATH], "cut": BOOL, "left": REASON}]}`, `settled` present
+  only for a member the hooks settled, `left` only where the request
+  asked for the hooks, and `conflicts` left out when none
+  (`../../protocol/tooling.md`, 4); it delivers each combined
   member's prefix to its branch, in the request's order (above); and
   with exit 3's, `{"conflicts": [...]}`, where none combined, pushing
-  nothing. The files are as the merge names them, each list cut so that
-  the result fits its bound and marked `"cut": true` when cut. A push
+  nothing. The files are as the merge names them, each list, a
+  settlement's among them, cut so that the result fits its bound and
+  marked `"cut": true` when cut. A push
   that finds its branch already at the reused prefix verifies it by
   fetching and counts it as delivered. An existing branch that fails the
   whole-tree and ancestry checks of `../landing-prepare.md`, 1.2 is undelivered,
@@ -229,12 +298,18 @@ smith's agent processes, and declares in its hello the kinds it runs:
   and no other; each member's `prefix` in the request must be its
   branch there, and a request whose branches differ in number or name
   is refused as invalid. The engine's workspace for the job grants a
-  push on each of those branches, each held by the landing. Its bounds, the engine's declaration
-  and the worker's alike: a spec of 16,384 bytes, a result of 4,096 and
-  a deadline of 10 minutes, the small profile's constants; the engine
-  declares it only where its tasks limits hold those bounds, as kind
-  3's. The engine learns the prefixes from the branches, read afresh,
-  and the conflicts from the result (`../landing-prepare.md`, 1.2).
+  push on each of those branches, each held by the landing. Its bounds:
+  a spec of 16,384 bytes and a result of 4,096, the small profile's
+  constants, and a deadline of 86,400 seconds, the hooks' ceiling's
+  greatest, as kind 3's, in the engine's declaration and the worker's
+  alike. Each job's deadline is the longer of 10 minutes and its project's
+  `hook_timeout_max_seconds`, and the engine's declaration of it and
+  the workers it places it on are
+  `../../protocol/wires.md`, 8's. The engine declares the kind only
+  where its tasks limits hold those bounds, as kind 3's. The engine
+  learns the prefixes from the branches, read afresh, and the
+  conflicts and settlements from the result
+  (`../landing-prepare.md`, 1.2 and 1.4).
 - **The head kind,** kind 6, verb `head`, delivering, temper's own: its
   spec's command is empty and the job runs no process. Its request is
   `{"version": 1, "goal": G, "source": "HEX", "base": "HEX"}`, G the

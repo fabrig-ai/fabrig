@@ -1,10 +1,16 @@
 //! A holder's durable copy, its offers and the facts of a turn (temper/docs/design/domain/copies/README.md, 2).
+use crate::{FindingHolding, HoldingView};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
-use skein_lib::{Duration, Wall};
+use skein_lib::{Decimal, Duration, Wall, bytes};
 
 /// A person's standing offers (temper/docs/design/domain/copies/following.md, 7).
 pub const OFFERS_SUBJECT: u64 = 1 << 57;
+/// A person's live chats, across projects or in one project (domain/copies/following.md, 7).
+pub const CHATS_SUBJECT: u64 = 1 << 56;
+pub const CHAT_ROWS: u32 = 32;
+pub const CHAT_ROOTS: u32 = 16;
+
 pub const STANDING_OFFERS: u32 = 64;
 pub const ATTEND_LEASE: Duration = Duration::from_secs(90);
 
@@ -34,6 +40,41 @@ pub struct StandingOffer {
 pub struct Offers {
     pub rows: Box<[StandingOffer]>,
     pub cut: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Chats {
+    pub rows: Box<[ChatRow]>,
+    pub cut: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChatRow {
+    pub chat: u64,
+    pub project: u32,
+    pub title: Box<[u8]>,
+    pub last_activity: Wall,
+    pub state: CopyState,
+    pub change: Option<CopyChangeView>,
+    pub started: Box<[CopyStartedView]>,
+    pub cut: bool,
+}
+
+impl Chats {
+    #[must_use]
+    pub fn owned_bytes(&self) -> usize {
+        let mut size = size_of_val(self.rows.as_ref());
+        for row in &self.rows {
+            size = size.saturating_add(row.title.len()).saturating_add(size_of_val(row.started.as_ref()));
+            if let Some(change) = &row.change {
+                size = size.saturating_add(change.state.len());
+            }
+            for work in &row.started {
+                size = size.saturating_add(work.owned_bytes());
+            }
+        }
+        size
+    }
 }
 
 const COPY_SUBJECT_BIT: u64 = 1 << 63;
@@ -77,6 +118,7 @@ pub struct CopyView {
     pub exits: Box<[CopyExitView]>,
     pub started: Box<[CopyStartedView]>,
     pub attended: bool,
+    pub repair_holding: Option<HoldingView>,
 }
 
 impl CopyView {
@@ -90,7 +132,8 @@ impl CopyView {
             .saturating_add(size_of_val(self.offers.as_ref()))
             .saturating_add(size_of_val(self.started.as_ref()));
         for work in &self.started {
-            size = size.saturating_add(work.way.len()).saturating_add(work.state.len());
+            size =
+                size.saturating_add(work.way.len()).saturating_add(work.state.len()).saturating_add(work.title.len());
         }
         for path in &self.conflicts {
             size = size.saturating_add(path.len());
@@ -118,6 +161,11 @@ impl CopyView {
             if let Some(line) = &exit.line {
                 size = size.saturating_add(line.len());
             }
+        }
+        if let Some(holding) = &self.repair_holding
+            && let crate::HoldingState::Deferred { words, .. } = &holding.state
+        {
+            size = size.saturating_add(words.len());
         }
         size
     }
@@ -202,6 +250,28 @@ pub struct CopyStartedView {
     pub questions: Box<[CopyWorkQuestion]>,
     pub answered: u32,
     pub cut: bool,
+    pub title: Box<[u8]>,
+}
+
+impl CopyStartedView {
+    fn owned_bytes(&self) -> usize {
+        let mut size = self
+            .way
+            .len()
+            .saturating_add(self.state.len())
+            .saturating_add(self.title.len())
+            .saturating_add(size_of_val(self.reds.as_ref()))
+            .saturating_add(size_of_val(self.questions.as_ref()));
+        for red in &self.reds {
+            size = size.saturating_add(red.key.len());
+        }
+        for question in &self.questions {
+            if let Some(suggestion) = &question.suggestion {
+                size = size.saturating_add(suggestion.took.len()).saturating_add(suggestion.why.len());
+            }
+        }
+        size
+    }
 }
 
 pub const COPY_WORK_REDS: u32 = 1024;
@@ -261,7 +331,52 @@ pub struct CopyRecord {
     pub asks: Box<[u64]>,
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,
+    pub turn_from: Option<Commit>,
     pub milestones: Box<[MilestoneStart]>,
+    /// Number of work lines sent, including those jig refused to hold.
+    pub work_lines: u64,
+    pub repair_holding: Option<CopyHolding>,
+}
+
+/// A copy holding reuses the finding's state, and keeps the original line for retries
+/// (temper/docs/design/domain/copies/holdings.md, 2 and 6).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CopyHolding {
+    pub holding: FindingHolding,
+    pub line: Box<[u8]>,
+}
+
+impl CopyHolding {
+    #[must_use]
+    pub fn view(&self) -> Option<HoldingView> {
+        if self.holding.state == crate::HoldingState::Settled { None } else { self.holding.view() }
+    }
+}
+
+pub const REPAIR_HOLDING_PREFIX: &[u8] = b"repair of change ";
+pub const UNSAVED_DOCUMENTS: &[u8] = b"unsaved documents";
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum CopyHoldingKind {
+    Repair(u64),
+    Documents,
+}
+
+impl CopyHoldingKind {
+    #[must_use]
+    pub fn subject(self) -> Box<[u8]> {
+        match self {
+            Self::Repair(change) => bytes::concat(&[REPAIR_HOLDING_PREFIX, Decimal::of(change).as_bytes()]),
+            Self::Documents => UNSAVED_DOCUMENTS.into(),
+        }
+    }
+}
+
+/// Keys in the forge's shared backstop page.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum HoldingOwner {
+    Finding { project: u32, number: u32 },
+    Copy { holder: u64, kind: CopyHoldingKind },
 }
 
 /// The way catalogue names at most this many ways in a revision.
@@ -293,6 +408,12 @@ pub struct OlderOffer {
 }
 
 impl CopyRecord {
+    /// The pinned start of the latest turn, when known (domain/copies/changes.md, 2).
+    #[must_use]
+    pub const fn last_turn_start(&self) -> Option<Commit> {
+        self.turn_from
+    }
+
     /// An offer's started task is a root of this chat's work (temper/docs/design/domain/copies/following.md, 2).
     #[must_use]
     pub fn started(&self, task: u64) -> bool {
@@ -390,7 +511,10 @@ impl CopyRecord {
             asks: Box::new([]),
             saves_after: 0,
             turn: None,
+            turn_from: None,
             milestones: Box::default(),
+            work_lines: 0,
+            repair_holding: None,
         }
     }
 }
@@ -604,8 +728,25 @@ pub struct CopyTurn {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CopyWrite {
-    Offer { base: Commit, facts: OfferFacts, repairs: Option<CopyRepair>, exit: Option<Box<OfferExit>> },
-    Rewind { from: Commit, onto: Commit },
+    Offer {
+        base: Commit,
+        facts: OfferFacts,
+        repairs: Option<CopyRepair>,
+        exit: Option<Box<OfferExit>>,
+        number: Option<u32>,
+    },
+    Rewind {
+        from: Commit,
+        onto: Commit,
+    },
+}
+
+/// The offer named by the admission, whether new or already standing.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct OfferAdmission {
+    pub number: u32,
+    pub way: Option<Box<[u8]>>,
+    pub standing: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]

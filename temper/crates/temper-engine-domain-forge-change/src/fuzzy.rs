@@ -159,8 +159,8 @@ impl Forge {
         };
         match pending {
             Decision::Effect(_) => self.heard.effect = EffectResult::Pending,
-            Decision::Delegate(delegate) => {
-                self.facts.delegate = Some(delegate);
+            Decision::Delegate(ref delegate) => {
+                self.facts.delegate = Some(delegate.clone());
                 self.heard.delegate_live = true;
                 self.heard.delegate_running = true;
             }
@@ -235,7 +235,7 @@ impl Forge {
                     | Delegate::Resolve { .. }
                     | Delegate::Merge { .. } => self.push(self.next_commit()),
                 }
-                self.facts.delegate = Some(delegate);
+                self.facts.delegate = Some(delegate.clone());
                 self.heard.delegate = Status::Passed;
                 self.heard.delegate_running = false;
                 self.heard.delegate_live = false;
@@ -352,7 +352,7 @@ fn walk(seed: u64) -> Walk {
     }
     let mut trace = List::with_capacity(STEPS.saturating_add(1));
     for tick in 0..STEPS {
-        let decision = next.decision;
+        let decision = next.decision.clone();
         let settled = settled(&next.change);
         trace.push((at(now), next)).unwrap();
         if settled {
@@ -466,7 +466,7 @@ fn released_changes_converge_when_the_forge_agrees() {
             // Keep every transition but collapse the repeated observations of one wait.
             let mut trace = List::with_capacity(STEPS.saturating_add(1));
             for (_, entry) in &played.trace {
-                let item = (entry.change.state.clone(), entry.decision);
+                let item = (entry.change.state.clone(), entry.decision.clone());
                 if trace.last() != Some(&item) {
                     trace.push(item).unwrap();
                 }

@@ -7,10 +7,10 @@
 
 ✦ One point is yours. While a cluster moves, run raft and vsr side by side, or
   move it at once?
+
   1. Move it at once: no mixed state
   2. Side by side, raft the fallback
   3. Tell me something else
-
 
 
 

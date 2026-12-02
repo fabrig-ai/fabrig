@@ -163,6 +163,38 @@ impl Marker {
     }
 }
 
+/// Host words explaining why a delivery made nothing, opaque to the run.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct NothingWhy {
+    explanation: Box<[u8]>,
+}
+
+impl NothingWhy {
+    /// Maximum bytes in the host's explanation.
+    pub const CAPACITY: usize = 512;
+
+    /// Seal a nonempty host explanation up to the byte cap.
+    #[must_use]
+    pub fn new(explanation: Box<[u8]>) -> Option<Self> {
+        if explanation.is_empty() || explanation.len() > Self::CAPACITY {
+            return None;
+        }
+        Some(Self { explanation })
+    }
+
+    /// Host-supplied words, preserved unchanged.
+    #[must_use]
+    pub fn explanation(&self) -> &[u8] {
+        &self.explanation
+    }
+
+    /// Owned explanation bytes.
+    #[must_use]
+    pub fn owned_bytes(&self) -> u64 {
+        skein_lib::len_u64(self.explanation.len())
+    }
+}
+
 /// Correctable host refusal with a named opaque explanation and optional marker
 /// location. Other host policy refusals do not invent a filesystem marker.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -215,7 +247,7 @@ pub enum DeliveryStatus {
     /// Landing.
     Delivered,
 
-    /// No changed directory.
+    /// The host made nothing.
     Nothing,
 
     /// Correctable host refusal.
@@ -348,8 +380,11 @@ pub enum Delivery {
         Delivered,
     ),
 
-    /// No mounted writable directory changed.
-    Nothing,
+    /// The host made nothing.
+    Nothing(
+        /// Optional host explanation.
+        Option<NothingWhy>,
+    ),
 
     /// Named correctable feedback, optionally locating a marker file.
     Refused(
@@ -374,7 +409,7 @@ impl Delivery {
     pub const fn status(&self) -> DeliveryStatus {
         match self {
             Self::Delivered(_) => DeliveryStatus::Delivered,
-            Self::Nothing => DeliveryStatus::Nothing,
+            Self::Nothing(_) => DeliveryStatus::Nothing,
             Self::Refused(_) => DeliveryStatus::Refused,
             Self::Failed(failure) => DeliveryStatus::Failed(failure.reason),
             Self::Stale => DeliveryStatus::Stale,
@@ -406,7 +441,7 @@ pub(crate) fn relative_path(path: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Delivered, DeliveryRefusal, Diagnostic, MAX_DIRECTORIES, Marker, Receipt};
+    use super::{Delivered, DeliveryRefusal, Diagnostic, MAX_DIRECTORIES, Marker, NothingWhy, Receipt};
     use alloc::boxed::Box;
     use skein_lib::List;
 
@@ -435,6 +470,16 @@ mod tests {
         assert_eq!(tail.output().len(), 512);
         assert_eq!(tail.cut(), 8);
         assert_eq!(Diagnostic::new(&bytes(513), u64::MAX).cut(), u64::MAX);
+    }
+
+    #[test]
+    fn nothing_explanation_is_nonempty_bounded_and_opaque() {
+        assert!(NothingWhy::new(bytes(0)).is_none());
+        let explanation = Box::new([0xff; NothingWhy::CAPACITY]);
+        let why = NothingWhy::new(explanation.clone()).expect("exact explanation cap");
+        assert_eq!(why.explanation(), explanation.as_slice());
+        assert_eq!(why.owned_bytes(), 512);
+        assert!(NothingWhy::new(bytes(513)).is_none());
     }
 
     #[test]

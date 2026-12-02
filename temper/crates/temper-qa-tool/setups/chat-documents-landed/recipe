@@ -1,0 +1,10 @@
+recipe 1
+after "chat-documents-revise"
+ctl task show 1 --until offered --timeout 60s
+ctl task accept 1 1 --as-allowed --key qa-doc-acc
+check
+ctl change show 2 --until landed --timeout 900
+ctl landing history --project Hello --change 2
+ctl task show 1
+ctl documents show 1
+ctl documents versions 1

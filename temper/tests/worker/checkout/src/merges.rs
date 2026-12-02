@@ -152,8 +152,17 @@ impl World {
         }
     }
 
+    fn finish(&mut self, event: Event, ambiguous: bool) -> Request {
+        self.finish_with(event, ambiguous, |_, _| {})
+    }
+
     #[expect(clippy::too_many_lines, reason = "the world's IO loop retains its answer through trailing held marks")]
-    fn finish(&mut self, mut event: Event, mut ambiguous: bool) -> Request {
+    fn finish_with(
+        &mut self,
+        mut event: Event,
+        mut ambiguous: bool,
+        mut before_io: impl FnMut(&mut Self, &Op),
+    ) -> Request {
         let merge_starts: Vec<_> = if let Event::Prepare { spec, .. } = &event {
             spec.repositories.iter().map(|repo| matches!(repo.start, Start::Merge { .. })).collect()
         } else {
@@ -259,6 +268,7 @@ impl World {
             if let Op::Documents { operation, .. } = &op {
                 self.document_ops.push(operation.as_ref().clone());
             }
+            before_io(self, &op);
             let mut done = translate::perform_within(&mut self.forge, &mut self.disk, op, self.env.limits.conflicts);
             if ambiguous && pushing {
                 assert_eq!(done, Done::Succeeded, "the timed-out push actually landed");
@@ -977,8 +987,12 @@ fn prepare_heads(world: &mut World, heads: &[u64]) -> (Token, Vec<u8>) {
 }
 
 fn prepare_single(world: &mut World, spec: Spec) -> (Token, Vec<u8>) {
+    prepare_single_with(world, spec, |_, _| {})
+}
+
+fn prepare_single_with(world: &mut World, spec: Spec, before_io: impl FnMut(&mut World, &Op)) -> (Token, Vec<u8>) {
     let Request::Prepared { prepared: Prepared::Ready { replayed: _, workspace, conflicts }, .. } =
-        world.finish(Event::Prepare { client: Token::new(9), spec }, false)
+        world.finish_with(Event::Prepare { client: Token::new(9), spec }, false, before_io)
     else {
         panic!("single repository prepared")
     };
@@ -1638,7 +1652,7 @@ pub fn design_no_unchecked_save() {
     let (mut world, at, tip) = design_start();
     world.disk.write(&[at.as_slice(), b"/docs/a.md"].concat(), b"design\n");
     let hold = world.hold.expect("prepared");
-    let refused = world.finish(Event::PushUnchecked { hold }, false);
+    let refused = world.finish(Event::PushUnchecked { hold, deadline: Time::from_nanos(u64::MAX) }, false);
     assert!(
         matches!(refused, Request::Pushed { outcome: Outcome::Pushed { ref landings, .. }, .. } if landings.as_ref() == [Landing::DesignUnchecked])
     );
@@ -1655,10 +1669,15 @@ pub fn design_no_unchecked_save() {
     release_heads(&mut world);
 }
 
-fn catch_up_start() -> (World, Vec<u8>) {
-    let mut world = World::new(83, Case::Clean, 64);
+fn catch_up_spec(world: &World) -> Spec {
     let mut spec = heads_spec(&[world.ours]);
     spec.repositories[0].landing = Some(b"main".as_slice().into());
+    spec
+}
+
+fn catch_up_start() -> (World, Vec<u8>) {
+    let mut world = World::new(83, Case::Clean, 64);
+    let spec = catch_up_spec(&world);
     let (_, at) = prepare_single(&mut world, spec);
     world.forge.moves();
     (world, at)
@@ -1683,26 +1702,30 @@ fn land_dependency(world: &mut World, ancestry: bool, conflict: bool) -> u64 {
         world.forge.push(b"forge/temper", b"main", tip, Some(world.base)),
         Ok(temper_fake_checkout::git::Pushed::Pushed)
     );
-    world
-        .forge
-        .api(
-            b"forge/temper",
-            2,
-            skein_fake_forge_domain::api::Op::Write(skein_fake_forge_domain::api::Write::DeleteBranch {
-                branch: b"topic".as_slice().into(),
-            }),
-        )
-        .expect("dependency branch deleted");
+    delete_branch(world, b"topic");
     assert_eq!(world.forge.branch(b"forge/temper", b"topic"), None);
     assert_eq!(world.forge.merge_parent(tip), ancestry.then_some(world.ours));
     world.forge.moves();
     tip
 }
 
+fn delete_branch(world: &mut World, branch: &[u8]) {
+    world
+        .forge
+        .api(
+            b"forge/temper",
+            2,
+            skein_fake_forge_domain::api::Op::Write(skein_fake_forge_domain::api::Write::DeleteBranch {
+                branch: branch.into(),
+            }),
+        )
+        .expect("branch deleted");
+}
+
 fn start_delivery(world: &mut World, unchecked: bool) -> Request {
     let hold = world.hold.expect("prepared");
     let event = if unchecked {
-        Event::PushUnchecked { hold }
+        Event::PushUnchecked { hold, deadline: Time::from_nanos(u64::MAX) }
     } else {
         Event::Push {
             way: None,
@@ -1713,22 +1736,81 @@ fn start_delivery(world: &mut World, unchecked: bool) -> Request {
     world.finish(event, false)
 }
 
+/// A save that reaches its deadline keeps earlier landings but asks nothing more.
+pub fn save_runs_past_deadline() {
+    const FIRST: &[u8] = b"first";
+    const LAST: &[u8] = b"last";
+    const REMOTE: &[u8] = b"forge/temper";
+    let mut world = World::new(89, Case::Clean, 64);
+    world.env.limits.repositories = 3;
+    world.domain = Domain::new(&world.env.limits);
+    let plain = |name: &[u8]| {
+        let mut repository = heads_spec(&[]).repositories.into_vec().pop().expect("one repository");
+        repository.name = name.into();
+        repository.start = Start::Base { branch: b"main".as_slice().into() };
+        repository.push = Some(name.into());
+        repository.save = None; // No background marks obscure the save's IO boundary.
+        repository
+    };
+    let mut spec = catch_up_spec(&world);
+    let mut merged = spec.repositories.into_vec().pop().expect("one merged repository");
+    merged.save = None;
+    spec.repositories = Box::new([plain(FIRST), merged, plain(LAST)]);
+    let (workspace, at) = prepare_single(&mut world, spec);
+    let first =
+        translate::path(&temper_worker_domain_checkout::git::Place { workspace, repository: FIRST.into(), git: None });
+    world.disk.write(&[first.as_slice(), b"/code"].concat(), b"first edit\n");
+    world.disk.write(&[at.as_slice(), b"/work"].concat(), b"producer work\n");
+    land_dependency(&mut world, false, false);
+
+    let hold = world.hold.expect("prepared");
+    let deadline = world.env.now.saturating_add(Duration::from_secs(1));
+    let answer = world.finish_with(Event::PushUnchecked { hold, deadline }, false, |world, op| {
+        assert!(world.env.now < deadline, "no new save operation at or after the deadline: {op:?}");
+        if matches!(op, Op::Commit { at, .. } if at.repository.as_ref() == b"temper") {
+            world.env.now = deadline;
+        }
+    });
+    let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = answer else {
+        panic!("the expired save is answered, not sent to the engine: {answer:?}");
+    };
+    let [Landing::Landed { commit }, Landing::Explained { fault: Fault::Refused, diagnostic }, Landing::Aborted] =
+        landings.as_ref()
+    else {
+        panic!("the expired repository is refused after the first landed: {landings:?}");
+    };
+    assert_eq!(diagnostic.output(), b"the save ran past its deadline");
+    assert_eq!(world.forge.branch(REMOTE, FIRST), Some(translate::fake(*commit)));
+    assert_eq!(world.forge.branch(REMOTE, b"early"), None);
+    assert_eq!(world.forge.branch(REMOTE, LAST), None);
+    assert_eq!(dependency_questions(&world), 0);
+    assert_eq!(world.push_attempts, 1);
+    let next = world.finish(Event::PushUnchecked { hold, deadline }, false);
+    assert!(matches!(next, Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } if matches!(&*landings,
+        [Landing::Explained { fault: Fault::Refused, .. }, Landing::Aborted, Landing::Aborted])));
+    release_heads(&mut world);
+}
+
 fn ask_dependency(world: &mut World, unchecked: bool) {
     assert_eq!(
         start_delivery(world, unchecked),
         Request::DependencyLanded { client: Token::new(9), head: translate::commit(world.ours) }
     );
-    assert_eq!(
-        world.trace.iter().filter(|line| line.starts_with("DependencyLanded")).count(),
-        1,
-        "exactly one question, no operation in flight"
-    );
+    assert_eq!(dependency_questions(world), 1, "exactly one question, no operation in flight");
     assert_eq!(world.push_attempts, 0);
 }
 
+fn dependency_questions(world: &World) -> usize {
+    world.trace.iter().filter(|line| line.starts_with("DependencyLanded")).count()
+}
+
 fn answer_dependency(world: &mut World, landed: bool) -> Box<[Landing]> {
+    answer_dependency_with(world, landed, |_, _| {})
+}
+
+fn answer_dependency_with(world: &mut World, landed: bool, before_io: impl FnMut(&mut World, &Op)) -> Box<[Landing]> {
     let hold = world.hold.expect("waiting");
-    let answer = world.finish(Event::DependencyLanded { hold, landed }, false);
+    let answer = world.finish_with(Event::DependencyLanded { hold, landed }, false, before_io);
     let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = answer else {
         panic!("push ends: {answer:?}")
     };
@@ -1800,6 +1882,73 @@ pub fn dependency_caught_up(unchecked: bool) {
     }
 }
 
+fn catch_up_from_held_mark() -> (World, Vec<u8>, u64) {
+    use temper_worker_domain_checkout::git::Want;
+
+    let mut world = World::new(83, Case::Clean, 64);
+    let tip = land_dependency(&mut world, false, false);
+    let spec = catch_up_spec(&world);
+    let mut kept = None;
+    prepare_single_with(&mut world, spec, |_, op| {
+        if let Op::Keep { mark, .. } = op {
+            kept.clone_from(mark);
+        }
+    });
+    world.domain = Domain::new(&world.env.limits);
+    world.domain.restore_workspaces(Box::new([kept.expect("prepare stored a held mark")]));
+    world.hold = None;
+    // The restarted worker saves the old checkout, but the ref vanishes before
+    // it can take the save up. The prepare falls back to its assigned merged start.
+    let spec = catch_up_spec(&world);
+    let (_, at) = prepare_single_with(&mut world, spec, |world, op| {
+        if let Op::Fetch { want: Want::Branch { branch }, .. } = op
+            && branch.as_ref() == b"saved"
+        {
+            delete_branch(world, branch);
+        }
+    });
+    world.forge.moves();
+    world.push_attempts = 0;
+    (world, at, tip)
+}
+
+fn assert_covered_head(world: &World, at: &[u8], merge: u64, message: &[u8]) -> u64 {
+    let head = checkout_head(world, at);
+    assert_eq!(world.forge.parent(head), Some(merge), "the single parent is the start's merge");
+    assert_eq!(world.forge.merge_parent(head), None);
+    assert_eq!(world.forge.tree(head), world.expected, "the cover does not change the tree");
+    assert_eq!(world.forge.message(head), message);
+    head
+}
+
+pub fn dependency_tip_already_contained_save() {
+    let (mut world, at, _) = catch_up_from_held_mark();
+    let merge = checkout_head(&world, &at);
+    ask_dependency(&mut world, true);
+
+    let landings = answer_dependency(&mut world, true);
+    let [Landing::Landed { commit }] = landings.as_ref() else { panic!("a save without a merge lands: {landings:?}") };
+    let head = assert_covered_head(&world, &at, merge, b"Unchecked: work in progress, saved before a question");
+    assert_eq!(*commit, translate::commit(head));
+    assert_eq!(world.forge.branch(b"forge/temper", b"early"), Some(head));
+    assert_eq!(dependency_questions(&world), 1);
+    release_heads(&mut world);
+}
+
+pub fn dependency_tip_already_contained_delivery() {
+    let (mut world, at, tip) = catch_up_from_held_mark();
+    let merge = checkout_head(&world, &at);
+    ask_dependency(&mut world, false);
+
+    assert_eq!(&*answer_dependency(&mut world, true), &[Landing::CaughtUp { tip: translate::commit(tip) }]);
+    assert_eq!(world.push_attempts, 0, "even an unchanged tree must be checked again");
+    let head = assert_covered_head(&world, &at, merge, b"Producer work\n\nChecked tree");
+    assert_eq!(&*world.push(false, false), &[Landing::Landed { commit: translate::commit(head) }]);
+    assert_eq!(world.forge.branch(b"forge/temper", b"early"), Some(head));
+    assert_eq!(dependency_questions(&world), 1);
+    release_heads(&mut world);
+}
+
 pub fn dependency_kept_ancestry() {
     let (mut world, at) = catch_up_start();
     world.disk.write(&[at.as_slice(), b"/work"].concat(), b"producer work\n");
@@ -1850,6 +1999,25 @@ fn assert_parent_refused(landings: &[Landing]) {
         panic!("parent refused: {landings:?}")
     };
     assert_eq!(diagnostic.output(), b"delivery second parent is not reachable from the branch's remote");
+}
+
+pub fn dependency_catches_up_only_once() {
+    let (mut world, at, _) = catch_up_from_held_mark();
+    let merge = checkout_head(&world, &at);
+    ask_dependency(&mut world, true);
+    let fetches = world.branch_fetches.len();
+    let landings = answer_dependency_with(&mut world, true, |world, op| {
+        if matches!(op, Op::Commit { snapshot: Some(_), .. }) {
+            // Make the restarted snapshot read the same merge and unreachable
+            // second parent, as if catch-up had kept the head without changing it.
+            world.disk.write(&[at.as_slice(), b"/.git/temper-head"].concat(), &merge.to_le_bytes());
+        }
+    });
+    assert_parent_refused(&landings);
+    assert_eq!(dependency_questions(&world), 1);
+    assert_eq!(&world.branch_fetches[fetches..], &[b"main".to_vec()]);
+    assert_eq!(world.push_attempts, 0);
+    release_heads(&mut world);
 }
 
 pub fn dependency_not_landed() {
@@ -1990,7 +2158,8 @@ pub fn design_admits_each_leased_attempt() {
     assert_eq!(world.push_attempts, 0);
     assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(old));
 
-    let second = world.finish(Event::PushAdmission { hold, answer: Ok(()) }, false);
+    let second =
+        world.finish(Event::PushAdmission { hold, answer: Ok(temper_worker_domain_checkout::Admitted::Push) }, false);
     let Request::AdmitPush { hold: waiting, repository: 0, branch, expected: Some(tip), commit: second, .. } = second
     else {
         panic!("the lease race starts a new admission: {second:?}")
@@ -2003,7 +2172,8 @@ pub fn design_admits_each_leased_attempt() {
     assert_eq!(world.forge.merge_parent(translate::fake(second)), Some(moved));
     assert_eq!(world.push_attempts, 1);
 
-    let result = world.finish(Event::PushAdmission { hold, answer: Ok(()) }, false);
+    let result =
+        world.finish(Event::PushAdmission { hold, answer: Ok(temper_worker_domain_checkout::Admitted::Push) }, false);
     let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = result else {
         panic!("delivered: {result:?}")
     };
@@ -2037,6 +2207,7 @@ pub fn a_refused_prefix_keeps_the_prefix_before_it() {
     let base = translate::commit(world.base);
     repository.start = Start::Prepare {
         request: Box::new(CandidateSpec {
+            hooks: None,
             base,
             from: base,
             upstream: None,
@@ -2052,7 +2223,8 @@ pub fn a_refused_prefix_keeps_the_prefix_before_it() {
     };
     assert_eq!(&*branch, FIRST);
     assert_eq!(world.forge.branch(REMOTE, FIRST), None);
-    let question = world.finish(Event::PushAdmission { hold, answer: Ok(()) }, false);
+    let question =
+        world.finish(Event::PushAdmission { hold, answer: Ok(temper_worker_domain_checkout::Admitted::Push) }, false);
     let Request::AdmitPush { repository: 0, branch, expected: None, commit: next, .. } = question else {
         panic!("next creation waits: {question:?}")
     };

@@ -1,8 +1,8 @@
-//! Set one holding in the project read's whole roster (jig/docs/design/domain/people/acts.md, 2).
+//! Set or remove one holding in the whole roster (jig/docs/design/domain/people/acts.md, 2).
 use super::{Failed, Prepared, Request};
 use crate::jig::{
     call::{Call, Value, number, value},
-    render::outcome::ActRead,
+    render::{Text, outcome::ActRead},
 };
 use jig_client::{Readout, contract as c};
 use skein_lib::List;
@@ -28,13 +28,18 @@ fn set(call: &Call, project: &c::Project) -> Prepared {
     if project.cut {
         return Err(Failed::Refused(b"project role: the project read is cut; cannot set its whole roster"));
     }
-    let holding = c::Holding { party: number(call, 1).expect("party argument"), role: role(call) };
+    let party = number(call, 1).expect("party argument");
+    let role = role(call);
+    if role.is_none() {
+        check_removal(project, party)?;
+    }
     let mut holdings = List::with_capacity(HOLDINGS);
     let mut found = false;
     for member in &project.members {
-        let role = if member.party == holding.party {
+        let role = if member.party == party {
             found = true;
-            holding.role
+            let Some(role) = role else { continue };
+            role
         } else {
             member.role
         };
@@ -42,20 +47,64 @@ fn set(call: &Call, project: &c::Project) -> Prepared {
             return Err(TOO_MANY);
         }
     }
-    if !found && holdings.push(holding).is_err() {
+    if !found
+        && let Some(role) = role
+        && holdings.push(c::Holding { party, role }).is_err()
+    {
         return Err(TOO_MANY);
     }
     let ask = c::Ask::SetRoles { project: project.number, holdings };
-    Ok((Request::Act { ask, phase: None, read: Some(ActRead::ProjectRole(holding)) }, None))
+    Ok((Request::Act { ask, phase: None, read: Some(ActRead::ProjectRole { party, role }) }, None))
 }
 
-fn role(call: &Call) -> c::HeldRole {
+fn check_removal(project: &c::Project, party: u64) -> Result<(), Failed> {
+    let mut held = None;
+    let mut another_owner = false;
+    for member in &project.members {
+        if member.party == party {
+            held = Some(member.role);
+        } else if member.role == c::HeldRole::Owner {
+            another_owner = true;
+        }
+    }
+    let Some(held) = held else {
+        return Err(removal_refusal(party, project.number, b" holds no role in project ", b""));
+    };
+    if held == c::HeldRole::Owner && !another_owner {
+        return Err(removal_refusal(
+            party,
+            project.number,
+            b" is project ",
+            b"'s only owner; make another party owner first",
+        ));
+    }
+    Ok(())
+}
+
+fn removal_refusal(party: u64, project: u32, between: &[u8], after: &[u8]) -> Failed {
+    let mut measure = Text::measure();
+    refusal_text(party, project, between, after, &mut measure);
+    let mut out = Text::writing_exact(measure);
+    refusal_text(party, project, between, after, &mut out);
+    Failed::RefusedDetail(out.finish())
+}
+
+fn refusal_text(party: u64, project: u32, between: &[u8], after: &[u8], out: &mut Text) {
+    out.put(b"project role: party ");
+    out.number(party);
+    out.put(between);
+    out.number(u64::from(project));
+    out.put(after);
+}
+
+fn role(call: &Call) -> Option<c::HeldRole> {
     let Some(Value::Word(word)) = value(call, 2) else { unreachable!("role argument") };
     match word {
-        0 => c::HeldRole::Owner,
-        1 => c::HeldRole::Maintainer,
-        2 => c::HeldRole::Member,
-        3 => c::HeldRole::Observer,
+        0 => Some(c::HeldRole::Owner),
+        1 => Some(c::HeldRole::Maintainer),
+        2 => Some(c::HeldRole::Member),
+        3 => Some(c::HeldRole::Observer),
+        4 => None,
         _ => unreachable!("parsed project role"),
     }
 }

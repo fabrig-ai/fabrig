@@ -94,6 +94,7 @@ fn non_ancestors_and_unrejected_rows_are_kept() {
             holder: tasks::EscalationHolder::Task(1),
             entry: 1,
             since: skein_lib::Wall::EPOCH,
+            holding: None,
         },
     ] {
         let mut held = task(3, Party::Task(1));

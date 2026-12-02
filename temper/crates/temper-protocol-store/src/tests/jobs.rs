@@ -235,6 +235,7 @@ fn refused_rows(repository: Repository) -> Vec<(&'static str, Stored)> {
                             unit: u16::try_from(at).unwrap(),
                             branch: b"landing".as_slice().into(),
                             combined: None,
+                            settled: None,
                             recorded: false,
                             told: false,
                             judging: false,

@@ -1,6 +1,7 @@
 //! A chat's change runs through the root's deployment-funded landing task.
 use super::*;
 use jig_domain_core::test_access;
+pub(super) use protocol::prepare_bound;
 use skein_forge::api;
 
 pub(crate) fn task_row(world: &World, task: u64) -> Option<&tasks::TaskRecord> {
@@ -157,20 +158,17 @@ fn a_parked_producers_existing_change_waits_for_its_resumed_terminal_to_commit()
 }
 
 pub(super) fn hello_prepare(slots: u32) -> engine::Event {
-    let mut event = protocol::hello_slots(Token::new(7), slots, Box::new([]));
+    prepare_hello(Token::new(7), slots, prepare_bound())
+}
+
+fn prepare_hello(channel: Token, slots: u32, bound: jig_domain_link::JobBound) -> engine::Event {
+    let mut event = protocol::hello_slots(channel, slots, Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
         panic!("hello")
     };
-    hello.jobs = Box::new([prepare_bound()]);
+    hello.jobs = Box::new([bound]);
     event
-}
-
-pub(super) fn prepare_bound() -> jig_domain_link::JobBound {
-    let mut bound = protocol::merge_bound();
-    bound.kind = jig_domain_link::JobKind(1);
-    bound.deadline = Duration::from_secs(600);
-    bound
 }
 
 pub(crate) fn produced_turn_change(landing_members: Option<u32>) -> (World, u64) {
@@ -181,10 +179,16 @@ pub(crate) fn produced_turn_change_with(limits: &StoryLimits) -> (World, u64) {
     produced_with_hold(limits, false)
 }
 pub(crate) fn produced_with_hold(limits: &StoryLimits, held: bool) -> (World, u64) {
-    let mut world = World::configured_limits(true, true, false, 1000, Gate::default(), None, limits.clone())
-        .with_landing_held(held);
+    produced_with_worker(turn_world(limits, held), hello_prepare(limits.slots.unwrap_or(2)))
+}
+
+fn turn_world(limits: &StoryLimits, held: bool) -> World {
+    World::configured_limits(true, true, false, 1000, Gate::default(), None, limits.clone()).with_landing_held(held)
+}
+
+fn produced_with_worker(mut world: World, hello: engine::Event) -> (World, u64) {
     world.adopt();
-    world.send(hello_prepare(limits.slots.unwrap_or(2)));
+    world.send(hello);
     let ask = adoption_chat(&world);
     let chat = assigned_chat(&mut world, 92, ask);
     let engine::CallAnswer::Delegated(made) =
@@ -301,7 +305,7 @@ pub(crate) fn fill_live_room(world: &mut World) -> Vec<u64> {
         }));
         world.oracle_settle();
         let task = world.store.header().tasks;
-        assert_eq!(live_task(world, task).executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+        assert_eq!(live_task(world, task).executor(), tasks::Executor::Person(tasks::PersonAddress::Role(0)));
         fillers.push(task);
     }
     assert!(fillers.len() >= 2, "landing and prepare each need a returned place");
@@ -457,7 +461,7 @@ fn a_chats_change_lands_by_turn() {
         )
     });
     let row = task_row(&world, landing).expect("landing task");
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 0, code: 3 });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 0, code: 3 });
     assert_eq!(row.requester, tasks::Party::Deployment { project: 1 });
     assert_eq!(row.spec.words.as_ref(), b"Land Small fix");
     assert!(row.dependencies.is_empty());
@@ -1388,6 +1392,65 @@ fn a_first_turn_prepare_is_delegated_under_stocks_executor_ceiling() {
     }
     assert_eq!(world.jobs.len(), 1, "first prepare needs no person's decision");
     assert_eq!(world.jobs[0].kind, jig_domain_link::JobKind(1));
+}
+
+#[test]
+fn a_prepare_job_waits_for_a_worker_with_enough_time() {
+    use jig_domain_core::{documents, reads};
+    use jig_domain_fleet::{Figures, JobRefusal, JobShort, JobShortfall};
+    use jig_domain_link::JobBound;
+
+    const FIRST_WORKER: u32 = 1;
+    const SLOTS: u32 = 2;
+    const OLD_PREPARE_DEADLINE: Duration = Duration::from_secs(600);
+    let limits = StoryLimits { turn: true, slots: Some(SLOTS), ..StoryLimits::default() };
+    let short = JobBound { deadline: OLD_PREPARE_DEADLINE, ..prepare_bound() };
+    // The old worker could cover this job's own deadline but not the kind's declaration.
+    let world = turn_world(&limits, false).with_hook_ceiling(300);
+    let (mut world, _) = produced_with_worker(world, prepare_hello(Token::new(7), SLOTS, short));
+    world.manual_prepare_jobs();
+    world.oracle_settle();
+    let row = landing_rows(&world).into_iter().next().expect("landing formed");
+    let job = world
+        .store
+        .rows
+        .values()
+        .find_map(|record| match record {
+            Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))
+                if task.requester == tasks::Party::Task(row.landing.task)
+                    && task.executor() == (tasks::Executor::Job { kind: forge_top::PREPARE_KIND }) =>
+            {
+                Some(task.number)
+            }
+            _ => None,
+        })
+        .expect("landing made its prepare delegate");
+    let reads::Answer::Document(document) = world.party_read(reads::Read::Task { task: job }) else {
+        panic!("prepare job document")
+    };
+    let documents::Document::Task(task) = *document else { panic!("task document") };
+    assert_eq!(task.chip.phase, documents::PhaseLine::Active(tasks::Active::Due));
+    assert_eq!(
+        task.run_wait,
+        Some(documents::TaskRunWait::Refused(documents::TaskWaitRefused::Job {
+            kind: forge_top::PREPARE_KIND,
+            refusal: JobRefusal {
+                worker: Some(FIRST_WORKER),
+                short: Some(JobShortfall {
+                    why: JobShort::Deadline,
+                    figures: Some(Figures { required: 86_400_000, offered: 600_000 }),
+                }),
+            },
+        }))
+    );
+    assert!(world.jobs.is_empty(), "no assignment to the earlier worker");
+
+    world.send(protocol::lost(Token::new(7)));
+    world.send(prepare_hello(Token::new(8), SLOTS, prepare_bound()));
+    let assigned = super::prepared_landing::next_job(&mut world);
+    assert_eq!(assigned.run.raw(), job, "the same prepare job is placed");
+    assert_eq!(assigned.kind.0, forge_top::PREPARE_KIND);
+    assert_eq!(assigned.deadline, Duration::from_secs(600), "the project's deadline with the ten-minute floor");
 }
 
 fn assert_prepare_hold(limits: &StoryLimits, reason: &str) {

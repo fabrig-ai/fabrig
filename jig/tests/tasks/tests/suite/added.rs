@@ -171,8 +171,8 @@ fn a_live_run_finishes_done_as_parked_keeps_saved_state_and_names_its_dependenci
         }),
         Reply::Acknowledged(tasks::Accepted::New)
     );
-    assert_eq!(world.record(1).saved, expected);
-    assert_eq!(world.record(1).tries, tasks::Tries::NONE);
+    assert_eq!(world.record(1).run().expect("hosted fixture").saved, expected);
+    assert_eq!(world.record(1).tries(), tasks::Tries::NONE);
     assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
     let lines: Vec<_> = world
         .records
@@ -226,7 +226,7 @@ fn every_person_answer_is_refused_while_kept_and_its_take_stands() {
     keep(&mut world);
     for result in [report(), TaskResult::Failure { reason: Box::new([1]) }] {
         refused(answer(&mut world, 1, result), 1, Refusal::Kept, &[2]);
-        assert_eq!(world.record(1).taken_by, Some(10));
+        assert_eq!(world.record(1).taken_by(), Some(10));
     }
     done(&mut world, 2);
     assert_eq!(answer(&mut world, 1, report()), Reply::Done);
@@ -674,7 +674,11 @@ fn a_proposal_below_a_kept_task_waits_at_the_holder_above() {
         action: tasks::ProposalAction::Batch(Box::new([proposed])),
         reason: Box::new([1]),
         as_holder: false,
-        state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(1), since: world.env.wall },
+        state: tasks::ProposalState::Pending {
+            holder: tasks::ProposalHolder::Task(1),
+            since: world.env.wall,
+            holding: None,
+        },
     };
     assert_eq!(response(&mut world, |reply_to| Event::Propose { reply_to, proposal }), Reply::Done);
     assert!(matches!(
@@ -720,7 +724,7 @@ fn a_claim_committed_before_the_amendment_stays_live_and_its_done_finish_parks()
     world.send(Event::Started { task: 1, attempt: 1 });
     world.finish(1);
     assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
-    assert_eq!(world.record(1).tries, tasks::Tries::NONE);
+    assert_eq!(world.record(1).tries(), tasks::Tries::NONE);
 }
 
 #[test]
@@ -732,8 +736,8 @@ fn a_kept_runs_invalid_result_still_spends_an_invalid_try() {
         1,
         End::Finished { result: TaskResult::Approved { state: Box::new([]), words: None }, cancel_delegates: false },
     );
-    assert_eq!(world.record(1).tries.invalid, 1);
-    assert_eq!(world.record(1).invalid_result, Some(tasks::InvalidResult::Form));
+    assert_eq!(world.record(1).tries().invalid, 1);
+    assert_eq!(world.record(1).run().expect("hosted fixture").invalid_result, Some(tasks::InvalidResult::Form));
     assert!(matches!(world.record(1).phase, Phase::Active(Active::BackingOff { .. })));
 }
 

@@ -297,6 +297,9 @@ pub(super) fn connector_ask(
         Ask::Effects(effects::Ask::Close { task, root, ending }) => {
             if connector == domain.config.forge_connector {
                 forge_route::goal_report::forget(domain, task);
+                let mut out = skein_lib::Queue::uncapped();
+                domain.forge.close_copy_holdings(task, &mut out);
+                forge_route::outputs(domain, env, decision, &mut out);
                 forward(domain, Ask::Effects(effects::Ask::Close { task, root, ending }));
             }
         }
@@ -660,7 +663,7 @@ pub(super) fn connector_ask(
         }
         Ask::Topics(topics::Ask::Holding { holder, subject, generation, news }) => {
             if connector == domain.config.forge_connector {
-                super::findings::holdings::notice(domain, env, decision, (holder, &subject, generation), news);
+                super::holding_notices::notice(domain, env, decision, (holder, subject, generation), news);
             }
         }
         ask @ (Ask::Parts(parts::Ask::DropDocument { .. })
@@ -706,9 +709,9 @@ fn step_refused(
     }
     let pending = domain.forge_delegating.remove(&(task, step));
     let delegation = if let Some(pending) = &pending
-        && let Some((kind, _)) = pending.delegate
+        && let Some((kind, _)) = &pending.delegate
     {
-        Some(kind)
+        Some(kind.clone())
     } else {
         None
     };
@@ -724,12 +727,12 @@ fn step_refused(
     };
     let held = connector == domain.config.forge_connector
         && code == Some(2)
-        && forge_route::hold_changed_charter(domain, task, delegation, &why);
+        && forge_route::hold_changed_charter(domain, task, delegation.clone(), &why);
     if let Why::Denied { findings, .. } = &why {
         if connector == domain.config.forge_connector
-            && let Some(kind) = delegation
+            && let Some(kind) = &delegation
         {
-            domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind }));
+            domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind: kind.clone() }));
         }
         if !held
             && connector == domain.config.forge_connector

@@ -306,6 +306,7 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
                         unit: 0,
                         branch: Box::from(b"temper/1/l61".as_slice()),
                         combined: None,
+                        settled: None,
                         recorded: false,
                         told: false,
                         judging: false,
@@ -771,7 +772,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
         | Request::SettleFindingHolding { .. }
-        | Request::FindingBackstop { .. }
+        | Request::HoldingBackstop { .. }
         | Request::FailRepair { .. }
         | Request::MakingCopied { .. }
         | Request::MakingAct { .. }
@@ -899,7 +900,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
         | Request::SettleFindingHolding { .. }
-        | Request::FindingBackstop { .. }
+        | Request::HoldingBackstop { .. }
         | Request::FailRepair { .. }
         | Request::MakingCopied { .. }
         | Request::MakingAct { .. }
@@ -1020,7 +1021,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
         | Request::SettleFindingHolding { .. }
-        | Request::FindingBackstop { .. }
+        | Request::HoldingBackstop { .. }
         | Request::FailRepair { .. }
         | Request::MakingCopied { .. }
         | Request::MakingAct { .. }
@@ -3228,13 +3229,37 @@ fn forges_lists_web_and_only_each_forges_adoptions_for_every_kind() {
         );
         let own = adopted();
         outputs(&mut d, Event::Restore { record: Stored::Repository(own.clone()) });
+        let second = Repository {
+            name: b"other".as_slice().into(),
+            provider: skein_forge::api::Repository { repository: 3, ..own.provider },
+            home: false,
+            landing: b"trunk".as_slice().into(),
+            ..own.clone()
+        };
+        outputs(&mut d, Event::Restore { record: Stored::Repository(second.clone()) });
         let mut elsewhere = own.clone();
         elsewhere.provider.forge = 2;
         outputs(&mut d, Event::Restore { record: Stored::Repository(elsewhere) });
         let rows = d.forges();
         let [row] = rows.rows.as_ref() else { panic!("one configured forge") };
         assert_eq!(row.web.as_deref(), Some(b"https://forge.example".as_slice()));
-        assert_eq!(row.repositories.as_ref(), &[AdoptedRow { owner: own.owner, name: own.name, project: own.project }]);
+        assert_eq!(
+            row.repositories.as_ref(),
+            &[
+                AdoptedRow {
+                    owner: own.owner,
+                    name: own.name,
+                    project: own.project,
+                    landing: Some(b"main".as_slice().into())
+                },
+                AdoptedRow {
+                    owner: second.owner,
+                    name: second.name,
+                    project: second.project,
+                    landing: Some(b"trunk".as_slice().into())
+                },
+            ],
+        );
     }
 }
 
@@ -3401,7 +3426,7 @@ fn workspace_landing_is_for_every_writable_producer_start() {
                 repo.kinds.push = writable;
                 outputs(&mut d, Event::Restore { record: Stored::Repository(repo) });
                 let mut row = fixtures::opening_row();
-                row.delegate = Some((90, kind));
+                row.delegate = Some((90, kind.clone()));
                 if early {
                     row.change.early =
                         change::Early::Started(Box::new([change::StartedFrom { task: 41, head: fixtures::HEAD }]));

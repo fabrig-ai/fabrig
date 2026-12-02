@@ -190,7 +190,14 @@ fn with_first(mut row: w::ForgeRow) -> w::ForgeRow {
 }
 fn adopted(mut row: w::ForgeRow, project: u32, name: &[u8]) -> w::ForgeRow {
     row.repositories = List::with_capacity(REPOSITORIES);
-    row.repositories.push(w::Adoption { owner: b"work".as_slice().into(), name: name.into(), project }).unwrap();
+    row.repositories
+        .push(w::Adoption {
+            owner: b"work".as_slice().into(),
+            name: name.into(),
+            project,
+            landing: Some(b"main".as_slice().into()),
+        })
+        .unwrap();
     row
 }
 fn rows(root: &mut Domain, watch: Token, parts: Box<[w::ForgeRow]>) {
@@ -448,12 +455,22 @@ fn the_first_project_repository_uses_forge_then_repository_order() {
     let mut lower = adopted(row(FORGE), OTHER_PROJECT, b"another-project");
     lower
         .repositories
-        .push(w::Adoption { owner: b"work".as_slice().into(), name: b"first".as_slice().into(), project: f::PROJECT })
+        .push(w::Adoption {
+            owner: b"work".as_slice().into(),
+            name: b"first".as_slice().into(),
+            project: f::PROJECT,
+            landing: Some(b"main".as_slice().into()),
+        })
         .unwrap();
     // Two repositories on the lower forge precede the higher forge's row.
     lower
         .repositories
-        .push(w::Adoption { owner: b"work".as_slice().into(), name: b"second".as_slice().into(), project: f::PROJECT })
+        .push(w::Adoption {
+            owner: b"work".as_slice().into(),
+            name: b"second".as_slice().into(),
+            project: f::PROJECT,
+            landing: Some(b"main".as_slice().into()),
+        })
         .unwrap();
     rows(&mut f.root, f.forges, Box::new([lower, adopted(row(OTHER_FORGE), f::PROJECT, b"higher")]));
     assert_eq!(
@@ -1739,7 +1756,7 @@ fn copy_making(address: &[u8], state: w::MakingState, project: Option<u32>) -> w
 }
 fn copy_adopted(address: &[u8], project: u32) -> w::Adoption {
     let (owner, name) = forge::making::target(address).unwrap();
-    w::Adoption { owner, name, project }
+    w::Adoption { owner, name, project, landing: Some(b"main".as_slice().into()) }
 }
 fn copy_failed() -> w::MakingState {
     w::MakingState::Failed(w::MakingFailed {

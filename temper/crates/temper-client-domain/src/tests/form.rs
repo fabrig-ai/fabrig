@@ -542,7 +542,12 @@ fn the_form_leaves_defaults_for_adopted_unmade_and_fake_first_repositories() {
     let mut parts = adopted.get(0).unwrap().clone();
     parts
         .repositories
-        .push(w::Adoption { owner: b"work".as_slice().into(), name: b"hello".as_slice().into(), project: 99 })
+        .push(w::Adoption {
+            owner: b"work".as_slice().into(),
+            name: b"hello".as_slice().into(),
+            project: 99,
+            landing: Some(b"main".as_slice().into()),
+        })
         .unwrap();
     *adopted.get_mut(0).unwrap() = parts;
     let mut fake = first_rows(made());

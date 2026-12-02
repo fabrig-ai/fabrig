@@ -7,7 +7,7 @@ const BOUND: u32 = 512;
 fn a_persons_request_repair_names_its_reason_without_borrowing_head_ci() {
     let mut result = ChangeResult::empty();
     result.checked(HEAD, &[check(b"old check", Check::Failed)], BOUND);
-    result.repaired(change::Repair::Review { head: [2; 32] }, Some(HEAD), BOUND);
+    result.repaired(&change::Repair::Review { head: [2; 32] }, Some(HEAD), BOUND);
     assert_eq!(result.repair_count, 1);
     assert_eq!(result.repairs.bytes.as_ref(), b"a person asked for changes on the forge");
 }
@@ -16,7 +16,7 @@ fn a_persons_request_repair_names_its_reason_without_borrowing_head_ci() {
 fn a_landing_repair_names_its_gate_without_borrowing_head_ci() {
     let mut result = ChangeResult::empty();
     result.checked(HEAD, &[check(b"old check", Check::Failed)], BOUND);
-    result.repaired(change::Repair::Landing { gate: 3 }, Some(HEAD), BOUND);
+    result.repaired(&change::Repair::Landing { gate: 3 }, Some(HEAD), BOUND);
     assert_eq!(result.repair_count, 1);
     assert_eq!(result.repairs.bytes.as_ref(), b"landing gate 3 failed");
 }
@@ -25,7 +25,7 @@ fn a_landing_repair_names_its_gate_without_borrowing_head_ci() {
 fn a_landing_repair_names_the_full_base_it_is_judged_against() {
     let base = [0xab; 32];
     let mut result = ChangeResult::empty();
-    result.repaired(change::Repair::Landing { gate: 3 }, Some(HEAD), BOUND);
+    result.repaired(&change::Repair::Landing { gate: 3 }, Some(HEAD), BOUND);
     result.judged(&base, BOUND);
     let expected = skein_lib::bytes::concat(&[b"landing gate 3 failed, judged against ", &crate::commit_text(&base)]);
     assert_eq!(result.repairs.bytes, expected);
@@ -46,7 +46,7 @@ fn check(context: &[u8], check: Check) -> Status {
 fn a_landed_result_names_two_checks_one_ci_repair_and_its_approved_review() {
     let mut result = ChangeResult::empty();
     result.checked([2; 32], &[check(b"release note", Check::Failed)], BOUND);
-    result.repaired(change::Repair::Ci, Some([2; 32]), BOUND);
+    result.repaired(&change::Repair::Ci, Some([2; 32]), BOUND);
     result.checked(HEAD, &[check(b"build", Check::Passed), check(b"release note", Check::Passed)], BOUND);
     result.reviewed(&HEAD, b"approved", BOUND);
     let expected = "checks at 0303030303030303030303030303030303030303030303030303030303030303: build passed; release note passed\nrepairs: 1: CI failed: release note\nreviews: approved at 0303030303030303030303030303030303030303030303030303030303030303";
@@ -64,7 +64,7 @@ fn a_landed_result_with_no_repairs_names_no_unread_checks() {
 fn the_result_marks_the_exact_cut_including_history_omitted_before_landing() {
     let mut result = ChangeResult::empty();
     result.reviewed(&HEAD, b"changes requested", 40);
-    result.repaired(change::Repair::Gate(1), Some(HEAD), BOUND);
+    result.repaired(&change::Repair::Gate(1), Some(HEAD), BOUND);
     result.reviewed(&HEAD, b"approved", 40);
     let whole = b"checks at 0303030303030303030303030303030303030303030303030303030303030303: none\nrepairs: 1: review asked for changes\nreviews: changes requested at 0303030303030303030303030303030303030303030303030303030303030303; approved at 0303030303030303030303030303030303030303030303030303030303030303";
     for bound in [100, 160, 512] {
@@ -98,7 +98,7 @@ fn every_review_verdict_keeps_its_own_head_and_order() {
 fn an_unread_failed_head_never_borrows_a_context_from_an_older_head() {
     let mut result = ChangeResult::empty();
     result.checked([2; 32], &[check(b"old check", Check::Failed)], BOUND);
-    result.repaired(change::Repair::Ci, Some(HEAD), BOUND);
+    result.repaired(&change::Repair::Ci, Some(HEAD), BOUND);
     assert_eq!(result.repairs.bytes.as_ref(), b"CI failed");
 }
 
@@ -150,9 +150,9 @@ fn an_empty_report_adds_no_line() {
 #[test]
 fn repair_accounts_precede_stale_caveats_with_utf8_cuts_and_completion_order() {
     let mut result = ChangeResult::empty();
-    result.repaired(change::Repair::Ci, Some(HEAD), BOUND);
+    result.repaired(&change::Repair::Ci, Some(HEAD), BOUND);
     result.completed(6, b"Adds changes/2.md", BOUND);
-    result.repaired(change::Repair::Gate(1), Some(HEAD), BOUND);
+    result.repaired(&change::Repair::Gate(1), Some(HEAD), BOUND);
     result.completed(9, b"Corrects changes/3.md", BOUND);
     let caveats = "exports CSV; missing note é".repeat(50);
     let whole = result.reported(caveats.as_bytes(), &HEAD, 4096).fitted(4096).unwrap();
@@ -167,7 +167,7 @@ fn repair_accounts_precede_stale_caveats_with_utf8_cuts_and_completion_order() {
     assert_eq!(&words[cut + 2..words.len() - b" bytes cut]\n".len()], lost.as_bytes());
     assert!(words.ends_with(b" bytes cut]\n"));
     let mut bounded = ChangeResult::empty();
-    bounded.repaired(change::Repair::Ci, Some(HEAD), 64);
+    bounded.repaired(&change::Repair::Ci, Some(HEAD), 64);
     bounded.completed(10, "é".repeat(600).as_bytes(), 64);
     assert!(bounded.repairs.bytes.len() <= 64);
     assert!(bounded.repairs.cut > 0);
@@ -184,7 +184,7 @@ fn a_green_head_records_why_its_ci_repair_ended() {
     ];
     let mut result = ChangeResult::empty();
     result.checked(head, &[check(b"build", Check::Failed)], BOUND);
-    result.repaired(change::Repair::Ci, Some(head), BOUND);
+    result.repaired(&change::Repair::Ci, Some(head), BOUND);
     result.ci_passed(&head, BOUND);
     assert_eq!(
         result.repairs.bytes.as_ref(),

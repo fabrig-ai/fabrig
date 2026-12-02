@@ -211,7 +211,7 @@ fn row(text: &mut Text, project: u32, row: &f::FindingRow, list: bool) -> Result
         match &row.delivery {
             None => text.add(b"-")?,
             Some(f::Delivery::Unknown) => text.add(b"delivery unknown")?,
-            Some(f::Delivery::Held { state, .. }) => delivery_state(text, state)?,
+            Some(f::Delivery::Held(f::HoldingView { state, .. })) => delivery_state(text, state)?,
         }
     }
     text.add(b": ")?;
@@ -245,7 +245,7 @@ fn delivery_state(text: &mut Text, state: &HoldingState) -> Result<(), Problem> 
 }
 fn holding(text: &mut Text, delivery: &f::Delivery) -> Result<(), Problem> {
     text.add(b"\nholding: ")?;
-    let f::Delivery::Held { task, generation, since, state, raised } = delivery else {
+    let f::Delivery::Held(f::HoldingView { task, generation, since, state, raised }) = delivery else {
         return text.add(b"delivery unknown");
     };
     holder(text, f::Holder::Task(*task))?;

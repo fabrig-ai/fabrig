@@ -2,6 +2,7 @@
 //! `programming-model.md`, 7.2): complete application routes, completion arrival
 //! order within an output lane, and older held notices before later ones.
 use jig_domain_core as core;
+use jig_domain_core::engine::Peer;
 use jig_domain_host as host;
 use jig_domain_people as people;
 use jig_ops_domain as root;
@@ -149,7 +150,15 @@ fn read_answers_keep_completion_arrival_order_under_load() {
         .released
         .iter()
         .filter_map(|output| {
-            if let root::Output::Read { owner, bytes } = output { Some((*owner, bytes.as_ref())) } else { None }
+            if let root::Output::Observability(root::ObservabilityOutput::Now(observability::Now::ReadAnswer {
+                token: owner,
+                bytes,
+            })) = output
+            {
+                Some((*owner, bytes.as_ref()))
+            } else {
+                None
+            }
         })
         .collect::<Vec<_>>();
     assert_eq!(
@@ -240,7 +249,7 @@ fn turn_kept_precedes_terminal_acknowledgement_under_load() {
 }
 
 fn sign_in(token: Token) -> root::Event {
-    root::Event::Party(core::engine::party::In::SignIn {
+    root::Event::Jig(core::Event::Party(core::engine::party::In::SignIn {
         reply_to: ReplyTo::new(token),
         until: None,
         held: None,
@@ -249,7 +258,7 @@ fn sign_in(token: Token) -> root::Event {
             login: Box::from(&b"Reader"[..]),
             name: Box::from(&b"Reader"[..]),
         },
-    })
+    }))
 }
 
 fn reader(driver: &mut Driver, token: Token) -> u64 {
@@ -259,10 +268,10 @@ fn reader(driver: &mut Driver, token: Token) -> u64 {
         .released
         .iter()
         .find_map(|output| {
-            if let root::Output::Party(core::engine::party::Out::Reply {
+            if let root::Output::Jig(Peer::Party(core::engine::party::Out::Reply {
                 to,
                 reply: people::Reply::SignedIn { sign_in, .. },
-            }) = output
+            })) = output
                 && *to == ReplyTo::new(token)
             {
                 Some(*sign_in)
@@ -286,12 +295,12 @@ fn store_answers_keep_their_arrival_order_under_load() {
     driver.send(sign_in(Token::new(963)));
     assert_eq!(driver.pending.len(), 1, "one unanswered preceding commit");
     for (reply, sign_in) in [FIRST, SECOND, THIRD].into_iter().zip(readers) {
-        driver.send(root::Event::Party(core::engine::party::In::Read {
+        driver.send(root::Event::Jig(core::Event::Party(core::engine::party::In::Read {
             reader: core::reads::Reader::Party { reply: ReplyTo::new(reply), sign_in },
             read: core::reads::Read::Task { task: RETAINED },
-        }));
+        })));
         assert!(
-            !driver.released.iter().any(|output| matches!(output, root::Output::Store(_))),
+            !driver.released.iter().any(|output| matches!(output, root::Output::Jig(Peer::Store(_)))),
             "no load before durability"
         );
     }
@@ -301,7 +310,8 @@ fn store_answers_keep_their_arrival_order_under_load() {
         .released
         .iter()
         .filter_map(|output| {
-            if let root::Output::Store(store::Out::Load { load, range: store::Range::Read(range) }) = output {
+            if let root::Output::Jig(Peer::Store(store::Out::Load { load, range: store::Range::Read(range) })) = output
+            {
                 assert_eq!(range.scope, core::reads::Scope::Task { task: RETAINED });
                 Some((*load, range.party))
             } else {
@@ -315,7 +325,7 @@ fn store_answers_keep_their_arrival_order_under_load() {
     driver.fill_to_watermark();
     let returned = driver.returned;
     for load in [*third, *first, *second] {
-        driver.send(root::Event::Store(root::Store::Engine(store::In::Loaded {
+        driver.send(root::Event::Jig(core::Event::Store(store::In::Loaded {
             load,
             result: store::Answer::Failed(store::Failure::Gone),
         })));
@@ -335,7 +345,7 @@ fn store_replies(driver: &Driver) -> Vec<&ReplyTo> {
         .released
         .iter()
         .filter_map(|output| {
-            if let root::Output::Party(core::engine::party::Out::Read { reply, answer }) = output {
+            if let root::Output::Jig(Peer::Party(core::engine::party::Out::Read { reply, answer })) = output {
                 assert_eq!(*answer, core::reads::Answer::None(core::reads::Why::Gone));
                 Some(reply)
             } else {

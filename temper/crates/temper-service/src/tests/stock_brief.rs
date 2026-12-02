@@ -14,7 +14,7 @@ use smith_domain_run as run;
 
 // Measured host room for charter 5; the stock brief reserves framing for
 // 64 section titles and keeps at least 66 bytes to spare.
-const CHARTER_5_HOST_ROOM: u32 = 317_628;
+const CHARTER_5_HOST_ROOM: u32 = 317_608;
 const STOCK_BRIEF_BYTES: u32 = 315_505;
 const FRAMING: u32 = 64 * (16 + 7);
 const MARGIN: u32 = 66;
@@ -240,7 +240,7 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
             // 16 each for name and alias slice, 48 for prices. Main's
             // inline LLM isn't charged here, and no speed owns a payload.
             // The configured hooks path owns another 13 bytes.
-            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 62_139;
+            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 62_159;
             assert_eq!(original.owned_bytes().unwrap(), CHARTER_5_WITH_SMALL_BRIEF_OWNED);
 
             assert_eq!(receiving, 127_319, "the joint bound also owns the directory’s hook metadata");
@@ -258,7 +258,7 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
         if number == 5 {
             assert_eq!(fitted, 16_064, "the goal's whole brief fits the joint receiving bound");
         }
-        let mut domain = run::Domain::new(&limits, 7);
+        let mut domain = run::Domain::new(&limits, true, 7);
         let mut out = Queue::uncapped();
         run::step(
             &mut domain,
@@ -593,7 +593,7 @@ fn measure_turn(number: u32) {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let meter = Meter::new();
     meter.start();
-    let mut domain = smith_domain::Domain::new(&limits, config.service.domain, 7);
+    let mut domain = smith_domain::Domain::new(&limits, config.service.domain, config.service.rg.is_some(), 7);
     let mut charter = temper_engine_smith::charter(&assignment);
     let workspace = workspace(number != 4);
     temper_protocol_brief::fit_brief(&mut charter, Some(&workspace), &limits.run);

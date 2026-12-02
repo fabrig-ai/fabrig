@@ -153,8 +153,8 @@ impl Driver {
             return Ok(false);
         }
         let child = self.stuck_row(world, pair.child).expect("delegate admitted");
-        // The delegate's hold can wake its requester to decide. Read that
-        // notice and park again without deciding the hold.
+        // Read the delegate's escalation and its park reminder, then park
+        // without deciding the hold.
         if !self.progress[pair.goal].parked || matches!(child.phase, tasks::Phase::Held { .. }) {
             if self.read_stuck_run(world, pair.goal)? {
                 return Ok(true);
@@ -300,7 +300,7 @@ impl Driver {
                 }
                 _ => None,
             });
-            if notice.is_none() || goal.tries.run != 0 || goal.hold != 0 {
+            if notice.is_none() || goal.tries().run != 0 || goal.hold != 0 {
                 return Err(self.stuck_finding(
                     world,
                     pair.goal,
@@ -390,7 +390,7 @@ impl Driver {
             let reply = world.answers.iter().find(|(_, received, _)| *received == key);
             return Err(self.stuck_finding(world, goal, &format!(
                 "could not watch task {target}: {reply:?}; delegates {:?}, subscriptions {:?}, questions {:?}, inbox lengths ({}, {})",
-                current.delegates, current.subscriptions, current.question_lines, current.inbox.len(), current.unrecorded.len()
+                current.delegates, current.subscriptions, current.question_lines, current.inbox.len(), current.unrecorded().len()
             )));
         }
         let number = current.number;
@@ -447,7 +447,7 @@ impl Driver {
     }
 
     fn idle_without_tries(&self, world: &World, index: usize, current: &tasks::TaskRecord) -> Result<(), String> {
-        if current.phase != IDLE || current.tries.run != 0 || current.hold != 0 {
+        if current.phase != IDLE || current.tries().run != 0 || current.hold != 0 {
             return Err(self.stuck_finding(world, index, "expected idle without spends or holds"));
         }
         Ok(())
@@ -494,7 +494,7 @@ impl Driver {
                     let current = self.stuck_row(world, index).expect("settled control");
                     if !matches!(current.phase, tasks::Phase::Ended(tasks::Ending::Done(_)))
                         || current.hold != 0
-                        || current.tries.run != 0
+                        || current.tries().run != 0
                     {
                         return Err(self.stuck_finding(
                             world,
@@ -521,7 +521,7 @@ impl Driver {
             self.progress[index].number,
             world.clocks().0,
             world.iterations(),
-            self.stuck_row(world, index).map(|row| (&row.phase, row.tries.run))
+            self.stuck_row(world, index).map(|row| (&row.phase, row.tries().run))
         )
     }
 }

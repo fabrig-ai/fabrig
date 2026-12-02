@@ -273,6 +273,7 @@ fn member(task: u64) -> policy::Member {
         unit: 0,
         branch: Box::from(b"temper/1/l61".as_slice()),
         combined: None,
+        settled: None,
         recorded: false,
         told: false,
         judging: false,

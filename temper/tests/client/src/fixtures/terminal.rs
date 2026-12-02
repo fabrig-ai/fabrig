@@ -56,6 +56,52 @@ pub fn reading_client(world: &mut World<Temper, Joint>, task: u64) -> ClientId {
     world.client_with(PARTY, chat_page(task), limits, reading_root)
 }
 
+/// The full-screen view of the same linked terminal client, on the joint clock.
+pub struct Screen {
+    tui: temper_client_tui::Tui,
+    view: temper_client_tui::View,
+    frame: skein_ui_screen::Frame,
+}
+
+// The wide chat frame in temper/docs/design/client/tui/pages/chat.md, 1.
+const SCREEN: skein_ui_screen::Size = skein_ui_screen::Size { columns: 150, rows: 39 };
+
+impl Screen {
+    #[must_use]
+    pub fn chat() -> Self {
+        let limits = temper_client_shell_tui::limits::tui();
+        let words = temper_client_tui::words::Words::english(phrasebooks(&limits.native.client), &limits.native.client)
+            .expect("TUI words fit");
+        let origin = temper_client_tui::Origin::Http("127.0.0.1:8367".parse().expect("fixture origin"));
+        let mut tui = temper_client_tui::Tui::new(&origin);
+        tui.step(temper_client_tui::Told::Size { columns: SCREEN.columns });
+        Self {
+            tui,
+            view: temper_client_tui::View::new(&limits.view, words),
+            frame: skein_ui_screen::Frame::new(SCREEN),
+        }
+    }
+
+    pub fn printed(&mut self, world: &World<Temper, Joint>, person: ClientId) -> String {
+        let wall = skein_lib::Wall::from_nanos(world.now().as_nanos());
+        temper_client_tui::build(
+            &mut self.view,
+            &self.tui,
+            world.root(person).person(),
+            wall,
+            &mut skein_lib::Queue::uncapped(),
+        );
+        skein_ui_screen::render(
+            self.view.tree(),
+            &temper_client_tui::theme(temper_client_tui::Scheme::Dark, None),
+            SCREEN,
+            &mut skein_ui_screen::Focus::default(),
+            &mut self.frame,
+        );
+        String::from_utf8(self.frame.text().into_vec()).expect("printed screen UTF-8")
+    }
+}
+
 fn root(seed: u64) -> (Root, View) {
     root_with(seed, limits())
 }

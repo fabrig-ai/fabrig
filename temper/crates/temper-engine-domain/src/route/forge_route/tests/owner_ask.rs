@@ -106,7 +106,7 @@ fn one_step_links_an_approval_without_delegation_to_owners() {
     let told = context.delegates.iter().find(|row| row.task == ask.task).expect("Jig told the new delegate");
     assert_eq!(ask.revision, told.revisions.person);
     assert_eq!(child.requester, tasks::Party::Task(TASK));
-    assert_eq!(child.executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+    assert_eq!(child.executor(), tasks::Executor::Person(tasks::PersonAddress::Role(0)));
     assert_eq!(child.numbers.budget, 0);
     assert_eq!(child.spec.words.as_ref(), b"Approve this change's landing as an owner?\n\n\"Gate the docs tier\" touches .temper/ci.toml, which decides the project's gates and tiers. Its head is 0123456789ab, pull request #42.");
     let tasks::Contract::Approval { state, part } = &child.contract else { panic!("the ask requires approval") };

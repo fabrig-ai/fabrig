@@ -243,6 +243,17 @@ pub(crate) fn called(
     }
 }
 
+pub(crate) fn call_ended(domain: &mut Domain, token: Token, attempt: u64, identity: &crate::CallIdentity) {
+    if let Some(run) = domain.runs.get_mut(&token)
+        && run.attempt == attempt
+        && let Some(call) = made(run.call.as_ref())
+        && call.identity == *identity
+    {
+        run.call = None;
+        run.revision = run.revision.checked_add(1).expect("provisional revision space");
+    }
+}
+
 pub(crate) fn committed(domain: &mut Domain, token: Token, attempt: u64, turn: u32) {
     if let Some(run) = domain.runs.get_mut(&token)
         && let Some(name) = run.turn
@@ -256,8 +267,8 @@ pub(crate) fn committed(domain: &mut Domain, token: Token, attempt: u64, turn: u
         if writing_call(run.call.as_ref()).is_some() {
             run.call = None;
         }
-        // Accepting text attests no tool ending. The current content call
-        // remains independent until a supplied new turn/retry, call or run end.
+        // Accepting text attests no tool ending. The made call remains
+        // independent until its answer, a new turn/retry or call, or run end.
     }
 }
 

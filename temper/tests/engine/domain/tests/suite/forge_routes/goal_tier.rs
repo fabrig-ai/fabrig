@@ -210,7 +210,7 @@ fn park(world: &mut World, goal: &engine::Assignment) {
 pub(super) fn read_messages(world: &mut World, goal: &engine::Assignment) -> (Option<u64>, u32) {
     world.until(Until::Ready);
 
-    let mut turns = task(world, goal.task).turn;
+    let mut turns = task(world, goal.task).turn();
     let mut taken = delivered_through(world, goal);
     for _ in 0..world.env.limits.tasks.inbox_messages {
         if task(world, goal.task).inbox.is_empty() {

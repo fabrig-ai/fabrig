@@ -229,13 +229,16 @@ fn an_outside_party_files_hands_on_and_asks_the_owners_through_ctl() {
     );
     assert_eq!(filed, "filed: 1/1, held by party 1\n");
     let listed = world.call("owner", &[b"finding", b"list", b"--project", b"1", b"--mine"]);
-    assert!(listed.contains("1/1 · new · red · medium · tests · party 1 · Flaky boot"), "owner's findings: {listed}");
+    assert!(
+        listed.contains("1/1 · new · red · medium · tests · party 1 · - · Flaky boot"),
+        "owner's findings: {listed}"
+    );
     let handed =
         world.call("owner", &[b"finding", b"hand", b"1/1", b"--area", b"docs", b"words, not code", b"--key", b"hand"]);
     assert_eq!(handed, format!("handed: 1/1, held by party {writer}\n"));
     let listed = world.call("docs", &[b"finding", b"list", b"--project", b"1", b"--mine"]);
     assert!(
-        listed.contains(&format!("1/1 · new · red · medium · docs · party {writer} · Flaky boot")),
+        listed.contains(&format!("1/1 · new · red · medium · docs · party {writer} · - · Flaky boot")),
         "new owner's findings: {listed}"
     );
     let old = world.call("owner", &[b"finding", b"list", b"--project", b"1", b"--mine"]);

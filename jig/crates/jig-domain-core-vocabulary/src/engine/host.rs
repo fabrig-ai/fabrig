@@ -75,6 +75,8 @@ pub struct Call {
     pub attempt: Token,
     pub name: Box<[u8]>,
     pub tool: Box<[u8]>,
+    /// The input as the run wrote it.
+    pub input: Box<[u8]>,
     pub writes: bool,
     pub deadline: Duration,
     pub decoded: Decoded,

@@ -28,8 +28,8 @@ fn fixture(joins: u32, turns: [u64; 3]) -> World {
     let mut dependent = ended(OWNER);
     dependent.dependencies = Box::new([2]);
     dependent.activity = 8;
-    dependent.turn = 3;
-    dependent.ever_turned = true;
+    dependent.agent_mut().expect("agent task").turn = 3;
+    dependent.agent_mut().expect("agent task").ever_turned = true;
     let mut writes = vec![
         Write::Save(root::header(1)),
         Write::Save(root::live_task(1)),

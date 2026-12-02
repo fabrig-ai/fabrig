@@ -109,6 +109,7 @@ pub(crate) fn action(intent: &PartyIntent, person: u64) -> CapacityAction {
         | Op::Introduce { .. }
         | Op::MarkRead { .. }
         | Op::Defer { .. }
+        | Op::DeferHolding { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

@@ -146,9 +146,9 @@ fn a_try_runs_one_task_of_charter_ten_naming_no_llm() {
     assert_eq!(assignment.run.policy.model.name.as_ref(), b"scripted");
     let task = driver.task(assignment.task).expect("one live trial task");
     assert_eq!(task.project, 0);
-    assert_eq!(task.executor, tasks::Executor::Agent { charter: 10 });
-    assert!(task.llm.is_none());
-    assert_eq!(task.kept_account, Some(account));
+    assert_eq!(task.executor(), tasks::Executor::Agent { charter: 10 });
+    assert!(task.llm().is_none());
+    assert_eq!(task.kept_account(), Some(account));
     assert_eq!(task.spec.words.as_ref(), b"Say one word.");
     assert_eq!(task.contract, tasks::Contract::Report { words: 64 });
     assert!(
@@ -344,8 +344,8 @@ fn a_suspended_trial_is_not_a_failed_run_and_can_answer_after_its_worker_returns
     driver.pump();
     acknowledge(&mut driver);
     assert_eq!(row(&driver).state, trials::State::Running, "a worker stop is not a trial failure");
-    assert!(driver.task(run.task).expect("suspended trial stays live").suspension.is_some());
-    assert_eq!(driver.task(run.task).expect("trial stays live").tries, tasks::Tries::NONE);
+    assert!(driver.task(run.task).expect("suspended trial stays live").suspension().is_some());
+    assert_eq!(driver.task(run.task).expect("trial stays live").tries(), tasks::Tries::NONE);
     let returned = Token::new(8);
     driver.send(protocol::lost(CHANNEL));
     driver.send(protocol::hello(returned, Box::new([])));
@@ -777,7 +777,7 @@ fn a_later_account_is_the_one_tried() {
         acknowledge(&mut driver);
         ask(&mut driver, first, false, 96);
         let run = driver.last_assignment();
-        assert!(driver.task(run.task).unwrap().llm.is_none());
+        assert!(driver.task(run.task).unwrap().llm().is_none());
         assert_eq!(row(&driver).took, Some(first));
         end_by_turn(&mut driver, &run);
         add_account(&mut driver, later_provider, 97);
@@ -807,8 +807,8 @@ fn held_trial(driver: &Driver, account: u32, model: &[u8]) -> engine::Assignment
     assert_eq!(row.task, Some(run.task));
     assert_eq!(run.run.policy.model.name.as_ref(), model);
     let task = driver.task(run.task).expect("the trial task is live");
-    assert_eq!(task.llm.as_ref().expect("creator holds the account").account, Some(account));
-    assert_eq!(task.kept_account, Some(account));
+    assert_eq!(task.llm().expect("creator holds the account").account, Some(account));
+    assert_eq!(task.kept_account(), Some(account));
     run
 }
 

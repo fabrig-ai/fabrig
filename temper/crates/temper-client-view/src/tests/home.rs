@@ -3577,7 +3577,9 @@ fn copy_forges(states: &[Option<w::MakingState>], unasked: bool) -> List<w::Forg
                 })
                 .unwrap();
         } else if !unasked {
-            row.repositories.push(w::Adoption { owner: org, name, project: f::PROJECT }).unwrap();
+            row.repositories
+                .push(w::Adoption { owner: org, name, project: f::PROJECT, landing: Some(b"main".as_slice().into()) })
+                .unwrap();
         }
     }
     List::from_boxed(Box::new([row]))

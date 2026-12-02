@@ -392,7 +392,7 @@ fn target_class(task: u64, tool: Tool, target: u64, store: &Store) -> Target {
     if tool != Tool::MarkRead
         && matches!(store.rows.get(&super::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(target)))),
             Some(super::engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row))))
-            if row.requester == tasks::Party::Task(task) && matches!(row.executor, tasks::Executor::Person(_)))
+            if row.requester == tasks::Party::Task(task) && matches!(row.executor(), tasks::Executor::Person(_)))
     {
         Target::EndedPersonDelegate
     } else {

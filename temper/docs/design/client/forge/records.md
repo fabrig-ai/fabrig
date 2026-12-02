@@ -178,6 +178,20 @@
   `StandingOffer { chat, number, way, title, prompt, attended }`, newest
   last, and `cut`. `temper ctl offer list` reads it
   (`../ctl/tools-reads.md`, 1).
+- **A person's chats, the read and the subject `chats`:** on the wire
+  `Reading`'s `chats`, `ChatsRead { project: option u32 }`, and
+  `Watching`'s `chats`, `ChatsSubject { project: option u32 }`, each
+  after its last variant, its window unused. None reads across the
+  reader's projects under the party's own scope, a project under that
+  project's, whatever scope the request names; one subject number for
+  the deployment and each watcher's own rows, as `offers`. Its
+  document, `Chats` (`../../domain/copies/following.md`, 7): `rows`,
+  at most 32, each `ChatRow { chat: u64, project: u32, title: text 240,
+  last_activity: u64, state: CopyState, change: option CopyChange,
+  started: list 16 CopyStarted, cut: bool }`, newest activity first,
+  and `cut`. `CopyStarted` ends with `title`, text 240 `= ""`, its
+  root's title, on the copy read too. They change the client wire's
+  layout alone, its version frozen (`../../protocol/wires.md`, 9).
 ## 7. Findings
 - **A project's findings, the subject `findings`:** of the project's
   scope, for a party with a role there; on the wire `Watching`'s

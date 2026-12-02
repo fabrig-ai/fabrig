@@ -43,9 +43,9 @@ fn a_run_that_meets_a_bound_is_held_at_once_without_a_try() {
     let mut w = claimed(Flags::PLAIN);
     assert_eq!(w.terminal(TASK, End::Exceeded(BOUND)), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(TASK).phase, HELD);
-    assert_eq!(w.record(TASK).tries, Tries::NONE);
-    assert_eq!(w.record(TASK).refusals, 0);
-    assert_eq!(w.record(TASK).retry_notice, None);
+    assert_eq!(w.record(TASK).tries(), Tries::NONE);
+    assert_eq!(w.record(TASK).run().expect("hosted fixture").refusals, 0);
+    assert_eq!(w.record(TASK).run().expect("hosted fixture").retry_notice, None);
     past_backoff(&mut w);
     assert_eq!(w.record(TASK).phase, HELD);
     assert_eq!(w.activations(TASK), 1);
@@ -57,9 +57,9 @@ fn a_bound_hold_clears_an_earlier_retry_notice_and_keeps_committed_work() {
     let mut w = claimed(Flags::PLAIN);
     w.terminal(TASK, End::Failed(Class::Transient));
     past_backoff(&mut w);
-    assert!(matches!(w.record(TASK).retry_notice, Some(RetryNotice::Failed { .. })));
+    assert!(matches!(w.record(TASK).run().expect("hosted fixture").retry_notice, Some(RetryNotice::Failed { .. })));
     w.claim(TASK, NEXT);
-    let tries = w.record(TASK).tries;
+    let tries = w.record(TASK).tries();
     let reply_to = w.to();
     w.send(Event::Message {
         reply_to,
@@ -92,23 +92,23 @@ fn a_bound_hold_clears_an_earlier_retry_notice_and_keeps_committed_work() {
         holding_offers: Box::new([]),
         cumulative: SPENT,
     });
-    let replies = w.record(TASK).replies.clone();
+    let replies = w.record(TASK).replies().to_vec();
     assert_eq!(
         w.terminal_cause(TASK, End::Exceeded(BOUND), Cause::Priced { cumulative: SPENT }),
         Reply::Acknowledged(Accepted::New)
     );
     let record = w.record(TASK);
     assert_eq!(record.phase, HELD);
-    assert_eq!(record.tries, tries);
-    assert_eq!(record.retry_notice, None);
+    assert_eq!(record.tries(), tries);
+    assert_eq!(record.run().expect("hosted fixture").retry_notice, None);
     assert_eq!(record.numbers.spent, SPENT);
     assert_eq!(record.last_message, MESSAGE);
-    assert_eq!(record.last_answer, Some(NEXT));
-    assert_eq!(record.last_reply, 1);
-    assert_eq!(record.replies, replies);
+    assert_eq!(record.last_answer(), Some(NEXT));
+    assert_eq!(record.last_reply(), 1);
+    assert_eq!(record.replies(), replies);
     assert!(w.records.values().any(|row| matches!(row, Stored::Activity(row)
     if row.task == TASK && row.line == Line::RunEnded {
-        attempt: NEXT, end: EndKind::Failed { class: Class::Run, invalid_result: None }, spent: SPENT,
+        attempt: NEXT, end: EndKind::Failed { class: Class::Run, invalid_result: None, unreadable: None }, spent: SPENT,
     })));
     past_backoff(&mut w);
     assert_eq!(w.record(TASK).phase, HELD);
@@ -121,11 +121,11 @@ fn a_released_bound_hold_runs_once_and_holds_again_on_the_same_bound() {
     w.terminal(TASK, End::Exceeded(BOUND));
     assert_eq!(release(&mut w), Reply::Done);
     assert_eq!(w.record(TASK).phase, Phase::Active(Active::Due));
-    assert_eq!(w.record(TASK).tries, Tries::NONE);
+    assert_eq!(w.record(TASK).tries(), Tries::NONE);
     w.claim(TASK, NEXT);
     assert_eq!(w.terminal(TASK, End::Exceeded(BOUND)), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(TASK).phase, HELD);
-    assert_eq!(w.record(TASK).tries, Tries::NONE);
+    assert_eq!(w.record(TASK).tries(), Tries::NONE);
     past_backoff(&mut w);
     assert_eq!(w.activations(TASK), 2);
     assert!(!w.activations.contains(&TASK));
@@ -137,7 +137,7 @@ fn an_open_chat_held_on_a_bound_keeps_its_requester_ending() {
     w.terminal(TASK, End::Exceeded(BOUND));
     assert_eq!(w.record(TASK).phase, HELD);
     assert_eq!(w.record(TASK).flags.ended_by, EndedBy::Requester);
-    assert_eq!(w.record(TASK).tries, Tries::NONE);
+    assert_eq!(w.record(TASK).tries(), Tries::NONE);
     assert!(w.results.is_empty());
     assert_eq!(w.activations(TASK), 1);
     release(&mut w);
@@ -175,6 +175,6 @@ fn a_bound_hold_keeps_the_terminals_saved_resources() {
     });
     assert_eq!(w.replies[&call], Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(TASK).phase, HELD);
-    assert_eq!(w.record(TASK).saved.as_ref(), saved.as_ref());
+    assert_eq!(w.record(TASK).run().expect("hosted fixture").saved.as_ref(), saved.as_ref());
     assert_eq!(w.record(TASK).numbers.spent, SPENT);
 }

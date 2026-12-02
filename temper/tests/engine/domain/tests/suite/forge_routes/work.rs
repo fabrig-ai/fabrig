@@ -384,13 +384,13 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
         let offer = own.offered.iter().find(|way| way.name.as_ref() == name).unwrap();
         assert_eq!((offer.command, offer.default), (Some(command), marked));
         if command == Command::Goal {
-            assert_eq!(row.scope, Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
+            assert_eq!(row.scope().cloned(), Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
             assert_eq!(
                 ignored.as_ref(),
                 [Box::from(b"--model not-offered: charter implementer's settings offer no such model".as_slice())]
             );
-            let tasks::Executor::Agent { charter } = row.executor else { panic!("goal doesn't name an agent") };
-            assert_eq!(row.llm, None, "the unsupported choice is not on the task");
+            let tasks::Executor::Agent { charter } = row.executor() else { panic!("goal doesn't name an agent") };
+            assert_eq!(row.llm(), None, "the unsupported choice is not on the task");
             assert_eq!(
                 test_access::core(world.root.test_engine()).charter_of(task).policy.model.name,
                 test_access::core(world.root.test_engine()).charter(charter).unwrap().policy.model.name,
@@ -535,7 +535,7 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
             ignored.iter().map(Box::as_ref).collect::<Vec<_>>(),
             notices.iter().map(|line| line.as_bytes()).collect::<Vec<_>>()
         );
-        assert_eq!(live_task(&world, task).llm.as_ref(), Some(&expected), "start {key}");
+        assert_eq!(live_task(&world, task).llm(), Some(&expected), "start {key}");
     }
     world.oracle_settle();
 }
@@ -571,7 +571,7 @@ fn a_way_start_silently_drops_only_unusable_recipe_parts() {
         let mut world = modeled(model_world(true, models), charter, executor);
         let (task, _, ignored) = started(start(&mut world, 151, call(Command::Goal, Some(b"modeled"))), b"modeled");
         assert!(ignored.is_empty(), "{executor}: {ignored:?}");
-        assert_eq!(live_task(&world, task).llm, expected, "{executor}");
+        assert_eq!(live_task(&world, task).llm().cloned(), expected, "{executor}");
         world.oracle_settle();
     }
 }
@@ -608,7 +608,7 @@ executor = { agent = "careful", model = "second-sol", effort = "low" }
     assert!(ignored.is_empty());
     let row = live_task(&world, task);
     assert_eq!((row.work, row.recipe.as_deref()), (parent, Some(b"goal".as_slice())));
-    assert_eq!(row.llm, Some(main_choice(main_model(1, MEDIUM, None))));
+    assert_eq!(row.llm().cloned(), Some(main_choice(main_model(1, MEDIUM, None))));
 
     let mut goal = call(Command::Goal, Some(b"delegate"));
     // Fund the caller's live run and leave two run budgets to split with its child.
@@ -661,7 +661,7 @@ executor = { agent = "careful", model = "second-sol", effort = "low" }
     assert_eq!(made.len(), 1);
     let row = live_task(&world, made[0].task);
     assert_eq!((row.work, row.recipe.as_deref()), (parent, Some(b"child".as_slice())));
-    assert_eq!(row.llm, Some(main_choice(main_model(1, LOW, None))));
+    assert_eq!(row.llm().cloned(), Some(main_choice(main_model(1, LOW, None))));
     world.close();
 }
 
@@ -1014,7 +1014,7 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     let tasks::Party::Person(person) = row.requester else { panic!("plain creation by a person") };
     assert!(world.work_path(plain, person, None).is_none());
     assert_eq!(row.recipe, None);
-    assert_eq!(row.llm, None);
+    assert_eq!(row.llm(), None);
     world.close();
 }
 

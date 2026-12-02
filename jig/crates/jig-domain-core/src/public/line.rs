@@ -11,7 +11,7 @@ pub(super) fn make(row: &tasks::TaskRecord, parent: Option<u64>, delegates: Publ
         parent,
         goal: row.tracked.is_some(),
         priority: row.tracked,
-        executor: match row.executor {
+        executor: match row.executor() {
             tasks::Executor::Agent { .. } => PublicExecutor::Agent,
             tasks::Executor::Procedure { .. } => PublicExecutor::Procedure,
             tasks::Executor::Person(_) => PublicExecutor::Person,
@@ -24,7 +24,7 @@ pub(super) fn make(row: &tasks::TaskRecord, parent: Option<u64>, delegates: Publ
         },
         made: row.created_at.as_secs(),
         changed: row.changed.as_secs(),
-        active: match row.run_since {
+        active: match row.run_since() {
             Some(at) => Some(at.as_secs()),
             None => None,
         },
@@ -43,7 +43,7 @@ pub(super) fn make(row: &tasks::TaskRecord, parent: Option<u64>, delegates: Publ
 fn phase(row: &tasks::TaskRecord) -> PublicPhase {
     match row.phase {
         tasks::Phase::Waiting => PublicPhase::Waiting,
-        tasks::Phase::Active(active) => match row.executor {
+        tasks::Phase::Active(active) => match row.executor() {
             tasks::Executor::Person(_) => PublicPhase::Active,
             tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } => {
                 match active {

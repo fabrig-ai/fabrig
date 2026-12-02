@@ -1,19 +1,19 @@
 # The application's root
 
-Provisional, 2026-10-07, revised 2026-11-26. What an application's
+Provisional, 2026-10-07, revised 2026-12-01. What an application's
 engine root is and does: the top-level domain every application on jig
-writes, which composes jig's core with the application's connectors and
+writes, which composes jig's engine with the application's connectors and
 its own child domains. It says what the root carries, the one shape
 every root has, what jig asks of skein-lib's journal, how the root
 routes, translates and puts outputs together, its part in restart and in
-effects, and what it must never do. The core is engine/README.md; connectors
+effects, and what it must never do. The engine is engine/README.md; connectors
 are connectors.md. What is still open is listed in section 14.
 
 ## 1. In one page
 
 - **The application owns the root.** skein's model nests step machines,
   and the top one is always the application's (programming-model.md,
-  4.5). The root composes the core, the application's connectors and its
+  4.5). The root composes the engine, the application's connectors and its
   own child domains; the engine's own slots, if it runs agents in the
   engine, are a worker with a root of their own (hosts/README.md,
   section 3). It alone faces the application's protocol layer.
@@ -30,8 +30,9 @@ are connectors.md. What is still open is listed in section 14.
   releases them in order. It is the root's only way out.
 - **The owner keeps the value** (section 7). The root puts each output
   together from its owners' parts in the step it is decided: an
-  assignment from the core's part and the connectors' sections and
-  items, a call's answer from the core's part and a connector's.
+  assignment from the engine's part and the connectors' sections and
+  items, a party's document of an application's subject from the
+  connector that makes it.
 - **Boilerplate, not judgement.** What is left to the application is
   which child an event goes to and the small total functions between
   vocabularies. A missing arm breaks the build. A wrong arm (an event
@@ -54,28 +55,37 @@ are connectors.md. What is still open is listed in section 14.
 └── …                       the application's own child domains
 ```
 
-- **Its state:** its children's states, the journal, and nothing else
-  that outlives a step but what a child asked it to carry back (a token
-  to resume). It has no records of its own in the store.
-- **Its vocabulary** is what crosses the domain boundary: the store's
-  commits and loads, the workers' channel, every host's included, the
-  clients' requests, each connector's protocol, the LLM accounts' driver,
-  timers. It is the union of its children's, wrapped: an
-  exhaustive enum per direction, with one variant per child.
+- **Its state:** its children's states and the journal. Between steps
+  it keeps only what a child asked it to carry back (a token to resume,
+  a staged call's typed request under its token: engine/decoding.md, 3),
+  what it knows of the engine from its own inputs and the application's
+  port (that it stops or settles, where the start stands, its clocks:
+  engine/vocabulary.md, 2.3), and, in a root with work of its own
+  between steps, its admission's queues (section 5). It has no records
+  of its own in the store.
+- **Its vocabulary** is what crosses the domain boundary, one enum per
+  direction. In: the engine's `Event` whole, one variant per connector
+  with that connector's own events, the store's answers to its commits,
+  and the application's own entrances, which the root joins to a
+  connector and the engine (section 5). Out: what the engine says to
+  each peer, each connector's held and now outputs, the commit and a
+  stop, each wrapped and none read but what `assemble` puts together
+  (section 7).
 - **Its children are siblings,** sharing no types (programming-model.md,
   4.5). `jig-domain-link` is a shared leaf value crate, like skein-lib:
   it owns the link's values (hosts/hub.md, 1), the checked `SourceName`, `Worker`
   and the immutable configured-membership minter among them, which the fleet,
   the hub and accounts share. It knows no fleet, hub or accounts state, and
-  whoever reads its values names it: none of the three re-exports them,
-  but the hub its link vocabulary (`LinkUp`, `LinkDown` and the values
+  whoever reads its values names it: the hub, `jig-domain-host`,
+  re-exports its link vocabulary (`LinkUp`, `LinkDown` and the values
   they carry), along its own paths, which its readers and the channel's
-  generated translations name (hosts/hub.md, 1).
-  `jig-domain-contract` is the other: the values the core and its
+  generated translations name (hosts/hub.md, 1), and accounts its fact
+  windows.
+  `jig-domain-contract` is the other: the values the engine and its
   connectors exchange, below both and above `jig-domain-link` alone
-  (connectors.md, 2). The core knows each connector
+  (connectors.md, 2). The engine knows each connector
   by a number the root gives it in configuration; each connector knows nothing
-  of the core.
+  of the engine.
 - **No root above it.** In one process, an engine's root and its
   workers' roots stay apart, each under its own protocol layer, joined
   only by bytes over in-process addresses (`../protocol/service.md`,
@@ -85,43 +95,56 @@ are connectors.md. What is still open is listed in section 14.
 
 ```
 try_step(root, event):                                          ← before any child changes
-    by its one class:
+    by its one class: the engine's `class` of its input, a connector's own `class` of its event
     taken: the store's answers, a released output, a completion of admitted work:   always taken
     new: new external work:  handed back while the backlog is at the watermark   (section 10)
     public: a public read:   answered busy while the backlog is at the public watermark
 step(root, event):
     d = journal.decide()                        → a decision that cannot fail
-    route the event to its child; while a child asks for a hand-off,
-        route it to the child that answers, and its answer back   (section 5)
-    every write any child asked for, wrapped    → d.push_write
-    every held output, put together             → d.push_held   (section 7)
-    every output marked now                     → journal.now
+    the event to its child: the engine's `step`, or the connector's
+    while an output remains, at most `routes` of them:          (section 5)
+        the engine's Write                      → d.push_write, wrapped
+        the engine's Ask(connector, ask)        → that connector's step, as its Ask event
+        the engine's AskDecided(connector, ..)  → that connector, as its Ask (engine/vocabulary.md, 2.2)
+        the engine's AskApplication(..)         → the application's judge, its answer back to the engine
+        the engine's Held(peer)                 → d.push_held(assemble(root, peer))   (section 7)
+        the engine's Now(peer)                  → journal.now(assemble(root, peer))
+        a connector's Up                        → the engine's step, as Event::Connector(connector, up)
+        a connector's Write, Held, Now          → d.push_write, d.push_held, journal.now, wrapped
+        when none remains: finish(engine) appends what the decision's end owes, until nothing
+    seal(engine, wrote)                         → the deployment's header, if the decision wrote
     journal.accept(d)                           → at most one commit, to the store
 
 iterate, after the step:
     store answers commit n  → journal.committed(n)
     store fails commit n    → journal.failed(n): nothing after it leaves; the engine stops
-    journal.release(out)    → held outputs whose commit is durable, in order, within a bound;
-                              those addressed to a child are fed back to it as events
+    journal.release(out)    → held outputs whose commit is durable, in order, within a bound:
+                              Peer::Resume back to the engine, Peer::Connector to its connector
+                              as Released, a connector's own continuation back to it, and every
+                              other to the protocol layer
 ```
 
 - **No outbound queue.** The root's entry points take the journal and no
   other way out: what leaves the domain is what `iterate` takes from the
   journal. A root cannot send a held output early without writing code
   to get around the journal.
-- **Every request says what it is.** The core and the connectors mark
-  each request as part of the decision, held, or now (engine/vocabulary.md, 1.2).
-  The root keeps the mark: a held output goes to `d.push_held`, a now one to
-  `journal.now`. The door for outputs that decide nothing and show
-  nothing durable is one call, so review finds every use.
+- **Every request says what it is.** The engine and the connectors mark
+  each output as part of the decision, held, or now (engine/vocabulary.md, 1.2
+  and 2.2; connectors.md, 1). The root keeps the mark: a held output goes to
+  `d.push_held`, a now one to `journal.now`. The door for outputs that
+  decide nothing and show nothing durable is one call, so review finds
+  every use. So a root has one arm per mark for the engine and one
+  function per connector, each with one arm per mark, and reads neither.
 - **The root holds the engine,** `jig-domain-core`'s `Engine`, and no
   `Core` (engine/vocabulary.md, 2). It builds it with `Engine::new`,
   from its configuration and one declaration per configured connector
   (connectors.md, 2), steps it with each input by its peer's port and fires its timers by the
   engine's `step` and `fire`, and asks `due` and `next_deadline` under
   its `Admit`. What comes back is by mark, then peer: `Request::Write` into
-  the decision, `Request::Ask(connector, ask)`, which it hands to that
-  connector within the decision, and `Request::Held(peer)` and
+  the decision; `Request::Ask(connector, ask)` and `Request::AskDecided`,
+  which it hands to that connector within the decision, and
+  `Request::AskApplication`, which the application judges within it
+  (engine/vocabulary.md, 2.2); and `Request::Held(peer)` and
   `Request::Now(peer)`, which it holds or gives at once, then sends by its
   peer, to its store, a connector as `Released`, a host, its own
   renderer, the clients' or accounts' component, its service, or back to
@@ -133,25 +156,26 @@ iterate, after the step:
   the engine owes by firing its `Timer::Advance`, and frees what retired by
   `reclaim` (engine/vocabulary.md, 2.1); it knows it stops or settles from
   what it gave the engine and where the start stands from the application's
-  port. It calls none of the core's methods and takes nothing of the core:
-  what a connector it translates needs numbered, seeded or owned the engine
-  gives by the connectors' port (engine/peers.md, 5.1), and only temper's
-  reads of jig's state go through the engine's shared access
-  (engine/vocabulary.md, 2.3); what the engine owes it reads by `idle` (below).
+  port. It reads nothing of the core: what it, its connectors and its pages
+  decide or show of jig's state comes in the ports' values, and what a
+  connector it translates needs numbered, seeded or owned the engine
+  gives by the connectors' port (engine/peers.md, 1 and 5); what the engine
+  owes it reads by `idle` (below).
 - **Admission is all or nothing,** by a watermark (skein's
   programming-model.md, 7.1), and **each input has one class:** `Taken`,
   what finishes admitted work; `New`, new external work; or `Public`, a
   public read. The vocabulary's `class` says it of each engine input
-  (engine/vocabulary.md, 2.1), and a root's own `class` of its own
-  events: its connectors' vocabulary, and a port's input it holds apart
-  from `Event`, by that port's own `class`. What is `Taken` is always taken,
+  (engine/vocabulary.md, 2.1), each connector's own `class` of its events
+  (connectors.md, 1), and a port's own `class` of an input the root holds
+  apart from `Event`, so a root's `class` has one arm per child. What is
+  `Taken` is always taken,
   so the backlog drains. What is `New` is admitted while the backlog, the
   journal's (`backlog()`) with the root's own work and queued store
   answers, is under the watermark; an event handed back changes nothing,
   and its sender keeps it and offers it again, as engine/decisions.md,
-  1.1 says. A root reads the classes as `jig-domain-core`'s
-  `engine::Class`; one may keep them as a yes or a no, as temper's does
-  (`temper/docs/design/domain/root.md`, 4).
+  1.1 says. The class is the contract's `Class`, which the engine
+  re-exports as `engine::Class`; a root may keep it as a yes or a no, as
+  temper's does (`temper/docs/design/domain/root.md`, 4).
 - **Nothing is split.** No input mixes classes: where one observation of
   a system would finish admitted work and bring news at once, the
   connector's protocol layer delivers the two as two events, the
@@ -182,13 +206,9 @@ iterate, after the step:
   has nothing to do until an input comes or a deadline passes
   (engine/vocabulary.md, 2.1): it owes no finishing, and its fleet has
   nothing ready to resume. The engine computes the finishing it owes, a
-  pure, allocation-free answer: (1) an eligible projection feed, update
-  or final forgetting; (2) publication of gathered subject changes; (3)
-  reconciliation of retained writing with its current proof, watched or
-  not; (4) an unreported watch ending required by sign-in, role,
-  visibility or stopping state; (5) a dirty deployment header; or (6)
-  the core's first drain notification. A projection pass that emits
-  continues to defer watch finishing. Accepting a decision or hearing
+  pure, allocation-free answer: whatever `finish` would append (a
+  projection's feed, a subject's change published, a watch's ending, a
+  dirty header among them). Accepting a decision or hearing
   `Committed` does not itself discharge finishing. Work a child holds
   awaiting its next input is not actionable finishing, and neither is
   what waits for a peer's answer (a load, a host's record, a connector's
@@ -216,16 +236,25 @@ iterate, after the step:
   workspace with its connectors (engine/briefs.md, 1.4;
   engine/preparation.md, 3); the root takes no step of a run's
   preparation.
-- **Released outputs addressed to a child** (the core's resumption after
-  a claim commits, a connector's entry to make) are fed back to it as
-  events by `iterate`, each as one more step of this shape.
+- **Released outputs addressed to a child** (the engine's continuation,
+  a claimed run put together, a connector's entry to make, a connector's
+  own continuation) are fed back to it as events, each as one more step
+  of this shape.
   A released callback is always taken: no decision refuses it, so none is
   lost under load, and a callback's terminal acknowledgement follows the
   turn it kept.
-- **Completions pass held new work in arrival order.** The engine's
-  `passing()` permits admitted completions to pass a held call, stopping
-  at the next new event; later records keep their order. The reference
-  service holds this at the watermark in `jig-test-service`,
+- **Each root's order is its own, and stated.** Which released output
+  goes first, and where a store answer waits, is each root's, written
+  down as its tests (section 5), as the user accepted on 2026-11-29:
+  `ops`'s root hands every released output to its protocol layer, which
+  feeds the children's back; the test root steps a released callback
+  within its release, before what waits at its door; temper's releases
+  one held output at a time. Every root keeps section 5's predicates.
+- **Completions pass held new work in arrival order.** The reference
+  service's engine component's `passing()` (`jig-test-service`,
+  `src/engine.rs`) permits admitted completions to pass a held call,
+  stopping at the next new event; later records keep their order. The
+  reference service holds this at the watermark in `jig-test-service`,
   `tests::engine::completions_pass_a_held_call_in_order`.
 
 ## 4. The journal
@@ -273,15 +302,16 @@ It inspects nothing it holds. What jig asks of it:
   `route_orders::a_wide_route_finishes_within_its_decision_before_a_later_entrance`;
   the ops world holds the connector's whole route in `jig-ops-world`,
   `orders::an_application_route_finishes_before_the_next_entrance`.
-- **Store answers keep their arrival order.** `store_answers_fifo`
-  requires the engine's store answers (`Event::Store`) to be routed in the
+- **Store answers keep their arrival order.** The engine's store
+  answers (`Event::Store`) are routed in the
   order the store gave them, each after the work of the root's in
   progress before it and before any later store answer, including while
   new work waits at the watermark. The engine routes each in the step it
   is given and keeps none (engine/vocabulary.md, 2.4); a root that keeps
   work of its own between steps holds a store answer behind it, in a
-  queue counted in its backlog (temper's,
-  `temper/docs/design/domain/root.md`, 4; the test root's, section 14).
+  queue counted in its backlog, which is its admission (temper's,
+  `temper/docs/design/domain/root.md`, 4; the test root's), and a root
+  with no such work, as `ops`'s, keeps none.
   The core world holds this in `jig-core-world`,
   `orders::queued_read_answers_keep_their_arrival_order_under_load`;
   the ops world in `jig-ops-world`,
@@ -291,14 +321,17 @@ It inspects nothing it holds. What jig asks of it:
   temper's engine world in `temper-engine-domain-world`,
   `orders::queued_read_answers_keep_their_arrival_order_under_load`.
 - **A kept turn precedes its terminal acknowledgement.**
-  `prior_held_delivery_dispatched` requires the earlier released
-  delivery to be dispatched before the later acknowledgement, including
+  The earlier released
+  delivery is dispatched before the later acknowledgement, including
   callbacks addressed to a child. The core and ops worlds hold this
   under load in `jig-core-world` and `jig-ops-world`, each in
   `orders::turn_kept_precedes_terminal_acknowledgement_under_load`, and
   temper's engine world in `temper-engine-domain-world`,
-  `orders::turn_kept_precedes_terminal_acknowledgement_under_callback_pressure`.
-  A root's order of release may otherwise differ (section 14): each keeps
+  `orders::turn_kept_precedes_terminal_acknowledgement_under_callback_pressure`;
+  the reference and test roots hold a resumed load's single release in
+  their own tests, `a_resumed_core_load_leaves_once_in_held_order`
+  (`jig-ops-domain`, `tests`; `jig-test-domain`, `tests::link`).
+  A root's order of release may otherwise differ (section 3): each keeps
   these two.
 - **An early account request follows the previous move's dispatch.**
   `dispatching_move` holds another early account request back until
@@ -318,14 +351,16 @@ It inspects nothing it holds. What jig asks of it:
   - the workers' channel to the core, but for what a run's answer says
     it left on resources, which goes to the connectors that own them;
   - a run's call, decoded as it arrives (`engine/decoding.md`, 3), to the
-    core's fleet, which fences it; jig's own the core routes, and a staged
+    engine's fleet, which fences it; jig's own the engine routes, and a staged
     call's typed request, kept under its token for the connector it names
     until the engine takes it up or forgets it, goes to that connector
-    (`root.md`, section 9);
-  - clients' requests, reads and watches to the core; what the core
-    admits for an application's own object or subject goes, as a
-    hand-off, to the connector it names, which decides the request or
-    makes the document (`../client/domain/contract/requests.md`, 3;
+    (section 9);
+  - clients' requests, reads and watches to the engine; a party's request,
+    read or watch of an application's own object or subject the root
+    joins: the connector it names prepares it under a token, and the
+    engine's parties' port names it by that token; what the engine
+    admits goes, as a hand-off, to that connector, which decides the
+    request or makes the document (`../client/domain/contract/requests.md`, 3;
     connectors-facts.md, 1.5);
   - a connector's system's events and answers to that connector;
   - a timer to the child that armed it.
@@ -335,13 +370,13 @@ It inspects nothing it holds. What jig asks of it:
   connector says up, an answer or what it says unasked (a step's
   decision, news, an outcome, a pool's slots, drift), goes back to the
   engine as `Event::Connector(connector, up)` in the same decision
-  (engine/vocabulary.md, 2.5). The root reads neither. What the core says
+  (engine/vocabulary.md, 2.5). The root reads neither. What the engine says
   of a procedure's step, the task it made, goes to the procedure's
   connector in the same decision, and is never dropped
   (connectors-procedures.md, 1.3). A brief's plan and its sections'
-  gathering and cutting go by the same port (engine/briefs.md, 1.4); a
-  run's workspace still goes by the core's own requests, which the
-  root routes by the task's connector (engine/vocabulary.md, 3).
+  gathering and cutting go by the same port (engine/briefs.md, 1.4), and
+  so does a run's workspace, planned and gathered with its brief
+  (engine/preparation.md, 3).
 - **Settings of the application's kinds** (engine/settings-application.md, 1): a change's
   items of a kind go, as a hand-off within the change's step, to the
   connector the kind names, and its judgement back to the core; the
@@ -389,9 +424,11 @@ It inspects nothing it holds. What jig asks of it:
   contract (connectors.md, 2), which the root routes by number. A
   connector that keeps a vocabulary of its own translates at its own
   step's edge (`temper/docs/design/draft/jig-domain-api.md`, 14.1). What
-  a connector's operations on jig's work still need of the core's
-  vocabulary the root translates until the operations come
-  (engine/vocabulary.md, 3).
+  the root translates for a connector is only what no port of the
+  engine's carries: a staged read's answer, which it gives the engine
+  by the hosts' port (engine/decoding.md, 3), and what one of its
+  connectors says for another, which it translates between them as
+  between any siblings.
 - **The hub's agent vocabulary,** in a worker's root, the engine's own
   slots' among them, is translated to smith's parent face and back, with
   the same functions whichever of smith's agent capabilities the root
@@ -405,15 +442,17 @@ It inspects nothing it holds. What jig asks of it:
   connector load at a restart (section 8).
 - **Configuration** is split the same way: the root gives each child its
   part, and the engine each connector's declaration (connectors.md, 2),
-  which the root builds from the connector's table of kinds, or states
-  itself for a connector that keeps none.
+  which the connector gives from its own configuration, or the root
+  states for a connector that keeps no table of kinds.
 
 ## 7. Putting outputs together
 
 What leaves the engine is often made of parts that different children
 own (model.md, section 5). The root puts each together in the step it is
-decided, in one function, `assemble`, through which every output that
-names a connector's parts goes on its way into the journal:
+decided, in one function, `assemble(root, peer)`, through which every
+output the engine holds or gives at once goes on its way into the
+journal: what names a connector's parts it puts together, and every
+other peer it wraps unread.
 
 - **An assignment:** the core's part is the claimed run, held as
   `Peer::Hosting(Assemble::Claimed(..))` (engine/peers.md, 4): the run,
@@ -429,17 +468,26 @@ names a connector's parts goes on its way into the journal:
   5; engine/vocabulary.md, 2.7). The root's protocol layer encodes it,
   with the parts the root keeps beside it, when the engine says to
   which host it goes.
-- **A call's answer:** the core's part (status, the effect's key, why it
+- **A party's document of an application's subject:** the engine names
+  it by connector and token (engine/peers.md, 1); `assemble` takes the
+  document the connector made, and a watch's ending has the connector
+  forget it.
+- **An application's request decided:** the engine's answer names the
+  connector and its token; `assemble` takes the connector's outcome kept
+  under it.
+- **A call's answer:** the engine's part (status, the effect's key, why it
   was refused) and, for an effect made, the connector's part (what it
-  made), kept under the call's key; the root asks again when the call is
-  asked again.
-- **A run's read's answer** is the connector's alone, and goes out
-  through the door; a party's read of a connector's document is held
+  made), kept under the call's key; a call asked again is answered from
+  its record (engine/decoding.md, 7).
+- **A run's read's answer** is the connector's alone: the root gives it
+  the engine by the hosts' port (section 6), which sends it out through
+  the door; a party's read of a connector's document is held
   behind the last commit made (engine/decisions.md, 1.2).
 - **A connector's result in a dependent's brief** is a section like any
   other.
-- **A token the core drops** (a brief abandoned, a call withdrawn) is
-  dropped by its owner too: the root passes the drop on in the same step.
+- **A token the engine drops** (a brief abandoned, a call withdrawn) is
+  dropped by its owner too: the engine asks the owner by the connectors'
+  port in the same step.
 
 The parts are taken in the step the output is decided, so nothing waits
 in the root between steps; each owner hands over its part once.
@@ -472,19 +520,21 @@ The root serves none of them. It:
 So the order is the engine's: the root never picks a phase, nor knows
 what a load of the start is for.
 
-A restart that fails leaves its decision unaccepted, and the root takes
-no decision after it: since no decision can be refused, the root itself
-stops taking them.
+A restart that fails stops the root's journal, which drops the
+decision, its writes and all, and the root takes no decision after it:
+since no decision can be refused, the root itself stops taking them.
 
 ## 9. Effects and verdicts, from the root
 
-- **From an agent's call:** the call reaches the root as the connector's
-  typed request; the root gives it to the connector, which describes it
-  and keeps it under a token; the description goes to the core; the
-  core's check asks for verdicts, which the root routes to each judge it
-  names and back; the core's answer (allow, propose, wait, refuse) goes
-  to the connector, which keeps the effect under its key or the
-  proposal's number, or drops it. All within one step, one decision.
+- **From an agent's call:** decoded as it arrives (engine/decoding.md,
+  3), its envelope goes to the engine and its typed request waits in the
+  root under its token; the fleet fences it, the engine asks its
+  connector to take it up, and the root hands over the request it kept;
+  the connector describes the effect and the engine checks it, asking
+  for verdicts, which the root routes to each judge it names and back;
+  the engine's answer (allow, propose, wait, refuse) goes to the
+  connector, which keeps the effect under its key or the proposal's
+  number, or drops it. All within one step, one decision.
 - **From a procedure's step:** the step's decision comes up from the
   connector with its effects described; the root routes their checks as
   above, and the core's answers back to the connector, before the step's
@@ -516,7 +566,8 @@ stops taking them.
   so they never fill the backlog signed-in work is admitted to. It
   follows from the watermark and is not configured apart; the public
   reads in flight are the clients' component's figure, which the root
-  keeps no copy of (`../protocol/limits.md`).
+  keeps no copy of (`../protocol/limits.md`). A root that answers every
+  public read busy, as `ops`'s does, has none.
 - **No sum along routes,** and no worst case of the root's: the
   per-process estimate goes with the startup fit check
   (programming-model.md, 6.3).
@@ -537,7 +588,8 @@ stops taking them.
   waits, whether an effect may be made, which judge to ask, the order of
   a restart;
 - send an output any way but through the journal;
-- hold anything between steps but its children and the journal;
+- hold anything between steps but its children, the journal and what
+  section 2 lists;
 - read or rewrite a value it carries between children, beyond wrapping
   it;
 - give one child another child's type;
@@ -548,26 +600,34 @@ stops taking them.
 ## 12. The reference root
 
 `ops`'s root (`../examples.md`) is the reference: written to be copied,
-commented as such. Its crate has one module per part of this document:
+commented as such, in section 3's shape and the draft's one page
+(`temper/docs/design/draft/jig-domain-api.md`, 11). Its crate has one
+module per part of this document:
 
 ```
 <application>-domain/src/
 ├── lib.rs          the tree, re-exports
-├── boundary.rs     the root's vocabulary: events in, requests out, one variant per child
+├── boundary.rs     the root's vocabulary: in, the engine's Event whole, one variant per connector,
+│                   the store's answers, the application's own entrances; out, by child
 ├── store.rs        Key, Record, Write, Range: the children's wrapped
-├── domain.rs       Domain, step, fire, release: the one shape (section 3)
-├── route.rs        which child each event and each hand-off goes to (section 5)
-├── admission.rs    its events' classes, try_step and the watermark (section 3)
-├── translate.rs    the small total functions (section 6)
-├── assemble.rs     `assemble`: outputs put together from their owners' parts (section 7)
-├── client_documents.rs  a party's documents, by the connector that makes them (section 5)
-├── steps.rs        a procedure's step outcomes, to the connector it names (section 5)
-├── limits.rs       the children's limits, and their sum (section 10)
+├── domain.rs       Domain, step, fire, due, release: the one shape (section 3)
+├── route.rs        one arm per mark of the engine's, one function per connector (section 5)
+├── admission.rs    try_step and the watermark, one arm per child's class (section 3)
+├── translate.rs    the small total functions: its configuration's parts, what one connector says
+│                   for another (section 6)
+├── assemble.rs     `assemble(root, peer)`: outputs put together from their owners' parts (section 7)
+├── limits.rs       the children's limits, the watermark's default, the policy (section 10)
 └── tests.rs
 ```
 
-A new application copies it, replaces `ops`'s connectors with its own,
-and lets the compiler list the arms to fill.
+Each connector classes its own events and gives its own declaration
+(connectors.md, 1 and 2), so the root keeps no connector's classes and
+no table of its kinds; the engine's peers go to its protocol layer
+unread, which encodes what leaves for a host, so the root keeps no
+link of its own. A new application copies it, replaces `ops`'s
+connectors with its own, and lets the compiler list the arms to fill:
+one in its events, one in the asks, one in release, one variant in its
+store's `Key`, `Record` and `Write` and in its output, per connector.
 
 Its hosts, the engine's own slots among them, are the engine's hosts'
 port's (section 5), so the reference root holds no host's table and no
@@ -588,35 +648,10 @@ application's.
 
 ## 14. Open questions
 
-- **Generating the boilerplate:** whether the root's routing and
-  wrapping, which have one shape, are best copied and filled by agents
-  (section 12), or generated from a short description, which the subset's
-  rules on macros would confine to a build step.
-- **What a root keeps beside the journal.** Section 11 leaves a root
-  nothing between steps but its children and the journal, and `ops`,
-  with no store answers to queue, keeps nothing more. The test root
-  keeps them, with its immediate requests and its busy deliveries, and from them follow its order of release and
-  backlog, where restart's loads wait (section 8), and when
-  `Now::RelayBusy`, `Now::DropCall` and the fleet's held events run. Whether the one shape gains a place for them is the
-  user's, and aligning the two roots follows it
-  (`jig/docs/development/debt/D004-ops-root-jig-wiring.md`). Default: the
-  test root keeps its own order.
-- **The `document` loop.** Each root's `client_documents.rs` takes the
-  core's requests in order, puts `ApplicationDelivery` together in place
-  and forwards the rest as they come. Sharing the loop must keep that
-  delivery's place among the held outputs. Default: it stays in each
-  root.
-- **`ops`'s fixed host answers.** `link.rs`'s `host_out` answers the job
-  starts, preparation, stops and deliveries `ops` does not offer with
-  fixed refusals, `ToJob::refused` spelling a job's (hosts/hub.md, 9). They
-  are its capability choices, not copies. Default: they stay in `ops`,
-  with a preparation's and a delivery's spelled there: a preparation's
-  has one caller, and a shared delivery's saves no line.
-- **`ops`'s delegates in the step.** `ops`'s root calls
-  `jig-ops-protocol-observability` in the step (`../examples.md`, 4),
-  where section 11 has it hand what it carries out. A hand-out would put
-  the connector's rows and the procedure step in two commits, and a crash
-  between them may re-offer a step the connector has recorded. Whether
-  that is wanted is the user's, with the order above
-  (`jig/docs/development/debt/D004-ops-root-jig-wiring.md`). Default: they
-  stay in the step.
+- **Generating the boilerplate.** A root's shape is the same in every
+  application, but step code has no generic items outside lib
+  (programming-model.md, 10.3), so roots are copied from the reference
+  (section 12; `temper/docs/design/draft/jig-domain-api.md`, 14.5).
+  Whether a role for shared generic mechanism ever carries it is
+  skein's (`skein/docs/design/draft/component-kit.md`, 6.2). Default:
+  copied.

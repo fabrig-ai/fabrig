@@ -7,14 +7,9 @@ use crate::{
 use alloc::boxed::Box;
 use skein_forge::forgejo::pin::Platform;
 
+pub use crate::fetch::Build;
+
 pub const VERSION: &str = "2.1.311";
-/// A platform's release digest and exact file size.
-#[derive(Debug)]
-pub struct Build {
-    pub platform: &'static str,
-    pub digest: [u8; 32],
-    pub bytes: u64,
-}
 #[derive(Clone, Copy, Debug)]
 pub enum Libc {
     Gnu,

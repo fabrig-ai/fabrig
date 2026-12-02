@@ -45,6 +45,8 @@ pub struct Config {
     /// or, for the `late` chance of calls, from `late_min..=late_max`.
     pub latency_min: Duration,
     pub latency_max: Duration,
+    /// A cue path in the requested commit's tree that sets file read latency.
+    pub held_reads: Option<Box<[u8]>>,
     /// Mergeability checks after a head or base move, drawn inclusively.
     pub settle_min: Duration,
     pub settle_max: Duration,
@@ -108,6 +110,7 @@ impl Config {
             limits: Limits::TEST,
             latency_min: Duration::from_millis(10),
             latency_max: Duration::from_millis(50),
+            held_reads: None,
             settle_min: Duration::from_secs(2),
             settle_max: Duration::from_secs(2),
             late: 0,
@@ -685,6 +688,11 @@ fn call(
     } else {
         faults::admit(domain, env, user, &subject, repository)
     };
+    let held = if let Op::Read(Read::File { commit, path }) = &op {
+        reads::held(domain, &env.limits, repository, user, *commit, path)
+    } else {
+        None
+    };
     let mut extra = Duration::ZERO;
     let state = match admission {
         Err(error) => State::Waiting { reply_to, result: Err(error), landing: None },
@@ -728,7 +736,7 @@ fn call(
             }
         },
     };
-    let at = faults::latency(domain, env, &subject, repository, extra);
+    let at = faults::latency(domain, env, &subject, repository, extra, held);
     let call = Call { state };
     let id = domain.calls.insert(call).expect("checked for room above");
     domain.timers.arm(Alarm::Call(id), at).expect("a timer per call fits");

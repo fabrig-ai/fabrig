@@ -105,7 +105,7 @@ fn setting(domain: &mut Domain, env: &Env<Limits>, kind: u32, value: forge::sett
                 project: row.project,
                 label: row.label,
                 phase: row.phase.clone(),
-                executor: row.executor,
+                executor: row.executor(),
             })
             .unwrap();
     }
@@ -603,7 +603,7 @@ fn two_findings_filed_in_one_decision_wait_separately_for_their_holder() {
 
     let holder = test_access::core(&domain.engine).tasks.task(task).unwrap();
     let subscription = domain.forge.topic_subscriber(task, &forge::Topic::Findings { project: 1 }).unwrap().number;
-    let [red, flake] = holder.connector_holdings.as_ref() else { panic!("one holding per finding") };
+    let [red, flake] = holder.connector_holdings() else { panic!("one holding per finding") };
     assert_eq!(
         (red.subject.as_ref(), red.line.as_ref()),
         (b"finding 1/1".as_slice(), b"red, high, no area: Red".as_slice())
@@ -934,7 +934,7 @@ fn a_full_jig_holding_table_blocks_the_next_finding_and_both_move_at_the_holders
     assert_eq!((first.holder, &first.state), (Some(task), &forge::HoldingState::Delivered));
     assert_eq!(second, &forge::FindingHolding { state: forge::HoldingState::Blocked, ..first.clone() });
     let holder = test_access::core(&domain.engine).tasks.task(task).unwrap();
-    let [held] = holder.connector_holdings.as_ref() else { panic!("one admitted holding") };
+    let [held] = holder.connector_holdings() else { panic!("one admitted holding") };
     assert_eq!(held.subject.as_ref(), b"finding 1/1");
     assert!(held.entry.is_some());
 
@@ -951,7 +951,7 @@ fn a_full_jig_holding_table_blocks_the_next_finding_and_both_move_at_the_holders
     super::super::route_engine_requests(&mut domain, &env, &mut decision, output);
     super::super::route_into(&mut domain, &env, &mut decision);
     assert!(test_access::core(&domain.engine).tasks.task(task).is_none());
-    assert_eq!(test_access::core(&domain.engine).tasks.task(fallback).unwrap().connector_holdings.len(), 2);
+    assert_eq!(test_access::core(&domain.engine).tasks.task(fallback).unwrap().connector_holdings().len(), 2);
     for number in [1, 2] {
         let kept = domain.forge.finding(1, number).unwrap().holding.as_ref().unwrap();
         assert_eq!((kept.holder, kept.generation, &kept.state), (Some(fallback), 2, &forge::HoldingState::Delivered));
@@ -965,7 +965,7 @@ fn stale_holding_notices_do_not_change_a_handoff_or_reopen_a_settle() {
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     assert_eq!(file_red(&mut domain, &env, &mut decision), forge::FileFindingAnswer::Filed { number: 1 });
     super::super::route_into(&mut domain, &env, &mut decision);
-    let first = test_access::core(&domain.engine).tasks.task(task).unwrap().connector_holdings[0].entry;
+    let first = test_access::core(&domain.engine).tasks.task(task).unwrap().connector_holdings()[0].entry;
     let hand = forge::HandFinding {
         project: 1,
         number: 1,
@@ -983,7 +983,7 @@ fn stale_holding_notices_do_not_change_a_handoff_or_reopen_a_settle() {
         .collect();
     let [
         topics::Up::Settle { task: old, generation: 1, subject: a },
-        topics::Up::Hold { task: new, generation: 2, subject: b, line },
+        topics::Up::Hold { task: new, generation: 2, subject: b, line, wakes: true },
         topics::Up::News { .. },
     ] = topic_ups.as_ref()
     else {
@@ -995,13 +995,13 @@ fn stale_holding_notices_do_not_change_a_handoff_or_reopen_a_settle() {
     assert_eq!(line.as_ref(), b"red, high, area tests: Red");
     super::super::route_into(&mut domain, &env, &mut decision);
     let holder = test_access::core(&domain.engine).tasks.task(task).unwrap();
-    let [held] = holder.connector_holdings.as_ref() else { panic!("only the new generation") };
+    let [held] = holder.connector_holdings() else { panic!("only the new generation") };
     assert_ne!(held.entry, first);
     assert_eq!(held.generation, 2);
     let received = topics::HoldingNews::Heard { attempt: 1, at: env.wall };
     let connector = domain.config.forge_connector;
     for (holder, generation, news) in
-        [(task, 1, received), (task, 1, topics::HoldingNews::Ended), (task + 1, 2, received)]
+        [(task, 1, received.clone()), (task, 1, topics::HoldingNews::Ended), (task + 1, 2, received.clone())]
     {
         super::super::asks::ask(
             &mut domain,
@@ -1042,7 +1042,7 @@ fn stale_holding_notices_do_not_change_a_handoff_or_reopen_a_settle() {
     );
     let kept = domain.forge.finding(1, 1).unwrap().holding.as_ref().unwrap();
     assert_eq!((kept.holder, kept.generation, &kept.state, kept.due), (None, 2, &forge::HoldingState::Settled, None));
-    assert!(test_access::core(&domain.engine).tasks.task(task).unwrap().connector_holdings.is_empty());
+    assert_eq!(test_access::core(&domain.engine).tasks.task(task).unwrap().connector_holdings(), []);
 }
 
 #[test]
@@ -1060,7 +1060,7 @@ fn a_blocked_hold_is_retried_in_place_even_after_another_refusal() {
     assert_eq!((blocked.holder, blocked.generation, &blocked.state), (Some(task), 1, &forge::HoldingState::Blocked));
 
     env.wall = blocked.due.unwrap();
-    backstop::pass(&mut domain, &env, &mut decision, &[(1, 2)]);
+    backstop::pass(&mut domain, &env, &mut decision, &[forge::HoldingOwner::Finding { project: 1, number: 2 }]);
     let offers: Box<[_]> = domain
         .work
         .iter()
@@ -1080,7 +1080,7 @@ fn a_blocked_hold_is_retried_in_place_even_after_another_refusal() {
 
     env.limits.tasks.inbox_messages = 2;
     env.wall = again.due.unwrap();
-    backstop::pass(&mut domain, &env, &mut decision, &[(1, 2)]);
+    backstop::pass(&mut domain, &env, &mut decision, &[forge::HoldingOwner::Finding { project: 1, number: 2 }]);
     super::super::route_into(&mut domain, &env, &mut decision);
     let delivered = holding(&domain);
     assert_eq!(delivered.due, Some(skein_lib::Wall::from_nanos(env.wall.as_nanos() + PACE)));
@@ -1090,7 +1090,7 @@ fn a_blocked_hold_is_retried_in_place_even_after_another_refusal() {
     );
     let live = test_access::core(&domain.engine).tasks.task(task).unwrap();
     assert!(
-        live.connector_holdings
+        live.connector_holdings()
             .iter()
             .any(|kept| kept.subject.as_ref() == b"finding 1/2" && kept.generation == 1 && kept.entry.is_some())
     );

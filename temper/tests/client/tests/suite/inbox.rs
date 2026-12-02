@@ -225,7 +225,7 @@ fn a_held_chats_escalation_released_from_the_inbox() {
         ],
     );
     assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
-    assert_eq!(world.front().engine.task(task).expect("released chat").tries, jig_domain_tasks::Tries::NONE);
+    assert_eq!(world.front().engine.task(task).expect("released chat").tries(), jig_domain_tasks::Tries::NONE);
 }
 
 #[test]

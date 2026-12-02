@@ -210,7 +210,7 @@ pub fn rewrite(temper: &[u8], paths: &Paths, peers: &Peers) -> Result<Documents,
             &text(&git)?,
             b",\"admin_token\":",
             &text(&path(&paths.data, b"forgejo-admin.token"))?,
-            br##", "owner":"fake-person","made_ci":{"declared":".fake-forge/ci"},"repositories":[{"name":"widget","landing":"main","ci":{"declared":".fake-forge/ci"}}],
+            br##", "owner":"fake-person","held_reads":".fake-forge/reads","made_ci":{"declared":".fake-forge/ci"},"repositories":[{"name":"widget","landing":"main","ci":{"declared":".fake-forge/ci"}}],
                 "sources":[
                     {"address":"https://code.example.invalid/acme/widget","repository":{
                         "owner":"acme","name":"widget","landing":"main","tree":[
@@ -284,7 +284,7 @@ fn forge_document(socket: &[u8], data: &[u8], d: &Document, clients: u32) -> Res
     // (temper/docs/design/protocol/forge/engine.md, 2).
     let setup = text(&read::joined(&[b"http://", &clients, b"/forges/1/github/setup"]))?;
     Ok(read::joined(&[b"{\"listen\":", &address(socket)?, b",\"admin_token\":", &text(&path(data, b"github-admin.token"))?,
-        br#", "owner":"fake-person","made_ci":{"declared":".fake-forge/ci"},"repositories":[{"name":"widget","landing":"main","ci":{"declared":".fake-forge/ci"}}],"github":{"app":{"id":1,"slug":"temper-fake","bot":2,"key":0,"setup_url":"#,&setup,br#"},"accounts":[{"login":"fake-person","id":3,"kind":"user","installation":{"id":1,"repositories":"all"}}]}}"#]))
+        br#", "owner":"fake-person","held_reads":".fake-forge/reads","made_ci":{"declared":".fake-forge/ci"},"repositories":[{"name":"widget","landing":"main","ci":{"declared":".fake-forge/ci"}}],"github":{"app":{"id":1,"slug":"temper-fake","bot":2,"key":0,"setup_url":"#,&setup,br#"},"accounts":[{"login":"fake-person","id":3,"kind":"user","installation":{"id":1,"repositories":"all"}}]}}"#]))
 }
 // The document scope names a signed-in fake box's first chat, T2, after the trial's T1.
 // The demo's document revision names note 3; the farewell draft is note 2.

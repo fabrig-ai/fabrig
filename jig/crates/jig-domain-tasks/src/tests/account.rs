@@ -8,8 +8,13 @@ const SELECTED: u32 = 42;
 const REJECTED: u32 = 43;
 
 fn preparing() -> Harness {
+    preparing_with(crate::Flags::PLAIN)
+}
+
+fn preparing_with(flags: crate::Flags) -> Harness {
     let mut h = Harness::new();
     let mut new = task(TASK, &[]);
+    new.flags = flags;
     new.authority.models = Models::Named(1);
     new.llm = Some(LlmChoice {
         later: None,
@@ -42,13 +47,15 @@ fn claim(h: &mut Harness, attempt: u64, account: u32, budget: u64) {
 fn only_a_successful_claim_keeps_its_account() {
     let mut h = preparing();
     claim(&mut h, 1, REJECTED, 0);
-    assert_eq!(h.domain.task(TASK).unwrap().kept_account, None);
+    assert_eq!(h.domain.task(TASK).unwrap().agent().unwrap().kept_account, None);
     claim(&mut h, 1, SELECTED, 10);
     let claimed = h.domain.task(TASK).unwrap().clone();
     claim(&mut h, 1, REJECTED, 10);
     assert_eq!(h.domain.task(TASK).unwrap(), &claimed);
-    assert_eq!(claimed.kept_account, Some(SELECTED));
-    assert_eq!(claimed.llm.as_ref().unwrap().account, Some(PREFERENCE));
+    let agent = claimed.agent().unwrap();
+    assert_eq!(agent.kept_account, Some(SELECTED));
+    assert_eq!(agent.run_reserved, 10);
+    assert_eq!(claimed.agent().unwrap().llm.as_ref().unwrap().account, Some(PREFERENCE));
 }
 
 #[test]
@@ -57,9 +64,9 @@ fn kept_account_survives_restore_separately_from_preference() {
     claim(&mut h, 1, SELECTED, 10);
     h.restart();
     let restored = h.domain.task(TASK).unwrap();
-    assert_eq!(restored.kept_account, Some(SELECTED));
-    assert_eq!(restored.llm.as_ref().unwrap().account, Some(PREFERENCE));
-    assert_eq!((restored.attempt, restored.run_reserved, restored.numbers.reserved), (1, 10, 10));
+    assert_eq!(restored.agent().unwrap().kept_account, Some(SELECTED));
+    assert_eq!(restored.agent().unwrap().llm.as_ref().unwrap().account, Some(PREFERENCE));
+    assert_eq!((restored.attempt, restored.agent().unwrap().run_reserved, restored.numbers.reserved), (1, 10, 10));
 }
 
 #[test]
@@ -78,17 +85,19 @@ fn an_account_wait_releases_reserve_and_charges_once_without_a_try() {
     h.send(terminal());
     h.send(terminal());
     let row = h.domain.task(TASK).unwrap();
-    assert_eq!((row.run_reserved, row.numbers.reserved, row.numbers.spent), (0, 0, 3));
-    assert_eq!(row.tries, crate::Tries::NONE);
+    let agent = row.agent().unwrap();
+    assert_eq!((agent.run_reserved, row.numbers.reserved, row.numbers.spent), (0, 0, 3));
+    assert_eq!(agent.run_spent, 3);
+    assert_eq!(row.tries(), crate::Tries::NONE);
     assert_eq!(row.phase, crate::Phase::Active(crate::Active::Due));
-    assert_eq!(row.kept_account, Some(SELECTED));
+    assert_eq!(row.agent().unwrap().kept_account, Some(SELECTED));
     assert_eq!(h.domain.next_deadline(), None);
 }
 
 fn amend_choice(h: &mut Harness, account: Option<u32>) {
     let row = h.domain.task(TASK).unwrap();
     let message = row.last_message.checked_add(1).expect("test message room");
-    let mut choice = row.llm.clone().unwrap();
+    let mut choice = row.agent().unwrap().llm.clone().unwrap();
     choice.account = account;
     h.send(Event::Amend {
         reads_project: false,
@@ -128,7 +137,7 @@ fn amended() -> (Harness, u64) {
 #[test]
 fn an_explicit_different_account_clears_the_pin_in_the_amendment() {
     let (h, _) = amended();
-    assert_eq!(h.domain.task(TASK).unwrap().kept_account, None);
+    assert_eq!(h.domain.task(TASK).unwrap().agent().unwrap().kept_account, None);
 }
 
 #[test]
@@ -140,14 +149,14 @@ fn replacing_a_pin_advances_the_spec_revision() {
 #[test]
 fn replacing_a_pin_retains_the_live_reservation() {
     let (h, _) = amended();
-    assert_eq!(h.domain.task(TASK).unwrap().run_reserved, 10);
+    assert_eq!(h.domain.task(TASK).unwrap().agent().unwrap().run_reserved, 10);
 }
 
 #[test]
 fn a_cleared_account_pin_survives_restore() {
     let (mut h, _) = amended();
     h.restart();
-    assert_eq!(h.domain.task(TASK).unwrap().kept_account, None);
+    assert_eq!(h.domain.task(TASK).unwrap().agent().unwrap().kept_account, None);
 }
 
 #[test]
@@ -164,7 +173,27 @@ fn the_next_claim_keeps_the_replacement_account() {
     });
     h.send(Event::Prepare { reply_to: to(), task: TASK });
     claim(&mut h, 2, PREFERENCE, 10);
-    assert_eq!(h.domain.task(TASK).unwrap().kept_account, Some(PREFERENCE));
+    assert_eq!(h.domain.task(TASK).unwrap().agent().unwrap().kept_account, Some(PREFERENCE));
+}
+
+#[test]
+fn a_choice_amendment_marks_the_live_requester_run_in_the_agent_part() {
+    let mut h =
+        preparing_with(crate::Flags { conversation: true, ended_by: crate::EndedBy::Requester, ..crate::Flags::PLAIN });
+    claim(&mut h, 1, SELECTED, 10);
+    h.send(Event::Started { task: TASK, attempt: 1 });
+    let row = h.domain.task(TASK).unwrap();
+    assert_eq!(row.phase, crate::Phase::Active(crate::Active::Running { attempt: 1 }));
+    let before = row.agent().unwrap();
+    assert!(!before.llm_changed);
+    let mut next = before.llm.clone().unwrap();
+    next.account = None;
+
+    amend_choice(&mut h, None);
+
+    let agent = h.domain.task(TASK).unwrap().agent().unwrap();
+    assert_eq!(agent.llm.as_ref(), Some(&next));
+    assert!(agent.llm_changed);
 }
 
 #[test]
@@ -172,18 +201,18 @@ fn clearing_the_preference_keeps_the_claimed_account() {
     let mut h = preparing();
     claim(&mut h, 1, SELECTED, 10);
     amend_choice(&mut h, None);
-    assert_eq!(h.domain.task(TASK).unwrap().kept_account, Some(SELECTED));
+    assert_eq!(h.domain.task(TASK).unwrap().agent().unwrap().kept_account, Some(SELECTED));
 }
 
 #[test]
 fn restoring_a_kept_account_does_not_repeat_claim_admission() {
     let h = preparing();
     let mut row = h.domain.task(TASK).unwrap().clone();
-    row.kept_account = Some(SELECTED);
+    row.agent_mut().unwrap().kept_account = Some(SELECTED);
     let mut fresh =
         crate::Domain::new(&h.env.limits, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]));
     let mut out = skein_lib::Queue::uncapped();
     crate::step(&mut fresh, &h.env, Event::Restore { record: crate::Stored::Live(Box::new(row)) }, &mut out);
     assert!(out.is_empty());
-    assert_eq!(fresh.task(TASK).unwrap().kept_account, Some(SELECTED));
+    assert_eq!(fresh.task(TASK).unwrap().agent().unwrap().kept_account, Some(SELECTED));
 }

@@ -407,7 +407,7 @@ fn a_goal_refused_funding_at_a_change_cuts_it_after_its_budget_is_raised() {
         !world.store.rows.values().any(|record| matches!(record,
             Record::Core(core::Record::Tasks(tasks::Stored::Live(task)))
                 if task.requester == tasks::Party::Task(run.task)
-                    && task.executor == tasks::Executor::Procedure { connector: 0, code: 2 }
+                    && task.executor() == tasks::Executor::Procedure { connector: 0, code: 2 }
         )),
         "the refused change creates no change task"
     );
@@ -460,5 +460,5 @@ fn a_goal_refused_funding_at_a_change_cuts_it_after_its_budget_is_raised() {
     assert_eq!(made.len(), 1);
     let task = live_task(&world, made[0].task);
     assert_eq!(task.requester, tasks::Party::Task(run.task));
-    assert_eq!(task.executor, tasks::Executor::Procedure { connector: 0, code: 2 });
+    assert_eq!(task.executor(), tasks::Executor::Procedure { connector: 0, code: 2 });
 }

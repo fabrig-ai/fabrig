@@ -15,6 +15,7 @@ mod diagnostics;
 pub(crate) mod documents_read;
 pub(crate) mod forge_route;
 pub(crate) mod held;
+mod holding_notices;
 pub(crate) mod host_route;
 pub(crate) mod hosting;
 pub(crate) mod land_offer;
@@ -81,7 +82,8 @@ pub(crate) use tools::relay_payload;
 /// Select by the producer's phase; jig admits the routed ask as a direct message.
 fn party_words_producer(domain: &Domain, task: u64) -> Option<u64> {
     let context = domain.forge.procedure_context(task)?;
-    let producer = temper_engine_domain_procedures::relay::live_producer(context, domain.forge.change(task)?.delegate)?;
+    let producer =
+        temper_engine_domain_procedures::relay::live_producer(context, domain.forge.change(task)?.delegate.as_ref())?;
     match forge_route::delegate_state(context, producer)?.phase {
         tasks::Phase::Active(_) | tasks::Phase::Held { was: tasks::Was::Active(_), .. } => Some(producer),
         tasks::Phase::Waiting
@@ -479,9 +481,12 @@ pub(crate) fn route_engine_requests(
                 forge_route::follow_route::saved(domain, &record);
                 forge_route::owner_answer::saved(domain, &record);
                 if let core::Record::Tasks(tasks::Stored::Ended(row)) = &record
-                    && let tasks::Executor::Agent { .. } = row.executor
+                    && let tasks::Executor::Agent { .. } = row.executor()
                 {
                     findings::holdings::ended(domain, env, decision, row.project, row.number);
+                    let mut out = Queue::uncapped();
+                    domain.forge.copy_holder_ended(row.number, &mut out);
+                    forge_route::outputs(domain, env, decision, &mut out);
                 }
                 findings::escalating::saved(domain, env, decision, &record);
                 if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {

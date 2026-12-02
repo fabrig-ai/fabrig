@@ -19,17 +19,14 @@ extern crate alloc;
 mod admission;
 mod assemble;
 mod boundary;
-mod client_documents;
 mod domain;
 mod limits;
-mod link;
 mod route;
 mod store;
 mod translate;
 pub use admission::{Class, class, try_step};
 pub use boundary::{
-    CallBody, ClientDocument, ClientMissing, ClientSubject, Event, HostOutput, Output, Released, StagedCall, Store,
-    Timer,
+    CallBody, ClientDocument, ClientSubject, Event, ObservabilityOutput, Output, StagedCall, Store, Timer,
 };
 pub use domain::{Config, Domain, StartProblem, due, fire, release, step};
 pub use limits::{ENVIRONMENT_CLOSE_GRACE, ENVIRONMENT_CLOSED_REASON, Limits, Policy, default_watermark};

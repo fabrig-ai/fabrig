@@ -128,6 +128,7 @@ pub enum CallPart {
         message: u64,
         deferred: bool,
         passed: Option<MessagePass>,
+        subject: Option<Box<[u8]>>,
     },
     /// Directing words recorded by this task's run, and names that matched none.
     WordsRecorded {
@@ -234,8 +235,11 @@ impl CallPart {
                 *task != 0 && *task <= deployment.tasks && *revision != 0
             }
             CallPart::NoteDeleted { name } => *name != 0 && *name <= deployment.messages,
-            CallPart::Sent { message, deferred, passed } => {
-                *message != 0
+            CallPart::Sent { message, deferred, passed, subject } => {
+                (match subject {
+                    Some(subject) => !*deferred && passed.is_none() && (1..=64).contains(&subject.len()),
+                    None => true,
+                }) && *message != 0
                     && *message <= deployment.messages
                     && match passed {
                         Some(pass) => !*deferred && pass.valid(deployment),

@@ -3,17 +3,17 @@ use crate::deferrals::{self, UntilCheck};
 use crate::domain::{Domain, publish, record, task_mut};
 use crate::questions::holdings::pace;
 use crate::{
-    ConnectorHolding, DeferUntil, Deferral, DeferralRefusal, Executor, Heard, HoldingAdmission, HoldingEntry,
-    HoldingEntryKind, HoldingRef, HoldingState, Limits, MessageKind, NumberedEntry, Party, Refusal, Request,
-    TaskRecord, Word,
+    AgentPart, ConnectorHolding, DeferUntil, Deferral, DeferralRefusal, Executor, Heard, HoldingAdmission,
+    HoldingEntry, HoldingEntryKind, HoldingRef, HoldingState, Limits, MessageKind, NumberedEntry, Party, Problem,
+    Refusal, Request, TaskRecord, Word,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::topics::HoldingNews;
-use skein_lib::{Env, List, Queue, Wall, usize_of};
+use skein_lib::{Env, List, Queue, ReplyTo, Wall, usize_of};
 
 #[expect(clippy::manual_find, reason = "step code scans the bounded connector holdings without closures")]
 fn find<'a>(row: &'a TaskRecord, connector: u16, subject: &[u8]) -> Option<&'a ConnectorHolding> {
-    for holding in &row.connector_holdings {
+    for holding in row.connector_holdings() {
         if holding.connector == connector && &*holding.subject == subject {
             return Some(holding);
         }
@@ -45,11 +45,12 @@ pub(crate) fn start(
     subject: Box<[u8]>,
     generation: u64,
     line: Box<[u8]>,
+    wakes: bool,
     out: &mut Queue<Request>,
 ) {
     let recipient = if domain.ready() { record(domain, holder) } else { None };
     if let Some(row) = recipient
-        && let Executor::Agent { .. } = row.executor
+        && let Executor::Agent { .. } = row.executor()
     {
         let current = find(row, connector, &subject);
         if let Some(current) = current
@@ -57,7 +58,7 @@ pub(crate) fn start(
         {
             return;
         }
-        if (row.connector_holdings.len() < usize_of(env.limits.inbox_messages) || current.is_some())
+        if (row.connector_holdings().len() < usize_of(env.limits.inbox_messages) || current.is_some())
             && valid(&subject, &line)
         {
             if let Some(holding) = current
@@ -66,7 +67,8 @@ pub(crate) fn start(
                 deferrals::disarm(domain, &env.limits, holder, condition);
             }
             let row = &mut task_mut(domain, holder).expect("admitted holder live").record;
-            let mut kept = without(row, connector, &subject);
+            let agent = row.agent_mut().expect("admitted connector holder is an agent");
+            let mut kept = without(agent, connector, &subject);
             let holding = HoldingRef::Connector { connector, subject: subject.clone(), generation };
             kept.push(ConnectorHolding {
                 connector,
@@ -74,11 +76,12 @@ pub(crate) fn start(
                 generation,
                 started: env.wall,
                 line,
+                wakes,
                 entry: None,
                 state: HoldingState::EMPTY,
             })
             .expect("one generation per subject within holding room");
-            row.connector_holdings = kept.into_boxed();
+            agent.connector_holdings = kept.into_boxed();
             out.push(Request::HoldingEntriesDue {
                 task: holder,
                 entries: Box::new([HoldingEntry { holding, kind: HoldingEntryKind::Offer }]),
@@ -89,9 +92,9 @@ pub(crate) fn start(
     out.push(Request::HoldingNews { connector, holder, subject, generation, news: HoldingNews::Refused });
 }
 
-fn without(row: &mut TaskRecord, connector: u16, subject: &[u8]) -> List<ConnectorHolding> {
+fn without(agent: &mut AgentPart, connector: u16, subject: &[u8]) -> List<ConnectorHolding> {
     let mut kept = List::uncapped();
-    for holding in core::mem::replace(&mut row.connector_holdings, Box::new([])) {
+    for holding in core::mem::replace(&mut agent.connector_holdings, Box::new([])) {
         if holding.connector != connector || &*holding.subject != subject {
             kept.push(holding).expect("bounded retained holdings");
         }
@@ -120,7 +123,8 @@ pub(crate) fn settle(
         deferrals::disarm(domain, &env.limits, holder, condition);
     }
     let row = &mut task_mut(domain, holder).expect("settled holder live").record;
-    row.connector_holdings = without(row, connector, subject).into_boxed();
+    let agent = row.agent_mut().expect("settled connector holder is an agent");
+    agent.connector_holdings = without(agent, connector, subject).into_boxed();
     publish(domain, env, holder, out);
 }
 
@@ -141,32 +145,142 @@ pub(crate) fn defer(
     admission: HoldingAdmission,
     out: &mut Queue<Request>,
 ) {
-    let outcome = admit_deferral(domain, env, &act, admission);
-    let news = match outcome {
-        Ok(condition) => {
-            let row = &mut task_mut(domain, act.task).expect("admitted holder live").record;
-            let holding = find_mut(row, act.connector, &act.subject, act.generation).expect("admitted holding kept");
-            holding.state.reminder = None;
-            holding.state.deferral = Some(Deferral {
+    if let Err(problem) = commit_deferral(domain, env, &act, admission, out) {
+        let refusal = if problem.why == Refusal::Busy {
+            DeferralRefusal::ConditionRoom
+        } else {
+            problem.deferral_check().unwrap_or(DeferralRefusal::ConditionRoom)
+        };
+        out.push(Request::HoldingNews {
+            connector: act.connector,
+            holder: act.task,
+            subject: act.subject,
+            generation: act.generation,
+            news: HoldingNews::DeferRefused { refusal },
+        });
+    }
+}
+
+pub(crate) struct DeferSubject {
+    pub task: u64,
+    pub subject: Box<[u8]>,
+    pub attempt: u32,
+    pub until: DeferUntil,
+    pub words: Box<[u8]>,
+    pub message: u64,
+}
+
+pub(crate) fn defer_subject(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    reply_to: ReplyTo,
+    act: DeferSubject,
+    admission: HoldingAdmission,
+    out: &mut Queue<Request>,
+) {
+    let reply_to = match crate::domain::entrance(domain, reply_to, act.task) {
+        Ok(reply_to) => reply_to,
+        Err((reply_to, why)) => return crate::domain::refused(reply_to, Some(act.task), why, out),
+    };
+    if !(1..=64).contains(&act.subject.len()) {
+        return crate::domain::refused(reply_to, Some(act.task), Refusal::State, out);
+    }
+    let Some(holding) = resolve_subject(domain, act.task, &act.subject) else {
+        let mut problem = deferrals::refusal(act.task, DeferralRefusal::HoldingNotHeld);
+        problem.set_deferral(problem.deferral_check(), Some(act.subject));
+        return crate::capacity::refused(domain, env, reply_to, *problem, out);
+    };
+    let outcome = match holding {
+        NamedHolding::Decision(decision) => crate::decision_holdings::defer(domain, env, decision, &act, admission),
+        NamedHolding::Message { message } => crate::words::defer(domain, env, &act, message, admission, out),
+        NamedHolding::Connector { connector, generation } => commit_deferral(
+            domain,
+            env,
+            &Defer {
+                connector,
+                task: act.task,
+                subject: act.subject.clone(),
+                generation,
+                attempt: act.attempt,
                 until: act.until,
                 words: act.words,
-                since: env.wall,
-                attempt: act.attempt,
-                condition,
-                met: None,
-            });
-            publish(domain, env, act.task, out);
-            HoldingNews::Deferred
-        }
-        Err(refusal) => HoldingNews::DeferRefused { refusal },
+            },
+            admission,
+            out,
+        ),
     };
+    match outcome {
+        Ok(()) => out.push(Request::Deferred { reply_to, message: act.message, subject: Some(act.subject) }),
+        Err(mut problem) => {
+            problem.set_deferral(problem.deferral_check(), Some(act.subject));
+            crate::capacity::refused(domain, env, reply_to, *problem, out);
+        }
+    }
+}
+
+// The named holding kinds and their dispatch are closed here, beside their admission.
+enum NamedHolding {
+    Decision(crate::DecisionRef),
+    Connector { connector: u16, generation: u64 },
+    Message { message: u64 },
+}
+
+fn resolve_subject(domain: &Domain, task: u64, subject: &[u8]) -> Option<NamedHolding> {
+    let row = record(domain, task)?;
+    let mut first: Option<&ConnectorHolding> = None;
+    for holding in row.connector_holdings() {
+        if &*holding.subject == subject
+            && match first {
+                Some(kept) => (holding.started, holding.connector) < (kept.started, kept.connector),
+                None => true,
+            }
+        {
+            first = Some(holding);
+        }
+    }
+    if let Some(message) = crate::words::named(row, subject)
+        && match first {
+            Some(holding) => message.word.at <= holding.started,
+            None => true,
+        }
+    {
+        return Some(NamedHolding::Message { message: message.word.number });
+    }
+    if let Some(first) = first {
+        Some(NamedHolding::Connector { connector: first.connector, generation: first.generation })
+    } else {
+        Some(NamedHolding::Decision(crate::decision_holdings::resolve(domain, task, subject)?))
+    }
+}
+
+fn commit_deferral(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    act: &Defer,
+    admission: HoldingAdmission,
+    out: &mut Queue<Request>,
+) -> Result<(), Box<Problem>> {
+    let condition = admit_deferral(domain, env, act, admission)?;
+    let row = &mut task_mut(domain, act.task).expect("admitted holder live").record;
+    let holding = find_mut(row, act.connector, &act.subject, act.generation).expect("admitted holding kept");
+    holding.state.reminder = None;
+    holding.state.deferral = Some(Deferral {
+        until: act.until,
+        words: act.words.clone(),
+        since: env.wall,
+        attempt: act.attempt,
+        condition,
+        met: None,
+    });
+    publish(domain, env, act.task, out);
     out.push(Request::HoldingNews {
         connector: act.connector,
         holder: act.task,
-        subject: act.subject,
+        subject: act.subject.clone(),
         generation: act.generation,
-        news,
+        news: HoldingNews::Deferred { attempt: act.attempt, until: act.until, words: act.words.clone() },
     });
+    Ok(())
 }
 
 fn admit_deferral(
@@ -174,17 +288,20 @@ fn admit_deferral(
     env: &Env<Limits>,
     act: &Defer,
     admission: HoldingAdmission,
-) -> Result<Option<u64>, DeferralRefusal> {
-    let Some(row) = record(domain, act.task) else { return Err(DeferralRefusal::HoldingNotHeld) };
-    let Some(holding) = find(row, act.connector, &act.subject) else { return Err(DeferralRefusal::HoldingNotHeld) };
+) -> Result<Option<u64>, Box<Problem>> {
+    let missing = DeferralRefusal::HoldingNotHeld;
+    let Some(row) = record(domain, act.task) else { return Err(deferrals::refusal(act.task, missing)) };
+    let Some(holding) = find(row, act.connector, &act.subject) else {
+        return Err(deferrals::refusal(act.task, missing));
+    };
     if !domain.ready() || !crate::moving::mutable(&row.phase) || holding.generation != act.generation {
-        return Err(DeferralRefusal::HoldingNotHeld);
+        return Err(deferrals::refusal(act.task, missing));
     }
     if !deferrals::valid_words(&act.words) {
-        return Err(DeferralRefusal::Words);
+        return Err(deferrals::refusal(act.task, DeferralRefusal::Words));
     }
     let old = holding.condition();
-    let subscription = deferrals::check_until(
+    let new = deferrals::check_until(
         domain,
         &env.limits,
         row,
@@ -196,12 +313,7 @@ fn admit_deferral(
             reads_project: admission.reads_project,
             replacing: old,
         },
-    );
-    let new = match subscription {
-        Ok(new) => new,
-        Err(problem) if problem.why == Refusal::Busy => return Err(DeferralRefusal::ConditionRoom),
-        Err(problem) => return Err(problem.deferral.unwrap_or(DeferralRefusal::ConditionRoom)),
-    };
+    )?;
     // All incoming edges in the circle walk lead to questions. This connector
     // holding cannot be reached again by following its condition.
     Ok(deferrals::replace_condition(domain, env, act.task, old, new))
@@ -232,7 +344,7 @@ fn find_mut<'a>(
     subject: &[u8],
     generation: u64,
 ) -> Option<&'a mut ConnectorHolding> {
-    for holding in &mut row.connector_holdings {
+    for holding in &mut row.agent_mut()?.connector_holdings {
         if holding.connector == connector && &*holding.subject == subject && holding.generation == generation {
             return Some(holding);
         }
@@ -276,8 +388,8 @@ pub(crate) fn numbered(
 }
 
 pub(crate) fn project(row: &TaskRecord) -> Box<[Word]> {
-    let mut entries = List::with_capacity(u32::try_from(row.connector_holdings.len()).expect("bounded holdings"));
-    for holding in &row.connector_holdings {
+    let mut entries = List::with_capacity(u32::try_from(row.connector_holdings().len()).expect("bounded holdings"));
+    for holding in row.connector_holdings() {
         let entry = if let Some(deferral) = &holding.state.deferral {
             (deferral.met, HoldingEntryKind::Met)
         } else if holding.state.reminder.is_some() {
@@ -322,7 +434,8 @@ fn entry_word(holder: u64, holding: &ConnectorHolding, number: u64, kind: Holdin
             )
         }
     };
-    Word { number, from: Party::Task(holder), kind, words, at, hits: 1, eligible: true, each: false, passed: None }
+    let eligible = holding.wakes || kind != MessageKind::Holding;
+    Word { number, from: Party::Task(holder), kind, words, at, hits: 1, eligible, each: false, passed: None }
 }
 
 pub(crate) fn take(
@@ -335,24 +448,26 @@ pub(crate) fn take(
     out: &mut Queue<Request>,
 ) {
     let receipt = Heard { attempt: u32::try_from(attempt).unwrap_or(0), at };
-    for holding in &mut row.connector_holdings {
+    let holder = row.number;
+    let Some(agent) = row.agent_mut() else { return };
+    for holding in &mut agent.connector_holdings {
         if let Some(entry) = holding.entry
-            && (brief.contains(&entry) || takes_page(entry, read, outstanding, &row.refused))
+            && (brief.contains(&entry) || takes_page(entry, read, outstanding, &agent.refused))
         {
-            heard(row.number, holding, receipt, out);
+            heard(holder, holding, receipt, out);
             holding.state.mark = Some(at);
         }
         if let Some(entry) = holding.state.reminder
-            && takes_page(entry, read, outstanding, &row.refused)
+            && takes_page(entry, read, outstanding, &agent.refused)
         {
             holding.state.reminder = None;
             holding.state.reminded = true;
             holding.state.mark = Some(at);
         }
         if let Some(entry) = holding.met_number()
-            && takes_page(entry, read, outstanding, &row.refused)
+            && takes_page(entry, read, outstanding, &agent.refused)
         {
-            clear_deferral(row.number, holding, at, out);
+            clear_deferral(holder, holding, at, out);
             // A met entry already brought the holding back to the holder.
             holding.state.reminded = true;
         }
@@ -410,10 +525,12 @@ fn clear_deferral(holder: u64, holding: &mut ConnectorHolding, at: Wall, out: &m
 }
 
 pub(crate) fn end(row: &mut TaskRecord, out: &mut Queue<Request>) {
-    for holding in core::mem::replace(&mut row.connector_holdings, Box::new([])) {
+    let holder = row.number;
+    let Some(agent) = row.agent_mut() else { return };
+    for holding in core::mem::replace(&mut agent.connector_holdings, Box::new([])) {
         out.push(Request::HoldingNews {
             connector: holding.connector,
-            holder: row.number,
+            holder,
             subject: holding.subject,
             generation: holding.generation,
             news: HoldingNews::Ended,

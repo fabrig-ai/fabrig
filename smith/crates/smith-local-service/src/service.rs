@@ -148,20 +148,22 @@ impl Service {
         if !valid(&config.limits) {
             return Err(Error::Memory);
         }
-        let native = match config.agent {
+        let (native, rg_available) = match config.agent {
             AgentConfig::Inline { configuration, roots } => {
                 match config.limits.local.agent {
                     local::AgentLimits::Inline(_) => {}
                     local::AgentLimits::Spawned(_) => return Err(Error::Process),
                 }
-                Some(inline_effects(configuration, roots, &mut config.local, &config.limits, seed)?)
+                let rg_available = configuration.rg.is_some();
+                let effects = inline_effects(configuration, roots, &mut config.local, &config.limits, seed)?;
+                (Some(effects), rg_available)
             }
             AgentConfig::Spawned => {
                 match config.limits.local.agent {
                     local::AgentLimits::Inline(_) => return Err(Error::Process),
                     local::AgentLimits::Spawned(_) => {}
                 }
-                None
+                (None, false)
             }
         };
         let mut plain_directories = List::with_capacity(64);
@@ -177,7 +179,7 @@ impl Service {
         }
         let remote = config.local.live_text;
         let capture_time = config.local.budget.time;
-        let local = match local::Domain::new(config.local, &config.limits.local, seed) {
+        let local = match local::Domain::new(config.local, &config.limits.local, rg_available, seed) {
             Ok(local) => local,
             Err(error) => return Err(Error::Local(error)),
         };

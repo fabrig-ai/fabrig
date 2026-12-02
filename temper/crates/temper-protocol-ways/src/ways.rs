@@ -80,7 +80,7 @@ fn add_charter(names: &mut List<Name>, name: &[u8]) {
     names.push(name.into()).expect("bounded charter names");
 }
 
-/// Read a way by stem, without checking its charter links against a tree.
+/// Read a retained way by stem, without checking its charter links against a tree.
 /// # Errors
 /// The name or file does not read, or the recipes do not agree.
 pub fn read_way(name: &[u8], body: &[u8]) -> Result<Way, Box<[Fault]>> {
@@ -96,7 +96,8 @@ pub fn read_way(name: &[u8], body: &[u8]) -> Result<Way, Box<[Fault]>> {
 }
 
 /// Read a way at the file stage, retaining ordered faults for judgement.
-pub fn way(file: &mut File, name: &[u8], hold_line: bool) -> Way {
+/// `written` holds the rules that apply only to new or changed files.
+pub fn way(file: &mut File, name: &[u8], written: bool) -> Way {
     if name == b"chat" {
         file.faults.add(
             0,
@@ -110,7 +111,7 @@ pub fn way(file: &mut File, name: &[u8], hold_line: bool) -> Way {
     } else {
         Box::default()
     };
-    let description = description(file, hold_line);
+    let description = description(file, written);
     let start = if let Some(raw) = file.required(root, b"start", 0) {
         file.name(raw, b"start", b"a starting recipe name").unwrap_or_default()
     } else {
@@ -145,7 +146,7 @@ pub fn way(file: &mut File, name: &[u8], hold_line: bool) -> Way {
     }
     file.faults.next_phase();
     let before_takes = file.faults.count();
-    parsed.takes = read_takes(file, &parsed);
+    parsed.takes = read_takes(file, &parsed, written);
     if complete && let Some(table) = task_table {
         if before_takes == file.faults.count() {
             check_handed(file, &parsed, table);
@@ -159,7 +160,7 @@ pub fn way(file: &mut File, name: &[u8], hold_line: bool) -> Way {
 const LINE_BYTES: usize = 160;
 const ELLIPSIS: &[u8] = "…".as_bytes();
 
-fn description(file: &mut File, hold_line: bool) -> Option<Box<[u8]>> {
+fn description(file: &mut File, written: bool) -> Option<Box<[u8]>> {
     let value = file.value(file.root(), b"line")?;
     if let Some(raw) = file.string(value)
         && !raw.is_empty()
@@ -168,7 +169,7 @@ fn description(file: &mut File, hold_line: bool) -> Option<Box<[u8]>> {
         if raw.len() <= LINE_BYTES {
             return Some(bytes::copy_of(raw));
         }
-        if !hold_line {
+        if !written {
             return Some(bytes::concat(&[
                 bytes::utf8_prefix(raw, LINE_BYTES.saturating_sub(ELLIPSIS.len())),
                 ELLIPSIS,

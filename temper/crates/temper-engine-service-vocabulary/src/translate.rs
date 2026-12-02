@@ -40,9 +40,10 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
         v1::Ask::Reds => engine::wire::Ask::Reds,
         v1::Ask::Results(results) => engine::wire::Ask::Results(worker_wire::check_results_to_domain(results).ok()?),
         v1::Ask::Landed(v1::Head { head }) => engine::wire::Ask::Landed { head },
-        v1::Ask::Documents(v1::DocumentsEnd { landing }) => {
-            engine::wire::Ask::Documents(worker_wire::documents_landing_to_domain(landing))
-        }
+        v1::Ask::Documents(v1::DocumentsEnd { landing, phase }) => engine::wire::Ask::Documents(
+            worker_wire::documents_landing_to_domain(landing),
+            if let Some(phase) = phase { Some(worker_wire::documents_save_phase_to_domain(phase)) } else { None },
+        ),
         v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents, documents_parent }) => {
             let (offer, goals) = match offer {
                 Some(facts) => (
@@ -96,6 +97,9 @@ pub(crate) fn head_to_record(head: &[u8]) -> Result<Box<[u8]>, Reason> {
 pub fn answer(answer: engine::wire::Answer, limits: &v1::Limits) -> Result<Box<[u8]>, v1::Problem> {
     let value = match answer {
         engine::wire::Answer::Admitted => v1::Answer::Admitted,
+        engine::wire::Answer::Offered { number, way, standing } => {
+            v1::Answer::Offered(v1::Offered { number, way, standing })
+        }
         engine::wire::Answer::Kept => v1::Answer::Kept,
         engine::wire::Answer::Landed => v1::Answer::Landed,
         engine::wire::Answer::Unlanded => v1::Answer::Unlanded,
@@ -160,6 +164,7 @@ pub(crate) fn workspace_items(
     }
     Ok(Some(v1::Items {
         read_goals,
+        offer_answers: read_goals,
         repositories,
         rerun: workspace.rerun,
         hook_timeout_max_seconds: workspace.hook_timeout_max_seconds,
@@ -510,6 +515,7 @@ mod tests {
     #[test]
     fn documents_end_decodes_the_push_failure_into_the_engine_ask() {
         let bytes = wire::ask(&v1::Ask::Documents(v1::DocumentsEnd {
+            phase: None,
             landing: v1::DocumentsLanding::Explained(v1::PushFailure {
                 repository: None,
                 reason: v1::PushReason::Unreachable,
@@ -518,11 +524,14 @@ mod tests {
         }));
         assert_eq!(
             ask(&bytes, &v1::CEILINGS),
-            Some(engine::wire::Ask::Documents(forge::CopyLanding::Explained(forge::CopyPushFailure {
-                repository: None,
-                reason: forge::CopyPushReason::Unreachable,
-                diagnostic: forge::CopyDiagnostic { output: b"connection lost".as_slice().into(), cut: 8 },
-            })))
+            Some(engine::wire::Ask::Documents(
+                forge::CopyLanding::Explained(forge::CopyPushFailure {
+                    repository: None,
+                    reason: forge::CopyPushReason::Unreachable,
+                    diagnostic: forge::CopyDiagnostic { output: b"connection lost".as_slice().into(), cut: 8 },
+                }),
+                None
+            ))
         );
     }
 

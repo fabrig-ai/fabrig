@@ -27,7 +27,11 @@ fn every_act_keeps_its_decision_admission() {
                 action: tasks::ProposalAction::Batch(Box::new([next])),
                 reason: Box::new([]),
                 as_holder: true,
-                state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Person(1), since: Wall::EPOCH },
+                state: tasks::ProposalState::Pending {
+                    holder: tasks::ProposalHolder::Person(1),
+                    since: Wall::EPOCH,
+                    holding: None,
+                },
             },
         },
     );
@@ -85,6 +89,7 @@ fn every_act_keeps_its_decision_admission() {
                         kind: tasks::ProposalKind::Settings,
                     },
                     since: Wall::EPOCH,
+                    holding: None,
                 },
             },
         },

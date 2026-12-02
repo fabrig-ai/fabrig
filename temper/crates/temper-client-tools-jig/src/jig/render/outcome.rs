@@ -46,7 +46,10 @@ pub enum ActRead {
     CopyClose(skein_lib::List<u64>),
     /// A fresh close cannot reconstruct the original compound once the chat has ended.
     EndedCopyChat,
-    ProjectRole(c::Holding),
+    ProjectRole {
+        party: u64,
+        role: Option<c::HeldRole>,
+    },
 }
 /// A person task's contract (client/ctl/areas.md).
 #[derive(Debug)]
@@ -538,13 +541,17 @@ fn done_text(done: &c::Outcome, operation: &Operation, out: &mut Text) {
         return;
     }
     if let c::Outcome::Document(c::DocumentOutcome::RolesSet { project }) = done
-        && let Some(ActRead::ProjectRole(holding)) = &operation.read
+        && let Some(ActRead::ProjectRole { party, role }) = &operation.read
     {
         out.put(b"party ");
-        out.number(holding.party);
+        out.number(*party);
         out.put(b": ");
-        document::role(holding.role, out);
-        out.put(b" in project ");
+        if let Some(role) = role {
+            document::role(*role, out);
+            out.put(b" in project ");
+        } else {
+            out.put(b"removed from project ");
+        }
         out.number(u64::from(*project));
         return;
     }

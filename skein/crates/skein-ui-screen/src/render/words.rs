@@ -95,7 +95,7 @@ fn state_words(n: &Node, paint: Paint, out: &mut Canvas, frame: &mut Frame, opti
         State::Completed,
         State::SubmitsOnEnter,
     ] {
-        if !n.states.as_slice().contains(&state) || option && state == State::Selected {
+        if !n.states.as_slice().contains(&state) || option && (state == State::Selected || state == State::Disabled) {
             continue;
         }
         let word = match state {

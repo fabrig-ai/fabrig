@@ -57,6 +57,115 @@ fn puts(out: &[Request]) -> usize {
 }
 
 #[test]
+fn a_claim_opens_the_agents_hosted_run() {
+    const ATTEMPT: u64 = 1;
+    const CLAIMED: u64 = 10;
+    let mut h = Harness::new();
+    h.make([task(1, &[])].into());
+    claim(&mut h, ATTEMPT, CLAIMED);
+    let row = h.domain.task(1).expect("claimed task");
+    let run = &row.agent().expect("agent part").run;
+    assert!(run.activation_open);
+    let open = run.open_attempt.as_ref().expect("claim opens an attempt");
+    assert_eq!((open.attempt, open.claimed), (ATTEMPT, Some(Wall::from_nanos(CLAIMED))));
+    assert_eq!((run.reasons, run.offered, run.run_since), (crate::Reasons::FIRST, crate::Reasons::ALL, None));
+}
+
+#[test]
+fn a_failure_within_its_tries_updates_the_hosted_run() {
+    const ATTEMPT: u64 = 1;
+    const CLASS: crate::Class = crate::Class::Transient;
+    let mut h = Harness::new();
+    h.make([task(1, &[])].into());
+    claim(&mut h, ATTEMPT, 10);
+    start(&mut h, ATTEMPT, 11);
+    end(&mut h, ATTEMPT, 12, End::Failed(CLASS));
+    let row = h.domain.task(1).expect("retrying task");
+    let Phase::Active(Active::BackingOff { .. }) = row.phase else { panic!("failure has tries left") };
+    let run = &row.agent().expect("agent part").run;
+    assert_eq!(run.tries, crate::Tries { transient: 1, ..crate::Tries::NONE });
+    assert_eq!(run.last_answer, Some(ATTEMPT));
+    assert!(run.open_attempt.is_none());
+    assert_eq!(
+        run.retry_notice,
+        Some(crate::RetryNotice::Failed {
+            class: CLASS,
+            count: 1,
+            allowance: h.env.limits.retries.of(CLASS).retries,
+            reason: None,
+        })
+    );
+}
+
+#[test]
+fn only_an_unreadable_result_keeps_its_reason_on_the_attempt_end() {
+    use crate::{Class, InvalidResult, Line, RetryNotice, TaskResult};
+
+    let words = [b'x'; 127];
+    let mut writer = skein_lib::Writer::new(129);
+    writer.put(&words).unwrap();
+    writer.put("é".as_bytes()).unwrap();
+    let uncut = writer.finish();
+    for (class, invalid_result) in [
+        (Class::Invalid, None),
+        (Class::Invalid, Some(InvalidResult::Form)),
+        (Class::Transient, None),
+        (Class::Infrastructure, None),
+        (Class::Permanent, None),
+        (Class::Run, None),
+        (Class::Agent, None),
+        (Class::Lost, None),
+    ] {
+        let mut h = Harness::new();
+        h.make([task(1, &[])].into());
+        claim(&mut h, 1, 10);
+        start(&mut h, 1, 11);
+        let outcome = if invalid_result.is_some() {
+            End::Finished {
+                result: TaskResult::Verdict { code: 0, fields: Box::new([]), words: Box::new([]) },
+                cancel_delegates: false,
+            }
+        } else {
+            End::FailedWithReason { class, reason: uncut.clone() }
+        };
+        let requests = end(&mut h, 1, 12, outcome);
+        let expected = EndKind::Failed {
+            class,
+            invalid_result,
+            unreadable: if class == Class::Invalid && invalid_result.is_none() {
+                Some(Box::from(words.as_slice()))
+            } else {
+                None
+            },
+        };
+        assert_eq!(row(&h, 1).end.as_ref(), Some(&expected), "row gets the end from open_attempt");
+        let mut recorded = false;
+        for request in &requests {
+            if let Request::Save { record: Stored::Activity(activity) } = request
+                && let Line::RunEnded { attempt: 1, end, .. } = &activity.line
+            {
+                assert_eq!(*end, expected, "RunEnded keeps the same end");
+                recorded = true;
+            }
+        }
+        assert!(recorded, "RunEnded was saved");
+        let run = h.domain.task(1).unwrap().run().unwrap();
+        assert!(run.open_attempt.is_none());
+        if class == Class::Invalid {
+            assert_eq!(
+                run.retry_notice,
+                Some(RetryNotice::Failed {
+                    class,
+                    count: 1,
+                    allowance: h.env.limits.retries.of(class).retries,
+                    reason: if invalid_result.is_none() { Some(Box::from(words.as_slice())) } else { None },
+                })
+            );
+        }
+    }
+}
+
+#[test]
 fn a_result_ended_conversation_parks_until_its_requester_speaks() {
     const TASK: u64 = 1;
     const REQUESTER: u64 = 9;
@@ -65,7 +174,7 @@ fn a_result_ended_conversation_parks_until_its_requester_speaks() {
     h.make([super::recipes::result_conversation()].into());
     claim(&mut h, 1, 10);
     start(&mut h, 1, 11);
-    let tries = h.domain.task(TASK).unwrap().tries;
+    let tries = h.domain.task(TASK).unwrap().tries();
     let out = end(&mut h, 1, 12, End::Parked);
     for request in out {
         if let Request::NothingAwaitedDue { .. } = request {
@@ -78,7 +187,7 @@ fn a_result_ended_conversation_parks_until_its_requester_speaks() {
     assert_eq!(row.phase, Phase::Active(Active::Idle));
     assert_eq!(row.last_message, 0);
     assert!(row.inbox.is_empty());
-    assert_eq!(row.tries, tries);
+    assert_eq!(row.tries(), tries);
 
     h.send(Event::Message {
         reply_to: to(),
@@ -101,7 +210,7 @@ fn a_result_ended_conversation_parks_until_its_requester_speaks() {
     let row = h.domain.task(TASK).unwrap();
     assert_eq!(row.phase, Phase::Active(Active::Due));
     assert_eq!(row.last_message, MESSAGE);
-    assert_eq!(row.tries, tries);
+    assert_eq!(row.tries(), tries);
 }
 
 #[test]
@@ -117,8 +226,8 @@ fn a_result_ended_conversations_finish_parks_the_attempt() {
         let out = end(&mut h, 1, 12, End::Finished { result, cancel_delegates: false });
         let task = h.domain.task(1).unwrap();
         assert_eq!(task.phase, Phase::Active(Active::Idle));
-        assert_eq!(task.tries, crate::Tries::NONE);
-        assert!(task.parked_result.is_none());
+        assert_eq!(task.tries(), crate::Tries::NONE);
+        assert!(task.parked_result().is_none());
         assert_eq!(row(&h, 1).end, Some(EndKind::Parked));
         for request in out {
             if let Request::NothingAwaitedDue { .. } = request {
@@ -140,10 +249,10 @@ fn a_result_ended_conversations_run_fault_and_recheck_keep_their_policies() {
         let task = h.domain.task(1).unwrap();
         if failed {
             let Phase::Active(Active::BackingOff { .. }) = task.phase else { panic!("run must back off") };
-            assert_eq!(task.tries.of(crate::Class::Run), 1);
+            assert_eq!(task.tries().of(crate::Class::Run), 1);
         } else {
             assert_eq!(task.phase, Phase::Active(Active::Due));
-            assert_eq!(task.tries, crate::Tries::NONE);
+            assert_eq!(task.tries(), crate::Tries::NONE);
         }
     }
 }
@@ -202,15 +311,15 @@ fn phases_keep_two_attempts_not_milestones_and_restart_keeps_the_open_attempt() 
         );
         assert_eq!(puts(&start(&mut h, 1, 11)), 1);
         assert_eq!(row(&h, 1).started, Some(Wall::from_nanos(11)));
-        let open = h.domain.task(1).unwrap().open_attempt.clone();
+        let open = h.domain.task(1).unwrap().run().unwrap().open_attempt.clone();
         if restart {
             h.restart();
         }
-        assert_eq!(h.domain.task(1).unwrap().open_attempt, open);
+        assert_eq!(h.domain.task(1).unwrap().run().unwrap().open_attempt, open);
         assert_eq!(puts(&end(&mut h, 1, 12, End::Parked)), 1);
         let idle = h.domain.task(1).unwrap();
         assert_eq!(idle.phase, Phase::Active(Active::Idle));
-        assert_eq!(idle.open_attempt, None);
+        assert_eq!(idle.run().unwrap().open_attempt, None);
         assert_eq!(
             row(&h, 1),
             &AttemptRow {
@@ -256,7 +365,7 @@ fn phases_keep_two_attempts_not_milestones_and_restart_keeps_the_open_attempt() 
         h.send(Event::Settled { task: 1 });
         let Stored::Ended(ended) = &h.stored[&Key::Ended(1)] else { panic!("ended") };
         assert_eq!(ended.milestone, from + 6);
-        assert_eq!(ended.open_attempt, None);
+        assert_eq!(ended.run().unwrap().open_attempt, None);
         let mut attempts: u32 = 0;
         let mut lines = skein_lib::List::uncapped();
         for stored in h.stored.values() {
@@ -278,21 +387,21 @@ fn a_held_running_attempt_stays_open_until_its_was_moves() {
     h.make([task(1, &[])].into());
     claim(&mut h, 1, 10);
     start(&mut h, 1, 11);
-    let open = h.domain.task(1).unwrap().open_attempt.clone();
+    let open = h.domain.task(1).unwrap().run().unwrap().open_attempt.clone();
     h.env.wall = Wall::from_nanos(12);
     assert_eq!(puts(&h.send(Event::HoldTask { task: 1, why: crate::Hold::Stopped })), 0);
     let held = h.domain.task(1).unwrap().clone();
-    assert_eq!(held.open_attempt, open);
+    assert_eq!(held.run().unwrap().open_attempt, open);
     let Stored::Hold(first) = &h.stored[&Key::Hold { task: 1, position: held.hold }] else { panic!("hold") };
     assert_eq!(first.held.was, crate::Was::Active(Active::Running { attempt: 1 }));
     assert_eq!(first.at, Wall::from_nanos(12));
     h.route(1, crate::EscalationHolder::Person(9), 1);
     h.restart();
-    assert_eq!(h.domain.task(1).unwrap().open_attempt, open);
+    assert_eq!(h.domain.task(1).unwrap().run().unwrap().open_attempt, open);
     end(&mut h, 1, 13, End::Parked);
     let current = h.domain.task(1).unwrap();
     assert!(current.hold > held.hold);
-    assert_eq!(current.open_attempt, None);
+    assert_eq!(current.run().unwrap().open_attempt, None);
     let Stored::Hold(second) = &h.stored[&Key::Hold { task: 1, position: current.hold }] else { panic!("moved hold") };
     assert_eq!(second.held.was, crate::Was::Active(Active::Idle));
     assert_eq!(row(&h, 1).end, Some(EndKind::Parked));
@@ -306,10 +415,10 @@ fn a_restored_attempt_without_its_open_record_closes_with_unknown_start_and_phas
     claim(&mut h, 1, 10);
     start(&mut h, 1, 11);
     let Stored::Live(live) = h.stored.get_mut(&Key::Live(1)).unwrap() else { panic!("live") };
-    live.open_attempt = None;
+    live.run_mut().unwrap().open_attempt = None;
     h.restart();
     assert_eq!(
-        h.domain.task(1).unwrap().open_attempt,
+        h.domain.task(1).unwrap().run().unwrap().open_attempt,
         Some(crate::OpenAttempt {
             sources: None,
             guide_limit: 0,

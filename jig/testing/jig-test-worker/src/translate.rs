@@ -112,6 +112,7 @@ pub const fn start_cause(why: &smith::RunInvalid) -> host::StartCause {
         | smith::RunInvalid::ProgramSpeed { .. }
         | smith::RunInvalid::Effort
         | smith::RunInvalid::Conversation
-        | smith::RunInvalid::Endpoint => host::StartCause::Other,
+        | smith::RunInvalid::Endpoint
+        | smith::RunInvalid::Ripgrep => host::StartCause::Other,
     }
 }

@@ -12,6 +12,8 @@ use temper_playground::programs::Process;
 const WITHIN: Duration = Duration::from_secs(30);
 const APPROVAL: &[u8] = b"then press Approve.";
 const LAUNCHPAD: &[u8] = b"Setting temper up makes your first project";
+const PROJECT_LAUNCHPAD: &[u8] = b"What do you want to do in ";
+const CSV_REPLY: &[u8] = b"I can plan CSV export in this copy of widget.";
 
 fn start() -> Page {
     Page::start(facts::start(None).expect("fixed start"), b"a").expect("native page starts")
@@ -88,20 +90,20 @@ fn stopped_terminal_keeps_its_credential_for_the_next_start() {
     let mut page = start();
     approved(&mut page);
     playground(&mut page);
-    page.tui_wait(b"/change", WITHIN).expect("first terminal's project launchpad");
+    page.tui_wait(PROJECT_LAUNCHPAD, WITHIN).expect("first terminal's project launchpad");
     page.tui_stop();
     assert!(page.tui().is_none());
     page.tui_start().expect("second terminal starts");
-    page.tui_wait(b"/change", WITHIN).expect("credential signs in without approval");
+    page.tui_wait(PROJECT_LAUNCHPAD, WITHIN).expect("credential signs in without approval");
     assert!(page.tui().expect("started").browsed().is_none());
-    type_words(&mut page, "/change Add CSV export to widget");
-    let result = page.tui_wait("I’ll delegate this change in playground/widget.".as_bytes(), WITHIN);
+    type_words(&mut page, "Add CSV export to widget");
+    let result = page.tui_wait(CSV_REPLY, WITHIN);
     assert_eq!(result, Ok(()), "{}", text(&mut page));
     page.tui_stop();
     page.tui_start().expect("third terminal starts");
-    page.tui_wait(b"/change", WITHIN).expect("third terminal's launchpad");
+    page.tui_wait(PROJECT_LAUNCHPAD, WITHIN).expect("third terminal's launchpad");
     assert!(page.tui().expect("started").browsed().is_none());
-    type_words(&mut page, "/change Another request");
+    type_words(&mut page, "Another request");
     let result = page.tui_wait(b"I am the scripted model of temper's playground", WITHIN);
     assert_eq!(result, Ok(()), "{}", text(&mut page));
 }
@@ -154,9 +156,9 @@ fn a_chat_reply_reaches_the_terminal_over_its_native_stream() {
     playground(&mut page);
     awaiting(&mut page);
     page.tui_approve(WITHIN).expect("approve for playground");
-    page.tui_wait(b"/change", WITHIN).expect("project launchpad");
-    type_words(&mut page, "/change Add CSV export to widget");
-    let result = page.tui_wait("I’ll delegate this change in playground/widget.".as_bytes(), WITHIN);
+    page.tui_wait(PROJECT_LAUNCHPAD, WITHIN).expect("project launchpad");
+    type_words(&mut page, "Add CSV export to widget");
+    let result = page.tui_wait(CSV_REPLY, WITHIN);
     assert_eq!(result, Ok(()), "{}", text(&mut page));
     assert!(
         page.world().processes().iter().any(|process| {

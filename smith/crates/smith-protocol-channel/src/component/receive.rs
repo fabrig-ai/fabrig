@@ -239,9 +239,9 @@ impl Component {
                 let reply = calls::host_reply(&answer.reply).ok_or(Broken)?;
                 to_service.push(Heard::Event { event: Box::new(smith_domain::Event::HostReturned { relay, reply }) });
             }
-            CallRoute::Delivery { owner, send: _ } => match &answer.reply {
+            CallRoute::Delivery { owner, send: _ } => match answer.reply {
                 smith_channel::Reply::Delivery(delivery) => {
-                    let delivery = saved_delivery(&delivery.value).or(Err(Broken))?;
+                    let delivery = saved_delivery(delivery.value).or(Err(Broken))?;
                     to_service
                         .push(Heard::Event { event: Box::new(smith_domain::Event::Delivered { owner, delivery }) });
                 }

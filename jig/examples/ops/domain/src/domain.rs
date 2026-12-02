@@ -1,11 +1,11 @@
 //! Copy this entry-point shape. Every child hand-off belongs to the admitted
 //! decision, and its synchronous route finishes before the next entrance
 //! (domain/root.md, 3–4; skein's `programming-model.md`, 7.2).
-use crate::{Event, Limits, Output, Released, Store, Write};
+use crate::{Event, Limits, Output, Store, Timer, Write};
 use alloc::boxed::Box;
 use jig_domain_contract as jig;
 use jig_domain_core as core;
-use jig_domain_core::engine::{Admit, Engine, application, store as engine_store};
+use jig_domain_core::engine::{Admit, Engine, Peer, application, store as engine_store};
 use jig_ops_domain_connectors::{Connector, number};
 use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
@@ -54,7 +54,6 @@ pub(crate) enum StartState {
     reason = "boundary selection, journal writes, and stop reporting are independent"
 )]
 pub struct Domain {
-    pub(crate) deployment: [u8; 16],
     pub(crate) engine: Engine,
     engine_now: Time,
     engine_wall: Wall,
@@ -63,17 +62,14 @@ pub struct Domain {
     pub(crate) observability: observability::Domain,
     pub(crate) infrastructure: infrastructure::Domain,
     pub(crate) journal: Journal<Write, Output>,
-    pub(crate) charter_endpoints: Box<[jig_protocol_charter::EndpointName]>,
-    pub(crate) tools: Box<[jig_protocol_charter::Tool]>,
-    pub(crate) charter_bytes: u64,
     #[cfg(test)]
     pub(crate) charter_room: jig_protocol_charter::Room,
-    pub(crate) read_calls: Map<Token, crate::assemble::ReadCall>,
+    pub(crate) read_calls: Map<Token, crate::route::ReadCall>,
     pub(crate) staged_calls: Map<Token, (Box<[u8]>, crate::CallBody)>,
     next_token: u64,
     pub(crate) wrote: bool,
     pub(crate) stopped_reported: bool,
-    pub(crate) conformance: bool,
+    external_timers: bool,
     #[cfg(test)]
     pub(crate) start_phases: skein_lib::List<core::start::Phase>,
     pub(crate) start: StartState,
@@ -156,7 +152,6 @@ impl Domain {
             config.environment_close_grace,
         );
         Ok(Self {
-            deployment,
             engine,
             engine_now: Time::ZERO,
             engine_wall: Wall::EPOCH,
@@ -165,9 +160,6 @@ impl Domain {
             observability,
             infrastructure,
             journal: Journal::uncapped(limits.release, 0),
-            charter_endpoints: config.charter_endpoints,
-            tools: config.tools,
-            charter_bytes: limits.charter_bytes,
             #[cfg(test)]
             charter_room: room_for_test,
             read_calls: Map::uncapped(),
@@ -175,7 +167,7 @@ impl Domain {
             next_token: 1,
             wrote: false,
             stopped_reported: false,
-            conformance: false,
+            external_timers: false,
             #[cfg(test)]
             start_phases: skein_lib::List::with_capacity(32),
             start: StartState::Unselected,
@@ -184,9 +176,9 @@ impl Domain {
         })
     }
 
-    /// Release typed host outputs and let the conformance loop drive timers.
-    pub fn conformance(&mut self) {
-        self.conformance = true;
+    /// Let the caller drive every timer with `due` and `fire`.
+    pub fn external_timers(&mut self) {
+        self.external_timers = true;
     }
 
     /// The phase currently selected by the core's start.
@@ -232,28 +224,11 @@ impl Domain {
     }
 
     pub(crate) fn step_engine(&mut self, env: &Env<Limits>, input: core::Event, out: &mut Queue<core::Request>) {
-        match &input {
-            core::Event::Application(application::In::Stopping) => self.stopping = true,
-            core::Event::Application(application::In::Settling) => self.settling = true,
-            core::Event::Application(
-                application::In::Act { .. }
-                | application::In::Charters { .. }
-                | application::In::MoveRecipes { .. }
-                | application::In::StartRecurring { .. }
-                | application::In::PersonTask { .. }
-                | application::In::Period { .. }
-                | application::In::Index { .. }
-                | application::In::Recall { .. }
-                | application::In::Status { .. }
-                | application::In::EntranceJudged { .. },
-            )
-            | core::Event::Account(_)
-            | core::Event::Connector(..)
-            | core::Event::Host(..)
-            | core::Event::Hosting(_)
-            | core::Event::Party(_)
-            | core::Event::Resume(_)
-            | core::Event::Store(_) => {}
+        if let core::Event::Application(application::In::Stopping) = &input {
+            self.stopping = true;
+        }
+        if let core::Event::Application(application::In::Settling) = &input {
+            self.settling = true;
         }
         core::step(self.engine_at(env), &env.with(env.limits.engine), input, out);
     }
@@ -267,12 +242,10 @@ impl Domain {
 
 /// Synchronous hand-offs, bounded by one application's configured route room.
 #[derive(Debug)]
+#[expect(clippy::large_enum_variant, reason = "routing shares the owned input without boxing it again")]
 pub(crate) enum Work {
-    Event(Event),
-    Engine(core::Event),
-    Finish,
-    Infrastructure(infrastructure::Event),
-    Observability(observability::Event),
+    Input(Event),
+    Timer(Timer),
 }
 
 /// Store terminals update the journal; every other input admits one decision.
@@ -288,25 +261,14 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             }
         }
         Event::Store(Store::Failed { number }) => domain.journal.failed(number),
-        Event::Continue => decide(domain, env, Work::Finish),
-        other @ (Event::WatchApplication { .. }
+        input @ (Event::Jig(_)
+        | Event::Observability(_)
+        | Event::Infrastructure(_)
+        | Event::WatchApplication { .. }
         | Event::ReadApplication { .. }
         | Event::Application { .. }
-        | Event::Hosting(_)
-        | Event::CallAnswered { .. }
-        | Event::Party(_)
-        | Event::Engine(_)
-        | Event::Infrastructure(_)
-        | Event::Observability(_)
-        | Event::Host { .. }
         | Event::StagedCall { .. }
-        | Event::Store(Store::Engine(_))
-        | Event::Released(_)
-        | Event::Restart { .. }
-        | Event::Timer(_)
-        | Event::ObservabilityTimer
-        | Event::InfrastructureTimer
-        | Event::Effect { .. }) => decide(domain, env, Work::Event(other)),
+        | Event::Effect { .. }) => decide(domain, env, Work::Input(input)),
     }
 }
 
@@ -317,43 +279,37 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
     }
     let mut decision = domain.journal.decide();
     domain.wrote = false;
-    let stopping_finish = match &first {
-        Work::Finish => domain.stopping,
-        Work::Event(_) | Work::Engine(_) | Work::Infrastructure(_) | Work::Observability(_) => false,
-    };
+    let stopping_finish = if let Work::Timer(Timer::Finish) = &first { domain.stopping } else { false };
     let mut work = Queue::uncapped();
+    let mut out = Queue::uncapped();
     work.push(first);
-    // One entrance's finite hand-offs finish within the configured route bound.
-    for _ in 0..env.limits.routes {
-        let next = match work.pop() {
-            Some(next) => next,
-            None => {
-                if !domain.ready() {
-                    break;
-                }
-                // Coalesce projections only after ordinary hand-offs quiesce.
-                let mut out = Queue::uncapped();
+    // Each batch's marks are routed before its hand-offs, in the order each
+    // child gave them. Finish only once the ordinary hand-offs quiesce.
+    for route in 0..=env.limits.routes {
+        if let Some(next) = work.pop() {
+            assert!(route < env.limits.routes, "decision_work_finished: complete synchronous route");
+            crate::route::work(domain, env, &mut decision, next, &mut work, &mut out);
+        } else {
+            if domain.ready() {
                 core::finish(&mut domain.engine, &env.with(env.limits.engine), &mut out);
-                crate::route::engine_out(domain, env, &mut decision, out, &mut work);
-                let Some(next) = work.pop() else { break };
-                next
             }
-        };
-        crate::route::work(domain, env, &mut decision, next, &mut work);
+            if out.is_empty() {
+                break;
+            }
+            assert!(route < env.limits.routes, "decision_work_finished: complete synchronous route");
+        }
+        crate::route::engine_out(domain, &mut decision, &mut out, &mut work);
         if domain.journal.stopped() {
             // The stopped journal drops the refused decision, including its writes.
             domain.journal.accept(decision);
             return;
         }
     }
-    let decision_work_finished = work.is_empty();
-    assert!(decision_work_finished, "decision_work_finished: complete synchronous route");
-    let mut out = Queue::uncapped();
     core::seal(&mut domain.engine, domain.wrote, &mut out);
     if stopping_finish {
         assert!(!domain.wrote && out.is_empty(), "stopping continuation makes no commit");
     }
-    crate::route::engine_out(domain, env, &mut decision, out, &mut work);
+    crate::route::engine_out(domain, &mut decision, &mut out, &mut work);
     domain.journal.accept(decision);
     if let Some(commits) = domain.restored_commits.take() {
         domain.journal.restore_numbering(commits);
@@ -363,24 +319,25 @@ pub(crate) fn decide(domain: &mut Domain, env: &Env<Limits>, first: Work) {
 /// The adapter supplies the due owner's timer; admission precedes firing it.
 /// A refused new timer stays due in its owner until the backlog drains.
 /// Copy this dispatch and replace only the application's connector timers.
-pub fn fire(domain: &mut Domain, env: &Env<Limits>, timer: crate::Timer) {
-    let event = match timer {
-        crate::Timer::Core(timer) => Event::Timer(timer),
-        crate::Timer::Observability => Event::ObservabilityTimer,
-        crate::Timer::Infrastructure => Event::InfrastructureTimer,
-    };
-    let _waiting = crate::try_step(domain, env, event);
+pub fn fire(domain: &mut Domain, env: &Env<Limits>, timer: Timer) {
+    if let Timer::Core(timer) = timer
+        && timer.new_work()
+        && !crate::admission::admits(domain, &env.limits)
+    {
+        return;
+    }
+    decide(domain, env, Work::Timer(timer));
 }
 
 /// The work owed now, selected under the same admission as the root.
 #[must_use]
-pub fn due(domain: &Domain, env: &Env<Limits>) -> Option<Event> {
+pub fn due(domain: &Domain, env: &Env<Limits>) -> Option<Timer> {
     if domain.journal.stopped() {
         return None;
     }
     if domain.stopping {
         if !core::idle(&domain.engine) {
-            return Some(Event::Continue);
+            return Some(Timer::Finish);
         }
         return None;
     }
@@ -389,17 +346,17 @@ pub fn due(domain: &Domain, env: &Env<Limits>) -> Option<Event> {
     }
     let admit = if crate::admission::admits(domain, &env.limits) { Admit::All } else { Admit::Finishing };
     if let Some(timer) = core::due(&domain.engine, env.now, env.wall, admit) {
-        return Some(Event::Timer(timer));
+        return Some(Timer::Core(timer));
     }
     if let Some(at) = observability::next_deadline(&domain.observability)
         && at <= env.now
     {
-        return Some(Event::ObservabilityTimer);
+        return Some(Timer::Observability);
     }
     if let Some(at) = infrastructure::next_deadline(&domain.infrastructure)
         && at <= env.now
     {
-        return Some(Event::InfrastructureTimer);
+        return Some(Timer::Infrastructure);
     }
     None
 }
@@ -410,7 +367,7 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
         if !domain.stopped_reported {
             domain.stopped_reported = true;
             if let Some((phase, failure)) = domain.start_failure.clone() {
-                out.push(Output::EngineApplication(application::Out::Refused { phase, failure }));
+                out.push(Output::Jig(Peer::Application(application::Out::Refused { phase, failure })));
             }
             out.push(Output::Stop);
         }
@@ -422,14 +379,14 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
     let mut ready = Queue::uncapped();
     let _released = domain.journal.release(&mut ready);
     for _ in 0..ready.len() {
-        out.push(ready.pop().expect("journal release count"));
+        out.push(crate::route::released(ready.pop().expect("journal release count")));
     }
-    if domain.conformance {
+    if domain.external_timers {
         return;
     }
     if domain.stopping {
         if !core::idle(&domain.engine) {
-            decide(domain, env, Work::Finish);
+            decide(domain, env, Work::Timer(Timer::Finish));
         }
         return;
     }
@@ -437,13 +394,13 @@ pub fn release(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Output>) 
         let admit = if crate::admission::admits(domain, &env.limits) { Admit::All } else { Admit::Finishing };
         let timer = core::due(&domain.engine, env.now, env.wall, admit);
         if let Some(timer @ (core::Timer::Activate | core::Timer::Advance)) = timer {
-            decide(domain, env, Work::Event(Event::Timer(timer)));
+            decide(domain, env, Work::Timer(Timer::Core(timer)));
         } else if !core::idle(&domain.engine) {
             // Other timers have their own delivery pass. Keep ready resumption here
             // even when such a timer masks Advance in the engine's query.
-            decide(domain, env, Work::Event(Event::Timer(core::Timer::Advance)));
+            decide(domain, env, Work::Timer(Timer::Core(core::Timer::Advance)));
         } else if timers_due(domain, env) {
-            decide(domain, env, Work::Finish);
+            decide(domain, env, Work::Timer(Timer::Finish));
         }
     }
 }
@@ -466,12 +423,6 @@ fn timers_due(domain: &Domain, env: &Env<Limits>) -> bool {
 pub(crate) fn write(domain: &mut Domain, decision: &mut Decision<Write, Output>, write: Write) {
     domain.wrote = true;
     decision.push_write(write);
-}
-pub(crate) fn held(decision: &mut Decision<Write, Output>, value: Output) {
-    decision.push_held(value);
-}
-pub(crate) fn child(decision: &mut Decision<Write, Output>, value: Released) {
-    held(decision, Output::ToChild(value));
 }
 pub(crate) fn now(domain: &mut Domain, value: Output) {
     domain.journal.now(value).expect("bounded door drained by each domain iteration");

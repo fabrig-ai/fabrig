@@ -436,11 +436,12 @@ fn a_delivery_ask_decodes_into_its_named_values_before_domain_ingress() {
 }
 
 #[test]
-fn invalid_start_round_trip_keeps_every_budget_reason_and_price_rate() {
+fn invalid_start_round_trip_keeps_ripgrep_budget_reasons_and_price_rates() {
     use skein_lib::{Duration, Reader};
     use smith_domain::run;
     use smith_host_domain::channel as host;
     let reasons = [
+        (run::Invalid::Ripgrep, host::RunInvalid::Ripgrep),
         (
             run::Invalid::Budget(run::BudgetRefusal::Ceiling(run::Ceiling::Turns(4096))),
             host::RunInvalid::Budget(host::BudgetRefusal::Ceiling(host::Ceiling::Turns(4096))),

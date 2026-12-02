@@ -20,7 +20,8 @@ use std::os::unix::{
 use std::path::Path;
 use temper_fetch::{
     Origin,
-    fetch::{self, Event, Failure, Fetch, Request},
+    fetch::{self, Event, Failure, Fetch, Pin, Request},
+    ripgrep::{self, Platform},
 };
 
 mod cache;
@@ -41,9 +42,10 @@ pub enum Failed {
     Roots(skein_shell::RootsRefusal),
     Trust(skein_tls::Refusal),
     Transport { url: Box<[u8]>, why: String },
+    AtUrl { url: Box<[u8]>, why: String },
 }
 impl Failed {
-    /// Diagnostic words following the command's forge prefix.
+    /// Diagnostic words for the calling command.
     #[must_use]
     pub fn words(&self) -> String {
         match self {
@@ -56,7 +58,18 @@ impl Failed {
                 | skein_shell::RootsRefusal::TooLong { .. }) => format!("roots: {other:?}"),
             },
             Self::Trust(why) => format!("roots: {why:?}"),
-            Self::Transport { url, why } => format!("{}: {why}", String::from_utf8_lossy(url)),
+            Self::Transport { url, why } | Self::AtUrl { url, why } => {
+                format!("{}: {why}", String::from_utf8_lossy(url))
+            }
+        }
+    }
+
+    fn at_url(self, url: Box<[u8]>) -> Self {
+        match self {
+            Self::File { .. } | Self::Roots(_) | Self::Trust(_) | Self::Refused(Failure::Present { .. }) => {
+                Self::AtUrl { url, why: self.words().replace(['\r', '\n'], " ") }
+            }
+            Self::Refused(_) | Self::Transport { .. } | Self::AtUrl { .. } => self,
         }
     }
 }
@@ -69,7 +82,7 @@ pub fn claude_code(
     limits: &skein_io::Limits,
     trust: &Trust,
     file: &Path,
-    pin: fetch::Pin,
+    pin: Pin,
     bytes: u64,
     out: &mut dyn io::Write,
 ) -> Result<(), Failed> {
@@ -77,8 +90,8 @@ pub fn claude_code(
         file,
         bytes,
         |file| fs::metadata(file).map(|metadata| (metadata.is_file(), metadata.len())),
-        prepare_claude_cache,
-        lock_claude_cache,
+        prepare_cache,
+        lock_cache,
         |out| run(limits, trust, Fetch::new(Box::new([pin]), bytes), out),
         out,
     )
@@ -107,14 +120,48 @@ fn claude_code_with<L>(
     download(out)
 }
 
-fn prepare_claude_cache(file: &Path) -> Result<(), Failed> {
+/// Fetches ripgrep's packed pin under its cache lock, without progress output
+/// (temper/docs/design/protocol/setup/owned.md, 6).
+pub fn ripgrep(
+    limits: &skein_io::Limits,
+    trust: &Trust,
+    cache: &Path,
+    platform: Platform,
+    machine: &str,
+) -> Result<(), Failed> {
+    let build = ripgrep::build(platform, machine).map_err(Failed::Refused)?;
+    let pin = ripgrep::pin(cache.as_os_str().as_bytes(), build);
+    ripgrep_with(pin, build.bytes, prepare_cache, lock_cache, |machine| {
+        run_native(limits, trust, None, machine, &mut io::sink())
+    })
+}
+
+fn ripgrep_with<L>(
+    pin: Pin,
+    bytes: u64,
+    prepare: impl FnOnce(&Path) -> Result<(), Failed>,
+    lock: impl FnOnce(&Path) -> Result<L, Failed>,
+    run: impl FnOnce(Fetch) -> Result<(), Failed>,
+) -> Result<(), Failed> {
+    let url = fetch::url(&pin.origin, &pin.path);
+    let fetch_locked = || {
+        let file = path(&pin.file);
+        prepare(file)?;
+        let _held = lock(file)?;
+        // Hash only after the lock is held: the holder may have published the file.
+        run(Fetch::new(Box::new([pin]), bytes))
+    };
+    fetch_locked().map_err(|why| why.at_url(url))
+}
+
+fn prepare_cache(file: &Path) -> Result<(), Failed> {
     let name = file.as_os_str().as_bytes();
     let parent = file.parent().expect("cache path has a parent");
     fs::DirBuilder::new().recursive(true).mode(0o700).create(parent).map_err(|why| file_error(name, &why))?;
     fs::set_permissions(parent, fs::Permissions::from_mode(0o700)).map_err(|why| file_error(name, &why))
 }
 
-fn lock_claude_cache(file: &Path) -> Result<fs::File, Failed> {
+fn lock_cache(file: &Path) -> Result<fs::File, Failed> {
     let mut lock_name = file.as_os_str().to_os_string();
     lock_name.push(".lock");
     let lock = fs::OpenOptions::new()
@@ -143,17 +190,32 @@ fn path(bytes: &[u8]) -> &Path {
 
 /// Runs the machine; an interrupted body leaves its part to be truncated next time.
 pub fn run(limits: &skein_io::Limits, trust: &Trust, machine: Fetch, out: &mut dyn io::Write) -> Result<(), Failed> {
+    run_native(limits, trust, Some(tls_config(trust)?), machine, out)
+}
+
+fn run_native(
+    limits: &skein_io::Limits,
+    trust: &Trust,
+    mut config: Option<skein_tls::Config>,
+    machine: Fetch,
+    out: &mut dyn io::Write,
+) -> Result<(), Failed> {
     let mut files = Download::new(NativeCache);
     let mut wire: Option<Connection> = None;
     let result = run_with(
         machine,
-        || tls_config(trust),
-        |config, request| {
+        || Ok(()),
+        |(), request| {
             files.answer(request, |request| match request {
                 WireRequest::Get { origin, path } => {
                     if let Some(mut old) = wire.take() {
                         old.close();
                     }
+                    // A matching ripgrep cache entry needs neither TLS roots nor a connection.
+                    let config = match &config {
+                        Some(config) => config,
+                        None => config.insert(tls_config(trust)?),
+                    };
                     wire = Some(Connection::new(limits, config, &origin, &path)?);
                     wire.as_mut().expect("new connection").answer()
                 }

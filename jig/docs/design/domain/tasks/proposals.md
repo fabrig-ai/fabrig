@@ -115,8 +115,9 @@ proposed, what an action needs, and what an acceptance funds.
 - **Waking.** Its arrival wakes the task it waits for (`messages.md`, 3), is relayed
   to that task's live run as messages are, whatever the run's parts (`messages.md`, 6),
   and is in the brief of its next run (../engine/briefs.md, section 1). Left
-  undecided when that run ends, it wakes the task again for its kind
-  unless that run was offered its kind, when it waits for a change (`messages.md`, 6).
+  undecided when that run ends, it is its holding's (7): unheard, it
+  wakes the task again for its kind; heard, it is reminded; deferred,
+  it waits for what the run named (`messages.md`, 6).
   An escalation's change is any message reaching its task: while one
   waits for a task, every message the task hears wakes it, whatever its
   policy says of the kind, a delegate's result that would ride along
@@ -189,7 +190,61 @@ proposed, what an action needs, and what an acceptance funds.
   proposal a task's result made is the exception: its closing waits for
   it to be decided (`lifecycle.md`, 7), and only a cancel of the task withdraws it.
 
-## 7. Open questions
+## 7. Held by the task it waits for
+
+What a holding gives a proposal or an escalation waiting for a task
+(`temper/docs/design/draft/hint-backstop.md`, 10): an exact heard fact,
+the shared deferral and the shared reminder. Where it waits, who may
+decide it, its verdicts and its stall stay as 3 to 6 say.
+
+- **A holding of jig's** (`holdings.md`, 2): each proposal or escalation
+  waiting for a task is a holding at that task. Its subject is
+  `proposal P of task T` or `proposal P of person N`, P its number among
+  its proposer's and T or N its proposer, or `escalation of task T`, T
+  the held task. Each task it waits at holds a generation of its own,
+  told apart by where it is kept, its wait at that task, as a question's
+  are (`deferrals.md`, 2). A party holds none.
+- **Heard** when a committed fence of an attempt of its holder takes its
+  entry by its number among the attempt's exact offers (`messages.md`,
+  2, *Entries are read as messages are*), recorded in that decision with
+  the attempt and the fence's wall instant as its receipt (`holdings.md`,
+  4). The brief's showing it makes nothing heard, and what a run's parts
+  cover never does.
+- **Unheard at a run's end,** it wakes its holder again, its kind among
+  the next run's reasons, as an unread entry does (`messages.md`, 2,
+  *Refused or unread, a message stays*), whatever kinds that run was
+  offered.
+- **Owed,** heard and neither decided nor deferred, it is **reminded** as
+  a connector holding is (`holdings.md`, 6): at the park after it was
+  heard, always, then every 30 minutes while it stays owed, no try
+  spent, from its proposer, or from its held task for an escalation:
+  `You heard SUBJECT and left it: decide it, or defer it naming what you wait for.`
+  A change still wakes it as 4 says: for an escalation, every message
+  its holder's inbox admits.
+- **Deferred** with `message`'s defer form naming its subject
+  (`deferrals.md`, 3), six hours at most. It moves no stall: an `at` at
+  or after its stall is refused, and its stall passes it up as 6 says,
+  the deferral ending with that holding. While it is deferred, an
+  escalation makes no message wake its holder; met or dead, it does
+  again. Its met entry:
+  `Your deferral of SUBJECT is met: CAUSE. You deferred it because WHY. Decide it, or defer it again.`
+  Dead, it is owed again and due its reminder at once.
+- **The stall wins,** as a question's bound does (`holdings.md`, 6): a
+  reminder or a met entry that would be made at or after its stall is
+  not made, the pass-up coming first in that decision.
+- **Settled** in the decision that decides it, withdraws it, ends its
+  hold, or takes it from that task, its holder's end among them: its
+  entries retired and its deferral's condition disarmed (`holdings.md`,
+  5). Passed up, by a decision or its stall, it is held afresh at the
+  next task: unheard, undeferred, its reminder unspent.
+- **Kept** (`../../protocol/store/layouts.md`, 5.6): the holding's state,
+  its receipt, reminder, deferral and pace mark as a question's holding
+  keeps them (`deferrals.md`, 7), is an added `droppable` member, none by
+  default, of a pending proposal's and of an escalation's wait at a
+  task. One the build before stored has none and is read as unheard,
+  its entry offered afresh, so a few already heard are heard once more.
+
+## 8. Open questions
 
 - **An escalation's decider on the client wire.** The chip's hold on the
   client wire carries a rejection's decider as its number alone
@@ -200,8 +255,8 @@ proposed, what an action needs, and what an acceptance funds.
   (`../../protocol/client/versions.md`, 1) and records again the journeys
   that show a task's chip; whether and when is a later change of the
   client wire's (B1's requester, 2026-11-18).
-- **A proposal waiting for a change.** An escalation waiting for a task
-  makes every message wake it (`messages.md`, 3); a proposal its holder's
-  run left undecided still waits for a new entry or a message about it.
+- **A proposal waking on every message.** An escalation waiting for a
+  task makes every message wake it (`messages.md`, 3); a proposal its
+  holder heard and left is reminded (7) but woken by no other message.
   Whether a proposal should make every message wake its holder too is
   undecided: the fix of 2026-11-24 was asked for escalations alone.
