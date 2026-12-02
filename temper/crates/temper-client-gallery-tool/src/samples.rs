@@ -3129,6 +3129,7 @@ fn home_domain(name: &str) -> Domain {
                     | w::Watch::Trials
                     | w::Watch::Approvals
                     | w::Watch::Offers
+                    | w::Watch::Chats(_)
                     | w::Watch::Copy(_)
                     | w::Watch::Findings(_)
                     | w::Watch::Changes(_) => {

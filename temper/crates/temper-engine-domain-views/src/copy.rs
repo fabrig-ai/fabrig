@@ -2,7 +2,7 @@
 use alloc::boxed::Box;
 use jig_domain_contract::parts::{EndedCounts, TaskFacts};
 use jig_domain_core_vocabulary::{documents, reads::NeedFacts, tasks};
-use skein_lib::{List, Map, Wall};
+use skein_lib::{List, Map, Wall, bytes};
 use temper_engine_domain_forge as forge;
 
 mod work;
@@ -21,6 +21,7 @@ pub struct Copies<'a> {
 #[derive(Debug, Hash)]
 pub struct Task {
     pub project: u32,
+    pub title: Box<[u8]>,
     pub ended: bool,
     pub status: Option<tasks::Status>,
     pub held: bool,
@@ -40,6 +41,7 @@ impl Task {
             && row.chip.phase != documents::PhaseLine::Ended
         {
             let mut task = Self::from_context(kept);
+            task.title = title(&row.chip.title.bytes);
             task.pending = facts.pending;
             task.requester_numbers = facts.requester_numbers;
             task.live_delegates = facts.live_delegates;
@@ -55,6 +57,7 @@ impl Task {
         let held = if let Some(hold) = facts.hold { hold.why != tasks::Hold::Circle } else { false };
         Self {
             project: row.project,
+            title: title(&row.chip.title.bytes),
             ended,
             status,
             held,
@@ -70,7 +73,7 @@ impl Task {
     /// A known live procedure for which the view needs no fresh counts or waits.
     #[must_use]
     #[expect(clippy::match_like_matches_macro, reason = "step code matches phases without the macro")]
-    pub fn from_context(row: &tasks::RunContext) -> Self {
+    fn from_context(row: &tasks::RunContext) -> Self {
         let ending = match &row.phase {
             tasks::Phase::Closing(closing) => Some(&closing.ending),
             tasks::Phase::Ended(ending) => Some(ending),
@@ -86,6 +89,7 @@ impl Task {
         let held = if let tasks::Phase::Held { why, .. } = row.phase { why != tasks::Hold::Circle } else { false };
         Self {
             project: row.project,
+            title: Box::new([]),
             ended,
             status,
             held,
@@ -101,6 +105,11 @@ impl Task {
             },
         }
     }
+}
+
+#[must_use]
+pub fn title(text: &[u8]) -> Box<[u8]> {
+    bytes::copy_of(bytes::utf8_prefix(text, 240))
 }
 
 fn delegates(executor: tasks::Executor, delegates: List<jig_domain_contract::parts::RelatedTask>) -> Box<[u64]> {

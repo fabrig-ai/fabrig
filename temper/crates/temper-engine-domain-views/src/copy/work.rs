@@ -67,7 +67,7 @@ impl Work {
         }
     }
 
-    fn view(mut self) -> forge::CopyStartedView {
+    fn view(mut self, title: Box<[u8]>) -> forge::CopyStartedView {
         let mut questions = List::with_capacity(self.questions.len());
         for _ in 0..self.questions.len() {
             let (&number, _) = self.questions.first().expect("one remaining question per step");
@@ -84,6 +84,7 @@ impl Work {
             questions: questions.into_boxed(),
             answered: self.answered,
             cut: self.cut,
+            title,
         }
     }
 }
@@ -181,7 +182,11 @@ pub(super) fn read(
     }
     let mut rows = List::with_capacity(started.rows.len());
     for work in started.rows.into_boxed() {
-        rows.push(work.view()).expect("one row per offer");
+        let title = match domain.tasks.get(&work.task) {
+            Some(row) if row.project == project => row.title.clone(),
+            Some(_) | None => Box::new([]),
+        };
+        rows.push(work.view(title)).expect("one row per offer");
     }
     rows.into_boxed()
 }

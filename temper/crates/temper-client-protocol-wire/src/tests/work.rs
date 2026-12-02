@@ -275,6 +275,7 @@ fn the_previous_copy_layout_defaults_work_facts() {
         questions: List::from_boxed(Box::new([w::CopyWorkQuestion { task: 43, number: 9, suggestion: None }])),
         answered: 2,
         cut: true,
+        title: b"A work root".as_slice().into(),
     }]));
     let encoded = answer.encode(&w::CEILINGS).unwrap();
     let mut workspace = Workspace::new();
@@ -293,6 +294,7 @@ fn the_previous_copy_layout_defaults_work_facts() {
     assert!(work.questions.is_empty());
     assert_eq!(work.answered, 0);
     assert!(!work.cut);
+    assert!(work.title.is_empty());
 }
 
 #[test]

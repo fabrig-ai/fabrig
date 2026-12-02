@@ -175,6 +175,7 @@ pub struct World {
     pub milestone_reads: Vec<Option<forge_top::MilestoneTotals>>,
     pub finding_reads: Vec<Option<Box<forge_top::FindingAnswer>>>,
     copy_reads: Vec<(ReplyTo, Option<Box<forge_top::CopyView>>)>,
+    pub chats_reads: Vec<(ReplyTo, forge_top::Chats)>,
     pub documents_reads: Vec<(ReplyTo, engine::ForgeReadAnswer)>,
     oracle_watcher: u64,
     broken: bool,
@@ -1962,6 +1963,7 @@ impl World {
             milestone_reads: Vec::new(),
             finding_reads: Vec::new(),
             copy_reads: Vec::new(),
+            chats_reads: Vec::new(),
             documents_reads: Vec::new(),
             oracle_watcher: 0x4e33,
             broken: false,
@@ -3377,6 +3379,9 @@ impl World {
                     }
                     Delivery::Read { reply, answer } => self.reads.push((reply, answer)),
                     Delivery::Document { watcher, document } => self.documents.push((watcher, *document)),
+                    Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Chats(chats) } => {
+                        self.chats_reads.push((reply, chats));
+                    }
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Copy(copy) } => {
                         self.copy_reads.push((reply, copy));
                     }

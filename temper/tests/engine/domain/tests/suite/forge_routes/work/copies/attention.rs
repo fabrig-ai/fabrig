@@ -10,7 +10,7 @@ const OUTSIDE_PERSON: u64 = 48;
 const LAND: &[u8] = b"land";
 const HAND: &[u8] = b"hand-it-over";
 
-fn sign_in_other(world: &mut World) {
+pub(super) fn sign_in_other(world: &mut World) {
     world.signed_in = None;
     world.send(engine::Event::Party(engine::PartyInput::SignedIn {
         until: None,

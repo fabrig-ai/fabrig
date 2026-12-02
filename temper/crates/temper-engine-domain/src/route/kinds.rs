@@ -163,6 +163,7 @@ fn typed_items(domain: &Domain, proposal: Option<u64>, items: &[application::Ite
 }
 
 /// Settings reads require membership in their requested scope (temper/docs/design/client/forge/served.md).
+#[expect(clippy::too_many_lines, reason = "the forge dispatch keeps each read beside its scope check")]
 pub(super) fn read(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -201,6 +202,16 @@ pub(super) fn read(
             return super::emit(decision, &env.limits, crate::Delivery::Read { reply, answer: Answer::None(why) });
         }
     };
+    if let crate::ForgeRead::Chats { project } = query {
+        return super::copy_read::chats::start(
+            domain,
+            env,
+            decision,
+            frame,
+            project,
+            super::copy_read::chats::To::Read(reply),
+        );
+    }
     if !read_allowed(domain, env, decision, &frame, scope, &query) {
         return super::emit(
             decision,
@@ -209,7 +220,9 @@ pub(super) fn read(
         );
     }
     let answer = match query {
-        crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => unreachable!("task visibility reads"),
+        crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } | crate::ForgeRead::Chats { .. } => {
+            unreachable!("task visibility reads")
+        }
         crate::ForgeRead::History(query) => return history_begin(domain, env, decision, reply, sign_in, query),
         crate::ForgeRead::View { project, address } => {
             return super::ways::view::read_as(domain, env, decision, reply, project, address, frame.party, frame.kind);
@@ -269,7 +282,7 @@ pub(super) fn read(
     super::emit(decision, &env.limits, crate::Delivery::ForgeRead { reply, answer });
 }
 
-fn member(
+pub(super) fn member(
     domain: &mut Domain,
     env: &Env<Limits>,
     decision: &mut Decision,
@@ -326,7 +339,9 @@ fn read_allowed(
     use jig_domain_core_vocabulary::people::{ApplicationScope, DEPLOYMENT};
     match scope {
         ApplicationScope::Deployment => match query {
-            crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => unreachable!("task visibility reads"),
+            crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } | crate::ForgeRead::Chats { .. } => {
+                unreachable!("task visibility reads")
+            }
             crate::ForgeRead::History(query) => member(domain, env, decision, frame, query.project),
             crate::ForgeRead::WaysBatch(_) => false,
             crate::ForgeRead::View { project, .. }
@@ -346,7 +361,7 @@ fn read_allowed(
         },
         ApplicationScope::Project(project) => {
             let own_kind = match query {
-                crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => {
+                crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } | crate::ForgeRead::Chats { .. } => {
                     unreachable!("task visibility reads")
                 }
                 crate::ForgeRead::History(query) => query.project == project,

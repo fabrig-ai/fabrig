@@ -433,7 +433,8 @@ record DocumentsVersionsRead { task: u64 page: u32 = 1 }
 record WaysDefault { command: Command way: text 32 }
 record BatchFile { path: text 256 text: bytes 65536 }
 record WaysBatchRead { project: u32 offer: list 64 text 32 default: list 3 WaysDefault files: list 64 BatchFile }
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead }
+record ChatsRead { project: option u32 }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead }
 versioned record Reading { read: Read }
 
 # temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
@@ -451,7 +452,9 @@ record CopyWorkMilestone { goals: u32 landed: u32 }
 record CopyWorkRed { goal: u64 key: bytes 256 }
 record CopyWorkSuggestion { took: bytes 120 why: bytes 400 }
 record CopyWorkQuestion { task: u64 number: u64 suggestion: option CopyWorkSuggestion = none }
-record CopyStarted { offer: u32 way: text 32 task: u64 state: text 16 milestone: option CopyWorkMilestone = none reds: list 1024 CopyWorkRed = [] questions: list 128 CopyWorkQuestion = [] answered: u32 = 0 cut: bool = false }
+record CopyStarted { offer: u32 way: text 32 task: u64 state: text 16 milestone: option CopyWorkMilestone = none reds: list 1024 CopyWorkRed = [] questions: list 128 CopyWorkQuestion = [] answered: u32 = 0 cut: bool = false title: text 240 = "" }
+record ChatRow { chat: u64 project: u32 title: text 240 last_activity: u64 state: CopyState change: option CopyChange started: list 16 CopyStarted cut: bool }
+versioned record Chats { rows: list 32 ChatRow cut: bool }
 record CopyAsk { task: u64 revision: u64 words: text 1024 }
 versioned record CopyAnswer { branch: bytes 1024 head: fixed 32 base: fixed 32 saved: option CopySaved conflicts: list 64 bytes 4096 offer: option StandingOffer change: option CopyChange asks: list 2 CopyAsk state: CopyState exits: list 64 ChatExit = [] offers: list 16 StandingOffer = [] started: list 272 CopyStarted = [] attended: bool = false }
 
@@ -487,7 +490,8 @@ record StatusSubject { project: u32 }
 record DecidedSubject { project: u32 }
 record FollowsSubject { project: u32 }
 record CopySubject { task: u64 }
-enum Watch { change: ChangeSubject, forges, landing: LandingSubject, landings: LandingsSubject, dismissed, changes: ChangesSubject, status: StatusSubject, away, decided: DecidedSubject, trials, approvals, ways: WaysSubject, drafts: DraftsSubject, follows: FollowsSubject, devices, findings: FindingsSubject, copy: CopySubject, offers }
+record ChatsSubject { project: option u32 }
+enum Watch { change: ChangeSubject, forges, landing: LandingSubject, landings: LandingsSubject, dismissed, changes: ChangesSubject, status: StatusSubject, away, decided: DecidedSubject, trials, approvals, ways: WaysSubject, drafts: DraftsSubject, follows: FollowsSubject, devices, findings: FindingsSubject, copy: CopySubject, offers, chats: ChatsSubject }
 enum LandingPhase { waiting, preparing, proving, proved, turn, landed, held, cancelled }
 record Receipted { run: u64 number: u64 address: bytes 2048 }
 record Dispatched { attempt: u16 run: option u64 }

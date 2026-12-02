@@ -12,11 +12,14 @@ use skein_lib::{Env, List, Map, Queue, ReplyTo, Token};
 use temper_engine_domain_reporting::copies;
 use temper_engine_domain_views::copy::{self, Copies};
 
+pub(super) mod chats;
+
 #[derive(Debug, Hash)]
 pub(super) enum Destination {
     Copy(Token),
     Details { reply: Token, details: Box<crate::TaskDetails> },
     Panel { watcher: Token, connector: u16, subject: Token },
+    ChatRow { page: Box<chats::Join>, row: chats::Candidate, party: u64 },
 }
 
 #[derive(Debug, Hash)]
@@ -32,6 +35,7 @@ enum Stage {
     Needs(Box<CopyPage>),
     Work { copy: Box<CopyPage>, wanted: Wanted },
     OfferChat { offers: Box<OffersPage>, task: u64 },
+    ChatCandidate { page: Box<chats::Selecting>, task: u64 },
 }
 
 #[derive(Debug, Hash)]
@@ -87,6 +91,9 @@ fn issue(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, party:
         let to = match stage {
             Stage::Holder { to, .. } => to,
             Stage::Change { copy, .. } | Stage::Needs(copy) | Stage::Work { copy, .. } => copy.to,
+            Stage::ChatCandidate { page, .. } => {
+                return chats::complete(domain, env, decision, page.to, Err(End::Gone));
+            }
             Stage::OfferChat { offers, .. } => {
                 return complete_offers(domain, env, decision, &offers, Err(End::Gone));
             }
@@ -96,9 +103,10 @@ fn issue(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, party:
     let token = domain.fresh_part();
     let reader = Reader::Application { reply: ReplyTo::new(token), party };
     let read = match &stage {
-        Stage::Holder { task, .. } | Stage::Change { task, .. } | Stage::OfferChat { task, .. } => {
-            Read::Task { task: *task }
-        }
+        Stage::Holder { task, .. }
+        | Stage::Change { task, .. }
+        | Stage::OfferChat { task, .. }
+        | Stage::ChatCandidate { task, .. } => Read::Task { task: *task },
         Stage::Work { wanted, .. } => Read::Task { task: wanted.task },
         Stage::Needs(copy) => {
             Read::Inbox { group: Group::Needs, filter: Filter { project: Some(copy.project), goal: None }, from: None }
@@ -119,6 +127,11 @@ pub(super) fn answered(
     let party = pending.party;
     match pending.stage {
         Stage::Holder { to, scope, task } => {
+            if let Destination::ChatRow { .. } = to
+                && !chat_owned(domain, &answer, party)
+            {
+                return deliver(domain, env, decision, to, Ok(None));
+            }
             let (mut view, change) = match holder(domain, env, scope, task, &answer, facts.as_deref()) {
                 Ok(Some(value)) => value,
                 Ok(None) => return deliver(domain, env, decision, to, Ok(None)),
@@ -192,6 +205,7 @@ pub(super) fn answered(
             copy.keep(&domain.forge, wanted, answer, facts);
             next_work(domain, env, decision, party, copy);
         }
+        Stage::ChatCandidate { page, task } => chats::candidate(domain, env, decision, page, task, &answer),
         Stage::OfferChat { mut offers, task } => {
             if let Some(row) = live(&answer)
                 && document_person(row) == Some(party)
@@ -235,6 +249,10 @@ fn holder(
     let Some(ApplicationFacts::Task(facts)) = facts else { return Err(End::Gone) };
     let Some(root) = facts.root else { return Err(End::Gone) };
     Ok(copies::view(&domain.forge, &domain.work_settings, &domain.models, env, row, root, facts.hold_words.as_deref()))
+}
+
+fn chat_owned(domain: &Domain, answer: &Answer, party: u64) -> bool {
+    if let Some(row) = live(answer) { chats::owned(domain, row, party) } else { false }
 }
 
 fn document_person(row: &documents::Task) -> Option<u64> {
@@ -353,17 +371,10 @@ fn gather(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, party
         if page.seen.get(&task).is_some() {
             continue;
         }
-        if let Some(row) = domain.forge.procedure_context(task)
-            && row.project == page.project
-            && !tasks::gathering::executor(row.executor)
-            && page.after.is_none()
-            && row.delegates.is_empty()
-        {
-            page.seen.insert(task, ()).expect("one entry per started task");
-            page.tasks.insert(task, copy::Task::from_context(row)).expect("one snapshot per started task");
-        } else {
-            page.want(task, true);
-        }
+        page.want(task, true);
+    }
+    for start in &record.milestones {
+        page.want(start.milestone, false);
     }
     next_work(domain, env, decision, party, page);
 }
@@ -534,6 +545,7 @@ fn deliver(
                 },
             );
         }
+        Destination::ChatRow { page, row, party } => chats::joined(domain, env, decision, party, page, row, result),
         Destination::Panel { watcher, connector, subject } => {
             let document = match result {
                 Ok(copy) => Ok(forge::Document::Copy(copy)),
