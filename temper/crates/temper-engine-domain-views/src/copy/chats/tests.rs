@@ -3,7 +3,7 @@ use super::*;
 
 #[test]
 fn chats_selection_keeps_the_newest_and_breaks_ties_by_lower_task() {
-    let mut selection = Selection::new();
+    let mut selection = Selection::bounded();
     let cap = u64::from(forge::CHAT_ROWS);
     // Put the oldest chat in the list before the last candidate arrives.
     for chat in (2..=cap + 1).rev() {

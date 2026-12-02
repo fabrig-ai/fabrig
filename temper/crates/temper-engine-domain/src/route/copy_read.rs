@@ -2,15 +2,17 @@
 use super::{Decision, Delivery, Domain, Limits, Work, emit, forge, people};
 use alloc::boxed::Box;
 use jig_domain_core::{
-    self as core, documents,
-    reads::{Answer, ApplicationFacts, EndedValue, Filter, Group, NeedFacts, Read, Reader},
+    self as core,
+    reads::{Answer, ApplicationFacts, Filter, Group, NeedFacts, Read, Reader},
 };
 use jig_domain_core_vocabulary::{tasks, views::End};
 
 use skein_lib::{Env, List, Map, Queue, ReplyTo, Token};
 
 use temper_engine_domain_reporting::copies;
+use temper_engine_domain_views::copy::chats::{Candidate, document_person, owned};
 use temper_engine_domain_views::copy::{self, Copies};
+use temper_engine_domain_views::task_lineage::{live_task, task_document};
 
 pub(super) mod chats;
 
@@ -19,7 +21,7 @@ pub(super) enum Destination {
     Copy(Token),
     Details { reply: Token, details: Box<crate::TaskDetails> },
     Panel { watcher: Token, connector: u16, subject: Token },
-    ChatRow { page: Box<chats::Join>, row: chats::Candidate, party: u64 },
+    ChatRow { page: Box<chats::Join>, row: Candidate, party: u64 },
 }
 
 #[derive(Debug, Hash)]
@@ -132,32 +134,33 @@ pub(super) fn answered(
             {
                 return deliver(domain, env, decision, to, Ok(None));
             }
-            let (mut view, change) = match holder(domain, env, scope, task, &answer, facts.as_deref()) {
-                Ok(Some(value)) => value,
-                Ok(None) => return deliver(domain, env, decision, to, Ok(None)),
+            let (row, root) = match copy::holder_answer(&domain.forge, scope, task, &answer, facts.as_deref()) {
+                Ok(value) => value,
                 Err(why) => return deliver(domain, env, decision, to, Err(why)),
             };
-            let row = live(&answer).expect("admitted live holder");
-            let person = if let Some(kept) = domain.forge.holding_context(task) {
-                context_person(kept)
-            } else {
-                document_person(row)
+            let Some((mut view, change)) = copies::view(
+                &domain.forge,
+                &domain.work_settings,
+                &domain.models,
+                env,
+                row,
+                root,
+                copies::hold_words(facts.as_deref()),
+            ) else {
+                return deliver(domain, env, decision, to, Ok(None));
             };
+            let person = copy::holder_person(&domain.forge, task, row);
             if let Some(person) = person {
                 view.attended = domain.forge.attended(person, task, env.wall);
             }
             let record = domain.forge.copy(task).expect("the copy used for this view");
-            let after = match record.change {
-                Some(change) if !change.landed => Some(change.task),
-                Some(_) | None => None,
-            };
             let page = Box::new(CopyPage {
                 to,
                 holder: task,
                 project: row.project,
                 view,
                 own: person == Some(party),
-                after,
+                after: copy::unlanded_change(record),
                 tasks: Map::uncapped(),
                 needs: Box::new([]),
                 wanted: Queue::uncapped(),
@@ -173,19 +176,11 @@ pub(super) fn answered(
             }
         }
         Stage::Change { mut copy, task } => {
-            if let Some(row) = live(&answer)
+            if let Some(row) = live_task(&answer)
                 && row.project == copy.project
                 && let Some(ask) = copies::ask(row, copies::hold_words(facts.as_deref()))
             {
-                let mut asks = List::with_capacity(2);
-                for previous in ::core::mem::replace(&mut copy.view.asks, Box::new([])) {
-                    asks.push(previous).expect("at most one holder ask");
-                }
-                asks.push(ask).expect("one linked change ask");
-                copy.view.asks = asks.into_boxed();
-                if copy.view.state != forge::CopyState::Closed {
-                    copy.view.state = forge::CopyState::AsksYou;
-                }
+                copy::join_ask(&mut copy.view, ask);
             }
             let root = if let Some(record) = domain.forge.copy(copy.holder) { record.started(task) } else { false };
             copy.seen.insert(task, ()).expect("first read of the linked change");
@@ -207,7 +202,7 @@ pub(super) fn answered(
         }
         Stage::ChatCandidate { page, task } => chats::candidate(domain, env, decision, page, task, &answer),
         Stage::OfferChat { mut offers, task } => {
-            if let Some(row) = live(&answer)
+            if let Some(row) = live_task(&answer)
                 && document_person(row) == Some(party)
             {
                 offers.chats.push(task).expect("one per forge copy");
@@ -217,66 +212,8 @@ pub(super) fn answered(
     }
 }
 
-fn live(answer: &Answer) -> Option<&documents::Task> {
-    let Answer::Document(document) = answer else { return None };
-    let documents::Document::Task(row) = document.as_ref() else { return None };
-    Some(row)
-}
-
-type Holder = (Box<forge::CopyView>, Option<u64>);
-
-fn holder(
-    domain: &Domain,
-    env: &Env<Limits>,
-    scope: people::ApplicationScope,
-    task: u64,
-    answer: &Answer,
-    facts: Option<&ApplicationFacts>,
-) -> Result<Option<Holder>, End> {
-    let Some(row) = live(answer) else {
-        if let Answer::None(_) = answer
-            && domain.forge.copy(task).is_some()
-        {
-            return Err(End::NotAllowed);
-        }
-        return Err(End::Gone);
-    };
-    match scope {
-        people::ApplicationScope::Project(project) if project == row.project => {}
-        people::ApplicationScope::Deployment => {}
-        people::ApplicationScope::Own | people::ApplicationScope::Project(_) => return Err(End::NotAllowed),
-    }
-    let Some(ApplicationFacts::Task(facts)) = facts else { return Err(End::Gone) };
-    let Some(root) = facts.root else { return Err(End::Gone) };
-    Ok(copies::view(&domain.forge, &domain.work_settings, &domain.models, env, row, root, facts.hold_words.as_deref()))
-}
-
 fn chat_owned(domain: &Domain, answer: &Answer, party: u64) -> bool {
-    if let Some(row) = live(answer) { chats::owned(domain, row, party) } else { false }
-}
-
-fn document_person(row: &documents::Task) -> Option<u64> {
-    match row.chip.phase {
-        documents::PhaseLine::Closing(_) | documents::PhaseLine::Ended => None,
-        documents::PhaseLine::Waiting { .. }
-        | documents::PhaseLine::Active(_)
-        | documents::PhaseLine::Person { .. }
-        | documents::PhaseLine::Held { .. } => conversation_person(row.flags, row.requester),
-    }
-}
-
-fn context_person(row: &tasks::RunContext) -> Option<u64> {
-    if forge::copy_closed(&row.phase, row.in_grace) { None } else { conversation_person(row.flags, row.requester) }
-}
-
-const fn conversation_person(flags: tasks::Flags, requester: tasks::Party) -> Option<u64> {
-    if flags.conversation
-        && let tasks::Party::Person(person) = requester
-    {
-        Some(person)
-    } else {
-        None
-    }
+    if let Some(row) = live_task(answer) { owned(&domain.forge, row, party) } else { false }
 }
 
 impl CopyPage {
@@ -300,17 +237,7 @@ impl CopyPage {
     fn attention(&mut self, forge: &forge::Domain, needs: Box<[NeedFacts]>) {
         let mut kept = List::uncapped();
         for need in needs {
-            let task = match need.entry.kind {
-                people::EntryKind::Question { .. } => {
-                    let Some(asker) = need.asker else { continue };
-                    asker
-                }
-                people::EntryKind::Proposal { .. } | people::EntryKind::Escalation { .. } => need.entry.task,
-                people::EntryKind::Words { .. }
-                | people::EntryKind::PersonTask
-                | people::EntryKind::Reply { .. }
-                | people::EntryKind::ChatReply { .. } => continue,
-            };
+            let Some(task) = copy::need_task(&need) else { continue };
             if self.may_belong(task) {
                 self.lineage(forge, task);
                 kept.push(need).expect("subset of the project needs");
@@ -325,13 +252,7 @@ impl CopyPage {
             return;
         };
         let ApplicationFacts::Task(facts) = *facts else { unreachable!("task read supplement") };
-        let row = if let Some(row) = live(&answer) {
-            row
-        } else if let Answer::Ended(ended) = &answer
-            && let EndedValue::Task { document, .. } = &ended.value
-        {
-            document.as_ref()
-        } else {
+        let Some(row) = task_document(&answer) else {
             self.members_cut |= wanted.root;
             return;
         };
@@ -446,18 +367,14 @@ pub(super) fn offers(
     });
     let mut frame = None;
     for task in copies {
-        let record = domain.forge.copy(task).expect("named copy");
-        if !has_standing_offer(record) {
-            continue;
-        }
-        let Some(row) = domain.forge.holding_context(task) else {
-            offers.wanted.push(task);
-            continue;
+        let project = match copy::offer_project(&domain.forge, task, party) {
+            copy::OfferProject::Hidden => continue,
+            copy::OfferProject::Unknown => {
+                offers.wanted.push(task);
+                continue;
+            }
+            copy::OfferProject::Known(project) => project,
         };
-        if context_person(row) != Some(party) {
-            continue;
-        }
-        let project = row.project;
         // A held context can outlast the project's admission. The party's frame
         // supplies its open projects; a missing row in a cut frame is not proof.
         if frame.is_none() {
@@ -467,31 +384,13 @@ pub(super) fn offers(
             frame = Some(answer);
         }
         let frame = frame.as_ref().expect("the party's frame");
-        let mut open = false;
-        for row in &frame.projects {
-            open |= row.project == project;
-        }
-        if open {
+        if copy::in_frame(frame, project) {
             offers.chats.push(task).expect("one per forge copy");
         } else if frame.cut {
             offers.wanted.push(task);
         }
     }
     next_offer(domain, env, decision, party, offers);
-}
-
-fn has_standing_offer(copy: &forge::CopyRecord) -> bool {
-    if let Some(offer) = &copy.offer
-        && offer.state == forge::CopyOfferState::Standing
-    {
-        return true;
-    }
-    for row in &copy.offers {
-        if row.offer.state == forge::CopyOfferState::Standing {
-            return true;
-        }
-    }
-    false
 }
 
 fn next_offer(
