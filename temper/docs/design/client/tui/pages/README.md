@@ -141,21 +141,27 @@ chat, a design session and a talk, the working row above them.
   - *The focus:* the box asks for it as each screen opens and keeps it.
     It is the only node a person acts on outside a list, so Tab, Up and
     Down leave the focus where it is (skein's `ui/screen.md`, 6.2), but
-    for Up into the launchpad's list (`launchpad.md`, 7, *The list*), and
+    for Up and Down into the launchpad's list (`launchpad.md`, 7, *The list*), and
     `q` and `n` type: the first screen's "q to quit" is gone, and no
     bare letter is a key. Ctrl+C closes the
     TUI from anywhere (`../README.md`, 4). Ctrl-a and Ctrl-e are Home and
     End in it, and Ctrl-p and Ctrl-n Up and Down wherever those move, as
-    in Emacs (skein's `ui/screen.md`, 6.2, *Emacs's keys*). Ctrl-t, on a
+    in Emacs (skein's `ui/screen.md`, 6.2, *Emacs's keys*). It takes a
+    shell's editing keys too (the user's word of 2026-12-02; the same
+    6.2): Ctrl-b, Ctrl-f, Alt-b, Alt-f, Ctrl-← and →, Alt-← and → move;
+    Alt-Backspace, Alt-d, Ctrl-w, Ctrl-k, Ctrl-u and Ctrl-d delete; Ctrl-y
+    puts back the last words deleted. Ctrl-t, on a
     chat or a talk, shows every call whole, or hides them again
     (`chat.md`, section 1, *Every call shown*).
   - *← at its start* (the user's word of 2026-11-27, as Claude Code
     and Codex go back): Left with the caret at the box's start, so on
     an empty box any Left, goes back, the box's words kept (*Its words
-    kept*); with words, Home or Ctrl-a first, then Left. On a chat, a
+    kept*); with words, Home or Ctrl-a first, then Left; never Ctrl-b,
+    which moves the caret alone. On a chat, a
     design session and an ended chat among them, it goes to the
-    launchpad as `/new` does, the TUI's event `Command { command: New
-    }`; on a talk, as its leaving does, `Leave` (`talk.md`, section 1,
+    launchpad as `/new` does, the list's focus on that chat's row
+    (`launchpad.md`, 7, *Back from a chat*), the TUI's event `Back`;
+    on a talk, as its leaving does, `Leave` (`talk.md`, section 1,
     *Leaving*); in a place not yet started, back where the person came
     from, `Back` (section 2, *Not yet started*). It goes back while no
     list stands under the box but one that stands by itself, the chat's
