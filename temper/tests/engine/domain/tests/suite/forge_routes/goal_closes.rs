@@ -259,7 +259,7 @@ pub(super) fn stock_goal_ask(world: &mut World, template: u32, words: &[u8]) -> 
         jig_client::shapes::GoalDraft {
             words: c::Text::new(words.into(), me.words_bytes).expect("goal words fit"),
             executor: c::Executor::Agent { charter },
-            budget: 113_432,
+            budget: 148_632,
             deadline: None,
             priority: Some(1),
             llm: None,

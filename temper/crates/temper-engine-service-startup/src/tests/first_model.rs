@@ -1007,9 +1007,9 @@ fn a_stored_charter_keeps_its_value_across_stock_changes() {
 #[test]
 fn a_release_raises_the_stock_output_past_the_stored_model_changes() {
     use core::settings::{Changed, Edit, Record, Setting, Value};
-    const WRITTEN: u32 = 8192;
-    const OUTPUT: u32 = 48_000;
-    const OWN: u32 = 32_000;
+    const WRITTEN: u32 = 48_000;
+    const OUTPUT: u32 = 128_000;
+    const OWN: u32 = 48_000;
 
     fn stored_choice(world: &StockBox, task: u64) -> tasks::LlmChoice {
         world
