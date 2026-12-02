@@ -181,7 +181,10 @@ charter, template, policy or model numbered
   1) names the revision it was made against and its items, at most
   one per setting, each a setting and what becomes of it: *set* to a
   value, whole; *removed*; or *reset* to its default. It says, too,
-  whether running work *stays* on its revision or *moves* (4).
+  whether running work *stays* on its revision or *moves* (4). A change
+  that returns a stock model the start left out has its items completed
+  before its first check, and every check, judging and record below
+  reads them completed (`settings-catalogue.md`, 1).
 - **A project's own policy** is no setting (1), and is an item of a
   change too, so that one decision sets a project up whole: its policy
   beside the charters, templates, rules and application's settings its

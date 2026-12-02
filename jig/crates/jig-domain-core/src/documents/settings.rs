@@ -127,6 +127,7 @@ mod tests {
             keys: current.keys,
             applications: Map::with_capacity(0),
             defaults: Map::with_capacity(current.defaults.capacity()),
+            left_out: current.left_out.clone(),
             changes: Map::with_capacity(current.changes.capacity()),
             head: current.head.clone(),
             oldest: current.oldest,
@@ -200,7 +201,7 @@ mod tests {
                 application: None
             }
         );
-        let writes = crate::settings::apply(
+        let (writes, _) = crate::settings::apply(
             &mut current,
             &[crate::settings::Item { setting: Setting::Template(1), edit: crate::settings::Edit::Reset }],
             4,

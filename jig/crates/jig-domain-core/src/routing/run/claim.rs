@@ -285,6 +285,7 @@ pub(crate) fn done(core: &mut Core, Pending { task, attempt, mut run, .. }: Pend
     core.preparation.discard_attempt(task);
     let workspace = core.preparation.take_workspace(task).expect("claimed workspace");
     if let ClaimedRun::Agent { assignment, settled_parts, unrendered, .. } = &mut run {
+        core.remember_prepared_models(task, &assignment.run.policy);
         if core.tasks.quiet_wake(task).is_some() {
             for word in &assignment.messages {
                 if !tasks::own_timer(task, word) {

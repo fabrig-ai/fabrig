@@ -1,0 +1,246 @@
+//! A returning model's numbers in live task and proposal rows.
+#![expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    clippy::disallowed_macros,
+    reason = "the step harness retains and checks its boundary sequences in ordinary Rust"
+)]
+use super::revisions::{Harness, amendment, task, to};
+use crate::{
+    CharterModels, DeclaredSpeed, Event, Key, LlmChoice, LlmLater, ModelEffort, Models, New, Party, PersonAction,
+    PersonProposal, PersonProposalState, Proposal, ProposalAction, ProposalHolder, ProposalState, RecurringOverlap,
+    RecurringTemplate, Request, Stored,
+};
+use jig_domain_contract::{ModelMove, ModelMoves};
+use skein_lib::{Name, Wall};
+
+const CHARTER: u32 = 1;
+const OLD: u32 = 1;
+const NEWEST: u32 = 2;
+const OTHER: u8 = 0;
+const STOCK: u8 = 1;
+const OWN: u8 = 3;
+const OWN_ONLY: u8 = 1;
+const FALLBACK: u8 = 0;
+const SAME_NAME_AT_STOCK: u8 = 2;
+const BEFORE: Models = Models::Named((1 << OWN) | (1 << OTHER));
+const AFTER: Models = Models::Named((1 << STOCK) | (1 << OTHER));
+
+fn fast() -> Name<32> {
+    Name::from_checked(b"fast").expect("fast fits")
+}
+
+fn choice(model: u8, effort: u8) -> LlmChoice {
+    let main = ModelEffort { model, effort: Some(effort), speed: None };
+    LlmChoice { main, subagents: Box::default(), later: None, account: None }
+}
+
+fn member(number: u64, model: u8, effort: u8, models: Models) -> New {
+    let mut member = task(number, &[]);
+    member.llm = Some(choice(model, effort));
+    member.authority.models = models;
+    member
+}
+
+fn charter(revision: u32, model: u8, speed: Option<Name<32>>) -> CharterModels {
+    let speeds = match speed {
+        Some(name) => Box::from([DeclaredSpeed { model, name }].as_slice()),
+        None => Box::default(),
+    };
+    CharterModels { number: CHARTER, revision, resumes: false, models: Some(Box::new([OTHER, model])), speeds }
+}
+
+fn home() -> Harness {
+    let mut h = Harness::new();
+    h.send(Event::Charters {
+        newest: OLD,
+        charters: Box::new([charter(OLD, OWN, Some(fast()))]),
+        efforts: Box::new([1, 0, 0, 2]),
+    });
+    h
+}
+
+fn return_models(h: &mut Harness) -> Vec<Request> {
+    h.send(Event::Charters {
+        newest: NEWEST,
+        charters: Box::new([charter(OLD, STOCK, None), charter(NEWEST, STOCK, Some(fast()))]),
+        efforts: Box::new([1, 3]),
+    });
+    h.send(Event::ModelsMoved {
+        moves: Box::new(ModelMoves {
+            moves: Box::new([ModelMove {
+                from: OWN,
+                to: STOCK,
+                efforts: Box::new([Some(SAME_NAME_AT_STOCK), Some(FALLBACK)]),
+                unset: Some(FALLBACK),
+                speeds: Box::new([fast()]),
+            }]),
+        }),
+        moving: false,
+    })
+}
+
+fn saves(out: &[Request]) -> Vec<Key> {
+    out.iter().filter_map(|r| if let Request::Save { record } = r { Some(record.key()) } else { None }).collect()
+}
+
+#[test]
+fn a_return_saves_live_choices_that_their_version_takes() {
+    const LIVE: u64 = 1;
+    const UNCHANGED: u64 = 2;
+    const ENDED: u64 = 3;
+    let mut h = home();
+    let mut given = choice(OWN, OWN_ONLY);
+    given.main.speed = Some(fast());
+    given.subagents = Box::new([given.main]);
+    given.later = Some(LlmLater {
+        main: ModelEffort { model: OWN, effort: Some(0), speed: Some(fast()) },
+        subagents: Box::new([ModelEffort {
+            speed: Some(Name::from_checked(crate::STANDARD_SPEED).expect("standard fits")),
+            ..given.main
+        }]),
+    });
+    let mut live = member(LIVE, OWN, OWN_ONLY, BEFORE);
+    live.llm = Some(given.clone());
+    h.make(vec![live, member(UNCHANGED, OTHER, 0, Models::All), member(ENDED, OWN, OWN_ONLY, BEFORE)]);
+    h.send(Event::Cancel {
+        reply_to: to(),
+        by: Party::Person(9),
+        operation: crate::Cancel { task: ENDED, reason: Box::default(), grace: None, message: None },
+    });
+    h.send(Event::EffectsSettled { task: ENDED });
+    h.send(Event::Settled { task: ENDED });
+    let ended = h.stored.get(&Key::Ended(ENDED)).expect("ended row").clone();
+
+    let out = return_models(&mut h);
+    assert_eq!(saves(&out), [Key::Live(LIVE)]);
+    assert_eq!(h.stored.get(&Key::Ended(ENDED)), Some(&ended));
+    let main = ModelEffort { model: STOCK, effort: Some(FALLBACK), speed: None };
+    let standard = given.later.expect("later choice").subagents.first().expect("standard sub-agent").speed;
+    let wanted = LlmChoice {
+        main,
+        subagents: Box::new([main]),
+        account: None,
+        later: Some(LlmLater {
+            main: ModelEffort { effort: Some(SAME_NAME_AT_STOCK), ..main },
+            subagents: Box::new([ModelEffort { speed: standard, ..main }]),
+        }),
+    };
+    for number in [LIVE, UNCHANGED] {
+        let row = h.domain.task(number).expect("live task");
+        assert_eq!(crate::stored::fit::choice(&h.domain, row), Ok(()));
+    }
+    h.restart();
+    let live = h.domain.task(LIVE).expect("restored live task");
+    assert_eq!(live.llm(), Some(&wanted));
+    assert_eq!(live.authority.models, AFTER);
+}
+
+fn proposal_actions(model: u8, effort: u8, models: Models) -> [ProposalAction; 5] {
+    const DELEGATE: u64 = 2;
+    const PROPOSER: u64 = 1;
+    let new = member(DELEGATE, model, effort, models);
+    let authority = new.authority.clone();
+    let mut change = amendment();
+    change.authority = Some(authority.clone());
+    change.llm = new.llm.clone();
+    [
+        ProposalAction::Batch(Box::new([new])),
+        ProposalAction::Amend { task: PROPOSER, revision: 1, amendment: change },
+        ProposalAction::Widen { task: PROPOSER, authority: authority.clone() },
+        ProposalAction::Effect {
+            connector: 1,
+            authority: authority.clone(),
+            attempt: 1,
+            completion: 1,
+            position: 1,
+            purpose: 1,
+        },
+        ProposalAction::ProcedureEffect { connector: 1, authority, step: 1, purpose: 1 },
+    ]
+}
+
+#[test]
+fn pending_task_proposals_follow_the_model_that_returned() {
+    const PROPOSER: u64 = 1;
+    const PROPOSAL: u64 = 17;
+    let cases = proposal_actions(OWN, OWN_ONLY, BEFORE).into_iter().zip(proposal_actions(STOCK, FALLBACK, AFTER));
+    for (action, expected) in cases {
+        let mut h = home();
+        h.make(vec![task(PROPOSER, &[])]);
+        h.send(Event::Propose {
+            reply_to: to(),
+            proposal: Proposal {
+                number: PROPOSAL,
+                proposer: PROPOSER,
+                project: 1,
+                action,
+                reason: Box::default(),
+                as_holder: false,
+                state: ProposalState::Pending { holder: ProposalHolder::Person(9), since: Wall::EPOCH, holding: None },
+            },
+        });
+        let out = return_models(&mut h);
+        assert_eq!(saves(&out), [Key::Live(PROPOSER)], "{expected:?}");
+        let Stored::Live(row) = &h.stored[&Key::Live(PROPOSER)] else { panic!("live proposer") };
+        assert_eq!(row.proposal.as_ref().expect("pending proposal saved").action, expected);
+    }
+}
+
+#[test]
+fn a_return_moves_recurring_members_and_saves_the_master() {
+    const MASTER: u64 = 100;
+    const MEMBER: u64 = 1;
+    let mut h = home();
+    let mut master = task(MASTER, &[]);
+    master.executor = crate::Executor::Procedure { connector: 1, code: 1 };
+    master.contract = crate::Contract::Report { words: 0 };
+    master.numbers.budget = 0;
+    master.recurring = Some(Box::new(RecurringTemplate {
+        key: 1,
+        batch: Box::new([member(MEMBER, OWN, OWN_ONLY, BEFORE)]),
+        overlap: RecurringOverlap::Skip,
+    }));
+    h.send(Event::Make {
+        reads_project: false,
+        maker: None,
+        places: Box::default(),
+        reply_to: to(),
+        creator: Party::Deployment { project: 1 },
+        batch: Box::new([master]),
+    });
+    let out = return_models(&mut h);
+    assert_eq!(saves(&out), [Key::Live(MASTER)]);
+    let Stored::Live(row) = &h.stored[&Key::Live(MASTER)] else { panic!("live master") };
+    let batch = &row.procedure().expect("procedure").recurring.as_ref().expect("recurring template").template.batch;
+    assert_eq!(batch.as_ref(), [member(MEMBER, STOCK, FALLBACK, AFTER)]);
+}
+
+#[test]
+fn a_pending_person_proposals_choice_is_saved_at_return() {
+    const PROPOSAL: u64 = 17;
+    const MEMBER: u64 = 1;
+    const PROPOSER: u64 = 9;
+    const PROJECT: u32 = 1;
+    let mut h = home();
+    let mut before = member(MEMBER, OWN, OWN_ONLY, BEFORE);
+    let mut after = member(MEMBER, STOCK, FALLBACK, AFTER);
+    for member in [&mut before, &mut after] {
+        member.funder = crate::Funder::Pool { project: PROJECT, period: 0, person: PROPOSER };
+    }
+    h.send(Event::ProposePerson {
+        reply_to: to(),
+        proposal: PersonProposal {
+            number: PROPOSAL,
+            proposer: PROPOSER,
+            project: PROJECT,
+            action: PersonAction::Batch(Box::new([before])),
+            reason: Box::default(),
+            state: PersonProposalState::Pending { since: Wall::EPOCH },
+        },
+    });
+    let out = return_models(&mut h);
+    assert_eq!(saves(&out), [Key::PersonProposal(PROPOSAL)]);
+    let Stored::PersonProposal(row) = &h.stored[&Key::PersonProposal(PROPOSAL)] else { panic!("saved proposal") };
+    assert_eq!(row.batch(), [after]);
+}

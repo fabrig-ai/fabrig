@@ -11,6 +11,8 @@ use skein_lib::{List, Map, Queue, Set};
 /// The jig-owned settings an edit is judged against, and what its jig items would leave.
 /// A project charter set is independent of settings revisions and is the same in both views.
 pub(crate) fn settings(core: &Core, items: &[Item], limits: &Limits) -> Facts {
+    let completed = super::returns::completed(core.settings.current(), items);
+    let items = completed.as_deref().unwrap_or(items);
     let mut projects = List::with_capacity(core.projects.numbers().len());
     for &number in core.projects.numbers() {
         let staged_template_overrides = match check::edit(items, Setting::ProjectPolicy { project: number }) {

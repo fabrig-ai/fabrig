@@ -2,18 +2,25 @@
 use crate::domain::{Domain, task_mut};
 use crate::{CharterModels, Executor, Limits, Request, Stored, TaskRecord};
 use alloc::boxed::Box;
+use jig_domain_contract::ModelMoves;
 use skein_lib::{Env, List, Map, Queue};
 
-fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels]) -> bool {
+fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels], moves: Option<&ModelMoves>) -> bool {
     let Executor::Agent { charter } = task.executor() else { return false };
     let Some(version) = crate::llm::version(charters, charter, newest) else { return false };
     let Some(models) = version.models.as_deref() else { return false };
-    let Some(choice) = task.llm() else { return crate::llm::any_allowed(models, task.authority.models) };
-    if !takes_choices(version, models, choice.main, &choice.subagents) {
+    let Some(choice) = task.llm() else {
+        let allowed = match moves {
+            Some(moves) => moves.models(task.authority.models),
+            None => task.authority.models,
+        };
+        return crate::llm::any_allowed(models, allowed);
+    };
+    if !takes_choices(version, models, choice.main, &choice.subagents, moves) {
         return false;
     }
     match &choice.later {
-        Some(later) => takes_choices(version, models, later.main, &later.subagents),
+        Some(later) => takes_choices(version, models, later.main, &later.subagents, moves),
         None => true,
     }
 }
@@ -23,16 +30,30 @@ fn takes_choices(
     models: &[u8],
     main: crate::ModelEffort,
     subagents: &[crate::ModelEffort],
+    moves: Option<&ModelMoves>,
 ) -> bool {
-    if !models.contains(&main.model) || !version.takes_speed(main) {
+    if !takes_choice(version, models, main, moves) {
         return false;
     }
     for subagent in subagents {
-        if !models.contains(&subagent.model) || !version.takes_speed(*subagent) {
+        if !takes_choice(version, models, *subagent, moves) {
             return false;
         }
     }
     true
+}
+
+fn takes_choice(
+    version: &CharterModels,
+    models: &[u8],
+    choice: crate::ModelEffort,
+    moves: Option<&ModelMoves>,
+) -> bool {
+    let choice = match moves {
+        Some(moves) => moves.choice(choice),
+        None => choice,
+    };
+    models.contains(&choice.model) && version.takes_speed(choice)
 }
 
 fn selected(task: &TaskRecord, from: Option<u32>, newest: u32) -> bool {
@@ -48,18 +69,19 @@ impl Domain {
     #[must_use]
     pub fn may_move(&self, task: u64) -> bool {
         match self.task(task) {
-            Some(task) => may(task, self.newest(), &self.charters),
+            Some(task) => may(task, self.newest(), &self.charters, None),
             None => false,
         }
     }
 
     /// Revisions besides `newest` still held after the selected moves. The caller
-    /// supplies room for `revisions + 1` names and the prospective charter view.
+    /// supplies room for `revisions + 1` names, the prospective charter view and any return's model moves.
     pub fn held_after_moves(
         &self,
         from: Option<u32>,
         newest: u32,
         charters: &[CharterModels],
+        moves: Option<&ModelMoves>,
         into: &mut Map<u32, ()>,
     ) {
         while let Some((&revision, ())) = into.first() {
@@ -68,7 +90,7 @@ impl Domain {
         for (&number, _) in &self.names {
             let task = self.task(number).expect("live task name");
             let Executor::Agent { .. } = task.executor() else { continue };
-            if task.settings.task != newest && !(selected(task, from, newest) && may(task, newest, charters)) {
+            if task.settings.task != newest && !(selected(task, from, newest) && may(task, newest, charters, moves)) {
                 into.insert(task.settings.task, ()).expect("bounded held revisions");
             }
             if let Some(run) = task.settings.run
@@ -76,6 +98,71 @@ impl Domain {
             {
                 into.insert(run, ()).expect("bounded held revisions");
             }
+        }
+    }
+}
+
+/// A number's return changes choices in the live part. Authorities in cold rows
+/// already follow their name when read, as do authorities in stored project policies.
+pub(crate) fn models_moved(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    moves: Box<ModelMoves>,
+    moving: bool,
+    out: &mut Queue<Request>,
+) {
+    use crate::stored::models::Mapping;
+    let newest = domain.newest();
+    let mapping = Mapping::Returning(moves);
+    let Mapping::Returning(moves) = &mapping else { unreachable!("returning mapping") };
+    for (_, &id) in &domain.names {
+        let task = domain.tasks.get_mut(id).expect("live task name");
+        if !mapping.returning_task(&mut task.record) {
+            continue;
+        }
+        if moving && selected(&task.record, None, newest) && may(&task.record, newest, &domain.charters, None) {
+            // Its destination already takes this choice. The old version can have been
+            // dropped from the new table; MoveToNewest publishes the final row once.
+            continue;
+        }
+        trim_speeds(&mut task.record, &domain.charters, moves);
+        crate::changed::observe(task, env.wall);
+        out.push(Request::Save { record: Stored::Live(Box::new(task.record.clone())) });
+    }
+    let mut proposals = List::with_capacity(domain.person_proposals.len());
+    for (&number, _) in &domain.person_proposals {
+        proposals.push(number).expect("bounded person proposals");
+    }
+    for &number in &proposals {
+        let proposal = domain.person_proposals.get_mut(&number).expect("live person proposal");
+        if mapping.returning_person(proposal) {
+            out.push(Request::Save { record: Stored::PersonProposal(Box::new(proposal.clone())) });
+        }
+    }
+}
+
+fn trim_speeds(record: &mut TaskRecord, charters: &[CharterModels], moves: &ModelMoves) {
+    let revision = record.settings.task;
+    let Some(agent) = record.agent_mut() else { return };
+    let Some(choice) = &mut agent.llm else { return };
+    let version = crate::llm::version(charters, agent.charter, revision).expect("staying task holds its version");
+    trim_speed(&mut choice.main, version, moves);
+    for subagent in &mut choice.subagents {
+        trim_speed(subagent, version, moves);
+    }
+    if let Some(later) = &mut choice.later {
+        trim_speed(&mut later.main, version, moves);
+        for subagent in &mut later.subagents {
+            trim_speed(subagent, version, moves);
+        }
+    }
+}
+
+fn trim_speed(choice: &mut crate::ModelEffort, version: &CharterModels, moves: &ModelMoves) {
+    for movement in &moves.moves {
+        if movement.to == choice.model && !version.takes_speed(*choice) {
+            choice.speed = None;
+            return;
         }
     }
 }

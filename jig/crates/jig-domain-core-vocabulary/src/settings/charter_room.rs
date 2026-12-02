@@ -276,6 +276,8 @@ impl Room {
         current: &settings::Current,
         items: &[settings::Item],
     ) -> Option<(u32, settings::Setting, Unfit)> {
+        let completed = settings::returns::completed(current, items);
+        let items = completed.as_deref().unwrap_or(items);
         let mut check = false;
         let mut catalogue_edit = None;
         for (index, item) in items.iter().enumerate() {
@@ -316,13 +318,38 @@ impl Room {
             if let Some(charter) = current.made_charter(number, false, items)
                 && let Err(failure) = self.check(&charter, &models)
             {
-                return Some((u32::try_from(index).expect("bounded settings items"), item.setting, failure));
+                return self.return_refusal(current, items, failure).or(Some((
+                    u32::try_from(index).expect("bounded settings items"),
+                    item.setting,
+                    failure,
+                )));
             }
         }
         if let Some((index, setting)) = catalogue_edit
             && let Err(failure) = self.kept(current, &models, items, None)
         {
-            return Some((index, setting, failure));
+            return self.return_refusal(current, items, failure).or(Some((index, setting, failure)));
+        }
+        None
+    }
+
+    fn return_refusal(
+        &self,
+        current: &settings::Current,
+        items: &[settings::Item],
+        failure: Unfit,
+    ) -> Option<(u32, settings::Setting, Unfit)> {
+        let preview = settings::preview::Preview::new(current);
+        for (index, item) in items.iter().enumerate() {
+            if let Some(ret) = settings::returns::for_holder(preview, items, item.setting) {
+                let without = settings::returns::without(items, ret);
+                let previous = settings::catalogue::overlay(current, false, &without);
+                if let Some(charter) = current.made_charter(failure.charter, false, &without)
+                    && self.check(&charter, &previous).is_ok()
+                {
+                    return Some((u32::try_from(index).expect("bounded settings items"), item.setting, failure));
+                }
+            }
         }
         None
     }

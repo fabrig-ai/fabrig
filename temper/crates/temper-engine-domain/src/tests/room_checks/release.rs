@@ -12,14 +12,17 @@ use jig_domain_core::{
 };
 use jig_domain_people as people;
 use jig_domain_tasks::Reasons;
-use skein_lib::{Env, List, ReplyTo, Token};
+use skein_lib::{Env, List, ReplyTo};
 use temper_engine_step_kit::room::*;
 
 #[path = "revision.rs"]
 mod revision;
 
 use super::super::step_room_fixture::rest_configuration;
-use super::settled;
+use super::{
+    owner_root, owner_root_with_config, owner_root_with_records, run_proposal, run_root, run_root_with,
+    run_root_with_records, settled,
+};
 
 #[test]
 fn an_overlay_is_judged_over_the_default_not_the_current_change() {
@@ -278,83 +281,6 @@ fn exact_wake_rooms(core: &core::Core, fields: &crate::Charter, words: &settings
     }
 }
 
-fn run_root() -> (Domain, Env<Limits>, u64) {
-    let mut config = resume_fixture::config(7);
-    config.host_part = HOST;
-    run_root_with(config, &resume_fixture::limits())
-}
-
-fn run_root_with(config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>, u64) {
-    run_root_with_records(config, limits, &[])
-}
-
-fn run_root_with_records(
-    mut config: crate::Config,
-    limits: &Limits,
-    extra: &[crate::Record],
-) -> (Domain, Env<Limits>, u64) {
-    let (source, _, task) = super::super::live_task(None, jig_domain_tasks::Executor::Agent { charter: CHARTER });
-    let mut row = jig_domain_core::test_access::core(&source.engine).tasks.task(task).unwrap().clone();
-    row.authority.tools = core::RunPolicy::EVERY_FAMILY;
-    config.core.defaults.rules.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
-    config.core.seed_projects[0].policy.policy.ceiling.tools.0 |= core::ToolFamilies::JIG.settings;
-    let mut records = List::uncapped();
-    for record in [
-        crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Ledger(
-            *jig_domain_core::test_access::core(&source.engine).tasks.funding(row.funder).unwrap(),
-        ))),
-        crate::Record::Core(core::Record::Tasks(jig_domain_tasks::Stored::Live(Box::new(row)))),
-    ] {
-        records.push(record).unwrap();
-    }
-    for record in extra {
-        records.push(record.clone()).unwrap();
-    }
-    let (mut root, env) = resume_fixture::root_with_records(config, limits, records.as_slice());
-    crate::tests::place_run_proof(&mut root, task, None, 1, Token::new(7));
-    (root, env, task)
-}
-
-fn run_proposal(
-    root: &mut Domain,
-    env: &Env<Limits>,
-    task: u64,
-    items: Box<[Item]>,
-    reason: &[u8],
-) -> (crate::CallKey, crate::Decision) {
-    use crate::route::host_route::{Flight, FlightRender};
-    let key = crate::CallKey { task, attempt: 1, completion: 1, position: 0 };
-    let mut flight =
-        Flight::new(key, b"proposal".as_slice().into(), b"propose_settings".as_slice().into(), FlightRender::Plain);
-    flight.project = Some(1);
-    root.host_calls.begin_render(REPLY, flight).unwrap();
-    let mut decision = crate::Decision::decide(&mut root.journal, &env.limits.journal);
-    crate::route::relay_payload(
-        root,
-        env,
-        &mut decision,
-        ReplyTo::new(REPLY),
-        key,
-        crate::Call {
-            completion: 1,
-            position: 0,
-            tool: crate::Tool::ProposeSettings {
-                more: false,
-                against: 1,
-                items,
-                reason: reason.into(),
-                kinds: Box::new([]),
-            },
-        },
-        Some(&crate::route::settings_parts::Caller {
-            tools: resume_fixture::charter().policy.tools,
-            roster: jig_domain_contract::settings::Roster { scope: 1, members: Box::default() },
-        }),
-        None,
-    );
-    (key, decision)
-}
-
 #[test]
 fn a_runs_proposal_judges_overlays_over_the_default() {
     let default_bytes = u32::try_from(resume_fixture::charter().policy.instructions.len()).unwrap();
@@ -366,7 +292,7 @@ fn a_runs_proposal_judges_overlays_over_the_default() {
         (overlay(0, Some(added - 1)), false),
         (overlay(0, None), false),
     ] {
-        let (mut root, env, task) = run_root();
+        let (mut root, env, task) = run_root(&HOST);
         let (_, mut decision) = run_proposal(&mut root, &env, task, overlay_items(overlay), b"an overlay");
         if short {
             let call = super::engine_room_reply(&mut root, &env, &mut decision);
@@ -464,27 +390,6 @@ fn run_proposal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: B
     );
     assert!(jig_domain_core::test_access::core(&root.engine).current_proof(task, 1));
     assert!(jig_domain_core::test_access::core(&root.engine).tasks.task(task).is_some());
-}
-
-fn owner_root() -> (Domain, Env<Limits>) {
-    owner_root_with_limits(&resume_fixture::limits())
-}
-
-pub(crate) fn owner_root_with_limits(limits: &Limits) -> (Domain, Env<Limits>) {
-    owner_root_with_config(resume_fixture::config(7), limits)
-}
-
-fn owner_root_with_config(config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>) {
-    owner_root_with_records(config, limits, &[])
-}
-
-fn owner_root_with_records(
-    mut config: crate::Config,
-    limits: &Limits,
-    extra: &[crate::Record],
-) -> (Domain, Env<Limits>) {
-    let records = owner_records(&mut config.core, extra);
-    resume_fixture::root_with_records(config, limits, &records)
 }
 
 #[test]

@@ -545,3 +545,102 @@ fn oversize_guide_reports_do_not_consume_the_open_attempts_report() {
     let out = report(&mut core, &limits, attempt, valid.clone());
     assert_eq!(attempt_put(&out).unwrap().sources.as_ref().unwrap().guides.as_deref(), Some(valid.as_slice()));
 }
+
+#[test]
+fn chosen_policy_reads_the_prepared_model_after_a_return() {
+    use jig_domain_contract::{ModelMove, ModelMoves};
+
+    const CHARTER: u32 = 1;
+    const HELD: u32 = 1;
+    const OWN: u8 = 1;
+    const STOCK: u8 = 2;
+    const OWN_ONLY_EFFORT: u8 = 1;
+    const STOCK_DEFAULT: u8 = 0;
+    let (mut core, limits) = endpoint_fixture(false, true, false, None, Some(super::briefs::SERVING));
+    let mut own = core.settings.configured().models[usize::from(OWN)].clone();
+    own.efforts = Box::new([b"low".as_slice().into(), b"high".as_slice().into()]);
+    own.effort = Some(b"low".as_slice().into());
+    core.settings.configured_mut().models[usize::from(OWN)] = own.clone();
+    core.settings.current_mut().test_charter_mut(CHARTER).policy.alternatives = Box::new([own.clone()]);
+    let main_efforts = u8::try_from(core.settings.configured().models[0].efforts.len()).unwrap();
+    let mut charter = tasks::CharterModels {
+        number: CHARTER,
+        revision: HELD,
+        resumes: false,
+        models: Some(Box::new([0, OWN])),
+        speeds: Box::default(),
+    };
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Charters {
+            newest: HELD,
+            charters: Box::new([charter.clone()]),
+            efforts: Box::new([main_efforts, 2]),
+        },
+    );
+    let mut row = new_row(&core, WITH_SET, tasks::Funder::Period { project: 1, period: 1 }, None);
+    row.llm = Some(tasks::LlmChoice {
+        main: tasks::ModelEffort { model: OWN, effort: Some(OWN_ONLY_EFFORT), speed: None },
+        subagents: Box::default(),
+        later: None,
+        account: None,
+    });
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([row]));
+    let (attempt, assignment, _) = prepare_for(&mut core, &limits, WITH_SET, WORKSPACE_DIRS);
+    let mut prepared = own.clone();
+    prepared.effort = Some(b"high".as_slice().into());
+    let bound = Model { endpoint: DIRECT, program: None, ..prepared.clone() };
+    assert_eq!(assignment.run.policy.model, bound);
+
+    let mut stock = own.clone();
+    stock.efforts = Box::new([b"medium".as_slice().into()]);
+    stock.effort = Some(b"medium".as_slice().into());
+    let original_main = core.settings.configured().models[0].clone();
+    core.settings.configured_mut().models = Box::new([original_main, Model::hole(), stock]);
+    charter.models = Some(Box::new([0, STOCK]));
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Charters {
+            newest: HELD + 1,
+            charters: Box::new([charter]),
+            efforts: Box::new([main_efforts, 0, 1]),
+        },
+    );
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::ModelsMoved {
+            moves: Box::new(ModelMoves {
+                moves: Box::new([ModelMove {
+                    from: OWN,
+                    to: STOCK,
+                    efforts: Box::new([Some(STOCK_DEFAULT), Some(STOCK_DEFAULT)]),
+                    unset: Some(STOCK_DEFAULT),
+                    speeds: Box::default(),
+                }]),
+            }),
+            moving: false,
+        },
+    );
+    let task = core.tasks.task(WITH_SET).expect("claimed task");
+    assert_eq!(task.llm().expect("moved choice").main.model, STOCK);
+    assert_eq!(core.chosen_policy(WITH_SET).model, prepared);
+
+    watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Tasks(tasks::Event::Activation {
+            reads_project: false,
+            reply_to: ReplyTo::new(Token::new(WITH_SET)),
+            task: WITH_SET,
+            attempt,
+            end: tasks::End::Parked,
+            saved: None,
+            cause: tasks::Cause::Unpriced,
+        }),
+    );
+    assert_eq!(core.tasks.task(WITH_SET).expect("parked task").settings.run, None);
+    assert_eq!(core.chosen_policy(WITH_SET).model, own);
+}

@@ -405,6 +405,11 @@ impl Store {
             Some(number)
         }
     }
+    /// Use the announced catalogue for subsequent settings row encoding.
+    pub fn catalogue(&mut self, names: Box<[jig_domain_core::settings::ModelName]>) {
+        self.component.as_mut().expect("component exists").catalogue(names);
+    }
+
     /// Crash and reopen under a configuration whose models may differ from the last.
     pub fn reconfigure(&mut self, seed: u64, models: &[jig_domain_core::Model]) -> Result<(), ReadbackFinding> {
         self.models = models.into();

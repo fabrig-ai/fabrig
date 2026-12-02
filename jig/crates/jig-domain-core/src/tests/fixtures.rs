@@ -350,6 +350,44 @@ pub(crate) fn member(words: &[u8], spend: u64) -> jig_domain_people::Member {
 
 /// Test-only mutators of the settings' current state, kept with the core's
 /// tests now that the state lives in `jig-domain-core-vocabulary`.
+pub(crate) const RETURN_STOCK: u32 = 9;
+pub(crate) const RETURN_OWN: u32 = 64;
+pub(crate) const STOCK_POSITION: u8 = 8;
+pub(crate) const RETURN_OWN_POSITION: u8 = 63;
+
+pub(crate) fn omitted_stock(
+    current: &mut crate::settings::Current,
+    mut model: Model,
+    own_number: u32,
+) -> crate::settings::CatalogueModel {
+    use crate::settings::{CatalogueModel, Changed, Default, ModelSource, Setting, Value};
+    model.name = b"left-out-model".as_slice().into();
+    let stock = CatalogueModel {
+        number: RETURN_STOCK,
+        model,
+        source: ModelSource::Stock,
+        picker: true,
+        first_read: None,
+        description: None,
+        shown: None,
+        withdrawn: false,
+        estimated: false,
+    };
+    let mut own = stock.clone();
+    own.number = own_number;
+    own.source = ModelSource::Person;
+    own.picker = false;
+    current
+        .changes
+        .insert(Setting::Model(own_number), Changed { value: Some(Value::Model(Box::new(own))), revision: 1 })
+        .unwrap();
+    current
+        .left_out
+        .insert(Setting::Model(RETURN_STOCK), Default { value: Value::Model(Box::new(stock.clone())), revision: 1 })
+        .unwrap();
+    stock
+}
+
 pub(crate) trait CurrentFixtures {
     fn test_charter_mut(&mut self, number: u32) -> &mut Charter;
     fn test_templates(&mut self, templates: Box<[Template]>);
