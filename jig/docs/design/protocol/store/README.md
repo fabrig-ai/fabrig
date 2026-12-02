@@ -18,6 +18,7 @@ section 9. Read it with skein's `data/kv.md`. What is still open is listed in
 - [`opening-owners.md`](opening-owners.md): owner sets at open.
 - [`opening-rehearsal.md`](opening-rehearsal.md): rehearsing an upgrade and going back.
 - [`settling.md`](settling.md): values put again at the binary's layouts while the store serves.
+- [`job-specs.md`](job-specs.md): a job's spec, the application's bytes, named by its layout and converted as it is read.
 
 ## 1. In one page
 

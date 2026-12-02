@@ -304,6 +304,23 @@ them.
   For temper's own prepare, the worker reads the request and writes
   the result itself. The request forms name their `version`; the
   result forms do not (`tooling.md`, 4 and 5).
+- **A kept spec is read at the layout it was written at.** jig keeps a
+  job's spec from its making to its last attempt, across redeploys, and
+  names beside it the registry's id of the layout it was written at;
+  the store converts it to the binary's layout as it reads the task
+  (jig's `protocol/store/job-specs.md`). temper declares the spec's
+  record in its owner set: `temper-worker-wire`, root `JobSpec`
+  (`floor.md`, 3). So a prepare, merge or close job made by the build
+  before reaches the engine at its own layout after the switch, and
+  goes to each worker at that worker's layout, as any spec does (6);
+  a worker never meets a spec at a layout other than its own, and one
+  that does not decode is malformed, refused naming `job spec`
+  (`../domain/worker/jobs.md`, 3), a permanent failure. Because the
+  store holds every layout of the spec it has held, `JobSpec` changes
+  by derived edits alone (jig's `protocol/store/job-specs.md`, 5). A
+  spec written before the store named its layout is read at the layout
+  of the first build that does, whose `JobSpec` is that of the build
+  dev.fabrig.ai ran before it (unchanged since `find` was dropped).
 - **A kind's meaning to a worker** (its checkout, its command's verb, its
   delivery) is fixed by its number: a change of it is a new kind
   number, which a worker declares in its hello only once it runs it, so
@@ -646,6 +663,23 @@ Focused and fuzzy alone; the drills run on the deployments after landing
   close job stays due, never claimed, its task's wait naming the worker
   and what it lacks, and is placed once a worker that covers it says
   hello.
+- **Jobs kept across a switch** (section 8), in temper's engine domain
+  world (`temper/tests/engine/domain`), each test kept in the focused
+  suite by name: the world's store opened with owner sets, the build
+  before's for the jobs' making and the production `OWNER_SETS` after
+  the switch. The build before's sets differ in `temper-worker-wire`'s
+  text alone, derived from the current one: one lacking a field the
+  current text has with a default (`outdated`), one with a `droppable`
+  field the current text lacks (`find: bool = false`). While they are
+  the sets, the world writes each spec the engine commits at that
+  text's layout, by the Keep plan from the current text, as the build
+  before wrote it. A landing's prepare job and a goal's close job made
+  before the switch and not yet claimed are assigned after it and run
+  on the current build's worker, each spec decoding at the current
+  layout as the engine made it, a field the build before lacked at its
+  default. A spec that does not decode is assigned as it was stored;
+  the worker's refusal naming `job spec` is the worker domain's test
+  (`../domain/worker/jobs.md`, 3).
 
 ## 12. Open questions
 
