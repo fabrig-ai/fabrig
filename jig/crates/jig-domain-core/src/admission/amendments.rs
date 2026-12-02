@@ -80,6 +80,9 @@ impl Core {
         depth: u32,
         limits: &tasks::Limits,
     ) -> Result<bool, TaskAmendDenied> {
+        if amendment.name.is_some() {
+            return Err(TaskAmendDenied::Refused { task: target, why: tasks::Refusal::NotStanding });
+        }
         if amendment.release.is_some() {
             return Err(TaskAmendDenied::Refused { task: target, why: tasks::Refusal::Read });
         }
@@ -147,7 +150,7 @@ impl Core {
         Ok(stop_run)
     }
 
-    /// A priority alone does not compare the task's specification revision.
+    /// A priority or name, without other specification fields, compares no spec revision.
     pub(crate) fn party_amend_revision(
         &self,
         task: u64,
@@ -166,20 +169,12 @@ impl Core {
             Some(row) => row.tracked.is_some(),
             None => false,
         };
-        let priority = match amendment.tracked {
-            Some(tasks::Tracking::Tracked { .. }) => true,
-            Some(tasks::Tracking::Untracked) | None => false,
+        let metadata = match amendment.tracked {
+            Some(tasks::Tracking::Tracked { .. }) => tracked,
+            Some(tasks::Tracking::Untracked) => false,
+            None => amendment.name.is_some(),
         };
-        if priority
-            && tracked
-            && amendment.addressed.is_none()
-            && amendment.instructions.is_none()
-            && amendment.spec.is_none()
-            && amendment.wake.is_none()
-            && amendment.dependencies.is_none()
-            && amendment.authority.is_none()
-            && amendment.llm.is_none()
-        {
+        if metadata && amendment.spec_fields_omitted() {
             Ok(())
         } else {
             Self::spec_revision_in(task, revision, admission)
@@ -330,5 +325,6 @@ pub(crate) fn translate(
         },
         llm: crate::runs::llm::choice(value.llm.as_ref()),
         reason: value.reason,
+        name: value.name,
     })
 }

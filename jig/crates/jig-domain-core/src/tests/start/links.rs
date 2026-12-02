@@ -422,6 +422,7 @@ fn member() -> tasks::New {
 
 fn amendment() -> Box<tasks::Amendment> {
     Box::new(tasks::Amendment {
+        name: None,
         tracked: None,
         addressed: Some(tasks::AddressChange { revision: 0, address: tasks::PersonAddress::Person(99) }),
         instructions: None,

@@ -30,6 +30,19 @@ pub(crate) fn too_large() -> w::Problem {
 pub(crate) fn text_problem() -> w::Problem {
     too_large()
 }
+
+fn task_name(value: Option<&[u8]>) -> Result<Option<jig_client_domain::contract::Text>, w::Problem> {
+    match value {
+        Some(name) => match jig_client_domain::contract::Text::new(
+            skein_lib::bytes::copy_of(name),
+            jig_client_domain::contract::TASK_NAME_BYTES,
+        ) {
+            Ok(name) => Ok(Some(name)),
+            Err(_) => Err(text_problem()),
+        },
+        None => Ok(None),
+    }
+}
 pub(crate) fn piece_problem(reason: skein_codec::Reason) -> w::Problem {
     w::Problem { path: w::paths::OWNED_RECORD, reason }
 }

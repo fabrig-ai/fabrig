@@ -88,6 +88,7 @@ fn world() -> World {
 
 fn amendment(person: u64) -> people::Amendment {
     people::Amendment {
+        name: None,
         addressed: Some(people::AddressChange { revision: 0, address: people::PersonAddress::Person(person) }),
         tracked: None,
         instructions: None,
@@ -304,6 +305,7 @@ fn person_delegate_world() -> World {
 
 fn task_amendment(world: &World, person: u64, task: u64) -> tasks::Amendment {
     tasks::Amendment {
+        name: None,
         addressed: Some(tasks::AddressChange {
             revision: live_row(world, task).revisions.person,
             address: tasks::PersonAddress::Person(person),

@@ -20,6 +20,8 @@ pub struct Amendment {
     /// Replace the agent task's LLM choice from its next run (jig/docs/design/domain/tasks/README.md, 3).
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
+    /// Replace the requester-given name; `None` keeps it.
+    pub name: Option<Box<[u8]>>,
 }
 
 /// Whether a task is tracked at a priority.

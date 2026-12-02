@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 17;
 pub const LAYOUT: [u8; 32] = [
-    0x6c, 0xed, 0x25, 0xbd, 0x96, 0xed, 0x6f, 0x41, 0xa0, 0x1f, 0x4f, 0x1f, 0x05, 0x65, 0x12, 0x71, 0xbf, 0x96, 0x2c,
-    0xd8, 0xfe, 0xcf, 0x68, 0xc4, 0x5a, 0x49, 0xf0, 0xcf, 0xf7, 0x13, 0x6b, 0x68,
+    0xbf, 0x14, 0xe4, 0xee, 0x64, 0xbb, 0x61, 0x6f, 0xdd, 0x6c, 0xb2, 0x85, 0x9b, 0xf5, 0x17, 0x89, 0xcf, 0xac, 0xa6,
+    0xc7, 0xb7, 0x1f, 0xc2, 0xa8, 0x1f, 0x90, 0xb1, 0xaa, 0x0b, 0x0f, 0x24, 0x72,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -58,6 +58,7 @@ pub struct Limits {
     pub amendment_instructions_some: u32,
     pub amendment_dependencies_some: u32,
     pub amendment_reason: u32,
+    pub amendment_name_some: u32,
     pub field_rule_name: u32,
     pub verdict_fields: u32,
     pub contract_verdict_choices: u32,
@@ -160,6 +161,7 @@ pub const CEILINGS: Limits = Limits {
     amendment_instructions_some: 135_168,
     amendment_dependencies_some: 405_504,
     amendment_reason: 8_192,
+    amendment_name_some: 135_168,
     field_rule_name: 135_168,
     verdict_fields: 405_504,
     contract_verdict_choices: 405_504,
@@ -262,6 +264,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "amendment_instructions_some",
     "amendment_dependencies_some",
     "amendment_reason",
+    "amendment_name_some",
     "field_rule_name",
     "verdict_fields",
     "contract_verdict_choices",
@@ -368,6 +371,7 @@ impl Limits {
             self.amendment_instructions_some,
             self.amendment_dependencies_some,
             self.amendment_reason,
+            self.amendment_name_some,
             self.field_rule_name,
             self.verdict_fields,
             self.contract_verdict_choices,
@@ -475,6 +479,7 @@ impl Limits {
             amendment_instructions_some: self.amendment_instructions_some.min(most),
             amendment_dependencies_some: self.amendment_dependencies_some.min(most),
             amendment_reason: self.amendment_reason.min(most),
+            amendment_name_some: self.amendment_name_some.min(most),
             field_rule_name: self.field_rule_name.min(most),
             verdict_fields: self.verdict_fields.min(most),
             contract_verdict_choices: self.contract_verdict_choices.min(most),
@@ -579,6 +584,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AMENDMENT_INSTRUCTIONS,
     paths::AMENDMENT_DEPENDENCIES,
     paths::AMENDMENT_REASON,
+    paths::AMENDMENT_NAME,
     paths::FIELD_RULE_NAME,
     paths::VERDICT_FIELDS,
     paths::CONTRACT_VERDICT_CHOICES,
@@ -912,6 +918,7 @@ pub mod paths {
     pub const AMENDMENT_AUTHORITY: Path = Path::new("Amendment.authority");
     pub const AMENDMENT_LLM: Path = Path::new("Amendment.llm");
     pub const AMENDMENT_REASON: Path = Path::new("Amendment.reason");
+    pub const AMENDMENT_NAME: Path = Path::new("Amendment.name");
     pub const AMENDMENT_TAIL: Path = Path::new("Amendment (tail)");
     pub const TASK_EXECUTOR_AGENT_CHARTER: Path = Path::new("TaskExecutorAgent.charter");
     pub const TASK_EXECUTOR_AGENT_TAIL: Path = Path::new("TaskExecutorAgent (tail)");
@@ -7123,6 +7130,7 @@ pub struct Amendment {
     pub authority: Option<Authority>,
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
+    pub name: Option<Box<[u8]>>,
 }
 
 // Record: Amendment.
@@ -7145,11 +7153,13 @@ impl Amendment {
         skein_codec::bounds::Node::Named("LlmChoice"),
         skein_codec::bounds::Node::Option { item: 14 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, amendment_reason) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, amendment_name_some) },
+        skein_codec::bounds::Node::Option { item: 17 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 13, 15, 16, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 184;
+    pub const ENCODED_AT_ZERO: u64 = 189;
 }
 
 impl Record for Amendment {
@@ -7183,6 +7193,7 @@ impl Record for Amendment {
         field::write(field::Optional { item: field::Nested }, &self.authority, limits, out, paths::AMENDMENT_AUTHORITY)?;
         field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::AMENDMENT_LLM)?;
         field::write(field::Bytes { limit: limits.amendment_reason.min(CEILINGS.amendment_reason) }, &self.reason, limits, out, paths::AMENDMENT_REASON)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.amendment_name_some.min(CEILINGS.amendment_name_some) } }, &self.name, limits, out, paths::AMENDMENT_NAME)?;
         Ok(())
     }
 
@@ -7197,6 +7208,7 @@ impl Record for Amendment {
             authority: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AMENDMENT_AUTHORITY)?,
             llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AMENDMENT_LLM)?,
             reason: field::read(field::Bytes { limit: limits.amendment_reason.min(CEILINGS.amendment_reason) }, limits, reader, paths::AMENDMENT_REASON)?,
+            name: field::read(field::Optional { item: field::Bytes { limit: limits.amendment_name_some.min(CEILINGS.amendment_name_some) } }, limits, reader, paths::AMENDMENT_NAME)?,
         })
     }
 }
@@ -8829,7 +8841,7 @@ impl OperationAmend {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 209;
+    pub const ENCODED_AT_ZERO: u64 = 214;
 }
 
 impl Record for OperationAmend {
@@ -9063,7 +9075,7 @@ impl Operation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 210;
+    pub const ENCODED_AT_ZERO: u64 = 215;
 }
 
 impl Record for Operation {
@@ -9743,7 +9755,7 @@ impl ActionAmend {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 200;
+    pub const ENCODED_AT_ZERO: u64 = 205;
 }
 
 impl Record for ActionAmend {
@@ -9856,7 +9868,7 @@ impl Action {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 201;
+    pub const ENCODED_AT_ZERO: u64 = 206;
 }
 
 impl Record for Action {
@@ -9917,7 +9929,7 @@ impl AskPropose {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 209;
+    pub const ENCODED_AT_ZERO: u64 = 214;
 }
 
 impl Record for AskPropose {
@@ -10748,7 +10760,7 @@ impl AskAmend {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 213;
+    pub const ENCODED_AT_ZERO: u64 = 218;
 }
 
 impl Record for AskAmend {
@@ -14256,7 +14268,7 @@ impl Ask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 214;
+    pub const ENCODED_AT_ZERO: u64 = 219;
 }
 
 impl Record for Ask {
@@ -22672,7 +22684,7 @@ impl StoredAnswer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 294;
+    pub const ENCODED_AT_ZERO: u64 = 299;
 }
 
 impl Record for StoredAnswer {
@@ -22972,7 +22984,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 295;
+    pub const ENCODED_AT_ZERO: u64 = 300;
 }
 
 impl Record for Value {
@@ -23047,7 +23059,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 297;
+    pub const ENCODED_AT_ZERO: u64 = 302;
 }
 
 impl Record for Row {
@@ -23496,6 +23508,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.amendment_instructions_some,
     CEILINGS.amendment_dependencies_some,
     CEILINGS.amendment_reason,
+    CEILINGS.amendment_name_some,
     CEILINGS.field_rule_name,
     CEILINGS.verdict_fields,
     CEILINGS.contract_verdict_choices,

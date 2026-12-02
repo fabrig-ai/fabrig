@@ -58,7 +58,14 @@ pub fn chip_from_row(
         tasks::Phase::Held { why, .. } => PhaseLine::Held { reason: *why, revision: row.revisions.hold },
         tasks::Phase::Ended(_) => PhaseLine::Ended,
     };
-    Ok(Chip { number, title, executor, phase, details: Box::new(super::chip_phase::from_row(limits, row, domain)?) })
+    Ok(Chip {
+        number,
+        title,
+        executor,
+        phase,
+        details: Box::new(super::chip_phase::from_row(limits, row, domain)?),
+        name: row.name.clone(),
+    })
 }
 
 /// Kept title and terminal chip facts only (protocol/store/retention.md, 7).
@@ -70,6 +77,7 @@ pub fn chip_from_summary(limits: &Limits, summary: &tasks::TaskSummary) -> Chip 
         executor: executor_kind(summary.executor),
         phase: PhaseLine::Ended,
         details: Box::new(super::chip_phase::from_summary(limits, summary)),
+        name: summary.name.clone(),
     }
 }
 

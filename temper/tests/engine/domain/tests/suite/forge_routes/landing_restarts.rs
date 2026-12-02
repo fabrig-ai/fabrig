@@ -1672,6 +1672,7 @@ fn four_goals_land_together_after_loading_batch_four() {
                         revision: live_task(&world, *change).revisions.spec,
                         change: jig_domain_contract::ops::Amending::People {
                             amendment: Box::new(people::Amendment {
+                                name: None,
                                 tracked: None,
                                 addressed: None,
                                 instructions: None,

@@ -443,6 +443,7 @@ pub(super) fn amendment(
         authority,
         llm: super::llm::people(v.llm, models, w::paths::AMENDMENT_LLM)?,
         reason,
+        name: v.name,
     })
 }
 pub(super) fn count(bytes: &[u8], path: w::Path) -> Result<u32, Untranslatable> {

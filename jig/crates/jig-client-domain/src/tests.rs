@@ -43,3 +43,46 @@ fn create_naming_a_job_is_refused_as_not_offered() {
         );
     }
 }
+
+#[test]
+fn a_name_amendment_needs_no_client_authority_comparison() {
+    use crate::contract as c;
+    use skein_lib::List;
+    let before = c::AuthorityDocument {
+        cut: true, // A clipped authority suffices when nothing is being widened.
+        authority: c::Authority {
+            models: None,
+            tools: 0,
+            grants: List::with_capacity(0),
+            delegation: c::Delegation { kinds: List::with_capacity(0), tasks: 0, depth: 0 },
+            spend: 0,
+            deadline: None,
+            notes: 0,
+            note_resources: List::with_capacity(0),
+        },
+    };
+    let offer = c::Admission::Bounded {
+        within: c::Bounds::Amend {
+            budget_left: 0,
+            grants: List::with_capacity(0),
+            implications: List::with_capacity(0),
+            authority: Box::new(before.clone()),
+            ceiling: Box::new(before.clone()),
+        },
+        beyond: c::Beyond::Refused(c::Refusal::NotOffered),
+    };
+    let change = c::Amendment {
+        addressed: None,
+        spec: None,
+        wake: None,
+        dependencies: None,
+        authority: None,
+        instructions: None,
+        tracked: None,
+        llm: None,
+        name: Some(c::Text::new(b"Away mode".as_slice().into(), c::TASK_NAME_BYTES).unwrap()),
+    };
+    assert_eq!(c::admission::amendment(&offer, &change, &before), c::Admission::Allowed);
+    let refused = c::Admission::Refused(c::Refusal::Unknown);
+    assert_eq!(c::admission::amendment(&refused, &change, &before), refused);
+}

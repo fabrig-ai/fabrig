@@ -4378,6 +4378,7 @@ fn base_task(number: u64, title: &str) -> c::Task {
         session: None,
         settings: Some(c::TaskSettings { task: 1, run: None, newest: 1 }),
         chip: c::Chip {
+            name: None,
             task: number,
             title: doc(title),
             executor: c::ChipExecutor::Agent { charter: 1 },

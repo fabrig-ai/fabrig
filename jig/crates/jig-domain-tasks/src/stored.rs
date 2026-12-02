@@ -432,13 +432,16 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
 
 /// Bounded durable amendment payload shared by both proposal origins.
 pub(crate) fn valid_amendment(limits: &Limits, amendment: &crate::Amendment) -> bool {
-    (match amendment.addressed {
-        Some(change) => crate::control::valid_address(change.address),
-        None => true,
-    }) && match &amendment.instructions {
-        Some(instructions) => instructions.len() <= skein_lib::length::usize_of(limits.message_bytes),
-        None => true,
-    } && amendment.reason.len() <= skein_lib::length::usize_of(limits.message_bytes)
+    amendment.name.is_none()
+        && (match amendment.addressed {
+            Some(change) => crate::control::valid_address(change.address),
+            None => true,
+        })
+        && match &amendment.instructions {
+            Some(instructions) => instructions.len() <= skein_lib::length::usize_of(limits.message_bytes),
+            None => true,
+        }
+        && amendment.reason.len() <= skein_lib::length::usize_of(limits.message_bytes)
         && match &amendment.spec {
             Some(spec) => crate::batch::valid_spec(limits, spec) && spec.inputs.is_empty(),
             None => true,

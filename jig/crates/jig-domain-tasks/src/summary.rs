@@ -97,6 +97,7 @@ pub struct TaskSummary {
     pub activity: u64,
     pub result_position: u64,
     pub last_reply: u64,
+    pub name: Option<Box<[u8]>>,
 }
 impl TaskSummary {
     #[must_use]
@@ -150,6 +151,7 @@ impl TaskSummary {
             activity: record.activity,
             result_position: record.result_position,
             last_reply: record.last_reply(),
+            name: record.name.clone(),
         }
     }
 }

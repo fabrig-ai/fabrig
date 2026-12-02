@@ -19,7 +19,10 @@ pub enum Tracking {
     Untracked,
 }
 
-/// A task change whose spec revision the request names.
+/// A task name's maximum length in bytes.
+pub const TASK_NAME_BYTES: u32 = 256;
+
+/// A task change, usually naming the spec revision.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Amendment {
     /// Retarget a person task, with admission decided by its engine document.
@@ -33,6 +36,8 @@ pub struct Amendment {
     pub tracked: Option<Tracking>,
     /// A new LLM choice for the task's next runs.
     pub llm: Option<super::LlmChoice>,
+    /// Replace the requester-given name; `None` keeps it.
+    pub name: Option<Text>,
 }
 
 /// A person task answer matching its contract.

@@ -6,6 +6,7 @@ use crate::tests::tree::cards_objects::*;
 
 fn empty() -> Amendment {
     Amendment {
+        name: None,
         llm: None,
         addressed: None,
         spec: None,

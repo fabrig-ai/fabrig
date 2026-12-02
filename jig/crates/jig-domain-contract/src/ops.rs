@@ -1037,6 +1037,54 @@ pub struct Amendment {
     /// ).
     pub llm: Option<LlmChoice>,
     pub reason: Box<[u8]>,
+    /// Replace the requester-given name; `None` keeps it.
+    pub name: Option<Box<[u8]>>,
+}
+
+impl Amendment {
+    /// Whether this omits all fields that can move a specification revision.
+    #[must_use]
+    pub const fn spec_fields_omitted(&self) -> bool {
+        self.addressed.is_none()
+            && self.instructions.is_none()
+            && self.spec.is_none()
+            && self.wake.is_none()
+            && self.dependencies.is_none()
+            && self.authority.is_none()
+            && self.llm.is_none()
+    }
+}
+
+/// A task name's maximum length in bytes (jig/docs/design/domain/tasks/README.md, 3).
+pub const TASK_NAME_BYTES: usize = 256;
+
+/// The shape rule broken by a task name, or an error for invalid UTF-8.
+#[expect(clippy::disallowed_methods, reason = "raw task operations also enforce the name's text invariant")]
+pub fn task_name_rule(name: &[u8]) -> Result<Option<party::NameRule>, core::str::Utf8Error> {
+    let name = core::str::from_utf8(name)?;
+    Ok(name_rule(name))
+}
+
+fn name_rule(name: &str) -> Option<party::NameRule> {
+    if name.is_empty() {
+        return Some(party::NameRule::Empty);
+    }
+    if name.len() > TASK_NAME_BYTES {
+        return Some(party::NameRule::Long);
+    }
+    for character in name.chars() {
+        if character.is_control() {
+            return Some(party::NameRule::Control);
+        }
+    }
+    for edge in [name.chars().next(), name.chars().next_back()] {
+        if let Some(character) = edge
+            && character.is_whitespace()
+        {
+            return Some(party::NameRule::Space);
+        }
+    }
+    None
 }
 
 /// A replacement address naming the person task revision it decides about.

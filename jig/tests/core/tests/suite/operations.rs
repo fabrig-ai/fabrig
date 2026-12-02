@@ -558,3 +558,177 @@ fn a_party_compound_cannot_mix_a_task_operation_with_seen() {
     assert_eq!(world.store.rows, before);
     assert!(!world.store.rows.contains_key(&answer_key(44)));
 }
+
+pub(super) fn naming(task: u64, name: &[u8]) -> jig_domain_contract::ops::Op {
+    jig_domain_contract::ops::Op::Amend {
+        task,
+        revision: 0, // A client amendment without a revision.
+        change: jig_domain_contract::ops::Amending::People {
+            amendment: Box::new(people::Amendment { name: Some(name.into()), ..person_unchanged(b"Chat renamed") }),
+            release: None,
+        },
+    }
+}
+
+pub(super) fn task_op(op: jig_domain_contract::ops::Op) -> people::PartyIntent {
+    people::PartyIntent::one(jig_domain_contract::requests::ApplicationScope::Project(PROJECT), op)
+}
+
+#[test]
+fn a_name_replaces_the_name_and_not_the_title_on_every_chip() {
+    use core::documents::Document;
+    use jig_core_world::{reads, watches};
+    use jig_domain_contract::ops::{Amending, Op};
+
+    let mut world = watches::world(1121, true);
+    world.reads = Some(reads::Parties::new(world.store.applied));
+    let task = world.task();
+    let revision = live_row(&world, task).revisions.spec;
+    request(
+        &mut world,
+        40,
+        task_op(Op::Amend {
+            task,
+            revision,
+            change: Amending::People {
+                amendment: Box::new(people::Amendment {
+                    spec: Some(people::Spec {
+                        words: b"A title\nMore detail".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                        asks: false,
+                    }),
+                    ..person_unchanged(b"spec edit before naming")
+                }),
+                release: None,
+            },
+        }),
+    );
+    let before = live_row(&world, task).clone();
+    assert_ne!(before.revisions.spec, 0, "an omitted revision must not match the live spec revision");
+    assert!(before.flags.conversation);
+    assert_eq!(before.requester, tasks::Party::Person(OWNER));
+    let title = before.spec.words.split(|byte| *byte == b'\n').next().expect("first line");
+    assert_eq!(before.name, None);
+
+    for (key, name) in [(AMEND, b"Away mode".as_slice()), (AMEND + 1, b"Back")] {
+        request(&mut world, key, task_op(naming(task, name)));
+        assert_eq!(
+            world.people_answers.last(),
+            Some(&people::Reply::Outcome(people::Outcome::Amended { task, released: false }))
+        );
+        assert_eq!(live_row(&world, task).revisions.spec, before.revisions.spec);
+        let parties = world.watches.as_ref().expect("watches");
+        for (watch, chip) in [(2, assert_named_task as fn(&Document) -> &core::documents::Chip), (3, assert_named_tree)]
+        {
+            let (_, _, doc) = parties.deliveries.iter().rev().find(|(id, _, _)| *id == watch).expect("updated watch");
+            assert_eq!(chip(doc).name.as_deref(), Some(name));
+            assert_eq!(chip(doc).title.bytes.as_ref(), title);
+        }
+        let query = jig_test_profile::fixtures::own_tasks();
+        reads::ask(&mut world, u64::from(key), core::reads::Read::Tasks { query, live: None, ended: None });
+        let core::reads::Answer::Tasks(page) = reads::latest(&world) else { panic!("tasks page") };
+        let line = page.live.iter().find(|row| row.chip.number == task).expect("live chat line");
+        assert_eq!(line.chip.name.as_deref(), Some(name));
+        assert_eq!(line.chip.title.bytes.as_ref(), title);
+    }
+}
+
+fn assert_named_task(document: &core::documents::Document) -> &core::documents::Chip {
+    let core::documents::Document::Task(task) = document else { panic!("task watch") };
+    &task.chip
+}
+
+fn assert_named_tree(document: &core::documents::Document) -> &core::documents::Chip {
+    let core::documents::Document::Tree(tree) = document else { panic!("tree watch") };
+    &tree.root
+}
+
+#[test]
+fn only_the_party_requester_can_name_a_task_in_a_single_or_compound_request() {
+    let mut world = compound_world(1122);
+    let task = world.task();
+    let (delegate, _) = delegate_pair(&mut world);
+    let before = live_row(&world, task).clone();
+    let other_owner = another_requester(&mut world);
+    let requester = world.sign_in.replace(other_owner).expect("owner signed in");
+    let name = b"Not my task";
+    for (key, ask) in [
+        (AMEND, task_op(naming(task, name))),
+        (AMEND + 1, compound([naming(task, name), naming(task, b"Also refused")])),
+    ] {
+        request(&mut world, key, ask);
+        let at = (key != AMEND).then_some(0);
+        let outcome = people::Outcome::refused_at(at, people::Refusal::NotRequester { person: OWNER });
+        assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(outcome)));
+        assert_eq!(live_row(&world, task), &before);
+    }
+    world.sign_in = Some(requester);
+    request(&mut world, AMEND + 2, task_op(naming(delegate, name)));
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::refused(people::Refusal::NotOffered)))
+    );
+    assert_eq!(live_row(&world, delegate).name, None);
+}
+
+#[test]
+fn a_task_name_has_four_shape_rules_but_digits_are_names() {
+    let mut world = world(1123);
+    let task = world.task();
+    for (key, name, rule) in [
+        (41, b"".as_slice(), people::NameRule::Empty),
+        (42, &[b'a'; 257], people::NameRule::Long),
+        (43, b"a\nb", people::NameRule::Control),
+        (44, b" a", people::NameRule::Space),
+    ] {
+        request(&mut world, key, task_op(naming(task, name)));
+        let outcome =
+            people::Outcome::refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Name(rule) });
+        assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(outcome)));
+        assert_eq!(live_row(&world, task).name, None);
+    }
+    let exact = "é".repeat(128);
+    for (key, name) in [(45, exact.as_bytes()), (46, b"2026")] {
+        request(&mut world, key, task_op(naming(task, name)));
+        assert_eq!(
+            world.people_answers.last(),
+            Some(&people::Reply::Outcome(people::Outcome::Amended { task, released: false }))
+        );
+        assert_eq!(live_row(&world, task).name.as_deref(), Some(name));
+    }
+}
+
+#[test]
+fn naming_a_parked_chat_records_history_but_says_nothing_to_the_agent() {
+    let mut world = world(1124);
+    let task = world.task();
+    world.turn(1, 1, None, b"waiting for you");
+    world.park_for_message(1);
+    let before = live_row(&world, task).clone();
+    let assignments = world.assignments.len();
+    let inbound = world.inbound.len();
+    assert_eq!(before.phase, tasks::Phase::Active(tasks::Active::Idle));
+    request(&mut world, AMEND, task_op(naming(task, b"Away mode")));
+    assert_eq!(
+        world.people_answers.last(),
+        Some(&people::Reply::Outcome(people::Outcome::Amended { task, released: false }))
+    );
+    let after = live_row(&world, task);
+    assert_eq!(after.revisions, before.revisions);
+    assert_eq!(after.phase, before.phase);
+    assert_eq!(after.inbox, before.inbox);
+    assert_eq!(after.last_activity, before.last_activity);
+    assert_eq!(world.assignments.len(), assignments);
+    assert_eq!(world.inbound.len(), inbound);
+    assert_eq!(after.revision, before.revision + 1);
+    let key = root::Key::Core(core::Key::Tasks(tasks::Key::History { task, revision: after.revision }));
+    let Some(root::Record::Core(core::Record::Tasks(tasks::Stored::History(history)))) = world.store.rows.get(&key)
+    else {
+        panic!("amendment history")
+    };
+    assert_eq!(history.change, tasks::Change::Amended);
+    let settings = history.amendment.as_ref().expect("before and after");
+    assert_eq!(settings.before.name, None);
+    assert_eq!(settings.after.name.as_deref(), Some(b"Away mode".as_slice()));
+}

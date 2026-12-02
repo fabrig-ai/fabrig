@@ -5,6 +5,7 @@ fn doc(bytes: &[u8]) -> DocumentText {
 }
 fn chip(n: u64) -> Chip {
     Chip {
+        name: None,
         task: n,
         title: doc(b"chip"),
         executor: ChipExecutor::Party { party: u64::MAX },

@@ -80,6 +80,7 @@ impl FlatTask {
             dependencies,
             waiting_on,
             added,
+            name,
         } = definition;
         let definition = wire::HotDefinition {
             label,
@@ -99,6 +100,7 @@ impl FlatTask {
             dependencies,
             waiting_on,
             added,
+            name,
         };
         let hot = wire::LiveHot {
             activation_open,

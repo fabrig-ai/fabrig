@@ -14,6 +14,7 @@ fn words() -> Box<[u8]> {
 
 fn amendment() -> p::Amendment {
     p::Amendment {
+        name: None,
         tracked: Some(p::Tracking::Tracked { priority: 2 }),
         addressed: None,
         instructions: Some(words()),

@@ -210,6 +210,10 @@ pub(crate) fn wire_amendment(value: &c::Amendment, limits: &w::Limits) -> Result
             None => None,
         },
         llm: super::llm::wire_choice(value.llm.as_ref()),
+        name: match &value.name {
+            Some(name) => Some(bytes::copy_of(name.bytes())),
+            None => None,
+        },
     })
 }
 

@@ -2331,167 +2331,6 @@ pub fn tracking_to_domain(record: crate::tasks_v13::Tracking) -> jig_domain_core
     }
 }
 
-pub fn amendment_to_record(value: &jig_domain_core_vocabulary::tasks::Amendment, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Amendment, crate::tasks_v13::Problem> {
-    let jig_domain_core_vocabulary::tasks::Amendment { tracked: field_000000, addressed: field_000001, instructions: field_000002, release: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, reason: field_000009 } = value;
-    Ok(crate::tasks_v13::Amendment {
-        tracked: match field_000000 {
-            Some(item) => {
-                let converted = tracking_to_record(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        addressed: match field_000001 {
-            Some(item) => {
-                let converted = address_change_to_record(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        instructions: match field_000002 {
-            Some(item) => {
-                let converted = item.clone();
-                Some(converted)
-            }
-            None => None,
-        },
-        release: match field_000003 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        },
-        spec: match field_000004 {
-            Some(item) => {
-                let converted = crate::codec::tasks::spec_to_record(item, context)?;
-                Some(converted)
-            }
-            None => None,
-        },
-        wake: match field_000005 {
-            Some(item) => {
-                let converted = wake_policy_to_record(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        dependencies: match field_000006 {
-            Some(item) => {
-                let converted = {
-                    let source = item;
-                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::AMENDMENT_DEPENDENCIES.problem(skein_codec::Reason::Bound)) };
-                    let mut translated = skein_lib::List::with_capacity(count);
-                    for item in source.as_ref() {
-                        let converted = crate::tasks_v13::Number { value: *item };
-                        assert!(translated.push(converted).is_ok(), "one output per source item");
-                    }
-                    translated
-                };
-                Some(converted)
-            }
-            None => None,
-        },
-        authority: match field_000007 {
-            Some(item) => {
-                let converted = crate::codec::tasks::authority_to_record(item, context)?;
-                Some(converted)
-            }
-            None => None,
-        },
-        llm: match field_000008 {
-            Some(item) => {
-                let converted = llm_choice_to_record(item)?;
-                Some(converted)
-            }
-            None => None,
-        },
-        reason: field_000009.clone()
-    })
-}
-
-pub fn amendment_to_domain(record: crate::tasks_v13::Amendment, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Amendment, crate::tasks_v13::Problem> {
-    let crate::tasks_v13::Amendment { tracked: field_000000, addressed: field_000001, instructions: field_000002, release: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, reason: field_000009 } = record;
-    Ok(jig_domain_core_vocabulary::tasks::Amendment {
-        tracked: match field_000000 {
-            Some(item) => {
-                let converted = tracking_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        addressed: match field_000001 {
-            Some(item) => {
-                let converted = address_change_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        instructions: match field_000002 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        release: match field_000003 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        spec: match field_000004 {
-            Some(item) => {
-                let converted = crate::codec::tasks::spec_to_domain(item, context)?;
-                Some(converted)
-            }
-            None => None,
-        },
-        wake: match field_000005 {
-            Some(item) => {
-                let converted = wake_policy_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        dependencies: match field_000006 {
-            Some(item) => {
-                let converted = {
-                    let source = item;
-                    let count = source.len();
-                    let mut translated = skein_lib::List::with_capacity(count);
-                    for item in source.into_boxed() {
-                        let converted = {
-                            let crate::tasks_v13::Number { value: held } = item;
-                            held
-                        };
-                        assert!(translated.push(converted).is_ok(), "one output per source item");
-                    }
-                    Box::from(translated)
-                };
-                Some(converted)
-            }
-            None => None,
-        },
-        authority: match field_000007 {
-            Some(item) => {
-                let converted = crate::codec::tasks::authority_to_domain(item, context)?;
-                Some(converted)
-            }
-            None => None,
-        },
-        llm: match field_000008 {
-            Some(item) => {
-                let converted = llm_choice_to_domain(item)?;
-                Some(converted)
-            }
-            None => None,
-        },
-        reason: field_000009
-    })
-}
-
 #[must_use]
 pub fn setting_to_record(value: &jig_domain_core_vocabulary::tasks::Setting) -> crate::tasks_v13::Setting {
     match value {
@@ -2635,7 +2474,7 @@ pub fn change_to_domain(record: crate::tasks_v13::Change) -> jig_domain_core_voc
 }
 
 pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Settings, crate::tasks_v13::Problem> {
-    let jig_domain_core_vocabulary::tasks::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008 } = value;
+    let jig_domain_core_vocabulary::tasks::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009 } = value;
     Ok(crate::tasks_v13::Settings {
         tracked: match field_000000 {
             Some(item) => {
@@ -2684,12 +2523,19 @@ pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, c
                 Some(converted)
             }
             None => None,
+        },
+        name: match field_000009 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Settings, crate::tasks_v13::Problem> {
-    let crate::tasks_v13::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008 } = record;
+    let crate::tasks_v13::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, name: field_000009 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Settings {
         tracked: match field_000000 {
             Some(item) => {
@@ -2738,6 +2584,13 @@ pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &mut crat
         llm: match field_000008 {
             Some(item) => {
                 let converted = llm_choice_to_domain(item)?;
+                Some(converted)
+            }
+            None => None,
+        },
+        name: match field_000009 {
+            Some(item) => {
+                let converted = item;
                 Some(converted)
             }
             None => None,

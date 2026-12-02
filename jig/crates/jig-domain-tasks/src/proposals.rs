@@ -606,6 +606,9 @@ pub(crate) fn admission_problem_staged(
                 return Some(proposal_problem(proposal.proposer, Refusal::Batch));
             }
         }
+        ProposalAction::Amend { amendment, .. } if amendment.name.is_some() => {
+            return Some(proposal_problem(proposal.proposer, Refusal::NotStanding));
+        }
         ProposalAction::Effect { .. }
         | ProposalAction::ProcedureEffect { .. }
         | ProposalAction::Amend { .. }

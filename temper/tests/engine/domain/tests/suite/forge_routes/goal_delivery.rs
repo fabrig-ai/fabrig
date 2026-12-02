@@ -832,6 +832,7 @@ fn wait_queued(world: &mut World, change: u64) {
 
 fn amend_priority(world: &mut World, goal: u64, priority: u32) {
     let amendment = people::Amendment {
+        name: None,
         tracked: Some(people::Tracking::Tracked { priority }),
         addressed: None,
         instructions: None,

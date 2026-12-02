@@ -198,6 +198,9 @@ fn offer_amendment(
     value: Edit,
 ) -> Result<(), people::Refusal> {
     let Edit { request, person, project, role, task, revision, amendment, reason } = value;
+    if amendment.name.is_some() {
+        return Err(people::Refusal::NotOffered);
+    }
     let amendment = crate::admission::amendments::translate(amendment, core.kept_models(task), &env.limits.tasks)
         .ok_or(people::Refusal::Limit { which: people::LimitKind::Words })?;
     match core.amend_admit(

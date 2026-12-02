@@ -703,3 +703,33 @@ fn wait_hold_chips_decode_with_their_words() {
         assert!(!words.cut);
     }
 }
+
+#[test]
+fn a_chip_reads_a_name_from_the_wire_separately_from_its_title() {
+    let limits = fixtures::limits();
+    for name in [Some(b"Away mode".as_slice()), None] {
+        let original = fixtures::chip_record();
+        let mut reader = Reader::new(&original.rows);
+        let mut rows = skein_lib::List::with_capacity(3);
+        for index in 0_u32..3 {
+            let bytes = skein_codec::piece::split(&mut reader).unwrap().unwrap();
+            let mut fact = w::Fact::decode(limits.wire(), &mut Reader::new(&bytes)).unwrap();
+            if index == 0 {
+                let w::Fact::Chip(row) = &mut fact else { panic!("chip root") };
+                row.value.name = match name {
+                    Some(name) => Some(Box::from(name)),
+                    None => None,
+                };
+            }
+            rows.push(fact).unwrap();
+        }
+        assert!(reader.is_empty());
+        let wire = fixtures::chip_from_rows(rows.as_slice());
+        let mut expected = fixtures::chip();
+        expected.name = match name {
+            Some(name) => Some(c::Text::new(name.into(), c::TASK_NAME_BYTES).unwrap()),
+            None => None,
+        };
+        assert_eq!(documents::chip(wire, &limits), Ok(expected));
+    }
+}

@@ -274,6 +274,7 @@ mod tests {
                 task,
                 revision: 0,
                 amendment: Box::new(tasks::Amendment {
+                    name: None,
                     tracked: None,
                     addressed: None,
                     instructions: None,

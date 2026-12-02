@@ -137,6 +137,7 @@ fn named_draft(
     addressed: Option<c::AddressChange>,
 ) -> Result<temper_client_domain_forge::amend::Drafted, Failed> {
     let mut change = c::Amendment {
+        name: None,
         addressed,
         spec: None,
         wake: None,

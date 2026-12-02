@@ -130,6 +130,8 @@ pub fn derived_limits(domain: &core::Limits) -> Option<wire::Limits> {
         amendment_instructions_some: people.amendment_bytes,
         amendment_dependencies_some: 0,
         amendment_reason: people.words,
+        // Request receipts keep the raw input, including a refused name.
+        amendment_name_some: people.amendment_bytes,
         ask_make_service_name: people.words,
         ask_stop_reason: people.words,
         ask_cancel_reason: people.words,

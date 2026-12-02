@@ -328,6 +328,7 @@ impl Draft {
         }
         let admission = jig_client::facts::offer(task.acts.as_slice(), c::ActKind::Amend);
         let change = Box::new(c::Amendment {
+            name: None,
             addressed: None,
             spec: None,
             wake: None,

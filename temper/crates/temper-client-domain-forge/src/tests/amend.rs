@@ -101,6 +101,7 @@ fn cut_goal() -> c::Task {
 }
 fn no_change() -> c::Amendment {
     c::Amendment {
+        name: None,
         addressed: None,
         spec: None,
         wake: None,

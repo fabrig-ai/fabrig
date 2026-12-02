@@ -154,6 +154,7 @@ pub(crate) fn model_change(effort: Option<&[u8]>) -> Box<c::Amendment> {
     let mut llm = prior_choice();
     llm.main = model_effort(MODEL_NAME, effort);
     Box::new(c::Amendment {
+        name: None,
         addressed: None,
         spec: None,
         wake: None,

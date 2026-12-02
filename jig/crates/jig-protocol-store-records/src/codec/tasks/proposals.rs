@@ -13,11 +13,109 @@ pub fn amendment(
     limits: &wire::Limits,
     moved: Option<&[u64; 64]>,
 ) -> Result<wire::Amendment, wire::Problem> {
-    mapped::amendment_to_record(source, &mut Context::new(limits, moved))
+    amendment_to_record(source, &mut Context::new(limits, moved))
 }
 /// Read `Amendment` from its store record.
 pub fn read_amendment(source: wire::Amendment, limits: &wire::Limits) -> Result<domain::Amendment, wire::Problem> {
-    mapped::amendment_to_domain(source, &mut Context::new(limits, None))
+    amendment_to_domain(source, &mut Context::new(limits, None))
+}
+
+fn amendment_to_record(
+    source: &domain::Amendment,
+    context: &mut Context<'_>,
+) -> Result<wire::Amendment, wire::Problem> {
+    let domain::Amendment {
+        tracked,
+        addressed,
+        instructions,
+        release,
+        spec,
+        wake,
+        dependencies,
+        authority,
+        llm,
+        reason,
+        name,
+    } = source;
+    if name.is_some() {
+        return Err(wire::paths::AMENDMENT_TAIL.problem(skein_codec::Reason::Bound));
+    }
+    Ok(wire::Amendment {
+        tracked: match tracked {
+            Some(value) => Some(mapped::tracking_to_record(value)),
+            None => None,
+        },
+        addressed: match addressed {
+            Some(value) => Some(mapped::address_change_to_record(value)),
+            None => None,
+        },
+        instructions: instructions.clone(),
+        release: *release,
+        spec: match spec {
+            Some(spec) => Some(super::spec_to_record(spec, context)?),
+            None => None,
+        },
+        wake: match wake {
+            Some(value) => Some(mapped::wake_policy_to_record(value)),
+            None => None,
+        },
+        dependencies: match dependencies {
+            Some(dependencies) => Some(super::phase::references(
+                dependencies,
+                context.limits.amendment_dependencies_some,
+                wire::paths::AMENDMENT_DEPENDENCIES,
+            )?),
+            None => None,
+        },
+        authority: match authority {
+            Some(authority) => Some(super::authority_to_record(authority, context)?),
+            None => None,
+        },
+        llm: match llm {
+            Some(llm) => Some(mapped::llm_choice_to_record(llm)?),
+            None => None,
+        },
+        reason: reason.clone(),
+    })
+}
+
+fn amendment_to_domain(source: wire::Amendment, context: &mut Context<'_>) -> Result<domain::Amendment, wire::Problem> {
+    let wire::Amendment { tracked, addressed, instructions, release, spec, wake, dependencies, authority, llm, reason } =
+        source;
+    Ok(domain::Amendment {
+        tracked: match tracked {
+            Some(value) => Some(mapped::tracking_to_domain(value)),
+            None => None,
+        },
+        addressed: match addressed {
+            Some(value) => Some(mapped::address_change_to_domain(value)),
+            None => None,
+        },
+        instructions,
+        release,
+        spec: match spec {
+            Some(spec) => Some(super::spec_to_domain(spec, context)?),
+            None => None,
+        },
+        wake: match wake {
+            Some(value) => Some(mapped::wake_policy_to_domain(value)),
+            None => None,
+        },
+        dependencies: match dependencies {
+            Some(dependencies) => Some(super::phase::read_references(dependencies)),
+            None => None,
+        },
+        authority: match authority {
+            Some(authority) => Some(super::authority_to_domain(authority, context)?),
+            None => None,
+        },
+        llm: match llm {
+            Some(llm) => Some(mapped::llm_choice_to_domain(llm)?),
+            None => None,
+        },
+        reason,
+        name: None,
+    })
 }
 
 /// Translate `ProposalAction` to its store value.
@@ -56,7 +154,7 @@ pub fn action(
             wire::ProposalAction::Amend(Box::new(wire::ProposedAmendment {
                 task: *task,
                 revision: *revision,
-                amendment: mapped::amendment_to_record(amendment, context)?,
+                amendment: amendment_to_record(amendment, context)?,
             }))
         }
         domain::ProposalAction::Widen { task, authority } => wire::ProposalAction::Widen(wire::ProposedWidening {
@@ -113,11 +211,7 @@ pub fn read_action(
         }
         wire::ProposalAction::Amend(value) => {
             let wire::ProposedAmendment { task, revision, amendment } = *value;
-            domain::ProposalAction::Amend {
-                task,
-                revision,
-                amendment: mapped::amendment_to_domain(amendment, context)?,
-            }
+            domain::ProposalAction::Amend { task, revision, amendment: amendment_to_domain(amendment, context)? }
         }
         wire::ProposalAction::Widen(value) => {
             let wire::ProposedWidening { task, authority } = value;
@@ -211,7 +305,7 @@ pub fn person_action_to_record(
             wire::PersonAction::Amend(Box::new(wire::ProposedAmendment {
                 task: *task,
                 revision: *revision,
-                amendment: mapped::amendment_to_record(amendment, context)?,
+                amendment: amendment_to_record(amendment, context)?,
             }))
         }
     })
@@ -234,7 +328,7 @@ pub fn person_action_to_domain(
             domain::PersonAction::Amend {
                 task,
                 revision,
-                amendment: Box::new(mapped::amendment_to_domain(amendment, context)?),
+                amendment: Box::new(amendment_to_domain(amendment, context)?),
             }
         }
     })

@@ -21,6 +21,7 @@ fn budget() -> d::BudgetLine {
 }
 fn chip() -> d::Chip {
     d::Chip {
+        name: None,
         number: 41,
         title: text(b"Add CSV export"),
         executor: d::ExecutorKind::Agent,

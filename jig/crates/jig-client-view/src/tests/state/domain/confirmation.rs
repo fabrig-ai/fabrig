@@ -35,6 +35,7 @@ fn intend(domain: &mut Fixture, id: Id<Object>, act: ActKind) -> Box<[Request]> 
 }
 pub(in crate::tests) fn change() -> Amendment {
     Amendment {
+        name: None,
         llm: None,
         addressed: None,
         spec: specification(text(b"amended")).whole(),

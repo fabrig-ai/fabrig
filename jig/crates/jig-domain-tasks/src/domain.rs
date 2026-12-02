@@ -2190,6 +2190,7 @@ pub(crate) fn make_admitted(
             }));
         }
         let task = Task::new(TaskRecord {
+            name: None,
             work,
             recipe: new.recipe,
             recipe_counts: Box::new([]),

@@ -857,3 +857,49 @@ fn earlier_task_parts_default_to_no_work_and_current_parts_keep_the_work() {
     assert_eq!((restored.work, restored.recipe), (row.work, row.recipe));
     assert_eq!(restored.recipe_counts, row.recipe_counts);
 }
+
+#[test]
+fn old_task_rows_read_without_names_and_current_rows_keep_them() {
+    let family = crate::STORE_FAMILIES.iter().find(|family| family.name == "jig-store-tasks").unwrap();
+    let previous = TEXTS.iter().find(|(name, _)| *name == family.name).unwrap().1;
+    let current = schema::parse(family.current.as_bytes()).unwrap();
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
+    let mut live = fixtures::task_record();
+    live.proposal = None;
+    let Record::Tasks(cold) = fixtures::cold_task(&live) else { panic!("cold task fixture") };
+    let cold = codec::tasks::encode(&cold, &limits, &names).unwrap();
+    let mut ended = live.clone();
+    ended.phase = tasks::Phase::Ended(tasks::Ending::Failed { reason: Box::from(b"ended".as_slice()) });
+    ended.ended_at = Some(skein_lib::Wall::from_nanos(10));
+    for (variant, mut row) in [(b"live_hot".as_slice(), live), (b"ended_talk".as_slice(), ended)] {
+        let encode = |row: tasks::TaskRecord| {
+            let row = if variant == b"live_hot" {
+                tasks::Stored::Live(Box::new(row))
+            } else {
+                tasks::Stored::Ended(Box::new(row))
+            };
+            codec::tasks::encode(&row, &limits, &names).unwrap()
+        };
+        let decode = |bytes: &[u8]| {
+            let restored = if variant == b"live_hot" {
+                codec::tasks::decode_live(bytes, &cold, &limits, &names)
+            } else {
+                codec::tasks::decode(bytes, &limits, &names)
+            };
+            let (tasks::Stored::Live(row) | tasks::Stored::Ended(row)) = restored.unwrap() else { panic!("task row") };
+            row.name
+        };
+        let from = current.root(b"Row", Some(variant)).unwrap();
+        let before = old.root(b"Row", Some(variant)).unwrap();
+        let downgrade = Plan::between(Mode::Keep, &current, from, &[], &old, before, &[]).unwrap();
+        let upgrade = Plan::derive(&old, before, &[], &current, from, &[]).unwrap();
+        let old_bytes = convert_layout(&downgrade, &encode(row.clone()));
+        assert_eq!(decode(&convert_layout(&upgrade, &old_bytes)), None);
+
+        let name = Some(Box::from(b"Away mode".as_slice()));
+        row.name = name.clone();
+        assert_eq!(decode(&encode(row)), name);
+    }
+}

@@ -13,6 +13,7 @@ use skein_lib::{Time, Wall};
 
 fn change(revision: u64, address: PersonAddress) -> Amendment {
     Amendment {
+        name: None,
         tracked: None,
         addressed: Some(AddressChange { revision, address }),
         release: None,
