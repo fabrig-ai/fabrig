@@ -109,6 +109,8 @@ enum Mirror {
     Pending { number: u64, writes: Box<[Write]> },
 }
 
+type JobSpecWriter = Box<dyn FnMut(&[u8]) -> Box<[u8]>>;
+
 /// Numbered root transactions and, in a live world, their durable typed mirror.
 /// Today's catalogue survives reopening (jig/docs/design/domain/engine/settings-catalogue.md, 1).
 #[expect(clippy::struct_excessive_bools, reason = "store faults, generation, and verifier mode are independent")]
@@ -133,6 +135,7 @@ pub struct Store {
     // The builder can choose a directory after the eager fixture bootstrap.
     bootstrap: Option<Vec<(u64, Box<[Write]>)>>,
     mirror: Mirror,
+    job_spec_writer: Option<JobSpecWriter>,
     // The forge world submits these during a root pass and drives them on a later tick.
     engine_loads: VecDeque<engine_store::Out>,
     conformance_answers: Vec<engine_store::In>,
@@ -391,6 +394,7 @@ impl Store {
         assert!(self.directory.is_some(), "owner sets restart requires a directory from the first open");
         assert!(self.pending.is_empty(), "store answers precede a restart");
         self.sets = sets;
+        self.job_spec_writer = None;
         self.crash(0);
     }
 
@@ -413,6 +417,7 @@ impl Store {
             catalogue: None,
             bootstrap: None,
             mirror: Mirror::Idle,
+            job_spec_writer: None,
             engine_loads: VecDeque::new(),
             conformance_answers: Vec::new(),
             evidence: RefCell::default(),
@@ -455,6 +460,13 @@ impl Store {
             Fault::SlowPages { by } => self.page_delay = by,
         }
     }
+    /// Write job specs as the store's earlier build, without changing the engine's typed mirror.
+    /// A restart with new owner sets ends the earlier build's writes.
+    pub fn write_job_specs_as(&mut self, writer: impl FnMut(&[u8]) -> Box<[u8]> + 'static) {
+        assert!(self.directory.is_some(), "historical writes require a directory-backed store");
+        self.job_spec_writer = Some(Box::new(writer));
+    }
+
     pub fn submit(&mut self, number: u64, writes: Box<[Write]>, delay: u32) {
         assert!(!self.failed, "a failed world restarts before writing");
         let previous = self.pending.back().map_or(self.applied, |pending| pending.0);
@@ -487,7 +499,7 @@ impl Store {
             }
             return Ok(None);
         }
-        let (number, writes) = self.pending.pop_front().expect("checked front");
+        let (number, mut writes) = self.pending.pop_front().expect("checked front");
         if self.fail_at == Some(number) {
             self.failed = true;
             self.pending.clear();
@@ -498,6 +510,19 @@ impl Store {
         if !matches!(self.mirror, Mirror::Off) {
             assert!(matches!(self.mirror, Mirror::Idle), "only one synchronous commit in flight");
             self.mirror = Mirror::Pending { number, writes: writes.clone() };
+        }
+        if let Some(writer) = &mut self.job_spec_writer {
+            for write in &mut writes {
+                let Write::Save(Record::Core(jig::Record::Tasks(task))) = write else { continue };
+                let spec = match task {
+                    tasks::Stored::Live(row) | tasks::Stored::Ended(row) => &mut row.spec,
+                    tasks::Stored::LiveCold { spec, .. } => spec.as_mut(),
+                    _ => continue,
+                };
+                if let Some(job) = &mut spec.job {
+                    job.bytes = writer(&job.bytes);
+                }
+            }
         }
         self.request(engine::StoreRequest::Commit { number, writes });
         if self.failed {

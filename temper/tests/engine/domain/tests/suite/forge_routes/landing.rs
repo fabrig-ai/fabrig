@@ -182,11 +182,11 @@ pub(crate) fn produced_with_hold(limits: &StoryLimits, held: bool) -> (World, u6
     produced_with_worker(turn_world(limits, held), hello_prepare(limits.slots.unwrap_or(2)))
 }
 
-fn turn_world(limits: &StoryLimits, held: bool) -> World {
+pub(super) fn turn_world(limits: &StoryLimits, held: bool) -> World {
     World::configured_limits(true, true, false, 1000, Gate::default(), None, limits.clone()).with_landing_held(held)
 }
 
-fn produced_with_worker(mut world: World, hello: engine::Event) -> (World, u64) {
+pub(super) fn produced_with_worker(mut world: World, hello: engine::Event) -> (World, u64) {
     world.adopt();
     world.send(hello);
     let ask = adoption_chat(&world);

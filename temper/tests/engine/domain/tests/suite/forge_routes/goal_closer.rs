@@ -81,7 +81,7 @@ fn goal_world_with_updates(
     attempts: u8,
 ) -> (World, engine::Assignment, Box<[u8]>) {
     let mut world = prepared_world(close, tier, main_ci, silent_ci, passes, commits, up_to_date, stall, attempts);
-    let (goal, branch) = start_goal_in(&mut world, branch, GOAL_WORDS);
+    let (goal, branch) = start_goal_in(&mut world, 92, branch, GOAL_WORDS);
     (world, goal, branch)
 }
 
@@ -197,7 +197,7 @@ fn prepared_world(
     world
 }
 
-fn start_goal_in(world: &mut World, branch: bool, words: &[u8]) -> (engine::Assignment, Box<[u8]>) {
+pub(super) fn start_goal_in(world: &mut World, key: u8, branch: bool, words: &[u8]) -> (engine::Assignment, Box<[u8]>) {
     let intent = goal_request(world, true);
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
@@ -213,7 +213,7 @@ fn start_goal_in(world: &mut World, branch: bool, words: &[u8]) -> (engine::Assi
     }
     let goal = assigned_chat(
         world,
-        92,
+        key,
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Project(project),
             jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) },
@@ -233,7 +233,7 @@ pub(super) fn goal_world_for_words(
     tier: temper_engine_domain_world::tier_runs::Tier,
 ) -> (World, engine::Assignment, Box<[u8]>) {
     let mut world = prepared_world(CloseKind::Undeclared, Some(tier), false, true, STEPS, None, false, None, 1);
-    let (goal, branch) = start_goal_in(&mut world, true, words);
+    let (goal, branch) = start_goal_in(&mut world, 92, true, words);
     (world, goal, branch)
 }
 

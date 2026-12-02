@@ -466,7 +466,9 @@ fn declare_close_kind(config: &mut engine::Config, limits: &mut engine::Limits, 
     limits.tasks.inbox_bytes += growth * limits.tasks.inbox_messages;
     limits.forge.client.op_bytes = limits.forge.client.op_bytes.max(result);
     limits.journal.result_bytes = limits.journal.result_bytes.max(result);
-    config.core.jobs = Box::new([temper_engine_service_vocabulary::limits::close_bound()]);
+    let mut jobs = config.core.jobs.to_vec();
+    jobs.push(temper_engine_service_vocabulary::limits::close_bound());
+    config.core.jobs = jobs.into_boxed_slice();
     if authority {
         let kinds = &mut config.core.defaults.rules.ceiling.delegation.kinds;
         let mut extended = kinds.to_vec();
