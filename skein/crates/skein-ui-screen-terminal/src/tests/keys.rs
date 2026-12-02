@@ -158,6 +158,39 @@ fn decoding_table_holds_whole_and_at_every_split() {
     }
 }
 #[test]
+fn shell_editing_sequences_decode_whole_and_across_reads() {
+    for (bytes, expected) in [
+        (b"\x1b\x7f".as_slice(), Key::AltBackspace),
+        (b"\x1b\x08", Key::AltBackspace),
+        (b"\x1b[1;5D", Key::ControlLeft),
+        (b"\x1b[1;5C", Key::ControlRight),
+        (b"\x1b[1;3D", Key::AltLeft),
+        (b"\x1b[1;3C", Key::AltRight),
+    ] {
+        let mut keys = Queue::with_capacity(KEY_ROOM);
+        for split in 0..=bytes.len() {
+            let mut decoder = Decoder::new(0);
+            if split == 1 {
+                decoder.answers();
+            }
+            let (prefix, suffix) = bytes.split_at(split);
+            decoder.read(prefix, &mut keys);
+            if !suffix.is_empty() {
+                assert!(keys.is_empty(), "{bytes:?}, split {split}: partial key");
+            }
+            decoder.read(suffix, &mut keys);
+            check(&mut keys, core::slice::from_ref(&expected), bytes, split);
+        }
+    }
+    let mut decoder = Decoder::new(0);
+    let mut keys = Queue::with_capacity(KEY_ROOM);
+    decoder.read(b"\x1b", &mut keys);
+    check(&mut keys, &[Key::Escape], b"\x1b", 1);
+    decoder.read(b"\x7f\x1bb", &mut keys);
+    check(&mut keys, &[Key::Backspace, Key::Alt('b')], b"\x7f\x1bb", 1);
+}
+
+#[test]
 fn a_read_ending_in_escape_delivers_it_immediately() {
     for (first, next, expected) in [
         (b"\x1b".as_slice(), b"".as_slice(), &[Key::Escape][..]),

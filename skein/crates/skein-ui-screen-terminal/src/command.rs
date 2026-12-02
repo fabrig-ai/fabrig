@@ -2,7 +2,7 @@
 use crate::Key;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes, usize_of};
-use skein_ui::{Act, Limits, Modifier, Node, NodeId, Role, Shortcut, State, Tree};
+use skein_ui::{Act, EntryKind, Limits, Modifier, Node, NodeId, Role, Shortcut, State, Tree};
 use skein_ui_screen::{Focus, options};
 
 #[derive(PartialEq, Eq, Debug)]
@@ -36,39 +36,52 @@ impl Clone for Command {
     }
 }
 
-/// The navigation key a Control key stands for in the current focus.
+/// The key an editing alias stands for in the current focus.
 #[must_use]
 pub fn alias(key: &Key, tree: &Tree, focus: &Focus) -> Option<Key> {
-    match key {
-        Key::Control(b'p') => Some(Key::Up),
-        Key::Control(b'n') => Some(Key::Down),
-        Key::Control(letter @ (b'a' | b'e')) => {
-            let node = tree.find(focus.node?)?;
-            if node.role.is_text_field() { Some(if *letter == b'a' { Key::Home } else { Key::End }) } else { None }
-        }
+    let alias = match key {
+        Key::Control(b'p') => return Some(Key::Up),
+        Key::Control(b'n') => return Some(Key::Down),
+        Key::Control(b'a') => Key::Home,
+        Key::Control(b'e') => Key::End,
+        Key::Control(b'b') => Key::Left,
+        Key::Control(b'f') => Key::Right,
+        Key::Control(b'd') => Key::Delete,
+        Key::Alt('b') | Key::AltLeft => Key::ControlLeft,
+        Key::Alt('f') | Key::AltRight => Key::ControlRight,
         Key::Char(_)
         | Key::Paste(_)
         | Key::Enter
         | Key::Tab
         | Key::BackTab
         | Key::Backspace
+        | Key::AltBackspace
         | Key::Delete
         | Key::Up
         | Key::Down
         | Key::Left
         | Key::Right
+        | Key::ControlLeft
+        | Key::ControlRight
         | Key::Home
         | Key::End
         | Key::PageUp
         | Key::PageDown
         | Key::Escape
         | Key::Control(_)
-        | Key::Alt(_) => None,
-    }
+        | Key::Alt(_) => return None,
+    };
+    focused_field(tree, focus.node)?;
+    Some(alias)
+}
+
+fn focused_field(tree: &Tree, id: Option<NodeId>) -> Option<&Node> {
+    let node = tree.find(id?)?;
+    node.role.is_text_field().then_some(node)
 }
 
 #[must_use]
-pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, limits: &Limits) -> Command {
+pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, deleted: &mut Box<[u8]>, limits: &Limits) -> Command {
     let aliased = alias(key, tree, focus);
     let key = aliased.as_ref().unwrap_or(key);
     let node = match focus.node {
@@ -91,8 +104,16 @@ pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, limits: &Limits) -> Co
         }
         Key::PageDown => scroll(focus, focus.scroll.saturating_add(page)),
         Key::Escape => escape(tree, focus.node),
-        Key::Control(letter) => shortcut(tree, char::from(*letter), Modifier::Primary),
-        Key::Alt(letter) => shortcut(tree, *letter, Modifier::Alt),
+        Key::Control(letter) => control(*letter, tree, focus, deleted, limits),
+        Key::Alt(letter) => {
+            if *letter == 'd'
+                && let Some(node) = focused_field(tree, focus.node)
+            {
+                delete(tree, node, focus, Delete::WordAfter, Some(deleted), limits)
+            } else {
+                shortcut(tree, *letter, Modifier::Alt)
+            }
+        }
         Key::Enter => {
             let Some(node) = node else { return Command::Nothing };
             let act = if node.role.is_text_field() {
@@ -108,7 +129,7 @@ pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, limits: &Limits) -> Co
             if let Some(node) = node {
                 if node.role.is_text_field() {
                     let mut buffer = [0; 4];
-                    return edit(tree, node, focus, ch.encode_utf8(&mut buffer).as_bytes(), Edit::Insert, limits);
+                    return insert(tree, node, focus, ch.encode_utf8(&mut buffer).as_bytes(), limits);
                 }
                 if *ch == ' ' {
                     let act = if node.role.is_toggle() { Act::Toggle } else { Act::Press };
@@ -119,22 +140,37 @@ pub fn command(key: &Key, tree: &Tree, focus: &mut Focus, limits: &Limits) -> Co
         }
         Key::Paste(text) => {
             let Some(node) = node else { return Command::Nothing };
-            if node.role == Role::TextField {
-                let text = field_paste(text);
-                edit(tree, node, focus, &text, Edit::Insert, limits)
-            } else {
-                edit(tree, node, focus, text, Edit::Insert, limits)
-            }
+            paste(tree, node, focus, text, limits)
         }
         Key::Backspace | Key::Delete => {
             let Some(node) = node else { return Command::Nothing };
-            let edit = if *key == Key::Backspace { Edit::Before } else { Edit::After };
-            edit_value(tree, node, focus, edit, limits)
+            let kind = if *key == Key::Backspace { Delete::Before } else { Delete::After };
+            delete(tree, node, focus, kind, None, limits)
         }
-        Key::Left | Key::Right | Key::Home | Key::End => {
+        Key::AltBackspace => {
+            let Some(node) = node else { return Command::Nothing };
+            delete(tree, node, focus, Delete::WordBefore, Some(deleted), limits)
+        }
+        Key::Left | Key::Right | Key::Home | Key::End | Key::ControlLeft | Key::ControlRight => {
             let Some(node) = node else { return Command::Nothing };
             caret(key, tree, node, focus)
         }
+        Key::AltLeft | Key::AltRight => Command::Nothing,
+    }
+}
+
+fn control(letter: u8, tree: &Tree, focus: &mut Focus, deleted: &mut Box<[u8]>, limits: &Limits) -> Command {
+    if let Some(node) = focused_field(tree, focus.node) {
+        let kind = match letter {
+            b'w' => Delete::ShellWordBefore,
+            b'k' => Delete::ToLineEnd,
+            b'u' => Delete::FromLineStart,
+            b'y' => return paste(tree, node, focus, deleted, limits),
+            _ => return shortcut(tree, char::from(letter), Modifier::Primary),
+        };
+        delete(tree, node, focus, kind, Some(deleted), limits)
+    } else {
+        shortcut(tree, char::from(letter), Modifier::Primary)
     }
 }
 
@@ -169,9 +205,14 @@ fn option_command(key: &Key, tree: &Tree, focus: &mut Focus, limits: &Limits) ->
         | Key::Paste(_)
         | Key::BackTab
         | Key::Backspace
+        | Key::AltBackspace
         | Key::Delete
         | Key::Left
         | Key::Right
+        | Key::ControlLeft
+        | Key::ControlRight
+        | Key::AltLeft
+        | Key::AltRight
         | Key::Home
         | Key::End
         | Key::PageUp
@@ -332,41 +373,101 @@ fn value(node: &Node) -> &[u8] {
         None => b"",
     }
 }
-// A UTF-8 continuation belongs to the preceding character. Invalid tree bytes
-// remain editable as individual bytes, as they remain visible as replacements.
-fn boundary(text: &[u8], at: usize) -> bool {
-    match text.get(at) {
-        Some(byte) => byte & 0xc0 != 0x80,
-        None => true,
-    }
+// Invalid bytes are individual separators, not continuations of a word.
+#[expect(clippy::disallowed_methods, reason = "the key reader recognizes valid Unicode letters in tree bytes")]
+fn character(text: &[u8], at: usize) -> Option<char> {
+    let byte = *text.get(at)?;
+    let width = match byte {
+        0..=0x7f => return Some(char::from(byte)),
+        0xc2..=0xdf => 2,
+        0xe0..=0xef => 3,
+        0xf0..=0xf4 => 4,
+        0x80..=0xc1 | 0xf5..=0xff => return None,
+    };
+    core::str::from_utf8(text.get(at..at.saturating_add(width))?).ok()?.chars().next()
 }
 fn offset(node: &Node, caret: u32) -> usize {
     let text = value(node);
-    let mut at = usize_of(caret).min(text.len());
-    for _ in 0_u8..4 {
-        if at == 0 || boundary(text, at) {
-            break;
+    let at = usize_of(caret).min(text.len());
+    if let Some(byte) = text.get(at)
+        && byte & 0xc0 == 0x80
+    {
+        for start in at.saturating_sub(3)..at {
+            if let Some(ch) = character(text, start)
+                && start.saturating_add(ch.len_utf8()) > at
+            {
+                return start;
+            }
         }
-        at = at.saturating_sub(1);
     }
     at
 }
-fn previous(text: &[u8], at: usize) -> usize {
-    let mut before = 0;
-    for index in 0..at {
-        if boundary(text, index) {
-            before = index;
+fn previous(text: &[u8], at: usize) -> (usize, Option<char>) {
+    for start in (at.saturating_sub(4)..at).rev() {
+        if let Some(ch) = character(text, start)
+            && start.saturating_add(ch.len_utf8()) == at
+        {
+            return (start, Some(ch));
         }
     }
-    before
+    (at.saturating_sub(1), None)
 }
 fn following(text: &[u8], at: usize) -> usize {
-    for index in at.saturating_add(1)..text.len() {
-        if boundary(text, index) {
-            return index;
-        }
+    let width = match character(text, at) {
+        Some(ch) => ch.len_utf8(),
+        None => 1,
+    };
+    at.saturating_add(width).min(text.len())
+}
+fn word_before(node: &Node, at: usize) -> usize {
+    if node.entry == Some(EntryKind::Secret) {
+        return 0;
     }
-    text.len()
+    let text = value(node);
+    let mut start = at;
+    let mut found = false;
+    for _ in 0..at {
+        if start == 0 {
+            break;
+        }
+        let (before, character) = previous(text, start);
+        if let Some(ch) = character
+            && ch.is_alphanumeric()
+        {
+            found = true;
+        } else if found {
+            break;
+        }
+        start = before;
+    }
+    start
+}
+fn word_after(node: &Node, at: usize) -> usize {
+    let text = value(node);
+    if node.entry == Some(EntryKind::Secret) {
+        return text.len();
+    }
+    let mut end = at;
+    let mut found = false;
+    for _ in at..text.len() {
+        if end == text.len() {
+            break;
+        }
+        let width = if let Some(ch) = character(text, end) {
+            if ch.is_alphanumeric() {
+                found = true;
+            } else if found {
+                break;
+            }
+            ch.len_utf8()
+        } else if found {
+            break;
+        } else {
+            1
+        };
+        end = end.saturating_add(width);
+    }
+    end
 }
 fn caret(key: &Key, tree: &Tree, node: &Node, focus: &mut Focus) -> Command {
     if !node.role.is_text_field() || !available(tree, node) {
@@ -375,8 +476,10 @@ fn caret(key: &Key, tree: &Tree, node: &Node, focus: &mut Focus) -> Command {
     let text = value(node);
     let at = offset(node, focus.caret);
     let to = match key {
-        Key::Left => previous(text, at),
+        Key::Left => previous(text, at).0,
         Key::Right => following(text, at),
+        Key::ControlLeft => word_before(node, at),
+        Key::ControlRight => word_after(node, at),
         Key::Home => 0,
         Key::End => text.len(),
         Key::Char(_)
@@ -385,7 +488,10 @@ fn caret(key: &Key, tree: &Tree, node: &Node, focus: &mut Focus) -> Command {
         | Key::Tab
         | Key::BackTab
         | Key::Backspace
+        | Key::AltBackspace
         | Key::Delete
+        | Key::AltLeft
+        | Key::AltRight
         | Key::Up
         | Key::Down
         | Key::PageUp
@@ -402,25 +508,105 @@ fn caret(key: &Key, tree: &Tree, node: &Node, focus: &mut Focus) -> Command {
     Command::Moved
 }
 #[derive(Clone, Copy)]
-enum Edit {
-    Insert,
+enum Delete {
     Before,
     After,
+    WordBefore,
+    WordAfter,
+    ShellWordBefore,
+    ToLineEnd,
+    FromLineStart,
 }
-fn edit_value(tree: &Tree, node: &Node, focus: &mut Focus, kind: Edit, limits: &Limits) -> Command {
-    edit(tree, node, focus, b"", kind, limits)
-}
-fn edit(tree: &Tree, node: &Node, focus: &mut Focus, text: &[u8], kind: Edit, limits: &Limits) -> Command {
+fn delete(
+    tree: &Tree,
+    node: &Node,
+    focus: &mut Focus,
+    kind: Delete,
+    deleted: Option<&mut Box<[u8]>>,
+    limits: &Limits,
+) -> Command {
     if !node.role.is_text_field() || !available(tree, node) {
         return Command::Nothing;
     }
     let old = value(node);
     let at = offset(node, focus.caret);
     let (start, end) = match kind {
-        Edit::Insert => (at, at),
-        Edit::Before => (previous(old, at), at),
-        Edit::After => (at, following(old, at)),
+        Delete::Before => (previous(old, at).0, at),
+        Delete::After => (at, following(old, at)),
+        Delete::WordBefore => (word_before(node, at), at),
+        Delete::WordAfter => (at, word_after(node, at)),
+        Delete::ShellWordBefore => (shell_word_before(node, at), at),
+        Delete::ToLineEnd => (at, line_end(node, at)),
+        Delete::FromLineStart => (line_start(node, at), at),
     };
+    let command = replace(node, focus, (start, end), b"", limits);
+    if let Some(deleted) = deleted {
+        match &command {
+            Command::Act { .. } => *deleted = bytes::copy_of(old.get(start..end).expect("deletion lies inside value")),
+            Command::Nothing | Command::Moved | Command::Close => {}
+        }
+    }
+    command
+}
+fn shell_word_before(node: &Node, at: usize) -> usize {
+    if node.entry == Some(EntryKind::Secret) {
+        return 0;
+    }
+    let mut start = at;
+    let mut found = false;
+    for byte in value(node).get(..at).expect("caret is in value").iter().rev() {
+        if *byte == b' ' || *byte == b'\t' || *byte == b'\n' {
+            if found {
+                break;
+            }
+        } else {
+            found = true;
+        }
+        start = start.saturating_sub(1);
+    }
+    start
+}
+fn line_start(node: &Node, at: usize) -> usize {
+    if node.role == Role::TextField {
+        return 0;
+    }
+    let mut start = at;
+    for byte in value(node).get(..at).expect("caret is in value").iter().rev() {
+        if *byte == b'\n' {
+            break;
+        }
+        start = start.saturating_sub(1);
+    }
+    start
+}
+fn line_end(node: &Node, at: usize) -> usize {
+    let text = value(node);
+    if node.role == Role::TextField {
+        return text.len();
+    }
+    let tail = text.get(at..).expect("caret is in value");
+    match bytes::find(tail, b"\n") {
+        Some(0) => at.saturating_add(1),
+        Some(before) => at.saturating_add(before),
+        None => text.len(),
+    }
+}
+fn paste(tree: &Tree, node: &Node, focus: &mut Focus, text: &[u8], limits: &Limits) -> Command {
+    if node.role == Role::TextField && !text.is_empty() {
+        insert(tree, node, focus, &field_paste(text), limits)
+    } else {
+        insert(tree, node, focus, text, limits)
+    }
+}
+fn insert(tree: &Tree, node: &Node, focus: &mut Focus, text: &[u8], limits: &Limits) -> Command {
+    if !node.role.is_text_field() || !available(tree, node) {
+        return Command::Nothing;
+    }
+    let at = offset(node, focus.caret);
+    replace(node, focus, (at, at), text, limits)
+}
+fn replace(node: &Node, focus: &mut Focus, (start, end): (usize, usize), text: &[u8], limits: &Limits) -> Command {
+    let old = value(node);
     if start == end && text.is_empty() {
         return Command::Nothing;
     }

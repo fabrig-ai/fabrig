@@ -17,6 +17,8 @@ mod tell;
 #[path = "tests/own.rs"]
 mod own;
 
+#[path = "tests/editing.rs"]
+mod editing;
 #[path = "tests/events.rs"]
 mod events;
 #[path = "tests/follow.rs"]

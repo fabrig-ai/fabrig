@@ -175,6 +175,7 @@ pub struct Host {
     root_writes: Queue<bool>,
     boxed: bool,
     focus: Focus,
+    deleted: Box<[u8]>,
     frame: Frame,
     conversation: Option<jig_client::Handle>,
     draft_shown: bool,
@@ -235,6 +236,7 @@ impl Host {
             root_writes: Queue::uncapped(),
             boxed: false,
             focus: Focus::default(),
+            deleted: Box::default(),
             frame: Frame::new(limits.most),
             conversation: None,
             draft_shown: false,
@@ -351,7 +353,7 @@ impl Host {
                 } else if let Some(event) = self.back(&key) {
                     self.event(event, &mut duties);
                 } else {
-                    match list_command(&self.view, &key, &mut self.focus, &self.bounds) {
+                    match list_command(&self.view, &key, &mut self.focus, &mut self.deleted, &self.bounds) {
                         Command::Act { node, act } => {
                             if let Some(event) = tui::event(&self.view, node, act) {
                                 self.event(event, &mut duties);
@@ -1870,7 +1872,8 @@ impl Host {
             return Some(event);
         }
         let mut focus = self.focus;
-        match list_command(&self.view, key, &mut focus, &self.bounds) {
+        let mut deleted = self.deleted.clone();
+        match list_command(&self.view, key, &mut focus, &mut deleted, &self.bounds) {
             Command::Act { node, act } => tui::event(&self.view, node, act),
             Command::Nothing => self.key_without_act(key),
             Command::Moved | Command::Close => None,
@@ -1892,8 +1895,13 @@ impl Host {
             Key::Char(_)
             | Key::Paste(_)
             | Key::Backspace
+            | Key::AltBackspace
             | Key::Delete
             | Key::Left
+            | Key::ControlLeft
+            | Key::ControlRight
+            | Key::AltLeft
+            | Key::AltRight
             | Key::Home
             | Key::End
             | Key::PageUp
@@ -1909,7 +1917,7 @@ impl Host {
         if *key == Key::Escape {
             tui::escape(&self.view)
         } else if self.view.list_focused() && types(key) {
-            // Delete at the end and Backspace in an empty box edit no bytes.
+            // An editing key returns to the box even when it edits no bytes.
             Some(tui::Event::Picked { row: None })
         } else {
             None
@@ -1942,10 +1950,25 @@ impl Host {
 pub(crate) mod tests;
 
 fn types(key: &Key) -> bool {
-    matches!(key, Key::Char(_) | Key::Paste(_) | Key::Backspace | Key::Delete)
+    matches!(
+        key,
+        Key::Char(_)
+            | Key::Paste(_)
+            | Key::Backspace
+            | Key::Delete
+            | Key::AltBackspace
+            | Key::Control(b'd' | b'k' | b'u' | b'w' | b'y')
+            | Key::Alt('d')
+    )
 }
 
-fn list_command(view: &tui::View, key: &Key, focus: &mut Focus, bounds: &skein_ui::Limits) -> Command {
+fn list_command(
+    view: &tui::View,
+    key: &Key,
+    focus: &mut Focus,
+    deleted: &mut Box<[u8]>,
+    bounds: &skein_ui::Limits,
+) -> Command {
     if view.list_focused() {
         if types(key) {
             let Some(node) = view.box_node() else { return Command::Nothing };
@@ -1959,7 +1982,7 @@ fn list_command(view: &tui::View, key: &Key, focus: &mut Focus, bounds: &skein_u
             return Command::Nothing;
         }
     }
-    command(key, view.tree(), focus, bounds)
+    command(key, view.tree(), focus, deleted, bounds)
 }
 
 fn same_origin(origin: &tui::Origin, authority: &[u8]) -> bool {
