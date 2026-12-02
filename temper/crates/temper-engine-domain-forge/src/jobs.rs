@@ -65,31 +65,65 @@ pub fn head(goal: u64, source: &Commit, base: &Commit, bound: u32) -> Option<Box
         &crate::commit_text(base),
         b"\"}",
     ]);
-    encode(
-        &v1::JobSpec {
-            command: Box::new([]),
-            request,
-            refusal: false,
-            result: DEFAULT_JOB_RESULT_BYTES,
-            outdated: false,
-            find: false,
-        },
-        bound,
-    )
+    encode(&commandless(request), bound)
+}
+
+/// The commandless write job carries the decoded member parameter byte for byte.
+#[must_use]
+pub fn write(request: Box<[u8]>, bound: u32) -> Option<Box<[u8]>> {
+    encode(&commandless(request), bound)
+}
+
+/// Check the written parameter before registration; jobs also validate their own requests.
+#[must_use]
+pub fn valid_written_parameter(encoded: &[u8], bound: u32) -> bool {
+    let Some(bytes) = temper_protocol_worker_wire::decode_written_parameter(encoded) else { return false };
+    let Some(request) = temper_protocol_worker_wire::decode_write_request(&bytes) else { return false };
+    !request.files.is_empty() && written_paths(request.files.as_slice()) && fits(&commandless(bytes), bound)
+}
+
+fn written_paths(files: &[v1::WriteFile]) -> bool {
+    let mut paths = skein_lib::Set::with_capacity(u32::try_from(files.len()).expect("bounded write paths"));
+    for file in files {
+        let path = file.path.as_ref();
+        if !written_path(path) || paths.contains(&path) {
+            return false;
+        }
+        paths.insert(path).expect("one entry per file");
+    }
+    true
+}
+
+fn written_path(path: &[u8]) -> bool {
+    if path == b".temper/ways.toml" {
+        return true;
+    }
+    let stem = if let Some(name) = path.strip_prefix(b".temper/ways/") {
+        name.strip_suffix(b".toml")
+    } else if let Some(name) = path.strip_prefix(b".temper/charters/") {
+        name.strip_suffix(b".md")
+    } else {
+        None
+    };
+    if let Some(stem) = stem { !stem.is_empty() && !stem.contains(&b'/') && !stem.contains(&0) } else { false }
+}
+
+fn commandless(request: Box<[u8]>) -> v1::JobSpec {
+    v1::JobSpec {
+        command: Box::new([]),
+        request,
+        refusal: false,
+        result: DEFAULT_JOB_RESULT_BYTES,
+        outdated: false,
+        find: false,
+    }
 }
 
 /// Space for a request inside the write job's commandless envelope
 /// (temper/docs/design/domain/worker/jobs.md, 2).
 #[must_use]
 pub fn write_request_room() -> u32 {
-    let empty = v1::JobSpec {
-        command: Box::new([]),
-        request: Box::new([]),
-        refusal: false,
-        result: DEFAULT_JOB_RESULT_BYTES,
-        outdated: false,
-        find: false,
-    };
+    let empty = commandless(Box::new([]));
     let overhead = empty.measure(&v1::CEILINGS).expect("empty write job envelope fits");
     temper_protocol_worker_wire::WRITE_SPEC_BYTES.saturating_sub(overhead)
 }

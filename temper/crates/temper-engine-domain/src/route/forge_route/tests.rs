@@ -31,6 +31,7 @@ mod round_ends;
 mod settling;
 mod settling_due;
 mod taking;
+mod written;
 
 fn call_answer(domain: &super::Domain, key: crate::CallKey) -> Option<crate::CallAnswer> {
     match test_access::core(&domain.engine).replay_call(key) {
@@ -4906,6 +4907,7 @@ fn producer_read() -> super::forge_change::Facts {
         catch_up: None,
         follows: false,
         close: false,
+        written: false,
         close_tips: None,
         close_at: None,
         contains_catch_up: Status::Pending,

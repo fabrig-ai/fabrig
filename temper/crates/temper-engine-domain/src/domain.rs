@@ -702,6 +702,7 @@ impl Domain {
         let mut merge_kind = None;
         let mut close_kind = None;
         let mut head_kind = None;
+        let mut write_kind = None;
         let mut finish_kind = None;
         for bound in &config.core.jobs {
             if bound.kind.0 == forge::PREPARE_KIND {
@@ -718,6 +719,9 @@ impl Domain {
             }
             if bound.kind.0 == forge::HEAD_KIND {
                 head_kind = Some(*bound);
+            }
+            if bound.kind.0 == forge::WRITE_KIND {
+                write_kind = Some(*bound);
             }
             if bound.kind.0 == forge::MERGE_KIND {
                 merge_kind = Some(*bound);
@@ -737,6 +741,7 @@ impl Domain {
             close_kind,
             finish_kind,
             head_kind,
+            write_kind,
             forge_connector,
             deployment_id: config.core.deployment,
             tool_families: config.core.settings.tools,

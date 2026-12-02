@@ -2845,10 +2845,12 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 d, env, task, child, ended_at, status, no_change, flake, no_test, failed, lost, cancelled, &words, out,
             );
         }
-        Event::RetireFailedClose { task, child } => {
+        Event::RetireFailedChangeJob { task, child } => {
+            let written = d.written_parameter(task).is_some();
             if let Some(row) = d.changes.get_mut(&task)
                 && (row.delegate == Some((child, change::Delegate::Close))
-                    || row.delegate == Some((child, change::Delegate::Finish)))
+                    || row.delegate == Some((child, change::Delegate::Finish))
+                    || (written && row.delegate == Some((child, change::Delegate::Produce))))
                 && row.delegate_status == change::Status::Failed
             {
                 row.delegate = None;
@@ -4932,6 +4934,7 @@ fn delegate_result(
             crate::waits::change_agent_ended(d, task);
         }
     }
+    let written = d.written_parameter(task).is_some();
     let exempt = read_session::until(d, task).is_none() && d.read_sessions.contains_key(&task);
     if exempt {
         read_session::ended(d, env, task, ended_at.unwrap_or(env.wall), out);
@@ -4941,8 +4944,12 @@ fn delegate_result(
     // Its terminal still releases the procedure's conflict wait.
     d.procedure_wakes.insert(task, true).expect("one pending wake per change");
     let Some((expected, kind)) = row.delegate else { return };
+    let writing = kind == change::Delegate::Produce && written;
     if expected != child
-        || ((crate::change_history::asked(kind).is_some() || merge_delegate(kind) || kind == change::Delegate::Close)
+        || ((crate::change_history::asked(kind).is_some()
+            || merge_delegate(kind)
+            || kind == change::Delegate::Close
+            || writing)
             && (row.delegate_status == change::Status::Passed || row.delegate_status == change::Status::Failed))
     {
         return;
@@ -4981,7 +4988,9 @@ fn delegate_result(
         }
     }
     // Keep the merge's identity through the fresh branch read, including after restart.
+    // A failed write job stays linked until its hold retires the job.
     match kind {
+        change::Delegate::Produce if writing && status == change::Status::Failed => {}
         change::Delegate::Repair(_) if row.source.is_some() => {}
         change::Delegate::Merge { .. }
         | change::Delegate::Close
@@ -5605,6 +5614,7 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
     }
     let owner = step_owner(d, task);
     let close_unrequested = close_unrequested(row);
+    let written = producing_state(&row.change.state) && d.written_parameter(task).is_some();
     if close_unrequested && heard.closer_waiting && !heard.cancelled {
         if let Some(owner) = owner {
             d.steps.remove(&owner);
@@ -5692,6 +5702,7 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
     let producer = if row.delegate_status == change::Status::Unknown { heard.delegate } else { row.delegate_status };
     let read_branch = released
         || close_unrequested
+        || written
         || selecting
         || row.source.is_some()
         || hints::has_head(d, row)
@@ -6095,8 +6106,12 @@ fn step_read(
     let preparing_head =
         prepared && !pending.heard.cancelled && (!matches_held(&row.change.state) || row.change.released.is_some());
     let closing = close_unrequested(row);
+    let written_start =
+        row.change.state == (change::State::Producing { requested: false }) && d.written_parameter(row.task).is_some();
     let close_needs_tips = closing && (pending.branch.is_none() || row.delegate_status == change::Status::Failed);
-    if pending.stage == StepStage::CloseLanding || (close_needs_tips && pending.stage == StepStage::Base) {
+    if pending.stage == StepStage::CloseLanding
+        || ((close_needs_tips || written_start) && pending.stage == StepStage::Base)
+    {
         let known = if let Ok(skein_forge::api::Answer::Commit(commit)) = &result { *commit != [0; 32] } else { false };
         if !known {
             wait_for_forge(d, env, &pending, None, out);
@@ -6188,6 +6203,7 @@ fn step_read(
                 && catch_up.is_none()
                 && !early_base(&pending)
                 && !closing
+                && !written_start
                 && !preparing_head
             {
                 finish_step(d, env, pending, out);
@@ -8457,6 +8473,7 @@ fn change_facts(
         catch_up: row.catch_up,
         follows: row.follows.is_some(),
         close: row.close.is_some(),
+        written: d.written_parameter(row.task).is_some(),
         close_tips: if let Some(branch) = pending.base_read
             && let Some(landing) = pending.close_landing
         {
@@ -8950,6 +8967,12 @@ pub(crate) fn change_outcome(
         | skein_forge_client::Outcome::Withdrawn => change::EffectResult::Failed,
         skein_forge_client::Outcome::Uncertain | skein_forge_client::Outcome::Queued => return,
     };
+    if let change::State::Producing { .. } = row.change.state
+        && let skein_forge_client::Outcome::Made { made: skein_forge_client::Made::Branch(commit), .. } = outcome
+    {
+        // A written change keeps the branch it made as the producer's checkout pin.
+        row.kept = Some(commit);
+    }
     row.effect_account = account;
     row.pending = None;
     let mut saved = row.clone();
@@ -9013,6 +9036,10 @@ pub(crate) fn change_outcome(
             ..
         } => {
             record_change_head(d, env, &saved, commit, out);
+            if saved.change.state == (change::State::Producing { requested: false }) {
+                branch_due(d, task);
+                wake_once(out, task);
+            }
         }
         skein_forge_client::Outcome::Made {
             made:

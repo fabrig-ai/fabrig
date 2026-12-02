@@ -18,9 +18,11 @@ pub(super) fn refusal(domain: &Domain, context: &tasks::RunContext) -> Option<&'
 // The change, not the failed job, owns the hold.
 fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     let row = domain.forge.change(task)?;
-    let Some((child, kind @ (forge_change::Delegate::Close | forge_change::Delegate::Finish))) = row.delegate else {
+    let (child, kind) = row.delegate?;
+    let writing = kind == forge_change::Delegate::Produce && domain.forge.written_parameter(task).is_some();
+    if !writing && kind != forge_change::Delegate::Close && kind != forge_change::Delegate::Finish {
         return None;
-    };
+    }
     let forge_change::State::Held {
         was,
         hold: forge_change::Hold { cause: forge_change::Cause::Failed | forge_change::Cause::CloseRefused, .. },
@@ -38,7 +40,7 @@ fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
 
 pub(super) fn retire_on_hold(domain: &mut Domain, task: u64) -> Option<Op> {
     let child = failed_delegate(domain, task)?;
-    domain.work.push(Work::Forge(forge::Event::RetireFailedClose { task, child }));
+    domain.work.push(Work::Forge(forge::Event::RetireFailedChangeJob { task, child }));
     let row = super::relay::delegate_state(domain.forge.procedure_context(task)?, child)?;
     if let tasks::Phase::Held { why: tasks::Hold::Failures(_), .. } = row.phase {
         Some(Op::Cancel { task: child, reason: Box::from(b"its change holds on its failure".as_slice()), grace: None })
@@ -73,7 +75,7 @@ pub(super) fn retire_on_release(domain: &mut Domain, env: &Env<Limits>, decision
             Op::Cancel { task: child, reason: Box::from(b"its change was released".as_slice()), grace: None },
         );
     }
-    super::super::forge_event(domain, env, decision, forge::Event::RetireFailedClose { task, child });
+    super::super::forge_event(domain, env, decision, forge::Event::RetireFailedChangeJob { task, child });
 }
 
 // Exhausted job tries hold the producer when its escalation reaches the change

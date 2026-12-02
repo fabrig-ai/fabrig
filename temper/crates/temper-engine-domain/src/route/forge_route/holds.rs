@@ -158,6 +158,14 @@ pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
         );
     } else {
         let words = match domain.forge.procedure_context(task) {
+            Some(context)
+                if let Some(words) = temper_engine_domain_procedures::registration::written_refusal(
+                    domain.config.write_kind,
+                    context,
+                ) =>
+            {
+                Some(words)
+            }
             Some(context) if super::prepared_parameter_conflict(&context.spec.parameters) => {
                 Some(b"malformed prepared landing parameter 22: another source or producer was also given.".as_slice())
             }

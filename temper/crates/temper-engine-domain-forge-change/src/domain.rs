@@ -19,7 +19,7 @@ use crate::{
 pub fn step(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: &Limits) -> Stepped {
     let mut stepped = advance(change, facts, standing, now, limits);
     if let Decision::Delegate(delegate) = stepped.decision
-        && let Some(why) = missing(standing, delegate)
+        && let Some(why) = missing(standing, delegate, facts.written)
     {
         // Keep the unrequested phase and its counters: no delegate was made.
         stepped = hold(change.clone(), Cause::Authority(why), now);
@@ -75,7 +75,7 @@ fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: 
         && !standing.delegate_live
         && !facts.writer_taken
         && facts.drift.is_none()
-        && head_may_end(&next.state)
+        && head_may_end(&next.state, facts.written)
         && let Some(head) = facts.branch
     {
         return no_change(next, contained_words(b"its head ", head));
@@ -194,8 +194,10 @@ fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
 }
 
 /// Only before its turn may a contained head end with no change (domain/forge/change/README.md, 2).
-fn head_may_end(state: &State) -> bool {
+fn head_may_end(state: &State, written: bool) -> bool {
     match state {
+        // A written change's branch starts at its base. Only its job can say it's done.
+        State::Producing { .. } => !written,
         State::Taking { .. }
         | State::WaitingCopy { .. }
         | State::Held { .. }
@@ -209,8 +211,7 @@ fn head_may_end(state: &State) -> bool {
         | State::Uncleared { .. }
         | State::NoChange { .. }
         | State::Ended => false,
-        State::Producing { .. }
-        | State::Opening { .. }
+        State::Opening { .. }
         | State::Recreating { .. }
         | State::Reopening { .. }
         | State::Checking { .. }
@@ -817,7 +818,7 @@ fn reenter(
     };
     if !(ci_state(&change.state) && green_head(facts).is_some())
         && let Cause::Authority(prior) = why
-        && let Some(current) = missing(standing, delegate)
+        && let Some(current) = missing(standing, delegate, facts.written)
         && current.lack == prior.lack
     {
         return hold(change, Cause::Authority(AuthorityHold { released: true, ..current }), now);
@@ -1136,6 +1137,9 @@ fn producing(
     if facts.close {
         return producing_close(change, requested, facts, standing, now, limits);
     }
+    if facts.written {
+        return producing_written(change, requested, facts, standing, now);
+    }
     if !requested && facts.follows && !facts.pending.is_empty() {
         return Stepped { took: None, change, decision: Decision::Wait { until: None } };
     }
@@ -1207,6 +1211,45 @@ fn producing(
             Status::Unknown | Status::Pending => waiting_on_agent(change, facts, standing, now, limits),
         },
     }
+}
+
+fn producing_written(mut change: Change, requested: bool, facts: &Facts, standing: &Heard, now: Wall) -> Stepped {
+    if requested {
+        match standing.delegate {
+            Status::Failed => return hold(change, Cause::Failed, now),
+            Status::Pending | Status::Unknown => {
+                return Stepped { took: None, change, decision: Decision::Wait { until: None } };
+            }
+            Status::Passed => {}
+        }
+        let Some(head) = facts.branch else { return hold(change, Cause::BranchMissing, now) };
+        if facts.taken == Some(head) {
+            change.state = State::NoChange { words: copy_of(b"The files did not change.") };
+            return Stepped { took: None, change, decision: Decision::NoChange };
+        }
+        change.state = State::Opening { requested: false };
+        change.last_head = Some(head);
+        change.since = now;
+        return Stepped { took: None, change, decision: Decision::None };
+    }
+    if !facts.pending.is_empty() || standing.effect == EffectResult::Pending {
+        return Stepped { took: None, change, decision: Decision::Wait { until: None } };
+    }
+    if standing.effect == EffectResult::Failed || standing.effect == EffectResult::Conflict {
+        return hold(change, Cause::Failed, now);
+    }
+    if let Some(head) = facts.branch {
+        if facts.taken != Some(head) {
+            return hold(change, Cause::BranchMoved, now);
+        }
+        change.state = State::Producing { requested: true };
+        change.since = now;
+        return Stepped { took: None, change, decision: Decision::Delegate(Delegate::Produce) };
+    }
+    if facts.taken.is_some() {
+        return hold(change, Cause::BranchMissing, now);
+    }
+    Stepped { took: None, change, decision: Decision::Effect(Effect::CreateBranch { head: facts.base_read }) }
 }
 
 fn producing_close(
@@ -2623,7 +2666,7 @@ fn put(words: &mut List<u8>, bytes: &[u8]) {
     }
 }
 
-fn missing(standing: &Heard, delegate: Delegate) -> Option<AuthorityHold> {
+fn missing(standing: &Heard, delegate: Delegate, written: bool) -> Option<AuthorityHold> {
     match delegate {
         Delegate::Gate { number: crate::FOLLOW_CHECK_GATE, .. } => return None,
         Delegate::Gate { .. }
@@ -2636,8 +2679,15 @@ fn missing(standing: &Heard, delegate: Delegate) -> Option<AuthorityHold> {
         | Delegate::Merge { .. } => {}
     }
 
-    if let Some(why) = standing.lacking {
+    let writes = written && delegate == Delegate::Produce;
+    if let Some(why) = standing.lacking
+        && (!writes || why.lack != AuthorityLack::Spend)
+    {
         return Some(why);
+    }
+    // The write kind has no charter and reserves no model spend.
+    if writes {
+        return None;
     }
     let spend = standing.spend?;
     let reserve = match delegate {

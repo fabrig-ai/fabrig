@@ -12,7 +12,7 @@ use skein_lib::{Env, List};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_limits::Limits;
-use temper_engine_domain_translate::change_delegate::{close_authority, review_llm};
+use temper_engine_domain_translate::change_delegate::{JobRoom, close_authority, review_llm};
 use temper_engine_domain_translate::{CHANGE_CODE, CHANGE_RESULT_ENVELOPE_BYTES};
 
 /// jig owns both the descendant ledger and remaining spend; take a fresh snapshot.
@@ -129,6 +129,7 @@ fn pushing_kind(number: u16, executor: tasks::Executor, contract: &tasks::Contra
             executor == (tasks::Executor::Job { kind: forge::MERGE_KIND })
                 || executor == (tasks::Executor::Job { kind: forge::CLOSE_KIND })
                 || executor == (tasks::Executor::Job { kind: forge::HEAD_KIND })
+                || executor == (tasks::Executor::Job { kind: forge::WRITE_KIND })
         }
         tasks::Contract::Report { .. } | tasks::Contract::Approval { .. } | tasks::Contract::Verdict { .. } => false,
     }
@@ -692,6 +693,16 @@ pub fn change_delegate(
     let row = forge.change(task)?;
     let run = forge.task_context(task)?;
     let context = delegation(run);
+    if kind == forge_change::Delegate::Produce
+        && let Some(encoded) = forge::routing::written_parameter(&run.spec.parameters)
+    {
+        let bound = config.write_kind?;
+        return temper_engine_domain_translate::change_delegate::write_delegate(
+            encoded,
+            JobRoom { spec: bound.spec, result: bound.result, deadline: bound.deadline },
+            &context,
+        );
+    }
     if kind == forge_change::Delegate::Finish {
         let bound = config.finish_kind?;
         let (hook, push) = match &row.copy_update {
@@ -987,6 +998,7 @@ pub struct DelegateConfig {
     pub merge_kind: Option<JobBound>,
     pub close_kind: Option<JobBound>,
     pub head_kind: Option<JobBound>,
+    pub write_kind: Option<JobBound>,
     pub tool_families: jig_domain_contract::settings::ToolFamilies,
     pub forge_connector: u16,
 }

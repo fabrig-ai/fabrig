@@ -1,5 +1,5 @@
-//! Admission of a written change; starting its producer is separate
-//! (temper/docs/design/domain/forge/change/written.md, 2 and 4).
+//! Admission, watches, production and landing of written changes
+//! (temper/docs/design/domain/forge/change/written.md, 2, 4–7).
 use super::*;
 use skein_lib::List;
 use temper_client_protocol_wire::v1 as w;
@@ -299,5 +299,351 @@ fn a_read_only_role_cannot_admit_the_change() {
         matches!(answer, engine::ApplicationAnswer::Adopt(forge_top::ApplicationOutcome::CoreRefused(_))),
         "{answer:?}"
     );
+    world.close();
+}
+
+const CHANNEL: Token = Token::new(7);
+const STEPS: u32 = 1000;
+const PRESERVED: &[(&[u8], &[u8])] = &[
+    (b".temper/ci.toml", b"format = 1\n"),
+    (b".temper/hooks/close", b"#!/bin/sh\nexit 0\n"),
+    (b".temper/areas.toml", b"[[areas]]\nname = 'core'\nwords = 'The protocol'\n"),
+];
+
+fn produce_world(files: &[(&[u8], &[u8])]) -> World {
+    let mut world = World::configured_stock_limits_with(
+        &goal_branch::stock_defaults(),
+        &crate::stock::box_model(),
+        &temper_engine_domain_world::forge_routes::box_limits(),
+        StoryLimits {
+            settings_owner: Some(forge_top::user_key(1, 7)),
+            write_job: true,
+            create_branches: true,
+            landing_deployment: Some(Box::new([engine::LandingRule {
+                sets: Box::new([]),
+                connector: 0,
+                kind: 4,
+                enforce: true,
+                pattern: authority::Pattern {
+                    segments: Box::new([b"forge".as_slice().into()]),
+                    last: authority::Last::Open(Box::new([])),
+                },
+                ci: false,
+                up_to_date: false,
+                gates: Box::new([]),
+                approvals: Box::new([]),
+            }])),
+            ..StoryLimits::default()
+        },
+    );
+    world.fake_env.limits.limits.files = 16;
+    // A first write installs the stock charter text in full.
+    world.fake_env.limits.limits.content_bytes = 16_384;
+    fake::grant(&mut world.fake, b"org/repo", 7, raw::Permission::Write);
+    let mut world = work::method_world(world, files);
+    world.forge_reads = Some(Vec::new());
+    world
+}
+
+fn write_worker(world: &mut World) {
+    world.send(protocol::lost(CHANNEL));
+    let run_spend = jig_domain_core::test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
+    goal_closes::hello_goal_worker_with_slots(
+        world,
+        CHANNEL,
+        0,
+        run_spend,
+        Box::new([temper_engine_service_vocabulary::limits::write_bound()]),
+        2,
+    );
+}
+
+fn job_children(world: &World, change: u64) -> Vec<u64> {
+    world
+        .store
+        .rows
+        .values()
+        .filter_map(|record| {
+            let Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row))) =
+                record
+            else {
+                return None;
+            };
+            (row.requester == tasks::Party::Task(change)
+                && row.executor == (tasks::Executor::Job { kind: forge_top::WRITE_KIND }))
+            .then_some(row.number)
+        })
+        .collect()
+}
+
+fn written_task(world: &World, task: u64) -> &tasks::TaskRecord {
+    if let Some(row) = goal_landing::ended(world, task) {
+        return row;
+    }
+    live_task(world, task)
+}
+
+fn written_job(world: &mut World, task: u64, tip: u64, restart: bool) -> host::JobAssignment {
+    use temper_engine_domain_forge_change::Delegate;
+    for _ in 0..STEPS {
+        if world.store.change(task).is_some_and(|row| row.delegate.is_some()) {
+            break;
+        }
+        world.tick();
+    }
+    let row =
+        world.store.change(task).unwrap_or_else(|| panic!("expected a change: {:?}", written_task(world, task).phase));
+    let (child, kind) = row.delegate.unwrap_or_else(|| {
+        panic!(
+            "expected a producing job: {:?}, effect {:?}, writes {:?}, task {:?}, reads {:?}",
+            row.change.state,
+            row.effect,
+            world.writes,
+            written_task(world, task).phase,
+            world.forge_reads.as_ref().map(|reads| &reads[reads.len().saturating_sub(5)..])
+        );
+    });
+    assert_eq!(kind, Delegate::Produce);
+    assert_eq!(job_children(world, task), [child]);
+    assert_eq!((row.pull, row.change.last_head), (None, None));
+    let root = jig_domain_core::test_access::core(world.root.test_engine())
+        .tasks
+        .run_context(task)
+        .expect("the producing change has a run context")
+        .root;
+    assert_eq!(row.branch.as_ref(), format!("temper/{root}/c{task}").as_bytes());
+    assert_eq!(world.fake.branch(b"org/repo", &row.branch), Some(tip));
+    assert!(world.jobs.is_empty(), "the branch is made before a worker connects");
+    if restart {
+        prepared_landing::restart(world);
+        assert_eq!(light_rules::change_row(world, task).delegate, Some((child, kind)));
+    }
+    write_worker(world);
+    for _ in 0..STEPS {
+        if !world.jobs.is_empty() {
+            break;
+        }
+        world.tick();
+    }
+    assert!(!world.jobs.is_empty(), "write job not assigned: {:?}", written_task(world, child).phase);
+    let job = world.jobs.remove(0);
+    assert_eq!(job.run.raw(), child);
+    let bound = temper_engine_service_vocabulary::limits::write_bound();
+    assert_eq!((job.kind, job.deadline), (bound.kind, bound.deadline));
+    assert!(world.assigned.is_empty(), "a written change has no producing agent");
+    let workspace = world.job_workspaces.get(&child).expect("write checkout");
+    let [repository] = workspace.repositories.as_ref() else { panic!("only the home is checked out") };
+    assert_eq!(repository.name.as_ref(), b"repo");
+    assert_eq!(repository.provider, forge_world::REPO);
+    assert_eq!(repository.start, engine::ForgeStart::Commit(translate::commit(tip)));
+    assert_eq!(repository.expected, Some(translate::commit(tip)));
+    assert_eq!(repository.push.as_deref(), Some(row.branch.as_ref()));
+    assert!(repository.prefixes.is_empty() && repository.save.is_none() && repository.landing.is_none());
+    assert!(repository.copy.is_none() && !repository.delivers && workspace.documents.is_none());
+    job
+}
+
+fn push_written(world: &mut World, task: u64, tip: u64, job: &host::JobAssignment) -> (u64, WriteRequest) {
+    use temper_protocol_worker_wire::v1::{self, Record as WorkerRecord};
+    let parameters = &written_task(world, task).spec.parameters;
+    let encoded = forge_top::routing::written_parameter(parameters).expect("parameter 24");
+    let mut reader = skein_lib::Reader::new(&job.spec);
+    let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut reader).expect("write job spec");
+    assert!(reader.is_empty());
+    assert_eq!(spec.request, decode_written_parameter(encoded).expect("decoded parameter"));
+    assert!(spec.command.is_empty() && !spec.find && !spec.refusal && !spec.outdated);
+    let request = decode_write_request(&spec.request).expect("write request");
+    let mut tree: std::collections::BTreeMap<_, _> = world
+        .fake
+        .object(tip)
+        .expect("checkout tree")
+        .tree
+        .iter()
+        .map(|(path, text)| (path.clone(), text.clone()))
+        .collect();
+    for file in &request.files {
+        tree.insert(file.path.clone(), file.text.clone());
+    }
+    let files = tree.into_iter().map(|(path, content)| raw::File { path, content }).collect();
+    let head = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(tip), None, files, &request.message)
+        .expect("a commit with just the requested files over the base");
+    let branch = light_rules::change_row(world, task).branch;
+    world.job_push(CHANNEL, job, &branch, head, 1);
+    prepared_landing::ended(world, job);
+    (head, request)
+}
+
+fn wait_owner(world: &mut World, task: u64) -> forge_top::ChangeRow {
+    for _ in 0..STEPS {
+        let row = light_rules::change_row(world, task);
+        if row.owner_ask.is_some() {
+            return row;
+        }
+        world.tick();
+    }
+    let row = light_rules::change_row(world, task);
+    panic!("no owner ask in {:?}: {:?}", row.change.state, written_task(world, task).phase);
+}
+
+fn land_written(world: &mut World, value: &w::Requesting, title: &[u8], restart: bool) {
+    use skein_forge::api::{Read, Write};
+    let tip = world.fake.branch(b"org/repo", b"main").expect("landing tip");
+    let task = open(&apply(world, 109, value));
+    let requester = written_task(world, task).requester;
+    let brief = written_task(world, task).spec.words.clone();
+    let job = written_job(world, task, tip, restart);
+    let (head, request) = push_written(world, task, tip, &job);
+    let commit = translate::commit(head);
+    let row = wait_owner(world, task);
+    let ask = row.owner_ask.expect("owner sign-off ask");
+    assert_eq!(ask.head, commit);
+    assert_eq!(row.change.last_head, Some(commit));
+    assert_eq!(world.merges, 0, "an unapproved write must not land");
+    owner_ask::sign_off_wait(world, task, ask.task);
+    let pulls: Vec<_> = world
+        .writes
+        .iter()
+        .filter_map(|write| match write {
+            Write::OpenPull { title, body, head, base } if head == &row.branch => {
+                Some((title.as_ref(), body.as_ref(), base.as_ref()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(pulls, [(title, brief.as_ref(), b"main".as_slice())]);
+    let raw::Answer::Comparison { files, commits, merge_base, contains_base, .. } =
+        world.external(1, raw::Op::Read(raw::Read::Compare { base: tip, head, page: 1, limit: 16 }))
+    else {
+        panic!("compare the contents of the write with the checkout")
+    };
+    assert!(contains_base);
+    assert_eq!((commits.as_ref(), merge_base), (&[head][..], Some(tip)));
+    assert_eq!(
+        files.iter().map(|file| (file.path.as_ref(), file.after.as_deref())).collect::<Vec<_>>(),
+        request.files.as_slice().iter().map(|file| (file.path.as_ref(), Some(file.text.as_ref()))).collect::<Vec<_>>()
+    );
+    // The branch has not landed; this read is the check of the pull's own head, not a home refresh.
+    assert!(world.forge_reads.as_ref().expect("recording forge reads").iter().any(|(_, read)|
+        matches!(read, Read::File { head, path, .. } if *head == commit && path.as_ref() == b".temper/ways.toml")));
+    owner_ask::approve(world, ask.task);
+    let landed = prepared_landing::landed(world, task);
+    assert_eq!(landed.pull, row.pull);
+    assert_eq!(
+        landed.signed.iter().map(|signed| (tasks::Party::Person(signed.person), signed.head)).collect::<Vec<_>>(),
+        [(requester, commit)]
+    );
+    assert_eq!(world.merges, 1);
+    assert_eq!(job_children(world, task), [job.run.raw()]);
+    assert_eq!(
+        world
+            .writes
+            .iter()
+            .filter(|write| matches!(write, Write::OpenPull { head, .. } if head == &row.branch))
+            .count(),
+        1
+    );
+    let landing = world.fake.branch(b"org/repo", b"main").expect("landed tip");
+    let tree = &world.fake.object(landing).expect("landed tree").tree;
+    assert!(tree.iter().eq(world.fake.object(head).expect("judged tree").tree.iter()));
+    for (path, text) in PRESERVED {
+        assert_eq!(tree.get(*path).map(Box::as_ref), Some(*text));
+    }
+    let landed_ways = tree.get(b".temper/ways.toml".as_slice()).expect("landed ways.toml").clone();
+    for _ in 0..STEPS {
+        if let Some(revision) = world.root.project_temper_revision(PROJECT)
+            && revision.commit == Some(translate::commit(landing))
+        {
+            let ways = revision.files.iter().find(|file| file.path.as_ref() == b".temper/ways.toml");
+            assert!(revision.method, "the landed method becomes the home revision");
+            assert_eq!(ways.expect("ways.toml in the home revision").bytes, landed_ways);
+            return;
+        }
+        world.tick();
+    }
+    panic!("the landed method was not read: {:?}", world.root.project_temper_revision(PROJECT));
+}
+
+#[test]
+fn a_first_write_job_survives_restart_and_lands_with_its_owners_sign_off() {
+    let mut world = produce_world(PRESERVED);
+    land_written(&mut world, &first(), ADD, true);
+    world.close();
+}
+
+#[test]
+fn a_running_projects_written_change_lands_with_its_owners_sign_off() {
+    let files = ways::batch_files();
+    let mut installed = PRESERVED.to_vec();
+    installed.extend(files.iter().map(|(path, text)| (*path, text.as_ref())));
+    let mut world = produce_world(&installed);
+    let edited = [ways::stock_way(STOCK), b"\n# Project note\n"].concat();
+    let value = request(OWN_OFFER, OWN_DEFAULT, &[(STOCK_PATH, &edited)]);
+    land_written(&mut world, &value, EDIT, false);
+    world.close();
+}
+
+#[test]
+fn an_unchanged_write_job_ends_without_a_pull_request() {
+    let mut world = produce_world(&[]);
+    let tip = world.fake.branch(b"org/repo", b"main").unwrap();
+    let task = open(&apply(&mut world, 109, &first()));
+    let job = written_job(&mut world, task, tip, false);
+    prepared_landing::ended(&mut world, &job);
+    for _ in 0..STEPS {
+        if goal_landing::ended(&world, task).is_some() {
+            break;
+        }
+        world.tick();
+    }
+    let row = light_rules::change_row(&world, task);
+    assert!(matches!(row.change.state, temper_engine_domain_forge_change::State::NoChange { .. }), "{row:?}");
+    assert!(goal_landing::ended(&world, task).is_some());
+    assert_eq!(row.pull, None);
+    assert_eq!(world.fake.branch(b"org/repo", b"main"), Some(tip));
+    world.close();
+}
+
+#[test]
+fn a_failed_write_job_holds_its_change_without_opening_a_pull_request() {
+    use temper_engine_domain_forge_change::{Cause, State};
+    let mut world = produce_world(&[]);
+    let tip = world.fake.branch(b"org/repo", b"main").unwrap();
+    let task = open(&apply(&mut world, 109, &first()));
+    let mut job = written_job(&mut world, task, tip, false);
+    let child = job.run.raw();
+    for retry in 0..=world.env.limits.tasks.retries.run.retries {
+        if retry > 0 {
+            job = prepared_landing::next_job(&mut world);
+            assert_eq!(job.run.raw(), child);
+        }
+        let ending = world.protocol.answer_job(
+            CHANNEL,
+            child,
+            job.attempt.raw(),
+            host::JobEnding::Failed {
+                failure: host::JobFailure::Failed,
+                detail: b"could not write a file".as_slice().into(),
+                work: host::Work { left: None, saved: None },
+            },
+        );
+        world.send(ending);
+    }
+    for _ in 0..STEPS {
+        if matches!(written_task(&world, task).phase, tasks::Phase::Held { .. })
+            && matches!(light_rules::change_row(&world, task).change.state, State::Held { .. })
+        {
+            break;
+        }
+        world.tick();
+    }
+    let row = light_rules::change_row(&world, task);
+    assert!(
+        matches!(row.change.state, State::Held { ref hold, .. } if hold.cause == Cause::Failed),
+        "{:?}",
+        row.change.state
+    );
+    assert!(matches!(written_task(&world, task).phase, tasks::Phase::Held { .. }));
+    assert_eq!(row.pull, None);
+    assert_eq!(job_children(&world, task), [child]);
     world.close();
 }

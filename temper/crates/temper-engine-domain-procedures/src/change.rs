@@ -697,7 +697,7 @@ pub fn build_change(
         Some(OpenedSource { input: OpenedInput::Written(_), .. }) => (prepared, true, None),
         None => (prepared, false, None),
     };
-    authority.grants = match change_grants(connector, env, repository, &authority.grants, false, taking) {
+    authority.grants = match change_grants(connector, env, repository, &authority.grants, false, taking || written) {
         Ok(grants) => grants,
         Err(why) => return Err(ChangeBuildRefused::Task(why)),
     };
