@@ -6,10 +6,13 @@ What is true of a person, kept by the engine so that it holds on every
 device and across restarts, each a `PersonFact`: `ToBegin { project }`, "Skip"
 on that project's "To begin" (`../../draft/to-begin.md`, section 5); and `GoalFrom
 { project, chat, goal, at }`, that the person started goal `goal` from chat `chat`'s
-document, at the client's clock's `at` (`../../client/pages/README.md`); and `KeepAsking
+document, at the client's clock's `at` (`../../client/pages/README.md`); `KeepAsking
 { project, subject, at }`, that the person pressed Keep asking on a need's reason
 for the item of `subject` (6) at the client's clock's `at`, so that its Stop
-asking is not offered for 7 days (`../../draft/what-reaches-you.md`, section 5). It owes nothing to the forge: the
+asking is not offered for 7 days (`../../draft/what-reaches-you.md`, section 5);
+and `Ways { project }`, Keep these with no edits on that project's ways,
+which counts To begin's ways step done (`change/written.md`, 7).
+It owes nothing to the forge: the
 connector keeps it because `Stored` holds every family of temper's, as it does
 `Binding` (`../../protocol/store.md`, section 2).
 

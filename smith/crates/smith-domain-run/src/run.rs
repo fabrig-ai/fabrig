@@ -133,6 +133,7 @@ pub struct Run {
     started_at: Time,
     pub(crate) lease: crate::lease::Lease,
     pub(crate) charter: Charter,
+    pub(crate) host_reach: bool,
     pub(crate) workspace: Option<Workspace>,
     /// What it found in its workspace as it prepared.
     pub(crate) found: Found,
@@ -348,7 +349,8 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, start: Start, out: &
         resumed,
         tell_parts,
     } = start;
-    let Domain { rg_available, rng, runs, conversations, calls: _, alarms, facts, ready: budget_ready } = domain;
+    let Domain { rg_available, host_reach, rng, runs, conversations, calls: _, alarms, facts, ready: budget_ready } =
+        domain;
     // A charter that can never fit is invalid, room or not: busy invites a
     // retry.
     if activation == 0 {
@@ -395,6 +397,7 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, start: Start, out: &
         started_at: env.now,
         lease: crate::lease::Lease::Free,
         charter,
+        host_reach: *host_reach,
         workspace,
         found,
         guide_bytes,
@@ -673,7 +676,7 @@ pub(crate) fn park(domain: &mut Domain, id: Id<Run>, out: &mut Queue<Request>) {
 }
 
 pub(crate) fn read(domain: &mut Domain, env: &Env<Limits>, owner: Token, read: Read, out: &mut Queue<Request>) {
-    let Domain { rg_available: _, rng: _, runs, conversations, calls: _, alarms, facts, ready } = domain;
+    let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls: _, alarms, facts, ready } = domain;
     let id = Id::<Run>::from_token(owner);
     facts.about(owner);
     let run = runs.get_mut(id).expect("a run lives until its look in flight has ended");
@@ -703,7 +706,7 @@ pub(crate) fn hooks_probed(
     hooks: Option<Hooks>,
     out: &mut Queue<Request>,
 ) {
-    let Domain { rg_available: _, rng: _, runs, conversations, calls: _, alarms, facts, ready } = domain;
+    let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls: _, alarms, facts, ready } = domain;
     let id = Id::<Run>::from_token(owner);
     facts.about(owner);
     let run = runs.get_mut(id).expect("a run lives until its look in flight has ended");
@@ -860,7 +863,7 @@ pub(crate) fn drain(domain: &mut Domain, token: Token, grace: Option<Duration>, 
 }
 
 pub(crate) fn cancel(domain: &mut Domain, run: Token, out: &mut Queue<Request>) {
-    let Domain { rg_available: _, rng: _, runs, conversations, calls: _, alarms, facts, ready } = domain;
+    let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls: _, alarms, facts, ready } = domain;
     let id = Id::<Run>::from_token(run);
     // A cancel travels down, so it may name a run that has answered and gone.
     let Some(run) = runs.get_mut(id) else {
@@ -959,7 +962,8 @@ pub(crate) fn delegated(
     deadline: Time,
     out: &mut Queue<Request>,
 ) {
-    let Domain { rg_available: _, rng: _, runs, conversations, calls: _, alarms: _, facts, ready: _ } = domain;
+    let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls: _, alarms: _, facts, ready: _ } =
+        domain;
     let id = Id::<Conversation>::from_token(conversation);
     let conversation = conversations.get(id).expect("a conversation lives until it has ended");
     let closing = match &conversation.phase {
@@ -1043,7 +1047,8 @@ fn serve(
     ask: Ask,
     out: &mut Queue<Request>,
 ) -> State {
-    let Domain { rg_available: _, rng: _, runs, conversations, calls, alarms, facts: _, ready: _ } = domain;
+    let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls, alarms, facts: _, ready: _ } =
+        domain;
     let run = runs.get_mut(run_id).expect("the served call retains its run");
     let Serving { reply_to, main, conversation, made } = serving;
     match ask {
@@ -1244,7 +1249,8 @@ pub(crate) fn ended(
     detail: Box<[u8]>,
     out: &mut Queue<Request>,
 ) {
-    let Domain { rg_available: _, rng: _, runs, conversations, calls: _, alarms: _, facts, ready } = domain;
+    let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls: _, alarms: _, facts, ready } =
+        domain;
     let id = Id::<Conversation>::from_token(conversation);
     let Some(conversation) = conversations.get_mut(id) else {
         return;
@@ -1320,7 +1326,7 @@ fn child_ended(
     budget_changed: bool,
     out: &mut Queue<Request>,
 ) {
-    let Domain { rg_available: _, rng: _, runs, conversations, calls, alarms, facts, ready } = domain;
+    let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls, alarms, facts, ready } = domain;
     let run = runs.get_mut(run_id).expect("a run lives until its conversations have ended");
     assert!(run.children.remove(&id), "a child is retained until its terminal");
     let finishing = match &mut run.wind_down {
@@ -1369,7 +1375,8 @@ fn main_ended(
     budget_changed: bool,
     out: &mut Queue<Request>,
 ) {
-    let Domain { rg_available: _, rng: _, runs, conversations: _, calls: _, alarms, facts, ready } = domain;
+    let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations: _, calls: _, alarms, facts, ready } =
+        domain;
     let run = runs.get_mut(run_id).expect("a run lives until its conversations have ended");
     if budget_changed {
         facts.push(FactKind::Budget { run: run_id.token(), standing: snapshot, call: None });
@@ -1399,7 +1406,7 @@ fn main_ended(
 }
 
 pub(crate) fn deadline(domain: &mut Domain, id: Id<Run>, out: &mut Queue<Request>) {
-    let Domain { rg_available: _, rng: _, runs, conversations, calls: _, alarms, facts, ready } = domain;
+    let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls: _, alarms, facts, ready } = domain;
     let run = runs.get_mut(id).expect("an alarm is cancelled before its run closes");
     facts.about(id.token());
     let failure = RunFailure::Budget {
@@ -1454,7 +1461,7 @@ fn tells_budget(result: &Returned) -> bool {
         | Returned::HostUnknown
         | Returned::HostRejected(_)
         | Returned::Delivered(_)
-        | Returned::Nothing
+        | Returned::Nothing(_)
         | Returned::DeliveryRefused(_)
         | Returned::Accepted
         | Returned::Rejected { .. }
@@ -1577,7 +1584,7 @@ fn working_main(state: &State) -> Option<Id<Conversation>> {
 /// The landing of the call `id` has settled, as `settled` says: the run goes
 /// on, or finishes.
 fn settle(domain: &mut Domain, id: Id<Call>, settled: Settled, out: &mut Queue<Request>) {
-    let Domain { rg_available: _, rng: _, runs, conversations, calls, alarms, facts, ready } = domain;
+    let Domain { rg_available: _, host_reach: _, rng: _, runs, conversations, calls, alarms, facts, ready } = domain;
     if settled == Settled::Going {
         return;
     }
@@ -1757,6 +1764,7 @@ fn open(
         run.spent,
         run.deadline.saturating_since(env.now),
         &env.limits,
+        run.host_reach,
     );
     let offered = run.inbox.offer(&env.limits);
     opening.tell_parts = run.tell_parts;

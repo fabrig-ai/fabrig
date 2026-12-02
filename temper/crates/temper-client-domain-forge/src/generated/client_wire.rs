@@ -284,6 +284,9 @@ pub fn person_fact_to_record(value: &crate::forge::dismissed::PersonFact) -> tem
             subject: crate::forge::dismissed::class_subject_to_record(field_000001),
             at: skein_codec::convert::wall_to_record(field_000002)
         }),
+        crate::forge::dismissed::PersonFact::Ways { project: field_000000 } => temper_client_protocol_wire::v1::PersonFact::Ways(temper_client_protocol_wire::v1::WaysKept {
+            project: *field_000000
+        }),
     }
 }
 
@@ -311,6 +314,12 @@ pub fn person_fact_to_domain(record: temper_client_protocol_wire::v1::PersonFact
                 project: field_000000,
                 subject: crate::forge::dismissed::class_subject_to_domain(field_000001),
                 at: skein_codec::convert::wall_to_domain(field_000002)
+            }
+        },
+        temper_client_protocol_wire::v1::PersonFact::Ways(held) => {
+            let temper_client_protocol_wire::v1::WaysKept { project: field_000000 } = held;
+            crate::forge::dismissed::PersonFact::Ways {
+                project: field_000000
             }
         },
     }

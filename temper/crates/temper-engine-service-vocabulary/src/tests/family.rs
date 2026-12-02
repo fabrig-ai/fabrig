@@ -1576,6 +1576,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                         | root::Application::StartWork(_)
                         | root::Application::MoveWork { .. }
                         | root::Application::OpenChange(_)
+                        | root::Application::WriteWays(_)
                         | root::Application::Attend(_)
                         | root::Application::AcceptOffer(_)
                         | root::Application::Tier(_)
@@ -2307,6 +2308,10 @@ fn forge_removal_and_playground_requests_keep_their_envelopes() {
                     at: 17,
                 },
             },
+        ),
+        (
+            w::Request::Dismiss(w::Dismiss { what: w::PersonFact::Ways(w::WaysKept { project: 2 }) }),
+            root::Application::Dismiss { what: forge::PersonFact::Ways { project: 2 } },
         ),
         (
             w::Request::RemoveForge(w::RemoveForge { forge: 9 }),
@@ -3437,6 +3442,8 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         files: Box::default(),
         offered: Box::default(),
         gallery: Box::default(),
+        writing: None,
+        own_ways: false,
     }
 }
 
@@ -3970,21 +3977,11 @@ fn the_worst_small_ways_document_fits_its_decision() {
             })
             .unwrap();
     }
-    let row = ways::PathRule {
-        paths: repeated(b'p', w::CEILINGS.path_rule_paths),
-        review: repeated(b'r', w::CEILINGS.path_rule_review),
-        sign_off: repeated(b's', w::CEILINGS.path_rule_sign_off),
-        lands: repeated(b'l', w::CEILINGS.path_rule_lands),
-    };
-    let mut rows = List::with_capacity(w::CEILINGS.path_rules_rows);
-    for _ in 0..w::CEILINGS.path_rules_rows {
-        rows.push(row.clone()).unwrap();
-    }
     let nested = worst_nested_ways_path(&path);
     let offered = worst_offered_ways(&nested);
     let gallery = worst_gallery_rows(&nested);
     let document = ways::WaysDocument {
-        rules: ways::PathRules { rows: rows.into_boxed(), note: repeated(b'n', w::CEILINGS.path_rules_note) },
+        rules: worst_ways_rules(),
         project,
         ways: entries.into_boxed(),
         current: None,
@@ -3997,12 +3994,18 @@ fn the_worst_small_ways_document_fits_its_decision() {
         files: worst_ways_files(),
         offered,
         gallery,
+        writing: Some(ways::WaysWriting { task: u64::MAX, title: repeated(b't', w::CEILINGS.ways_writing_title) }),
+        own_ways: true,
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(panel.files.len(), w::CEILINGS.ways_panel_files);
     assert_eq!(panel.offered.len(), w::CEILINGS.ways_panel_offered);
     assert_worst_gallery(&panel);
+    let writing = panel.writing.as_ref().expect("written change included");
+    let expected = document.writing.as_ref().unwrap();
+    assert_eq!((writing.task, &writing.title), (expected.task, &expected.title));
+    assert!(panel.own_ways);
     assert_eq!(panel.rules.rows.len(), w::CEILINGS.path_rules_rows);
     assert_eq!(panel.rules.note.len(), usize::try_from(w::CEILINGS.path_rules_note).unwrap());
     assert_eq!(wire::decode_ways_panel(&bytes, &w::CEILINGS), Some(panel));
@@ -4016,6 +4019,20 @@ fn the_worst_small_ways_document_fits_its_decision() {
         "WaysPanel: {} encoded bytes; decision allowance: {delivery_bytes}",
         bytes.len()
     );
+}
+
+fn worst_ways_rules() -> ways::PathRules {
+    let row = ways::PathRule {
+        paths: repeated(b'p', w::CEILINGS.path_rule_paths),
+        review: repeated(b'r', w::CEILINGS.path_rule_review),
+        sign_off: repeated(b's', w::CEILINGS.path_rule_sign_off),
+        lands: repeated(b'l', w::CEILINGS.path_rule_lands),
+    };
+    let mut rows = List::with_capacity(w::CEILINGS.path_rules_rows);
+    for _ in 0..w::CEILINGS.path_rules_rows {
+        rows.push(row.clone()).unwrap();
+    }
+    ways::PathRules { rows: rows.into_boxed(), note: repeated(b'n', w::CEILINGS.path_rules_note) }
 }
 
 fn assert_worst_gallery(panel: &w::WaysPanel) {
@@ -5958,6 +5975,60 @@ fn a_findings_document_translates_every_delivery_state() {
     let bytes = family::document(forge::Document::Findings(value), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
     let doc = wire::decode_findings(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(doc.rows.as_slice(), expected.as_slice());
+}
+
+#[test]
+fn writing_ways_maps_the_batch_and_its_refusal() {
+    let event = forge_request(&w::Requesting {
+        request: w::Request::WriteWays(w::WriteWays {
+            batch: w::WaysBatchRead {
+                project: 19,
+                offer: List::from_boxed(Box::new([b"quick".as_slice().into()])),
+                default: List::from_boxed(Box::new([w::WaysDefault {
+                    command: w::Command::Change,
+                    way: b"quick".as_slice().into(),
+                }])),
+                files: List::from_boxed(Box::new([w::BatchFile {
+                    path: b".temper/ways/quick.toml".as_slice().into(),
+                    text: b"wrong".as_slice().into(),
+                }])),
+            },
+        }),
+    });
+    let root::Event::Party(root::PartyInput::Application { request, reply_to, sign_in, key, digest, .. }) = event
+    else {
+        panic!("a writing application")
+    };
+    assert_eq!((reply_to, sign_in, key, digest), (REPLY, 3, REQUEST_KEY, [7; 32]));
+    assert_eq!(
+        request,
+        root::Application::WriteWays(Box::new(root::WaysBatchRead {
+            project: 19,
+            offer: Box::new([b"quick".as_slice().into()]),
+            default: Box::new([root::WaysDefault {
+                command: root::WorkCommand::Change,
+                way: b"quick".as_slice().into()
+            }]),
+            files: Box::new([forge::DotTemperFile {
+                path: b".temper/ways/quick.toml".as_slice().into(),
+                bytes: b"wrong".as_slice().into()
+            }]),
+        }))
+    );
+    let faults: Box<[Box<[u8]>]> = Box::new([b".temper/ways/quick.toml: malformed".as_slice().into()]);
+    let jig = jig_protocol_config_fixtures::small().clients.wire;
+    let bytes = family::answer(
+        Some(root::ApplicationAnswer::WaysRefused { faults: faults.clone(), past: 3 }),
+        &w::CEILINGS,
+        &jig,
+    )
+    .unwrap();
+    let mut reader = Reader::new(&bytes);
+    assert_eq!(
+        w::Answer::decode(&w::CEILINGS, &mut reader).unwrap().outcome,
+        w::Outcome::WaysRefused(w::WaysRefused { faults: List::from_boxed(faults), past: 3 })
+    );
+    assert!(reader.is_empty());
 }
 
 #[test]

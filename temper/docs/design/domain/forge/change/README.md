@@ -24,6 +24,9 @@ branch. Its parameters:
   for a goal's close step, the close request (`../../../protocol/tooling.md`,
   4.2), bytes parameter 17, its producer the close job, kind 4, run at
   a branch made at its landing branch's tip, and no agent (`../branches-closer.md`, 1);
+  or, for a batch of ways a person sends, the files to write, bytes
+  parameter 24, its producer the write job, kind 7, run at a branch made
+  at its landing branch's tip, and no agent (`written.md`);
 - **its agents' LLM choices,** by role (jig's `domain/tasks/README.md`, section
   3): the producer's, for its producing task, its repairs, its
   resolutions and its checks' gates; the reviews', for its agents'
@@ -182,7 +185,7 @@ the branch:
 - **A prepared landing:** where the goal's branch holds the goal's own
   `.goal/`, its landing is made with bytes parameter 22, its *source*,
   the goal's branch: a change of its own branch, holding its prepared
-  heads, made by job kind 5 from the source's tip, whose repairs,
+  heads, made by job kind 6 from the source's tip, whose repairs,
   resolutions and updates go to its source (`../goal-plan.md`, 4).
 
 The question route is number parameter 14: 2 for `up`; absent means
@@ -213,6 +216,16 @@ text (`../../ways/README.md`, 6) and 22 a prepared landing's source.
 A value in another form refuses the change's start as a malformed
 parameter; without it the change reads no handed documents.
 
+The files a change written from a batch of ways writes are bytes
+parameter 24, the write job's request in base64 (`written.md`, 4.1), made
+by the root's expansion of `WriteWays` alone. Like a close step's, its
+producer is the job: the change makes its own branch at its landing
+branch's tip, the job's checkout, and a job that pushed nothing ends the
+change with no change. A value in another form, or beside parameter 3,
+16, 17, 18, 19 or 22, or number parameter 11 of 1, refuses the change's
+start as a malformed parameter, and so does an authority that does not
+delegate to kind 7, naming the kind.
+
 The red landing a change repairs is carried as bytes parameter 12, its merge
 commit as 40 or 64 lowercase hexadecimal digits. The start keeps it with the
 change; a value outside that text form refuses the start as a malformed
@@ -240,6 +253,7 @@ state is taking, which makes its own branch at the source's head
 Documents:
 
 - `opened.md`: a change opened from a pushed head.
+- `written.md`: a change written from a batch of ways.
 - `gates.md`: gates and landing rules.
 - `drift.md`: a change's drift and its own writes.
 - `panel.md`: a change's panel.

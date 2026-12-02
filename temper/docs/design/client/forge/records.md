@@ -283,12 +283,13 @@
   document, `Dismissals`: `dismissed`, the party's rows in their key's
   order, at most `DISMISSED` (8,192), each a `PersonFact`: `ToBegin {
   project }`; `GoalFrom { project, chat, goal, at }`, that the person started
-  goal `goal` from chat `chat`'s document at the client's clock's `at`; or
+  goal `goal` from chat `chat`'s document at the client's clock's `at`;
   `KeepAsking { project, subject, at }`, Keep asking pressed on a need of
   that project for the item of `subject`, a `ClassSubject`, at the client's
-  clock's `at` (`../../domain/forge/attention.md`, 1). A start whose
+  clock's `at`; or `Ways { project }`, Keep these with no edits on that
+  project's ways (`../../domain/forge/attention.md`, 1). A start whose
   `forge.judge_projects` is past an eighth of that bound is refused, a party
-  holding at most one `ToBegin` a project (`../../protocol/configuration/limits.md`
+  holding at most one `ToBegin` and one `Ways` a project (`../../protocol/configuration/limits.md`
   ). A party's rows are bounded by `DISMISSED` too, and all rows by
   `limits.dismissed()`: over either, `Dismiss` answers too large, and the link
   alone is lost: the goal has started, and the client draws no refusal for it. A
@@ -650,8 +651,15 @@
     (`../../domain/landing-share.md`, 4): `main` and `other` each
     `merge` or `squash`, as the file gives them, a member left out at
     its default.
+  - `writing`, option, none when absent, a `WaysWriting { task, title }`:
+    the project's live change written from a batch of ways, the newest
+    where several live, `task` its number (u64) and `title` at most 256
+    bytes (`../../domain/forge/change/written.md`, 7); and `own_ways`,
+    bool, `false` when absent, whether the home's last good revision
+    holds `.temper/ways.toml`.
 
-  Marked at each committed change of settings, at each decision that saves
+  Marked at each committed change of settings, as a change written from a
+  batch of ways is made and as it ends, at each decision that saves
   a repository's own revision, at each save of the home's `.temper/`
   revision (`../../domain/forge/temper-dir.md`), so that a landing that
   changes the project's ways redraws them by the watch's revision, at
@@ -682,11 +690,11 @@
   `default`, at most 3, each a `WaysDefault { command, way }`, `command`
   a `Command`, `change`, `goal` or `milestone`, and `way` at most 32
   bytes: the batch's `ways.toml` `offer` and `default`; and `files`, at
-  most 64, each a `BatchFile { path, text }`, `path` at most 256 bytes,
+  most 62, each a `BatchFile { path, text }`, `path` at most 256 bytes,
   `.temper/ways/NAME.toml` or `.temper/charters/NAME.md`, and `text` at
-  most 65,536, each new or changed way's and charter's text. Read in the
-  project's scope by a party with a role there, as the subject `ways`;
-  how the batch is laid over the home's tree and judged is
+  most 16,609 bytes, each new or changed way's and charter's text. Read
+  in the project's scope by a party with a role there, as the subject
+  `ways`; how the batch is laid over the home's tree and judged is
   `../../domain/forge/temper-dir.md`, 4.1. Nothing is stored: the answer
   is the client's. A request past the client wire's bound on what one
   message carries is refused as any request is, so a client keeps a

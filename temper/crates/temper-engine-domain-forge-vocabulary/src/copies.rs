@@ -728,8 +728,25 @@ pub struct CopyTurn {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CopyWrite {
-    Offer { base: Commit, facts: OfferFacts, repairs: Option<CopyRepair>, exit: Option<Box<OfferExit>> },
-    Rewind { from: Commit, onto: Commit },
+    Offer {
+        base: Commit,
+        facts: OfferFacts,
+        repairs: Option<CopyRepair>,
+        exit: Option<Box<OfferExit>>,
+        number: Option<u32>,
+    },
+    Rewind {
+        from: Commit,
+        onto: Commit,
+    },
+}
+
+/// The offer named by the admission, whether new or already standing.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct OfferAdmission {
+    pub number: u32,
+    pub way: Option<Box<[u8]>>,
+    pub standing: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]

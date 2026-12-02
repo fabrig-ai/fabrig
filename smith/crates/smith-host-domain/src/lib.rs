@@ -64,7 +64,8 @@ pub use channel::{
 };
 
 pub use delivery::{
-    Delivered, Delivery, DeliveryFailure, DeliveryReason, DeliveryRefusal, Diagnostic, MAX_DIRECTORIES, Marker, Receipt,
+    Delivered, Delivery, DeliveryFailure, DeliveryReason, DeliveryRefusal, Diagnostic, MAX_DIRECTORIES, Marker,
+    NothingWhy, Receipt,
 };
 
 pub use domain::{Domain, fire, step};

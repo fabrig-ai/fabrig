@@ -9,6 +9,7 @@ pub struct WorkerStand {
     pub worker: Worker,
     pub below: Below,
     pub seed: u64,
+    pub require_reach: bool,
 }
 impl WorkerStand {
     pub fn new() -> Self {
@@ -17,7 +18,7 @@ impl WorkerStand {
         below.out.kernel = skein_lib::Queue::with_capacity(32);
         below.adopt_root(kernel::Fd::new(9));
         below.script.invocations.push_back(Invocation::captured("version"));
-        Self { worker: super::worker(), below, seed: 7 }
+        Self { worker: super::worker(), below, seed: 7, require_reach: false }
     }
     pub fn turn(&mut self) -> bool {
         self.worker.iterate(self.worker.env.now, self.worker.env.wall);
@@ -27,6 +28,7 @@ impl WorkerStand {
     pub fn drain(&mut self) {
         for _ in 0..self.worker.io().len() {
             let request = self.worker.io().pop().unwrap();
+            self.check_spawn(&request);
             if let io::Request::Connect { .. } = request {
                 continue;
             }
@@ -36,10 +38,25 @@ impl WorkerStand {
     }
     pub(crate) fn drain_submitted(&mut self) {
         for _ in 0..self.worker.submitted().len() {
-            self.below.out.kernel.push(self.worker.submitted().pop().unwrap());
+            let submit = self.worker.submitted().pop().unwrap();
+            if self.require_reach
+                && let kernel::Op::MakeDirectory { mode, .. } = &submit.kind
+            {
+                assert_eq!(*mode, 0o700, "the worker's directories are private");
+            }
+            self.below.out.kernel.push(submit);
         }
         self.below.drain();
     }
+    pub(crate) fn check_spawn(&self, request: &io::Request) {
+        if self.require_reach
+            && let io::Request::Spawn { owner, spawn } = request
+            && self.worker.process_owner(*owner).is_some()
+        {
+            assert!(spawn.reach.is_some(), "a confined worker's run agent must carry a reach");
+        }
+    }
+
     pub fn input(&mut self) -> bool {
         match self.below.next(&mut self.seed) {
             Some(Input::Io(event)) => self.worker.up(self.worker.env.now, event),
@@ -53,6 +70,7 @@ impl WorkerStand {
             self.worker.iterate(self.worker.env.now, self.worker.env.wall);
             for _ in 0..self.worker.io().len() {
                 let request = self.worker.io().pop().unwrap();
+                self.check_spawn(&request);
                 if let io::Request::Spawn { owner, spawn } = request {
                     if spawn.args.contains(&Box::from(command)) {
                         return (owner, spawn);
@@ -119,6 +137,7 @@ pub fn github_assignment(account: Option<u64>) -> jig_protocol_worker_link::Requ
     repository.account = account;
     repositories.push(repository).unwrap();
     parts[0].bytes = payload::items(&v1::Items {
+        offer_answers: false,
         read_goals: false,
         documents: None,
         repositories,

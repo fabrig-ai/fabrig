@@ -11,7 +11,7 @@ mod talking;
 mod views;
 use super::{Act, Request, activity::Asking, delegation};
 use crate::pages::Root;
-use crate::{Limits, owner::Owner};
+use crate::{Limits, limits::Opening, owner::Owner};
 use alloc::boxed::Box;
 use document::{Document, Mode, NoteWrite};
 use jig_client::{
@@ -100,6 +100,7 @@ pub struct Chat {
     pub thread: Thread,
     to_end: u64,
     initial_pages: u32,
+    opening: Opening,
     pub words: Box<[u8]>,
     pub beyond: u64,
     pub composer_focus: u64,
@@ -197,6 +198,7 @@ impl Chat {
             current_run: None,
             next: first.checked_add(4).expect("chat handles fit"),
             initial_pages: thread.limits.lines,
+            opening: limits.opening,
             thread,
             to_end: 0,
             words: Box::default(),
@@ -699,9 +701,14 @@ impl Chat {
             Edge::More(_) => true,
             Edge::End | Edge::Dropped => false,
         };
+        // A whole opening stops at the window's bounds below alone.
+        let held = match self.opening {
+            Opening::Weight => weight >= OPENING_WEIGHT,
+            Opening::Whole => false,
+        };
         if more
             && previous != self.thread.lines.edges.after
-            && ((self.initial_pages > 0 && weight < OPENING_WEIGHT) || (!filling && empty))
+            && ((self.initial_pages > 0 && !held) || (!filling && empty))
             && self.thread.lines.edges.reaches(End::Before)
             && self.thread.lines.rows.len() < self.thread.limits.lines
             && weight < self.thread.limits.bytes

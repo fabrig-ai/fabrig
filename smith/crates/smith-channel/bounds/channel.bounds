@@ -77,6 +77,7 @@ MessageRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 MessageRefused: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 ModelFault: ceilings encoded=558 decoded=544; at_most(3) encoded=64 decoded=9
 ModelFaultValue: ceilings encoded=558 decoded=544; at_most(3) encoded=64 decoded=9
+NothingWhy: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Operation: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Overflow: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 OverflowValue: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

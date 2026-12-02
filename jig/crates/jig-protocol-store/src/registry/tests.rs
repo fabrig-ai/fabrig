@@ -14,6 +14,7 @@ const FAMILY: KeptFamily = KeptFamily {
     retired: &[],
     map: KeptMap::Store,
     frames: None,
+    job_spec: None,
     keys: &[Keys { from: b"a", to: b"b", root: "Growing" }],
     types: &[ValueType { number: 0, root: "Growing", variant: None, keys: &[KeyRange { from: b"a", to: b"b" }] }],
 };
@@ -383,21 +384,21 @@ fn converting_store(bound: u32) -> Store {
 #[test]
 fn converting_open_defers_buffer_until_first_converted_read() {
     let mut store = converting_store(1_000_000);
-    assert_eq!(store.layout_work.buffer.capacity(), 0);
+    assert_eq!(store.layout_work.capacity(), 0);
     let mut value = buffer_value(2990, 0, false);
     assert_eq!(value.len(), 3000);
     // The deployment header uses the same lazy conversion path before activation.
     super::header(&mut store, b"\x02a/0", &mut value);
-    assert_eq!(store.layout_work.buffer.capacity(), 8192);
+    assert_eq!(store.layout_work.capacity(), 8192);
     assert_eq!(value, buffer_value(2990, 0, true));
     let held = value;
-    let buffer = store.layout_work.buffer.as_slice().as_ptr();
+    let buffer = store.layout_work.bytes().as_ptr();
     store.registry.activate();
     let mut value = buffer_value(0, 1, false);
     super::read(&mut store, b"\x02a/0", &mut value);
     assert_eq!(value, buffer_value(0, 1, true));
-    assert_eq!(store.layout_work.buffer.capacity(), 8192, "a smaller read keeps the room");
-    assert_eq!(store.layout_work.buffer.as_slice().as_ptr(), buffer);
+    assert_eq!(store.layout_work.capacity(), 8192, "a smaller read keeps the room");
+    assert_eq!(store.layout_work.bytes().as_ptr(), buffer);
     assert_eq!(held, buffer_value(2990, 0, true), "converted rows own their bytes across reads");
 }
 
@@ -408,7 +409,7 @@ fn converted_values_grow_by_doubling_then_clamp_to_the_bound() {
     for (items, capacity) in [(2990, 32_768), (5000, 50_000)] {
         let mut value = buffer_value(0, items, false);
         super::read(&mut store, b"\x02a/0", &mut value);
-        assert_eq!(store.layout_work.buffer.capacity(), capacity);
+        assert_eq!(store.layout_work.capacity(), capacity);
         assert_eq!(value, buffer_value(0, items, true));
     }
 }
@@ -421,7 +422,7 @@ fn conversion_that_cannot_fit_at_the_bound_leaves_the_owned_row_untouched() {
     let mut value = original.clone();
     let pointer = value.as_ptr();
     super::read(&mut store, b"\x02a/0", &mut value);
-    assert_eq!(store.layout_work.buffer.capacity(), 20_000);
+    assert_eq!(store.layout_work.capacity(), 20_000);
     assert_eq!(value.as_ptr(), pointer);
     assert_eq!(value, original);
     let mut value = buffer_value(0, 1, false);
@@ -436,7 +437,7 @@ fn initial_conversion_room_has_a_floor_and_never_exceeds_the_bound() {
         store.registry.activate();
         let mut value = buffer_value(0, 1, false);
         super::read(&mut store, b"\x02a/0", &mut value);
-        assert_eq!(store.layout_work.buffer.capacity(), bound.min(4096));
+        assert_eq!(store.layout_work.capacity(), bound.min(4096));
         assert_eq!(value, buffer_value(0, 1, true));
     }
 }
@@ -469,7 +470,7 @@ fn kept_and_binary_reads_rehead_in_place_without_a_buffer() {
         super::read(&mut store, b"\x02a/0", &mut value);
         assert_eq!(value.as_ref(), &[0, 2, 0, 42, 7]);
         assert_eq!(value.as_ptr(), pointer);
-        assert_eq!(store.layout_work.buffer.capacity(), 0);
+        assert_eq!(store.layout_work.capacity(), 0);
     }
 }
 

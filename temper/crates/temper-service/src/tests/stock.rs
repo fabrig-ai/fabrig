@@ -76,7 +76,7 @@ fn each_floor_refuses_one_below_the_stocks_need() {
     let charter_words = format!("the stock offers {charters} charters");
     let rows: &[(&[u8], u64, Setting, &str)] = &[
         // Each policy authority includes the standing roles' charter executors.
-        (b"core.policy_bytes", 6551, Setting::Policy(1), "the stock's policy 1 needs 6551 bytes"),
+        (b"core.policy_bytes", 6583, Setting::Policy(1), "the stock's policy 1 needs 6583 bytes"),
         (b"core.run_bytes", run.0, run.1, ""),
         (b"authority.grants", 15, Setting::Rules, "the stock's rules need 15 grants"),
         // The standing charters, procedures, jobs and roles are delegation targets.
@@ -168,7 +168,7 @@ fn a_stock_policy_past_its_limit_is_refused_while_naming_files() {
     // The ceiling and standing roles include the prepare job.
     assert_eq!(
         crate::startup::lines(&found).as_ref(),
-        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6551 bytes; raise it in engine.limits.overrides\n"
+        b"engine.limits.overrides.core.policy_bytes: core.policy_bytes is 100; the stock's policy 1 needs 6583 bytes; raise it in engine.limits.overrides\n"
     );
 }
 
@@ -331,13 +331,13 @@ fn a_model_added_by_rest_is_checked_against_the_agents_bounds() {
     assert!(problems.is_empty());
     assert!(warnings.is_empty());
     let rest = agent.bounds.endpoints.iter_mut().find(|endpoint| endpoint.endpoint == 1).unwrap();
-    rest.output = 8191;
+    rest.output = 47_999;
     let warnings = crate::startup::checks::admission(&core, &engine, &agent.declaration(), &mut problems);
     assert!(problems.is_empty());
     assert_eq!(warnings.problems.len(), 1);
     assert_eq!(
         crate::startup::lines(&warnings).as_ref(),
-        b"engine.charters[0].alternatives[2]: needs 8192 output tokens; the agent offers 8191 tokens\n"
+        b"engine.charters[0].alternatives[2]: needs 48000 output tokens; the agent offers 47999 tokens\n"
     );
 }
 
@@ -408,7 +408,7 @@ fn a_standard_document_admits_stock_policy_one_without_seeding_a_project() {
     let policy = defaults.policies.get(&1).unwrap();
     let snapshot = jig_domain_core::policy_snapshot(&policy.policy, &policy.permissions, &policy.templates).unwrap();
     let bytes = jig_domain_people::policy_bytes(&snapshot).unwrap();
-    assert_eq!(bytes, 6551);
+    assert_eq!(bytes, 6583);
     assert_eq!(policy.policy.ceiling.delegation.kinds, defaults.rules.ceiling.delegation.kinds);
     assert!(bytes <= engine.limits.core.policy_bytes, "snapshot {bytes}, limit {}", engine.limits.core.policy_bytes);
     assert_eq!(

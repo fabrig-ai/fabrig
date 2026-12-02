@@ -41,7 +41,23 @@ fn help_examples_are_the_files_from_the_table() {
     ] {
         let page = String::from_utf8(help(shape).into_vec()).expect("UTF-8");
         let (file, after) = page.split_once("```toml\n").expect("TOML example").1.split_once("```\n").expect("fence");
-        assert_eq!(file.as_bytes(), crate::render(&example(shape), shape).as_ref());
+        let rendered = crate::render(&example(shape), shape);
+        let stock = file.strip_prefix(std::str::from_utf8(&rendered).expect("UTF-8")).expect("example from table");
+        if shape == Shape::EngineAlone {
+            assert!(!file.contains("[reach]"));
+            assert_eq!(stock, "");
+        } else {
+            assert!(file.contains("\n[reach]   # "));
+            let list = stock
+                .lines()
+                .skip(1)
+                .map(|line| line.strip_prefix("# ").expect("comment"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            let table: toml::Table = toml::from_str(&list).expect("the uncommented list is TOML");
+            let paths = table["machine"].as_array().expect("stock path list");
+            assert!(paths.iter().map(|path| path.as_str().expect("path")).eq(MACHINE.iter().copied()));
+        }
         assert_eq!(
             after,
             format!(

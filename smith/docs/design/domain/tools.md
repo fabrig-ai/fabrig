@@ -376,7 +376,11 @@ workspace that can write can remove, with no shell needed.
   read-only. Resource limits per tree come with them. Without them a
   command is not confined: `write` and `edit` keep section 4's rules,
   and a command has only the permissions of the agent's user
-  (protocol/agent.md, section 3).
+  (protocol/agent.md, section 3), less what its host's reach withholds:
+  a host may spawn the agent with one, and the kernel then refuses a
+  command, as the agent, every path the reach does not grant, read as
+  the command's own *permission denied* (protocol/agent.md, section 3,
+  *A host's reach*).
 
 ## 6. Below the domain
 

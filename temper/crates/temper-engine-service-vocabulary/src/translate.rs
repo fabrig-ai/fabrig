@@ -97,6 +97,9 @@ pub(crate) fn head_to_record(head: &[u8]) -> Result<Box<[u8]>, Reason> {
 pub fn answer(answer: engine::wire::Answer, limits: &v1::Limits) -> Result<Box<[u8]>, v1::Problem> {
     let value = match answer {
         engine::wire::Answer::Admitted => v1::Answer::Admitted,
+        engine::wire::Answer::Offered { number, way, standing } => {
+            v1::Answer::Offered(v1::Offered { number, way, standing })
+        }
         engine::wire::Answer::Kept => v1::Answer::Kept,
         engine::wire::Answer::Landed => v1::Answer::Landed,
         engine::wire::Answer::Unlanded => v1::Answer::Unlanded,
@@ -161,6 +164,7 @@ pub(crate) fn workspace_items(
     }
     Ok(Some(v1::Items {
         read_goals,
+        offer_answers: read_goals,
         repositories,
         rerun: workspace.rerun,
         hook_timeout_max_seconds: workspace.hook_timeout_max_seconds,

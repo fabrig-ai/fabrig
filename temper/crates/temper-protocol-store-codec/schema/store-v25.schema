@@ -539,7 +539,8 @@ enum SettingSlot { default, change, proposal: Number, replaced: Number }
 record ToBegin { project: u32 }
 record GoalFrom { project: u32 chat: u64 goal: u64 at: u64 }
 record KeepAsking { project: u32 subject: ClassSubject at: u64 }
-enum PersonFact { to_begin: ToBegin goal_from: GoalFrom keep_asking: KeepAsking }
+record WaysKept { project: u32 }
+enum PersonFact { to_begin: ToBegin goal_from: GoalFrom keep_asking: KeepAsking ways: WaysKept }
 record Dismissed { party: u64 what: PersonFact }
 record LoggedChange { fixes: list 8 u32 = [] person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none signed: list 8 SignOff task: u64 pull: option u64 title: bytes 256 goal: option u64 = none milestone: option u64 = none }
 record LoggedCleared { run: u64 }
@@ -793,7 +794,7 @@ enum WriteSender { attempt: WriteAttempt, entry: WriteEntry, previous }
 enum WriteState { admitted, sent, confirmed, refused, uncertain }
 record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: option bytes 32 = none hook: option bytes 64 = none }
 record OfferExit { way: bytes 32 revision: u64 recipe: bytes 232000 spend: option u64 prompt: bytes 8192 recipe_digest: option fixed 32 = none offered_ways: list 16 bytes 32 = [] goals: list 16 OfferGoal = [] }
-record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair exit: option OfferExit = none }
+record CopyWriteOffer { base: fixed 32 facts: OfferFacts repairs: option CopyRepair exit: option OfferExit = none number: option u32 = none }
 enum CopyWrite { offer: boxed CopyWriteOffer, rewind: CopyReplay }
 enum DocumentEdit { added, changed, removed }
 record EditedDocument { name: bytes 128 edit: DocumentEdit }

@@ -1469,15 +1469,15 @@ fn client_optional_template_deadline(v: Option<&n::TemplateDeadline>) -> Option<
 
 #[must_use]
 pub fn limits(v: &crate::jig::Limits) -> settings_form::Limits {
+    let standard = settings_form::Limits::standard();
     settings_form::Limits {
         settings: v.settings,
-        kinds: settings_form::Limits::standard().kinds,
+        kinds: standard.kinds,
         ask_bytes: v.ask_bytes,
         result_bytes: v.result_bytes,
         text: v.words,
         rows: 32,
-        // 23 stock executors plus one deployment charter fit whole.
-        authority: 24,
+        authority: standard.authority,
         fields: 16,
     }
 }

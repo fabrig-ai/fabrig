@@ -166,6 +166,7 @@ pub fn main() -> ExitCode {
         Faces { stdin: Some(Fd::new(0)), stdout: Fd::new(1), stderr: Fd::new(2), signal, config, observations, mcp },
         &directory,
     );
+    fake.real_commands = true;
     let mut kernel = match skein_shell::Kernel::open(Config { operations: fake.operations() }) {
         Ok(kernel) => kernel,
         Err(error) => {

@@ -421,7 +421,7 @@ fn every_close_path_finishes_the_frame_and_leaves_last() {
                 builder.open(skein_ui::Role::Page);
                 builder.close();
                 let tree = builder.finish();
-                assert_eq!(command(&key, &tree, &mut Focus::default(), &limits), Command::Close);
+                assert_eq!(command(&key, &tree, &mut Focus::default(), &mut Box::default(), &limits), Command::Close);
             }
         }
         p.terminal.close();

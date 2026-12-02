@@ -14,14 +14,17 @@ use temper_worker_domain as root;
 /// Git's operations, job files (one operation and its potential cancel per job), source inspection
 /// and startup hook reads (each with a potential cancel), and the worker root's close.
 /// Git's operation count covers the checkout workspaces and the worker's slots.
-pub(crate) fn operations(git: &temper_worker_protocol_git::Limits) -> Option<u32> {
-    temper_worker_protocol_git::limits::operations(git)?.checked_add(5)?.checked_add(git.operations.checked_mul(2)?)
+pub(crate) fn operations(git: &temper_worker_protocol_git::Limits, scratch_slots: u32) -> Option<u32> {
+    let base = temper_worker_protocol_git::limits::operations(git)?
+        .checked_add(5)?
+        .checked_add(git.operations.checked_mul(2)?)?;
+    if scratch_slots == 0 { Some(base) } else { base.checked_add(scratch_slots)?.checked_add(1) }
 }
 
 /// Operations reserved by the process for the configured git component.
 #[must_use]
 pub fn configured_operations(git: &limits::GitComponent) -> Option<u32> {
-    operations(&git_component(*git))
+    operations(&git_component(*git), 0)
 }
 
 /// The prepared wires and roots for the worker's link (protocol/wires.md, 4).
@@ -360,6 +363,17 @@ pub fn head_bound() -> jig_domain_link::JobBound {
     }
 }
 
+/// The worker's write kind (temper/docs/design/domain/worker/jobs.md, 2).
+#[must_use]
+pub fn write_bound() -> jig_domain_link::JobBound {
+    jig_domain_link::JobBound {
+        kind: temper_worker_domain::tooling::WRITE_KIND,
+        spec: temper_protocol_worker_wire::WRITE_SPEC_BYTES,
+        result: 512,
+        deadline: skein_lib::Duration::from_secs(600),
+    }
+}
+
 /// The worker's declared kinds, ascending (protocol/services.md, 5).
 #[must_use]
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
@@ -381,5 +395,6 @@ pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
             delivers: false,
         },
         temper_worker_domain::tooling::Kind { bound: head_bound(), verb: b"head".as_slice().into(), delivers: true },
+        temper_worker_domain::tooling::Kind { bound: write_bound(), verb: b"write".as_slice().into(), delivers: true },
     ])
 }

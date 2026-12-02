@@ -127,6 +127,7 @@ pub fn chat_line() -> TaskLine {
 }
 pub struct Page {
     pub pages: crate::pages::Pages,
+    pub client: jig_client::Client,
 }
 impl Page {
     pub fn new(me: Me, address: crate::Address) -> Self {
@@ -161,6 +162,6 @@ impl Page {
             crate::pages::Event::Went { address },
             &mut Queue::uncapped(),
         );
-        Self { pages }
+        Self { pages, client }
     }
 }

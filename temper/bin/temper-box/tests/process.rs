@@ -12,6 +12,9 @@ use temper_box_kit::box_link;
 mod client_binary;
 // Cluster members need Linux's delegated cgroups (temper/docs/design/protocol/cluster.md, 5).
 #[cfg(target_os = "linux")]
+#[path = "process/reach.rs"]
+mod cluster_reach;
+#[cfg(target_os = "linux")]
 #[path = "cluster_turn/mod.rs"]
 mod cluster_turn;
 #[path = "fake_backends/mod.rs"]

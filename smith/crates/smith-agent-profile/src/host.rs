@@ -47,9 +47,10 @@ pub fn host_limits(
         .ok_or(Refusal::Derived { limit: LimitName::deployment(Layer::Service, "turn_bytes") })?;
     // Concrete history and turn payloads share one window's aggregate bound,
     // rather than charging each reserved turn at the largest payload (rule 5).
-    let answer_bytes = u64::from(run.host_reply_bytes).max(host::Delivered::owned_bound()).max(
-        u64::try_from(host::Marker::CAPACITY + host::DeliveryRefusal::CAPACITY).expect("sealed feedback fits u64"),
-    );
+    let answer_bytes = u64::from(run.host_reply_bytes)
+        .max(host::Delivered::owned_bound())
+        .max(skein_lib::len_u64(host::Marker::CAPACITY + host::DeliveryRefusal::CAPACITY))
+        .max(skein_lib::len_u64(host::NothingWhy::CAPACITY));
     let answered_bytes = u64::from(run.answered_calls)
         .checked_mul(
             u64::from(agent.channel.bodies.answered_call_tool)

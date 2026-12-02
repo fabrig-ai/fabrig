@@ -182,11 +182,11 @@ pub(crate) fn produced_with_hold(limits: &StoryLimits, held: bool) -> (World, u6
     produced_with_worker(turn_world(limits, held), hello_prepare(limits.slots.unwrap_or(2)))
 }
 
-fn turn_world(limits: &StoryLimits, held: bool) -> World {
+pub(super) fn turn_world(limits: &StoryLimits, held: bool) -> World {
     World::configured_limits(true, true, false, 1000, Gate::default(), None, limits.clone()).with_landing_held(held)
 }
 
-fn produced_with_worker(mut world: World, hello: engine::Event) -> (World, u64) {
+pub(super) fn produced_with_worker(mut world: World, hello: engine::Event) -> (World, u64) {
     world.adopt();
     world.send(hello);
     let ask = adoption_chat(&world);
@@ -432,6 +432,93 @@ fn refused_trains(world: &World) -> Box<[forge_top::RefusedTrain]> {
         panic!("project landings view")
     };
     panel.refused
+}
+
+#[test]
+fn a_landing_completes_with_production_owner_sets() {
+    let sets = temper_engine_service_vocabulary::store::OWNER_SETS;
+    let mut world = turn_world(&StoryLimits { turn: true, ..StoryLimits::default() }, false).with_owner_sets(sets);
+    world.restart_with_owner_sets(sets);
+    assert!(!world.store.pending_generation, "the first open already registered this build");
+    let (mut world, change) = produced_with_worker(world, hello_prepare(2));
+    let mut landing = None;
+    for _ in 0..600 {
+        world.prepare_tick();
+        landing = landing.or_else(|| landing_rows(&world).first().map(|row| row.landing.task));
+        if landing.is_some_and(|task| ended(&world, task)) && ended(&world, change) {
+            break;
+        }
+    }
+    let task = task_row(&world, landing.expect("landing formed")).expect("landing task kept");
+    assert!(matches!(task.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { .. }))));
+    assert_eq!(world.merges, 1, "the landing merged the change");
+}
+
+#[test]
+fn a_receipt_from_before_the_switch_reads_at_the_current_layout() {
+    use skein_codec::layout::{Mode, Plan, Workspace};
+
+    let sets = temper_engine_service_vocabulary::store::OWNER_SETS;
+    let mut owners = sets.sets.to_vec();
+    let application =
+        owners.iter_mut().find(|set| set.owner == jig_protocol_store::Owner::Application).expect("temper");
+    let mut families = application.families.to_vec();
+    let family = families.iter_mut().find(|family| family.name == "temper-store").expect("kept store text");
+    let prior =
+        family.current.replacen("record ReceiptRow { report: ReceiptReport = unset ", "record ReceiptRow { ", 1);
+    assert_ne!(prior, family.current, "the earlier build has no receipt report field");
+    let current_schema = skein_codec::schema::parse(family.current.as_bytes()).expect("current text");
+    let prior_schema = skein_codec::schema::parse(prior.as_bytes()).expect("earlier text");
+    family.current = Box::leak(prior.into_boxed_str());
+    application.families = Box::leak(families.into_boxed_slice());
+    let before = jig_protocol_store::OwnerSets { sets: Box::leak(owners.into_boxed_slice()) };
+
+    let mut world = World::configured(true, true).with_owner_sets(before);
+    world.adopt();
+    world.until(Until::ForgeReplies);
+    let receipt_key = forge_top::ReceiptKey {
+        project: 1,
+        repository: forge_world::REPO,
+        check: forge_top::Check::Gate(b"test".as_slice().into()),
+        key: [4; 32],
+    };
+    let receipt = forge_top::Stored::Receipt {
+        key: receipt_key.clone(),
+        receipt: forge_top::Receipt {
+            report: forge_top::ReceiptReport::Unset,
+            base: None,
+            jobs: Box::new([]),
+            passed: true,
+            logs: Box::new([]),
+            failures: None,
+            run: forge_top::ReceiptRun { id: 1, number: 1, url: Box::new([]) },
+            candidate: [3; 32],
+            ended: skein_lib::Wall::EPOCH,
+        },
+    };
+    let key = temper_protocol_store::keys::encode(&forge_top::Key::Receipt(receipt_key), 1024).expect("receipt key");
+    let current = temper_protocol_store::records::encode(&receipt);
+    let now = current_schema.root(b"Row", Some(b"receipt")).expect("current receipt");
+    let prior = prior_schema.root(b"Row", Some(b"receipt")).expect("earlier receipt");
+    let write = Plan::between(Mode::Read, &current_schema, now, &[], &prior_schema, prior, &[]).expect("drop report");
+    let mut work = Workspace::new();
+    assert!(work.fit(&write));
+    let mut earlier = skein_lib::Buffer::with_capacity(u32::try_from(current.len()).expect("small fixture row"));
+    write.convert(&current, &mut earlier, &mut work).expect("write the earlier build's bytes");
+    assert_ne!(earlier.as_slice(), current.as_ref());
+    world.store.seed_application_bytes(key.clone(), earlier.as_slice().into());
+    assert_eq!(world.store.application_bytes(key.clone()).as_deref(), Some(earlier.as_slice()));
+
+    world.restart_with_owner_sets(sets);
+    assert!(world.store.pending_generation, "a copy awaits the engine's switch");
+    world.until(Until::Ready);
+    assert!(!world.store.pending_generation, "the engine switched before serving");
+    assert_eq!(world.store.application_bytes(key.clone()), Some(current.clone()), "the copy supplied the default");
+
+    world.crash_restart(1);
+    assert!(!world.store.pending_generation, "the new build reopened the active copy");
+    world.until(Until::Ready);
+    assert_eq!(world.store.application_bytes(key), Some(current));
 }
 
 #[test]

@@ -2179,6 +2179,7 @@ impl World {
             | worker::Request::AgentSignalled { .. }
             | worker::Request::AgentStopped { .. }
             | worker::Request::Unprepared { .. }
+            | worker::Request::FenceRefused { .. }
             | worker::Request::PreMergeNote { .. }
             | worker::Request::ResultsIgnored { .. } => {}
         }
@@ -2535,6 +2536,7 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Contents { .. }
         | Op::Merge { .. }
         | Op::ProjectHead { .. }
+        | Op::WriteFiles { .. }
         | Op::Commit { snapshot: None, .. } => return op,
     };
     *remote = remote

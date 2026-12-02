@@ -125,6 +125,7 @@ pub(crate) struct Cache {
     releases: u64,
     next_token: u64,
     reuse: bool,
+    pub(crate) workstream_caches: bool,
     stores: Slab<Store>,
 }
 
@@ -222,6 +223,7 @@ impl Cache {
             releases: 0,
             next_token: 0,
             reuse: false,
+            workstream_caches: false,
             stores: Slab::with_capacity(stores),
         }
     }
@@ -585,6 +587,7 @@ impl Cache {
             | Op::Merge { at, .. }
             | Op::Contents { at, .. }
             | Op::ProjectHead { at, .. }
+            | Op::WriteFiles { at, .. }
             | Op::Commit { at, snapshot: Some(_), .. } => {
                 if let Some(clone) = self.repository_mut(workspace, &at.repository) {
                     clone.pack_operations = clone.pack_operations.saturating_add(1);

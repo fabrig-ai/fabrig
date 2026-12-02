@@ -101,6 +101,12 @@ impl Domain {
         self.holding_context(task)
     }
 
+    /// The registered change's write request is kept only in the task spec.
+    #[must_use]
+    pub fn written_parameter(&self, task: u64) -> Option<&[u8]> {
+        crate::routing::written_parameter(&self.task_context(task)?.spec.parameters)
+    }
+
     /// Procedure snapshots in task number order.
     #[must_use]
     pub fn procedure_contexts(&self) -> List<&RunContext> {

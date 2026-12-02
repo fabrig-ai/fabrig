@@ -273,7 +273,7 @@ a chat's document's section is read within the view's `text_bytes`, which prices
 A line of a conversation holds words the store took, and they are `long_text` too:
 a person's message or reply, up to `people.words` (8,192 on `temper-box init`'s box),
 and an agent's message, question or answer and a result, up to
-`tasks.message_bytes` and `tasks.result_bytes` (10,660 on it). Each draws whole in
+`tasks.message_bytes` and `tasks.result_bytes` (63,738 on it). Each draws whole in
 the browser and the terminal, never cut (jig's `client/domain/client/README.md`, section
 13). The window's bytes do not move: a line weighs what it holds within
 `document_bytes`, including `LINE_ROOM` for each line and its parts, so a window
@@ -341,7 +341,9 @@ when that edge nears the view; nothing says how many left. No second page
 is read merely because the window has room: a chat's opening reads earlier
 only until its history's end or a screen and a half held (`pages/chat/conversation.md`, 2, *Opening
 history*), and from there the browser measures the log and the terminal
-waits for `up`. An empty page with an older cursor
+waits for `up`; the TUI's chat, which reads nothing earlier after, opens
+whole, its reads going on to its history's end within the window
+(`tui/pages/chat.md`, 1, *Reading back*). An empty page with an older cursor
 reads on in either shell. The engine's pages keep their own rows (its
 `documents.rows`, at most the client's). Committed turns on both the chat
 and agent task pages are priced by `turn_text`; cards and other fields

@@ -99,6 +99,7 @@ fn assign(request: &str, expected: u64) -> Event {
             result: 512,
             outdated: false,
             finish: None,
+            write: None,
         }),
     }
 }

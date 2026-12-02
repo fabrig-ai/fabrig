@@ -101,6 +101,7 @@ fn qualified_name(remote: &[u8], name: &[u8]) -> Option<Box<str>> {
 pub(crate) fn job_spec_to_domain(spec: v1::JobSpec) -> worker::JobSpec {
     worker::JobSpec {
         finish: None,
+        write: None,
         command: spec.command,
         request: spec.request,
         refusal: spec.refusal,
@@ -409,7 +410,14 @@ mod tests {
         };
         let mut repositories = List::with_capacity(1);
         repositories.push(repository).expect("fixture repository");
-        v1::Items { read_goals: false, documents: None, repositories, rerun: None, hook_timeout_max_seconds: 3600 }
+        v1::Items {
+            offer_answers: false,
+            read_goals: false,
+            documents: None,
+            repositories,
+            rerun: None,
+            hook_timeout_max_seconds: 3600,
+        }
     }
 
     #[test]

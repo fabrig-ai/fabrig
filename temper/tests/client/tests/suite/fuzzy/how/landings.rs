@@ -140,6 +140,8 @@ impl Drawing {
                         files: List::with_capacity(0),
                         offered: List::with_capacity(0),
                         gallery: List::with_capacity(0),
+                        writing: None,
+                        own_ways: false,
                     })
                 }),
             ),

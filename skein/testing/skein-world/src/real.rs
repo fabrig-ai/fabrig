@@ -278,6 +278,7 @@ pub struct World<P, R> {
     signalfd: bool,
     heap: Option<Heap>,
     backend: Option<Backend>,
+    helper: Option<Box<[u8]>>,
     adopted: Option<Adopted<P>>,
     allowed_native: BTreeSet<Box<[u8]>>,
 }
@@ -310,6 +311,7 @@ impl<P: Host, R: Referee<P>> World<P, R> {
             signalfd: false,
             heap: None,
             backend: None,
+            helper: None,
             adopted: None,
             allowed_native: BTreeSet::new(),
         }
@@ -320,6 +322,11 @@ impl<P: Host, R: Referee<P>> World<P, R> {
     pub fn on(mut self, backend: Backend) -> Self {
         self.backend = Some(backend);
         self
+    }
+
+    /// Names the executable that dispatches the kernel's spawn helper.
+    pub fn set_helper(&mut self, executable: Box<[u8]>) {
+        self.helper = Some(executable);
     }
 
     /// Refuses a spawn with neither a hosted factory nor a named native program.
@@ -443,7 +450,7 @@ impl<P: Host, R: Referee<P>> World<P, R> {
     }
 
     /// Runs until settled, returning the first finding after forced cleanup.
-    pub fn try_run(self, clock: &Clock, patience: Duration) -> Result<Outcome<P>, String> {
+    pub fn try_run(mut self, clock: &Clock, patience: Duration) -> Result<Outcome<P>, String> {
         assert!(!self.procs.is_empty(), "a real loop runs at least one process");
         let limits: Vec<u32> = self.procs.iter().map(Host::operations).collect();
         let roots = limits.iter().try_fold(0_u32, |sum, limit| sum.checked_add(*limit)).expect("root operations fit");
@@ -467,6 +474,9 @@ impl<P: Host, R: Referee<P>> World<P, R> {
             })?,
         };
         let Ring { mut kernel, state: ring } = ring;
+        if let Some(helper) = self.helper.take() {
+            kernel.set_helper(helper);
+        }
         let ids: Vec<usize> = (0..self.procs.len()).collect();
         let living_hosts = ids.iter().copied().collect();
         let positions = ids.iter().copied().map(Some).collect();

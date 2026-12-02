@@ -684,10 +684,32 @@ pub fn head_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     }
 }
 
+/// The write job's declaration (temper/docs/design/domain/worker/jobs.md, 2).
+#[must_use]
+pub fn write_bound() -> JobBound {
+    JobBound {
+        kind: JobKind(temper_engine_domain_forge::WRITE_KIND),
+        spec: temper_protocol_worker_wire::WRITE_SPEC_BYTES,
+        result: 512,
+        deadline: Duration::from_secs(600),
+    }
+}
+
+/// Declare the write job only where the tasks child holds its bounds.
+#[must_use]
+pub fn write_jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
+    let bound = write_bound();
+    if bound.spec <= jig.core.tasks.spec_bytes && bound.result <= jig.core.tasks.result_bytes {
+        Box::new([bound])
+    } else {
+        Box::new([])
+    }
+}
+
 /// The engine's declared kinds, ascending (temper/docs/design/domain/worker/jobs.md).
 #[must_use]
 pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
-    let mut jobs = List::with_capacity(5);
+    let mut jobs = List::with_capacity(6);
     for bound in prepare_jobs(jig).iter().chain(merge_jobs(jig).iter()).chain(close_jobs(jig).iter()) {
         jobs.push(*bound).expect("bounded engine job kinds");
     }
@@ -695,7 +717,7 @@ pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     if finish.spec <= jig.core.tasks.spec_bytes && finish.result <= jig.core.tasks.result_bytes {
         jobs.push(finish).expect("bounded engine job kinds");
     }
-    for bound in &head_jobs(jig) {
+    for bound in head_jobs(jig).iter().chain(write_jobs(jig).iter()) {
         jobs.push(*bound).expect("bounded engine job kinds");
     }
     jobs.into_boxed()
@@ -706,8 +728,8 @@ mod making_tests {
     #[test]
     fn the_stock_engine_declares_both_hook_kinds_at_the_ceiling_limit() {
         let jobs = jobs(&jig_protocol_config::stock());
-        let [_, merge, close, finish, _] = jobs.as_ref() else {
-            panic!("stock declares prepare, merge, close, finish and head")
+        let [_, merge, close, finish, _, _] = jobs.as_ref() else {
+            panic!("stock declares prepare, merge, close, finish, head and write")
         };
         let deadline = Duration::from_secs(86_400);
         assert_eq!((merge.kind, merge.deadline), (JobKind(MERGE_KIND), deadline));
@@ -731,6 +753,27 @@ mod making_tests {
         settings.core.tasks.spec_bytes = 4_096;
         settings.core.tasks.result_bytes = 511;
         assert!(head_jobs(&settings).is_empty());
+    }
+
+    #[test]
+    fn write_kind_requires_its_whole_bounds() {
+        let expected = JobBound { kind: JobKind(7), spec: 131_072, result: 512, deadline: Duration::from_secs(600) };
+        let mut settings = jig_protocol_config::stock();
+        for (spec, result, admitted) in [(131_072, 512, true), (131_071, 512, false), (131_072, 511, false)] {
+            settings.core.tasks.spec_bytes = spec;
+            settings.core.tasks.result_bytes = result;
+            let declared = jobs(&settings);
+            if admitted {
+                assert_eq!(declared.last(), Some(&expected));
+                assert_eq!(declared.iter().rev().nth(1), Some(&head_bound()));
+                assert_eq!(write_jobs(&settings).as_ref(), &[expected]);
+            } else {
+                for bound in &declared {
+                    assert_ne!(bound.kind, expected.kind);
+                }
+                assert!(write_jobs(&settings).is_empty());
+            }
+        }
     }
 
     #[test]

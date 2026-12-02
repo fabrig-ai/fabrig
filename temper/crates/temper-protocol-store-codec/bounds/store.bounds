@@ -130,8 +130,8 @@ CopySavedCommit: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 CopyTopic: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyTurn: ceilings encoded=74 decoded=0; at_most(3) encoded=74 decoded=0
 CopyUpdate: ceilings encoded=110 decoded=0; at_most(3) encoded=110 decoded=0
-CopyWrite: ceilings encoded=335348 decoded=339848; at_most(3) encoded=383 decoded=892
-CopyWriteOffer: ceilings encoded=335347 decoded=339520; at_most(3) encoded=382 decoded=564
+CopyWrite: ceilings encoded=335353 decoded=339856; at_most(3) encoded=388 decoded=900
+CopyWriteOffer: ceilings encoded=335352 decoded=339520; at_most(3) encoded=387 decoded=564
 CoreRefused: ceilings encoded=521 decoded=517; at_most(3) encoded=7 decoded=3
 CreateBranch: ceilings encoded=1048612 decoded=1048576; at_most(3) encoded=39 decoded=3
 CreateIssue: ceilings encoded=3145740 decoded=3145728; at_most(3) encoded=21 decoded=9
@@ -690,6 +690,7 @@ WayNotExit: ceilings encoded=2349 decoded=3104; at_most(3) encoded=37 decoded=60
 WayPathRule: ceilings encoded=4231 decoded=4864; at_most(3) encoded=84 decoded=150
 WayProject: ceilings encoded=68 decoded=64; at_most(3) encoded=7 decoded=3
 WayRequirements: ceilings encoded=42 decoded=48; at_most(3) encoded=33 decoded=36
+WaysKept: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Welcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 What: ceilings encoded=65541 decoded=65536; at_most(3) encoded=9 decoded=3
 WorkAnswer: ceilings encoded=14145 decoded=14160; at_most(3) encoded=48 decoded=63
@@ -703,8 +704,8 @@ WriteEntry: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 WriteSender: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 WriteState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Writer: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
-Writes: ceilings encoded=77907000 decoded=78056960; at_most(3) encoded=1608 decoded=3393
-Written: ceilings encoded=2432544 decoded=2437000; at_most(3) encoded=516 decoded=898
+Writes: ceilings encoded=77907160 decoded=78057216; at_most(3) encoded=1623 decoded=3417
+Written: ceilings encoded=2432549 decoded=2437008; at_most(3) encoded=521 decoded=906
 WrittenCompare: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 WrittenCreate: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 WrittenDelete: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0

@@ -16,6 +16,7 @@ const BASE: OwnerSet = OwnerSet {
         map: crate::KeptMap::Store,
         keys: &[Keys { from: b"l", to: b"m", root: "Label" }],
         frames: None,
+        job_spec: None,
     }],
     level: Some(0),
     jobs: &[],

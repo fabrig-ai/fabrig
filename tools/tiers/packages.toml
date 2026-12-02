@@ -331,7 +331,10 @@ worlds-temper = [
 ]
 
 [test-binaries]
-smith = [{ package = "smith-fake-claude", bin = "fake-claude" }]
+smith = [
+    { package = "skein-conformance-real", bin = "process_fixture" },
+    { package = "smith-fake-claude", bin = "fake-claude" },
+]
 
 [binaries]
 browser-jig = [{ package = "jig-test", bin = "jig-test" }]
@@ -369,7 +372,10 @@ process-temper = [
 real-hearth = []
 real-jig = []
 real-skein = []
-real-smith = [{ package = "smith-fake-claude", bin = "fake-claude" }]
+real-smith = [
+    { package = "skein-conformance-real", bin = "process_fixture" },
+    { package = "smith-fake-claude", bin = "fake-claude" },
+]
 real-temper = []
 worlds-jig = []
 worlds-temper = []

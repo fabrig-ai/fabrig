@@ -101,7 +101,7 @@ fn take(world: &mut World, task: u64, key: u8) -> Box<documents::PersonTask> {
     form
 }
 
-fn approve(world: &mut World, task: u64) {
+pub(super) fn approve(world: &mut World, task: u64) {
     let form = take(world, task, 100);
     assert_eq!(act(world, sign_in(world), 101, approval(&form)), people::Outcome::PersonAnswered { task });
     settle(world);
@@ -164,7 +164,7 @@ fn person_form(world: &mut World, task: u64) -> Box<documents::PersonTask> {
     form
 }
 
-fn sign_off_wait(world: &mut World, change: u64, ask: u64) -> jig_domain_core::Wait {
+pub(super) fn sign_off_wait(world: &mut World, change: u64, ask: u64) -> jig_domain_core::Wait {
     use jig_domain_contract::ops::{Thing, WaitKind, WaitObject};
     use temper_client_protocol_wire::waits::{THING_OWNER_SIGN_OFF, THING_TASK};
     let query = reads::WaitQuery { project: PROJECT, kind: Some(WaitKind::SignOff), party: None, due: None };

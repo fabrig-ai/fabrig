@@ -97,9 +97,12 @@ pub fn configured(
     seed: u64,
     inherited: &skein_world::Inherited,
     errors: AgentErrors,
+    spawn: &skein_io::kernel::Spawn,
 ) -> smith_agent_shell::Agent {
-    smith_agent_shell::Agent::new(
-        shell_configuration(configuration),
+    let mut configuration = shell_configuration(configuration);
+    let host_reach = apply_spawn_environment(&mut configuration, spawn);
+    smith_agent_shell::Agent::with_host_places(
+        configuration,
         smith_agent_shell::Resources {
             programs: None,
             input: inherited.pipes.iter().find(|(child, _)| *child == 0).expect("stdin").1,
@@ -111,9 +114,29 @@ pub fn configured(
             trace: None,
             roots: Some(inherited.roots.iter().map(|(_, fd)| *fd).collect()),
         },
+        host_reach,
+        smith_protocol_program::backend::RunFiles::Programs,
         Box::new(errors),
     )
     .expect("configured shipped agent")
+}
+
+fn apply_spawn_environment(
+    configuration: &mut smith_agent_shell::config::Configuration,
+    spawn: &skein_io::kernel::Spawn,
+) -> bool {
+    if spawn.env.is_empty() {
+        return false;
+    }
+    let variables = spawn.env.iter().map(|entry| {
+        let equal = skein_lib::bytes::find(entry, b"=").expect("env entry");
+        let (name, tail) = entry.split_at(equal);
+        let (_, value) = tail.split_first().expect("env separator");
+        smith_protocol_machine::Variable { name: name.into(), value: value.into() }
+    });
+    let places = configuration.apply_host_environment(variables).expect("simulated host environment");
+    assert!(places.program_files.is_none(), "this world uses the programs directory for run files");
+    places.reach
 }
 
 fn shell_configuration(configuration: agent::Config) -> smith_agent_shell::config::Configuration {

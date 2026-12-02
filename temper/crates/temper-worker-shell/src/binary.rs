@@ -129,9 +129,20 @@ fn dispatch(command: &Command, arguments: &[Box<[u8]>], captured: &Capture) -> R
                 crate::served::SERVED,
                 &skein_shell::Clock::new(),
                 |_| Ok(()),
-                |bytes, programs, owned, ()| {
-                    crate::worker::alone_with_programs(directories, bytes, owned, &captured.environment, programs)
-                        .map(|service| temper_service_shell::Prepared { service, store: Box::new([]), adoption: () })
+                |read, programs, owned, ()| {
+                    crate::worker::alone_with_programs(
+                        directories,
+                        &read.document,
+                        owned,
+                        &captured.environment,
+                        programs,
+                        &read.file.reach,
+                    )
+                    .map(|service| temper_service_shell::Prepared {
+                        service,
+                        store: Box::new([]),
+                        adoption: (),
+                    })
                 },
                 |_, _, ()| Ok(()),
             )

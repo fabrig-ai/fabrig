@@ -91,6 +91,7 @@ pub enum Answer {
     Unlanded,
     Admitted,
     Unadmitted { words: Box<[u8]> },
+    Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
     Reds { reds: Box<[Red]> },
 }
 
@@ -119,6 +120,8 @@ pub struct JobSpec {
     pub outdated: bool,
     /// Decoded only for kind 5.
     pub finish: Option<FinishRequest>,
+    /// Decoded only for kind 7; replaces the opaque request bytes there.
+    pub write: Option<Box<crate::checkout::write::Request>>,
 }
 
 /// The finish job asks for a check, a push, or both (temper/docs/design/domain/worker/jobs.md, 1).

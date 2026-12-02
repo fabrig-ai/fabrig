@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use skein_io::kernel::{self, Error, Fd, Op, OpenHow};
 use skein_lib::{Decimal, List, Token, bytes};
 use temper_worker_domain_checkout::git;
+mod caches;
 mod documents;
 mod index;
 mod kept;
@@ -24,11 +25,21 @@ pub(crate) struct Directories {
     pub mark_file: Option<Fd>,
     pub marks: List<git::Kept>,
     pub trash: Option<Fd>,
+    pub scratch_trash: Option<ScratchTrash>,
     pub workspaces: Option<Fd>,
     pub gitdirs: Option<Fd>,
+    pub caches: Option<Fd>,
+    pub cache_names: Box<[Box<[u8]>]>,
     pub stores: Option<Fd>,
     pub making: Option<Fd>,
     pub serial: u64,
+}
+/// Borrowed until the git component has drained its last sweep.
+#[derive(Debug)]
+pub(crate) struct ScratchTrash {
+    pub root: Fd,
+    pub trash: Fd,
+    pub path: Box<[u8]>,
 }
 impl Directories {
     pub fn new(serial: u64) -> Directories {
@@ -39,17 +50,23 @@ impl Directories {
             mark_file: None,
             marks: List::uncapped(),
             trash: None,
+            scratch_trash: None,
             workspaces: None,
             gitdirs: None,
+            caches: None,
+            cache_names: Box::new([]),
             stores: None,
             making: None,
             serial,
         }
     }
     fn rename(&mut self, from_dir: Fd, from: Box<[u8]>) -> Op {
+        self.rename_to(from_dir, from, self.trash.expect("trash opened"))
+    }
+    fn rename_to(&mut self, from_dir: Fd, from: Box<[u8]>, to_dir: Fd) -> Op {
         let to = Box::from(Decimal::of(self.serial).as_bytes());
         self.serial = self.serial.checked_add(1).expect("trash serial lifetime");
-        Op::Rename { from_dir, from, to_dir: self.trash.expect("trash opened"), to, no_replace: true }
+        Op::Rename { from_dir, from, to_dir, to, no_replace: true }
     }
 }
 #[derive(Debug)]
@@ -92,6 +109,8 @@ pub(crate) enum Layout {
     NewWorkspaces,
     NewHome,
     OpenWorkspaces,
+    NewCaches,
+    OpenCaches,
 }
 #[derive(Debug)]
 pub(crate) struct Scan {
@@ -173,8 +192,8 @@ impl Task {
     pub fn keep(workspace: Token, mark: Option<&git::Kept>) -> Task {
         Task { word: Some(b"keep"), pending: Token::new(0), phase: Phase::Keep(kept::File::new(workspace, mark)) }
     }
-    pub fn make(workspace: Token, stores: Box<[Token]>) -> Task {
-        Task { word: None, pending: Token::new(0), phase: Phase::Make(Make::new(workspace, stores)) }
+    pub fn make(workspace: Token, stores: Box<[Token]>, trees: bool) -> Task {
+        Task { word: None, pending: Token::new(0), phase: Phase::Make(Make::new(workspace, stores, trees)) }
     }
     pub fn look(directory: Box<[u8]>) -> Task {
         Task { word: Some(b"look"), pending: Token::new(0), phase: Phase::Look(Look::new(directory)) }
@@ -308,8 +327,12 @@ impl Task {
         if !stop && complete.result == Err(Error::Exists) {
             match &complete.kind {
                 Op::Rename { from_dir, from, to_dir, no_replace, .. } => {
-                    if *no_replace && Some(*to_dir) == dirs.trash {
-                        return Action::Run(dirs.rename(*from_dir, from.clone()));
+                    let scratch = match &dirs.scratch_trash {
+                        Some(scratch) => scratch.trash == *to_dir,
+                        None => false,
+                    };
+                    if *no_replace && (Some(*to_dir) == dirs.trash || scratch) {
+                        return Action::Run(dirs.rename_to(*from_dir, from.clone(), *to_dir));
                     }
                 }
                 Op::HardLink { .. }
@@ -399,6 +422,9 @@ fn closing(dirs: &mut Directories) -> Action {
     if let Some(fd) = dirs.stores.take() {
         return close(fd);
     }
+    if let Some(fd) = dirs.caches.take() {
+        return close(fd);
+    }
     if let Some(fd) = dirs.gitdirs.take() {
         return close(fd);
     }
@@ -417,7 +443,10 @@ fn layout(
     settings: &Settings,
 ) -> Action {
     let allowed = match stage {
-        Layout::Trash | Layout::NewStores | Layout::NewWorkspaces | Layout::NewGitdirs => result == Err(Error::Exists),
+        Layout::Trash | Layout::NewStores | Layout::NewWorkspaces | Layout::NewGitdirs | Layout::NewCaches => {
+            result == Err(Error::Exists)
+        }
+        Layout::OpenCaches => dirs.cache_names.is_empty() && result == Err(Error::NotFound),
         Layout::Making | Layout::Home => result == Err(Error::NotFound),
         Layout::OpenTrash
         | Layout::NewMaking
@@ -461,6 +490,17 @@ fn layout(
         }
         Layout::OpenMaking => {
             dirs.making = Some(fd(result).expect("successful open"));
+            if dirs.cache_names.is_empty() {
+                (Layout::OpenCaches, open(settings.root, invocation::CACHES.into(), OpenHow::DirectoryNoFollow))
+            } else {
+                (Layout::NewCaches, mkdir(settings.root, invocation::CACHES))
+            }
+        }
+        Layout::NewCaches => {
+            (Layout::OpenCaches, open(settings.root, invocation::CACHES.into(), OpenHow::DirectoryNoFollow))
+        }
+        Layout::OpenCaches => {
+            dirs.caches = fd(result).ok();
             return Action::Layout(Ok(()));
         }
     };

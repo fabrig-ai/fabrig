@@ -150,6 +150,7 @@ mod replay;
 
 mod reds;
 
+use crate::Admitted;
 use alloc::boxed::Box;
 use core::mem;
 
@@ -382,7 +383,9 @@ enum PrepareStep {
     Look {
         repository: u32,
     },
-    Make,
+    Make {
+        trees: bool,
+    },
     Clone {
         repository: u32,
     },
@@ -725,7 +728,9 @@ fn admit(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, cached: Cached, o
         match cached {
             Cached::Reused | Cached::Kept => {
                 hold.holding.reuse = true;
-                if hold.holding.documents.is_some() {
+                if cached == Cached::Kept && domain.cache.workstream_caches {
+                    prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Make { trees: false }, env, out)
+                } else if hold.holding.documents.is_some() {
                     stores_step(&hold.holding, &mut domain.cache, id, 0, false, env, out)
                 } else {
                     prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Fetch { repository: 0 }, env, out)
@@ -856,11 +861,21 @@ pub(crate) fn dependency_landed(
     conclude(domain, env, id, was_active, out, mark);
 }
 
+fn admitted_push(answer: Result<Admitted, Box<[u8]>>) -> Result<(), Box<[u8]>> {
+    match answer {
+        Ok(Admitted::Push) => Ok(()),
+        Ok(Admitted::Offer(_) | Admitted::StandingOffer(_)) => {
+            Err(b"the engine answered a different ask".as_slice().into())
+        }
+        Err(why) => Err(why),
+    }
+}
+
 pub(crate) fn push_admission(
     domain: &mut Domain,
     env: &Env<Limits>,
     hold: Token,
-    answer: Result<(), Box<[u8]>>,
+    answer: Result<Admitted, Box<[u8]>>,
     out: &mut Queue<Request>,
 ) {
     let Some(id) = addressed(&domain.holds, hold) else { return };
@@ -869,7 +884,7 @@ pub(crate) fn push_admission(
     let was_active = active(&hold.state) || hold.holding.recovering;
     hold.state = match mem::replace(&mut hold.state, State::Closed) {
         State::Pushing { push, step: PushStep::Documents(step @ documents::Step::Admit { .. }), asked } => {
-            documents::answer(&hold.holding, id, push, step, asked, answer, env, out)
+            documents::answer(&hold.holding, id, push, step, asked, admitted_push(answer), env, out)
         }
         State::Pushing { push, step: PushStep::AdmitPush { .. }, asked } if push.expired(env.now) => {
             deadline_refused(&hold.holding, push, false, asked, out)
@@ -878,21 +893,27 @@ pub(crate) fn push_admission(
             let holding = &hold.holding;
             let repository = target.repository();
             let branch = target.branch(holding, &push.to);
-            match answer {
-                Ok(()) => {
-                    io(id, admission::leased_op(holding, repository, branch, commit, expected), env, out);
-                    State::Pushing { push, step: target.step(), asked }
+            let step = match (target, answer) {
+                (admission::Target::Offer { .. }, Ok(Admitted::StandingOffer(offer))) => {
+                    Err(Landing::OfferStanding { commit, offer })
                 }
-                Err(why) => complete_push(
-                    holding,
-                    id,
-                    push,
-                    repository,
-                    Landing::Unadmitted { words: admission::refusal(&branch, &why) },
-                    asked,
-                    env,
-                    out,
-                ),
+                (admission::Target::Offer { copy_moved, .. }, Ok(Admitted::Offer(offer))) => {
+                    Ok(PushStep::Offer { repository, step: offer::Step::Push { offer, copy_moved } })
+                }
+                (admission::Target::Offer { .. }, Ok(Admitted::Push)) => Err(Landing::Unadmitted {
+                    words: admission::refusal(&branch, b"the engine answered a different ask"),
+                }),
+                (target, answer) => match admitted_push(answer) {
+                    Ok(()) => Ok(target.step()),
+                    Err(why) => Err(Landing::Unadmitted { words: admission::refusal(&branch, &why) }),
+                },
+            };
+            match step {
+                Ok(step) => {
+                    io(id, admission::leased_op(holding, repository, branch, commit, expected), env, out);
+                    State::Pushing { push, step, asked }
+                }
+                Err(landing) => complete_push(holding, id, push, repository, landing, asked, env, out),
             }
         }
         State::Preparing {
@@ -900,7 +921,7 @@ pub(crate) fn push_admission(
             asked,
             ..
         } => {
-            let (next, words) = match answer {
+            let (next, words) = match admitted_push(answer) {
                 Ok(()) => (replay::next(repository, replay::Step::Push { old, commit }), Box::from(b"".as_slice())),
                 Err(why) => (
                     Next::Failed(Failure::Refused { repository }),
@@ -910,7 +931,7 @@ pub(crate) fn push_admission(
             prepare_next(&mut hold.holding, &mut domain.cache, id, next, words, asked, env, out)
         }
         State::Preparing { step: PrepareStep::AdmitCreate { repository, commit }, asked, .. } => {
-            let (next, words) = match answer {
+            let (next, words) = match admitted_push(answer) {
                 Ok(()) => (Next::Step(PrepareStep::Create { repository, commit }), Box::from(b"".as_slice())),
                 Err(why) => (
                     Next::Failed(Failure::Refused { repository }),
@@ -1212,7 +1233,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
                 | PrepareStep::Head { .. }
                 | PrepareStep::Look { .. }
                 | PrepareStep::Documents
-                | PrepareStep::Make
+                | PrepareStep::Make { .. }
                 | PrepareStep::Clone { .. }
                 | PrepareStep::Fetch { .. }
                 | PrepareStep::Default { .. }
@@ -1726,9 +1747,13 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             }
             Done::Looked { holds: true } => {
                 cache.cloned(holding.workspace, &holding.repositories, &holding.stores);
-                Next::Step(PrepareStep::Fetch { repository: 0 })
+                if cache.workstream_caches {
+                    Next::Step(PrepareStep::Make { trees: false })
+                } else {
+                    Next::Step(PrepareStep::Fetch { repository: 0 })
+                }
             }
-            Done::Looked { holds: false } => Next::Step(PrepareStep::Make),
+            Done::Looked { holds: false } => Next::Step(PrepareStep::Make { trees: true }),
             Done::Failed { fault: _ } | Done::FailedWithOutput { .. } => Next::Failed(Failure::Transient),
             Done::Succeeded
             | Done::Fetched { .. }
@@ -1744,7 +1769,11 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Merged
             | Done::Conflicted { .. } => unreachable!("io ends a look with its own terminals"),
         },
-        PrepareStep::Make => match done {
+        PrepareStep::Make { trees } => match done {
+            Done::Succeeded if !trees && holding.reuse && holding.documents.is_some() => {
+                Next::Stores { from: 0, look: false }
+            }
+            Done::Succeeded if !trees => Next::Step(PrepareStep::Fetch { repository: 0 }),
             Done::Succeeded if holding.repositories.is_empty() => {
                 cache.cloned(holding.workspace, &holding.repositories, &holding.stores);
                 Next::Ready { pack_from: 0 }
@@ -2415,7 +2444,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
         | PrepareStep::Store { .. }
         | PrepareStep::Look { .. }
         | PrepareStep::Documents
-        | PrepareStep::Make
+        | PrepareStep::Make { .. }
         | PrepareStep::Clone { .. }
         | PrepareStep::Fetch { .. }
         | PrepareStep::Default { .. }
@@ -2457,6 +2486,7 @@ fn checked_out_merge(holding: &mut Holding, repository: u32, ours: Commit, base:
         | Start::Branch { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
@@ -2474,6 +2504,7 @@ fn start_want(start: &Start) -> Want {
         | Start::Merge { branch, .. }
         | Start::Replay { branch, .. }
         | Start::Head { branch, .. }
+        | Start::Write { branch, .. }
         | Start::Merged { branch, .. } => Want::Branch { branch: copy_of(branch) },
         Start::Commit { commit } => Want::Commit { commit: *commit },
         Start::Prepare { request } => Want::Commit { commit: request.from },
@@ -2503,7 +2534,7 @@ fn remember_fetch(holding: &mut Holding, step: PrepareStep, commit: Commit) {
         | PrepareStep::Store { .. }
         | PrepareStep::Look { .. }
         | PrepareStep::Documents
-        | PrepareStep::Make
+        | PrepareStep::Make { .. }
         | PrepareStep::Clone { .. }
         | PrepareStep::AdmitCreate { .. }
         | PrepareStep::Replay { .. }
@@ -2594,7 +2625,7 @@ fn fetched_start(holding: &mut Holding, repository: u32, ours: Commit) -> Next {
     if let Start::Prepare { .. } = spec.start {
         return candidate::first(repository);
     }
-    if let Start::Head { .. } = spec.start {
+    if head::object_start(&spec.start) {
         return head::begin(holding, repository, ours);
     }
     if let Start::Replay { .. } = spec.start {
@@ -2606,6 +2637,7 @@ fn fetched_start(holding: &mut Holding, repository: u32, ours: Commit) -> Next {
         | Start::Branch { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -2632,6 +2664,7 @@ fn after_start(holding: &Holding, repository: u32, ours: Commit, pin: Option<Com
         | Start::Branch { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
@@ -2664,6 +2697,7 @@ fn after_replaced_pin(holding: &Holding, repository: u32, ours: Commit, pushed: 
         | Start::Branch { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Commit { .. } => {
             let pushed = if nth(holding, repository).copy { pushed } else { Some(ours) };
             Next::Step(PrepareStep::CheckOut { repository, commit: ours, landing: None, pushed })
@@ -2943,12 +2977,13 @@ fn prepare_step(
                 git: git.clone(),
             }
         }
-        PrepareStep::Make => {
+        PrepareStep::Make { trees: false } => Op::Make { workspace, stores: Box::new([]), trees: false },
+        PrepareStep::Make { trees: true } => {
             let mut stores = List::with_capacity(count(holding.stores.len()));
             for borrowed in &holding.stores {
                 stores.push(borrowed.token).expect("spec room");
             }
-            Op::Make { workspace, stores: stores.into_boxed() }
+            Op::Make { workspace, stores: stores.into_boxed(), trees: true }
         }
         PrepareStep::Clone { repository } => {
             let store = borrowed(holding, repository).token;
@@ -3182,7 +3217,7 @@ fn push_from(
             push.landings.push(Landing::Unchanged).expect("room for each repository's landing");
             continue;
         }
-        if let Start::Head { .. } = spec.start {
+        if head::object_start(&spec.start) {
             let current = tips(holding, repository);
             let landing = match &push.to {
                 To::Branches { .. } if current.expected != current.pushed => Landing::Moved,
@@ -3280,7 +3315,7 @@ fn pushed(
                     if let Some(commit) = unpushed(holding, &push.to, repository) {
                         return push_commit(holding, id, push, repository, commit, env, out);
                     }
-                    return offer::begin(holding, id, push, repository, asked, env, out);
+                    return offer::begin(holding, id, push, repository, false, asked, env, out);
                 }
                 Ok(()) if design::checked(nth(holding, repository), &push.to) => {
                     return design::begin(holding, id, push, repository, env, out);
@@ -3397,7 +3432,7 @@ fn pushed(
         }
         PushStep::Push { repository } => match pushed_to(holding, &push.to, repository, done) {
             Ok(Landing::Landed { .. }) if offer::checked(holding, &push.to, repository) => {
-                return offer::begin(holding, id, push, repository, asked, env, out);
+                return offer::begin(holding, id, push, repository, true, asked, env, out);
             }
             Ok(landing) => (repository, landing),
             Err(failure) => return verify(holding, id, push, repository, asked, failure, env, out),
@@ -3407,7 +3442,7 @@ fn pushed(
             if let Landing::Landed { .. } = landing
                 && offer::checked(holding, &push.to, repository)
             {
-                return offer::begin(holding, id, push, repository, asked, env, out);
+                return offer::begin(holding, id, push, repository, true, asked, env, out);
             }
             (repository, landing)
         }
@@ -3849,6 +3884,7 @@ fn tally(landings: &[Landing]) -> Tally {
         let counted = match landing {
             Landing::CaughtUpSaved { .. }
             | Landing::Landed { .. }
+            | Landing::Offered { .. }
             | Landing::Prefixes { .. }
             | Landing::DesignMerged { .. } => &mut tally.landed,
             Landing::Moved => &mut tally.moved,
@@ -3863,7 +3899,7 @@ fn tally(landings: &[Landing]) -> Tally {
             | Landing::Unadmitted { .. }
             | Landing::Explained { fault: Fault::Refused, .. } => &mut tally.refused,
             Landing::Failed | Landing::Explained { .. } => &mut tally.failed,
-            Landing::Unchanged => &mut tally.unchanged,
+            Landing::Unchanged | Landing::OfferStanding { .. } => &mut tally.unchanged,
             Landing::Aborted => &mut tally.aborted,
         };
         *counted = counted.saturating_add(1);
@@ -3907,6 +3943,9 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
                     && repository.expected.is_some()
                     && repository.save.is_none()
                     && skein_lib::len_u64(request.title.len()) <= u64::from(limits.message_bytes)
+            }
+            Start::Write { branch, request } => {
+                repositories == 1 && crate::write::fits(repository, branch, request, limits)
             }
             Start::Commit { .. } => true,
             Start::Replay { branch, .. } => {
@@ -4010,6 +4049,7 @@ fn matches_prepare(start: &Start) -> bool {
     match start {
         Start::Prepare { .. } => true,
         Start::Head { .. }
+        | Start::Write { .. }
         | Start::Base { .. }
         | Start::Branch { .. }
         | Start::Replay { .. }
@@ -4052,6 +4092,7 @@ fn landing_branch(repository: &Repository) -> Option<&[u8]> {
         | Start::Saved { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Merge { .. }
@@ -4068,6 +4109,7 @@ fn creates_base(holding: &Holding, repository: u32) -> bool {
         Start::Branch { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -4132,7 +4174,7 @@ fn stores_step(
     } else if look {
         PrepareStep::Look { repository: 0 }
     } else {
-        PrepareStep::Make
+        PrepareStep::Make { trees: true }
     };
     prepare_step(holding, cache, id, step, env, out)
 }
@@ -4176,7 +4218,9 @@ fn saved_repositories(holding: &Holding, outcome: &Outcome) -> Option<Box<[crate
         let commit = match landing {
             Landing::Landed { commit } | Landing::DesignMerged { commit, .. } => *commit,
             Landing::Unchanged => tips.start,
-            Landing::CaughtUpSaved { .. }
+            Landing::Offered { .. }
+            | Landing::OfferStanding { .. }
+            | Landing::CaughtUpSaved { .. }
             | Landing::Prefixes { .. }
             | Landing::CaughtUp { .. }
             | Landing::CaughtUpConflict { .. }
@@ -4468,6 +4512,12 @@ fn held_mark(holding: &Holding, env: &Env<Limits>) -> Option<crate::git::Kept> {
         repositories: repositories.into_boxed(),
         when: env.wall.as_nanos(),
     })
+}
+
+/// A prepared repository's object store, still borrowed by its hold.
+pub(crate) fn prepared_store(hold: &Hold, repository: u32) -> Option<Token> {
+    hold.holding.repositories.get(usize::try_from(repository).expect("repository index fits"))?;
+    Some(borrowed(&hold.holding, repository).token)
 }
 
 /// The checkout's head, never a requested start or a fetched input.

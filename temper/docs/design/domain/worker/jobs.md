@@ -10,7 +10,9 @@ smith's agent processes, and declares in its hello the kinds it runs:
 | 2, key | a gate's key at a candidate, by the project's key command (`../landing-proof.md`, 1.1) | the repository, the candidate, the gate, the command and the home's revision | the key |
 | 3, merge | a merge of a base into a head, the conflicts the project's merge command knows settled (`../forge/change/repairs.md`) | the command, the head and the base | the files settled, and a record of each left, its kind and, for a deletion or a rename, the side and the commit that made it (`../../protocol/tooling.md`, 4.1), carried as bytes and parsed by no reader |
 | 4, close | what a goal leaves in its branch settled by the project's close command, before its landing (`../forge/branches-closer.md`, 1) | the command, the close request and whether it asks for a typed refusal and for an outdated finding | the files settled, or the close check's refusal or outdated finding (`../../protocol/tooling.md`, 4.2) |
-| 5, head | a prepared landing's head: its source's tip with `.goal/` as the base holds it (`../forge/goal-plan.md`, 4) | the goal, the source's tip and the base's tip | none |
+| 5, finish | an accepted offer's commit checked by the tree's finish hook, and pushed (`../copies/offers.md`, 4) | whether to run the hook and whether to push | passed, refused, changed or stale |
+| 6, head | a prepared landing's head: its source's tip with `.goal/` as the base holds it (`../forge/goal-plan.md`, 4) | the goal, the source's tip and the base's tip | none |
+| 7, write | a change written from a batch of ways: the batch's files laid over its landing branch's tip (`../forge/change/written.md`, 5) | the commit's message and the files, each a path and its text | none |
 
 ## 1. Job declarations, commands and delivery
 
@@ -19,8 +21,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   `../../protocol/tooling.md`, section 2) and whether it delivers. The hello
   declares each with the worker's limits for jobs: its spec's and
   result's bytes and its longest deadline. Prepare and key are the first
-  two, by the table, merge the third, close the fourth and head the
-  fifth; a worker
+  two, by the table, merge the third, close the fourth, finish the
+  fifth, head the sixth and write the seventh; a worker
   declares a kind only once it is built, and none before. A kind's
   meaning to a worker is fixed by its number: a change of it is a new
   kind, so a job is never placed on a worker of a build that reads it
@@ -308,7 +310,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
   learns the prefixes from the branches, read afresh, and the
   conflicts and settlements from the result
   (`../landing-prepare.md`, 1.2 and 1.4).
-- **The head kind,** kind 5, verb `head`, delivering, temper's own: its
+- **The head kind,** kind 6, verb `head`, delivering, temper's own: its
   spec's command is empty and the job runs no process. Its request is
   `{"version": 1, "goal": G, "source": "HEX", "base": "HEX"}`, G the
   goal's task number and the two commits in 40 or 64 lowercase
@@ -332,6 +334,31 @@ smith's agent processes, and declares in its hello the kinds it runs:
   the worker's alike: a spec of 4,096 bytes, a result of 512 and a
   deadline of 10 minutes, the small profile's constants; the engine
   declares it only where its tasks limits hold those bounds, as kind 3's.
+- **The write kind,** kind 7, verb `write`, delivering, temper's own: its
+  spec's command is empty and the job runs no process. Its request is
+  the worker wire's `WriteRequest`, encoded as a versioned record:
+  `message`, at most 256 bytes, and `files`, at most 64, each a
+  `WriteFile`, `path` at most 256 bytes and `text` at most 65,536. A
+  request that doesn't decode, holds no file, names a path twice, or
+  names one other than `.temper/ways.toml`, `.temper/ways/NAME.toml` or
+  `.temper/charters/NAME.md`, NAME holding no `/`, is refused as invalid.
+  Its checkout holds one repository, the change's, under its own name,
+  writable to the change's own branch alone, at the tip the item expects,
+  the landing branch's tip the change made its branch at. It lays the
+  files over that tip's tree, each a regular file at its path, its
+  directories made where the tree lacks them, every other entry as the
+  tip holds it; a path whose directory the tip holds as a file fails the
+  job, naming it. Where that tree is the tip's, it delivers nothing and
+  the job is done. Otherwise it commits it, the repository's identity its
+  author, its message the request's `message`, its one parent the tip,
+  and pushes it as a fast-forward onto the branch, a producer's push.
+  Its result is empty; the engine learns its head from the branch, read
+  afresh (`../forge/change/written.md`, 5). Its bounds, the engine's
+  declaration and the worker's alike: a spec of 131,072 bytes, jig's
+  standard bound on a task's spec, so that a batch of ways and their
+  charters fits, a result of 512 and a deadline of 10 minutes, as the
+  head kind's; the engine declares it only where its tasks limits hold
+  those bounds, as kind 3's.
 
 ## 3. Writing the spec and bounding the request
 
@@ -343,6 +370,16 @@ smith's agent processes, and declares in its hello the kinds it runs:
   command's path and the request's two commits. The domain reads no
   job's result: the change acts on its branch, read afresh, and carries
   the result's bytes as words.
+- **A spec reaches the worker at the worker's layout:** jig's store
+  converts a kept spec to the engine's layout as it reads it, and the
+  engine converts what it sends to the worker's
+  (`../../protocol/wires.md`, 8). So a spec that does not decode is
+  malformed, never a layout's gap: the worker refuses the job naming
+  `job spec`, whatever its kind, and no check that reads what the spec
+  would have asked speaks for it (a prepare's items carrying prefixes
+  are refused `job spec`, not `prefixes require temper prepare`); a
+  finish job's spec keeps its own words, `finish job spec`. It is a
+  start refused as invalid, a permanent failure, as before.
 
 Before writing the request or starting the command, the job capability
 refuses a command path that is absolute or contains a `..` segment. The path

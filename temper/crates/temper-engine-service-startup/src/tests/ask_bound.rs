@@ -24,9 +24,10 @@ const DRAFTING_TEMPLATE: u32 = 6;
 const PROJECT: u32 = 1;
 const CHANNEL: Token = Token::new(7);
 const PROGRAM_SOURCE: &[u8] = b"ask-bound";
-// The stock agent profile's declared payload and endpoint output (temper-init/template/agent.json).
-const TOOL_PAYLOAD: u32 = 10_662;
-const OUTPUT_TOKENS: u32 = 8192;
+// The stock agent's declared payload and endpoint output
+// (temper/docs/design/protocol/configuration/derived.md, 3).
+const TOOL_PAYLOAD: u32 = 63_740;
+const OUTPUT_TOKENS: u32 = 48_000;
 // The stock-brief admission fixture's eight-turn window and maximum turn body.
 const WINDOW: run::Window = run::Window { turns: 8, bytes: 16_777_216, largest_turn: 2_097_152 };
 const FIRST_WORDS: &[u8] =

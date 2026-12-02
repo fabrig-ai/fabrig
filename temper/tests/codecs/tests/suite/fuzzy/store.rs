@@ -75,7 +75,9 @@ fn making_row(rng: &mut Rng) -> forge::Stored {
     })
 }
 fn person_fact(rng: &mut Rng) -> forge::PersonFact {
-    if rng.below(3) == 0 {
+    let kind = rng.below(4);
+    let project = u32::try_from(rng.below(4_294_967_296)).expect("u32");
+    if kind == 0 {
         let subject = if rng.below(2) == 0 {
             temper_protocol_reaches::Subject::Set(u8::try_from(rng.below(256)).expect("u8"))
         } else {
@@ -86,20 +88,13 @@ fn person_fact(rng: &mut Rng) -> forge::PersonFact {
                 .expect("kind index")],
             )
         };
-        forge::PersonFact::KeepAsking {
-            project: u32::try_from(rng.below(4_294_967_296)).expect("u32"),
-            subject,
-            at: rng.next_u64(),
-        }
-    } else if rng.below(2) == 0 {
-        forge::PersonFact::ToBegin { project: u32::try_from(rng.below(4_294_967_296)).expect("u32") }
+        forge::PersonFact::KeepAsking { project, subject, at: rng.next_u64() }
+    } else if kind == 1 {
+        forge::PersonFact::ToBegin { project }
+    } else if kind == 2 {
+        forge::PersonFact::GoalFrom { project, chat: rng.next_u64(), goal: rng.next_u64(), at: rng.next_u64() }
     } else {
-        forge::PersonFact::GoalFrom {
-            project: u32::try_from(rng.below(4_294_967_296)).expect("u32"),
-            chat: rng.next_u64(),
-            goal: rng.next_u64(),
-            at: rng.next_u64(),
-        }
+        forge::PersonFact::Ways { project }
     }
 }
 #[test]

@@ -207,3 +207,91 @@ fn an_absent_cleanup_target_relinquishes_ownership() {
     ));
     assert!(!files.mcp);
 }
+
+#[test]
+fn each_program_opens_only_its_selected_parent_and_names_its_own_files() {
+    use super::super::RunFiles;
+    use smith_domain::llm::{Asker, Purpose};
+    use smith_protocol_llm::FromDomain;
+
+    let host_root = kernel::Fd::new(98);
+    let opened_parent = Token::new(45);
+    for (asker, thread, summary) in [(Asker::Main, 0, false), (Asker::Main, 0, true), (Asker::Child, 1, false)] {
+        for hosted in [false, true] {
+            let mut backend = fixtures::resumable();
+            if hosted {
+                backend.settings.run_files = RunFiles::Host { path: b"/p".as_slice().into(), root: host_root };
+            }
+            fixtures::new_window([0; 16], &mut backend);
+            let mut request = fixtures::request(&backend);
+            let FromDomain::Complete { prompt, .. } = &mut request else { panic!("complete") };
+            prompt.asker = asker;
+            prompt.affinity.thread = thread;
+            if summary {
+                prompt.purpose = Purpose::Compaction { room: 1000 };
+            }
+            fixtures::claim_completion(fixtures::COMPLETION, &mut backend);
+            fixtures::retain_request(request, &mut backend);
+            let programs = backend.settings.directory.expect("programs root");
+            let mut below = Queue::uncapped();
+            backend.open_runs(Time::ZERO, &mut below);
+            let Some(Below::File { request, .. }) = below.pop() else { panic!("open files parent") };
+            match (hosted, request) {
+                (true, file::Request::OpenDirectory { root, name, no_follow: true, .. }) => {
+                    assert_eq!(root, host_root);
+                    assert_eq!(name.as_ref(), b".");
+                }
+                (false, file::Request::OpenPrivate { root, path, .. }) => {
+                    assert_eq!(root, programs.file);
+                    assert_eq!(path.as_ref(), b".runs");
+                }
+                _ => panic!("only the selected parent may be opened"),
+            }
+            assert!(below.is_empty());
+            let owner = backend.token(Owner::Files);
+            let expected_root = if hosted { host_root } else { programs.descriptor };
+            backend.file_event(
+                &fixtures::env(0),
+                file::Event::Opened { owner, file: opened_parent, len: 0 },
+                Some(kernel::Fd::new(46)),
+                &mut Queue::uncapped(),
+                &mut below,
+            );
+            let Some(Below::File { request: file::Request::OpenPrivate { root, path, .. }, .. }) = below.pop() else {
+                panic!("private directory under the selected parent")
+            };
+            assert_eq!(root, opened_parent);
+            assert_eq!(path.as_ref(), backend.names.run.as_slice());
+            assert!(below.is_empty());
+
+            let spawn = backend.launch_spec().expect("program launch");
+            let flag_path = |flag: &[u8]| {
+                let index = spawn.args.iter().position(|arg| arg.as_ref() == flag).expect("launch flag");
+                spawn.args[index + 1].as_ref()
+            };
+            let parent = if hosted { b"/p/".as_slice() } else { b"/programs/.runs/" };
+            let prefix = [parent, backend.names.run.as_slice(), b"/"].concat();
+            assert_eq!(flag_path(b"--system-prompt-file"), [prefix.as_slice(), b"instructions.md"].concat());
+            if !summary {
+                assert_eq!(flag_path(b"--mcp-config"), [prefix.as_slice(), b"mcp.json"].concat());
+            }
+            assert_eq!(spawn.root, expected_root);
+            let relative = if hosted { b"".as_slice() } else { b".runs/" };
+            assert_eq!(spawn.dir.as_ref(), [relative, backend.names.run.as_slice(), b"/work"].concat());
+        }
+    }
+}
+
+#[test]
+fn an_unavailable_host_files_directory_fails_program_start() {
+    let mut backend = fixtures::backend();
+    backend.grant = fixtures::resumable().grant;
+    backend.settings.run_files = super::super::RunFiles::Unavailable;
+    let mut up = Queue::uncapped();
+    let mut below = Queue::uncapped();
+    backend.from_domain(&fixtures::env(0), fixtures::request(&backend), &mut up, &mut below);
+    let Some(ToDomain::Failed { failure, detail, .. }) = up.pop() else { panic!("unavailable files refuse start") };
+    assert_eq!(failure, llm::Failure::Program { exit: None });
+    assert!(detail.starts_with(b"smith: SMITH_PROGRAM_FILES "));
+    assert!(below.is_empty());
+}

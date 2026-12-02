@@ -45,12 +45,12 @@ pub(super) fn answer(
     }
 }
 
-fn line(mut name: Vec<u8>) -> Answer {
+pub(super) fn line(mut name: Vec<u8>) -> Answer {
     name.push(b'\n');
     Answer::success(name)
 }
 
-fn blob(checkout: &mut Checkout, at: &[u8], bytes: &[u8]) -> Vec<u8> {
+pub(super) fn blob(checkout: &mut Checkout, at: &[u8], bytes: &[u8]) -> Vec<u8> {
     let name = hash(git::object_format(checkout, at), "blob", bytes);
     checkout.write(&loose(checkout, at, b"blobs", &name), bytes);
     name
@@ -79,7 +79,7 @@ fn hash(format: ObjectFormat, kind: &str, bytes: &[u8]) -> Vec<u8> {
     }
 }
 
-fn loose(checkout: &Checkout, at: &[u8], kind: &[u8], name: &[u8]) -> Vec<u8> {
+pub(super) fn loose(checkout: &Checkout, at: &[u8], kind: &[u8], name: &[u8]) -> Vec<u8> {
     meta(checkout, at, &[b"objects/documents/", kind, b"/", name].concat())
 }
 

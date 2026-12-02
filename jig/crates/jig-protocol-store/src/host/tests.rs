@@ -344,6 +344,7 @@ fn a_registry_upgrade_without_a_logs_directory_opens() {
         current: KEPT,
         retired: &[],
         frames: None,
+        job_spec: None,
         map: crate::KeptMap::Store,
         keys: &[crate::Keys { from: b"a", to: b"b", root: "Growing" }],
         types: &[crate::ValueType {

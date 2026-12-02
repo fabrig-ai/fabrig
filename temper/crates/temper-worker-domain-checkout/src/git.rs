@@ -85,11 +85,12 @@ pub enum Op {
         at: Place,
         action: Reds,
     },
-    /// Make the workspace's directory empty: rename the old tree aside
-    /// into trash, make it afresh, and sweep the old tree later.
+    /// Make the workspace's caches empty, and when `trees` is set also make
+    /// its work and git trees empty and retire its old store references.
     Make {
         workspace: Token,
         stores: Box<[Token]>,
+        trees: bool,
     },
     /// Make a bare object store whole before moving it into place (protocol/git-operations.md, 1.11).
     Store {
@@ -282,6 +283,15 @@ pub enum Op {
         commit: Commit,
         branch: Box<[u8]>,
         expected: Commit,
+        identity: u32,
+        account: Option<u64>,
+    },
+    /// Overlay method files on `tip`, making a one-parent commit only if its tree changes.
+    /// No work tree or index is used.
+    WriteFiles {
+        at: Place,
+        tip: Commit,
+        request: Box<crate::write::Request>,
         identity: u32,
         account: Option<u64>,
     },
@@ -589,7 +599,7 @@ impl Op {
             Op::Message { .. } => Kind::Message,
             Op::Brings { .. } => Kind::Brings,
             Op::DiffPaths { .. } | Op::Tracked { .. } => Kind::DiffPaths,
-            Op::Commit { .. } | Op::ProjectHead { .. } => Kind::Commit,
+            Op::Commit { .. } | Op::ProjectHead { .. } | Op::WriteFiles { .. } => Kind::Commit,
             Op::Push { .. } | Op::PushLeased { .. } => Kind::Push,
         }
     }
@@ -616,7 +626,8 @@ impl Op {
             | Op::Replay { .. }
             | Op::Merge { .. }
             | Op::Contents { .. }
-            | Op::ProjectHead { .. } => true,
+            | Op::ProjectHead { .. }
+            | Op::WriteFiles { .. } => true,
             Op::Commit { snapshot, .. } => snapshot.is_some(),
             Op::Reds { .. }
             | Op::Reset { .. }

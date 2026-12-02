@@ -36,6 +36,8 @@ pub use text::{Text, text_end};
 /// Every jig family but settings and asking: a charter's `tools` when its file leaves it out.
 pub const CHARTER_TOOLS_DEFAULT: u64 = 1023;
 const SETTING_NAME_BYTES: u32 = 32;
+// The stock's 25 executors and one deployment charter fit a settings form whole.
+const AUTHORITY_ENTRIES: u32 = 26;
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     pub settings: jig_client_protocol_wire::Limits,
@@ -100,8 +102,7 @@ impl Limits {
         settings.pattern_end_open_value = 32_768;
         settings.pattern_segments = 9;
         settings.pattern_segments_item = 32_768;
-        // 23 stock executors plus one deployment charter fit whole.
-        settings.delegation_kinds = 24;
+        settings.delegation_kinds = AUTHORITY_ENTRIES;
         settings.authority_grants = 1_048_576;
         settings.authority_note_resources = 1_048_576;
         settings.field_rule_name = 32_768;
@@ -152,8 +153,7 @@ impl Limits {
             result_bytes: 6_292_480,
             text: 32_768,
             rows: 32,
-            // 23 stock executors plus one deployment charter fit whole.
-            authority: 24,
+            authority: AUTHORITY_ENTRIES,
             fields: 16,
         }
     }

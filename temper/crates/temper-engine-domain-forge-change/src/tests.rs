@@ -102,6 +102,7 @@ pub(super) fn facts() -> Facts {
         catch_up: None,
         follows: false,
         close: false,
+        written: false,
         close_tips: None,
         close_at: None,
         contains_catch_up: Status::Pending,

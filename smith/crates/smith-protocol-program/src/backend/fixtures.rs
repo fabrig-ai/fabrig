@@ -77,6 +77,7 @@ pub(super) fn backend_with_line_bytes(line_bytes: u32) -> Backend {
             keep_program_prompt: false,
             program: Programs { claude: b"/claude".as_slice().into(), directory: b"/programs".as_slice().into() },
             directory: None,
+            run_files: RunFiles::Programs,
             workspace: None,
             path_bytes: 4096,
             relay: b"/agent".as_slice().into(),

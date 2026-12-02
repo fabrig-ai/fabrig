@@ -174,6 +174,7 @@ fn service(inherited: &skein_world::Inherited) -> Proc {
         &seeds,
         None,
         Some(temper_service::WorkerRuntime {
+            reach: None,
             root: worker,
             path: b"/worker".as_slice().into(),
             agent: temper_playground::documents::pinned_agent(),

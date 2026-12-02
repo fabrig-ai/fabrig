@@ -569,6 +569,20 @@ pub fn answer_to_domain(record: temper_protocol_worker_wire::v1::Answer) -> Resu
                 words: field_000000
             }
         },
+        temper_protocol_worker_wire::v1::Answer::Offered(held) => {
+            let temper_protocol_worker_wire::v1::Offered { number: field_000000, way: field_000001, standing: field_000002 } = held;
+            temper_worker_domain::wire::Answer::Offered {
+                number: field_000000,
+                way: match field_000001 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                standing: field_000002
+            }
+        },
     })
 }
 

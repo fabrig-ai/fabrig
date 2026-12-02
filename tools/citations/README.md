@@ -347,14 +347,6 @@ its section went (`temper/docs/design/draft/design-upkeep.md`, 4.5). The hook's 
 temper's (`temper/docs/design/protocol/tooling.md`, 4.3): it is given the merge's request,
 gives three trees or nothing, and temper merges what it gives.
 
-- **Off since 2026-11-30:** the hook is kept as `tools/citations/pre-merge`, outside
-  `.temper/hooks/`, so no merge job runs it, and a moved section's edit is carried by hand at a
-  merge again, as before the replay. Before the hook, the worker fetches every file of the
-  commit merged in and of the merge base, and that fetch failed when the forge left out files
-  reachable from commits the worker holds, holding merge jobs up to 12 minutes. With no hook
-  the worker fetches nothing more than for any merge. Moving the file back to
-  `.temper/hooks/pre-merge`, and `HOOK` in `test_replay.py` with it, turns it on again.
-
 ```sh
 python3 -I -B tools/citations/test_replay.py
 ```

@@ -259,6 +259,35 @@ fn converts(variant: &str, (stored, expected): (d::Stored, d::Stored)) {
     assert_eq!(dev.read(&row, variant), expected, "{variant} defaults additions and preserves every other field");
 }
 #[test]
+fn dev_dismissals_read_unchanged_by_the_derived_plan() {
+    let mut dev = Dev::new();
+    let old = dev.old.root(b"Row", Some(b"dismissed")).unwrap();
+    let current = dev.binary.root(b"Row", Some(b"dismissed")).unwrap();
+    assert_ne!(dev.old.layout(old, &[]).unwrap().digest(), dev.binary.layout(current, &[]).unwrap().digest());
+    let kept = jig_protocol_store::JobLayout {
+        root: "Row".into(),
+        variant: Some("dismissed".into()),
+        text: DEV.as_bytes().into(),
+        held: Box::new([]),
+        mode: Mode::Read,
+    };
+    let sets = jig_protocol_store::OwnerSets { sets: &[crate::OWNER_SET] };
+    assert_eq!(
+        jig_protocol_store::judge_held_layout(&sets, "temper-store", 29, &kept),
+        Ok(jig_protocol_store::HeldLayout::Planned)
+    );
+    for what in [
+        d::PersonFact::ToBegin { project: 3 },
+        d::PersonFact::GoalFrom { project: 3, chat: 7, goal: 9, at: 11 },
+        d::PersonFact::KeepAsking { project: 3, subject: temper_protocol_reaches::Subject::Set(2), at: 13 },
+    ] {
+        let expected = d::Stored::Dismissed { party: 5, what };
+        let row = dev.row(&expected, "dismissed");
+        assert_eq!(dev.read(&row, "dismissed"), expected);
+    }
+}
+
+#[test]
 fn dev_landing_members_default_goal_facts_fixes_and_tiers() {
     converts("landing_log", landing_log());
 }
@@ -310,6 +339,47 @@ fn a_copy_keeps_its_turn_start_and_defaults_it_for_an_older_layout() {
     let row = before.row(&stored, "copy");
     copy.turn_from = None;
     assert_eq!(before.read(&row, "copy"), d::Stored::Copy(Box::new(copy)));
+}
+
+#[test]
+fn a_pending_offer_write_keeps_its_number_and_defaults_to_none_in_the_previous_layout() {
+    use d::writes::{Operation, Sender, WriteState, Writes, Written};
+    let mut row = Writes {
+        name: fixtures::named_branch(),
+        head: Some([1; 32]),
+        next: 2,
+        entries: Box::new([Written {
+            order: 1,
+            operation: Operation::Push { before: Some([1; 32]), after: [2; 32] },
+            sender: Sender::Attempt { task: 7, attempt: 9 },
+            state: WriteState::Admitted,
+            copy: Some(Box::new(d::CopyWrite::Offer {
+                base: [1; 32],
+                facts: d::OfferFacts {
+                    title: b"Checked title".as_slice().into(),
+                    body: b"Checked body".as_slice().into(),
+                    finish: d::FinishHook::Same,
+                    way: None,
+                    hook: None,
+                },
+                repairs: None,
+                exit: None,
+                number: Some(5),
+            })),
+        }]),
+    };
+    let stored = d::Stored::Writes(row.clone());
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(records::decode(&records::encode(&stored), &bounds).unwrap(), stored);
+    let previous = fixtures::layouts::BINARY
+        .replace("exit: option OfferExit = none number: option u32 = none", "exit: option OfferExit = none");
+    let mut before = Dev::with_layout(&previous);
+    let old = before.row(&stored, "writes");
+    let Some(d::CopyWrite::Offer { number, .. }) = row.entries.first_mut().unwrap().copy.as_deref_mut() else {
+        panic!("the pending offer");
+    };
+    *number = None;
+    assert_eq!(before.read(&old, "writes"), d::Stored::Writes(row));
 }
 
 #[test]

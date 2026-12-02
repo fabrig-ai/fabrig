@@ -63,13 +63,14 @@ fn stock_items_stay_within_the_stock_numbers() {
 }
 
 #[test]
-fn stock_brings_only_the_copy_chat_executors() {
+fn stock_brings_only_the_copy_chat_and_written_change_executors() {
     use jig_domain_authority::Executor;
-    use temper_engine_domain_forge::{FINISH_KIND, HEAD_KIND};
+    use temper_engine_domain_forge::{FINISH_KIND, HEAD_KIND, WRITE_KIND};
 
     let mut engine = engine(&generated());
     let defaults = crate::stock::Given::Stock.defaults(&engine.llm, engine.limits.core.tasks.result_bytes).unwrap();
-    let expected = [Executor::Charter(17), Executor::Job(FINISH_KIND), Executor::Job(HEAD_KIND)];
+    let expected =
+        [Executor::Charter(17), Executor::Job(FINISH_KIND), Executor::Job(HEAD_KIND), Executor::Job(WRITE_KIND)];
     assert_eq!(defaults.brought.as_ref(), &expected);
     for executor in &expected {
         assert!(crate::stock::DELEGATED_EXECUTORS.contains(executor));
@@ -195,8 +196,8 @@ fn the_stock_holds_a_goals_note_scope_and_an_observer_none() {
 fn configure_reference_authority_allows_coordinator_tools() {
     use jig_domain_authority::{Answer, Call, NoteScope, Scopes};
     // The reference removes two charters from stock; the role also omits the other two roles.
-    const REFERENCE_CEILING_EXECUTORS: usize = 22;
-    const REFERENCE_ROLE_EXECUTORS: usize = 20;
+    const REFERENCE_CEILING_EXECUTORS: usize = 23;
+    const REFERENCE_ROLE_EXECUTORS: usize = 21;
     let engine = engine(&generated());
     let stock = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let policy = stock.policies.get(&1).unwrap().policy.clone();
@@ -270,6 +271,7 @@ fn assert_reference_authority(old: &jig_domain_authority::Authority, new: &jig_d
         Executor::Job(4),
         Executor::Job(temper_engine_domain_forge::FINISH_KIND),
         Executor::Job(temper_engine_domain_forge::HEAD_KIND),
+        Executor::Job(temper_engine_domain_forge::WRITE_KIND),
         Executor::Role(0),
     ] {
         assert!(new.delegation.kinds.contains(&executor));
@@ -1254,7 +1256,7 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
         .into_iter()
         .filter(|model| {
             model.model.name.as_ref() != b"claude-opus-5-5"
-                && model.model.name.as_ref() != b"gpt-6.1-sol"
+                && model.model.name.as_ref() != b"gpt-6.2-sol"
                 && model.model.name.as_ref() != b"gpt-6-astra"
         })
         .collect();
@@ -1265,52 +1267,52 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
             engine(&generated()).llm,
             vec![
                 "claude-opus-5-5",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6-astra",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
             vec![
                 "claude-opus-5-5",
                 "gpt-6-astra",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
         ),
         (
             engine(&temper_config_shell::init_document(false)).llm,
             vec![
                 "claude-opus-5-5",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6-astra",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
             vec![
                 "claude-opus-5-5",
                 "gpt-6-astra",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
         ),
         (
             unnamed.llm,
-            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-sol"],
-            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-sol"],
+            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"],
+            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"],
         ),
     ] {
         let defaults = crate::stock::checked_with(llm.models.clone(), 10_660).expect("representable stock");
@@ -1318,9 +1320,9 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
             let names = if charter.number == 11 { &asking } else { &ordinary };
             assert!(charter.rest);
             let first_choices: &[&[u8]] = if charter.number == 11 {
-                &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.1-sol"]
+                &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.2-sol"]
             } else {
-                &[b"claude-opus-5-5", b"gpt-6.1-sol"]
+                &[b"claude-opus-5-5", b"gpt-6.2-sol"]
             };
             let choices: Box<[_]> =
                 core::iter::once(&charter.policy.model).chain(&charter.policy.alternatives).collect();
@@ -1406,11 +1408,12 @@ fn stock_budgets_follow_the_costliest_completion_and_run_turn_floor() {
     let init = engine.llm.models.clone();
     let fable = &init[2].model;
     let c = (u64::from(fable.window) * 12_500 + u64::from(fable.output) * 50_000).div_ceil(1_000_000);
-    assert_eq!(c, 13_517, "Fable's window at its cache-write rate plus output, rounded once");
+    assert_eq!(c, 15_508, "Fable's window at its cache-write rate plus output, rounded once");
     assert_eq!(jig_domain_core::most_costly(fable), Some(c));
+    assert_eq!((4 * c, 24 * 4 * c), (62_032, 1_488_768), "K and a chat's 24K at init's models");
     let astra = init[4].clone();
     let astra_c = jig_domain_core::most_costly(&astra.model).unwrap();
-    assert_eq!(astra_c, 10_896, "without Claude the costliest completion is unchanged");
+    assert_eq!(astra_c, 12_886, "without Claude the costliest completion is unchanged");
     let mut cheap = init[0].clone();
     cheap.model.window = 1501;
     cheap.model.output = 503;
@@ -2573,7 +2576,7 @@ fn stock_numbers_each_model_for_good() {
         assert!(!entry.withdrawn);
         assert!(!entry.estimated);
         assert_eq!(entry.model.window, 1_048_576);
-        assert_eq!(entry.model.output, 8192);
+        assert_eq!(entry.model.output, if number == 8 { 8192 } else { 48_000 }, "{name}");
         assert_eq!(entry.model.cached_price, cached, "{name}");
         assert_eq!(entry.model.cache_write_price, cache_write, "{name}");
         assert!(entry.description.is_none());
@@ -2671,10 +2674,36 @@ fn the_stock_has_no_foreman() {
 }
 
 #[test]
+fn the_small_engine_figures_hold_the_stock_delegation_ceiling() {
+    let small = temper_limits_fixtures::engine_figures::over(&jig_protocol_config_fixtures::small());
+    let (_, executors) = crate::stock::counts();
+    assert!(u64::from(small.core.authority.executors) >= executors, "authority must hold {executors} executors");
+    assert!(u64::from(small.core.tasks.executor_kinds) >= executors, "tasks must hold {executors} executors");
+}
+
+#[test]
+fn the_shipped_client_and_settings_forms_hold_stock_plus_one_charter() {
+    let (_, executors) = crate::stock::counts();
+    let needed = executors + 1;
+    let client = temper_client_tools::limits::client().client.domain;
+    let ctl = temper_client_tools::limits::form();
+    let neutral = settings_form::Limits::standard();
+    for (name, bound) in [
+        ("client authority", client.authority),
+        ("ctl settings delegation", ctl.settings.delegation_kinds),
+        ("ctl settings authority", ctl.authority),
+        ("neutral settings delegation", neutral.settings.delegation_kinds),
+        ("neutral settings authority", neutral.authority),
+    ] {
+        assert!(u64::from(bound) >= needed, "{name} holds {bound}, needs {needed}");
+    }
+}
+
+#[test]
 fn the_stock_ceiling_needs_both_executor_limits() {
     use jig_domain_core::settings::Setting;
-    // The stock ceiling includes twelve charters, four procedures, four jobs and three roles.
-    const STOCK_EXECUTORS: u64 = 24;
+    // The stock ceiling includes twelve charters, four procedures, six jobs and three roles.
+    const STOCK_EXECUTORS: u64 = 25;
     const TOO_FEW_EXECUTORS: u64 = STOCK_EXECUTORS - 1;
     let engine = engine(&generated());
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);

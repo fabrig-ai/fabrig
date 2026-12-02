@@ -297,6 +297,43 @@ fn pasted_proof(failures: &mut Vec<String>) {
     }
 }
 
+#[test]
+fn shell_yank_link_events_are_redacted_and_replay() {
+    let mut world = World::new();
+    let link = format!("http://127.0.0.1:8367/jig/v1/sign-in/link?secret={}", "A".repeat(43));
+    for key in [Key::Paste(link.into_bytes().into()), Key::Control(b'u'), Key::Control(b'y'), Key::Enter] {
+        world.report(Report::Key(key));
+    }
+    let file = world.save();
+    assert!(prove(&file).is_ok(), "pasted and yanked link's live proof");
+    let redacted = redact(&file, &[]).expect("redact pasted and yanked link");
+    assert_eq!(redacted.originals.count(Kind::Link), 1);
+    let before = lines(&file).expect("original lines");
+    let after = lines(&redacted.recording).expect("redacted lines");
+    let (hidden_link, pasted_event) = after
+        .iter()
+        .find_map(|line| {
+            if let Line::Key { key: Key::Paste(link), event: Some(event) } = line { Some((link, event)) } else { None }
+        })
+        .expect("redacted paste with Typed event");
+    assert!(hidden_link.ends_with(&url_base64(&[b'x'; 32])));
+    let yanked = yanked_event(&after);
+    assert!(yanked != yanked_event(&before), "yanked Typed event still has the original link");
+    assert!(yanked == pasted_event.as_ref(), "redacted paste and yank must emit the same Typed event");
+
+    let proved = prove(&redacted.recording).expect("redacted yank proves");
+    assert!(scan(&proved, &redacted.originals).expect("redacted yank scan").is_none());
+    let mut replay = Replay::new(&proved).expect("redacted yank replay");
+    while replay.next().expect("redacted yank duties").is_some() {}
+}
+
+fn yanked_event(records: &[Line]) -> &[u8] {
+    records
+        .iter()
+        .find_map(|line| if let Line::Key { key: Key::Control(b'y'), event } = line { event.as_deref() } else { None })
+        .expect("yanked Typed event")
+}
+
 fn pasted_forms(failures: &mut Vec<String>) {
     let source = send(Sent::SignInLink(body(&[0; 32])), None);
     let encoded = b"A".repeat(43);

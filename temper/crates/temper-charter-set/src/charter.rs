@@ -96,6 +96,31 @@ impl fmt::Display for CharterFault {
     }
 }
 
+/// Recover the base words from instructions joined with an overlay's words.
+#[must_use]
+pub fn without_overlay<'a>(instructions: &'a [u8], added: &[u8]) -> Option<&'a [u8]> {
+    if added.is_empty() {
+        return Some(instructions);
+    }
+    if added == instructions {
+        return Some(b"");
+    }
+    let base = instructions.strip_suffix(added)?.strip_suffix(b"\n\n")?;
+    if base.is_empty() { None } else { Some(base) }
+}
+
+/// Write the bytes copied into a project, including a final line feed when it fits.
+///
+/// # Errors
+/// Refuses words that the project charter file cannot hold.
+pub fn copy_charter(instructions: &str, parts: &[WritePart<'_>]) -> Result<Box<[u8]>, CharterFault> {
+    let mut file = write_charter(instructions, parts)?;
+    if !file.is_empty() && file.len() < usize_of(CHARTER_BYTES) {
+        file.push('\n');
+    }
+    Ok(file.into_bytes().into_boxed_slice())
+}
+
 fn toml_words(why: Why) -> &'static str {
     match why {
         Why::InvalidUtf8 => "not UTF-8",

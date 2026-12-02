@@ -127,6 +127,7 @@ pub struct Launch {
     pub name: Box<[u8]>,
     pub environment: Box<[Box<[u8]>]>,
     pub pipes: Box<[skein_io::kernel::Pipe]>,
+    pub reach: Option<Box<skein_sim::machine::Reach>>,
     pub at: Time,
 }
 #[derive(Debug)]
@@ -376,7 +377,7 @@ impl Harness {
         self.sim.calls(&mut self.calls);
         for _ in 0..self.calls.len() {
             let call = self.calls.pop().expect("counted call");
-            if let Ask::Spawn { program, args, env, pipes, .. } = &call.ask {
+            if let Ask::Spawn { program, args, env, pipes, reach, .. } = &call.ask {
                 self.launches
                     .push(Launch {
                         program: program.clone(),
@@ -384,6 +385,7 @@ impl Harness {
                         name: bytes::copy_of(child_name(args, self.script_owned)),
                         environment: env.clone(),
                         pipes: pipes.clone(),
+                        reach: reach.clone(),
                         at: self.sim.now(),
                     })
                     .expect("bounded launches");
@@ -435,15 +437,9 @@ impl Harness {
         }
 
         if let Ask::Spawn { args, reach, .. } = &mut call.ask {
-            if reach.is_some() {
-                self.answers.push(Answer {
-                    ticket: call.ticket,
-                    result: Err(skein_io::kernel::Error::Reach(skein_io::kernel::Unenforced::Unsupported)),
-                });
-                self.sim.answer(&mut self.answers);
-                return;
-            }
-            // The fake executes the wrapped fixture; launches retain the whole exec boundary.
+            // The fake plays the wrapped service without applying its fence.
+            // The recorded launch retains the reach for the world.
+            *reach = None;
             *args = if self.script_owned || is_ripgrep(args) {
                 Box::new([bytes::copy_of(b"never")])
             } else {
@@ -1082,4 +1078,36 @@ pub fn with_setup(
     found.push(skein_fake_machine::Item::directory(&machine::directory(forge, kind))).unwrap();
     found.push(skein_fake_machine::Item::file(&setup_file::path(forge, kind), &setup_file::encode(&setup))).unwrap();
     found.into_boxed()
+}
+
+#[test]
+fn a_reached_fixture_spawn_is_played_and_its_rules_are_kept() {
+    use skein_io::kernel::{Reach, Rights, Rule, Spawn};
+    let mut harness = Harness::new(&[]);
+    let opened = harness.machine.reopen_root(0);
+    let root = harness.sim.root(harness.pid, Handle::new(opened.raw()));
+    let rule = Rule { root, path: b"fixture-only".as_slice().into(), rights: Rights::READ };
+    let spawn = Spawn {
+        program: b"process_fixture".as_slice().into(),
+        args: Box::new([b"exit".as_slice().into(), b"0".as_slice().into(), b"fixture".as_slice().into()]),
+        env: Box::new([]),
+        root,
+        dir: b".".as_slice().into(),
+        pipes: Box::new([]),
+        reach: Some(Box::new(Reach { abi: Reach::ABI, rules: Box::new([rule]) })),
+    };
+    let mut submits = Queue::with_capacity(1);
+    submits.push(Submit { op: Token::new(1), kind: Op::Spawn { spawn: Box::new(spawn) } });
+    harness.sim.submit(harness.pid, &mut submits);
+    harness.answer();
+    let launch = harness.launches.get(0).expect("recorded fixture launch");
+    let reach = launch.reach.as_ref().expect("observed reach");
+    let [rule] = reach.rules.as_ref() else { panic!("one rule") };
+    assert_eq!(rule.path.as_ref(), b"fixture-only");
+    assert_eq!(rule.rights, Rights::READ);
+    assert_eq!(rule.root, Handle::new(opened.raw()));
+    let mut completions = Queue::with_capacity(1);
+    harness.sim.reap(harness.pid, &mut completions);
+    let done = completions.pop().expect("fixture started");
+    let Ok(Done::Spawned { .. }) = &done.result else { panic!("{done:?}") };
 }

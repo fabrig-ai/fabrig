@@ -402,7 +402,8 @@ pub fn run(
         crate::served::SERVED,
         &skein_shell::Clock::new(),
         |_| Ok(()),
-        |bytes, _programs, owned, ()| {
+        |read, _programs, owned, ()| {
+            let bytes = &read.document;
             prepare_given(
                 binary,
                 environment,

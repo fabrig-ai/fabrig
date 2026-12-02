@@ -476,6 +476,7 @@ fn the_commands_list_what_the_page_offers() {
                 Some(match command {
                     C::Model => b"Change the model, from the next turn".as_slice(),
                     C::Effort => b"Change the effort",
+                    C::Speed => b"Change the speed",
                     C::Draft => b"Show or hide the draft",
                     C::Pause => b"Pause this chat; a message resumes it",
                     C::Close => b"Close this chat; it stays in Chats",

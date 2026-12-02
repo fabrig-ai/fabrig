@@ -536,3 +536,40 @@ fn startup_figures_line_names_engine_places_limits_and_endpoints() {
         "figures taken from 127.0.0.1:7100: 2 places, 3 limits, 1 endpoints\n"
     );
 }
+
+#[test]
+fn a_run_reach_line_names_the_shared_cache_gap() {
+    use skein_io::kernel::Rights;
+    let reach = worker::SpawnReach::Confined {
+        paths: Box::new([
+            worker::GrantedPath { path: b"/usr".as_slice().into(), rights: Rights::READ_EXECUTE },
+            worker::GrantedPath { path: b"workspaces/7/app".as_slice().into(), rights: Rights::FULL },
+        ]),
+        shared: Box::new([worker::SharedCache {
+            name: b"sccache".as_slice().into(),
+            path: b"/var/cache/sccache".as_slice().into(),
+        }]),
+    };
+    assert_eq!(
+        worker_note_words(BINARY, worker::Note::AgentReach { run: 1234, attempt: 2, reach }),
+        "run 1234 attempt 2: reach: /usr (read, execute), workspaces/7/app (full); shared cache sccache (/var/cache/sccache): writable between workstreams\n"
+    );
+}
+
+#[test]
+fn an_unconfined_run_line_names_the_switch() {
+    let reach = worker::SpawnReach::Unconfined;
+    assert_eq!(
+        worker_note_words(BINARY, worker::Note::AgentReach { run: 1234, attempt: 2, reach }),
+        "run 1234 attempt 2: unconfined, by reach.unconfined\n"
+    );
+}
+
+#[test]
+fn a_macos_run_line_names_unavailable_confinement() {
+    let reach = worker::SpawnReach::MacOs;
+    assert_eq!(
+        worker_note_words(BINARY, worker::Note::AgentReach { run: 1234, attempt: 2, reach }),
+        "run 1234 attempt 2: commands are not confined on macOS\n"
+    );
+}

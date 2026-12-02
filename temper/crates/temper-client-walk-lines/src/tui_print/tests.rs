@@ -79,6 +79,20 @@ fn a_keys_page_links_and_a_mark_keys_has_neighbours_alone() {
 }
 
 #[test]
+fn shell_editing_key_words_print_in_journey_pages() {
+    for (key, name) in [
+        (Key::AltBackspace, "alt-backspace"),
+        (Key::ControlLeft, "control-left"),
+        (Key::ControlRight, "control-right"),
+        (Key::AltLeft, "alt-left"),
+        (Key::AltRight, "alt-right"),
+    ] {
+        let files = pages("keys", Scheme::Light, &[marked(Some(key)), marked(None)]);
+        assert!(files[1].document.contains(&format!("data-journey-key=\"{name}\"")));
+    }
+}
+
+#[test]
 fn beside_regenerates_the_palette_and_script_but_preserves_overlay() {
     let scratch = skein_scratch::Scratch::new("tui-print-beside");
     beside(scratch.path()).expect("beside");

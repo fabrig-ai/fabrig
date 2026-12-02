@@ -2,9 +2,30 @@
 use super::{Decision, Domain, Env, Limits, inputs, page_reads};
 use crate::{WaysBatchAnswer, WaysBatchRead};
 use alloc::boxed::Box;
-use jig_domain_core::documents::Frame;
+use jig_domain_core::{
+    documents::Frame,
+    engine::application::{Facts, Read},
+};
 use skein_lib::ReplyTo;
-use temper_engine_domain_reporting::way_pages::batch as preview;
+use temper_engine_domain_reporting::way_pages::batch::{self as preview, Composed};
+
+pub(crate) fn compose(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    batch: WaysBatchRead,
+) -> Result<Composed, WaysBatchAnswer> {
+    let prepared = preview::prepare(&domain.forge, batch)?;
+    let names = prepared.missing_charters();
+    if names.is_empty() {
+        return Ok(prepared.compose(&[]));
+    }
+    let Facts::DeploymentCharterBases(charters) =
+        super::super::application::facts(domain, env, Read::DeploymentCharterBases { names })
+    else {
+        unreachable!("deployment charter bases answer their read");
+    };
+    Ok(prepared.compose(&charters))
+}
 
 pub(in crate::route) fn read(
     domain: &mut Domain,
@@ -34,7 +55,7 @@ fn answer(
     batch: WaysBatchRead,
 ) -> Option<WaysBatchAnswer> {
     let project = batch.project;
-    let composed = match preview::prepare(&domain.forge, batch) {
+    let composed = match compose(domain, env, batch) {
         Ok(composed) => composed,
         Err(answer) => return Some(answer),
     };

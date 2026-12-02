@@ -301,8 +301,9 @@ impl<'a> Emitter<'a> {
         };
         self.generated.insert((decl_name, self.direction), self.reach);
         let context = if self.reach.context {
-            let (_, ty) = self.maps.context.as_ref().expect("validated context type");
-            format!(", context: &{}", self.maps.path(ty))
+            let context = self.maps.context.as_ref().expect("validated context type");
+            let reference = if context.mutable { "&mut " } else { "&" };
+            format!(", context: {reference}{}", self.maps.path(&context.ty))
         } else {
             String::new()
         };

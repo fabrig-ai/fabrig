@@ -69,7 +69,9 @@ Illustrative (the request's 03, with the look request
   conversation*), with a blank row between two entries
   (`tui-spaced`). Each
   entry's glyph and its words' indent are its token's look (`../theme.md`):
-  - *the person's words,* the chat's request and each words line a
+  - *the person's words,* the chat's request, heading the conversation
+    wherever the window holds the chat's start, as it does whenever the
+    chat fits its window (*Reading back*, below), and each words line a
     person sent: "❯", then each paragraph (`tui-said`): on the band
     across the row, the mark dim, where the terminal answered its
     background; else in the dim colour after an accent "❯", as Claude
@@ -371,6 +373,27 @@ Illustrative (the request's 03, with the look request
   chat's page reads as it opens: earlier pages are not read as the head
   nears, since skein's screen reports no log edge yet (its section 10),
   and there is no "Latest ↓" (`../../README.md`, section 5).
+  - *It opens whole* (draft-11's report of 2026-12-02: a chat reopened
+    after its box restarted drew neither its request nor its earlier
+    turns): the TUI's chat page asks the domain for its opening whole,
+    so its reads go on past a screen and a half to the history's start,
+    and stop only at the window's row or byte bound, a lasting read
+    failure or a cursor that does not advance
+    (`../../pages/chat/conversation.md`, 2, *Opening history*). A chat
+    reopened then reads as it did: its request first, then every turn
+    and reply in order, the window a TUI holds that followed the chat
+    from its start, and no more. A design session, a chat with a draft,
+    opens so too, and so does a role's talk (`talk.md`), the same chat
+    page: it reads back to its thread's start within the window, and
+    draws the lines after its opening alone.
+  - *Past its window,* a chat of more than `document_bytes` (1,048,576
+    bytes; no box's chat reaches it, `../../view.md`, 4), or one whose
+    earlier read lastingly fails, opens at its latest lines without its
+    request, as the browser's does until it reads back.
+  - *Why not the request alone:* drawing the request above a window
+    that lacks the chat's start would set it over replies to later
+    words, with the turns between them unseen; a window read whole
+    keeps the thread's order, which the browser's terminal draws.
 - **The working row** (the user's request of 2026-12-01: "while
   waiting for a response from the LLM, we should render "Working",
   maybe in the bottom part of the screen so it doesn't move, like both
@@ -451,7 +474,9 @@ Illustrative (the request's 03, with the look request
   root's note (`../../pages/chat/terminal.md`, 1, *The box*).
 - **Leaving and stopping** (the user's word of 2026-11-27): Left at the
   box's start goes to the launchpad as `/new` does, the box's words
-  kept with the chat for when the person comes back; Esc, with no list
+  kept with the chat for when the person comes back, and the list's
+  focus on the chat's row there, so that Enter comes straight back
+  (`launchpad.md`, 7, *Back from a chat*); Esc, with no list
   standing, stops the agent's turn at once, as `/pause` does, where
   `/pause` is offered, and leaves nothing (`README.md`, section 1, *←
   at its start*, *Esc* and *Its words kept*).

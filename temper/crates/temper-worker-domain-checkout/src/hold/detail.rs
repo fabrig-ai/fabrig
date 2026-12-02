@@ -76,7 +76,8 @@ pub(super) fn preparation_detail(
         PrepareStep::Documents => (b"prepare documents", Some(super::count(holding.repositories.len()))),
         PrepareStep::Store { repository, .. } => (b"store", Some(repository)),
         PrepareStep::Look { repository, .. } => (b"look", Some(repository)),
-        PrepareStep::Make => (b"make", None),
+        PrepareStep::Make { trees: true } => (b"make", None),
+        PrepareStep::Make { trees: false } => (b"make workstream caches", None),
         PrepareStep::Clone { repository, .. } => (b"clone", Some(repository)),
         PrepareStep::Fetch { repository, .. } => (b"fetch", Some(repository)),
         PrepareStep::Default { repository, .. } => (b"fetch default", Some(repository)),
@@ -158,6 +159,7 @@ pub(super) fn preparation_detail(
             | Start::Saved { .. }
             | Start::Merge { .. }
             | Start::Head { .. }
+            | Start::Write { .. }
             | Start::Prepare { .. } => unreachable!("only a merged start refuses a head's conflict"),
         };
         let mut hex = Writer::new(hex_length(theirs));

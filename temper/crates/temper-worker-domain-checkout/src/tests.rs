@@ -176,6 +176,7 @@ impl Harness {
                 | Op::IsAncestor { .. }
                 | Op::Message { .. }
                 | Op::ProjectHead { .. }
+                | Op::WriteFiles { .. }
                 | Op::Commit { .. } => {
                     panic!("a prepare commits or compares nothing")
                 }
@@ -430,6 +431,7 @@ fn workspace_of(op: &Op) -> Token {
         | Op::Contents { at, .. }
         | Op::Merge { at, .. }
         | Op::ProjectHead { at, .. }
+        | Op::WriteFiles { at, .. }
         | Op::Commit { at, .. }
         | Op::Push { at, .. } => at.workspace,
     }
@@ -462,7 +464,7 @@ fn a_new_workspace_is_made_then_each_repository_cloned_fetched_and_checked_out()
         }
     );
     let op = h.next(hold, Done::Succeeded);
-    let Op::Make { workspace, ref stores } = op else { panic!("a new workspace is made: {op:?}") };
+    let Op::Make { workspace, ref stores, trees: true } = op else { panic!("a new workspace is made: {op:?}") };
     assert_eq!(stores.as_ref(), &[store_token(b"a"), store_token(b"b")]);
     let identity = 0;
     let clone_a = Op::Clone { at: place(workspace, b"a"), remote: remote(b"a"), store: store_token(b"a") };
@@ -584,6 +586,26 @@ fn a_cached_workspace_is_reused_for_its_workstream_and_fetched_afresh() {
 }
 
 #[test]
+fn a_same_workstream_hold_keeps_caches_but_eviction_resets_them_even_if_the_clone_is_reused() {
+    let mut h = Harness::reusing(Limits { workspaces: 1, preparations: 1, ..LIMITS });
+    h.domain.use_workstream_caches();
+    let first = h.ready(1, one(b"old"));
+    h.one(Event::Release { hold: first });
+    h.facts();
+    let same = h.ready(2, one(b"old"));
+    let facts = h.facts();
+    assert_eq!(facts.get(0), Some(&Fact::Held { client: Token::new(2), cached: Cached::Reused }));
+    assert_eq!(facts.get(1), Some(&Fact::Started { client: Token::new(2), op: Kind::Fetch }));
+    for fact in facts.as_slice() {
+        assert_ne!(*fact, Fact::Started { client: Token::new(2), op: Kind::Make }, "the caches are untouched");
+    }
+    h.one(Event::Release { hold: same });
+    let (different, op) = h.prepare(3, one(b"new"));
+    assert_eq!(op, Op::Make { workspace: Token::new(0), stores: Box::new([]), trees: false }, "reset just the caches");
+    assert_eq!(h.next(different, Done::Succeeded).kind(), Kind::Fetch, "still reuse the matching clone");
+}
+
+#[test]
 fn a_workspace_holding_other_repositories_is_rebuilt() {
     let mut h = Harness::new(LIMITS);
     let first = h.ready(1, two(b"issue-1"));
@@ -688,7 +710,7 @@ fn an_evicted_workspace_spoiled_by_a_broken_operation_is_made_again() {
     h.one(Event::Release { hold });
     h.facts();
     let (_, op) = h.prepare(3, one(b"new"));
-    assert_eq!(op, Op::Make { workspace, stores: Box::new([store_token(b"a")]) });
+    assert_eq!(op, Op::Make { workspace, stores: Box::new([store_token(b"a")]), trees: true });
     assert_eq!(h.facts().get(0), Some(&Fact::Held { client: Token::new(3), cached: Cached::Evicted }));
 }
 
@@ -701,7 +723,7 @@ fn reuse_considers_only_the_least_recently_used_idle_workspace() {
     h.one(Event::Release { hold: matching });
     h.facts();
     let (_, op) = h.prepare(3, one(b"new"));
-    assert_eq!(op, Op::Make { workspace: Token::new(0), stores: Box::new([store_token(b"a")]) });
+    assert_eq!(op, Op::Make { workspace: Token::new(0), stores: Box::new([store_token(b"a")]), trees: true });
     assert_eq!(h.facts().get(0), Some(&Fact::Held { client: Token::new(3), cached: Cached::Evicted }));
     let (_, op) = h.prepare(4, one(b"matching"));
     assert_eq!(op.kind(), Kind::Fetch, "the newer matching workspace stays with its workstream");
@@ -1322,7 +1344,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             Op::IsAncestor { .. } => Done::IsAncestor { contains: false },
             Op::Merge { .. } => Done::Merged,
             Op::Commit { .. } => Done::Committed { commit: commit(3) },
-            Op::ProjectHead { .. } => panic!("this prepare does not project a head"),
+            Op::ProjectHead { .. } | Op::WriteFiles { .. } => panic!("this prepare does not project a head"),
             Op::Reds { .. }
             | Op::Reset { .. }
             | Op::Pack { .. }
@@ -1490,6 +1512,7 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
                 | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::ProjectHead { .. }
+                | Op::WriteFiles { .. }
                 | Op::Commit { .. }
                 | Op::Replay { .. }
                 | Op::FinishHook { .. }
@@ -1541,6 +1564,7 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
                 | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::ProjectHead { .. }
+                | Op::WriteFiles { .. }
                 | Op::Commit { .. }
                 | Op::Replay { .. }
                 | Op::FinishHook { .. }
@@ -1710,6 +1734,7 @@ fn pin_count(ops: &List<Op>) -> usize {
             | Op::Contents { .. }
             | Op::Merge { .. }
             | Op::ProjectHead { .. }
+            | Op::WriteFiles { .. }
             | Op::Commit { .. }
             | Op::Replay { .. }
             | Op::FinishHook { .. }
@@ -1832,6 +1857,7 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
                     | Op::Contents { .. }
                     | Op::Merge { .. }
                     | Op::ProjectHead { .. }
+                    | Op::WriteFiles { .. }
                     | Op::Commit { .. }
                     | Op::Replay { .. }
                     | Op::FinishHook { .. }
@@ -1859,9 +1885,11 @@ fn supplied_landing_cannot_invent_eligibility_or_change_saved_semantics() {
         let (branch, saved, merge) = match start {
             Start::Branch { .. } => (true, false, false),
             Start::Saved { .. } => (false, true, false),
-            Start::Prepare { .. } | Start::Head { .. } | Start::Merge { .. } | Start::Merged { .. } => {
-                (false, false, true)
-            }
+            Start::Prepare { .. }
+            | Start::Head { .. }
+            | Start::Write { .. }
+            | Start::Merge { .. }
+            | Start::Merged { .. } => (false, false, true),
             Start::Base { .. } | Start::Replay { .. } | Start::Commit { .. } => (false, false, false),
         };
         let mut h = Harness::new(MERGES);
@@ -2653,6 +2681,7 @@ fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
         | Op::Contents { .. }
         | Op::Merge { .. }
         | Op::ProjectHead { .. }
+        | Op::WriteFiles { .. }
         | Op::Commit { .. } => {
             panic!("an operation that authenticates")
         }
@@ -3117,7 +3146,11 @@ fn a_look_that_does_not_hold_makes_then_clones() {
         }
         assert_eq!(
             h.next(hold, Done::Looked { holds: false }),
-            Op::Make { workspace: Token::new(0), stores: Box::new([store_token(b"a"), store_token(b"b")]) }
+            Op::Make {
+                workspace: Token::new(0),
+                stores: Box::new([store_token(b"a"), store_token(b"b")]),
+                trees: true
+            }
         );
         assert_eq!(h.next(hold, Done::Succeeded).kind(), Kind::Clone);
     }
@@ -3129,7 +3162,14 @@ fn a_first_saved_start_makes_without_looking() {
         let mut h = if reuse { Harness::reusing(LIMITS) } else { Harness::new(LIMITS) };
         let repo = Repository { start: Start::Saved { branch: bytes(b"saved") }, ..repository(b"b", false) };
         let (_, op) = h.prepare(1, spec(b"work", Box::new([repository(b"a", true), repo])));
-        assert_eq!(op, Op::Make { workspace: Token::new(0), stores: Box::new([store_token(b"a"), store_token(b"b")]) });
+        assert_eq!(
+            op,
+            Op::Make {
+                workspace: Token::new(0),
+                stores: Box::new([store_token(b"a"), store_token(b"b")]),
+                trees: true
+            }
+        );
         assert_eq!(h.facts().get(0), Some(&Fact::Held { client: Token::new(1), cached: Cached::New }));
     }
 }
@@ -3227,7 +3267,7 @@ fn a_made_remote_needs_no_store_for_another_workstream() {
     let mut h = Harness::new(LIMITS);
     let first = h.ready(1, one(b"a"));
     let (second, op) = h.begin(2, one(b"b"));
-    let Op::Make { workspace, stores } = op else { panic!("no Store after the first made it: {op:?}") };
+    let Op::Make { workspace, stores, trees: true } = op else { panic!("no Store after the first made it: {op:?}") };
     assert_eq!(stores.as_ref(), &[store_token(b"a")]);
     assert_eq!(
         h.next(second, Done::Succeeded),
@@ -3586,6 +3626,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Op::Contents { .. }
                 | Op::Merge { .. }
                 | Op::ProjectHead { .. }
+                | Op::WriteFiles { .. }
                 | Op::Commit { .. }
                 | Op::Message { .. }
                 | Op::Brings { .. }

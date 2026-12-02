@@ -23,6 +23,7 @@ pub struct Inputs<'a> {
     pub models: &'a [Model],
     pub connector: u16,
     pub close_kind: Option<JobBound>,
+    pub write_kind: Option<JobBound>,
 }
 
 #[derive(Debug)]
@@ -55,10 +56,11 @@ pub fn start(
     recovered: Option<(u64, Option<skein_lib::Wall>)>,
     handed: Option<HandedPin>,
 ) -> Option<Started> {
-    let Inputs { forge, settings, models, connector, close_kind } = input;
+    let Inputs { forge, settings, models, connector, close_kind, write_kind } = input;
     let task = context.task;
     let handed_documents = forge::routing::handed_documents(&context.spec.parameters).ok()?;
-    if prepared_parameter_conflict(&context.spec.parameters)
+    if written_refusal(write_kind, context).is_some()
+        || prepared_parameter_conflict(&context.spec.parameters)
         || close_refusal(forge, connector, close_kind, context).is_some()
     {
         return None;
@@ -154,7 +156,10 @@ pub fn start(
                 catch_up = Some(commit);
             }
             tasks::Parameter::Number { name: 20, value } if holder.is_none() => holder = Some(*value),
-            tasks::Parameter::Bytes { name: 6 | 10 | 20 | forge::routing::HANDED_DOCUMENTS, .. } => {}
+            tasks::Parameter::Bytes {
+                name: 6 | 10 | 20 | forge::routing::HANDED_DOCUMENTS | forge::routing::WRITTEN_FILES,
+                ..
+            } => {}
             tasks::Parameter::Number { .. } | tasks::Parameter::Bytes { .. } | tasks::Parameter::Resource { .. } => {
                 return None;
             }
@@ -492,6 +497,45 @@ pub struct HandedPin {
     pub way: Option<Box<[u8]>>,
 }
 
+/// Admission of a written producer (temper/docs/design/domain/forge/change/written.md, 4.1).
+#[must_use]
+pub fn written_refusal(write_kind: Option<JobBound>, context: &tasks::RunContext) -> Option<&'static [u8]> {
+    use forge::routing::{PREPARED_SOURCE, WRITTEN_FILES};
+    const MALFORMED: &[u8] = b"malformed written files parameter 24.";
+    let mut encoded = None;
+    let mut conflict = false;
+    for parameter in &context.spec.parameters {
+        match parameter {
+            tasks::Parameter::Bytes { name: WRITTEN_FILES, value } if encoded.is_none() => {
+                encoded = Some(value.as_ref());
+            }
+            tasks::Parameter::Bytes { name: WRITTEN_FILES, .. }
+            | tasks::Parameter::Number { name: WRITTEN_FILES, .. }
+            | tasks::Parameter::Resource { name: WRITTEN_FILES, .. } => return Some(MALFORMED),
+            tasks::Parameter::Bytes { name: 3 | 16 | 17 | 18 | 19 | PREPARED_SOURCE, .. }
+            | tasks::Parameter::Number { name: 3 | 16 | 17 | 18 | 19 | PREPARED_SOURCE, .. }
+            | tasks::Parameter::Resource { name: 3 | 16 | 17 | 18 | 19 | PREPARED_SOURCE, .. }
+            | tasks::Parameter::Number { name: 11, value: 1 } => conflict = true,
+            tasks::Parameter::Bytes { .. } | tasks::Parameter::Number { .. } | tasks::Parameter::Resource { .. } => {}
+        }
+    }
+    let encoded = encoded?;
+    if conflict {
+        return Some(MALFORMED);
+    }
+    let spec_bound = if let Some(bound) = write_kind { bound.spec } else { u32::MAX };
+    if !forge::jobs::valid_written_parameter(encoded, spec_bound) {
+        return Some(MALFORMED);
+    }
+    if !context.authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Job(forge::WRITE_KIND)) {
+        return Some(b"change's write: its authority does not delegate to job kind 7.");
+    }
+    if write_kind.is_none() {
+        return Some(b"change's write: job kind 7 is not declared.");
+    }
+    None
+}
+
 #[must_use]
 pub fn close_refusal(
     forge: &forge::Domain,
@@ -629,7 +673,9 @@ pub fn change_results(
         if child != current {
             continue;
         }
-        let failure = if *kind == forge_change::Delegate::Close || *kind == forge_change::Delegate::Finish {
+        let writing = *kind == forge_change::Delegate::Produce
+            && forge::routing::written_parameter(&context.spec.parameters).is_some();
+        let failure = if writing || *kind == forge_change::Delegate::Close || *kind == forge_change::Delegate::Finish {
             crate::landing::failure(context, child, &word.kind)
         } else {
             None

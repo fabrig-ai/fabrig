@@ -118,7 +118,7 @@ impl InPlace {
     fn result(&self) -> run::Delivery {
         let receipts = self.receipts.clone().into_boxed();
         if receipts.is_empty() {
-            run::Delivery::Nothing
+            run::Delivery::Nothing(None)
         } else {
             run::Delivery::Delivered(run::Delivered::new(receipts).expect("ordered unique writable directories"))
         }
@@ -741,7 +741,7 @@ fn failed_save(
         }
         DeliveryState::Intent(_)
         | DeliveryState::Answer(
-            run::Delivery::Nothing | run::Delivery::Refused(_) | run::Delivery::Failed(_) | run::Delivery::Stale,
+            run::Delivery::Nothing(_) | run::Delivery::Refused(_) | run::Delivery::Failed(_) | run::Delivery::Stale,
         ) => {}
     }
     match after {

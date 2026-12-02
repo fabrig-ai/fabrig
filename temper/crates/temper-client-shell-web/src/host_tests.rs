@@ -678,7 +678,7 @@ fn the_client_holds_a_standard_inbox() {
 #[test]
 fn validity_accepts_stock_limits_and_refuses_invalid_edges() {
     let mut client = limits::client();
-    assert_eq!(client.client.domain.authority, 24);
+    assert_eq!(client.client.domain.authority, 26);
     assert!(limits::valid(&client));
     client.forge.field_bytes = 6; // The client refuses a field too small for its form.
     assert!(!limits::valid(&client));

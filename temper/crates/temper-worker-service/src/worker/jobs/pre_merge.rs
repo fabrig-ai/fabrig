@@ -82,7 +82,7 @@ impl Worker {
             return;
         }
         let spawn = self.pre_merge_spawn_spec(&dir, &program, kind);
-        let owner = self.job_token();
+        let owner = self.next_owner();
         let deadline = self.env.now.saturating_add(job.deadline);
         let mut hooks = Hooks::new(true, job.ceiling);
         if conflicted {
@@ -186,7 +186,7 @@ impl Worker {
             b"\"}",
         ]);
         let most = job.most.min(self.env.limits.tooling.file_bytes);
-        let owner = self.job_token();
+        let owner = self.next_owner();
         let run = Run {
             dir: dir.clone(),
             request,

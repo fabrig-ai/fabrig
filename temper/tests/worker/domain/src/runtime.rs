@@ -308,7 +308,7 @@ impl World {
             | Request::Git { .. }
             | Request::AgentSignalled { .. }
             | Request::AgentStopped { .. }
-            | Request::Unprepared { .. }
+            | Request::Unprepared { .. } | Request::FenceRefused { .. }
             // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
             | Request::Link(host::LinkUp::Paused { .. } | host::LinkUp::Draining) => {}
             Request::Link(up) => panic!("unscripted link record: {up:?}"),
@@ -425,7 +425,7 @@ impl World {
                     agent::Reply::Delivery(agent::Delivery::Delivered(_)) => {}
                     other @ (agent::Reply::Host { .. }
                     | agent::Reply::Delivery(
-                        agent::Delivery::Nothing | agent::Delivery::Stale | agent::Delivery::Failed(_),
+                        agent::Delivery::Nothing(_) | agent::Delivery::Stale | agent::Delivery::Failed(_),
                     )
                     | agent::Reply::Busy
                     | agent::Reply::Unavailable
@@ -475,6 +475,7 @@ impl World {
             }
             Op::PushLeased { .. } | Op::Tracked { .. } => panic!("this fixture does not run finish"),
             Op::ProjectHead { .. }
+            | Op::WriteFiles { .. }
             | Op::Brings { .. }
             | Op::Look { .. }
             | Op::DiffPaths { .. }

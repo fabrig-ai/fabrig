@@ -173,7 +173,9 @@ pub fn startup_agent_with_spend(spend: u64) -> settings::Agent {
     agent.host_limits.message_bytes = hub.event_bytes.checked_add(temper_worker_domain::SEPARATOR).unwrap();
     agent.bounds.message_bytes = 512;
     agent.bounds.spend = spend;
-    agent.bounds.endpoints = Box::new([EndpointBound { endpoint: 1, window: 1_048_576, output: 8192 }]);
+    // The stock agent's endpoint output (protocol/configuration/derived.md, 3),
+    // which the stock models declare.
+    agent.bounds.endpoints = Box::new([EndpointBound { endpoint: 1, window: 1_048_576, output: 48_000 }]);
     agent
 }
 

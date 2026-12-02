@@ -86,6 +86,11 @@ impl Inputs<'_> {
     ) -> Option<Delegate> {
         let task = row.task;
         let context = self.core.tasks.delegation(task)?;
+        if kind == forge_change::Delegate::Produce
+            && let Some(encoded) = self.forge.written_parameter(task)
+        {
+            return write_delegate(encoded, job?, &context);
+        }
         if kind == forge_change::Delegate::Finish {
             let bound = job?;
             let (hook, push) = match &row.copy_update {
@@ -337,6 +342,19 @@ impl Inputs<'_> {
         authority.grants = grants.into_boxed();
         Some(())
     }
+}
+
+/// The written producer is a commandless job, with no charter or model spend.
+#[must_use]
+pub fn write_delegate(encoded: &[u8], bound: JobRoom, context: &tasks::DelegationContext) -> Option<Delegate> {
+    let request = temper_protocol_worker_wire::decode_written_parameter(encoded)?;
+    Some(hook_delegate(
+        forge::WRITE_KIND,
+        forge::jobs::write(request, bound.spec)?,
+        bound.result,
+        bound.deadline,
+        close_authority(context),
+    ))
 }
 
 fn hook_delegate(

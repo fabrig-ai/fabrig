@@ -65,7 +65,7 @@ fn end(world: &mut World) -> Option<Box<wire::Landing>> {
 
 pub fn delivered_without_repository_changes_and_then_nothing() {
     let mut world = start(true);
-    assert_eq!(deliver(&mut world), agent::Delivery::Nothing);
+    assert_eq!(deliver(&mut world), agent::Delivery::Nothing(None));
     let note = path(&world, b"plan.md");
     world.disk.write(&note, b"a plan\n");
     let reply = deliver(&mut world);
@@ -106,7 +106,7 @@ pub fn delivered_without_repository_changes_and_then_nothing() {
         write!(&mut head, "{byte:02x}").expect("format commit prefix");
     }
     assert!(text.contains(head.as_str()));
-    assert_eq!(deliver(&mut world), agent::Delivery::Nothing);
+    assert_eq!(deliver(&mut world), agent::Delivery::Nothing(None));
     assert_eq!(end(&mut world).as_deref(), Some(&wire::Landing::Unchanged));
     assert_eq!(world.pushes, 0);
 }

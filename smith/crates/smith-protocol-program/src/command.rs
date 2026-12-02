@@ -19,6 +19,8 @@ pub struct Launch {
     pub environment: Box<[Box<[u8]>]>,
     pub root: kernel::Fd,
     pub directory: Box<[u8]>,
+    /// None means the child reaches what the host does.
+    pub reach: Option<Box<kernel::Reach>>,
 }
 
 impl core::fmt::Debug for Launch {
@@ -389,6 +391,7 @@ mod tests {
             let mut command = Command::with_input(
                 OWNER,
                 Launch {
+                    reach: None,
                     program: b"agent".as_slice().into(),
                     arguments: Box::new([]),
                     environment: Box::new([]),

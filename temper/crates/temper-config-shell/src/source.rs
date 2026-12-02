@@ -110,7 +110,7 @@ impl Keys {
             {
                 continue;
             }
-            if row.form == rows::Form::Members || row.form == rows::Form::Records {
+            if row.form.is_records() {
                 let prefix = format!("{}[", row.key);
                 let entries: Vec<_> = self
                     .sources

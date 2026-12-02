@@ -130,6 +130,43 @@ fn a_dismissal_saves_its_row_marks_and_answers() {
     assert!(d.dismissals(OTHER_PARTY).is_empty());
 }
 
+const KEPT_WAYS: PersonFact = PersonFact::Ways { project: 1 };
+
+#[test]
+fn keeping_ways_saves_its_fact_once() {
+    let mut d = domain();
+    let record = Stored::Dismissed { party: PARTY, what: KEPT_WAYS };
+    for expected in [
+        Box::<[Request]>::from([Request::Save { record, release: None, read_afresh: None }, mark(), done()]),
+        Box::<[Request]>::from([done()]),
+    ] {
+        assert_eq!(
+            outputs(&mut d, Event::Dismiss { request: REQUEST, token: ANSWER, party: PARTY, what: KEPT_WAYS }),
+            expected
+        );
+        assert_eq!(d.application_answer(ANSWER), Some(Answered::Dismiss(DismissAnswer::Dismissed)));
+    }
+}
+
+#[test]
+fn kept_ways_are_restored_beside_skip_in_the_document() {
+    use jig_domain_people::ApplicationScope;
+
+    let mut first = domain();
+    let out = outputs(&mut first, Event::Dismiss { request: REQUEST, token: ANSWER, party: PARTY, what: KEPT_WAYS });
+    let [Request::Save { record, .. }, ..] = out.as_ref() else { panic!("a saved Ways fact") };
+    let mut restarted = restoring_domain(env().wall);
+    // Restore in reverse key order; both facts must still be in the document.
+    for record in [record.clone(), row(PARTY, 1)] {
+        outputs(&mut restarted, Event::Restore { record });
+    }
+    outputs(&mut restarted, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    assert_eq!(
+        restarted.document(DISMISSED_SUBJECT, ApplicationScope::Own, PARTY, env().wall, &LIMITS),
+        Some(Document::Dismissals(Box::new([PersonFact::ToBegin { project: 1 }, KEPT_WAYS])))
+    );
+}
+
 fn keep_asking(project: u32, subject: temper_protocol_reaches::Subject, at: u64) -> PersonFact {
     PersonFact::KeepAsking { project, subject, at }
 }
@@ -187,6 +224,7 @@ fn erase_project_erases_every_fact() {
         goal_row(PARTY, 1),
         Stored::Dismissed { party: PARTY, what: first },
         Stored::Dismissed { party: PARTY, what: other },
+        Stored::Dismissed { party: PARTY, what: KEPT_WAYS },
         row(OTHER_PARTY, 1),
         row(PARTY, 2),
     ] {
@@ -202,6 +240,7 @@ fn erase_project_erases_every_fact() {
             Request::Erase { key: Key::Dismissed { party: PARTY, what: GOAL_FROM } },
             Request::Erase { key: Key::Dismissed { party: PARTY, what: first } },
             Request::Erase { key: Key::Dismissed { party: PARTY, what: other } },
+            Request::Erase { key: Key::Dismissed { party: PARTY, what: KEPT_WAYS } },
             Request::Erase { key: Key::Dismissed { party: OTHER_PARTY, what: PersonFact::ToBegin { project: 1 } } },
             project_released(1),
         ]

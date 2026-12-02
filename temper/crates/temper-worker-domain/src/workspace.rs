@@ -722,7 +722,9 @@ fn matches_landed(landing: &checkout::Landing) -> bool {
         | checkout::Landing::DesignMoving
         | checkout::Landing::DesignUnchecked
         | checkout::Landing::Conflicted { .. }
-        | checkout::Landing::Prefixes { .. } => false,
+        | checkout::Landing::Prefixes { .. }
+        | checkout::Landing::Offered { .. }
+        | checkout::Landing::OfferStanding { .. } => false,
     }
 }
 
@@ -730,15 +732,16 @@ fn matches_landed(landing: &checkout::Landing) -> bool {
 fn record_landings(next: &mut Items, landings: &[checkout::Landing], unchecked: bool) {
     for (index, landing) in landings.iter().enumerate() {
         let (commit, checked) = match landing {
-            checkout::Landing::Landed { commit } | checkout::Landing::DesignMerged { commit, .. } => {
-                (commit, !unchecked)
-            }
+            checkout::Landing::Landed { commit }
+            | checkout::Landing::DesignMerged { commit, .. }
+            | checkout::Landing::Offered { commit, .. } => (commit, !unchecked),
             checkout::Landing::CaughtUpSaved { commit, .. } => (commit, false),
             checkout::Landing::Prefixes { commit, .. } => (commit, true),
             checkout::Landing::CaughtUp { .. }
             | checkout::Landing::CaughtUpConflict { .. }
             | checkout::Landing::Moved
             | checkout::Landing::Unchanged
+            | checkout::Landing::OfferStanding { .. }
             | checkout::Landing::Conflicted { .. }
             | checkout::Landing::DesignConflict { .. }
             | checkout::Landing::DesignCode { .. }
@@ -1037,6 +1040,19 @@ pub(crate) fn directories(domain: &mut Domain, workspace: Token) -> (Token, Box<
             .expect("room for documents mount");
     }
     (directory, roots.into_boxed())
+}
+
+/// The store borrowed by a repository of a prepared workspace, for the agent's reach.
+pub(crate) fn prepared_store(domain: &Domain, directory: Token, repository: u32) -> Option<Token> {
+    for (_, workspace) in &domain.workspaces {
+        match workspace.state {
+            State::Ready { directory: held, hold, .. } if held == directory => {
+                return domain.checkout.prepared_store(hold, repository);
+            }
+            State::Ready { .. } | State::Preparing { .. } | State::Releasing | State::Closed => {}
+        }
+    }
+    None
 }
 
 /// The ceiling of the named run's held checkout, for the worker's start read.

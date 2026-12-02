@@ -15,7 +15,7 @@ record Prefixes { branches: list 5 bytes 1024 }
 enum Access { writable: Writable, read_only, prefixes: Prefixes }
 record Repository { tag: u64 name: bytes 1024 remote: bytes 1024 git: option bytes 4096 start: Start access: Access identity: u32 account: option u64 save: option bytes 1024 admit: bool = false copy: bool = false }
 record DocumentsItem { tag: u64 name: bytes 1024 remote: bytes 1024 git: option bytes 4096 identity: u32 account: option u64 reference: bytes 1024 start: option fixed 32 writable: bool droppable destination: option bytes 1024 = none }
-versioned record Items { repositories: list 64 Repository rerun: option u32 = none hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none read_goals: bool = false }
+versioned record Items { repositories: list 64 Repository rerun: option u32 = none hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none read_goals: bool = false offer_answers: bool = false }
 
 # A job's command path and bounded request file (temper/docs/design/protocol/tooling.md, 2 and 6).
 record JobSpec { command: bytes 4096 request: bytes 1048576 refusal: bool = false droppable result: u32 = 512 droppable outdated: bool = false }
@@ -74,9 +74,14 @@ enum Ask { reds, results: CheckResults, landed: Head, admit: Admit, documents: D
 record Red { key: bytes 512 head: bytes 32 }
 record Reds { reds: list 256 Red }
 record Unadmitted { words: bytes 512 }
-enum Answer { reds: Reds, kept, landed, unlanded, admitted, unadmitted: Unadmitted }
+record Offered { number: u32 way: option bytes 32 standing: bool }
+enum Answer { reds: Reds, kept, landed, unlanded, admitted, unadmitted: Unadmitted, offered: Offered }
 
 # The finish job's request and result (temper/docs/design/domain/worker/jobs.md, 1).
 record FinishRequest { hook: bool push: bool }
+
+# The write job's request (temper/docs/design/domain/worker/jobs.md, 2).
+record WriteFile { path: bytes 256 text: bytes 65536 }
+versioned record WriteRequest { message: bytes 256 files: list 64 WriteFile }
 record Pushed { commit: option fixed 32 }
 enum FinishAnswer { passed: Pushed, refused: Diagnostic, changed: Files, stale }

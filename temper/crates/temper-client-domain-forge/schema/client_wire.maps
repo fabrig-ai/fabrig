@@ -30,6 +30,7 @@ enum ClassSubject by hand
 record ToBegin
 record GoalFrom
 record KeepAsking { at via s::wall }
+record WaysKept
 enum PersonFact = f::dismissed::PersonFact both ways
 record AwayRow = f::away::AwayRow { since via s::wall, until via s::wall, off via s::wall }
 record DeviceRow = f::devices::Row { at via s::wall }

@@ -89,6 +89,7 @@ pub fn command_name(command: Command) -> &'static [u8] {
         Command::Exit => QUIT,
         Command::Model
         | Command::Effort
+        | Command::Speed
         | Command::Draft
         | Command::Pause
         | Command::Close
