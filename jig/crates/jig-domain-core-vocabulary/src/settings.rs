@@ -999,7 +999,8 @@ pub fn release_writes(limits: &crate::Limits) -> Option<u32> {
         .checked_add(limits.tasks.tasks)
 }
 
-/// Each moved live record and at most two projection rows, plus release cleanup.
+/// One live record per task, one possible session-end line per moved task,
+/// and one record per pending person proposal (bounded by live-task room), plus release cleanup.
 #[must_use]
 pub fn move_writes(limits: &crate::Limits) -> Option<u32> {
     limits.tasks.tasks.checked_mul(3)?.checked_add(release_writes(limits)?)

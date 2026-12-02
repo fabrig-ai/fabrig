@@ -95,6 +95,7 @@ mod procedure_wakes;
 mod room;
 mod waits;
 
+mod models_moved;
 mod replaced;
 mod settings_proposals;
 

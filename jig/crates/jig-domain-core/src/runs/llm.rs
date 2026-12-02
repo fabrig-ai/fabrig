@@ -206,10 +206,16 @@ impl Core {
 
     /// The policy a run of `task` uses: its charter's, running its LLM choice's models, each the
     /// charter's model of that configured name with its chosen effort and speed (domain/engine/executors.md,
-    /// 1). A choice the catalogue or charter no longer holds falls back to the charter's own.
+    /// 1). A claimed run's model selection is independent of changes to the task's next choice.
     pub(crate) fn chosen_policy(&self, task: u64) -> RunPolicy {
+        let row = self.tasks.task(task).expect("live agent task");
         let policy = &self.charter_of(task).policy;
-        let chosen = match self.next_llm(self.tasks.task(task).expect("live agent task")) {
+        if row.settings.run.is_some()
+            && let Some(models) = self.runs.prepared_models(task)
+        {
+            return models.policy(policy);
+        }
+        let chosen = match self.next_llm(row) {
             Some(choice) => chosen(self.settings.configured(), policy, &choice),
             None => None,
         };
@@ -217,6 +223,104 @@ impl Core {
             Some(chosen) => chosen,
             None => policy.clone(),
         }
+    }
+
+    pub(crate) fn remember_prepared_models(&mut self, task: u64, selected: &RunPolicy) {
+        let models = PreparedModels::new(&self.charter_of(task).policy, selected);
+        self.runs.keep_prepared_models(task, models);
+    }
+}
+
+/// The selected records, efforts and speeds by position **within the held charter version**.
+/// The live claim needs no copy of that version's model bytes. Keep the
+/// charter record before account binding so claim checks can still see its ways
+/// (domain/engine/settings.md, 3 and 4).
+#[derive(Hash, Debug)]
+pub(super) struct PreparedModels {
+    main: PreparedModel,
+    alternatives: Box<[PreparedModel]>,
+}
+
+#[derive(Hash, Debug)]
+struct PreparedModel {
+    model: u8,
+    effort: Option<u8>,
+    speed: Option<u8>,
+}
+
+impl PreparedModels {
+    fn new(charter: &RunPolicy, selected: &RunPolicy) -> Self {
+        let mut alternatives = List::with_capacity(u32::try_from(selected.alternatives.len()).expect("bounded models"));
+        for model in &selected.alternatives {
+            alternatives.push(PreparedModel::new(charter, model)).expect("selection fits its length");
+        }
+        Self { main: PreparedModel::new(charter, &selected.model), alternatives: alternatives.into_boxed() }
+    }
+
+    fn policy(&self, charter: &RunPolicy) -> RunPolicy {
+        let mut alternatives = List::with_capacity(u32::try_from(self.alternatives.len()).expect("bounded models"));
+        for model in &self.alternatives {
+            alternatives.push(model.read(charter)).expect("selection fits its length");
+        }
+        let mut policy = charter.clone();
+        policy.model = self.main.read(charter);
+        policy.alternatives = alternatives.into_boxed();
+        policy
+    }
+}
+
+impl PreparedModel {
+    fn new(charter: &RunPolicy, chosen: &Model) -> Self {
+        let model = model_index(charter, &chosen.name).expect("prepared model from the held charter");
+        let record = version_model(charter, model);
+        let effort = match &chosen.effort {
+            Some(name) => Some(effort_index(&record.efforts, name).expect("prepared effort from the held record")),
+            None => None,
+        };
+        let mut speed = None;
+        if let Some(name) = &chosen.speed {
+            for (at, declared) in record.speeds.iter().enumerate() {
+                if declared.name == *name {
+                    speed = Some(u8::try_from(at).expect("bounded speeds"));
+                    break;
+                }
+            }
+            assert!(speed.is_some(), "prepared speed from the held record");
+        }
+        Self { model, effort, speed }
+    }
+
+    fn read(&self, charter: &RunPolicy) -> Model {
+        let mut model = version_model(charter, self.model).clone();
+        model.effort = match self.effort {
+            Some(effort) => Some(model.efforts.get(usize::from(effort)).expect("pinned effort").clone()),
+            None => None,
+        };
+        model.speed = match self.speed {
+            Some(speed) => Some(model.speeds.get(usize::from(speed)).expect("pinned speed").name.clone()),
+            None => None,
+        };
+        model
+    }
+}
+
+fn model_index(policy: &RunPolicy, name: &[u8]) -> Option<u8> {
+    if policy.model.name.as_ref() == name {
+        return Some(0);
+    }
+    for (at, model) in policy.alternatives.iter().enumerate() {
+        if model.name.as_ref() == name {
+            let index = u8::try_from(at).expect("bounded models").checked_add(1).expect("main position");
+            return Some(index);
+        }
+    }
+    None
+}
+
+fn version_model(policy: &RunPolicy, model: u8) -> &Model {
+    match model.checked_sub(1) {
+        Some(index) => policy.alternatives.get(usize::from(index)).expect("pinned alternative"),
+        None => &policy.model,
     }
 }
 
@@ -291,16 +395,16 @@ fn chosen(settings: &Settings, policy: &RunPolicy, choice: &tasks::LlmChoice) ->
 }
 
 fn model(settings: &Settings, policy: &RunPolicy, chosen: tasks::ModelEffort) -> Option<Model> {
-    if !takes_model(&settings.models, policy, chosen) {
-        return None;
+    let configured = settings.models.get(usize::from(chosen.model))?;
+    let mut model = charter_model(policy, &configured.name)?.clone();
+    // The choice's index names an effort in the current catalogue. A held
+    // record takes that name if declared, otherwise its own recorded effort.
+    if let Some(index) = chosen.effort
+        && let Some(name) = configured.efforts.get(usize::from(index))
+        && effort_index(&model.efforts, name).is_some()
+    {
+        model.effort = Some(name.clone());
     }
-    let name = &settings.models.get(usize::from(chosen.model))?.name;
-    let mut model = charter_model(policy, name)?.clone();
-    model.effort = match chosen.effort {
-        Some(effort) => Some(model.efforts.get(usize::from(effort))?.clone()),
-        None if model.efforts.is_empty() => None,
-        None => return None,
-    };
     if let Some(speed) = chosen.speed {
         let name = speed.as_bytes();
         if name == tasks::STANDARD_SPEED {
@@ -316,12 +420,17 @@ fn model(settings: &Settings, policy: &RunPolicy, chosen: tasks::ModelEffort) ->
 fn default_effort(settings: &Settings, policy: &RunPolicy, choice: &mut tasks::ModelEffort) {
     let Some(configured) = settings.models.get(usize::from(choice.model)) else { return };
     let Some(model) = charter_model(policy, &configured.name) else { return };
-    if let Some(effort) = &model.effort {
-        for (at, offered) in model.efforts.iter().enumerate() {
-            if offered == effort {
-                choice.effort = Some(u8::try_from(at).expect("bounded efforts"));
-                break;
-            }
+    choice.effort = match model.default_effort() {
+        Some(effort) => effort_index(&configured.efforts, effort),
+        None => None,
+    };
+}
+
+fn effort_index(efforts: &[Box<[u8]>], name: &[u8]) -> Option<u8> {
+    for (at, effort) in efforts.iter().enumerate() {
+        if effort.as_ref() == name {
+            return Some(u8::try_from(at).expect("bounded efforts"));
         }
     }
+    None
 }

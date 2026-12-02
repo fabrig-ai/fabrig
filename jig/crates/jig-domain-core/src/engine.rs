@@ -87,9 +87,44 @@ fn charter_admitted(core: &Core, limits: &Limits, input: party::In, out: &mut Qu
 
 /// Take one input as one decision, appending its outputs in order.
 pub fn step(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Queue<Request>) {
+    let output_start = out.len();
     engine.core.tasks.begin_work_moves();
     step_inner(engine, env, input, out);
     work_moves(&mut engine.core, out);
+    if engine.core.decision.take_model_return() {
+        final_live_saves(output_start, out);
+    }
+}
+
+// A returning decision may also decide settings proposals. The store needs the
+// final live row once, not the intermediate snapshots of the same task.
+fn final_live_saves(start: u32, out: &mut Queue<Request>) {
+    let mut last = skein_lib::Map::with_capacity(out.len().checked_sub(start).expect("outputs append"));
+    let mut repeated = false;
+    for (at, request) in out.iter().enumerate().skip(skein_lib::usize_of(start)) {
+        if let Some(task) = live_save(request) {
+            repeated |= last.insert(task, at).expect("at most one key per output").is_some();
+        }
+    }
+    if repeated {
+        for at in 0..out.len() {
+            let request = out.pop().expect("decision output count");
+            if at >= start
+                && let Some(task) = live_save(&request)
+                && last.get(&task) != Some(&skein_lib::usize_of(at))
+            {
+                continue;
+            }
+            out.push(request);
+        }
+    }
+}
+
+fn live_save(request: &Request) -> Option<u64> {
+    if let Request::Write(crate::Write::Save(crate::Record::Tasks(jig_domain_tasks::Stored::Live(row)))) = request {
+        return Some(row.number);
+    }
+    None
 }
 
 fn work_moves(core: &mut Core, out: &mut Queue<Request>) {
@@ -406,4 +441,41 @@ pub fn idle(engine: &Engine) -> bool {
             && (core.fleet.ready_to_resume(!core.settling())
                 || crate::admission::deletion::ready(core)
                 || core.loads.waiting_read_ready()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::{fixtures, new_row, tree_core};
+    use crate::{Key, Record, Write};
+    use jig_domain_tasks as tasks;
+
+    #[test]
+    fn a_returning_decision_writes_only_the_last_live_snapshot() {
+        const TASK: u64 = 1;
+        const MOVED: u32 = 2;
+        let (mut core, limits) = tree_core();
+        let row = new_row(&core, TASK, tasks::Funder::Period { project: 1, period: 1 }, None);
+        fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([row]));
+        let original = core.tasks.task(TASK).expect("live task").clone();
+        let mut moved = original.clone();
+        moved.settings.task = MOVED;
+        let mut out = Queue::uncapped();
+        let before = Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(Box::new(original.clone())))));
+        out.push(before);
+        let start = out.len();
+        out.push(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(Box::new(original))))));
+        out.push(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Stub(TASK)))));
+        out.push(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(Box::new(moved))))));
+        final_live_saves(start, &mut out);
+        assert_eq!(out.len(), 3); // Previous decision's save, unrelated erase, final save.
+        assert_eq!(live_save(&out.pop().expect("previous decision output")), Some(TASK));
+        let Some(Request::Write(Write::Erase(Key::Tasks(tasks::Key::Stub(TASK))))) = out.pop() else {
+            panic!("the other write retains its place")
+        };
+        let Some(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Live(row))))) = out.pop() else {
+            panic!("the returning decision's final live row")
+        };
+        assert_eq!(row.settings.task, MOVED);
+    }
 }

@@ -642,7 +642,7 @@ pub(super) fn settings(domain: &Domain, value: &TaskRecord) -> Result<(), Restor
     bound(RestoreBound::HeldRevisions, held, u64::from(domain.holders.capacity()))
 }
 
-pub(super) fn choice(domain: &Domain, value: &TaskRecord) -> Result<(), RestoreCause> {
+pub(crate) fn choice(domain: &Domain, value: &TaskRecord) -> Result<(), RestoreCause> {
     let Some(agent) = value.agent() else { return Ok(()) };
     let Some(choice) = &agent.llm else { return Ok(()) };
     let version = crate::llm::version(&domain.charters, agent.charter, value.settings.task).expect("charter linked");

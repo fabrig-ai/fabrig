@@ -292,6 +292,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::HoldFrom { .. } => true,
         tasks::Event::CloseProject { .. }
         | tasks::Event::Charters { .. }
+        | tasks::Event::ModelsMoved { .. }
         | tasks::Event::WakeProcedure { .. }
         | tasks::Event::CloserBatch { .. }
         | tasks::Event::RecurringBatch { .. }

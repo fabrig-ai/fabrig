@@ -1201,7 +1201,7 @@ fn admit_person_reports(limits: &mut Limits) {
     limits.tasks.result_bytes = limits.tasks.result_bytes.max(tasks::REPORT_FLOOR);
 }
 
-fn tree_core() -> (Core, Limits) {
+pub(crate) fn tree_core() -> (Core, Limits) {
     tree_core_with_kinds(Box::new([]), Box::new([]))
 }
 

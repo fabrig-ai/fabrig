@@ -1600,3 +1600,41 @@ fn a_projectless_run_uses_rules_and_never_acquires_a_write_grant() {
         assert!(saw(&why, finding), "{why:?}");
     }
 }
+
+#[test]
+fn a_stock_return_moves_live_project_ceilings_and_roles() {
+    use jig_domain_contract::{ModelMove, ModelMoves};
+
+    const PROJECT: u32 = 1;
+    const OTHER_PROJECT: u32 = 2;
+    const ROLE: u32 = 7; // tests_fixtures::role
+    const OWN: u8 = 63;
+    const STOCK: u8 = 8;
+    const UNRELATED: u64 = 1;
+    let mut ceiling = authority();
+    ceiling.models = Models::Named((1 << OWN) | UNRELATED);
+    let mut value = policy(ceiling);
+    value.roles[0].authority.models = Models::Named(1 << OWN);
+    let mut domain = domain();
+    apply(&mut domain, Event::Policy { project: PROJECT, policy: value });
+    apply(&mut domain, Event::Policy { project: OTHER_PROJECT, policy: policy(authority()) });
+    let mut out = Queue::uncapped();
+    crate::step(
+        &mut domain,
+        Event::ModelsMoved(Box::new(ModelMoves {
+            moves: Box::new([ModelMove {
+                from: OWN,
+                to: STOCK,
+                efforts: Box::default(),
+                unset: None,
+                speeds: Box::default(),
+            }]),
+        })),
+        &mut out,
+    );
+    assert!(out.is_empty());
+    assert_eq!(domain.policy(PROJECT).expect("live policy").ceiling.models, Models::Named((1 << STOCK) | UNRELATED));
+    assert_eq!(domain.role(PROJECT, ROLE).expect("live role").authority.models, Models::Named(1 << STOCK));
+    assert_eq!(domain.policy(OTHER_PROJECT), Some(&policy(authority())));
+    assert_eq!(domain.rules(), &rules(authority()));
+}

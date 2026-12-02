@@ -377,7 +377,8 @@ fn decide_with(
     let mut after = Map::with_capacity(env.limits.settings.revisions.checked_add(1).expect("held names"));
     let moves = change.running == s::Running::Moves;
     if moves {
-        core.tasks.held_after_moves(None, number, &charters, &mut after);
+        let returning = s::returns::model_moves(core.settings.current(), &change.items);
+        core.tasks.held_after_moves(None, number, &charters, returning.as_ref(), &mut after);
     }
     let keep_previous = if moves { after.contains_key(&previous) } else { core.tasks.holders(previous) > 0 };
     if !moves {
@@ -456,7 +457,7 @@ fn decide_with(
     } else {
         None
     };
-    let (mut writes, _model_moves) = s::apply(core.settings.current_mut(), &change.items, number);
+    let (mut writes, model_moves) = s::apply(core.settings.current_mut(), &change.items, number);
     let mut implicit = skein_lib::List::with_capacity(env.limits.tasks.charters);
     for item in version_items {
         if s::check::edit(&change.items, item.setting).is_none() {
@@ -501,7 +502,10 @@ fn decide_with(
     for write in writes.into_boxed() {
         routed.out.push(Output::Port(Request::Write(write)));
     }
-    withdraw_stale(core, env, &mut routed.out, proposal);
+    let returning = model_moves.is_some();
+    if !returning {
+        withdraw_stale(core, env, &mut routed.out, proposal);
+    }
     if providers {
         core.tell_providers(&mut routed.out);
     }
@@ -510,10 +514,18 @@ fn decide_with(
     }
     let deployment_spend = core.funding_policy(people::DEPLOYMENT);
     core.tell_replaced_settings(env, rules, charters || models);
+    if let Some(model_moves) = model_moves {
+        core.decision.returning_model();
+        tell_models_moved(core, env, &mut routed.out, model_moves, moves);
+    }
     core.tell_funding_policy_change(people::DEPLOYMENT, deployment_spend, &mut routed.out);
     project_policy::commit(core, env, routed, &change.items);
     if moves {
         move_tasks(core, env, &mut routed.out, None);
+    }
+    if returning {
+        // A withdrawal also saves the proposer; it must see its final choice and revision.
+        withdraw_stale(core, env, &mut routed.out, proposal);
     }
     if charters || rules || workers {
         core.touch_deployment();
@@ -838,6 +850,30 @@ pub(crate) fn move_to_newest(
     }
 }
 
+fn tell_models_moved(
+    core: &mut Core,
+    env: &Env<Limits>,
+    out: &mut Queue<Output>,
+    moves: jig_domain_contract::ModelMoves,
+    moving: bool,
+) {
+    let mut facts = Queue::uncapped();
+    crate::routing::step::step_authority(
+        core,
+        jig_domain_authority::Event::ModelsMoved(Box::new(moves.clone())),
+        &mut facts,
+    );
+    assert!(facts.is_empty(), "remapping policies saved by name emits nothing");
+    let mut child = Queue::uncapped();
+    crate::routing::step::step_tasks(
+        core,
+        env,
+        jig_domain_tasks::Event::ModelsMoved { moves: Box::new(moves), moving },
+        &mut child,
+    );
+    append_task_outputs(core, env, child, out);
+}
+
 fn move_tasks(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, from: Option<u32>) -> Moved {
     use jig_domain_tasks as tasks;
     let mut child = Queue::uncapped();
@@ -851,13 +887,21 @@ fn move_tasks(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>, from:
             child.push(request);
         }
     }
-    let mut routed = crate::routing::tag_task_outputs(core, env, child);
-    for _ in 0..routed.len() {
-        let request = routed.pop().expect("routed move output count");
-        out.push(request);
-    }
+    append_task_outputs(core, env, child, out);
     core.touch_settings();
     counts.expect("move answers counts")
+}
+
+fn append_task_outputs(
+    core: &mut Core,
+    env: &Env<Limits>,
+    child: Queue<jig_domain_tasks::Request>,
+    out: &mut Queue<Output>,
+) {
+    let mut routed = crate::routing::tag_task_outputs(core, env, child);
+    for _ in 0..routed.len() {
+        out.push(routed.pop().expect("routed task output count"));
+    }
 }
 
 pub(super) fn prepare_proposal(core: &mut Core, env: &Env<Limits>, against: u32, items: Box<[s::Item]>) {
