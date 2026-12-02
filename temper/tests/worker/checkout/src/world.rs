@@ -1165,6 +1165,9 @@ impl World {
                     stats.push_refused += 1;
                 }
                 Landing::Aborted => stats.landings_aborted += 1,
+                Landing::Offered { .. } | Landing::OfferStanding { .. } => {
+                    unreachable!("this world does not admit copy offers")
+                }
             }
         }
         client.landings.push((saved, landings));

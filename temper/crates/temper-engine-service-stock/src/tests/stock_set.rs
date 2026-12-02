@@ -93,6 +93,32 @@ fn the_stock_directory_holds_seven_files_and_supplies_three_charters() {
     assert!(chat.parts.is_empty());
 }
 
+#[test]
+fn the_stock_chat_charter_says_where_offers_are_seen_and_how_to_name_them() {
+    let instructions = include_str!("../../charters/chat.md").split_whitespace().collect::<Box<[_]>>().join(" ");
+    assert!(
+        instructions.contains(
+            "Your person sees your offers in this chat, under the box in the terminal, \
+             and on Needs you once they've left it, and accepts one there: send them there, never to a command."
+        ),
+        "send the person to their offers in the client, not to a command"
+    );
+    assert!(
+        instructions
+            .contains("Tell your person of an offer only as the delivery's answer names it, by its number and way."),
+        "name only the receipted offer, by number and way"
+    );
+    assert!(
+        instructions.contains("An answer of `nothing` made no offer: its words name the offer that already stands."),
+        "distinguish an offer that already stands from a new one"
+    );
+    assert!(instructions.contains("Call an offer an offer, never a proposal,"));
+    assert_eq!(instructions.matches("proposal").count(), 1);
+    for command in ["inbox", "task accept", "temper ctl"] {
+        assert!(!instructions.contains(command), "the charter names the command {command}");
+    }
+}
+
 fn assert_no_repository_path(name: &str, text: &str) {
     let path = repository_path(text);
     assert_eq!(path, None, "{name}: repository path or Markdown file");

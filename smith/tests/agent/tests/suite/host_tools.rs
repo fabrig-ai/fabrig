@@ -268,7 +268,10 @@ fn outside_known_and_unknown_feedback_cannot_be_omitted_or_rewritten_but_shutdow
         assert_eq!(history.finish(true), Err("continuation omitted host feedback"));
         assert_eq!(history.finish(false), Err("shutdown was not observed"));
         assert_eq!(history.prompt(&prompt_feedback(None)), Err("continuation omitted host feedback"));
-        assert_eq!(history.prompt(&prompt_feedback(Some(run::Returned::Nothing))), Err("host feedback was rewritten"));
+        assert_eq!(
+            history.prompt(&prompt_feedback(Some(run::Returned::Nothing(None)))),
+            Err("host feedback was rewritten")
+        );
         let seen = if unknown { run::Returned::HostUnknown } else { run::Returned::HostAnswered(answer) };
         history.prompt(&prompt_feedback(Some(seen))).expect("closed positive exact paired feedback");
         history.finish(true).expect("full continuation positive control");

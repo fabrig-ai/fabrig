@@ -604,7 +604,7 @@ fn verdicts() -> Vec<VerdictRule> {
 
 fn delivered(writable: &[u32]) -> Delivery {
     if writable.is_empty() {
-        return Delivery::Nothing;
+        return Delivery::Nothing(None);
     }
     let receipts = writable
         .iter()

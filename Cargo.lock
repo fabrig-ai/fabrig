@@ -2379,7 +2379,6 @@ dependencies = [
  "jig-domain-host",
  "jig-domain-link",
  "jig-protocol-charter",
- "skein-codec",
  "skein-codegen",
  "skein-io",
  "skein-lib",
@@ -9286,8 +9285,10 @@ name = "temper-worker-domain-world"
 version = "0.0.0"
 dependencies = [
  "jig-domain-link",
+ "skein-fake-llm-domain",
  "skein-lib",
  "skein-world",
+ "smith-agent-world",
  "smith-channel",
  "smith-charter",
  "smith-domain-run",
@@ -9299,9 +9300,11 @@ dependencies = [
  "smith-transcript",
  "temper-fake-checkout",
  "temper-faults",
+ "temper-protocol-worker-wire",
  "temper-worker-checkout-world",
  "temper-worker-domain",
  "temper-worker-inspect",
+ "temper-worker-service",
 ]
 
 [[package]]

@@ -100,7 +100,7 @@ pub enum Event {
     /// The answer to this hold's landed-dependency question; dropped unless waiting.
     DependencyLanded { hold: Token, landed: bool },
     /// A push waits for an answer before it touches the remote.
-    PushAdmission { hold: Token, answer: Result<(), Box<[u8]>> },
+    PushAdmission { hold: Token, answer: Result<Admitted, Box<[u8]>> },
     /// The engine settled this hold's documents push, or explicitly refused its outcome.
     DocumentsTold { hold: Token, answer: Result<(), Box<[u8]>> },
     /// A clear supersedes check writes still in flight.
@@ -493,6 +493,22 @@ pub enum Outcome {
     Refused { refusal: Refusal },
 }
 
+/// The engine's answer to a push admission.
+#[derive(PartialEq, Eq, Debug)]
+pub enum Admitted {
+    Push,
+    Offer(Offer),
+    /// The checked offer matches one that stands; no push is needed.
+    StandingOffer(Offer),
+}
+
+/// The number and resolved exit the engine names at admission.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Offer {
+    pub number: u32,
+    pub way: Option<Box<[u8]>>,
+}
+
 /// What came of one repository in a push or a save. A push that failed in a
 /// way that may have landed (it ran out of time, broke, or lost the forge on
 /// the way) is checked by fetching its branch: it landed if the branch is at
@@ -523,6 +539,10 @@ pub enum Landing {
     Explained { fault: crate::git::Fault, diagnostic: crate::git::PushDiagnostic },
     /// `commit` is on the branch now.
     Landed { commit: Commit },
+    /// A checked copy is pinned at `commit`, with a new offer at that commit.
+    Offered { commit: Commit, offer: Offer, copy_moved: bool },
+    /// The engine found a standing offer for this commit and documents.
+    OfferStanding { commit: Commit, offer: Offer },
     /// Every combined prefix was created; this is the last, with its branch.
     Prefixes { commit: Commit, branch: Box<[u8]> },
     /// The branch is somewhere the commit does not descend from, so the push

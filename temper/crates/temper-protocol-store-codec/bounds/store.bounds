@@ -130,8 +130,8 @@ CopySavedCommit: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 CopyTopic: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyTurn: ceilings encoded=74 decoded=0; at_most(3) encoded=74 decoded=0
 CopyUpdate: ceilings encoded=110 decoded=0; at_most(3) encoded=110 decoded=0
-CopyWrite: ceilings encoded=335348 decoded=339848; at_most(3) encoded=383 decoded=892
-CopyWriteOffer: ceilings encoded=335347 decoded=339520; at_most(3) encoded=382 decoded=564
+CopyWrite: ceilings encoded=335353 decoded=339856; at_most(3) encoded=388 decoded=900
+CopyWriteOffer: ceilings encoded=335352 decoded=339520; at_most(3) encoded=387 decoded=564
 CoreRefused: ceilings encoded=521 decoded=517; at_most(3) encoded=7 decoded=3
 CreateBranch: ceilings encoded=1048612 decoded=1048576; at_most(3) encoded=39 decoded=3
 CreateIssue: ceilings encoded=3145740 decoded=3145728; at_most(3) encoded=21 decoded=9
@@ -703,8 +703,8 @@ WriteEntry: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 WriteSender: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 WriteState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Writer: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
-Writes: ceilings encoded=77907000 decoded=78056960; at_most(3) encoded=1608 decoded=3393
-Written: ceilings encoded=2432544 decoded=2437000; at_most(3) encoded=516 decoded=898
+Writes: ceilings encoded=77907160 decoded=78057216; at_most(3) encoded=1623 decoded=3417
+Written: ceilings encoded=2432549 decoded=2437008; at_most(3) encoded=521 decoded=906
 WrittenCompare: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 WrittenCreate: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 WrittenDelete: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0

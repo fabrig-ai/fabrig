@@ -29,7 +29,7 @@ Guide: ceilings encoded=817 decoded=768; at_most(3) encoded=58 decoded=9
 Guides: ceilings encoded=52292 decoded=54784; at_most(3) encoded=178 decoded=291
 Head: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Identity: ceilings encoded=1118993 decoded=1125120; at_most(3) encoded=92 decoded=147
-Items: ceilings encoded=996126 decoded=1020416; at_most(3) encoded=1060 decoded=1647
+Items: ceilings encoded=996127 decoded=1020416; at_most(3) encoded=1061 decoded=1647
 JobSpec: ceilings encoded=1052686 decoded=1052672; at_most(3) encoded=20 decoded=6
 Kind: ceilings encoded=1118213 decoded=1124352; at_most(3) encoded=71 decoded=138
 Landed: ceilings encoded=41 decoded=0; at_most(3) encoded=41 decoded=0
@@ -40,6 +40,7 @@ Merged: ceilings encoded=3080 decoded=3072; at_most(3) encoded=107 decoded=99
 Missed: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Missing: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 OfferFacts: ceilings encoded=94488 decoded=98784; at_most(3) encoded=228 decoded=546
+Offered: ceilings encoded=42 decoded=32; at_most(3) encoded=13 decoded=3
 Prefixes: ceilings encoded=5144 decoded=5200; at_most(3) encoded=25 decoded=57
 Preparation: ceilings encoded=41 decoded=0; at_most(3) encoded=41 decoded=0
 PushFailure: ceilings encoded=530 decoded=512; at_most(3) encoded=21 decoded=3
@@ -59,4 +60,4 @@ Token: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
 Unadmitted: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 Verdict: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Writable: ceilings encoded=3218 decoded=3072; at_most(3) encoded=155 decoded=9
-family: ceilings encoded=272896906 decoded=273698304; at_most(3) encoded=1060 decoded=1647
+family: ceilings encoded=272896906 decoded=273698304; at_most(3) encoded=1061 decoded=1647

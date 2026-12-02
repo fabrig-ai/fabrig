@@ -553,6 +553,8 @@ fn delivery_why(outcome: &crate::checkout::Outcome) -> Option<Box<[u8]>> {
             | Landing::Landed { .. }
             | Landing::Prefixes { .. }
             | Landing::DesignMerged { .. }
+            | Landing::Offered { .. }
+            | Landing::OfferStanding { .. }
             | Landing::Unchanged => {
                 continue;
             }

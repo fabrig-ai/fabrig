@@ -165,7 +165,7 @@ impl History {
             | run::Returned::Crossed { .. }
             | run::Returned::HostRejected(_)
             | run::Returned::Delivered(_)
-            | run::Returned::Nothing
+            | run::Returned::Nothing(_)
             | run::Returned::DeliveryRefused(_)
             | run::Returned::Accepted
             | run::Returned::Rejected { .. }
@@ -322,7 +322,7 @@ impl History {
                     | run::Returned::Crossed { .. }
                     | run::Returned::HostRejected(_)
                     | run::Returned::Delivered(_)
-                    | run::Returned::Nothing
+                    | run::Returned::Nothing(_)
                     | run::Returned::DeliveryRefused(_)
                     | run::Returned::Accepted
                     | run::Returned::Rejected { .. }

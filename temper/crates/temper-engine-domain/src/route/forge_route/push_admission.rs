@@ -168,7 +168,8 @@ pub(crate) fn ask(
             copy,
             &mut out,
         ) {
-            Ok(()) => Answer::Admitted,
+            Ok(Some(offer)) => Answer::Offered { number: offer.number, way: offer.way, standing: offer.standing },
+            Ok(None) => Answer::Admitted,
             Err(words) => Answer::Unadmitted { words },
         };
         super::outputs(domain, env, decision, &mut out);

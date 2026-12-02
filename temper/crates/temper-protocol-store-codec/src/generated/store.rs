@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xae, 0x81, 0x18, 0x7e, 0x09, 0xa1, 0x35, 0x0f, 0xe1, 0xfb, 0xd0, 0x3c, 0x14, 0x05, 0x58, 0xca, 0x6b, 0x52, 0x73,
-    0x98, 0x20, 0x75, 0x6e, 0x72, 0x21, 0xa0, 0x78, 0x29, 0x57, 0x66, 0x00, 0xd2,
+    0xd3, 0xa3, 0x2a, 0xd4, 0x0f, 0x14, 0x58, 0xff, 0xc2, 0xb4, 0xb7, 0xc8, 0xf2, 0x1d, 0x33, 0x4c, 0x98, 0x22, 0xfb,
+    0x13, 0x9f, 0x1b, 0x5e, 0xd3, 0x19, 0xb2, 0x47, 0xd8, 0x9f, 0x9c, 0x8a, 0x71,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5505,6 +5505,7 @@ pub mod paths {
     pub const COPY_WRITE_OFFER_FACTS: Path = Path::new("CopyWriteOffer.facts");
     pub const COPY_WRITE_OFFER_REPAIRS: Path = Path::new("CopyWriteOffer.repairs");
     pub const COPY_WRITE_OFFER_EXIT: Path = Path::new("CopyWriteOffer.exit");
+    pub const COPY_WRITE_OFFER_NUMBER: Path = Path::new("CopyWriteOffer.number");
     pub const COPY_WRITE_OFFER_TAIL: Path = Path::new("CopyWriteOffer (tail)");
     pub const COPY_WRITE_TAG: Path = Path::new("CopyWrite (tag)");
     pub const DOCUMENT_EDIT_TAG: Path = Path::new("DocumentEdit (tag)");
@@ -49544,6 +49545,7 @@ pub struct CopyWriteOffer {
     pub facts: OfferFacts,
     pub repairs: Option<CopyRepair>,
     pub exit: Option<OfferExit>,
+    pub number: Option<u32>,
 }
 
 // Record: CopyWriteOffer.
@@ -49555,11 +49557,13 @@ impl CopyWriteOffer {
         skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Named("OfferExit"),
         skein_codec::bounds::Node::Option { item: 4 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 163;
+    pub const ENCODED_AT_ZERO: u64 = 168;
 }
 
 impl Record for CopyWriteOffer {
@@ -49588,6 +49592,7 @@ impl Record for CopyWriteOffer {
         field::write(field::Nested, &self.facts, limits, out, paths::COPY_WRITE_OFFER_FACTS)?;
         field::write(field::Optional { item: field::Nested }, &self.repairs, limits, out, paths::COPY_WRITE_OFFER_REPAIRS)?;
         field::write(field::Optional { item: field::Nested }, &self.exit, limits, out, paths::COPY_WRITE_OFFER_EXIT)?;
+        field::write(field::Optional { item: field::U32 }, &self.number, limits, out, paths::COPY_WRITE_OFFER_NUMBER)?;
         Ok(())
     }
 
@@ -49597,6 +49602,7 @@ impl Record for CopyWriteOffer {
             facts: field::read(field::Nested, limits, reader, paths::COPY_WRITE_OFFER_FACTS)?,
             repairs: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_WRITE_OFFER_REPAIRS)?,
             exit: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_WRITE_OFFER_EXIT)?,
+            number: field::read(field::Optional { item: field::U32 }, limits, reader, paths::COPY_WRITE_OFFER_NUMBER)?,
         })
     }
 }
@@ -49618,7 +49624,7 @@ impl CopyWrite {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 164;
+    pub const ENCODED_AT_ZERO: u64 = 169;
 }
 
 impl Record for CopyWrite {
@@ -49972,7 +49978,7 @@ impl Written {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 297;
+    pub const ENCODED_AT_ZERO: u64 = 302;
 }
 
 impl Record for Written {

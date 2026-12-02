@@ -119,6 +119,7 @@ pub fn github_assignment(account: Option<u64>) -> jig_protocol_worker_link::Requ
     repository.account = account;
     repositories.push(repository).unwrap();
     parts[0].bytes = payload::items(&v1::Items {
+        offer_answers: false,
         read_goals: false,
         documents: None,
         repositories,

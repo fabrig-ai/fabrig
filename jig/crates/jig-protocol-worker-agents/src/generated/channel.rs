@@ -12,32 +12,6 @@ pub fn call_name_to_record(value: &smith_host_domain::CallName) -> smith_channel
 }
 
 #[must_use]
-pub fn delivery_reason_to_domain(record: smith_channel::v14::DeliveryReason) -> smith_host_domain::DeliveryReason {
-    match record {
-        smith_channel::v14::DeliveryReason::Unreachable => smith_host_domain::DeliveryReason::Unreachable,
-        smith_channel::v14::DeliveryReason::RefusedByTarget => smith_host_domain::DeliveryReason::RefusedByTarget,
-        smith_channel::v14::DeliveryReason::TimedOut => smith_host_domain::DeliveryReason::TimedOut,
-        smith_channel::v14::DeliveryReason::Broken => smith_host_domain::DeliveryReason::Broken,
-        smith_channel::v14::DeliveryReason::TooLarge => smith_host_domain::DeliveryReason::TooLarge,
-        smith_channel::v14::DeliveryReason::Missing => smith_host_domain::DeliveryReason::Missing,
-        smith_channel::v14::DeliveryReason::Busy => smith_host_domain::DeliveryReason::Busy,
-        smith_channel::v14::DeliveryReason::Unavailable => smith_host_domain::DeliveryReason::Unavailable,
-        smith_channel::v14::DeliveryReason::Cancelled => smith_host_domain::DeliveryReason::Cancelled,
-        smith_channel::v14::DeliveryReason::Unknown => smith_host_domain::DeliveryReason::Unknown,
-    }
-}
-
-pub fn delivery_to_domain(record: smith_channel::v14::Delivery) -> Result<smith_host_domain::Delivery, smith_channel::v14::Problem> {
-    Ok(match record {
-        smith_channel::v14::Delivery::Delivered(held) => smith_host_domain::Delivery::Delivered(crate::route::delivered_to_domain(held)?),
-        smith_channel::v14::Delivery::Nothing => smith_host_domain::Delivery::Nothing,
-        smith_channel::v14::Delivery::Refused(held) => smith_host_domain::Delivery::Refused(crate::route::delivery_refusal_to_domain(held)?),
-        smith_channel::v14::Delivery::Failed(held) => smith_host_domain::Delivery::Failed(crate::route::delivery_failure_to_domain(held)),
-        smith_channel::v14::Delivery::Stale => smith_host_domain::Delivery::Stale,
-    })
-}
-
-#[must_use]
 pub fn fact_kind_to_domain(record: smith_channel::v14::FactKind) -> jig_domain_link::CountKind {
     match record {
         smith_channel::v14::FactKind::Admitted => jig_domain_link::CountKind::Admitted,

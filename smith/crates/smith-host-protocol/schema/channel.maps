@@ -5,8 +5,8 @@ use s = skein_codec::convert
 
 use hand = crate::channel_hand
 by hand crate::channel_hand
-refuses hand::delivered_to_record
-with context hand::delivered_to_record
+refuses hand::delivery_to_record
+with context hand::delivery_to_record
 context smith_channel::Limits
 direction to domain
 
@@ -29,7 +29,8 @@ record Marker by hand
 record DeliveryRefusal by hand
 enum DeliveryReason = h::DeliveryReason to record
 record DeliveryFailure by hand
-enum Delivery = h::Delivery to record { delivered tuple, refused tuple, failed tuple }
+record NothingWhy by hand
+enum Delivery by hand
 record HostReply { text = body }
 record DeliveryReply stands for value
 enum Reply = c::Reply to record { delivery tuple }

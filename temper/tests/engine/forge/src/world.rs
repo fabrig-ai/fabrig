@@ -1720,8 +1720,9 @@ impl World {
         expected: u64,
         commit: u64,
         facts: top::CopyPush,
-    ) {
-        self.top
+    ) -> Option<top::OfferAdmission> {
+        let answer = self
+            .top
             .admit_worker_push(
                 &self.env,
                 name,
@@ -1733,6 +1734,7 @@ impl World {
             )
             .expect("copy push admitted");
         self.take_top();
+        answer
     }
 
     /// Unlike an outside move, this delivery belongs to a scripted attempt.

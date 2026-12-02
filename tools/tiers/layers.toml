@@ -84,6 +84,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "smith-bench::suite" = "end-to-end" # Real git and archives, checkout history selecting the face, login shells, a write outside, answer timing and descendant teardown, pipe overflow, terminal hangup and final-record drain, and the shipped attempt, probe and suite commands.
 "smith-channel-world::live" = "protocol"
 "smith-channel-world::suite" = "protocol" # step + protocol: referee controls and both channel halves.
+"smith-channel::delivery" = "step"
 "smith-channel::drift" = "step"
 "smith-charter::drift" = "step"
 "smith-codecs-world::suite" = "step"

@@ -1016,7 +1016,7 @@ fn from_run(domain: &mut Domain, env: &Env<Limits>, request: run::Request, out: 
                     | run::Returned::HostReportedTooLarge
                     | run::Returned::HostRejected(_)
                     | run::Returned::Delivered(_)
-                    | run::Returned::Nothing
+                    | run::Returned::Nothing(_)
                     | run::Returned::DeliveryRefused(_)
                     | run::Returned::Accepted
                     | run::Returned::Rejected { .. }

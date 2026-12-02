@@ -86,7 +86,9 @@ fn payload_bytes(record: &DeliveryRecord) -> Result<u64, StoreError> {
 fn answer_bytes(answer: &run::Delivery) -> Result<u64, StoreError> {
     match answer {
         run::Delivery::Delivered(delivered) => receipt_bytes(delivered.receipts()),
-        run::Delivery::Nothing | run::Delivery::Stale => Ok(0),
+        run::Delivery::Nothing(None) | run::Delivery::Stale => Ok(0),
+        // The journal only stores this local host's own decisions, which give no explanation.
+        run::Delivery::Nothing(Some(_)) => Err(StoreError::Malformed),
         run::Delivery::Refused(refused) => {
             let bytes = add_bytes(0, refused.explanation())?;
             match refused.marker() {
@@ -197,7 +199,8 @@ fn encode_answer(answer: &run::Delivery) -> Result<wire::Answer, StoreError> {
         run::Delivery::Delivered(delivered) => {
             Ok(wire::Answer::Delivered(wire::Delivered { receipts: encode_receipts(delivered.receipts())? }))
         }
-        run::Delivery::Nothing => Ok(wire::Answer::Nothing),
+        run::Delivery::Nothing(None) => Ok(wire::Answer::Nothing),
+        run::Delivery::Nothing(Some(_)) => Err(StoreError::Malformed),
         run::Delivery::Stale => Ok(wire::Answer::Stale),
         run::Delivery::Refused(refused) => {
             let marker = match refused.marker() {
@@ -220,7 +223,7 @@ fn decode_answer(answer: wire::Answer) -> Result<run::Delivery, StoreError> {
         wire::Answer::Delivered(delivered) => Ok(run::Delivery::Delivered(
             run::Delivered::new(decode_receipts(delivered.receipts)?).ok_or(StoreError::Malformed)?,
         )),
-        wire::Answer::Nothing => Ok(run::Delivery::Nothing),
+        wire::Answer::Nothing => Ok(run::Delivery::Nothing(None)),
         wire::Answer::Stale => Ok(run::Delivery::Stale),
         wire::Answer::Refused(refused) => {
             let marker = match refused.marker {
@@ -391,14 +394,14 @@ mod validity_tests {
     }
 
     fn empty_answer() -> wire::Delivery {
-        let file = save_delivery(&record(DeliveryState::Answer(run::Delivery::Nothing)), 4096).unwrap();
+        let file = save_delivery(&record(DeliveryState::Answer(run::Delivery::Nothing(None))), 4096).unwrap();
         wire::Delivery::decode(&wire::CEILINGS, &mut Reader::new(&file.bytes)).unwrap()
     }
 
     #[test]
     fn every_answer_and_failure_reason_survives_the_generated_adapter() {
         let mut answers = vec![
-            run::Delivery::Nothing,
+            run::Delivery::Nothing(None),
             run::Delivery::Stale,
             run::Delivery::Refused(run::DeliveryRefusal::new(None, b"cannot deliver".as_slice().into()).unwrap()),
         ];
@@ -430,7 +433,7 @@ mod validity_tests {
     #[test]
     fn nonzero_call_names_and_ordered_bounded_intent_directories_are_still_required() {
         for (activation, completion) in [(0, 3), (7, 0)] {
-            let mut value = record(DeliveryState::Answer(run::Delivery::Nothing));
+            let mut value = record(DeliveryState::Answer(run::Delivery::Nothing(None)));
             value.name.activation = activation;
             value.name.completion = completion;
             let file = save_delivery(&value, 4096).unwrap();

@@ -10,6 +10,7 @@ mod head;
 mod inspection;
 mod jobs;
 mod merge;
+mod offers;
 mod orders;
 mod prepare;
 mod restarts;

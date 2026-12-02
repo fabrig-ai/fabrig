@@ -4,26 +4,28 @@ use super::{
     Asked, Hold, Holding, Push, PushStep, State, To, admission, complete_push, failed_landing, io, nth, place, tips,
 };
 use crate::git::{Done, Fault, Op};
-use crate::{Landing, Limits, Request, goals};
+use crate::{Landing, Limits, Offer, Request, goals};
 use alloc::boxed::Box;
 use skein_lib::{Env, Id, Queue};
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(super) enum Step {
-    Hook,
-    Push,
-    Verify { failure: Box<Done> },
+    Hook { copy_moved: bool },
+    Push { offer: Offer, copy_moved: bool },
+    Verify { offer: Offer, copy_moved: bool, failure: Box<Done> },
 }
 
 pub(super) fn checked(holding: &Holding, to: &To, repository: u32) -> bool {
     if let To::Branches { .. } = to { nth(holding, repository).offer.is_some() } else { false }
 }
 
+#[expect(clippy::too_many_arguments, reason = "the offer starts with the copy push outcome and its hold")]
 pub(super) fn begin(
     holding: &Holding,
     id: Id<Hold>,
     push: Push,
     repository: u32,
+    copy_moved: bool,
     asked: Asked,
     env: &Env<Limits>,
     out: &mut Queue<Request>,
@@ -33,11 +35,8 @@ pub(super) fn begin(
     }
     let spec = nth(holding, repository);
     let commit = tips(holding, repository).head;
-    if spec.offer.as_ref().expect("checked offer destination").expected == Some(commit) {
-        return complete_push(holding, id, push, repository, Landing::Unchanged, asked, env, out);
-    }
     io(id, Op::FinishHook { at: place(holding.disk, spec), commit }, env, out);
-    State::Pushing { push, step: PushStep::Offer { repository, step: Step::Hook }, asked }
+    State::Pushing { push, step: PushStep::Offer { repository, step: Step::Hook { copy_moved } }, asked }
 }
 
 #[expect(clippy::too_many_arguments, reason = "the offer terminal takes the pending push and its step")]
@@ -54,13 +53,13 @@ pub(super) fn after(
 ) -> State {
     let commit = tips(holding, repository).head;
     let landing = match (step, done) {
-        (Step::Hook, Done::FinishHook { finish, hook }) => {
+        (Step::Hook { copy_moved }, Done::FinishHook { finish, hook }) => {
             if asked == Asked::Nothing {
                 return admission::read(
                     holding,
                     id,
                     push,
-                    admission::Target::Offer { repository, finish, hook, goals: read_goals(holding) },
+                    admission::Target::Offer { repository, finish, hook, goals: read_goals(holding), copy_moved },
                     commit,
                     env,
                     out,
@@ -68,12 +67,12 @@ pub(super) fn after(
             }
             Landing::Aborted
         }
-        (Step::Push, Done::Succeeded) => landed(holding, repository, commit),
-        (Step::Verify { .. }, Done::Fetched { commit: found }) if commit == found => {
-            landed(holding, repository, commit)
+        (Step::Push { offer, copy_moved }, Done::Succeeded) => landed(holding, repository, commit, offer, copy_moved),
+        (Step::Verify { offer, copy_moved, .. }, Done::Fetched { commit: found }) if commit == found => {
+            landed(holding, repository, commit, offer, copy_moved)
         }
         (
-            Step::Push,
+            Step::Push { offer, copy_moved },
             failure @ (Done::Failed { fault: Fault::TimedOut | Fault::Unreachable | Fault::Broken | Fault::Cancelled }
             | Done::FailedWithOutput {
                 fault: Fault::TimedOut | Fault::Unreachable | Fault::Broken | Fault::Cancelled,
@@ -85,18 +84,21 @@ pub(super) fn after(
             io(id, admission::fetch(holding, repository, branch), env, out);
             return State::Pushing {
                 push,
-                step: PushStep::Offer { repository, step: Step::Verify { failure: Box::new(failure) } },
+                step: PushStep::Offer {
+                    repository,
+                    step: Step::Verify { offer, copy_moved, failure: Box::new(failure) },
+                },
                 asked,
             };
         }
-        (Step::Verify { failure }, _) => failed_landing(*failure),
-        (Step::Push, Done::Rejected | Done::Exists) => Landing::Moved,
-        (Step::Push | Step::Hook, failure @ (Done::Failed { .. } | Done::FailedWithOutput { .. })) => {
+        (Step::Verify { failure, .. }, _) => failed_landing(*failure),
+        (Step::Push { .. }, Done::Rejected | Done::Exists) => Landing::Moved,
+        (Step::Push { .. } | Step::Hook { .. }, failure @ (Done::Failed { .. } | Done::FailedWithOutput { .. })) => {
             failed_landing(failure)
         }
-        (Step::Hook, Done::Rejected | Done::Exists | Done::Succeeded)
+        (Step::Hook { .. }, Done::Rejected | Done::Exists | Done::Succeeded)
         | (
-            Step::Hook | Step::Push,
+            Step::Hook { .. } | Step::Push { .. },
             Done::Fetched { .. }
             | Done::Committed { .. }
             | Done::Unchanged
@@ -113,7 +115,7 @@ pub(super) fn after(
             | Done::Conflicted { .. }
             | Done::Replayed { .. },
         )
-        | (Step::Push, Done::FinishHook { .. }) => unreachable!("each offer step has its own terminals"),
+        | (Step::Push { .. }, Done::FinishHook { .. }) => unreachable!("each offer step has its own terminals"),
     };
     complete_push(holding, id, push, repository, landing, asked, env, out)
 }
@@ -133,8 +135,14 @@ fn read_goals(holding: &Holding) -> goals::Delivery {
     goals::Delivery::None
 }
 
-fn landed(holding: &mut Holding, repository: u32, commit: crate::git::Commit) -> Landing {
+fn landed(
+    holding: &mut Holding,
+    repository: u32,
+    commit: crate::git::Commit,
+    offer: Offer,
+    copy_moved: bool,
+) -> Landing {
     let spec = holding.repositories.get_mut(skein_lib::usize_of(repository)).expect("the offer's repository");
     spec.offer.as_mut().expect("offer target").expected = Some(commit);
-    Landing::Landed { commit }
+    Landing::Offered { commit, offer, copy_moved }
 }

@@ -73,7 +73,7 @@ impl HostReply {
                     .expect("maximum sealed opaque receipt")]))
                 .expect("one changed directory"),
             ),
-            Self::Nothing => run::Delivery::Nothing,
+            Self::Nothing => run::Delivery::Nothing(None),
             Self::Refused => run::Delivery::Refused(
                 run::DeliveryRefusal::new(
                     Some(run::Marker::new(0, b"src/answer.rs".as_slice().into()).expect("relative marker")),

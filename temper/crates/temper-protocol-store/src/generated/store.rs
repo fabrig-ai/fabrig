@@ -14005,7 +14005,7 @@ pub fn offer_exit_to_domain(record: crate::v25::OfferExit) -> temper_engine_doma
 
 pub fn copy_write_to_record(value: &temper_engine_domain_forge_vocabulary::CopyWrite) -> Result<crate::v25::CopyWrite, crate::v25::Problem> {
     Ok(match value {
-        temper_engine_domain_forge_vocabulary::CopyWrite::Offer { base: field_000000, facts: field_000001, repairs: field_000002, exit: field_000003 } => crate::v25::CopyWrite::Offer(Box::new(crate::v25::CopyWriteOffer {
+        temper_engine_domain_forge_vocabulary::CopyWrite::Offer { base: field_000000, facts: field_000001, repairs: field_000002, exit: field_000003, number: field_000004 } => crate::v25::CopyWrite::Offer(Box::new(crate::v25::CopyWriteOffer {
             base: *field_000000,
             facts: offer_facts_to_record(field_000001),
             repairs: match field_000002 {
@@ -14018,6 +14018,13 @@ pub fn copy_write_to_record(value: &temper_engine_domain_forge_vocabulary::CopyW
             exit: match field_000003 {
                 Some(item) => {
                     let converted = offer_exit_to_record(item)?;
+                    Some(converted)
+                }
+                None => None,
+            },
+            number: match field_000004 {
+                Some(item) => {
+                    let converted = *item;
                     Some(converted)
                 }
                 None => None,
@@ -14034,7 +14041,7 @@ pub fn copy_write_to_record(value: &temper_engine_domain_forge_vocabulary::CopyW
 pub fn copy_write_to_domain(record: crate::v25::CopyWrite) -> temper_engine_domain_forge_vocabulary::CopyWrite {
     match record {
         crate::v25::CopyWrite::Offer(held) => {
-            let crate::v25::CopyWriteOffer { base: field_000000, facts: field_000001, repairs: field_000002, exit: field_000003 } = *held;
+            let crate::v25::CopyWriteOffer { base: field_000000, facts: field_000001, repairs: field_000002, exit: field_000003, number: field_000004 } = *held;
             temper_engine_domain_forge_vocabulary::CopyWrite::Offer {
                 base: field_000000,
                 facts: offer_facts_to_domain(field_000001),
@@ -14048,6 +14055,13 @@ pub fn copy_write_to_domain(record: crate::v25::CopyWrite) -> temper_engine_doma
                 exit: match field_000003 {
                     Some(item) => {
                         let converted = Box::new(offer_exit_to_domain(item));
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                number: match field_000004 {
+                    Some(item) => {
+                        let converted = item;
                         Some(converted)
                     }
                     None => None,

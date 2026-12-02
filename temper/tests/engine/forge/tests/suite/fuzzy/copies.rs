@@ -1,4 +1,4 @@
-use crate::copy_branch::{COPY, EFFECT_TICKS, HOLDER, OFFER, claim, finish_turn, held_world, offer_write, ref_name};
+use crate::copy_branch::{COPY, EFFECT_TICKS, HOLDER, OFFER, claim, finish_turn, held_world, offer_admit, ref_name};
 use skein_fake_forge_domain::api as raw;
 use temper_engine_domain_forge as top;
 use temper_engine_forge_world::{REPO, World, translate};
@@ -59,6 +59,7 @@ fn mixed_copy_turns(seed: u64) -> Vec<(u32, Option<top::CopyOffer>)> {
     let mut revisions = vec![current.clone()];
     let mut trace = Vec::new();
     let mut number = 0;
+    let mut kept_number = 0;
     let mut last_offer = world.branch(OFFER);
     for attempt in 1_u64..=8 {
         claim(&mut world, attempt);
@@ -79,12 +80,14 @@ fn mixed_copy_turns(seed: u64) -> Vec<(u32, Option<top::CopyOffer>)> {
             revisions.push(current.clone());
         }
         if action != 0 {
-            let write = offer_write(&mut world, attempt, candidate, Some(current.clone()));
+            let (answer, write) = offer_admit(&mut world, attempt, candidate, Some(current.clone()));
+            number += 1;
+            assert_eq!((answer.number, answer.standing), (number, false));
             if action != 1 {
                 assert_eq!(world.external(write, 1), raw::Answer::Pushed(raw::Pushed::Pushed));
                 last_offer = candidate;
                 last_revision = current.revision;
-                number += 1;
+                kept_number = answer.number;
             }
         }
         if revision_order == 2 {
@@ -118,13 +121,13 @@ fn mixed_copy_turns(seed: u64) -> Vec<(u32, Option<top::CopyOffer>)> {
         assert_eq!(row.next_offer, number + 1, "seed {seed}, attempt {attempt}");
         assert_eq!(row.copy_head, tip);
         assert_eq!(row.offer_head, translate::commit(last_offer));
-        if number == 0 {
+        if kept_number == 0 {
             assert!(row.offer.is_none());
         } else {
             let offer = row.offer.as_ref().expect("exactly one standing offer");
             assert_eq!(
                 (offer.number, offer.commit, offer.state),
-                (number, translate::commit(last_offer), top::CopyOfferState::Standing)
+                (kept_number, translate::commit(last_offer), top::CopyOfferState::Standing)
             );
             assert_eq!(offer.revision, last_revision, "the admission's revision, not the current one");
             let exit = revisions.iter().find(|exit| exit.revision == offer.revision).expect("known revision");
@@ -135,5 +138,53 @@ fn mixed_copy_turns(seed: u64) -> Vec<(u32, Option<top::CopyOffer>)> {
         }
         trace.push((row.next_offer, row.offer.clone()));
     }
+    unchanged_copy_turns(&mut world, &current, number, &mut trace);
     trace
+}
+
+fn unchanged_copy_turns(
+    world: &mut World,
+    current: &top::OfferExit,
+    mut number: u32,
+    trace: &mut Vec<(u32, Option<top::CopyOffer>)>,
+) {
+    let commit = world.branch(COPY);
+    // All exits can deliver at one commit. A land with the existing tree may
+    // match already; otherwise it brings the ref to the copy head first.
+    for (attempt, way, digest) in [
+        (9, b"land".as_slice(), None),
+        (10, b"hand-it-over".as_slice(), Some([7; 32])),
+        (11, b"milestone".as_slice(), Some([8; 32])),
+        (12, b"land".as_slice(), None),
+    ] {
+        claim(world, attempt);
+        let exit = top::OfferExit { way: way.into(), recipe_digest: digest, ..current.clone() };
+        let previous = world.domain().copy(HOLDER).expect("retained copy").newest_for_way(Some(way)).cloned();
+        let prior = previous.as_ref().filter(|offer| offer.commit == translate::commit(commit));
+        let name = ref_name(OFFER);
+        let before = world.domain().nearest_write(&name).map(|row| row.order);
+        let (answer, write) = offer_admit(world, attempt, commit, Some(exit.clone()));
+        assert_eq!(answer.way.as_deref(), Some(way));
+        if let Some(prior) = prior {
+            assert_eq!((answer.number, answer.standing), (prior.number, true));
+            assert_eq!(world.domain().nearest_write(&name).map(|row| row.order), before);
+        } else {
+            number += 1;
+            assert_eq!((answer.number, answer.standing), (number, false));
+            if way != b"land" {
+                assert_eq!(world.branch(OFFER), commit, "the ref already holds this exit's commit");
+            }
+            assert_eq!(world.external(write, 1), raw::Answer::Pushed(raw::Pushed::Pushed));
+        }
+        finish_turn(world, attempt);
+        let row = world.domain().copy(HOLDER).expect("retained copy");
+        let offer = row.newest_for_way(Some(way)).expect("the offer settled");
+        assert_eq!((offer.number, offer.commit), (answer.number, translate::commit(commit)));
+        assert_eq!(row.next_offer, number + 1);
+        for entry in &row.offers {
+            assert_ne!(Some(entry.offer.number), row.offer.as_ref().map(|offer| offer.number));
+            assert_eq!(row.offers.iter().filter(|other| other.offer.number == entry.offer.number).count(), 1);
+        }
+        trace.push((row.next_offer, Some(offer.clone())));
+    }
 }

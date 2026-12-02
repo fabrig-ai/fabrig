@@ -722,7 +722,9 @@ fn matches_landed(landing: &checkout::Landing) -> bool {
         | checkout::Landing::DesignMoving
         | checkout::Landing::DesignUnchecked
         | checkout::Landing::Conflicted { .. }
-        | checkout::Landing::Prefixes { .. } => false,
+        | checkout::Landing::Prefixes { .. }
+        | checkout::Landing::Offered { .. }
+        | checkout::Landing::OfferStanding { .. } => false,
     }
 }
 
@@ -730,15 +732,16 @@ fn matches_landed(landing: &checkout::Landing) -> bool {
 fn record_landings(next: &mut Items, landings: &[checkout::Landing], unchecked: bool) {
     for (index, landing) in landings.iter().enumerate() {
         let (commit, checked) = match landing {
-            checkout::Landing::Landed { commit } | checkout::Landing::DesignMerged { commit, .. } => {
-                (commit, !unchecked)
-            }
+            checkout::Landing::Landed { commit }
+            | checkout::Landing::DesignMerged { commit, .. }
+            | checkout::Landing::Offered { commit, .. } => (commit, !unchecked),
             checkout::Landing::CaughtUpSaved { commit, .. } => (commit, false),
             checkout::Landing::Prefixes { commit, .. } => (commit, true),
             checkout::Landing::CaughtUp { .. }
             | checkout::Landing::CaughtUpConflict { .. }
             | checkout::Landing::Moved
             | checkout::Landing::Unchanged
+            | checkout::Landing::OfferStanding { .. }
             | checkout::Landing::Conflicted { .. }
             | checkout::Landing::DesignConflict { .. }
             | checkout::Landing::DesignCode { .. }

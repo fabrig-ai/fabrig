@@ -3,8 +3,7 @@ use r = smith_domain::run
 use s = skein_codec::convert
 use hand = crate::channel_hand
 by hand crate::channel_hand
-refuses hand::delivered_to_domain
-refuses hand::delivery_refusal_to_domain
+refuses hand::delivery_to_domain
 refuses hand::host_reply_to_domain
 direction to record
 
@@ -21,7 +20,8 @@ record Marker by hand
 record DeliveryRefusal by hand
 enum DeliveryReason = r::DeliveryReason to domain
 record DeliveryFailure by hand
-enum Delivery = r::Delivery to domain { delivered tuple, refused tuple, failed tuple }
+record NothingWhy by hand
+enum Delivery by hand
 record HostReply by hand
 record DeliveryReply stands for value
 enum SavedReply = smith_domain::Answered to domain { host tuple, delivery tuple boxed }

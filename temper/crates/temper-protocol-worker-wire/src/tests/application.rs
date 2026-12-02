@@ -129,7 +129,7 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     // default on the way back. The payloads use the real temper encoders.
     let mut text = wire::TEXT.replace("account: option u64 save:", "dropped account: option u64 = none save:");
     for end in [
-        "read_goals: bool = false }",
+        "offer_answers: bool = false }",
         "replayed: list 64 Replayed = [] }",
         "record Guides { guides: list 64 Guide }",
         "documents: option Landing = none }",
@@ -298,10 +298,41 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
     assert_eq!(out.as_slice(), []);
 }
 
+#[expect(clippy::disallowed_types, reason = "the fixture derives the previous worker schema text")]
+fn before_offer_answers() -> String {
+    wire::TEXT
+        .replace(" offer_answers: bool = false", "")
+        .replace("record Offered { number: u32 way: option bytes 32 standing: bool }\n", "")
+        .replace(", offered: Offered", "")
+}
+
+#[test]
+fn a_copy_assignment_waits_for_a_worker_that_can_keep_offer_answers() {
+    use jig_protocol_worker_wire::layouts::{Cause, Nested};
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let old = parse(before_offer_answers().as_bytes()).unwrap();
+    let mut older = peer(&old);
+    let root = Nested::Carried(Carried::Items);
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    let mut items = fixtures::items(1);
+    older.down(root, &crate::items(&items), &mut out).expect("ordinary assignments use the default");
+    let bytes = transcode(Mode::Read, &old, &engine, "Items", out.as_slice());
+    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut skein_lib::Reader::new(&bytes)).unwrap(), items);
+    out.clear();
+    items.read_goals = true;
+    items.offer_answers = true;
+    let refused = older.down(root, &crate::items(&items), &mut out).expect_err("a copy needs the offer answer");
+    assert_eq!(refused.cause, Cause::Field);
+    assert_eq!(&*refused.kept(), b"the worker's layout cannot keep temper-worker-wire Items.offer_answers: field");
+    assert_eq!(out.as_slice(), []);
+}
+
 // The deployed shape before the copy fields, with admission still present.
 #[expect(clippy::disallowed_types, reason = "the layout fixture derives a schema text for the previous worker")]
 fn before_goals() -> String {
-    let mut text = wire::TEXT.replace(" read_goals: bool = false", "").replace(" goals: DeliveryGoals = not_read", "");
+    let mut text =
+        before_offer_answers().replace(" read_goals: bool = false", "").replace(" goals: DeliveryGoals = not_read", "");
     for line in wire::TEXT.split_inclusive('\n') {
         if line.starts_with("record Goal ")
             || line.starts_with("record Goals ")

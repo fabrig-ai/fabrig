@@ -150,6 +150,7 @@ mod replay;
 
 mod reds;
 
+use crate::Admitted;
 use alloc::boxed::Box;
 use core::mem;
 
@@ -856,11 +857,21 @@ pub(crate) fn dependency_landed(
     conclude(domain, env, id, was_active, out, mark);
 }
 
+fn admitted_push(answer: Result<Admitted, Box<[u8]>>) -> Result<(), Box<[u8]>> {
+    match answer {
+        Ok(Admitted::Push) => Ok(()),
+        Ok(Admitted::Offer(_) | Admitted::StandingOffer(_)) => {
+            Err(b"the engine answered a different ask".as_slice().into())
+        }
+        Err(why) => Err(why),
+    }
+}
+
 pub(crate) fn push_admission(
     domain: &mut Domain,
     env: &Env<Limits>,
     hold: Token,
-    answer: Result<(), Box<[u8]>>,
+    answer: Result<Admitted, Box<[u8]>>,
     out: &mut Queue<Request>,
 ) {
     let Some(id) = addressed(&domain.holds, hold) else { return };
@@ -869,7 +880,7 @@ pub(crate) fn push_admission(
     let was_active = active(&hold.state) || hold.holding.recovering;
     hold.state = match mem::replace(&mut hold.state, State::Closed) {
         State::Pushing { push, step: PushStep::Documents(step @ documents::Step::Admit { .. }), asked } => {
-            documents::answer(&hold.holding, id, push, step, asked, answer, env, out)
+            documents::answer(&hold.holding, id, push, step, asked, admitted_push(answer), env, out)
         }
         State::Pushing { push, step: PushStep::AdmitPush { .. }, asked } if push.expired(env.now) => {
             deadline_refused(&hold.holding, push, false, asked, out)
@@ -878,21 +889,27 @@ pub(crate) fn push_admission(
             let holding = &hold.holding;
             let repository = target.repository();
             let branch = target.branch(holding, &push.to);
-            match answer {
-                Ok(()) => {
-                    io(id, admission::leased_op(holding, repository, branch, commit, expected), env, out);
-                    State::Pushing { push, step: target.step(), asked }
+            let step = match (target, answer) {
+                (admission::Target::Offer { .. }, Ok(Admitted::StandingOffer(offer))) => {
+                    Err(Landing::OfferStanding { commit, offer })
                 }
-                Err(why) => complete_push(
-                    holding,
-                    id,
-                    push,
-                    repository,
-                    Landing::Unadmitted { words: admission::refusal(&branch, &why) },
-                    asked,
-                    env,
-                    out,
-                ),
+                (admission::Target::Offer { copy_moved, .. }, Ok(Admitted::Offer(offer))) => {
+                    Ok(PushStep::Offer { repository, step: offer::Step::Push { offer, copy_moved } })
+                }
+                (admission::Target::Offer { .. }, Ok(Admitted::Push)) => Err(Landing::Unadmitted {
+                    words: admission::refusal(&branch, b"the engine answered a different ask"),
+                }),
+                (target, answer) => match admitted_push(answer) {
+                    Ok(()) => Ok(target.step()),
+                    Err(why) => Err(Landing::Unadmitted { words: admission::refusal(&branch, &why) }),
+                },
+            };
+            match step {
+                Ok(step) => {
+                    io(id, admission::leased_op(holding, repository, branch, commit, expected), env, out);
+                    State::Pushing { push, step, asked }
+                }
+                Err(landing) => complete_push(holding, id, push, repository, landing, asked, env, out),
             }
         }
         State::Preparing {
@@ -900,7 +917,7 @@ pub(crate) fn push_admission(
             asked,
             ..
         } => {
-            let (next, words) = match answer {
+            let (next, words) = match admitted_push(answer) {
                 Ok(()) => (replay::next(repository, replay::Step::Push { old, commit }), Box::from(b"".as_slice())),
                 Err(why) => (
                     Next::Failed(Failure::Refused { repository }),
@@ -910,7 +927,7 @@ pub(crate) fn push_admission(
             prepare_next(&mut hold.holding, &mut domain.cache, id, next, words, asked, env, out)
         }
         State::Preparing { step: PrepareStep::AdmitCreate { repository, commit }, asked, .. } => {
-            let (next, words) = match answer {
+            let (next, words) = match admitted_push(answer) {
                 Ok(()) => (Next::Step(PrepareStep::Create { repository, commit }), Box::from(b"".as_slice())),
                 Err(why) => (
                     Next::Failed(Failure::Refused { repository }),
@@ -3280,7 +3297,7 @@ fn pushed(
                     if let Some(commit) = unpushed(holding, &push.to, repository) {
                         return push_commit(holding, id, push, repository, commit, env, out);
                     }
-                    return offer::begin(holding, id, push, repository, asked, env, out);
+                    return offer::begin(holding, id, push, repository, false, asked, env, out);
                 }
                 Ok(()) if design::checked(nth(holding, repository), &push.to) => {
                     return design::begin(holding, id, push, repository, env, out);
@@ -3397,7 +3414,7 @@ fn pushed(
         }
         PushStep::Push { repository } => match pushed_to(holding, &push.to, repository, done) {
             Ok(Landing::Landed { .. }) if offer::checked(holding, &push.to, repository) => {
-                return offer::begin(holding, id, push, repository, asked, env, out);
+                return offer::begin(holding, id, push, repository, true, asked, env, out);
             }
             Ok(landing) => (repository, landing),
             Err(failure) => return verify(holding, id, push, repository, asked, failure, env, out),
@@ -3407,7 +3424,7 @@ fn pushed(
             if let Landing::Landed { .. } = landing
                 && offer::checked(holding, &push.to, repository)
             {
-                return offer::begin(holding, id, push, repository, asked, env, out);
+                return offer::begin(holding, id, push, repository, true, asked, env, out);
             }
             (repository, landing)
         }
@@ -3849,6 +3866,7 @@ fn tally(landings: &[Landing]) -> Tally {
         let counted = match landing {
             Landing::CaughtUpSaved { .. }
             | Landing::Landed { .. }
+            | Landing::Offered { .. }
             | Landing::Prefixes { .. }
             | Landing::DesignMerged { .. } => &mut tally.landed,
             Landing::Moved => &mut tally.moved,
@@ -3863,7 +3881,7 @@ fn tally(landings: &[Landing]) -> Tally {
             | Landing::Unadmitted { .. }
             | Landing::Explained { fault: Fault::Refused, .. } => &mut tally.refused,
             Landing::Failed | Landing::Explained { .. } => &mut tally.failed,
-            Landing::Unchanged => &mut tally.unchanged,
+            Landing::Unchanged | Landing::OfferStanding { .. } => &mut tally.unchanged,
             Landing::Aborted => &mut tally.aborted,
         };
         *counted = counted.saturating_add(1);
@@ -4176,7 +4194,9 @@ fn saved_repositories(holding: &Holding, outcome: &Outcome) -> Option<Box<[crate
         let commit = match landing {
             Landing::Landed { commit } | Landing::DesignMerged { commit, .. } => *commit,
             Landing::Unchanged => tips.start,
-            Landing::CaughtUpSaved { .. }
+            Landing::Offered { .. }
+            | Landing::OfferStanding { .. }
+            | Landing::CaughtUpSaved { .. }
             | Landing::Prefixes { .. }
             | Landing::CaughtUp { .. }
             | Landing::CaughtUpConflict { .. }

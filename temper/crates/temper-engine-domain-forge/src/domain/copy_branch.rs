@@ -443,7 +443,7 @@ fn keep_offer(
     reoffered: Option<u32>,
     offered_ways: &[Box<[u8]>],
 ) -> Option<()> {
-    let next = offer.number.checked_add(1)?;
+    let next = row.next_offer.max(offer.number.checked_add(1)?);
     let keep_from = next.saturating_sub(COPY_OFFER_HISTORY);
     let mut older = List::with_capacity(COPY_OFFER_HISTORY);
     for entry in core::mem::replace(&mut row.older_offers, Box::new([])) {
@@ -451,11 +451,14 @@ fn keep_offer(
             older.push(entry).expect("history is bounded by the offer numbers");
         }
     }
-    if row.tracked_from == 0 {
-        row.tracked_from = match &row.offer {
-            Some(old) => old.number,
-            None => offer.number,
-        };
+    track_from(row, offer.number);
+    // A reoffer can be kept while an earlier push still waits for readback.
+    if let Some(newest) = row.newest_for_way(offer.way.as_deref())
+        && newest.number > offer.number
+    {
+        remember(&mut older, offer, keep_from);
+        row.older_offers = older.into_boxed();
+        return Some(());
     }
     let landing = offer.recipe_digest.is_none();
     let mut extra = List::with_capacity(COPY_EXIT_LIMIT.saturating_add(1));
@@ -785,7 +788,6 @@ pub(super) fn admission(
     d: &Domain,
     name: &Name,
     expected: Option<Commit>,
-    commit: Commit,
     sender: Sender,
     push: CopyPush,
 ) -> Result<Option<Box<CopyWrite>>, &'static [u8]> {
@@ -811,17 +813,17 @@ pub(super) fn admission(
         if push.rewind {
             return Err(b"a rewind may write only the copy ref");
         }
-        if expected == Some(commit) {
-            return Err(b"the delivery is already at the offer ref");
-        }
-        if row.next_offer == u32::MAX {
-            return Err(b"the copy has no offer numbers left");
-        }
         let repairs = match turn.start {
             Some(CopyDue::Repair { change, head }) => Some(CopyRepair { change, head }),
             Some(CopyDue::Replay { .. }) | None => None,
         };
-        Ok(Some(Box::new(CopyWrite::Offer { base: checked_base(d, row, sender), facts, repairs, exit: push.exit })))
+        Ok(Some(Box::new(CopyWrite::Offer {
+            base: checked_base(d, row, sender),
+            facts,
+            repairs,
+            exit: push.exit,
+            number: None,
+        })))
     } else if push.offer.is_some() {
         Err(b"a checked delivery's offer facts belong to the offer ref")
     } else if push.rewind {
@@ -835,6 +837,23 @@ pub(super) fn admission(
     } else {
         Ok(None)
     }
+}
+
+fn track_from(row: &mut CopyRecord, number: u32) {
+    if row.tracked_from == 0 {
+        row.tracked_from = match &row.offer {
+            Some(old) => old.number,
+            None => number,
+        };
+    }
+}
+
+pub(super) fn reserve(d: &mut Domain, task: u64, number: u32, out: &mut Queue<Request>) {
+    let row = d.copies.get_mut(&task).expect("the admitted offer's copy");
+    assert_eq!(row.next_offer, number, "write admission leaves the reserved offer number available");
+    track_from(row, number);
+    row.next_offer = number.checked_add(1).expect("admission checked the number");
+    save(row, out);
 }
 
 // A replay can finish preparing and reach its check before the forge's
@@ -911,12 +930,12 @@ pub(super) fn settled(
     }
     for (commit, fact, documents) in settled.into_boxed() {
         match fact {
-            CopyWrite::Offer { base, facts, repairs, exit } => {
+            CopyWrite::Offer { base, facts, repairs, exit, number } => {
                 let mut offer = CopyOffer {
                     kept_at: wall,
                     goals: Box::default(),
                     documents,
-                    number: row.next_offer,
+                    number: number.unwrap_or(row.next_offer),
                     commit,
                     base,
                     finish: facts.finish,

@@ -5,7 +5,8 @@ use temper_engine_domain_forge_vocabulary as forge;
 
 // CopyRecord dominates Row at the fixture limits; the row adds its version and variant tag.
 const APPLICATION_ROW_BYTES: u32 = 11_430_451;
-const WRITES_BYTES: u64 = 10_741_816;
+// The pending offer's number adds a tag and up to 5 bytes per entry.
+const WRITES_BYTES: u64 = 10_741_976;
 
 #[test]
 fn the_application_sizes_are_the_largest_key_and_row() {

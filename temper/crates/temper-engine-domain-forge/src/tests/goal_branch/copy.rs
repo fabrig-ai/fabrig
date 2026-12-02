@@ -289,7 +289,13 @@ fn facts() -> OfferFacts {
     }
 }
 
-fn admit_copy(d: &mut Domain, branch: &[u8], task: u64, attempt: u64, push: CopyPush) -> Result<(), Box<[u8]>> {
+fn admit_copy(
+    d: &mut Domain,
+    branch: &[u8],
+    task: u64,
+    attempt: u64,
+    push: CopyPush,
+) -> Result<Option<OfferAdmission>, Box<[u8]>> {
     d.admit_worker_push(
         &env(),
         &name(branch),
@@ -357,7 +363,11 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     let mut d = ready_copy(None);
     claim_copy(&mut d, ATTEMPT, None);
     let offer = CopyPush { offer: Some(facts()), rewind: false, exit: None };
-    admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, offer).unwrap();
+    assert_eq!(
+        admit_copy(&mut d, OFFER, HOLDER, ATTEMPT, offer).unwrap(),
+        Some(OfferAdmission { number: 1, way: None, standing: false })
+    );
+    assert_eq!(d.copy(HOLDER).unwrap().next_offer, 2);
     assert_eq!(d.copy(HOLDER).unwrap().offer, None, "admission is not settlement");
     let mut out = Queue::uncapped();
     d.observe(&name(OFFER), Some(AFTER), Actor::Writer, env().wall, &mut out);
@@ -390,10 +400,102 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     assert_eq!((row.copy_head, row.offer_head, row.next_offer), (TIP, AFTER, 2));
 }
 
+fn land_exit(revision: u64) -> OfferExit {
+    OfferExit {
+        goals: Box::default(),
+        way: b"land".as_slice().into(),
+        revision,
+        recipe: Box::default(),
+        recipe_digest: None,
+        spend: None,
+        prompt: Box::default(),
+        offered_ways: Box::new([b"land".as_slice().into()]),
+    }
+}
+
+fn admit_land(d: &mut Domain, (expected, commit): (Commit, Commit), out: &mut Queue<Request>) -> OfferAdmission {
+    d.admit_worker_push(
+        &env(),
+        &name(OFFER),
+        Some(expected),
+        commit,
+        Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
+        CopyPush { offer: Some(facts()), rewind: false, exit: Some(Box::new(land_exit(1))) },
+        out,
+    )
+    .unwrap()
+    .expect("an offer answer")
+}
+
+#[test]
+fn a_late_offer_write_keeps_its_number_without_superseding_a_newer_reoffer() {
+    const NEXT: Commit = [48; 32];
+    let mut d = ready_copy(None);
+    claim_copy(&mut d, ATTEMPT, None);
+    let mut out = Queue::uncapped();
+    assert_eq!(admit_land(&mut d, (TIP, AFTER), &mut out).number, 1);
+    d.observe(&name(OFFER), Some(AFTER), Actor::Writer, env().wall, &mut out);
+    let pending = admit_land(&mut d, (AFTER, NEXT), &mut out);
+    assert_eq!((pending.number, pending.standing), (2, false));
+    let write = d.nearest_write(&name(OFFER)).unwrap();
+    assert!(matches!(write.copy.as_deref(), Some(CopyWrite::Offer { number: Some(2), .. })));
+    assert_eq!(d.copy(HOLDER).unwrap().next_offer, 3);
+
+    let reoffered = domain::copy_branch::reoffer(&mut d, HOLDER, 1, land_exit(2), env().wall, &mut out);
+    assert_eq!(reoffered, Some(3));
+    d.observe(&name(OFFER), Some(NEXT), Actor::Writer, env().wall, &mut out);
+    let row = d.copy(HOLDER).unwrap();
+    assert_eq!((row.offer_head, row.next_offer), (NEXT, 4));
+    assert_eq!(row.offer.as_ref().unwrap().number, 3);
+    let mut recorded = false;
+    for offer in &row.older_offers {
+        if offer.number == pending.number {
+            recorded = true;
+        }
+    }
+    assert!(recorded, "the approved write is kept under its reserved number");
+}
+
+#[test]
+fn only_a_standing_offer_matches_an_identical_delivery() {
+    for state in [
+        CopyOfferState::Standing,
+        CopyOfferState::Superseded,
+        CopyOfferState::Landed,
+        CopyOfferState::Starting { task: 30 },
+        CopyOfferState::Started { task: 30 },
+        CopyOfferState::Retired,
+    ] {
+        let mut d = ready_copy(None);
+        claim_copy(&mut d, ATTEMPT, None);
+        let mut out = Queue::uncapped();
+        assert_eq!(admit_land(&mut d, (TIP, AFTER), &mut out).number, 1);
+        d.observe(&name(OFFER), Some(AFTER), Actor::Writer, env().wall, &mut out);
+        d.copies.get_mut(&HOLDER).unwrap().mutable_offer(1).unwrap().state = state;
+        let mut out = Queue::uncapped();
+        let answer = admit_land(&mut d, (AFTER, AFTER), &mut out);
+        let standing = state == CopyOfferState::Standing;
+        assert_eq!(
+            (answer.number, answer.way.as_deref(), answer.standing),
+            (if standing { 1 } else { 2 }, Some(b"land".as_slice()), standing)
+        );
+        assert_eq!(d.copy(HOLDER).unwrap().next_offer, if standing { 2 } else { 3 });
+        let mut wrote = false;
+        for request in &out {
+            if let Request::Save { record: Stored::Writes(row), .. } = request
+                && row.name == name(OFFER)
+            {
+                wrote = true;
+            }
+        }
+        assert_eq!(wrote, !standing, "a standing match admits no write");
+    }
+}
+
 #[test]
 fn pending_offer_documents_survive_restart_and_leave_with_the_settled_write() {
     const DOCS: Commit = [56; 32];
-    for confirmed in [true, false] {
+    for (confirmed, legacy) in [(true, false), (false, false), (true, true)] {
         let mut before = ready_copy(None);
         claim_copy(&mut before, ATTEMPT, None);
         let offer = name(OFFER);
@@ -441,9 +543,26 @@ fn pending_offer_documents_survive_restart_and_leave_with_the_settled_write() {
         let mut after = fixtures::connected_domain();
         outputs(&mut after, Event::Restore { record: Stored::Repository(adopted()) });
         restore_goal(&mut after, &env(), HOLDER, offer.clone());
-        outputs(&mut after, Event::Restore { record: Stored::Copy(Box::new(record())) });
+        let mut restored_copy = record();
+        restored_copy.next_offer = 7; // A legacy writer had not taken its number yet.
+        if legacy {
+            outputs(&mut after, Event::Restore { record: Stored::Copy(Box::new(restored_copy)) });
+        }
         for ask in out.into_boxed() {
-            if let Request::Save { record: record @ (Stored::Writes(_) | Stored::PendingOfferDocuments(_)), .. } = ask {
+            if let Request::Save { record: Stored::Writes(mut row), .. } = ask {
+                if legacy {
+                    for entry in &mut row.entries {
+                        if let Some(CopyWrite::Offer { number, .. }) = entry.copy.as_deref_mut() {
+                            *number = None;
+                        }
+                    }
+                }
+                outputs(&mut after, Event::Restore { record: Stored::Writes(row) });
+            } else if let Request::Save { record: record @ Stored::PendingOfferDocuments(_), .. } = ask {
+                outputs(&mut after, Event::Restore { record });
+            } else if let Request::Save { record: record @ Stored::Copy(_), .. } = ask
+                && !legacy
+            {
                 outputs(&mut after, Event::Restore { record });
             }
         }
@@ -458,9 +577,10 @@ fn pending_offer_documents_survive_restart_and_leave_with_the_settled_write() {
         let settled = fixtures::answer(&mut after, call, Ok(Answer::Commit(if confirmed { AFTER } else { TIP })));
         assert!(settled.contains(&Request::Erase { key }));
         let copy = after.copy(HOLDER).unwrap();
+        assert_eq!(copy.next_offer, if legacy { 8 } else { 2 });
         if confirmed {
             let kept = copy.offer.as_ref().expect("confirmed offer");
-            assert_eq!((kept.commit, kept.documents), (AFTER, Some(DOCS)));
+            assert_eq!((kept.commit, kept.documents, kept.number), (AFTER, Some(DOCS), if legacy { 7 } else { 1 }));
         } else {
             assert!(copy.offer.is_none());
         }

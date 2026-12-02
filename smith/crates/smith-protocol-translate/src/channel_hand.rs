@@ -5,7 +5,21 @@ use skein_lib::List;
 use smith_channel::v14 as wire;
 use smith_domain::run;
 
-pub(crate) fn delivered_to_domain(record: wire::Delivered) -> Result<run::Delivered, wire::Problem> {
+pub(crate) fn delivery_to_domain(value: wire::Delivery) -> Result<run::Delivery, wire::Problem> {
+    Ok(match value {
+        wire::Delivery::Delivered(delivered) => run::Delivery::Delivered(delivered_to_domain(delivered)?),
+        wire::Delivery::Nothing => run::Delivery::Nothing(None),
+        wire::Delivery::NothingExplained(why) => run::Delivery::Nothing(Some(
+            run::NothingWhy::new(why.explanation)
+                .ok_or(wire::paths::NOTHING_WHY_EXPLANATION.problem(Reason::Malformed))?,
+        )),
+        wire::Delivery::Refused(refusal) => run::Delivery::Refused(delivery_refusal_to_domain(refusal)?),
+        wire::Delivery::Failed(failure) => run::Delivery::Failed(delivery_failure_to_domain(failure)),
+        wire::Delivery::Stale => run::Delivery::Stale,
+    })
+}
+
+fn delivered_to_domain(record: wire::Delivered) -> Result<run::Delivered, wire::Problem> {
     let rows = record.receipts;
     let mut receipts = List::with_capacity(rows.len());
     let path = wire::paths::DELIVERED_RECEIPTS;
@@ -16,7 +30,7 @@ pub(crate) fn delivered_to_domain(record: wire::Delivered) -> Result<run::Delive
     run::Delivered::new(receipts.into_boxed()).ok_or(path.problem(Reason::Malformed))
 }
 
-pub(crate) fn delivery_refusal_to_domain(record: wire::DeliveryRefusal) -> Result<run::DeliveryRefusal, wire::Problem> {
+fn delivery_refusal_to_domain(record: wire::DeliveryRefusal) -> Result<run::DeliveryRefusal, wire::Problem> {
     let marker = match record.marker {
         Some(marker) => Some(
             run::Marker::new(marker.directory, marker.path)
@@ -28,7 +42,7 @@ pub(crate) fn delivery_refusal_to_domain(record: wire::DeliveryRefusal) -> Resul
         .ok_or(wire::paths::DELIVERY_REFUSAL_EXPLANATION.problem(Reason::Malformed))
 }
 
-pub(crate) fn delivery_failure_to_domain(record: wire::DeliveryFailure) -> run::DeliveryFailure {
+fn delivery_failure_to_domain(record: wire::DeliveryFailure) -> run::DeliveryFailure {
     run::DeliveryFailure {
         directory: record.directory,
         reason: channel::delivery_reason_to_domain(record.reason),

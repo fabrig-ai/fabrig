@@ -115,6 +115,7 @@ pub fn limits(bounds: &Bounds) -> Option<v1::Limits> {
         goals_goals: v1::CEILINGS.goals_goals,
         goals_fault_why: v1::CEILINGS.goals_fault_why,
         unadmitted_words: v1::CEILINGS.unadmitted_words,
+        offered_way_some: v1::CEILINGS.offered_way_some,
     };
     match v1::check_limits(&limits) {
         Ok(()) => Some(limits),

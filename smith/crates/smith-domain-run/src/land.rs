@@ -214,7 +214,7 @@ pub(crate) fn delivered(
             };
             back(owner, Returned::Delivered(receipts), settled, out)
         }
-        Delivery::Nothing => back(owner, Returned::Nothing, Settled::Refused, out),
+        Delivery::Nothing(why) => back(owner, Returned::Nothing(why), Settled::Refused, out),
         Delivery::Refused(refusal) => {
             if let Some(marker) = refusal.marker()
                 && !writable(run, marker.directory())
