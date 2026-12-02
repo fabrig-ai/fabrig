@@ -1,15 +1,15 @@
 farewell-line.md
 
-### Farewell line  new
+Farewell line  new
 Draft, with the user.
 
-#### Purpose  new
+Purpose  new
 Add a farewell line to hello, alongside its greeting.
 
-#### Checks  new
+Checks  new
 Check README.md keeps its greeting and contains one farewell line.
 
-#### Open questions  new
+Open questions  new
 Where should the farewell line go?
 Recommendation: at the end of README.md so it closes the page.
 

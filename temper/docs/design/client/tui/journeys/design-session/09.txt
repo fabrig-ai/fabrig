@@ -1,6 +1,6 @@
                                         │ farewell-line.md
 ✦ I wrote the farewell draft beside us. │
-  Where should the farewell line go?    │ #### Open questions  new
+  Where should the farewell line go?    │ Open questions  new
                                         │ Put the farewell line at the end of
   1. At the end of README.md — it closes│ README.md.
     the page                            │ No open questions block the work.

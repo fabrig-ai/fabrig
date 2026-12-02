@@ -1,6 +1,6 @@
   3. Tell me something else             │ farewell-line.md
                                         │
-❯ At the end of README.md               │ #### Open questions  new
+❯ At the end of README.md               │ Open questions  new
                                         │ Put the farewell line at the end of
 ✦ I settled the location at the end of  │ README.md.
   README.md. The draft is ready; nothing│ No open questions block the work.
