@@ -5060,6 +5060,7 @@ dependencies = [
  "smith-bench",
  "smith-events",
  "smith-fake-claude",
+ "smith-host-domain",
  "smith-hosts-world",
  "smith-local-process-world",
  "smith-local-shell",
