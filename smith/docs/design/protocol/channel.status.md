@@ -2,7 +2,6 @@
 
 2026-12-02. Where smith's code lags or departs from [channel.md](channel.md).
 
-- **Not yet:** 3 and 4: a call asks no model, and no answer carries one [in flight: change 30883].
 
 
 

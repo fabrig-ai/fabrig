@@ -2,8 +2,6 @@
 
 2026-12-02. Where the tree's code lags or departs from [charters.md](charters.md).
 
-- **Not yet:** 3, *What a run carries of its models* and *A worker of a build without models given*: a run's charter carries every model its sub-agents may use, the rest among them, and no `more` [in flight: change 30884].
-- **Not yet:** 3, *A model at a sub-agent's call*: the core resolves no model at a call [in flight: change 30886].
 
 - **Not yet:**  the inline capability remains `README.status.md`, 3, 5.2 and 9.  held-assignment answers remain `README.status.md`, 4.
    the whole document: the reference service puts a task's message
