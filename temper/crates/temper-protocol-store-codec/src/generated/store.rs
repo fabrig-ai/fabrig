@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x0c, 0x10, 0xaa, 0x9a, 0x65, 0xf3, 0x1b, 0xcb, 0x1e, 0x22, 0x03, 0xa4, 0x38, 0x3c, 0x91, 0x9c, 0x08, 0x41, 0x3e,
-    0x78, 0x17, 0x89, 0x4a, 0xd9, 0x7c, 0x9e, 0x03, 0x27, 0xbb, 0xc5, 0xb1, 0x92,
+    0x85, 0x6f, 0xab, 0x52, 0x3f, 0x1e, 0x04, 0xb7, 0xfa, 0x5d, 0xea, 0xda, 0xfa, 0x3a, 0x2e, 0x65, 0xba, 0x88, 0x03,
+    0x4c, 0x38, 0xd1, 0x20, 0x3e, 0x0b, 0x16, 0x80, 0x42, 0x44, 0xbe, 0x04, 0x16,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4572,6 +4572,8 @@ pub mod paths {
     pub const KEEP_ASKING_SUBJECT: Path = Path::new("KeepAsking.subject");
     pub const KEEP_ASKING_AT: Path = Path::new("KeepAsking.at");
     pub const KEEP_ASKING_TAIL: Path = Path::new("KeepAsking (tail)");
+    pub const WAYS_KEPT_PROJECT: Path = Path::new("WaysKept.project");
+    pub const WAYS_KEPT_TAIL: Path = Path::new("WaysKept (tail)");
     pub const PERSON_FACT_TAG: Path = Path::new("PersonFact (tag)");
     pub const DISMISSED_PARTY: Path = Path::new("Dismissed.party");
     pub const DISMISSED_WHAT: Path = Path::new("Dismissed.what");
@@ -34763,12 +34765,63 @@ impl Record for KeepAsking {
     }
 }
 
+// Type: WaysKept.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WaysKept {
+    pub project: u32,
+}
+
+// Record: WaysKept.
+impl WaysKept {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for WaysKept {
+    type Limits = Limits;
+    const TAIL: Path = paths::WAYS_KEPT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysKept")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysKept")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::WAYS_KEPT_PROJECT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::WAYS_KEPT_PROJECT)?,
+        })
+    }
+}
+
 // Type: PersonFact.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum PersonFact {
     ToBegin(ToBegin),
     GoalFrom(GoalFrom),
     KeepAsking(KeepAsking),
+    Ways(WaysKept),
 }
 
 // Record: PersonFact.
@@ -34777,7 +34830,8 @@ impl PersonFact {
         skein_codec::bounds::Node::Named("ToBegin"),
         skein_codec::bounds::Node::Named("GoalFrom"),
         skein_codec::bounds::Node::Named("KeepAsking"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+        skein_codec::bounds::Node::Named("WaysKept"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -34810,6 +34864,7 @@ impl Record for PersonFact {
             Self::ToBegin(value) => { field::put(out, &[0], paths::PERSON_FACT_TAG)?; value.write(limits, out) },
             Self::GoalFrom(value) => { field::put(out, &[1], paths::PERSON_FACT_TAG)?; value.write(limits, out) },
             Self::KeepAsking(value) => { field::put(out, &[2], paths::PERSON_FACT_TAG)?; value.write(limits, out) },
+            Self::Ways(value) => { field::put(out, &[3], paths::PERSON_FACT_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -34819,7 +34874,8 @@ impl Record for PersonFact {
             0 => Ok(Self::ToBegin(ToBegin::read(limits, reader)?)),
             1 => Ok(Self::GoalFrom(GoalFrom::read(limits, reader)?)),
             2 => Ok(Self::KeepAsking(KeepAsking::read(limits, reader)?)),
-            3..=u8::MAX => Err(Problem { path: paths::PERSON_FACT_TAG, reason: skein_codec::Reason::Tag }),
+            3 => Ok(Self::Ways(WaysKept::read(limits, reader)?)),
+            4..=u8::MAX => Err(Problem { path: paths::PERSON_FACT_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -51297,6 +51353,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "WayPathRule", nodes: WayPathRule::SHAPE },
     skein_codec::bounds::Declaration { name: "WayProject", nodes: WayProject::SHAPE },
     skein_codec::bounds::Declaration { name: "WayRequirements", nodes: WayRequirements::SHAPE },
+    skein_codec::bounds::Declaration { name: "WaysKept", nodes: WaysKept::SHAPE },
     skein_codec::bounds::Declaration { name: "Welcome", nodes: Welcome::SHAPE },
     skein_codec::bounds::Declaration { name: "What", nodes: What::SHAPE },
     skein_codec::bounds::Declaration { name: "WorkAnswer", nodes: WorkAnswer::SHAPE },

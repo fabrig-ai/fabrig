@@ -2291,6 +2291,10 @@ fn forge_removal_and_playground_requests_keep_their_envelopes() {
             },
         ),
         (
+            w::Request::Dismiss(w::Dismiss { what: w::PersonFact::Ways(w::WaysKept { project: 2 }) }),
+            root::Application::Dismiss { what: forge::PersonFact::Ways { project: 2 } },
+        ),
+        (
             w::Request::RemoveForge(w::RemoveForge { forge: 9 }),
             root::Application::Forge(forge::Ask::RemoveForge { forge: 9 }),
         ),

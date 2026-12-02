@@ -75,6 +75,7 @@ fn wire_fact(fact: PersonFact) -> w::PersonFact {
             };
             w::PersonFact::KeepAsking(w::KeepAsking { project, subject, at: at.as_nanos() })
         }
+        PersonFact::Ways { project } => w::PersonFact::Ways(w::WaysKept { project }),
     }
 }
 fn deliver(root: &mut Domain, watch: Token, projects: &[u32]) -> Queue<Request> {
@@ -158,6 +159,16 @@ fn the_document_is_the_sides_facts() {
     up(&mut root, Up::WatchEnded { watch, end: c::WatchEnd::SubjectEnded });
     assert_eq!(root.forge().keep_asking(f::PROJECT, subject), None);
     assert!(!root.forge().dismissals_delivered());
+}
+
+#[test]
+fn a_fresh_session_reads_the_kept_ways_of_its_project() {
+    let (mut root, watch, _) = opened();
+    let what = PersonFact::Ways { project: f::PROJECT };
+    assert_eq!(root.forge().dismissed(what), None);
+    up(&mut root, Up::FamilyDelivered { watch, record: fact_record(&[what]), digest: [0; 32] });
+    assert_eq!(root.forge().dismissed(what), Some(true));
+    assert_eq!(root.forge().dismissed(PersonFact::Ways { project: f::PROJECT + 1 }), Some(false));
 }
 
 #[test]
@@ -245,6 +256,7 @@ fn ask_is_of_the_projects_scope() {
             PersonFact::GoalFrom { project, chat: 7, goal: 11, at: 90 },
             PersonFact::KeepAsking { project, subject: Subject::Kind(Kind::Implementation), at: Wall::from_nanos(90) },
             PersonFact::KeepAsking { project, subject: Subject::Set(2), at: Wall::from_nanos(u64::MAX) },
+            PersonFact::Ways { project },
         ] {
             let Ask::Family { scope, record } = dismissed::ask(fact, &f::limits().forge).unwrap() else {
                 panic!("family request")

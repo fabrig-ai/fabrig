@@ -231,6 +231,9 @@ pub fn person_fact_to_record(value: &temper_engine_domain_forge::PersonFact) -> 
             subject: class_subject_to_record(field_000001),
             at: *field_000002
         }),
+        temper_engine_domain_forge::PersonFact::Ways { project: field_000000 } => temper_client_protocol_wire::v1::PersonFact::Ways(temper_client_protocol_wire::v1::WaysKept {
+            project: *field_000000
+        }),
     }
 }
 
@@ -258,6 +261,12 @@ pub fn person_fact_to_domain(record: temper_client_protocol_wire::v1::PersonFact
                 project: field_000000,
                 subject: class_subject_to_domain(field_000001),
                 at: field_000002
+            }
+        },
+        temper_client_protocol_wire::v1::PersonFact::Ways(held) => {
+            let temper_client_protocol_wire::v1::WaysKept { project: field_000000 } = held;
+            temper_engine_domain_forge::PersonFact::Ways {
+                project: field_000000
             }
         },
     }

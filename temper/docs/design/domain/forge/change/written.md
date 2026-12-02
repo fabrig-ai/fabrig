@@ -35,7 +35,8 @@ that sends it and draws the change ("Review the change") is W14's.
   project the person, its owner, reads the diff and signs it in temper
   in one step.
 - **Read back** (7): the `ways` watch names the project's live written
-  change, so a page offers "Review the change" on any device.
+  change, so a page offers "Review the change" on any device; Keep these
+  with no edits, writing nothing, is kept as a person's fact (7).
 
 ## 2. The request
 
@@ -203,14 +204,27 @@ delegate to kind 7.
   `own_ways` (`../../../client/forge/records.md`, 13). The watch is
   marked as a written change is made and as it ends, beside its other
   marks.
-- **To begin's ways step** reads them (`../../../client/pages/home.md`,
-  1.1, *To begin*).
+- **Keep these with no edits,** the act that keeps the project's ways as
+  they are and writes nothing, sends `Dismiss { ways(project) }`: a
+  person's fact, `Ways { project }`, kept by the engine beside the skip,
+  so that it holds on every device and across reloads and restarts
+  (`../attention.md`, 1; `../../../client/forge/records.md`, 8). It opens
+  no change and is never undone; the page that offers it is W14's.
+- **To begin's ways step** reads them and the person's dismissals
+  (`../../../client/pages/home.md`, 1.1, *To begin*).
 
 ## 8. Upgrades
 
-- **No stored format changes:** the change's parameters are jig's task
+- **The written change stores nothing new:** the change's parameters are jig's task
   parameters, its delegate and its states are stored as today, and the
   files written are in formats main already reads.
+- **One stored layout moves:** the store's `PersonFact` gains `ways`,
+  appended, so a `Dismissed` row moves by its fingerprint and an older
+  row is converted as it is read by the plan derived from the two texts,
+  with no by-hand step on dev.fabrig.ai (the goal's requester, 2026-12-02:
+  a step done on one device stays done on every device and after a reload,
+  as the skip's is; `../../../protocol/store.md`, sections 2, `Dismissed`,
+  and 3).
 - **The client's wire** gains the request and its refusal, and the
   `ways` document two fields with their defaults, the layout moving by
   its fingerprint, no version moving (`../../../protocol/wires.md`,
@@ -237,7 +251,12 @@ Focused and fuzzy suites alone:
   and the owner's sign-off answered in temper; the `ways` document's
   `writing` and `own_ways`.
 - **The client's domain:** To begin's ways step counted done in each case
-  `../../../client/pages/home.md`, 1.1 names.
+  `../../../client/pages/home.md`, 1.1 names, Keep these's fact among
+  them, and read again the same from a fresh session's dismissals.
+- **The person's fact:** `Dismiss { ways(project) }` saved, answered,
+  marked and restored at restart beside the skip in the engine's forge
+  domain; its store key and record round trip; a `Dismissed` row written
+  at dev.fabrig.ai's layout read at the new one unchanged.
 
 ## 10. Open questions
 
@@ -249,9 +268,3 @@ Focused and fuzzy suites alone:
   written changes lives should be refused, naming the first.
 - **From the terminal:** `temper ctl` taking the same pick
   (`../../../draft/ways.execution.md`, W10).
-- **Keep these with no edits:** how the act that keeps the ways as they
-  are, writing nothing, is kept so that it counts To begin's ways step
-  done on every device, as the skip is kept
-  (`../../../client/pages/home.md`, 1.1, *To begin*): asked of the
-  goal's requester, 2026-12-01, since a new kind of person's fact beside
-  the skip is a stored form's change.

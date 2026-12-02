@@ -147,9 +147,11 @@ This document holds the forge's request records, split from [`records.md`](recor
 - **`Dismiss`:** of the project it names, from any party with a role
   there (`../../domain/forge/attention.md`, 1): `what`, `PersonFact`, a fact the party
   keeps: `to_begin`, `ToBegin`, the project (u32), "Skip" on that project's
-  "To begin"; or `goal_from`, `GoalFrom`, the project (u32), the chat (u64), the
+  "To begin"; `goal_from`, `GoalFrom`, the project (u32), the chat (u64), the
   goal (u64) and `at` (u64), that the person started that goal from that chat's
-  document, at the client's clock.
+  document, at the client's clock; or `ways`, `Ways`, the project (u32),
+  Keep these with no edits on that project's ways
+  (`../../domain/forge/change/written.md`, 7).
   The root names the project as the request's scope, whatever scope the record
   came under.
   Its outcome: *dismissed*, `dismissed`, no fields, once the row has

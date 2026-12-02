@@ -269,12 +269,13 @@
   document, `Dismissals`: `dismissed`, the party's rows in their key's
   order, at most `DISMISSED` (8,192), each a `PersonFact`: `ToBegin {
   project }`; `GoalFrom { project, chat, goal, at }`, that the person started
-  goal `goal` from chat `chat`'s document at the client's clock's `at`; or
+  goal `goal` from chat `chat`'s document at the client's clock's `at`;
   `KeepAsking { project, subject, at }`, Keep asking pressed on a need of
   that project for the item of `subject`, a `ClassSubject`, at the client's
-  clock's `at` (`../../domain/forge/attention.md`, 1). A start whose
+  clock's `at`; or `Ways { project }`, Keep these with no edits on that
+  project's ways (`../../domain/forge/attention.md`, 1). A start whose
   `forge.judge_projects` is past an eighth of that bound is refused, a party
-  holding at most one `ToBegin` a project (`../../protocol/configuration/limits.md`
+  holding at most one `ToBegin` and one `Ways` a project (`../../protocol/configuration/limits.md`
   ). A party's rows are bounded by `DISMISSED` too, and all rows by
   `limits.dismissed()`: over either, `Dismiss` answers too large, and the link
   alone is lost: the goal has started, and the client draws no refusal for it. A

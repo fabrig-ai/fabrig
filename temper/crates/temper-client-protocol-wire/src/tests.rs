@@ -2048,6 +2048,7 @@ fn dismiss_and_dismissals_round_trip() {
         }),
         v1::PersonFact::ToBegin(v1::ToBegin { project: u32::MAX }),
         v1::PersonFact::GoalFrom(v1::GoalFrom { project: u32::MAX, chat: u64::MAX, goal: u64::MAX, at: u64::MAX }),
+        v1::PersonFact::Ways(v1::WaysKept { project: u32::MAX }),
     ] {
         let dismiss = v1::Dismiss { what: what.clone() };
         let request = v1::Requesting { request: v1::Request::Dismiss(dismiss) };

@@ -70,7 +70,8 @@ pub(super) fn start(domain: &mut Domain, admission: Admission, request: Applicat
             what:
                 forge::PersonFact::ToBegin { project }
                 | forge::PersonFact::GoalFrom { project, .. }
-                | forge::PersonFact::KeepAsking { project, .. },
+                | forge::PersonFact::KeepAsking { project, .. }
+                | forge::PersonFact::Ways { project },
         }
         | Application::Forge(forge::Ask::DismissMaking { into: Some(project), .. })
         | Application::Follow { project, .. }

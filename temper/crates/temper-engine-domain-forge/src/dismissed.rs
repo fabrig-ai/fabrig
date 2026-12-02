@@ -22,12 +22,15 @@ pub(crate) fn dismiss(
                     {
                         Some(*held)
                     }
-                    PersonFact::ToBegin { .. } | PersonFact::GoalFrom { .. } | PersonFact::KeepAsking { .. } => None,
+                    PersonFact::ToBegin { .. }
+                    | PersonFact::GoalFrom { .. }
+                    | PersonFact::KeepAsking { .. }
+                    | PersonFact::Ways { .. } => None,
                 },
                 None => None,
             }
         }
-        PersonFact::ToBegin { .. } | PersonFact::GoalFrom { .. } => None,
+        PersonFact::ToBegin { .. } | PersonFact::GoalFrom { .. } | PersonFact::Ways { .. } => None,
     };
     let answer = if d.dismissed.contains_key(&(party, what)) {
         DismissAnswer::Dismissed
@@ -55,7 +58,8 @@ pub(crate) fn erase_project(d: &mut Domain, project: u32, out: &mut Queue<Reques
         let held = match what {
             PersonFact::ToBegin { project }
             | PersonFact::GoalFrom { project, .. }
-            | PersonFact::KeepAsking { project, .. } => project,
+            | PersonFact::KeepAsking { project, .. }
+            | PersonFact::Ways { project } => project,
         };
         if *held == project {
             erases.push((*party, *what)).expect("bounded dismissal rows");

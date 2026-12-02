@@ -193,15 +193,17 @@
     done while the project's `ways` document names a live change written
     from a batch of ways, `writing`, or says the home holds its own
     `ways.toml`, `own_ways` (`../forge/records.md`, 13;
-    `../../domain/forge/change/written.md`, 7); otherwise left, and
-    unknown until that document is delivered, a watch refused or ended
-    counting as delivered, the step left. A written change that ended
-    without landing leaves it to do, since nothing was written. Keep
-    these with no edits counts it done too, kept as
-    `../../domain/forge/change/written.md`, 10 leaves open. A
-    reader-side fact, as the skip is: nothing the engine keeps says the
-    step is done, so a refresh, a restart or another device computes the
-    same; `home::ways_step` computes it from the document alone.
+    `../../domain/forge/change/written.md`, 7), or while the person's
+    dismissals name `Ways { project }`, Keep these with no edits pressed on
+    that project's ways on any device (`../forge/records.md`, 8). Otherwise
+    left once both are delivered, a watch refused or ended counting as
+    delivered, the step left; unknown while either is not and the other
+    says nothing done. A written change that ended without landing leaves
+    it to do, since nothing was written. A reader-side fact, as the skip is:
+    no flag says the step is done, and each of its sources is the engine's,
+    so a refresh, a restart or another device computes the same;
+    `home::ways_step` computes it from the document and the dismissals'
+    answer for that fact.
   - *The rail and the tab bar,* while the card shows: on Home and on Ask
     temper's page, "Home" and "Ask temper", with "Deployment" at the rail's
     foot, and the phone's tab bar "Home", "Ask" and "Deployment", three equal

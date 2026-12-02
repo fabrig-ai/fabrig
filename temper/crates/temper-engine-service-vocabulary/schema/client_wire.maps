@@ -67,6 +67,7 @@ enum ClassSubject = reach::Subject both ways { kind tuple, set tuple }
 record ToBegin
 record GoalFrom
 record KeepAsking
+record WaysKept
 enum PersonFact = f::PersonFact both ways
 
 enum ReachReason = reach::Reason { set tuple }

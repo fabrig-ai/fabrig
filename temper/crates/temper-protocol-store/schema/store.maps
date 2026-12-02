@@ -520,6 +520,7 @@ enum SettingSlot = d::settings::SettingSlot { proposal tuple, replaced tuple }
 record ToBegin
 record GoalFrom
 record KeepAsking
+record WaysKept
 enum PersonFact = d::PersonFact
 record Dismissed by hand
 record LoggedChange = d::LoggedChange { fixes slice, signed slice }

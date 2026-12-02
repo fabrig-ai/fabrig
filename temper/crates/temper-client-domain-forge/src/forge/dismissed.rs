@@ -17,6 +17,8 @@ pub enum PersonFact {
     GoalFrom { project: u32, chat: u64, goal: u64, at: u64 },
     /// The person kept asking for this reach's subject.
     KeepAsking { project: u32, subject: Subject, at: Wall },
+    /// Keep these with no edits on the project's ways.
+    Ways { project: u32 },
 }
 
 #[expect(clippy::trivially_copy_pass_by_ref, reason = "maps by-hand pairs borrow the domain value")]
@@ -54,7 +56,8 @@ pub fn ask(what: PersonFact, limits: &Limits) -> Option<Ask> {
     let project = match what {
         PersonFact::ToBegin { project }
         | PersonFact::GoalFrom { project, .. }
-        | PersonFact::KeepAsking { project, .. } => project,
+        | PersonFact::KeepAsking { project, .. }
+        | PersonFact::Ways { project } => project,
     };
     let dismiss = w::Dismiss { what: maps::person_fact_to_record(&what) };
     let record = w::Requesting { request: w::Request::Dismiss(dismiss) };
@@ -92,7 +95,10 @@ impl Side {
                         None => at,
                     });
                 }
-                PersonFact::KeepAsking { .. } | PersonFact::ToBegin { .. } | PersonFact::GoalFrom { .. } => {}
+                PersonFact::KeepAsking { .. }
+                | PersonFact::ToBegin { .. }
+                | PersonFact::GoalFrom { .. }
+                | PersonFact::Ways { .. } => {}
             }
         }
         newest
@@ -131,7 +137,10 @@ impl Side {
             {
                 Some((goal, at))
             }
-            PersonFact::ToBegin { .. } | PersonFact::GoalFrom { .. } | PersonFact::KeepAsking { .. } => None,
+            PersonFact::ToBegin { .. }
+            | PersonFact::GoalFrom { .. }
+            | PersonFact::KeepAsking { .. }
+            | PersonFact::Ways { .. } => None,
         })
     }
 }

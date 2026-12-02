@@ -295,19 +295,41 @@ fn a_written_change_or_own_ways_completes_the_ways_step() {
         [(Some(w::WaysWriting { task: WRITTEN_CHANGE, title: b"Write ways".as_slice().into() }), false), (None, true)]
     {
         let state = shown_ways(f::PROJECT, writing, own_ways);
-        assert_eq!(home::ways_step(f::PROJECT, &state), Some(true), "own_ways={own_ways}");
+        assert_eq!(home::ways_step(f::PROJECT, &state, Some(false)), Some(true), "own_ways={own_ways}");
     }
+}
+
+#[test]
+fn kept_ways_complete_the_step_regardless_of_the_ways_document() {
+    for state in [
+        stock_ways::State::Loading,
+        stock_ways::State::Ended,
+        shown_ways(f::PROJECT, None, false),
+        shown_ways(OTHER_PROJECT, None, false),
+    ] {
+        assert_eq!(home::ways_step(f::PROJECT, &state, Some(true)), Some(true));
+    }
+}
+
+#[test]
+fn a_document_without_own_ways_waits_for_dismissals_unless_writing() {
+    let idle = shown_ways(f::PROJECT, None, false);
+    assert_eq!(home::ways_step(f::PROJECT, &idle, None), None);
+    assert_eq!(home::ways_step(f::PROJECT, &stock_ways::State::Ended, None), None);
+    let writing = w::WaysWriting { task: 10, title: b"Write ways".as_slice().into() };
+    let active = shown_ways(f::PROJECT, Some(writing), false);
+    assert_eq!(home::ways_step(f::PROJECT, &active, None), Some(true));
 }
 
 #[test]
 fn a_document_with_neither_leaves_the_ways_step() {
     let state = shown_ways(f::PROJECT, None, false);
-    assert_eq!(home::ways_step(f::PROJECT, &state), Some(false));
+    assert_eq!(home::ways_step(f::PROJECT, &state, Some(false)), Some(false));
 }
 
 #[test]
 fn the_ways_step_waits_for_its_document() {
-    assert_eq!(home::ways_step(f::PROJECT, &stock_ways::State::Loading), None);
+    assert_eq!(home::ways_step(f::PROJECT, &stock_ways::State::Loading, Some(false)), None);
 }
 
 #[test]
@@ -319,14 +341,14 @@ fn a_refused_or_ended_watch_leaves_the_ways_step() {
         up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
         up(&mut f.root, Up::WatchEnded { watch, end });
         let state = f.root.pages().stock_ways().unwrap().state();
-        assert_eq!(home::ways_step(f::PROJECT, state), Some(false), "{end:?}");
+        assert_eq!(home::ways_step(f::PROJECT, state, Some(false)), Some(false), "{end:?}");
     }
 }
 
 #[test]
 fn another_projects_document_does_not_count_for_the_ways_step() {
     let state = shown_ways(OTHER_PROJECT, None, true);
-    assert_eq!(home::ways_step(f::PROJECT, &state), None);
+    assert_eq!(home::ways_step(f::PROJECT, &state, Some(false)), None);
 }
 
 #[test]
