@@ -167,7 +167,7 @@ versioned record Trials { rows: list 64 TrialRow }    # Watch::trials
   owner not served at its hello and reloads once to the engine's bundle, as at any change to this family. No stored
   form changes: a row is never stored (3.1).
 
-- **`run_wait`,** from the forge family's version 29 (`../draft/page-round-trips.md`, section 4): jig-client-protocol-wire's
+- **`run_wait`,** from the forge family's version 29 (`../draft/archive/page-round-trips.md`, section 4): jig-client-protocol-wire's
   `TaskRunWait`, encoded at jig's `VERSION`, as `CoreRefused` carries jig's refusal (`../client/forge/records.md`): the
   running row's task's wait (4, *Its wait*); none on a row not running, with no task, or whose task waits on nothing.
   The client follows a running trial by its row alone and opens no watch of its task.

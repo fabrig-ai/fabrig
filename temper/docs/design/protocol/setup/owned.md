@@ -591,7 +591,7 @@ its own for any other host.
   `smith/docs/design/protocol/agent.md`, section 2), where the box's
   agents would find none (`box.md`, 1): temper's pinned build, by this
   section's machine and host, in what follows only where it differs from
-  Forgejo's binaries (`../../draft/box-ripgrep.md`, 3 and 4). No forge
+  Forgejo's binaries (`../../draft/archive/box-ripgrep.md`, 3 and 4). No forge
   and no setup file name it: the box's own try runs it, `temper-box
   internal fetch-ripgrep DIRS`, in the background (`box.md`, 1), and no
   `temper-box forge fetch` does. A worker alone fetches nothing: its

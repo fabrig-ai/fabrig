@@ -95,7 +95,7 @@ and pre-admission buffering to the run entrance (../domain/run-messages.md, sect
   `smith-agent-document`'s, which a host deciding whether its agents
   will find `rg` calls too, so that both decide alike.
 - **A start that needs `rg` and has none is refused** (temper's
-  `temper/docs/design/draft/box-ripgrep.md`, 6): where the agent has no
+  `temper/docs/design/draft/archive/box-ripgrep.md`, 6): where the agent has no
   `rg` and the run would be offered `list` or `search`, its families
   holding inspect once its workspace is known (domain/tools.md, section
   3), the start is refused invalid, `ripgrep`, its own kind of invalid

@@ -373,7 +373,7 @@
   and `ChangesPanel`'s `attending: list 32 ChangesAttending = []` and
   `attending_more: u32 = 0`.
 
-  *Where each row came from* (`../../draft/page-round-trips.md`, section
+  *Where each row came from* (`../../draft/archive/page-round-trips.md`, section
   4), from version 29: `ChangesQueued`, the in-flight `TrainLanding` (of
   its `member`) and `ChangesLanded` each end with `goal`, `chat` and
   `milestone`, each an option of `ChangeFrom { task: u64, title: bytes

@@ -1,8 +1,8 @@
 # Parts on task rows
 
-Provisional, 2026-11-17. From `temper/docs/design/draft/page-round-trips.md`,
+Provisional, 2026-11-17. From `temper/docs/design/draft/archive/page-round-trips.md`,
 sections 4, 5 and 8, milestone R2 of
-`temper/docs/design/draft/page-round-trips.execution.md`. It settles what
+`temper/docs/design/draft/archive/page-round-trips.execution.md`. It settles what
 `README.md` left open on bundling an application's parts: a task query
 names the parts it wants, and each of its rows comes with its own, so that
 a list of tasks is drawn with no read per row. It gives a task query's

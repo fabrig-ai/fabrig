@@ -28,7 +28,7 @@
     move of Goals' filter keeps its reads; leaving them for any other page
     closes them. With the goals' read, the project's milestones open and
     close, each row with its milestone part (`milestone.md`, 1).
-  - **Its budget** (`../../draft/page-round-trips.md`, section 2): a cold
+  - **Its budget** (`../../draft/archive/page-round-trips.md`, section 2): a cold
     open of Work, a reload among them, under each of its filters (All and
     Drafts, Goals' four, Changes), is drawn whole in two waves and two
     requests after its page and bundle, whatever the project's size: the
@@ -49,7 +49,7 @@
     - *One constant beside the page:* `temper_client_domain::pages::work::BUDGET`,
       a `temper_client_domain::pages::Budget { waves: u32, requests: u32 }`,
       `Budget { waves: 2, requests: 2 }`, the record a later page's budget
-      takes too (`../../draft/page-round-trips.md`, section 10).
+      takes too (`../../draft/archive/page-round-trips.md`, section 10).
     - *What holds it.* Nothing leaves before the hello but the stream
       (`../root.md`, 1.4); a reload's kept keyed requests leave once
       the hello's `me` confirms their party (jig's
@@ -90,7 +90,7 @@
       group's mark moving (`../forge/parts.md`, 6), a card left off
       (`needs-you-state.md`, 1, *The needs' rows*), or a row the person
       opens; and what one settling starts goes in one exchange
-      (`../../draft/page-round-trips.md`, section 3). So Work under each
+      (`../../draft/archive/page-round-trips.md`, section 3). So Work under each
       filter, and Home (`home.md`, 1, *Its budget*), send no request
       across a run of deliveries that change nothing they draw, and at
       most one exchange for a change in a list or a new need. Its tests
@@ -130,7 +130,7 @@
     only for its counts, every list its sections count having answered;
     until then its line is held, empty and named nothing, at the
     heading's height in the browser, so that nothing below it moves when
-    it comes (`../../draft/page-round-trips.md`, section 6); the terminal
+    it comes (`../../draft/archive/page-round-trips.md`, section 6); the terminal
     prints no line for it. The kicker and the filters draw at
     once. No lede (`../../draft/home-at-a-glance.md`, 8): the heading, the
     landing's line and the filters are the client's intro, on every filter.
@@ -158,7 +158,7 @@
   - **All** is three sections, each drawn only while it holds a card or a
     row, each with its head, the mockup's `.shead`, its title and a quiet
     line at its right. **They draw top down, each as its lists come**
-    (`../../draft/page-round-trips.md`, section 6): a section draws once
+    (`../../draft/archive/page-round-trips.md`, section 6): a section draws once
     its own lists and those of every section above it have answered, so
     that nothing the person is reading moves when a later list arrives,
     and no section waits for a list below it or for the frame's reads.
@@ -439,7 +439,7 @@
     list and the project's needs watch have answered, each refused or failed
     counting as answered with none, so that a row's state, its wait's
     words and its milestone's group are whole when first drawn
-    (`../../draft/page-round-trips.md`, section 6); before, the
+    (`../../draft/archive/page-round-trips.md`, section 6); before, the
     heading's line is held as Work's is (*Its head*). Then "A goal turns a request
     or a draft into landed work, its own way: W.", W the project's ways in order, lower
     case, joined by ", " (*Ways,* below); with no ways named, "A goal turns a

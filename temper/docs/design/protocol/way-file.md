@@ -5,8 +5,8 @@ Provisional, 2026-11-28, revised 2026-11-29, from
 5.3 and 7.3, and `../draft/ways-temper-dir.md`, sections 1 to 3
 (`../draft/ways.execution.md`, W4, W5, W6, W7, W8, W12 and W13), and
 `../draft/one-door.md`, sections 4.2 and 7 (`../draft/one-door.execution.md`,
-C1), and revised 2026-11-30 from `../draft/temper-dir-settings.md`, 4.3
-(`../draft/temper-dir-settings.execution.md`, S2), for `[defaults]
+C1), and revised 2026-11-30 from `../draft/archive/temper-dir-settings.md`, 4.3
+(`../draft/archive/temper-dir-settings.execution.md`, S2), for `[defaults]
 combine`, 2026-12-01 for `line`'s bound, and 2026-12-02 for `takes`
 on a person's start. What a way's file
 `.temper/ways/NAME.toml` says, what it takes from a chat's offer, what
@@ -399,7 +399,7 @@ What reaches the work's requester, written out
     from the home's last good revision in each decision that makes a
     train's prepare request (`../domain/landing-prepare.md`, 1.2), never
     at a start, and the stock's defaults hold none
-    (`../draft/temper-dir-settings.md`, 3.2 and 4.3).
+    (`../draft/archive/temper-dir-settings.md`, 3.2 and 4.3).
 - **`[tasks]`**, at most 8 gate recipes, each an agent with `contract =
   "verdict"`, its `lens`, `advisory` and `freshness` as a way's gate's
   (3), and no other member, its `agent` a charter's name and never
@@ -755,11 +755,11 @@ Focused, with fuzzy where it says, in the reader's crate.
 - **dev.fabrig.ai** needs no step: fabrig's `.temper/` holds no
   `ways.toml`.
 - **`[defaults] combine`** is format 1's too, read first by the build of
-  `../draft/temper-dir-settings.execution.md`'s S2; a build before it
+  `../draft/archive/temper-dir-settings.execution.md`'s S2; a build before it
   refuses it by name as a later build's, so a project landing it keeps
   its last good revision there. fabrig's `ways.toml` gains it only once
   dev.fabrig.ai runs a build that reads it
-  (`../draft/temper-dir-settings.md`, 8). No stored value moves: the
+  (`../draft/archive/temper-dir-settings.md`, 8). No stored value moves: the
   train's combine is read from the revision's bytes, and a prepare
   request keeps its form (`../domain/landing-share.md`, 7).
 - **The chat's members** (`[chat]`, `takes`) are format 1's too, changed

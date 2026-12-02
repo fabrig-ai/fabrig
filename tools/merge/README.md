@@ -65,7 +65,7 @@ again.
 The image rule knows the directory the one-process world's settled image
 is written to, `temper/tests/one-process/golden/settled-current/`, and
 every path below it
-(temper/docs/design/draft/settle-while-stacking.md, 3). It runs last, once
+(temper/docs/design/draft/archive/settle-while-stacking.md, 3). It runs last, once
 every other rule has run, and only where every path still unmerged is
 below that directory and none is a rename across it: a path whose left
 file's record is `renamed` with its `from` or `to` outside the directory

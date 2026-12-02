@@ -1,7 +1,7 @@
 # `.temper/areas.toml`, a project's areas
 
-Provisional, 2026-11-30, from `../draft/temper-dir-settings.md`, sections
-3.3, 4.2, 6 and 8 (`../draft/temper-dir-settings.execution.md`, S2). What
+Provisional, 2026-11-30, from `../draft/archive/temper-dir-settings.md`, sections
+3.3, 4.2, 6 and 8 (`../draft/archive/temper-dir-settings.execution.md`, S2). What
 a project's `.temper/areas.toml` says: its areas' names and what each
 covers in words, in order, the part of kind 14 that describes how its
 findings are sorted. Its form is read here, and the checks it adds to the
@@ -135,5 +135,5 @@ Focused, in the reader's crate, with fuzzy where it says.
 ## 9. Later
 
 - **Kind 14's names and words leave the store** once every deployment
-  temper reads from carries its file (`../draft/temper-dir-settings.md`,
+  temper reads from carries its file (`../draft/archive/temper-dir-settings.md`,
   section 9).

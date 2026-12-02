@@ -1,7 +1,7 @@
 # Two trees, walked
 
-Provisional, 2026-12-01, from `../../draft/owner-sign-off.md`, section 3
-(`../../draft/owner-sign-off.execution.md`, O1). How the forge reads
+Provisional, 2026-12-01, from `../../draft/archive/owner-sign-off.md`, section 3
+(`../../draft/archive/owner-sign-off.execution.md`, O1). How the forge reads
 which paths differ between two commits from their trees, with the forge
 kit's `Tree` reads, on Forgejo and GitHub alike: what the check of
 `.temper/` (`temper-dir.md`, 4 and 5) and a rule by path
@@ -165,4 +165,4 @@ fake forge's trees.
 
 - **Past the bound,** a worker's `git diff` restricted to the patterns,
   where a project's rules need an exact answer for a landing larger than
-  the walk's bounds (`../../draft/owner-sign-off.md`, section 8).
+  the walk's bounds (`../../draft/archive/owner-sign-off.md`, section 8).

@@ -235,7 +235,7 @@ The default, for a project with no prepare command:
 temper's own prepare (1.2) runs the repository's `pre-merge` and
 `merge` hooks on a member whose merge conflicts, as its change's merge
 job would, and a member whose conflict they settle stays in its round
-(`../draft/settle-while-stacking.md`, sections 4 to 7).
+(`../draft/archive/settle-while-stacking.md`, sections 4 to 7).
 
 - **Where:** at a member whose head does not merge cleanly onto the
   prefix below, whether the conflict is with the branch or with an
@@ -288,7 +288,7 @@ job would, and a member whose conflict they settle stays in its round
   the train go on without it. One settlement costs a hook's run. It
   saves the member's resolution, its wait for a later round and, in a
   batch, the stack above it being made again
-  (`../draft/settle-while-stacking.md`, sections 2 and 6).
+  (`../draft/archive/settle-while-stacking.md`, sections 2 and 6).
 - **A settled member is an ordinary member.** Its prefix is pushed,
   keyed by its tree (`landing-proof.md`, 1.1), proved at the top with
   the others, probed and blamed as any other (`landing-search.md`, 4

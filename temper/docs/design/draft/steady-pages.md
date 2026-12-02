@@ -8,9 +8,9 @@ stable and not grow with the size of in-flight workload", as Work and
 Changes too; of a tab not looked at for a while, "at least looking at it
 again should be fast"; and of Work, "the Work page too makes a lot of
 requests once loaded, to keep up-to-date, several per second".
-`page-round-trips.md` holds Work's load to a budget. This draft holds an
+`archive/page-round-trips.md` holds Work's load to a budget. This draft holds an
 open page to one while it stays open, Home's load to Work's, and a tab
-shown again to one. It revises `page-round-trips.md`'s sections 4 (a part
+shown again to one. It revises `archive/page-round-trips.md`'s sections 4 (a part
 not made), 5 (the needs' selection) and 7 (its tests), answers its section
 10, and wins where they differ. Home's look is `home-at-a-glance.md`'s.
 
@@ -38,7 +38,7 @@ this repository, give the figures; the code gives the causes.
 
 - **Work, left open a minute** (59 s, no act): 128 reads after its batch,
   about two a second, 126 of them the same 19 bytes: the needs' selection
-  (`page-round-trips.md`, 5). It is read again at every `Changed` of the
+  (`archive/page-round-trips.md`, 5). It is read again at every `Changed` of the
   rail's `inbox` handle after its first, and jig also tells `Changed` as a
   watch goes behind and back (jig's `client/domain/client/watches.md`).
   The engine delivered that watch about twice a second with nothing in it
@@ -101,16 +101,16 @@ jig's whole-document watches (jig's `client/domain/contract/watches.md`,
   window, a row of several projects in each; with its totals and its cut.
   Home's needs and Work's needs' selection both come from it, so the
   selection is no read at all, and its race with the rail's watch goes, the
-  departure `page-round-trips.status.md` records for it. The rail keeps
+  departure `archive/page-round-trips.status.md` records for it. The rail keeps
   its party-wide watch for its count.
 - **A delivery starts no read** but what its own document asks: an ended
   group's mark moving, or a row whose card the page opens.
 - **What a delivery starts goes in one exchange,** as a page's load does
-  (`page-round-trips.md`, 3).
+  (`archive/page-round-trips.md`, 3).
 
 ## 5. Home on Work's budget
 
-- **The inbox's rows carry their cards** (`page-round-trips.md`, 10, its
+- **The inbox's rows carry their cards** (`archive/page-round-trips.md`, 10, its
   default): each row of the project's `inbox` watch carries jig's own
   fields for its card, the question and its choices, the proposal, the
   escalation, the person task, the held task and why, the result, to their
@@ -131,7 +131,7 @@ jig's whole-document watches (jig's `client/domain/contract/watches.md`,
   their eligibility, kept as the queues move, from the same rules.
 - **The budget:** Home's cold open, a reload among them, is drawn whole in
   two waves of two requests after its page and bundle, as Work's
-  (`page-round-trips.md`, 2), whatever the project's size: the stream, then
+  (`archive/page-round-trips.md`, 2), whatever the project's size: the stream, then
   one batch. The look is the person's act, sent beside the batch, outside
   the count as kept requests are, and only once To begin is gone.
 
@@ -190,8 +190,8 @@ client's bounds, each a test contract the goal that builds it names:
 
 - **Home's look and words:** `home-at-a-glance.md`.
 - **A second visit drawn at once** from answers kept in the browser
-  (`page-round-trips.md`, 9).
-- **The bundle's weight** (`page-round-trips.md`, 9).
+  (`archive/page-round-trips.md`, 9).
+- **The bundle's weight** (`archive/page-round-trips.md`, 9).
 
 ## 10. Open questions
 

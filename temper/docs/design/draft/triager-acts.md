@@ -82,7 +82,7 @@ A refused act changes nothing, so a retry after a correction is a new act.
 
 ## 7. The triager's words
 
-The stock's charter 14 (`../../../crates/temper-engine-service-stock/src/stock/triager.md`) says the sorts in fewer words: routine, a bug with a clear repair within what the culprit was asked to do, such as a small bug or an assumption that no longer holds, calls `repair`; a product decision, or a bigger issue the red surfaces, calls `escalate`; a flake is dropped; blame is moved first where it's wrong. It drops the `decided` step before a repair and the person task it built by hand, and adds "on a refusal, do what its words say". A project that wants other sorts writes its own words for the triager in `.temper/charters/triager.md` ([temper-dir-settings.md](temper-dir-settings.md), 4.4).
+The stock's charter 14 (`../../../crates/temper-engine-service-stock/src/stock/triager.md`) says the sorts in fewer words: routine, a bug with a clear repair within what the culprit was asked to do, such as a small bug or an assumption that no longer holds, calls `repair`; a product decision, or a bigger issue the red surfaces, calls `escalate`; a flake is dropped; blame is moved first where it's wrong. It drops the `decided` step before a repair and the person task it built by hand, and adds "on a refusal, do what its words say". A project that wants other sorts writes its own words for the triager in `.temper/charters/triager.md` ([archive/temper-dir-settings.md](archive/temper-dir-settings.md), 4.4).
 
 ## 8. Upgrades
 
