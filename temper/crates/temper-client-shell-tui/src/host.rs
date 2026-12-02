@@ -176,6 +176,7 @@ pub struct Host {
     boxed: bool,
     focus: Focus,
     frame: Frame,
+    conversation: Option<jig_client::Handle>,
     draft_shown: bool,
     mapping: jig_client_protocol_http::Mapping,
     credential: Option<Secret>,
@@ -235,6 +236,7 @@ impl Host {
             boxed: false,
             focus: Focus::default(),
             frame: Frame::new(limits.most),
+            conversation: None,
             draft_shown: false,
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
                 .expect("temper mapping"),
@@ -1810,9 +1812,16 @@ impl Host {
     pub fn frame(&mut self) -> &Frame {
         if self.state.is_some() {
             let draft = self.view.pane_mode() == Some(root::pages::chat::document::Mode::Draft);
-            if draft != self.draft_shown {
-                self.focus.follow = !draft;
-                if draft {
+            let conversation = self.root.pages().chat().map(|chat| chat.document);
+            let changed = conversation != self.conversation;
+            if changed {
+                // End requests count from zero in each conversation.
+                self.focus.ended = 0;
+                self.conversation = conversation;
+            }
+            if changed || draft != self.draft_shown {
+                self.focus.follow = conversation.is_some() && !draft;
+                if changed || draft {
                     self.focus.scroll = 0;
                 }
                 self.draft_shown = draft;
