@@ -11,6 +11,7 @@
 - `pages/refused.md`: the screen for a build the engine refuses.
 - `pages/launchpad.md`: the launchpad, its rows and walking what needs you.
 - `pages/chat.md`: a chat's conversation and its question.
+- `pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
 - `pages/design-session.md`: the draft pane, reply choices and starting a goal.
 
 ## 1. The TUI: `temper [ADDRESS]`
@@ -286,7 +287,7 @@ Its tests are `../testing.md`'s; its later passes, `../README.md`, section 5's.
   macOS. Walk the launchpad as drawn against its mockups
   (`tui/whole-story/launchpad.html` and `pair/` beside it): the brief
   and `/brief`, *Where you left off* with a goal among its rows, each
-  mark under Needs you and its walk by `/needs` and from a need's row, `/change` and
+  mark under Needs you and its walk by `/needs` and from a need's row, words starting a chat and
   `/ask` with words, Up from the box to a chat's row and Enter opening
   it, and `/open` opening the browser on the
   page in focus; and a reply's views printed in a chat beside the web's

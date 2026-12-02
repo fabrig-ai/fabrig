@@ -233,7 +233,7 @@ The TUI's host and seam are split from [the TUI](README.md).
   | `EndWalk` | Esc on the walk's prompt: the walk ends |
   | `Calls` | Ctrl-t on a chat or a talk: every call shown, or hidden again, the TUI's state for its run (`Tui::calls_shown`, `pages/chat.md`, 1, *Every call shown*) |
 
-  `Send` on the launchpad also takes `/draft WORDS`, `/change WORDS`,
+  `Send` on the launchpad also takes `/draft WORDS`,
   `/ask WORDS` and `/talk WORDS` before the root's commands
   (`pages/README.md`, 2, *The TUI's own commands*), and no other
   command's name with words after it (`pages/README.md`, 2, *Words

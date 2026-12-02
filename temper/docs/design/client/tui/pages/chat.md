@@ -272,7 +272,10 @@ Illustrative (the request's 03, with the look request
     and, the TUI's, a document's write, since the pane shows the draft
     and marks what the turn wrote (`design-session.md`, section 1), and "Being
     sent" and "Sent", the conversation showing the words.
-  The terminal's notes follow the conversation, each in `tui-note`.
+  The terminal's notes follow the conversation, each in `tui-note`. On
+  a chat in its own copy, a line saying what it is opens the
+  conversation, and a line for each offer accepted follows its cards
+  (`copy.md`, 3 and 5).
 - **Every call shown** (the user's request of 2026-12-01, for a view of
   every call whole): Ctrl-t shows every run's calls, each with its
   result whole, on every conversation the TUI draws, a chat's, a
@@ -457,6 +460,8 @@ Illustrative (the request's 03, with the look request
   `/close`'s list (`README.md`, section 2, *A command's list*) sends the
   close as before, `Act::Confirm`, and the TUI's state keeps the chat as
   closed by the person, from then until the root's answer to that close.
+  On a chat in its own copy, `/close` asks first while it has work, and
+  moves that work to the person (`copy.md`, 9).
   - *Answered done,* the host goes to the launchpad, `Went(Home {
     project })`, the chat's project, as leaving a talk does (`talk.md`,
     section 1, *Leaving*), and gives the notice (`README.md`, section 1,
