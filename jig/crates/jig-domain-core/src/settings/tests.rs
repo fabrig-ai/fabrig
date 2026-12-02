@@ -456,7 +456,7 @@ fn a_default_charter_resolves_a_name_only_the_deployments_model_holds() {
         let items = [Item { setting: model, edit }];
         for defaults in [true, false] {
             assert_eq!(
-                super::check::check_set(&current, defaults, &items, &settings, &connectors, &limits),
+                check::check_set(&current, defaults, &items, &settings, &connectors, &limits),
                 refused,
                 "{items:?}, defaults {defaults}"
             );
