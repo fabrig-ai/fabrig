@@ -167,6 +167,7 @@ pub struct World {
     /// Ways documents delivered to the same watch as the home's method moves.
     pub ways_documents: Vec<(Token, engine::ways::WaysDocument)>,
     pub watch_ends: Option<Vec<(Token, jig_domain_views::End)>>,
+    pub watch_refusals: Option<Vec<(Token, jig_domain_core::WatchRefusal)>>,
     /// Delivered deployment forge rows, including updates to a live watch.
     pub forges_documents: Vec<(Token, forge_top::Forges)>,
     /// Core query documents, including parts-watch updates.
@@ -1958,6 +1959,7 @@ impl World {
             oracle_documents: Vec::new(),
             ways_documents: Vec::new(),
             watch_ends: None,
+            watch_refusals: None,
             forges_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
@@ -3505,6 +3507,11 @@ impl World {
                     })));
                 }
                 request @ engine::Request::LimitSettingsCommitted { .. } => self.limit_settings.push(request),
+                engine::Request::Party(engine::PartyRequest::WatchRefused { watcher, why }) => {
+                    if let Some(refusals) = &mut self.watch_refusals {
+                        refusals.push((watcher, why));
+                    }
+                }
                 engine::Request::Worker(engine::WorkerRequest::Settings(_))
                 | engine::Request::Account(_)
                 | engine::Request::ForgeKept(_)

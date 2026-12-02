@@ -5,7 +5,8 @@ use jig_protocol_engine_clients::ToApplication;
 use temper_client_protocol_wire::{self as client, v1 as c};
 use temper_engine_service_vocabulary::{family, forges::Forges};
 
-const CHATS: Token = Token::new(0x4e34);
+// The restart oracle allocates its watcher tokens starting at 0x4e33.
+const CHATS: Token = Token::new(0x71a);
 const READ_CHATS: ReplyTo = ReplyTo::new(Token::new(0x4e35));
 const OTHER_PROJECT: u32 = 2;
 
@@ -174,13 +175,7 @@ fn chats_read_and_watch_order_rows_by_activity_across_projects() {
         &goal_branch::stock_defaults(),
         &stock::box_model(),
         &box_limits(),
-        StoryLimits {
-            across: true,
-            forge_branches: Some(8),
-            forge_repositories: Some(2),
-            forge_peer_repositories: Some(2),
-            ..StoryLimits::default()
-        },
+        StoryLimits { across: true, forge_branches: Some(8), ..StoryLimits::default() },
     )
     .with_second_project();
     world.fake_env.limits.limits.files = 16;
@@ -343,15 +338,16 @@ fn chats_exclude_unowned_template_and_closing_chats() {
     watch(&mut world, None);
     assert!(watched(&mut world, |_| true).rows.is_empty());
     unwatch(&mut world);
-    world.watch_ends = Some(Vec::new());
+    // A project watch without a role is refused at admission, before it can end.
+    world.watch_refusals = Some(Vec::new());
     watch(&mut world, Some(PROJECT));
     for _ in 0..BOUND {
-        if !world.watch_ends.as_ref().unwrap().is_empty() {
+        if world.watch_refusals.as_ref().is_some_and(|refusals| !refusals.is_empty()) {
             break;
         }
         world.tick();
     }
-    assert_eq!(world.watch_ends.take().unwrap(), [(CHATS, jig_domain_views::End::NotAllowed)]);
+    assert_eq!(world.watch_refusals.take().expect("watch refusal tap"), [(CHATS, core::WatchRefusal::NotAllowed)]);
     world.signed_in = owner;
 
     watch(&mut world, None);
