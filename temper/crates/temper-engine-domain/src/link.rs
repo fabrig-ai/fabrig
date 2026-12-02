@@ -11,6 +11,7 @@ use jig_domain_core_vocabulary::tasks;
 use jig_domain_host as host;
 use skein_lib::Token;
 use temper_engine_domain_forge as forge;
+use temper_engine_domain_translate::review;
 pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
 
 /// A worker's answer part, inert until the fleet hands the answer on.
@@ -200,57 +201,14 @@ fn fail_review(domain: &Domain, task: u64, attempt: u64, answer: &port::Answer) 
     if !current_review(domain, task, attempt) {
         return None;
     }
-    if *failure == host::RunFailure::Model
-        && let Some(model) = model
-        && model.outage()
-    {
-        return None;
-    }
-    Some(tasks::End::Finished {
-        result: tasks::TaskResult::Failure { reason: review_failure(failure)?.into() },
-        cancel_delegates: false,
-    })
+    review::failed_end(failure, model.as_ref())
 }
 
 fn current_review(domain: &Domain, task: u64, attempt: u64) -> bool {
     let Some(task_row) = domain.claimed_run(task, attempt) else { return false };
     let tasks::Party::Task(parent) = task_row.requester else { return false };
     let Some(row) = domain.forge.change(parent) else { return false };
-    let Some((child, temper_engine_domain_forge_change::Delegate::Gate { number, head })) = row.delegate else {
-        return false;
-    };
-    let expected = if let temper_engine_domain_forge_change::State::Judging { target, .. } = &row.change.state {
-        Some(target.prefix)
-    } else {
-        row.change.last_head
-    };
-    if child != task
-        || expected != Some(head)
-        || row.change.state == (temper_engine_domain_forge_change::State::CancellingGates { head })
-    {
-        return false;
-    }
-    for gate in &row.change.gates {
-        if gate.number == number && gate.kind == temper_engine_domain_forge_change::GateKind::Agent {
-            return true;
-        }
-    }
-    false
-}
-
-fn review_failure(failure: &host::RunFailure) -> Option<&'static [u8]> {
-    match failure {
-        host::RunFailure::Model => Some(b"Review model call failed before giving a verdict"),
-        host::RunFailure::Policy => Some(b"Review ended without a verdict"),
-        host::RunFailure::Budget => Some(b"Review exhausted its run budget without a verdict"),
-        host::RunFailure::Exceeded(_) => Some(b"Review exceeded a model call bound without a verdict"),
-        host::RunFailure::Untooled
-        | host::RunFailure::Transcript
-        | host::RunFailure::Cancelled
-        | host::RunFailure::Stale
-        | host::RunFailure::Limited { .. }
-        | host::RunFailure::Refused { .. } => None,
-    }
+    review::is_current(row, task)
 }
 
 /// Translate the engine's deliveries through temper's workspace and tool rendering.

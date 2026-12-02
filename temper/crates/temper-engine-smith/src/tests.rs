@@ -693,6 +693,7 @@ fn tool_cases() -> &'static [(&'static [u8], &'static [u8], &'static [u8])] {
         (b"remember", br#"{"action":"add","text":"Keep it brief."}"#, br#"{"action":"unknown"}"#),
         (b"settings", br"{}", br#"{"from":-1}"#),
         (b"read_task", br#"{"task":23}"#, br#"{"task":0}"#),
+        (b"read_models", br"{}", br#"{"from":"1"}"#),
         (b"propose_settings", br#"{"against":1,"items":[],"reason":"why"}"#, br#"{"against":0,"items":[],"reason":"why"}"#),
         (b"read_forge", br#"{"repository":"qa/pilot","what":"branch","branch":"main"}"#, br#"{"what":"branch","branch":1}"#),
         (b"read_issues", br#"{"repository":"qa/pilot","what":"item","number":7}"#, br#"{"what":"item","number":0}"#),
@@ -873,7 +874,7 @@ fn every_declared_tool_decodes_its_minimum_shape_and_rejects_a_wrong_shape() {
         assert!(found, "tool declared: {name:?}");
         assert!(decoded(name, valid).is_ok(), "valid input for {name:?}");
         assert!(decoded(name, invalid).is_err(), "invalid input for {name:?}");
-        if name.starts_with(b"read_") && *name != b"read_docs" && *name != b"read_task" {
+        if name.starts_with(b"read_") && *name != b"read_docs" && *name != b"read_task" && *name != b"read_models" {
             let start = skein_lib::bytes::find(valid, b"qa/pilot").unwrap();
             let end = start.checked_add(b"qa/pilot".len()).unwrap();
             let mut input = skein_lib::Writer::new(valid.len().checked_sub(b"qa/pilot".len()).unwrap());
