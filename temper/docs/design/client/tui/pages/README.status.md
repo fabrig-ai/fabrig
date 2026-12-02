@@ -1,6 +1,6 @@
 # pages: status
 
-2026-12-01. Where the tree's code lags or departs from [README.md](README.md).
+2026-12-02. Where the tree's code lags or departs from [README.md](README.md).
 
 
 - **Not yet:** 1, *The notice*: no group started's notice [in flight:
@@ -20,6 +20,11 @@
   a space in the box, the caret after it, where it goes to its place
   not yet started; no such place is drawn or kept [in flight: change
   4200].
+- **Not yet:** 1, *The focus*: no shell's editing keys in the box but
+  Ctrl-a and Ctrl-e [in flight: change 30569].
+- **Not yet:** 1, *← at its start*: on a chat Left makes `Command {
+  command: New }`, and the launchpad's focus is in its box, not on the
+  chat's row [in flight: change 30570].
 
 The document's shared words and lists, Home's template-5 composer,
 launchpad and chat, question choices and command handling have no known
