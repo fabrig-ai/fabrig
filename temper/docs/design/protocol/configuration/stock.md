@@ -20,7 +20,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   | 2, the implementer's | makes each change, repairs it and resolves its conflicts |
   | 4, a reviewer's | reviews each change at its head, and holds it until it approves |
   | 5, the goal's agent's | designs a goal's draft, cuts it into changes, and answers what they ask |
-  | 9, the status agent's | writes the few lines at the top of Home, from what landed and what waits |
+  | 9, the status agent's | writes your brief at the top of Home, up to four points on what landed and what waits, and groups the work by purpose (`../../domain/forge/attention.md`, 3) |
   | 10, a trial's | answers one word, so that a new model is known to run |
   | 11, Ask temper's | explains how work runs here, and proposes changes to it |
   | 12, the drafter's | writes a draft with you, one question at a time, and starts nothing |
