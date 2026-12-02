@@ -1,6 +1,7 @@
 //! A hosted ctl and a recording provider on a disk that can be reopened after drain
 //! (temper/docs/design/testing/tiers.md, 1.5).
 mod drain;
+pub mod history;
 pub use drain::receipts_across_drained_services;
 
 use crate::{
@@ -83,10 +84,7 @@ impl Start {
             return;
         }
         let file = if matches!(self, Self::FileKey) { FILE } else { b"/setup/llm.key" };
-        command(caller, &[b"account", b"add-key", b"1", file, b"--deployment", b"--key", b"smoke-llm"]);
-        // The providers-only store allocates source 0, then account 1.
-        command(caller, &[b"account", b"rank", b"1", b"1"]);
-        command(caller, &[b"account", b"list", b"--until", b"usable"]);
+        add_account(caller, file);
         if matches!(self, Self::Before) {
             command(caller, &[b"settings", b"show", b"charter", b"1", b"--json"]);
             command(
@@ -98,6 +96,13 @@ impl Start {
         let name = if matches!(self, Self::FileKey) { b"key-chat".as_slice() } else { b"kept" };
         command(caller, &[b"chat", b"start", b"--template", b"chat", b"--project", b"1", WORDS, b"--key", name]);
     }
+}
+
+fn add_account(caller: &mut Caller, file: &[u8]) {
+    command(caller, &[b"account", b"add-key", b"1", file, b"--deployment", b"--key", b"smoke-llm"]);
+    // The providers-only store allocates source 0, then account 1.
+    command(caller, &[b"account", b"rank", b"1", b"1"]);
+    command(caller, &[b"account", b"list", b"--until", b"usable"]);
 }
 
 fn command(caller: &mut Caller, words: &[&[u8]]) {
