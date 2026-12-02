@@ -2436,6 +2436,8 @@ fn invalid_limits_are_refused() {
     assert!(valid(&LIMITS));
     // Aggregate heap accounting is independent of constructor validity.
     assert!(valid(&Limits { configured_endpoint_bytes: u64::MAX, ..LIMITS }));
+    // The per-child price must be representable across the conversation slots.
+    assert!(!valid(&Limits { child_model_bytes: u64::MAX, ..LIMITS }));
     for budget in [
         run::Budget { turns: CEILING.turns + 1, ..BUDGET },
         run::Budget { spend: LIMITS.session.spend + 1, ..BUDGET },

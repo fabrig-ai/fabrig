@@ -258,13 +258,6 @@ fn channel_output(bodies: &smith_channel::Limits) -> Result<u32, Refusal> {
     largest.checked_add(FRAME_HEADER_BYTES).ok_or(derived(Layer::Channel, "frame_bytes"))
 }
 
-// Rule 6: active field bounds follow their source domain's admission. Sealed
-// vocabulary maxima remain upper bounds, never an independent reservation.
-fn child_model_bytes() -> Result<u64, Refusal> {
-    use smith_charter::Record;
-    smith_charter::Llm::encoded_bound(&smith_charter::CEILINGS).ok_or(derived(Layer::Run, "child_model_bytes"))
-}
-
 fn channel_bodies(domain: &domain::Limits, policy: &Policy) -> Result<smith_channel::Limits, Refusal> {
     let run = domain.run;
     let refusal = derived(Layer::Channel, "turn_body");
@@ -307,7 +300,7 @@ fn channel_bodies(domain: &domain::Limits, policy: &Policy) -> Result<smith_chan
     bodies.workspace_directories = run.directories;
     bodies.guides_guides = run.directories;
     bodies.host_reply_text = run.host_reply_bytes;
-    bodies.model_llm_llm = u32::try_from(child_model_bytes()?.min(u64::from(bodies.model_llm_llm)))
+    bodies.model_llm_llm = u32::try_from(domain.child_model_bytes.min(u64::from(bodies.model_llm_llm)))
         .or(Err(derived(Layer::Channel, "model_llm_llm")))?;
     bodies.message_text = run.message_bytes;
     bodies.start_charter = u32::try_from(charter.min(u64::from(bodies.start_charter)))
@@ -551,7 +544,6 @@ fn derive_domain(
         max_spend: policy.max_spend,
         max_time: policy.max_time,
         line_bytes,
-        opening_model_bytes: child_model_bytes()?,
         completion_bytes: completion,
         answer_bytes: u64::from(path.client.answer),
         batch_result_bytes: batch,
@@ -569,11 +561,15 @@ fn derive_domain(
     let configured_endpoint_bytes = skein_lib::len_u64(configuration.endpoints.len())
         .checked_mul(u64::try_from(size_of::<domain::EndpointLimits>()).expect("endpoint cell"))
         .ok_or(derived(Layer::Service, "configured_endpoint_bytes"))?;
+    // One host-given model record, for the reply body and the child opening.
+    let child_model_bytes = smith_charter::Llm::encoded_bound(&smith_charter::CEILINGS)
+        .ok_or(derived(Layer::Domain, "child_model_bytes"))?;
     run.models = declared.charter_models.checked_sub(1).ok_or(derived(Layer::Declared, "charter_models"))?;
     Ok(domain::Limits {
         accounts: ACCOUNTS,
         endpoints: ENDPOINTS,
         configured_endpoint_bytes,
+        child_model_bytes,
         decoded_call_bytes,
         content_edge_records: CONTENT_EDGE_RECORDS,
         skew: Duration::ZERO,

@@ -162,8 +162,8 @@ fn forty_eight_calls_per_response_derive_with_two_models() {
     }
     // Arithmetic only: the rows derive bounds without allocating their payloads.
     for (tool_payload, output, turn, run_bytes, outcome_bytes) in [
-        (10_662, 8_192, Ok(16_804_247), 65_536, 10_662),
-        (63_740, 48_000, Ok(18_432_279), 127_480, 63_740),
+        (10_662, 8_192, Ok(16_803_810), 65_536, 10_662),
+        (63_740, 48_000, Ok(18_431_842), 127_480, 63_740),
         (
             131_072,
             98_500,
@@ -645,6 +645,23 @@ fn zero_child_wrap_up_is_a_named_deadline_refusal() {
     let refusal = super::derive(&selected, &declarations()).expect_err("zero child wrap-up");
     assert_eq!(refusal.check(), Some(Check::Deadlines));
     assert_eq!(words(&refusal).as_ref(), b"deadlines: policy.wrap_up=0 ns; policy.deadline_minimum=0 ns");
+}
+
+#[test]
+fn child_slots_add_model_records_without_growing_history() {
+    let mut selected = profile();
+    let configuration = declarations();
+    selected.declared.conversations = 1;
+    let main = super::derive(&selected, &configuration).expect("main alone").domain;
+    let record = smith_charter::Llm::encoded_bound(&smith_charter::CEILINGS).expect("one charter LLM record");
+    for (conversations, children) in [(1, 0), (2, 1), (4, 3)] {
+        selected.declared.conversations = conversations;
+        let derived = super::derive(&selected, &configuration).expect("conversation slots fit").domain;
+        assert_eq!(derived.child_models_bytes(), Some(children * record));
+        assert_eq!(derived.session.history_bytes, main.session.history_bytes);
+        assert_eq!(derived.session.history_messages, main.session.history_messages);
+        assert_eq!(derived.session.history_blocks, main.session.history_blocks);
+    }
 }
 
 #[test]

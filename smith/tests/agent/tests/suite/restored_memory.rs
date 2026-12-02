@@ -42,6 +42,7 @@ fn bounds(messages: u32) -> Limits {
         accounts: 1,
         endpoints: 1,
         configured_endpoint_bytes: 4096,
+        child_model_bytes: 437, // Llm's encoded bound at the charter ceilings.
         decoded_call_bytes,
         content_edge_records: ROOT_MEMORY_CONTENT_EDGE_RECORDS,
         run: run::Limits {

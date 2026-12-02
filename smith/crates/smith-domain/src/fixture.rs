@@ -17,6 +17,7 @@ pub const SMALL: Limits = Limits {
     accounts: 4,
     endpoints: 3,
     configured_endpoint_bytes: 4096,
+    child_model_bytes: 437, // Llm's encoded bound at the charter ceilings.
     content_edge_records: 128,
     decoded_call_bytes: 4096,
     skew: Duration::ZERO,
