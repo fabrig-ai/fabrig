@@ -1385,7 +1385,7 @@ fn delivered_review_repair(moved: bool, idle: bool) {
         .expect("another writer advances the idle repair's branch");
         world.advance_ticks(MAX_TICKS);
         let row = change_row(&world, change);
-        assert_ne!(row.delegate.map(|(task, _)| task), Some(repair.task), "stale repair must end: {row:?}");
+        assert_ne!(row.delegate.clone().map(|(task, _)| task), Some(repair.task), "stale repair must end: {row:?}");
         assert!(!matches!(
             row.change.state,
             temper_engine_domain_forge_change::State::Held {

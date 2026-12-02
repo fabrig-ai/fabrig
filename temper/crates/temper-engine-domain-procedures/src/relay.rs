@@ -44,7 +44,7 @@ pub fn apply(
         return decision;
     }
     let delegate = match change_row {
-        Some(row) => row.delegate,
+        Some(row) => row.delegate.as_ref(),
         None => None,
     };
     let mut messages = List::with_capacity(message_room(&decision, env.limits.tasks.batch));
@@ -333,10 +333,10 @@ fn held_notice(target: u64, question: u64, blocked: change::Blocked) -> StepNoti
 }
 
 #[must_use]
-pub fn live_producer(row: &tasks::RunContext, delegate: Option<(u64, change::Delegate)>) -> Option<u64> {
+pub fn live_producer(row: &tasks::RunContext, delegate: Option<&(u64, change::Delegate)>) -> Option<u64> {
     let (child, change::Delegate::Produce) = delegate? else { return None };
-    match &delegate_state(row, child)?.phase {
-        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => Some(child),
+    match &delegate_state(row, *child)?.phase {
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Held { .. } => Some(*child),
         tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => None,
     }
 }
@@ -364,7 +364,7 @@ fn amend_delegate(
     decision: &mut ProcedureStep,
 ) {
     let Some(row) = forge.change(task) else { return };
-    let Some((child, kind)) = row.delegate else { return };
+    let Some((child, ref kind)) = row.delegate else { return };
     let Some(change) = forge.procedure_context(task) else { return };
     let Some(record) = delegate_state(change, child) else { return };
     match record.phase {
@@ -467,7 +467,7 @@ pub fn take<'a>(
     row: &'a tasks::RunContext,
     offered: u64,
     questions: &change::Questions,
-    delegate: Option<(u64, change::Delegate)>,
+    delegate: Option<&(u64, change::Delegate)>,
     producer: Option<u64>,
     env: &Env<Limits>,
 ) -> Inbox<'a> {
@@ -621,7 +621,7 @@ pub fn refused_answer(forge: &forge::Domain, from: u64, target: u64, named: u64,
 #[must_use]
 pub fn own_agents_words(forge: &forge::Domain, task: u64, target: u64) -> Option<&'static [u8]> {
     let row = forge.change(target)?;
-    if row.questions.route != change::Route::None && asking_delegate(row.delegate, task) {
+    if row.questions.route != change::Route::None && asking_delegate(row.delegate.as_ref(), task) {
         Some(REPORT_IN_FINISH)
     } else {
         None
@@ -632,8 +632,8 @@ pub fn own_agents_words(forge: &forge::Domain, task: u64, target: u64) -> Option
 #[must_use]
 pub fn continuing_asker(forge: &forge::Domain, task: u64, kind: change::Delegate) -> bool {
     let Some(row) = forge.change(task) else { return false };
-    let Some((child, current)) = row.delegate else { return false };
-    if kind != current {
+    let Some((child, ref current)) = row.delegate else { return false };
+    if kind != *current {
         return false;
     }
     let Some(context) = forge.procedure_context(task) else { return false };

@@ -220,13 +220,13 @@ fn producer_for(world: &mut World, run: &engine::Assignment, call: u64, words: &
     let row = world.store.change(change);
     let phase = row
         .as_ref()
-        .and_then(|row| row.delegate)
+        .and_then(|row| row.delegate.clone())
         .and_then(|(producer, _)| test_access::core(world.root.test_engine()).tasks.task(producer))
         .map(|row| &row.phase);
     panic!(
         "change {change} has no producer assignment: state {:?}, delegate {:?}, phase {phase:?}",
         row.as_ref().map(|row| &row.change.state),
-        row.as_ref().and_then(|row| row.delegate)
+        row.as_ref().and_then(|row| row.delegate.clone())
     );
 }
 

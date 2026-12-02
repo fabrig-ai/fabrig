@@ -73,6 +73,14 @@ fn encode_proof(proof: &d::GateProof) -> w::GateProof {
 fn decode_proof(proof: w::GateProof) -> d::GateProof {
     crate::generated::store::gate_proof_to_domain(proof)
 }
+fn encode_settlement(settlement: &d::Settlement) -> w::LandingSettlement {
+    w::LandingSettlement {
+        earlier: settlement.earlier,
+        count: settlement.count,
+        files: List::from_boxed(settlement.files.clone()),
+        cut: settlement.cut,
+    }
+}
 fn encode_member(member: &d::Member) -> w::LandingMember {
     let mut gates = List::with_capacity(u32::try_from(member.gates.len()).expect(FITS));
     for gate in &member.gates {
@@ -96,6 +104,10 @@ fn encode_member(member: &d::Member) -> w::LandingMember {
         head: member.head,
         base: member.base,
         candidate: member.candidate,
+        settled: match &member.settled {
+            Some(settled) => Some(encode_settlement(settled)),
+            None => None,
+        },
         gates,
         asked: member.asked,
         landed: member.landed,
@@ -114,6 +126,7 @@ fn decode_member(member: w::LandingMember) -> d::Member {
         head,
         base,
         candidate,
+        settled,
         gates,
         asked,
         landed,
@@ -146,6 +159,15 @@ fn decode_member(member: w::LandingMember) -> d::Member {
         head,
         base,
         candidate,
+        settled: match settled {
+            Some(settled) => Some(d::Settlement {
+                earlier: settled.earlier,
+                count: settled.count,
+                files: settled.files.into_boxed(),
+                cut: settled.cut,
+            }),
+            None => None,
+        },
         gates: proofs.into_boxed(),
         asked,
         landed,

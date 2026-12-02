@@ -400,7 +400,7 @@ fn decide_before_check(world: &mut World, entry: u64) -> change::Decision {
         .seen()
         .iter()
         .find_map(|request| match request {
-            top::Request::ChangeDecision { task: CHANGE, decision, entry, .. } => Some((*decision, *entry)),
+            top::Request::ChangeDecision { task: CHANGE, decision, entry, .. } => Some((decision.clone(), *entry)),
             _ => None,
         })
         .expect("decision before the check");
@@ -507,7 +507,7 @@ fn a_preparations_real_conflict_reaches_the_merge_job_then_a_resolution() {
     let kind = change::Delegate::Merge { base, from: Some(from) };
     assert_eq!(
         change_step_merge_job(&mut world, 2, change::Status::Passed, Box::new([])),
-        change::Decision::Delegate(kind)
+        change::Decision::Delegate(kind.clone())
     );
     world.event(top::Event::Delegated { task: CHANGE, child: 52, kind, close_at: None });
     let words = b"file: both modified; left for resolution";

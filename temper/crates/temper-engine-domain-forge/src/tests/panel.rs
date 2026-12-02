@@ -1,5 +1,6 @@
 use super::*;
 use jig_domain_people::ApplicationScope;
+use temper_client_protocol_wire::v1 as w;
 use temper_engine_domain_forge_change as change;
 
 fn panel(d: &Domain) -> Panel {
@@ -78,6 +79,26 @@ fn an_outbox_wait_is_shown_and_cleared_by_marked_saves() {
     room_saves_mark_the_change(&admitted, None);
 }
 #[test]
+fn a_landing_repair_panel_shows_the_gate_without_its_settlement_sample() {
+    let mut row = fixtures::opening_row();
+    row.change.state = change::State::Repairing {
+        requested: true,
+        why: change::Repair::LandingAt {
+            gate: 13,
+            candidate: fixtures::HEAD,
+            below: None,
+            settled: Some(change::Settlement {
+                earlier: true,
+                count: 2,
+                files: Box::new([Box::from(b"src/lib.rs".as_slice())]),
+                cut: true,
+            }),
+        },
+    };
+    assert_eq!(panel(&with_row(row)).step, PanelStep::Repairing(w::Reason::Landing(w::GateReason { gate: 13 })));
+}
+
+#[test]
 fn each_step_and_held_step_comes_from_the_retained_record() {
     let head = fixtures::HEAD;
     let since = env().wall;
@@ -100,7 +121,7 @@ fn each_step_and_held_step_comes_from_the_retained_record() {
         (change::State::Resolving { requested: true, base: fixtures::BASE }, PanelStep::Resolving),
         (
             change::State::Repairing { requested: true, why: change::Repair::Gate(7) },
-            PanelStep::Repairing(change::Repair::Gate(7)),
+            PanelStep::Repairing(w::Reason::Gate(w::GateReason { gate: 7 })),
         ),
         (change::State::Landing { head }, PanelStep::Landing),
         (

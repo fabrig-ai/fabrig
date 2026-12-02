@@ -66,7 +66,7 @@ pub const HOOK_TIMEOUT_MAX_DEFAULT: u32 = 3_600;
 /// The greatest project hook ceiling, in seconds.
 pub const HOOK_TIMEOUT_MAX_LIMIT: u32 = 86_400;
 
-/// The declaration's deadline for both hook job kinds, not a job's own deadline.
+/// The declared deadline for kinds that run hooks, not a job's own deadline.
 #[must_use]
 pub fn hook_job_deadline_limit() -> Duration {
     Duration::from_secs(u64::from(HOOK_TIMEOUT_MAX_LIMIT))
@@ -520,5 +520,5 @@ pub fn shared_name(name: &[u8]) -> bool {
 /// The prepare job’s bounds (temper/docs/design/domain/worker/jobs.md).
 #[must_use]
 pub fn prepare_bound() -> JobBound {
-    JobBound { kind: JobKind(1), spec: 16_384, result: 4_096, deadline: Duration::from_secs(600) }
+    JobBound { kind: JobKind(1), spec: 16_384, result: 4_096, deadline: hook_job_deadline_limit() }
 }

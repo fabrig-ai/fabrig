@@ -26,16 +26,53 @@
 
 use alloc::boxed::Box;
 
-use skein_lib::{Time, Token};
+use skein_lib::{Duration, Time, Token};
 
 use crate::git::{Commit, Done, Missing, Op, Place, Trees};
 
-/// A merge job's hook, between checkout and merge (protocol/tooling.md, 4.3).
+/// Hook exchange during checkout preparation (temper/docs/design/protocol/tooling.md, 4.1 and 4.3).
 #[derive(PartialEq, Eq, Debug)]
 pub enum PreMerge {
-    Check { at: Place },
-    Run { at: Place, head: Commit, base: Commit, seconds: Option<u32> },
+    Check { at: Place, kind: HookKind, conflicted: bool },
+    Run { at: Place, kind: HookKind, head: Commit, base: Commit, seconds: Option<u32>, budget: Option<HookBudget> },
     Stop,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HookKind {
+    PreMerge,
+    Merge,
+}
+
+impl HookKind {
+    #[must_use]
+    pub const fn verb(self) -> &'static [u8] {
+        match self {
+            Self::PreMerge => b"pre-merge",
+            Self::Merge => b"merge",
+        }
+    }
+
+    #[must_use]
+    pub const fn path(self) -> &'static [u8] {
+        match self {
+            Self::PreMerge => b".temper/hooks/pre-merge",
+            Self::Merge => b".temper/hooks/merge",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct HookBudget {
+    pub deadline: Time,
+    pub margin: Duration,
+}
+
+impl HookBudget {
+    #[must_use]
+    pub fn allows(self, now: Time, time: Duration) -> bool {
+        self.deadline.saturating_since(now) >= self.margin.saturating_add(time)
+    }
 }
 
 #[derive(PartialEq, Eq, Debug)]
@@ -44,6 +81,8 @@ pub enum PreMergeAnswer {
     Found { seconds: Option<u32> },
     Refused { note: PreMergeNote },
     Ran { trees: Option<Trees>, note: PreMergeNote },
+    MergeRan { left: Option<Left>, note: PreMergeNote },
+    Deadline,
 }
 
 #[derive(PartialEq, Eq, Debug)]
@@ -349,7 +388,15 @@ pub struct CandidateSpec {
     pub base: Commit,
     pub from: Commit,
     pub upstream: Option<Commit>,
+    pub hooks: Option<CandidateHooks>,
     pub members: Box<[CandidateMember]>,
+}
+
+/// The prepare attempt's clock, captured before workspace preparation starts.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CandidateHooks {
+    pub deadline: Time,
+    pub ceiling: u32,
 }
 
 /// One member's head, combination and complete commit messages, in the round's order.
@@ -526,8 +573,8 @@ pub struct Candidate {
 /// Each member is combined onto the prefix below or skipped, with its conflict told apart.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Combination {
-    Combined { member: u64, commit: Commit, squash: bool },
-    Conflict { member: u64, branch: bool, files: Box<[Box<[u8]>]>, cut: bool },
+    Combined { member: u64, commit: Commit, squash: bool, settled: Option<MemberConflict> },
+    Conflict { member: u64, conflict: MemberConflict, left: Option<Left> },
 }
 
 /// At a delivery or as the run ends (temper/docs/design/domain/documents/README.md, 4).
@@ -536,3 +583,23 @@ pub enum DocumentsSavePhase {
     Delivery,
     RunEnd,
 }
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct MemberConflict {
+    pub branch: bool,
+    pub count: u64,
+    pub files: Box<[Box<[u8]>]>,
+    pub cut: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Left {
+    Left,
+    None,
+    Failed,
+    Time,
+    Deadline,
+}
+
+/// A pre-merge or merge hook without a repository time (hooks.md, 2.3).
+pub const DEFAULT_HOOK_SECONDS: u32 = 600;

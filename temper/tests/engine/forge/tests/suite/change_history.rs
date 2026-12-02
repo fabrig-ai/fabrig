@@ -341,7 +341,7 @@ fn a_conflicting_update_and_its_resolution_have_distinct_intervals() {
         [
             h::What::Update { style: api::UpdateStyle::Merge, forge_base: Some(base) },
             h::What::Updated { outcome: h::UpdateOutcome::Conflict, forge_base: None },
-            h::What::Conflict { with: h::With::Branch, files: 0 },
+            h::What::Conflict { with: h::With::Branch, files: 0, left: None },
             h::What::Asked { ask: h::Ask::Resolution, task: CHILD, gate: None },
             h::What::Answered { ask: h::Ask::Resolution, outcome: h::Answer::Pushed },
         ]
@@ -383,7 +383,7 @@ fn repair_and_judgement_results_record_their_own_outcomes_once() {
         };
         let mut row = world.change(TASK).clone();
         row.change.state = match kind {
-            change::Delegate::Repair(why) => change::State::Repairing { requested: false, why },
+            change::Delegate::Repair(ref why) => change::State::Repairing { requested: false, why: why.clone() },
             change::Delegate::Gate { .. } => {
                 row.change.gates = Box::new([change::Gate {
                     number: 9,
@@ -400,7 +400,7 @@ fn repair_and_judgement_results_record_their_own_outcomes_once() {
         if kind == change::Delegate::Repair(change::Repair::Ci) {
             world.status(BRANCH, raw::Check::Failed);
         }
-        assert_eq!(step(&mut world, 70), change::Decision::Delegate(kind));
+        assert_eq!(step(&mut world, 70), change::Decision::Delegate(kind.clone()));
         world.event(top::Event::Delegated { task: TASK, child: CHILD, kind, close_at: None });
         if outcome == h::Answer::Pushed {
             world.push(BRANCH, b"repair");
@@ -490,7 +490,7 @@ fn a_merge_refused_for_conflict_records_it_once_when_the_write_settles() {
     let conflicts: Vec<_> =
         effects(&world).into_iter().filter(|event| matches!(event.what, h::What::Conflict { .. })).collect();
     assert_eq!(conflicts.len(), 1);
-    assert_eq!(conflicts[0].what, h::What::Conflict { with: h::With::Branch, files: 0 });
+    assert_eq!(conflicts[0].what, h::What::Conflict { with: h::With::Branch, files: 0, left: None });
     assert_eq!(conflicts[0].head, Some(translate::commit(world.branch(BRANCH))));
     world.restart();
     step(&mut world, 81);

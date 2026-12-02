@@ -252,7 +252,7 @@ fn merge_conflict() -> Scenario {
     let mut scenario = scenario(
         git::Op::Merge { at: at(), theirs: TWO, trees: None, identity: 1, account: None },
         &["merge-conflict", "merge-conflict-2"],
-        Expected::done(git::Done::Conflicted { files: Box::new([Box::from(&b"conflict.txt"[..])]), cut: false }),
+        Expected::done(git::Done::conflicted(Box::new([Box::from(&b"conflict.txt"[..])]), false)),
     );
     scenario.script.invocations.insert(1, Invocation::scripted(b"log", 0, b"", b""));
     scenario
@@ -327,6 +327,7 @@ pub fn commit(merging: bool) -> Scenario {
         git::Op::Commit {
             always: false,
             snapshot: None,
+            staged: false,
             at: at(),
             parent: ONE,
             merging: merging.then_some(TWO),

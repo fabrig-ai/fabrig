@@ -106,7 +106,7 @@ pub(in super::super) fn producer(world: &mut World, change: u64) -> engine::Assi
     let producer = (0..BOUND)
         .find_map(|_| {
             world.tick();
-            world.store.change_hot(change)?.delegate.map(|(task, _)| task)
+            world.store.change_hot(change)?.delegate.clone().map(|(task, _)| task)
         })
         .unwrap_or_else(|| {
             panic!(

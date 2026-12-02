@@ -60,7 +60,7 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
         },
         Op::Merge { theirs, .. } => {
             assert_eq!(theirs, Commit::new(MERGE_BASE));
-            Done::Conflicted { files: Box::new([b"CHANGES.txt".as_slice().into()]), cut: false }
+            Done::conflicted(Box::new([b"CHANGES.txt".as_slice().into()]), false)
         }
         Op::Commit { parent, merging, .. } => {
             assert_eq!(parent, Commit::new(MERGE_HEAD));

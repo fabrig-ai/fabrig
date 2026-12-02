@@ -2019,9 +2019,9 @@ fn delegate_change_step(
     code: u32,
     offer: &(forge_change::Delegate, Option<forge_change::CloseAt>, Option<skein_forge::api::Commit>),
 ) {
-    let (kind, close_at, catch_up_head) = *offer;
-    let kept = (kind, close_at);
-    if temper_engine_domain_procedures::relay::continuing_asker(&domain.forge, task, kind) {
+    let (kind, close_at, catch_up_head) = offer;
+    let kept = (kind.clone(), *close_at);
+    if temper_engine_domain_procedures::relay::continuing_asker(&domain.forge, task, kind.clone()) {
         let decision = append_change_replies(domain, env, task, ProcedureStep::new(StepEnd::Wait));
         domain.work.push(super::procedure_step(connector, task, step, code, decision));
         return;
@@ -2045,10 +2045,10 @@ fn delegate_change_step(
         pending_questions(domain, task),
         env,
         task,
-        kind,
-        catch_up_head,
+        kind.clone(),
+        *catch_up_head,
     ) else {
-        domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind }));
+        domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind: kind.clone() }));
         let held = holds::decision(
             domain,
             env,
@@ -2095,8 +2095,8 @@ fn append_change_delegate(decision: &mut ProcedureStep, delegate: jig_domain_cor
     append_ops(decision, Box::new([create(delegate)]));
 }
 
-fn producer_started_from(domain: &Domain, env: &Env<Limits>, task: u64, kind: forge_change::Delegate) -> Box<[u64]> {
-    if kind != forge_change::Delegate::Produce {
+fn producer_started_from(domain: &Domain, env: &Env<Limits>, task: u64, kind: &forge_change::Delegate) -> Box<[u64]> {
+    if *kind != forge_change::Delegate::Produce {
         return Box::new([]);
     }
     let Some(row) = domain.forge.change(task) else { return Box::new([]) };
@@ -3932,11 +3932,13 @@ fn change_results(domain: &mut Domain, context: &tasks::RunContext, recovered: O
     for word in &context.inbox {
         let tasks::Party::Task(child) = word.from else { continue };
         // A retired delegate's inbox terminal is not fresh evidence (change/repairs.md, A release).
-        let Some((current, kind)) = domain.forge.change(task).expect("registered change").delegate else { continue };
+        let Some((current, ref kind)) = domain.forge.change(task).expect("registered change").delegate else {
+            continue;
+        };
         if child != current {
             continue;
         }
-        let failure = if kind == forge_change::Delegate::Close || kind == forge_change::Delegate::Finish {
+        let failure = if *kind == forge_change::Delegate::Close || *kind == forge_change::Delegate::Finish {
             temper_engine_domain_procedures::landing::failure(context, child, &word.kind)
         } else {
             None

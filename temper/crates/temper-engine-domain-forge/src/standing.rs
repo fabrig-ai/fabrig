@@ -488,7 +488,11 @@ impl Domain {
                         &row.change,
                         *gate,
                         &evidence.gates,
-                        row.change.last_head.unwrap_or(head),
+                        if self.settled_prefix(row.task) == Some(head) {
+                            None
+                        } else {
+                            Some(row.change.last_head.unwrap_or(head))
+                        },
                         head,
                         row.spec_revision,
                     ) == change::Status::Unknown

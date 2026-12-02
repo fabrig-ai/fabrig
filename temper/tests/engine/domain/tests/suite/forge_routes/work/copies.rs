@@ -1429,13 +1429,13 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
     let [job] = world.jobs.as_slice() else {
         let delegate = world.store.change(change).and_then(|row| row.delegate);
         let core = test_access::core(world.root.test_engine());
+        let job = delegate.as_ref().map(|(job, _)| *job);
+        let task = job.and_then(|job| core.tasks.task(job));
         panic!(
             "finish: {delegate:?}, job={:?}, worker={:?}, refusal={:?}",
-            delegate
-                .and_then(|(job, _)| core.tasks.task(job))
-                .map(|row| (&row.phase, &row.run().expect("hosted fixture").invalid_result)),
+            task.map(|row| (&row.phase, &row.run().expect("hosted fixture").invalid_result)),
             core.fleet.channel_worker(capable),
-            delegate.and_then(|(job, _)| core.fleet.job_refusal(Token::new(job), bound))
+            job.and_then(|job| core.fleet.job_refusal(Token::new(job), bound))
         );
     };
     assert_eq!(job.kind, bound.kind);

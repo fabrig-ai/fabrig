@@ -585,9 +585,11 @@ fn a_goal_train_moving_the_head_ends_an_unstarted_landing_repair_and_lands_afres
         }
     }
     let row = goal_landing::row(&world, whole);
-    let (repair, Delegate::Repair(Repair::LandingAt { candidate: failed, .. })) = row.delegate.unwrap_or_else(|| {
-        panic!("landing repair: {row:?}; landings {:?}; jobs {:?}", landing_rows(&world), world.jobs)
-    }) else {
+    let (repair, Delegate::Repair(Repair::LandingAt { candidate: failed, .. })) =
+        row.delegate.clone().unwrap_or_else(|| {
+            panic!("landing repair: {row:?}; landings {:?}; jobs {:?}", landing_rows(&world), world.jobs)
+        })
+    else {
         panic!("landing repair: {row:?}")
     };
     let old_landing = landing_rows(&world)

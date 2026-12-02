@@ -236,6 +236,7 @@ enum EffectResult = c::EffectResult
 record LandingRepair
 record LandedBelow = c::Landed
 record LandingBelow by hand
+record LandingSettlement = c::Settlement { files slice }
 record LandingRepairAt
 enum Repair = c::Repair { gate tuple, review { commit = head }, temper_dir { commit = head }, owner { commit = head } }
 record RepairValue stands for why
@@ -598,7 +599,9 @@ record HistoryUpdated
 record HistoryJobStarted
 record HistoryJobEnded
 enum HistoryWith = h::With
+enum HistoryHooksLeft = l::HooksLeft
 record HistoryConflict
+record HistorySettled
 enum HistoryAsk = h::Ask
 record HistoryAsked
 enum HistoryAnswer = h::Answer

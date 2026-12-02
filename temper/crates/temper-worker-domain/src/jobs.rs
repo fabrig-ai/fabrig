@@ -9,7 +9,7 @@ mod prepare;
 use alloc::boxed::Box;
 use jig_domain_host as host;
 use jig_domain_link::JobKind;
-use skein_lib::{Decimal, Duration, Env, Queue, Token, Writer};
+use skein_lib::{Decimal, Duration, Env, Queue, Time, Token, Writer};
 
 use crate::workspace::{self, Write};
 use crate::{Domain, Limits, Request, route, tooling, wire};
@@ -23,6 +23,7 @@ pub(crate) struct Spec {
     ceiling: u32,
     finish: Option<finish::Finish>,
     deadline: Duration,
+    attempt_deadline: Time,
     pre_merge: Option<Box<[u8]>>,
     value: Option<Result<wire::JobSpec, wire::Undecodable>>,
 }
@@ -42,6 +43,7 @@ pub(crate) struct Evidence {
     pub(crate) noted: bool,
 }
 
+#[expect(clippy::too_many_lines, reason = "admit a job and stage its spec and attempt clock together")]
 pub(crate) fn assign(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -146,7 +148,17 @@ pub(crate) fn assign(
         .job_specs
         .insert(
             (run, attempt),
-            Spec { title, own, result, ceiling, deadline: job.deadline, finish, pre_merge: None, value: Some(spec) },
+            Spec {
+                title,
+                own,
+                result,
+                ceiling,
+                deadline: job.deadline,
+                finish,
+                pre_merge: None,
+                value: Some(spec),
+                attempt_deadline: env.now.saturating_add(job.deadline),
+            },
         )
         .expect("one staged spec per hosted slot and the entering assignment");
     assert!(prior.is_none(), "wire retries were dropped");
@@ -620,7 +632,7 @@ pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut crate::che
     if let Some(own) = &job.own {
         let repository = spec.repositories.first_mut().expect("a built-in job has one repository");
         repository.start = match own {
-            Own::Prepare(request) => prepare::start(request),
+            Own::Prepare(request) => prepare::start(request, job.attempt_deadline, job.ceiling),
             Own::Head(request) => crate::checkout::Start::Head {
                 branch: repository.push.clone().expect("a head job is writable"),
                 request: Box::new(crate::checkout::HeadSpec {

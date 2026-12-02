@@ -257,7 +257,8 @@ pub enum What {
     Updated { outcome: UpdateOutcome, forge_base: Option<Commit> },
     Job { job: Job, task: u64 },
     JobEnded { job: Job, outcome: JobOutcome },
-    Conflict { with: With, files: u32 },
+    Conflict { with: With, files: u32, left: Option<crate::preparation::HooksLeft> },
+    Settled { with: With, files: u32 },
     Asked { ask: Ask, task: u64, gate: Option<u16> },
     Answered { ask: Ask, outcome: Answer },
     Pushed,
@@ -312,6 +313,7 @@ pub fn event_bytes(event: &Event) -> Option<u64> {
         | What::Job { .. }
         | What::JobEnded { .. }
         | What::Conflict { .. }
+        | What::Settled { .. }
         | What::Asked { .. }
         | What::Answered { .. }
         | What::Pushed

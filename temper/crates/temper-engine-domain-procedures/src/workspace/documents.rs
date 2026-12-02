@@ -11,7 +11,7 @@ pub fn workspace(
     env: &Env<Limits>,
     context: &jig_domain_contract::parts::Preparation,
     root: u64,
-    inherited: Option<(&forge::ChangeRow, forge_change::Delegate)>,
+    inherited: Option<(&forge::ChangeRow, &forge_change::Delegate)>,
     designs: &[forge::Name],
     repositories: &[ForgeRepository],
 ) -> Option<DocumentsItem> {
@@ -110,7 +110,7 @@ pub(super) fn item_bytes(item: &DocumentsItem) -> Option<u64> {
     Some(size)
 }
 
-fn reading(kind: forge_change::Delegate) -> bool {
+fn reading(kind: &forge_change::Delegate) -> bool {
     match kind {
         forge_change::Delegate::Produce
         | forge_change::Delegate::Repair(_)
