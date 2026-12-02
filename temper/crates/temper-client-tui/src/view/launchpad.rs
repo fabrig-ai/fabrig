@@ -627,8 +627,8 @@ fn draw_team(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.close();
     b.close();
 }
-// The screen adds punctuation to Term and Heading. Paragraph heads keep
-// the section labels plain; Description retains the two-column words indent.
+// Paragraph heads keep the section labels in the launchpad's token paint,
+// without Term's colon. Description retains the two-column words indent.
 #[expect(clippy::too_many_lines, reason = "the foot and launchpad retain their existing section layout")]
 fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     b.open(Role::Region);

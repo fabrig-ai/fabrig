@@ -49,6 +49,7 @@ pub fn theme() -> Theme {
         focus: Paint { reverse: true, ..Paint::NONE },
         placeholder: Paint { dim: true, ..Paint::NONE },
         active: BAND_PAINT,
+        heading: Paint { bold: true, ..Paint::NONE },
         regions: Box::new([
             RegionLook {
                 region: TOP,

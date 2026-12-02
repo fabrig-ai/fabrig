@@ -16,6 +16,7 @@ struct Info {
     parent: Option<u32>,
     paint: Paint,
     look: Option<RegionLook>,
+    border_title: Option<u32>,
     title: bool,
     align: Align,
     band: Option<Paint>,
@@ -60,19 +61,32 @@ fn information(tree: &Tree, theme: &crate::Theme) -> List<Info> {
         let placed = look(node, theme);
         let mut region = theme.base;
         let mut tokens = Paint::NONE;
+        let mut heading = false;
+        if let Role::Heading { .. } = node.role {
+            heading = true;
+        }
+        let mut title = false;
+        let mut in_title = false;
         for ancestor in &parents {
             let n = tree.get(*ancestor).expect("ancestor exists");
-            if let Some(look) = look(n, theme) {
+            let data = out.get(*ancestor).expect("ancestor information exists");
+            if let Some(look) = data.look {
                 region = look.paint.over(region);
             }
             tokens = styles(n, theme).over(tokens);
+            if let Role::Heading { .. } = n.role {
+                heading = true;
+            }
+            title = title || data.border_title == Some(at);
+            in_title = in_title || data.title;
         }
         if let Some(look) = placed {
             region = look.paint.over(region);
         }
         tokens = styles(node, theme).over(tokens);
         let parent = parents.last().copied();
-        let paint = tokens.over(region);
+        let paint =
+            if heading && !title && !in_title { tokens.over(theme.heading.over(region)) } else { tokens.over(region) };
         let (mut align, mut band, mut label, mut mark, mut described) = match parent {
             Some(parent) => {
                 let data = out.get(parent).expect("parent information exists");
@@ -103,7 +117,11 @@ fn information(tree: &Tree, theme: &crate::Theme) -> List<Info> {
             parent,
             paint,
             look: placed,
-            title: false,
+            border_title: match placed {
+                Some(look) => title_node(tree, at, look),
+                None => None,
+            },
+            title,
             align,
             band,
             label,
@@ -115,13 +133,6 @@ fn information(tree: &Tree, theme: &crate::Theme) -> List<Info> {
         })
         .expect("one entry per node");
         parents.push(at).expect("ancestors fit nodes");
-    }
-    for at in 0..tree.len() {
-        if let Some(look) = out.get(at).expect("node information exists").look
-            && let Some(title) = title_node(tree, at, look)
-        {
-            out.get_mut(title).expect("title information exists").title = true;
-        }
     }
     out
 }
@@ -490,7 +501,9 @@ fn walk(
             };
             region = Some(look);
             out.enter_region(look, data.paint, frame);
-            if let Some(title) = title_node(tree, at, look) {
+            if look.border.is_some()
+                && let Some(title) = data.border_title
+            {
                 let mut title_line = Canvas::first_line(out.columns(), theme.base, tree.len());
                 let mut end_line = Canvas::first_line(out.columns(), theme.base, tree.len());
                 content_part(tree, title, info, theme, false, Some(Align::Start), &mut title_line, frame);
@@ -690,11 +703,7 @@ fn node(
             }
         }
         Role::Item => Some(roles::item(tree, at, info, theme, focused, number, out, frame)),
-        Role::Heading { level } => {
-            for _mark in 0..level {
-                out.safe(b"#", paint, focused, frame);
-            }
-            out.safe(b" ", paint, focused, frame);
+        Role::Heading { .. } => {
             content(tree, at, info, theme, focused, out, frame);
             words::states(n, paint, out, frame);
             out.finish_annotated(tree, info, frame);

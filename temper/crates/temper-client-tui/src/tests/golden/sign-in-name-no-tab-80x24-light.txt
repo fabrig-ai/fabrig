@@ -1,5 +1,5 @@
 ╭─ temper ─────────────────────────────────────────────────────────────────────╮
-│ ## Sign in this terminal to dev.fabrig.ai                                    │
+│ Sign in this terminal to dev.fabrig.ai                                       │
 │ Open                                                                         │
 │ https://dev.fabrig.ai/terminal                                               │
 │ in a browser signed in to temper, type WDJB-MJHT, then press Approve.        │
@@ -24,11 +24,11 @@
  ● Signed out                                                    Ctrl+C to quit
 --
 aaabbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a.cccccccccccccccccccccccccccccccccccccc.......................................a
 a..............................................................................a
 a..............................................................................a
 a..............................................................................a
-a..............................................................................a
-a.ccccccccccccccccccccccccccc..................................................a
+a.ddddddddddddddddddddddddddd..................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
 ................................................................................
@@ -46,10 +46,11 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
 ................................................................................
 ................................................................................
-.dddddddddddd....................................................cccccccccccccc.
+.eeeeeeeeeeee....................................................dddddddddddddd.
 --
 a: fore #B5AEA3
 b: fore #B8664E bold
-c: fore #7A736A
-d: fore #B8664E
+c: bold
+d: fore #7A736A
+e: fore #B8664E
 no cursor

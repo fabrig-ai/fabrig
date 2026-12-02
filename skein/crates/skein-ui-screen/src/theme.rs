@@ -126,6 +126,8 @@ pub struct Theme {
     pub placeholder: Paint,
     /// A band across an options menu's active item, beneath the focus paint.
     pub active: Paint,
+    /// Over the region and beneath tokens on headings, except border titles.
+    pub heading: Paint,
     pub regions: Box<[RegionLook]>,
     pub styles: Box<[StyleLook]>,
     pub glyphs: Glyphs,

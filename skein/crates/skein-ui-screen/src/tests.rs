@@ -216,6 +216,7 @@ fn theme_valid_refuses_duplicate_looks_and_unsuitable_glyphs() {
             focus: INK,
             placeholder: PAPER,
             active: Paint::NONE,
+            heading: Paint::NONE,
             regions: Box::from(regions),
             styles: Box::from(styles),
             glyphs,
