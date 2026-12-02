@@ -404,7 +404,7 @@ fn connector_holdings_read_empty_on_upgrade_and_drop_on_downgrade() {
     assert!(read(&kept_bytes(&mut disk, &mut current, PREVIOUS)).is_empty());
 
     let Record::Tasks(tasks::Stored::Live(mut row)) = row else { panic!("live fixture") };
-    row.connector_holdings = Box::new([
+    row.agent_mut().expect("agent task").connector_holdings = Box::new([
         tasks::ConnectorHolding {
             connector: 1,
             subject: b"review".as_slice().into(),
@@ -454,7 +454,7 @@ fn a_pre_quiet_holding_reads_waking_and_a_quiet_row_round_trips() {
     const OLD: &[u8] = b"t/0";
     const QUIET: &[u8] = b"t/1";
     let Record::Tasks(tasks::Stored::Live(mut row)) = fixtures::live_task(HOLDER) else { panic!("live holder") };
-    row.connector_holdings = Box::new([tasks::ConnectorHolding {
+    row.agent_mut().expect("agent holder").connector_holdings = Box::new([tasks::ConnectorHolding {
         connector: 1,
         subject: b"review".as_slice().into(),
         generation: 1,
@@ -478,7 +478,7 @@ fn a_pre_quiet_holding_reads_waking_and_a_quiet_row_round_trips() {
         (holding.wakes, holding.entry)
     };
     assert_eq!(read(&kept_bytes(&mut disk, &mut current, OLD)), (true, Some(QUESTION)));
-    row.connector_holdings[0].wakes = false;
+    row.agent_mut().expect("agent holder").connector_holdings[0].wakes = false;
     let quiet = Record::Tasks(tasks::Stored::Live(row));
     let value = codec::encode(&quiet, &current.codec_limits, &current.names).expect("quiet holder fits");
     let number = upgraded + 1;

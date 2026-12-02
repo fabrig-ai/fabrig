@@ -362,7 +362,7 @@ fn step_fixture_hands_charter_holder_and_hold_notices_in_order() {
     let Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) = &mut agent else {
         panic!("expected a live resource holder");
     };
-    row.executor = tasks::Executor::Agent { charter: CHARTER };
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Agent { charter: CHARTER });
     row.label = LABEL;
     let (_, _, _, mut notices) = super::resume_fixture::start_core_with_records(
         super::resume_fixture::config(7),

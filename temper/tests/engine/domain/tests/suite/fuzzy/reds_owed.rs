@@ -177,10 +177,10 @@ fn run(seed: u64) -> (Vec<forge::Finding>, Vec<Vec<(u64, u32)>>) {
         retained.root = number;
         retained.depth = 0;
         retained.label = 8;
-        retained.executor = jig_domain_tasks::Executor::Procedure {
+        retained.part = jig_domain_tasks::ExecutorPart::new(jig_domain_tasks::Executor::Procedure {
             connector: jig_domain_core::RECURRING,
             code: jig_domain_core::GATHERING,
-        };
+        });
         retained.ended_at = Some(Wall::EPOCH);
         retained.phase =
             jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(jig_domain_tasks::TaskResult::Report {

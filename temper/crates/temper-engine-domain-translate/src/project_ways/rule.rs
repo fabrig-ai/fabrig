@@ -34,10 +34,10 @@ pub fn rule_card(
 }
 
 fn card(rule: &settings::LandingRule, kind: u32, number: u32, inputs: &ways::Inputs) -> ways::Card {
-    let who = if rule.enforce {
-        "a landing rule · holds a merge until it is met"
+    let (who, line): (&str, &[u8]) = if rule.enforce {
+        ("a landing rule · holds a merge until it is met", b"This rule sets conditions for landing.".as_slice())
     } else {
-        "a landing rule · advice, enforcing nothing"
+        ("a landing rule · advice, enforcing nothing", b"This rule advises without stopping a landing.")
     };
     let name = bytes::concat(&[
         if kind == 1 { b"the deployment's rule " } else { b"the project's rule " },
@@ -87,6 +87,7 @@ fn card(rule: &settings::LandingRule, kind: u32, number: u32, inputs: &ways::Inp
         facts.push(fact(b"Approvals", &approvals)).expect("rule facts");
     }
     ways::Card {
+        line: Some(line.into()),
         who: ways::cut_on_word(who.as_bytes(), ways::VALUE),
         name: ways::cut_on_word(&name, ways::VALUE),
         facts: facts.into_boxed(),

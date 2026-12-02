@@ -103,7 +103,7 @@ fn assert_reminders(world: &World, messages: &[(u64, Party)]) {
 
 fn assert_idle(world: &World) {
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
-    assert_eq!(world.record(TASK).tries, Tries::NONE);
+    assert_eq!(world.record(TASK).tries(), Tries::NONE);
 }
 
 fn park_and_wait_for_pace(world: &mut World) {
@@ -112,7 +112,7 @@ fn park_and_wait_for_pace(world: &mut World) {
     assert_idle(world);
     world.elapse(TICK);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(TASK).tries, Tries::NONE);
+    assert_eq!(world.record(TASK).tries(), Tries::NONE);
 }
 
 fn answer(world: &mut World, question: u64, number: u64) -> Word {
@@ -132,10 +132,10 @@ fn an_unrecorded_answer_is_reminded_without_a_words_reason_or_a_try() {
     let answer = answer(&mut world, MESSAGE, MESSAGE + 1);
     read_inbox(&mut world, 1);
     assert!(world.record(TASK).inbox.is_empty());
-    assert_eq!(world.record(TASK).unrecorded.iter().map(|kept| &kept.word).collect::<Vec<_>>(), [&answer]);
+    assert_eq!(world.record(TASK).unrecorded().iter().map(|kept| &kept.word).collect::<Vec<_>>(), [&answer]);
     world.terminal(TASK, End::Parked);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(TASK).words_woken, 0);
+    assert_eq!(world.record(TASK).words_woken(), 0);
     assert_reminders(&world, &[(answer.number, answer.from)]);
     assert_eq!(world.record(TASK).last_message, answer.number);
     assert!(!world.run_context(TASK).reasons.contains(Reasons::WORDS));
@@ -159,11 +159,11 @@ fn kept_answers_and_words_survive_restart_with_their_reminders() {
     read_inbox(&mut world, 1);
     world.terminal(TASK, End::Parked);
     let before = world.record(TASK).clone();
-    assert_eq!(before.unrecorded.iter().map(|kept| &kept.word).collect::<Vec<_>>(), [&earlier, &answer, &later]);
-    assert_eq!(before.words_woken, 0);
+    assert_eq!(before.unrecorded().iter().map(|kept| &kept.word).collect::<Vec<_>>(), [&earlier, &answer, &later]);
+    assert_eq!(before.words_woken(), 0);
     world.restart();
-    assert_eq!(world.record(TASK).unrecorded, before.unrecorded);
-    assert_eq!(world.record(TASK).words_woken, before.words_woken);
+    assert_eq!(world.record(TASK).unrecorded(), before.unrecorded());
+    assert_eq!(world.record(TASK).words_woken(), before.words_woken());
     assert_tasks_codec(before);
     world.claim(TASK, 2);
     read_inbox(&mut world, 2);
@@ -175,15 +175,18 @@ fn kept_answers_and_words_survive_restart_with_their_reminders() {
 fn a_read_persons_words_wake_a_goal_without_spending_a_try() {
     let mut world = goal();
     world.claim(TASK, 1);
-    let tries = world.record(TASK).tries;
+    let tries = world.record(TASK).tries();
     words(&mut world, MESSAGE);
     read_inbox(&mut world, 1);
     assert!(world.record(TASK).inbox.is_empty());
-    assert_eq!(world.record(TASK).unrecorded.iter().map(|message| message.word.number).collect::<Vec<_>>(), [MESSAGE]);
+    assert_eq!(
+        world.record(TASK).unrecorded().iter().map(|message| message.word.number).collect::<Vec<_>>(),
+        [MESSAGE]
+    );
     world.terminal(TASK, End::Parked);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(TASK).tries, tries);
-    assert_eq!(world.record(TASK).words_woken, 0);
+    assert_eq!(world.record(TASK).tries(), tries);
+    assert_eq!(world.record(TASK).words_woken(), 0);
     assert_reminders(&world, &[(MESSAGE, Party::Person(7))]);
     assert!(world.run_context(TASK).reasons.contains(Reasons::WORDS));
     assert!(world.contexts[&TASK].reasons.contains(Reasons::WORDS));
@@ -198,7 +201,7 @@ fn unrecorded_words_remind_again_thirty_minutes_from_each_fence() {
     world.elapse(TICK);
     read_inbox(&mut world, 1);
     let sender = Party::Person(7);
-    let kept = &world.record(TASK).unrecorded[0];
+    let kept = &world.record(TASK).unrecorded()[0];
     assert_eq!(kept.state.heard, Some(Heard { attempt: 1, at: world.env.wall }));
     let activations = world.activations(TASK);
     world.terminal(TASK, End::Parked);
@@ -208,11 +211,11 @@ fn unrecorded_words_remind_again_thirty_minutes_from_each_fence() {
         world.claim(TASK, attempt);
         world.elapse(TICK);
         read_inbox(&mut world, attempt);
-        assert_eq!(world.record(TASK).unrecorded[0].state.mark, Some(world.env.wall));
+        assert_eq!(world.record(TASK).unrecorded()[0].state.mark, Some(world.env.wall));
         park_and_wait_for_pace(&mut world);
         assert_reminders(&world, &[(MESSAGE, sender)]);
     }
-    assert_eq!(world.record(TASK).words_woken, 0);
+    assert_eq!(world.record(TASK).words_woken(), 0);
 }
 
 #[test]
@@ -227,7 +230,7 @@ fn recording_words_removes_only_named_kept_messages_and_reports_unknown_numbers(
         Reply::WordsRecorded { recorded: Box::new([MESSAGE]), unknown: Box::new([99]) }
     );
     assert_eq!(
-        world.record(TASK).unrecorded.iter().map(|message| message.word.number).collect::<Vec<_>>(),
+        world.record(TASK).unrecorded().iter().map(|message| message.word.number).collect::<Vec<_>>(),
         [MESSAGE + 1]
     );
     assert_eq!(
@@ -235,8 +238,8 @@ fn recording_words_removes_only_named_kept_messages_and_reports_unknown_numbers(
         Reply::WordsRecorded { recorded: Box::new([MESSAGE + 1]), unknown: Box::new([MESSAGE]) }
     );
     world.terminal(TASK, End::Parked);
-    assert!(world.record(TASK).unrecorded.is_empty());
-    assert_eq!(world.record(TASK).words_woken, 0);
+    assert_eq!(world.record(TASK).unrecorded(), []);
+    assert_eq!(world.record(TASK).words_woken(), 0);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
     assert!(!world.run_context(TASK).reasons.contains(Reasons::WORDS));
 }
@@ -251,10 +254,10 @@ fn recording_an_answer_uses_its_message_number_and_leaves_no_wake() {
         record_words(&mut world, &[MESSAGE, answer.number]),
         Reply::WordsRecorded { recorded: Box::new([answer.number]), unknown: Box::new([MESSAGE]) }
     );
-    assert!(world.record(TASK).unrecorded.is_empty());
+    assert_eq!(world.record(TASK).unrecorded(), []);
     world.terminal(TASK, End::Parked);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
-    assert_eq!(world.record(TASK).words_woken, 0);
+    assert_eq!(world.record(TASK).words_woken(), 0);
 }
 
 #[test]
@@ -269,7 +272,7 @@ fn an_ended_question_notice_is_not_kept() {
     assert_eq!(world.record(TASK).inbox[0].kind, MessageKind::QuestionEnded { question: MESSAGE });
     read_inbox(&mut world, 1);
     assert!(world.record(TASK).inbox.is_empty());
-    assert!(world.record(TASK).unrecorded.is_empty());
+    assert_eq!(world.record(TASK).unrecorded(), []);
     world.terminal(TASK, End::Parked);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
 }
@@ -312,7 +315,7 @@ fn only_person_and_requester_words_are_kept_and_questions_stay_credits() {
     // A delegate's question is not a kept word, but its question position remains open.
     assert_eq!(say(&mut world, Party::Task(WATCHED), TASK, 35, MessageKind::Question, b"answer?"), Reply::Done);
     read_inbox(&mut world, 1);
-    assert_eq!(world.record(TASK).unrecorded.iter().map(|message| message.word.number).collect::<Vec<_>>(), [30, 31]);
+    assert_eq!(world.record(TASK).unrecorded().iter().map(|message| message.word.number).collect::<Vec<_>>(), [30, 31]);
     assert_eq!(world.record(TASK).questions[0].number, 34);
     assert_eq!(world.record(TASK).question_lines[0].message, 35);
     assert!(world.record(TASK).question_lines[0].answer.is_none());
@@ -346,10 +349,10 @@ fn conversations_standing_requester_ended_and_resuming_tasks_keep_no_words() {
         answer(&mut world, MESSAGE + 1, MESSAGE + 2);
         read_inbox(&mut world, 1);
         assert!(world.record(TASK).inbox.is_empty(), "{exemption:?}");
-        assert!(world.record(TASK).unrecorded.is_empty(), "{exemption:?}");
+        assert!(world.record(TASK).unrecorded().is_empty(), "{exemption:?}");
         world.terminal(TASK, End::Parked);
         assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle), "{exemption:?}");
-        assert_eq!(world.record(TASK).words_woken, 0);
+        assert_eq!(world.record(TASK).words_woken(), 0);
     }
 }
 
@@ -372,7 +375,7 @@ fn unrecorded_words_share_count_and_byte_room_but_leave_a_delegate_its_result() 
         world.finish(WATCHED);
         world.settle(WATCHED);
         assert!(world.record(TASK).inbox.iter().any(|word| matches!(word.kind, MessageKind::Result(_))));
-        assert_eq!(world.record(TASK).unrecorded.len(), 2);
+        assert_eq!(world.record(TASK).unrecorded().len(), 2);
         world.restart();
     }
 }
@@ -412,7 +415,7 @@ fn a_message_reminder_runs_before_a_closer() {
     read_inbox(&mut world, 1);
     world.terminal(TASK, End::Parked);
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(TASK).words_woken, 0);
+    assert_eq!(world.record(TASK).words_woken(), 0);
     assert_reminders(&world, &[(MESSAGE, Party::Person(7))]);
     assert_eq!(world.record(TASK).closer, None);
     assert_eq!(world.record(TASK).last_message, MESSAGE);
@@ -423,7 +426,7 @@ fn a_message_reminder_runs_before_a_closer() {
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Idle));
     assert!(world.record(TASK).closer.is_some());
     assert!(world.record(TASK).inbox.iter().all(|word| word.kind != MessageKind::NothingAwaited));
-    assert_eq!(world.record(TASK).tries, Tries::NONE);
+    assert_eq!(world.record(TASK).tries(), Tries::NONE);
 }
 
 #[test]
@@ -440,8 +443,8 @@ fn a_restart_rearms_the_pace_from_the_saved_mark() {
     let half = Duration::from_secs(15 * 60);
     world.elapse(half);
     world.restart();
-    assert_eq!(world.record(TASK).unrecorded, before.unrecorded);
-    assert_eq!(world.record(TASK).words_woken, before.words_woken);
+    assert_eq!(world.record(TASK).unrecorded(), before.unrecorded());
+    assert_eq!(world.record(TASK).words_woken(), before.words_woken());
     assert_tasks_codec(before);
     world.elapse(Duration::from_nanos(half.as_nanos() - TICK.as_nanos()));
     assert_idle(&world);
@@ -468,7 +471,7 @@ fn a_failed_result_is_kept_with_words_and_answers() {
     let failed = end_delegate(&mut world, TaskResult::Failure { reason: FAILURE.into() });
     read_inbox(&mut world, 1);
     let row = world.record(TASK);
-    let [directing, kept_answer, result] = row.unrecorded.as_ref() else { panic!("two messages and a failed result") };
+    let [directing, kept_answer, result] = row.unrecorded() else { panic!("two messages and a failed result") };
     assert_eq!(directing.word.number, MESSAGE);
     assert_eq!(kept_answer.word, answer);
     assert_eq!(result.word, failed);
@@ -488,7 +491,7 @@ fn a_failed_result_is_kept_with_words_and_answers() {
         record_words(&mut world, &[failed.number]),
         Reply::WordsRecorded { recorded: Box::new([failed.number]), unknown: Box::new([]) }
     );
-    assert_eq!(world.record(TASK).unrecorded.len(), 2);
+    assert_eq!(world.record(TASK).unrecorded().len(), 2);
     assert_reminders(&world, &[(MESSAGE, Party::Person(7)), (answer.number, answer.from)]);
 }
 
@@ -539,7 +542,7 @@ fn done_cancelled_and_nonkeeping_failed_results_leave_at_the_fence() {
         });
         read_inbox(&mut world, 1);
         assert!(world.record(TASK).inbox.is_empty());
-        assert!(world.record(TASK).unrecorded.is_empty());
+        assert_eq!(world.record(TASK).unrecorded(), []);
     }
 }
 
@@ -598,7 +601,7 @@ fn a_kept_message_deferral_is_silent_until_its_answer() {
     assert_eq!(entry.from, Party::Person(7));
     world.claim(TASK, 2);
     read_inbox(&mut world, 2);
-    let state = &world.record(TASK).unrecorded[0].state;
+    let state = &world.record(TASK).unrecorded()[0].state;
     assert!(state.deferral.is_none());
     assert_eq!(state.mark, Some(world.env.wall));
 }
@@ -611,7 +614,7 @@ fn a_dead_message_deferral_reminds_in_the_same_decision() {
         Reply::Done
     );
     assert_eq!(world.record(TASK).phase, Phase::Active(Active::Due));
-    assert!(world.record(TASK).unrecorded[0].state.deferral.is_none());
+    assert!(world.record(TASK).unrecorded()[0].state.deferral.is_none());
     assert_reminders(&world, &[(MESSAGE, Party::Person(7))]);
 }
 
@@ -623,7 +626,7 @@ fn recording_disarms_the_condition_and_a_late_fence_reopens_nothing() {
     read_inbox(&mut world, 1);
     world.terminal(TASK, End::Parked);
     world.claim(TASK, 2);
-    let entry = world.record(TASK).unrecorded[0].state.reminder.expect("offered reminder");
+    let entry = world.record(TASK).unrecorded()[0].state.reminder.expect("offered reminder");
     let at = Wall::from_nanos(world.env.wall.as_nanos() + PACE.as_nanos());
     assert_eq!(defer_message(&mut world, 2, DeferUntil::At { at }), Reply::Done);
     assert_eq!(world.record(TASK).subscriptions.len(), 1);
@@ -636,7 +639,7 @@ fn recording_disarms_the_condition_and_a_late_fence_reopens_nothing() {
     world.terminal(TASK, End::Parked);
     world.elapse(PACE);
     assert_idle(&world);
-    assert!(world.record(TASK).unrecorded.is_empty());
+    assert_eq!(world.record(TASK).unrecorded(), []);
     assert!(world.run_context(TASK).inbox.is_empty());
 }
 
@@ -647,14 +650,14 @@ fn words_from_a_lost_start_stay_unheard_until_the_next_fence() {
     assert_eq!(world.run_context(TASK).inbox[0].number, MESSAGE);
     world.claim(TASK, 1);
     world.terminal(TASK, End::Failed(Class::Lost));
-    assert!(world.record(TASK).unrecorded.is_empty());
+    assert_eq!(world.record(TASK).unrecorded(), []);
     assert_eq!(world.record(TASK).inbox[0].number, MESSAGE);
     world.advance();
     assert_eq!(world.run_context(TASK).inbox[0].number, MESSAGE);
     world.claim(TASK, 2);
     read_inbox(&mut world, 2);
     assert!(world.record(TASK).inbox.is_empty());
-    assert_eq!(world.record(TASK).unrecorded[0].state.heard, Some(Heard { attempt: 2, at: world.env.wall }));
+    assert_eq!(world.record(TASK).unrecorded()[0].state.heard, Some(Heard { attempt: 2, at: world.env.wall }));
 }
 
 #[test]
@@ -668,15 +671,15 @@ fn a_kept_message_from_an_earlier_build_starts_its_pace_at_restore() {
     read_inbox(&mut world, 2);
     world.terminal(TASK, End::Parked);
     let Stored::Live(row) = world.records.get_mut(&Key::Live(TASK)).expect("stored live row") else { panic!("live") };
-    row.words_woken = MESSAGE;
-    row.unrecorded[0].state = HoldingState::EMPTY;
+    row.agent_mut().expect("agent task").words_woken = MESSAGE;
+    row.agent_mut().expect("agent task").unrecorded[0].state = HoldingState::EMPTY;
     // Restart with another wall instant without running the old build's alarm.
     world.env.wall = Wall::from_nanos(world.env.wall.as_nanos() + PACE.as_nanos());
     world.restart();
-    let state = &world.record(TASK).unrecorded[0].state;
+    let state = &world.record(TASK).unrecorded()[0].state;
     assert_eq!(state.heard, Some(Heard { attempt: 0, at: world.env.wall }));
     assert_eq!(state.mark, Some(world.env.wall));
-    assert_eq!(world.record(TASK).words_woken, MESSAGE);
+    assert_eq!(world.record(TASK).words_woken(), MESSAGE);
     world.elapse(BEFORE_PACE);
     assert_idle(&world);
     world.elapse(TICK);
@@ -707,7 +710,7 @@ fn assert_tasks_codec(before: TaskRecord) {
         spec: Box::new(before.spec.clone()),
         contract: before.contract.clone(),
         authority: before.authority.clone(),
-        instructions: before.instructions.clone(),
+        instructions: before.instructions().map(Box::from),
     };
     let cold = codec::encode(&cold, &limits, &[]).expect("cold record");
     let live = Stored::Live(Box::new(before.clone()));

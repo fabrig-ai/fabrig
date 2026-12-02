@@ -757,7 +757,7 @@ pub(super) fn start_slow_keep_read(world: &mut World, branch: &[u8]) -> Token {
         let deciding = world.store.rows.values().any(|record| {
             matches!(record,
             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
-                if matches!(row.executor, tasks::Executor::Procedure { .. })
+                if matches!(row.executor(), tasks::Executor::Procedure { .. })
                 && matches!(row.phase, tasks::Phase::Active(tasks::Active::Due)))
         });
         if !deciding

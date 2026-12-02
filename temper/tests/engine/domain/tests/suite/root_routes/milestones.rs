@@ -158,7 +158,7 @@ fn fixture() -> Driver {
             },
         ),
     );
-    assert!(tasks::gathering::executor(driver.task(1).expect("party made gathering").executor));
+    assert!(tasks::gathering::executor(driver.task(1).expect("party made gathering").executor()));
     let mut goals = [b"done".as_slice(), b"failed", b"live"].map(|words| member(&driver, words, 20));
     for goal in &mut goals[..2] {
         goal.authority.delegation = people::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
@@ -285,7 +285,7 @@ fn milestone_parts_join_live_and_ended_goals_and_keep_their_totals() {
             jig_domain_contract::ops::Op::Conclude { task: 1 },
         ),
     );
-    let concluded = driver.task(1).expect("milestone part fixture").concluded.expect("milestone part fixture").at;
+    let concluded = driver.task(1).expect("milestone part fixture").concluded().expect("milestone part fixture").at;
     finish(&mut driver, 4, 1, tasks::TaskResult::Report { words: b"last".as_slice().into() });
     let ended = part(&mut driver);
     assert_eq!(ended.whole, Some(concluded.as_nanos()));

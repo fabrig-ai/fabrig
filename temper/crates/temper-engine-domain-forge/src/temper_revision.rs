@@ -362,7 +362,8 @@ pub(crate) fn answered(
                 d.temper_revisions.reads.insert(owner, pending).expect("read retains its place");
                 return;
             }
-            let judged = crate::domain::temper_dir::judge_tree(d, pending.home, &tree.reading, &env.limits);
+            let judged =
+                crate::domain::temper_dir::judge_tree(d, pending.home, &tree.reading, &env.limits, Some(&tree.reading));
             let tip = tree.commit;
             take(d, &pending, Some(tip), judgement(&tree.reading, &judged), out);
             if judged.method {

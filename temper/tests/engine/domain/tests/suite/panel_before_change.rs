@@ -92,7 +92,7 @@ pub(super) fn before_change() -> Driver {
     }));
     driver.settle();
     assert_eq!(
-        driver.task(TASK).expect("core task exists").executor,
+        driver.task(TASK).expect("core task exists").executor(),
         tasks::Executor::Procedure { connector: 0, code: 2 }
     );
     driver

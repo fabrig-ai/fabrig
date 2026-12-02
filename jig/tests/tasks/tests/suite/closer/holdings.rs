@@ -130,15 +130,15 @@ fn a_park_makes_the_closer_with_heard_or_unheard_work() {
         let row = world.record(TASK);
         let closer = live_closer(world);
         assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-        assert_eq!(row.tries, before.tries);
+        assert_eq!(row.tries(), before.tries());
         assert_eq!(row.attempt, before.attempt);
         assert_eq!(row.last_message, before.last_message);
-        assert_eq!(row.parked_result, result);
+        assert_eq!(row.parked_result(), result.as_ref());
         assert_eq!(row.delegates.as_ref(), [closer]);
         assert_eq!(world.record(closer).requester, tasks::Party::Task(TASK));
         assert_eq!(world.record(closer).spec.words.as_ref(), tasks::CLOSER_WORDS);
-        assert_eq!(row.connector_holdings, before.connector_holdings);
-        assert_eq!(row.connector_holdings[0].state.heard.is_some(), was_heard);
+        assert_eq!(row.connector_holdings(), before.connector_holdings());
+        assert_eq!(row.connector_holdings()[0].state.heard.is_some(), was_heard);
     }
 }
 
@@ -166,7 +166,7 @@ fn the_last_delegate_ending_makes_a_closer_beside_a_holding() {
     assert_eq!(row.delegates.as_ref(), [live_closer(&world)]);
     assert_eq!(row.attempt, before.attempt);
     assert_eq!(world.activations(TASK), activations);
-    assert_eq!(row.connector_holdings, before.connector_holdings);
+    assert_eq!(row.connector_holdings(), before.connector_holdings());
 }
 
 #[test]
@@ -175,10 +175,10 @@ fn the_closers_success_ends_the_holding_once() {
     world.claim(TASK, FIRST);
     world.terminal(TASK, tasks::End::Parked);
     let closer = live_closer(&world);
-    let holding = world.record(TASK).connector_holdings.clone();
+    let holding = world.record(TASK).connector_holdings().to_vec();
     assert_eq!(result_step(&mut world, closer, b"closed"), Reply::Done);
     world.settle(closer);
-    assert_eq!(world.record(TASK).connector_holdings, holding);
+    assert_eq!(world.record(TASK).connector_holdings(), holding);
     stage_settled(&mut world, TASK);
     let receipts: Vec<_> = world
         .staged_requests()
@@ -194,7 +194,7 @@ fn the_closers_success_ends_the_holding_once() {
     commit(&mut world);
     assert_eq!(world.results[&TASK], tasks::Ending::Done(report(b"closed")));
     let tasks::Stored::Ended(row) = &world.records[&tasks::Key::Ended(TASK)] else { panic!("ended holder") };
-    assert!(row.connector_holdings.is_empty());
+    assert_eq!(row.connector_holdings(), []);
 }
 
 #[test]
@@ -228,9 +228,9 @@ fn a_result_ended_task_with_a_holding_stays_idle() {
     commit(&mut world);
     let row = world.record(TASK);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert_eq!(row.last_message, message);
-    assert_eq!(row.connector_holdings.len(), 1);
+    assert_eq!(row.connector_holdings().len(), 1);
 }
 
 #[test]
@@ -278,5 +278,5 @@ fn a_question_beside_a_connector_holding_keeps_the_closer_off() {
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
     assert_eq!(row.closer, None);
     assert!(row.question_lines.iter().any(|line| line.message == number && line.answer.is_none()));
-    assert_eq!(row.connector_holdings.len(), 1);
+    assert_eq!(row.connector_holdings().len(), 1);
 }

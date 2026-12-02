@@ -31,6 +31,7 @@ pub const HOME_STAND_LANDED: Style = Style { owner: owner(), token: 825 };
 pub const HOME_STAND_COUNT: Style = Style { owner: owner(), token: 826 };
 pub const HOME_STAND_STATE: Style = Style { owner: owner(), token: 827 };
 pub const HOME_STAND_REASON: Style = Style { owner: owner(), token: 828 };
+pub const HOME_STAND_WAIT: Style = Style { owner: owner(), token: 872 };
 pub const WORK_ATTENTION: Style = Style { owner: owner(), token: 838 };
 pub const WORK_ATTENTION_LINE: Style = Style { owner: owner(), token: 839 };
 pub const HOME_STAND_MORE: Style = Style { owner: owner(), token: 829 };
@@ -1678,6 +1679,15 @@ pub const NAMES: Names<'static> = Names {
         b"temper-need-overdue",
         b"temper-trial-limit-passed",
         b"temper-how-file",
+        b"temper-reserved-864",
+        b"temper-reserved-865",
+        b"temper-reserved-866",
+        b"temper-reserved-867",
+        b"temper-home-decided-goal-title",
+        b"temper-reserved-869",
+        b"temper-reserved-870",
+        b"temper-reserved-871",
+        b"temper-home-stand-wait",
     ],
     regions: &[b"temper-link"],
 };
@@ -2252,6 +2262,7 @@ pub const HOME_LINE_AGE: Style = Style { owner: owner(), token: 816 };
 pub const HOME_LINE_DETAIL: Style = Style { owner: owner(), token: 817 };
 pub const HOME_DECIDED_LINE: Style = Style { owner: owner(), token: 818 };
 pub const HOME_DECIDED_WORK: Style = Style { owner: owner(), token: 819 };
+pub const HOME_DECIDED_GOAL_TITLE: Style = Style { owner: owner(), token: 868 };
 /// Home’s remaining cards.
 pub const HOME_MORE: Style = Style { owner: owner(), token: 489 };
 /// A group's question, rows and context (client/pages/home.md, 1).

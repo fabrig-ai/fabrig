@@ -98,7 +98,7 @@ fn a_blocked_finding_retries_at_its_due_after_backlog_frees_a_holding() {
     at(&mut driver, first);
     let second = plus(first, PACE);
     assert_eq!(holding(&driver, waiting), &forge::FindingHolding { due: Some(second), ..blocked.clone() });
-    assert_eq!(driver.task(run.task).unwrap().connector_holdings.len(), 4);
+    assert_eq!(driver.task(run.task).unwrap().connector_holdings().len(), 4);
 
     driver.delivered.clear();
     driver.sign_in();
@@ -111,7 +111,7 @@ fn a_blocked_finding_retries_at_its_due_after_backlog_frees_a_holding() {
         ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged)
     );
     holdings::settled(&driver, 1, 1);
-    let live = &driver.task(run.task).unwrap().connector_holdings;
+    let live = driver.task(run.task).unwrap().connector_holdings();
     assert_eq!(live.len(), 3);
     assert!(live.iter().all(|held| held.subject.as_ref() != b"finding 1/1"));
 
@@ -122,7 +122,7 @@ fn a_blocked_finding_retries_at_its_due_after_backlog_frees_a_holding() {
         holding(&driver, waiting),
         &forge::FindingHolding { state: forge::HoldingState::Delivered, due: Some(plus(second, PACE)), ..blocked }
     );
-    let kept = &driver.task(run.task).unwrap().connector_holdings;
+    let kept = driver.task(run.task).unwrap().connector_holdings();
     assert_eq!(kept.len(), 4);
     assert!(
         kept.iter().any(|held| held.subject.as_ref() == b"finding 1/5" && held.generation == 1 && held.entry.is_some())
@@ -325,12 +325,12 @@ fn a_due_page_is_one_commit_and_its_news_keeps_whole_subjects() {
     settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
     file_at(&mut driver, None, 1);
     let mut holder = driver.task(run.task).expect("triager kept").clone();
-    let prior = holder.connector_holdings[0].clone();
+    let prior = holder.connector_holdings()[0].clone();
     let finding = row(&driver, 1).clone();
     let first = due(&driver, 1);
     let mut header = driver.store.header();
     let mut rows = vec![];
-    let mut entries = holder.connector_holdings.into_vec();
+    let mut entries = holder.connector_holdings().to_vec();
     for number in 2..=40 {
         header.messages += 1;
         let subject = format!("finding 1/{number}").into_bytes().into_boxed_slice();
@@ -339,7 +339,7 @@ fn a_due_page_is_one_commit_and_its_news_keeps_whole_subjects() {
             row: Box::new(forge::Stored::Finding(forge::Finding { number, ..finding.clone() })),
         });
     }
-    holder.connector_holdings = entries.into_boxed_slice();
+    holder.agent_mut().expect("triager kept").connector_holdings = entries.into_boxed_slice();
     rows.push(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(holder)))));
     rows.push(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(header))));
     driver.store.seed(rows.into_boxed_slice(), Box::new([]));

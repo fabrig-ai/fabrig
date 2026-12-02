@@ -20,8 +20,8 @@
   |---|---|---|---|
   | bg | `#191816` | `#fffefd` | nothing on a terminal: the stand-in for its default background on a journey's page (`journeys.md`, 6.4) |
   | ink | `#e8e3da` | `#34312c` | nothing on a terminal: the stand-in for its default text there |
-  | dim | `#9a9388` | `#7a736a` | the hints, "Connecting", the sign-in's progress, the address, the byline, a run's line, the running line's words, an option's words, the notes |
-  | faint | `#6a655c` | `#b5aea3` | the border and the rules, the placeholder, the separators " · " and " / ", the three dots |
+  | dim | `#9a9388` | `#7a736a` | the hints, "Connecting", the sign-in's progress, the address, the byline, a run's line, the working row's words, an option's words, the notes |
+  | faint | `#6a655c` | `#b5aea3` | the border and the rules, the placeholder, the separators " · " and " / " |
   | accent | `#e08a68` | `#b8664e` | the title, the focus, "Offline", "Signed out", "Out of date", "Refused", a refusal, "✦", what needs the person, a failed run, the mark before the person's words with no band |
   | good | `#8fc28f` | `#3f7d4e` | "Live" |
 
@@ -57,7 +57,7 @@
   | `tui-top` | top | lines | `╭ ╮ ╰ ╯`, `─`, `│`, faint, its title in it, with sides | 1 | signing in's lines; a talk's head |
   | `tui-sections` | body | lines | none | 1 | the launchpad's sections and notes |
   | `tui-pane` | side, `Side { percent: 50 }` | lines | `│` down, faint, no sides, no title | 1 | a chat's draft at half (`pages/design-session.md`, 1) |
-  | `tui-working` | bottom | lines | none | 0 | a chat's running line |
+  | `tui-working` | bottom | lines | none | 0 | a blank row, then the working row, on a chat, a design session and a talk (`pages/chat.md`, 1, *The working row*) |
   | `tui-box` | bottom | lines | `─`, faint, no sides: a rule above, its title in it, one below | 0 | the box, and a send's refusal under it; on a chat, the chat's title, drawn in its rule |
   | `tui-list` | bottom | lines | none | 0 | a list in the quiet line's place |
   | `tui-bottom` | bottom | spread | none | 1 | signing in's bottom row; the quiet line |
@@ -75,13 +75,13 @@
   | `tui-mark-cyan` | `#00C4FE`, both themes | | the mark's cyan cells (`pages/README.md`, 3) |
   | `tui-mark-blue` | `#1B76FD`, both themes | | the mark's blue cells |
   | `tui-mark-violet` | `#8E2CF8`, both themes | | the mark's violet cells |
-  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad a row's kind, time and state, a need's " · asked AGO", "/needs walks them", Start's words, "/needs", "Enter opens · Tab sections · Esc back to the box", and the box's words while its list holds the focus; the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…" |
+  | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad a row's kind, time and state, a need's " · asked AGO", "/needs walks them", Start's words, "/needs", "Enter opens · Tab sections · Esc back to the box", and the box's words while its list holds the focus; the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" (`pages/launchpad.md`, 2); the working row's " · Esc stops it" and "Worked for TIME" |
   | `tui-live` | good | | "Live" |
   | `tui-waiting` | dim | | "Connecting", the sign-in's progress |
   | `tui-down` | accent | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
   | `tui-refused` | accent | | a refusal |
   | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a row's project on the launchpad, Start's command names, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
-  | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; " / " in the rule above the box; a printed branch's bar `┃`; the "└" before a run's call under way and a shown call's result |
+  | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; " / " in the rule above the box; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
   | `tui-address` | dim | aligned to the end | `HOST:PORT` in a talk's title, and the place in the rule above the box |
   | `tui-byline` | dim | aligned to the end | "written by the status agent HH:MM" |
   | `tui-head` | bold | | "Where you left off", "Needs you", "Start"; a printed proposal's "Before" and "After" |
@@ -92,15 +92,15 @@
   | `tui-run` | dim | the mark `▸`, dim | a run's line and its call under way; a shown call and its result |
   | `tui-run-off` | dim | the mark " ", a space | a run's line, or a shown call under way, while its mark blinks off |
   | `tui-run-failed` | accent | | a failed run's description; a shown failed call's result |
-  | `tui-dots` | faint | the mark `✦`, accent | the three dots |
-  | `tui-running` | dim | the mark `✦`, accent | the running line |
+  | `tui-result` | none | the mark `└`, faint, with a gap of two columns, so that every row of the item stands three columns after the mark's own (skein's `ui/screen.md`, 3, *a mark*) | a shown call's result (`pages/chat.md`, 1, *Every call shown*) |
+  | `tui-running` | dim | the mark `✦`, accent | the working row's "Working" and its time, and a chat's waiting words |
   | `tui-end` | reverse | | the end of the words being written |
   | `tui-field` | none | no label; focused, its value and caret in no paint (`focused_value`) | the box's text area |
   | `tui-list-head` | bold | | a list's head |
   | `tui-option` | bold | its description dim | a list choice: its name, and its words as its description |
   | `tui-command` | bold | active name plain; its description dim | a command: its name, and its words as its description |
   | `tui-note` | dim | | a note |
-  | `tui-spaced` | none | a blank row between two children | the launchpad's sections, with a blank row before the first, under the header (`pages/README.md`, 3); the conversation's entries |
+  | `tui-spaced` | none | a blank row between two children | the launchpad's sections, with a blank row before the first, under the header (`pages/README.md`, 3); the conversation's entries; an agent's text's blocks, on its `tui-bullets` group (`pages/chat.md`, 1, *Its blocks stand apart*) |
   | `tui-bullets` | none | the mark `•`, no paint | the group around an agent's text's Markdown blocks |
   | `tui-left-off` | none | the mark " ", a space | the launchpad's left-off chats' list |
   | `tui-picked` | accent, over the band where there is one | a band where the theme has one; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*) |

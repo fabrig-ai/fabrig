@@ -6,7 +6,7 @@ fn unread_window(transient: u32, closed: bool) -> (Core, Limits) {
     let (mut core, limits) = core();
     make_task(&mut core, &limits, 1);
     let mut row = core.tasks.task(1).unwrap().clone();
-    row.tries.transient = transient;
+    row.run_mut().unwrap().tries.transient = transient;
     let ledger = *core.tasks.funding(row.funder).unwrap();
     fixtures::restore(&mut core, &limits, Box::new([row]));
     send_task(&mut core, &limits, tasks::Event::Restore { record: tasks::Stored::Ledger(ledger) });
@@ -115,7 +115,7 @@ fn assert_open_unread_counts(before: u32) {
     assert!(!core.preparation.contexts().contains_key(&1));
     assert!(core.runs.transcript(1).is_none());
     send_task(&mut core, &limits, event);
-    assert_eq!(core.tasks.task(1).unwrap().tries.transient, before.checked_add(1).expect("one counted failure"));
+    assert_eq!(core.tasks.task(1).unwrap().tries().transient, before.checked_add(1).expect("one counted failure"));
 }
 
 #[test]
@@ -149,7 +149,7 @@ fn incompatible_window_answers_fail_and_never_close_the_window() {
             }
         }
         assert!(failed);
-        assert_eq!(core.tasks.task(1).unwrap().tries.transient, 1);
+        assert_eq!(core.tasks.task(1).unwrap().tries().transient, 1);
         assert!(!core.runs.proof(1).unwrap().window.unwrap().closed);
         assert!(core.runs.transcript(1).is_none());
         assert!(!loads::awaited(&core, load));

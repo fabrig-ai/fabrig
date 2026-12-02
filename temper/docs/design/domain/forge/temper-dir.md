@@ -115,7 +115,10 @@ file. What is read of the files, and the judgement made of them, is
   writes it. Only a read of the landing branch moves it, so only a
   landing does.
 - **A good read takes it:** a tree with no fault, or one that holds no
-  temper's method, whatever its hooks (4). Where its home, `method` or
+  temper's method, whatever its hooks (4). The tree is laid on itself
+  (`../../protocol/temper-dir.md`, 8), as the landing branch's, so a
+  way's line past 160 bytes that landed reads cut, never a fault, and so
+  does it in a repository's own revision (3.1). Where its home, `method` or
   `files` differ from the record's, `number` moves to the next and the
   record takes the read's `home`, `commit`, `method` and `files`; where
   they are the same, the revision stands. Either way `observed` moves
@@ -263,6 +266,15 @@ file. What is read of the files, and the judgement made of them, is
   kept by commit in the forge's working set, never stored, read again at
   the next step where its read fails. Where the deployment's charters
   move between the two, both are judged again.
+- **Laid on the tree below:** the tree that will land is first judged
+  laid on nothing, since the tree below is not read yet (the base's tip
+  under the queue and before a turn, the round's base under the turn).
+  Where that faults, the tree below is judged laid on itself,
+  and where it has no fault, the tree that will land is judged again
+  laid on it: a way's line past 160 bytes faults then only in a file the
+  change wrote (`../../protocol/way-file.md`, 2), and only that
+  judgement's faults count. With none left, the check passes. A
+  search's probe is judged laid on the round's base.
 - **A fault at the change's own head,** under the queue or before a
   turn: the base's tip is judged. Where it judges with no fault, a
   repair, its reason the check's words, ``temper's check of .temper/ at
@@ -322,6 +334,42 @@ file. What is read of the files, and the judgement made of them, is
   goal's landing whose goal holds its own `.goal/`, and shares this
   part's probe, pass and decision: a change either covers waits for both
   to pass at its head and base.
+
+### 4.1 A batch, judged before it's written
+
+The read `WaysBatch` (`../../client/forge/records.md`, 13) draws a
+client's pending edit of the project's ways before any change holds it,
+so that what a page accepts is what lands:
+
+- **Laid over the last good tree:** the home's last good revision's
+  files (3), each of the batch's files in place of the file at its path
+  or added beside them, and `.temper/ways.toml` the last good one with
+  its root `offer` and `default` the batch's, written in their form
+  (`../../protocol/temper-dir.md`, 3.1), or, where the tree holds none,
+  one holding those two keys alone. A file the batch doesn't name keeps
+  its last good text; one the batch's `offer` no longer names is judged
+  as a way's file `offer` doesn't name.
+- **Judged as a landing's tree is:** the one judgement of this section,
+  its ways' nested-path bound among it (`../../protocol/way-file.md`,
+  9), given the composed files, the home and the deployment's charters
+  as the root last gave them. Its faults are the judgement's, at most 16
+  with the count past them, each as `FILE:LINE: why`; those in a way's
+  own file are that way's, and the rest the batch's.
+- **Drawn way by way:** each name of the batch's `offer`, in order, its
+  path derived as an offered way's is (`change/branch-path.md`, 2.1, *A
+  way offered*) from the composed tree, where its own file has no fault
+  and the composed `ways.toml` reads; its faults and no path otherwise.
+  The exits the batch leaves are the chat's exits of the composed
+  `offer`'s ways that read, by the one function a chat's copy takes its
+  exits from (`../../protocol/way-file.md`, 4.4), in `offer` order; none
+  is legal.
+- **Refused whole,** as an answer with no row and one fault, where the
+  project has no home, ``.temper/: this project has no home
+  repository``, or the home's `.temper/` is unread,
+  ``.temper/: the home's tree isn't read yet``.
+- **Nothing kept:** the read stores nothing, marks no subject and starts
+  nothing; the batch lands only by a change, judged again by this
+  section's check.
 
 ## 5. The owners' sign-off
 
@@ -559,6 +607,10 @@ file. What is read of the files, and the judgement made of them, is
   home's revision keeps its bytes among `files`, and a home holding it
   alone holds method, both by rows of today's layout. fabrig's home holds
   none, so its revision reads as before.
+- **A way's line past 160 bytes** (`../../protocol/way-file.md`, 11): a
+  home whose landing branch holds one is read laid on itself and keeps
+  its revision; a covered change is refused for it only where it writes
+  that file (4). Nothing stored or sent moves for it here.
 
 ## 7. Testing
 
@@ -602,6 +654,12 @@ it says; a story crossing the root in temper's world.
   an owner who lost the role is refused; an owner who lost the role
   after answering leaves the change short at admission. A project with
   no person in role 0 holds the change, with no ask.
+- **A landed line past 160 bytes:** a home whose landing branch holds a
+  way's file with a 161-byte line reads with no fault, its revision
+  taken; a covered change touching another file passes, under the queue
+  and the turn; one writing that file and keeping the line repairs with
+  its fault's line, and under the turn its unit is blamed, the probes
+  below it judged with no fault.
 - **Fuzzy, the blame:** turns of up to `forge.landing_members` members, each
   changing `.temper/` or not, over a base that faults or not: a repair
   goes only to a unit whose prefix faults above one that doesn't, and

@@ -741,7 +741,7 @@ pub(crate) fn place_run_proof(domain: &mut Domain, task: u64, worker: Option<u32
             attempt,
             project: row.project,
             requester: row.requester,
-            executor: row.executor,
+            executor: row.executor(),
             contract: row.contract.clone(),
         };
         crate::link::keep_run(domain, task, facts);

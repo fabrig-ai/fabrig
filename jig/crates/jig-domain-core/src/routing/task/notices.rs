@@ -8,7 +8,7 @@ use skein_lib::{Env, List, Queue};
 
 pub(crate) fn person_stall_due(core: &mut Core, env: &Env<Limits>, task: u64, pending: &mut Queue<tasks::Request>) {
     let Some(row) = core.tasks.task(task) else { return };
-    let Some(wait) = row.person_wait else { return };
+    let Some(wait) = row.person_wait() else { return };
     let offer = crate::admission::escalation::next_person_holder(core, &env.limits, row);
     let message = if wait.notice.is_none() {
         Some(crate::fresh(&mut core.counters, crate::Family::Message).expect("person stall number admitted"))

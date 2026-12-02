@@ -192,7 +192,7 @@ its procedure's mechanics, not a requirement.
 
 ```
 jig-ops-domain                    the engine's root
-├── core                          jig's core
+├── core                          jig's engine
 ├── observability                 jig-ops-domain-observability
 ├── infrastructure                jig-ops-domain-infrastructure
 └── calendar                      the deployment's funding periods (protocol/configuration.md, section 5)
@@ -202,22 +202,26 @@ jig-ops-engine-slots              the engine's own slots, a worker in its proces
 └── agent                         smith-inline-agent: smith's domains, one per run in flight (domain/hosts/README.md, 5.2)
 ```
 
-- **It has the one shape** of `rails.md`, 1.3. Every write and every
-  output goes into the journal.
+- **It has the one shape** of `rails.md`, 1.3, and `domain/root.md`,
+  3's: every write and every output goes into the journal, with one arm
+  per mark of the engine's and one function per connector.
 - **It routes, and nothing else:**
-  - between the core and each connector, in their vocabularies;
+  - between the engine and each connector, by the contract, which each
+    connector speaks at its own edge, classing its own events and giving
+    its own declaration (`domain/connectors.md`, 2);
   - between the engine's hosts' port and its protocol layer, by one
     peer, its own slots' worker reaching it over its link as every
     worker does (`domain/root.md`, section 5); that worker's root routes
     between its host and its agent, `smith-inline-agent`, with the same
     functions a worker's root uses between its host and smith's host
     domain;
-  - the verdicts the core asks of observability on infrastructure's
-    effects (3.3);
-  - between the calendar and the core: each period it says;
-  - through `jig-ops-protocol-observability`, whose functions it calls
-    in the step: what it carries from observability to the core commits
-    with the connector's rows, as one decision.
+  - the verdicts the engine asks of observability on infrastructure's
+    effects (3.3), and what observability sees of a service for
+    infrastructure, which it translates between its two connectors;
+  - between the calendar and the engine: each period it says.
+- **Its configuration** decodes observability's templates once, with
+  `jig-ops-protocol-observability`, as the root is built, and gives the
+  connector the batches; no step calls it.
 - **Its periods** are its calendar's, a child that keeps the
   deployment's calendar from its configuration: a monthly period from a
   day, at a fixed offset from UTC, a day past a short month's end being
@@ -232,9 +236,9 @@ jig-ops-engine-slots              the engine's own slots, a worker in its proces
   marking nothing and making no effect, and it says the phase its start
   is in and the start's refusal, the store check's reading of a commit
   (`domain/testing-fakes.md`, 1).
-- **It is the reference root.** Its routes, its translations and its
-  sum of worst cases are written to be copied, and are commented as
-  such.
+- **It is the reference root** (`domain/root.md`, 12). Its routes, its
+  translations and its limits are written to be copied, and are
+  commented as such.
 
 ## 5. Its executors
 

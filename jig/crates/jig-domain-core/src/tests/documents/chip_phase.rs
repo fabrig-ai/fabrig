@@ -7,11 +7,12 @@ use jig_domain_link::Operation;
 #[test]
 fn chip_owner_facts_keep_readiness_retry_hold_and_ending_clocks_distinct() {
     let (core, limits) = make_tree();
-    let mut row = core.tasks.task(2).unwrap().clone();
+    let agent = core.tasks.task(2).unwrap();
+    let mut row = agent.clone();
     row.created_at = Wall::from_nanos(1);
     row.phase_since = Wall::from_nanos(2);
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
-    row.person_wait = Some(tasks::PersonWait {
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+    row.person_mut().expect("person task fixture").person_wait = Some(tasks::PersonWait {
         since: Wall::from_nanos(3),
         stall: Duration::from_secs(1),
         deadline: Wall::from_nanos(1_000_000_003),
@@ -25,20 +26,21 @@ fn chip_owner_facts_keep_readiness_retry_hold_and_ending_clocks_distinct() {
         PhaseLine::Person { address: tasks::PersonAddress::Role(0), taken_by: None, since: Some(Wall::from_nanos(3)) }
     );
     assert_eq!(chip.details.phase_since, Wall::from_nanos(2));
-    row.person_wait = None;
+    row.person_mut().expect("person task fixture").person_wait = None;
     let chip = chip_from_row(&limits, &row).unwrap();
     assert_eq!(chip.phase, PhaseLine::Person { address: tasks::PersonAddress::Role(0), taken_by: None, since: None });
+    row.part = agent.part.clone();
     row.phase = tasks::Phase::Held {
         why: tasks::Hold::Failures(tasks::Class::Lost),
         was: tasks::Was::Active(tasks::Active::BackingOff { until: Wall::from_nanos(50) }),
         source: None,
     };
-    row.tries.lost = 2;
-    row.retry_notice =
+    row.run_mut().unwrap().tries.lost = 2;
+    row.run_mut().unwrap().retry_notice =
         Some(tasks::RetryNotice::Failed { class: tasks::Class::Lost, count: 2, allowance: 3, reason: None });
     let chip = chip_from_row(&limits, &row).unwrap();
     assert_eq!(chip.details.hold.unwrap().tries.lost, 2);
-    assert_eq!(chip.details.retry, row.retry_notice);
+    assert_eq!(chip.details.retry, row.run().unwrap().retry_notice);
     row.phase = tasks::Phase::Ended(tasks::Ending::Cancelled {
         by: tasks::Party::Person(1),
         at: Wall::from_nanos(70),
@@ -104,7 +106,7 @@ fn chip_live_observation_uses_receipt_time_and_drops_after_loss() {
     let mut row = core.tasks.task(2).unwrap().clone();
     row.phase = tasks::Phase::Active(tasks::Active::Running { attempt: 7 });
     row.attempt = 7;
-    row.run_since = Some(Wall::from_nanos(10));
+    row.run_mut().unwrap().run_since = Some(Wall::from_nanos(10));
     assert!(chip_from_row_with_core(&core, &limits, &row).unwrap().details.observation.is_none());
     fleet::step(
         &mut core.fleet,

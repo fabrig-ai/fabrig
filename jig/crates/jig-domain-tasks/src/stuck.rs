@@ -95,9 +95,9 @@ pub(crate) fn refresh(domain: &mut Domain, number: u64) {
     let id = *domain.names.get(&number).expect("published name");
     let task = domain.tasks.get(id).expect("published task");
     let row = &task.record;
-    let executor = row.executor;
+    let executor = row.executor();
     let executor_changed = match task.published.as_deref() {
-        Some(old) => old.executor != executor,
+        Some(old) => old.executor() != executor,
         None => true,
     };
     // With no retained walk, only the executor index can need updating.
@@ -275,7 +275,7 @@ fn walk(domain: &Domain, root: &TaskRecord, limit: u32) -> Walk {
         if independent(row) {
             return walk;
         }
-        let live = match row.executor {
+        let live = match row.executor() {
             Executor::Job { .. } | Executor::Person(_) => true,
             Executor::Procedure { .. } => row.questions.is_empty() || question_wakes(row, &mut walk),
             Executor::Agent { .. } => live_wake(domain, row, &mut walk),

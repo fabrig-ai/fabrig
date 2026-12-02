@@ -28,9 +28,9 @@ fn landing_goal(seed: u64) -> (World, (u64, u64)) {
     let task = fixtures::delegate(&mut world, caller, 1, member);
     let run = (task, live_row(&world, task).attempt);
     assert_assignment(&world, task, &landing_instructions(LANDING_FIRST), story::M1, &[]);
-    assert!(live_row(&world, task).instructions.is_none(), "the charter supplies the instructions");
-    assert_eq!(live_row(&world, task).reasons, tasks::Reasons::FIRST);
-    assert_eq!(live_row(&world, task).offered, tasks::Reasons::EMPTY);
+    assert!(live_row(&world, task).instructions().is_none(), "the charter supplies the instructions");
+    assert_eq!(live_row(&world, task).run().expect("hosted fixture").reasons, tasks::Reasons::FIRST);
+    assert_eq!(live_row(&world, task).offered(), tasks::Reasons::EMPTY);
     story::park(&mut world, caller, None);
     (world, run)
 }
@@ -66,8 +66,8 @@ fn landed(world: &mut World, run: (u64, u64), report: &[u8]) {
 fn assert_landing_result(world: &World, goal: u64, reports: &[tasks::Word]) {
     assert_assignment(world, goal, &landing_instructions(LANDING_RESULT), story::M1, reports);
     let row = live_row(world, goal);
-    assert_eq!(row.reasons, tasks::Reasons::RESULT);
-    assert_eq!(row.offered, tasks::Reasons::RESULT);
+    assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::RESULT);
+    assert_eq!(row.offered(), tasks::Reasons::RESULT);
     assert_eq!(row.inbox.as_ref(), reports);
     assert!(row.delegates.is_empty());
 }
@@ -124,8 +124,8 @@ fn a_landing_result_is_relayed_and_taken_without_selecting_its_part() {
     let words = live_row(&world, goal.0).inbox[0].clone();
     let review = fixtures::run(&world);
     assert_assignment(&world, goal.0, LANDING_BASE, story::M1, std::slice::from_ref(&words));
-    assert_eq!(live_row(&world, goal.0).reasons, tasks::Reasons::WORDS);
-    assert_eq!(live_row(&world, goal.0).offered, tasks::Reasons::EMPTY);
+    assert_eq!(live_row(&world, goal.0).run().expect("hosted fixture").reasons, tasks::Reasons::WORDS);
+    assert_eq!(live_row(&world, goal.0).offered(), tasks::Reasons::EMPTY);
     let assignments = world.assignments.len();
     let mut relayed = world.inbound.clone();
     landed(&mut world, child, b"landed; Left: retire the draft");
@@ -152,8 +152,8 @@ fn a_landing_result_is_relayed_and_taken_without_selecting_its_part() {
     assert!(fence > report.number);
     story::turn(&mut world, review, Some(fence));
     assert!(live_row(&world, goal.0).inbox.is_empty(), "the reading turn takes the relayed result");
-    assert_eq!(live_row(&world, goal.0).reasons, tasks::Reasons::WORDS);
-    assert_eq!(live_row(&world, goal.0).offered, tasks::Reasons::EMPTY);
+    assert_eq!(live_row(&world, goal.0).run().expect("hosted fixture").reasons, tasks::Reasons::WORDS);
+    assert_eq!(live_row(&world, goal.0).offered(), tasks::Reasons::EMPTY);
     assert_eq!(world.assignments.len(), assignments, "no result part is selected during the run");
     world.close();
 }
@@ -188,9 +188,9 @@ fn first(seed: u64, parts: bool, later: bool) -> (World, (u64, u64)) {
     assert_assignment(&world, task, if parts { b"S\n\nF" } else { b"S" }, story::M1, &[]);
     assert_eq!(world.inbound.len(), 0);
     let row = live_row(&world, task);
-    assert_eq!(row.reasons, tasks::Reasons::FIRST);
-    assert_eq!(row.offered, if parts { tasks::Reasons::EMPTY } else { tasks::Reasons::ALL });
-    let choice = row.llm.as_ref().expect("stored choice");
+    assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::FIRST);
+    assert_eq!(row.offered(), if parts { tasks::Reasons::EMPTY } else { tasks::Reasons::ALL });
+    let choice = row.llm().expect("stored choice");
     assert_eq!(choice.main, story::M1);
     assert_eq!(choice.later.as_ref().map(|later| later.main), later.then_some(story::M2));
     let attempt = row.attempt;
@@ -235,8 +235,8 @@ fn words_and_an_amendment_are_always_relayed() {
     let row = live_row(&world, run.0);
     assert_eq!(row.spec.words, spec.words);
     assert_eq!(row.revisions.spec, 1);
-    assert_eq!(row.reasons, tasks::Reasons::FIRST);
-    assert_eq!(row.offered, tasks::Reasons::EMPTY);
+    assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::FIRST);
+    assert_eq!(row.offered(), tasks::Reasons::EMPTY);
     assert_eq!(row.inbox.len(), 2);
     assert_eq!(world.inbound, row.inbox.as_ref());
     let [words, amendment] = world.inbound.as_slice() else { panic!("both messages relayed") };
@@ -274,8 +274,8 @@ fn an_undecided_escalation_wakes_its_part() {
     assert_eq!(next.messages.as_ref(), std::slice::from_ref(&entry));
     assert_eq!(world.inbound, [entry]);
     let row = live_row(&world, task);
-    assert_eq!(row.reasons, tasks::Reasons::ESCALATION);
-    assert_eq!(row.offered, tasks::Reasons::ESCALATION);
+    assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::ESCALATION);
+    assert_eq!(row.offered(), tasks::Reasons::ESCALATION);
     assert!(row.inbox.is_empty());
     assert!(matches!(live_row(&world, child).escalation,
         tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Task(holder), .. } if holder == task));
@@ -338,12 +338,12 @@ fn question_row(seed: u64, parts: bool) {
     assert_eq!(world.inbound, relayed, "the next start carries the question without a duplicate relay");
     let row = live_row(&world, task);
     assert_eq!(
-        row.reasons,
+        row.run().expect("hosted fixture").reasons,
         if parts { tasks::Reasons::QUESTION.union(tasks::Reasons::WORDS) } else { tasks::Reasons::QUESTION }
     );
-    assert_eq!(row.offered, if parts { tasks::Reasons::QUESTION } else { tasks::Reasons::ALL });
+    assert_eq!(row.offered(), if parts { tasks::Reasons::QUESTION } else { tasks::Reasons::ALL });
     assert_eq!(row.inbox.as_ref(), [question]);
-    assert_eq!(row.llm.as_ref().expect("original choice retained").main, story::M1);
+    assert_eq!(row.llm().expect("original choice retained").main, story::M1);
     world.close();
 }
 
@@ -422,7 +422,7 @@ fn read_question(seed: u64, wakes: bool) -> (World, (u64, u64), tasks::Word) {
     assert!(live_row(&world, run.0).inbox.is_empty());
     if wakes {
         assert_eq!(live_row(&world, run.0).phase, tasks::Phase::Active(tasks::Active::Idle));
-        assert_eq!(live_row(&world, run.0).tries, tasks::Tries::NONE);
+        assert_eq!(live_row(&world, run.0).tries(), tasks::Tries::NONE);
     }
     fixtures::ask(
         &mut world,
@@ -446,7 +446,7 @@ fn a_dead_watch_reminds_once_with_the_question_part_and_spends_no_tries() {
     let next = world.assigned.as_ref().expect("one reminder run");
     assert_eq!(next.task, run.0);
     assert!(next.attempt > run.1);
-    assert_eq!(live_row(&world, run.0).tries, tasks::Tries::NONE);
+    assert_eq!(live_row(&world, run.0).tries(), tasks::Tries::NONE);
     assert_eq!(next.run.policy.instructions.as_ref(), b"S\n\nQ");
     let [reminder] = next.messages.as_ref() else { panic!("just the holding reminder") };
     assert_eq!(reminder.kind, tasks::MessageKind::QuestionReminder { question: question.number });
@@ -460,7 +460,7 @@ fn a_dead_watch_reminds_once_with_the_question_part_and_spends_no_tries() {
     story::turn(&mut world, next_run, Some(number));
     story::park_on_wakes(&mut world, next_run, Some(number));
     assert_eq!(live_row(&world, next_run.0).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(live_row(&world, next_run.0).tries, tasks::Tries::NONE);
+    assert_eq!(live_row(&world, next_run.0).tries(), tasks::Tries::NONE);
     world.close();
 }
 
@@ -599,8 +599,8 @@ fn an_unrecorded_answer_reminds_and_survives_in_the_brief_after_restart() {
     assert_assignment(&world, run.0, b"S", story::M1, std::slice::from_ref(&reminder));
     let row = live_row(&world, run.0);
     assert_eq!(row.last_message, answer.number, "the reminder is not an inbox message");
-    assert_eq!(row.tries, tasks::Tries::NONE);
-    assert_eq!(row.reasons, tasks::Reasons::EMPTY);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
+    assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::EMPTY);
     let expected = format!(
         "Answers to your questions, not yet recorded, oldest first:\nTask {1} answered your question {2} (message {0}); once it is in a spec or a note, mark_read messages=[{0}], or name {0} in that note's records:\n{3}\n",
         answer.number,
@@ -694,7 +694,7 @@ fn unrecorded_person_words_survive_a_park_in_the_next_brief() {
     let tasks::Party::Person(person) = message.from else { panic!("person's message") };
     story::turn(&mut world, run, Some(message.number));
     assert!(live_row(&world, run.0).inbox.is_empty(), "the committed turn took the words");
-    assert_eq!(live_row(&world, run.0).unrecorded.iter().map(|kept| &kept.word).collect::<Vec<_>>(), [&message]);
+    assert_eq!(live_row(&world, run.0).unrecorded().iter().map(|kept| &kept.word).collect::<Vec<_>>(), [&message]);
     story::park(&mut world, run, Some(message.number));
     let next = world.assigned.as_ref().expect("unrecorded words wake a fresh run");
     assert_eq!(next.task, run.0);
@@ -785,12 +785,12 @@ fn an_open_question_selects_its_part_when_person_words_wake_the_run() {
     for wakes in [true, false] {
         let (mut world, run, _) = read_question(867, wakes);
         assert_eq!(
-            live_row(&world, run.0).reasons,
+            live_row(&world, run.0).run().expect("hosted fixture").reasons,
             tasks::Reasons::WORDS.union(tasks::Reasons::QUESTION),
             "questions wake: {wakes}"
         );
         assert_eq!(world.assigned.as_ref().expect("words run").run.policy.instructions.as_ref(), b"S\n\nQ");
-        assert!(live_row(&world, run.0).offered.contains(tasks::Reasons::QUESTION));
+        assert!(live_row(&world, run.0).offered().contains(tasks::Reasons::QUESTION));
         world.close();
     }
 }
@@ -947,14 +947,14 @@ fn arriving_after_preparation(seed: u64, kind: Arriving) {
         assignments + 1,
         "an arriving kind must join the claimed run; phase: {:?}, refusals: {}",
         live_row(&world, run.0).phase,
-        live_row(&world, run.0).refusals
+        live_row(&world, run.0).run().expect("hosted fixture").refusals
     );
     assert_assignment(&world, run.0, instructions, story::M2, &[words, arriving.clone()]);
     let second = world.assigned.as_ref().expect("prepared run claimed");
     let second = (second.task, second.attempt);
     let row = live_row(&world, run.0);
-    assert_eq!(row.reasons, tasks::Reasons::WORDS.union(reason));
-    assert_eq!(row.offered, reason);
+    assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::WORDS.union(reason));
+    assert_eq!(row.offered(), reason);
     assert_eq!(world.inbound, relayed);
     story::turn(&mut world, second, Some(arriving.number));
     assert!(live_row(&world, run.0).inbox.is_empty());
@@ -972,7 +972,7 @@ fn arriving_after_preparation(seed: u64, kind: Arriving) {
     story::park(&mut world, next, Some(reminder.number));
     assert_eq!(live_row(&world, run.0).phase, tasks::Phase::Active(tasks::Active::Idle));
     assert!(world.domain.take_workspace().is_none());
-    assert_eq!(live_row(&world, run.0).tries, tasks::Tries::NONE);
+    assert_eq!(live_row(&world, run.0).tries(), tasks::Tries::NONE);
     if matches!(kind, Arriving::Question) {
         assert!(
             live_row(&world, run.0)
@@ -1010,8 +1010,12 @@ fn a_goal_interrupted_in_its_first_cut_keeps_its_parts_and_choice() {
     story::park(&mut world, caller, None);
     story::turn(&mut world, (task, attempt), None);
     world.stop();
-    assert_eq!(live_row(&world, task).reasons, tasks::Reasons::FIRST, "Recheck retains the first cut's reasons");
-    assert_eq!(live_row(&world, task).tries, tasks::Tries::NONE);
+    assert_eq!(
+        live_row(&world, task).run().expect("hosted fixture").reasons,
+        tasks::Reasons::FIRST,
+        "Recheck retains the first cut's reasons"
+    );
+    assert_eq!(live_row(&world, task).tries(), tasks::Tries::NONE);
     assert!(world.store.rows.values().any(|row| matches!(row,
         jig_test_domain::Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Terminal(end)))
             if end.task == task && end.attempt == attempt && end.end == tasks::End::Recheck
@@ -1020,7 +1024,7 @@ fn a_goal_interrupted_in_its_first_cut_keeps_its_parts_and_choice() {
     reconnect_worker(&mut world);
     assert!(live_row(&world, task).attempt > attempt);
     assert_assignment(&world, task, b"S\n\nF", story::M1, &[]);
-    assert_eq!(live_row(&world, task).reasons, tasks::Reasons::FIRST);
+    assert_eq!(live_row(&world, task).run().expect("hosted fixture").reasons, tasks::Reasons::FIRST);
     let next = live_row(&world, task).attempt;
     story::park(&mut world, (task, next), None);
     world.close();
@@ -1053,7 +1057,7 @@ fn covered_escalation(seed: u64) -> (World, (u64, u64), u64, tasks::Word) {
     let entry = world.inbound.last().expect("escalation relayed").clone();
     story::park(&mut world, first, None);
     assert_assignment(&world, first.0, b"S\n\nH", story::M2, std::slice::from_ref(&entry));
-    assert_eq!(live_row(&world, first.0).offered, tasks::Reasons::ESCALATION);
+    assert_eq!(live_row(&world, first.0).offered(), tasks::Reasons::ESCALATION);
     let second = (first.0, live_row(&world, first.0).attempt);
     story::turn(&mut world, second, Some(entry.number));
     let assignments = world.assignments.len();
@@ -1067,11 +1071,11 @@ fn covered_escalation(seed: u64) -> (World, (u64, u64), u64, tasks::Word) {
         .expect("a reminder for the heard escalation");
     assert_eq!(reminder.from, tasks::Party::Task(child));
     let read = reminder.number;
-    let reminded = (offer.task, offer.attempt);
-    story::turn(&mut world, reminded, Some(read));
-    story::park(&mut world, reminded, Some(read));
+    let next_run = (offer.task, offer.attempt);
+    story::turn(&mut world, next_run, Some(read));
+    story::park(&mut world, next_run, Some(read));
     assert_waiting_entry(&world, second.0, child, &entry);
-    (world, reminded, child, entry)
+    (world, next_run, child, entry)
 }
 
 fn assert_waiting_entry(world: &World, holder: u64, child: u64, entry: &tasks::Word) {
@@ -1100,7 +1104,10 @@ fn a_reminded_escalation_still_wakes_on_a_change() {
     let words = live_row(&world, run.0).inbox[0].clone();
     assert_eq!(words.kind, tasks::MessageKind::Words);
     assert_assignment(&world, run.0, b"S\n\nH", story::M2, &[entry.clone(), words.clone()]);
-    assert_eq!(live_row(&world, run.0).reasons, tasks::Reasons::WORDS.union(tasks::Reasons::ESCALATION));
+    assert_eq!(
+        live_row(&world, run.0).run().expect("hosted fixture").reasons,
+        tasks::Reasons::WORDS.union(tasks::Reasons::ESCALATION)
+    );
     let next = (run.0, live_row(&world, run.0).attempt);
     story::turn(&mut world, next, Some(words.number));
     story::park(&mut world, next, Some(words.number));
@@ -1120,7 +1127,10 @@ fn a_reminded_escalation_still_wakes_on_a_change() {
     let [new_entry] = changed.messages.as_ref() else { panic!("new entry at start") };
     assert!(new_entry.number > entry.number);
     assert_eq!(new_entry.kind, tasks::MessageKind::Escalation { task: child, revision: new_revision });
-    assert_eq!(live_row(&world, run.0).reasons, tasks::Reasons::ESCALATION.union(tasks::Reasons::WORDS));
+    assert_eq!(
+        live_row(&world, run.0).run().expect("hosted fixture").reasons,
+        tasks::Reasons::ESCALATION.union(tasks::Reasons::WORDS)
+    );
     world.close();
 }
 

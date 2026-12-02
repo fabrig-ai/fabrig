@@ -51,7 +51,7 @@ pub(super) fn task(
         }
     };
     if mutable {
-        if let tasks::Executor::Agent { .. } = row.executor {
+        if let tasks::Executor::Agent { .. } = row.executor() {
             kinds.push(Act::Message).expect("task act bound");
             if row.flags.ended_by == tasks::EndedBy::Standing {
                 kinds.push(Act::Talk).expect("task act bound");
@@ -65,7 +65,7 @@ pub(super) fn task(
         tasks::Phase::Held { .. } => {
             kinds.push(Act::Release).expect("task act bound");
         }
-        tasks::Phase::Active(_) => match row.executor {
+        tasks::Phase::Active(_) => match row.executor() {
             tasks::Executor::Agent { .. } | tasks::Executor::Procedure { .. } => {
                 kinds.push(Act::Stop).expect("task act bound");
             }
@@ -177,7 +177,7 @@ pub(super) fn person(
     match row.phase {
         tasks::Phase::Active(tasks::Active::Due | tasks::Active::Idle) => {
             if !row.waiting_on.is_empty() {
-                let kinds = match row.executor {
+                let kinds = match row.executor() {
                     tasks::Executor::Person(tasks::PersonAddress::Role(_)) => &[Act::Take, Act::HandBack][..],
                     tasks::Executor::Job { .. }
                     | tasks::Executor::Person(tasks::PersonAddress::Person(_))
@@ -186,7 +186,7 @@ pub(super) fn person(
                 };
                 return list(core, limits, party, &Subject::PersonTask { task: row.number }, kinds, decision);
             }
-            let kinds = match row.executor {
+            let kinds = match row.executor() {
                 tasks::Executor::Job { .. } => &[][..],
                 tasks::Executor::Person(tasks::PersonAddress::Role(_)) => &[Act::Answer, Act::Take, Act::HandBack][..],
                 tasks::Executor::Person(tasks::PersonAddress::Person(_))

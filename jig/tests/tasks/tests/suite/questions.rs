@@ -101,7 +101,7 @@ fn a_task_with_its_own_question_unanswered_parks_on_finish() {
 
 fn assert_question_parked(world: &World) {
     assert_eq!(world.record(ASKER).phase, Phase::Active(Active::Idle));
-    assert_eq!(world.record(ASKER).tries, Tries::NONE);
+    assert_eq!(world.record(ASKER).tries(), Tries::NONE);
     assert!(world.records.values().any(|row| matches!(row, Stored::Activity(ActivityLine {
         task: ASKER, line: Line::Kept { attempt: ATTEMPT, pending, question: Some(QUESTION) }, ..
     }) if pending.is_empty())));
@@ -147,7 +147,7 @@ fn failure() -> End {
 fn a_question_keep_lets_a_failing_run_count() {
     let mut world = asked();
     world.terminal(ASKER, End::Failed(Class::Run));
-    assert_eq!(world.record(ASKER).tries.of(Class::Run), 1);
+    assert_eq!(world.record(ASKER).tries().of(Class::Run), 1);
     assert!(matches!(world.record(ASKER).phase, Phase::Active(Active::BackingOff { .. })));
 }
 
@@ -617,7 +617,7 @@ fn a_task_owing_a_question_parks_on_finish_and_wakes_with_a_notice() {
     world.terminal(ASKER, report());
     let row = world.record(ASKER);
     assert_eq!(row.phase, Phase::Active(Active::Due));
-    assert_eq!(row.tries.run, 1);
+    assert_eq!(row.tries().run, 1);
     assert!(row.inbox.iter().any(|word| word.kind == MessageKind::QuestionOwed && word.words.as_ref() == OWED));
     assert!(!row.inbox.iter().any(|word| word.kind == MessageKind::NothingAwaited));
     assert!(world.records.values().any(|row| matches!(
@@ -629,7 +629,7 @@ fn a_task_owing_a_question_parks_on_finish_and_wakes_with_a_notice() {
         })
     )));
     world.restart();
-    assert_eq!(world.record(ASKER).tries.run, 1);
+    assert_eq!(world.record(ASKER).tries().run, 1);
     assert!(world.record(ASKER).inbox.iter().any(|word| word.words.as_ref() == OWED));
     world.claim(ASKER, ATTEMPT + 1);
 }
@@ -664,7 +664,7 @@ fn an_owing_task_that_never_asks_ends_by_its_tries() {
         }
         world.terminal(ASKER, report());
     }
-    assert_eq!(u64::from(world.record(ASKER).tries.run), attempts);
+    assert_eq!(u64::from(world.record(ASKER).tries().run), attempts);
     assert!(matches!(world.record(ASKER).phase, Phase::Closing(Closing { ending: Ending::Failed { .. }, .. })));
     world.settle(ASKER);
     let words = format!(
@@ -799,7 +799,7 @@ fn a_read_question_left_open_reminds_its_holder_once() {
     assert!(reminder.number > last);
     assert_eq!(reminder.from, Party::Task(ASKER));
     assert_eq!(reminder.words.as_ref(), b"Question 1 is still open: answer it, or defer it naming what you wait for.");
-    assert_eq!(world.record(REQUESTER).tries, Tries::NONE);
+    assert_eq!(world.record(REQUESTER).tries(), Tries::NONE);
     assert!(context.reasons.contains(Reasons::QUESTION));
     read_and_park_requester(&mut world, ATTEMPT + 1);
     assert_idle_without_tries(&world, REQUESTER);
@@ -872,7 +872,7 @@ fn questions_while_awaiting(kind: SubscriptionKind) -> World {
 
 fn assert_idle_without_tries(world: &World, task: u64) {
     assert_eq!(world.record(task).phase, Phase::Active(Active::Idle), "task {task}");
-    assert_eq!(world.record(task).tries, Tries::NONE);
+    assert_eq!(world.record(task).tries(), Tries::NONE);
     assert!(!world.activations.contains(&task));
 }
 
@@ -904,7 +904,7 @@ fn open_questions_leave_a_goal_with_a_live_task_watch_idle_until_its_notice() {
     world.finish(ASKER);
     world.settle(ASKER);
     assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(REQUESTER).tries, Tries::NONE);
+    assert_eq!(world.record(REQUESTER).tries(), Tries::NONE);
 }
 
 #[test]
@@ -912,7 +912,7 @@ fn open_questions_leave_a_goal_with_a_taken_timer_idle_until_a_wake() {
     let mut world = questions_while_awaiting(SubscriptionKind::Timer { at: Wall::from_nanos(1_000_000), period: None });
     assert_eq!(message(&mut world, Party::Task(ASKER), REQUESTER, 4, MessageKind::Words), Reply::Done);
     assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(REQUESTER).tries, Tries::NONE);
+    assert_eq!(world.record(REQUESTER).tries(), Tries::NONE);
 }
 
 const G1: u64 = 1;
@@ -990,7 +990,7 @@ fn a_live_watch_wakes_by_its_notice_without_spending_a_try() {
     world.settle(producer);
     let goal = world.record(REQUESTER);
     assert_eq!(goal.phase, Phase::Active(Active::Due));
-    assert_eq!(goal.tries, Tries::NONE, "the ordinary notice takes precedence");
+    assert_eq!(goal.tries(), Tries::NONE, "the ordinary notice takes precedence");
     assert!(goal.inbox.iter().any(
         |word| matches!(word.kind, MessageKind::Notice { target, state: NoticeState::Done, .. } if target == producer)
     ));
@@ -1014,7 +1014,7 @@ fn goal_waits_for_a_live_asker() -> World {
 fn assert_reminder(world: &World, holder: u64, question: u64) -> u64 {
     let row = world.record(holder);
     assert_eq!(row.phase, Phase::Active(Active::Due));
-    assert_eq!(row.tries, Tries::NONE);
+    assert_eq!(row.tries(), Tries::NONE);
     assert!(row.inbox.is_empty(), "a reminder takes no task inbox room");
     let context = &world.contexts[&holder];
     assert!(context.reasons.contains(Reasons::QUESTION));
@@ -1176,7 +1176,7 @@ fn an_open_question_does_not_poll_while_something_can_bring_the_answer() {
         }
         world.terminal(REQUESTER, End::Parked);
         assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Idle), "{exemption:?}");
-        assert_eq!(world.record(REQUESTER).tries, Tries::NONE, "{exemption:?}");
+        assert_eq!(world.record(REQUESTER).tries(), Tries::NONE, "{exemption:?}");
     }
 }
 
@@ -1206,7 +1206,7 @@ fn a_result_ended_task_parking_after_its_delegate_ends_is_due_with_a_notice() {
     world.terminal(REQUESTER, End::Parked);
     let row = world.record(REQUESTER);
     assert_eq!(row.phase, Phase::Active(Active::Due));
-    assert_eq!(row.tries.run, 1);
+    assert_eq!(row.tries().run, 1);
     assert!(row.inbox.iter().any(|word| word.words.as_ref() == NOTHING_AWAITED));
 }
 
@@ -1248,7 +1248,7 @@ fn parked_past_run_tries() -> (World, Vec<(u64, u64)>) {
     for attempt in ATTEMPT..=PAST_RUN_TRIES {
         park_awaiting_nothing(&mut world, attempt);
         let row = world.record(ASKER);
-        parks.push((u64::from(row.tries.run), row.last_message));
+        parks.push((u64::from(row.tries().run), row.last_message));
         if attempt < PAST_RUN_TRIES {
             world.restart();
         }
@@ -1292,7 +1292,7 @@ fn releasing_a_nothing_awaited_hold_restarts_the_run_tries() {
     park_awaiting_nothing(&mut world, AFTER_RELEASE);
     let row = world.record(ASKER);
     assert_eq!(row.phase, Phase::Active(Active::Due));
-    assert_eq!(u64::from(row.tries.run), ATTEMPT);
+    assert_eq!(u64::from(row.tries().run), ATTEMPT);
     assert_eq!(row.last_message, AFTER_RELEASE);
     assert!(row.inbox.iter().any(|word| word.number == AFTER_RELEASE && word.kind == MessageKind::NothingAwaited));
 }
@@ -1303,7 +1303,7 @@ fn a_live_delegate_is_something_to_await() {
     world.claim(REQUESTER, ATTEMPT);
     world.terminal(REQUESTER, End::Parked);
     assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Idle));
-    assert_eq!(world.record(REQUESTER).tries, Tries::NONE);
+    assert_eq!(world.record(REQUESTER).tries(), Tries::NONE);
 }
 
 #[test]
@@ -1325,7 +1325,7 @@ fn only_timers_and_task_watches_count_as_pending_arrivals() {
         world.terminal(ASKER, End::Parked);
         let topic = matches!(kind, SubscriptionKind::Topic { .. });
         assert_eq!(world.record(ASKER).phase, Phase::Active(if topic { Active::Due } else { Active::Idle }));
-        assert_eq!(world.record(ASKER).tries.run, u32::from(topic));
+        assert_eq!(world.record(ASKER).tries().run, u32::from(topic));
     }
 }
 

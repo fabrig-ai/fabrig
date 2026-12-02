@@ -30,7 +30,7 @@ Guides: ceilings encoded=52292 decoded=54784; at_most(3) encoded=178 decoded=291
 Head: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Identity: ceilings encoded=1118993 decoded=1125120; at_most(3) encoded=92 decoded=147
 Items: ceilings encoded=996126 decoded=1020416; at_most(3) encoded=1060 decoded=1647
-JobSpec: ceilings encoded=1052687 decoded=1052672; at_most(3) encoded=21 decoded=6
+JobSpec: ceilings encoded=1052686 decoded=1052672; at_most(3) encoded=20 decoded=6
 Kind: ceilings encoded=1118213 decoded=1124352; at_most(3) encoded=71 decoded=138
 Landed: ceilings encoded=41 decoded=0; at_most(3) encoded=41 decoded=0
 Landing: ceilings encoded=4198405 decoded=4210688; at_most(3) encoded=33 decoded=57

@@ -540,7 +540,7 @@ fn a_hold_decided_while_its_procedure_is_not_due_still_holds_its_task() {
         world.tick();
     }
     let read = read.expect("stall's checks read waits before its decision");
-    let tasks::Executor::Procedure { connector, code } = live_task(&world, task).executor else {
+    let tasks::Executor::Procedure { connector, code } = live_task(&world, task).executor() else {
         panic!("change procedure")
     };
     world.send(engine::Event::Party(engine::PartyInput::ProcedureStep {

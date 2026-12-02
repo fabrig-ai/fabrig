@@ -6,9 +6,18 @@ use super::{
 use super::{infra, obs, production};
 use jig_conformance::{Application, Clock, Fixture, Harness, Input, Opaque, Output, Played};
 use jig_domain_core::engine::{Peer, application, host};
+use jig_ops_domain::ObservabilityOutput;
 use skein_lib::{Duration, Queue, ReplyTo, Token};
 
 pub struct Ops;
+
+/// The kit schedules due timers and arrivals through the same queue.
+#[derive(Debug)]
+#[expect(clippy::large_enum_variant, reason = "the conformance queue carries the root input whole")]
+pub enum Entrance {
+    Event(root::Event),
+    Timer(root::Timer),
+}
 
 pub struct Systems {
     fakes: Production,
@@ -98,7 +107,7 @@ impl Application for Ops {
     type Config = Config;
     type Store = Store;
     type Systems = Systems;
-    type Event = root::Event;
+    type Event = Entrance;
     type Output = Box<root::Output>;
 
     fn build(config: &Config) -> root::Domain {
@@ -113,18 +122,20 @@ impl Application for Ops {
         // The worker-free night exercises ops's release-driven activation:
         // a service fact can arrive while a procedure step is already offered.
         if !worker_free_night(config) {
-            domain.conformance();
+            domain.external_timers();
         }
         domain
     }
 
-    fn step(domain: &mut root::Domain, config: &Config, clock: Clock, input: Input<root::Event>) {
+    fn step(domain: &mut root::Domain, config: &Config, clock: Clock, input: Input<Entrance>) {
+        let env = env(config, clock);
         let event = match input {
-            Input::Event(event) => event,
+            Input::Event(Entrance::Event(event)) => event,
+            Input::Event(Entrance::Timer(timer)) => return root::fire(domain, &env, timer),
             Input::Committed(number) => root::Event::Store(root::Store::Committed { number, fill: 0 }),
             Input::Failed(number) => root::Event::Store(root::Store::Failed { number }),
         };
-        root::step(domain, &env(config, clock), event);
+        root::step(domain, &env, event);
     }
 
     fn release(domain: &mut root::Domain, config: &Config, clock: Clock) -> Vec<Output<root::Write, Self::Output>> {
@@ -137,6 +148,9 @@ impl Application for Ops {
         }
         let mut outputs = Vec::new();
         while let Some(output) = queue.pop() {
+            if !crate::protocol::observed(&output) {
+                continue;
+            }
             outputs.push(match output {
                 root::Output::Commit { number, writes } => Output::Commit { number, writes: writes.into_boxed() },
                 root::Output::Stop => Output::Stop,
@@ -146,8 +160,8 @@ impl Application for Ops {
         outputs
     }
 
-    fn due(domain: &root::Domain, config: &Config, clock: Clock) -> Option<root::Event> {
-        root::due(domain, &env(config, clock))
+    fn due(domain: &root::Domain, config: &Config, clock: Clock) -> Option<Entrance> {
+        root::due(domain, &env(config, clock)).map(Entrance::Timer)
     }
 
     fn reclaim(domain: &mut root::Domain) {
@@ -156,33 +170,29 @@ impl Application for Ops {
 
     fn peer(output: Self::Output) -> Played<Self> {
         match *output {
-            root::Output::Store(value) => Played::Peer(Peer::Store(value)),
-            root::Output::Host { channel, output: root::HostOutput::Engine(value) } => {
-                Played::Peer(Peer::Host(channel, *value))
-            }
-            root::Output::Party(
-                core::engine::party::Out::ApplicationWatchEnded { .. } | core::engine::party::Out::WatchEnded { .. },
-            )
-            | root::Output::ToChild(root::Released::Connector(_, jig_domain_contract::Released::Answered { .. })) => {
-                Played::Own(output)
-            }
-            root::Output::Party(value) | root::Output::PartyNow(value) => Played::Peer(Peer::Party(value)),
-            root::Output::EngineApplication(value) => Played::Peer(Peer::Application(value)),
-            root::Output::ProjectMade { project, period } => {
-                Played::Peer(Peer::Application(application::Out::ProjectMade { project, period }))
-            }
-            root::Output::Account(value) => Played::Peer(Peer::Account(value)),
-            root::Output::Assemble(value) => Played::Peer(Peer::Hosting(value)),
-            root::Output::ToChild(value) => Played::Back(root::Event::Released(value)),
+            root::Output::Jig(Peer::Party(core::engine::party::Out::WatchEnded { .. })) => Played::Own(output),
+            root::Output::ToChild(ref event) if connector_answer(event).is_some() => Played::Own(output),
+            root::Output::Jig(peer) => Played::Peer(peer),
+            root::Output::ToChild(event) => Played::Back(Entrance::Event(*event)),
             _ => Played::Own(output),
         }
     }
 
-    fn event(input: core::Event) -> root::Event {
-        match input {
-            core::Event::Party(party) => root::Event::Party(party),
-            other => root::Event::Engine(other),
-        }
+    fn event(input: core::Event) -> Entrance {
+        Entrance::Event(root::Event::Jig(input))
+    }
+}
+
+fn connector_answer(event: &root::Event) -> Option<&jig_domain_contract::ops::Outcome> {
+    match event {
+        root::Event::Infrastructure(infra::Event::Released(jig_domain_contract::Released::Answered {
+            outcome,
+            ..
+        }))
+        | root::Event::Observability(obs::Event::Released(jig_domain_contract::Released::Answered {
+            outcome, ..
+        })) => Some(outcome),
+        _ => None,
     }
 }
 
@@ -231,25 +241,33 @@ impl jig_conformance::Systems<Ops> for Systems {
         store: &mut Store,
         clock: Clock,
         output: Box<root::Output>,
-    ) -> Result<Vec<root::Event>, r::Violation> {
+    ) -> Result<Vec<Entrance>, r::Violation> {
         Ok(root_events(match *output {
-            root::Output::ConnectorLoad(range) => return Ok(store::connector_rows(&store.rows, &range)),
+            root::Output::Infrastructure(infra::Held::LoadRestore) => {
+                return Ok(store::connector_rows(&store.rows, &root::Range::Infrastructure)
+                    .into_iter()
+                    .map(Entrance::Event)
+                    .collect());
+            }
+            root::Output::Observability(ObservabilityOutput::Held(obs::Held::LoadRestore)) => {
+                return Ok(store::connector_rows(&store.rows, &root::Range::Observability)
+                    .into_iter()
+                    .map(Entrance::Event)
+                    .collect());
+            }
             root::Output::Application { to, outcome } => {
                 self.application_answer(to.into_token().raw(), &outcome);
                 self.outside.application_answers.push(outcome);
                 Vec::new()
             }
-            root::Output::ToChild(
-                child @ root::Released::Connector(_, jig_domain_contract::Released::Answered { .. }),
-            ) => {
-                if let root::Released::Connector(_, jig_domain_contract::Released::Answered { outcome, .. }) = &child {
-                    self.outside.close_answers.push(outcome.clone());
-                }
-                return Ok(vec![root::Event::Released(child)]);
+            root::Output::ToChild(child) => {
+                let outcome = connector_answer(&child).expect("intercepted connector answer");
+                self.outside.close_answers.push(outcome.clone());
+                return Ok(vec![Entrance::Event(*child)]);
             }
-            root::Output::Infrastructure(call) => {
+            root::Output::Infrastructure(infra::Held::System(call)) => {
                 if let Some(events) = super::scenarios::infrastructure(&mut self.outside, &call) {
-                    return Ok(root_events(events));
+                    return Ok(root_events(events).map(Entrance::Event).collect());
                 }
 
                 if self.outside.document_story
@@ -372,7 +390,7 @@ impl jig_conformance::Systems<Ops> for Systems {
                     });
                     return Ok(events
                         .into_iter()
-                        .map(|event| root::Event::Infrastructure(infra::Event::System(event)))
+                        .map(|event| Entrance::Event(root::Event::Infrastructure(infra::Event::System(event))))
                         .collect());
                 }
                 self.fakes
@@ -381,7 +399,9 @@ impl jig_conformance::Systems<Ops> for Systems {
                     .map(|event| Input::Event(root::Event::Infrastructure(infra::Event::System(event))))
                     .collect()
             }
-            root::Output::Observability(call) => self
+            root::Output::Observability(
+                ObservabilityOutput::Held(obs::Held::System(call)) | ObservabilityOutput::Now(obs::Now::System(call)),
+            ) => self
                 .fakes
                 .observability(call)
                 .into_iter()
@@ -392,22 +412,27 @@ impl jig_conformance::Systems<Ops> for Systems {
                 .collect(),
             root::Output::ApplicationDocument { watcher, document } => {
                 documents::delivered(&mut self.outside, store, document);
-                return Ok(vec![root::Event::Party(core::engine::party::In::Delivered { watcher })]);
+                return Ok(vec![Ops::event(core::Event::Party(core::engine::party::In::Delivered { watcher }))]);
             }
-            root::Output::Party(
-                core::engine::party::Out::ApplicationWatchEnded { watcher, .. }
-                | core::engine::party::Out::WatchEnded { watcher, .. },
-            ) => {
+            root::Output::Jig(Peer::Party(core::engine::party::Out::WatchEnded { watcher, .. })) => {
                 self.outside.ended_documents.push(watcher.raw());
                 Vec::new()
             }
-            root::Output::IncidentAssociationRefused { .. } => panic!("owner association refused in conformance story"),
-            root::Output::Read { .. } | root::Output::ApplicationRead { .. } => Vec::new(),
+            root::Output::Observability(ObservabilityOutput::Held(obs::Held::AssociationRefused { .. })) => {
+                panic!("owner association refused in conformance story");
+            }
+            root::Output::Observability(
+                ObservabilityOutput::Held(obs::Held::ClientRead { .. })
+                | ObservabilityOutput::Now(obs::Now::ReadAnswer { .. }),
+            )
+            | root::Output::Infrastructure(infra::Held::ClientRead { .. }) => Vec::new(),
             other => unreachable!("application-owned output: {other:?}"),
-        }))
+        })
+        .map(Entrance::Event)
+        .collect())
     }
 
-    fn hosting(&mut self, _: &Store, _: Clock, part: host::Assemble) -> Result<Vec<root::Event>, r::Violation> {
+    fn hosting(&mut self, _: &Store, _: Clock, part: host::Assemble) -> Result<Vec<Entrance>, r::Violation> {
         if let host::Assemble::Answer { part, .. } = &part
             && let Some(state) = &mut self.outside.scenario
         {
@@ -418,13 +443,13 @@ impl jig_conformance::Systems<Ops> for Systems {
                 state.answer(part);
                 return Ok(Vec::new());
             }
-            return Ok(vec![self.outside.protocol.answer(to, key, &part, false)]);
+            return Ok(vec![Entrance::Event(self.outside.protocol.answer(to, key, &part, false))]);
         }
         Ok(Vec::new())
     }
 
-    fn call(&mut self, _: &Store, _: Clock, call: Opaque, number: u32) -> Result<Vec<root::Event>, r::Violation> {
-        Ok(vec![self.outside.protocol.opaque(call, number, self.call_timeout)])
+    fn call(&mut self, _: &Store, _: Clock, call: Opaque, number: u32) -> Result<Vec<Entrance>, r::Violation> {
+        Ok(vec![Entrance::Event(self.outside.protocol.opaque(call, number, self.call_timeout))])
     }
 
     fn ended(
@@ -452,7 +477,7 @@ impl jig_conformance::Systems<Ops> for Systems {
         clock: Clock,
         ready: bool,
         ports: &mut Vec<core::Event>,
-    ) -> Result<Vec<root::Event>, r::Violation> {
+    ) -> Result<Vec<Entrance>, r::Violation> {
         let now = clock.now / 1_000_000_000;
         if now > self.fakes.now {
             self.fakes.production.advance(now - self.fakes.now);
@@ -460,7 +485,9 @@ impl jig_conformance::Systems<Ops> for Systems {
         }
         if ready {
             for event in root_events(funding::poll(&mut self.outside, store)) {
-                let root::Event::Party(input) = event else { unreachable!("funding acts as the party") };
+                let root::Event::Jig(core::Event::Party(input)) = event else {
+                    unreachable!("funding acts as the party")
+                };
                 ports.push(core::Event::Party(input));
             }
         }
@@ -513,12 +540,16 @@ impl jig_conformance::Systems<Ops> for Systems {
         if ready && self.outside.document_story {
             for event in root_events(documents::poll(&mut self.outside, store)) {
                 match event {
-                    root::Event::Party(input) => ports.push(core::Event::Party(input)),
-                    other => events.push(other),
+                    root::Event::Jig(core::Event::Party(input)) => ports.push(core::Event::Party(input)),
+                    other => events.push(Entrance::Event(other)),
                 }
             }
             for call in std::mem::take(&mut self.outside.pending_document_effects) {
-                events.extend(self.deliver(store, clock, Box::new(root::Output::Infrastructure(call)))?);
+                events.extend(self.deliver(
+                    store,
+                    clock,
+                    Box::new(root::Output::Infrastructure(infra::Held::System(call))),
+                )?);
             }
         }
         Ok(events)
@@ -609,6 +640,28 @@ impl Systems {
         super::client_document(&mut self.outside, store, document);
     }
 
+    pub(crate) fn client_read(&mut self, store: &Store, output: &root::Output) {
+        match output {
+            root::Output::Observability(ObservabilityOutput::Held(obs::Held::ClientRead {
+                answer: Ok(document @ obs::ClientDocument::Incident { .. }),
+                ..
+            })) => documents::delivered(
+                &mut self.outside,
+                store,
+                root::ClientDocument::Observability(Box::new(document.clone())),
+            ),
+            root::Output::Infrastructure(infra::Held::ClientRead {
+                answer: Ok(document @ infra::ClientDocument::Panel { .. }),
+                ..
+            }) => documents::delivered(
+                &mut self.outside,
+                store,
+                root::ClientDocument::Infrastructure(Box::new(document.clone())),
+            ),
+            _ => {}
+        }
+    }
+
     pub(crate) fn application_answer(&mut self, to: u64, outcome: &super::infra::ApplicationOutcome) {
         self.outside.application_observed.push(r::Observed::ApplicationAnswered {
             reply: to,
@@ -623,14 +676,11 @@ impl Systems {
     }
 }
 
-fn root_events(inputs: Vec<Input<root::Event>>) -> Vec<root::Event> {
-    inputs
-        .into_iter()
-        .map(|input| match input {
-            Input::Event(event) => event,
-            Input::Committed(_) | Input::Failed(_) => unreachable!("connector systems only return events"),
-        })
-        .collect()
+fn root_events(inputs: Vec<Input<root::Event>>) -> impl Iterator<Item = root::Event> {
+    inputs.into_iter().map(|input| match input {
+        Input::Event(event) => event,
+        Input::Committed(_) | Input::Failed(_) => unreachable!("connector systems only return events"),
+    })
 }
 
 fn proposal_turn_is_durable(store: &Store, task: &tasks::TaskRecord) -> bool {
@@ -662,8 +712,7 @@ pub fn send(world: &mut Harness<Ops>, mut event: root::Event) {
         world.systems.outside.application_observed.extend(world.peers.observer.intents.propose(*key));
     }
     match event {
-        root::Event::Engine(input) => world.give(input),
-        root::Event::Party(input) => world.give(core::Event::Party(input)),
-        other => world.send(other),
+        root::Event::Jig(input) => world.give(input),
+        other => world.send(Entrance::Event(other)),
     }
 }

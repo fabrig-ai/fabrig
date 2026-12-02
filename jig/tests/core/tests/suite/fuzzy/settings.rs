@@ -100,7 +100,7 @@ fn agree(world: &jig_core_world::world::World) {
         && let Some(row) = world.domain.core().tasks.task(assigned.task)
         && row.settings.run == Some(assigned.run.revision)
     {
-        let tasks::Executor::Agent { charter } = row.executor else { panic!("agent assignment") };
+        let tasks::Executor::Agent { charter } = row.executor() else { panic!("agent assignment") };
         let version =
             world.domain.core().charter_at(charter, assigned.run.revision).expect("assigned revision is held");
         assert_eq!(assigned.run.policy.instructions, version.policy.instructions, "run reads its revision's version");

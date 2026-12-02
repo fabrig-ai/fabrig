@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use skein_toml::Limits;
 
 pub(super) const SETTINGS_WORDS: &str = "`settings` is a project's charter file's key";
+pub(super) const LINE_WORDS: &str = "`line` is a project's charter file's key";
 pub(super) const TOML_LIMITS: Limits =
     Limits { input_bytes: CHARTER_BYTES, depth: CHARTER_BYTES, entries: CHARTER_BYTES };
 
@@ -36,7 +37,8 @@ impl Refusal {
             | Self::FrontMatter { .. }
             | Self::BadFormat { .. }
             | Self::NewerFormat { .. }
-            | Self::Settings { .. } => return self,
+            | Self::Settings { .. }
+            | Self::Line { .. } => return self,
         };
         let text = match file {
             File::Common => source.common,
@@ -88,6 +90,7 @@ fn body(file: File, text: Option<&str>) -> Result<Option<&str>, Refusal> {
         Err(FormatFault::BadFormat) => Err(Refusal::BadFormat { file }),
         Err(FormatFault::NewerFormat { number }) => Err(Refusal::NewerFormat { file, number }),
         Err(FormatFault::Settings { line, .. }) => Err(Refusal::Settings { file, line }),
+        Err(FormatFault::Line { line }) => Err(Refusal::Line { file, line }),
     }
 }
 
@@ -106,6 +109,9 @@ pub enum FormatFault {
         line: u32,
         front_matter_line: u32,
     },
+    Line {
+        line: u32,
+    },
 }
 
 /// Read an overlay file's format and return its text without front matter.
@@ -115,20 +121,20 @@ pub fn read_file(text: &str) -> Result<&str, FormatFault> {
     let Some(rest) = opening(text) else { return Ok(text) };
     match legacy_format(rest) {
         Err(FormatFault::FrontMatter { line }) => {
-            if let Some(settings) = settings_line(rest) {
-                return Err(FormatFault::Settings { line: settings, front_matter_line: line });
-            }
-            Err(FormatFault::FrontMatter { line })
+            Err(project_key(rest, line).unwrap_or(FormatFault::FrontMatter { line }))
         }
         other => other,
     }
 }
 
-fn settings_line(rest: &str) -> Option<u32> {
+fn project_key(rest: &str, front_matter_line: u32) -> Option<FormatFault> {
     let (front, _, _) = split_front(rest)?;
     let doc = skein_toml::parse(front.as_bytes(), &TOML_LIMITS).ok()?;
-    let settings = doc.get(doc.root(), b"settings")?;
-    Some(source_line(settings.line))
+    if let Some(settings) = doc.get(doc.root(), b"settings") {
+        return Some(FormatFault::Settings { line: source_line(settings.line), front_matter_line });
+    }
+    let line = doc.get(doc.root(), b"line")?;
+    Some(FormatFault::Line { line: source_line(line.line) })
 }
 
 pub(super) fn source_line(toml_line: u64) -> u32 {

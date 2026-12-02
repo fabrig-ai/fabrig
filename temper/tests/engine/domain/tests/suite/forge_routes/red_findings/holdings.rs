@@ -14,7 +14,7 @@ fn a_red_told_to_a_live_goal_is_heard_there_then_heard_by_the_triager() {
     );
     assert_eq!(tier_runs::red_news(&world, goal.task).len(), 1);
     assert!(news(&world, goal.task).is_empty(), "the red news is the only filing news");
-    assert!(task(&world, triager).connector_holdings.is_empty());
+    assert_eq!(task(&world, triager).connector_holdings(), []);
     let number = red.number;
     let subject = format!("finding 1/{number}");
     let first_entry = delivered(&world, goal.task, &subject, 1);
@@ -53,8 +53,8 @@ fn a_red_told_to_a_live_goal_is_heard_there_then_heard_by_the_triager() {
         (settled.holder, settled.generation, &settled.state, settled.due),
         (None, 1, &HoldingState::Settled, None)
     );
-    assert!(task(&world, goal.task).connector_holdings.is_empty());
-    assert!(task(&world, triager).connector_holdings.is_empty(), "still awaiting the landing verdict");
+    assert_eq!(task(&world, goal.task).connector_holdings(), []);
+    assert_eq!(task(&world, triager).connector_holdings(), [], "still awaiting the landing verdict");
 
     filtered::judged(&mut world, 3);
     let rows = findings(&world);
@@ -77,7 +77,7 @@ fn delivered(world: &World, holder: u64, subject: &str, generation: u64) -> u64 
     let red = findings(world)[0];
     let kept = red.holding.as_ref().expect("finding keeps assignment's holding");
     assert_eq!((kept.holder, kept.generation, &kept.state), (Some(holder), generation, &HoldingState::Delivered));
-    let [jig] = task(world, holder).connector_holdings.as_ref() else { panic!("one jig holding at task {holder}") };
+    let [jig] = task(world, holder).connector_holdings() else { panic!("one jig holding at task {holder}") };
     assert_eq!((jig.connector, jig.subject.as_ref(), jig.generation), (0, subject.as_bytes(), generation));
     jig.entry.expect("numbered entry")
 }

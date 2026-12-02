@@ -277,7 +277,7 @@ fn owner(record: &tasks::TaskRecord, party: u64) -> reads::forget::Owner {
         ended_at: record.ended_at.expect("ended record"),
         result_position: record.result_position,
         listed: record.flags.listed,
-        last_reply: record.flags.conversation.then_some(record.last_reply),
+        last_reply: record.flags.conversation.then_some(record.last_reply()),
     }
 }
 fn erase_record(

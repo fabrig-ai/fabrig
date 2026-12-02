@@ -244,6 +244,7 @@ pub enum Word {
     KeyCalls,
     CallsShown,
     CallsHide,
+    CallsShow,
     WelcomePending,
     DownloadBox,
     DownloadOnce,
@@ -252,8 +253,11 @@ pub enum Word {
     DownloadSeconds,
     DownloadMinutes,
     DownloadWaiting,
+    ReadingProject,
+    WorkedFor,
+    EscStops,
 }
-pub(crate) const ALL: [Word; 242] = [
+pub(crate) const ALL: [Word; 246] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -488,6 +492,7 @@ pub(crate) const ALL: [Word; 242] = [
     Word::KeyCalls,
     Word::CallsShown,
     Word::CallsHide,
+    Word::CallsShow,
     Word::WelcomePending,
     Word::DownloadBox,
     Word::DownloadOnce,
@@ -496,6 +501,9 @@ pub(crate) const ALL: [Word; 242] = [
     Word::DownloadSeconds,
     Word::DownloadMinutes,
     Word::DownloadWaiting,
+    Word::ReadingProject,
+    Word::WorkedFor,
+    Word::EscStops,
 ];
 
 // HTTPS, a 253-byte name and port, then /terminal?code=CODE.
@@ -796,6 +804,7 @@ impl Word {
             Self::KeyCalls => 268,
             Self::CallsShown => 269,
             Self::CallsHide => 270,
+            Self::CallsShow => 271,
             Self::WelcomePending => 280,
             Self::DownloadBox => 281,
             Self::DownloadOnce => 282,
@@ -804,6 +813,9 @@ impl Word {
             Self::DownloadSeconds => 285,
             Self::DownloadMinutes => 286,
             Self::DownloadWaiting => 287,
+            Self::ReadingProject => 288,
+            Self::WorkedFor => 289,
+            Self::EscStops => 290,
         }
     }
     const fn id(self) -> PhraseId {
@@ -846,6 +858,7 @@ impl Word {
             Self::ClosedChat => (&[b"Closed T", b""], &[Slot::Number]),
             Self::NoRole => (&[b"No role on ", b" is named ", b" \xc2\xb7 /talk lists them"], &[Slot::Title, Slot::Title]),
             Self::TeamHead => (&[b"Team on ", b""], &[Slot::Title]),
+            Self::ReadingProject => (&[b"Reading ", b"\xe2\x80\xa6"], &[Slot::Title]),
             Self::You => (&[b"You"], &[]),
             Self::Triage => (&[b"triage"], &[]),
             Self::TellCommand => (&[b"Tell temper what's off"], &[]),
@@ -914,6 +927,8 @@ impl Word {
             Self::DownloadSeconds => (&[b" \xc2\xb7 about ", b" s left"], &[Slot::Number]),
             Self::DownloadMinutes => (&[b" \xc2\xb7 about ", b" min left"], &[Slot::Number]),
             Self::DownloadWaiting => (&[b"waiting for ", b"\xe2\x80\xa6"], &[Slot::Span]),
+            Self::WorkedFor => (&[b"Worked for ", b""], &[Slot::Span]),
+            Self::EscStops => (&[b"Esc stops it"], &[]),
             Self::WelcomeOpen => (&[b"Welcome. Set temper up in your browser: open this link on this machine."], &[]),
             Self::LinkOnce => (&[b"It signs you in as this temper's owner, once, within 2 hours."], &[]),
             Self::InTheBrowser => (&[b"In the browser"], &[]),
@@ -987,6 +1002,7 @@ impl Word {
             Self::KeyCalls => (&[b"Ctrl-t shows or hides every call"], &[]),
             Self::CallsShown => (&[b"every call shown"], &[]),
             Self::CallsHide => (&[b"Ctrl-t hides them"], &[]),
+            Self::CallsShow => (&[b"Ctrl-t shows every call"], &[]),
             Self::KeyClose => (&[b"Ctrl+C closes temper"], &[]),
             Self::Else => (&[b"Tell it something else"], &[]),
             Self::Dots => (&[b"\xe2\x80\xa6"], &[]),

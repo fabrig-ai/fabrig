@@ -41,12 +41,14 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
                     name: copy_of(confirmation.take),
                     words: Box::default(),
                     selected: false,
+                    disabled: false,
                     event: Event::Act { act: Act::Confirm },
                 },
                 OptionItem {
                     name: copy_of(confirmation.keep),
                     words: Box::default(),
                     selected: false,
+                    disabled: false,
                     event: Event::Act { act: Act::Cancel },
                 },
             ]),
@@ -70,6 +72,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
                     name: choice.name,
                     words: choice.words,
                     selected: choice.selected,
+                    disabled: false,
                     event: Event::Act { act: choice.act },
                 })
                 .expect("choices fit");
@@ -114,6 +117,7 @@ pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> 
                 name: numbered(&choice.words, number, words),
                 words: choice.reason.unwrap_or_default(),
                 selected: items.is_empty(),
+                disabled: false,
                 event: Event::Answer { words: choice.words },
             })
             .expect("reply choices fit memory");
@@ -124,6 +128,7 @@ pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> 
             name: numbered(&words.say(Word::Else, &[]), number, words),
             words: Box::default(),
             selected: false,
+            disabled: false,
             event: Event::ReplyAside { turn },
         })
         .expect("else fits memory");
@@ -155,6 +160,7 @@ fn goal(root: &Domain, start: &temper_client_domain::pages::start_goal::StartGoa
                         name: numbered(&way.name, number, words),
                         words: way.line.clone().unwrap_or_default(),
                         selected,
+                        disabled: false,
                         event: Event::Way { template: way.number },
                     })
                     .expect("project ways fit memory");
@@ -166,6 +172,7 @@ fn goal(root: &Domain, start: &temper_client_domain::pages::start_goal::StartGoa
             name: words.view().say(temper_client_view_words::words::Word::Cancel, &[]),
             words: Box::default(),
             selected: false,
+            disabled: false,
             event: Event::Act { act: Act::StartCancel },
         })
         .expect("cancel fits memory");
@@ -195,6 +202,7 @@ fn talk(root: &Domain, words: &Words) -> Options {
                         name: role.name.clone(),
                         words: if held.is_empty() { role.now.clone().unwrap_or_default() } else { held },
                         selected: items.is_empty(),
+                        disabled: false,
                         event: Event::Act { act: Act::Go { address: Address::Talk { project, task: role.task } } },
                     })
                     .expect("roles fit memory");
@@ -236,12 +244,14 @@ pub(crate) fn proposal(root: &Domain, tui: &Tui, words: &Words) -> Option<Option
                     name: numbered(&words.say(Word::AcceptIt, &[]), 1, words),
                     words: Box::default(),
                     selected: true,
+                    disabled: false,
                     event: Event::Accept { object, revision: None },
                 },
                 OptionItem {
                     name: numbered(&words.say(Word::NotNow, &[]), 2, words),
                     words: Box::default(),
                     selected: false,
+                    disabled: false,
                     event: Event::Aside { object },
                 },
             ]),
@@ -276,6 +286,7 @@ fn theme(tui: &Tui, words: &Words) -> Options {
                 name: words.say(name, &[]),
                 words: description,
                 selected: choice == tui.theme_choice(),
+                disabled: false,
                 event: Event::Theme { choice: Some(choice) },
             })
             .expect("three theme choices");
@@ -326,25 +337,23 @@ fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Opt
     if !command_prefix(value) {
         return None;
     }
-    let commands = command_items(root, tui, words);
-    let mut items = List::with_capacity(u32::try_from(commands.len()).expect("commands fit"));
-    for item in commands {
-        if item.name.starts_with(value) {
-            items.push(item).expect("offered commands counted");
-        }
+    let mut items = command_items(root, tui, words);
+    let mut matched = false;
+    for item in &mut items {
+        item.disabled = !item.name.starts_with(value);
+        matched |= !item.disabled;
     }
-    if items.is_empty() {
-        None
-    } else {
-        Some(Options {
-            style: look::COMMAND,
-            why: None,
-            head: None,
-            name: words.say(Word::Commands, &[]),
-            items: items.into_boxed(),
-            escape: Event::Dismiss,
-        })
+    if !matched {
+        return None;
     }
+    Some(Options {
+        style: look::COMMAND,
+        why: None,
+        head: None,
+        name: words.say(Word::Commands, &[]),
+        items,
+        escape: Event::Dismiss,
+    })
 }
 // Both the list and /help read this order, including front's /log before /quit.
 pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[OptionItem]> {
@@ -375,6 +384,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     name: copy_of(crate::LOG_COMMAND),
                     words: words.say(Word::LogCommand, &[]),
                     selected: false,
+                    disabled: false,
                     event: Event::Log,
                 })
                 .expect("log counted");
@@ -384,6 +394,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                 name: copy_of(crate::command_name(command)),
                 words: description(command, words, tui.front()),
                 selected: false,
+                disabled: false,
                 event: Event::Command { command },
             })
             .expect("root commands counted");
@@ -417,6 +428,7 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         name: copy_of(command.name()),
         words: words.say(word, &[]),
         selected: false,
+        disabled: false,
         event: Event::Own { command },
     }
 }
@@ -450,6 +462,7 @@ pub(crate) fn walk(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
             name: numbered(&name, 1, words),
             words: Box::default(),
             selected: false,
+            disabled: false,
             event: Event::Walk { object: prompt.object, step: WalkStep::Open { address } },
         })
         .expect("open counted");
@@ -476,6 +489,7 @@ fn next(items: &mut List<OptionItem>, object: jig_client::contract::ObjectKey, w
             ),
             words: Box::default(),
             selected: false,
+            disabled: false,
             event: Event::Walk { object, step: WalkStep::Next },
         })
         .expect("next counted");
@@ -516,6 +530,7 @@ fn question_options(question: shared::Question, words: &Words, walking: bool, wh
                     name: super::notes::join(&[&numbered, &choice.words]),
                     words: Box::default(),
                     selected,
+                    disabled: false,
                     event: if walking {
                         Event::Walk { object: question.object, step: WalkStep::Choose { words: choice.words.clone() } }
                     } else {
@@ -537,6 +552,7 @@ fn question_options(question: shared::Question, words: &Words, walking: bool, wh
             name: super::notes::join(&[&numbered, &words.say(Word::Else, &[])]),
             words: Box::default(),
             selected: false,
+            disabled: false,
             event: Event::Aside { object: question.object },
         })
         .expect("else fits");
@@ -566,7 +582,12 @@ pub(super) fn draw(b: &mut Builder, list: &Options, binds: &mut Binds) {
     b.state(State::Options);
     for item in &list.items {
         b.open(Role::MenuItem);
-        b.style(list.style);
+        if item.disabled {
+            b.state(State::Disabled);
+            b.style(look::FAINT);
+        } else {
+            b.style(list.style);
+        }
         b.name(&item.name);
         b.description(&item.words);
         if item.selected {

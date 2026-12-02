@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 temper-engine-domain-forge-change.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
+temper-protocol-ways.workspace = true
 temper-engine-domain-ways.workspace = true
 temper-engine-domain-boundary.workspace = true
 temper-engine-domain-see.workspace = true

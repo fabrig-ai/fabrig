@@ -125,9 +125,12 @@ fn restart_notes_need_no_window_slot_reclaim() {
     let preparing = driver.task(FIRST_TASK).expect("preparation stays held");
     assert_eq!(before.phase, jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Preparing));
     assert_eq!(preparing.phase, before.phase);
-    assert_eq!(preparing.refusals, before.refusals);
-    assert_eq!(preparing.retry_notice, before.retry_notice);
-    assert_eq!(preparing.tries, before.tries);
+    assert_eq!(preparing.run().expect("hosted fixture").refusals, before.run().expect("hosted fixture").refusals);
+    assert_eq!(
+        preparing.run().expect("hosted fixture").retry_notice,
+        before.run().expect("hosted fixture").retry_notice
+    );
+    assert_eq!(preparing.tries(), before.tries());
     assert_eq!(preparing.attempt, before.attempt);
     assert_eq!(preparing.made, before.made);
     assert_eq!(preparing.numbers, before.numbers);

@@ -211,7 +211,7 @@ pub(super) fn next_producer(world: &mut World, change: u64) -> engine::Assignmen
 }
 
 fn park(world: &mut World, producer: &engine::Assignment) {
-    let turns = live_task(world, producer.task).turn;
+    let turns = live_task(world, producer.task).turn();
     park_after_turn(world, producer, None, turns);
 }
 
@@ -431,7 +431,7 @@ pub(super) fn finish_story(story: &mut Story) {
         let base = branch_tip(&mut story.world, &story.branch);
         land(&mut story.world, story.goal.task, story.b, &producer, base, b"B", B_REPORT);
     }
-    let turns = live_task(&story.world, story.goal.task).turn;
+    let turns = live_task(&story.world, story.goal.task).turn();
     let mut event = story.world.protocol.answer(
         CHANNEL,
         story.goal.task,
@@ -540,7 +540,7 @@ fn a_goals_answer_call_replays_after_a_restart() {
     world.until(Until::Ready);
     world.scripted_read_inbox(&story.goal);
     let body = engine::Call {
-        completion: live_task(world, story.goal.task).turn + 1,
+        completion: live_task(world, story.goal.task).turn() + 1,
         position: 1,
         tool: engine::Tool::Message {
             target: story.a,
@@ -945,7 +945,7 @@ fn assert_question_entry(world: &World, run: &engine::Assignment, change: u64, k
     assert!(entries.next().is_none(), "start carries the question entry once");
     assert_eq!(entry.from, tasks::Party::Task(change));
     assert_eq!(entry.words.as_ref(), words.as_bytes());
-    assert!(live_task(world, run.task).reasons.contains(tasks::Reasons::QUESTION));
+    assert!(live_task(world, run.task).run().expect("hosted fixture").reasons.contains(tasks::Reasons::QUESTION));
 }
 
 fn assert_goal_idle(world: &World, previous: &engine::Assignment) {

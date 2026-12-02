@@ -268,7 +268,7 @@ fn a_box_person_known_by_the_forges_link_approves_with_nothing_added() {
 fn heard_approval_turn(world: &mut World, run: &engine::Assignment, expected: &[u8]) {
     assert_heard(run, expected);
     let read = run.messages.iter().map(|word| word.number).max();
-    let turn = world.driver.task(run.task).expect("live configuring chat").turn + 1;
+    let turn = world.driver.task(run.task).expect("live configuring chat").turn() + 1;
     world.driver.send(temper_engine_domain_world::protocol::turn(
         CHANNEL,
         run.task,

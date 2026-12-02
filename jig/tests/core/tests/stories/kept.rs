@@ -341,7 +341,7 @@ fn requester_question_parks_and_resumes(seed: u64, result: tasks::TaskResult) {
         end: tasks::End::Finished { result, cancel_delegates: false },
     });
     assert_eq!(live_row(&world, child).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(live_row(&world, child).tries, tasks::Tries::NONE);
+    assert_eq!(live_row(&world, child).tries(), tasks::Tries::NONE);
     assert_eq!(world.assignments.len(), assignments);
     world.reads = Some(jig_core_world::reads::Parties::new(world.store.applied));
     jig_core_world::reads::ask(&mut world, 1, core::reads::Read::Activity { task: child, before: None });

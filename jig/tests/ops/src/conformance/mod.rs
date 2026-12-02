@@ -8,7 +8,7 @@ mod creating;
 mod documents;
 mod observations;
 mod ports;
-pub use ports::{Ops, Systems, fixture, send, world};
+pub use ports::{Entrance, Ops, Systems, fixture, send, world};
 mod scripts;
 pub use scripts::agent_bounds;
 mod scenarios;
@@ -186,14 +186,14 @@ pub fn night(seed: u64, cut: jig_conformance::Cut) -> jig_conformance::Harness<p
     let mut world = ports::world(configuration, seed);
     world.cut(cut);
     world.drain().expect("cold ops root");
-    world.send(root::Event::Infrastructure(infra::Event::Names {
+    world.send(Entrance::Event(root::Event::Infrastructure(infra::Event::Names {
         project: 1,
         task: 1,
         resources: Box::new([infra::Resource::Service(infra::Service::new(
             b"staging".as_slice().into(),
             b"checkout".as_slice().into(),
         ))]),
-    }));
+    })));
     world.drain().expect("infrastructure resource names");
     world.advance(1800 * 1_000_000_000);
     world.drain().expect("thirty minutes of staging observations");
@@ -284,14 +284,14 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
     let mut world = ports::world(configuration, seed);
     world.cut(cut);
     world.drain().expect("cold ops root");
-    world.send(root::Event::Infrastructure(infra::Event::Names {
+    world.send(Entrance::Event(root::Event::Infrastructure(infra::Event::Names {
         project: 1,
         task: 1,
         resources: Box::new([infra::Resource::Service(infra::Service::new(
             b"production".as_slice().into(),
             b"checkout".as_slice().into(),
         ))]),
-    }));
+    })));
     world.give(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
             let intent = ask;
@@ -311,25 +311,25 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
     }));
     world.drain().unwrap_or_else(|error| panic!("watch: {error:?}\n{}", world.trace.join("\n")));
     for number in [7, 8, 9] {
-        world.send(root::Event::Observability(obs::Event::System(obs::SystemEvent::Alert {
+        world.send(Entrance::Event(root::Event::Observability(obs::Event::System(obs::SystemEvent::Alert {
             own: false,
             alert: obs::Alert {
                 number,
                 service: obs::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
                 severity: 1,
             },
-        })));
+        }))));
     }
     world.drain().unwrap_or_else(|error| panic!("storm: {error:?}\n{}", world.trace.join("\n")));
     world.systems.production.inject_incident(&production::ServiceName::new("production", "checkout"));
-    world.send(root::Event::Observability(obs::Event::System(obs::SystemEvent::Alert {
+    world.send(Entrance::Event(root::Event::Observability(obs::Event::System(obs::SystemEvent::Alert {
         own: false,
         alert: obs::Alert {
             number: 12,
             service: obs::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
             severity: 3,
         },
-    })));
+    }))));
     world.advance(1_000_000_000);
     world.drain().unwrap_or_else(|error| panic!("incident: {error:?}\n{}", world.trace.join("\n")));
     world.advance(retry);
@@ -348,7 +348,7 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
         service: infra::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
     });
     for event in refreshed {
-        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+        world.send(Entrance::Event(root::Event::Infrastructure(infra::Event::System(event))));
     }
     world.drain().unwrap_or_else(|error| panic!("result: {error:?}\n{}", world.trace.join("\n")));
     world.advance(1_000_000_000);
@@ -358,7 +358,7 @@ fn alert_documents(seed: u64, cut: jig_conformance::Cut, documents: bool) -> jig
             service: obs::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
         });
         for event in refreshed {
-            world.send(root::Event::Observability(obs::Event::System(event)));
+            world.send(Entrance::Event(root::Event::Observability(obs::Event::System(event))));
         }
         world.drain().expect("incident health after remediation");
     }
@@ -371,14 +371,14 @@ fn refresh_alert_facts(world: &mut jig_conformance::Harness<Ops>) {
         service: infra::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
     });
     for event in refreshed {
-        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+        world.send(Entrance::Event(root::Event::Infrastructure(infra::Event::System(event))));
     }
     let refreshed = world.systems.observability(obs::SystemRequest::Facts {
         service: obs::Service::new(b"production".as_slice().into(), b"checkout".as_slice().into()),
     });
     for event in refreshed {
         observations::fact(&mut world.systems.outside.observed, &event);
-        world.send(root::Event::Observability(obs::Event::System(event)));
+        world.send(Entrance::Event(root::Event::Observability(obs::Event::System(event))));
     }
 }
 

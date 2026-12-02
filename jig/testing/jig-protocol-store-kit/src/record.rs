@@ -15,41 +15,65 @@ pub fn task_word(number: u64) -> jig_domain_tasks::Word {
         passed: None,
     }
 }
-#[expect(clippy::too_many_lines, reason = "complete durable task fixture includes the optional room condition")]
 #[must_use]
 pub fn task_record() -> jig_domain_tasks::TaskRecord {
     use jig_domain_tasks as task;
-    use skein_lib::{Duration, Wall};
+    use skein_lib::Wall;
     let new = task_creation(17);
+    let part = task::ExecutorPart::new(new.executor);
+    let mut row = assemble(new, part);
+    let run = row.run_mut().expect("agent task fixture");
+    run.run_since = Some(Wall::from_nanos(19));
+    run.retry_notice = Some(task::RetryNotice::Failed {
+        class: task::Class::Agent,
+        count: 1,
+        allowance: 3,
+        reason: Some(b"brief: required section cannot fit".as_slice().into()),
+    });
+    run.narrowing = true;
+    run.saved = Box::new([task::SavedResource { connector: 2, path: task_name().path }]);
+    run.last_answer = Some(1);
+    run.tries = task::Tries { transient: 2, permanent: 3, run: 5, agent: 7, lost: 11, invalid: 13, infrastructure: 17 };
+    run.invalid_result = Some(task::InvalidResult::Followups);
+    run.refusals = 127;
+    row
+}
+
+#[must_use]
+pub fn task_record_with_part(part: jig_domain_tasks::ExecutorPart) -> jig_domain_tasks::TaskRecord {
+    assemble(task_creation(17), part)
+}
+
+fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart) -> jig_domain_tasks::TaskRecord {
+    use jig_domain_tasks as task;
+    use skein_lib::Wall;
+    if let task::ExecutorPart::Agent(agent) = &mut part {
+        agent.instructions = Some(Box::from(b"instructions".as_slice()));
+        agent.llm = new.llm;
+        agent.kept_account = Some(u32::MAX - 1);
+        agent.llm_changed = true;
+        agent.run_spent = 7;
+        agent.run_reserved = 11;
+        agent.refused = Box::new([5]);
+        agent.last_reply = 37;
+        agent.replies = reply_hints();
+        agent.result_proposal = true;
+        agent.result_followups = Box::new([103]);
+        agent.turn = 5;
+        agent.ever_turned = true;
+    }
     task::TaskRecord {
         work: 0,
         recipe: None,
         recipe_counts: Box::new([]),
-        concluded: None,
         application_delegate: false,
-        session: None,
-        talk: None,
-        activation_open: false,
         closer: None,
-        parked_result: None,
-        offered: jig_domain_tasks::Reasons::ALL,
-        reasons: jig_domain_tasks::Reasons::FIRST,
-        started_from: Box::new([]),
         asked_requester: false,
-        words_woken: 0,
-        unrecorded: Box::new([]),
-        open_attempt: None,
-        suspension: None,
-        suspended: 0,
-        restarted: false,
-        news_wait: None,
         placed: None,
         settings: task::SettingsRevision { task: 3, run: Some(2) },
         charters: 0,
-        scope: None,
         added: Box::new([]),
         hold_bound_since: None,
-        kept_account: Some(u32::MAX - 1),
         label: 7,
         flags: task::Flags { conversation: true, ..task::Flags::PLAIN },
         last_activity: Wall::from_nanos(19),
@@ -58,32 +82,18 @@ pub fn task_record() -> jig_domain_tasks::TaskRecord {
         question_lines: task_question_lines(),
         hold: 13,
         proposal_rows: Box::new([task::ProposalRow { proposal: 43, revision: 3 }]),
-        instructions: Some(Box::from(b"instructions".as_slice())),
-        llm: new.llm.clone(),
-        refused: Box::new([5]),
         grace: Some(task_grace()),
         revisions: task::Revisions { hold: 3, spec: 5, person: 7 },
         created_at: Wall::from_nanos(11),
         changed: Wall::from_nanos(13),
         phase_since: Wall::from_nanos(17),
         held_since: None,
-        run_since: Some(Wall::from_nanos(19)),
-        retry_notice: Some(task::RetryNotice::Failed {
-            class: task::Class::Agent,
-            count: 1,
-            allowance: 3,
-            reason: Some(b"brief: required section cannot fit".as_slice().into()),
-        }),
         ended_at: Some(Wall::from_nanos(23)),
         revision: 3,
         milestone: 13,
         activity: 29,
         due_reason: task::Why::Message { message: 5 },
-        narrowing: true,
-        llm_changed: true,
         result_position: 31,
-        last_reply: 37,
-        replies: reply_hints(),
         escalation: task::Escalation::Waiting {
             revision: 3,
             holder: task::EscalationHolder::Role { project: 3, role: 7 },
@@ -92,30 +102,12 @@ pub fn task_record() -> jig_domain_tasks::TaskRecord {
             holding: None,
         },
         proposal: Some(Box::new(task_proposal())),
-        result_proposal: true,
         number: new.number,
         project: new.project,
         requester: task::Party::Person(31),
-        run_spent: 7,
-        run_reserved: 11,
         root: 13,
         depth: 1,
-        executor: new.executor,
-        taken_by: Some(31),
-        person_answer: Some(task::PersonAnswer { by: 31, at: Wall::from_nanos(53) }),
-        person_wait: Some(task::PersonWait {
-            since: Wall::from_nanos(59),
-            stall: Duration::from_nanos(3),
-            deadline: Wall::from_nanos(62),
-            notice: Some(task::PersonStallNotice { message: 67, at: Wall::from_nanos(71), activity: 73 }),
-            offer: None,
-        }),
-        recurring: Some(Box::new(task::RecurringState {
-            template: task_template(),
-            last_batch: Box::new([79]),
-            last_period: 83,
-            pending_period: Some(89),
-        })),
+        part,
         tracked: new.tracked,
         spec: new.spec,
         contract: new.contract,
@@ -128,30 +120,58 @@ pub fn task_record() -> jig_domain_tasks::TaskRecord {
         holds_taken: true,
         hold_wait_since: Some(Wall::from_nanos(97)),
         delegates: Box::new([101]),
-        result_followups: Box::new([103]),
         references: Box::new([107]),
         questions: Box::new([task_credit()]),
-        connector_holdings: Box::new([]),
         notice_credits: Box::new([]),
         subscriptions: Box::new([task::Subscription {
             number: 109,
             kind: task::SubscriptionKind::Topic { connector: 2, topic: 113 },
         }]),
         wake: new.wake,
-        turn: 5,
         last_message: 5,
         inbox: Box::new([task_word(5)]),
-        saved: Box::new([task::SavedResource { connector: 2, path: task_name().path }]),
-        ever_turned: true,
         made: 2,
         attempt: 3,
-        last_answer: Some(1),
-        tries: task::Tries { transient: 2, permanent: 3, run: 5, agent: 7, lost: 11, invalid: 13, infrastructure: 17 },
-        invalid_result: Some(task::InvalidResult::Followups),
-        refusals: 127,
-        room_wait: None,
         phase: task_phase(),
     }
+}
+
+/// A task fixture that retains a person's claim, answer and wait.
+#[must_use]
+pub fn person_task_record() -> jig_domain_tasks::TaskRecord {
+    use jig_domain_tasks as task;
+    use skein_lib::{Duration, Wall};
+    task_record_with_part(task::ExecutorPart::Person(task::PersonPart {
+        address: task::PersonAddress::Role(7),
+        taken_by: Some(31),
+        person_answer: Some(task::PersonAnswer { by: 31, at: Wall::from_nanos(53) }),
+        person_wait: Some(task::PersonWait {
+            since: Wall::from_nanos(59),
+            stall: Duration::from_nanos(3),
+            deadline: Wall::from_nanos(62),
+            notice: Some(task::PersonStallNotice { message: 67, at: Wall::from_nanos(71), activity: 73 }),
+            offer: None,
+        }),
+    }))
+}
+
+/// A task fixture that retains a procedure's recurring template.
+#[must_use]
+pub fn recurring_task_record() -> jig_domain_tasks::TaskRecord {
+    use jig_domain_tasks as task;
+    task_record_with_part(task::ExecutorPart::Procedure(task::ProcedurePart {
+        connector: 1,
+        code: 1,
+        concluded: None,
+        started_from: Box::new([]),
+        room_wait: None,
+        recurring: Some(Box::new(task::RecurringState {
+            template: task_template(),
+            last_batch: Box::new([79]),
+            last_period: 83,
+            pending_period: Some(89),
+        })),
+    }))
 }
 
 fn reply_hints() -> Box<[jig_domain_tasks::ReplyHint]> {

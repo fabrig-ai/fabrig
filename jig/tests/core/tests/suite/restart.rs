@@ -162,7 +162,7 @@ fn an_engine_claim_is_settled_at_once_instead_of_waiting_for_a_worker() {
     }
     world.seed(seeded.into_boxed_slice());
     world.restart(117, false);
-    assert!(world.store.rows.values().any(|record| matches!(record, root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) if row.tries.lost==1)));
+    assert!(world.store.rows.values().any(|record| matches!(record, root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) if row.tries().lost==1)));
     assert!(world.domain.ready());
 }
 
@@ -275,7 +275,7 @@ fn a_refused_claim_keeps_the_conversation_for_the_next_resume() {
     let retry = world.domain.core().tasks.task(task).expect("paused chat");
     assert_eq!(retry.attempt, saved.attempt);
     assert!(matches!(retry.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
-    assert_eq!(retry.tries, tasks::Tries::NONE);
+    assert_eq!(retry.tries(), tasks::Tries::NONE);
     assert_eq!(world.domain.core().runs.proof(task), Some(&saved));
     assert!(!world.domain.core().runs.replacements_pending());
     let root::Record::Core(core::Record::Core(core::CoreRecord::RunProof(kept))) = &world.store.rows[&key] else {
@@ -387,7 +387,7 @@ fn a_restart_with_workers_in_process_settles_their_claims_at_once() {
         let mut world = resumable_worker(row.seed, row.in_process);
         world.turn(1, 2, None, b"worker turn");
         let (task, attempt) = (world.task(), world.attempt());
-        let saved = restored_task(&world, task).saved.clone();
+        let saved = restored_task(&world, task).run().expect("hosted fixture").saved.clone();
         let turn_key = root::Key::Core(core::Key::Core(core::CoreKey::Turn { task, attempt, turn: 1 }));
         let turn = world.store.rows[&turn_key].clone();
         if row.stop {
@@ -400,9 +400,9 @@ fn a_restart_with_workers_in_process_settles_their_claims_at_once() {
         world.restart_with(worker_configuration(row.seed, row.in_process));
         assert!(world.domain.ready(), "{}", row.name);
         let restored = restored_task(&world, task);
-        assert_eq!(restored.tries, tasks::Tries { lost: row.lost, ..tasks::Tries::NONE }, "{}", row.name);
-        assert_eq!(restored.refusals, row.refusals, "{}", row.name);
-        assert_eq!(restored.saved, saved, "{}", row.name);
+        assert_eq!(restored.tries(), tasks::Tries { lost: row.lost, ..tasks::Tries::NONE }, "{}", row.name);
+        assert_eq!(restored.run().expect("hosted fixture").refusals, row.refusals, "{}", row.name);
+        assert_eq!(restored.run().expect("hosted fixture").saved, saved, "{}", row.name);
         assert_eq!(world.store.rows.get(&turn_key), Some(&turn), "{}: committed turn kept", row.name);
         assert_eq!(restored.phase == tasks::Phase::Active(tasks::Active::Due), row.due, "{}", row.name);
         if row.interrupted > 0 {
@@ -437,8 +437,9 @@ fn resumable_worker(seed: u64, in_process: bool) -> World {
     world.park_for_message(0);
     let task = world.task();
     let mut kept = restored_task(&world, task).clone();
-    kept.saved = Box::new([tasks::SavedResource { connector: 1, path: Box::new([Box::from(*b"work")]) }]);
-    kept.refusals = 2;
+    kept.run_mut().expect("hosted fixture").saved =
+        Box::new([tasks::SavedResource { connector: 1, path: Box::new([Box::from(*b"work")]) }]);
+    kept.run_mut().expect("hosted fixture").refusals = 2;
     world.seed(Box::new([root::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(kept))))]));
     world.restart_with(worker_configuration(seed, in_process));
     hello(&mut world, Box::new([]));
@@ -514,8 +515,12 @@ fn a_restart_with_workers_in_process_assigns_without_a_grace() {
     config.core.workers_in_process = true;
     world.assigned = None;
     world.restart_with(config);
-    assert_eq!(restored_task(&world, task).refusals, 1, "an unworked claim was not started");
-    assert_eq!(restored_task(&world, task).tries.lost, 0);
+    assert_eq!(
+        restored_task(&world, task).run().expect("hosted fixture").refusals,
+        1,
+        "an unworked claim was not started"
+    );
+    assert_eq!(restored_task(&world, task).tries().lost, 0);
     hello(&mut world, Box::new([]));
     account(&mut world);
     world.advance(Duration::from_millis(100));
@@ -537,14 +542,14 @@ fn a_restart_with_workers_elsewhere_still_waits_for_them() {
     account(&mut world);
     world.advance(Duration::from_millis(100));
     assert!(world.assigned.is_none());
-    assert_eq!(restored_task(&world, task).tries.lost, 0);
+    assert_eq!(restored_task(&world, task).tries().lost, 0);
     hello(
         &mut world,
         Box::new([Hosting { run: Token::new(task), attempt: Token::new(attempt), phase: Phase::Active }]),
     );
     assert_eq!(restored_task(&world, task).attempt, attempt);
     assert_eq!(restored_task(&world, task).phase, tasks::Phase::Active(tasks::Active::Running { attempt }));
-    assert_eq!(restored_task(&world, task).tries.lost, 0);
+    assert_eq!(restored_task(&world, task).tries().lost, 0);
 }
 
 #[test]
@@ -553,7 +558,7 @@ fn a_contact_cancellation_after_restart_resumes_without_spending_a_try() {
     let mut world = World::new(Setup { seed: 126, ..Setup::default() });
     world.window_turn(1, 2, None, b"remote window before restart");
     let (task, attempt) = (world.task(), world.attempt());
-    let tries = restored_task(&world, task).tries;
+    let tries = restored_task(&world, task).tries();
     world.restart(126, false);
     hello(
         &mut world,
@@ -577,7 +582,7 @@ fn a_contact_cancellation_after_restart_resumes_without_spending_a_try() {
             },
         },
     );
-    assert_eq!(restored_task(&world, task).tries, tries);
+    assert_eq!(restored_task(&world, task).tries(), tries);
     let resumed = world.assigned.as_ref().expect("immediate resumed assignment");
     assert!(resumed.attempt > attempt);
     assert_eq!(resumed.conversation, attempt);
@@ -795,7 +800,7 @@ fn a_restart_settles_an_engine_claim_of_a_both_kinds_charter_at_once() {
     assert!(world.domain.ready(), "engine claim settles before any worker hello");
     assert!(world.store.rows.values().any(|record| matches!(record,
         root::Record::Core(core::Record::Tasks(tasks::Stored::Live(row)))
-        if row.number == task && row.tries.lost == 1)));
+        if row.number == task && row.tries().lost == 1)));
 }
 
 #[test]
@@ -1001,11 +1006,11 @@ fn only_a_settled_stop_with_outliving_workers_and_a_wait_says_restart() {
 fn a_worker_back_after_the_grace_within_the_word_keeps_its_attempt_and_tries() {
     let mut world = held_restart_world(2403);
     let (task, attempt) = (world.task(), world.attempt());
-    let tries = restored_task(&world, task).tries;
+    let tries = restored_task(&world, task).tries();
     say_restart(&mut world);
     world.restart_with(worker_configuration(2403, false));
     world.advance(Duration::from_secs(361));
-    assert_eq!(restored_task(&world, task).tries, tries);
+    assert_eq!(restored_task(&world, task).tries(), tries);
     assert!(
         matches!(restored_task(&world, task).phase, tasks::Phase::Active(tasks::Active::Running { attempt: found }) if found == attempt)
     );
@@ -1014,27 +1019,27 @@ fn a_worker_back_after_the_grace_within_the_word_keeps_its_attempt_and_tries() {
         Box::new([Hosting { run: Token::new(task), attempt: Token::new(attempt), phase: Phase::Active }]),
     );
     assert_eq!(world.assignments, [(task, attempt)], "adoption places no new attempt");
-    assert_eq!(restored_task(&world, task).tries, tries);
+    assert_eq!(restored_task(&world, task).tries(), tries);
     assert_eq!(restart_header(&world).restart_wait_ms, None, "logins discharges the word durably");
     world.restart_with(worker_configuration(2403, false));
     world.advance(Duration::from_secs(360));
-    assert_eq!(restored_task(&world, task).tries.lost, tries.lost + 1, "the next start holds for grace alone");
+    assert_eq!(restored_task(&world, task).tries().lost, tries.lost + 1, "the next start holds for grace alone");
 }
 
 #[test]
 fn a_worker_never_back_is_lost_at_the_word_and_grace_and_clears_the_word() {
     let mut world = held_restart_world(2404);
     let task = world.task();
-    let lost = restored_task(&world, task).tries.lost;
+    let lost = restored_task(&world, task).tries().lost;
     say_restart(&mut world);
     world.restart_with(worker_configuration(2404, false));
     world.advance(Duration::from_secs(360));
-    assert_eq!(restored_task(&world, task).tries.lost, lost);
+    assert_eq!(restored_task(&world, task).tries().lost, lost);
     world.advance(Duration::from_secs(1199));
-    assert_eq!(restored_task(&world, task).tries.lost, lost);
+    assert_eq!(restored_task(&world, task).tries().lost, lost);
     assert_eq!(restart_header(&world).restart_wait_ms, Some(1_200_000));
     world.advance(Duration::from_secs(1));
-    assert_eq!(restored_task(&world, task).tries.lost, lost + 1);
+    assert_eq!(restored_task(&world, task).tries().lost, lost + 1);
     assert_eq!(restart_header(&world).restart_wait_ms, None);
 }
 
@@ -1042,7 +1047,7 @@ fn a_worker_never_back_is_lost_at_the_word_and_grace_and_clears_the_word() {
 fn repeated_restarts_and_a_crash_never_shorten_the_longest_word() {
     let mut world = held_restart_world(2405);
     let task = world.task();
-    let lost = restored_task(&world, task).tries.lost;
+    let lost = restored_task(&world, task).tries().lost;
     say_restart(&mut world);
     world.restart_with(worker_configuration(2405, false));
     world.advance(Duration::from_secs(500));
@@ -1059,9 +1064,9 @@ fn repeated_restarts_and_a_crash_never_shorten_the_longest_word() {
     ));
     world.restart_with(worker_configuration(2405, false));
     world.advance(Duration::from_secs(1559));
-    assert_eq!(restored_task(&world, task).tries.lost, lost);
+    assert_eq!(restored_task(&world, task).tries().lost, lost);
     world.advance(Duration::from_secs(1));
-    assert_eq!(restored_task(&world, task).tries.lost, lost + 1);
+    assert_eq!(restored_task(&world, task).tries().lost, lost + 1);
 }
 
 #[test]

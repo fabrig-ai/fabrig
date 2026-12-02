@@ -153,8 +153,8 @@ fn assert_same_work(world: &World, waiting: &tasks::TaskRecord) {
     let ended = task(world, waiting.number);
     assert_eq!(waiting.revisions.spec, 0);
     assert_eq!(ended.revisions.spec, waiting.revisions.spec);
-    assert_eq!(ended.kept_account, waiting.kept_account);
-    assert_eq!(ended.kept_account, Some(0));
+    assert_eq!(ended.kept_account(), waiting.kept_account());
+    assert_eq!(ended.kept_account(), Some(0));
     assert!(ended.delegates.is_empty());
     let result = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
         words: b"The held work reported.".as_slice().into(),

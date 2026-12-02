@@ -206,6 +206,7 @@ fn random_rules(rng: &mut Rng) -> Option<team::Rules> {
         value: if state == 4 { b"".as_slice() } else { b"Reproduce before routing." }.into(),
     };
     let card = w::Card {
+        line: None,
         name: b"Prover".as_slice().into(),
         who: b"an agent".as_slice().into(),
         facts: List::from_boxed(Box::new([fact])),

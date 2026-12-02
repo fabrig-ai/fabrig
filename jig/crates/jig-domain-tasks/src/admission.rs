@@ -9,8 +9,8 @@ use skein_lib::{Env, Queue, ReplyTo};
 
 fn check_charge(domain: &Domain, number: u64, cumulative: u64) -> Result<u64, Refusal> {
     let old = record(domain, number).expect("admission recipient live");
-    let delta = cumulative.checked_sub(old.run_spent).ok_or(Refusal::Turn)?;
-    if delta > old.run_reserved {
+    let delta = cumulative.checked_sub(old.run_spent()).ok_or(Refusal::Turn)?;
+    if delta > old.run_reserved() {
         return Err(Refusal::Funding);
     }
     let spent = old.numbers.spent.checked_add(delta).ok_or(Refusal::Funding)?;
@@ -30,10 +30,12 @@ fn post(
     out: &mut Queue<Request>,
 ) {
     let task = task_mut(domain, number).expect("admitted recipient live");
-    let delta = cumulative.checked_sub(task.record.run_spent).expect("monotonic checked");
-    task.record.run_spent = cumulative;
+    let delta = cumulative.checked_sub(task.record.run_spent()).expect("monotonic checked");
+    if let Some(agent) = task.record.agent_mut() {
+        agent.run_spent = cumulative;
+        agent.run_reserved = agent.run_reserved.checked_sub(delta).expect("run allowance checked");
+    }
     task.record.numbers.spent = spent;
-    task.record.run_reserved = task.record.run_reserved.checked_sub(delta).expect("run allowance checked");
     task.record.numbers.reserved = task.record.numbers.reserved.checked_sub(delta).expect("run reservation checked");
     publish(domain, environment, number, out);
 }
@@ -67,10 +69,13 @@ pub(crate) fn turn(
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
     let old = record(domain, number).expect("entrance checked");
+    if old.agent().is_none() {
+        return refused(to, Some(number), Refusal::Executor, out);
+    }
     if attempt == 0 || old.attempt != attempt {
         return refused(to, Some(number), Refusal::Attempt, out);
     }
-    if crate::run::run_attempt(&old.phase) != Some(attempt) || old.turn.checked_add(1) != Some(turn) {
+    if crate::run::run_attempt(&old.phase) != Some(attempt) || old.turn().checked_add(1) != Some(turn) {
         return refused(to, Some(number), Refusal::Turn, out);
     }
     let beyond_offer = match read {
@@ -92,7 +97,7 @@ pub(crate) fn turn(
         Ok(spent) => spent,
         Err(why) => return refused(to, Some(number), why, out),
     };
-    if old.last_reply == u64::MAX {
+    if old.last_reply() == u64::MAX {
         return refused(to, Some(number), Refusal::Turn, out);
     }
     finish_turn(domain, environment, to, turned, spent, out);
@@ -116,26 +121,22 @@ fn finish_turn(
     let task = &mut task_mut(domain, number).expect("turn admitted").record;
     crate::connector_holdings::take(task, read, &outstanding, &holding_offers, attempt, environment.wall, out);
     task.last_activity = environment.wall;
-    if let Some(session) = &mut task.session {
-        session.last = environment.wall;
-    }
-    task.turn = turn;
     let receipt = crate::Heard { attempt: u32::try_from(attempt).unwrap_or(0), at: environment.wall };
     crate::words::take_entries(task, read, &outstanding, receipt.at);
     crate::inbox::take(task, read, Some(&outstanding), if keeps_words { Some(receipt) } else { None });
-    task.ever_turned = true;
-    task.last_reply = task.last_reply.checked_add(1).expect("reply ordinal admitted");
-    crate::activity::append(
-        task,
-        environment.wall,
-        crate::Line::Turn { reply: task.last_reply, attempt, turn, read },
-        out,
-    );
-    let hint =
-        crate::ReplyHint { number: task.last_reply, activity: task.activity, attempt, turn, at: environment.wall };
+    let agent = task.agent_mut().expect("turn admits an agent");
+    if let Some(session) = &mut agent.session {
+        session.last = environment.wall;
+    }
+    agent.turn = turn;
+    agent.ever_turned = true;
+    agent.last_reply = agent.last_reply.checked_add(1).expect("reply ordinal admitted");
+    let last_reply = agent.last_reply;
+    crate::activity::append(task, environment.wall, crate::Line::Turn { reply: last_reply, attempt, turn, read }, out);
+    let hint = crate::ReplyHint { number: last_reply, activity: task.activity, attempt, turn, at: environment.wall };
     let mut replies = skein_lib::List::with_capacity(environment.limits.inbox_messages);
     let mut inserted = false;
-    for &reply in &task.replies {
+    for &reply in task.replies() {
         if !inserted && (hint.at, hint.number) > (reply.at, reply.number) {
             replies.push(hint).expect("bounded new reply hint");
             inserted = true;
@@ -148,7 +149,7 @@ fn finish_turn(
     if !inserted && replies.len() < environment.limits.inbox_messages {
         replies.push(hint).expect("bounded new reply hint");
     }
-    task.replies = replies.into_boxed();
+    task.agent_mut().expect("turn admits an agent").replies = replies.into_boxed();
     post(domain, environment, number, cumulative, spent, out);
     out.push(Request::TurnAcknowledged { reply_to: to, task: number, attempt, turn, accepted: Accepted::New });
 }
@@ -164,6 +165,7 @@ pub(crate) fn answer_refusals(
 ) {
     let Some(old) = record(domain, number) else { return };
     if !domain.ready()
+        || old.agent().is_none()
         || refused.is_empty()
         || refused.len() > skein_lib::length::usize_of(env.limits.inbox_messages)
         || attempt == 0
@@ -200,10 +202,13 @@ pub(crate) fn activation(
         Err((to, why)) => return refused(to, Some(number), why, out),
     };
     let old = record(domain, number).expect("entrance checked");
-    if attempt == 0 || crate::run::run_attempt(&old.phase) != Some(attempt) || old.last_answer == Some(attempt) {
+    let Some(run) = old.run() else {
+        return refused(to, Some(number), Refusal::Attempt, out);
+    };
+    if attempt == 0 || crate::run::run_attempt(&old.phase) != Some(attempt) || run.last_answer == Some(attempt) {
         return refused(to, Some(number), Refusal::Attempt, out);
     }
-    if crate::run::refuses_job_end(old.executor, &end) {
+    if crate::run::refuses_job_end(old.executor(), &end) {
         return refused(to, Some(number), Refusal::Executor, out);
     }
     if !crate::run::saved_within(saved.as_deref(), &environment.limits) {
@@ -213,7 +218,7 @@ pub(crate) fn activation(
         Ok(spent) => spent,
         Err(why) => return refused(to, Some(number), why, out),
     };
-    let charge = cumulative.checked_sub(old.run_spent).expect("charge preflighted");
+    let charge = cumulative.checked_sub(old.run_spent()).expect("charge preflighted");
     // Admission must skip result follow-ups when the shared ending rule parks it.
     let valid = match &end {
         End::Finished { result, .. } => {
@@ -261,7 +266,7 @@ pub(crate) fn activation(
             if crate::run::result_bytes(result) > skein_lib::length::usize_of(environment.limits.result_bytes) {
                 return refused(to, Some(number), Refusal::Contract, out);
             }
-            if !old.narrowing
+            if !run.narrowing
                 && crate::run::invalid_followups(&old.contract, result, followups, &environment.limits).is_none()
             {
                 let TaskResult::Verdict { .. } = result else {
@@ -306,7 +311,7 @@ pub(crate) fn activation(
     }
     let result_admitted = match &admitted_end {
         End::FinishedWithFollowups { result, followups } => {
-            !old.narrowing
+            !run.narrowing
                 && crate::run::invalid_followups(&old.contract, result, followups, &environment.limits).is_none()
         }
         End::Finished { .. }

@@ -43,8 +43,10 @@ fn fixture_with_deletion(full: bool, proposal: bool, deleting: bool) -> (Domain,
     let mut change_task = caller.clone();
     change_task.number = CHANGE;
     change_task.root = CHANGE;
-    change_task.executor =
-        tasks::Executor::Procedure { connector: source.config.forge_connector, code: route::CHANGE_CODE };
+    change_task.part = tasks::ExecutorPart::new(tasks::Executor::Procedure {
+        connector: source.config.forge_connector,
+        code: route::CHANGE_CODE,
+    });
     change_task.phase = tasks::Phase::Active(tasks::Active::Idle);
     if proposal {
         caller.proposal = Some(Box::new(tasks::Proposal {

@@ -81,14 +81,14 @@ fn meet(domain: &Domain, holder: u64, condition: Condition, out: &mut Queue<Requ
             .expect("one entry per match");
     }
     if let Some(row) = record(domain, holder) {
-        for holding in &row.connector_holdings {
+        for holding in row.connector_holdings() {
             if condition.matches(Some(&holding.state)) {
                 entries
                     .push(HoldingEntry { holding: holding.reference(), kind: HoldingEntryKind::Met })
                     .expect("one entry per match");
             }
         }
-        for message in &row.unrecorded {
+        for message in row.unrecorded() {
             if condition.matches(Some(&message.state)) {
                 entries
                     .push(HoldingEntry {
@@ -155,7 +155,8 @@ fn end_non_questions(
     let Some(row) = task_mut(domain, holder) else { return false };
     let mut entries = List::uncapped();
     let mut conditions = List::uncapped();
-    for holding in &mut row.record.connector_holdings {
+    let Some(agent) = row.record.agent_mut() else { return false };
+    for holding in &mut agent.connector_holdings {
         if condition.matches(Some(&holding.state)) {
             if let Some(subscription) = crate::connector_holdings::lose_deferral(holder, holding, env.wall, out) {
                 conditions.push(subscription).expect("one condition per deferral");
@@ -165,7 +166,7 @@ fn end_non_questions(
                 .expect("one reminder per dead deferral");
         }
     }
-    for message in &mut row.record.unrecorded {
+    for message in &mut agent.unrecorded {
         if condition.matches(Some(&message.state)) {
             let deferral = message.state.deferral.take().expect("matching message is deferred");
             message.state.mark = Some(env.wall);

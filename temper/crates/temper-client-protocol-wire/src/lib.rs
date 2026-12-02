@@ -684,6 +684,14 @@ pub fn decode_view_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ViewA
     if reader.is_empty() { Some(record) } else { None }
 }
 
+/// Decode the preview of a pending ways batch, with no trailing byte.
+#[must_use]
+pub fn decode_ways_batch_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::WaysBatchAnswer> {
+    let mut reader = Reader::new(bytes);
+    let record = v1::WaysBatchAnswer::decode(limits, &mut reader).ok()?;
+    if reader.is_empty() { Some(record) } else { None }
+}
+
 /// The approvals document's bytes (temper/docs/design/client/forge/records.md).
 #[must_use]
 pub fn approvals(record: &v1::Approvals) -> Box<[u8]> {

@@ -56,7 +56,7 @@ fn a_change_held_for_effects_before_its_producer_asks_its_producer_once_released
         temper_engine_domain_forge_change::State::Producing { requested: false }
     ));
     assert_eq!(delegate_count(&world, task), 0);
-    let tasks::Executor::Procedure { connector, code } = live_task(&world, task).executor else {
+    let tasks::Executor::Procedure { connector, code } = live_task(&world, task).executor() else {
         panic!("change procedure")
     };
     world.send(engine::Event::Party(engine::PartyInput::ProcedureStep {

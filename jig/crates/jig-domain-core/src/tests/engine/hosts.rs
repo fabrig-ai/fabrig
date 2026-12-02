@@ -4,6 +4,7 @@ mod admission;
 mod entrance;
 mod loaded_notes;
 mod request_context;
+mod run_calls;
 use super::{environment, fixtures};
 use crate::engine::application;
 use crate::engine::{host::Assemble, hosts::HostWork};
@@ -151,6 +152,14 @@ fn committed_claim(guide_limit: u32) -> (Engine, Env<Limits>, Assembled) {
 }
 
 fn committed_claim_with_entrance(guide_limit: u32, judges_entrances: bool) -> (Engine, Env<Limits>, Assembled) {
+    committed_claim_with_calls(guide_limit, judges_entrances, tests::limits().fleet.calls)
+}
+
+fn committed_claim_with_calls(
+    guide_limit: u32,
+    judges_entrances: bool,
+    calls: u32,
+) -> (Engine, Env<Limits>, Assembled) {
     let planner = [WORKSPACE.0];
     let serving: &[u16] = if guide_limit == 0 { &[] } else { &planner };
     let configure = if judges_entrances {
@@ -160,7 +169,7 @@ fn committed_claim_with_entrance(guide_limit: u32, judges_entrances: bool) -> (E
     } else {
         |_: &mut crate::Config, _: &mut [jig_domain_contract::Declaration]| {}
     };
-    let (core, limits) = tests::tree_core_with_declarations(
+    let (core, mut limits) = tests::tree_core_with_declarations(
         Box::new([]),
         Box::new([]),
         &[],
@@ -169,6 +178,7 @@ fn committed_claim_with_entrance(guide_limit: u32, judges_entrances: bool) -> (E
         tests::limits().brief,
         configure,
     );
+    limits.fleet.calls = calls;
     let core = tests::make_tree_in(core, &limits);
     let (engine, env, claimed) = claim(core, &limits, guide_limit);
     let crate::ClaimedRun::Agent { assignment, kinds, version, .. } = claimed.run else { panic!("an agent claim") };
@@ -803,6 +813,7 @@ fn call(attempt: Token, name: &[u8], writes: bool, decoded: host::Decoded) -> ho
         attempt,
         name: name.into(),
         tool: b"message".as_slice().into(),
+        input: Box::new([]),
         writes,
         deadline: DEADLINE,
         decoded,

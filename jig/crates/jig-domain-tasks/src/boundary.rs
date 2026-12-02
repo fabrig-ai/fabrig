@@ -247,40 +247,222 @@ pub struct NewsWait {
     pub quiet_wakes: u32,
 }
 
+/// A task's executor and the state only that executor can hold (jig/docs/design/domain/tasks/record.md, 1–2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::large_enum_variant, reason = "inline parts shrink the record without a separate allocation")]
+pub enum ExecutorPart {
+    Agent(AgentPart),
+    Procedure(ProcedurePart),
+    Person(PersonPart),
+    Job(JobPart),
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct AgentPart {
+    pub charter: u32,
+    /// The name of the charter in that set, if this task was bound.
+    pub scope: Option<crate::CharterRef>,
+    /// Agent instruction replacement; absent uses the configured charter default.
+    pub instructions: Option<Box<[u8]>>,
+    /// An agent task's LLM choice, kept as given and changed only by an amendment
+    /// (domain/tasks/README.md, section 3 and domain/tasks/changes.md).
+    pub llm: Option<crate::LlmChoice>,
+    /// Main account from the last successful checked claim, independent of its preference.
+    pub kept_account: Option<u32>,
+    /// The task's LLM choice changed while this Open run was live: the next message for it
+    /// stops the run rather than reach it (domain/tasks/changes.md).
+    pub llm_changed: bool,
+    /// Committed cumulative expense of the current attempt; a `new` `Claim` resets only this
+    /// attempt baseline, not total direct spend.
+    pub run_spent: u64,
+    /// Unspent part of this attempt's reserved run allowance, included in `numbers.reserved`.
+    pub run_reserved: u64,
+    pub run: HostedRun,
+    pub talk: Option<crate::Talk>,
+    /// The standing task's current session (jig/docs/design/domain/tasks/standing.md, 7).
+    pub session: Option<crate::Session>,
+    /// The live closer-ended task’s most recent judged finish.
+    pub parked_result: Option<TaskResult>,
+    /// Messages the current attempt's run refused; untaken by later fences of that attempt.
+    pub refused: Box<[u64]>,
+    pub news_wait: Option<NewsWait>,
+    /// Consecutive committed reply ordinal across attempts.
+    pub last_reply: u64,
+    /// Newest opaque reply hints, bounded by `inbox_messages`; older lines are store-loaded.
+    pub replies: Box<[ReplyHint]>,
+    /// A result-created proposal keeps closing at its delegate gate until decided.
+    pub result_proposal: bool,
+    /// Exact result-created task identities, retained after delegates end or are taken.
+    /// A result admits one batch, directly or through its accepted proposal.
+    pub result_followups: Box<[u64]>,
+    /// The connector's live assignments, oldest generation first by arrival.
+    pub connector_holdings: Box<[ConnectorHolding]>,
+    /// Latest newly admitted contiguous turn in the current attempt; `new` `Claim` starts at zero.
+    pub turn: u32,
+    /// Directing words and answers taken by a run but not recorded, in increasing message order
+    /// (jig/docs/design/domain/tasks/messages.md, 2).
+    pub unrecorded: Box<[crate::KeptMessage]>,
+    /// Some attempt of this task committed a turn, so its next preparation must read its transcript.
+    pub ever_turned: bool,
+    /// Stored idle-wake watermark; it wakes nothing.
+    /// (jig/docs/design/domain/tasks/lifecycle.md, 2).
+    pub words_woken: u64,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ProcedurePart {
+    pub connector: u16,
+    pub code: u32,
+    /// The first concluding party and decision (domain/tasks/gatherings.md, 3).
+    pub concluded: Option<crate::Concluded>,
+    /// Durable core recurring template and last considered period.
+    pub recurring: Option<Box<RecurringState>>,
+    /// Dependencies started from, in first-marked order, each once (domain/connectors-procedures.md, 1.1).
+    pub started_from: Box<[u64]>,
+    /// A procedure batch refused for live task room (domain/connectors-procedures.md, 1.2).
+    pub room_wait: Option<crate::RoomWait>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PersonPart {
+    pub address: PersonAddress,
+    /// Current role-task holder; direct-person tasks never need a claim.
+    pub taken_by: Option<u64>,
+    /// The first accepted answer, retained after the role claim is cleared.
+    pub person_answer: Option<PersonAnswer>,
+    /// The interval starts when dependency and resource waits clear.
+    pub person_wait: Option<PersonWait>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct JobPart {
+    pub kind: u32,
+    pub run: HostedRun,
+}
+
+/// State retained across a hosted task's attempts (jig/docs/design/domain/tasks/record.md, 2).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct HostedRun {
+    /// Whether this activation continues across retries and kept parks (standing.md, 5.1).
+    pub activation_open: bool,
+    /// Why this activation runs (jig/docs/design/domain/tasks/messages.md, 6).
+    pub reasons: crate::Reasons,
+    /// The kinds the claimed attempt is offered (jig/docs/design/domain/tasks/messages.md, 6).
+    pub offered: crate::Reasons,
+    /// First matching task start report: root reports placement or adoption, not agent or tool start.
+    /// Retained through holds and the terminal; a new claim clears it.
+    pub run_since: Option<Wall>,
+    /// The classified failure or pre-execution refusal that last paused this activation.
+    pub retry_notice: Option<crate::RetryNotice>,
+    /// A narrowing or next-turn message stopped the current run; its terminal starts the task anew.
+    pub narrowing: bool,
+    /// Resource names with saved state, ordered and unique.
+    pub saved: Box<[SavedResource]>,
+    /// Most recently accepted activation-terminal attempt while the task remains live; not an exact
+    /// transport replay receipt.
+    pub last_answer: Option<u64>,
+    /// Per-class failure history used with the configured retry policy.
+    pub tries: Tries,
+    /// Last invalid result's contract reason, kept through the next preparation.
+    pub invalid_result: Option<InvalidResult>,
+    /// Saturating pre-execution refusal counter used for pauses rather than failure tries.
+    pub refusals: u32,
+    /// Current attempt (domain/tasks/lifecycle.md, 12.1).
+    pub open_attempt: Option<crate::OpenAttempt>,
+    /// Worker and window kept until leaving due and preparing (domain/engine/executors.md, 6.2).
+    pub suspension: Option<Suspension>,
+    /// Nanoseconds spent in closed suspensions.
+    pub suspended: u64,
+    /// The latest attempt ended suspended because its worker restarted.
+    pub restarted: bool,
+}
+
+impl HostedRun {
+    #[must_use]
+    pub fn initial() -> Self {
+        Self {
+            activation_open: false,
+            reasons: crate::Reasons::FIRST,
+            offered: crate::Reasons::ALL,
+            run_since: None,
+            retry_notice: None,
+            narrowing: false,
+            last_answer: None,
+            tries: Tries::NONE,
+            invalid_result: None,
+            refusals: 0,
+            saved: Box::new([]),
+            open_attempt: None,
+            suspension: None,
+            suspended: 0,
+            restarted: false,
+        }
+    }
+}
+
+impl ExecutorPart {
+    #[must_use]
+    pub fn new(executor: Executor) -> Self {
+        match executor {
+            Executor::Agent { charter } => Self::Agent(AgentPart {
+                charter,
+                scope: None,
+                instructions: None,
+                llm: None,
+                kept_account: None,
+                llm_changed: false,
+                run_spent: 0,
+                run_reserved: 0,
+                run: HostedRun::initial(),
+                session: None,
+                talk: None,
+                parked_result: None,
+                words_woken: 0,
+                unrecorded: Box::new([]),
+                news_wait: None,
+                refused: Box::new([]),
+                last_reply: 0,
+                replies: Box::new([]),
+                result_proposal: false,
+                result_followups: Box::new([]),
+                connector_holdings: Box::new([]),
+                turn: 0,
+                ever_turned: false,
+            }),
+            Executor::Procedure { connector, code } => Self::Procedure(ProcedurePart {
+                connector,
+                code,
+                concluded: None,
+                recurring: None,
+                started_from: Box::new([]),
+                room_wait: None,
+            }),
+            Executor::Person(address) => {
+                Self::Person(PersonPart { address, taken_by: None, person_answer: None, person_wait: None })
+            }
+            Executor::Job { kind } => Self::Job(JobPart { kind, run: HostedRun::initial() }),
+        }
+    }
+}
+
 /// Owned durable task state emitted to root storage; root uses `RunContext` for preparation and
 /// does not maintain a mutable copy of this ledger. (domain/tasks/README.md, section 3 and domain/tasks/lifecycle.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-#[expect(clippy::struct_excessive_bools, reason = "independent durable lifecycle facts are explicit")]
 pub struct TaskRecord {
     /// Work root number, unchanged by a move of the task or an ancestor.
     pub work: u64,
     pub recipe: Option<crate::RecipeName>,
     /// Lifetime creations by recipe, keyed by name so a move cannot reset a count.
     pub recipe_counts: Box<[crate::RecipeCount]>,
-    /// The first concluding party and decision (domain/tasks/gatherings.md, 3).
-    pub concluded: Option<crate::Concluded>,
     /// The application's own delegate (including machinery beneath a gathering, not a party's join).
     pub application_delegate: bool,
-    pub talk: Option<crate::Talk>,
-    /// The standing task's current session (jig/docs/design/domain/tasks/standing.md, 7).
-    pub session: Option<crate::Session>,
-    /// Whether this activation continues across retries and kept parks (standing.md, 5.1).
-    pub activation_open: bool,
     /// The live closer's task number (jig/docs/design/domain/tasks/README.md, 3, and jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
     pub closer: Option<u64>,
-    /// The live closer-ended task’s most recent judged finish.
-    pub parked_result: Option<TaskResult>,
-    /// Why this activation runs (jig/docs/design/domain/tasks/messages.md, 6).
-    pub reasons: crate::Reasons,
-    /// The kinds the claimed attempt is offered (jig/docs/design/domain/tasks/messages.md, 6).
-    pub offered: crate::Reasons,
     /// The placed hold holding this task, whatever its phase says (domain/tasks/lifecycle-holds.md, 2).
     pub placed: Option<u64>,
     /// Settings read by this task and its run (domain/engine/settings.md, 3).
     pub settings: SettingsRevision,
     pub charters: u64,
-    /// The name of the charter in that set, if this task was bound.
-    pub scope: Option<crate::CharterRef>,
     /// Opaque application label, immutable after creation.
     pub label: u32,
     /// Immutable engine flags.
@@ -296,15 +478,6 @@ pub struct TaskRecord {
     pub hold: u64,
     /// Newest decided proposal history positions, at most `inbox_messages`.
     pub proposal_rows: Box<[crate::ProposalRow]>,
-    /// Agent instruction replacement; absent uses the configured charter default.
-    pub instructions: Option<Box<[u8]>>,
-    /// An agent task's LLM choice, kept as given and changed only by an amendment
-    /// (domain/tasks/README.md, section 3 and domain/tasks/changes.md).
-    pub llm: Option<crate::LlmChoice>,
-    /// Main account from the last successful checked claim, independent of its preference.
-    pub kept_account: Option<u32>,
-    /// Messages the current attempt's run refused; untaken by later fences of that attempt.
-    pub refused: Box<[u64]>,
     /// A cancel asked this task to finish by a durable deadline.
     pub grace: Option<crate::grace::Grace>,
     /// Independent revisions retained in live and ended records.
@@ -315,14 +488,8 @@ pub struct TaskRecord {
     pub changed: Wall,
     /// Injected wall time at which the current lifecycle phase began.
     pub phase_since: Wall,
-    pub news_wait: Option<NewsWait>,
     /// When the present hold first wrote its line; older rows fall back to `phase_since`.
     pub held_since: Option<Wall>,
-    /// First matching task start report: root reports placement or adoption, not agent or tool start.
-    /// Retained through holds and the terminal; a new claim clears it.
-    pub run_since: Option<Wall>,
-    /// The classified failure or pre-execution refusal that last paused this activation.
-    pub retry_notice: Option<crate::RetryNotice>,
     /// Injected time of the durable ending, used for newest-first result pages.
     pub ended_at: Option<Wall>,
     /// Last committed semantic change to this task; history rows are keyed by this sequence.
@@ -333,47 +500,23 @@ pub struct TaskRecord {
     pub activity: u64,
     /// Actual activation cause, retained through preparation and restart.
     pub due_reason: crate::Why,
-    /// A narrowing or next-turn message stopped the current run; its terminal starts the task anew.
-    pub narrowing: bool,
-    /// The task's LLM choice changed while this Open run was live: the next message for it
-    /// stops the run rather than reach it (domain/tasks/changes.md).
-    pub llm_changed: bool,
     /// Root-issued commit order for an ended result; zero while live and until the root saves an ending.
     pub result_position: u64,
-    /// Consecutive committed reply ordinal across attempts.
-    pub last_reply: u64,
-    /// Newest opaque reply hints, bounded by `inbox_messages`; older lines are store-loaded.
-    pub replies: Box<[ReplyHint]>,
     /// One bounded semantic held-chat decision and checked revision. Root owns
     /// authentication, routing and retained receipts.
     pub escalation: crate::Escalation,
     /// At most one pending action awaiting a holder; its terminal leaves live memory as history.
     pub proposal: Option<Box<crate::Proposal>>,
-    /// A result-created proposal keeps closing at its delegate gate until decided.
-    pub result_proposal: bool,
     /// Stable never-reused deployment task identity.
     pub number: u64,
     pub project: u32,
     /// Original current requester topology, distinct from the financial funder.
     pub requester: Party,
-    /// Committed cumulative expense of the current attempt; a `new` `Claim` resets only this
-    /// attempt baseline, not total direct spend.
-    pub run_spent: u64,
-    /// Unspent part of this attempt's reserved run allowance, included in `numbers.reserved`.
-    pub run_reserved: u64,
     /// Requester-tree root identity, equal to number for a top-level task.
     pub root: u64,
     /// Structural depth below that root, bounded by `Limits::depth`.
     pub depth: u32,
-    pub executor: Executor,
-    /// Current role-task holder; direct-person tasks never need a claim.
-    pub taken_by: Option<u64>,
-    /// The first accepted answer, retained after the role claim is cleared.
-    pub person_answer: Option<PersonAnswer>,
-    /// The interval starts when dependency and resource waits clear.
-    pub person_wait: Option<PersonWait>,
-    /// Durable core recurring template and last considered period.
-    pub recurring: Option<Box<RecurringState>>,
+    pub part: ExecutorPart,
     /// Goal priority retained with the task for project ordering.
     pub tracked: Option<u32>,
     /// Owned bounded specification; live state has empty retained inputs.
@@ -388,8 +531,6 @@ pub struct TaskRecord {
     /// Admitted dependency identities, bounded by `Limits::dependencies`: those named at creation,
     /// then those amendments added, the oldest first (domain/tasks/changes.md).
     pub dependencies: Box<[u64]>,
-    /// Dependencies started from, in first-marked order, each once (domain/connectors-procedures.md, 1.1).
-    pub started_from: Box<[u64]>,
     /// The dependencies an amendment added, each with when and by whom, in their order among
     /// `dependencies`.
     pub added: Box<[Added]>,
@@ -411,65 +552,396 @@ pub struct TaskRecord {
     /// Current live direct delegates, bounded by `Limits::delegates`; requester ending waits until
     /// they are gone.
     pub delegates: Box<[u64]>,
-    /// Exact result-created task identities, retained after delegates end or are taken.
-    /// A result admits one batch, directly or through its accepted proposal.
-    pub result_followups: Box<[u64]>,
     /// Introduced peer tasks this task may message or name as a live dependency.
     pub references: Box<[u64]>,
     /// Open questions with one reserved answer slot apiece.
     pub questions: Box<[QuestionCredit]>,
-    /// The connector's live assignments, oldest generation first by arrival.
-    pub connector_holdings: Box<[ConnectorHolding]>,
     /// Incoming procedure questions that still keep space for a notice.
     pub notice_credits: Box<[crate::NoticeCredit]>,
     /// Standing interests that end with the task.
     pub subscriptions: Box<[Subscription]>,
     /// Current wake and batching policy.
     pub wake: WakePolicy,
-    /// Latest newly admitted contiguous turn in the current attempt; `new` `Claim` starts at zero.
-    pub turn: u32,
     /// Newest message ever admitted, including those taken by committed turns.
     pub last_message: u64,
     /// Whole unread words in increasing root message order.
     pub inbox: Box<[Word]>,
-    /// Directing words and answers taken by a run but not recorded, in increasing message order
-    /// (jig/docs/design/domain/tasks/messages.md, 2).
-    pub unrecorded: Box<[crate::KeptMessage]>,
-    /// Resource names with saved state, ordered and unique.
-    pub saved: Box<[SavedResource]>,
-    /// Some attempt of this task committed a turn, so its next preparation must read its transcript.
-    pub ever_turned: bool,
     /// Lifetime tasks made in this subtree, including itself, bounded by `Limits::tree_tasks`;
     /// ending delegates does not return capacity.
     pub made: u32,
     /// Latest root-issued attempt identity; `new` claims must strictly increase it.
     pub attempt: u64,
-    /// Most recently accepted activation-terminal attempt while the task remains live; not an exact
-    /// transport replay receipt.
-    pub last_answer: Option<u64>,
-    /// Per-class failure history used with the configured retry policy.
-    pub tries: Tries,
-    /// Last invalid result's contract reason, kept through the next preparation.
-    pub invalid_result: Option<InvalidResult>,
-    /// Saturating pre-execution refusal counter used for pauses rather than failure tries.
-    pub refusals: u32,
     /// Current lifecycle or the retained final outcome.
     pub phase: Phase,
-    /// A procedure batch refused for live task room (domain/connectors-procedures.md, 1.2).
-    pub room_wait: Option<crate::RoomWait>,
     /// A question-form message to its requester has been admitted; never cleared.
     pub asked_requester: bool,
-    /// Stored idle-wake watermark; it wakes nothing.
-    /// (jig/docs/design/domain/tasks/lifecycle.md, 2).
-    pub words_woken: u64,
-    /// Current attempt (domain/tasks/lifecycle.md, 12.1).
-    pub open_attempt: Option<crate::OpenAttempt>,
-    /// Worker and window kept until leaving due and preparing (domain/engine/executors.md, 6.2).
-    pub suspension: Option<Suspension>,
-    /// Nanoseconds spent in closed suspensions.
-    pub suspended: u64,
-    /// The latest attempt ended suspended because its worker restarted.
-    pub restarted: bool,
+}
+
+impl TaskRecord {
+    #[must_use]
+    pub fn executor(&self) -> Executor {
+        match &self.part {
+            ExecutorPart::Agent(agent) => Executor::Agent { charter: agent.charter },
+            ExecutorPart::Procedure(procedure) => {
+                Executor::Procedure { connector: procedure.connector, code: procedure.code }
+            }
+            ExecutorPart::Person(person) => Executor::Person(person.address),
+            ExecutorPart::Job(job) => Executor::Job { kind: job.kind },
+        }
+    }
+
+    #[must_use]
+    pub const fn agent(&self) -> Option<&AgentPart> {
+        match &self.part {
+            ExecutorPart::Agent(part) => Some(part),
+            ExecutorPart::Procedure(_) | ExecutorPart::Person(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn agent_mut(&mut self) -> Option<&mut AgentPart> {
+        match &mut self.part {
+            ExecutorPart::Agent(part) => Some(part),
+            ExecutorPart::Procedure(_) | ExecutorPart::Person(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn procedure(&self) -> Option<&ProcedurePart> {
+        match &self.part {
+            ExecutorPart::Procedure(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Person(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn procedure_mut(&mut self) -> Option<&mut ProcedurePart> {
+        match &mut self.part {
+            ExecutorPart::Procedure(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Person(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn person(&self) -> Option<&PersonPart> {
+        match &self.part {
+            ExecutorPart::Person(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Procedure(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn person_mut(&mut self) -> Option<&mut PersonPart> {
+        match &mut self.part {
+            ExecutorPart::Person(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Procedure(_) | ExecutorPart::Job(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn job(&self) -> Option<&JobPart> {
+        match &self.part {
+            ExecutorPart::Job(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Procedure(_) | ExecutorPart::Person(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn job_mut(&mut self) -> Option<&mut JobPart> {
+        match &mut self.part {
+            ExecutorPart::Job(part) => Some(part),
+            ExecutorPart::Agent(_) | ExecutorPart::Procedure(_) | ExecutorPart::Person(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn run(&self) -> Option<&HostedRun> {
+        match &self.part {
+            ExecutorPart::Agent(part) => Some(&part.run),
+            ExecutorPart::Job(part) => Some(&part.run),
+            ExecutorPart::Procedure(_) | ExecutorPart::Person(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn run_mut(&mut self) -> Option<&mut HostedRun> {
+        match &mut self.part {
+            ExecutorPart::Agent(part) => Some(&mut part.run),
+            ExecutorPart::Job(part) => Some(&mut part.run),
+            ExecutorPart::Procedure(_) | ExecutorPart::Person(_) => None,
+        }
+    }
+
+    // Projections for callers that read every executor, with the absent part at its creation value.
+    #[must_use]
+    pub fn scope(&self) -> Option<&crate::CharterRef> {
+        self.agent()?.scope.as_ref()
+    }
+
+    #[must_use]
+    pub fn instructions(&self) -> Option<&[u8]> {
+        self.agent()?.instructions.as_deref()
+    }
+
+    #[must_use]
+    pub fn llm(&self) -> Option<&crate::LlmChoice> {
+        self.agent()?.llm.as_ref()
+    }
+
+    #[must_use]
+    pub fn kept_account(&self) -> Option<u32> {
+        self.agent()?.kept_account
+    }
+
+    #[must_use]
+    pub fn llm_changed(&self) -> bool {
+        match self.agent() {
+            Some(agent) => agent.llm_changed,
+            None => false,
+        }
+    }
+
+    #[must_use]
+    pub fn run_spent(&self) -> u64 {
+        match self.agent() {
+            Some(agent) => agent.run_spent,
+            None => 0,
+        }
+    }
+
+    #[must_use]
+    pub fn run_reserved(&self) -> u64 {
+        match self.agent() {
+            Some(agent) => agent.run_reserved,
+            None => 0,
+        }
+    }
+
+    #[must_use]
+    pub fn talk(&self) -> Option<crate::Talk> {
+        match self.agent() {
+            Some(part) => part.talk,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn session(&self) -> Option<crate::Session> {
+        match self.agent() {
+            Some(part) => part.session,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn parked_result(&self) -> Option<&TaskResult> {
+        self.agent()?.parked_result.as_ref()
+    }
+
+    #[must_use]
+    pub fn refused(&self) -> &[u64] {
+        match self.agent() {
+            Some(part) => &part.refused,
+            None => &[],
+        }
+    }
+
+    #[must_use]
+    pub fn news_wait(&self) -> Option<NewsWait> {
+        match self.agent() {
+            Some(part) => part.news_wait,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn last_reply(&self) -> u64 {
+        match self.agent() {
+            Some(part) => part.last_reply,
+            None => 0,
+        }
+    }
+
+    #[must_use]
+    pub fn replies(&self) -> &[ReplyHint] {
+        match self.agent() {
+            Some(part) => &part.replies,
+            None => &[],
+        }
+    }
+
+    #[must_use]
+    pub fn result_proposal(&self) -> bool {
+        match self.agent() {
+            Some(part) => part.result_proposal,
+            None => false,
+        }
+    }
+
+    #[must_use]
+    pub fn result_followups(&self) -> &[u64] {
+        match self.agent() {
+            Some(part) => &part.result_followups,
+            None => &[],
+        }
+    }
+
+    #[must_use]
+    pub fn connector_holdings(&self) -> &[ConnectorHolding] {
+        match self.agent() {
+            Some(part) => &part.connector_holdings,
+            None => &[],
+        }
+    }
+
+    #[must_use]
+    pub fn turn(&self) -> u32 {
+        match self.agent() {
+            Some(part) => part.turn,
+            None => 0,
+        }
+    }
+
+    #[must_use]
+    pub fn unrecorded(&self) -> &[crate::KeptMessage] {
+        match self.agent() {
+            Some(part) => &part.unrecorded,
+            None => &[],
+        }
+    }
+
+    #[must_use]
+    pub const fn ever_turned(&self) -> bool {
+        match self.agent() {
+            Some(part) => part.ever_turned,
+            None => false,
+        }
+    }
+
+    #[must_use]
+    pub fn words_woken(&self) -> u64 {
+        match self.agent() {
+            Some(part) => part.words_woken,
+            None => 0,
+        }
+    }
+
+    #[must_use]
+    pub fn offered(&self) -> crate::Reasons {
+        match self.run() {
+            Some(run) => run.offered,
+            None => crate::Reasons::ALL,
+        }
+    }
+
+    #[must_use]
+    pub fn run_since(&self) -> Option<Wall> {
+        match self.run() {
+            Some(run) => run.run_since,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn retry_notice(&self) -> Option<&crate::RetryNotice> {
+        match self.run() {
+            Some(run) => run.retry_notice.as_ref(),
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn saved(&self) -> &[SavedResource] {
+        match self.run() {
+            Some(run) => &run.saved,
+            None => &[],
+        }
+    }
+
+    #[must_use]
+    pub fn suspension(&self) -> Option<Suspension> {
+        match self.run() {
+            Some(run) => run.suspension,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn tries(&self) -> Tries {
+        match self.run() {
+            Some(run) => run.tries,
+            None => Tries::NONE,
+        }
+    }
+
+    #[must_use]
+    pub fn last_answer(&self) -> Option<u64> {
+        match self.run() {
+            Some(run) => run.last_answer,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn open_attempt(&self) -> Option<&crate::OpenAttempt> {
+        self.run()?.open_attempt.as_ref()
+    }
+
+    #[must_use]
+    pub fn taken_by(&self) -> Option<u64> {
+        match self.person() {
+            Some(part) => part.taken_by,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn person_answer(&self) -> Option<PersonAnswer> {
+        match self.person() {
+            Some(part) => part.person_answer,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn person_wait(&self) -> Option<PersonWait> {
+        match self.person() {
+            Some(part) => part.person_wait,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn concluded(&self) -> Option<crate::Concluded> {
+        match self.procedure() {
+            Some(part) => part.concluded,
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn recurring(&self) -> Option<&RecurringState> {
+        match self.procedure() {
+            Some(part) => part.recurring.as_deref(),
+            None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn started_from(&self) -> &[u64] {
+        match self.procedure() {
+            Some(part) => &part.started_from,
+            None => &[],
+        }
+    }
+
+    #[must_use]
+    pub fn room_wait(&self) -> Option<crate::RoomWait> {
+        match self.procedure() {
+            Some(part) => part.room_wait,
+            None => None,
+        }
+    }
 }
 
 pub use crate::index::Key;

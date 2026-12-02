@@ -2120,7 +2120,7 @@ fn documents_person_task_has_the_current_revision_holder_and_answer_form() {
     };
     assert_eq!(task.address, tasks::PersonAddress::Role(0));
     assert_eq!(task.taken_by, Some(1));
-    let wait = core.tasks.task(5).unwrap().person_wait.unwrap();
+    let wait = core.tasks.task(5).unwrap().person_wait().unwrap();
     assert_eq!(task.since, Some(wait.since));
     assert_eq!(task.stall, Some(limits.tasks.person_stall));
     assert_eq!(task.deadline, Some(wait.deadline));
@@ -2206,7 +2206,7 @@ fn documents_retained_results_and_ended_delegates_preserve_cancellation_facts() 
         words: Box::new([]),
     }));
     row.delegates = Box::new([1]);
-    row.result_followups = Box::new([3, 99]);
+    row.agent_mut().expect("agent task").result_followups = Box::new([3, 99]);
     let result = result_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap();
     let TaskLink::Live(delegate) = result.delegates.get(0).unwrap() else { panic!() };
     assert_eq!(delegate.number, 1);
@@ -3933,11 +3933,15 @@ fn the_store_load_capacity_adds_both_lanes() {
 #[test]
 fn a_full_read_lane_counts_terminals_until_reclaim() {
     let (mut core, env, _) = full_load_lanes();
-    assert_eq!(core.loads.reads(), STORE_READ_CHARGES);
-    let Peer::Party(crate::engine::party::Out::Read { answer, .. }) = stored_task_read(&mut core, &env.limits) else {
-        panic!("read refused")
+    let read = CoreEvent::Read {
+        reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(91)), sign_in: STORE_SIGN_IN },
+        read: crate::reads::Read::Task { task: STORED_TASK },
     };
-    assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Busy));
+    assert_eq!(core.loads.reads(), STORE_READ_CHARGES);
+    assert!(step(&mut core, &env, read).is_empty(), "the full lane queues the read");
+    assert!(fire(&mut core, &env, Timer::Advance).is_empty(), "retired reads still count before reclaim");
+    core.reclaim();
+    assert!(fire(&mut core, &env, Timer::Advance).is_empty(), "the live erasure page still charges the lane");
 }
 
 #[test]
@@ -3967,23 +3971,27 @@ fn store_load_admission_is_bounded_and_each_terminal_consumes_its_slot() {
     else {
         panic!()
     };
-    let Peer::Party(crate::engine::party::Out::Read { answer, .. }) =
-        read_start(&mut core, &limits, 10, crate::reads::Read::Task { task: 101 })
-    else {
-        panic!()
-    };
-    assert_eq!(answer, crate::reads::Answer::None(crate::reads::Why::Busy));
+    let out = watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Read {
+            reader: crate::reads::Reader::Party { reply: ReplyTo::new(Token::new(91)), sign_in: 10 },
+            read: crate::reads::Read::Task { task: 101 },
+        },
+    );
+    assert!(out.is_empty(), "the second read waits for the first one's slot");
     assert_eq!(core.loads.reads(), 1);
     assert_eq!(
         loaded_answer(&mut core, &limits, load, engine_store::Answer::Failed(engine_store::Failure::Busy)),
         Some(crate::reads::Answer::None(crate::reads::Why::Busy))
     );
     core.reclaim();
-    let Peer::Store(engine_store::Out::Load { load: fresh, .. }) =
-        read_start(&mut core, &limits, 10, crate::reads::Read::Task { task: 101 })
+    let mut resumed = fire(&mut core, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, Timer::Advance);
+    let Some(Output::Port(Request::Held(Peer::Store(engine_store::Out::Load { load: fresh, .. })))) = resumed.pop()
     else {
-        panic!()
+        panic!("the second read starts after reclaim")
     };
+    assert!(resumed.is_empty());
     assert_ne!(fresh, load);
     assert!(
         loaded_answer(&mut core, &limits, load, engine_store::Answer::Failed(engine_store::Failure::Gone)).is_none()
@@ -4117,7 +4125,7 @@ fn stored_person_forms_load_dependency_results_and_retained_links() {
     let (mut core, limits) = watch_core();
     let mut owner = core.tasks.task(1).unwrap().clone();
     owner.number = 100;
-    owner.executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+    owner.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(1)));
     owner.spec.inputs = Box::new([99]);
     owner.phase = tasks::Phase::Ended(tasks::Ending::Cancelled {
         by: tasks::Party::Person(1),
@@ -4397,15 +4405,16 @@ fn goal_deadlines_are_checked_against_the_role_and_policy() {
 fn a_person_result_document_uses_the_durable_answer_instead_of_the_cleared_claim() {
     let (core, limits) = make_tree();
     let mut row = core.tasks.task(3).expect("task").clone();
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Role(0));
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(0)));
     row.phase =
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"chosen".as_slice().into() }));
-    row.taken_by = None;
-    row.person_answer = Some(tasks::PersonAnswer { by: 1, at: Wall::from_nanos(9) });
+    let answer = Some(tasks::PersonAnswer { by: 1, at: Wall::from_nanos(9) });
+    row.person_mut().expect("role task fixture").person_answer = answer;
     assert_eq!(result_from_row(&core, &limits, 1, &row, Wall::EPOCH).expect("role answer").chosen_by, Some(1));
-    row.executor = tasks::Executor::Person(tasks::PersonAddress::Person(1));
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Person(1)));
+    row.person_mut().expect("direct person task fixture").person_answer = answer;
     assert_eq!(result_from_row(&core, &limits, 1, &row, Wall::EPOCH).expect("direct answer").chosen_by, Some(1));
-    row.person_answer = None;
+    row.person_mut().expect("person task fixture").person_answer = None;
     row.phase = tasks::Phase::Ended(tasks::Ending::Cancelled {
         by: tasks::Party::Person(1),
         at: Wall::from_nanos(10),

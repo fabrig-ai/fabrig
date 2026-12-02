@@ -92,12 +92,12 @@ fn a_suspended_workers_parts_return_after_restart_but_not_on_a_fresh_run() {
             world.domain.core().run_choice(task),
             Err(core::RunWait::Worker { worker: 1, until: suspended.until })
         );
-        assert_eq!(fixtures::live_row(&world, task).tries, tasks::Tries::NONE);
+        assert_eq!(fixtures::live_row(&world, task).tries(), tasks::Tries::NONE);
         world.send(root::Event::Link { channel: Token::new(7), link: root::link::Event::Lost });
         hello(&mut world, Token::new(8), Box::new([]));
         let assigned = world.assigned.as_ref().expect("resumed assignment");
         assert!(assigned.attempt > attempt);
-        assert_eq!(fixtures::live_row(&world, task).tries, tasks::Tries::NONE);
+        assert_eq!(fixtures::live_row(&world, task).tries(), tasks::Tries::NONE);
         if resume {
             assert_eq!(assigned.transcript.as_ref(), [Box::<[u8]>::from(b"committed".as_slice())]);
             assert_eq!(

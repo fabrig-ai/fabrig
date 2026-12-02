@@ -121,7 +121,7 @@ fn judge_project(
     }))
     .unwrap();
     assert!(read.next().is_none());
-    read.judge(Home::Here, deployment)
+    read.judge(Home::Here, deployment, Some(&read))
 }
 
 #[test]

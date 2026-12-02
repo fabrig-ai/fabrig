@@ -111,7 +111,7 @@ pub(super) fn begin(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, 
                 attempt,
                 part: part.part,
                 requester: row.requester,
-                executor: row.executor,
+                executor: row.executor(),
                 optional: Box::from(workspace.optional.selected_for(part.connector)),
             }),
         )));
@@ -198,7 +198,7 @@ fn check(core: &mut Core, env: &Env<Limits>, work: &mut Queue<Work>, request: To
         return out;
     };
     let proof = core.runs.proof(task).expect("prepared claim proof");
-    let turned = core.tasks.task(task).expect("current preparation").ever_turned;
+    let turned = core.tasks.task(task).expect("current preparation").ever_turned();
     let budget = match run {
         RunCheck::Agent { budget, .. } => budget,
         RunCheck::Job { .. } => 0,
@@ -307,7 +307,7 @@ pub(crate) fn done(core: &mut Core, Pending { task, attempt, mut run, .. }: Pend
                 attempt,
                 part: part.part,
                 requester: row.requester,
-                executor: row.executor,
+                executor: row.executor(),
                 optional: Box::from(workspace.optional.selected_for(part.connector)),
             }),
         )));

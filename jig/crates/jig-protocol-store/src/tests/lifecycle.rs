@@ -40,7 +40,7 @@ fn attempts_holds_and_open_attempts_round_trip() {
             assert_eq!(saved_tasks(&row), Ok(row));
         }
         let mut record = fixtures::task_record();
-        record.open_attempt = known.then_some(d::OpenAttempt {
+        record.run_mut().expect("hosted fixture").open_attempt = known.then_some(d::OpenAttempt {
             sources: None,
             guide_limit: 0,
             attempt: 3,

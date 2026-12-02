@@ -197,7 +197,7 @@ pub(crate) fn conclude_request(core: &mut Core, env: &Env<Limits>, routed: &mut 
     }
     let row = core.tasks.task(task).expect("admitted task");
     match &row.phase {
-        tasks::Phase::Closing(closing) if row.concluded.is_none() => {
+        tasks::Phase::Closing(closing) if row.concluded().is_none() => {
             pool_refused(&mut routed.work, party.request, crate::routing::refusals::ended(&closing.ending));
             return;
         }
@@ -207,7 +207,7 @@ pub(crate) fn conclude_request(core: &mut Core, env: &Env<Limits>, routed: &mut 
         }
         tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {}
     }
-    if row.executor != (tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING }) {
+    if row.executor() != (tasks::Executor::Procedure { connector: crate::RECURRING, code: crate::GATHERING }) {
         pool_refused(
             &mut routed.work,
             party.request,

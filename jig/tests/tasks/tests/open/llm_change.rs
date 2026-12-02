@@ -64,7 +64,7 @@ fn a_new_choice_on_an_idle_chat_adds_no_word_and_wakes_nothing() {
         .count();
     amend(&mut w, choice(1, None), None);
     assert_eq!(w.record(1).phase, Phase::Active(Active::Idle));
-    assert!(!w.record(1).llm_changed);
+    assert!(!w.record(1).agent().expect("agent task").llm_changed);
     assert_eq!(w.activations(1), 1);
     assert!(w.activations.is_empty());
     assert_eq!(w.record(1).inbox, inbox);
@@ -92,8 +92,8 @@ fn a_new_choice_on_a_listening_chat_reaches_no_run() {
     amend(&mut w, next.clone(), None);
     assert!(w.relays.is_empty(), "the amendment says nothing to the live run");
     assert!(w.stops.is_empty(), "the choice alone leaves the run listening");
-    assert_eq!(w.record(1).llm, Some(next));
-    assert!(w.record(1).llm_changed);
+    assert_eq!(w.record(1).agent().expect("agent task").llm, Some(next));
+    assert!(w.record(1).agent().expect("agent task").llm_changed);
     assert!(w.record(1).inbox.is_empty());
     assert_eq!(w.record(1).phase, Phase::Active(Active::Running { attempt: 1 }));
 }
@@ -109,18 +109,18 @@ fn the_words_after_a_new_choice_stop_the_run_and_wait_for_the_next() {
     assert_eq!(w.terminal(1, raw_finish()), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(1).phase, Phase::Active(Active::Due));
     assert_eq!(w.record(1).due_reason, Why::Message { message: 2 });
-    assert_eq!(w.record(1).tries, Tries::NONE);
-    assert!(!w.record(1).llm_changed);
+    assert_eq!(w.record(1).tries(), Tries::NONE);
+    assert!(!w.record(1).agent().expect("agent task").llm_changed);
     run_ended(&w, 1, EndKind::Parked);
     assert_eq!(w.activations(1), 2);
     assert_eq!(w.contexts[&1].inbox.iter().map(|word| word.number).collect::<Vec<_>>(), [2]);
     assert_eq!(w.contexts[&1].llm, Some(choice(1, None)));
     w.claim(1, 2);
-    assert_eq!(w.record(1).llm, Some(choice(1, None)));
+    assert_eq!(w.record(1).agent().expect("agent task").llm, Some(choice(1, None)));
     commit_turn(&mut w, 2, Some(2));
     assert_eq!(w.terminal(1, raw_finish()), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(1).phase, Phase::Active(Active::Idle));
-    assert!(!w.record(1).llm_changed);
+    assert!(!w.record(1).agent().expect("agent task").llm_changed);
 }
 
 #[test]
@@ -144,7 +144,7 @@ fn a_run_left_alone_after_a_new_choice_parks_and_the_next_words_wake_it() {
     amend(&mut w, choice(1, None), None);
     assert_eq!(w.terminal(1, End::Parked), Reply::Acknowledged(Accepted::New));
     assert_eq!(w.record(1).phase, Phase::Active(Active::Idle));
-    assert!(!w.record(1).llm_changed);
+    assert!(!w.record(1).agent().expect("agent task").llm_changed);
     assert!(w.activations.is_empty());
     assert_eq!(w.activations(1), 1);
     run_ended(&w, 1, EndKind::Parked);
@@ -175,7 +175,7 @@ fn an_account_preference_is_part_of_the_choice() {
 fn changed_choice(next: LlmChoice) {
     let mut w = listening(OPEN);
     amend(&mut w, next, None);
-    assert!(w.record(1).llm_changed);
+    assert!(w.record(1).agent().expect("agent task").llm_changed);
     assert_eq!(say(&mut w, 2), Reply::Done);
     assert!(w.stops.contains(&(1, 1)));
     assert!(w.relays.is_empty());
@@ -185,7 +185,7 @@ fn changed_choice(next: LlmChoice) {
 fn an_amendment_naming_the_held_choice_marks_nothing() {
     let mut w = listening(OPEN);
     amend(&mut w, choice(0, Some(0)), None);
-    assert!(!w.record(1).llm_changed);
+    assert!(!w.record(1).agent().expect("agent task").llm_changed);
     assert!(w.relays.is_empty());
     assert_eq!(say(&mut w, 2), Reply::Done);
     assert!(w.stops.is_empty());
@@ -211,7 +211,7 @@ fn a_new_choice_with_new_instructions_is_heard_by_the_next_run() {
 fn a_finite_tasks_new_choice_is_heard_as_ever() {
     let mut w = listening(Flags::PLAIN);
     amend(&mut w, choice(1, None), None);
-    assert!(!w.record(1).llm_changed);
+    assert!(!w.record(1).agent().expect("agent task").llm_changed);
     assert_eq!(w.relays.iter().copied().collect::<Vec<_>>(), [(1, 1, 1)]);
     assert!(w.stops.is_empty());
     assert_eq!(w.record(1).inbox.len(), 1);
@@ -233,7 +233,7 @@ fn a_finite_tasks_new_choice_is_heard_as_ever() {
     amend(&mut idle, choice(1, None), None);
     assert_eq!(idle.record(1).phase, Phase::Active(Active::Due));
     assert_eq!(idle.record(1).inbox.len(), 1);
-    assert!(!idle.record(1).llm_changed);
+    assert!(!idle.record(1).agent().expect("agent task").llm_changed);
     assert_eq!(idle.activations(1), 2);
 }
 
@@ -242,7 +242,7 @@ fn a_run_behind_its_choice_is_still_behind_after_a_restart() {
     let mut w = listening(OPEN);
     amend(&mut w, choice(1, None), None);
     w.restart();
-    assert!(w.record(1).llm_changed);
+    assert!(w.record(1).agent().expect("agent task").llm_changed);
     assert_eq!(say(&mut w, 2), Reply::Done);
     assert!(w.stops.contains(&(1, 1)));
     assert!(!w.relays.contains(&(1, 1, 2)));
@@ -294,9 +294,9 @@ fn compounded_llm_only_amendments_also_say_nothing() {
     });
     assert_eq!(w.replies[&call.raw()], Reply::Done);
     assert_eq!(w.record(1).phase, Phase::Active(Active::Idle));
-    assert!(!w.record(1).llm_changed);
+    assert!(!w.record(1).agent().expect("agent task").llm_changed);
     assert!(w.record(1).inbox.is_empty());
     assert_eq!(w.activations(1), 1);
     assert_eq!(w.record(1).last_message, 2);
-    assert_eq!(w.record(1).llm, Some(choice(0, Some(1))));
+    assert_eq!(w.record(1).agent().expect("agent task").llm, Some(choice(0, Some(1))));
 }

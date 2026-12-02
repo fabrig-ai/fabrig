@@ -2655,8 +2655,8 @@ fn outputs_judging(
                 super::diagnostics::emit(domain, crate::Fact::UnreadableAreas { project, commit });
             }
             forge::Request::SaveTemperRevision { row, moved, old_areas } => {
+                let project = row.project;
                 if let Some(areas) = old_areas {
-                    let project = row.project;
                     super::findings::areas_changed(domain, env, decision, project, &areas, out);
                     forge::findings::mark_findings(project, out);
                 }
@@ -2668,6 +2668,7 @@ fn outputs_judging(
                     &env.limits,
                     Write::Save(Record::Forge { row: Box::new(forge::Stored::DotTemperRevision(row)) }),
                 );
+                super::ways::mark(domain, project);
             }
             forge::Request::Save { mut record, release, read_afresh } => {
                 if let forge::Stored::Forge(_)

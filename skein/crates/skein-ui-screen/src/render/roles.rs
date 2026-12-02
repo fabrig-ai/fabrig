@@ -56,17 +56,21 @@ pub(super) fn item(
     let n = tree.get(at).expect("item exists");
     let paint = info.get(at).expect("item information exists").paint;
     let indent = out.indent();
-    if let Some(number) = number {
+    let hang = if let Some(number) = number {
         out.safe(skein_lib::Decimal::of(number).as_bytes(), paint, focused, frame);
         out.safe(b". ", paint, focused, frame);
+        2
     } else if let Some(mark) = info.get(at).expect("item information exists").mark {
         let mut bytes = [0; 4];
         out.safe(mark.glyph.encode_utf8(&mut bytes).as_bytes(), mark.paint.over(paint), focused, frame);
-        out.safe(b" ", paint, focused, frame);
+        out.mark_gap(mark.gap, paint, focused, frame);
+        u16::from(mark.gap).saturating_add(1)
     } else {
         out.safe(b"- ", paint, focused, frame);
-    }
-    out.continuation(indent.saturating_add(2));
+        2
+    };
+    let continuation = indent.saturating_add(hang);
+    out.continuation(continuation);
     out.item_annotation(at);
     if n.size == 1 {
         content(tree, at, info, theme, focused, out, frame);
@@ -86,7 +90,7 @@ pub(super) fn item(
             out.finish_annotated(tree, info, frame);
         }
     }
-    indent.saturating_add(2)
+    continuation
 }
 
 /// The leading text children share the item's marked line; its first block ends it.

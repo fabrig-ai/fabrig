@@ -1,7 +1,9 @@
 //! The worlds' own worker, on a value-level channel (jig/docs/design/examples.md, 4 and 10).
+use crate::protocol::host::HostOutput;
+use jig_domain_core as core;
 use jig_domain_core::engine::host::{Answer, Channel, Ended, In};
 use jig_domain_host as host;
-use jig_ops_domain::{self as root, HostOutput};
+use jig_ops_domain as root;
 use skein_lib::{Duration, Env, Queue, Time, Token, Wall};
 use std::collections::BTreeSet;
 
@@ -98,7 +100,6 @@ impl Worker {
     pub(crate) fn deliver(&mut self, now: Time, channel: Channel, down: HostOutput) -> Vec<Output> {
         assert_eq!(channel, CHANNEL, "down on the own worker's channel");
         match down {
-            HostOutput::Engine(_) => unreachable!("the protocol driver takes encoded releases"),
             HostOutput::Link(down) => return self.step(now, host::Event::Down(down)),
             HostOutput::TurnBusy { run, attempt, turn } => self.retry.insert(Retry::Turn(run, attempt, turn)),
             HostOutput::PartBusy { run, attempt, part } => self.retry.insert(Retry::Part(run, attempt, part)),
@@ -204,7 +205,7 @@ impl Worker {
 }
 
 pub(crate) fn input(input: In) -> root::Event {
-    root::Event::Host { channel: CHANNEL, input }
+    root::Event::Jig(core::Event::Host(CHANNEL, input))
 }
 
 pub(crate) fn up_event(up: host::LinkUp) -> root::Event {

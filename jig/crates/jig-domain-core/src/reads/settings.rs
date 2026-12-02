@@ -6,8 +6,8 @@ use crate::engine::{Peer, Request};
 use crate::{
     Core, CoreRecord, Limits, Output, Record,
     reads::{
-        Answer, Range, Read, ReadTo, RevisionAnswer, RevisionEdit, RevisionItemHead, RevisionRow, RevisionsPage, Row,
-        RunReadKind, Scope, SettingDocument, Why, run_answer, terminal,
+        Admission, Answer, Range, Read, ReadTo, RevisionAnswer, RevisionEdit, RevisionItemHead, RevisionRow,
+        RevisionsPage, Row, RunReadKind, Scope, SettingDocument, Why, run_answer, terminal,
     },
     settings::{self, binding::BindingFault},
 };
@@ -31,13 +31,14 @@ pub fn may_read(core: &Core, revision: u32) -> bool {
     core.held(revision)
 }
 
-pub(crate) fn run_proposal(
+pub(super) fn run_proposal(
     core: &mut Core,
     env: &Env<Limits>,
     to: ReplyTo,
     key: crate::CallKey,
     proposer: people::Proposer,
     number: u64,
+    admission: Admission,
 ) -> Queue<Output> {
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Settings) {
         return refused(to, key, part);
@@ -57,9 +58,10 @@ pub(crate) fn run_proposal(
         Err(crate::documents::Missing::TooLarge) => return refused(to, key, crate::CallPart::Unavailable),
         Err(crate::documents::Missing::Ended | crate::documents::Missing::Unknown) => {}
     }
-    if core.loads.read_slots_full() || core.loads.reads() >= env.limits.load_slots {
-        return refused(to, key, crate::CallPart::Unavailable);
-    }
+    let destination = super::Destination::Proposal { to, key };
+    let Some(slot) = admission.slot(core) else {
+        return super::admission::wait_for(core, destination, 0, 0, Read::Proposal { proposer, proposal: number });
+    };
     let range = Range {
         // The range's party selects a physical owner key; run visibility is checked separately.
         party: match proposer {
@@ -72,18 +74,8 @@ pub(crate) fn run_proposal(
         rows: env.limits.documents.rows,
         bytes: env.limits.load_bytes,
     };
-    let pending = super::Pending {
-        destination: super::Destination::Proposal { to, key },
-        sign_in: 0,
-        party: 0,
-        range: range.clone(),
-        tasks: None,
-        parts: None,
-    };
-    let load = core.loads.insert_read(pending).expect("proposal read room checked");
-    let mut out = Queue::uncapped();
-    out.push(crate::loads::read(load, range));
-    out
+    let pending = super::Pending { destination, sign_in: 0, party: 0, range, tasks: None, parts: None };
+    super::load_read(core, slot, pending)
 }
 
 fn proposal_scope(core: &Core, caller: u64, proposer: people::Proposer) -> bool {
@@ -167,9 +159,17 @@ struct Recipient {
     destination: super::Destination,
     sign_in: u64,
     party: u64,
+    admission: Admission,
 }
 
-pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::CallKey, read: Read) -> Queue<Output> {
+pub(super) fn run(
+    core: &mut Core,
+    env: &Env<Limits>,
+    to: ReplyTo,
+    key: crate::CallKey,
+    read: Read,
+    admission: Admission,
+) -> Queue<Output> {
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Settings) {
         return refused(to, key, part);
     }
@@ -178,8 +178,10 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
         Read::Setting { setting, revision, proposal: None, project: None } => {
             setting_read(core, to, key, setting, revision)
         }
-        Read::Revision { number } => revision_read(core, env, run_recipient(to, key), number),
-        Read::Revisions { before } => revisions_read(core, env, run_recipient(to, key), before),
+        Read::Revision { number } => {
+            revision_read(core, env, run_recipient(to, key, admission), number, Read::Revision { number })
+        }
+        Read::Revisions { before } => revisions_read(core, env, run_recipient(to, key, admission), before),
         Read::Setting { .. }
         | Read::RevisionMetadata { .. }
         | Read::ProjectProposal { .. }
@@ -213,8 +215,8 @@ pub(crate) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: crate::C
     }
 }
 
-fn run_recipient(to: ReplyTo, key: crate::CallKey) -> Recipient {
-    Recipient { destination: super::Destination::Settings { to, key }, sign_in: 0, party: 0 }
+fn run_recipient(to: ReplyTo, key: crate::CallKey, admission: Admission) -> Recipient {
+    Recipient { destination: super::Destination::Settings { to, key }, sign_in: 0, party: 0, admission }
 }
 
 fn setting_read(
@@ -297,7 +299,7 @@ fn offered_models(core: &Core, payer: tasks::Payer, project: u32, models: tasks:
     result.into_boxed()
 }
 
-fn refused(to: ReplyTo, key: crate::CallKey, part: crate::CallPart) -> Queue<Output> {
+pub(super) fn refused(to: ReplyTo, key: crate::CallKey, part: crate::CallPart) -> Queue<Output> {
     let mut out = Queue::uncapped();
     out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
     out
@@ -664,11 +666,18 @@ pub(super) fn revision(
     sign_in: u64,
     party: u64,
     number: u32,
+    admission: Admission,
 ) -> Queue<Output> {
     if core.people.role(party, people::DEPLOYMENT).is_none() {
         return terminal(reply, Answer::None(Why::Unknown));
     }
-    revision_read(core, env, Recipient { destination: super::Destination::Read(reply), sign_in, party }, number)
+    revision_read(
+        core,
+        env,
+        Recipient { destination: super::Destination::Read(reply), sign_in, party, admission },
+        number,
+        Read::Revision { number },
+    )
 }
 
 pub(crate) fn revision_metadata(
@@ -679,15 +688,12 @@ pub(crate) fn revision_metadata(
     project: u32,
     number: u32,
 ) -> Queue<Output> {
-    let reply = ReadTo::Party(reply);
-    let Some(party) = core.people.person(sign_in, env.now, env.wall) else {
-        return super::unsigned(core, reply);
-    };
-    revision_metadata_for(core, env, reply, sign_in, party, project, number)
+    super::start_party(core, env, reply, sign_in, Read::RevisionMetadata { project, number }, Admission::ScopedParty)
 }
 
 /// A project's member may load its application revision metadata for the application's own reads.
 /// Core values and other scopes' items stay private (jig/docs/design/domain/engine/settings-application.md, 1, and jig/docs/design/domain/engine/settings-store.md, 1).
+#[expect(clippy::too_many_arguments, reason = "the scoped read carries its original recipient and admission")]
 pub(super) fn revision_metadata_for(
     core: &mut Core,
     env: &Env<Limits>,
@@ -696,6 +702,7 @@ pub(super) fn revision_metadata_for(
     party: u64,
     project: u32,
     number: u32,
+    admission: Admission,
 ) -> Queue<Output> {
     if !metadata_allowed(core, party, project) {
         return terminal(reply, Answer::None(Why::Unknown));
@@ -703,8 +710,9 @@ pub(super) fn revision_metadata_for(
     revision_read(
         core,
         env,
-        Recipient { destination: super::Destination::RevisionMetadata { reply, project }, sign_in, party },
+        Recipient { destination: super::Destination::RevisionMetadata { reply, project }, sign_in, party, admission },
         number,
+        Read::RevisionMetadata { project, number },
     )
 }
 
@@ -717,11 +725,14 @@ pub(crate) fn project_proposal(
     proposer: people::Proposer,
     number: u64,
 ) -> Queue<Output> {
-    let reply = ReadTo::Party(reply);
-    let Some(party) = core.people.person(sign_in, env.now, env.wall) else {
-        return super::unsigned(core, reply);
-    };
-    project_proposal_for(core, env, reply, sign_in, party, project, proposer, number)
+    super::start_party(
+        core,
+        env,
+        reply,
+        sign_in,
+        Read::ProjectProposal { project, proposer, number },
+        Admission::ScopedParty,
+    )
 }
 
 /// A project's member reads a proposal of settings that touches the project, for the application's own reads
@@ -737,6 +748,7 @@ pub(super) fn project_proposal_for(
     project: u32,
     proposer: people::Proposer,
     number: u64,
+    admission: Admission,
 ) -> Queue<Output> {
     if !metadata_allowed(core, party, project) || !project_proposal_scope(core, project, proposer, number) {
         return terminal(reply, Answer::None(Why::Unknown));
@@ -749,6 +761,16 @@ pub(super) fn project_proposal_for(
         Err(crate::documents::Missing::TooLarge) => return terminal(reply, Answer::None(Why::Busy)),
         Err(crate::documents::Missing::Ended | crate::documents::Missing::Unknown) => {}
     }
+    let destination = super::Destination::ProjectProposal { reply, project };
+    let Some(slot) = admission.slot(core) else {
+        return super::admission::wait_for(
+            core,
+            destination,
+            sign_in,
+            party,
+            Read::ProjectProposal { project, proposer, number },
+        );
+    };
     let range = Range {
         party: match proposer {
             people::Proposer::Party(party) => party,
@@ -760,18 +782,7 @@ pub(super) fn project_proposal_for(
         rows: env.limits.documents.rows,
         bytes: env.limits.load_bytes,
     };
-    super::load_settings(
-        core,
-        env,
-        super::Pending {
-            destination: super::Destination::ProjectProposal { reply, project },
-            sign_in,
-            party,
-            range,
-            tasks: None,
-            parts: None,
-        },
-    )
+    super::load_read(core, slot, super::Pending { destination, sign_in, party, range, tasks: None, parts: None })
 }
 
 fn project_proposal_scope(core: &Core, project: u32, proposer: people::Proposer, number: u64) -> bool {
@@ -897,16 +908,16 @@ fn metadata(answer: Answer, project: u32) -> Answer {
     Answer::Revision(answer)
 }
 
-fn revision_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, number: u32) -> Queue<Output> {
+fn revision_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, number: u32, read: Read) -> Queue<Output> {
     if core.held(number) {
-        return load(core, env, recipient, number, number, true);
+        return load(core, env, recipient, read, number, number, true);
     }
     match select_revision(core.settings.current().newest(), oldest(core, &env.limits), number) {
         Selection::Unknown => answer(core, recipient.destination, Answer::Revision(Box::new(RevisionAnswer::Unknown))),
         Selection::Forgotten { oldest } => {
             answer(core, recipient.destination, Answer::Revision(Box::new(RevisionAnswer::Forgotten { oldest })))
         }
-        Selection::Load { first, last } => load(core, env, recipient, first, last, true),
+        Selection::Load { first, last } => load(core, env, recipient, read, first, last, true),
     }
 }
 pub(super) fn revisions(
@@ -916,13 +927,20 @@ pub(super) fn revisions(
     sign_in: u64,
     party: u64,
     before: Option<u32>,
+    admission: Admission,
 ) -> Queue<Output> {
     if core.people.role(party, people::DEPLOYMENT).is_none() {
         return terminal(reply, Answer::None(Why::Unknown));
     }
-    revisions_read(core, env, Recipient { destination: super::Destination::Read(reply), sign_in, party }, before)
+    revisions_read(
+        core,
+        env,
+        Recipient { destination: super::Destination::Read(reply), sign_in, party, admission },
+        before,
+    )
 }
 fn revisions_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, before: Option<u32>) -> Queue<Output> {
+    let read = Read::Revisions { before };
     let cutoff = oldest(core, &env.limits);
     let last = match before {
         Some(before) => core.settings.current().newest().min(before.saturating_sub(1)),
@@ -943,7 +961,7 @@ fn revisions_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, befo
         (cutoff, before)
     };
     match page_range(core.settings.current().newest(), oldest, before, env.limits.documents.rows) {
-        Some((first, last)) => load(core, env, recipient, first, last, false),
+        Some((first, last)) => load(core, env, recipient, read, first, last, false),
         None => answer(
             core,
             recipient.destination,
@@ -955,31 +973,36 @@ fn revisions_read(core: &mut Core, env: &Env<Limits>, recipient: Recipient, befo
         ),
     }
 }
-fn load(core: &mut Core, env: &Env<Limits>, recipient: Recipient, first: u32, last: u32, whole: bool) -> Queue<Output> {
-    let rows = last.checked_sub(first).expect("ordered revision range").checked_add(1).expect("nonzero revision range");
-    let Some(bytes) = load_bytes(&env.limits, rows) else {
-        return answer(core, recipient.destination, Answer::None(Why::Busy));
+fn load(
+    core: &mut Core,
+    env: &Env<Limits>,
+    recipient: Recipient,
+    read: Read,
+    first: u32,
+    last: u32,
+    whole: bool,
+) -> Queue<Output> {
+    let Recipient { destination, sign_in, party, admission } = recipient;
+    let Some(range) = history_range(core, env, party, first, last, whole) else {
+        return answer(core, destination, Answer::None(Why::Busy));
     };
-    let range = Range {
-        party: recipient.party,
+    let Some(slot) = admission.slot(core) else {
+        return super::admission::wait_for(core, destination, sign_in, party, read);
+    };
+    super::load_read(core, slot, super::Pending { destination, sign_in, party, range, tasks: None, parts: None })
+}
+
+fn history_range(core: &Core, env: &Env<Limits>, party: u64, first: u32, last: u32, whole: bool) -> Option<Range> {
+    let rows = last.checked_sub(first)?.checked_add(1)?;
+    let bytes = load_bytes(&env.limits, rows)?;
+    Some(Range {
+        party,
         scope: Scope::SettingsHistory { first, last, newest: core.settings.current().newest(), whole },
         after: None,
         backwards: false,
         rows,
         bytes,
-    };
-    super::load_settings(
-        core,
-        env,
-        super::Pending {
-            destination: recipient.destination,
-            sign_in: recipient.sign_in,
-            party: recipient.party,
-            range,
-            tasks: None,
-            parts: None,
-        },
-    )
+    })
 }
 
 fn page_oldest(core: &Core, cutoff: u32) -> u32 {
@@ -1147,16 +1170,24 @@ pub(crate) fn restore_load(
     first: u32,
     last: u32,
     party: u64,
+    previous: Option<Token>,
 ) -> Option<Queue<Output>> {
-    let rows = last.checked_sub(first)?.checked_add(1)?;
-    if core.loads.read_slots_full()
-        || core.loads.reads() >= env.limits.load_slots
-        || load_bytes(&env.limits, rows).is_none()
-    {
-        return None;
-    }
-    Some(load(core, env, Recipient { destination: super::Destination::Restore, sign_in: 0, party }, first, last, false))
+    let slot = match previous {
+        Some(load) if !core.loads.has_waiting_reads() => super::admission::Slot::Owned(load),
+        Some(_) => return None,
+        None => Admission::New.slot(core)?,
+    };
+    let pending = super::Pending {
+        destination: super::Destination::Restore,
+        sign_in: 0,
+        party,
+        range: history_range(core, env, party, first, last, false)?,
+        tasks: None,
+        parts: None,
+    };
+    Some(super::load_read(core, slot, pending))
 }
+
 pub(super) fn restore_loaded(
     core: &mut Core,
     env: &Env<Limits>,
@@ -1167,9 +1198,11 @@ pub(super) fn restore_loaded(
     let pending = core.loads.read_mut(name).expect("pending restore page");
     pending.destination = super::Destination::Done;
     let range = pending.range.clone();
-    core.loads.retire(name);
-    core.loads.reclaim();
-    crate::routing::settings::restore::loaded(core, env, work, range, result)
+    let out = crate::routing::settings::restore::loaded(core, env, work, name, range, result);
+    if core.loads.read(name).is_some() {
+        core.loads.retire(name);
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1537,7 +1570,14 @@ mod tests {
     #[test]
     fn ordinary_revision_reads_still_require_a_deployment_role() {
         let (mut core, env) = metadata_core(Some(people::Role::Member));
-        let out = super::super::start_party(&mut core, &env, REPLY, SIGN_IN, Read::Revision { number: REVISION });
+        let out = super::super::start_party(
+            &mut core,
+            &env,
+            REPLY,
+            SIGN_IN,
+            Read::Revision { number: REVISION },
+            Admission::New,
+        );
         assert_eq!(read_answer(out), Answer::None(Why::Unknown));
     }
 

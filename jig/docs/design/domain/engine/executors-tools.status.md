@@ -23,4 +23,13 @@
   root holds, can come from another project's entry; temper says only
   whether more wait. No test pages a filtered inbox.
 
+- **Design departs:** 1, the notes' tools, from the request `note-parts` of
+  2026-11-05, decided by its plan's cut: a range names the revision it read in
+  `recalled`, the tool's member that already says it, where the request has
+  `revision`, so that one fact keeps one name and a call without `first` stays
+  as it is.
+- **Design departs:** 1, the notes' tools, from the request `ui-chat-draft` of
+  2026-11-05, decided by its plan's cut: there is no separate notes-written
+  output; a write's answer goes by the call's own `CallPart::NoteWritten`, which
+  carries `lines`, `added`, `removed` and `first`.
 

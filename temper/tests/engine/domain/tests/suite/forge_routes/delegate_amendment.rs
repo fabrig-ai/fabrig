@@ -168,7 +168,7 @@ fn a_live_ci_repair_hears_the_amendment_and_its_next_brief_uses_it() {
             .get(&(repair.task, repair.attempt))
             .is_some_and(|numbers| numbers.contains(&message.number))
     );
-    let turns = live_task(&world, repair.task).turn;
+    let turns = live_task(&world, repair.task).turn();
     park_after_turn(&mut world, &repair, None, turns);
     let resumed = next_attempt(&mut world, &repair);
     assert_brief(&world, &resumed, &message);
@@ -179,7 +179,7 @@ fn a_live_ci_repair_hears_the_amendment_and_its_next_brief_uses_it() {
 fn an_amendment_keeps_the_repairs_question_open_until_its_answer() {
     let (mut world, requester, change, repair) = repairing();
     let question = ask(&mut world, &repair, change);
-    let turns = live_task(&world, repair.task).turn;
+    let turns = live_task(&world, repair.task).turn();
     park_after_turn(&mut world, &repair, None, turns);
     world.until(Until::Ready);
     assert_eq!(live_task(&world, repair.task).phase, tasks::Phase::Active(tasks::Active::Idle));

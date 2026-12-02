@@ -9,16 +9,16 @@
 ✦ Choose the CSV export delimiter. · Running
 
 
-
-
-
-
-
-
-
-
-
+Worked for 12 s
 ────────────────────────── Hello / Add a CSV export to… T2 on 127.0.0.1:10001 ──
 ❯ /new
 ────────────────────────────────────────────────────────────────────────────────
-❯ /new   Start a new chat
+  /model   Change the model, from the next turn
+  /pause   Pause this chat; a message resumes it
+❯ /new     Start a new chat
+  /chats   Open another chat
+  /open    Open this on the web
+  /tell    Tell temper what's off
+  /theme   Auto, light or dark
+  /help    Commands and keys
+  /quit    Close temper

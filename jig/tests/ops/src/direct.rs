@@ -1,14 +1,16 @@
 //! The real ops root with withheld store commit answers (skein's programming-model.md, 7.2).
 use crate::conformance::{self, store};
+use crate::protocol::host::{Encoder, HostOutput};
 use crate::worker::{self, AgentEvent, Worker};
 use jig_conformance::Durable;
 use jig_domain_accounts as accounts;
 use jig_domain_core as core;
-use jig_domain_core::engine::application;
+use jig_domain_core::engine::{Peer, application};
 use jig_domain_host as host;
 use jig_domain_link::{Form, Scheme};
 use jig_domain_people as people;
-use jig_ops_domain as root;
+use jig_ops_domain::{self as root, ObservabilityOutput};
+use jig_ops_domain_infrastructure as infrastructure;
 use jig_ops_domain_observability as observability;
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
 use std::collections::VecDeque;
@@ -32,7 +34,8 @@ pub struct Driver {
     pub agent_requests: Vec<host::ToAgent>,
     worker: Worker,
     protocol: crate::protocol::Stand,
-    down: VecDeque<(core::engine::host::Channel, root::HostOutput)>,
+    encoder: Encoder,
+    down: VecDeque<(core::engine::host::Channel, HostOutput)>,
     pub pending: VecDeque<u64>,
     /// The store's transactions, in submission order, with answers withheld.
     pub transactions: Vec<(u64, Vec<root::Write>)>,
@@ -81,6 +84,7 @@ impl Driver {
             committed_store,
             worker: Worker::new(&configuration, &limits),
             protocol: crate::protocol::Stand::new(&limits),
+            encoder: Encoder::new(&configuration, &limits),
             domain: root::Domain::new(configuration, &limits).expect("fixture core configuration"),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             events: VecDeque::new(),
@@ -95,17 +99,17 @@ impl Driver {
             owner: Token::new(0),
             assignment: None,
         };
-        world.send(root::Event::Restart { pending: false });
+        world.send(root::Event::Jig(core::Event::Store(jig_domain_core::engine::store::In::Opened { pending: false })));
         world.settle();
         for event in [
-            root::Event::Engine(core::Event::Application(application::In::Period {
+            root::Event::Jig(core::Event::Application(application::In::Period {
                 project: 1,
                 period: 1,
                 budget: 1000,
                 next: None,
             })),
-            root::Event::Engine(core::Event::Account(accounts::Event::Want)),
-            root::Event::Engine(core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
+            root::Event::Jig(core::Event::Account(accounts::Event::Want)),
+            root::Event::Jig(core::Event::Account(accounts::Event::Component(accounts::FromComponent::Granted {
                 form: Form::Credential(Scheme::Bearer),
                 account: 1,
                 generation: 1,
@@ -115,7 +119,7 @@ impl Driver {
             world.send(event);
             world.settle();
         }
-        world.send(root::Event::Party(core::engine::party::In::SignIn {
+        world.send(root::Event::Jig(core::Event::Party(core::engine::party::In::SignIn {
             until: None,
             held: None,
             reply_to: ReplyTo::new(Token::new(101)),
@@ -124,16 +128,16 @@ impl Driver {
                 login: b"person".as_slice().into(),
                 name: b"Person".as_slice().into(),
             },
-        }));
+        })));
         world.settle();
         world.sign_in = world
             .released
             .iter()
             .find_map(|output| {
-                if let root::Output::Party(core::engine::party::Out::Reply {
+                if let root::Output::Jig(Peer::Party(core::engine::party::Out::Reply {
                     reply: people::Reply::SignedIn { sign_in, .. },
                     ..
-                }) = output
+                })) = output
                 {
                     Some(*sign_in)
                 } else {
@@ -160,7 +164,24 @@ impl Driver {
 
     /// Start a chat with the configured project and account.
     pub fn chat(&mut self) {
-        self.send(root::Event::Party(core::engine::party::In::Act {
+        self.request_chat();
+        self.settle();
+        self.owner = self
+            .agent_requests
+            .iter()
+            .find_map(|output| if let host::ToAgent::Start { owner, .. } = output { Some(*owner) } else { None })
+            .expect("started chat");
+        self.send_agent(host::FromAgent::Decoded { owner: self.owner, contract: 1 });
+        self.send_agent(host::FromAgent::Started { owner: self.owner, agent: self.owner });
+        self.settle();
+        self.released.clear();
+        self.agent_requests.clear();
+        self.transactions.clear();
+        self.notices.clear();
+    }
+
+    fn request_chat(&mut self) {
+        self.send(root::Event::Jig(core::Event::Party(core::engine::party::In::Act {
             act: Box::new({
                 let intent = crate::conformance::config::chat(b"order story");
                 jig_domain_contract::ops::Act {
@@ -176,20 +197,7 @@ impl Driver {
             }),
             carrying: None,
             models: Box::new([]),
-        }));
-        self.settle();
-        self.owner = self
-            .agent_requests
-            .iter()
-            .find_map(|output| if let host::ToAgent::Start { owner, .. } = output { Some(*owner) } else { None })
-            .expect("started chat");
-        self.send_agent(host::FromAgent::Decoded { owner: self.owner, contract: 1 });
-        self.send_agent(host::FromAgent::Started { owner: self.owner, agent: self.owner });
-        self.settle();
-        self.released.clear();
-        self.agent_requests.clear();
-        self.transactions.clear();
-        self.notices.clear();
+        })));
     }
 
     /// Read a worker record with the same decoder as the link driver.
@@ -247,6 +255,12 @@ impl Driver {
         self.collect();
     }
 
+    /// Fire a timer through the same admission as an input.
+    pub fn fire(&mut self, timer: root::Timer) {
+        root::fire(&mut self.domain, &self.env, timer);
+        self.collect();
+    }
+
     /// A refused input waits at the head for the next offer.
     pub fn send_retaining(&mut self, event: root::Event) {
         if let Err(event) = self.offer(event) {
@@ -266,6 +280,9 @@ impl Driver {
         let mut out = Queue::with_capacity(OUTPUTS);
         root::release(&mut self.domain, &self.env, &mut out);
         while let Some(output) = out.pop() {
+            if !crate::protocol::observed(&output) {
+                continue;
+            }
             match output {
                 root::Output::Commit { number, mut writes } => {
                     let mut transaction = Vec::new();
@@ -278,58 +295,61 @@ impl Driver {
                     self.transactions.push((number, transaction));
                     self.pending.push_back(number);
                 }
-                root::Output::ToChild(child) => self.events.push_back(root::Event::Released(child)),
-                root::Output::Host { channel, output } => {
+                root::Output::ToChild(child) => self.events.push_back(*child),
+                root::Output::Jig(Peer::Host(channel, down)) => {
+                    let output = match self.encoder.delivery(channel, down) {
+                        Ok(output) => output,
+                        Err(input) => {
+                            self.events.push_back(root::Event::Jig(input));
+                            continue;
+                        }
+                    };
                     self.protocol.forget_relay(channel, &output);
                     match &output {
-                        root::HostOutput::Link(host::LinkDown::Assign { assignment }) => {
+                        HostOutput::Link(host::LinkDown::Assign { assignment }) => {
                             self.assignment = Some((assignment.assignment.run, assignment.assignment.attempt));
                         }
-                        root::HostOutput::Link(host::LinkDown::TurnKept { run, attempt, turn }) => {
+                        HostOutput::Link(host::LinkDown::TurnKept { run, attempt, turn }) => {
                             self.notices.push(host::LinkDown::TurnKept { run: *run, attempt: *attempt, turn: *turn });
                         }
-                        root::HostOutput::Link(host::LinkDown::Acknowledge { run, attempt }) => {
+                        HostOutput::Link(host::LinkDown::Acknowledge { run, attempt }) => {
                             self.notices.push(host::LinkDown::Acknowledge { run: *run, attempt: *attempt });
                         }
                         _ => {}
                     }
                     self.down.push_back((channel, output));
                 }
-                root::Output::Store(core::engine::store::Out::Load {
+                root::Output::Jig(Peer::Store(core::engine::store::Out::Load {
                     load,
                     range: core::engine::store::Range::Notes(_),
-                }) => {
+                })) => {
                     let result = core::engine::store::Answer::Rows(core::engine::store::Rows::Records {
                         records: Box::new([]),
                         more: false,
                     });
-                    self.events.push_back(root::Event::Store(root::Store::Engine(core::engine::store::In::Loaded {
+                    self.events.push_back(root::Event::Jig(core::Event::Store(core::engine::store::In::Loaded {
                         load,
                         result,
                     })));
                 }
-                root::Output::Store(core::engine::store::Out::Load {
+                root::Output::Jig(Peer::Store(core::engine::store::Out::Load {
                     load,
                     range: core::engine::store::Range::Start { ranges, after },
-                }) => self.events.push_back(store::start_page(&self.start_rows, load, &ranges, after.as_ref())),
-                root::Output::ConnectorLoad(range) => {
-                    self.events.extend(store::connector_rows(&self.start_rows, &range));
+                })) => self.events.push_back(store::start_page(&self.start_rows, load, &ranges, after.as_ref())),
+                root::Output::Infrastructure(infrastructure::Held::LoadRestore) => {
+                    self.events.extend(store::connector_rows(&self.start_rows, &root::Range::Infrastructure));
                 }
-                root::Output::Store(core::engine::store::Out::Switch) => self.events.push_back(store::switched()),
+                root::Output::Observability(ObservabilityOutput::Held(observability::Held::LoadRestore)) => {
+                    self.events.extend(store::connector_rows(&self.start_rows, &root::Range::Observability));
+                }
+                root::Output::Jig(Peer::Store(core::engine::store::Out::Switch)) => {
+                    self.events.push_back(store::switched());
+                }
                 other @ (root::Output::ApplicationDocument { .. }
-                | root::Output::ApplicationRead { .. }
-                | root::Output::IncidentAssociationRefused { .. }
                 | root::Output::Application { .. }
-                | root::Output::Store(_)
-                | root::Output::Party(_)
-                | root::Output::PartyNow(_)
-                | root::Output::Account(_)
+                | root::Output::Jig(_)
                 | root::Output::Observability(_)
                 | root::Output::Infrastructure(_)
-                | root::Output::Read { .. }
-                | root::Output::EngineApplication(_)
-                | root::Output::ProjectMade { .. }
-                | root::Output::Assemble(_)
                 | root::Output::Stop) => self.released.push(other),
             }
         }
@@ -409,3 +429,6 @@ impl Driver {
         panic!("admission binds within watermark + 1 writing probes");
     }
 }
+
+#[cfg(test)]
+mod tests;

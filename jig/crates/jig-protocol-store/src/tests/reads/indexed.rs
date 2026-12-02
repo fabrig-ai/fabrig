@@ -454,7 +454,7 @@ fn an_ended_query_joins_its_requesters_position_for_another_reader() {
     };
     owner.label = 2;
     owner.flags.conversation = true;
-    owner.last_reply = 3;
+    owner.agent_mut().expect("agent task").last_reply = 3;
     keep(
         &mut store,
         &[

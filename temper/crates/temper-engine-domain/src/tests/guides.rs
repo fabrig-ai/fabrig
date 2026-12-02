@@ -59,8 +59,7 @@ pub(super) fn place_claim(
             &mut tasks_out,
         );
     }
-    let open =
-        test_access::core(&root.engine).tasks.task(task).unwrap().open_attempt.as_ref().expect("an open attempt");
+    let open = test_access::core(&root.engine).tasks.task(task).unwrap().open_attempt().expect("an open attempt");
     assert_eq!(open.sources.as_ref().unwrap().guides, None);
     crate::tests::place_run_proof(&mut root, task, Some(0), ATTEMPT, CHANNEL);
     let run = Token::new(task);
@@ -199,6 +198,7 @@ fn call(task: u64, attempt: u64, completion: u32) -> Event {
             attempt: Token::new(attempt),
             name: Box::from(completion.to_be_bytes()),
             tool: b"see".as_slice().into(),
+            input: Box::new([]),
             writes: false,
             deadline: Duration::from_secs(30),
             decoded: crate::CallInput::Tool(crate::Call {
@@ -333,6 +333,7 @@ fn a_held_jig_call_replay_needs_no_render_context() {
             attempt,
             name: name.into(),
             tool: tool.into(),
+            input: Box::new([]),
             writes: false,
             deadline: Duration::from_secs(1),
             decoded: crate::CallInput::Jig {

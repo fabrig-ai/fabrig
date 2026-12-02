@@ -120,6 +120,7 @@ mod tests {
             number: 1,
             task: 17,
             goal: None,
+            goal_title: None,
             at: 0,
             question: b"Which?".as_slice().into(),
             took: b"Small".as_slice().into(),

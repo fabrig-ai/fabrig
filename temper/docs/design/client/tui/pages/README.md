@@ -100,13 +100,15 @@ the foot and the commands (`../box.md`).
 
 The launchpad's and a chat's, from the bottom up: the
 quiet line, or a list in its place; the box between two rules; on a
-chat, the running line above them.
+chat, a design session and a talk, the working row above them.
 
-- **The running line,** the region `tui-working`: on a chat, while the
-  browser's terminal draws its running line (`../../pages/chat/terminal.md`, 1, *The running line*;
-  `shared::running`), "✦" and its words, "Working", "waiting on 1
-  delegate", "Waiting for an account" (`tui-running`), with no clock and
-  no pulse.
+- **The working row,** the region `tui-working`: a blank row, then the
+  row saying, from the browser terminal's running line
+  (`../../pages/chat/terminal.md`, 1, *The running line*;
+  `shared::running`), that the agent works and for how long, why the
+  chat waits, or how long the last reply took, standing whatever it
+  says so that the conversation never moves for it (`chat.md`, 1, *The
+  working row*).
 - **The box,** the region `tui-box`, framed by two rules across the
   window and no sides (skein's `ui/screen.md`, 5.2): one text area
   (`tui-field`) that submits on Enter, named "Ask temper" on the launchpad
@@ -267,7 +269,9 @@ chat, the running line above them.
     *The quiet line*); on a talk with the person's talk open, its length
     and cost (`talk.md`, section 1); on a chat or a talk while every call
     is shown, "every call shown" and "Ctrl-t hides them" (`tui-hint`;
-    `chat.md`, section 1, *Every call shown*); while
+    `chat.md`, section 1, *Every call shown*), and in their place while
+    the calls are folded and the conversation holds a run of calls,
+    "Ctrl-t shows every call" (`tui-hint`), with no run no hint; while
     something needs the person, "1 needs you", "3 need you", or "3+
     need you" where the read is cut (`tui-signal`): on the launchpad
     across the person's projects, as its Needs you and its walk are
@@ -285,7 +289,7 @@ chat, the running line above them.
   (section 3); then, where the quiet line's two halves, two spaces between them and its
   padding are wider than the window's columns, it leaves out "/needs"
   and its " · ", on a chat or a talk "every call shown" and "Ctrl-t
-  hides them" together, on a chat the pane's goal part and then its Ctrl-o
+  hides them" together, or "Ctrl-t shows every call", on a chat the pane's goal part and then its Ctrl-o
   words, each with its " · " (`design-session.md`, section 1), then the closed line
   and its " · ", and skein cuts what
   still does not fit from the left half's end, so the link's state, at
@@ -322,8 +326,8 @@ chat, the running line above them.
     and " · " and the rest of the left half, which skein cuts from its
     end: "● Live · Theme: dark. · Hello · Claude Opus 5.5 · high".
   - *Not a notice:* a note of more than a line stays in the
-    conversation, `/help`'s and `/log`'s among them, and so do `/brief`'s
-    note, `/open`'s "Open ADDRESS in your browser.", which holds an
+    conversation, `/help`'s and `/log`'s among them, and so do
+    `/open`'s "Open ADDRESS in your browser.", which holds an
     address to copy, `/web`'s, which holds the printed link to copy, and
     the box's give up note, which stands for good (`../box.md`).
 
@@ -475,7 +479,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       talk opened, `/new`, a `Show` followed (`../host.md`, 1, *Its
       pages*), the link signed out; never by the `NewChat` or `Home` its
       own start passes through.
-  - *`/brief`* writes `/brief`'s note (`launchpad.md`, 7).
+  - *`/brief`* opens the briefs whole in the header's brief's place
+    (`launchpad.md`, 3).
   - *`/needs`* walks what needs the person (`launchpad.md`, 6), as
     Enter on a need of the launchpad's list walks from it.
   - *`/open`* opens the object in focus on the web, the opener given
@@ -534,14 +539,22 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
 - **The list:** the box's words beginning with "/" and holding no white
   space open the commands under the box in the quiet line's place, the
   region `tui-list`: an options menu after the box (skein's `ui/tree.md`,
-  1.2, *options*), named "Commands", with no head, each command offered
-  whose name begins with the words, in the order *Offered* and *The
-  TUI's own commands* give, its name and, as its description, its words (`tui-command`), the
-  first active. While it stands the box keeps the focus: Up and Down
-  move the active command, Enter presses it, Tab completes its name
-  (skein's `ui/screen.md`, 6.2), Esc closes the list and clears the
-  words (`terminal::Act::Dismiss`). With no command beginning with the
-  words, no list stands.
+  1.2, *options*), named "Commands", with no head, every command offered
+  there, in the order *Offered* and *The TUI's own commands* give, its
+  name and, as its description, its words (`tui-command`). Typed on,
+  the list stays whole and still (the user's word of 2026-12-01, "I'd
+  expect to get the focus and highlight in the matching command"),
+  where Claude Code's, and this one before, kept only the commands
+  that match: those whose name begins with the words match, the first
+  of them active; the rest keep their places, disabled and faint
+  (`tui-faint`, no `tui-command`; skein's `ui/screen.md`, 5.3). While
+  it stands the box keeps the focus: Up and Down move the active
+  command among those that match, Enter presses it, Tab completes its
+  name (skein's `ui/screen.md`, 6.2), Esc closes the list and clears
+  the words (`terminal::Act::Dismiss`). A command moved to stays active
+  while it matches, and gives way to the first that does once it
+  doesn't (skein's `ui/screen.md`, 5.4). With no command beginning with
+  the words, no list stands.
 - **Pressed,** or sent whole, which with its list standing is the same
   press: `/quit` closes the TUI (`../README.md`, 4) and never reaches the root;
   `/new` opens the launchpad (`../host.md`, 1), whose next question starts a new

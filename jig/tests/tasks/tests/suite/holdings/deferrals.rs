@@ -18,7 +18,7 @@ fn assigned(limits: &tasks::Limits, ended_by: tasks::EndedBy) -> World {
 }
 
 fn pending(world: &World) -> &tasks::HoldingState {
-    &world.record(HOLDER).connector_holdings[0].state
+    &world.record(HOLDER).connector_holdings()[0].state
 }
 
 fn read_offer(world: &mut World) {
@@ -86,13 +86,13 @@ fn a_connector_reminder_wakes_at_park_and_on_its_fence_pace() {
     for ended_by in [tasks::EndedBy::Requester, tasks::EndedBy::Standing] {
         let mut world = assigned(&LIMITS, ended_by);
         read_offer(&mut world);
-        let tries = world.record(HOLDER).tries;
+        let tries = world.record(HOLDER).tries();
         let activations = world.activations(HOLDER);
         stage_end(&mut world, tasks::End::Parked);
         assert!(world.staged_requests().iter().any(|request| matches!(request,
             tasks::Request::HoldingEntriesDue { task: HOLDER, entries } if entries.len() == 1)));
         commit(&mut world);
-        assert_eq!(world.record(HOLDER).tries, tries);
+        assert_eq!(world.record(HOLDER).tries(), tries);
         assert_eq!(world.activations(HOLDER), activations + 1);
         let number = reminder(&world);
         take_and_park(&mut world, &[number], LATER_FENCE);
@@ -308,7 +308,7 @@ fn replacing_and_settling_a_connector_deferral_disarm_its_conditions() {
     assert!(world.staged_requests().iter().any(|request| matches!(request,
         tasks::Request::Save { record: tasks::Stored::Live(row) } if row.number == HOLDER && row.subscriptions.is_empty())));
     commit(&mut world);
-    assert!(world.record(HOLDER).connector_holdings.is_empty());
+    assert_eq!(world.record(HOLDER).connector_holdings(), []);
     assert!(world.record(HOLDER).subscriptions.is_empty());
 }
 

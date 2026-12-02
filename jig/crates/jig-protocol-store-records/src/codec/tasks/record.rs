@@ -7,6 +7,9 @@ use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks::{self as domain, MessageKind};
 use skein_lib::{List, Wall, usize_of};
 
+mod parts;
+use parts::Layout;
+
 fn optional_grace(source: Option<&domain::Grace>) -> Option<wire::Grace> {
     match source {
         Some(source) => Some(mapped::grace_to_record(source)),
@@ -400,26 +403,28 @@ fn before_talk(
     limits: &wire::Limits,
     moved: Option<&[u64; 64]>,
 ) -> Result<wire::BeforeTalk, wire::Problem> {
+    let initial = domain::HostedRun::initial();
+    let hosted = source.run().unwrap_or(&initial);
     Ok(wire::BeforeTalk {
-        activation_open: source.activation_open,
-        session: match source.session {
+        activation_open: hosted.activation_open,
+        session: match source.session() {
             Some(session) => Some(mapped::session_to_record(&session)),
             None => None,
         },
         closer: source.closer,
         asked_requester: source.asked_requester,
-        words_woken: source.words_woken,
+        words_woken: source.words_woken(),
         held_since: value::wall(source.held_since),
-        history: task_history(source, limits)?,
-        run: task_run(source, limits, moved)?,
+        history: task_history(source, hosted, limits)?,
+        run: task_run(source, hosted, limits, moved)?,
         definition: task_definition(source, limits, moved)?,
         started_from: phase::references(
-            &source.started_from,
+            source.started_from(),
             limits.before_talk_started_from,
             wire::paths::BEFORE_TALK_STARTED_FROM,
         )?,
-        interests: task_interests(source, limits)?,
-        outcome: task_outcome(source, limits)?,
+        interests: task_interests(source, hosted, limits)?,
+        outcome: task_outcome(source, hosted, limits)?,
     })
 }
 
@@ -436,19 +441,24 @@ fn write_scope(scope: Option<&domain::CharterRef>) -> (Option<Box<[u8]>>, Option
 fn read_scope(
     scope: Option<Box<[u8]>>,
     composed: Option<wire::CharterComposed>,
+    layout: Layout,
 ) -> Result<Option<domain::CharterRef>, wire::Problem> {
     match (scope, composed) {
         (Some(name), None) => Ok(Some(domain::CharterRef::Project(name))),
         (None, Some(wire::CharterComposed { way, recipe })) => Ok(Some(domain::CharterRef::Composed { way, recipe })),
         (None, None) => Ok(None),
         (Some(_), Some(_)) => {
-            Err(wire::Problem { path: wire::paths::TASK_HISTORY_SCOPE, reason: skein_codec::Reason::Malformed })
+            Err(problem(layout.path(wire::paths::TASK_HISTORY_SCOPE, wire::paths::HOT_HISTORY_SCOPE)))
         }
     }
 }
 
-fn task_history(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wire::TaskHistory, wire::Problem> {
-    let (scope, composed_scope) = write_scope(source.scope.as_ref());
+fn task_history(
+    source: &domain::TaskRecord,
+    hosted: &domain::HostedRun,
+    limits: &wire::Limits,
+) -> Result<wire::TaskHistory, wire::Problem> {
+    let (scope, composed_scope) = write_scope(source.scope());
     Ok(wire::TaskHistory {
         last_activity: source.last_activity.as_nanos(),
         ended_below: mapped::endings_to_record(&source.ended_below),
@@ -457,8 +467,11 @@ fn task_history(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wi
         hold: source.hold,
         placed: source.placed,
         proposal_rows: proposal_rows(&source.proposal_rows, limits)?,
-        instructions: source.instructions.clone(),
-        refused: refused(&source.refused, limits)?,
+        instructions: match source.instructions() {
+            Some(words) => Some(Box::from(words)),
+            None => None,
+        },
+        refused: refused(source.refused(), limits)?,
         grace: optional_grace(source.grace.as_ref()),
         settings: mapped::settings_revision_to_record(&source.settings),
         charters: source.charters,
@@ -468,8 +481,8 @@ fn task_history(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wi
         created_at: source.created_at.as_nanos(),
         changed: source.changed.as_nanos(),
         phase_since: source.phase_since.as_nanos(),
-        run_since: value::wall(source.run_since),
-        retry_notice: optional_retry_notice(source.retry_notice.as_ref()),
+        run_since: value::wall(hosted.run_since),
+        retry_notice: optional_retry_notice(hosted.retry_notice.as_ref()),
         ended_at: value::wall(source.ended_at),
         revision: source.revision,
     })
@@ -484,6 +497,7 @@ const fn news_wait(wait: Option<domain::NewsWait>) -> Option<wire::NewsWait> {
 
 fn task_run(
     source: &domain::TaskRecord,
+    hosted: &domain::HostedRun,
     limits: &wire::Limits,
     moved: Option<&[u64; 64]>,
 ) -> Result<wire::TaskRun, wire::Problem> {
@@ -491,26 +505,26 @@ fn task_run(
         milestone: source.milestone,
         activity: source.activity,
         due_reason: value::why(source.due_reason),
-        reasons: source.reasons.0,
-        offered: source.offered.0,
-        narrowing: source.narrowing,
-        llm_changed: source.llm_changed,
+        reasons: hosted.reasons.0,
+        offered: hosted.offered.0,
+        narrowing: hosted.narrowing,
+        llm_changed: source.llm_changed(),
         result_position: source.result_position,
-        last_reply: source.last_reply,
-        replies: replies(&source.replies, limits)?,
+        last_reply: source.last_reply(),
+        replies: replies(source.replies(), limits)?,
         escalation: state::escalation(&source.escalation),
         proposal: optional_proposal(source.proposal.as_deref(), limits, moved)?,
-        result_proposal: source.result_proposal,
+        result_proposal: source.result_proposal(),
         number: source.number,
         project: source.project,
         requester: mapped::party_to_record(&source.requester),
-        run_spent: source.run_spent,
-        run_reserved: source.run_reserved,
-        open_attempt: super::lifecycle::open(source.open_attempt.as_ref())?,
-        suspension: super::lifecycle::suspension(source.suspension),
-        suspended: source.suspended,
-        restarted: source.restarted,
-        news_wait: news_wait(source.news_wait),
+        run_spent: source.run_spent(),
+        run_reserved: source.run_reserved(),
+        open_attempt: super::lifecycle::open(hosted.open_attempt.as_ref())?,
+        suspension: super::lifecycle::suspension(hosted.suspension),
+        suspended: hosted.suspended,
+        restarted: hosted.restarted,
+        news_wait: news_wait(source.news_wait()),
     })
 }
 
@@ -524,13 +538,13 @@ fn task_definition(
         flags: mapped::flags_to_record(&source.flags),
         root: source.root,
         depth: source.depth,
-        executor: mapped::executor_to_record(&source.executor),
-        llm: value::llm(source.llm.as_ref())?,
-        kept_account: source.kept_account,
-        taken_by: source.taken_by,
-        person_answer: optional_person_answer(source.person_answer.as_ref()),
-        person_wait: optional_person_wait(source.person_wait.as_ref()),
-        recurring: optional_recurring(source.recurring.as_deref(), limits, moved)?,
+        executor: mapped::executor_to_record(&source.executor()),
+        llm: value::llm(source.llm())?,
+        kept_account: source.kept_account(),
+        taken_by: source.taken_by(),
+        person_answer: optional_person_answer(source.person_answer().as_ref()),
+        person_wait: optional_person_wait(source.person_wait().as_ref()),
+        recurring: optional_recurring(source.recurring(), limits, moved)?,
         tracked: source.tracked,
         spec: value::spec(&source.spec, limits)?,
         contract: value::contract(&source.contract, limits)?,
@@ -564,23 +578,27 @@ fn read_notice_credits(source: List<wire::NoticeCredit>) -> Box<[domain::NoticeC
     members.into_boxed()
 }
 
-fn task_interests(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wire::TaskInterests, wire::Problem> {
-    let StoredInbox { items, answers, results } = inbox(&source.inbox, &source.unrecorded, &source.questions, limits)?;
+fn task_interests(
+    source: &domain::TaskRecord,
+    hosted: &domain::HostedRun,
+    limits: &wire::Limits,
+) -> Result<wire::TaskInterests, wire::Problem> {
+    let StoredInbox { items, answers, results } = inbox(&source.inbox, source.unrecorded(), &source.questions, limits)?;
     Ok(wire::TaskInterests {
         holdings: holdings(&source.holdings, limits)?,
         holds_taken: source.holds_taken,
         hold_wait_since: value::wall(source.hold_wait_since),
         hold_bound_since: value::wall(source.hold_bound_since),
         delegates: delegates(&source.delegates, limits)?,
-        result_followups: result_followups(&source.result_followups, limits)?,
+        result_followups: result_followups(source.result_followups(), limits)?,
         references: references(&source.references, limits)?,
         subscriptions: subscriptions(&source.subscriptions, limits)?,
         wake: mapped::wake_policy_to_record(&source.wake),
-        turn: source.turn,
+        turn: source.turn(),
         last_message: source.last_message,
         inbox: items,
-        saved: saved(&source.saved, limits)?,
-        ever_turned: wire::TranscriptState { ever_turned: source.ever_turned },
+        saved: saved(&hosted.saved, limits)?,
+        ever_turned: wire::TranscriptState { ever_turned: source.ever_turned() },
         made: source.made,
         notice_credits: notice_credits(&source.notice_credits, limits)?,
         unrecorded_answers: answers,
@@ -588,22 +606,35 @@ fn task_interests(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<
     })
 }
 
-fn task_outcome(source: &domain::TaskRecord, limits: &wire::Limits) -> Result<wire::TaskOutcome, wire::Problem> {
+fn task_outcome(
+    source: &domain::TaskRecord,
+    hosted: &domain::HostedRun,
+    limits: &wire::Limits,
+) -> Result<wire::TaskOutcome, wire::Problem> {
     let context = &Context::new(limits, None);
     Ok(wire::TaskOutcome {
         attempt: source.attempt,
-        last_answer: source.last_answer,
-        tries: mapped::tries_to_record(&source.tries),
-        invalid_result: optional_invalid(source.invalid_result),
-        refusals: source.refusals,
+        last_answer: hosted.last_answer,
+        tries: mapped::tries_to_record(&hosted.tries),
+        invalid_result: optional_invalid(hosted.invalid_result),
+        refusals: hosted.refusals,
         phase: mapped::phase_to_record(&source.phase, context)?,
-        room_wait: room_wait(source.room_wait),
+        room_wait: room_wait(source.room_wait()),
     })
 }
 /// Read every retained task field.
-#[expect(clippy::too_many_lines, reason = "one translation carries every retained task field")]
 pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Result<domain::TaskRecord, wire::Problem> {
+    read_before_talk_at(source, limits, Layout::Ended)
+}
+
+#[expect(clippy::too_many_lines, reason = "one durable record reconstructs the common fields and its executor part")]
+fn read_before_talk_at(
+    source: wire::BeforeTalk,
+    limits: &wire::Limits,
+    layout: Layout,
+) -> Result<domain::TaskRecord, wire::Problem> {
     let context = &Context::new(limits, None);
+    parts::check(&source, layout)?;
     let wire::BeforeTalk {
         activation_open,
         session,
@@ -619,37 +650,83 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         held_since,
     } = source;
 
-    let reasons = match super::reasons_to_domain(run.reasons) {
-        Ok(value) => value,
-        Err(reason) => return Err(wire::paths::TASK_RUN_REASONS.problem(reason)),
-    };
-    let offered = match super::reasons_to_domain(run.offered) {
-        Ok(value) => value,
-        Err(reason) => return Err(wire::paths::TASK_RUN_OFFERED.problem(reason)),
-    };
-
     let Inbox { words: inbox, unrecorded, credits: questions } =
         read_inbox(interests.inbox, interests.unrecorded_answers, interests.unrecorded_results, limits)?;
+    let mut part = domain::ExecutorPart::new(mapped::executor_to_domain(definition.executor));
+    if let domain::ExecutorPart::Agent(agent) = &mut part {
+        agent.scope = read_scope(history.scope, history.composed_scope, layout)?;
+        agent.instructions = history.instructions;
+        agent.llm = value::read_llm(definition.llm)?;
+        agent.kept_account = definition.kept_account;
+        agent.llm_changed = run.llm_changed;
+        agent.run_spent = run.run_spent;
+        agent.run_reserved = run.run_reserved;
+        agent.session = match session {
+            Some(session) => Some(mapped::session_to_domain(session)?),
+            None => None,
+        };
+        agent.words_woken = words_woken;
+        agent.unrecorded = unrecorded;
+        agent.refused = phase::read_references(history.refused);
+        agent.news_wait = match run.news_wait {
+            Some(wait) => Some(domain::NewsWait { since: Wall::from_nanos(wait.since), quiet_wakes: wait.quiet_wakes }),
+            None => None,
+        };
+        agent.last_reply = run.last_reply;
+        agent.replies = read_replies(run.replies);
+        agent.result_proposal = run.result_proposal;
+        agent.result_followups = phase::read_references(interests.result_followups);
+        agent.turn = interests.turn;
+        agent.ever_turned = interests.ever_turned.ever_turned;
+    }
+    match &mut part {
+        domain::ExecutorPart::Person(person) => {
+            person.taken_by = definition.taken_by;
+            person.person_answer = read_optional_person_answer(definition.person_answer);
+            person.person_wait = read_optional_person_wait(definition.person_wait);
+        }
+        domain::ExecutorPart::Procedure(procedure) => {
+            procedure.recurring = read_optional_recurring(definition.recurring, limits)?;
+            procedure.started_from = phase::read_references(started_from);
+            procedure.room_wait = read_room_wait(outcome.room_wait);
+        }
+        domain::ExecutorPart::Agent(domain::AgentPart { run: hosted, .. })
+        | domain::ExecutorPart::Job(domain::JobPart { run: hosted, kind: _ }) => {
+            let reasons = match super::reasons_to_domain(run.reasons) {
+                Ok(value) => value,
+                Err(reason) => return Err(wire::paths::TASK_RUN_REASONS.problem(reason)),
+            };
+            let offered = match super::reasons_to_domain(run.offered) {
+                Ok(value) => value,
+                Err(reason) => return Err(wire::paths::TASK_RUN_OFFERED.problem(reason)),
+            };
+
+            *hosted = domain::HostedRun {
+                activation_open,
+                offered,
+                reasons,
+                run_since: value::read_wall(history.run_since),
+                retry_notice: read_optional_retry_notice(history.retry_notice),
+                open_attempt: super::lifecycle::read_open(run.open_attempt)?,
+                suspension: super::lifecycle::read_suspension(run.suspension),
+                suspended: run.suspended,
+                restarted: run.restarted,
+                narrowing: run.narrowing,
+                saved: read_saved(interests.saved, limits)?,
+                last_answer: outcome.last_answer,
+                tries: mapped::tries_to_domain(outcome.tries),
+                invalid_result: read_optional_invalid(outcome.invalid_result),
+                refusals: outcome.refusals,
+            };
+        }
+    }
     Ok(domain::TaskRecord {
         work: 0,
         recipe: None,
         recipe_counts: Box::new([]),
-        concluded: None,
         application_delegate: false,
-        connector_holdings: Box::new([]),
-        talk: None,
-        activation_open,
-        session: match session {
-            Some(session) => Some(mapped::session_to_domain(session)?),
-            None => None,
-        },
         closer,
-        parked_result: None,
-        offered,
-        reasons,
         asked_requester,
-        words_woken,
-        unrecorded,
         label: definition.label,
         flags: mapped::flags_to_domain(definition.flags),
         last_activity: Wall::from_nanos(history.last_activity),
@@ -659,54 +736,28 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         hold: history.hold,
         placed: history.placed,
         proposal_rows: read_proposal_rows(history.proposal_rows),
-        instructions: history.instructions,
-        refused: phase::read_references(history.refused),
         grace: read_optional_grace(history.grace),
         settings: mapped::settings_revision_to_domain(history.settings),
         charters: history.charters,
-        scope: read_scope(history.scope, history.composed_scope)?,
         revisions: mapped::revisions_to_domain(history.revisions),
         created_at: Wall::from_nanos(history.created_at),
         changed: Wall::from_nanos(history.changed),
         phase_since: Wall::from_nanos(history.phase_since),
         held_since: value::read_wall(held_since),
-        run_since: value::read_wall(history.run_since),
-        retry_notice: read_optional_retry_notice(history.retry_notice),
         ended_at: value::read_wall(history.ended_at),
         revision: history.revision,
         milestone: run.milestone,
-        open_attempt: super::lifecycle::read_open(run.open_attempt)?,
-        suspension: super::lifecycle::read_suspension(run.suspension),
-        suspended: run.suspended,
-        restarted: run.restarted,
-        news_wait: match run.news_wait {
-            Some(wait) => Some(domain::NewsWait { since: Wall::from_nanos(wait.since), quiet_wakes: wait.quiet_wakes }),
-            None => None,
-        },
         activity: run.activity,
         due_reason: value::read_why(run.due_reason),
-        narrowing: run.narrowing,
-        llm_changed: run.llm_changed,
         result_position: run.result_position,
-        last_reply: run.last_reply,
-        replies: read_replies(run.replies),
         escalation: state::read_escalation(run.escalation),
         proposal: read_optional_proposal(run.proposal, limits)?,
-        result_proposal: run.result_proposal,
         number: run.number,
         project: run.project,
         requester: mapped::party_to_domain(run.requester),
-        run_spent: run.run_spent,
-        run_reserved: run.run_reserved,
         root: definition.root,
         depth: definition.depth,
-        executor: mapped::executor_to_domain(definition.executor),
-        llm: value::read_llm(definition.llm)?,
-        kept_account: definition.kept_account,
-        taken_by: definition.taken_by,
-        person_answer: read_optional_person_answer(definition.person_answer),
-        person_wait: read_optional_person_wait(definition.person_wait),
-        recurring: read_optional_recurring(definition.recurring, limits)?,
+        part,
         tracked: definition.tracked,
         spec: value::read_spec(definition.spec, limits)?,
         contract: value::read_contract(definition.contract, limits)?,
@@ -714,7 +765,6 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         numbers: mapped::numbers_to_domain(definition.numbers),
         funder: mapped::funder_to_domain(definition.funder),
         dependencies: phase::read_references(definition.dependencies),
-        started_from: phase::read_references(started_from),
         waiting_on: phase::read_references(definition.waiting_on),
         added: read_added(definition.added),
         holdings: read_holdings(interests.holdings, limits)?,
@@ -722,24 +772,15 @@ pub fn read_before_talk(source: wire::BeforeTalk, limits: &wire::Limits) -> Resu
         hold_wait_since: value::read_wall(interests.hold_wait_since),
         hold_bound_since: value::read_wall(interests.hold_bound_since),
         delegates: phase::read_references(interests.delegates),
-        result_followups: phase::read_references(interests.result_followups),
         references: phase::read_references(interests.references),
         questions,
         notice_credits: read_notice_credits(interests.notice_credits),
         subscriptions: read_subscriptions(interests.subscriptions),
         wake: mapped::wake_policy_to_domain(interests.wake),
-        turn: interests.turn,
         last_message: interests.last_message,
         inbox,
-        saved: read_saved(interests.saved, limits)?,
-        ever_turned: interests.ever_turned.ever_turned,
         made: interests.made,
         attempt: outcome.attempt,
-        last_answer: outcome.last_answer,
-        tries: mapped::tries_to_domain(outcome.tries),
-        invalid_result: read_optional_invalid(outcome.invalid_result),
-        refusals: outcome.refusals,
-        room_wait: read_room_wait(outcome.room_wait),
         phase: mapped::phase_to_domain(outcome.phase, context)?,
     })
 }
@@ -809,18 +850,18 @@ pub fn task_record(
     limits: &wire::Limits,
     moved: Option<&[u64; 64]>,
 ) -> Result<wire::TaskRecord, wire::Problem> {
-    let talk = match source.talk {
+    let talk = match source.talk() {
         Some(talk) => Some(mapped::talk_to_record(&talk)),
         None => None,
     };
     Ok(wire::TaskRecord {
         record: before_talk(source, limits, moved)?,
         talk,
-        concluded: concluded(source.concluded),
+        concluded: concluded(source.concluded()),
         work: work_stamp(source, limits)?,
         application_delegate: source.application_delegate,
         connector_holdings: write_connector_holdings(
-            &source.connector_holdings,
+            source.connector_holdings(),
             limits.task_record_connector_holdings,
             wire::paths::TASK_RECORD_CONNECTOR_HOLDINGS,
         )?,
@@ -828,15 +869,28 @@ pub fn task_record(
 }
 
 pub fn read_task_record(source: wire::TaskRecord, limits: &wire::Limits) -> Result<domain::TaskRecord, wire::Problem> {
-    let mut record = read_before_talk(source.record, limits)?;
+    read_task_record_at(source, limits, Layout::Ended)
+}
+
+fn read_task_record_at(
+    source: wire::TaskRecord,
+    limits: &wire::Limits,
+    layout: Layout,
+) -> Result<domain::TaskRecord, wire::Problem> {
+    parts::check_outer(&source, layout)?;
+    let mut record = read_before_talk_at(source.record, limits, layout)?;
     restore_work(&mut record, source.work);
-    record.concluded = read_concluded(source.concluded);
+    if let Some(procedure) = record.procedure_mut() {
+        procedure.concluded = read_concluded(source.concluded);
+    }
     record.application_delegate = source.application_delegate;
-    record.connector_holdings = read_connector_holdings(source.connector_holdings);
-    record.talk = match source.talk {
-        Some(talk) => Some(mapped::talk_to_domain(talk)),
-        None => None,
-    };
+    if let Some(agent) = record.agent_mut() {
+        agent.connector_holdings = read_connector_holdings(source.connector_holdings);
+        agent.talk = match source.talk {
+            Some(talk) => Some(mapped::talk_to_domain(talk)),
+            None => None,
+        };
+    }
     Ok(record)
 }
 
@@ -868,19 +922,11 @@ pub fn live_hot(
         work: _,
         recipe: _,
         recipe_counts: _,
-        concluded: concluding,
         application_delegate,
-        talk,
-        session,
-        activation_open,
         closer,
-        parked_result,
-        reasons,
-        offered,
         placed,
         settings,
         charters,
-        scope,
         label,
         flags,
         last_activity,
@@ -889,48 +935,26 @@ pub fn live_hot(
         question_lines,
         hold,
         proposal_rows,
-        instructions: _,
-        llm,
-        kept_account,
-        refused,
         grace,
         revisions,
         created_at,
         changed,
         phase_since,
         held_since,
-        run_since,
-        retry_notice,
         ended_at,
         revision,
-        milestone,
-        activity,
-        open_attempt,
-        suspension,
-        suspended,
-        restarted,
-        news_wait: wait,
-        due_reason,
-        narrowing,
-        llm_changed,
-        result_position,
-        last_reply,
-        replies,
-        escalation,
-        proposal,
-        result_proposal,
-        number,
-        project,
-        requester,
-        run_spent,
-        run_reserved,
+        milestone: _,
+        activity: _,
+        due_reason: _,
+        result_position: _,
+        escalation: _,
+        proposal: _,
+        number: _,
+        project: _,
+        requester: _,
         root,
         depth,
-        executor,
-        taken_by,
-        person_answer,
-        person_wait,
-        recurring,
+        part: _,
         tracked,
         spec: _,
         contract: _,
@@ -938,7 +962,6 @@ pub fn live_hot(
         numbers,
         funder,
         dependencies,
-        started_from,
         added,
         waiting_on,
         holdings,
@@ -946,31 +969,21 @@ pub fn live_hot(
         hold_wait_since,
         hold_bound_since,
         delegates,
-        result_followups,
         references,
         questions,
-        connector_holdings,
         notice_credits,
         subscriptions,
         wake,
-        turn,
         last_message,
         inbox,
-        unrecorded,
-        saved,
-        ever_turned,
         made,
         attempt,
-        last_answer,
-        tries,
-        invalid_result,
-        refusals,
         phase,
-        room_wait,
         asked_requester,
-        words_woken,
     } = source;
-    let (scope, composed_scope) = write_scope(scope.as_ref());
+    let initial = domain::HostedRun::initial();
+    let hosted = source.run().unwrap_or(&initial);
+    let (scope, composed_scope) = write_scope(source.scope());
     let history = wire::HotHistory {
         last_activity: last_activity.as_nanos(),
         ended_below: mapped::endings_to_record(ended_below),
@@ -979,7 +992,7 @@ pub fn live_hot(
         hold: *hold,
         placed: *placed,
         proposal_rows: hot_proposal_rows(proposal_rows, limits)?,
-        refused: phase::references(refused, limits.hot_history_refused, wire::paths::HOT_HISTORY_REFUSED)?,
+        refused: phase::references(source.refused(), limits.hot_history_refused, wire::paths::HOT_HISTORY_REFUSED)?,
         grace: optional_grace(grace.as_ref()),
         settings: mapped::settings_revision_to_record(settings),
         charters: *charters,
@@ -989,48 +1002,24 @@ pub fn live_hot(
         created_at: created_at.as_nanos(),
         changed: changed.as_nanos(),
         phase_since: phase_since.as_nanos(),
-        run_since: value::wall(*run_since),
-        retry_notice: optional_retry_notice(retry_notice.as_ref()),
+        run_since: value::wall(hosted.run_since),
+        retry_notice: optional_retry_notice(hosted.retry_notice.as_ref()),
         ended_at: value::wall(*ended_at),
         revision: *revision,
     };
-    let run = wire::TaskRun {
-        milestone: *milestone,
-        activity: *activity,
-        open_attempt: super::lifecycle::open(open_attempt.as_ref())?,
-        suspension: super::lifecycle::suspension(*suspension),
-        suspended: *suspended,
-        restarted: *restarted,
-        news_wait: news_wait(*wait),
-        due_reason: value::why(*due_reason),
-        reasons: reasons.0,
-        offered: offered.0,
-        narrowing: *narrowing,
-        llm_changed: *llm_changed,
-        result_position: *result_position,
-        last_reply: *last_reply,
-        replies: self::replies(replies, limits)?,
-        escalation: state::escalation(escalation),
-        proposal: optional_proposal(proposal.as_deref(), limits, moved)?,
-        result_proposal: *result_proposal,
-        number: *number,
-        project: *project,
-        requester: mapped::party_to_record(requester),
-        run_spent: *run_spent,
-        run_reserved: *run_reserved,
-    };
+    let run = task_run(source, hosted, limits, moved)?;
     let definition = wire::HotDefinition {
         label: *label,
         flags: mapped::flags_to_record(flags),
         root: *root,
         depth: *depth,
-        executor: mapped::executor_to_record(executor),
-        llm: value::llm(llm.as_ref())?,
-        kept_account: *kept_account,
-        taken_by: *taken_by,
-        person_answer: optional_person_answer(person_answer.as_ref()),
-        person_wait: optional_person_wait(person_wait.as_ref()),
-        recurring: optional_recurring(recurring.as_deref(), limits, moved)?,
+        executor: mapped::executor_to_record(&source.executor()),
+        llm: value::llm(source.llm())?,
+        kept_account: source.kept_account(),
+        taken_by: source.taken_by(),
+        person_answer: optional_person_answer(source.person_answer().as_ref()),
+        person_wait: optional_person_wait(source.person_wait().as_ref()),
+        recurring: optional_recurring(source.recurring(), limits, moved)?,
         tracked: *tracked,
         numbers: mapped::numbers_to_record(numbers),
         funder: mapped::funder_to_record(funder),
@@ -1046,22 +1035,22 @@ pub fn live_hot(
         )?,
         added: hot_added(added, limits)?,
     };
-    let StoredInbox { items, answers, results } = self::inbox(inbox, unrecorded, questions, limits)?;
+    let StoredInbox { items, answers, results } = self::inbox(inbox, source.unrecorded(), questions, limits)?;
     let interests = wire::TaskInterests {
         holdings: self::holdings(holdings, limits)?,
         holds_taken: *holds_taken,
         hold_wait_since: value::wall(*hold_wait_since),
         hold_bound_since: value::wall(*hold_bound_since),
         delegates: self::delegates(delegates, limits)?,
-        result_followups: self::result_followups(result_followups, limits)?,
+        result_followups: result_followups(source.result_followups(), limits)?,
         references: self::references(references, limits)?,
         subscriptions: self::subscriptions(subscriptions, limits)?,
         wake: mapped::wake_policy_to_record(wake),
-        turn: *turn,
+        turn: source.turn(),
         last_message: *last_message,
         inbox: items,
-        saved: self::saved(saved, limits)?,
-        ever_turned: wire::TranscriptState { ever_turned: *ever_turned },
+        saved: saved(&hosted.saved, limits)?,
+        ever_turned: wire::TranscriptState { ever_turned: source.ever_turned() },
         made: *made,
         notice_credits: self::notice_credits(notice_credits, limits)?,
         unrecorded_answers: answers,
@@ -1069,44 +1058,44 @@ pub fn live_hot(
     };
     let outcome = wire::TaskOutcome {
         attempt: *attempt,
-        last_answer: *last_answer,
-        tries: mapped::tries_to_record(tries),
-        invalid_result: optional_invalid(*invalid_result),
-        refusals: *refusals,
+        last_answer: hosted.last_answer,
+        tries: mapped::tries_to_record(&hosted.tries),
+        invalid_result: optional_invalid(hosted.invalid_result),
+        refusals: hosted.refusals,
         phase: mapped::phase_to_record(phase, context)?,
-        room_wait: self::room_wait(*room_wait),
+        room_wait: room_wait(source.room_wait()),
     };
     Ok(wire::LiveHot {
         work: work_stamp(source, limits)?,
-        concluded: concluded(*concluding),
+        concluded: concluded(source.concluded()),
         application_delegate: *application_delegate,
         connector_holdings: write_connector_holdings(
-            connector_holdings,
+            source.connector_holdings(),
             limits.live_hot_connector_holdings,
             wire::paths::LIVE_HOT_CONNECTOR_HOLDINGS,
         )?,
-        talk: match *talk {
+        talk: match source.talk() {
             Some(talk) => Some(mapped::talk_to_record(&talk)),
             None => None,
         },
-        activation_open: *activation_open,
-        session: match *session {
+        activation_open: hosted.activation_open,
+        session: match source.session() {
             Some(session) => Some(mapped::session_to_record(&session)),
             None => None,
         },
         closer: *closer,
-        parked_result: match parked_result {
+        parked_result: match source.parked_result() {
             Some(result) => Some(super::task_result_to_record(result, context)?),
             None => None,
         },
         asked_requester: *asked_requester,
-        words_woken: *words_woken,
+        words_woken: source.words_woken(),
         held_since: value::wall(*held_since),
         history,
         run,
         definition,
         started_from: phase::references(
-            started_from,
+            source.started_from(),
             limits.live_hot_started_from,
             wire::paths::LIVE_HOT_STARTED_FROM,
         )?,
@@ -1282,14 +1271,17 @@ pub fn read_live(
         words_woken,
         held_since,
     };
-    let mut row = read_task_record(
+    parts::check_parked_result(&record.definition.executor, parked_result.is_some())?;
+    let mut row = read_task_record_at(
         wire::TaskRecord { record, talk, concluded, work, application_delegate, connector_holdings },
         limits,
+        Layout::Hot,
     )?;
-    row.parked_result = match parked_result {
-        Some(result) => Some(super::task_result_to_domain(result, &Context::new(limits, None))?),
-        None => None,
-    };
+    if let Some(agent) = row.agent_mut()
+        && let Some(result) = parked_result
+    {
+        agent.parked_result = Some(super::task_result_to_domain(result, &Context::new(limits, None))?);
+    }
     Ok(row)
 }
 

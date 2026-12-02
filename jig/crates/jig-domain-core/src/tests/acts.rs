@@ -443,7 +443,7 @@ fn procedure_with_question(direct_answers: bool) -> (Core, Limits) {
     let task = new_row(&core, PROCEDURE_TASK, funder, None);
     fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([task]));
     let mut row = core.tasks.task(PROCEDURE_TASK).expect("task row").clone();
-    row.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
+    row.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 1, code: 1 });
     row.phase = tasks::Phase::Active(tasks::Active::Idle);
     row.last_message = PROCEDURE_QUESTION;
     let line = row.activity.checked_add(1).expect("one question line");
@@ -577,7 +577,7 @@ fn offered_person_handoffs_and_answers_reach_the_child_and_change_the_offer() {
         .unwrap();
     send_task(&mut core, &limits, event);
     assert_eq!(person_task_flight(&mut core, Token::new(81)), Some(PersonTaskRoute::Take(5)));
-    assert_eq!(core.tasks.task(5).unwrap().taken_by, Some(1));
+    assert_eq!(core.tasks.task(5).unwrap().taken_by(), Some(1));
     assert_eq!(
         offers::admit(&core, &limits, 1, Act::Take, &subject, Wall::EPOCH),
         Admission::Refused(people::Refusal::NotWaiting)
@@ -597,7 +597,7 @@ fn offered_person_handoffs_and_answers_reach_the_child_and_change_the_offer() {
         .unwrap();
     send_task(&mut core, &limits, event);
     assert_eq!(person_task_flight(&mut core, Token::new(82)), Some(PersonTaskRoute::HandBack(5)));
-    assert_eq!(core.tasks.task(5).unwrap().taken_by, None);
+    assert_eq!(core.tasks.task(5).unwrap().taken_by(), None);
     holding(&mut core, &limits, people::Role::Owner);
     let why = people::Refusal::NotWaiting;
     assert_eq!(offers::admit(&core, &limits, 1, Act::Answer, &subject, Wall::EPOCH), Admission::Refused(why.clone()));
@@ -645,7 +645,7 @@ fn offered_person_handoffs_and_answers_reach_the_child_and_change_the_offer() {
         .unwrap();
     send_task(&mut core, &limits, event);
     assert_eq!(person_task_flight(&mut core, Token::new(85)), Some(PersonTaskRoute::Answer(5)));
-    let actor = core.tasks.task(5).unwrap().person_answer.unwrap();
+    let actor = core.tasks.task(5).unwrap().person_answer().unwrap();
     assert_eq!(actor.by, 1);
     assert_eq!(
         offers::admit(&core, &limits, 1, Act::Answer, &subject, Wall::EPOCH),
@@ -697,7 +697,7 @@ fn a_named_person_can_answer_without_project_membership() {
         .unwrap();
     send_task(&mut core, &limits, event);
     assert_eq!(person_task_flight(&mut core, Token::new(87)), Some(PersonTaskRoute::Answer(5)));
-    assert_eq!(core.tasks.task(5).unwrap().person_answer.unwrap().by, 1);
+    assert_eq!(core.tasks.task(5).unwrap().person_answer().unwrap().by, 1);
 }
 
 #[test]
@@ -1372,7 +1372,7 @@ fn a_procedure_repeat_is_refused_before_authority_and_its_uncertain_effect_keeps
     *why = tasks::Hold::Uncertain { entry: 1 };
     assert_eq!(revisions::release_run(&procedure, Some(true)), Ok(()));
     assert_eq!(revisions::release_run(&procedure, Some(false)), Ok(()));
-    procedure.executor = tasks::Executor::Agent { charter: 1 };
+    procedure.part = tasks::ExecutorPart::new(tasks::Executor::Agent { charter: 1 });
     assert_eq!(revisions::release_run(&procedure, Some(true)), Ok(()));
 }
 

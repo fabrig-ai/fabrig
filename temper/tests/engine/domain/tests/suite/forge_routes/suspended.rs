@@ -14,7 +14,7 @@ fn unblamed(world: &World, owner: u64, change: u64, producer: u64) {
     assert_eq!(questions::row(world, change).delegate, Some((producer, Delegate::Produce)));
     assert_eq!(questions::row(world, change).change.state, State::Producing { requested: true });
     assert_eq!(live_task(world, change).delegates.as_ref(), &[producer], "no repair task");
-    assert_eq!(live_task(world, producer).tries, tasks::Tries::NONE);
+    assert_eq!(live_task(world, producer).tries(), tasks::Tries::NONE);
     for task in [owner, change, producer] {
         let row = live_task(world, task);
         assert!(matches!(row.phase, tasks::Phase::Active(_)), "task {task}: {:?}", row.phase);
@@ -54,7 +54,7 @@ fn a_suspended_producer_waits_past_the_stall_without_blame_and_restarts_with_who
     world.send(protocol::up(CHANNEL, host::LinkUp::Draining, engine::Parts::none()));
     world.send(protocol::shutdown(CHANNEL, producer.task, producer.attempt, 1));
     world.advance_ticks(40);
-    let suspended = live_task(&world, producer.task).suspension.expect("worker shutdown reaches the tasks child");
+    let suspended = live_task(&world, producer.task).suspension().expect("worker shutdown reaches the tasks child");
     assert_eq!(suspended.worker, 1);
     assert_eq!(suspended.until.as_nanos() - suspended.since.as_nanos(), WINDOW.as_nanos());
     assert!(world.store.rows.values().any(|record| matches!(record,

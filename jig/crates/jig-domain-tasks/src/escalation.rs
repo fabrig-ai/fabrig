@@ -343,8 +343,10 @@ pub(crate) fn decide(
         match decision {
             EscalationDecision::Release => {
                 task.record.escalation = Escalation::Unheld { revision };
-                task.record.tries = Tries::NONE;
-                task.record.refusals = 0;
+                if let Some(run) = task.record.run_mut() {
+                    run.tries = Tries::NONE;
+                    run.refusals = 0;
+                }
                 let was = match core::mem::replace(&mut task.record.phase, Phase::Waiting) {
                     Phase::Held { was, why, .. } => {
                         if was == Was::Waiting && why != Hold::Circle {
@@ -363,7 +365,7 @@ pub(crate) fn decide(
                     Was::Closing(closing) => Phase::Closing(closing),
                 };
                 task.record.phase = crate::run::ends::for_question(&task.record, question)
-                    .amended(task.record.executor, task.record.phase.clone());
+                    .amended(task.record.executor(), task.record.phase.clone());
             }
             EscalationDecision::Reject { reason } => {
                 task.record.escalation = Escalation::Rejected { revision, by, reason }

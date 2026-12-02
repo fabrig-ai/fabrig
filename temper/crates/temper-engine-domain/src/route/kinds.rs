@@ -217,6 +217,9 @@ pub(super) fn read(
         crate::ForgeRead::Ways { project } => {
             crate::ForgeReadAnswer::Ways(Box::new(super::work::ways(domain, project)))
         }
+        crate::ForgeRead::WaysBatch(batch) => {
+            return super::ways::batch::read(domain, env, decision, reply, &frame, *batch);
+        }
         crate::ForgeRead::Milestone { project, task } => {
             return super::page_reads::milestone(domain, env, decision, frame.party, project, task, reply);
         }
@@ -325,6 +328,7 @@ fn read_allowed(
         ApplicationScope::Deployment => match query {
             crate::ForgeRead::Copy { .. } | crate::ForgeRead::Documents { .. } => unreachable!("task visibility reads"),
             crate::ForgeRead::History(query) => member(domain, env, decision, frame, query.project),
+            crate::ForgeRead::WaysBatch(_) => false,
             crate::ForgeRead::View { project, .. }
             | crate::ForgeRead::Finding { project, .. }
             | crate::ForgeRead::Ways { project }
@@ -346,6 +350,7 @@ fn read_allowed(
                     unreachable!("task visibility reads")
                 }
                 crate::ForgeRead::History(query) => query.project == project,
+                crate::ForgeRead::WaysBatch(batch) => batch.project == project,
                 crate::ForgeRead::View { project: requested, .. }
                 | crate::ForgeRead::Finding { project: requested, .. }
                 | crate::ForgeRead::Ways { project: requested }

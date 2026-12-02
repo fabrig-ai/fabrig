@@ -81,7 +81,7 @@ fn unread_retires_once_and_ignores_a_stale_preparation() {
     driver.pump();
     assert_eq!(failed_preparations(&mut driver, first.task), 1, "one unread terminal");
     assert_eq!(assignments(&driver), 0);
-    assert_eq!(live(&driver, first.task).tries.transient, 1);
+    assert_eq!(live(&driver, first.task).tries().transient, 1);
     // Reclaimed archive and load room can serve the next preparation.
     driver.fire_at(Duration::from_secs(2));
     driver.pump();
@@ -148,7 +148,7 @@ fn malformed_transcript_rows_and_texts_still_answer_failed() {
         driver.pump();
         assert_eq!(failed_preparations(&mut driver, first.task), 1, "{name}: malformed page answers Failed once");
         assert_eq!(assignments(&driver), 0, "{name}: no malformed page enters an assignment");
-        assert_eq!(live(&driver, first.task).tries.transient, 1, "{name}: one terminal");
+        assert_eq!(live(&driver, first.task).tries().transient, 1, "{name}: one terminal");
         driver.fire_at(Duration::from_secs(2));
         driver.pump();
         assert_eq!(assignments(&driver), 1, "{name}: retired read releases its room");
@@ -172,8 +172,8 @@ fn a_closed_unread_window_assigns_fresh_without_counting_or_retrying() {
         "no unusable window text enters the brief"
     );
     assert_eq!(assignments(&driver), 1);
-    assert_eq!(live(&driver, first.task).tries, tasks::Tries::NONE);
-    assert_eq!(live(&driver, first.task).refusals, 0);
+    assert_eq!(live(&driver, first.task).tries(), tasks::Tries::NONE);
+    assert_eq!(live(&driver, first.task).run().expect("hosted fixture").refusals, 0);
     assert_eq!(driver.windows.len(), 1, "one issued transcript load");
     let loads = driver.windows.len();
     driver.pump();
@@ -186,8 +186,8 @@ fn an_open_unread_window_keeps_the_transient_failure_policy() {
     let (mut driver, first, _) = unread_preparation(false);
     driver.pump();
     let row = live(&driver, first.task);
-    assert_eq!(row.tries, tasks::Tries { transient: 1, ..tasks::Tries::NONE });
-    assert_eq!(row.refusals, 0, "issued unread is a failure, not an admission refusal");
+    assert_eq!(row.tries(), tasks::Tries { transient: 1, ..tasks::Tries::NONE });
+    assert_eq!(row.run().expect("hosted fixture").refusals, 0, "issued unread is a failure, not an admission refusal");
     assert!(matches!(row.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
     assert_eq!(assignments(&driver), 0);
     // The existing simulated retry starts fresh after dropping the open window.
@@ -224,6 +224,6 @@ fn a_stale_unread_terminal_cannot_fail_a_later_preparation() {
     assert_eq!(resumed.conversation, fresh.conversation);
     assert_eq!(resumed.transcript.as_ref(), [Box::<[u8]>::from(b"fresh window".as_slice())]);
     assert_eq!(assignments(&driver), 2);
-    assert_eq!(live(&driver, first.task).tries, tasks::Tries::NONE);
-    assert_eq!(live(&driver, first.task).refusals, 0);
+    assert_eq!(live(&driver, first.task).tries(), tasks::Tries::NONE);
+    assert_eq!(live(&driver, first.task).run().expect("hosted fixture").refusals, 0);
 }

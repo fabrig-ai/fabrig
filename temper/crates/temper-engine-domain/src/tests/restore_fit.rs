@@ -243,7 +243,7 @@ fn a_task_correlation_past_its_limit_records_the_row_entrance_fit() {
     use jig_domain_tasks as tasks;
     let (source, _, goal) = super::projection_settled::live_goal(None);
     let mut task = test_access::core(&source.engine).tasks.task(goal).unwrap().clone();
-    task.executor = tasks::Executor::Agent { charter: 1 };
+    task.part = tasks::ExecutorPart::new(tasks::Executor::Agent { charter: 1 });
     task.attempt = 1;
     let (mut domain, env) = starting();
     let bound = u64::from(env.limits.tasks.tasks);
@@ -275,7 +275,7 @@ fn the_root_reports_a_missing_charter_at_link() {
     const MISSING: u32 = 99;
     let (source, _, number) = super::projection_settled::live_goal(None);
     let mut task = test_access::core(&source.engine).tasks.task(number).unwrap().clone();
-    task.executor = tasks::Executor::Agent { charter: MISSING };
+    task.part = tasks::ExecutorPart::new(tasks::Executor::Agent { charter: MISSING });
     let revision = task.settings.task;
     let funding = *test_access::core(&source.engine).tasks.funding(task.funder).unwrap();
 

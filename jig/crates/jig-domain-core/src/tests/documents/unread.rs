@@ -27,7 +27,7 @@ fn task_documents_merge_unrecorded_and_inbox_directing_words() {
     let mut row = core.tasks.task(2).unwrap().clone();
     row.requester = tasks::Party::Person(42);
     let person = tasks::Party::Person(42);
-    row.unrecorded = Box::new(
+    row.agent_mut().expect("agent task").unrecorded = Box::new(
         [
             word(77, person, b"Also add a /ready endpoint beside /health."),
             tasks::Word { kind: tasks::MessageKind::Answer { question: 76 }, ..word(78, person, b"Keep both routes") },
@@ -50,7 +50,7 @@ fn task_documents_merge_unrecorded_and_inbox_directing_words() {
     }
     // The 256-byte boundary lies inside a three-byte character.
     let words = "界".repeat(100);
-    row.unrecorded = Box::new([]);
+    row.agent_mut().expect("agent task").unrecorded = Box::new([]);
     row.inbox = Box::new([word(81, person, words.as_bytes())]);
     let task = task_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap();
     let head = task.unread.get(0).unwrap();

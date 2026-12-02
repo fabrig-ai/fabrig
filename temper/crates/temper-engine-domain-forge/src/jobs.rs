@@ -1,4 +1,4 @@
-//! Merge, close and finish job specs ask the worker to find the hook in its checkout
+//! Merge and close job specs name the hook the worker finds by the job's kind
 //! (temper/docs/design/protocol/hooks.md, 4.2; temper/docs/design/protocol/wires.md, 8).
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
@@ -11,14 +11,13 @@ use temper_protocol_worker_wire::{
 pub const CLOSE_HOOK: &[u8] = b".temper/hooks/close";
 const MERGE_HOOK: &[u8] = b".temper/hooks/merge";
 
-fn find_hook(repository: &[u8], hook: &[u8], request: Box<[u8]>, refusal: bool) -> v1::JobSpec {
+fn hook_spec(repository: &[u8], hook: &[u8], request: Box<[u8]>, refusal: bool) -> v1::JobSpec {
     v1::JobSpec {
         command: bytes::concat(&[repository, b"/", hook]),
         request,
         refusal,
         result: if refusal { CLOSE_RESULT_BYTES } else { DEFAULT_JOB_RESULT_BYTES },
         outdated: refusal,
-        find: true,
     }
 }
 
@@ -29,7 +28,7 @@ fn merge_spec(repository: &[u8], head: &Commit, base: &Commit) -> v1::JobSpec {
     crate::routing::append(&mut request, b"\",\"base\":\"");
     crate::routing::append(&mut request, &crate::commit_text(base));
     crate::routing::append(&mut request, b"\"}");
-    find_hook(repository, MERGE_HOOK, request.into_boxed(), false)
+    hook_spec(repository, MERGE_HOOK, request.into_boxed(), false)
 }
 
 fn fits(spec: &v1::JobSpec, bound: u32) -> bool {
@@ -50,7 +49,7 @@ pub fn merge(repository: &[u8], head: &Commit, base: &Commit, bound: u32) -> Opt
 
 #[must_use]
 pub fn close(repository: &[u8], request: &[u8], bound: u32) -> Option<Box<[u8]>> {
-    encode(&find_hook(repository, CLOSE_HOOK, bytes::copy_of(request), true), bound)
+    encode(&hook_spec(repository, CLOSE_HOOK, bytes::copy_of(request), true), bound)
 }
 
 /// The commandless head job (temper/docs/design/domain/worker/jobs.md, 2).
@@ -72,7 +71,6 @@ pub fn head(goal: u64, source: &Commit, base: &Commit, bound: u32) -> Option<Box
             refusal: false,
             result: DEFAULT_JOB_RESULT_BYTES,
             outdated: false,
-            find: false,
         },
         bound,
     )
@@ -96,7 +94,6 @@ pub fn finish(bound: u32, result: u32, hook: bool, push: bool) -> Option<Box<[u8
             refusal: false,
             result,
             outdated: false,
-            find: false,
         },
         bound,
     )

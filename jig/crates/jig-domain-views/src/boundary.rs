@@ -29,7 +29,7 @@ pub struct TurnName {
     pub retry: u32,
 }
 
-/// A provider call's opaque identity (`jig/docs/design/client/domain/contract/watches.md`, 1.3).
+/// A call's opaque identity (`jig/docs/design/client/domain/contract/watches.md`, 1.3).
 /// Compare only for equality. The same provider id in another issued completion
 /// or owner names a different call; none of these values is a routing number.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -47,7 +47,8 @@ pub struct Call {
     pub tool: Box<[u8]>,
     pub input: Box<[u8]>,
     pub cut: bool,
-    /// Set by views when this call becomes current; consecutive repeats retain it.
+    /// The engine wall when views take the call: when it began to run.
+    /// Consecutive reports of the same identity retain that start.
     /// A different current identity restarts the clock, including A -> B -> A.
     /// An ingress supplies None. No provider or adapter invents this clock.
     pub began: Option<skein_lib::Wall>,
@@ -107,6 +108,8 @@ pub enum Event {
     Input { run: Token, turn: TurnName, offset: u32, id: Box<[u8]>, tool: Box<[u8]>, input: Box<[u8]> },
     /// Any content call, independently of the main completion's text identity.
     Called { run: Token, attempt: u64, call: Call },
+    /// Clear a made call only if the slot still names this identity.
+    CallEnded { run: Token, attempt: u64, identity: CallIdentity },
     /// A committed turn stops being provisional without ending its live run.
     TurnCommitted { run: Token, attempt: u64, turn: u32 },
     /// The run ended; discard its provisional writing, leaving its watches open.

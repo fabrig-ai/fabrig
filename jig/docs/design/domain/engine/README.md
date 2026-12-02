@@ -1,8 +1,8 @@
 # The core
 
-Provisional, 2026-10-07, revised 2026-10-28. What jig's core is, as a
+Provisional, 2026-10-07, revised 2026-12-01. What jig's core is, as a
 domain layer inside an application's engine: its parts and how they fit,
-what crosses between it and the application's root, how a decision
+what crosses between the engine and the application's root, how a decision
 reaches the store before anything leaves the engine, how it restarts,
 how it runs agents, the capabilities it keeps (the fleet, briefs,
 notes, views, accounts), and its settings, changed at runtime. The model is ../model.md; tasks are ../tasks/README.md,
@@ -18,9 +18,19 @@ does with all of it is ../root.md. The mechanics are those of skein's
 - [`state.md`](state.md): the core's own state, in parts by concept, each owning what it keeps.
 - [`waits.md`](waits.md): a task's waits, each a record with its kind, since and bound.
 - [`decisions.md`](decisions.md): decisions, commits and the store.
+- [`restart.md`](restart.md): the start's script, and stopping.
 - [`world.md`](world.md): the core's domain world and its stories.
+- [`executors.md`](executors.md): from a task to a run, jobs, suspended attempts.
+- [`preparation.md`](preparation.md): a run's preparation, the engine's pipeline from a task due to its claimed run.
+- [`briefs.md`](briefs.md): a run's brief, and notes.
 - [`executors-transcripts.md`](executors-transcripts.md): turns, transcripts and resumption.
 - [`executors-tools.md`](executors-tools.md): the tools the engine offers a run.
+- [`fleet.md`](fleet.md): hosts, attempts, placement and relaying.
+- [`workers.md`](workers.md): the workers.
+- [`views.md`](views.md): `me`, task queries, waits, conversations.
+- [`settings.md`](settings.md): the engine's settings.
+- [`overlays.md`](overlays.md): a charter's overlay over its default.
+- [`llm-providers.md`](llm-providers.md): LLM providers.
 - [`settings-application.md`](settings-application.md): an application's settings.
 - [`settings-proposals.md`](settings-proposals.md): proposing settings and deciding a proposal.
 - [`settings-store.md`](settings-store.md): how settings are kept and loaded at startup.
@@ -38,16 +48,37 @@ does with all of it is ../root.md. The mechanics are those of skein's
   of the core, keeping every live task; authority is policy; the fleet,
   people, accounts, briefs, notes and views are capabilities. The core
   routes between them and faces the root (section 3).
-- **It speaks one vocabulary to the root** (`vocabulary.md`, section 1): the store's
-  records, the hosts', the parties', the accounts', and the connectors'
-  in jig's terms. It knows connectors by number.
+- **The engine is its API** (`vocabulary.md`, 2): `Event` by port (the
+  store's, the connectors', the hosts', the parties', the accounts', the
+  application's, and its own continuations) and `Request` by mark, then
+  by peer. It knows connectors by number and by their declarations
+  (../connectors.md, 2).
+- **A root calls few functions** (`vocabulary.md`, 2.1): `Engine::new`;
+  `step` and `fire`; `finish` and `seal` at a decision's end; `due` and
+  `next_deadline` under its `Admit`; `idle`; `reclaim`; and the
+  vocabulary's `class`, which says whether an input is `Taken`, `New` or
+  `Public`. The engine acts unasked only at its timers: `Timer::Activate`
+  starts a run's preparation (`preparation.md`, 2), and `Timer::Advance`
+  is what it owes while not idle. Kits and worlds reach the core through
+  the tests' access alone (../testing.md, 4).
 - **A decision commits once,** and nothing leaves before it does
-  (`decisions.md`, section 1). The core says, of every output, whether it waits for the
-  decision's commit; the root's journal holds it until it is durable.
-- **A restart is the core's script** (`restart.md`): its own records, then
-  each connector's, then the runs adopted, and decisions open; the
-  connectors then catch up while the engine serves, reading afresh and
-  settling their outboxes, each decision waiting for the facts it reads.
+  (`decisions.md`, section 1). Each output is marked (`vocabulary.md`,
+  2.2): `Write` into the commit; `Ask`, `AskDecided` or `AskApplication`,
+  a hand-off answered within the decision; `Held`, which the root's
+  journal holds until the commit is durable; `Now`, which decides nothing.
+- **A restart is the core's script** (`restart.md`; `vocabulary.md`,
+  2.6): its own records and inboxes, each connector restored, the links,
+  the sweep, the store's switch and the wires, the runs adopted, and
+  decisions open; the connectors then catch up while the engine serves,
+  reading afresh and settling their outboxes, each decision waiting for
+  the facts it reads.
+- **A run's preparation is the engine's pipeline** (`preparation.md`): a
+  task due, its window loaded, its brief and workspace planned with its
+  connectors, its claim checked again as it is made, and the claimed run
+  held for the root to put together.
+- **What the core is owed is a flight,** found by its id, the one reply
+  token (`continuations.md`). Its own state is its eight children and its
+  parts, one per concept (`state.md`).
 - **Agents run from their task** (`executors.md`). A run is given its task's
   charter, a brief built for why it runs, the messages waiting in its
   task's inbox, its transcript's current window if it resumes, and the
@@ -79,21 +110,22 @@ does with all of it is ../root.md. The mechanics are those of skein's
 
 ```
 application root        the journal, routing, translation; faces the protocol layer
-├── core                tasks, authority, people, fleet, accounts, brief, notes, views
+├── core                jig's engine over its core: tasks, authority, people, fleet, accounts, brief, notes, views
 ├── <connectors>        the application's
 └── …                   the application's own children
 ```
 
-- **The root faces the protocol layer,** and the core faces the root.
-  Everything the core hears arrives through the root, already in the
-  core's vocabulary; everything it asks for leaves through the root,
-  which translates it and puts it into the journal (../root.md).
+- **The root faces the protocol layer,** and the engine faces the root.
+  Everything the engine hears arrives as an `Event` at one of its ports;
+  everything it asks for leaves as a `Request`, which the root keeps by
+  its mark and sends by its peer, reading none (../root.md, 3).
 - **Hosts are reached one way:** each by its link over the workers'
   channel, which the protocol layer carries, through the engine's hosts'
   port (`vocabulary.md`, 2.7); the engine's own slots are a worker of its
-  process, its hub's agent smith's `smith-inline-agent` (../hosts/README.md,
-  section 3). The core's fleet does not tell them apart beyond what
-  placement and a restart need.
+  process, which the core's configuration names, its hub's agent smith's
+  `smith-inline-agent` (../hosts/README.md, section 3; `fleet.md`, 1).
+  The core's fleet does not tell them apart beyond what placement and a
+  restart need.
 - **The engine never reads a system** but through its connectors; what a
   workspace holds is for the run to find.
 - **The store is the engine's alone.** Nothing else reads or writes it,
@@ -103,8 +135,8 @@ application root        the journal, routing, translation; faces the protocol la
 ## 3. Structure
 
 ```
-jig-domain-core             the core: routing among its children, runs, calls, the restart script, numbers
-├── jig-domain-core-vocabulary  what crosses the core's edge: its events, requests, records, keys, documents, reads, settings, limits
+jig-domain-core             the engine, and the core behind it: routing among its children, runs, calls, the restart script, numbers
+├── jig-domain-core-vocabulary  what crosses the engine's edge: its ports' values, records, keys, documents, reads, settings, limits, a module per child
 ├── jig-domain-tasks        the center of the core: tasks, batches, lifecycle, holds, inboxes, wakes, proposals
 ├── jig-domain-authority    authority's order and checks; the rules and the projects' policies
 ├── jig-domain-people       parties: identities, sign-ins, roles, requests, inboxes
@@ -121,37 +153,44 @@ jig-domain-link            the link's values, shared by the fleet, the hub and a
 ```
 jig-domain-core/src/
 ├── lib.rs          the core: its children and its parts (state.md), and their construction
-├── engine.rs       the engine: the core behind the functions a root calls (vocabulary.md, 2)
-├── vocabulary.rs   what crosses to the root: Event, Now, Request, Limits (section 4)
-├── routing/        the step, the step helpers and flights; the routes by kind: party/, run/, task/, effect/, view/, settings/ (4.4)
-├── start/          the start: load, restore, census, link, sweep, switch, open (section 6)
-├── runs/           a run's choice, charter, credentials, delegation and preparation; live runs; brief and transcript text (sections 7 and 9)
-├── admission/      what a party or a task may make or change: compound checks, roles, amendments, goals, person tasks, escalations, proposals (4.4, 11.5)
-├── funding/        pools and their funding (sections 12 and 13)
-├── effects/        connectors' effects, resources, relays and projections (section 5)
-├── settings/       settings, revisions, templates and charters (section 17)
-├── documents/      the documents the core makes for parties (section 11)
-├── reads/          parties' reads and watches (section 11)
-├── acts/           acts and their admission (11.5)
-├── inbox/          the inbox and its census (11.4)
-├── numbers.rs      deployment numbers and their counters (5.4)
-├── stored.rs       durable records, keys and run proofs (5.4, 7)
-├── translate.rs    its children's vocabularies translated into each other's
-├── limits.rs       its limits' validity (section 13)
+├── engine.rs       the engine: the core behind the functions a root calls (vocabulary.md, 2.1)
+├── engine/         its entrance's judgement (vocabulary.md, 2.2) and the hosts' module (vocabulary.md, 2.7)
+├── vocabulary.rs   the core's own event, work and outputs, private to the crate (peers.md, 7)
+├── routing/        the step and its helpers, flights (continuations.md), timers; the routes by kind:
+│                   party/, run/, task/, effect/, view/, settings/, connectors/
+├── decision.rs     a decision's end; judgements.rs, the judgements it waits for (vocabulary.md, 2.5)
+├── declarations.rs the connectors' declarations, checked at construction (vocabulary.md, 2.1)
+├── loads.rs        the store's loads, paced (decisions.md, 1.3)
+├── start/          the start's phases (restart.md; vocabulary.md, 2.6)
+├── runs/           a run's choice, charter, credentials, delegation and preparation; live runs
+│                   (executors.md; preparation.md)
+├── admission/      what a party or a task may make or change (../operations.md)
+├── acts/           acts and their admission (../operations.md)
+├── funding/        pools and their funding (../authority-budgets.md)
+├── effects/        connectors' effects, resources and projections (../connectors-effects.md)
+├── settings/       settings, revisions, templates and charters (settings.md)
+├── documents/      the documents the core makes for parties (views.md)
+├── reads/          parties' and runs' reads (views.md; ../operations.md)
+├── public/         the public party's reads (../people/public-reading.md)
+├── inbox/          the inbox and its census (../people/README.md, 5)
+├── request_context.rs  a task's facts for an ask (peers.md, 5.2)
+├── stored.rs       durable records, keys and run proofs (decisions.md, 1.4)
+├── limits.rs       its limits' validity (section 7)
+├── test_access.rs  the tests' access, which no production source names (../testing.md, 4)
 └── tests/
 ```
 
-Each directory is one concept of this document; a route lives under the kind of route it is, whatever child it steps.
+Each directory is one concept; a route lives under the kind of route it is, whatever child it steps.
 
-`jig-domain-core-vocabulary/src/` has the same tree, holding each module's vocabulary: `numbers.rs`,
-`limits.rs`, `translate.rs` and `public.rs` whole, most of `vocabulary.rs`, `stored.rs` and
-`settings/`, and the parts of the other modules that cross the core's edge.
+`jig-domain-core-vocabulary/src/` keeps the core's module paths for what crosses: `numbers` and
+`translate` whole, the ports' values in `engine`, one module per child, and each other module's
+crossing part.
 
 The core's vocabulary is a crate of its own, below the core
 (`temper/docs/design/draft/archive/crate-graph.md`, 5):
 
 - **It holds what crosses the core's edge:** every item a crate other than the core names (the
-  events, requests, writes and limits of `vocabulary.md`, section 1; the records, keys and run proofs; the
+  events, requests, writes and limits of `vocabulary.md`, 2.2; the records, keys and run proofs; the
   documents, reads and settings; the numbers), with every item that their definitions, their
   inherent methods and their trait impls reach. None of it names `Core`. A file goes whole where
   the rest of it reaches nothing but the vocabulary and itself. Otherwise its vocabulary goes and
@@ -163,9 +202,9 @@ The core's vocabulary is a crate of its own, below the core
   (`tools/crates/design.md`, 3.1) until it is cut along its parts (`state.md`, 5).
 - **The two share one module tree:** an item keeps its module path, so
   `jig_domain_core_vocabulary::documents::TaskQuery` is `jig_domain_core::documents::TaskQuery`.
-  Each of the core's modules re-exports its namesake in the vocabulary whole, and the core's root
-  re-exports the vocabulary's root. The vocabulary's root re-exports what the core's root re-exports
-  of its items. So a caller builds through the same paths in either crate.
+  A public module of the core re-exports its namesake in the vocabulary whole; what a private one
+  keeps of the vocabulary, the core's root re-exports by name. So a caller builds through the same
+  paths in either crate.
 - **Each crate names the one it needs:** a library whose own code needs only the vocabulary, and
   none of whose other dependencies reach the core, depends on `jig-domain-core-vocabulary`. The
   store's, the engine clients', the configuration's and the protocol's other crates are among them.
@@ -216,22 +255,11 @@ edge (../people/README.md, section 2).
   fleet the hosts, people the parties, accounts the LLM accounts that pay
   for runs and the credentials runs are lent, the brief a run's context,
   notes what agents learn, views who watches.
-- **The core keeps little of its own,** in parts, one per concept, each
-  owning what it keeps (`state.md`):
-  - the deployment's numbers: the next task number and every other number
-    the core gives, committed as they are used;
-  - the runs in flight: for each, its task's number, its attempt, and
-    what its assignment was made from, so an answer can be routed and a
-    brief rebuilt (`executors.md`);
-  - for each live agent task, its conversation's first attempt and where
-    its current window starts (`executors.md`, 1, and `executors-transcripts.md`, 1);
-  - the calls committed for each live task since its last committed turn,
-    by attempt and name, with the core's part of their answers (`executors-tools.md`, 1);
-  - the decisions in progress, between the hand-offs the root completes
-    within one step (`vocabulary.md`, 1.3);
-  - the restart script's state (`restart.md`);
-  - the settings: the defaults, the changes over them, the held
-    revisions and their charter versions (`settings.md`).
+- **The core keeps its own state in parts,** one per concept, each a
+  type with its own `impl`, owning what it keeps (`state.md`, 2): the
+  deployment's numbers, the runs in flight and their calls, the flights
+  it is owed, the loads, a run's preparation, the start's state and the
+  settings among them.
 
 ## 6. Accounts
 
@@ -239,7 +267,7 @@ The accounts child domain keeps the deployment's LLM accounts, and an
 application's credentials beside them (6.1). ../accounts.md says what its
 LLM accounts are: their holders, sources and uses (its section 3), each
 source's state and how the child keeps it, from the restart's first step
-to the close (3.5), and the accounts chosen with a run's check (`vocabulary.md`, 1.3). The
+to the close (3.5), and the accounts a run's claim checks again (`preparation.md`, 4). The
 protocol layer's accounts' component signs signed-in sources in,
 refreshes them, keeps their records and keys before lending, and holds
 their values (`../../protocol/llm.md`, section 5). The domain names a
@@ -258,12 +286,12 @@ them beside LLM accounts, and lends them as it lends a source's value
   generation, with how long it is valid. Their values are the
   application's protocol layer's, in a table of its own, read from a
   file or from an exchange it refreshes.
-- **Granted through the root:** the application's root tells the child
-  each generation granted, as the accounts' component does for an
-  account (`vocabulary.md`, 1.1). One is usable while a granted generation is still
-  valid (../authority-checks.md, 1.3).
+- **Granted through the root:** each generation granted arrives by the
+  accounts' port, as a component's event does (`peers.md`, 2). One is
+  usable while a granted generation is still valid
+  (../authority-checks.md, 1.3).
 - **Lent to runs:** a connector names those a run's workspace needs as
-  it gathers its items (../connectors.md, section 10); the assignment
+  it plans the workspace with its brief (`preparation.md`, 3); the assignment
   carries them as grants, each naming the application form, which
   selects the application's table (`executors.md`, 1;
   `../../protocol/channel/README.md`, section 7); and they follow their attempts
@@ -301,7 +329,9 @@ worst case (skein/docs/foundation/programming-model.md, 6.3):
   `Limit`, `LiveTasks`. The core keeps `tasks.tasks` tracked projections;
   a batch whose tracked tasks would exceed that bound is refused `Live`,
   and an amendment that needs a new place at the bound is refused `Goals`;
-- loads in flight and their rows;
+- loads in flight and their rows, within the store port's slots
+  (`decisions.md`, 1.3), and the flights the core is owed
+  (`continuations.md`);
 - briefs gathering, with the sizes of the connectors' sections, and the
   notes' indexes in use; the preparations waiting for notes, and those
   waiting for their connectors' plans, at most one entry each per live
@@ -341,17 +371,19 @@ protocol layer, which composes jig's pieces with its own:
 
 - **The store:** commits of typed records, numbered, answered once
   durable, and loads by key range in pages, over skein-kv; jig encodes
-  the core's records, the application its connectors', each with a
-  version per shape.
-- **Workers:** jig's channel, the engine's side: assignments, messages,
-  grants, cancels, answers to relayed calls, acknowledgements down;
-  hellos, turns and answers with the messages refused, calls, facts and
-  notices up (../hosts/README.md, section 8).
+  the core's records, the application its connectors', each family's
+  layout named by its fingerprint (`skein/docs/design/data/codec/README.md`, 5).
+- **Workers:** jig's channel, the engine's side, by the hosts' port
+  (`vocabulary.md`, 2.7): assignments, messages, grants, cancels,
+  answers to relayed calls, acknowledgements down; hellos, turns and
+  answers with the messages refused, calls, facts and notices up,
+  decoded as they arrive (`decoding.md`; ../hosts/README.md, section 8).
 - **Connectors:** each its own protocol, the application's.
 - **Parties:** jig's messages, carried by the application's transport to
   the clients' component, which knows no transport
   (`../../protocol/client/README.md`): jig's documents and the application's, its
-  requests and reads, and credentials. jig mints, verifies, expires and
+  acts, reads and watches, by the parties' port (`peers.md`, 1;
+  `../operations.md`), and credentials. jig mints, verifies, expires and
   revokes credentials; the printed link and a service's credential are
   its own ways of signing in, and any other is the application's, which
   asks the component to mint a credential for the identity it verified
@@ -363,7 +395,7 @@ protocol layer, which composes jig's pieces with its own:
   `../../protocol/store/secrets.md`); a value a party's request carries
   taken out and kept before the request reaches the core (../accounts.md,
   section 5); an application's credentials by its own protocol layer,
-  each generation granted told to the core through the root (6.1).
+  each generation granted told to the engine by the accounts' port (6.1).
 - **Configuration:** the deployment's rules, connectors and their
   systems' addresses and credentials, LLM providers with their
   endpoints, sources and terms' facts, and models with their windows,
@@ -376,10 +408,10 @@ protocol layer, which composes jig's pieces with its own:
   whole-config check after overrides admits only an actual configured
   project count within both authority and people roster capacities,
   ownerless projects included (`../../protocol/limits.md`
-  ). `Core::new` asserts the matching
-  `projects.len() + 1 <= limits.people.projects` programmer
-  precondition, the one being the deployment's roles (../people/README.md,
-  section 3), alongside its other configuration assertions. Operator
+  ). `Engine::new` asserts the matching programmer precondition, the
+  seeded projects fewer than `limits.people.projects`, the deployment's
+  roles taking one more place (../people/README.md, section 3),
+  alongside its other configuration assertions. Operator
   input reaches that constructor only after validation; the core seeds
   the whole set and the deployment's roster, with no other implicit
   roster or partial seed.
@@ -425,10 +457,9 @@ protocol layer, which composes jig's pieces with its own:
   out of the live state with what links through it, kept in the store,
   named in the start's notes to a party with a role in the deployment,
   and its child's sweep skipped, so that a writer's bug costs a record
-  and not the start. For now it refuses the start, naming the record
-  and its link (request `store-crash-safe`, 11-09); after the first
-  release. A tool that repairs such a store is not designed: that
-  request leaves it out.
+  and not the start. Default: the start is refused, naming the record
+  and its link (request `store-crash-safe`, 11-09). A tool that repairs
+  such a store is not designed: that request leaves it out.
 - **A transcript's load with no slot** (`briefs.md`, 1.1, `executors-transcripts.md`, 1): a window
   has no capacity answer, so nothing answers one for room: the engine keeps the
   activation due while no load is free, and a window's later pages

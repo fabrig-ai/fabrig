@@ -180,11 +180,18 @@ fn task_hold(domain: &tasks::Domain, row: &tasks::TaskRecord) -> Option<TaskHold
     Some(TaskHold { revision: row.revisions.hold, reason: why, words: Some(words.bytes) })
 }
 
-fn answer(to: ReplyTo, key: CallKey, value: Result<TaskRead, tasks::Refusal>) -> Queue<Output> {
+pub(super) fn answer(to: ReplyTo, key: CallKey, value: Result<TaskRead, tasks::Refusal>) -> Queue<Output> {
     super::run_answer(to, key, RunReadKind::RelatedTaskText, Answer::RelatedTaskText(Box::new(value)))
 }
 
-pub(super) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Output> {
+pub(super) fn run(
+    core: &mut Core,
+    env: &Env<Limits>,
+    to: ReplyTo,
+    key: CallKey,
+    read: Read,
+    admission: super::Admission,
+) -> Queue<Output> {
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Read) {
         let mut out = Queue::uncapped();
         out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
@@ -193,13 +200,27 @@ pub(super) fn run(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey,
     if let Some(row) = core.tasks.task(read.task) {
         return answer(to, key, value(core, &env.limits, key.task, row, read, &[]));
     }
-    load(core, env, to, key, read)
+    let Some(slot) = admission.slot(core) else {
+        let Read { task, field, from, room, .. } = read;
+        return super::admission::wait_for(
+            core,
+            Destination::RunTask { to, key, read },
+            0,
+            0,
+            super::Read::RelatedTaskText { task, field, from, room },
+        );
+    };
+    load(core, env, to, key, read, slot)
 }
 
-fn load(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Read) -> Queue<Output> {
-    if core.loads.reads() >= env.limits.load_slots {
-        return answer(to, key, Err(tasks::Refusal::Busy));
-    }
+fn load(
+    core: &mut Core,
+    env: &Env<Limits>,
+    to: ReplyTo,
+    key: CallKey,
+    read: Read,
+    slot: super::admission::Slot,
+) -> Queue<Output> {
     let Read { task, field, from, .. } = read;
     let range = Range {
         party: 0,
@@ -217,14 +238,11 @@ fn load(core: &mut Core, env: &Env<Limits>, to: ReplyTo, key: CallKey, read: Rea
         destination: Destination::RunTask { to, key, read },
         sign_in: 0,
         party: 0,
-        range: range.clone(),
+        range,
         tasks: None,
         parts: None,
     };
-    let load = core.loads.insert_read(pending).expect("read room checked");
-    let mut out = Queue::uncapped();
-    out.push(crate::loads::read(load, range));
-    out
+    super::load_read(core, slot, pending)
 }
 
 pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: engine_store::Answer) -> Queue<Output> {
@@ -232,16 +250,17 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: en
     let Destination::RunTask { to, key, read } = core::mem::replace(&mut pending.destination, Destination::Done) else {
         unreachable!("task read")
     };
-    core.loads.retire(name);
     if !core.current_proof(key.task, key.attempt) {
+        core.loads.retire(name);
         return Queue::uncapped();
     }
     if let Some(part) = core.authorize_tool(key, crate::ToolKind::Read) {
+        core.loads.retire(name);
         let mut out = Queue::uncapped();
         out.push(Output::Port(Request::Now(Peer::Hosting(Assemble::Effect { to, key, part }))));
         return out;
     }
-    match result {
+    let out = match result {
         engine_store::Answer::Rows(engine_store::Rows::Read { rows, .. }) => {
             for row in rows {
                 if let crate::Record::Tasks(tasks::Stored::Ended(owner)) = &row.value
@@ -252,8 +271,16 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: en
                         && read.field == TaskTextField::Specification
                         && !read.joined
                     {
-                        return load(core, env, to, key, Read { joined: true, ..read });
+                        return load(
+                            core,
+                            env,
+                            to,
+                            key,
+                            Read { joined: true, ..read },
+                            super::admission::Slot::Owned(name),
+                        );
                     }
+                    core.loads.retire(name);
                     return answer(to, key, value);
                 }
             }
@@ -272,7 +299,9 @@ pub(super) fn loaded(core: &mut Core, env: &Env<Limits>, name: Token, result: en
         engine_store::Answer::Failed(engine_store::Failure::Gone | engine_store::Failure::TurnProblem { .. }) => {
             answer(to, key, Err(tasks::Refusal::Unknown))
         }
-    }
+    };
+    core.loads.retire(name);
+    out
 }
 
 #[cfg(test)]
@@ -678,6 +707,7 @@ mod tests {
             ReplyTo::new(Token::new(90)),
             key,
             Read { joined: false, task, field: TaskTextField::Result, from, room: env.limits.documents.text_bytes },
+            super::super::Admission::New,
         );
         let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("retained load") };
         let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
@@ -725,6 +755,7 @@ mod tests {
                 from: 0,
                 room: env.limits.documents.text_bytes,
             },
+            super::super::Admission::New,
         );
         let Some(Output::Port(Request::Held(held))) = out.pop() else { panic!("text load") };
         let Peer::Store(engine_store::Out::Load { load, range: engine_store::Range::Read(range) }) = held else {
@@ -776,6 +807,7 @@ mod tests {
                 ReplyTo::new(Token::new(90)),
                 CallKey { task: GOAL, attempt: 9, completion: 1, position: 0 },
                 Read { joined: false, task: PRODUCER, field, from: 0, room: limits.call_answer_bytes },
+                super::super::Admission::New,
             );
             let read = read_answer(out).expect("live grandchild read");
             assert_eq!(read.result_pending, field == TaskTextField::Result);
@@ -818,24 +850,13 @@ mod tests {
             engine_store::Answer::Failed(engine_store::Failure::Busy),
             engine_store::Answer::Failed(engine_store::Failure::TooLinked { joins: 1 }),
         ] {
-            let (mut core, limits, mut row) = retained_fixture();
-            let mut env = Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits };
+            let (mut core, mut limits, row) = retained_fixture();
+            limits.load_slots = 1;
+            core.loads = crate::loads::Loads::new(crate::read_slots(1), 1, limits.tasks.tasks);
+            let env = Env { now: skein_lib::Time::ZERO, wall: skein_lib::Wall::EPOCH, limits };
             let load = joined_specification_load(&mut core, &env, &row);
+            assert_eq!(core.loads.reads(), 1, "the second load uses the first load's slot");
             assert_eq!(read_answer(loaded(&mut core, &env, load, result)), Err(tasks::Refusal::Busy));
-            core.reclaim();
-            let load = specification_load(&mut core, &env, PRODUCER);
-            row.linked = Box::new([]);
-            env.limits.load_slots = 0;
-            assert_eq!(
-                read_answer(loaded(
-                    &mut core,
-                    &env,
-                    load,
-                    engine_store::Answer::Rows(engine_store::Rows::Read { rows: Box::new([row]), next: None })
-                )),
-                Err(tasks::Refusal::Busy),
-                "the second load must acquire a slot"
-            );
         }
     }
 
@@ -1008,8 +1029,8 @@ mod tests {
             charter_scope: tasks::CharterScope::Project,
             number,
             project: source.project,
-            executor: source.executor,
-            llm: source.llm.clone(),
+            executor: source.executor(),
+            llm: source.llm().cloned(),
             spec: source.spec.clone(),
             contract,
             authority: source.authority.clone(),

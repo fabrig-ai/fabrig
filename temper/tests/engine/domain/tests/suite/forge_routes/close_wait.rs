@@ -229,6 +229,6 @@ fn an_untranslated_close_job_waits_after_its_claim_again_pause() {
     world.advance_to(Time::from_nanos(until.as_nanos()).max(world.env.now));
     assert_due(&mut world, job, None);
     assert_eq!(attempts(&world, job), [assigned.attempt.raw()], "the refusal never opens a second attempt");
-    assert_eq!(live_task(&world, job).tries, tasks::Tries::NONE);
+    assert_eq!(live_task(&world, job).tries(), tasks::Tries::NONE);
     finish_with_covering_worker(world, goal, change, job);
 }

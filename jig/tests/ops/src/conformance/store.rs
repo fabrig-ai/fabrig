@@ -224,7 +224,10 @@ pub(crate) fn start_page(
     ranges: &[core::RestoreRange],
     after: Option<&engine::Cursor>,
 ) -> root::Event {
-    root::Event::Store(root::Store::Engine(engine::In::Loaded { load, result: start_rows(rows, ranges, after) }))
+    root::Event::Jig(jig_domain_core::Event::Store(engine::In::Loaded {
+        load,
+        result: start_rows(rows, ranges, after),
+    }))
 }
 
 /// Each in-memory walk fits in one page. Intervals keep the engine's order,
@@ -296,7 +299,7 @@ pub(crate) fn connector_rows(rows: &BTreeMap<root::Key, root::Record>, range: &r
 }
 
 pub(crate) fn switched() -> root::Event {
-    root::Event::Store(root::Store::Engine(engine::In::Switched))
+    root::Event::Jig(jig_domain_core::Event::Store(engine::In::Switched))
 }
 
 pub(crate) fn account_rows(providers: &jig_domain_accounts::Providers) -> BTreeMap<root::Key, root::Record> {

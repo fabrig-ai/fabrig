@@ -1,5 +1,5 @@
 //! The composer, quiet line and lists (temper/docs/design/client/tui/pages/README.md, 1 and temper/docs/design/client/tui/box.md, The foot).
-use super::{Binds, chat as conversation, front, text};
+use super::{Binds, chat as conversation, front, text, working};
 use crate::{
     Event, Local, Tui, look,
     words::{Word, Words},
@@ -32,10 +32,10 @@ pub(crate) struct Foot {
     pub state: Box<[u8]>,
     pub style: Style,
     pub composer: Option<Composer>,
-    pub running: Option<Box<[u8]>>,
+    pub working: working::Row,
     pub project: Option<Box<[u8]>>,
     pub paused: bool,
-    pub calls_shown: bool,
+    pub calls: Calls,
     pub pause: bool,
     pub session: bool,
     pub launchpad: bool,
@@ -50,6 +50,17 @@ pub(crate) struct Foot {
     pub goal: Option<Box<[u8]>>,
     pub list: Option<Options>,
     pub reply: Box<[Event]>,
+}
+impl Foot {
+    pub(super) fn escape_pauses(&self) -> bool {
+        self.pause && self.list.is_none() && self.reply.is_empty()
+    }
+}
+#[derive(Debug)]
+pub(crate) enum Calls {
+    None,
+    Folded,
+    Shown,
 }
 #[derive(Debug)]
 pub(crate) struct Rule {
@@ -81,6 +92,7 @@ pub(crate) struct OptionItem {
     pub name: Box<[u8]>,
     pub words: Box<[u8]>,
     pub selected: bool,
+    pub disabled: bool,
     pub event: Event,
 }
 fn state(tui: &Tui, root: &Domain) -> (Shared, Style) {
@@ -287,16 +299,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 },
             })
         },
-        running: if place.is_none()
-            && chat.is_some()
-            && match talking {
-                Some(talking) => talking.open().is_some(),
-                None => true,
-            } {
-            shared::running(root, words.view())
-        } else {
-            None
-        },
+        working: working::Row::Empty,
         notice: match tui.notice() {
             Some(notice) => Some(words.notice(notice)),
             None => None,
@@ -314,7 +317,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         playground: front::playground(root, project),
         project: project_name(root, project),
         paused,
-        calls_shown: tui.calls_shown() && super::conversation_drawn(root, tui),
+        calls: if tui.calls_shown() && super::conversation_drawn(root, tui) { Calls::Shown } else { Calls::None },
         pause: talking.is_none() && shared::offered(root, task, Command::Pause),
         session,
         launchpad: place.is_none() && chat.is_none(),
@@ -494,10 +497,13 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
         if let Some(session) = &part.talk_session {
             right.push((copy_of(session), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
         }
-        if part.calls_shown {
-            for word in [Word::CallsShown, Word::CallsHide] {
-                right.push((words.say(word, &[]), look::HINT, QuietPart::Calls)).expect("ten quiet line parts");
-            }
+        let calls: &[Word] = match part.calls {
+            Calls::None => &[],
+            Calls::Folded => &[Word::CallsShow],
+            Calls::Shown => &[Word::CallsShown, Word::CallsHide],
+        };
+        for word in calls {
+            right.push((words.say(*word, &[]), look::HINT, QuietPart::Calls)).expect("ten quiet line parts");
         }
         if list_focused {
             right.push((words.say(Word::ListKeys, &[]), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
@@ -611,14 +617,6 @@ pub(crate) fn draw(
         bottom(b, &part.state, part.style, words);
         return None;
     };
-    if let Some(running) = &part.running {
-        b.open(Role::Region);
-        b.region(look::WORKING);
-        b.open(Role::List);
-        text(b, Role::Item, running, Some(look::RUNNING));
-        b.close();
-        b.close();
-    }
     b.open(Role::Form);
     b.open(Role::Region);
     b.region(look::BOX);

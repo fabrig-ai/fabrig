@@ -141,12 +141,12 @@ fn scan_questions(domain: &Domain, row: &TaskRecord, read: &mut Scan) -> bool {
 
 fn scan(domain: &Domain, limits: &Limits, row: &TaskRecord, read: &mut Scan) {
     scan_questions(domain, row, read);
-    for holding in &row.connector_holdings {
+    for holding in row.connector_holdings() {
         if read.unconditional(&holding.state, None) {
             read.reminder(holding.reference());
         }
     }
-    for KeptMessage { word, state } in &row.unrecorded {
+    for KeptMessage { word, state } in row.unrecorded() {
         if read.message_due(state) {
             read.reminder(HoldingRef::Message { message: word.number });
         }
@@ -298,8 +298,8 @@ pub(crate) fn published(domain: &mut Domain, holder: u64) {
     let row = &task.record;
     if task.holding_alarm.is_some()
         || !row.question_lines.is_empty()
-        || !row.connector_holdings.is_empty()
-        || !row.unrecorded.is_empty()
+        || !row.connector_holdings().is_empty()
+        || !row.unrecorded().is_empty()
         || crate::decision_holdings::holds(domain, holder)
         || domain.passed_questions.range((holder, 0)..=(holder, u64::MAX)).next().is_some()
     {

@@ -25,6 +25,7 @@ pub(crate) mod starting;
 pub(crate) mod welcome;
 pub(crate) mod work;
 pub use work::work_runs;
+pub(crate) mod working;
 
 /// The box's binding, beside the look's BOX region.
 pub(crate) const BOX: Token = Token::new(3);
@@ -47,6 +48,15 @@ pub(crate) enum Body {
     Chat(chat::Chat),
     Place(foot::Notes),
 }
+impl Body {
+    fn has_run(&self) -> bool {
+        match self {
+            Self::Chat(chat) => chat.has_run(),
+            Self::Launchpad(_) | Self::Welcome(_) | Self::Starting(_) | Self::Place(_) => false,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct Signed {
     pub body: Body,
@@ -59,6 +69,7 @@ pub struct View {
     words: Words,
     built: Option<(u64, u64)>,
     tick: Option<Wall>,
+    work_seen: Option<working::FirstSeen>,
     shown: u64,
     binds: Binds,
     escape: Option<Event>,
@@ -82,6 +93,7 @@ impl View {
             words,
             built: None,
             tick: None,
+            work_seen: None,
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
             escape: None,
@@ -438,7 +450,9 @@ pub fn landing(root: &Domain) -> bool {
 }
 
 /// Rebuild when the root's shown count or the TUI's revision changes, or the tick is reached.
-pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Queue<Patch>) {
+/// Returns whether this frame ends the launchpad's start wait (`Told::LaunchpadWaitEnded`).
+#[expect(clippy::too_many_lines, reason = "the frame keeps page selection, tick state and the launchpad wait together")]
+pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Queue<Patch>) -> bool {
     let root_shown = temper_client_domain::shown(root);
     let revision = tui.revision();
     let ticked = match view.tick() {
@@ -446,12 +460,13 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         None => false,
     };
     if view.built == Some((root_shown, revision)) && !ticked {
-        return;
+        return false;
     }
     view.page = page_focus(root, tui.address());
     view.focus = view.page.clone();
     let refused = refused(root, tui);
-    if refused || sign_in_drawn(root, tui) {
+    let start_ended = if refused || sign_in_drawn(root, tui) {
+        view.work_seen = None;
         view.back = None;
         view.reply = Box::default();
         view.row_event = None;
@@ -485,6 +500,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         };
         b.close();
         view.render.finish(b, view.shown, out);
+        false
     } else {
         let body = if tui.place().is_some() {
             Body::Place(foot::read_notes(root, tui, &view.words))
@@ -526,10 +542,21 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 | Address::Adopt { .. } => Body::Launchpad(launchpad::read(root, tui, &view.words, wall)),
             }
         };
-        let data = Signed { body, foot: foot::read(root, tui, &view.words, wall) };
-        signed(view, &data, out);
-    }
+        let start_ended = if let Body::Launchpad(part) = &body { part.start == launchpad::Start::Ended } else { false };
+        let mut foot = foot::read(root, tui, &view.words, wall);
+        if let Body::Chat(_) = &body {
+            foot.working = working::read(&mut view.work_seen, root, &view.words, wall);
+        } else {
+            view.work_seen = None;
+        }
+        if !tui.calls_shown() && body.has_run() {
+            foot.calls = foot::Calls::Folded;
+        }
+        signed(view, &Signed { body, foot }, out);
+        start_ended
+    };
     view.built = Some((root_shown, revision));
+    start_ended
 }
 /// The signed-in tree from data alone (client/tui/pages/README.md).
 pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
@@ -587,6 +614,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.binds.events.clear();
     let mut b = view.render.builder();
     b.open(Role::Page);
+    let escape_pauses = view.conversation && signed.foot.escape_pauses();
     match &signed.body {
         Body::Place(notes) => {
             b.open(Role::Main);
@@ -598,15 +626,20 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
         Body::Starting(part) => starting::draw(&mut b, part, &view.words),
         Body::Welcome(part) => welcome::draw(&mut b, part, &view.words),
         Body::Launchpad(part) => launchpad::draw(&mut b, part, &view.words, &mut view.binds),
-        Body::Chat(part) => chat::draw(&mut b, part, &view.words, &mut view.binds),
+        Body::Chat(part) => {
+            b.open(Role::Main);
+            chat::draw(&mut b, part, &view.words);
+            // The working region belongs to Main; its look pins it to the foot.
+            working::draw(&mut b, &signed.foot.working, signed.foot.columns, escape_pauses, &view.words);
+            b.close();
+            if let Some(tick) = signed.foot.working.tick() {
+                view.tick = Some(view.tick.unwrap_or(tick).min(tick));
+            }
+        }
     }
     view.escape = foot::draw(&mut b, &signed.foot, &view.words, &mut view.binds, list_focused);
     view.back = back_event(signed, view.escape.as_ref());
-    if let Body::Chat(_) = &signed.body
-        && view.escape.is_none()
-        && view.reply.is_empty()
-        && signed.foot.pause
-    {
+    if escape_pauses {
         view.escape = Some(Event::Command { command: temper_client_domain::pages::terminal::Command::Pause });
     }
     if signed.foot.list.is_none() && view.picked.is_some() {

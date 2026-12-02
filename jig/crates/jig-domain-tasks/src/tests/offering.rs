@@ -236,7 +236,8 @@ fn setup(h: &mut Harness, actions: &[Setup]) {
                 };
             }
             Setup::Narrow => {
-                crate::domain::task_mut(&mut h.domain, TASK).expect("fixture").record.narrowing = true;
+                crate::domain::task_mut(&mut h.domain, TASK).expect("fixture").record.run_mut().unwrap().narrowing =
+                    true;
             }
             Setup::Retry => {
                 h.env.now = h.env.now.saturating_add(Duration::from_secs(1));
@@ -630,7 +631,7 @@ fn runs_hear_and_take_only_what_their_parts_offer() {
         // Offered words handled by this fixture are recorded; this table pins offering,
         // not the extra wake for leaving directing words unrecorded.
         let messages =
-            h.domain.task(TASK).expect("task").unrecorded.iter().map(|message| message.word.number).collect();
+            h.domain.task(TASK).expect("task").unrecorded().iter().map(|message| message.word.number).collect();
         h.send(Event::RecordWords { reply_to: to(), task: TASK, messages });
         if case.park {
             end(&mut h, End::Parked);
@@ -704,8 +705,8 @@ fn live_results_follow_wake_policy_not_parts() {
             .collect();
         assert_eq!(relayed, expected, "{name}");
         let row = h.domain.task(TASK).expect("parent");
-        assert_eq!(row.offered, offered, "results choose no new part: {name}");
-        assert_eq!(row.reasons, R::FIRST, "results keep the run's reasons: {name}");
+        assert_eq!(row.offered(), offered, "results choose no new part: {name}");
+        assert_eq!(row.run().unwrap().reasons, R::FIRST, "results keep the run's reasons: {name}");
     }
 }
 
@@ -857,7 +858,7 @@ fn commit_read(h: &mut Harness, read: Option<u64>, refused: &[u64], entries: &[u
         reply_to: to(),
         task: TASK,
         attempt: row.attempt,
-        turn: row.turn.checked_add(1).expect("fixture turns"),
+        turn: row.turn().checked_add(1).expect("fixture turns"),
         read,
         refused: refused.into(),
         offered: entries.last().copied(),
@@ -1063,7 +1064,7 @@ fn live_escalation_holders_hear_nonlast_successes_without_new_parts() {
             "started={started}: {out:?}"
         );
         assert_eq!(h.domain.next_waiting(TASK, Some(ENTRY)).map(|word| word.number), Some(RESULT));
-        assert_eq!((row.offered, row.reasons), (R::FIRST, R::FIRST));
+        assert_eq!((row.offered(), row.run().unwrap().reasons), (R::FIRST, R::FIRST));
     }
 }
 
@@ -1176,7 +1177,7 @@ fn restored_unheard_decisions_wake_even_after_covering_parts() {
             panic!("stored holder");
         };
         row.phase = Phase::Active(Active::Idle);
-        row.offered = offered;
+        row.run_mut().expect("agent task").offered = offered;
         let before = h.domain.next_waiting(TASK, None);
         h.restart();
         assert_eq!(h.domain.task(TASK).expect("holder").phase, Phase::Active(Active::Due), "{name}");

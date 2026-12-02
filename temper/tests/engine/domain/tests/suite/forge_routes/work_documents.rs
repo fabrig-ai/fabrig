@@ -171,7 +171,7 @@ pub(super) fn park_with_documents(world: &mut World, run: &engine::Assignment, o
     else {
         panic!("worker answer")
     };
-    answer.turns = live_task(world, run.task).turn;
+    answer.turns = live_task(world, run.task).turn();
     world.send(end);
     world.until(Until::Ready);
 }

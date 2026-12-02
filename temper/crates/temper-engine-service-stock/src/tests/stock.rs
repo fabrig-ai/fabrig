@@ -1748,7 +1748,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     drop(out);
     let core = test_access::core(&jig);
     let child = *core.tasks.task(task).expect("landing").delegates.first().expect("prepare delegate");
-    assert_eq!(core.tasks.task(child).expect("prepare task").executor, tasks::Executor::Job { kind: prepare.kind.0 });
+    assert_eq!(core.tasks.task(child).expect("prepare task").executor(), tasks::Executor::Job { kind: prepare.kind.0 });
 }
 
 #[test]

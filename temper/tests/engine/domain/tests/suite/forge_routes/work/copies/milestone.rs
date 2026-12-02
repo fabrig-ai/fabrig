@@ -96,7 +96,7 @@ fn whole(world: &mut World, call: forge_top::AcceptOffer) -> (u64, Box<[u64]>) {
         if let State::Started { task } = copy(world, call.task).offer(call.offer).expect("the accepted offer").state {
             assert!(copy(world, call.task).milestone_start(call.offer).is_none());
             let row = live_task(world, task);
-            assert_eq!(row.concluded.expect("the milestone is whole").by, 1);
+            assert_eq!(row.concluded().expect("the milestone is whole").by, 1);
             assert_eq!(row.requester, tasks::Party::Task(call.task));
             assert_eq!(
                 row.funder,

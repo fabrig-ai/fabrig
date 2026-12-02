@@ -370,20 +370,16 @@ them.
   of its spec: a worker of this build looks for a merge job's
   `.temper/hooks/merge` and a close job's `.temper/hooks/close` in the
   repository its `command` names, its `command` that repository's name,
-  `/`, then the kind's hook (`hooks.md`, 4.2 and 4.3). `JobSpec`'s
-  `find`, a `bool` defaulting to `false` and marked `droppable`, is kept
-  for the build dev.fabrig.ai runs, whose worker finds a hook only where
-  it is set: the engine sets it on every merge and close job it makes
-  and on no other, that worker refusing a head or finish spec that sets
-  it, and nothing of this build reads it. That build lays out `JobSpec`
-  as this one does, a `droppable` mark moving no fingerprint (skein's
-  `data/codec/README.md`, 3), so specs cross unconverted both ways. The
-  mark is for the pass that takes the field out (`hooks.md`, 7): a
-  worker whose layout lacks `find` keeps this engine's merge and close
-  specs, the field dropped by the Keep plan (skein's
-  `data/codec/layouts.md`, 2), where without the mark a `find` set true
-  would be refused there, and a spec of an engine without it reads here
-  as `false`, read past.
+  `/`, then the kind's hook (`hooks.md`, 4.2 and 4.3), and `JobSpec`
+  has no field asking. The build dev.fabrig.ai runs finds them so too,
+  and its `JobSpec` still has `find`, a `bool` defaulting to `false` and
+  marked `droppable`, which its engine sets on every merge and close job
+  and its worker reads past. So specs cross by the plans the two texts
+  derive, with nothing of this build kept for it (`hooks.md`, section
+  5): a worker of this build keeps that engine's merge and close specs,
+  `find` dropped by the Keep plan for its mark (skein's
+  `data/codec/layouts.md`, 2), and that build's worker reads this
+  engine's specs with `find` at its default.
 - **A hook's ceiling rides in the items:** `Items`' `hook_timeout_max_seconds`,
   a `u32` defaulting to 3,600, the project's
   `hook_timeout_max_seconds` on every run's items and every job's

@@ -701,7 +701,9 @@ fn install(domain: &mut Domain, env: &Env<Limits>, proposal: Proposal, result: b
     let proposal_id = proposal.number;
     let row = &mut task_mut(domain, number).expect("proposer live").record;
     row.proposal = Some(Box::new(proposal.clone()));
-    row.result_proposal = result;
+    if let Some(agent) = row.agent_mut() {
+        agent.result_proposal = result;
+    }
     crate::positions::history(domain, env, proposal, Party::Task(number), Change::Proposed, out);
     publish(domain, env, number, out);
     let pending = context(domain, number, proposal_id).expect("proposal admitted");
@@ -781,8 +783,10 @@ pub(crate) fn decide(
         Some(_) => Some(Box::new(proposal.clone())),
         None => None,
     };
-    if passed.is_none() {
-        task.record.result_proposal = false;
+    if passed.is_none()
+        && let Some(agent) = task.record.agent_mut()
+    {
+        agent.result_proposal = false;
     }
     crate::positions::history(domain, env, proposal, by, change, out);
     publish(domain, env, proposer, out);
@@ -841,7 +845,7 @@ pub(crate) fn withdraw_on_close(domain: &mut Domain, env: &Env<Limits>, number: 
     let closing = match &task.phase {
         Phase::Closing(closing) | Phase::Held { was: Was::Closing(closing), .. } => match &closing.ending {
             crate::Ending::Cancelled { .. } => true,
-            crate::Ending::Done(_) | crate::Ending::Failed { .. } => !task.result_proposal,
+            crate::Ending::Done(_) | crate::Ending::Failed { .. } => !task.result_proposal(),
         },
         Phase::Waiting
         | Phase::Active(_)
@@ -855,7 +859,9 @@ pub(crate) fn withdraw_on_close(domain: &mut Domain, env: &Env<Limits>, number: 
         Some(proposal) => *proposal,
         None => return,
     };
-    task_mut(domain, number).expect("closing task live").record.result_proposal = false;
+    if let Some(agent) = task_mut(domain, number).expect("closing task live").record.agent_mut() {
+        agent.result_proposal = false;
+    }
     proposal.state = ProposalState::Withdrawn;
     crate::positions::history(domain, env, proposal, Party::Task(number), Change::ProposalWithdrawn, out);
     domain.proposal_alarms.cancel(number);
@@ -873,14 +879,13 @@ pub(crate) fn withdraw(
     let Some(mut proposal) = context(domain, proposer, number) else {
         return out.push(Request::ProposalDecided { reply_to: to, proposer, number, outcome: ProposalOutcome::Stale });
     };
-    if record(domain, proposer).expect("pending proposer live").result_proposal {
+    if record(domain, proposer).expect("pending proposer live").result_proposal() {
         return refused(to, Some(proposer), Refusal::State, out);
     }
     if record(domain, proposer).expect("pending proposer live").revision == u64::MAX {
         return refused(to, Some(proposer), Refusal::State, out);
     }
     task_mut(domain, proposer).expect("pending proposer live").record.proposal = None;
-    task_mut(domain, proposer).expect("pending proposer live").record.result_proposal = false;
     proposal.state = ProposalState::Withdrawn;
     crate::positions::history(domain, env, proposal, Party::Task(proposer), Change::ProposalWithdrawn, out);
     domain.proposal_alarms.cancel(proposer);

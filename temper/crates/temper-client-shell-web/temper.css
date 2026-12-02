@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+  --temper-column: 760px;
   --temper-canvas: #fcfbf8;
   --temper-topbar: #f7f4ef;
   --temper-paper: #fffefd;
@@ -1417,12 +1418,13 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-home .temper-ask-line button { min-height: 40px; border: 0; background: none; font: inherit; color: var(--gf-muted); cursor: pointer; }
 
 #app > .temper-home:has(.temper-home-wide) { padding: 56px 40px 80px; gap: 48px; }
-#app > .temper-home:has(.temper-home-wide) > * { max-width: 760px; }
 
 #app > .temper-home .temper-need-more { display: none; }
 #app > .temper-home:has(.temper-home-wide) > .temper-home-intro { gap: 14px; }
 #app > .temper-home .temper-need-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid var(--gf-signal-line); border-radius: 12px; background: var(--gf-surface); }
 #app > :is(.temper-home, .temper-needs) .temper-need-from { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font: 400 13px/1.6 var(--gf-mono); color: var(--gf-muted); }
+#app > :is(.temper-home, .temper-needs) .temper-need-from > a:not(.temper-chip),
+#app > .temper-needs .temper-ask > .temper-ask-meta > a:not(.temper-chip) { font: 500 14px/1.6 var(--gf-sans); color: var(--gf-ink); text-decoration: none; }
 #app > .temper-home .temper-need-card .temper-ask-question { margin: 0; font-size: 17px; line-height: 1.55; }
 #app > .temper-home .temper-need-acts, #app > .temper-home .temper-need-acts .temper-ask-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #app > .temper-home .temper-need-acts :is(a, button), #app > .temper-home .temper-need-more { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; min-height: 40px; padding: 9px 14px; border: 1px solid var(--gf-line-2); border-radius: 8px; background: var(--gf-surface); font: 400 14px/1.5 var(--gf-sans); color: var(--gf-ink); text-decoration: none; }
@@ -1468,7 +1470,7 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-home .temper-home-facts .temper-changes-red { color: var(--gf-signal); }
 
 #app > .temper-home { width: auto; min-width: 0; margin: 0; padding: 64px 48px 96px; display: flex; flex-direction: column; align-items: center; gap: 60px; font-size: 15px; letter-spacing: normal; }
-#app > .temper-home > * { width: 100%; max-width: 720px; margin: 0; }
+#app > .temper-home > * { width: 100%; max-width: var(--temper-column); margin: 0; }
 #app > .temper-home > .temper-home-intro { display: flex; flex-direction: column; gap: 16px; }
 #app > .temper-home .temper-home-kicker { margin: 0; font-size: 13px; color: var(--gf-muted); }
 #app > .temper-home h1 { margin: 0; font: 500 32px/1.25 var(--gf-sans); letter-spacing: -.02em; color: var(--gf-ink); }
@@ -1530,6 +1532,7 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-home .temper-home-decided-line summary > span { display: flex; align-items: baseline; gap: 12px; overflow-wrap: anywhere; }
 #app > .temper-home .temper-home-decided-line .temper-home-line-age { flex: 0 0 74px; }
 #app > .temper-home .temper-home-decided-line .temper-home-line-detail { margin-left: 86px; }
+#app > .temper-home .temper-home-decided-goal-title { color: var(--gf-ink); }
 #app > .temper-home .temper-home-decided-work { color: var(--gf-muted); }
 #app > .temper-home .temper-home-decided-line > button { flex: none; padding: 0; border: 0; background: none; color: var(--gf-ink); font: 13px/1.5 var(--gf-sans); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; cursor: pointer; }
 #app > .temper-home .temper-home-decided-line > button:disabled { opacity: .45; cursor: default; }
@@ -1540,7 +1543,7 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-home > section:has(> :is(.temper-home-stand, .temper-home-ended)) > .temper-home-head { padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
 #app > .temper-home :is(.temper-home-stand, .temper-home-ended) { margin: 0; padding: 0; list-style: none; }
 #app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li { border-bottom: 1px solid var(--gf-line); }
-#app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li > a { display: grid; grid-template-columns: 18px minmax(0, 1fr) 150px 52px 108px; align-items: center; column-gap: 12px; padding: 9px 0; color: var(--gf-ink); text-decoration: none; }
+#app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li > a { display: grid; grid-template-columns: 18px minmax(0, 1fr) 100px 52px 96px; align-items: center; column-gap: 12px; padding: 9px 0; color: var(--gf-ink); text-decoration: none; }
 #app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li > a:hover .temper-home-stand-name { text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
 #app > .temper-home .temper-home-stand-mark { font: 13px/1 var(--gf-mono); color: var(--gf-faint); text-align: center; }
 #app > .temper-home .temper-home-stand-mark.temper-home-signal { color: var(--gf-signal); font-weight: 600; }
@@ -1555,6 +1558,7 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-home .temper-home-stand-state.temper-goals-state-needs { color: var(--gf-signal); }
 #app > .temper-home .temper-home-stand-state.temper-goals-state-waits { color: var(--gf-muted); }
 #app > .temper-home .temper-home-stand-reason { grid-column: 2 / -1; margin-top: 3px; font-size: 13.5px; line-height: 1.45; color: var(--gf-signal); }
+#app > .temper-home .temper-home-stand-wait { grid-column: 2 / -1; margin-top: 3px; font-size: 13.5px; line-height: 1.45; color: var(--gf-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #app > .temper-home .temper-home-ended .temper-home-stand-name { color: var(--gf-muted); }
 #app > .temper-home .temper-home-ended .temper-home-stand-mark.temper-goals-state-landed { color: var(--gf-good); }
 #app > .temper-home a.temper-home-stand-more { align-self: start; padding: 9px 0 9px 30px; color: var(--gf-muted); font-size: 13.5px; text-underline-offset: 3px; }
@@ -1565,6 +1569,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
   #app > .temper-home .temper-home-stand :is(.temper-ms-strip, .temper-goal-bar) { grid-column: 2 / -1; grid-row: 2; }
   #app > .temper-home .temper-home-stand-reason { grid-row: 2; }
   #app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-reason { grid-row: 3; }
+  #app > .temper-home .temper-home-stand-wait { grid-row: 2; }
+  #app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-wait { grid-row: 3; }
 }
 
 /* The chats: a line each, its state and age at the right. */
@@ -1833,7 +1839,7 @@ a.temper-repository-link:hover { text-decoration: underline; }
 
 /* The Chats page takes the mock's .main and .col on the main itself. */
 #app > .temper-chats-page { width: auto; min-width: 0; margin: 0; padding: 64px 48px 96px; display: flex; flex-direction: column; align-items: center; gap: 60px; font-size: 15px; letter-spacing: normal; }
-#app > .temper-chats-page > * { width: 100%; max-width: 720px; margin: 0; }
+#app > .temper-chats-page > * { width: 100%; max-width: var(--temper-column); margin: 0; }
 #app > .temper-chats-page .temper-chats-intro { display: flex; flex-direction: column; gap: 16px; }
 #app > .temper-chats-page p { margin: 0; }
 #app > .temper-chats-page .temper-chats-kicker { font-size: 13px; color: var(--gf-muted); }
@@ -2380,7 +2386,7 @@ body:has(#app > .temper-terminal) { overflow: hidden; }
 .temper-needs .temper-needs-intro { display: flex; flex-direction: column; gap: 16px; }
 .temper-needs .temper-needs-intro h1 { margin: 0; font-size: 32px; line-height: 1.25; font-weight: 500; letter-spacing: -.02em; }
 #app > .temper-needs { width: auto; min-width: 0; margin: 0; padding: 64px 48px 96px; display: flex; flex-direction: column; align-items: center; gap: 32px; font: 15px/1.6 var(--gf-sans); letter-spacing: normal; color: var(--gf-ink); }
-#app > .temper-needs > * { width: 100%; max-width: 720px; margin: 0; }
+#app > .temper-needs > * { width: 100%; max-width: var(--temper-column); margin: 0; }
 .temper-needs p { margin: 0; }
 .temper-needs .temper-home-kicker { font-size: 13px; font-weight: 400; letter-spacing: normal; text-transform: none; color: var(--gf-muted); }
 .temper-needs .temper-home-lede { font-size: 17px; line-height: 1.65; color: var(--gf-ink-2); }
@@ -2463,7 +2469,7 @@ body:has(#app > .temper-terminal) { overflow: hidden; }
 }
 
 /* ==== ui: work ==== */
-#app > .temper-work-page { width: 100%; max-width: 816px; margin: 0 auto; padding: 64px 48px 96px; display: flex; flex-direction: column; gap: 60px; font: 15px/1.6 var(--gf-sans); color: var(--gf-ink); letter-spacing: normal; }
+#app > .temper-work-page { width: 100%; max-width: calc(var(--temper-column) + 96px); margin: 0 auto; padding: 64px 48px 96px; display: flex; flex-direction: column; gap: 60px; font: 15px/1.6 var(--gf-sans); color: var(--gf-ink); letter-spacing: normal; }
 .temper-work-intro { display: flex; flex-direction: column; gap: 14px; }
 .temper-work-kicker { margin: 0; font-size: 13px; color: var(--gf-muted); }
 .temper-work-headline { margin: 0; min-height: 1.25em; font-size: 32px; line-height: 1.25; font-weight: 500; letter-spacing: -.02em; }
@@ -3028,7 +3034,7 @@ button.temper-sheet-link { border: 0; background: none; padding: 0; cursor: poin
 
 /* The settings column, head, tabs and rows, from greenfield/mock.css. */
 #app > .temper-settings { width: auto; min-width: 0; margin: 0; padding: 64px 48px 96px; font: 400 15px/1.6 var(--gf-sans); letter-spacing: normal; color: var(--gf-ink); }
-.temper-settings-col { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 60px; }
+.temper-settings-col { max-width: var(--temper-column); margin: 0 auto; display: flex; flex-direction: column; gap: 60px; }
 .temper-settings-intro { display: flex; flex-direction: column; gap: 16px; }
 .temper-settings .temper-settings-kicker { margin: 0; font-size: 13px; color: var(--gf-muted); }
 .temper-settings .temper-settings-headline { margin: 0; font: 500 32px/1.25 var(--gf-sans); letter-spacing: -.02em; }
@@ -3306,7 +3312,7 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 
 /* ==== ui: how ==== */
 /* How work runs (temper/docs/design/client/web/look.md). */
-#app > .temper-settings .temper-settings-col.temper-how-wide { width: 100%; min-width: 0; max-width: 1020px; }
+#app > .temper-settings .temper-settings-col.temper-how-wide { width: 100%; min-width: 0; }
 #app > .temper-settings .temper-how-wide .temper-settings-body > .temper-settings-section { gap: 14px; }
 #app > .temper-settings .temper-how-wide .temper-settings-section-head { flex-wrap: wrap; gap: 4px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
 #app > .temper-settings .temper-how-wide .temper-settings-section-head > .temper-settings-section-title { font-size: 15px; font-weight: 600; letter-spacing: normal; text-transform: none; color: var(--gf-ink); }
@@ -3491,7 +3497,7 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 :root:has(#app > .temper-public-page) body { background: var(--gf-paper); color: var(--gf-ink); font: 15px/1.6 var(--gf-sans); letter-spacing: normal; -webkit-font-smoothing: antialiased; }
 #app:has(> .temper-public-page) { --temper-mono: var(--gf-sans); --temper-ink: var(--gf-ink); --temper-muted: var(--gf-muted); --temper-faint: var(--gf-faint); --temper-line: var(--gf-line); --temper-paper: var(--gf-surface); --temper-canvas: var(--gf-paper); }
 #app > .temper-public-page { width: auto; min-width: 0; margin: 0; padding: 64px 48px 96px; display: flex; flex-direction: column; align-items: center; gap: 32px; font: 15px/1.6 var(--gf-sans); letter-spacing: normal; }
-#app > .temper-public-page > * { width: 100%; max-width: 720px; margin: 0; }
+#app > .temper-public-page > * { width: 100%; max-width: var(--temper-column); margin: 0; }
 #app > .temper-public-page p { margin: 0; }
 #app > .temper-public-page nav { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 #app > .temper-public-page > a { display: block; align-self: flex-start; }
@@ -3803,7 +3809,7 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
 :is(.temper-tell, .temper-tell-page) .temper-tell-acts > .temper-recommended:hover { background: var(--gf-primary-hover); }
 :is(.temper-tell, .temper-tell-page) .temper-tell-acts > .temper-ask-quiet { border-color: transparent; background: none; color: var(--gf-muted); }
 :is(.temper-tell, .temper-tell-page) .temper-tell-acts > button:disabled { opacity: .5; cursor: default; }
-#app > .temper-tell-page { box-sizing: border-box; width: 100%; max-width: 816px; margin: 0 auto; padding: 32px 48px 96px; display: flex; flex-direction: column; gap: 16px; color: var(--gf-ink); font: 400 15px/1.6 var(--gf-sans); }
+#app > .temper-tell-page { box-sizing: border-box; width: 100%; max-width: calc(var(--temper-column) + 96px); margin: 0 auto; padding: 32px 48px 96px; display: flex; flex-direction: column; gap: 16px; color: var(--gf-ink); font: 400 15px/1.6 var(--gf-sans); }
 .temper-tell-page > h1 { margin: 16px 0 0; font-size: 28px; font-weight: 500; line-height: 1.25; letter-spacing: -.02em; }
 .temper-tell-top { display: flex; align-items: center; gap: 16px; min-height: 44px; }
 .temper-tell-top > a { color: var(--gf-ink-2); text-decoration: none; }

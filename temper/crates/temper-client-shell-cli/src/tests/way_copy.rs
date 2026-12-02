@@ -271,5 +271,9 @@ fn judge(case: &Case) -> Verdict {
         parts: 4,
         wakes: temper_protocol_temper_dir::WakeRoom::UNBOUNDED,
     });
-    reading.judge(Home::Here, &DeploymentCharters { reviewer: None, offered: Box::new(offered), limit: CHARTER_FILES })
+    reading.judge(
+        Home::Here,
+        &DeploymentCharters { reviewer: None, offered: Box::new(offered), limit: CHARTER_FILES },
+        Some(&reading),
+    )
 }

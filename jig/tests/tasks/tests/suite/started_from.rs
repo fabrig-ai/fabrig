@@ -76,7 +76,7 @@ fn refuses(reply: Reply, blocked: &[u64]) {
 fn a_step_marks_a_pending_dependency_started_from_and_an_amendment_dropping_it_is_refused() {
     let mut world = pending(&[DEPENDENCY]);
     mark(&mut world, &[DEPENDENCY]);
-    assert_eq!(world.record(PROCEDURE).started_from.as_ref(), [DEPENDENCY]);
+    assert_eq!(world.record(PROCEDURE).started_from(), [DEPENDENCY]);
     world.restart();
     let before = world.records.clone();
     refuses(amend(&mut world, &[]), &[DEPENDENCY]);
@@ -90,7 +90,7 @@ fn an_amendment_keeping_the_marked_dependency_and_adding_another_is_admitted() {
     assert_eq!(amend(&mut world, &[DEPENDENCY, OTHER]), Reply::Done);
     assert_eq!(world.record(PROCEDURE).dependencies.as_ref(), [DEPENDENCY, OTHER]);
     assert_eq!(amend(&mut world, &[DEPENDENCY]), Reply::Done);
-    assert_eq!(world.record(PROCEDURE).started_from.as_ref(), [DEPENDENCY]);
+    assert_eq!(world.record(PROCEDURE).started_from(), [DEPENDENCY]);
 }
 
 #[test]
@@ -142,11 +142,11 @@ fn marks_keep_their_first_order_once_and_can_name_a_done_dependency() {
     mark(&mut world, &[OTHER, OTHER]);
     world.send(Event::WakeProcedure { task: PROCEDURE });
     mark(&mut world, &[OTHER]);
-    assert_eq!(world.record(PROCEDURE).started_from.as_ref(), [OTHER]);
+    assert_eq!(world.record(PROCEDURE).started_from(), [OTHER]);
     done(&mut world, DEPENDENCY);
     world.send(Event::WakeProcedure { task: PROCEDURE });
     mark(&mut world, &[DEPENDENCY, OTHER, DEPENDENCY]);
-    assert_eq!(world.record(PROCEDURE).started_from.as_ref(), [OTHER, DEPENDENCY]);
+    assert_eq!(world.record(PROCEDURE).started_from(), [OTHER, DEPENDENCY]);
     refuses(amend(&mut world, &[]), &[OTHER, DEPENDENCY]);
     refuses(amend(&mut world, &[DEPENDENCY]), &[OTHER]);
 }

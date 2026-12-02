@@ -1765,6 +1765,7 @@ fn role_card(rule: bool) -> w::View {
         ]
     };
     let card = w::Card {
+        line: None,
         name: if rule { b"the project's rule 1".as_slice().into() } else { b"the reviewer".as_slice().into() },
         who: if rule {
             "a landing rule · holds a merge until it is met".as_bytes().into()

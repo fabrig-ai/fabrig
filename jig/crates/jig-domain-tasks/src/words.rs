@@ -67,7 +67,7 @@ pub(crate) fn keeping(domain: &Domain, row: &TaskRecord) -> bool {
         EndedBy::Requester | EndedBy::Standing => return false,
         EndedBy::Result | EndedBy::Closer(_) => {}
     }
-    let charter = match row.executor {
+    let charter = match row.executor() {
         Executor::Agent { charter } => charter,
         Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => return false,
     };
@@ -101,9 +101,13 @@ pub(crate) fn record(
     let capacity = u32::try_from(messages.len()).expect("root bounds recording names");
     let mut recorded = List::with_capacity(capacity);
     let mut unknown = List::with_capacity(capacity);
-    let mut kept = List::with_capacity(u32::try_from(task.record.unrecorded.len()).expect("bounded words"));
+    let mut kept = List::with_capacity(u32::try_from(task.record.unrecorded().len()).expect("bounded words"));
     let mut conditions = List::with_capacity(capacity);
-    for message in core::mem::replace(&mut task.record.unrecorded, Box::new([])) {
+    let previous = match task.record.agent_mut() {
+        Some(agent) => core::mem::replace(&mut agent.unrecorded, Box::new([])),
+        None => Box::new([]),
+    };
+    for message in previous {
         if !messages.contains(&message.word.number) {
             kept.push(message).expect("retained subset fits");
             continue;
@@ -123,7 +127,9 @@ pub(crate) fn record(
             unknown.push(message).expect("unknown names counted");
         }
     }
-    task.record.unrecorded = kept.into_boxed();
+    if let Some(agent) = task.record.agent_mut() {
+        agent.unrecorded = kept.into_boxed();
+    }
     for condition in conditions.into_boxed() {
         deferrals::disarm(domain, &env.limits, number, condition);
     }
@@ -139,7 +145,8 @@ pub(crate) fn record(
 /// A previous layout kept the message but not the receipt. Start its pace at this restore.
 pub(crate) fn restore(row: &mut TaskRecord, at: Wall) -> bool {
     let mut updated = false;
-    for message in &mut row.unrecorded {
+    let Some(agent) = row.agent_mut() else { return false };
+    for message in &mut agent.unrecorded {
         if message.state.heard.is_none() {
             message.state.heard = Some(Heard { attempt: 0, at });
             message.state.mark = Some(at);
@@ -151,16 +158,17 @@ pub(crate) fn restore(row: &mut TaskRecord, at: Wall) -> bool {
 
 pub(crate) fn take_entries(row: &mut TaskRecord, read: Option<u64>, offered: &[u64], at: Wall) {
     let Some(read) = read else { return };
-    for message in &mut row.unrecorded {
+    let Some(agent) = row.agent_mut() else { return };
+    for message in &mut agent.unrecorded {
         if let Some(entry) = message.state.reminder
-            && crate::inbox::fence_takes(entry, read, Some(offered), &row.refused)
+            && crate::inbox::fence_takes(entry, read, Some(offered), &agent.refused)
         {
             message.state.reminder = None;
             message.state.reminded = true;
             message.state.mark = Some(at);
         }
         if let Some(entry) = message.met()
-            && crate::inbox::fence_takes(entry, read, Some(offered), &row.refused)
+            && crate::inbox::fence_takes(entry, read, Some(offered), &agent.refused)
         {
             message.state.deferral = None;
             message.state.reminded = true;
@@ -173,7 +181,7 @@ pub(crate) fn is_entry(row: &TaskRecord, word: &Word) -> bool {
     if word.kind != MessageKind::HoldingReminder && word.kind != MessageKind::HoldingMet {
         return false;
     }
-    for message in &row.unrecorded {
+    for message in row.unrecorded() {
         if message.has_entry(word.number) {
             return true;
         }
@@ -182,8 +190,8 @@ pub(crate) fn is_entry(row: &TaskRecord, word: &Word) -> bool {
 }
 
 pub(crate) fn project(row: &TaskRecord) -> Box<[Word]> {
-    let mut entries = List::with_capacity(u32::try_from(row.unrecorded.len()).expect("bounded kept messages"));
-    for message in &row.unrecorded {
+    let mut entries = List::with_capacity(u32::try_from(row.unrecorded().len()).expect("bounded kept messages"));
+    for message in row.unrecorded() {
         if let Some(number) = message.state.reminder {
             entries.push(entry_word(message, number, HoldingEntryKind::Reminder)).expect("one entry per message");
         } else if let Some(number) = message.met() {
@@ -260,7 +268,7 @@ fn entry_word(message: &KeptMessage, number: u64, kind: HoldingEntryKind) -> Wor
 #[expect(clippy::manual_find, reason = "step code scans the bounded kept messages without closures")]
 pub(crate) fn named<'a>(row: &'a TaskRecord, subject: &[u8]) -> Option<&'a KeptMessage> {
     let digits = subject.strip_prefix(b"message ")?;
-    for message in &row.unrecorded {
+    for message in row.unrecorded() {
         if Decimal::of(message.word.number).as_bytes() == digits {
             return Some(message);
         }
@@ -270,7 +278,7 @@ pub(crate) fn named<'a>(row: &'a TaskRecord, subject: &[u8]) -> Option<&'a KeptM
 
 #[expect(clippy::manual_find, reason = "step code scans the bounded kept messages without closures")]
 fn find_mut(row: &mut TaskRecord, number: u64) -> Option<&mut KeptMessage> {
-    for message in &mut row.unrecorded {
+    for message in &mut row.agent_mut()?.unrecorded {
         if message.word.number == number {
             return Some(message);
         }
@@ -294,7 +302,7 @@ pub(crate) fn defer(
         return Err(deferrals::refusal(act.task, DeferralRefusal::Words));
     }
     let mut old = None;
-    for message in &row.unrecorded {
+    for message in row.unrecorded() {
         if message.word.number == number {
             if let Some(deferral) = &message.state.deferral {
                 old = deferral.condition;

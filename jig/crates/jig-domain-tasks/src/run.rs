@@ -49,7 +49,7 @@ pub(crate) fn prepare(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, numbe
     let moves = domain.task(number).expect("entrance names task").flags.conversation && domain.may_move(number);
     let newest = domain.newest();
     let task = task_mut(domain, number).expect("entrance names task");
-    match task.record.executor {
+    match task.record.executor() {
         crate::Executor::Agent { .. } | crate::Executor::Job { .. } => {}
         crate::Executor::Procedure { .. } | crate::Executor::Person(_) => {
             return refused(to, Some(number), Refusal::Executor, out);
@@ -95,7 +95,7 @@ pub(crate) fn claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claimin
     if task.phase != Phase::Active(Active::Preparing) || ends::kept(domain, number).blocks_claims() {
         return refused(to, Some(number), Refusal::State, out);
     }
-    let fits = match task.executor {
+    let fits = match task.executor() {
         crate::Executor::Job { .. } => {
             if account.is_some() {
                 return refused(to, Some(number), Refusal::Executor, out);
@@ -145,34 +145,38 @@ fn finish_claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claiming: C
     } = claiming;
     let task = task_mut(domain, number).expect("entrance names task");
     task.record.numbers.reserved = task.record.numbers.reserved.checked_add(budget).expect("available budget");
-    task.record.run_reserved = budget;
-    if let Some(account) = account {
-        task.record.kept_account = Some(account);
-    }
     if task.record.flags.ended_by == crate::EndedBy::Standing {
-        if !task.record.activation_open
-            && crate::talk_state(task.record.talk, task.record.session, env.wall) == crate::TalkState::Lapsed
+        if !task.record.run().expect("claim admits only hosted tasks").activation_open
+            && crate::talk_state(task.record.talk(), task.record.session(), env.wall) == crate::TalkState::Lapsed
         {
             crate::session::leave(&mut task.record, env.wall, true, out);
         }
         if let Some(end) = session_end {
             crate::session::end(&mut task.record, env.wall, end, out);
         }
-        if task.record.session.is_none() {
-            task.record.session = Some(crate::Session { first: attempt, reasons, last: env.wall });
-            task.record.tries = Tries::NONE;
+        if task.record.session().is_none() {
+            let agent = task.record.agent_mut().expect("a standing task has an agent");
+            agent.session = Some(crate::Session { first: attempt, reasons, last: env.wall });
+            agent.run.tries = Tries::NONE;
         }
     }
-    task.record.activation_open = true;
-    task.record.reasons = reasons;
-    task.record.offered = offered;
+    let run = task.record.run_mut().expect("claim admits only hosted tasks");
+    run.activation_open = true;
+    run.reasons = reasons;
+    run.offered = offered;
+    run.run_since = None;
+    run.retry_notice = None;
+    run.invalid_result = None;
     task.record.attempt = attempt;
-    task.record.run_since = None;
-    task.record.retry_notice = None;
-    task.record.run_spent = 0;
-    task.record.invalid_result = None;
-    task.record.turn = 0;
-    task.record.refused = Box::new([]);
+    if let Some(agent) = task.record.agent_mut() {
+        agent.run_reserved = budget;
+        agent.run_spent = 0;
+        if let Some(account) = account {
+            agent.kept_account = Some(account);
+        }
+        agent.turn = 0;
+        agent.refused = Box::new([]);
+    }
     task.record.phase = Phase::Active(Active::Claimed { attempt });
     let why = task.record.due_reason;
     crate::activity::append(&mut task.record, env.wall, crate::Line::RunBegan { attempt, why, resumed, fresh }, out);
@@ -187,9 +191,10 @@ pub(crate) fn started(domain: &mut Domain, env: &Env<Limits>, number: u64, attem
     }
     if let Some(task) = task_mut(domain, number)
         && task.record.phase == Phase::Active(Active::Claimed { attempt })
+        && let Some(run) = task.record.run_mut()
     {
+        run.run_since = Some(env.wall);
         task.record.phase = Phase::Active(Active::Running { attempt });
-        task.record.run_since = Some(env.wall);
         publish(domain, env, number, out);
     }
 }
@@ -481,7 +486,10 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     let Some(old) = record(domain, number) else {
         return refused(to, Some(number), Refusal::Unknown, out);
     };
-    if old.last_answer == Some(attempt) {
+    let Some(run) = old.run() else {
+        return refused(to, Some(number), Refusal::Attempt, out);
+    };
+    if run.last_answer == Some(attempt) {
         return out.push(Request::Acknowledged {
             reply_to: to,
             task: number,
@@ -493,7 +501,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     if run_attempt(&old.phase) != Some(attempt) {
         return refused(to, Some(number), Refusal::Attempt, out);
     }
-    if refuses_job_end(old.executor, &end) {
+    if refuses_job_end(old.executor(), &end) {
         return refused(to, Some(number), Refusal::Executor, out);
     }
     if !saved_within(saved.as_deref(), &env.limits) {
@@ -511,7 +519,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         | End::RefusedWithReason { .. }
         | End::Recheck => false,
     };
-    let end = if restarted && old.restarted { End::Failed(Class::Lost) } else { end };
+    let end = if restarted && run.restarted { End::Failed(Class::Lost) } else { end };
     let lost_writer = match &end {
         End::Failed(Class::Lost) => true,
         End::Failed(_)
@@ -536,9 +544,9 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         | Phase::Held { was: Was::Waiting | Was::Active(_), .. }
         | Phase::Ended(_) => None,
     };
-    let executor = old.executor;
-    let narrowed = old.narrowing;
-    let previous_tries = old.tries;
+    let executor = old.executor();
+    let narrowed = run.narrowing;
+    let previous_tries = run.tries;
     let kept = ends::kept(domain, number);
     let discarded = !narrowed && kept.discards(&end);
     let stood = if discarded && old.flags.ended_by == crate::EndedBy::Standing { ends::stood(&end) } else { None };
@@ -624,7 +632,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         return out
             .push(Request::Refused { reply_to: to, problem: crate::Problem::live_delegates(number, &old.delegates) });
     }
-    let end_kind = if (narrowed && !old.llm_changed) || closing.is_some() {
+    let end_kind = if (narrowed && !old.llm_changed()) || closing.is_some() {
         crate::EndKind::Cancelled
     } else {
         match &end {
@@ -703,10 +711,12 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
                 if park {
                     kept.amended(executor, Phase::Active(Active::Due))
                 } else {
-                    if !kept.owes && !closer_park && task.record.flags.ended_by != crate::EndedBy::Standing {
-                        task.record.tries = Tries::NONE;
+                    let standing = task.record.flags.ended_by == crate::EndedBy::Standing;
+                    let run = task.record.run_mut().expect("terminal names a hosted task");
+                    if !kept.owes && !closer_park && !standing {
+                        run.tries = Tries::NONE;
                     }
-                    task.record.refusals = 0;
+                    run.refusals = 0;
                     if narrowed && !kept.blocks_claims() {
                         Phase::Active(Active::Due)
                     } else {
@@ -729,8 +739,9 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     };
     let next = if parked && kept.owes {
         let task = task_mut(domain, number).expect("owing task live");
-        crate::failures::add_try(&mut task.record.tries, Class::Run);
-        let times = task.record.tries.of(Class::Run);
+        let run = task.record.run_mut().expect("terminal names a hosted task");
+        crate::failures::add_try(&mut run.tries, Class::Run);
+        let times = run.tries.of(Class::Run);
         if times > env.limits.retries.run.retries {
             Phase::Closing(Closing {
                 stage: Stage::Delegates,
@@ -743,23 +754,32 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         next
     };
     let task = task_mut(domain, number).expect("terminal names live task");
-    task.record.restarted = restarted && suspension.is_some();
-    task.record.suspension = suspension;
-    task.record.invalid_result = invalid;
+    let run = task.record.run_mut().expect("terminal names a hosted task");
+    run.restarted = restarted && suspension.is_some();
+    run.suspension = suspension;
+    run.invalid_result = invalid;
     if activation_ended {
-        task.record.activation_open = false;
-        task.record.reasons = crate::Reasons::EMPTY;
+        run.activation_open = false;
+        run.reasons = crate::Reasons::EMPTY;
     }
-    task.record.numbers.reserved =
-        task.record.numbers.reserved.checked_sub(task.record.run_reserved).expect("run held");
-    task.record.run_reserved = 0;
-    task.record.last_answer = Some(attempt);
-    task.record.narrowing = false;
-    task.record.llm_changed = false;
-    if let Some(open) = &mut task.record.open_attempt {
+    run.last_answer = Some(attempt);
+    run.narrowing = false;
+    if let Some(open) = &mut run.open_attempt {
         open.end = Some(end_kind);
     }
-    let spent = task.record.run_spent;
+    if let Some(tags) = saved {
+        run.saved = tags;
+    }
+    let (reserved, spent) = match task.record.agent_mut() {
+        Some(agent) => {
+            let reserved = agent.run_reserved;
+            agent.run_reserved = 0;
+            agent.llm_changed = false;
+            (reserved, agent.run_spent)
+        }
+        None => (0, 0),
+    };
+    task.record.numbers.reserved = task.record.numbers.reserved.checked_sub(reserved).expect("run held");
     crate::activity::append(&mut task.record, env.wall, crate::Line::RunEnded { attempt, end: end_kind, spent }, out);
     if let Some(words) = stood {
         crate::activity::append(&mut task.record, env.wall, crate::Line::Stood { attempt, words }, out);
@@ -776,19 +796,19 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     if terminal_parks && activation_ended && crate::session::work_closed(&task.record) {
         crate::session::end(&mut task.record, env.wall, crate::SessionEnd::Closed, out);
     }
-    if let Some(tags) = saved {
-        task.record.saved = tags;
-    }
     if let Some(result) = parked_result {
-        task.record.parked_result = Some(result);
+        task.record.agent_mut().expect("a closer-ended run has an agent").parked_result = Some(result);
     }
     task.record.phase = match held {
         Some((why, source)) => Phase::Held { was: was(next), why, source },
         None => next,
     };
     let mut defer_wake = false;
-    if terminal_parks && task.record.phase == Phase::Active(Active::Idle) {
-        task.record.news_wait = Some(match task.quiet_wake.take() {
+    if terminal_parks
+        && task.record.phase == Phase::Active(Active::Idle)
+        && let Some(agent) = task.record.agent_mut()
+    {
+        agent.news_wait = Some(match task.quiet_wake.take() {
             Some(wait) if !park => {
                 defer_wake = quiet_news_due;
                 crate::NewsWait { since: wait.since, quiet_wakes: wait.quiet_wakes.saturating_add(1) }
@@ -818,13 +838,23 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         (false, false)
     };
     if non_question && !kept.owes {
-        task_mut(domain, number).expect("reminded holder live").record.tries = previous_tries;
+        task_mut(domain, number)
+            .expect("reminded holder live")
+            .record
+            .run_mut()
+            .expect("terminal names a hosted task")
+            .tries = previous_tries;
     }
     let row = record(domain, number).expect("answered task live");
     let rule = if crate::closer::named(row) { NothingAwaitedFor::Closer } else { NothingAwaitedFor::Notice };
     let nothing_awaited = question_park && !message && nothing_awaited(domain, row, rule);
     if nothing_awaited {
-        task_mut(domain, number).expect("idle task live").record.tries = previous_tries;
+        task_mut(domain, number)
+            .expect("idle task live")
+            .record
+            .run_mut()
+            .expect("terminal names a hosted task")
+            .tries = previous_tries;
     }
     crate::closer::take_available(domain, env, number, out);
     publish(domain, env, number, out);
@@ -867,11 +897,12 @@ fn wall_after(env: &Env<Limits>, duration: skein_lib::Duration) -> skein_lib::Wa
 
 fn failure(domain: &mut Domain, env: &Env<Limits>, number: u64, class: Class, reason: Option<Box<[u8]>>) -> Phase {
     let task = task_mut(domain, number).expect("failure names live task");
-    crate::failures::add_try(&mut task.record.tries, class);
-    task.record.refusals = 0;
-    let times = task.record.tries.of(class);
+    let run = task.record.run_mut().expect("failure names a hosted task");
+    crate::failures::add_try(&mut run.tries, class);
+    run.refusals = 0;
+    let times = run.tries.of(class);
     let retry = env.limits.retries.of(class);
-    task.record.retry_notice =
+    run.retry_notice =
         Some(crate::RetryNotice::Failed { class, count: times, allowance: retry.retries, reason: reason.clone() });
     fact(domain, Fact::Failed { task: number, class });
     if times > retry.retries {
@@ -892,9 +923,10 @@ fn failure(domain: &mut Domain, env: &Env<Limits>, number: u64, class: Class, re
 
 fn pause(domain: &mut Domain, env: &Env<Limits>, number: u64, reason: Option<Box<[u8]>>) -> Phase {
     let task = task_mut(domain, number).expect("pause names live task");
-    task.record.refusals = task.record.refusals.saturating_add(1);
-    let times = task.record.refusals;
-    task.record.retry_notice = Some(crate::RetryNotice::Refused { count: times, reason });
+    let run = task.record.run_mut().expect("pause names a hosted task");
+    run.refusals = run.refusals.saturating_add(1);
+    let times = run.refusals;
+    run.retry_notice = Some(crate::RetryNotice::Refused { count: times, reason });
     let duration = crate::failures::backoff(times, env.limits.retries.transient, &mut domain.rng);
     Phase::Active(Active::BackingOff { until: wall_after(env, duration) })
 }
@@ -925,6 +957,7 @@ pub(crate) fn preparation_paused(
     if domain.ready()
         && let Some(task) = record(domain, number)
         && task.phase == Phase::Active(Active::Preparing)
+        && task.run().is_some()
     {
         let phase = pause(domain, env, number, Some(preparation_reason(reason)));
         task_mut(domain, number).expect("prepared task exists").record.phase = phase;
@@ -943,6 +976,7 @@ pub(crate) fn preparation_counted(
     if domain.ready()
         && let Some(task) = record(domain, number)
         && task.phase == Phase::Active(Active::Preparing)
+        && task.run().is_some()
     {
         let phase = failure(domain, env, number, class, Some(preparation_reason(reason)));
         task_mut(domain, number).expect("prepared task exists").record.phase = phase;
@@ -1027,8 +1061,9 @@ pub(crate) fn apply_stop(domain: &mut Domain, env: &Env<Limits>, plan: StopPlan,
 
 fn exceeded(domain: &mut Domain, number: u64, exceeded: crate::Exceeded) -> Phase {
     let task = task_mut(domain, number).expect("exceeded names live task");
-    task.record.refusals = 0;
-    task.record.retry_notice = None;
+    let run = task.record.run_mut().expect("exceedance names a hosted task");
+    run.refusals = 0;
+    run.retry_notice = None;
     let why = Hold::Exceeded(exceeded);
     fact(domain, Fact::Held { task: number, why });
     Phase::Held { was: Was::Active(Active::Due), why, source: None }
@@ -1051,7 +1086,7 @@ pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord, rule: No
         || row.flags.result_conversation()
         || !ends::for_record(row).finishes_alone()
         || !row.questions.is_empty()
-        || (rule == NothingAwaitedFor::Notice && !row.connector_holdings.is_empty())
+        || (rule == NothingAwaitedFor::Notice && !row.connector_holdings().is_empty())
         || !row.delegates.is_empty()
     {
         return false;
@@ -1089,6 +1124,8 @@ pub(crate) fn nothing_awaited_notice(
     out: &mut Queue<Request>,
 ) {
     let Some(row) = record(domain, number) else { return };
+    let Some(run) = row.run() else { return };
+    let tries = run.tries.of(Class::Run);
     if !nothing_awaited(domain, row, NothingAwaitedFor::Notice)
         || crate::closer::named(row)
         || message == 0
@@ -1114,16 +1151,17 @@ pub(crate) fn nothing_awaited_notice(
     task.record.inbox = prepared.inbox;
     crate::activity::message(&mut task.record, &prepared.activity_word, env.limits.inbox_messages, out);
     crate::context::messaged(domain, number, &prepared.word, out);
-    let task = task_mut(domain, number).expect("idle notice task remains live");
     let allowance = env.limits.retries.run.retries;
     // The notice is recorded even on the park past the allowance, but does not wake a held task.
-    if task.record.tries.of(Class::Run) >= allowance {
+    if tries >= allowance {
         let reason = crate::failed::nothing_awaited(allowance);
         let phase = failure(domain, env, number, Class::Run, Some(reason));
         task_mut(domain, number).expect("idle notice task live").record.phase = phase;
         publish(domain, env, number, out);
     } else {
-        crate::failures::add_try(&mut task.record.tries, Class::Run);
+        let task = task_mut(domain, number).expect("idle notice task remains live");
+        let run = task.record.run_mut().expect("idle notice names a hosted task");
+        crate::failures::add_try(&mut run.tries, Class::Run);
         publish(domain, env, number, out);
         crate::wake::after_message(domain, env, number, prepared.previous, prepared.word, out);
     }

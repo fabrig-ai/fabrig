@@ -251,12 +251,12 @@ fn a_lost_attempt_reoffers_an_unheard_decision() {
 fn an_owed_decision_gets_one_reminder_at_park() {
     for decision in DECISIONS {
         let mut world = heard(decision);
-        let tries = world.record(HOLDER).tries;
+        let tries = world.record(HOLDER).tries();
         world.terminal(HOLDER, tasks::End::Parked);
         let entries = reminders(&world);
         let [reminder] = entries.as_slice() else { panic!("one reminder at park: {entries:?}") };
         assert_eq!((reminder.words.as_ref(), reminder.from), (decision.reminder, tasks::Party::Task(SOURCE)));
-        assert_eq!(world.record(HOLDER).tries, tries);
+        assert_eq!(world.record(HOLDER).tries(), tries);
     }
 }
 
@@ -550,7 +550,7 @@ fn the_tasks_codec_keeps_the_decision_holding() {
             spec: Box::new(row.spec.clone()),
             contract: row.contract.clone(),
             authority: row.authority.clone(),
-            instructions: row.instructions.clone(),
+            instructions: row.instructions().map(Box::from),
         };
         let limits = limits(&world.env.limits).expect("tasks codec limits");
         let hot_bytes = encode(&hot, &limits, &[]).expect("encode live hot");

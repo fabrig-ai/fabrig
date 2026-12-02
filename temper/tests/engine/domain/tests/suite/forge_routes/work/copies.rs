@@ -415,7 +415,7 @@ fn project_chat_uses_its_written_recipe_or_the_stock_recipe_with_project_words()
         let (task, answer_source, ignored) = started(start(&mut world, 181, chat_request()), b"chat");
         assert_eq!(answer_source, source);
         assert!(ignored.is_empty());
-        assert_eq!(live_task(&world, task).scope, Some(tasks::CharterRef::Project(charter.into())));
+        assert_eq!(live_task(&world, task).scope().cloned(), Some(tasks::CharterRef::Project(charter.into())));
         let work = test_access::core(world.root.test_engine()).work(task).expect("chat record");
         assert_eq!((work.name.as_ref(), work.revision, &work.source), (b"chat".as_slice(), revision, &source));
         let [recipe] = work.recipes.as_ref() else { panic!("no landing exit: only the chat is recorded") };
@@ -1004,8 +1004,8 @@ fn a_copy_survives_a_finished_turn_and_is_deleted_on_cancel() {
     park_after_reply(&mut world, &run, REPORT, end, engine::Parts::none());
     world.until(Until::Ready);
     let parked = live_task(&world, task);
-    assert_eq!(parked.last_reply, 1);
-    assert_eq!(parked.tries, tasks::Tries::NONE);
+    assert_eq!(parked.last_reply(), 1);
+    assert_eq!(parked.tries(), tasks::Tries::NONE);
     assert!(!parked.inbox.iter().any(|word| word.kind == tasks::MessageKind::NothingAwaited));
     assert_eq!(copy(&world, task), &before);
     assert_eq!(world.fake.branch(REPO_PATH, copy_ref.as_bytes()), Some(before_copy));
@@ -1378,9 +1378,7 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
     use wire::Record as _;
     let mut world = adopted(unadopted().with_finish_job());
     host_stock(&mut world); // This worker does not declare finish.
-    let mut request = call(Command::Chat, None);
-    request.values.budget = None;
-    let (task, _, _) = started(start(&mut world, 191, request), b"chat");
+    let (task, _, _) = started(start(&mut world, 191, chat_request()), b"chat");
     let run = first_turn(&mut world, task);
     let copy_branch = run.workspace.repositories[0].push.clone().unwrap();
     let first = world.run_push_edit(&run, &copy_branch, b"chat.txt", b"checked by other", 1);
@@ -1433,7 +1431,9 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
         let core = test_access::core(world.root.test_engine());
         panic!(
             "finish: {delegate:?}, job={:?}, worker={:?}, refusal={:?}",
-            delegate.and_then(|(job, _)| core.tasks.task(job)).map(|row| (&row.phase, &row.invalid_result)),
+            delegate
+                .and_then(|(job, _)| core.tasks.task(job))
+                .map(|row| (&row.phase, &row.run().expect("hosted fixture").invalid_result)),
             core.fleet.channel_worker(capable),
             delegate.and_then(|(job, _)| core.fleet.job_refusal(Token::new(job), bound))
         );

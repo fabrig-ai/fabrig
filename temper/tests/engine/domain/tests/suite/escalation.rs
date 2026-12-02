@@ -189,7 +189,7 @@ fn held_and_decision_commit_cuts_restore_paged_real_children_and_exact_scripts()
                 for write in &mut altered {
                     if let Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))) = write
                     {
-                        task.tries.lost = 1;
+                        task.run_mut().expect("hosted fixture").tries.lost = 1;
                     }
                 }
             }

@@ -38,7 +38,7 @@ fn row(world: &World, task: u64) -> &tasks::TaskRecord {
 }
 
 fn holding(world: &World, task: u64, owner: u16) -> &tasks::ConnectorHolding {
-    row(world, task).connector_holdings.iter().find(|holding| holding.connector == owner).expect("current holding")
+    row(world, task).connector_holdings().iter().find(|holding| holding.connector == owner).expect("current holding")
 }
 
 fn message(world: &mut World, completion: u32, input: &[u8]) -> (Rendered, Vec<(u16, u64, topics::HoldingNews)>) {
@@ -162,7 +162,7 @@ fn a_refused_subject_deferral_does_not_replace_a_condition_or_notify_an_owner() 
         assert_eq!(answer.text.as_ref(), expected);
         assert_eq!(news, []);
         let after = row(&world, key.task);
-        assert_eq!(after.connector_holdings, before.connector_holdings);
+        assert_eq!(after.connector_holdings(), before.connector_holdings());
         assert_eq!(after.subscriptions, before.subscriptions);
     }
 }

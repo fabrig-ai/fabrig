@@ -460,7 +460,7 @@ pub fn hold(
                     reason: super::small::text(reason, limits.documents.text_bytes),
                 }),
             },
-            tries: row.tries,
+            tries: row.tries(),
             hold_wait_since: row.hold_wait_since,
         })),
         tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => Ok(None),

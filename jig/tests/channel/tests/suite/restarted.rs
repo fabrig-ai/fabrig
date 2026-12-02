@@ -69,7 +69,7 @@ fn a_new_worker_process_suspends_two_attempts_but_a_reconnect_keeps_their_grace(
                     ended(&world, task, attempt),
                     Some(tasks::EndKind::Suspended { worker: 1, why: tasks::SuspendWhy::Restarted })
                 );
-                assert_eq!(fixtures::live_row(&world, task).tries, tasks::Tries::NONE);
+                assert_eq!(fixtures::live_row(&world, task).tries(), tasks::Tries::NONE);
                 assert!(
                     world.store.rows.values().any(|row| matches!(row,
                         root::Record::Core(core::Record::Core(core::CoreRecord::Terminal(terminal)))
@@ -94,7 +94,7 @@ fn a_new_worker_process_suspends_two_attempts_but_a_reconnect_keeps_their_grace(
             world.fire_due(now, wall);
             for &(task, attempt) in &runs {
                 assert!(ended(&world, task, attempt).is_some(), "the adrift grace eventually ends it");
-                assert_ne!(fixtures::live_row(&world, task).tries, tasks::Tries::NONE);
+                assert_ne!(fixtures::live_row(&world, task).tries(), tasks::Tries::NONE);
             }
         }
     }

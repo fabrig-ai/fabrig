@@ -335,7 +335,7 @@ fn changed(domain: &mut Domain, wait: Wait) {
 /// Only an offer of the current assignment can count, even if a settled entry is still fenceable.
 pub(crate) fn take(domain: &mut Domain, holder: u64, read: u64, offered: Option<&[u64]>, attempt: u64, wall: Wall) {
     for &wait in &for_holder(domain, holder) {
-        let refused = &record(domain, holder).expect("fence holder live").refused;
+        let refused = record(domain, holder).expect("fence holder live").refused();
         let state = wait.state(domain);
         let hearing = !heard(state)
             && (offered.is_some() || !deferred(state))

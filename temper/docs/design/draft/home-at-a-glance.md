@@ -111,8 +111,9 @@ the same pages fast.
 
 - **Work's In flight, a line each** (`../client/pages/work.md`, 1): a
   milestone, a goal of none, a change of none, a chat holding changes; in
-  the order of section 7, then by latest activity, at most 16, then "N more
-  in Work". Its head "Where things stand · 7 in flight" and a link to
+  the order of section 7, then by when the work started, newest first, so
+  that a line moves only when it gains or loses its "!" or new work starts
+  (draft-11, 2026-12-01); at most 16, then "N more in Work". Its head "Where things stand · 7 in flight" and a link to
   Work.
 - **A line:** its mark, its name, "+N" in the good colour for its pieces
   that reached main since the person last looked (section 9, "9+" past
@@ -161,7 +162,9 @@ the same pages fast.
 - **Its intro,** the client's: "Seven in flight, eight landed this week.",
   the landing line, the filters. No lede.
 - **What needs attention first,** its card outlined in the signal colour,
-  its reason the card's first line, above the agent's headline.
+  its reason the card's first line, above the agent's headline; then the
+  rest by when the work started, newest first, in Home's order (section
+  6), so that Work keeps still while watched too (draft-11, 2026-12-01).
 - **A card says each thing once:** its from line keeps the milestone's
   count and state, "milestone · NAME · 4 of 23 goals · whole"; its body
   is the headline alone, not repeating the count. Folds read "11 wait

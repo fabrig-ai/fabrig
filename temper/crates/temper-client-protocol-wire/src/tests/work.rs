@@ -7,6 +7,39 @@ use skein_codec::{
 use skein_lib::{Buffer, Duration, List, Reader};
 use w::Record;
 
+#[test]
+fn an_offered_way_line_round_trips_at_160_bytes_and_refuses_161() {
+    let limits = &w::CEILINGS;
+    let mut way = w::OfferedWay {
+        name: b"give".as_slice().into(),
+        command: Some(w::Command::Change),
+        headline: b"Give it".as_slice().into(),
+        line: Some(Box::new([b'x'; 160])),
+        default: true,
+        ignored: List::with_capacity(0),
+    };
+    let encoded = way.encode(limits).expect("160 bytes fit");
+    assert_eq!(w::OfferedWay::decode(limits, &mut Reader::new(&encoded)), Ok(way.clone()));
+    way.line = Some(Box::new([b'x'; 161]));
+    assert!(way.encode(limits).is_err(), "161 bytes must not fit");
+}
+
+#[test]
+fn a_chat_exit_line_round_trips_at_160_bytes_and_refuses_161() {
+    let limits = &w::CEILINGS;
+    let mut exit = w::ChatExit {
+        name: b"land".as_slice().into(),
+        kind: w::ExitKind::Landing,
+        headline: b"Land it".as_slice().into(),
+        line: Some(Box::new([b'x'; 160])),
+        takes: List::from_boxed(Box::new([w::ExitTake::Diff])),
+    };
+    let encoded = exit.encode(limits).expect("160 bytes fit");
+    assert_eq!(w::ChatExit::decode(limits, &mut Reader::new(&encoded)), Ok(exit.clone()));
+    exit.line = Some(Box::new([b'x'; 161]));
+    assert!(exit.encode(limits).is_err(), "161 bytes must not fit");
+}
+
 fn ignored(line: &[u8]) -> List<Box<[u8]>> {
     List::from_boxed(Box::new([line.into()]))
 }

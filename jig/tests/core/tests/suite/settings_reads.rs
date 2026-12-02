@@ -186,7 +186,7 @@ fn a_forgotten_revision_read_names_the_oldest_kept() {
 }
 
 #[test]
-fn a_settings_read_is_busy_when_the_shared_load_slots_are_full() {
+fn settings_reads_wait_when_the_shared_load_slots_are_full() {
     let (mut world, signed, _) = proposing_run(true);
     let slots = run_configuration().1.engine.load_slots;
     world.sign_in = Some(signed);
@@ -197,13 +197,15 @@ fn a_settings_read_is_busy_when_the_shared_load_slots_are_full() {
     for number in 1..=slots {
         jig_core_world::reads::ask(&mut world, u64::from(number), reads::Read::Revision { number: 1 });
     }
-    for input in [br#"{"kind":"revision","number":1}"#.as_slice(), br#"{"kind":"proposal","party":1,"number":99}"#] {
-        world.tool_call(b"settings", input, false);
-        assert!(matches!(world.answers.last().expect("settings read fixture").2, core::CallPart::Unavailable));
-    }
-    assert_eq!(world.settings_answers.len(), 0);
-    assert_eq!(world.proposal_reads.len(), 0);
+    world.tool_call_at(1, b"settings", br#"{"kind":"revision","number":1}"#, false);
+    world.tool_call_at(2, b"settings", br#"{"kind":"proposal","task":99,"number":99}"#, false);
+    assert!(world.answers.is_empty(), "neither tool call is refused for read room");
+    assert!(world.settings_answers.is_empty(), "revision awaits room");
+    assert!(world.proposal_reads.is_empty(), "proposal awaits room");
     jig_core_world::reads::complete(&mut world);
+    assert!(matches!(world.settings_answers.as_slice(), [(_, _, reads::Answer::Revision(_))]));
+    assert!(matches!(world.proposal_reads.as_slice(), [(_, _, core::ProposalRead::Unknown)]));
+    assert!(world.answers.is_empty(), "no busy reply on resumption");
     world.reads = None;
     assert!(matches!(
         run_read(&mut world, br#"{"kind":"revision","number":1}"#),

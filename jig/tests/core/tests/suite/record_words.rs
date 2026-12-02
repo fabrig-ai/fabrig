@@ -68,7 +68,7 @@ fn directing_words(world: &mut World, run: (u64, u64)) {
     assert_eq!(fixtures::live_row(world, run.0).inbox[0].number, 77);
     per_wake::turn(world, run, Some(77));
     assert!(fixtures::live_row(world, run.0).inbox.is_empty());
-    let kept = &fixtures::live_row(world, run.0).unrecorded;
+    let kept = &fixtures::live_row(world, run.0).unrecorded();
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].word.number, 77);
     assert_eq!(kept[0].word.from, tasks::Party::Person(42));
@@ -129,7 +129,7 @@ fn mark_read_and_note_records_remove_an_answer_before_the_next_brief() {
         assert_eq!(answer.kind, tasks::MessageKind::Answer { question: question.number }, "{sent:?}");
         per_wake::turn(&mut world, run, Some(answer.number));
         assert_eq!(
-            fixtures::live_row(&world, run.0).unrecorded.iter().map(|kept| &kept.word).collect::<Vec<_>>(),
+            fixtures::live_row(&world, run.0).unrecorded().iter().map(|kept| &kept.word).collect::<Vec<_>>(),
             [&answer]
         );
         if notes {
@@ -142,7 +142,7 @@ fn mark_read_and_note_records_remove_an_answer_before_the_next_brief() {
                 core::CallPart::WordsRecorded { recorded: Box::new([answer.number]), unknown: Box::new([]) }
             );
         }
-        assert!(fixtures::live_row(&world, run.0).unrecorded.is_empty());
+        assert_eq!(fixtures::live_row(&world, run.0).unrecorded(), []);
         let assignments = world.assignments.len();
         per_wake::park(&mut world, run, None);
         assert_eq!(world.assignments.len(), assignments, "recording prevents the idle wake");
@@ -178,7 +178,7 @@ fn mark_read_records_and_replays_without_an_idle_words_wake() {
         world.answers.last().expect("core answer").2,
         core::CallPart::WordsRecorded { recorded: Box::new([77]), unknown: Box::new([5]) }
     );
-    assert!(fixtures::live_row(&world, run.0).unrecorded.is_empty());
+    assert_eq!(fixtures::live_row(&world, run.0).unrecorded(), []);
     let commits = world.store.applied;
     world.tool_call_at(2, b"mark_read", br#"{"messages":[77,5]}"#, true);
     assert_eq!(world.host_answers.last().expect("replayed answer").1.answer, expected);
@@ -187,7 +187,7 @@ fn mark_read_records_and_replays_without_an_idle_words_wake() {
     per_wake::park(&mut world, run, None);
     assert_eq!(world.assignments.len(), assignments);
     assert_eq!(fixtures::live_row(&world, run.0).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(fixtures::live_row(&world, run.0).words_woken, 0);
+    assert_eq!(fixtures::live_row(&world, run.0).words_woken(), 0);
     world.close();
 }
 
@@ -207,7 +207,7 @@ fn a_note_settles_a_message_deferred_through_the_tool() {
     assert!(matches!(written, core::CallPart::NoteWritten { recorded, unknown, .. }
         if recorded.as_ref() == [77] && unknown.is_empty()));
     let row = fixtures::live_row(&world, run.0);
-    assert!(row.unrecorded.is_empty());
+    assert_eq!(row.unrecorded(), []);
     assert!(row.subscriptions.is_empty());
     world.close();
 }
@@ -218,14 +218,14 @@ fn note_records_only_after_written_in_whole_and_line_forms() {
         let (mut world, run) = goal(942, true);
         let first = call(&mut world, run, 1, note(0, None, Box::new([]), false));
         let core::CallPart::NoteWritten { name, revision: 1, .. } = first else { panic!("initial note: {first:?}") };
-        assert_eq!(fixtures::live_row(&world, run.0).unrecorded.len(), 1);
+        assert_eq!(fixtures::live_row(&world, run.0).unrecorded().len(), 1);
         let answer = call(&mut world, run, 2, note(name, Some(1), Box::new([77, 5]), lines));
         assert!(
             matches!(&answer, core::CallPart::NoteWritten { revision: 2, recorded, unknown, .. }
             if recorded.as_ref() == [77] && unknown.as_ref() == [5]),
             "{answer:?}"
         );
-        assert!(fixtures::live_row(&world, run.0).unrecorded.is_empty());
+        assert_eq!(fixtures::live_row(&world, run.0).unrecorded(), []);
         assert_eq!(call(&mut world, run, 2, note(name, Some(1), Box::new([77, 5]), lines)), answer);
         world.close();
     }
@@ -242,7 +242,7 @@ fn a_stale_note_records_nothing_in_whole_and_line_forms() {
             call(&mut world, run, 3, note(name, Some(1), Box::new([77]), lines)),
             core::CallPart::NoteRefused(notes::Refusal::Moved { revision: 2 })
         );
-        assert_eq!(fixtures::live_row(&world, run.0).unrecorded[0].word.number, 77);
+        assert_eq!(fixtures::live_row(&world, run.0).unrecorded()[0].word.number, 77);
         world.close();
     }
 }
@@ -256,7 +256,7 @@ fn mark_read_requires_the_message_family_but_no_reference() {
         if findings.contains(&authority::Finding::Tool)),
         "{marked:?}"
     );
-    assert_eq!(fixtures::live_row(&world, run.0).unrecorded.len(), 1);
+    assert_eq!(fixtures::live_row(&world, run.0).unrecorded().len(), 1);
     let requester = fixtures::live_row(&world, run.0).requester;
     let tasks::Party::Task(target) = requester else { panic!("delegate requester") };
     assert_eq!(
@@ -284,8 +284,8 @@ fn mark_read_records_only_its_runs_own_task() {
         call(&mut world, run, 3, ops::Op::MarkRead { messages: Box::new([77]) }),
         core::CallPart::WordsRecorded { recorded: Box::new([77]), unknown: Box::new([]) }
     );
-    assert!(fixtures::live_row(&world, run.0).unrecorded.is_empty());
-    assert_eq!(fixtures::live_row(&world, other.0).unrecorded[0].word.number, 77);
+    assert_eq!(fixtures::live_row(&world, run.0).unrecorded(), []);
+    assert_eq!(fixtures::live_row(&world, other.0).unrecorded()[0].word.number, 77);
     world.close();
 }
 
@@ -296,13 +296,13 @@ fn mark_read_and_note_refuse_more_names_than_the_inbox_holds() {
     for (completion, messages) in [(1, vec![]), (2, vec![0]), (3, vec![77; limit + 1])] {
         let answer = call(&mut world, run, completion, ops::Op::MarkRead { messages: messages.into() });
         assert!(matches!(answer, core::CallPart::MessageRefused(tasks::Problem { why: tasks::Refusal::Read, .. })));
-        assert_eq!(fixtures::live_row(&world, run.0).unrecorded.len(), 1);
+        assert_eq!(fixtures::live_row(&world, run.0).unrecorded().len(), 1);
     }
     for lines in [false, true] {
         let answer =
             call(&mut world, run, if lines { 5 } else { 4 }, note(1, Some(1), vec![77; limit + 1].into(), lines));
         assert!(matches!(answer, core::CallPart::MessageRefused(tasks::Problem { why: tasks::Refusal::Read, .. })));
-        assert_eq!(fixtures::live_row(&world, run.0).unrecorded.len(), 1);
+        assert_eq!(fixtures::live_row(&world, run.0).unrecorded().len(), 1);
     }
     world.close();
 }

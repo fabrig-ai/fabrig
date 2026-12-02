@@ -115,7 +115,7 @@ fn delegate(
 fn park(front: &mut Joint, goal: u64) {
     let driver = &mut front.engine;
     let run = driver.task(goal).expect("goal's run");
-    driver.answer(QUESTION_WORKER, goal, run.attempt, run.run_spent, tasks::End::Parked, engine::Parts::none());
+    driver.answer(QUESTION_WORKER, goal, run.attempt, run.run_spent(), tasks::End::Parked, engine::Parts::none());
     driver.settle();
 }
 fn goal_turn(front: &mut Joint, goal: u64) {

@@ -44,6 +44,7 @@ struct Sitting {
 #[derive(Debug)]
 pub(super) enum Look {
     NotSent,
+    ToBegin,
     Out(Key),
     Answered,
 }
@@ -196,7 +197,7 @@ impl Home {
     fn looking(&self, key: Key) -> bool {
         match self.look {
             Look::Out(ours) => ours == key,
-            Look::NotSent | Look::Answered => false,
+            Look::NotSent | Look::ToBegin | Look::Answered => false,
         }
     }
     /// The previous look as it was on this entry's first status delivery.
@@ -220,7 +221,14 @@ impl Home {
                 Some(document) => Status::Shown(document.clone()),
                 None => Status::Unknown,
             },
-            Look::NotSent | Look::Out(_) => Status::Unknown,
+            Look::NotSent | Look::ToBegin | Look::Out(_) => Status::Unknown,
+        }
+    }
+    pub(super) const fn status_answered(&self) -> bool {
+        match self.look {
+            Look::ToBegin => true,
+            Look::Answered => self.document.is_some(),
+            Look::NotSent | Look::Out(_) => false,
         }
     }
     pub(super) fn copying(&self) -> bool {
@@ -894,11 +902,13 @@ pub fn look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     };
     let Some(home) = root.pages().home.as_ref() else { return };
     match home.look {
-        Look::NotSent => {}
+        Look::NotSent | Look::ToBegin => {}
         Look::Out(_) | Look::Answered => return,
     }
     let facts = facts(&*root, project, env.wall);
-    if !facts.delivered || !root.forge().settled() || facts.to_begin() {
+    let to_begin = facts.to_begin();
+    root.pages_mut().home.as_mut().expect("Home is open").look = if to_begin { Look::ToBegin } else { Look::NotSent };
+    if !facts.delivered || !root.forge().settled() || to_begin {
         return;
     }
     let Some(request) = forge::status::ask(project, &env.limits.forge) else { return };

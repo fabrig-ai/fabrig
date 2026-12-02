@@ -86,7 +86,7 @@ fn an_areas_save_tells_the_new_task_once_in_the_next_decision() {
     assert_eq!(notice, save + 1, "news in the following decision");
     let held = holdings::delivered(&driver, 1, run.task, 1);
     assert!(driver.transactions[before + notice].iter().any(|write| matches!(write,
-        Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) if row.connector_holdings.contains(held)
+        Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) if row.connector_holdings().contains(held)
     )), "ownership, holding and news are installed together");
     for number in [2, 3, 4] {
         holdings::settled(&driver, number, 0);
@@ -130,7 +130,7 @@ fn a_triager_save_tells_its_live_charter_role_but_not_a_person() {
     assert_eq!(ownership_news(&driver, run.task), [&first, &second], "people hear through Needs you, not news");
     holdings::settled(&driver, 1, 1);
     holdings::settled(&driver, 3, 1);
-    assert!(driver.task(run.task).expect("standing task").connector_holdings.is_empty());
+    assert_eq!(driver.task(run.task).expect("standing task").connector_holdings(), []);
     assert_eq!(crate::findings::finding_read(&driver.root, 1, 1).expect("finding").row.holder, forge::Holder::Party(1));
 }
 

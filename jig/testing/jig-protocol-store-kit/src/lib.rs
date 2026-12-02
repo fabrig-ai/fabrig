@@ -884,7 +884,7 @@ const fn core_fleet_limits() -> jig_domain_fleet::Limits {
 }
 
 mod record;
-pub use record::{task_record, task_word};
+pub use record::{person_task_record, recurring_task_record, task_record, task_record_with_part, task_word};
 pub mod calls;
 pub mod holds;
 
