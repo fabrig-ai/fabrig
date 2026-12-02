@@ -26,7 +26,7 @@ pub(crate) struct Spec {
     deadline: Duration,
     attempt_deadline: Time,
     pre_merge: Option<Box<[u8]>>,
-    value: Option<Result<wire::JobSpec, wire::Undecodable>>,
+    value: Option<wire::JobSpec>,
 }
 
 #[derive(Debug)]
@@ -50,7 +50,7 @@ pub(crate) fn assign(
     env: &Env<Limits>,
     mut job: host::JobAssignment,
     items: Result<wire::Workspace, wire::Undecodable>,
-    mut spec: Result<wire::JobSpec, wire::Undecodable>,
+    spec: Result<wire::JobSpec, wire::Undecodable>,
     out: &mut Queue<Request>,
 ) {
     let (run, attempt) = (job.run, job.attempt);
@@ -85,6 +85,15 @@ pub(crate) fn assign(
     if let Err(why) = checked {
         return refuse(domain, run, attempt, why, env, out);
     }
+    let Ok(mut spec) = spec else {
+        // The wire boundary also decodes the typed requests for finish and write.
+        let why: &[u8] = match job.kind {
+            tooling::FINISH_KIND => b"finish job spec",
+            tooling::WRITE_KIND => b"write request",
+            JobKind(_) => b"job spec",
+        };
+        return refuse(domain, run, attempt, why, env, out);
+    };
     let own = match own_job(job.kind, &mut spec, &items, &env.limits) {
         Ok(own) => own,
         Err(why) => return refuse(domain, run, attempt, why, env, out),
@@ -98,8 +107,7 @@ pub(crate) fn assign(
         }
     }
     let finish = if job.kind == tooling::FINISH_KIND {
-        let Ok(spec) = &spec else { return refuse(domain, run, attempt, b"finish job spec", env, out) };
-        match finish::admit(spec, &items) {
+        match finish::admit(&spec, &items) {
             Ok(finish) => Some(finish),
             Err(why) => return refuse(domain, run, attempt, why, env, out),
         }
@@ -112,11 +120,7 @@ pub(crate) fn assign(
         refused(domain, run, attempt, host::JobRefusal::Busy, out);
         return;
     }
-    let request = match &spec {
-        Ok(spec) => spec.request.as_ref(),
-        Err(wire::Undecodable) => b"",
-    };
-    let title = commit_title(job.kind, request);
+    let title = commit_title(job.kind, &spec.request);
     let result = match &own {
         Some(Own::Head(_) | Own::Write(_)) => Some((Box::from(b"".as_slice()), 0)),
         Some(Own::Prepare(_)) | None => None,
@@ -144,12 +148,12 @@ pub(crate) fn assign(
 
 fn own_job(
     kind: JobKind,
-    spec: &mut Result<wire::JobSpec, wire::Undecodable>,
+    spec: &mut wire::JobSpec,
     items: &wire::Workspace,
     limits: &Limits,
 ) -> Result<Option<Own>, &'static [u8]> {
-    match spec {
-        Ok(spec) if kind == JobKind(1) => {
+    match kind {
+        JobKind(1) => {
             if !spec.command.is_empty() {
                 return Err(b"prepare command");
             }
@@ -159,7 +163,7 @@ fn own_job(
             }
             Ok(Some(Own::Prepare(Box::new(request))))
         }
-        Ok(spec) if kind == tooling::HEAD_KIND => {
+        tooling::HEAD_KIND => {
             if !spec.command.is_empty() {
                 return Err(b"head command");
             }
@@ -167,7 +171,7 @@ fn own_job(
             head::check(items, &request, limits)?;
             Ok(Some(Own::Head(Box::new(request))))
         }
-        Ok(spec) if kind == tooling::WRITE_KIND => {
+        tooling::WRITE_KIND => {
             if !spec.command.is_empty() {
                 return Err(b"write command");
             }
@@ -175,9 +179,7 @@ fn own_job(
             write::check(items, &request, limits)?;
             Ok(Some(Own::Write(request)))
         }
-        Err(wire::Undecodable) if kind == tooling::WRITE_KIND => Err(b"write request"),
-        Err(wire::Undecodable) if kind == tooling::HEAD_KIND => Err(b"job spec"),
-        Ok(_) | Err(wire::Undecodable) => Ok(None),
+        JobKind(_) => Ok(None),
     }
 }
 
@@ -218,10 +220,6 @@ pub(crate) fn run(
         return start_refused(domain, env, owner, b"built-in job result");
     }
     let spec = spec.value.take().expect("a job starts once");
-    let spec = match spec {
-        Ok(spec) => spec,
-        Err(wire::Undecodable) => return start_refused(domain, env, owner, b"job spec"),
-    };
     let Some(workspace) = workspace else {
         return start_refused(domain, env, owner, b"job workspace");
     };

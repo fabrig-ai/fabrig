@@ -29,6 +29,7 @@ pub struct KeptFamily {
     pub map: KeptMap,
     pub keys: &'static [Keys],            // its records' keys, and no other's
     pub frames: Option<Frames>,           // the frames' family's (`transcripts.md`, 6); none for every other
+    pub job_spec: Option<JobSpecRoot>,    // the family whose record a job's spec is (`job-specs.md`, 2); none for every other
     pub current: &'static str,            // the binary's text of the family (`layouts.md`, 2)
     pub types: &'static [ValueType],      // a registered family's value types; empty otherwise (`layouts.md`, 2)
     pub retired: &'static [Retired],      // its retired value types (`layouts.md`, 2)
@@ -36,6 +37,10 @@ pub struct KeptFamily {
 pub struct Frames {
     pub root: &'static str,               // the declaration it is in transcripts' frames: its frames' value type's root
     pub number: u16,                      // its frames' value type's number in the registry's keys (`layouts.md`, 2, 3), never reused
+}
+pub struct JobSpecRoot {
+    pub root: &'static str,               // the record the tasks family's `JobSpec.bytes` holds, as `current` spells it
+    pub number: u16,                      // its value type's number in the registry's keys (`layouts.md`, 3), never reused
 }
 pub struct Keys {
     pub from: &'static [u8],              // inclusive
@@ -84,6 +89,12 @@ impl OwnerSets {
   planned (`transcripts.md`, 6). A frames' family's `number` must be
   none of its family's value types' or retired ones' (`layouts.md`,
   2), checked where the set is admitted.
+- **The job spec's family** (`job-specs.md`, 2) is the one whose
+  `job_spec` is set: at most one, in the application's set, with no
+  `keys`, no `frames` and no `types`, its root a record of its
+  `current`; any other is refused, `Set`, where the set is admitted.
+  temper's is `temper-worker-wire` (temper's `protocol/floor.md`, 3).
+  Every other family's is `None`.
 - **Levels.** A set's level is its `level`, held explicitly: jig's 6,
   temper's 14, skein's and smith's 0, which no binary moves
   (`records.md`, 3). Every writer and reader of a level (the first

@@ -35,6 +35,8 @@ pub struct KeptFamily {
     pub keys: &'static [Keys],
     /// The frames' family's registry value type (protocol/store/transcripts.md, 6).
     pub frames: Option<Frames>,
+    /// The application's job spec value type (protocol/store/job-specs.md, 2).
+    pub job_spec: Option<JobSpecRoot>,
     /// The binary's schema text.
     pub current: &'static str,
     /// Registered value types; empty for a family outside the registry (protocol/store/layouts.md, 2).
@@ -45,6 +47,13 @@ pub struct KeptFamily {
 /// A frames' family's value type (protocol/store/transcripts.md, 6).
 #[derive(Clone, Copy, Debug)]
 pub struct Frames {
+    pub root: &'static str,
+    pub number: u16,
+}
+
+/// The root kept in a job task's specification (protocol/store/job-specs.md, 2).
+#[derive(Clone, Copy, Debug)]
+pub struct JobSpecRoot {
     pub root: &'static str,
     pub number: u16,
 }
@@ -122,6 +131,7 @@ pub const JIG: OwnerSet = OwnerSet {
         name: "jig-store-secrets",
         map: KeptMap::Secrets,
         frames: None,
+        job_spec: None,
         keys: &[
             Keys { from: &[1, 0], to: &[1, 2], root: "Digest" },
             Keys { from: &[3, 0], to: &[3, 1], root: "Source" },

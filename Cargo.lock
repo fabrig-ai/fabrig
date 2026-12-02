@@ -7873,8 +7873,10 @@ dependencies = [
  "jig-protocol-engine-clients-http",
  "jig-protocol-engine-workers",
  "jig-protocol-store",
+ "jig-protocol-store-kit",
  "jig-protocol-transcript",
  "jig-protocol-worker-wire",
+ "jig-test-store-files",
  "skein-codec",
  "skein-codegen",
  "skein-forge",
@@ -8695,6 +8697,7 @@ dependencies = [
  "temper-protocol-reaches",
  "temper-protocol-records",
  "temper-protocol-store-codec",
+ "temper-protocol-worker-wire",
  "temper-test-env",
 ]
 

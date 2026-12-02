@@ -1,5 +1,5 @@
 //! Readability and census-safe retirement, before writing (protocol/store/layouts.md, 5.3–5.4).
-use super::{Frame, Layouts, Row, RowKey, texts};
+use super::{Frame, Layouts, Row, RowKey, Unkeyed, texts};
 use crate::{OpenRefusal, OwnerSets, Store, Unplanned, ValueType};
 use alloc::boxed::Box;
 use skein_codec::{
@@ -152,11 +152,11 @@ fn job(store: &mut Store, key: &RowKey, row: &Row, unplanned: bool) -> Result<Op
     }
     Ok(one)
 }
-/// Files and logs stay held even when the map census is empty (layouts.md, 1).
+/// Files, logs and embedded job specs stay held even when the map census is empty.
 pub(super) fn history_type(sets: &OwnerSets, family: &str, number: u16) -> bool {
-    if frame_type(sets, family, number).is_some() {
-        return true;
-    }
+    unkeyed_type(sets, family, number).is_some() || logged_type(family, number)
+}
+fn logged_type(family: &str, number: u16) -> bool {
     for held in crate::owner_set::STORE_FAMILIES {
         if held.name != family {
             continue;
@@ -179,19 +179,25 @@ pub(super) fn history_type(sets: &OwnerSets, family: &str, number: u16) -> bool 
     }
     false
 }
-/// The two frame types have no key ranges and are planned separately from
-/// any map type of the same family, including map records that hold turns.
-fn frame_type(sets: &OwnerSets, name: &str, number: u16) -> Option<(Frame, ValueType)> {
+/// These types have no key ranges and do not resolve held texts.
+fn unkeyed_type(sets: &OwnerSets, name: &str, number: u16) -> Option<(Unkeyed, ValueType)> {
     for set in sets.sets {
         for family in set.families {
-            if family.name == name
-                && let Some(frames) = family.frames
+            if family.name != name {
+                continue;
+            }
+            if let Some(frames) = family.frames
                 && frames.number == number
             {
                 return Some((
-                    Frame::owner(set.owner)?,
+                    Unkeyed::Frame(Frame::owner(set.owner)?),
                     ValueType { number, root: frames.root, variant: None, keys: &[] },
                 ));
+            }
+            if let Some(spec) = family.job_spec
+                && spec.number == number
+            {
+                return Some((Unkeyed::JobSpec, ValueType { number, root: spec.root, variant: None, keys: &[] }));
             }
         }
     }
@@ -201,10 +207,14 @@ fn declaration(
     store: &Store,
     layouts: &Layouts,
     key: &RowKey,
-    frame: Option<(Frame, ValueType)>,
+    unkeyed: Option<(Unkeyed, ValueType)>,
 ) -> Option<(u32, ValueType)> {
-    if let Some((slot, ty)) = frame {
-        return Some((layouts.frame_types.get(slot).expect("registered frame type"), ty));
+    if let Some((kind, ty)) = unkeyed {
+        let index = match kind {
+            Unkeyed::Frame(slot) => layouts.frame_types.get(slot),
+            Unkeyed::JobSpec => layouts.job_spec_type,
+        };
+        return Some((index.expect("registered unkeyed type"), ty));
     }
     let mut index = 0_u32;
     for set in store.owner_sets.sets {
@@ -248,12 +258,27 @@ fn is_later(layouts: &Layouts, key: &RowKey, row: &Row, binary: u16) -> bool {
     false
 }
 
+pub(super) struct Workspaces {
+    pub map: Workspace,
+    pub frames: Workspace,
+    pub specs: Workspace,
+}
+
+impl Workspaces {
+    fn for_type(&mut self, unkeyed: Option<(Unkeyed, ValueType)>) -> &mut Workspace {
+        match unkeyed {
+            Some((Unkeyed::Frame(_), _)) => &mut self.frames,
+            Some((Unkeyed::JobSpec, _)) => &mut self.specs,
+            None => &mut self.map,
+        }
+    }
+}
+
 pub(super) fn plans(
     store: &mut Store,
     layouts: &mut Layouts,
     binary: &mut texts::Binary,
-    work: &mut Workspace,
-    frame_work: &mut Workspace,
+    work: &mut Workspaces,
 ) -> Result<audit::Check, OpenRefusal> {
     let mut audit = audit::Check::new();
     let mut keys = List::uncapped();
@@ -265,9 +290,9 @@ pub(super) fn plans(
         if row.retire {
             continue;
         }
-        let frame = frame_type(&store.owner_sets, &key.0, key.1);
-        let held_outside_map = history_type(&store.owner_sets, &key.0, key.1);
-        let Some((index, declaration)) = declaration(store, layouts, key, frame) else {
+        let unkeyed = unkeyed_type(&store.owner_sets, &key.0, key.1);
+        let held_outside_map = unkeyed.is_some() || logged_type(&key.0, key.1);
+        let Some((index, declaration)) = declaration(store, layouts, key, unkeyed) else {
             let values = if held_outside_map { None } else { absent(store, key.2) };
             if values == Some(0) {
                 layouts.rows.get_mut(key).expect("held row").retire = true;
@@ -291,17 +316,19 @@ pub(super) fn plans(
             continue;
         }
         let digest = binary.text(&key.0).expect("binary text");
-        let held =
-            if frame.is_some() { List::uncapped() } else { binary.held(layouts, digest).ok_or(OpenRefusal::Failed)? };
+        let held = if unkeyed.is_some() {
+            List::uncapped()
+        } else {
+            binary.held(layouts, digest).ok_or(OpenRefusal::Failed)?
+        };
         let readable = texts::row(layouts, key);
         let row = layouts.rows.get(key).expect("held row");
         let mode = mode(at_binary, later, held_outside_map);
-        let plan = if readable.is_some() && (frame.is_none() || row.value.held.is_empty()) {
+        let plan = if readable.is_some() && (unkeyed.is_none() || row.value.held.is_empty()) {
             derive(binary, layouts, row, digest, &declaration, &held, mode)
         } else {
             Err(Unplanned::Text)
         };
-        let work = if frame.is_some() { &mut *frame_work } else { &mut *work };
         let why = match plan {
             Ok(None) => {
                 if !at_binary {
@@ -310,7 +337,7 @@ pub(super) fn plans(
                 }
                 continue;
             }
-            Ok(Some(plan)) if at_binary || plan.keeps() || work.fit(&plan) => {
+            Ok(Some(plan)) if at_binary || plan.keeps() || work.for_type(unkeyed).fit(&plan) => {
                 if !held_outside_map && let Some(mode) = mode {
                     // A named job may take a layout even when a plan reaches it.
                     let refuses = plan.refuses();

@@ -49,6 +49,12 @@ is converted as it is read, and written at the binary's layout.
   core's `TurnRecord`, a frame's body, and smith-transcript's `Turn`,
   the turn the body holds. No census counts them, so every layout of
   theirs is held, as a log-held value type's is (`logs.md`, 8).
+- **A job's spec** (`job-specs.md`): the application's record that the
+  tasks family's `JobSpec.bytes` holds is a value type of its own, with
+  no key range, as the frames' are, declared by the application's set;
+  the spec's `layout` beside its bytes names its id, and the store
+  converts it as it decodes the task. No census counts it, so every
+  layout of it is held.
 - **Outside the registry:** the component's own rows under its tag (the
   format and wires rows, transcripts' places and
   attempts, the workers' openings and the registry's own rows, 3), read
@@ -287,10 +293,10 @@ and its root and variant, to `current`'s, by `Plan::between` in the
 mode 5.6 gives: an older layout of a value type of the map in Read, as
 the engine reads a worker's message (temper's
 `draft/archive/layouts-both-ways.md`, 4.4), and a later one in Keep. An older
-layout of a value type held outside the map, a log's (`logs.md`, 8) or
-the frames' (1), is planned by `Plan::derive`, the Read mode refusing
-no value: the open walks no log and no frame, and nothing writes such
-a value again. A plan that may refuse a value (`Plan::refuses`) has its
+layout of a value type held outside the map, a log's (`logs.md`, 8),
+the frames' (1) or a job spec's (1), is planned by `Plan::derive`, the
+Read mode refusing no value: the open walks no log, no frame and no
+spec, and nothing writes such a value again at its old layout. A plan that may refuse a value (`Plan::refuses`) has its
 layout's values checked as 5.6 says. A layout planned is kept in
 memory for the read edge. A layout with no plan is refused, unless:
 
@@ -330,7 +336,7 @@ holds (5.3's census exception), or a retired value type's whose ranges
 hold nothing (5.3), has its row erased by the next open that writes
 (`opening.md`, 2), with each text no other row names. No open writes
 for retirement alone. A log-held value type's layouts never retire by
-the census (`logs.md`, 8), nor a frames' one (1). While the store
+the census (`logs.md`, 8), nor a frames' or a job spec's one (1). While the store
 serves, settling retires each layout of the map its walk has emptied,
 in the same way (`settling.md`). A retired layout keeps its place in
 its value type's order (5.6).
@@ -379,9 +385,10 @@ so the store keeps which way each layout lies.
   at its default or where the later text marks it `droppable`, and the
   binary puts back what it read without losing what the later build
   committed. A later layout of a value type held outside the map, a
-  log's (`logs.md`, 8) or the frames' (1), is planned in Read mode:
-  nothing writes such a value again, so the log or the file keeps what
-  the binary skips, and a value its plan refuses is handed on as it
+  log's (`logs.md`, 8), the frames' (1) or a job spec's (1), is planned
+  in Read mode: nothing writes such a value again at that layout, so the
+  log or the file keeps what the binary skips, a spec its task's next
+  put writes at the binary's, and a value its plan refuses is handed on as it
   was stored, for its reader to refuse as it would any malformed value
   (4). A `Write::Copy` from such a value puts what the binary read, as
   a put of the read value would: the copy is the binary's own write,
@@ -507,7 +514,9 @@ values at a written job's layouts to the job, never to a plan
   size for far more than it holds, and a read allocates only when its
   value outgrows the buffer. A value that doesn't fit at the bound is
   left as it is read, as before. A value at the binary's layout, or at
-  one whose plan keeps, is rewritten in its two head bytes alone.
+  one whose plan keeps, is rewritten in its two head bytes alone. A
+  job's spec converts in a buffer and workspace of its own, at most its
+  field's bound (`job-specs.md`, 4).
 - **The registry's rows** within skein-kv's value bound: a `Text` at
   most 262,144 bytes, refused `Set { owner }` where a `current` is longer.
 

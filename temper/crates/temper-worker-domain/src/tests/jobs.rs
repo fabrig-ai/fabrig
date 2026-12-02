@@ -8,6 +8,8 @@ use super::{fixtures, harness::Harness};
 use crate::checkout::git::{Commit, Done, Op};
 use crate::{Domain, Event, Request, host, tooling, wire};
 
+const CHECK_KIND: JobKind = JobKind(9);
+
 fn joined(parts: &[&[u8]]) -> Box<[u8]> {
     let mut length = 0_usize;
     for part in parts {
@@ -40,16 +42,20 @@ fn requested(rows: &[Request]) -> bool {
 
 fn kind(delivers: bool) -> tooling::Kind {
     tooling::Kind {
-        bound: JobBound { kind: JobKind(9), spec: 128, result: 128, deadline: Duration::from_secs(10) },
+        bound: JobBound { kind: CHECK_KIND, spec: 128, result: 128, deadline: Duration::from_secs(10) },
         verb: Box::from(b"check".as_slice()),
         delivers,
     }
 }
 
 fn harness(delivers: bool) -> Harness {
+    harness_for(kind(delivers))
+}
+
+fn harness_for(declared: tooling::Kind) -> Harness {
     let mut h = Harness::new();
     h.env.limits.host.detail_bytes = 128;
-    h.domain = Domain::new(&h.env.limits, Box::new([kind(delivers)]));
+    h.domain = Domain::new(&h.env.limits, Box::new([declared]));
     h.step(Event::Ready);
     h
 }
@@ -69,7 +75,7 @@ fn assignment(decoded: bool, writable: bool) -> Event {
     let job = host::JobAssignment {
         run: fixtures::RUN,
         attempt: fixtures::ATTEMPT,
-        kind: JobKind(9),
+        kind: CHECK_KIND,
         spec: Box::from(b"spec".as_slice()),
         deadline: Duration::from_secs(5),
         workspace: Some(host::Workspace { workstream: fixtures::WORKSTREAM, items: Token::new(0) }),
@@ -298,22 +304,52 @@ fn a_cancelled_job_is_killed_and_answered_once_its_processes_are_gone() {
     assert_eq!(h.domain.workspaces(), 0);
 }
 
-/// temper/docs/design/domain/worker/jobs.md.
-#[test]
-fn a_job_whose_spec_did_not_decode_is_refused_its_start() {
-    let mut h = harness(false);
-    let rows = h.step(assignment(false, false));
-    let rows = git(&mut h, rows, false);
+fn refuses_assignment(job_kind: JobKind, decoded: bool, prefixes: bool, why: &[u8]) {
+    let mut declared = kind(false);
+    declared.bound.kind = job_kind;
+    let mut h = harness_for(declared);
+    let Event::AssignJob { mut job, items: Ok(mut items), spec } = assignment(decoded, false) else {
+        panic!("a job with decoded items")
+    };
+    job.kind = job_kind;
+    if prefixes {
+        items.repositories.first_mut().expect("the home repository").access =
+            wire::Access::Prefixes { branches: Box::new([Box::from(b"topic".as_slice())]) };
+    }
+    let rows = h.step(Event::AssignJob { job, items: Ok(items), spec });
     assert_eq!(
         answer(&rows),
-        &host::JobEnding::Refused(host::JobRefusal::Invalid(host::JobInvalid::Start {
-            why: Box::from(b"job spec".as_slice()),
-        }))
+        &host::JobEnding::Refused(host::JobRefusal::Invalid(host::JobInvalid::Start { why: Box::from(why) })),
+        "kind {job_kind:?}, prefixes {prefixes}"
     );
-    assert!(!requested(&rows));
+    assert_eq!(rows.len(), 1, "the refusal is the only request");
     assert!(h.domain.job_specs.is_empty());
     assert!(h.domain.items.is_empty());
     assert_eq!(h.domain.workspaces(), 0);
+}
+
+/// temper/docs/design/domain/worker/jobs.md, 3.
+#[test]
+fn a_job_whose_spec_did_not_decode_is_refused_its_start() {
+    const PREPARE: JobKind = JobKind(1);
+    const MERGE: JobKind = JobKind(3);
+    const CLOSE: JobKind = JobKind(4);
+    for (job_kind, prefixes) in [(PREPARE, true), (PREPARE, false), (MERGE, false), (CLOSE, false), (CHECK_KIND, false)]
+    {
+        refuses_assignment(job_kind, false, prefixes, b"job spec");
+    }
+}
+
+/// temper/docs/design/domain/worker/jobs.md, 3.
+#[test]
+fn an_undecodable_finish_spec_names_finish_in_its_refusal() {
+    refuses_assignment(tooling::FINISH_KIND, false, false, b"finish job spec");
+}
+
+/// temper/docs/design/domain/worker/jobs.md, 3.
+#[test]
+fn a_decoded_non_prepare_job_is_refused_prefix_access() {
+    refuses_assignment(CHECK_KIND, true, true, b"prefixes require temper prepare");
 }
 
 /// temper/docs/design/domain/worker/jobs.md.

@@ -8,6 +8,7 @@ use skein_codec::schema::Schema;
 use skein_lib::{Buffer, Reader};
 mod back;
 mod edges;
+mod job_specs;
 mod older;
 mod prepared;
 mod restoring;
@@ -22,6 +23,7 @@ const FAMILY: KeptFamily = KeptFamily {
     current: CURRENT,
     map: KeptMap::Store,
     frames: None,
+    job_spec: None,
     keys: &[Keys { from: b"a", to: b"b", root: "Growing" }, Keys { from: b"c", to: b"d", root: "Stable" }],
     types: &[
         ValueType { number: 0, root: "Growing", variant: None, keys: &[KeyRange { from: b"a", to: b"b" }] },
@@ -190,6 +192,7 @@ const HOLDER_FAMILY: KeptFamily = KeptFamily {
     current: HOLDER,
     map: KeptMap::Store,
     frames: None,
+    job_spec: None,
     keys: &[Keys { from: b"h", to: b"i", root: "Row" }, Keys { from: b"j", to: b"k", root: "Row" }],
     types: &[
         ValueType { number: 0, root: "Row", variant: Some("changed"), keys: &[KeyRange { from: b"h", to: b"i" }] },

@@ -230,10 +230,14 @@ pub(super) fn await_landed(world: &mut World, landing: u64) {
     );
 }
 
-fn assert_landed(world: &World, landing: u64, changes: &[u64]) {
+fn assert_first_round_landed(world: &World, landing: u64, changes: &[u64]) {
+    assert_landed(world, landing, changes, 1, 1);
+}
+
+fn assert_landed(world: &World, landing: u64, changes: &[u64], round: u16, prepares: usize) {
     let row = landing_rows(world).into_iter().find(|row| row.landing.task == landing).expect("landing");
     assert_eq!(row.landing.phase, forge_top::LandingPhase::Landed);
-    assert_eq!(row.landing.preparation, 1);
+    assert_eq!(row.landing.preparation, round);
     assert_eq!(row.landing.members.iter().map(|member| member.change).collect::<Vec<_>>(), changes);
     for member in &row.landing.members {
         assert!(member.landed.is_some() && member.told);
@@ -253,8 +257,8 @@ fn assert_landed(world: &World, landing: u64, changes: &[u64]) {
                 .iter()
                 .any(|member| member.branch == *branch))))
             .count(),
-        1,
-        "one prepare assignment per landing"
+        prepares,
+        "prepare children assigned to the landing"
     );
     let top = row.landing.members.last().expect("top");
     assert_eq!(world.fake.branch(b"org/repo", b"main"), fake::commit_count(&top.landed.expect("top landed")));
@@ -395,7 +399,7 @@ fn a_restart_after_prepare_admission_claims_that_child_once() {
     assert_eq!(claimed_attempts(&world, job.0), [job.1]);
     answer_prepare(&mut world);
     await_landed(&mut world, landing);
-    assert_landed(&world, landing, &[change]);
+    assert_first_round_landed(&world, landing, &[change]);
     assert_eq!(prepare_children(&world, landing), children);
     assert_prepare_history(&world, change, landing, &[job]);
     world.close();
@@ -591,7 +595,7 @@ fn lost_prepare(reboot: bool) {
     );
     answer_prepare(&mut world);
     await_landed(&mut world, landing);
-    assert_landed(&world, landing, &[change]);
+    assert_first_round_landed(&world, landing, &[change]);
     let row = landing_rows(&world).into_iter().find(|row| row.landing.task == landing).expect("landed");
     assert_eq!(row.landing.members[0].landed, Some(translate::commit(prefix)), "recovered prefix stays");
     assert_eq!(prepare_children(&world, landing), [first.0]);
@@ -642,7 +646,7 @@ fn a_prepare_answer_kept_before_restart_is_read_without_asking_again() {
     world.restart_same();
     world.send(worker_hello(&world));
     await_landed(&mut world, landing);
-    assert_landed(&world, landing, &[change]);
+    assert_first_round_landed(&world, landing, &[change]);
     assert_eq!(landing_rows(&world)[0].landing.members[0].landed, Some(translate::commit(prefix)));
     assert_eq!(prepare_children(&world, landing), [job.0]);
     assert_eq!(claimed_attempts(&world, job.0), [job.1]);
@@ -708,7 +712,7 @@ fn a_goals_held_landing_prepares_after_start_brings_its_job() {
     let answer = goal_landing::mine(&mut world, &goal, 95, br#"{"words":"Land the goal","branch":"mine"}"#);
     let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("goal landing admitted: {answer:?}") };
     let member = made[0].task;
-    let (landing, revision) = held_for_prepare(&mut world, member);
+    let (landing, revision) = held_for_prepare(&mut world, member, "job 1");
     assert_eq!(goal_branch::branch_tip(&mut world, b"main"), main);
     assert!(world.jobs.is_empty(), "prepare was refused");
 
@@ -722,7 +726,11 @@ fn a_goals_held_landing_prepares_after_start_brings_its_job() {
         tasks::Phase::Active(tasks::Active::Running { attempt: goal.attempt }),
         "the worker still hosts the goal's original attempt"
     );
-    assert_eq!(held_for_prepare(&mut world, member), (landing, revision), "start leaves the existing hold intact");
+    assert_eq!(
+        held_for_prepare(&mut world, member, "job 1"),
+        (landing, revision),
+        "start leaves the existing hold intact"
+    );
     tiers::sign_in(&mut world);
     person(
         &mut world,
@@ -735,7 +743,7 @@ fn a_goals_held_landing_prepares_after_start_brings_its_job() {
     assert_eq!(await_prepare(&mut world), landing);
     answer_prepare(&mut world);
     await_landed(&mut world, landing);
-    assert_landed(&world, landing, &[member]);
+    assert_first_round_landed(&world, landing, &[member]);
     assert_ne!(goal_branch::branch_tip(&mut world, b"main"), main);
     let brought = world.root.settings_brought();
     assert_eq!(brought.executors.as_ref(), [PREPARE]);
@@ -746,11 +754,11 @@ fn a_goals_held_landing_prepares_after_start_brings_its_job() {
     world.restart_same();
     world.until(Until::Ready);
     assert_eq!(*world.root.settings_brought(), Brought::default());
-    assert_landed(&world, landing, &[member]);
+    assert_first_round_landed(&world, landing, &[member]);
     world.close();
 }
 
-fn held_for_prepare(world: &mut World, member: u64) -> (u64, u64) {
+fn held_for_prepare(world: &mut World, member: u64, reason: &str) -> (u64, u64) {
     for _ in 0..PAIR_TICKS {
         for row in landing_rows(world) {
             let landing = row.landing.task;
@@ -760,7 +768,7 @@ fn held_for_prepare(world: &mut World, member: u64) -> (u64, u64) {
                 && let tasks::HoldSource::Account { words, .. } = source.as_ref()
             {
                 let words = std::str::from_utf8(words).expect("hold words");
-                assert!(words.contains("job 1"), "{words}");
+                assert!(words.contains(reason), "{words}");
                 return (landing, task.revisions.hold);
             }
         }
@@ -884,6 +892,94 @@ fn releasing_a_stopped_landing_replaces_its_cancelled_prepare_once() {
     world.close();
 }
 
+#[test]
+fn a_landing_released_while_its_prepare_lives_waits_then_asks_once() {
+    use jig_domain_contract::{ops::Op, requests::ApplicationScope};
+
+    const DELEGATE_ROOM: u32 = 1; // Only the old prepare or its replacement fits under the landing.
+    const RELEASED_ROUND: u16 = 2; // The release ends round one (landing-preparing.md, 6).
+    const PREPARES: usize = 2; // One child before the release and one replacement.
+    const FAILURE: &str = "prepare failed";
+    const RELEASE: u8 = 96;
+    const CANCEL: u8 = 97;
+    let (mut world, change) = super::landing::produced_turn_change_with(&StoryLimits {
+        turn: true,
+        task_delegates: Some(DELEGATE_ROOM),
+        ..StoryLimits::default()
+    });
+    world.manual_prepare_jobs();
+    let landing = await_prepare(&mut world);
+    let first = world.jobs[0].run.raw();
+    for attempt in 0..=world.env.limits.tasks.retries.run.retries {
+        if attempt != 0 {
+            assert_eq!(await_prepare(&mut world), landing);
+        }
+        let job = world.jobs.pop().expect("prepare attempt");
+        assert_eq!(job.run.raw(), first, "retry keeps its child");
+        let event = world.protocol.answer_job(
+            Token::new(7),
+            job.run.raw(),
+            job.attempt.raw(),
+            host::JobEnding::Failed {
+                failure: host::JobFailure::Failed,
+                detail: FAILURE.as_bytes().into(),
+                work: host::Work { left: None, saved: None },
+            },
+        );
+        world.send(event);
+    }
+    let (held_landing, revision) = held_for_prepare(&mut world, change, FAILURE);
+    assert_eq!(held_landing, landing);
+    assert!(matches!(
+        task_row(&world, first).expect("prepare child").phase,
+        tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Run), .. }
+    ));
+
+    let scope = ApplicationScope::Project(1);
+    person(&mut world, RELEASE, people::PartyIntent::one(scope, Op::Release { task: landing, revision, again: None }));
+    for _ in 0..PAIR_TICKS {
+        tick(&mut world);
+        for fact in std::iter::from_fn(|| world.root.pop_fact()) {
+            assert!(
+                !matches!(&fact, engine::Fact::StepRefused { task, problem, .. }
+                    if *task == landing && problem.why == tasks::Refusal::Delegates),
+                "release asked before the prepare slot was free: {fact:?}"
+            );
+        }
+        assert_eq!(prepare_children(&world, landing), [first]);
+        if world.root.quiescent()
+            && world.store.pending.is_empty()
+            && world.pending.is_empty()
+            && world.events.is_empty()
+        {
+            break;
+        }
+    }
+    assert_unheld(&world);
+    assert!(landing_rows(&world)[0].landing.round.ending.is_some(), "ending round waits");
+    assert!(matches!(task_row(&world, first).expect("prepare child").phase, tasks::Phase::Held { .. }));
+    person(
+        &mut world,
+        CANCEL,
+        people::PartyIntent::one(
+            scope,
+            Op::Cancel { task: first, reason: b"end the held prepare".as_slice().into(), grace: None },
+        ),
+    );
+    assert_eq!(await_prepare(&mut world), landing);
+    let replacement = world.jobs[0].run.raw();
+    assert_ne!(replacement, first);
+    assert!(matches!(
+        task_row(&world, first).expect("cancelled prepare").phase,
+        tasks::Phase::Ended(tasks::Ending::Cancelled { .. })
+    ));
+    answer_prepare(&mut world);
+    await_landed(&mut world, landing);
+    assert_eq!(prepare_children(&world, landing), [first, replacement]);
+    assert_landed(&world, landing, &[change], RELEASED_ROUND, PREPARES);
+    world.close();
+}
+
 fn take_member_answers(world: &mut World, branch: &[u8]) -> Vec<engine::Event> {
     let mut held = Vec::new();
     while let Some(index) = world.events.iter().position(|event| {
@@ -997,7 +1093,7 @@ fn an_unmade_landings_members_form_again_and_land_after_restart() {
     assert_ne!(landing, crate::reconcile::UNMADE);
     answer_prepare(&mut world);
     await_landed(&mut world, landing);
-    assert_landed(&world, landing, &queue);
+    assert_first_round_landed(&world, landing, &queue);
     assert_eq!(world.merges, 1, "one train turn lands both members");
     for change in queue {
         assert!(matches!(
@@ -1500,7 +1596,7 @@ fn an_engine_restarts_in_each_turn_landing_phase() {
             world.release_write_answers();
         }
         await_landed(&mut world, landing);
-        assert_landed(&world, landing, &[change]);
+        assert_first_round_landed(&world, landing, &[change]);
         if let Some(run) = proof {
             assert!(
                 world
@@ -1651,7 +1747,7 @@ fn four_goals_land_together_after_loading_batch_four() {
     answer_prepare(&mut world);
     await_landed(&mut world, landing);
     assert_eq!(landing_rows(&world).len(), 1);
-    assert_landed(&world, landing, &queue);
+    assert_first_round_landed(&world, landing, &queue);
     let row = landing_rows(&world)[0];
     for (goal, change) in goals.iter().zip(changes.iter()) {
         assert_eq!(goal_landing::row(&world, *change).goal, Some(goal.task));

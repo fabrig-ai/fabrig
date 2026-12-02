@@ -197,7 +197,7 @@ impl Walk {
                     continue;
                 }
                 ReadAs::Reheaded => row.value.as_ref(),
-                ReadAs::Converted => work.buffer.as_slice(),
+                ReadAs::Converted => work.bytes(),
             };
             let Some(bytes) = put_bytes(&row.key, value) else { break };
             if !room.take(1, bytes, len_u64(value.len()), len_u64(row.value.len())) {
@@ -205,7 +205,7 @@ impl Walk {
             }
             let Row { key, mut value } = self.page.pop().expect("unconsumed row");
             if let ReadAs::Converted = read {
-                value = Box::from(work.buffer.as_slice());
+                value = Box::from(work.bytes());
             } else {
                 rehead(&mut value, ty.version);
             }

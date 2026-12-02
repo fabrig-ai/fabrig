@@ -106,7 +106,9 @@ fn live(store: &mut Store, number: u64, hot: &[u8]) -> Result<(Row, u64), Cause>
     let Ok(Some(cold)) = crate::open::get(store, Token::new(0), cold_key) else {
         return Err(Cause::Decode(DecodeFailure::Value));
     };
-    let Ok(record) = codec::tasks::decode_live(hot, &cold, &store.codec_limits.tasks, &store.names) else {
+    let specs = store.registry.reading_specs(&mut store.spec_work);
+    let Ok(record) = codec::tasks::decode_live_with_specs(hot, &cold, &store.codec_limits.tasks, &store.names, specs)
+    else {
         let key = Key::Tasks(tasks::Key::Live(number));
         return Err(Cause::Decode(value_failure(store, &key, hot, Some(&cold))));
     };
@@ -127,8 +129,9 @@ fn value_failure(store: &Store, key: &Key, value: &[u8], cold: Option<&[u8]>) ->
     }
 }
 
-fn decode_value(store: &Store, key: &Key, value: &[u8]) -> Result<Record, DecodeFailure> {
-    let Some(record) = codec::decode(key, value, &store.codec_limits, &store.names) else {
+fn decode_value(store: &mut Store, key: &Key, value: &[u8]) -> Result<Record, DecodeFailure> {
+    let specs = store.registry.reading_specs(&mut store.spec_work);
+    let Some(record) = codec::decode_with_specs(key, value, &store.codec_limits, &store.names, specs) else {
         return Err(value_failure(store, key, value, None));
     };
     if record.key() != *key {

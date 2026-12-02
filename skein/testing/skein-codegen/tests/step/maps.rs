@@ -391,6 +391,46 @@ enum Outer = d::Outer { held tuple }",
 }
 
 #[test]
+fn mutable_context_reaches_only_the_directions_that_use_it() {
+    let schema = parse(
+        "family contextual 1
+record Hand { value: u32 }
+record Inner { hand: Hand }
+record Outer { first: Inner second: Inner }",
+    )
+    .expect("schema");
+    let maps = "records r
+by hand h
+context d::Context<'_>
+with context h::hand_to_domain
+record Hand by hand
+record Inner = d::Inner
+record Outer = d::Outer";
+    let plain = translate(&schema, maps).expect("shared context");
+    let mutable = translate(&schema, &maps.replace("context d::", "context mut d::")).expect("unique context");
+    assert!(plain.contains("inner_to_domain(record: r::Inner, context: &d::Context<'_>)"));
+    assert!(plain.contains("outer_to_domain(record: r::Outer, context: &d::Context<'_>)"));
+    assert_eq!(mutable.matches("context: &mut d::Context<'_>").count(), 2);
+    assert_eq!(mutable, plain.replace("context: &d::Context<'_>", "context: &mut d::Context<'_>"));
+}
+
+#[test]
+fn mutable_context_requires_a_type_after_mut() {
+    mark_error(
+        "records r\ncontext mut\nwith context h::row_to_record\nrecord Row = d::Row",
+        2,
+        "expected context type",
+    );
+}
+
+#[test]
+fn a_maps_file_cannot_mix_context_forms() {
+    for (first, second) in [("context C", "context mut C"), ("context mut C", "context C")] {
+        mark_error(&format!("records r\n{first}\n{second}\nrecord Row = d::Row"), 3, "repeated header");
+    }
+}
+
+#[test]
 fn inserting_a_declaration_leaves_existing_translation_lines_in_order() {
     let source = "family stable 1\nrecord Leaf { value: u32 }\nrecord Root { leaf: Leaf }";
     let maps = "records r\nrecord Leaf = d::Leaf\nrecord Root = d::Root";

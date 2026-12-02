@@ -1,11 +1,13 @@
 //! Layouts kept for the serving open (protocol/store/layouts.md, 3–7).
+use crate::codec::job_specs::JobSpecs;
+pub(crate) use crate::codec::layouts::ReadWork;
 use crate::{Job, JobLayout, OpenRefusal, Owner, Store};
 use alloc::boxed::Box;
 use skein_codec::{
-    layout::{Misconverted, Mode, Plan, Workspace},
+    layout::{Mode, Plan, Workspace},
     schema::Schema,
 };
-use skein_lib::{Buffer, List, Map, Queue};
+use skein_lib::{List, Map, Queue};
 mod check;
 pub use check::{HeldLayout, judge_held_layout};
 #[cfg(test)]
@@ -17,54 +19,6 @@ pub(crate) mod settling;
 #[cfg(test)]
 mod tests;
 mod texts;
-
-/// Workspace fitted at open beside the plans; the buffer grows only on
-/// converted reads, up to the value bound (protocol/store/layouts.md, 7).
-#[derive(Debug)]
-pub(crate) struct ReadWork {
-    pub(crate) workspace: Workspace,
-    buffer: Buffer,
-    bound: u32,
-}
-impl ReadWork {
-    pub(crate) fn new() -> Self {
-        Self { workspace: Workspace::new(), buffer: Buffer::with_capacity(0), bound: 0 }
-    }
-    fn fit(workspace: Workspace, bound: u32) -> Self {
-        Self { workspace, buffer: Buffer::with_capacity(0), bound }
-    }
-    fn convert(&mut self, plan: &Plan, value: &[u8]) -> Result<(), Misconverted> {
-        if !self.workspace.fits(plan) {
-            return Err(Misconverted::Room);
-        }
-        let length = u32::try_from(value.len()).unwrap_or(self.bound);
-        let twice = length.checked_mul(2).unwrap_or(self.bound);
-        let room = twice.checked_next_power_of_two().unwrap_or(self.bound).max(4096).min(self.bound);
-        if self.buffer.capacity() < room {
-            self.buffer = Buffer::with_capacity(room);
-        }
-        // Even a Room unrelated to output space stops at the bound: at most 32 doublings of a u32 capacity.
-        for _ in 0..=u32::BITS {
-            match plan.convert(value, &mut self.buffer, &mut self.workspace) {
-                Err(Misconverted::Room) if self.buffer.capacity() < self.bound => {
-                    let room = self.buffer.capacity().checked_mul(2).unwrap_or(self.bound).min(self.bound);
-                    self.buffer = Buffer::with_capacity(room);
-                }
-                Ok(()) => return Ok(()),
-                Err(
-                    error @ (Misconverted::Short
-                    | Misconverted::Tag
-                    | Misconverted::Bool
-                    | Misconverted::Bound
-                    | Misconverted::Trailing
-                    | Misconverted::Room
-                    | Misconverted::Refused(_)),
-                ) => return Err(error),
-            }
-        }
-        Err(Misconverted::Room)
-    }
-}
 
 type Digest = [u8; 32];
 type RowKey = (Box<str>, u16, u16);
@@ -124,6 +78,12 @@ impl Frame {
         }
     }
 }
+#[derive(Clone, Copy, Debug)]
+enum Unkeyed {
+    Frame(Frame),
+    JobSpec,
+}
+
 #[derive(Debug)]
 struct FrameTypes {
     body: Option<u32>,
@@ -174,6 +134,7 @@ pub(crate) struct Layouts {
     types: List<Type>,
     introduced: List<(&'static str, u16)>,
     frame_types: FrameTypes,
+    job_spec_type: Option<u32>,
     ranges: Map<Box<[u8]>, Range>,
     rows: Map<RowKey, Row>,
     orders: Map<OrderKey, Order>,
@@ -195,6 +156,7 @@ impl Layouts {
             types: List::uncapped(),
             introduced: List::uncapped(),
             frame_types: FrameTypes { body: None, turn: None },
+            job_spec_type: None,
             ranges: Map::uncapped(),
             rows: Map::uncapped(),
             orders: Map::uncapped(),
@@ -263,9 +225,30 @@ impl Layouts {
                 rehead(value, ty.version);
                 value
             }
-            ReadAs::Converted => work.buffer.as_slice(),
+            ReadAs::Converted => work.bytes(),
         }
     }
+    pub(crate) fn writing_specs(&self) -> JobSpecs<'static> {
+        let Some(ty) = self.spec_type() else { return JobSpecs::Undeclared };
+        JobSpecs::Write(ty.binary)
+    }
+
+    pub(crate) fn reading_specs<'a>(&'a self, work: &'a mut Option<Box<ReadWork>>) -> JobSpecs<'a> {
+        let Some(ty) = self.spec_type() else { return JobSpecs::Undeclared };
+        let work = work.as_deref_mut().expect("job spec conversion space fitted with its plans");
+        JobSpecs::Read {
+            version: ty.version,
+            binary: ty.binary,
+            keeping: ty.keeping.as_slice(),
+            plans: &ty.plans,
+            work,
+        }
+    }
+
+    fn spec_type(&self) -> Option<&Type> {
+        self.types.get(self.job_spec_type?)
+    }
+
     fn frame(&self, frame: Frame) -> Option<&Type> {
         self.types.get(self.frame_types.get(frame)?)
     }
@@ -315,7 +298,7 @@ impl Layouts {
     ) -> Option<&'a [u8]> {
         let plan = self.frame(frame)?.plans.get(&id)?;
         work.convert(plan, value).ok()?;
-        Some(work.buffer.as_slice())
+        Some(work.bytes())
     }
     pub(crate) fn activate(&mut self) {
         self.active = true;
@@ -489,8 +472,9 @@ pub(crate) fn open(store: &mut Store, empty: bool) -> Result<bool, OpenRefusal> 
     let seeded = !layouts.rows.is_empty();
     if !seeded && !registered {
         *store.registry = Layouts::new();
-        *store.layout_work = ReadWork::new();
-        *store.frame_work = ReadWork::new();
+        *store.layout_work = ReadWork::fit(Workspace::new(), 0);
+        *store.frame_work = ReadWork::fit(Workspace::new(), 0);
+        store.spec_work = None;
         return Ok(false);
     }
     if let Err(why) = crate::upgrade::admission::checked(store) {
@@ -503,10 +487,9 @@ pub(crate) fn open(store: &mut Store, empty: bool) -> Result<bool, OpenRefusal> 
     if empty {
         layouts.take_introduced();
     }
-    let mut work = Workspace::new();
-    let mut frames = Workspace::new();
-    let audit = check::plans(store, &mut layouts, &mut binary, &mut work, &mut frames)?;
-    let mut work = ReadWork::fit(work, store.limits.store.value);
+    let mut workspaces = check::Workspaces { map: Workspace::new(), frames: Workspace::new(), specs: Workspace::new() };
+    let audit = check::plans(store, &mut layouts, &mut binary, &mut workspaces)?;
+    let mut work = ReadWork::fit(workspaces.map, store.limits.store.value);
     audit.run(store, &layouts, &mut work)?;
     let writing = changed || (!seeded && !layouts.types.is_empty());
     rows::operations(store.limits.store.key, &mut layouts)?;
@@ -515,9 +498,14 @@ pub(crate) fn open(store: &mut Store, empty: bool) -> Result<bool, OpenRefusal> 
         layouts.pending = Queue::uncapped();
     }
     layouts.active = seeded && !changed;
-    work.buffer = Buffer::with_capacity(0);
+    work.discard_buffer();
     *store.layout_work = work;
-    *store.frame_work = ReadWork::fit(frames, store.limits.store.page.bytes);
+    *store.frame_work = ReadWork::fit(workspaces.frames, store.limits.store.page.bytes);
+    store.spec_work = if layouts.job_spec_type.is_some() {
+        Some(Box::new(ReadWork::fit(workspaces.specs, crate::codec::tasks::JOB_SPEC_CEILING)))
+    } else {
+        None
+    };
     *store.registry = layouts;
     Ok(writing)
 }

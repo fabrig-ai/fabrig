@@ -6,7 +6,7 @@ use jig_domain_core::{self as jig, engine::store as engine_store};
 use jig_domain_tasks as tasks;
 use jig_protocol_store::core_v6::Record as _;
 use jig_protocol_store::{self as protocol, Below, Event, Io, Limits, Request, Stores};
-use jig_test_store_files::Files;
+use jig_test_store_files::{Directory, Files};
 use skein_lib::{Env, Queue, Time, Token, Wall};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
@@ -75,9 +75,15 @@ impl Layout {
     }
 }
 
+#[expect(clippy::large_enum_variant, reason = "keep the default memory snapshot inline without a new allocation")]
+enum BackingImage {
+    Memory(Stores),
+    Directory(Box<Directory>, protocol::OwnerSets),
+}
+
 /// A kept commit has an independent durable image, but no open component or typed mirror.
 pub(crate) struct Image {
-    stores: Stores,
+    backing: BackingImage,
     shape: Layout,
     models: Box<[engine::Model]>,
     catalogue: Option<Box<[jig_domain_core::settings::ModelName]>>,
@@ -89,7 +95,7 @@ impl Image {
         let mut store = Store::empty(self.shape, self.models);
         store.mirror = Mirror::Off;
         store.catalogue = self.catalogue;
-        store.reopen(self.stores);
+        store.open_image(self.backing);
         store.page_delay = self.page_delay;
         store
     }
@@ -102,6 +108,8 @@ enum Mirror {
     Idle,
     Pending { number: u64, writes: Box<[Write]> },
 }
+
+type JobSpecWriter = Box<dyn FnMut(&[u8]) -> Box<[u8]>>;
 
 /// Numbered root transactions and, in a live world, their durable typed mirror.
 /// Today's catalogue survives reopening (jig/docs/design/domain/engine/settings-catalogue.md, 1).
@@ -118,11 +126,16 @@ pub struct Store {
     delays: BTreeMap<u64, u32>,
     component: Option<protocol::Store>,
     files: Files,
+    directory: Option<Box<Directory>>,
+    sets: protocol::OwnerSets,
     routes: route::Routes,
     shape: Layout,
     models: Box<[engine::Model]>,
     catalogue: Option<Box<[jig_domain_core::settings::ModelName]>>,
+    // The builder can choose a directory after the eager fixture bootstrap.
+    bootstrap: Option<Vec<(u64, Box<[Write]>)>>,
     mirror: Mirror,
+    job_spec_writer: Option<JobSpecWriter>,
     // The forge world submits these during a root pass and drives them on a later tick.
     engine_loads: VecDeque<engine_store::Out>,
     conformance_answers: Vec<engine_store::In>,
@@ -336,6 +349,55 @@ impl Store {
         store
     }
 
+    /// Keep the fixture's exact startup transactions until the forge world starts.
+    pub(crate) fn stage_bootstrap(mut self) -> Self {
+        self.bootstrap = Some(Vec::new());
+        self
+    }
+
+    pub(crate) fn finish_bootstrap(&mut self) {
+        self.bootstrap = None;
+    }
+
+    pub(crate) fn with_owner_sets(&mut self, sets: protocol::OwnerSets) -> Store {
+        let bootstrap = self.bootstrap.take().expect("owner sets are chosen once, before startup");
+        let mut store = Self::empty(self.shape.clone(), self.models.clone());
+        store.catalogue.clone_from(&self.catalogue);
+        store.record_wall = self.record_wall;
+        store.open_new_directory(sets);
+        // The directory's first open registers the chosen build before any fixture row is written.
+        for (number, writes) in bootstrap {
+            store.submit(number, writes, 0);
+            assert_eq!(store.tick(false), Ok(Some(number)), "bootstrap commits reach the directory");
+        }
+        store
+    }
+
+    /// Rebuild a fixture's empty store with new limits without changing its backing or build.
+    pub(crate) fn fresh(&self, limits: &engine::Limits) -> Store {
+        if self.directory.is_some() {
+            let mut store = Self::empty(Layout::admit(limits), crate::walking::models());
+            store.open_new_directory(self.sets);
+            store
+        } else {
+            Self::with_limits(limits).stage_bootstrap()
+        }
+    }
+
+    fn open_new_directory(&mut self, sets: protocol::OwnerSets) {
+        self.directory = Some(Box::new(Directory::new(self.shape.checked.limits())));
+        self.sets = sets;
+        self.reopen_directory();
+    }
+
+    pub(crate) fn restart_with_owner_sets(&mut self, sets: protocol::OwnerSets) {
+        assert!(self.directory.is_some(), "owner sets restart requires a directory from the first open");
+        assert!(self.pending.is_empty(), "store answers precede a restart");
+        self.sets = sets;
+        self.job_spec_writer = None;
+        self.crash(0);
+    }
+
     fn empty(shape: Layout, models: Box<[engine::Model]>) -> Store {
         Store {
             applied: 0,
@@ -347,11 +409,15 @@ impl Store {
             delays: BTreeMap::new(),
             component: None,
             files: Files::new(),
+            directory: None,
+            sets: protocol::OwnerSets::NONE,
             routes: routes(&shape),
             shape,
             models,
             catalogue: None,
+            bootstrap: None,
             mirror: Mirror::Idle,
+            job_spec_writer: None,
             engine_loads: VecDeque::new(),
             conformance_answers: Vec::new(),
             evidence: RefCell::default(),
@@ -394,6 +460,13 @@ impl Store {
             Fault::SlowPages { by } => self.page_delay = by,
         }
     }
+    /// Write job specs as the store's earlier build, without changing the engine's typed mirror.
+    /// A restart with new owner sets ends the earlier build's writes.
+    pub fn write_job_specs_as(&mut self, writer: impl FnMut(&[u8]) -> Box<[u8]> + 'static) {
+        assert!(self.directory.is_some(), "historical writes require a directory-backed store");
+        self.job_spec_writer = Some(Box::new(writer));
+    }
+
     pub fn submit(&mut self, number: u64, writes: Box<[Write]>, delay: u32) {
         assert!(!self.failed, "a failed world restarts before writing");
         let previous = self.pending.back().map_or(self.applied, |pending| pending.0);
@@ -426,7 +499,7 @@ impl Store {
             }
             return Ok(None);
         }
-        let (number, writes) = self.pending.pop_front().expect("checked front");
+        let (number, mut writes) = self.pending.pop_front().expect("checked front");
         if self.fail_at == Some(number) {
             self.failed = true;
             self.pending.clear();
@@ -438,19 +511,31 @@ impl Store {
             assert!(matches!(self.mirror, Mirror::Idle), "only one synchronous commit in flight");
             self.mirror = Mirror::Pending { number, writes: writes.clone() };
         }
+        if let Some(writer) = &mut self.job_spec_writer {
+            for write in &mut writes {
+                let Write::Save(Record::Core(jig::Record::Tasks(task))) = write else { continue };
+                let spec = match task {
+                    tasks::Stored::Live(row) | tasks::Stored::Ended(row) => &mut row.spec,
+                    tasks::Stored::LiveCold { spec, .. } => spec.as_mut(),
+                    _ => continue,
+                };
+                if let Some(job) = &mut spec.job {
+                    job.bytes = writer(&job.bytes);
+                }
+            }
+        }
         self.request(engine::StoreRequest::Commit { number, writes });
         if self.failed {
             return Err(number);
         }
-        assert_eq!(self.applied, number, "synchronous memory store settles the commit");
+        assert_eq!(self.applied, number, "synchronous fixture settles the commit");
         if self.holding { Ok(None) } else { Ok(Some(number)) }
     }
     pub fn release_held(&mut self) -> Option<u64> {
         if self.failed { None } else { self.held.pop_front() }
     }
     pub fn crash(&mut self, seed: u64) {
-        let stores = self.component.take().expect("component exists").into_stores();
-        self.files.crash(seed);
+        let component = self.component.take().expect("component exists");
         self.routes = routes(&self.shape);
         self.pending.clear();
         self.delays.clear();
@@ -467,25 +552,33 @@ impl Store {
         self.failed = false;
         self.hold_next = 0;
         self.fail_at = None;
-        self.reopen(stores);
+        if let Some(directory) = &mut self.directory {
+            drop(component);
+            directory.crash(self.shape.checked.limits(), seed);
+            self.reopen_directory();
+        } else {
+            let stores = component.into_stores();
+            self.files.crash(seed);
+            self.reopen(stores);
+        }
     }
-    /// Open independent memory maps and payload logs, not the history of their writes.
+    /// Open an independent copy of the world's durable store.
     #[must_use]
     pub fn fork(&self) -> Store {
-        let stores = self.fork_memory();
+        let backing = self.fork_backing();
         let mut fresh = Self::empty(self.shape.clone(), self.models.clone());
         fresh.catalogue.clone_from(&self.catalogue);
         fresh.rows.clone_from(&self.rows);
         fresh.evidence.clone_from(&self.evidence);
         fresh.verify_connector_evidence = self.verify_connector_evidence;
         fresh.record_wall = self.record_wall;
-        fresh.reopen(stores);
+        fresh.open_image(backing);
         fresh.page_delay = self.page_delay;
         fresh
     }
     pub(crate) fn image(&self) -> Image {
         Image {
-            stores: self.fork_memory(),
+            backing: self.fork_backing(),
             shape: self.shape.clone(),
             models: self.models.clone(),
             catalogue: self.catalogue.clone(),
@@ -493,8 +586,24 @@ impl Store {
         }
     }
 
-    fn fork_memory(&self) -> Stores {
-        self.component.as_ref().expect("live component").fork_memory().expect("world memory stores")
+    fn fork_backing(&self) -> BackingImage {
+        if let Some(directory) = &self.directory {
+            BackingImage::Directory(Box::new(directory.fork(self.shape.checked.limits())), self.sets)
+        } else {
+            let stores = self.component.as_ref().expect("live component").fork_memory().expect("world memory stores");
+            BackingImage::Memory(stores)
+        }
+    }
+
+    fn open_image(&mut self, backing: BackingImage) {
+        match backing {
+            BackingImage::Memory(stores) => self.reopen(stores),
+            BackingImage::Directory(directory, sets) => {
+                self.directory = Some(directory);
+                self.sets = sets;
+                self.reopen_directory();
+            }
+        }
     }
 
     /// Fixture changes reach the component in one transaction with its header.
@@ -552,6 +661,34 @@ impl Store {
         self.submit(number, writes.into_boxed_slice(), 0);
         assert_eq!(self.tick(false), Ok(Some(number)), "seed reaches the real component");
     }
+    /// Write a fixture's application row at the fixture build's layout, without a current-layout mirror.
+    pub fn seed_application_bytes(&mut self, key: Box<[u8]>, value: Box<[u8]>) {
+        assert!(self.idle() && matches!(self.mirror, Mirror::Idle), "seed between root commits");
+        let number = self.applied.checked_add(1).expect("bounded fixture commit");
+        let header = Deployment { commits: number, ..self.header() };
+        let row = jig::Record::Core(jig::CoreRecord::Deployment(header));
+        self.mirror = Mirror::Pending { number, writes: Box::new([Write::Save(Record::Core(row.clone()))]) };
+        self.requests.push_back(Request::Commit {
+            number,
+            writes: Box::new([protocol::Write::Put { key, value }, protocol::Write::Save(row)]),
+        });
+        self.drive();
+        assert_eq!(self.applied, number, "fixture bytes reached the component");
+    }
+
+    /// Read the component's application bytes, not the typed mirror.
+    #[must_use]
+    pub fn application_bytes(&mut self, key: Box<[u8]>) -> Option<Box<[u8]>> {
+        assert!(self.idle() && self.above.is_empty(), "read between root requests");
+        let owner = Token::new(0);
+        self.down(&self.env(), Request::Get { owner, key: protocol::Get::Application(key) });
+        let Some(Event::Got { row, .. }) = self.above.pop() else { panic!("application get terminal") };
+        row.map(|row| {
+            let protocol::Row::Application { value, .. } = row else { panic!("application get row") };
+            value
+        })
+    }
+
     #[must_use]
     pub fn header(&self) -> Deployment {
         let Some(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(header)))) =
@@ -771,7 +908,23 @@ impl Store {
         self.drive();
     }
     fn reopen(&mut self, stores: Stores) {
-        let mut component = protocol::Store::over(&self.shape.checked, self.shape.application, &self.models, stores);
+        let component = protocol::Store::over(&self.shape.checked, self.shape.application, &self.models, stores);
+        self.adopt(component);
+    }
+
+    fn reopen_directory(&mut self) {
+        let directory = self.directory.as_ref().expect("directory backing");
+        let mut component = protocol::Store::on_directory(
+            &self.shape.checked,
+            self.shape.application,
+            &self.models,
+            directory.seeded(),
+        );
+        component.owner_sets(self.sets);
+        self.adopt(component);
+    }
+
+    fn adopt(&mut self, mut component: protocol::Store) {
         assert!(component.wires(&temper_engine_service_vocabulary::store::WIRES));
         if let Some(names) = &self.catalogue {
             component.catalogue(names.clone());
@@ -781,7 +934,10 @@ impl Store {
     }
 
     fn open(&mut self) {
-        let root = self.files.root();
+        let root = match &self.directory {
+            Some(directory) => directory.root(),
+            None => self.files.root(),
+        };
         self.requests.push_back(Request::Open {
             purpose: jig_protocol_store::Purpose::Serve,
             owner: Token::new(0),
@@ -794,6 +950,15 @@ impl Store {
     fn env(&self) -> Env<Limits> {
         Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *self.shape.checked.limits() }
     }
+    fn down(&mut self, env: &Env<Limits>, request: Request) {
+        let component = self.component.as_mut().expect("component exists");
+        if let Some(directory) = &mut self.directory {
+            directory.request(component, env, request, &mut self.above);
+        } else {
+            protocol::down(component, env, request, &mut self.above, &mut self.below);
+        }
+    }
+
     fn drive(&mut self) {
         let env = self.env();
         loop {
@@ -802,13 +967,7 @@ impl Store {
                 continue;
             }
             if let Some(request) = self.requests.pop_front() {
-                protocol::down(
-                    self.component.as_mut().expect("component exists"),
-                    &env,
-                    request,
-                    &mut self.above,
-                    &mut self.below,
-                );
+                self.down(&env, request);
                 continue;
             }
             let io = if let Some(request) = self.below.transcripts.pop() {
@@ -860,6 +1019,9 @@ impl Store {
                     }
                     Mirror::Idle => panic!("root commit has no pending mirror"),
                 };
+                if let Some(bootstrap) = &mut self.bootstrap {
+                    bootstrap.push((number, writes.clone()));
+                }
                 for write in writes {
                     match write {
                         Write::DropTranscript { task } => self.drop_transcript(task),
@@ -894,6 +1056,9 @@ impl Store {
                 if self.holding {
                     self.held.push_back(number);
                 }
+            }
+            event @ (Event::OpenRefused { .. } | Event::SecretsNotReady { .. }) if self.directory.is_some() => {
+                panic!("directory store did not open: {event:?}");
             }
             Event::Failed { .. }
             | Event::FrameTooLarge { .. }

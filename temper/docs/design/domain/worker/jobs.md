@@ -370,6 +370,16 @@ smith's agent processes, and declares in its hello the kinds it runs:
   command's path and the request's two commits. The domain reads no
   job's result: the change acts on its branch, read afresh, and carries
   the result's bytes as words.
+- **A spec reaches the worker at the worker's layout:** jig's store
+  converts a kept spec to the engine's layout as it reads it, and the
+  engine converts what it sends to the worker's
+  (`../../protocol/wires.md`, 8). So a spec that does not decode is
+  malformed, never a layout's gap: the worker refuses the job naming
+  `job spec`, whatever its kind, and no check that reads what the spec
+  would have asked speaks for it (a prepare's items carrying prefixes
+  are refused `job spec`, not `prefixes require temper prepare`); a
+  finish job's spec keeps its own words, `finish job spec`. It is a
+  start refused as invalid, a permanent failure, as before.
 
 Before writing the request or starting the command, the job capability
 refuses a command path that is absolute or contains a `..` segment. The path

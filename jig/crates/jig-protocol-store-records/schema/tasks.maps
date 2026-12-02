@@ -4,7 +4,7 @@ use d = jig_domain_core_vocabulary::tasks
 use s = skein_codec::convert
 use h = crate::codec::tasks
 by hand crate::codec::tasks
-context crate::codec::tasks::Context
+context mut crate::codec::tasks::Context<'_>
 refuses s::text_to_domain
 refuses crate::codec::convert::speed_name_to_domain
 refuses h::authority_to_domain
@@ -76,7 +76,7 @@ record NumericParameter
 record BytesParameter
 record ResourceParameter
 enum Parameter = d::Parameter
-record JobSpec = d::JobSpec
+record JobSpec by hand # layout is store metadata, not domain state
 record JobContract
 record JobResult
 record Spec by hand # framed parameters and aggregate specification bytes

@@ -25,6 +25,7 @@ pub(super) const SETS: OwnerSets = OwnerSets {
                 map: KeptMap::Store,
                 keys: &[],
                 frames: Some(crate::Frames { root: frames::BODY_ROOT, number: 0 }),
+                job_spec: None,
             }],
         },
         OwnerSet {
@@ -40,6 +41,7 @@ pub(super) const SETS: OwnerSets = OwnerSets {
                 map: KeptMap::Store,
                 keys: &[],
                 frames: Some(crate::Frames { root: frames::TURN_ROOT, number: 0 }),
+                job_spec: None,
             }],
         },
     ],
@@ -480,6 +482,7 @@ fn serving_opens_refuse_bad_frames_sets_without_io() {
                 families: &[KeptFamily {
                     current: OTHER,
                     frames: Some(crate::Frames { number: 0, root: "TurnRecord" }),
+                    job_spec: None,
                     name: "other-frame",
                     ..SETS.sets[0].families[0]
                 }],
@@ -499,6 +502,7 @@ fn serving_opens_refuse_bad_frames_sets_without_io() {
                         root: "Missing",
                         ..SETS.sets[1].families[0].frames.expect("frames family")
                     }),
+                    job_spec: None,
                     ..SETS.sets[1].families[0]
                 }],
                 ..SETS.sets[1]
