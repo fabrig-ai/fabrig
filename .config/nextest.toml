@@ -68,7 +68,10 @@ default-filter = """
   & not (binary(=live_github_managed) & test(=managed_ready_client))
   & not binary(/^browser_/)
   & not (
-    (binary_id(=temper-engine-domain-world::suite) & not test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time))
+    (binary_id(=temper-engine-domain-world::suite) & not (
+      test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time)
+      | test(=forge_routes::landing::restarts::a_landing_released_while_its_prepare_lives_waits_then_asks_once)
+    ))
     | binary_id(=temper-one-process-world::suite)
     | binary_id(=temper-client-world::suite)
   )
