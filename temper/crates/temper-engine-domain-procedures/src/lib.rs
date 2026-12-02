@@ -6,6 +6,7 @@ extern crate alloc;
 
 pub mod catch_up;
 pub mod change;
+pub mod change_holds;
 pub mod closer;
 pub mod delegates;
 pub mod effects;

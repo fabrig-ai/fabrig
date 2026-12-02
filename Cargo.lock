@@ -7293,6 +7293,7 @@ dependencies = [
  "temper-engine-domain-translate",
  "temper-engine-domain-views",
  "temper-engine-domain-ways",
+ "temper-engine-step-kit",
  "temper-protocol-temper-dir",
  "temper-protocol-ways",
 ]
