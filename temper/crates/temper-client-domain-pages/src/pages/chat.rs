@@ -1,5 +1,8 @@
 //! One chat borrows its task and retains jig's bounded conversation projection
 //! (temper/docs/design/client/pages/README.md and temper/docs/design/client/pages/chat/conversation.md, 2).
+mod copy;
+pub(super) use copy::attend;
+pub use copy::{Accept, Accepted, Copy};
 pub mod document;
 pub mod doing;
 mod request;
@@ -77,6 +80,7 @@ pub struct Chat {
     draft_read: Handle,
     goal_read: Handle,
     request: request::Reader,
+    copy: Option<copy::Watching>,
     goal_watched: Option<u64>,
     goal_task: GoalRead,
     pub proposed: Option<c::Recipient>,
@@ -176,6 +180,7 @@ impl Chat {
             draft_read: handle(first.checked_add(2).expect("chat handles fit")),
             goal_read: handle(first.checked_add(3).expect("chat handles fit")),
             request: request::Reader::new(limits.client.domain.long_text),
+            copy: None,
             goal_watched: None,
             goal_task: GoalRead::Unasked,
             proposed: None,
@@ -247,6 +252,7 @@ impl Chat {
             talk.leave(out);
         }
         self.request.leave(out);
+        self.leave_copy(out);
         self.views.leave(out);
         for (handle, _) in &self.decisions {
             unwatch(*handle, out);
@@ -1248,17 +1254,21 @@ impl Chat {
     }
 
     pub fn prepare_close(&mut self, client: &Client) {
+        use jig_client::shapes::Fate;
+
         self.closing = None;
         let Some(task) = self.task(client) else { return };
         if !allowed(task, c::ActKind::Cancel) || self.sending(Sending::Close) {
             return;
         }
         let Some(Latest::Jig(c::Delivery::Me(me))) = latest(client, super::me_handle()) else { return };
+        let fate = match self.copy() {
+            Copy::Held(_) => Fate::Move,
+            Copy::None | Copy::Unknown => Fate::Cancel,
+        };
         let mut delegates = List::with_capacity(task.delegates.len());
         for delegate in &task.delegates {
-            delegates
-                .push(jig_client::shapes::Delegate { task: delegate.chip.task, fate: jig_client::shapes::Fate::Cancel })
-                .expect("delegates fit");
+            delegates.push(jig_client::shapes::Delegate { task: delegate.chip.task, fate }).expect("delegates fit");
         }
         let reason = c::Text::new(Box::from(*b"Chat closed"), u32::MAX).expect("bounded close reason");
         self.closing = jig_client::shapes::close_chat(me, task.project, self.task, delegates.as_slice(), reason).ok();
@@ -1439,6 +1449,8 @@ impl Chat {
             | Act::ChatWords { .. }
             | Act::AskHow
             | Act::StartChat
+            | Act::AcceptOffer { .. }
+            | Act::Attend { .. }
             | Act::WayTab { .. }
             | Act::WayStop { .. }
             | Act::UseWay { .. }

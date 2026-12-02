@@ -507,6 +507,8 @@ impl Task {
             | Act::ChatWords { .. }
             | Act::AskHow
             | Act::StartChat
+            | Act::AcceptOffer { .. }
+            | Act::Attend { .. }
             | Act::WayTab { .. }
             | Act::WayStop { .. }
             | Act::UseWay { .. }
@@ -661,6 +663,8 @@ impl Task {
             | Act::ChatWords { .. }
             | Act::AskHow
             | Act::StartChat
+            | Act::AcceptOffer { .. }
+            | Act::Attend { .. }
             | Act::WayTab { .. }
             | Act::WayStop { .. }
             | Act::UseWay { .. }
