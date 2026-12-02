@@ -21,6 +21,7 @@ const SIZING: HostPart = HostPart {
     least_brief: LEAST,
     fixed: Cost::ZERO,
     model: Cost::ZERO,
+    more: Cost::ZERO,
     speed: Cost::ZERO,
     speed_alias: Cost::ZERO,
     always: Cost::ZERO,
@@ -309,10 +310,18 @@ fn start_checks_an_overlay_against_the_supplied_default_not_the_stored_one() {
 #[test]
 fn restore_checks_the_overlaid_offer_and_reset_checks_the_default() {
     use crate::start::{Action, Phase};
-    let room = HostPart { bound: None, allowance: FIXED + LEAST, floor: Cost { owned: LEAST, ..Cost::ZERO }, ..SIZING };
+    const OFFER: u64 = 5;
+    let room = HostPart {
+        bound: None,
+        allowance: FIXED + LEAST,
+        floor: Cost { owned: LEAST, ..Cost::ZERO },
+        more: Cost { owned: OFFER, ..Cost::ZERO },
+        ..SIZING
+    };
     let mut configured = config(41);
     configured.charter_admission = Some(room);
     configured.defaults.charters[0].rest = true;
+    configured.defaults.charters[0].policy.agents = true;
     configured.defaults.charters[0].policy.instructions = TEXT.into();
     let identity = people::Identity {
         key: configured.owners[0].identity.clone(),
@@ -324,7 +333,7 @@ fn restore_checks_the_overlaid_offer_and_reset_checks_the_default() {
     let mut extra = s::catalogue::entries(core.settings.current())[0].clone();
     extra.number = s::STOCK_NUMBERS + 1;
     extra.source = s::catalogue::ModelSource::Person;
-    extra.model.name = b"other".as_slice().into();
+    extra.model.name = b"not-priced".as_slice().into();
     assert!(core.restore_setting(
         s::Record::Changed {
             setting: Setting::Model(extra.number),
@@ -347,7 +356,7 @@ fn restore_checks_the_overlaid_offer_and_reset_checks_the_default() {
                 charter: CHARTER,
                 wake: tasks::Reasons(tasks::Reasons::ALL.0 & !tasks::Reasons::NOTHING_AWAITED.0),
                 measure: Measure::Owned,
-                bytes: FIXED + 5,
+                bytes: FIXED + OFFER,
                 allowance: room.allowance,
                 floor: LEAST,
             })
@@ -397,7 +406,7 @@ fn an_accepted_revision_tells_its_charter_facts_before_the_connector_revision() 
     let mut told = false;
     let mut revision = false;
     for output in &asked {
-        if let Request::Now(Peer::Application(application::Out::SettingsHead { revision: 2, charters })) = output {
+        if let Request::Now(Peer::Application(application::Out::SettingsHead { revision: 2, charters, .. })) = output {
             assert!(!told && !revision, "the early head comes before the connector revision");
             let [facts] = charters.as_ref() else { panic!("one current charter: {charters:?}") };
             assert_eq!(facts.made, charter);

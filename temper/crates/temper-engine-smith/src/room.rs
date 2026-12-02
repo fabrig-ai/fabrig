@@ -67,7 +67,8 @@ pub fn host_part(
     let mut floor = difference(measure(&charter, limits, &endpoints), fixed);
     floor.rendered = 0;
     charter.brief.sections = Box::new([]);
-    let mut table = HostPart { allowance, fixed, model, speed, speed_alias, floor, ..HostPart::EMPTY };
+    let more = measure_more(&mut charter, limits, &endpoints);
+    let mut table = HostPart { allowance, fixed, model, more, speed, speed_alias, floor, ..HostPart::EMPTY };
     if let Some(limits) = limits {
         table.bound = Some(limits.host_part);
     }
@@ -133,6 +134,24 @@ pub fn host_part(
         }
     }
     table
+}
+
+fn measure_more(charter: &mut run::Charter, limits: Option<&run::Limits>, endpoints: &Endpoints) -> Cost {
+    charter.grants.agents = true;
+    let base = measure(charter, limits, endpoints);
+    charter.more = Some(crate::MORE_LINE.into());
+    let mut tools = List::with_capacity(u32::try_from(crate::calls::SPECS.len()).expect("fixed tool list"));
+    for spec in crate::calls::SPECS {
+        if let crate::calls::Offer::More = spec.offer {
+            tools.push(crate::calls::declaration(spec, Duration::from_secs(1), true, false)).expect("fixed tool list");
+        }
+    }
+    charter.grants.host_tools = tools.into_boxed();
+    let more = difference(measure(charter, limits, endpoints), base);
+    charter.grants.host_tools = Box::new([]);
+    charter.more = None;
+    charter.grants.agents = false;
+    more
 }
 
 fn difference(whole: Cost, base: Cost) -> Cost {

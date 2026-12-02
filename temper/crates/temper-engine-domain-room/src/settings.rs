@@ -7,11 +7,11 @@ use jig_domain_core_vocabulary::{
 };
 use skein_lib::List;
 
-/// Resolve the charter the items would make, including any overlay and capability
-/// inheritance. The supplied limits are the ones the prospective charter will meet.
+/// Assemble the named part to price, including any overlay and inherited capabilities.
+/// The supplied limits are the ones the prospective charter will meet.
 #[must_use]
 pub fn carried_charter(current: &Current, number: u32, items: &[Item], limits: &Limits) -> Option<Charter> {
-    Preview::new(current).charter(number, items, limits)
+    Preview::new(current).charter_for_room(number, items, limits)
 }
 
 /// The two figures that can move jig's resolution of models.
@@ -128,14 +128,14 @@ fn room_in(
     for (index, item) in items.iter().enumerate() {
         if let Setting::Charter(number) = item.setting {
             if let Edit::Set(_) | Edit::Reset = &item.edit
-                && let Some(charter) = current.charter(number, items, limits)
+                && let Some(charter) = current.charter_for_room(number, items, limits)
                 && let Err(short) = host.check(&charter)
             {
                 return Some((index, short));
             }
             if let Some(link) = current.charter_capabilities()
                 && (number == link.source || number == link.target)
-                && let Some(charter) = current.charter(link.target, items, limits)
+                && let Some(charter) = current.charter_for_room(link.target, items, limits)
                 && let Err(short) = host.check(&charter)
             {
                 return Some((index, short));
@@ -144,7 +144,7 @@ fn room_in(
             indirect_checked = true;
             for setting in current.offered(items).into_boxed() {
                 let Setting::Charter(number) = setting else { continue };
-                if let Some(charter) = current.charter(number, items, limits)
+                if let Some(charter) = current.charter_for_room(number, items, limits)
                     && let Err(short) = host.check(&charter)
                     && let Some(at) = indirect_cause(current, &charter, items, limits, change, prospective)
                     && earlier(at, first)
@@ -199,7 +199,7 @@ fn indirect_cause(
         }
         let without = without.as_slice();
         let limits = if limit_item(item.setting) { change.after(current, without, limits) } else { *limits };
-        if current.charter(charter.number, without, &limits).as_ref() != Some(charter) {
+        if current.charter_for_room(charter.number, without, &limits).as_ref() != Some(charter) {
             return Some(index);
         }
     }

@@ -37,25 +37,25 @@ const PINS: [Case; 4] = [
     Case {
         charter: 5,
         overlay: false,
-        room: 313_465,
+        room: 313_142,
         wakes: [
-            (269_519_676_726_052_764, 45_663, 44_414),
-            (16_949_722_605_880_777_262, 35_237, 33_988),
-            (9_979_768_761_099_328_315, 37_864, 36_615),
+            (269_519_676_726_052_764, 46_049, 44_763),
+            (16_949_722_605_880_777_262, 35_623, 34_337),
+            (9_979_768_761_099_328_315, 38_250, 36_964),
         ],
     },
     Case {
         charter: 5,
         overlay: true,
-        room: 313_055,
+        room: 312_732,
         wakes: [
-            (12_525_953_819_353_211_465, 46_028, 44_779),
-            (15_844_474_462_439_988_904, 35_543, 34_294),
-            (15_717_566_820_429_436_647, 38_215, 36_966),
+            (12_525_953_819_353_211_465, 46_414, 45_128),
+            (15_844_474_462_439_988_904, 35_929, 34_643),
+            (15_717_566_820_429_436_647, 38_601, 37_315),
         ],
     },
-    Case { charter: 2, overlay: false, room: 343_173, wakes: [(10_487_615_259_973_974_260, 15_750, 15_383); 3] },
-    Case { charter: 2, overlay: true, room: 342_998, wakes: [(3_409_087_444_601_038_589, 15_925, 15_558); 3] },
+    Case { charter: 2, overlay: false, room: 342_850, wakes: [(10_487_615_259_973_974_260, 16_136, 15_732); 3] },
+    Case { charter: 2, overlay: true, room: 342_675, wakes: [(3_409_087_444_601_038_589, 16_311, 15_907); 3] },
 ];
 
 #[test]
@@ -69,14 +69,17 @@ fn stock_wakes_keep_their_paragraphs_and_room() {
             with_overlay = overlaid(default, &overlay(&OVERLAY, pin.charter));
             &with_overlay
         } else {
-            assert_eq!(host.check(default), Ok(()), "stock charter {} must fit", pin.charter);
             default
         };
+        let charter = jig_domain_core::settings::charters::for_room(charter, &engine.llm.models, &engine.limits.core);
+        if !pin.overlay {
+            assert_eq!(host.check(&charter), Ok(()), "stock charter {} must fit", pin.charter);
+        }
         let wakes = WAKES.map(|wake| {
-            let cost = host.on_wake(charter, wake);
-            (paragraph_digest(charter, wake), cost.owned, cost.encoded)
+            let cost = host.on_wake(&charter, wake);
+            (paragraph_digest(&charter, wake), cost.owned, cost.encoded)
         });
-        Case { charter: pin.charter, overlay: pin.overlay, room: host.room(charter), wakes }
+        Case { charter: pin.charter, overlay: pin.overlay, room: host.room(&charter), wakes }
     });
     let fits = observed.iter().zip(&PINS).all(|(found, pin)| {
         found.room >= pin.room

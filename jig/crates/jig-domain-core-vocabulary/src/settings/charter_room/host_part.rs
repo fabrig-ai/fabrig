@@ -65,6 +65,8 @@ pub struct HostPart {
     pub fixed: Cost,
     /// One alternative model's frame, without its text or speed.
     pub model: Cost,
+    /// The fixed offer line and declarations for models beyond the named part.
+    pub more: Cost,
     pub speed: Cost,
     pub speed_alias: Cost,
     pub always: Cost,
@@ -121,7 +123,10 @@ impl HostPart {
     /// # Errors
     /// The first failing bound, with the measure and figures for presentation.
     pub fn check(&self, charter: &Charter) -> Result<(), Refusal> {
-        let declarations = self.declarations(charter);
+        let mut declarations = self.declarations(charter);
+        if charter.rest && charter.policy.agents {
+            declarations = declarations.plus(self.more);
+        }
         if let Some(failure) = self.fixed_refusal(charter, declarations) {
             return Err(Refusal::Fixed(failure));
         }

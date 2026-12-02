@@ -1,6 +1,7 @@
 //! Configured charter values and resolution (domain/engine/executors.md, 1).
 use super::CatalogueModel;
 use crate::Limits;
+use alloc::boxed::Box;
 use jig_domain_tasks as tasks;
 use skein_lib::List;
 
@@ -17,6 +18,19 @@ pub fn resolved(charter: &Charter, models: &[CatalogueModel], limits: &Limits) -
 #[must_use]
 pub fn named(charter: &Charter, models: &[CatalogueModel], limits: &Limits) -> Option<Charter> {
     resolve(charter, models, limits, false).0
+}
+
+/// The named projection for room only, with an empty main if no named model survives.
+/// The host still counts its frame; a main from the rest is not priced here.
+#[must_use]
+pub fn for_room(charter: &Charter, models: &[CatalogueModel], limits: &Limits) -> Charter {
+    if let Some(named) = named(charter, models, limits) {
+        return named;
+    }
+    let mut charter = charter.clone();
+    charter.policy.model = crate::Model::hole();
+    charter.policy.alternatives = Box::new([]);
+    charter
 }
 
 #[must_use]

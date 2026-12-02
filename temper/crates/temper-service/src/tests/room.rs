@@ -119,7 +119,7 @@ fn defaults_leaving_2047_bytes_refuse_the_start() {
 
 const FLOOR_WORDS: &[u8] = b"charter 4: charter 4 on a first wake is 51,977 bytes owned before its brief, leaving its brief 13,559 of the 13,560 its floor needs; trim its text, parts or tool families\n";
 
-fn start_with_rest(rest: bool) -> Result<startup::CheckedStart, startup::Problems> {
+fn start_with_rest(rest: bool, extra_bytes: u64) -> Result<startup::CheckedStart, startup::Problems> {
     use temper_engine_domain::room::Wake;
 
     let mut document = super::stock::limited(&fixtures::engine_alone_document(), b"core.run_bytes", 65_536);
@@ -130,7 +130,6 @@ fn start_with_rest(rest: bool) -> Result<startup::CheckedStart, startup::Problem
     let mut alternative = main.clone();
     alternative.number = 2;
     alternative.model.name = b"room-alternative".as_slice().into();
-    let alternative_owned = host.model.owned.checked_add(skein_lib::len_u64(alternative.model.name.len())).unwrap();
     let mut defaults = stock::with_models(Box::new([main.clone(), alternative]), engine.limits.core.tasks.result_bytes);
     defaults.providers = config::llm::provider_values(&engine.llm);
     for charter in &mut defaults.charters {
@@ -138,11 +137,13 @@ fn start_with_rest(rest: bool) -> Result<startup::CheckedStart, startup::Problem
             charter.policy.instructions = Box::new([]);
             charter.policy.model = main.model.clone();
             charter.policy.alternatives = Box::new([]);
-            charter.rest = rest;
+            charter.policy.agents = true;
+            charter.rest = true;
             let named = host.on_wake(charter, Wake::First.reasons()).owned;
-            // Exactly one byte past the floor after the unnamed model is added.
-            let fixed = host.allowance.checked_sub(host.floor.owned).unwrap().checked_add(1).unwrap();
-            let text_bytes = fixed.checked_sub(named).unwrap().checked_sub(alternative_owned).unwrap();
+            // Price one named model and the fixed offer, not the catalogue-only alternative.
+            let fixed = host.allowance.checked_sub(host.floor.owned).unwrap().checked_add(extra_bytes).unwrap();
+            let text_bytes = fixed.checked_sub(named).unwrap();
+            charter.rest = rest;
             charter.policy.instructions = skein_lib::bytes::zeroed(usize::try_from(text_bytes).unwrap());
             charter.policy.instructions.fill(b'x');
         }
@@ -151,14 +152,15 @@ fn start_with_rest(rest: bool) -> Result<startup::CheckedStart, startup::Problem
 }
 
 #[test]
-fn a_default_with_rest_refuses_start_at_the_resolved_figure() {
-    let Err(problems) = start_with_rest(true) else { panic!("the resolved list leaves too little room") };
+fn a_default_with_rest_starts_at_its_named_part_and_offer_figure() {
+    start_with_rest(true, 0).expect("the named part and offer leave room at the floor");
+    let Err(problems) = start_with_rest(true, 1) else { panic!("one more byte leaves too little room") };
     assert_eq!(startup::lines(&problems).as_ref(), FLOOR_WORDS);
 }
 
 #[test]
 fn the_same_default_without_rest_starts() {
-    start_with_rest(false).expect("the named model leaves room for the brief");
+    start_with_rest(false, 0).expect("the named model leaves room for the brief");
 }
 
 #[test]
@@ -198,7 +200,7 @@ fn stock_charters_leave_at_least_2048_bytes() {
         startup::checks::room(&engine, limits.run_bytes, host, &mut problems);
         assert!(problems.is_empty(), "{:?}", startup::lines(&problems));
         for charter in &engine.charters {
-            let resolved = jig_domain_core::settings::charters::resolved(charter, &engine.llm.models, &limits).unwrap();
+            let resolved = jig_domain_core::settings::charters::for_room(charter, &engine.llm.models, &limits);
             let room = host.room(&resolved);
             std::eprintln!("stock charter {}: stock, room {room}, bound {}", charter.number, host.bound.unwrap());
             assert!(room >= ENOUGH);
@@ -242,7 +244,7 @@ fn stock_charters_pass_the_fixed_check_on_every_wake() {
     let mut fits = true;
     let limits = jig_domain_core::Limits { run_bytes: document.own.root.journal.run_bytes, ..engine.limits.core };
     for charter in &engine.charters {
-        let resolved = jig_domain_core::settings::charters::resolved(charter, &engine.llm.models, &limits).unwrap();
+        let resolved = jig_domain_core::settings::charters::for_room(charter, &engine.llm.models, &limits);
         for wake in WAKES {
             let cost = host.on_wake(&resolved, wake.reasons());
             std::eprintln!(

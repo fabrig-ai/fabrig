@@ -25,6 +25,7 @@ pub fn engine_terms(host: &HostPart) -> engine::HostPart {
         allowance: host.allowance,
         fixed: cost(host.fixed),
         model: cost(host.model),
+        more: cost(host.more),
         speed: cost(host.speed),
         speed_alias: cost(host.speed_alias),
         always: cost(host.always),

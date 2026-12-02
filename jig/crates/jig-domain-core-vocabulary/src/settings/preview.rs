@@ -112,6 +112,14 @@ impl<'a> Preview<'a> {
         charters::resolved(&charter, &models, limits)
     }
 
+    /// Assemble the charter to price, without appending the catalogue's other models.
+    #[must_use]
+    pub fn charter_for_room(self, number: u32, items: &[Item], limits: &Limits) -> Option<Charter> {
+        let charter = self.charter_from(number, false, items, self.defaults)?;
+        let models = catalogue::overlay_values(self, false, items);
+        Some(charters::for_room(&charter, &models, limits))
+    }
+
     #[must_use]
     pub const fn charter_capabilities(self) -> Option<CharterCapabilities> {
         self.charter_capabilities

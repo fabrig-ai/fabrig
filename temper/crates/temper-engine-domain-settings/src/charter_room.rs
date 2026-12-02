@@ -1,9 +1,9 @@
 //! Offered charter room for kept and prospective deployment settings.
 use alloc::boxed::Box;
-use jig_domain_contract::settings::{Charter, CharterFacts};
+use jig_domain_contract::settings::{CatalogueModel, Charter, CharterFacts};
 use jig_domain_core::{
     self as core,
-    settings::{Current, Item, Setting, Value},
+    settings::{Current, Item, Setting, Value, charters as models},
 };
 use jig_domain_core_vocabulary::settings::preview::Preview;
 use skein_lib::List;
@@ -11,7 +11,13 @@ use temper_engine_domain_forge::{CharterRoom, DeploymentCharters, FloorReviewer}
 use temper_engine_domain_limits::{Limits, core_limits};
 use temper_engine_domain_room::{HostPart, whole_room};
 #[must_use]
-pub fn snapshot(charters: &[CharterFacts], reviewer: u32, limits: &Limits, host: &HostPart) -> DeploymentCharters {
+pub fn snapshot(
+    charters: &[CharterFacts],
+    catalogue: &[CatalogueModel],
+    reviewer: u32,
+    limits: &Limits,
+    host: &HostPart,
+) -> DeploymentCharters {
     let bounds = core_limits(limits);
     let mut review = None;
     let mut offered = List::with_capacity(u32::try_from(charters.len()).expect("bounded charter numbers"));
@@ -25,7 +31,7 @@ pub fn snapshot(charters: &[CharterFacts], reviewer: u32, limits: &Limits, host:
             });
         }
         let Some(name) = &charter.name else { continue };
-        let mut base = charter.as_ref().clone();
+        let mut base = models::for_room(&facts.made, catalogue, &bounds);
         if let Some(overlay) = &facts.overlay {
             base.policy.instructions.clone_from(&overlay.instructions);
             base.parts.clone_from(&overlay.parts);
@@ -65,7 +71,7 @@ pub fn snapshot_preview(
     let mut offered = List::with_capacity(settings.len());
     for &setting in &settings {
         let Setting::Charter(number) = setting else { continue };
-        if let Some(base) = current.charter(number, items, bounds)
+        if let Some(base) = current.charter_for_room(number, items, bounds)
             && let Some(room) = charter_room(base, current.value(items, setting), bounds, host)
         {
             offered.push(room).expect("bounded offered charters");

@@ -457,9 +457,11 @@ fn decide_with(
     }
     core.settings.current_mut().head =
         s::Head { number, against: previous, at: env.wall, by, proposal, moved: change.running == s::Running::Moves };
+    let (charter_facts, catalogue) = s::facts::preview_charters(core, &env.limits);
     routed.out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsHead {
         revision: number,
-        charters: s::facts::preview_charters(core, &env.limits),
+        charters: charter_facts,
+        catalogue,
     }))));
     let application_writes = u32::try_from(kept.len()).expect("bounded application writes");
     let applications = s::application::keep(core, &mut routed.out, kept, number, proposal_number, facts);

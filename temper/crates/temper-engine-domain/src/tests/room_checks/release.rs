@@ -402,21 +402,26 @@ fn a_runs_unfit_proposal_is_answered_and_its_next_call_is_decided() {
 }
 
 #[test]
-fn a_run_continues_after_a_rest_charter_item_is_refused() {
-    let fixture = run_root_with(rest_configuration(false, true), &resume_fixture::limits());
-    run_refusal_with(fixture, rest_items(), REST_WORDS);
+fn a_run_can_propose_enabling_rest_where_the_named_part_fits() {
+    let fixture = run_root_with_owner(rest_configuration(false, true), &resume_fixture::limits());
+    run_proposal_with(fixture, rest_items(), None);
 }
 
 #[test]
-fn a_run_continues_after_a_rest_model_item_is_refused() {
-    let fixture = run_root_with(rest_configuration(true, false), &resume_fixture::limits());
-    run_refusal_with(fixture, model_items(), REST_WORDS);
+fn a_run_can_propose_adding_an_unnamed_model_to_rest() {
+    let fixture = run_root_with_owner(rest_configuration(true, false), &resume_fixture::limits());
+    run_proposal_with(fixture, model_items(), None);
 }
 
 #[test]
-fn a_run_continues_after_a_rest_limits_item_is_refused() {
-    let fixture = run_root_with(rest_configuration(true, true), &no_alternatives());
-    run_refusal_with(fixture, limits_items(), REST_WORDS);
+fn a_run_can_propose_raising_the_rest_alternative_limit() {
+    let fixture = run_root_with_owner(rest_configuration(true, true), &no_alternatives());
+    run_proposal_with(fixture, limits_items(), None);
+}
+
+fn run_root_with_owner(mut config: crate::Config, limits: &Limits) -> (Domain, Env<Limits>, u64) {
+    let records = owner_records(&mut config.core, &[]);
+    run_root_with_records(config, limits, &records)
 }
 
 fn run_refusal(host: &HostPart, words: &[u8]) {
@@ -425,11 +430,21 @@ fn run_refusal(host: &HostPart, words: &[u8]) {
     run_refusal_with(run_root_with(config, &resume_fixture::limits()), short_items(), words);
 }
 
-fn run_refusal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Box<[Item]>, words: &[u8]) {
+fn run_refusal_with((root, env, task): (Domain, Env<Limits>, u64), items: Box<[Item]>, words: &[u8]) {
+    run_proposal_with((root, env, task), items, Some(words));
+}
+
+fn run_proposal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: Box<[Item]>, refusal: Option<&[u8]>) {
     let (key, mut decision) = run_proposal(&mut root, &env, task, items, b"settings");
-    let call = super::proposal_room_reply(&mut root, &env, &mut decision, false);
-    assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
-    assert!(jig_domain_core::test_access::core(&root.engine).calls.decision(key).is_none());
+    if let Some(words) = refusal {
+        let call = super::proposal_room_reply(&mut root, &env, &mut decision, false);
+        assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
+        assert!(jig_domain_core::test_access::core(&root.engine).calls.decision(key).is_none());
+    } else {
+        crate::route::route_into(&mut root, &env, &mut decision);
+        let part = jig_domain_core::test_access::core(&root.engine).calls.decision(key);
+        let Some(core::CallPart::Proposed { .. }) = part else { panic!("{part:?}") };
+    }
     assert_eq!(jig_domain_core::test_access::core(&root.engine).settings.current().newest(), 1);
     let next = crate::CallKey { completion: 2, ..key };
     crate::route::relay_payload(

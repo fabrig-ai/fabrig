@@ -101,11 +101,15 @@ fn values(core: &Core, items: &[Item], limits: &Limits) -> Values {
 }
 
 /// The revision's charter facts as a preview: only offer charters resolved with these limits.
-pub(crate) fn preview_charters(core: &Core, limits: &Limits) -> Box<[CharterFacts]> {
+pub(crate) fn preview_charters(
+    core: &Core,
+    limits: &Limits,
+) -> (Box<[CharterFacts]>, Box<[contract::settings::CatalogueModel]>) {
     if !core.config.application_judges_entrances() {
-        return Box::new([]);
+        return (Box::new([]), Box::new([]));
     }
-    charter_facts(core, &[], &catalogue::entries(&core.settings.current), limits, true)
+    let catalogue = catalogue::entries(&core.settings.current);
+    (charter_facts(core, &[], &catalogue, limits, true), catalogue)
 }
 
 fn charter_facts(

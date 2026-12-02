@@ -1,6 +1,6 @@
 //! Resolve a creation's requested charter before checking its effective executor
 //! (jig/docs/design/domain/engine/project-charters.md, 4 and 6).
-use super::{Overlay, overlays::instruction_join};
+use super::{Overlay, overlays::instruction_join, preview::Preview};
 use crate::{Charter, Core, Limits, ProjectCharter};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::project_charters::composed_name;
@@ -144,7 +144,13 @@ impl Core {
         let charter = self.charter_named(settings).ok_or(None)?;
         let effective = self.charter(charter).expect("named charter offered");
         let overlay = self.overlay_at(charter, self.settings.current.newest());
-        if let Some(bound) = composed_bound(limits, instructions, parts, effective, overlay) {
+        // The advertised project-word room does not reserve space for catalogue-only models.
+        let named = if effective.rest {
+            Preview::new(self.settings.current()).charter_for_room(charter, &[], limits)
+        } else {
+            None
+        };
+        if let Some(bound) = composed_bound(limits, instructions, parts, named.as_ref().unwrap_or(effective), overlay) {
             return Err(Some(bound));
         }
         Ok(charter)
