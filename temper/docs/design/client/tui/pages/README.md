@@ -253,7 +253,8 @@ chat, a design session and a talk, the working row above them.
     screen and in every state, Live included: the welcome, the starting
     screen, the launchpad, a chat, a design session and a talk alike;
     then, each after " · ", the project's name (`tui-hint`) and the
-    picker's closed line, the model and its effort (`shared::closed_line`,
+    picker's closed line, the model, its effort and a speed other than
+    standard, "GPT-6.2 Sol · high · ultrafast" (`shared::closed_line`,
     `tui-hint`); with no picker (no project, no usable account) the
     closed line and its " · " are left out, and with no project the
     project and its " · " too; in a design session, the project's name,
@@ -358,16 +359,17 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   /quit    Close temper
 ```
 
-- **Offered:** on the launchpad `/model` and `/effort`, then `/new`,
+- **Offered:** on the launchpad `/model`, `/effort` and `/speed`, then `/new`,
   `/chats`, `/theme`, `/help` and `/quit`; on a
-  chat `/model`, `/effort`, `/draft`, `/pause`, `/close`, `/start-over`
+  chat `/model`, `/effort`, `/speed`, `/draft`, `/pause`, `/close`, `/start-over`
   and `/goal`, then
   `/new`, `/chats`, `/theme`, `/help` and `/quit`; each of the first
   where the view says the browser's terminal offers it
   (`shared::offered`): `/model` while the picker is changeable, and
   `/effort` while it is and its chosen model has efforts, wherever
   `/model` is, as the browser's terminal offers it wherever its picker
-  is (the user's request of 2026-11-08); `/draft` there only while the
+  is (the user's request of 2026-11-08), and `/speed` as `/effort` but while
+  that model has speeds (the user's, 2026-12-02); `/draft` there only while the
   chat has a document or writes one (`Chat::draft`, `Chat::writing`),
   so it shows or hides the draft and never adds one; and `/goal` only
   while the document has a section with a heading too (`design-session.md`, section 1, *`/goal`*); with no project `/theme`,
@@ -377,7 +379,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   the TUI's own `/draft` stands (below), nor `/font`,
   the browser's alone. Before the sign-in lands, on any screen,
   `/theme`, `/help`, `/log` in front and `/quit` alone (section 1,
-  *Typed before the sign-in lands*). On the launchpad `/model` and `/effort` change
+  *Typed before the sign-in lands*). On the launchpad `/model`, `/effort` and `/speed` change
   Home's composer's choice, which the chat its box starts takes
   (`copy.md`, 1). `/close` and `/start-over` are
   offered only on a chat with no delegate: a close that asks its
@@ -395,7 +397,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   and `/tell` after `/chats`; in front of a box, `/web` right after
   `/open`, and first on the welcome, which offers no `/open`
   (`../box.md`, *`/web`, temper in the browser*). So the launchpad's
-  order is `/draft`, `/talk`, `/ask`, `/model`, `/effort`, `/new`, `/chats`,
+  order is `/draft`, `/talk`, `/ask`, `/model`, `/effort`, `/speed`, `/new`, `/chats`,
   `/brief`, `/needs`, `/open`, `/web` in front, `/tell`, `/theme`, `/help`, `/quit`. `/theme` is
   the TUI's own wherever it is offered (*`/theme`*), in the place the
   root's held. Their words,
@@ -600,6 +602,11 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
     section 2).
   - `/effort`: "Effort. A change applies from the next turn."; the
     chosen model's efforts (`shared::efforts`), `choice::Act::Effort`.
+  - `/speed`: "Speed. A change applies from the next turn.";
+    "standard", then the chosen model's speeds (`shared::speeds`), the
+    current one active, each with what it costs as its words, as the
+    picker's "Speed" says it (`../../pages/chat/composer.md`, 1, *The
+    work's account and model*), `choice::Act::Speed`.
   - `/chats`: "Chats"; the person's live chats in the project, newest
     activity first, the open one left out, each "TN" and its title
     (`shared::chats`), read when the list opens as the browser's is;
