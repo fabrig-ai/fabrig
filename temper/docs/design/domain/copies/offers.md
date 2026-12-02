@@ -1,7 +1,8 @@
 # A chat's exits, its offers, and accepting one
 
 Provisional, 2026-11-29, revised 2026-11-30, and 2026-12-02 for an
-offer's heading and a milestone's `takes`, from `../../draft/archive/pair.md`, sections 3.4 to
+offer's heading, a milestone's `takes`, and an offer made whether or not
+the copy changed, its answer naming it, from `../../draft/archive/pair.md`, sections 3.4 to
 3.7 (`../../draft/archive/pair.execution.md`, P1), and `../../draft/one-door.md`,
 4.1 to 4.3 and 5 (`../../draft/one-door.execution.md`, C1 and C3).
 What a chat (`README.md`) offers when it delivers, and for which of its
@@ -23,7 +24,10 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   body, way }`, `way` left out the landing exit; checked by the
   `deliver` hook in the agent's turn, pinned in the offer ref, its
   receipt bound to it, and kept by the host with a number, its way, the
-  recipe it was read at, a prompt computed by code, and its words.
+  recipe it was read at, a prompt computed by code, and its words. It
+  offers whether or not the copy changed; one the same as its exit's
+  standing offer makes none; its answer names the offer, or says why
+  none was made.
 - **Accepting is its person's act** (3): `temper ctl task accept TASK
   OFFER --budget B --key K`. Code checks the offer is the newest for
   its way, stands, and was offered at the way the project offers now.
@@ -64,11 +68,24 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   fixes and delivers again before its person hears of anything.
 - **Passing,** the host commits the tree and pushes it to the copy, then
   pushes the same commit to the offer, each under its lease (`README.md`,
-  2). A tree unchanged since the copy's last save is a delivery too: the
-  saved commit is checked and offered, with no new commit
-  (`../worker/checkouts-push.md`, 3, for a copy's hold). A tree
-  unchanged since the copy's last delivery answers nothing, as smith
-  says (smith's `domain/run-delivery.md`, 1.2).
+  2). A delivery offers whether or not the tree changed: a tree
+  unchanged since the copy's checkout, its last save or its last
+  delivery is checked and offered at the copy's head, with no new commit
+  (`../worker/checkouts-push.md`, 3, for a copy's hold), its offer's
+  push moving nothing where the offer ref holds that commit already, as
+  a fresh copy's does, made at the base (`README.md`, 2), or as another
+  exit's offer at the same commit left it. So a milestone delivered with
+  no code changed, one naming another exit than the newest offer's, and
+  one whose documents alone changed each offer. The copy, as a delivery
+  directory, is delivered unchanged for that reason (smith's
+  `domain/run-delivery.md`, 1.2).
+- **The same offer again makes none:** at admission, where the standing
+  offer of the delivery's exit has the delivery's commit and the
+  documents' commit the delivery would pin (*Pinned, then kept*), the
+  engine admits no write and answers with that offer; the host pushes
+  nothing to the offer, and the delivery answers nothing, saying which
+  offer stands (*Its answer*). An exit's offer that is no longer
+  standing, accepted, superseded or retired, is no such match.
 - **What the worker reads in the checked tree,** reported with the
   delivery: the finish hook's relation, `same` where
   `.temper/hooks/finish` is a link to `deliver` by the hooks' link rule;
@@ -83,7 +100,11 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   body and way, as the agent gave it or none, the finish relation and
   the hook's identity, which only the worker's checked path sends; the
   engine admits a push to the offer with them alone, and from the
-  chat's attempt alone.
+  chat's attempt alone, its expected head the commit itself among them.
+  The admission answers the worker with the offer: its number and its
+  way, the exit it read, the landing exit's name where the delivery
+  named none; and whether it is admitted, to be pushed, or the standing
+  one the delivery matches (*The same offer again*).
 - **Its exit, at admission:** before it admits the push, the engine
   reads the exit at the project's newest good revision: the way the
   delivery names, or the landing exit where it names none. A delivery
@@ -99,8 +120,10 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
 - **Pinned, then kept:** the offer ref holds the offer's commit before
   the offer is kept, and the offer is kept as that push's write settles
   at the commit, dropped where it doesn't, so nothing is offered whose
-  commit isn't pinned and checked. Every passing delivery moves the
-  offer ref, whatever its exit, so it holds the newest offer's commit;
+  commit isn't pinned and checked. Every offer's push sets the offer ref
+  to its commit, whatever its exit, moving nothing where the ref holds
+  it already, and settles at it all the same, so the ref holds the
+  newest offer's commit;
   an older standing offer's commit stays pinned by the copy, which moves
   only forward, each save and delivery a child of its head, until a
   replay (6), which retires every standing offer first. Nothing reads
@@ -109,6 +132,12 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   offer keeps.
   The documents commit waits in a row keyed by the offer ref and write order
   until the push settles.
+- **Its number, at admission:** the engine takes the copy's next number
+  as it admits the offer's push, and the admitted write keeps it; the
+  offer is kept under it as that write settles, so the delivery's answer
+  names it before then. A number whose push doesn't settle at its commit
+  goes unused: numbers rise and may skip one, never repeat. An offer made
+  again by code (3.1, step 2) takes the next as it is kept.
 - **The host keeps it** on the copy's record, numbered from 1 per copy:
   its commit; the copy's base it was checked against; its documents'
   commit, the chat's documents as that delivery saved them, none where it
@@ -136,6 +165,24 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   whole, at most one per way `offer` names, and, for each older offer
   within the copy's last 256, its number and its way, so that an accept
   of it is refused naming its way's newest (3.1, step 1).
+- **Its answer** to the agent, smith's (smith's `domain/run-delivery.md`,
+  1.2), says what it offered, so that the agent never tells its person of
+  an offer that doesn't stand; N is the offer's number, W its way, HEX
+  its commit as a receipt prints one:
+  - **delivered:** the copy's receipt names the offer before its
+    closing words, ``pushed HEX to branch BRANCH; offer N, way `W`; your
+    checkout stays detached, as expected`` where the copy moved, and
+    ``offer N, way `W`, at HEX; your checkout stays detached, as
+    expected`` where it didn't; the documents' receipt is as before;
+  - **nothing,** for the same offer again, with the host's words
+    ``offer N, way `W`, already stands at HEX with these documents:
+    nothing new was offered``;
+  - **refused** or **failed,** as before, its words saying why; no offer
+    was made.
+
+  An offer naming no way (8) leaves out ``, way `W` ``. A receipt or
+  words past smith's bound of 512 bytes drop the branch first, as a
+  receipt does today.
 - **Its prompt,** computed by code as the offer is kept, never written
   by the agent, and drawn as kept: what the work waits for, and never a
   question, since a client heads the offer with its way's headline and
@@ -564,6 +611,15 @@ work's states, and whether it is attended, are `following.md`, 6 and
 - **A milestone's `takes`** (3.3): the stock Milestone takes both, so its
   accepts start as before; an accept resumed across the upgrade keeps
   the plan its first act saved.
+- **The number at admission and the answer naming it** (2): an offer's
+  write keeps its number as a member with a default, none, so a write
+  the build before admitted settles taking the copy's next number, as
+  that build's did. The admission's answer naming the offer is a
+  variant a worker of the build before lacks: a chat's assignment of
+  this build carries what such a worker can't keep, so a chat's runs
+  wait for a worker that hears it, as for the goals (*Workers*), and a
+  run already on one at the redeploy is drained as any message it can't
+  take (jig's `protocol/channel/layouts.md`, 5.2).
 
 ## 9. Testing
 
@@ -580,6 +636,17 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   one making none; a newer superseding; each finish relation and the
   hook's identity read from a tree; each prompt form, a budget among
   them.
+- **Offered unchanged** (2): a milestone delivered with no code changed
+  in a fresh chat, at the base the offer ref holds already; a delivery
+  naming another exit at the newest offer's commit; one whose documents
+  alone changed; each offered, numbered at admission, the write settling
+  at the commit, and its answer naming the offer; the same offer again
+  (way, commit and documents) admitting no write and answering nothing
+  with its words; a number whose push didn't settle never used again.
+  Fuzzy: deliveries of unchanged and changed trees for any exits, never
+  two offers of one number, never an identical delivery admitted, and
+  every delivered answer naming an offer that is kept as the write
+  settles.
 - **Accepting:** each refusal of 3 in order; a way no longer offered
   and a changed recipe each refused and offered again, and the way gone
   with no landing exit left offered again by none; an opening from the
@@ -642,3 +709,6 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   rule, the user's "tbd" (`../../draft/archive/pair.md`, opening).
 - **A replay after a conflict** tried again, or offered to the agent as
   a merge.
+- **A landing exit's offer with nothing to land:** a copy offered at its
+  base for a landing exit opens a change with no commit of its own;
+  refusing it at admission is a later choice.

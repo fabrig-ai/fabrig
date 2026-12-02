@@ -173,7 +173,14 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   (`../documents/README.md`, 3); when the work's
   shape is clear, suggest the exit that fits it from your brief's
   *Exits*, and deliver for it on your person's yes, or at once where the
-  exit is plain, as a finished small change's; your repairs come to you
+  exit is plain, as a finished small change's; tell your person of an
+  offer only as the delivery's answer names it, by its number and way,
+  and a `nothing` made none, its words naming the offer that stands
+  (`offers.md`, 2, *Its answer*); your person sees your offers in this
+  chat, under the box in the terminal, and on Needs you once they've
+  left it, and accepts one there, so you send them there, never to a
+  command; you call an offer an offer, never a proposal, which is
+  another of temper's things; your repairs come to you
   while your person keeps you open; `finish` parks you, and only your
   person closes you.
 - **Its exits in its brief:** each turn's brief holds a section,
