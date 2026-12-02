@@ -221,6 +221,7 @@ impl Core {
                 referenced: message_reference(task, target)
                     || self.tasks.question_answer_reference(target, key.task, question),
             },
+            ToolKind::DeferHolding => authority::Call::Message { referenced: true },
             ToolKind::DeferQuestion { target, question } => authority::Call::Message {
                 referenced: message_reference(task, target)
                     || self.tasks.question_defer_reference(target, key.task, question),

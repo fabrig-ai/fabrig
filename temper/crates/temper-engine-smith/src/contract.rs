@@ -28,6 +28,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v17.txt"),
     include_str!("../contract/host-tools-v18.txt"),
     include_str!("../contract/host-tools-v19.txt"),
+    include_str!("../contract/host-tools-v20.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     Adapter { version: 10, tool: b"note", map: identity },
@@ -301,6 +302,10 @@ const ADAPTERS: &[Adapter] = &[
     Adapter { version: 13, tool: b"message", map: legacy_message },
     Adapter { version: 14, tool: b"message", map: legacy_message },
     Adapter { version: 15, tool: b"message", map: legacy_message },
+    Adapter { version: 16, tool: b"message", map: question_message },
+    Adapter { version: 17, tool: b"message", map: question_message },
+    Adapter { version: 18, tool: b"message", map: question_message },
+    Adapter { version: 19, tool: b"message", map: question_message },
 ];
 const CONTRACT: Contract =
     Contract { floor: crate::wire::FLOOR, current: crate::wire::VERSION, kept: KEPT, adapters: ADAPTERS };
@@ -349,6 +354,15 @@ fn legacy_message(tool: &[u8], input: &run::HostInput) -> Result<Mapped, Problem
         && form.as_ref() == b"defer"
     {
         return Err(Problem::Range(b"form"));
+    }
+    identity(tool, input)
+}
+
+// v16–v19 defer only by question number and asker.
+fn question_message(tool: &[u8], input: &run::HostInput) -> Result<Mapped, Problem> {
+    let value = crate::json::parse(input.bytes())?;
+    if value.field(b"holding")?.is_some() {
+        return Err(Problem::Range(b"holding"));
     }
     identity(tool, input)
 }

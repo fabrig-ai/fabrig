@@ -94,6 +94,7 @@ pub enum Note {
     PreMerge {
         run: u64,
         attempt: u64,
+        prepare: bool,
         text: Box<[u8]>,
         stderr: Box<[u8]>,
     },

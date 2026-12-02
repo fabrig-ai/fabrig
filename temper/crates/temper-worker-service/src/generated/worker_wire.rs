@@ -466,6 +466,29 @@ pub fn documents_change_to_record(value: &temper_worker_domain::wire::DocumentsC
     })
 }
 
+#[must_use]
+pub fn documents_save_phase_to_record(value: &temper_worker_domain::wire::DocumentsSavePhase) -> temper_protocol_worker_wire::v1::DocumentsSavePhase {
+    match value {
+        temper_worker_domain::wire::DocumentsSavePhase::Delivery => temper_protocol_worker_wire::v1::DocumentsSavePhase::Delivery,
+        temper_worker_domain::wire::DocumentsSavePhase::RunEnd => temper_protocol_worker_wire::v1::DocumentsSavePhase::RunEnd,
+    }
+}
+
+#[must_use]
+pub fn documents_end_to_record(value: &temper_worker_domain::wire::DocumentsEnd) -> temper_protocol_worker_wire::v1::DocumentsEnd {
+    let temper_worker_domain::wire::DocumentsEnd { landing: field_000000, phase: field_000001 } = value;
+    temper_protocol_worker_wire::v1::DocumentsEnd {
+        landing: crate::translate::documents_landing_to_record(field_000000),
+        phase: match field_000001 {
+            Some(item) => {
+                let converted = documents_save_phase_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_protocol_worker_wire::v1::Ask, temper_protocol_worker_wire::v1::Problem> {
     Ok(match value {
         temper_worker_domain::wire::Ask::Reds => temper_protocol_worker_wire::v1::Ask::Reds,
@@ -507,7 +530,7 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
                 None => None,
             }
         }),
-        temper_worker_domain::wire::Ask::Documents(held) => temper_protocol_worker_wire::v1::Ask::Documents(temper_protocol_worker_wire::v1::DocumentsEnd { landing: crate::translate::documents_landing_to_record(held) }),
+        temper_worker_domain::wire::Ask::Documents(held) => temper_protocol_worker_wire::v1::Ask::Documents(documents_end_to_record(held)),
     })
 }
 

@@ -18,6 +18,8 @@ mod chats;
 mod delegate;
 #[path = "copies/exits.rs"]
 mod exits;
+#[path = "copies/holdings.rs"]
+mod holdings;
 
 #[path = "copies/milestone.rs"]
 mod milestone;
@@ -832,7 +834,7 @@ fn chat_deliveries_keep_their_exit_at_admission_and_refuse_an_unknown_way() {
         (offer.number, offer.way.as_deref(), offer.revision, offer.hook.as_deref()),
         (1, Some(b"land".as_slice()), first_revision, Some(HOOK))
     );
-    assert_eq!(offer.prompt.as_ref(), b"Land this? It lands at once. It may spend up to 1.05.");
+    assert_eq!(offer.prompt.as_ref(), b"It lands at once. It may spend up to 1.05.");
     assert_eq!(offer.spend, Some(105));
     let parsed = read_change(&offer.recipe).expect("kept change text");
     assert_eq!(offer.recipe, write_change(&parsed));
@@ -858,7 +860,7 @@ fn chat_deliveries_keep_their_exit_at_admission_and_refuse_an_unknown_way() {
         (offer.number, offer.way.as_deref(), offer.revision, offer.hook.as_deref()),
         (2, Some(b"land".as_slice()), latest.number, Some(HOOK))
     );
-    assert_eq!(offer.prompt.as_ref(), b"Land this? It lands after CI. It may spend up to 1.05.");
+    assert_eq!(offer.prompt.as_ref(), b"It lands after CI. It may spend up to 1.05.");
     let mut expected = parsed;
     expected.landing.ci = true;
     assert_eq!(offer.recipe, write_change(&expected));
@@ -1438,13 +1440,13 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
     let [job] = world.jobs.as_slice() else {
         let delegate = world.store.change(change).and_then(|row| row.delegate);
         let core = test_access::core(world.root.test_engine());
+        let job = delegate.as_ref().map(|(job, _)| *job);
+        let task = job.and_then(|job| core.tasks.task(job));
         panic!(
             "finish: {delegate:?}, job={:?}, worker={:?}, refusal={:?}",
-            delegate
-                .and_then(|(job, _)| core.tasks.task(job))
-                .map(|row| (&row.phase, &row.run().expect("hosted fixture").invalid_result)),
+            task.map(|row| (&row.phase, &row.run().expect("hosted fixture").invalid_result)),
             core.fleet.channel_worker(capable),
-            delegate.and_then(|(job, _)| core.fleet.job_refusal(Token::new(job), bound))
+            job.and_then(|job| core.fleet.job_refusal(Token::new(job), bound))
         );
     };
     assert_eq!(job.kind, bound.kind);
@@ -1727,7 +1729,11 @@ fn host_chat_and_finish(world: &mut World) {
 }
 
 fn held_chat() -> (World, u64, u64, u64) {
-    let mut world = adopted(unadopted().with_finish_job());
+    held_chat_in(unadopted())
+}
+
+fn held_chat_in(world: World) -> (World, u64, u64, u64) {
+    let mut world = adopted(world.with_finish_job());
     host_chat_and_finish(&mut world);
     let mut request = call(Command::Chat, None);
     request.values.budget = None;
@@ -2043,5 +2049,114 @@ fn an_offer_pins_the_documents_head_its_delivery_checked() {
         (offer.commit, offer.base, offer.documents, offer.hook.as_deref(), offer.finish),
         (translate::commit(commit), base, Some(translate::commit(initial)), Some(HOOK), forge_top::FinishHook::Other)
     );
+    world.close();
+}
+
+#[test]
+fn a_repair_yes_is_held_until_the_chat_closes() {
+    let (mut world, holder, change, red) = held_chat();
+    let revision = live_task(&world, change).revisions.hold;
+    let run = assigned_chat(
+        &mut world,
+        187,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Release { task: change, revision, again: None },
+        ),
+    );
+    assert_eq!(run.task, holder);
+    let subject = format!("repair of change {change}");
+    let kept = copy(&world, holder).repair_holding.as_ref().expect("the yes starts a holding");
+    assert_eq!(kept.holding.generation, 1);
+    assert_eq!(kept.holding.state, forge_top::HoldingState::Delivered);
+    let head = String::from_utf8(forge_top::commit_text(&translate::commit(red)).into_vec()).unwrap();
+    assert!(kept.line.starts_with(format!("Person 1 asks you to repair it at {head}: ").as_bytes()));
+    assert!(
+        run.messages.iter().any(|entry| entry
+            .words
+            .starts_with(format!("Person 1 asks you to repair change {change} at ").as_bytes()))
+    );
+    assert_eq!(live_task(&world, holder).connector_holdings()[0].subject.as_ref(), subject.as_bytes());
+
+    world.scripted_read_inbox(&run);
+    let kept = copy(&world, holder).repair_holding.as_ref().unwrap();
+    let forge_top::HoldingState::Heard { attempt, at } = kept.holding.state else {
+        panic!("the fence owes the repair")
+    };
+    assert_eq!(u64::from(attempt), run.attempt);
+    assert!(at >= kept.holding.since);
+    assert_eq!(kept.holding.due, None);
+
+    let until = skein_lib::Wall::from_nanos(world.env.wall.as_nanos() + 60 * 1_000_000_000);
+    let input = format!(
+        r#"{{"form":"defer","holding":"{subject}","words":"waiting for checks","until":{{"at":{}}}}}"#,
+        until.as_nanos()
+    );
+    super::super::question_deferrals::host_write(&mut world, &run, b"message", input, 1);
+    assert_eq!(
+        copy(&world, holder).repair_holding.as_ref().unwrap().holding.state,
+        forge_top::HoldingState::Deferred {
+            until: tasks::DeferUntil::At { at: until },
+            words: b"waiting for checks".as_slice().into()
+        }
+    );
+    let turns = live_task(&world, holder).turn();
+    super::super::park_after_turn(&mut world, &run, None, turns);
+    cancel_task(&mut world, holder);
+    for _ in 0..BOUND {
+        world.tick();
+        if !world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(holder))) {
+            break;
+        }
+    }
+    assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(holder))));
+    world.close();
+}
+
+#[test]
+fn a_copy_signal_is_merged_then_an_unheard_repair_is_raised_on_its_read() {
+    let (mut world, holder, change, _) = held_chat();
+    world.send(protocol::lost(CHANNEL));
+    world.until(Until::Ready);
+    let revision = live_task(&world, change).revisions.hold;
+    review_person(
+        &mut world,
+        187,
+        people::PartyIntent::one(
+            ApplicationScope::Project(PROJECT),
+            Op::Release { task: change, revision, again: None },
+        ),
+    );
+    world.until(Until::Ready);
+    let kept = copy(&world, holder).repair_holding.as_ref().unwrap().holding.clone();
+    let signal = format!("You hold 1 item not heard yet: repair of change {change}.");
+    let signal_inbox = |world: &World| {
+        live_task(world, holder).inbox.iter().find(|word| word.words.as_ref() == signal.as_bytes()).cloned()
+    };
+    assert!(signal_inbox(&world).is_none());
+    let first = kept.due.unwrap();
+    let advance = |world: &mut World, wall: skein_lib::Wall| {
+        let delta = skein_lib::Duration::from_nanos(wall.as_nanos() - world.env.wall.as_nanos());
+        world.advance_to(world.env.now.saturating_add(delta));
+        world.until(Until::Ready);
+    };
+    advance(&mut world, first);
+    let signalled = signal_inbox(&world).expect("first copy-topic signal");
+    assert!(!signalled.each);
+    assert!(matches!(signalled.kind, tasks::MessageKind::News { class: tasks::NewsClass::Wakes, .. }));
+    let next = copy(&world, holder).repair_holding.as_ref().unwrap().holding.due.unwrap();
+    advance(&mut world, next);
+    assert_eq!(signal_inbox(&world), Some(signalled.clone()), "an identical pending signal is not numbered again");
+    let raise = skein_lib::Wall::from_nanos(kept.since.as_nanos() + 6 * 60 * 60 * 1_000_000_000);
+    advance(&mut world, raise);
+    let raised = &copy(&world, holder).repair_holding.as_ref().unwrap().holding;
+    assert!(raised.raised);
+    assert_eq!(raised.due, None);
+    assert_eq!(signal_inbox(&world), Some(signalled));
+    watch_copy(&mut world, holder);
+    let read = watched_copy(&mut world);
+    let held = read.repair_holding.as_ref().expect("the copy record projects delivery");
+    assert_eq!((held.task, held.generation, held.since, held.raised), (holder, 1, kept.since.as_nanos(), true));
+    assert_eq!(held.state, temper_client_protocol_wire::v1::FindingHoldingState::Delivered);
     world.close();
 }

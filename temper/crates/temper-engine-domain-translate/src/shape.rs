@@ -11,7 +11,7 @@ pub fn checked_call(mut body: Call, limits: &tasks::Limits, notes: &notes::Limit
     }
     if let Some(why) = call_shape(&body.tool, limits) {
         body.tool = match body.tool {
-            Tool::Message { .. } => Tool::RejectedMessage(why),
+            Tool::Message { .. } | Tool::DeferHolding { .. } => Tool::RejectedMessage(why),
             Tool::Amend { .. }
             | Tool::Cancel { .. }
             | Tool::Release { .. }
@@ -81,6 +81,7 @@ fn note_shape(tool: &Tool, limits: &notes::Limits) -> Option<notes::Refusal> {
         | Tool::Change { .. }
         | Tool::Delegate { .. }
         | Tool::Message { .. }
+        | Tool::DeferHolding { .. }
         | Tool::MarkRead { .. }
         | Tool::Amend { .. }
         | Tool::Cancel { .. }
@@ -193,6 +194,7 @@ fn call_shape(tool: &Tool, limits: &tasks::Limits) -> Option<tasks::Refusal> {
             None
         }
         // A deferral sends no inbox word. Jig checks its reason separately.
+        Tool::DeferHolding { subject, .. } => (!(1..=64).contains(&subject.len())).then_some(tasks::Refusal::Read),
         Tool::Message { form: MessageForm::Defer { question, .. }, .. } => {
             (*question == 0).then_some(tasks::Refusal::Read)
         }
@@ -290,6 +292,7 @@ pub fn tool_kind(tool: &Tool) -> Option<jig_domain_core::ToolKind> {
         Tool::Message { target, form: MessageForm::Answer { question }, .. } => {
             jig_domain_core::ToolKind::AnswerQuestion { target: *target, question: *question }
         }
+        Tool::DeferHolding { .. } => jig_domain_core::ToolKind::DeferHolding,
         Tool::Message { target, form: MessageForm::Defer { question, .. }, .. } => {
             jig_domain_core::ToolKind::DeferQuestion { target: *target, question: *question }
         }
@@ -379,6 +382,7 @@ fn call_mode(tool: &Tool) -> (bool, bool) {
         | Tool::Release { .. }
         | Tool::Measure { .. }
         | Tool::Message { .. }
+        | Tool::DeferHolding { .. }
         | Tool::MarkRead { .. }
         | Tool::Introduce { .. }
         | Tool::Subscribe { .. }

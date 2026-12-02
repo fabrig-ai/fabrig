@@ -559,6 +559,7 @@ fn a_reported_pass_ends_its_red_when_the_changes_landing_is_read_back() {
                     unit: 0,
                     branch: b"temper/20".as_slice().into(),
                     combined: None,
+                    settled: None,
                     recorded: true,
                     told: false,
                     judging: false,

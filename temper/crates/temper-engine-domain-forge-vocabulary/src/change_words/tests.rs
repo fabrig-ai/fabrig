@@ -583,12 +583,12 @@ fn a_lensed_reviews_repair_opens_with_its_lens() {
     let (mut row, number) = lensed_review();
     let why = super::forge_change::Repair::Gate(number);
     assert_repair_instruction(
-        &super::repair_words(&row, why, None, &[], 512).unwrap(),
+        &super::repair_words(&row, &why, None, &[], 512).unwrap(),
         b"Repair gate 4294967296 (review by its lens: data safety) at abcdef012345: changes requested\nRepair the requested gate changes",
     );
     row.way_policy.as_mut().unwrap().gates[0].lens = None;
     assert_repair_instruction(
-        &super::repair_words(&row, why, None, &[], 512).unwrap(),
+        &super::repair_words(&row, &why, None, &[], 512).unwrap(),
         b"Repair gate 4294967296 (review) at abcdef012345: changes requested\nRepair the requested gate changes",
     );
 }
@@ -610,6 +610,7 @@ fn a_blamed_landing_repairs_words_keep_the_boundary_before_the_bounded_list() {
     let why = Repair::LandingAt {
         gate: 1,
         candidate: red,
+        settled: None,
         below: Some(Below { by_test: false, top: false, green, changes }),
     };
     let opening = b"Repair landing gate 1 at 0123456789ab: failed at prefix aaaaaaaaaaaa above bbbbbbbbbbbb\n";
@@ -628,9 +629,9 @@ fn a_blamed_landing_repairs_words_keep_the_boundary_before_the_bounded_list() {
         b" run=4211 job=9001 attempt=1",
     ]);
     let expected = concat(&[opening.as_slice(), reason, list, ci, super::REPAIR_PRESERVATION, &lines]);
-    assert_eq!(super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap(), expected);
+    assert_eq!(super::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap(), expected);
     let bound = u32::try_from(expected.len() - 6).unwrap();
-    let cut = super::repair_words(&row, why, Some(&failure), &[], bound).unwrap();
+    let cut = super::repair_words(&row, &why, Some(&failure), &[], bound).unwrap();
     assert!(cut.starts_with(opening));
     assert!(cut.starts_with(&concat(&[opening.as_slice(), reason, b" Changes landing below it: 2341 (#7)"])));
     let mut last_kept = false;
@@ -643,14 +644,100 @@ fn a_blamed_landing_repairs_words_keep_the_boundary_before_the_bounded_list() {
     let base = Repair::LandingAt {
         gate: 1,
         candidate: red,
+        settled: None,
         below: Some(Below { by_test: false, top: false, green, changes: [None; 4] }),
     };
     assert_eq!(
-        super::repair_words(&row, base, Some(&failure), &[], 4096).unwrap(),
+        super::repair_words(&row, &base, Some(&failure), &[], 4096).unwrap(),
         concat(&[opening.as_slice(), reason, ci, super::REPAIR_PRESERVATION, &lines])
     );
-    let candidate = Repair::LandingAt { gate: 1, candidate: red, below: None };
-    assert_eq!(super::repair_words(&row, candidate, Some(&failure), &[], 4096).unwrap(), concat(&[b"Repair landing gate 1 at 0123456789ab: failed at landing candidate\nRepair the failed landing gate at its candidate. The CI section gives its run, base and failed jobs.".as_slice(), super::REPAIR_PRESERVATION, &lines]));
+    let candidate = Repair::LandingAt { gate: 1, candidate: red, settled: None, below: None };
+    assert_eq!(super::repair_words(&row, &candidate, Some(&failure), &[], 4096).unwrap(), concat(&[b"Repair landing gate 1 at 0123456789ab: failed at landing candidate\nRepair the failed landing gate at its candidate. The CI section gives its run, base and failed jobs.".as_slice(), super::REPAIR_PRESERVATION, &lines]));
+}
+
+const SETTLEMENT_LEAD: &str = " The stack settled this change's conflict at that prefix with the repository's hooks: ";
+const SETTLEMENT_CHANGES: &str = " Changes landing below it: 2341 (#7), 2342 (#8).";
+const BLAMED_AT_SHA: &str = "Repair landing gate 1 at abcdef012345: failed at prefix aaaaaaaaaaaa above bbbbbbbbbbbb\nRepair the failed landing gate. The landing's gates passed at bbbbbbbbbbbb and failed at aaaaaaaaaaaa, with this change's unit on top of it; a change below may still share the cause.";
+const CANDIDATE_AT_SHA: &str = "Repair landing gate 1 at abcdef012345: failed at landing candidate\nRepair the failed landing gate at its candidate.";
+const SETTLEMENT_BOUND: u32 = 4096;
+
+fn repair_with_settlement(
+    blamed: bool,
+    count: u32,
+    files: &[&[u8]],
+    cut: bool,
+) -> (super::forge::ChangeRow, super::forge_change::Repair) {
+    use super::forge_change::{Below, Landed, Repair, Settlement};
+    let mut row = change_row(Some(42));
+    row.change.last_head = Some(SHA1);
+    let mut sample = skein_lib::List::uncapped();
+    for file in files {
+        sample.push(Box::from(*file)).unwrap();
+    }
+    let why = Repair::LandingAt {
+        gate: 1,
+        candidate: [0xaa; 32],
+        below: blamed.then_some(Below {
+            by_test: false,
+            top: false,
+            green: [0xbb; 32],
+            changes: [Some(Landed { change: 2341, pull: 7 }), Some(Landed { change: 2342, pull: 8 }), None, None],
+        }),
+        settled: Some(Settlement { earlier: true, count, files: sample.into_boxed(), cut }),
+    };
+    (row, why)
+}
+
+fn settlement_instruction(opening: &str, list: &str, sample: &str) -> Box<[u8]> {
+    skein_lib::bytes::concat(&[
+        opening.as_bytes(),
+        list.as_bytes(),
+        SETTLEMENT_LEAD.as_bytes(),
+        sample.as_bytes(),
+        b" The CI section gives its run, base and failed jobs.",
+        super::REPAIR_PRESERVATION,
+        b"\nGate run: the landing no longer keeps its failure",
+    ])
+}
+
+#[test]
+fn a_blamed_repair_names_the_files_the_stack_settled() {
+    // The total describes all files when the sample is cut, not only the paths named.
+    const THREE_FILES: u32 = 3;
+    for (count, files, cut, sample) in [
+        (THREE_FILES, &[b"a".as_slice(), b"b", b"c"][..], false, "3 files: a, b, c."),
+        (THREE_FILES, &[b"a".as_slice(), b"b"][..], true, "3 files: a, b…"),
+        (0, &[][..], false, "files unknown."),
+    ] {
+        let (row, why) = repair_with_settlement(true, count, files, cut);
+        assert_eq!(
+            super::repair_words(&row, &why, None, &[], SETTLEMENT_BOUND).unwrap(),
+            settlement_instruction(BLAMED_AT_SHA, SETTLEMENT_CHANGES, sample),
+        );
+    }
+}
+
+#[test]
+fn a_candidate_repair_names_the_files_the_stack_settled() {
+    const THREE_FILES: u32 = 3;
+    let (row, why) = repair_with_settlement(false, THREE_FILES, &[b"a", b"b", b"c"], false);
+    assert_eq!(
+        super::repair_words(&row, &why, None, &[], SETTLEMENT_BOUND).unwrap(),
+        settlement_instruction(CANDIDATE_AT_SHA, "", "3 files: a, b, c."),
+    );
+}
+
+#[test]
+fn the_settlement_sample_yields_before_the_green_changes_list() {
+    const THREE_FILES: u32 = 3;
+    let (row, why) = repair_with_settlement(true, THREE_FILES, &[b"a", b"b", b"longer/path"], false);
+    for (list, sample) in
+        [(SETTLEMENT_CHANGES, "3 files: a, b…"), (" Changes landing below it: 2341 (#7)...", "3 files…")]
+    {
+        let expected = settlement_instruction(BLAMED_AT_SHA, list, sample);
+        let bound = u32::try_from(expected.len()).unwrap();
+        assert_eq!(super::repair_words(&row, &why, None, &[], bound).unwrap(), expected);
+    }
 }
 
 #[test]
@@ -662,6 +749,7 @@ fn landing_repairs_keep_report_tests_before_jobs_and_a_cut_below_list() {
     let why = Repair::LandingAt {
         gate: 1,
         candidate: SHA1,
+        settled: None,
         below: Some(Below {
             by_test: false,
             top: false,
@@ -678,14 +766,14 @@ fn landing_repairs_keep_report_tests_before_jobs_and_a_cut_below_list() {
         matched: Some(b"slow".as_slice().into()),
         rest: Some(b"quick".as_slice().into()),
     });
-    let whole = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
+    let whole = super::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap();
     let tests = b"\nFailed test: test skein-lib::suite fuzzy::a (slow)\nFailed test: test skein-lib::suite b (quick)";
     let run_at = find(&whole, b"\nGate run: 4211 at ").unwrap();
     let tests_at = find(&whole, tests).expect("each reported test has its required profile line");
     let job_at = find(&whole, b"\nFailed job: gate: read_ci what=job commit=").unwrap();
     assert!(run_at < tests_at && tests_at < job_at);
     let without_list = u32::try_from(whole.len() - b" Changes landing below it: 2341 (#7), 2342 (#8).".len()).unwrap();
-    let cut = super::repair_words(&row, why, Some(&failure), &[], without_list).unwrap();
+    let cut = super::repair_words(&row, &why, Some(&failure), &[], without_list).unwrap();
     assert!(find(&cut, b"2341 (#7)").is_none(), "optional below list yields first");
     assert!(cut.ends_with(&whole[run_at..]), "run, all tests and jobs survive whole");
     let first_test = b"\nFailed test: test skein-lib::suite fuzzy::a (slow)";
@@ -694,18 +782,18 @@ fn landing_repairs_keep_report_tests_before_jobs_and_a_cut_below_list() {
         usize::try_from(without_list).unwrap() - whole[tests_at..].len() + first_test.len() + marker.len(),
     )
     .unwrap();
-    let bounded = super::repair_words(&row, why, Some(&failure), &[], bound).unwrap();
+    let bounded = super::repair_words(&row, &why, Some(&failure), &[], bound).unwrap();
     assert!(bounded.ends_with(&concat(&[first_test, marker])), "whole test lines precede the combined omitted count");
     let super::forge::ReceiptReport::Tests(tests) = &mut failure.report else { panic!("named tests") };
     tests.rest = None;
-    let words = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
+    let words = super::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap();
     assert!(
         find(&words, b"\nFailed test: test skein-lib::suite fuzzy::a (slow)\nFailed test: test skein-lib::suite b\n")
             .is_some()
     );
     let super::forge::ReceiptReport::Tests(tests) = &mut failure.report else { panic!("named tests") };
     tests.matched = None;
-    let words = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
+    let words = super::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap();
     assert!(
         find(&words, b"\nFailed test: test skein-lib::suite fuzzy::a\nFailed test: test skein-lib::suite b\n")
             .is_some()
@@ -716,7 +804,7 @@ fn landing_repairs_keep_report_tests_before_jobs_and_a_cut_below_list() {
         (super::forge::ReceiptReport::Unread, b"\nFailed tests: not known (its report could not be read)".as_slice()),
     ] {
         failure.report = report;
-        let words = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
+        let words = super::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap();
         let at = find(&words, line).unwrap();
         assert!(find(&words[..at], b"\nGate run:").is_some());
         assert!(words[at + line.len()..].starts_with(b"\nFailed job:"));
@@ -728,7 +816,7 @@ fn landing_repair_words_keep_whole_failure_lines_and_name_missing_facts() {
     use super::forge_change::Repair;
     let mut row = change_row(Some(42));
     row.change.last_head = Some(SHA1);
-    let why = Repair::LandingAt { gate: 1, candidate: SHA1, below: None };
+    let why = Repair::LandingAt { gate: 1, candidate: SHA1, settled: None, below: None };
     let mut failure = repair_failure(SHA1, None);
     failure.jobs = Box::new([
         failure.jobs[0].clone(),
@@ -754,7 +842,7 @@ fn landing_repair_words_keep_whole_failure_lines_and_name_missing_facts() {
     let required = skein_lib::bytes::concat(&[opening, super::REPAIR_PRESERVATION]);
     let report = b"\nFailed tests: not known (the gate names no report)";
     let full = skein_lib::bytes::concat(&[&required, super::REPAIR_NO_TEST_LINE, &gate, report, &job, &lint]);
-    assert_eq!(super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap(), full);
+    assert_eq!(super::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap(), full);
     for (kept, omitted) in [(b"".as_slice(), 2), (job.as_ref(), 1)] {
         let expected = skein_lib::bytes::concat(&[
             &required,
@@ -767,11 +855,11 @@ fn landing_repair_words_keep_whole_failure_lines_and_name_missing_facts() {
             b" more failed tests and jobs: read_ci what=checks names them]",
         ]);
         let bound = u32::try_from(expected.len()).unwrap();
-        assert_eq!(super::repair_words(&row, why, Some(&failure), &[], bound).unwrap(), expected);
+        assert_eq!(super::repair_words(&row, &why, Some(&failure), &[], bound).unwrap(), expected);
     }
     for why in [why, Repair::Landing { gate: 1 }] {
         assert_eq!(
-            super::repair_words(&row, why, None, &[], 4096).unwrap(),
+            super::repair_words(&row, &why, None, &[], 4096).unwrap(),
             skein_lib::bytes::concat(&[&required, b"\nGate run: the landing no longer keeps its failure"])
         );
     }
@@ -792,6 +880,7 @@ fn a_blamed_by_test_repair_keeps_both_sentences_before_a_bounded_list() {
         let why = Repair::LandingAt {
             gate: 1,
             candidate: [0xaa; 32],
+            settled: None,
             below: Some(Below {
                 green: [0xbb; 32],
                 by_test: true,
@@ -807,10 +896,10 @@ fn a_blamed_by_test_repair_keeps_both_sentences_before_a_bounded_list() {
             super::REPAIR_PRESERVATION,
             missing,
         ]);
-        assert_eq!(super::repair_words(&row, why, None, &[], 1024).unwrap(), expected);
+        assert_eq!(super::repair_words(&row, &why, None, &[], 1024).unwrap(), expected);
         let bound =
             u32::try_from(before.len() + ci.len() + super::REPAIR_PRESERVATION.len() + missing.len() + 3).unwrap();
-        let cut = super::repair_words(&row, why, None, &[], bound).unwrap();
+        let cut = super::repair_words(&row, &why, None, &[], bound).unwrap();
         assert_eq!(cut, concat(&[&before, b"...", ci, super::REPAIR_PRESERVATION, missing]));
     }
 }
@@ -821,15 +910,15 @@ fn a_ci_repairs_words_open_with_its_head_and_two_failed_contexts() {
     row.change.last_head = Some(SHA1);
     row.result.head = Some(SHA1);
     row.result.failed.bytes = Box::from(b"/ check (pull_request), / changes (pull_request)".as_slice());
-    let words = super::repair_words(&row, super::forge_change::Repair::Ci, None, &[], 512).unwrap();
+    let words = super::repair_words(&row, &super::forge_change::Repair::Ci, None, &[], 512).unwrap();
     assert_repair_instruction(&words, b"Repair CI at abcdef012345: / check (pull_request), / changes (pull_request)\nRepair the failed CI on the change branch");
     // A client cuts contexts, keeping the complete opening and pinned head.
     row.result.failed.bytes = Box::from([b'x'; 200]);
-    let words = super::repair_words(&row, super::forge_change::Repair::Ci, None, &[], 512).unwrap();
+    let words = super::repair_words(&row, &super::forge_change::Repair::Ci, None, &[], 512).unwrap();
     assert!(words[..128].starts_with(b"Repair CI at abcdef012345: "));
     assert!(words.ends_with(super::REPAIR_PRESERVATION));
     for why in [super::forge_change::Repair::Ci, super::forge_change::Repair::Semantic] {
-        assert!(super::repair_words(&row, why, None, &[], 64).is_none());
+        assert!(super::repair_words(&row, &why, None, &[], 64).is_none());
     }
 }
 
@@ -843,10 +932,10 @@ fn a_ci_repair_with_no_failed_check_known_says_so() {
             row.change.last_head = Some(SHA1);
             row.result.head = observed;
             row.result.failed.bytes = failed.into();
-            let words = super::repair_words(&row, why, None, &[], 512).unwrap();
+            let words = super::repair_words(&row, &why, None, &[], 512).unwrap();
             assert_repair_instruction(&words, b"Repair CI at abcdef012345: no failed check named\n");
             for bound in 0..512 {
-                if let Some(words) = super::repair_words(&row, why, None, &[], bound) {
+                if let Some(words) = super::repair_words(&row, &why, None, &[], bound) {
                     assert_repair_instruction(&words, b"Repair CI at abcdef012345: no failed check named\n");
                 }
             }
@@ -860,7 +949,7 @@ fn a_clean_updates_red_opens_with_its_head_and_failed_check() {
     row.change.last_head = Some(SHA1);
     row.result.head = Some(SHA1);
     row.result.failed.bytes = b"build".as_slice().into();
-    let words = super::repair_words(&row, super::forge_change::Repair::Semantic, None, &[], 512).unwrap();
+    let words = super::repair_words(&row, &super::forge_change::Repair::Semantic, None, &[], 512).unwrap();
     assert_repair_instruction(
         &words,
         b"Repair CI at abcdef012345: build\nCI failed after a clean update from the base, and no merge conflict waits. Repair what the failed check says.",
@@ -879,9 +968,9 @@ fn a_persons_request_repair_words_open_with_its_head() {
     );
     let parameters = [super::tasks::Parameter::Bytes { name: 2, value: row.base.clone() }];
     let bound = u32::try_from(expected.len() + row.base.len() + super::REPAIR_PRESERVATION.len()).unwrap();
-    let words = super::repair_words(&row, why, None, &parameters, bound).unwrap();
+    let words = super::repair_words(&row, &why, None, &parameters, bound).unwrap();
     assert_eq!(words.as_ref(), skein_lib::bytes::concat(&[expected.as_bytes(), super::REPAIR_PRESERVATION]).as_ref());
-    assert!(super::repair_words(&row, why, None, &parameters, 64).is_none());
+    assert!(super::repair_words(&row, &why, None, &parameters, 64).is_none());
 }
 
 #[test]
@@ -891,7 +980,7 @@ fn an_owner_repair_brief_names_the_head_and_quotes_the_answer() {
     let why = super::forge_change::Repair::Owner { head: SHA1 };
     let expected = b"An owner of the project asked for changes to this landing in temper, at abcdef012345:\nKeep the protected CI gate.\n";
     let bound = u32::try_from(expected.len() + super::REPAIR_PRESERVATION.len()).unwrap();
-    let words = super::repair_words(&row, why, None, &[], bound).unwrap();
+    let words = super::repair_words(&row, &why, None, &[], bound).unwrap();
     assert_eq!(words.as_ref(), skein_lib::bytes::concat(&[expected, super::REPAIR_PRESERVATION]).as_ref());
 }
 
@@ -919,12 +1008,12 @@ fn a_gate_repairs_words_open_with_its_number_kind_and_head() {
         let parameters = [super::tasks::Parameter::Bytes { name: 2, value: row.base.clone() }];
         let bound = u32::try_from(expected.len() + row.base.len() + super::REPAIR_PRESERVATION.len() + 1).unwrap();
         assert_repair_instruction(
-            &super::repair_words(&row, Repair::Gate(7), None, &parameters, bound).unwrap(),
+            &super::repair_words(&row, &Repair::Gate(7), None, &parameters, bound).unwrap(),
             expected,
         );
-        assert!(super::repair_words(&row, Repair::Gate(7), None, &parameters, 64).is_none());
+        assert!(super::repair_words(&row, &Repair::Gate(7), None, &parameters, 64).is_none());
     }
-    assert!(super::repair_words(&row, Repair::Gate(8), None, &[], 512).is_none(), "an unknown gate cannot be named");
+    assert!(super::repair_words(&row, &Repair::Gate(8), None, &[], 512).is_none(), "an unknown gate cannot be named");
 }
 
 #[test]
@@ -938,14 +1027,14 @@ fn resolution_words_make_a_merge_jobs_result_text_before_quoting_it() {
 fn repair_words_make_failed_test_keys_text() {
     let mut row = change_row(Some(42));
     row.change.last_head = Some(SHA1);
-    let why = super::forge_change::Repair::LandingAt { gate: 1, candidate: SHA1, below: None };
+    let why = super::forge_change::Repair::LandingAt { gate: 1, candidate: SHA1, settled: None, below: None };
     let mut failure = repair_failure(SHA1, None);
     failure.report = super::forge::ReceiptReport::Tests(super::forge::ReceiptTests {
         tests: Box::new([super::forge::ReceiptTest { key: b"test binary a\xffb".as_slice().into(), matched: false }]),
         matched: None,
         rest: Some(b"qu\xffick".as_slice().into()),
     });
-    let words = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
+    let words = super::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap();
     assert!(skein_lib::bytes::find(&words, b"\nFailed test: test binary a?b (qu?ick)\n").is_some());
     assert!(skein_lib::bytes::is_utf8(&words));
 }
@@ -954,10 +1043,10 @@ fn repair_words_make_failed_test_keys_text() {
 fn repair_words_make_failed_job_names_text() {
     let mut row = change_row(Some(42));
     row.change.last_head = Some(SHA1);
-    let why = super::forge_change::Repair::LandingAt { gate: 1, candidate: SHA1, below: None };
+    let why = super::forge_change::Repair::LandingAt { gate: 1, candidate: SHA1, settled: None, below: None };
     let mut failure = repair_failure(SHA1, None);
     failure.jobs = Box::new([super::forge::ReceiptJob { job: 9001, attempt: 1, name: b"check\xff".as_slice().into() }]);
-    let words = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
+    let words = super::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap();
     assert!(skein_lib::bytes::find(&words, b"\nFailed job: check?: read_ci what=job ").is_some());
     assert!(skein_lib::bytes::is_utf8(&words));
 }
@@ -1493,10 +1582,11 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
                 Delegate::Repair(Repair::Gate(1)),
                 Delegate::Repair(Repair::Review { head: SHA1 }),
                 Delegate::Repair(Repair::Landing { gate: 1 }),
-                Delegate::Repair(Repair::LandingAt { gate: 1, candidate: SHA256, below: None }),
+                Delegate::Repair(Repair::LandingAt { gate: 1, candidate: SHA256, settled: None, below: None }),
                 Delegate::Repair(Repair::LandingAt {
                     gate: 1,
                     candidate: SHA256,
+                    settled: None,
                     below: Some(change::Below {
                         by_test: false,
                         top: false,
@@ -1506,9 +1596,9 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
                 }),
                 Delegate::Resolve { base: SHA1 },
             ] {
-                let parameters = word_parameters(&row, kind);
+                let parameters = word_parameters(&row, kind.clone());
                 let words =
-                    super::delegate_words(&row, kind, request, &row.questions, None, (&parameters, bound), TOUCHED)
+                    super::delegate_words(&row, &kind, request, &row.questions, None, (&parameters, bound), TOUCHED)
                         .unwrap();
                 let block = if kind == Delegate::Produce { &producer_block } else { &block };
                 assert!(words.ends_with(block), "{kind:?}, judging {judging}");
@@ -1573,6 +1663,7 @@ fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_b
         change::Delegate::Repair(change::Repair::LandingAt {
             gate: 1,
             candidate: SHA256,
+            settled: None,
             below: Some(change::Below {
                 green: SHA1,
                 by_test: false,
@@ -1582,9 +1673,9 @@ fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_b
         }),
         change::Delegate::Resolve { base: SHA1 },
     ] {
-        let parameters = word_parameters(&row, kind);
+        let parameters = word_parameters(&row, kind.clone());
         let render =
-            |bound| super::delegate_words(&row, kind, request, &row.questions, None, (&parameters, bound), TOUCHED);
+            |bound| super::delegate_words(&row, &kind, request, &row.questions, None, (&parameters, bound), TOUCHED);
         assert!(render(200).is_none(), "{kind:?} cannot drop the context");
         let bound = 1600;
         let words = render(bound).unwrap();
@@ -1594,8 +1685,8 @@ fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_b
             change::Delegate::Gate { number, head } => {
                 super::review_words(&row, number, &head, &parameters, 4096, TOUCHED).unwrap()
             }
-            change::Delegate::Repair(why) => {
-                super::repair_words(&row, super::without_changes_below(why), None, &parameters, 4096).unwrap()
+            change::Delegate::Repair(ref why) => {
+                super::repair_words_with_lists(&row, why, None, &parameters, 4096, false).unwrap()
             }
             change::Delegate::Resolve { .. } => {
                 let fixed = super::context_fixed(row.task, request.0, request.1, &row.questions, false);
@@ -1618,7 +1709,7 @@ fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_b
     let render = |bound| {
         super::delegate_words(
             &row,
-            change::Delegate::Produce,
+            &change::Delegate::Produce,
             request,
             &row.questions,
             None,
@@ -1737,14 +1828,14 @@ fn a_resolution_after_a_merge_job_carries_its_result() {
     assert_eq!(
         crate::routing::change_delegate_status(
             &super::tasks::MessageKind::Result(super::tasks::ResultKind::Job),
-            super::forge_change::Delegate::Close
+            &super::forge_change::Delegate::Close
         ),
         Some((super::forge_change::Status::Passed, false, false))
     );
     assert_eq!(
         crate::routing::change_delegate_status(
             &super::tasks::MessageKind::Result(super::tasks::ResultKind::Failed),
-            super::forge_change::Delegate::Close
+            &super::forge_change::Delegate::Close
         ),
         Some((super::forge_change::Status::Failed, true, false))
     );

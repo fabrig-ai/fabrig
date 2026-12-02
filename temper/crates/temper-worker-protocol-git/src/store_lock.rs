@@ -79,6 +79,7 @@ impl Access {
             | Command::MergeHistory { .. }
             | Command::Contents(_)
             | Command::TreeMerge(_)
+            | Command::Staged(_)
             | Command::Unmerged
             | Command::UpdateIndex { .. }
             | Command::Add

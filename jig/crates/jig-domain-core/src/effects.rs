@@ -1591,7 +1591,7 @@ pub(crate) fn procedure_propose(
             // The effect request supplied no separate reason words.
             reason: Box::new([]),
             as_holder: false,
-            state: tasks::ProposalState::Pending { holder, since: env.wall },
+            state: tasks::ProposalState::Pending { holder, since: env.wall, holding: None },
         },
     }));
 }

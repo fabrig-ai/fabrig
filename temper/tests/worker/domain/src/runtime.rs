@@ -484,7 +484,7 @@ impl World {
             }
             Op::Merge { theirs, .. } => {
                 assert_eq!(theirs.raw(), BASE);
-                Done::Conflicted { files: Box::new([Box::from(PATH)]), cut: false }
+                Done::conflicted(Box::new([Box::from(PATH)]), false)
             }
             Op::Commit { title, body, merging, .. } => {
                 self.stats.commits += 1;
@@ -497,7 +497,7 @@ impl World {
                 let parent = (self.settings.merging && self.stats.saves == 0).then_some(Commit::new(BASE));
                 assert_eq!(merging, parent);
                 if self.unresolved {
-                    Done::Conflicted { files: Box::new([Box::from(PATH)]), cut: false }
+                    Done::conflicted(Box::new([Box::from(PATH)]), false)
                 } else {
                     Done::Committed { commit: Commit::new(LANDED) }
                 }

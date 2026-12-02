@@ -247,18 +247,62 @@ landing = { ci = false, up_to_date = true }
 executor = { agent = 'implementer' }
 contract = 'change'";
     for (file, budget, prompt) in [
-        (
-            no_change.as_slice(),
-            Some(10_005),
-            b"Hand this over? It lands nothing by itself. It may spend up to 100.05.".as_slice(),
-        ),
-        (delegates.as_slice(), None, b"Hand this over? Its changes land once up to date."),
+        (no_change.as_slice(), Some(10_005), b"It lands nothing by itself. It may spend up to 100.05.".as_slice()),
+        (delegates.as_slice(), None, b"Its changes land once up to date."),
     ] {
         let way = read_way(b"fast", file).unwrap();
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
         let offer = capture_delegate_exit(&way, &work, Box::default()).unwrap();
         assert_eq!((offer.spend, offer.prompt.as_ref()), (budget, prompt));
         assert!(offer.recipe.is_empty() && offer.recipe_digest.is_some());
+    }
+}
+
+#[test]
+fn offer_prompts_for_each_kind_open_without_a_question() {
+    use temper_engine_domain_forge_vocabulary::OfferGoal;
+    use temper_engine_domain_ways::{ChangeResolving, CharterNames, capture_delegate_exit, capture_landing_exit};
+
+    let room = Room::new();
+    let input = room.input(b"land", &WorkValues::EMPTY);
+    let land = capture_landing_exit(
+        &ChangeResolving {
+            ways: input.ways,
+            stock: input.stock,
+            questions: input.questions,
+            values: input.values,
+            charters: CharterNames { project: input.charters, composed: input.composed, deployment: input.deployment },
+        },
+        &stock(b"land"),
+        input.revision,
+        input.text_bytes,
+    )
+    .unwrap();
+    let hand = stock(b"hand-it-over");
+    let hand_work = resolve(&room.input(&hand.name, &WorkValues::EMPTY), &hand).unwrap();
+    let hand = capture_delegate_exit(&hand, &hand_work, Box::default()).unwrap();
+    let milestone = stock(b"milestone");
+    let milestone_work = resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).unwrap();
+    let goals = Box::new([OfferGoal {
+        name: name(b"shape"),
+        title: name(b"Shape the store"),
+        after: Box::default(),
+        budget: 2_005,
+        budget_line: Some(4),
+        words: name(b"Reshape the store."),
+    }]);
+    let milestone = capture_delegate_exit(&milestone, &milestone_work, goals).unwrap();
+
+    for (offer, expected) in [
+        (land, "It lands after CI, once up to date."),
+        (hand, "It lands after CI, once up to date, after its review."),
+        (milestone, "Its goals: shape. Each goal lands after CI, once up to date. It may spend up to 20.05."),
+    ] {
+        let prompt = core::str::from_utf8(&offer.prompt).unwrap();
+        for question in ["Land this?", "Hand this over?", "Start this milestone?"] {
+            assert!(!prompt.starts_with(question), "prompt begins with a question: {prompt}");
+        }
+        assert_eq!(prompt, expected);
     }
 }
 

@@ -199,7 +199,11 @@ pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
         w::Value::Follow(row) => d::Stored::Follow(follows::decode(*row, bounds)?),
         w::Value::Closer(row) => d::Stored::Closer(closer::decode(row)),
         w::Value::PersonBrief(row) => d::Stored::PersonBrief(status::decode_person_brief(row)),
-        w::Value::Documents(row) => d::Stored::Documents(crate::generated::store::documents_to_domain(row)),
+        w::Value::Documents(row) => {
+            let row = crate::generated::store::documents_to_domain(row);
+            check_copy_holding(row.work, row.unsaved_holding.as_ref())?;
+            d::Stored::Documents(row)
+        }
         w::Value::PendingOfferDocuments(row) => {
             let row = crate::generated::store::pending_offer_documents_to_domain(row, &Context::bounded(bounds))
                 .or(Err(Undecodable::Malformed))?;
@@ -271,6 +275,13 @@ pub fn decode(bytes: &[u8], bounds: &Bounds) -> Result<d::Stored, Undecodable> {
         w::Value::Copy(row) => {
             let row = crate::generated::store::copy_record_to_domain(*row);
             d::untag(row.repository).ok_or(Undecodable::Malformed)?;
+            check_copy_holding(row.task, row.repair_holding.as_ref())?;
+            if let Some(holding) = &row.repair_holding
+                && holding.holding.holder.is_some()
+                && row.change.is_none()
+            {
+                return Err(Undecodable::Malformed);
+            }
             d::Stored::Copy(Box::new(row))
         }
         w::Value::Names(value) => {
@@ -492,4 +503,13 @@ fn tier_limits(forge: &d::Limits) -> Option<w::Limits> {
         history_proved_proofs: forge.gates,
         ..w::CEILINGS
     })
+}
+
+fn check_copy_holding(task: u64, record: Option<&d::CopyHolding>) -> Result<(), Undecodable> {
+    if let Some(record) = record
+        && (!record.holding.fits() || record.holding.holder.is_some() && record.holding.holder != Some(task))
+    {
+        return Err(Undecodable::Malformed);
+    }
+    Ok(())
 }

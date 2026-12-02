@@ -142,6 +142,7 @@ pub struct LandingMember {
     pub head: Option<[u8; 32]>,
     pub left: Option<policy::Leave>,
     pub judgement: Option<PrefixJudgement>,
+    pub settled: Option<policy::Settlement>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingGate {

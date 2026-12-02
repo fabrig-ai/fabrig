@@ -832,12 +832,12 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     }
     let question_park = end_kind == crate::EndKind::Parked && !narrowed && !park && !defer_wake;
     let early = question_park && crate::stuck::park(domain, env, number);
-    let (question, connector) = if terminal_parks {
+    let (non_question, message) = if terminal_parks {
         crate::questions::holdings::pace::after_park(domain, env, number, question_park, early, out)
     } else {
         (false, false)
     };
-    if connector && !kept.owes {
+    if non_question && !kept.owes {
         task_mut(domain, number)
             .expect("reminded holder live")
             .record
@@ -845,25 +845,9 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
             .expect("terminal names a hosted task")
             .tries = previous_tries;
     }
-    let words = end_kind == crate::EndKind::Parked
-        && !narrowed
-        && !park
-        && !defer_wake
-        && !question
-        && !connector
-        && words_left_unrecorded(domain, number);
-    if words {
-        task_mut(domain, number)
-            .expect("idle words task")
-            .record
-            .run_mut()
-            .expect("terminal names a hosted task")
-            .tries = previous_tries;
-    }
     let row = record(domain, number).expect("answered task live");
     let rule = if crate::closer::named(row) { NothingAwaitedFor::Closer } else { NothingAwaitedFor::Notice };
-    let nothing_awaited =
-        end_kind == crate::EndKind::Parked && !narrowed && !park && !defer_wake && nothing_awaited(domain, row, rule);
+    let nothing_awaited = question_park && !message && nothing_awaited(domain, row, rule);
     if nothing_awaited {
         task_mut(domain, number)
             .expect("idle task live")
@@ -874,9 +858,6 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     }
     crate::closer::take_available(domain, env, number, out);
     publish(domain, env, number, out);
-    if words {
-        crate::domain::activate(domain, number, out);
-    }
     if nothing_awaited && record(domain, number).expect("idle task live").phase == Phase::Active(Active::Idle) {
         match rule {
             NothingAwaitedFor::Closer => crate::closer::ask(domain, number, out),
@@ -1088,29 +1069,6 @@ fn exceeded(domain: &mut Domain, number: u64, exceeded: crate::Exceeded) -> Phas
     Phase::Held { was: Was::Active(Active::Due), why, source: None }
 }
 
-/// A fence-taken directing word or answer earns one idle wake, never a poll
-/// (domain/tasks/lifecycle.md, 2).
-fn words_left_unrecorded(domain: &mut Domain, number: u64) -> bool {
-    let row = record(domain, number).expect("answered task live");
-    if row.phase != Phase::Active(Active::Idle) || !crate::words::keeping(domain, row) {
-        return false;
-    }
-    let agent = row.agent().expect("only an agent keeps words");
-    let mut newest = agent.words_woken;
-    for word in &agent.unrecorded {
-        if crate::wake::rule(domain, number, word) != crate::WakeRule::Never {
-            newest = newest.max(word.number);
-        }
-    }
-    if newest == agent.words_woken {
-        return false;
-    }
-    let task = task_mut(domain, number).expect("idle words task");
-    task.record.agent_mut().expect("only an agent keeps words").words_woken = newest;
-    task.record.phase = Phase::Active(Active::Due);
-    true
-}
-
 /// Fixed durable notice text (domain/tasks/lifecycle.md, 2).
 pub(crate) const NOTHING_AWAITED_WORDS: &[u8] =
     b"Nothing more will come: your delegates have ended and no question waits. Finish with your result.";
@@ -1133,7 +1091,7 @@ pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord, rule: No
     {
         return false;
     }
-    if crate::questions::holdings::has_question(domain, row) {
+    if crate::questions::holdings::has_question(domain, row) || crate::decision_holdings::holds(domain, row.number) {
         return false;
     }
     if let Some(proposal) = &row.proposal {

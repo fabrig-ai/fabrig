@@ -158,10 +158,7 @@ fn an_own_offers_watch_joins_two_chats_and_drops_a_started_offer() {
     let handover = offers.rows.get(2).unwrap();
     assert_eq!(handover.way.as_deref(), Some(HAND));
     assert_eq!(handover.title.as_ref(), DELIVERY_TITLE);
-    assert_eq!(
-        handover.prompt.as_deref(),
-        Some(b"Hand this over? It lands after CI, once up to date, after its review.".as_slice())
-    );
+    assert_eq!(handover.prompt.as_deref(), Some(b"It lands after CI, once up to date, after its review.".as_slice()));
 
     assert_eq!(attend(&mut world, 184, first, false), AttendAnswer::Attended);
     let offers = watched_offers(&mut world);

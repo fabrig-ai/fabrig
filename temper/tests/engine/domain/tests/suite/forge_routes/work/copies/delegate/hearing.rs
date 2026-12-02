@@ -3,6 +3,9 @@ use super::super::super::super::{change_tool, goal_closer, goal_landing};
 use super::*;
 use engine::{ChangeCall, RedCall, Tool};
 
+#[path = "hearing/holdings.rs"]
+mod holdings;
+
 const BOUND_BYTES: usize = 128;
 const WORK_BUDGET: u64 = 200_000;
 const HEAD: [u8; 20] = [0xab; 20];
@@ -31,6 +34,10 @@ fn small_messages() -> World {
     let mut limits = temper_engine_domain_world::forge_routes::box_limits();
     limits.tasks.message_bytes = u32::try_from(BOUND_BYTES).expect("fixture message bound");
     limits.people.words = limits.tasks.message_bytes;
+    message_world(&limits, 200)
+}
+
+fn message_world(limits: &engine::Limits, title_bytes: u32) -> World {
     let timing = StoryLimits {
         forge_branches: Some(8),
         forge_commits: Some(32),
@@ -38,10 +45,10 @@ fn small_messages() -> World {
         ..StoryLimits::default()
     };
     let mut world =
-        World::configured_stock_limits_with(&goal_branch::stock_defaults(), &stock::box_model(), &limits, timing);
+        World::configured_stock_limits_with(&goal_branch::stock_defaults(), &stock::box_model(), limits, timing);
     world.fake_env.limits.limits.files = 16;
     world.fake_env.limits.limits.content_bytes = 2048;
-    world.fake_env.limits.limits.title_bytes = 200;
+    world.fake_env.limits.limits.title_bytes = title_bytes;
     world
 }
 
@@ -99,7 +106,7 @@ pub(in super::super) fn producer(world: &mut World, change: u64) -> engine::Assi
     let producer = (0..BOUND)
         .find_map(|_| {
             world.tick();
-            world.store.change_hot(change)?.delegate.map(|(task, _)| task)
+            world.store.change_hot(change)?.delegate.clone().map(|(task, _)| task)
         })
         .unwrap_or_else(|| {
             panic!(
@@ -188,6 +195,10 @@ fn an_ordinary_chat_does_not_hear_a_delegates_landing_as_copy_news() {
 }
 
 fn copy_goal_world(offers: &[u8], extra: &[(&[u8], &[u8])]) -> World {
+    with_goal_way(small_messages(), offers, extra)
+}
+
+fn with_goal_way(world: World, offers: &[u8], extra: &[(&[u8], &[u8])]) -> World {
     let mut files = vec![
         (WAY_FILE, offers),
         (b".temper/charters/chat.md", CHARTER_WORDS),
@@ -196,16 +207,22 @@ fn copy_goal_world(offers: &[u8], extra: &[(&[u8], &[u8])]) -> World {
         (GOAL_PATH, GOAL_WITH_BRANCH),
     ];
     files.extend_from_slice(extra);
-    method_world(small_messages(), &files)
+    method_world(world, &files)
 }
 
 pub(in super::super) fn accepted_goal() -> (World, u64, engine::Assignment) {
     let mut world = copy_goal_world(b"offer = ['deliver']", &[]);
-    let (chat, run) = chat(&mut world);
-    deliver_exit(&mut world, &run, GOAL_WAY, b"Proposed goal");
-    let goal = accept_work(&mut world, chat);
-    let run = first_turn(&mut world, goal);
+    let (chat, run) = accept_goal(&mut world, 180, 181);
     (world, chat, run)
+}
+
+fn accept_goal(world: &mut World, start_key: u8, offer_key: u8) -> (u64, engine::Assignment) {
+    host_stock(world);
+    let (chat, _, _) = started(start(world, start_key, chat_request()), b"chat");
+    let run = first_turn(world, chat);
+    deliver_exit(world, &run, GOAL_WAY, b"Proposed goal");
+    let goal = accept_work_at(world, chat, 1, offer_key);
+    (chat, first_turn(world, goal))
 }
 
 pub(in super::super) fn red(world: &mut World, goal: &engine::Assignment, call: u64, act: RedCall) {
@@ -247,9 +264,7 @@ fn heard_work(run: &engine::Assignment) -> Vec<&[u8]> {
     run.messages.iter().filter(|word| word.words.starts_with(b"Your work")).map(|word| word.words.as_ref()).collect()
 }
 
-#[test]
-fn a_copy_chat_reads_a_handover_landing_then_its_goals_red() {
-    const HANDOVER: &[u8] = br"
+const HANDOVER: &[u8] = br"
 takes = ['words']
 headline = 'Hand it over'
 start = 'change'
@@ -261,6 +276,9 @@ producer = 'build'
 executor = { agent = 'implementer' }
 contract = 'change'
 ";
+
+#[test]
+fn a_copy_chat_reads_a_handover_landing_then_its_goals_red() {
     const WHY: &str = "Still needs a retry";
     let mut world = copy_goal_world(b"offer = ['deliver', 'hand-it-over']", &[(CHANGE_PATH, HANDOVER)]);
     let (chat, first) = chat(&mut world);

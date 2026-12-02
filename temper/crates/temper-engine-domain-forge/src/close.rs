@@ -19,9 +19,9 @@ const RESULT_PREFIX_BYTES: usize = 64;
 const HOLD_BYTES: u32 = jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES;
 
 pub(crate) fn judged(row: &mut ChangeRow, pushed: bool) -> Option<Box<[u8]>> {
-    let (_, kind) = row.delegate?;
+    let (_, kind) = row.delegate.as_ref()?;
     if row.delegate_status != change::Status::Passed
-        || kind != change::Delegate::Close
+        || *kind != change::Delegate::Close
         || row.change.state != (change::State::Producing { requested: true })
     {
         return None;

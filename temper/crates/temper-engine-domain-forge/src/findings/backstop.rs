@@ -1,10 +1,11 @@
-//! The forge's wall alarm for unheard findings (temper/docs/design/domain/finding-holdings.md, 8 and 10).
+//! The forge's shared wall alarm for unheard holdings (temper/docs/design/domain/copies/holdings.md, 6).
 use super::{Domain, Finding, FindingState, Request};
+use crate::{CopyHolding, CopyHoldingKind, HoldingOwner};
 use skein_lib::{List, Queue, Wall};
 
 const PAGE: u32 = 32;
 
-type Due = (Wall, u32, u32);
+type Due = (Wall, HoldingOwner);
 
 pub(super) fn key(row: &Finding) -> Option<Due> {
     let when = match &row.holding {
@@ -12,23 +13,27 @@ pub(super) fn key(row: &Finding) -> Option<Due> {
         None if row.state != FindingState::Routed => Wall::EPOCH,
         None => return None,
     };
-    Some((when, row.project, row.number))
+    Some((when, HoldingOwner::Finding { project: row.project, number: row.number }))
 }
 
-/// The index has one key for each finding due, and is rebuilt on restore.
-pub(super) fn replace(d: &mut Domain, previous: Option<Due>, next: Option<Due>) {
+pub(crate) fn copy_key(holder: u64, kind: CopyHoldingKind, record: Option<&CopyHolding>) -> Option<Due> {
+    Some((record?.holding.due?, HoldingOwner::Copy { holder, kind }))
+}
+
+/// The index has one key for each holding due, and is rebuilt on restore.
+pub(crate) fn replace(d: &mut Domain, previous: Option<Due>, next: Option<Due>) {
     if previous != next {
         if let Some(key) = previous {
-            d.finding_due.remove(&key);
+            d.holding_due.remove(&key);
         }
         if let Some(key) = next {
-            d.finding_due.insert(key).expect("one deadline per finding");
+            d.holding_due.insert(key).expect("one deadline per holding");
         }
     }
 }
 
 pub(crate) fn deadline(d: &Domain) -> Option<Wall> {
-    Some(d.finding_due.first()?.0)
+    Some(d.holding_due.first()?.0)
 }
 
 /// The root handles this page in the fire decision. Keeping its results advances
@@ -38,12 +43,12 @@ pub(crate) fn fire(d: &Domain, wall: Wall, out: &mut Queue<Request>) {
         Some(at) if at <= wall => {}
         Some(_) | None => return,
     }
-    let mut findings = List::with_capacity(PAGE);
-    for &(due, project, number) in &d.finding_due {
-        if due > wall || findings.room() == 0 {
+    let mut owners = List::with_capacity(PAGE);
+    for &(due, owner) in &d.holding_due {
+        if due > wall || owners.room() == 0 {
             break;
         }
-        findings.push((project, number)).expect("due page room");
+        owners.push(owner).expect("due page room");
     }
-    out.push(Request::FindingBackstop { findings: findings.into_boxed() });
+    out.push(Request::HoldingBackstop { owners: owners.into_boxed() });
 }

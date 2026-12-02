@@ -483,6 +483,7 @@ fn reply_to(event: &mut jig_domain_tasks::Event) -> Option<&mut skein_lib::Reply
         | tasks::Event::Hold { .. }
         | tasks::Event::Settle { .. }
         | tasks::Event::DeferHolding { .. }
+        | tasks::Event::DeferSubject { .. }
         | tasks::Event::HoldTask { .. }
         | tasks::Event::HoldFrom { .. }
         | tasks::Event::EffectsSettled { .. }

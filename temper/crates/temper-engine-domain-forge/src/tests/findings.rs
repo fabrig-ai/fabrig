@@ -641,18 +641,18 @@ fn a_backstop_page_breaks_ties_by_project_then_number() {
         }
     }
     let mut expected = List::with_capacity(32);
-    expected.push((2, 20)).unwrap();
+    expected.push(HoldingOwner::Finding { project: 2, number: 20 }).unwrap();
     for number in 1..=20 {
-        expected.push((1, number)).unwrap();
+        expected.push(HoldingOwner::Finding { project: 1, number }).unwrap();
     }
     for number in 1..=11 {
-        expected.push((2, number)).unwrap();
+        expected.push(HoldingOwner::Finding { project: 2, number }).unwrap();
     }
     let out = fire_at(&mut d, &env(), later);
     let mut pages = List::with_capacity(1);
     for output in &out {
-        if let Request::FindingBackstop { findings } = output {
-            pages.push(findings.as_ref()).expect("one page a fire");
+        if let Request::HoldingBackstop { owners } = output {
+            pages.push(owners.as_ref()).expect("one page a fire");
         }
     }
     assert_eq!(pages.as_slice(), [expected.as_slice()]);
@@ -690,7 +690,10 @@ fn finding_row_projects_the_holding_or_its_legacy_delivery() {
         });
         let row = d.finding_row(&finding, area_holder);
         assert_eq!(row.holder, area_holder);
-        assert_eq!(row.delivery, Some(Delivery::Held { task: 17817, generation: 2, since, state, raised }));
+        assert_eq!(
+            row.delivery,
+            Some(Delivery::Held(HoldingView { task: 17817, generation: 2, since, state, raised }))
+        );
     }
 
     finding.holding = Some(FindingHolding::unassigned(since));

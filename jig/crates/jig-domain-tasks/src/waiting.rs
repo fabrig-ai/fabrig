@@ -14,8 +14,7 @@ pub(crate) fn next(domain: &Domain, task: u64, after: Option<u64>) -> Option<Wor
         }
     }
     for entries in [
-        crate::proposals::waiting_for(domain, task),
-        crate::escalation::waiting_for(domain, task),
+        crate::decision_holdings::project(domain, task, false),
         crate::questions::waiting_for(domain, task),
         crate::connector_holdings::project(task_record),
     ] {

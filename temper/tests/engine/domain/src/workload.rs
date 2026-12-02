@@ -340,10 +340,9 @@ impl Driver {
             }]);
             hello.bounds.message_bytes = world.env.limits.tasks.message_bytes;
             hello.jobs = Box::new([jig_domain_link::JobBound {
-                kind: jig_domain_link::JobKind(1),
                 spec: world.env.limits.tasks.spec_bytes,
                 result: world.env.limits.tasks.result_bytes,
-                deadline: Duration::from_secs(600),
+                ..protocol::prepare_bound()
             }]);
         }
         world.send(hello);

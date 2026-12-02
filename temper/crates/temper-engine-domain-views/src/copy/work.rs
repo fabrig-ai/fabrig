@@ -313,13 +313,14 @@ fn landings(domain: &Copies<'_>, project: u32, started: &mut Started) {
             continue;
         }
         if let Some(work) = started.work(domain, project, *task) {
-            let state = if in_review(change) { State::InReview } else { State::Landing };
+            let state =
+                if in_review(change, domain.forge.settled_prefix(*task)) { State::InReview } else { State::Landing };
             work.state = work.state.max(state);
         }
     }
 }
 
-fn in_review(row: &forge::ChangeRow) -> bool {
+fn in_review(row: &forge::ChangeRow, settled_prefix: Option<skein_forge::api::Commit>) -> bool {
     let (head, prefix, asked) = match &row.change.state {
         changes::State::Gating { head, asked } => (*head, *head, asked),
         changes::State::Judging { head, target, asked, .. } => (*head, target.prefix, asked),
@@ -348,11 +349,12 @@ fn in_review(row: &forge::ChangeRow) -> bool {
         | changes::State::Cleared { .. }
         | changes::State::Uncleared { .. } => return false,
     };
+    let carry_from = if settled_prefix == Some(prefix) { None } else { Some(head) };
     for gate in &row.change.gates {
         match gate.kind {
             changes::GateKind::Agent | changes::GateKind::Person if gate.blocking && asked.contains(&gate.number) => {
                 let verdict =
-                    changes::prefix_verdict(&row.change, *gate, &row.verdicts, head, prefix, row.spec_revision);
+                    changes::prefix_verdict(&row.change, *gate, &row.verdicts, carry_from, prefix, row.spec_revision);
                 if verdict == changes::Status::Unknown || verdict == changes::Status::Pending {
                     return true;
                 }

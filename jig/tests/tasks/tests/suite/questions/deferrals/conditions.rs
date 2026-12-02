@@ -81,12 +81,13 @@ fn an_answer_meets_a_restored_deferral_and_its_fence_leaves_one_reminder() {
     assert!(first_holding(&world).expect("held question").deferral.is_none());
     assert_reminder(&world, REQUESTER, QUESTION);
     read_and_park_requester(&mut world, ATTEMPT + 2);
-    // The deferral reminded once. The requester-side answer has its own idle wake.
+    // The next park reminds the holder of its kept answer.
     assert_eq!(world.record(REQUESTER).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(REQUESTER).words_woken(), ORDINARY);
-    assert!(world.run_context(REQUESTER).inbox.is_empty());
-    world.claim(REQUESTER, ATTEMPT + 3);
-    world.terminal(REQUESTER, End::Parked);
+    let context = world.run_context(REQUESTER);
+    let [reminder] = context.inbox.as_ref() else { panic!("one kept answer reminder") };
+    assert_eq!(reminder.kind, MessageKind::HoldingReminder);
+    assert!(reminder.words.starts_with(b"You heard message "));
+    read_and_park_requester(&mut world, ATTEMPT + 3);
     assert_idle_without_tries(&world, REQUESTER);
 }
 

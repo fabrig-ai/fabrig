@@ -20,6 +20,7 @@ fn assign(world: &mut World) {
         subject: SUBJECT.into(),
         generation: GENERATION,
         line: b"Read the report".as_slice().into(),
+        wakes: true,
     });
 }
 
@@ -184,7 +185,7 @@ fn the_closers_success_ends_the_holding_once() {
         .iter()
         .filter_map(|r| match r {
             tasks::Request::HoldingNews { connector, holder, subject, generation, news } => {
-                Some((*connector, *holder, subject.as_ref(), *generation, *news))
+                Some((*connector, *holder, subject.as_ref(), *generation, news.clone()))
             }
             _ => None,
         })

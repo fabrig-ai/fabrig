@@ -54,6 +54,11 @@ pub enum Op {
         task: u64,
     },
     /// Defer a held question without sending its asker a word.
+    DeferHolding {
+        subject: Box<[u8]>,
+        until: DeferUntil,
+        words: Box<[u8]>,
+    },
     Defer {
         task: u64,
         question: u64,

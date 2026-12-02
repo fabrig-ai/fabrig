@@ -224,9 +224,9 @@ fn each_checked_offer_reads_the_goals_in_that_deliverys_documents() {
         } else {
             Box::default()
         };
-        let mut op = h.next(hold, Done::DocumentFiles { files });
+        let done = Done::DocumentFiles { files };
         if let Some(commit) = documents {
-            let Op::Documents { operation, .. } = op else { panic!("commit the documents") };
+            let Op::Documents { operation, .. } = h.next(hold, done) else { panic!("commit the documents") };
             let Operation::Commit { .. } = *operation else { panic!("commit the documents") };
             let Request::AdmitPush { admission: crate::Admission::Documents { .. }, .. } =
                 end(&mut h, hold, Done::Committed { commit })
@@ -238,8 +238,18 @@ fn each_checked_offer_reads_the_goals_in_that_deliverys_documents() {
             let Request::TellDocuments { .. } = end(&mut h, hold, Done::Succeeded) else {
                 panic!("settle the documents push")
             };
-            op = io(h.one(Event::DocumentsTold { hold, answer: Ok(()) }), hold);
+        } else {
+            assert_eq!(
+                end(&mut h, hold, done),
+                Request::TellDocuments {
+                    client: CLIENT,
+                    hold,
+                    outcome: Box::new(Landing::Unchanged),
+                    phase: crate::DocumentsSavePhase::Delivery,
+                }
+            );
         }
+        let op = io(h.one(Event::DocumentsTold { hold, answer: Ok(()) }), hold);
         let Op::Commit { .. } = op else { panic!("commit the copy") };
         branch_read(h.next(hold, Done::Committed { commit: code }), COPY);
         assert_eq!(
@@ -321,7 +331,7 @@ fn prepare_keeps_the_conflicted_copy_and_reports_its_paths() {
     let mut h = Harness::new(REPLAY_LIMITS);
     let hold = applying(&mut h);
     let files: Box<[Box<[u8]>]> = Box::new([bytes(b"src/conflicted")]);
-    let pin = h.next(hold, Done::Conflicted { files: files.clone(), cut: false });
+    let pin = h.next(hold, Done::conflicted(files.clone(), false));
     let Prepared::Ready { replayed, conflicts, .. } = prepared_replay(&mut h, hold, pin, OLD, OLD) else {
         panic!("ready from old copy, with no push")
     };

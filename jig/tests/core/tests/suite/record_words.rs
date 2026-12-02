@@ -70,8 +70,8 @@ fn directing_words(world: &mut World, run: (u64, u64)) {
     assert!(fixtures::live_row(world, run.0).inbox.is_empty());
     let kept = &fixtures::live_row(world, run.0).unrecorded();
     assert_eq!(kept.len(), 1);
-    assert_eq!(kept[0].number, 77);
-    assert_eq!(kept[0].from, tasks::Party::Person(42));
+    assert_eq!(kept[0].word.number, 77);
+    assert_eq!(kept[0].word.from, tasks::Party::Person(42));
 }
 
 fn call(world: &mut World, run: (u64, u64), completion: u32, action: ops::Op) -> core::CallPart {
@@ -128,7 +128,10 @@ fn mark_read_and_note_records_remove_an_answer_before_the_next_brief() {
         let answer = fixtures::live_row(&world, run.0).inbox[0].clone();
         assert_eq!(answer.kind, tasks::MessageKind::Answer { question: question.number }, "{sent:?}");
         per_wake::turn(&mut world, run, Some(answer.number));
-        assert_eq!(fixtures::live_row(&world, run.0).unrecorded(), std::slice::from_ref(&answer));
+        assert_eq!(
+            fixtures::live_row(&world, run.0).unrecorded().iter().map(|kept| &kept.word).collect::<Vec<_>>(),
+            [&answer]
+        );
         if notes {
             let written = call(&mut world, run, 2, note(0, None, Box::new([answer.number]), false));
             assert!(matches!(written, core::CallPart::NoteWritten { recorded, unknown, .. }
@@ -189,6 +192,27 @@ fn mark_read_records_and_replays_without_an_idle_words_wake() {
 }
 
 #[test]
+fn a_note_settles_a_message_deferred_through_the_tool() {
+    let (mut world, run) = goal(948, true);
+    let seconds = 60;
+    let at = world.env().wall.as_nanos() + skein_lib::Duration::from_secs(seconds).as_nanos();
+    let args = format!(r#"{{"form":"defer","holding":"message 77","words":"after review","until":{{"at":{at}}}}}"#);
+    world.tool_call_at(2, b"message", args.as_bytes(), true);
+    assert_eq!(
+        world.host_answers.last().expect("rendered subject answer").1.answer,
+        core::SettledAnswer::Host { error: false, body: b"message 77 deferred".as_slice().into() }
+    );
+    assert_eq!(fixtures::live_row(&world, run.0).subscriptions.len(), 1);
+    let written = call(&mut world, run, 3, note(0, None, Box::new([77]), false));
+    assert!(matches!(written, core::CallPart::NoteWritten { recorded, unknown, .. }
+        if recorded.as_ref() == [77] && unknown.is_empty()));
+    let row = fixtures::live_row(&world, run.0);
+    assert_eq!(row.unrecorded(), []);
+    assert!(row.subscriptions.is_empty());
+    world.close();
+}
+
+#[test]
 fn note_records_only_after_written_in_whole_and_line_forms() {
     for lines in [false, true] {
         let (mut world, run) = goal(942, true);
@@ -218,7 +242,7 @@ fn a_stale_note_records_nothing_in_whole_and_line_forms() {
             call(&mut world, run, 3, note(name, Some(1), Box::new([77]), lines)),
             core::CallPart::NoteRefused(notes::Refusal::Moved { revision: 2 })
         );
-        assert_eq!(fixtures::live_row(&world, run.0).unrecorded()[0].number, 77);
+        assert_eq!(fixtures::live_row(&world, run.0).unrecorded()[0].word.number, 77);
         world.close();
     }
 }
@@ -261,7 +285,7 @@ fn mark_read_records_only_its_runs_own_task() {
         core::CallPart::WordsRecorded { recorded: Box::new([77]), unknown: Box::new([]) }
     );
     assert_eq!(fixtures::live_row(&world, run.0).unrecorded(), []);
-    assert_eq!(fixtures::live_row(&world, other.0).unrecorded()[0].number, 77);
+    assert_eq!(fixtures::live_row(&world, other.0).unrecorded()[0].word.number, 77);
     world.close();
 }
 

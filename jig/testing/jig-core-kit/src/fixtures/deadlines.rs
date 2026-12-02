@@ -133,6 +133,7 @@ pub fn task_proposal(world: &mut World, member: u64) -> u64 {
                 state: jig_domain_tasks::ProposalState::Pending {
                     holder: jig_domain_tasks::ProposalHolder::Person(PARTY),
                     since: world.clocks().1,
+                    holding: None,
                 },
             },
         },

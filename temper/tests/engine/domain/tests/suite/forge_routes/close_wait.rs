@@ -39,7 +39,7 @@ fn closing(jobs: Box<[JobBound]>) -> Close {
     let closer = closer_of(&mut world, goal.task);
     for _ in 0..STEPS {
         if let Some(change) = closer_row(&world, closer).and_then(|row| row.close_changes.first().copied())
-            && let Some((job, _)) = world.store.change_hot(change).and_then(|row| row.delegate)
+            && let Some((job, _)) = world.store.change_hot(change).and_then(|row| row.delegate.clone())
         {
             return Close { world, goal: goal.task, change, job };
         }

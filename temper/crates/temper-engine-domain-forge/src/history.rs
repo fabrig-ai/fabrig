@@ -140,6 +140,7 @@ fn after_end(row: &crate::ChangeRow, step: &Step) -> bool {
         | What::Updated { .. }
         | What::Job { .. }
         | What::Conflict { .. }
+        | What::Settled { .. }
         | What::Asked { .. }
         | What::Pushed
         | What::Delivered { .. }

@@ -24,6 +24,7 @@ pub(super) fn call(body: Call, task_room: u32) -> CallInput {
         Tool::Message { target, form: MessageForm::Question, words } => {
             Op::Message { task: target, kind: MessageKind::Question, words }
         }
+        Tool::DeferHolding { subject, until, words } => Op::DeferHolding { subject, until, words },
         Tool::Message { target, form: MessageForm::Defer { question, until }, words } => {
             Op::Defer { task: target, question, until, words }
         }

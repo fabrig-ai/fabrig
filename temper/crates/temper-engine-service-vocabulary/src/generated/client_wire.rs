@@ -822,16 +822,22 @@ pub fn finding_holding_state_to_record(value: &temper_engine_domain_forge::findi
 }
 
 #[must_use]
+pub fn finding_held_to_record(value: &temper_engine_domain_forge::HoldingView) -> temper_client_protocol_wire::v1::FindingHeld {
+    let temper_engine_domain_forge::HoldingView { task: field_000000, generation: field_000001, since: field_000002, state: field_000003, raised: field_000004 } = value;
+    temper_client_protocol_wire::v1::FindingHeld {
+        task: *field_000000,
+        generation: *field_000001,
+        since: skein_codec::convert::wall_to_record(field_000002),
+        state: finding_holding_state_to_record(field_000003),
+        raised: *field_000004
+    }
+}
+
+#[must_use]
 pub fn finding_delivery_to_record(value: &temper_engine_domain_forge::Delivery) -> temper_client_protocol_wire::v1::FindingDelivery {
     match value {
         temper_engine_domain_forge::Delivery::Unknown => temper_client_protocol_wire::v1::FindingDelivery::Unknown,
-        temper_engine_domain_forge::Delivery::Held { task: field_000000, generation: field_000001, since: field_000002, state: field_000003, raised: field_000004 } => temper_client_protocol_wire::v1::FindingDelivery::Held(temper_client_protocol_wire::v1::FindingHeld {
-            task: *field_000000,
-            generation: *field_000001,
-            since: skein_codec::convert::wall_to_record(field_000002),
-            state: finding_holding_state_to_record(field_000003),
-            raised: *field_000004
-        }),
+        temper_engine_domain_forge::Delivery::Held(held) => temper_client_protocol_wire::v1::FindingDelivery::Held(finding_held_to_record(held)),
     }
 }
 
@@ -2207,6 +2213,17 @@ pub fn history_with_to_record(value: &temper_engine_domain_forge::history::With)
 }
 
 #[must_use]
+pub fn history_hooks_left_to_record(value: &temper_engine_domain_forge::preparation::HooksLeft) -> temper_client_protocol_wire::v1::HistoryHooksLeft {
+    match value {
+        temper_engine_domain_forge::preparation::HooksLeft::Left => temper_client_protocol_wire::v1::HistoryHooksLeft::Left,
+        temper_engine_domain_forge::preparation::HooksLeft::None => temper_client_protocol_wire::v1::HistoryHooksLeft::None,
+        temper_engine_domain_forge::preparation::HooksLeft::Failed => temper_client_protocol_wire::v1::HistoryHooksLeft::Failed,
+        temper_engine_domain_forge::preparation::HooksLeft::Time => temper_client_protocol_wire::v1::HistoryHooksLeft::Time,
+        temper_engine_domain_forge::preparation::HooksLeft::Deadline => temper_client_protocol_wire::v1::HistoryHooksLeft::Deadline,
+    }
+}
+
+#[must_use]
 pub fn history_ask_to_record(value: &temper_engine_domain_forge::history::Ask) -> temper_client_protocol_wire::v1::HistoryAsk {
     match value {
         temper_engine_domain_forge::history::Ask::Resolution => temper_client_protocol_wire::v1::HistoryAsk::Resolution,
@@ -2391,9 +2408,16 @@ pub fn history_what_to_record(value: &temper_engine_domain_forge::history::What)
             job: history_job_to_record(field_000000),
             outcome: history_job_outcome_to_record(field_000001)
         }),
-        temper_engine_domain_forge::history::What::Conflict { with: field_000000, files: field_000001 } => temper_client_protocol_wire::v1::HistoryWhat::Conflict(temper_client_protocol_wire::v1::HistoryConflict {
+        temper_engine_domain_forge::history::What::Conflict { with: field_000000, files: field_000001, left: field_000002 } => temper_client_protocol_wire::v1::HistoryWhat::Conflict(temper_client_protocol_wire::v1::HistoryConflict {
             with: history_with_to_record(field_000000),
-            files: *field_000001
+            files: *field_000001,
+            left: match field_000002 {
+                Some(item) => {
+                    let converted = history_hooks_left_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
         temper_engine_domain_forge::history::What::Asked { ask: field_000000, task: field_000001, gate: field_000002 } => temper_client_protocol_wire::v1::HistoryWhat::Asked(temper_client_protocol_wire::v1::HistoryAsked {
             ask: history_ask_to_record(field_000000),
@@ -2508,6 +2532,10 @@ pub fn history_what_to_record(value: &temper_engine_domain_forge::history::What)
         }),
         temper_engine_domain_forge::history::What::After { verdict: field_000000 } => temper_client_protocol_wire::v1::HistoryWhat::After(temper_client_protocol_wire::v1::HistoryAfter {
             verdict: history_after_verdict_to_record(field_000000)
+        }),
+        temper_engine_domain_forge::history::What::Settled { with: field_000000, files: field_000001 } => temper_client_protocol_wire::v1::HistoryWhat::Settled(temper_client_protocol_wire::v1::HistorySettled {
+            with: history_with_to_record(field_000000),
+            files: *field_000001
         }),
     })
 }
@@ -3009,7 +3037,7 @@ pub fn copy_ask_to_record(value: &temper_engine_domain_forge::CopyAsk) -> temper
 }
 
 pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Result<temper_client_protocol_wire::v1::CopyAnswer, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009, offers: field_000010, started: field_000011, attended: field_000012 } = value;
+    let temper_engine_domain_forge::CopyView { branch: field_000000, head: field_000001, base: field_000002, saved: field_000003, conflicts: field_000004, offer: field_000005, change: field_000006, asks: field_000007, state: field_000008, exits: field_000009, offers: field_000010, started: field_000011, attended: field_000012, repair_holding: field_000013 } = value;
     Ok(temper_client_protocol_wire::v1::CopyAnswer {
         branch: field_000000.clone(),
         head: *field_000001,
@@ -3086,13 +3114,20 @@ pub fn copy_answer_to_record(value: &temper_engine_domain_forge::CopyView) -> Re
             }
             translated
         },
-        attended: *field_000012
+        attended: *field_000012,
+        repair_holding: match field_000013 {
+            Some(item) => {
+                let converted = finding_held_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 
 #[must_use]
 pub fn documents_summary_to_record(value: &temper_engine_domain::DocumentsSummary) -> temper_client_protocol_wire::v1::DocumentsSummary {
-    let temper_engine_domain::DocumentsSummary { reference: field_000000, head: field_000001, saved: field_000002 } = value;
+    let temper_engine_domain::DocumentsSummary { reference: field_000000, head: field_000001, saved: field_000002, unsaved_holding: field_000003 } = value;
     temper_client_protocol_wire::v1::DocumentsSummary {
         reference: field_000000.clone(),
         head: match field_000001 {
@@ -3105,6 +3140,13 @@ pub fn documents_summary_to_record(value: &temper_engine_domain::DocumentsSummar
         saved: match field_000002 {
             Some(item) => {
                 let converted = copy_saved_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        unsaved_holding: match field_000003 {
+            Some(item) => {
+                let converted = finding_held_to_record(item);
                 Some(converted)
             }
             None => None,
