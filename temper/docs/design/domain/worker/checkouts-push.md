@@ -133,6 +133,27 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
   new commit advances HEAD. Its second parent is checked, and a landed
   dependency's head caught up with, as a delivery's is. Only the checked delivery runs the checks. A
   checked delivery's landing clears the record.
+- **A save ends by its deadline.** A run's `save` carries its call's
+  deadline into the checkout, `Event::PushUnchecked { hold, deadline }`,
+  `deadline` a `Time`: the time the agent's call had left as the hub
+  took it (jig's `domain/hosts/README.md`, 7), from now. Before each
+  step of that save it would start, a git operation or an ask of the
+  engine (a dependency's landing, section 4; an admission, section 1),
+  the hold compares now with it: at or past it, it starts none, and
+  the save ends refused. The repository whose step that was lands
+  `Explained { fault: Refused, diagnostic }`, its words `the save ran
+  past its deadline`, each repository after it `Aborted`, and a
+  repository already landed keeps its landing; nothing more is
+  committed or pushed. A step in flight runs to its end (section 7),
+  so a save ends within one operation's bound, or the engine read's,
+  past its deadline. A delivery, and the hub's own save of unfinished
+  work (`hosted-runs.md`, 1.2, step 7), carry none: a delivery's
+  checks have their own budgets, and the hub's save makes no catch-up.
+  Why: on 2026-12-01 an agent's save went on past its call's deadline;
+  the watchdog stopped the agent, but the hub's stop waits for a
+  delivery in flight (jig's `domain/hosts/hub.md`, 2, step 6) and the
+  agent is gone only once its calls are answered, so the attempt
+  answered the engine nothing until its task was stopped.
 - **A copy's hold is the exception** (`../copies/offers.md`, 2): its
   saves are the copy's history, and a checked delivery of a tree
   unchanged since the last save takes the saved commit as it stands,

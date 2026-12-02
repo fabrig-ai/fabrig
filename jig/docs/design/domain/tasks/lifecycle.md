@@ -351,7 +351,15 @@ record OpenAttempt { attempt: u64 claimed: option u64 started: option u64 from: 
 - **Its run's end:** where the tasks child accepts its run's end and
   writes the activity's `RunEnded` line, `open_attempt.end` keeps the
   end's kind: `suspended`, with its worker and cause, for an attempt its
-  worker's stop cut (../engine/executors.md, 6.2).
+  worker's stop cut (../engine/executors.md, 6.2). A failed end of the
+  invalid class with no saved contract kind keeps why its result
+  couldn't be read: `FailedEnd { class, invalid_result, unreadable }`,
+  `unreadable: option bytes 128 = none`, the reason its
+  `End::FailedWithReason` carried (`../engine/decoding.md`, 5), so the
+  attempt's row, `open_attempt` and the `RunEnded` line keep it, and
+  every other end none. A row or line written before it reads with
+  none. Its retry notice and, past its tries, its hold keep the same
+  words, as for any reason (`lifecycle-holds.md`, 1).
 - **Closed** at the first phase change after which the phase no longer
   names it, the task's end among them: its row is put whole, `ended`
   that change's time, `end` its run's end where one was heard, `phases`
