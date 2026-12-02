@@ -1192,7 +1192,7 @@ fn repushing_the_tasks_delivery_refuses_a_branch_moved_since_prepare() {
 fn a_save_does_not_repush_the_tasks_delivery() {
     let mut h = Harness::new(LIMITS);
     let hold = delivered_hold(&mut h, 1, Some(commit(11)), commit(11));
-    h.one(Event::PushUnchecked { hold });
+    h.one(Event::PushUnchecked { hold, deadline: Time::from_nanos(u64::MAX) });
     assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
     h.one(Event::Save { hold, message: message() });
     assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
@@ -3190,7 +3190,7 @@ fn unchecked_work_pushes_to_its_own_branch_and_the_next_commit_is_fresh() {
     for (saved_work, push_lands) in [(false, true), (true, true), (false, false), (true, false)] {
         let mut h = Harness::new(LIMITS);
         let hold = h.ready(1, one(b"w"));
-        let op = io(h.one(Event::PushUnchecked { hold }), hold);
+        let op = io(h.one(Event::PushUnchecked { hold, deadline: Time::from_nanos(u64::MAX) }), hold);
         let Op::Commit { title, body, always, snapshot, .. } = op else { panic!("save commits: {op:?}") };
         assert_eq!(
             snapshot,

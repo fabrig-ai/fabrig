@@ -154,7 +154,7 @@ fn guarded(to: &To, holding: &Holding, repository: u32, found: Option<Commit>) -
     let expected = match to {
         To::Saved if !nth(holding, repository).copy => return false,
         To::Saved => tips(holding, repository).expected.or(nth(holding, repository).expected),
-        To::Branches { .. } | To::Unchecked => tips(holding, repository).expected,
+        To::Branches { .. } | To::Unchecked { .. } => tips(holding, repository).expected,
     };
     expected.is_some() && found != expected
 }
@@ -176,7 +176,7 @@ pub(super) fn request(
             hook: hook.take(),
             way: match &push.to {
                 To::Branches { way } => way.clone(),
-                To::Saved | To::Unchecked => unreachable!("only checked delivery can offer"),
+                To::Saved | To::Unchecked { .. } => unreachable!("only checked delivery can offer"),
             },
         },
         Target::Branch { .. } | Target::Prefix { .. } | Target::Design { .. } => Admission::Ordinary,

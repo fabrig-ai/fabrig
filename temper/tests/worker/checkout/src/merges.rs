@@ -1652,7 +1652,7 @@ pub fn design_no_unchecked_save() {
     let (mut world, at, tip) = design_start();
     world.disk.write(&[at.as_slice(), b"/docs/a.md"].concat(), b"design\n");
     let hold = world.hold.expect("prepared");
-    let refused = world.finish(Event::PushUnchecked { hold }, false);
+    let refused = world.finish(Event::PushUnchecked { hold, deadline: Time::from_nanos(u64::MAX) }, false);
     assert!(
         matches!(refused, Request::Pushed { outcome: Outcome::Pushed { ref landings, .. }, .. } if landings.as_ref() == [Landing::DesignUnchecked])
     );
@@ -1725,7 +1725,7 @@ fn delete_branch(world: &mut World, branch: &[u8]) {
 fn start_delivery(world: &mut World, unchecked: bool) -> Request {
     let hold = world.hold.expect("prepared");
     let event = if unchecked {
-        Event::PushUnchecked { hold }
+        Event::PushUnchecked { hold, deadline: Time::from_nanos(u64::MAX) }
     } else {
         Event::Push {
             way: None,
@@ -1734,6 +1734,61 @@ fn start_delivery(world: &mut World, unchecked: bool) -> Request {
         }
     };
     world.finish(event, false)
+}
+
+/// A save that reaches its deadline keeps earlier landings but asks nothing more.
+pub fn save_runs_past_deadline() {
+    const FIRST: &[u8] = b"first";
+    const LAST: &[u8] = b"last";
+    const REMOTE: &[u8] = b"forge/temper";
+    let mut world = World::new(89, Case::Clean, 64);
+    world.env.limits.repositories = 3;
+    world.domain = Domain::new(&world.env.limits);
+    let plain = |name: &[u8]| {
+        let mut repository = heads_spec(&[]).repositories.into_vec().pop().expect("one repository");
+        repository.name = name.into();
+        repository.start = Start::Base { branch: b"main".as_slice().into() };
+        repository.push = Some(name.into());
+        repository.save = None; // No background marks obscure the save's IO boundary.
+        repository
+    };
+    let mut spec = catch_up_spec(&world);
+    let mut merged = spec.repositories.into_vec().pop().expect("one merged repository");
+    merged.save = None;
+    spec.repositories = Box::new([plain(FIRST), merged, plain(LAST)]);
+    let (workspace, at) = prepare_single(&mut world, spec);
+    let first =
+        translate::path(&temper_worker_domain_checkout::git::Place { workspace, repository: FIRST.into(), git: None });
+    world.disk.write(&[first.as_slice(), b"/code"].concat(), b"first edit\n");
+    world.disk.write(&[at.as_slice(), b"/work"].concat(), b"producer work\n");
+    land_dependency(&mut world, false, false);
+
+    let hold = world.hold.expect("prepared");
+    let deadline = world.env.now.saturating_add(Duration::from_secs(1));
+    let answer = world.finish_with(Event::PushUnchecked { hold, deadline }, false, |world, op| {
+        assert!(world.env.now < deadline, "no new save operation at or after the deadline: {op:?}");
+        if matches!(op, Op::Commit { at, .. } if at.repository.as_ref() == b"temper") {
+            world.env.now = deadline;
+        }
+    });
+    let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = answer else {
+        panic!("the expired save is answered, not sent to the engine: {answer:?}");
+    };
+    let [Landing::Landed { commit }, Landing::Explained { fault: Fault::Refused, diagnostic }, Landing::Aborted] =
+        landings.as_ref()
+    else {
+        panic!("the expired repository is refused after the first landed: {landings:?}");
+    };
+    assert_eq!(diagnostic.output(), b"the save ran past its deadline");
+    assert_eq!(world.forge.branch(REMOTE, FIRST), Some(translate::fake(*commit)));
+    assert_eq!(world.forge.branch(REMOTE, b"early"), None);
+    assert_eq!(world.forge.branch(REMOTE, LAST), None);
+    assert_eq!(dependency_questions(&world), 0);
+    assert_eq!(world.push_attempts, 1);
+    let next = world.finish(Event::PushUnchecked { hold, deadline }, false);
+    assert!(matches!(next, Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } if matches!(&*landings,
+        [Landing::Explained { fault: Fault::Refused, .. }, Landing::Aborted, Landing::Aborted])));
+    release_heads(&mut world);
 }
 
 fn ask_dependency(world: &mut World, unchecked: bool) {

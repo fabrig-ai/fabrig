@@ -25,7 +25,7 @@ pub(super) enum Step {
 pub(super) fn eligible(holding: &Holding, to: &To, repository: u32, parent: Commit) -> bool {
     match to {
         To::Saved => false,
-        To::Branches { .. } | To::Unchecked => match &super::nth(holding, repository).start {
+        To::Branches { .. } | To::Unchecked { .. } => match &super::nth(holding, repository).start {
             Start::Merged { heads, .. } => heads.contains(&parent),
             Start::Base { .. }
             | Start::Branch { .. }
@@ -82,10 +82,14 @@ pub(super) fn pushed(
         Done::Conflicted { files, .. } => {
             let landing = match step {
                 Step::Work { .. } => Landing::Conflicted { files },
+                Step::Merge => {
+                    let tips = super::tips_mut(holding, repository);
+                    tips.merging = tips.landing;
+                    Landing::CaughtUpConflict { files }
+                }
                 Step::KeepWork { .. }
                 | Step::Fetch { .. }
                 | Step::Compare { .. }
-                | Step::Merge
                 | Step::CommitMerge
                 | Step::KeepMerge
                 | Step::Cover
@@ -212,11 +216,7 @@ pub(super) fn pushed(
             Done::IsAncestor { contains: true } => {
                 return finished(holding, id, push, repository, false, asked, env, out);
             }
-            Done::IsAncestor { contains: false } => {
-                let tips = super::tips_mut(holding, repository);
-                tips.merging = tips.landing;
-                Step::Merge
-            }
+            Done::IsAncestor { contains: false } => Step::Merge,
             Done::DocumentFiles { .. }
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
@@ -240,7 +240,10 @@ pub(super) fn pushed(
         },
         Step::Merge => {
             match done {
-                Done::Merged => {}
+                Done::Merged => {
+                    let tips = super::tips_mut(holding, repository);
+                    tips.merging = tips.landing;
+                }
                 Done::DocumentFiles { .. }
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
@@ -320,7 +323,7 @@ fn finished(
         To::Branches { .. } => {
             super::complete_push(holding, id, push, repository, Landing::CaughtUp { tip }, asked, env, out)
         }
-        To::Unchecked => {
+        To::Unchecked { .. } => {
             super::tips_mut(holding, repository).caught_up = if merged { Some(tip) } else { None };
             super::push_from(holding, id, push, repository, env, out)
         }

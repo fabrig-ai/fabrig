@@ -324,6 +324,11 @@ fn delivery_of_an_already_contained_dependency_waits_for_rechecks() {
 }
 
 #[test]
+fn a_save_past_its_deadline_ends_refused_without_starting_another_step() {
+    temper_worker_checkout_world::merges::save_runs_past_deadline();
+}
+
+#[test]
 fn a_second_unreachable_parent_is_refused_without_another_catch_up() {
     temper_worker_checkout_world::merges::dependency_catches_up_only_once();
 }

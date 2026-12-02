@@ -323,7 +323,7 @@ impl Parent {
             }
             Request::Agent(ToAgent::Cancel { agent }) => self.stop(agent),
             Request::DeliverJob { owner, workspace, .. }
-            | Request::DeliverUnchecked { owner, workspace }
+            | Request::DeliverUnchecked { owner, workspace, .. }
             | Request::Deliver { owner, workspace, .. } => self.delivery(owner, workspace),
             Request::Save { owner, workspace } => self.save(owner, workspace),
             Request::Release { workspace } => self.release(workspace),
@@ -523,7 +523,7 @@ impl Parent {
     fn call(&mut self, agent: Token, ask: Ask) -> Out {
         match ask {
             Ask::Relay { .. } => self.tally.relays += 1,
-            Ask::Save | Ask::Deliver { .. } => self.tally.deliveries += 1,
+            Ask::Save { .. } | Ask::Deliver { .. } => self.tally.deliveries += 1,
         }
         let entry = self.agents.get_mut(&agent).expect("an agent is kept once made");
         entry.calls += 1;

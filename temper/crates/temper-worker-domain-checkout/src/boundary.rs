@@ -123,7 +123,8 @@ pub enum Event {
         way: Option<Box<[u8]>>,
     },
     /// Keep work in progress unchecked on each push branch; answered by `Pushed`.
-    PushUnchecked { hold: Token },
+    /// A step in flight settles, but no new step starts at or after `deadline`.
+    PushUnchecked { hold: Token, deadline: Time },
     /// The same, to the saved-work destination of each writable
     /// repository. Answered by exactly one `Saved`.
     Save { hold: Token, message: Message },

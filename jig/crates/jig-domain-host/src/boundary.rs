@@ -146,10 +146,11 @@ pub enum Request {
     Hello {
         hello: crate::Hello,
     },
-    /// Deliver the unchecked tree with no result fields.
+    /// Deliver the unchecked tree with no result fields, with the time left.
     DeliverUnchecked {
         owner: Token,
         workspace: Token,
+        deadline: Duration,
     },
     Deliver {
         owner: Token,
@@ -385,8 +386,8 @@ pub enum Finish {
 /// A host call of a run.
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
-    /// Keep the workspace unchecked, with a delivery terminal.
-    Save,
+    /// Keep the workspace unchecked, with a delivery terminal and the time left.
+    Save { deadline: Duration },
     /// A host tool call, carrying its charter name, write flag, input and time left.
     Relay { tool: Box<[u8]>, writes: bool, input: Box<[u8]>, deadline: Duration },
     Deliver {

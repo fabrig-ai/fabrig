@@ -222,6 +222,11 @@ fn a_stop_during_a_link_drain_keeps_only_the_signals_deadlines() {
 }
 
 #[test]
+fn a_stopped_agent_with_an_expired_save_still_answers_the_engine() {
+    temper_worker_domain_world::whole::stopped_agent_save_runs_past_deadline(122).expect("world checks");
+}
+
+#[test]
 fn the_contact_stop_bound_cuts_a_save_push_that_never_answers() {
     assert_eq!(temper_worker_domain_world::whole::contact_bound(114, true).expect("world checks").io_cuts, 1);
 }
