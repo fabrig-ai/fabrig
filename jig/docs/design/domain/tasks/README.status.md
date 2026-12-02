@@ -2,7 +2,6 @@
 
 2026-12-02. Where jig's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 3: a task's name, stored with its definition and summary and carried on its chip [in flight: change 31153].
 
 
 - **Not yet:** 5, 6 and 7: a task that stands, its renewal per period and its exemption from the stall's bound (`standing.md`, sections 2 and 4).

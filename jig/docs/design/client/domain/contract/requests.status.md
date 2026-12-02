@@ -2,7 +2,6 @@
 
 2026-12-02. Where the tree's code lags or departs from [requests.md](requests.md).
 
-- **Not yet:** 2: `Amend`'s name [in flight: change 31153].
 
 
 

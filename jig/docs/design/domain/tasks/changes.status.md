@@ -2,7 +2,6 @@
 
 2026-12-02. Where the tree's code lags or departs from [changes.md](changes.md).
 
-- **Not yet:** 1: an amendment of a task's name, its requester's alone, that says nothing; 4: a name-only amendment naming no revision [in flight: change 31153].
 
 - **Not yet:** an owner's deletion of a project with live tasks cancels them, where it is refused [in flight: change 628].
 
