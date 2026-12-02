@@ -154,6 +154,14 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
   - **When.** The repository's start is a base with heads merged in and
     `parent` is one of its heads. Any other unreachable parent is
     refused as before, with the same words, and nothing is asked.
+  - **Once per repository per push.** A push catches each repository
+    up at most once. A `ParentUnreachable` for a repository this push
+    has already caught up with is refused as a dependency not landed
+    is (below), with the same words, nothing asked and no second
+    round. Why: on 2026-12-01 a producer's save caught up, found the
+    tip already in its work, snapshotted again and met the same
+    unreachable parent, and asked and fetched every two seconds for
+    eight hours; whatever a catch-up leaves, a push makes one.
   - **It asks.** The hold asks its client whether that head's
     dependency has landed, `Request::DependencyLanded { client, head }`,
     and waits, with no operation in flight, for exactly one
@@ -186,11 +194,27 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
     work first and the tip second, the repository's identity as its
     author and the title `Merge <branch>`, and checked out, clearing its
     state; a conflict is left in progress, the tip its MERGE_HEAD and its
-    files named, for the run to settle as at any catch-up. A tip the work
-    already contains is no merge. The tip is on its branch, so the next
-    delivery's second parent is reachable, and its push carries the
-    work, the dependency's head beneath it, to the change's branch as a
-    fast-forward.
+    files named, for the run to settle as at any catch-up. The tip is
+    on its branch, so the next delivery's second parent is reachable,
+    and its push carries the work, the dependency's head beneath it, to
+    the change's branch as a fast-forward.
+  - **A tip the work already contains is no merge.** The work then
+    holds the dependency's landing already: its base was fetched after
+    the dependency landed, so the start merged a head whose squash its
+    base held, and saved work taken up keeps that merge. Where the
+    work's HEAD is still a merge whose second parent is `parent`, the
+    head asked about (the work step committed nothing new on it, or
+    committed the merge in progress), the work is committed on HEAD
+    once more, with one parent, the push's own title and body and the
+    repository's identity, even with its tree unchanged (`always`,
+    `../../protocol/git-operations.md`, 1.7), and checked out. That
+    commit's own parent is the merge, which the landing tip the work
+    holds vouches for: the engine said its dependency landed, and the
+    tip, on its branch, carries that landing. So the next snapshot
+    reads a HEAD with no second parent, and the push goes on. A HEAD
+    the work step committed on, with one parent, needs no such commit.
+    Why: without it the snapshot read the same merge again, and its
+    second parent stayed unreachable however often the hold caught up.
   - **What the run is told.** A delivery pushes nothing, since its
     checks ran on the tree before the merge: it is answered `CaughtUp {
     tip }`, which the run reads as refused, with no path, `a dependency
@@ -200,7 +224,9 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
     merge, its push recorded as any save's is (above), and is answered
     `CaughtUpSaved { commit, tip }` once it lands: a save's receipt for
     `commit`, adding `, merging the landing tip <tip> first`, `<tip>` as
-    a receipt spells a commit. A conflict, in either, is answered
+    a receipt spells a commit. A save that merged nothing, its tip
+    already in the work, is answered as any save is, `Landed`, since
+    it merged no tip first. A conflict, in either, is answered
     `CaughtUpConflict { files }`, which the run reads as refused at its
     first file, `a dependency you started from landed; settle the files
     in conflict with its landing branch and deliver again`; a save of
