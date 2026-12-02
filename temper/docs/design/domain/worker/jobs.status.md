@@ -56,4 +56,3 @@ deployment's lines, which no record shows.
   close kinds (`temper-worker-service/src/worker_settings.rs`,
   `job_kinds`), its prepare temper's own alone, and with neither the
   `Rewrite` delivery (`../../protocol/git-operations.md`, 1.10).
-- **Not yet:** 3: a prepare job whose spec does not decode, its items carrying prefixes, is refused `prefixes require temper prepare` rather than `job spec`. [in flight: change 30608]
