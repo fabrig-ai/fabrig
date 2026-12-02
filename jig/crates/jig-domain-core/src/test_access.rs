@@ -32,6 +32,17 @@ pub fn project_roster(engine: &Engine, project: u32) -> jig_domain_contract::set
     crate::settings::facts::roster(core(engine), project)
 }
 
+/// Read the task's numbered models beyond its charter's named choices.
+#[must_use]
+pub fn beyond(core: &Core, task: u64) -> skein_lib::List<(u32, crate::Model, bool)> {
+    let models = core.beyond(task);
+    let mut result = skein_lib::List::with_capacity(models.len());
+    for model in models.into_boxed() {
+        result.push((model.number, model.model, model.withdrawn)).expect("one row per beyond model");
+    }
+    result
+}
+
 /// Step one core event and append its outputs in engine order.
 pub fn step_core(engine: &mut Engine, env: &Env<Limits>, event: CoreEvent, out: &mut Queue<Request>) {
     engine::core_event(core_mut(engine), env, event, out);

@@ -323,6 +323,7 @@ fn assignment_fixture(
     use jig_domain_core_vocabulary as core;
     use jig_domain_tasks as tasks;
     core::RunCharter {
+        carried_models: core::CarriedModels::All,
         revision: 1,
         ended_by: tasks::EndedBy::Result,
         conversation: false,

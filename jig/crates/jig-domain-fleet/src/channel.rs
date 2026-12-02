@@ -42,7 +42,7 @@ use crate::facts::Fact;
 use crate::limits::Limits;
 
 /// A worker in contact.
-#[expect(clippy::struct_excessive_bools, reason = "the negotiated usage capability is independent of placement holds")]
+#[expect(clippy::struct_excessive_bools, reason = "negotiated capabilities are independent of placement holds")]
 #[derive(Hash, Debug)]
 pub(crate) struct Channel {
     pub(crate) jobs: Box<[jig_domain_link::JobBound]>,
@@ -50,6 +50,7 @@ pub(crate) struct Channel {
     pub(crate) program_endpoints: Box<[u32]>,
     pub(crate) sources: crate::sources::Sources,
     pub(crate) reads_usage: bool,
+    pub(crate) models: bool,
     pub(crate) worker: Option<u32>,
     /// Model eligibility in configured charter order, independent of free slots.
     pub(crate) eligible: Box<[bool]>,
@@ -257,7 +258,7 @@ pub(crate) fn hello(
     }
     let _previous = domain.worker_links.insert(worker, (true, env.wall)).expect("configured worker link bound");
     let places = places.expect("admitted worker setting");
-    let Hello { slots, workstreams, hosting, stop_bound: _, bounds, jobs, fresh, reads_usage, models: _ } = hello;
+    let Hello { slots, workstreams, hosting, stop_bound: _, bounds, jobs, fresh, reads_usage, models } = hello;
     let position = worker;
     let reply_bound = bounds.reply_bytes;
     let cap = if engine { limits.engine_slots.min(limits.slots) } else { limits.slots };
@@ -273,6 +274,7 @@ pub(crate) fn hello(
         worker: Some(worker),
         sources,
         reads_usage,
+        models,
         eligible: crate::needs::eligibility(&domain.needs, &bounds.endpoints),
         kind,
         token: channel,

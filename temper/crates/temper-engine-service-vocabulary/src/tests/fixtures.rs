@@ -328,6 +328,7 @@ pub fn assignment_with_settings(
         conversation: 2,
         live: jig_domain_host::LiveAsk::NONE,
         run: Box::new(temper_engine_domain::RunCharter {
+            carried_models: temper_engine_domain::CarriedModels::All,
             revision: 1,
             ended_by: tasks::EndedBy::Result,
             conversation: false,

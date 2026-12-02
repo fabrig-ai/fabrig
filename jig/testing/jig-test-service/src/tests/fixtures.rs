@@ -398,6 +398,7 @@ pub fn assignment(config: &jig_protocol_config::Engine) -> jig_test_domain::Assi
         attempt: 3,
         charter: 1,
         run: Box::new(core::RunCharter {
+            carried_models: core::CarriedModels::All,
             revision: 1,
             ended_by: jig_domain_tasks::EndedBy::Result,
             conversation: false,

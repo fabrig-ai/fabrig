@@ -8,7 +8,15 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::List;
 
-use crate::{Core, Model, RunPolicy, Settings};
+use crate::settings;
+use crate::{CarriedModels, Core, Model, RunPolicy, Settings};
+
+#[derive(Debug)]
+pub(crate) struct Beyond {
+    pub number: u32,
+    pub model: Model,
+    pub withdrawn: bool,
+}
 
 impl Core {
     /// Check each agent task's named or omitted choice (domain/tasks/README.md, section 3),
@@ -217,6 +225,93 @@ impl Core {
             Some(chosen) => chosen,
             None => policy.clone(),
         }
+    }
+
+    /// Models the run can give by name rather than carry in its charter.
+    pub(crate) fn beyond(&self, task: u64) -> List<Beyond> {
+        let policy = self.chosen_policy(task);
+        let row = self.tasks.task(task).expect("live agent task");
+        let bindings =
+            if let tasks::Phase::Active(tasks::Active::Claimed { attempt } | tasks::Active::Running { attempt }) =
+                row.phase
+                && let Some(proof) = self.runs.proof(task)
+                && proof.attempt == attempt
+            {
+                Some(proof.accounts.as_ref())
+            } else {
+                None
+            };
+        self.split_models(task, &policy, bindings).1
+    }
+
+    /// Project the admitted policy, after its alternatives and accounts have been selected.
+    pub(crate) fn carried_models(&self, task: u64, policy: &RunPolicy) -> CarriedModels {
+        let (omitted, beyond) = self.split_models(task, policy, None);
+        let mut more = false;
+        for model in &beyond {
+            more |= !model.withdrawn;
+        }
+        CarriedModels::Named { omitted, more }
+    }
+
+    fn split_models(
+        &self,
+        task: u64,
+        policy: &RunPolicy,
+        bindings: Option<&[jig_domain_authority::AccountBinding]>,
+    ) -> (u64, List<Beyond>) {
+        let count = u32::try_from(policy.alternatives.len()).expect("bounded alternatives");
+        let mut result = List::with_capacity(count);
+        if policy.alternatives.is_empty() {
+            return (0, result);
+        }
+        let current = self.settings.current();
+        let Some(charter) = current.made_charter(self.charter_of(task).number, false, &[]) else { return (0, result) };
+        if !charter.rest {
+            return (0, result);
+        }
+        let catalogue = settings::catalogue::overlay(current, false, &[]);
+        let named = settings::charters::named(&charter, &catalogue, self.config.wait_limits());
+        // Catalogue rows are in number order. The model record comes from the
+        // run's choice at its revision, not the current catalogue.
+        let mut omitted = 0;
+        for entry in &catalogue {
+            let name = &entry.model.name;
+            if let Some(named) = &named
+                && charter_model(&named.policy, name).is_some()
+            {
+                continue;
+            }
+            for (position, model) in policy.alternatives.iter().enumerate() {
+                if model.name != *name || !self.bound_alternative(model, &policy.model, bindings) {
+                    continue;
+                }
+                let bit = u32::try_from(position).expect("bounded alternative position");
+                omitted |= 1_u64.checked_shl(bit).expect("at most 64 alternatives");
+                if model.name != policy.model.name {
+                    result
+                        .push(Beyond { number: entry.number, model: model.clone(), withdrawn: entry.withdrawn })
+                        .expect("one model per catalogue number");
+                }
+            }
+        }
+        (omitted, result)
+    }
+
+    fn bound_alternative(
+        &self,
+        model: &Model,
+        main: &Model,
+        bindings: Option<&[jig_domain_authority::AccountBinding]>,
+    ) -> bool {
+        let Some(bindings) = bindings else { return true };
+        for binding in bindings {
+            if model.provider == binding.provider {
+                let Some(fact) = self.accounts.source(binding.source) else { return false };
+                return self.model_source_matches(model, main, fact.kind);
+            }
+        }
+        false
     }
 }
 

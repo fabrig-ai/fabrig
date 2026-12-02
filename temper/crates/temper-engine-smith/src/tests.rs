@@ -33,6 +33,7 @@ fn assignment() -> engine::Assignment {
         live: jig_domain_host::LiveAsk::NONE,
         charter: 1,
         run: Box::new(engine::RunCharter {
+            carried_models: engine::CarriedModels::All,
             revision: 1,
             ended_by: jig_domain_tasks::EndedBy::Result,
             conversation: false,

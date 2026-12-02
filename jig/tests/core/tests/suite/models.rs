@@ -116,6 +116,10 @@ fn make_choice(world: &mut World, signed: u64, key: u8, llm: Option<people::LlmC
     first
 }
 pub(super) fn host(world: &mut World) {
+    host_models(world, false);
+}
+
+fn host_models(world: &mut World, models: bool) {
     world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
@@ -123,7 +127,7 @@ pub(super) fn host(world: &mut World) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
-                models: false,
+                models,
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::from_millis(1),
@@ -141,6 +145,134 @@ fn versions(world: &World) -> usize {
         .keys()
         .filter(|key| matches!(key, root::Key::Core(core::Key::Core(core::CoreKey::Settings(s::Key::Charter { .. })))))
         .count()
+}
+
+const FIVE_MODELS: u32 = 5;
+const LAST_UNNAMED: u32 = 5;
+
+fn with_two_named(count: u32) -> (root::Config, root::Limits) {
+    let (mut config, limits) = configured(count);
+    config.core.defaults.charters[0].policy.alternatives = Box::new([config.core.defaults.models[1].model.clone()]);
+    (config, limits)
+}
+
+fn model_choice(main: u8, subagents: &[u8]) -> people::LlmChoice {
+    let plain = |model| people::ModelEffort { model, effort: None, speed: None };
+    people::LlmChoice {
+        later: None,
+        account: None,
+        main: plain(main),
+        subagents: subagents.iter().copied().map(plain).collect(),
+    }
+}
+
+fn beyond(world: &World, task: u64) -> Vec<(u32, Box<[u8]>, bool)> {
+    test_access::beyond(world.domain.core(), task)
+        .into_boxed()
+        .into_iter()
+        .map(|(number, model, withdrawn)| (number, model.name, withdrawn))
+        .collect()
+}
+
+#[test]
+fn beyond_lists_only_unnamed_subagent_choices_in_number_order() {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    let third = (3, b"stock-3".as_slice(), false);
+    let fourth = (4, b"stock-4".as_slice(), false);
+    let fifth = (5, b"stock-5".as_slice(), false);
+    for (key, choice, expected) in [
+        (90, None, &[third, fourth, fifth][..]),
+        (91, Some(model_choice(0, &[1, 4])), &[fifth][..]),
+        (92, Some(model_choice(0, &[4, 1, 2])), &[third, fifth][..]),
+        (93, Some(model_choice(2, &[0, 2, 3])), &[fourth][..]),
+    ] {
+        let task = make_choice(&mut world, signed, key, choice);
+        let actual = beyond(&world, task);
+        let rows: Vec<_> = actual.iter().map(|(n, name, withdrawn)| (*n, name.as_ref(), *withdrawn)).collect();
+        assert_eq!(rows, expected);
+    }
+}
+
+#[test]
+fn beyond_uses_the_current_overlay_for_its_named_part() {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    let task = make(&mut world, signed, None);
+    let third = entry(&world, 3).model;
+    let overlay = s::Overlay { alternatives: Some(Box::new([third])), ..s::Overlay::empty() };
+    apply(
+        &mut world,
+        signed,
+        s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(s::Value::Overlay(Box::new(overlay))) },
+    );
+    assert_eq!(
+        beyond(&world, task),
+        vec![
+            (2, Box::from(b"stock-2".as_slice()), false),
+            (4, Box::from(b"stock-4".as_slice()), false),
+            (5, Box::from(b"stock-5".as_slice()), false),
+        ]
+    );
+}
+
+#[test]
+fn beyond_lists_nothing_when_the_charter_has_no_rest() {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    let task = make(&mut world, signed, None);
+    let overlay = s::Overlay { rest: Some(false), ..s::Overlay::empty() };
+    apply(
+        &mut world,
+        signed,
+        s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(s::Value::Overlay(Box::new(overlay))) },
+    );
+    assert_eq!(beyond(&world, task), []);
+}
+
+#[test]
+fn beyond_marks_a_models_withdrawal_after_the_runs_revision() {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    let task = make_choice(&mut world, signed, 90, Some(model_choice(0, &[1, 4])));
+    apply(&mut world, signed, s::Item { setting: s::Setting::Model(LAST_UNNAMED), edit: s::Edit::Removed });
+    assert_eq!(beyond(&world, task), vec![(LAST_UNNAMED, Box::from(b"stock-5".as_slice()), true)]);
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+fn assert_modern_projection(world: &mut World, signed: u64, key: u8, omitted: u64, count: u32) {
+    make_choice(world, signed, key, None);
+    let run = &world.assigned.as_ref().expect("modern assignment").run;
+    // Alternatives in number order, position 0 names stock-2.
+    // Grant slots account for the whole choice, including main.
+    assert_eq!(run.carried_models, core::CarriedModels::Named { omitted, more: true });
+    assert_eq!(run.sources.len(), skein_lib::length::usize_of(count));
+    fixtures::finish_chat(world, 0, b"Done");
+}
+
+#[test]
+fn a_modern_worker_omits_the_rest_but_keeps_its_bindings() {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    assert_modern_projection(&mut world, signed, 90, 0b01110, FIVE_MODELS);
+    let added_model = added(&world, 33);
+    apply(&mut world, signed, set(added_model));
+    assert_modern_projection(&mut world, signed, 91, 0b11110, FIVE_MODELS + 1);
+}
+
+#[test]
+fn a_modern_worker_omits_withdrawn_ones_without_an_offer() {
+    const ONLY_UNNAMED: u32 = 3;
+    let (config, limits) = with_two_named(ONLY_UNNAMED);
+    let (mut world, signed) = start_with(config, &limits);
+    make(&mut world, signed, None);
+    apply(&mut world, signed, s::Item { setting: s::Setting::Model(ONLY_UNNAMED), edit: s::Edit::Removed });
+    host_models(&mut world, true);
+    let run = &world.assigned.as_ref().expect("held task's assignment").run;
+    assert_eq!(run.carried_models, core::CarriedModels::Named { omitted: 0b10, more: false });
+    fixtures::finish_chat(&mut world, 0, b"Done");
 }
 
 #[test]

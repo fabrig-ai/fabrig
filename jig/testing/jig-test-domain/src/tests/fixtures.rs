@@ -212,6 +212,7 @@ pub fn configuration() -> Config {
 }
 pub fn run() -> Box<core::RunCharter> {
     Box::new(core::RunCharter {
+        carried_models: core::CarriedModels::All,
         revision: 1,
         ended_by: jig_domain_tasks::EndedBy::Result,
         conversation: false,

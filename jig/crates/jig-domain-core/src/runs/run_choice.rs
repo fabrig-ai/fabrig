@@ -202,9 +202,7 @@ impl Core {
             }
             let Some(binding) = binding else { continue };
             let kind = self.accounts.source(binding.source).expect("selected source").kind;
-            if self.settings.configured().model_endpoint(model, kind).is_none()
-                || (kind == accounts::Kind::Program && model.program != policy.model.program)
-            {
+            if !self.model_source_matches(model, &policy.model, kind) {
                 continue;
             }
             eligible &= self.source_supported(placement, model, binding.source);
@@ -214,6 +212,12 @@ impl Core {
             retained.push(model.clone()).expect("configured model bound");
         }
         (bindings.into_boxed(), retained.into_boxed(), eligible)
+    }
+
+    /// A retained alternative can use its provider's bound source in this run.
+    pub(super) fn model_source_matches(&self, model: &crate::Model, main: &crate::Model, kind: accounts::Kind) -> bool {
+        self.settings.configured().model_endpoint(model, kind).is_some()
+            && (kind != accounts::Kind::Program || model.program == main.program)
     }
 
     pub(crate) fn provider(&self, model: &crate::Model) -> Option<u32> {

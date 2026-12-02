@@ -10,6 +10,9 @@ use smith_domain as smith;
 use smith_domain_run as run;
 use temper_engine_domain as engine;
 
+/// The fixed sub-agent offer for models beyond the named (domain/agent/tools.md, 5).
+pub const MORE_LINE: &[u8] = b"It may also run on any other model the deployment offers; read_models lists them.";
+
 /// Render one already bounded root brief section with its kind as a title.
 #[must_use]
 pub fn section(section: &engine::BriefSection) -> run::Section {
@@ -186,6 +189,10 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
         hooks: Some(bytes::copy_of(b".temper/hooks")),
     });
     let mut charter = jig_protocol_charter::charter(charter).expect("bounded charter");
+    charter.more = match assignment.run.carried_models {
+        engine::CarriedModels::Named { more: true, .. } => Some(bytes::copy_of(MORE_LINE)),
+        engine::CarriedModels::All | engine::CarriedModels::Named { more: false, .. } => None,
+    };
     for repository in &assignment.workspace.repositories {
         if repository.copy.is_some() {
             offer_way(&mut charter);

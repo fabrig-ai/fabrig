@@ -5,7 +5,7 @@ use super::briefs::{OptionalSelection, OptionalWrites};
 use crate::engine::application;
 use crate::engine::{Peer, Request};
 use crate::{
-    Assignment, ClaimedRun, Core, Limits, Output, RunCharter, RunProof,
+    Assignment, CarriedModels, ClaimedRun, Core, Limits, Output, RunCharter, RunProof,
     engine::store,
     routing::{NoteRoute, Work},
 };
@@ -214,7 +214,13 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     policy.instructions = instructions;
     policy.resume = resume;
     let row = core.tasks.task(task).expect("prepared task");
+    let carried_models = if core.fleet.channel_models(allowance.choice.placement.channel) {
+        core.carried_models(task, &policy)
+    } else {
+        CarriedModels::All
+    };
     let run = RunCharter {
+        carried_models,
         revision: row.settings.run.expect("prepared revision"),
         ended_by: context.ended_by,
         conversation: row.flags.conversation,

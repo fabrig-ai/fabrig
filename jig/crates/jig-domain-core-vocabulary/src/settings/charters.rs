@@ -13,8 +13,23 @@ pub use jig_domain_contract::settings::{Charter, CharterPart};
 pub fn resolved(charter: &Charter, models: &[CatalogueModel], limits: &Limits) -> Option<Charter> {
     resolution(charter, models, limits).0
 }
+/// Resolve only the charter's named choices, leaving its `rest` setting intact.
+#[must_use]
+pub fn named(charter: &Charter, models: &[CatalogueModel], limits: &Limits) -> Option<Charter> {
+    resolve(charter, models, limits, false).0
+}
+
 #[must_use]
 pub fn resolution(charter: &Charter, models: &[CatalogueModel], limits: &Limits) -> (Option<Charter>, u32) {
+    resolve(charter, models, limits, charter.rest)
+}
+
+fn resolve(
+    charter: &Charter,
+    models: &[CatalogueModel],
+    limits: &Limits,
+    include_rest: bool,
+) -> (Option<Charter>, u32) {
     let mut candidates = List::with_capacity(tasks::MODELS);
     for named in core::iter::once(&charter.policy.model).chain(charter.policy.alternatives.iter()) {
         for model in models {
@@ -28,7 +43,7 @@ pub fn resolution(charter: &Charter, models: &[CatalogueModel], limits: &Limits)
         }
     }
     let named = candidates.len();
-    if charter.rest {
+    if include_rest {
         for number in 1..=tasks::MODELS {
             for model in models {
                 if model.number == number
