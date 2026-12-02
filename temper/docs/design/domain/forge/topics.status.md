@@ -14,5 +14,3 @@
     with no paths receives a known landing as kept news; it does not wake
     a parked hold.
 
-- **Not yet:** 1.1, a chat's copy: its work's lines as holdings beside their news [in flight: change 29853].
-- **Not yet:** 1.1, a chat's copy: the yes to a repair and unsaved documents as holdings beside their news [in flight: change 29855].

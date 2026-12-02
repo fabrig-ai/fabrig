@@ -15,4 +15,3 @@
    the ignored restore stories remain `settings.status.md`, 10.
 
 
-- **Not yet:** *An entry left undecided*: reminded once a fence heard it [in flight: change 29824].

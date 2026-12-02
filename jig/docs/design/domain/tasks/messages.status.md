@@ -12,5 +12,3 @@
   5: a conversation's questions.
    the missing stories remain `README.status.md`, 7.
 
-- **Not yet:** 3 and 6, *An entry left undecided is its holding's*: heard, reminded; unheard, woken again whatever the run covered [in flight: change 29824].
-- **Not yet:** 2, *Kept, they are held* and *A delegate's failed result stays until a run records it* [in flight: change 29826].

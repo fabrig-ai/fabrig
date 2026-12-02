@@ -24,4 +24,3 @@
   whether more wait. No test pages a filtered inbox.
 
 
-- **Not yet:** 1, `message`: its `defer` form naming a holding by its subject [in flight: change 29803].
