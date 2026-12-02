@@ -105,6 +105,19 @@
   | `tui-left-off` | none | the mark " ", a space | the launchpad's left-off chats' list |
   | `tui-picked` | accent, over the band where there is one | a band where the theme has one; the mark `❯`, accent | the row picked in the launchpad's list (`pages/launchpad.md`, 7, *The list*) |
   | `tui-rule-title` | none | aligned to the end | each part of a chat's title in the rule above the box |
+- **Its headings,** the user's request of 2026-12-02: the theme's
+  heading paint (skein's `ui/screen.md`, 3) is bold, with no colour, in
+  both themes and at every level, and the screen lays a heading as its
+  words alone, without the `#`s (skein's `ui/screen.md`, 5.3), which counted
+  the TUI's level, two below the text's (`markdown::read`'s base of 2):
+  an agent's `##` drew `####`. The paint is the theme's own, apart from
+  `tui-name` and `tui-head`, which the TUI's own words carry, and from
+  `tui-title`'s accent, so each changes alone. It lies on an agent's
+  texts' headings (`pages/chat.md`, 1, *the agent's texts*), a draft's
+  in the pane, with the "new" after one, accent and bold
+  (`pages/design-session.md`, 1, *"new"*), and the sign-in's first line
+  (`pages/sign-in.md`); a region's title, in its border, keeps its own
+  token alone (`tui-title`, `tui-rule-title`).
 
 ## 3. Focus, selection and glyphs
 

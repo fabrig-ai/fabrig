@@ -145,6 +145,9 @@ host chose (its own design says how).
   **placeholder's paint**, for a field's placeholder (5.4); the
   **active paint** (`active`), laid as a band across an options menu's
   active item, under the focus's paint (5.3).
+- **The headings' paint** (`heading`), one for every level, laid on a
+  heading and the nodes under it over their region's paint, under their
+  tokens' looks, but on a border's title (5.3, *a heading*).
 - **Its glyphs,** `Glyphs`: the focus mark drawn before the focused
   node, and the mask drawn for each character of a secret's value.
 - **Checked:** `Theme::valid` refuses two looks for one region or one
@@ -262,7 +265,7 @@ the tree's nodes and the frame's cells.
   ```
   ❯ What should it hold?        │ away-mode.md
                                 │
-  ✦ Two parts: the switch and   │ ## Who it reaches  new
+  ✦ Two parts: the switch and   │ Who it reaches  new
     what it tells you.          │ A person's needs wait
                                 │ while they are away.
   ```
@@ -276,6 +279,11 @@ the tree's nodes and the frame's cells.
     node it numbers `[-]` is laid with its `(disabled)` state alone;
   - *no first line:* the text shell's `== TITLE == STATUS` is not laid;
     a heading is laid where it stands, unless a border draws it;
+  - *a heading* is laid as its text alone, without the text shell's `#`s
+    and their space, in the theme's heading paint (section 3), which
+    sets it apart as a text print can't, so the text shell keeps its
+    marks; one a border draws as its title is laid as 5.2 says, in its
+    tokens' paint alone;
   - *the focus mark:* each node a person acts on (the roles the text
     shell numbers, text.md, section 6) keeps two columns before it,
     which hold the theme's focus mark and a space while it has the focus,
@@ -723,6 +731,8 @@ completions to it, as the text shell's terminal (text.md, section 3).
     print's paints; a row with fewer cells than its head and one with
     more; and a table at a room too narrow for its columns, each at two
     cells and its lines cut at the room's end;
+  - a heading of each level with no marks, in the heading paint under a
+    child's token; a border's title without it;
   - `Theme::valid`'s refusals.
 - **The keys:** the decoder's table, each sequence whole and split at
   every byte; the key reader's table, each key on each kind of focus,
