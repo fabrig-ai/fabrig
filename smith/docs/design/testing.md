@@ -424,6 +424,7 @@ own command (`testing-tiers.md`, 4).
 
 | Test | Its reason |
 |---|---|
+| `tests/end-to-end/end_to_end.rs` (`smith::end_to_end`): `smith_agent_shell_is_denied_outside_its_reach_and_the_run_answers` | Landlock is Linux's (skein's `skein/docs/design/runtime/io/processes.md`, 6) |
 | `tests/end-to-end/program_lifetime.rs` (`smith::end_to_end`): `an_aborted_agent_takes_its_program_and_relay_with_it`, and `support/lifetime.rs`, its observation | a program dies with its aborted agent by Linux's parent-death signal; on macOS the host's tree must end (`protocol/programs-claude-code.md`, 1.1, and `protocol/programs.md`, 9) |
 
 ### 6.3 Campaigns

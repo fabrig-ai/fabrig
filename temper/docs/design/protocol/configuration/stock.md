@@ -110,19 +110,27 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   `delegate`.
   smith's host part counts a run's brief beside its tools, so a brief
   is rendered within the room its charter leaves. At `temper-box init`'s
-  models the host part's bound is that of their smallest window, which
-  init's scripted model sets at `gpt-6-luna`'s (`../setup/init.md`, 6): it
+  agent the host part's bound is the room its endpoints leave, each a
+  window of 1,048,576 and an output of 128,000, the window and output of
+  every stock model but the scripted one, whose window is `gpt-6-luna`'s
+  (`../setup/init.md`, 6; section 6): it
   holds the largest stock charter's non-brief host part, charter 5
   with its Report contract, instructions and all four parts,
   and the control family's plan form of `change`
   (`../../domain/agent/tools-change.md`, 1), with the authorised brief, whose task
   section holds a whole spec of jig's `standard` (`limits.md`), and its 64
   sections' titles and framing, with margin; `temper-service`'s step
-  tests hold the figures. At the stock agent's 48,000-token output,
+  tests hold the figures. At the stock agent's 128,000-token output,
   the brief's bound, `standard`'s `root.brief.brief_bytes`, is the room
   that host part leaves, less 1,472 bytes for its 64 sections' titles
   and framing and 66 bytes spare: charter 5's text and the bound move
-  together, by as many bytes, the bound the other way. The stock brief
+  together, by as many bytes, the bound the other way, and so do the
+  endpoints' output and the bound, a byte of bound for each token of
+  output, since the room keeps two outputs and the host takes half of
+  what is left. From 48,000 to 128,000 the bound loses 80,000 bytes,
+  315,505 to about 235,505, measured by those tests; the largest brief
+  fabrig's development has had, 200 kB (section 7), still fits whole.
+  `root.journal.result_bytes` stays equal to it. The stock brief
   fits whole; cutting from its last section is the fallback.
   Each charter leaves at least 2,048 bytes
   (`../../domain/agent/tools.md`). A run is offered a family's tools
@@ -216,8 +224,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   prices), since a person may pick any of them and a charter's order
   falls to any of them: sized by the first alone, K would admit no run on
   Astra 6 where Opus 5.5 comes first. At `temper-box init`'s models that is
-  Fable 5.1's, its window at its cache write's price, 13,517 (Astra 6's is
-  10,896), so K is 54,068 and a chat's 24K 1,297,632. A run is admitted only with two of them free (its reserve,
+  Fable 5.1's, its window at its cache write's price and its output of
+  128,000 at its output's, 19,508 (Astra 6's is 16,886), so K is 78,032
+  and a chat's 24K 1,872,768. A run is admitted only with two of them free (its reserve,
   reserve turns 1 + 1), so its allowance is K = 4C: its admission and
   room for its working turns; and at least four units for each of a
   charter's run turns (256 for the chat's 64), so that where C is small
@@ -253,7 +262,8 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   are every deployment's defaults, the stock's providers being every
   deployment's, and the scripted model is the box's, beside its scripted
   provider (`providers.md`, 2 and 4). Each has a window of 1,048,576 and an
-  output of 8,192, whatever a provider allows; takes the efforts `low`,
+  output of 128,000, the scripted model its own 8,192 ("The stock's output
+  is the models' 128,000", below); takes the efforts `low`,
   `medium`, `high`, `xhigh` and `max`, low to high, so that a picker has
   one scale, where Terra and Luna also take OpenAI's `none`; is
   priced for cached input as for input, with no cache write of its own,
@@ -307,14 +317,31 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   (`../../draft/claude-api.md`, section 5). jig prices a completion's
   worst case at the dearest of its input kinds' prices, so Claude's cache
   write raises C (Budgets in runs of the costliest model, above).
-- **Claude's output stays 8,192.** On the direct route it bounds thinking
-  and the answer together, since `max_tokens` is the declared output
-  (skein's `llm/wire.md`, 1.7), as OpenAI's reasoning models' output
-  already does. Up to Anthropic's 128,000 would raise every Claude run's
-  worst-case completion, and so C and every budget below, and the
-  agent's largest turn (`settings-output.md`, 1), for a cut no run has shown; the
-  walk on a real key after `claude-api.md`'s step 1 shows whether a
-  delegated change at the stock's efforts is cut (`stock.md`, section 9).
+- **The stock's output is the models' 128,000.** Every stock model
+  declares the largest reply its model allows, unless temper needs less,
+  and then the largest temper allows (the user, 2026-12-02). Each of the
+  eight allows 128,000: OpenAI's model pages for GPT-6.2 Sol, GPT-6.1
+  Sol, GPT-6 Astra, GPT-6.1 Terra and GPT-6 Luna, read on 2026-12-02
+  ("128,000 max output tokens"), and Anthropic's for Opus 5.5, Sonnet 5.5
+  and Fable 5.1 (smith's `shell/settings.md`). temper's stock agent
+  declares that output on every endpoint (`derived.md`, section 3;
+  `settings-output.md`, 1), its own limit lifted from 48,000 (the user,
+  2026-12-02), so each of the eight declares 128,000, and the scripted
+  model keeps its own. On the direct route Claude's output bounds
+  thinking and the answer together, since `max_tokens` is the declared
+  output (skein's `llm/wire.md`, 1.7), as OpenAI's reasoning models'
+  output already does. It raises every run's worst-case completion, and
+  so C and every budget that follows it (Budgets in runs of the costliest
+  model, above): from 48,000, C moves from 15,508 to 19,508 and K from
+  62,032 to 78,032. smith derives the host part and the agent's largest
+  turn from the agent's endpoints (smith's
+  `protocol/limits-derivation.md`, 1.6 and 1.9), whose output each stock
+  model declares, so a stock model's room is the agent's room exactly,
+  which smith's admission of a charter's models takes
+  (`../../domain/agent/charter.md`, 5). Each output a window reserves
+  takes its tokens from the room, so the host part is 80,000 bytes
+  smaller than at 48,000, and the brief's bound with it (section 3), and
+  the agent's largest turn grows (`derived.md`, section 3).
 
 ## 7. Limits and floors
 
@@ -421,9 +448,15 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 
   | Charter | First choices, in order | Then |
   |---|---|---|
-  | charter 11, Ask temper's | `claude-opus-5-5`, `gpt-6-astra`, `gpt-6.1-sol` | the rest |
-  | every other stock charter | `claude-opus-5-5`, `gpt-6.1-sol` | the rest |
+  | charter 11, Ask temper's | `claude-opus-5-5`, `gpt-6-astra`, `gpt-6.2-sol` | the rest |
+  | every other stock charter | `claude-opus-5-5`, `gpt-6.2-sol` | the rest |
 
+  OpenAI's first choice is its newest Sol, `gpt-6.2-sol`, so that a fresh
+  box on a ChatGPT plan alone takes GPT-6.2 Sol for every charter but
+  Ask temper's, which takes `gpt-6-astra`; `gpt-6.1-sol` is one of the
+  rest. A catalogue holding neither first choice takes its
+  lowest-numbered model, as the owned example's OpenAI pair does
+  (`../setup/init.md`, 4).
   A release whose models differ gives new defaults, which make a revision
   recorded as the release's (jig's `domain/engine/settings-store.md`, 1); a model a
   person changed or turned off stays as they left it.
@@ -436,7 +469,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   one that added its own `gpt-6.2-sol` before this stock did, is left out at the start,
   before its checks: the deployment keeps its own model at its own
   number, and what names it goes on naming it (jig's
-  `domain/engine/settings-store.md`, 1).
+  `domain/engine/settings-store.md`, 1). A charter names its first
+  choices by name, so there the stock charters' `gpt-6.2-sol` is the
+  deployment's own, at its own number.
 - **A release that changes a default** reaches every deployment that
   kept it. A setting no change is over follows the binary's default, so
   at the next start the new default makes a revision recorded as the
@@ -445,7 +480,17 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   `domain/engine/settings.md`, 3), and the release's notes name each default
   it changed. A setting a deployment changed keeps its change; a reset
   removes the stored change, as a change of its own, and the setting
-  follows the default again.
+  follows the default again. The stock models' output of 128,000 is such a
+  default (section 6): a stock model a deployment kept takes it at the
+  next start; one whose output it changed keeps its change, a whole
+  model's (jig's `domain/engine/settings-store.md`, 1), so dev.fabrig.ai's
+  models 1 and 4, changed to 48,000, keep 48,000 until a reset; and a
+  task's stored choice keeps its model, which it names by number. The
+  `agents` setting's endpoints and payload are such a default too
+  (`figures.md`, 5): a deployment that kept it takes 128,000 on every
+  endpoint and the stock's payload at its next start, its workers at
+  theirs, and one that changed it keeps its own figures
+  (`derived.md`, section 2).
 
 ## 9. Open questions
 
@@ -464,7 +509,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   landing; the request bound covers
   temper's parts, not Claude Code's own MCP-attached overhead.
 
-- **Claude's output on a key** ("Claude's output stays 8,192"): whether
-  Claude's models declare more, up to Anthropic's 128,000, against the
-  budgets and the largest turn a larger output raises. Default: 8,192,
-  until the walk on a real key shows a delegated change cut.
+- **128,000 output tokens through a real provider** ("The stock's output
+  is the models' 128,000"): no focused or fuzzy test sends a provider a
+  request at that output, and the live tier runs after landing. Default:
+  the providers' pages as read on 2026-12-02; a provider that refuses
+  the figure fails the request, naming it, and a deployment lowers that
+  model's output by a set.

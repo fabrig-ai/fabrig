@@ -553,16 +553,15 @@ fn agent_model_bounds_are_checked_under_the_configured_name() {
         let core = config::core(&engine, [7; 16], 7);
         let warnings = checks::admission(&core, &engine, &agent.declaration(), &mut problems);
         assert!(problems.is_empty());
-        assert_eq!(warnings.problems.len(), 1);
-        assert_eq!(
-            &*lines(&warnings),
-            if window {
+        if window {
+            assert_eq!(warnings.problems.len(), 1);
+            assert_eq!(
+                &*lines(&warnings),
                 b"engine.charters[0].model: needs a context window of 8192 tokens; the agent offers 1 tokens\n"
-                    .as_slice()
-            } else {
-                b"engine.charters[0].model: needs 1024 output tokens; the agent offers 1 tokens\n".as_slice()
-            }
-        );
+            );
+        } else {
+            assert!(warnings.is_empty());
+        }
     }
 }
 
@@ -572,7 +571,7 @@ fn direct_model_bounds_are_checked_as_well_as_the_program_way() {
     for (window, output, expected) in [
         (None, 1024, "not in the agent's configuration under the same name"),
         (Some(8191), 1024, "needs a context window of 8192 tokens; the agent offers 8191 tokens"),
-        (Some(8192), 1023, "needs 1024 output tokens; the agent offers 1023 tokens"),
+        (Some(8192), 1023, ""),
         (Some(8192), 1024, ""),
     ] {
         let mut engine = fixtures::engine().jig;
@@ -751,7 +750,7 @@ fn missing_and_small_charter_models_warn_at_their_configuration_path() {
     for (window, output, expected) in [
         (None, 8192, "engine.charters[0].model: not in the agent's configuration under the same name\n"),
         (Some(1), 8192, "engine.charters[0].model: needs a context window of 8192 tokens; the agent offers 1 tokens\n"),
-        (Some(1_048_576), 1, "engine.charters[0].model: needs 1024 output tokens; the agent offers 1 tokens\n"),
+        (Some(1_048_576), 1, ""),
     ] {
         let mut agent = fixtures::startup_agent();
         agent.bounds.endpoints = match window {
@@ -763,7 +762,7 @@ fn missing_and_small_charter_models_warn_at_their_configuration_path() {
         let mut found = Problems::empty();
         let warnings = checks::admission(&core, &engine, &agent.declaration(), &mut found);
         assert!(found.is_empty(), "{found:?}");
-        assert!(core::str::from_utf8(&lines(&warnings)).unwrap().starts_with(expected));
+        assert_eq!(core::str::from_utf8(&lines(&warnings)).unwrap(), expected);
     }
 }
 

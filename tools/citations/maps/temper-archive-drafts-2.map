@@ -1,0 +1,8 @@
+# The five drafts' milestones have landed; archive each with its recorded design departures.
+temper/docs/design/draft/box-ripgrep.md -> temper/docs/design/draft/archive/box-ripgrep.md
+temper/docs/design/draft/owner-sign-off.md -> temper/docs/design/draft/archive/owner-sign-off.md
+temper/docs/design/draft/page-round-trips.md -> temper/docs/design/draft/archive/page-round-trips.md
+temper/docs/design/draft/page-round-trips.notes.md -> temper/docs/design/draft/archive/page-round-trips.notes.md
+temper/docs/design/draft/settle-while-stacking.md -> temper/docs/design/draft/archive/settle-while-stacking.md
+temper/docs/design/draft/settle-while-stacking.notes.md -> temper/docs/design/draft/archive/settle-while-stacking.notes.md
+temper/docs/design/draft/temper-dir-settings.md -> temper/docs/design/draft/archive/temper-dir-settings.md

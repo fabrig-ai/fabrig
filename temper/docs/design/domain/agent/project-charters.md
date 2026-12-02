@@ -5,8 +5,8 @@ Provisional, 2026-11-28, from `../../draft/ways-charters.md`
 the charters its home repository keeps in `.temper/charters/`, how
 temper gives them to jig's core, which review never takes them, and what
 each run records of where its words came from. Revised 2026-11-30 from
-`../../draft/temper-dir-settings.md`, 4.4
-(`../../draft/temper-dir-settings.execution.md`, S2): a project's
+`../../draft/archive/temper-dir-settings.md`, 4.4
+(`../../draft/archive/temper-dir-settings.execution.md`, S2): a project's
 triager takes its words from the newest set at each wake (3). The mechanism is jig's
 (`jig/docs/design/domain/engine/project-charters.md`); a charter file's
 form and the check before it lands are `../../protocol/temper-dir.md`,
@@ -77,7 +77,7 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
   budget and person, stay as it was made; the file's words alone move,
   so the landing that changed them reaches the triager's next wake. No
   other kind follows: a standing role of another charter keeps the set it
-  was made with (`../../draft/temper-dir-settings.md`, 4.4).
+  was made with (`../../draft/archive/temper-dir-settings.md`, 4.4).
 - **A charter with no file** runs the deployment's charter, as today,
   for work of no way. A way's own agents never take the stock's text
   (`../../draft/ways-charters.md`, 1): the check before landing holds

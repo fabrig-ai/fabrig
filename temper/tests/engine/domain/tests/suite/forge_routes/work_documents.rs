@@ -332,7 +332,9 @@ fn corrections_read_after_both_merge_into_the_newer_alone() {
     two_corrections(false);
 }
 
-fn assert_failed_save(world: &World, task: u64, commit: [u8; 32]) {
+fn read_stale_save(world: &mut World, next: &engine::Assignment, commit: [u8; 32]) {
+    let task = next.task;
+    assert_eq!(live_task(world, task).phase, tasks::Phase::Active(tasks::Active::Running { attempt: next.attempt }));
     let saved = record(world, task).expect("the work keeps a documents record");
     assert_eq!(saved.head, Some(commit));
     assert_eq!(saved.saved.as_ref().expect("the final save outcome").outcome, forge_top::CopyLanding::Moved);
@@ -346,8 +348,25 @@ fn assert_failed_save(world: &World, task: u64, commit: [u8; 32]) {
             matches!(word.kind, tasks::MessageKind::News { class: tasks::NewsClass::Kept, .. })
                 && word.words.as_ref() == news.as_bytes()
         }),
-        "the next run has the failure waiting in its inbox"
+        "the failure's kept news is still in the inbox"
     );
+    let holding = saved.unsaved_holding.as_ref().expect("the failed save starts a holding");
+    assert_eq!(holding.holding.state, forge_top::HoldingState::Delivered);
+    assert_eq!(holding.line.as_ref(), news.as_bytes());
+    let offer = format!("You hold unsaved documents: {news}");
+    assert!(
+        next.messages
+            .iter()
+            .any(|word| { word.kind == tasks::MessageKind::Holding && word.words.as_ref() == offer.as_bytes() }),
+        "the next run is offered the failure"
+    );
+    world.scripted_read_inbox(next);
+    let holding = record(world, task)
+        .expect("the work keeps its documents record")
+        .unsaved_holding
+        .as_ref()
+        .expect("the work keeps its settled holding");
+    assert_eq!(holding.holding.state, forge_top::HoldingState::Settled, "a stale save is done once heard");
 }
 
 #[test]
@@ -417,12 +436,15 @@ fn a_goal_designers_documents_settle_before_the_delivery_and_reach_its_next_runs
     );
     assert!(matches!(timer, engine::CallAnswer::Subscribed { .. }), "{timer:?}");
     park_with_documents(&mut world, &designer, forge_top::CopyLanding::Moved);
-    assert_eq!(live_task(&world, designer.task).phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_failed_save(&world, designer.task, commit);
+    let next = world
+        .assigned
+        .iter()
+        .find(|run| run.task == designer.task && run.attempt > designer.attempt)
+        .expect("the unsaved documents holding wakes the designer")
+        .clone();
+    read_stale_save(&mut world, &next, commit);
     let digits = forge_top::commit_text(&commit);
     let short = std::str::from_utf8(&digits[..12]).unwrap();
-    let next = invite_next(&mut world, &designer, 95);
-    assert!(next.attempt > designer.attempt);
     assert_eq!(next.workspace.documents.as_ref().unwrap().start, Some(commit));
     assert_design_home(&next, &goal_line("documents"));
     assert_ne!(

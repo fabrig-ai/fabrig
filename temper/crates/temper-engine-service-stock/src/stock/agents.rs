@@ -7,8 +7,8 @@ pub const CHECK_TIMEOUT_MS: u64 = 300_000;
 
 pub const AGENT_PROFILE: &[(&[u8], u64)] = &[
     (b"declared.memory", 2_147_483_648),
-    // Fabrig's own development's tool payload.
-    (b"declared.tool_payload", 63_740),
+    // The largest payload whose full delivery feedback fits a stored said text.
+    (b"declared.tool_payload", 106_464),
     (b"declared.read_window", 256),
     // Fabrig's own development's 26 conversations, with room for 32.
     (b"declared.conversations", 32),
@@ -23,17 +23,13 @@ pub const AGENT_PROFILE: &[(&[u8], u64)] = &[
     (b"policy.unacknowledged", 8),
 ];
 /// Window, output, reasoning-item bytes, head milliseconds, idle milliseconds.
-// Fabrig's own development's 48,000-token output, also used by openai.
-pub const AGENT_FALLBACK: (u32, u32, u32, u64, u64) = (1_048_576, 48_000, 65_536, 60_000, 300_000);
+pub const AGENT_FALLBACK: (u32, u32, u32, u64, u64) = (1_048_576, 128_000, 65_536, 60_000, 300_000);
 type EndpointFigures = (u32, u32, u32, u64, u64);
 pub const AGENT_ENDPOINTS: &[(&[u8], EndpointFigures)] = &[
     (b"openai", AGENT_FALLBACK),
-    // Fabrig's own development's output for each endpoint.
-    (b"anthropic", (1_048_576, 48_000, 65_536, 60_000, 120_000)),
-    // Fabrig's own development's output for this endpoint.
-    (b"anthropic-api", (1_048_576, 48_000, 65_536, 60_000, 120_000)),
-    // Fabrig's own development's output for this endpoint.
-    (b"demo", (1_048_576, 48_000, 2048, 60_000, 30_000)),
+    (b"anthropic", (1_048_576, 128_000, 65_536, 60_000, 120_000)),
+    (b"anthropic-api", (1_048_576, 128_000, 65_536, 60_000, 120_000)),
+    (b"demo", (1_048_576, 128_000, 2048, 60_000, 30_000)),
 ];
 #[must_use]
 pub fn agents() -> w::AgentFigures {

@@ -339,7 +339,7 @@ written as JSON by the worker's start:
     The process's environment reaches that rule as its shell captured
     it, as the shell's `git` does; the rule reads nothing else of it.
   - **In a box that fetches ripgrep,** the one addition to the rule
-    (`../setup/box.md`, 1; `../../draft/box-ripgrep.md`, 5): where the
+    (`../setup/box.md`, 1; `../../draft/archive/box-ripgrep.md`, 5): where the
     composed `PATH` holds no executable `rg` by smith's finding (smith's
     `smith/docs/design/protocol/agent.md`, section 2) and `/usr/bin/rg`
     is no executable file, serve appends `<cache>/ripgrep/VERSION`

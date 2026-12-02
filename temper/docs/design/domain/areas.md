@@ -7,8 +7,8 @@ the project's people. What comes in, a finding (`findings.md`), reaches
 the owner of its area, or the project's triager while it has none; the
 triager reads it against the areas' words and hands it on, or keeps it.
 Routing by path is later (`../draft/standing-roles.md`, section 13).
-Revised 2026-11-30 from `../draft/temper-dir-settings.md`, sections
-3.3 and 4.2 (`../draft/temper-dir-settings.execution.md`, S2): a home
+Revised 2026-11-30 from `../draft/archive/temper-dir-settings.md`, sections
+3.3 and 4.2 (`../draft/archive/temper-dir-settings.execution.md`, S2): a home
 holding `.temper/areas.toml` (`../protocol/areas-file.md`) gives the
 project its areas' names and words, kind 14 their owners by name.
 

@@ -101,6 +101,16 @@ outcomes stay typed (tools.md, section 4).
   appears in no path the prompt shows. With several, the first is the
   working directory, and the prompt says how each other is reached, as
   `/name/...`.
+- **What its commands see, where its host's reach says** (../protocol/agent.md,
+  section 3, *A host's reach*). A run that may run commands, spawned
+  with its host's reach, is told in its tools' section what they see:
+  its workspace's directories, each writable or not as the workspace
+  says; the machine's programs, read-only; and a scratch of its own,
+  `$HOME` and `$TMPDIR`; and that any other path fails with *permission
+  denied*, which it reads as any command's failure
+  (`temper/docs/design/draft/confinement.md`, 6.6). A run spawned
+  without one is told nothing of it, so no run is told of a fence it
+  does not have.
 - **No workspace, no word of one.** A run with no workspace has neither
   the workspace's section nor the section on its tools that act on it:
   nothing it could read, write or run is named, so that its system text

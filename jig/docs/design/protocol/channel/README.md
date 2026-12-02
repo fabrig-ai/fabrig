@@ -235,8 +235,9 @@ worker, `Accept` or `Refuse` from the engine, then each side's `Terms`.
   position with no worker setting, a withdrawn one, or one held by a live channel; a stop
   bound not strictly shorter than the engine's grace; or an agent whose
   bounds cannot run the engine's charters, an endpoint it serves among
-  them held with a smaller window or output than a charter's model's
-  (`../../domain/engine/fleet.md`); or job kinds not ascending and
+  them held with a smaller window than a charter's model's, never a
+  smaller output, which the host fits a model's to
+  (`../../domain/engine/fleet.md`, 5); or job kinds not ascending and
   distinct (`records.md`, 4). An endpoint or a job kind it does not declare is no
   reason: runs and jobs that need it are not placed there. The engine's side
   then refuses the channel with *not admitted*, the fleet's reason as

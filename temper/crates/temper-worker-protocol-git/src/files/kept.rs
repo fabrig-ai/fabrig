@@ -1,5 +1,5 @@
 //! A cut run's private mark and the start's selective sweep (worker/checkouts.md).
-use super::{Action, Directories, count, fd, page, read_buffer};
+use super::{Action, Directories, caches, count, fd, page, read_buffer};
 mod locks;
 use crate::{Settings, invocation, sequence::Next};
 use alloc::boxed::Box;
@@ -293,10 +293,10 @@ pub(crate) struct Layout {
     content: Intake,
     limits: Limits,
     candidate: Option<git::Kept>,
-    tree: u8,
+    tree: Tree,
     locks: Option<locks::Locks>,
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 enum Read {
     Make,
     Open,
@@ -306,6 +306,7 @@ enum Read {
     CloseFile,
     Workspace,
     CloseWorkspace,
+    Caches(caches::Create),
     Discard,
     Locks,
     Trees,
@@ -314,6 +315,13 @@ enum Read {
     CloseTree,
     End,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Tree {
+    Workspaces,
+    Gitdirs,
+    Caches,
+}
+
 impl Layout {
     pub fn new(limits: Limits) -> Self {
         let capacity = limits
@@ -334,7 +342,7 @@ impl Layout {
             content: Intake::with_capacity(capacity),
             limits,
             candidate: None,
-            tree: 0,
+            tree: Tree::Workspaces,
             locks: None,
         }
     }
@@ -364,12 +372,17 @@ impl Layout {
                 path: self.name.clone(),
                 how: OpenHow::DirectoryNoFollow,
             },
+            Read::Caches(_) => caches::Create::first(dirs, &self.name),
             Read::Discard => {
                 Op::Remove { dir: dirs.kept.expect("kept open"), name: self.name.clone(), directory: false }
             }
             Read::Trees => Op::Open {
                 root: settings.root,
-                path: Box::from(if self.tree == 0 { b"workspaces".as_slice() } else { b"gitdirs".as_slice() }),
+                path: Box::from(match self.tree {
+                    Tree::Workspaces => b"workspaces".as_slice(),
+                    Tree::Gitdirs => b"gitdirs".as_slice(),
+                    Tree::Caches => invocation::CACHES,
+                }),
                 how: OpenHow::DirectoryNoFollow,
             },
             Read::Move => dirs.rename(self.directory.expect("tree open"), self.name.clone()),
@@ -451,8 +464,26 @@ impl Layout {
                 if let Err(error) = complete.result {
                     return Action::Layout(Err(error));
                 }
-                dirs.marks.push(self.candidate.take().expect("validated mark")).expect("workspace limit");
-                self.phase = Read::List;
+                if dirs.cache_names.is_empty() {
+                    self.keep_mark(dirs);
+                } else {
+                    self.phase = Read::Caches(caches::Create::new(true));
+                }
+            }
+            Read::Caches(ref mut caches) => {
+                match caches.complete(complete.result, dirs, &self.name, &dirs.cache_names, false) {
+                    caches::Step::Run(op) => {
+                        dirs.mark_file = caches.opened();
+                        return Action::Run(op);
+                    }
+                    caches::Step::Finished(result) => {
+                        dirs.mark_file = None;
+                        if let Err(error) = result {
+                            return Action::Layout(Err(error));
+                        }
+                        self.keep_mark(dirs);
+                    }
+                }
             }
             Read::Discard => {
                 if let Err(error) = complete.result
@@ -486,7 +517,7 @@ impl Layout {
                 };
                 self.phase = if self.name.is_empty() {
                     Read::CloseTree
-                } else if dirs.keep || contains(&dirs.marks, &self.name) {
+                } else if (dirs.keep && self.tree != Tree::Caches) || contains(&dirs.marks, &self.name) {
                     Read::ListTree
                 } else {
                     Read::Move
@@ -504,16 +535,25 @@ impl Layout {
                 if let Err(error) = complete.result {
                     return Action::Layout(Err(error));
                 }
-                if self.tree == 0 {
-                    self.tree = 1;
-                    self.phase = Read::Trees;
-                } else {
-                    self.phase = Read::End;
-                }
+                self.phase = match self.tree {
+                    Tree::Workspaces => {
+                        self.tree = Tree::Gitdirs;
+                        Read::Trees
+                    }
+                    Tree::Gitdirs if dirs.caches.is_some() => {
+                        self.tree = Tree::Caches;
+                        Read::Trees
+                    }
+                    Tree::Gitdirs | Tree::Caches => Read::End,
+                };
             }
             Read::End => unreachable!("terminal layout"),
         }
         self.first(dirs, settings)
+    }
+    fn keep_mark(&mut self, dirs: &mut Directories) {
+        dirs.marks.push(self.candidate.take().expect("validated mark")).expect("workspace limit");
+        self.phase = Read::List;
     }
 }
 fn contains(marks: &List<git::Kept>, name: &[u8]) -> bool {

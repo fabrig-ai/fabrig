@@ -1258,8 +1258,11 @@ fn defer_to_timer(tree: &mut QuestionTree, at: Wall, call: (u32, u32)) {
 }
 
 fn turn_and_read(tree: &mut QuestionTree, fence: u64, refused: Box<[u64]>) {
-    let (task, attempt) = tree.first;
-    tree.world.send(root::Event::Turn {
+    read_entries(&mut tree.world, tree.first, fence, refused);
+}
+
+fn read_entries(world: &mut World, (task, attempt): (u64, u64), fence: u64, refused: Box<[u64]>) {
+    world.send(root::Event::Turn {
         channel: CHANNEL,
         task,
         attempt,
@@ -1423,14 +1426,31 @@ fn an_escalation_holder_wakes_for_words_not_its_deferred_question() {
     defer_to_timer(&mut tree, plus(T, HOUR), (1, 1));
     let question = tree.question;
     turn_and_read(&mut tree, entry, Box::new([question]));
-    park_holder(&mut tree, Some(entry));
+    per_wake::park_on_wakes(&mut tree.world, first, Some(entry));
+    // The owed escalation gets its own reminder at the park. Take only that
+    // entry so the deferred question stays unread for the unrelated wake.
+    let reminder_run = tree.world.assignment();
+    let next = (reminder_run.task, reminder_run.attempt);
+    assert_eq!(next.0, first.0);
+    assert!(next.1 > first.1);
+    let reminder = reminder_run
+        .messages
+        .iter()
+        .find(|word| word.from == tasks::Party::Task(held) && word.kind == tasks::MessageKind::HoldingReminder)
+        .expect("the escalation wakes for its reminder")
+        .number;
+    read_entries(&mut tree.world, next, reminder, Box::new([question]));
+    per_wake::park_on_wakes(&mut tree.world, next, Some(reminder));
+    let row = live_row(&tree.world, first.0);
+    assert_eq!(row.phase, Phase::Active(Active::Idle));
+    assert_eq!(row.tries(), tasks::Tries::NONE);
     assert!(
         live_row(&tree.world, first.0).inbox.iter().any(|word| word.number == question),
         "the refused delivery still waits"
     );
     question_call(&mut tree.world, tree.covering, first.0, tasks::MessageKind::Words, b"unrelated words", 2);
     let row = live_row(&tree.world, first.0);
-    assert!(row.attempt > first.1);
+    assert!(row.attempt > next.1);
     assert!(row.run().expect("hosted fixture").reasons.contains(tasks::Reasons::WORDS));
     assert!(!row.run().expect("hosted fixture").reasons.contains(tasks::Reasons::QUESTION));
     let attempt = row.attempt;

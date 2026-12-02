@@ -1042,6 +1042,19 @@ pub(crate) fn directories(domain: &mut Domain, workspace: Token) -> (Token, Box<
     (directory, roots.into_boxed())
 }
 
+/// The store borrowed by a repository of a prepared workspace, for the agent's reach.
+pub(crate) fn prepared_store(domain: &Domain, directory: Token, repository: u32) -> Option<Token> {
+    for (_, workspace) in &domain.workspaces {
+        match workspace.state {
+            State::Ready { directory: held, hold, .. } if held == directory => {
+                return domain.checkout.prepared_store(hold, repository);
+            }
+            State::Ready { .. } | State::Preparing { .. } | State::Releasing | State::Closed => {}
+        }
+    }
+    None
+}
+
 /// The ceiling of the named run's held checkout, for the worker's start read.
 pub(crate) fn hook_timeout_ceiling(domain: &Domain, run: Token, directory: Token) -> Option<u32> {
     for (_, workspace) in &domain.workspaces {

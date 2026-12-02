@@ -12,6 +12,7 @@ use jig_domain_fleet as fleet;
 use jig_domain_link::{Hello, Hosting, Phase};
 use jig_domain_people as people;
 use jig_test_domain as root;
+use jig_test_domain::test_support as domain_test;
 use skein_lib::{Duration, ReplyTo, Token};
 
 use crate::settings_support as support;
@@ -150,6 +151,52 @@ fn a_new_model_default_yields_to_a_name_the_deployment_already_holds() {
                 assert_eq!(settings.newest(), 2);
                 assert_eq!(settings.value(stock_setting), Some(&stock));
                 assert!(world.store.rows.contains_key(&key(jig_domain_core::settings::Key::Default(stock_setting))));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_default_charter_names_the_deployments_model_for_a_left_out_default() {
+    const OWN: u32 = 64;
+    const ROW: u8 = 63;
+    let own_setting = settings::Setting::Model(OWN);
+    let stock_setting = settings::Setting::Model(9);
+    for as_main in [true, false] {
+        let mut world = start(64);
+        let mut release = configuration().0;
+        let mut added = release.core.defaults.models[0].clone();
+        added.number = 9;
+        added.model.name = b"m-new".as_slice().into();
+        release.core.defaults.models = Box::new([release.core.defaults.models[0].clone(), added.clone()]);
+        let policy = &mut release.core.defaults.charters[0].policy;
+        if as_main {
+            policy.model = added.model.clone();
+            policy.alternatives = Box::new([]);
+        } else {
+            policy.alternatives = Box::new([added.model.clone()]);
+        }
+        added.number = OWN;
+        added.source = settings::ModelSource::Person;
+        added.picker = false;
+        let own = settings::Value::Model(Box::new(added));
+        world.seed(Box::new([record(settings::Record::Changed {
+            setting: own_setting,
+            changed: settings::Changed { revision: 1, value: Some(own.clone()) },
+        })]));
+        for _ in 0..2 {
+            restart(&mut world, jig_core_world::clone_configuration(&release));
+            let settings = world.domain.settings();
+            assert_eq!(settings.value(own_setting), Some(&own));
+            assert_eq!(settings.value(stock_setting), None);
+            assert!(!world.store.rows.contains_key(&key(jig_domain_core::settings::Key::Default(stock_setting))));
+            let core = domain_test::core_mut(&mut world.domain);
+            let newest = core.tasks.newest();
+            let models = core.tasks.charter_models(1, newest).expect("charter 1's models");
+            if as_main {
+                assert_eq!(models.first(), Some(&ROW), "charter 1 takes the deployment's m-new");
+            } else {
+                assert_eq!(models.get(..2), Some([0, ROW].as_slice()), "charter 1 takes scripted, then m-new");
             }
         }
     }

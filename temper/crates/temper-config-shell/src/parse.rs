@@ -2,9 +2,11 @@
 mod sites;
 
 use crate::{
-    FILE_BYTES, Facts, File, ForgeSignIn, Internal, Keys, Member, OpenId, OpenIdClient, Programs, Push, Read, Refusal,
-    Shape, SignIn, Test, TestGitHub, TestGoogle, Transport, binary, document,
+    CacheEntry, CacheWay, FILE_BYTES, Facts, File, ForgeSignIn, Internal, Keys, Member, OpenId, OpenIdClient, Programs,
+    Push, Reach, Read, Refusal, Shape, SignIn, Test, TestGitHub, TestGoogle, ToolchainEntry, Transport, binary,
+    document,
     formats::{FIRST, Formats, MoveKind, MovedOut, PRODUCTION},
+    reach,
     rows::{self, Form, Required},
     source::{Lines, at, diagnostic},
 };
@@ -12,6 +14,7 @@ use serde::Deserialize;
 use sites::{Children, Fields, Site};
 use std::{
     borrow::Borrow,
+    collections::BTreeSet,
     net::SocketAddr,
     path::{Component, Path, PathBuf},
 };
@@ -82,10 +85,17 @@ fn read<F: Borrow<Facts>>(
         decoded = table;
     }
     let value = Value::Table(decoded);
-    let mut reader =
-        Reader { lines: &lines, shape, keys: Keys::default(), refusal: Refusal::empty(), environment: Vec::new() };
+    let mut reader = Reader {
+        lines: &lines,
+        shape,
+        keys: Keys::default(),
+        refusal: Refusal::empty(),
+        environment: Vec::new(),
+        reach_names: Vec::new(),
+    };
     reader.table(&fields, &value, "");
     reader.groups(&value);
+    reader.unique_reach_names();
     if !reader.refusal.problems.is_empty() {
         return Err(reader.refusal);
     }
@@ -162,7 +172,16 @@ struct Reader<'a> {
     keys: Keys,
     refusal: Refusal,
     environment: Vec<(usize, String, String)>,
+    reach_names: Vec<ReachName>,
 }
+
+struct ReachName {
+    form: Form,
+    offset: usize,
+    key: String,
+    name: String,
+}
+
 impl Reader<'_> {
     fn table(&mut self, table: &Fields<'_>, value: &Value, parent: &str) {
         for (name, site) in table {
@@ -180,7 +199,10 @@ impl Reader<'_> {
                 continue;
             }
             let normalized = normalized(&path);
-            let Some(row) = rows::find(&normalized) else {
+            let Some(row) = rows::find(&normalized).filter(|row| {
+                // A quoted literal containing dots or brackets is not a reach key path.
+                !row.key.starts_with("reach.") || !name.contains(['.', '[', ']'])
+            }) else {
                 let words = match rows::MOVED.iter().find(|(key, _)| *key == path) {
                     Some((_, words)) => format!("moved: {}", words.replace("{binary}", binary(self.shape))),
                     None => format!("unknown; {} help config lists the keys", binary(self.shape)),
@@ -198,9 +220,12 @@ impl Reader<'_> {
                 self.refusal.push(&path, Some(line), &row.form.words());
                 continue;
             }
+            if row.form == Form::CacheName {
+                self.remember_reach_name(row.form, site.offset, &path, value);
+            }
             match &site.children {
                 Children::Table(child) => self.table(child, value, &path),
-                Children::Array(array) if row.form == Form::Members || row.form == Form::Records => {
+                Children::Array(array) if row.form.is_records() => {
                     for (index, item) in array.iter().enumerate() {
                         let entry = format!("{path}[{index}]");
                         if let Children::Table(fields) = &item.children {
@@ -211,10 +236,22 @@ impl Reader<'_> {
                         }
                     }
                 }
-                Children::Leaf | Children::Array(_) => {}
+                Children::Array(array) => {
+                    if let Some(form) = row.form.list_item() {
+                        self.list(array, value, &path, form);
+                    }
+                }
+                Children::Leaf => {}
             }
         }
         let template = normalized(parent);
+        self.required(value, parent, &template);
+        if template == "reach.caches[]" {
+            self.cache_path(value, parent);
+        }
+    }
+
+    fn required(&mut self, value: &Value, parent: &str, template: &str) {
         for row in rows::ROWS.iter().filter(|row| row.required != Required::No) {
             let (prefix, name) = row.key.rsplit_once('.').unwrap_or(("", row.key));
             if prefix != template || !row.shapes.contains(&self.shape) {
@@ -228,10 +265,64 @@ impl Reader<'_> {
             };
             if required && value.get(name).is_none() {
                 let path = if parent.is_empty() { name.to_owned() } else { format!("{parent}.{name}") };
-                self.refusal.push(&path, None, &format!("required in {}'s file", binary(self.shape)));
+                let line = if template.starts_with("reach.") { self.keys.line(parent) } else { None };
+                self.refusal.push(&path, line, &format!("required in {}'s file", binary(self.shape)));
             }
         }
     }
+    fn list(&mut self, sites: &[Site<'_>], value: &Value, key: &str, form: Form) {
+        for (index, site) in sites.iter().enumerate() {
+            let item_key = format!("{key}[{index}]");
+            let line = self.lines.at(site.offset);
+            let value = value.get(index).expect("same array");
+            if !valid(value, form) {
+                self.refusal.push(&item_key, Some(line), &form.words());
+            } else if form == Form::ReachVariable {
+                self.remember_reach_name(form, site.offset, &item_key, value);
+            }
+            self.keys.sources.push((item_key, line));
+        }
+    }
+
+    fn remember_reach_name(&mut self, form: Form, offset: usize, key: &str, value: &Value) {
+        self.reach_names.push(ReachName { form, offset, key: key.into(), name: value.as_str().expect("name").into() });
+    }
+
+    fn unique_reach_names(&mut self) {
+        self.reach_names.sort_by_key(|name| name.offset);
+        let mut caches = BTreeSet::new();
+        let mut variables = BTreeSet::new();
+        for name in &self.reach_names {
+            let (names, label) =
+                if name.form == Form::CacheName { (&mut caches, "cache") } else { (&mut variables, "variable") };
+            if !names.insert(&name.name) {
+                self.refusal.push(
+                    &name.key,
+                    Some(self.lines.at(name.offset)),
+                    &format!("{label} {:?} is already named", name.name),
+                );
+            }
+        }
+    }
+
+    fn cache_path(&mut self, value: &Value, entry: &str) {
+        let Some(way) = value.get("way").and_then(Value::as_str).and_then(CacheWay::from_word) else { return };
+        let path = format!("{entry}.path");
+        match (way, value.get("path").is_some()) {
+            (CacheWay::Workstream, true) => {
+                self.refusal.push(&path, self.keys.line(&path), "not allowed for a workstream cache");
+            }
+            (CacheWay::ReadOnly | CacheWay::Shared, false) => {
+                self.refusal.push(
+                    &path,
+                    self.keys.line(&format!("{entry}.way")),
+                    &format!("required for a {} cache", way.word()),
+                );
+            }
+            (CacheWay::Workstream, false) | (CacheWay::ReadOnly | CacheWay::Shared, true) => {}
+        }
+    }
+
     fn groups(&mut self, root: &Value) {
         if self.shape != Shape::WorkerAlone
             && root.get("webhooks").is_none()
@@ -311,7 +402,22 @@ fn valid(value: &Value, form: Form) -> bool {
         Form::Format => value.as_integer().is_some_and(|n| n >= FIRST),
         Form::Table | Form::Environment => value.is_table(),
         Form::Members => value.as_array().is_some_and(|a| (1..=64).contains(&a.len())),
-        Form::Records => value.is_array(),
+        Form::Records(max) => value.as_array().is_some_and(|a| max.is_none_or(|max| a.len() <= max)),
+        Form::Boolean => value.is_bool(),
+        Form::ReachMachine => value.as_array().is_some_and(|a| (1..=reach::MACHINE_PATHS).contains(&a.len())),
+        Form::ReachVariables => value.as_array().is_some_and(|a| a.len() <= reach::VARIABLES),
+        Form::ReachVariable => value.as_str().is_some_and(|name| {
+            !name.is_empty()
+                && !name.contains(['=', '\0'])
+                && !matches!(name, "HOME" | "TMPDIR")
+                && !name.starts_with("SMITH_")
+        }),
+        Form::CacheName => value.as_str().is_some_and(|name| {
+            (1..=reach::CACHE_NAME_BYTES).contains(&name.len())
+                && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        }),
+        Form::CacheWay => value.as_str().and_then(CacheWay::from_word).is_some(),
+        Form::Restrict => value.as_str().and_then(crate::Restrict::from_word).is_some(),
         Form::Forge => value.as_integer().is_some_and(|n| (1..=65535).contains(&n)),
         Form::Addresses => {
             value.as_array().is_some_and(|a| a.iter().all(|v| v.as_integer() == Some(1) || v.as_integer() == Some(3)))
@@ -326,8 +432,8 @@ fn valid(value: &Value, form: Form) -> bool {
         Form::Address => value.as_str().is_some_and(address),
         Form::Visible(max) => value.as_str().is_some_and(|s| visible(s, max)),
         Form::DataPath | Form::ConfigPath => value.as_str().is_some_and(data_path),
-        Form::AbsolutePath => {
-            value.as_str().is_some_and(|s| Path::new(s).is_absolute() && s.len() <= 1_048_576 && !s.contains('\0'))
+        Form::AbsolutePath(max) => {
+            value.as_str().is_some_and(|s| Path::new(s).is_absolute() && s.len() <= max && !s.contains('\0'))
         }
         Form::Login => value.as_str().is_some_and(|s| {
             !s.is_empty()
@@ -371,6 +477,37 @@ fn transport(value: &Value) -> Transport {
         }
     }
 }
+fn strings(values: &[Value]) -> Vec<String> {
+    values.iter().map(|value| value.as_str().expect("checked string").into()).collect()
+}
+
+fn reach(value: &Value) -> Reach {
+    let Some(table) = value.get("reach") else { return Reach::default() };
+    let mut reach = Reach::confined();
+    if let Some(unconfined) = table.get("unconfined") {
+        reach.unconfined = unconfined.as_bool().expect("checked boolean");
+    }
+    reach.scratch = text(table, "scratch");
+    reach.machine = table.get("machine").map(|v| strings(v.as_array().expect("checked paths")));
+    reach.toolchains = items(table, "toolchains")
+        .iter()
+        .map(|entry| ToolchainEntry {
+            path: text(entry, "path").expect("checked path"),
+            variables: strings(items(entry, "variables")),
+        })
+        .collect();
+    reach.caches = items(table, "caches")
+        .iter()
+        .map(|entry| CacheEntry {
+            name: text(entry, "name").expect("checked cache name"),
+            way: entry.get("way").and_then(Value::as_str).and_then(CacheWay::from_word).expect("checked way"),
+            path: text(entry, "path"),
+            variables: strings(items(entry, "variables")),
+        })
+        .collect();
+    reach
+}
+
 fn file(value: &Value, mut environment: Vec<(usize, String, String)>) -> File {
     environment.sort_by_key(|(offset, _, _)| *offset);
     let sign_in = lookup(value, "sign_in.google").map(|google| SignIn {
@@ -431,9 +568,11 @@ fn file(value: &Value, mut environment: Vec<(usize, String, String)>) -> File {
             forgejo: path(value, "programs.forgejo"),
             runner: path(value, "programs.runner"),
         },
+        reach: reach(value),
         environment: environment.into_iter().map(|(_, k, v)| (k, v)).collect(),
         internal: Internal { bundle: path(value, "internal.bundle") },
         test: Test {
+            restrict: lookup(value, "test.restrict").and_then(Value::as_str).and_then(crate::Restrict::from_word),
             github: lookup(value, "test.github").map(|v| TestGitHub {
                 api: text(v, "api").expect("checked API"),
                 transport: transport(v.get("transport").expect("checked transport")),

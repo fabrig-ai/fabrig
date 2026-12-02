@@ -327,9 +327,53 @@ fn the_stock_has_room_for_its_landing_members() {
 }
 
 #[test]
+fn the_stock_store_envelope_still_accepts_the_old_stock() {
+    use temper_engine_service::startup::deployment_store;
+    use temper_service_core::derived::{STOCK, Sources};
+
+    let old_sources = Sources { turn: 18_431_842, payload: 63_740, inbox: 82, unacknowledged: 8 };
+    let old = deployment_store(None, old_sources).unwrap().store;
+    let new = deployment_store(None, STOCK).unwrap().store;
+    // The maps replay their logs and snapshots at these bounds, before the
+    // runtime settings and their codecs are installed.
+    for (old, new) in [(old.store, new.store), (old.secrets, new.secrets)] {
+        assert!(new.key >= old.key, "key");
+        assert!(new.value >= old.value, "value");
+        assert!(new.ops >= old.ops, "operations");
+        assert!(new.commit >= old.commit, "commit");
+        assert!(new.queued >= old.queued, "queued commits");
+        assert!(new.queued_bytes >= old.queued_bytes, "queued bytes");
+        assert!(new.budget >= old.budget, "map budget");
+        assert!(new.segment >= old.segment, "segment");
+        assert!(new.snapshot_after >= old.snapshot_after, "snapshot threshold");
+        assert!(new.chunk >= old.chunk, "chunk");
+        assert!(new.page.rows >= old.page.rows, "page rows");
+        assert!(new.page.bytes >= old.page.bytes, "page bytes");
+        assert!(new.deadline >= old.deadline, "deadline");
+        assert!(new.record >= old.record, "record");
+        assert!(new.log >= old.log, "log bytes");
+        assert!(new.logs >= old.logs, "log count");
+    }
+    assert!(new.commits.in_flight >= old.commits.in_flight);
+    assert!(new.commits.writes >= old.commits.writes);
+    assert!(new.reads >= old.reads);
+    assert!(new.queue >= old.queue);
+    assert!(new.held >= old.held);
+    assert!(new.joins >= old.joins);
+    assert!(new.fetch >= old.fetch);
+    assert!(new.files >= old.files);
+    assert!(new.orphan_erases >= old.orphan_erases);
+    assert!(new.checkpoints.keep >= old.checkpoints.keep);
+    assert!(new.core.resume_bytes >= old.core.resume_bytes);
+    assert!(new.core.tasks.message_bytes >= old.core.tasks.message_bytes);
+    assert!(new.core.tasks.result_bytes >= old.core.tasks.result_bytes);
+    assert!(new.core.tasks.inbox_bytes >= old.core.tasks.inbox_bytes);
+}
+
+#[test]
 fn the_standard_brief_and_its_carriers_share_their_bounds() {
     // The stock host room less titles, framing and margin (stock.md, 7).
-    const STANDARD_BRIEF_BYTES: u32 = 315_505;
+    const STANDARD_BRIEF_BYTES: u32 = 235_978;
     let own = limits::stock();
     let jig = jig_protocol_config_fixtures::small();
     let root = limits::engine(&jig, &own).expect("coherent brief carriers");
@@ -348,7 +392,8 @@ fn the_standard_brief_and_its_carriers_share_their_bounds() {
 
 #[test]
 fn the_standard_profile_passes_each_domains_validity() {
-    let own = limits::stock();
+    use temper_service_core::derived::{LIVE_GOALS, STOCK, TOOL_PAYLOAD_FLOOR};
+    let (jig, own) = limits::base(LIVE_GOALS, TOOL_PAYLOAD_FLOOR, STOCK).unwrap();
     assert!(temper_engine_domain_forge::valid(&own.forge));
     assert!(temper_worker_domain_checkout::valid(&crate::worker_settings::checkout(own.checkout)));
     assert_eq!(
@@ -358,11 +403,10 @@ fn the_standard_profile_passes_each_domains_validity() {
         ),
         Ok(())
     );
-    for jig in [jig_protocol_config::stock(), jig_protocol_config_fixtures::small()] {
+    for jig in [jig, jig_protocol_config_fixtures::small()] {
         let root = limits::engine(&jig, &own).expect("coherent root profile");
         assert!(temper_engine_domain::valid(&root));
     }
-    let jig = jig_protocol_config::stock();
     let root = limits::engine(&jig, &own).unwrap();
     crate::store::admit(&root, &root.forge, &jig.store, None).expect("coherent standard store profile");
     let mut short = own;
@@ -372,7 +416,8 @@ fn the_standard_profile_passes_each_domains_validity() {
     short.forge.client.op_bytes -= 1;
     assert!(limits::engine(&jig, &short).is_none());
     short = own;
-    short.root.journal.transcript_bytes -= 1;
+    let row = temper_engine_domain::row_bound(&root).expect("largest wrapped row");
+    short.root.journal.transcript_bytes = u32::try_from(row).unwrap() - 1;
     assert!(limits::engine(&jig, &short).is_none());
 }
 

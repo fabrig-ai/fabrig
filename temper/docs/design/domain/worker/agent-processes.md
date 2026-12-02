@@ -55,6 +55,15 @@ process has exited and its tree is empty. temper's choices:
 - **No credentials in its environment.** The tokens its LLM calls use
   come as grants on its channel (`../../protocol/credentials-llm-accounts.md`,
   section 1); git's never reach it.
+- **Spawned with its run's reach** (`reach.md`): unless the worker's
+  configuration says its runs are unconfined, or the machine is macOS,
+  each run's agent is spawned with the reach the worker builds for it,
+  its working directory its scratch, and its environment the run's own
+  places (`reach.md`, section 7), so the kernel holds the agent and
+  everything it starts to its workspace, the machine's programs, its
+  caches and its scratch. A model list's launch and a program source's
+  check, sign-out and usage are the worker's own commands, not a run's,
+  and carry none.
 - **The repository's checks are a long operation** the run reports, so
   the watchdog stretches to their span: a two-hour test suite is not a
   hang.

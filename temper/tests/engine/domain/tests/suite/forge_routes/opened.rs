@@ -403,7 +403,7 @@ fn an_opened_change_waits_for_stocks_gate_one_review_then_lands() {
     };
     offer.bounds = bounds;
     world.send(hello);
-    let (task, head) = open(&mut world, 1, 43_600);
+    let (task, head) = open(&mut world, 1, 67_560);
     let reviewer = delegate(&mut world, task);
     assert_eq!(reviewer.charter, 4);
     let row = change_row(&world, task);

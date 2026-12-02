@@ -1,4 +1,5 @@
 //! A worker's start: a worker alone's whole, and what a standalone start's worker takes (protocol/binaries.md, 5, and protocol/cluster.md, 1).
+mod reach;
 use crate::{agent, path};
 use skein_io::kernel::{Fd, Stat};
 use std::{
@@ -20,7 +21,14 @@ pub fn alone(
     owned: &mut Vec<skein_io::kernel::Fd>,
     environment: &[EnvironmentEntry],
 ) -> Result<service::worker_alone::Service, String> {
-    alone_with_programs(directories, bytes, owned, environment, &temper_config_shell::Programs::default())
+    alone_with_programs(
+        directories,
+        bytes,
+        owned,
+        environment,
+        &temper_config_shell::Programs::default(),
+        &temper_config_shell::Reach::default(),
+    )
 }
 
 /// A TOML start supplies its checked program paths beside the document.
@@ -30,9 +38,11 @@ pub(crate) fn alone_with_programs(
     owned: &mut Vec<skein_io::kernel::Fd>,
     environment: &[EnvironmentEntry],
     programs: &temper_config_shell::Programs,
+    reach: &temper_config_shell::Reach,
 ) -> Result<service::worker_alone::Service, String> {
     let mut part = part(directories, bytes, environment, programs)?;
     inputs(&mut part, directories, &std::env::current_exe().map_err(|why| why.to_string())?)?;
+    configure_reach(&mut part, reach, directories, programs)?;
     let files = temper_service_shell::read_files(core::mem::take(&mut part.files), skein_shell::effective_user())?;
     let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
     let fetch = service::fetch::Fetch::new(&part.worker, &files, seed).map_err(|why| {
@@ -113,16 +123,21 @@ fn from_figures_with_programs(
         eprintln!("the engine's figures: unknown limit {}; skipped", String::from_utf8_lossy(name));
     }
     let bytes = configuration_with(&part, directories, programs, || find_claude(environment))?;
-    let agent::Prepared { agent, bytes, environment: command_environment } =
-        agent::prepare_bytes(bytes).map_err(|why| format!("the engine's figures: {why}"))?;
+    let prepared = agent::prepare_bytes(bytes).map_err(|why| format!("the engine's figures: {why}"))?;
     let user = skein_shell::effective_user();
-    let runtime = root(&part.named, &bytes, user, owned)?;
+    let mut runtime = root(&part.named, &prepared.bytes, user, owned)?;
     let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
-    let agent_program = part.named.program.clone();
-    let mut service = service::startup::worker_alone(part, files, &agent, runtime, seed)
+    let sources = sources(
+        &prepared.agent,
+        prepared.environment.clone(),
+        path(&part.named.program),
+        path(&directories.cache),
+        user,
+        environment,
+    )?;
+    runtime.reach = prepare_reach(&part, &runtime, &prepared, sources.dump.as_deref(), None, owned)?;
+    let mut service = service::startup::worker_alone(part, files, &prepared.agent, runtime, seed)
         .map_err(|why| String::from_utf8_lossy(&temper_service_core::startup::problems::lines(&why)).into_owned())?;
-    let sources =
-        sources(&agent, command_environment, path(&agent_program), path(&directories.cache), user, environment)?;
     if sources.reuse {
         service.reuse_workspaces();
     }
@@ -159,6 +174,31 @@ pub fn root(
     root_with(worker, configuration, user, owned, skein_shell::symlink_stat, skein_shell::make_root, pin)
 }
 
+/// Resolve and check the file-only reach beside the composed worker settings.
+pub fn configure_reach(
+    part: &mut service::startup::WorkerPart,
+    file: &temper_config_shell::Reach,
+    directories: &Directories,
+    programs: &temper_config_shell::Programs,
+) -> Result<(), String> {
+    part.worker.confinement = reach::configuration::settings(file, directories, programs, part)?;
+    Ok(())
+}
+
+pub use reach::check::check_reach;
+
+/// Open the roots and resolve the pinned agent's additional grants for a confined worker.
+pub fn prepare_reach(
+    part: &service::startup::WorkerPart,
+    runtime: &service::WorkerRuntime,
+    agent: &agent::Prepared,
+    dump: Option<&[u8]>,
+    ripgrep: Option<&Path>,
+    owned: &mut Vec<Fd>,
+) -> Result<Option<service::ReachRuntime>, String> {
+    reach::prepare(part, runtime, agent, dump, ripgrep, owned)
+}
+
 fn root_with(
     worker: &service::startup::NamedWorker,
     configuration: &[u8],
@@ -186,7 +226,7 @@ fn root_with(
         },
         configuration,
     )?;
-    Ok(service::WorkerRuntime { root, path: root_path.as_os_str().as_bytes().into(), agent })
+    Ok(service::WorkerRuntime { reach: None, root, path: root_path.as_os_str().as_bytes().into(), agent })
 }
 
 /// Write a fresh, private agent from the start's checked bytes

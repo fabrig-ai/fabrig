@@ -570,7 +570,7 @@ fn clients_claim_a_listener_adopted_before_the_first_down() {
 }
 
 fn providerless_init() -> crate::Service {
-    const AGENT_OUTPUT: u32 = 48_000; // The stock agent fixture's endpoint output.
+    const AGENT_OUTPUT: u32 = 128_000; // The stock agent fixture's endpoint output.
     let document = fixtures::stock_document();
     let agent = fixtures::parsed_agent(
         fixtures::stock_configuration(temper_service_core::derived::STOCK.payload, AGENT_OUTPUT).expect("stock agent"),

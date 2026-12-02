@@ -106,8 +106,10 @@ Between the core's fleet and a host, whatever its shape:
     those whose turns or answers wait for acknowledgement; and its
     agent's bounds, by which the fleet admits it (../engine/fleet.md):
     the limits a run's start must meet (smith's `protocol/limits.md`):
-    the endpoints it serves, each with the largest window and output a
-    run's models may take on it; the most turns, spend, time and waiting a run
+    the endpoints it serves, each with the largest window a run's models
+    may take on it and the largest output it runs them at, a model's
+    larger output fitted to it in the run's charter (`../engine/fleet.md`,
+    5); the most turns, spend, time and waiting a run
     may have; its checks' timeout; the largest message a run takes, and
     how many its inbox holds; and how many turns it keeps unacknowledged.
     Its agent's bounds also name, if the application gives one, the
@@ -300,7 +302,12 @@ its root chooses otherwise:
   boundary, its environment free of credentials, which come as grants on
   its channel. A program backend is the agent's child, inside that tree,
   started with its source's configuration directory and no credential
-  variable (smith's `protocol/programs.md`, sections 2 and 4.2);
+  variable (smith's `protocol/programs.md`, sections 2 and 4.2). The
+  application may spawn it with a reach, the kernel's bound on what the
+  tree reaches of the files (skein's `skein/docs/design/runtime/io/processes.md`,
+  6): the reach is the application's, built from the workspace it
+  prepared (section 6) and its own machine's facts, and crosses no wire
+  of jig's;
 - **one channel** over the process's pipes, whose rules smith's host
   domain enforces, its host half in the worker's protocol layer
   (section 8);
@@ -445,6 +452,14 @@ jig's workspace vocabulary with the hub, through the root:
   which the protocol layer maps to credentials per operation.
 - **A run with no items** needs no workspace, and its host prepares
   nothing; a worker may still run it, for containment.
+- **What it prepared is what the run reaches.** The directories a
+  workspace answers ready with, each writable or not, are both what the
+  agent is told and the workspace's part of the run's reach, where its
+  application spawns the agent with one (5.1): the application adds the
+  machine's paths, its caches and a scratch of the run's own, and
+  nothing of it crosses to the engine, whose connectors planned the
+  items alone (../engine/preparation.md, 3;
+  `temper/docs/design/domain/worker/reach.md`, section 3).
 - **None in the engine,** by policy: the engine's own slots' root
   composes no workspace (section 3), and a charter whose runs need one is
   placed on workers only.

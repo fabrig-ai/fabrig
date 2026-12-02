@@ -383,7 +383,9 @@ enum PrepareStep {
     Look {
         repository: u32,
     },
-    Make,
+    Make {
+        trees: bool,
+    },
     Clone {
         repository: u32,
     },
@@ -726,7 +728,9 @@ fn admit(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, cached: Cached, o
         match cached {
             Cached::Reused | Cached::Kept => {
                 hold.holding.reuse = true;
-                if hold.holding.documents.is_some() {
+                if cached == Cached::Kept && domain.cache.workstream_caches {
+                    prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Make { trees: false }, env, out)
+                } else if hold.holding.documents.is_some() {
                     stores_step(&hold.holding, &mut domain.cache, id, 0, false, env, out)
                 } else {
                     prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Fetch { repository: 0 }, env, out)
@@ -1229,7 +1233,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
                 | PrepareStep::Head { .. }
                 | PrepareStep::Look { .. }
                 | PrepareStep::Documents
-                | PrepareStep::Make
+                | PrepareStep::Make { .. }
                 | PrepareStep::Clone { .. }
                 | PrepareStep::Fetch { .. }
                 | PrepareStep::Default { .. }
@@ -1743,9 +1747,13 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             }
             Done::Looked { holds: true } => {
                 cache.cloned(holding.workspace, &holding.repositories, &holding.stores);
-                Next::Step(PrepareStep::Fetch { repository: 0 })
+                if cache.workstream_caches {
+                    Next::Step(PrepareStep::Make { trees: false })
+                } else {
+                    Next::Step(PrepareStep::Fetch { repository: 0 })
+                }
             }
-            Done::Looked { holds: false } => Next::Step(PrepareStep::Make),
+            Done::Looked { holds: false } => Next::Step(PrepareStep::Make { trees: true }),
             Done::Failed { fault: _ } | Done::FailedWithOutput { .. } => Next::Failed(Failure::Transient),
             Done::Succeeded
             | Done::Fetched { .. }
@@ -1761,7 +1769,11 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Merged
             | Done::Conflicted { .. } => unreachable!("io ends a look with its own terminals"),
         },
-        PrepareStep::Make => match done {
+        PrepareStep::Make { trees } => match done {
+            Done::Succeeded if !trees && holding.reuse && holding.documents.is_some() => {
+                Next::Stores { from: 0, look: false }
+            }
+            Done::Succeeded if !trees => Next::Step(PrepareStep::Fetch { repository: 0 }),
             Done::Succeeded if holding.repositories.is_empty() => {
                 cache.cloned(holding.workspace, &holding.repositories, &holding.stores);
                 Next::Ready { pack_from: 0 }
@@ -2432,7 +2444,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
         | PrepareStep::Store { .. }
         | PrepareStep::Look { .. }
         | PrepareStep::Documents
-        | PrepareStep::Make
+        | PrepareStep::Make { .. }
         | PrepareStep::Clone { .. }
         | PrepareStep::Fetch { .. }
         | PrepareStep::Default { .. }
@@ -2522,7 +2534,7 @@ fn remember_fetch(holding: &mut Holding, step: PrepareStep, commit: Commit) {
         | PrepareStep::Store { .. }
         | PrepareStep::Look { .. }
         | PrepareStep::Documents
-        | PrepareStep::Make
+        | PrepareStep::Make { .. }
         | PrepareStep::Clone { .. }
         | PrepareStep::AdmitCreate { .. }
         | PrepareStep::Replay { .. }
@@ -2965,12 +2977,13 @@ fn prepare_step(
                 git: git.clone(),
             }
         }
-        PrepareStep::Make => {
+        PrepareStep::Make { trees: false } => Op::Make { workspace, stores: Box::new([]), trees: false },
+        PrepareStep::Make { trees: true } => {
             let mut stores = List::with_capacity(count(holding.stores.len()));
             for borrowed in &holding.stores {
                 stores.push(borrowed.token).expect("spec room");
             }
-            Op::Make { workspace, stores: stores.into_boxed() }
+            Op::Make { workspace, stores: stores.into_boxed(), trees: true }
         }
         PrepareStep::Clone { repository } => {
             let store = borrowed(holding, repository).token;
@@ -4161,7 +4174,7 @@ fn stores_step(
     } else if look {
         PrepareStep::Look { repository: 0 }
     } else {
-        PrepareStep::Make
+        PrepareStep::Make { trees: true }
     };
     prepare_step(holding, cache, id, step, env, out)
 }
@@ -4499,6 +4512,12 @@ fn held_mark(holding: &Holding, env: &Env<Limits>) -> Option<crate::git::Kept> {
         repositories: repositories.into_boxed(),
         when: env.wall.as_nanos(),
     })
+}
+
+/// A prepared repository's object store, still borrowed by its hold.
+pub(crate) fn prepared_store(hold: &Hold, repository: u32) -> Option<Token> {
+    hold.holding.repositories.get(usize::try_from(repository).expect("repository index fits"))?;
+    Some(borrowed(&hold.holding, repository).token)
 }
 
 /// The checkout's head, never a requested start or a fetched input.

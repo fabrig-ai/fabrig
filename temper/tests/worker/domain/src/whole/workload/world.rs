@@ -236,7 +236,8 @@ impl World {
             | Request::ResultsIgnored { .. }
             | Request::AgentSignalled { .. }
             | Request::AgentStopped { .. }
-            | Request::Unprepared { .. } => None,
+            | Request::Unprepared { .. }
+            | Request::FenceRefused { .. } => None,
             other => panic!("unscripted workload request: {other:?}"),
         };
         if let Some(event) = event {

@@ -10,7 +10,7 @@ fn scenario() -> Run {
 }
 
 #[test]
-fn no_credential_variable_reaches_the_program() {
+fn the_program_keeps_host_places_but_drops_credentials() {
     let story = Story {
         turns: vec![smith_fake_claude::Turn::new(vec![smith_fake_claude::Step::Outcome {
             input: serde_json::json!({"outcome":{"form":"report","text":"done","fields":{}}}),
@@ -23,12 +23,21 @@ fn no_credential_variable_reaches_the_program() {
     assert_eq!(run.invocations[0].arguments, ["auth", "status"]);
     assert_eq!(
         run.invocations[0].environment,
-        ["WAIT_PROOF", "HOME", "EARLY_EXIT", "TERM", "CLAUDE_CONFIG_DIR", "ANTHROPIC_CONFIG_DIR"]
+        ["WAIT_PROOF", "HOME", "EARLY_EXIT", "TERM", "CARGO_HOME", "CLAUDE_CONFIG_DIR", "ANTHROPIC_CONFIG_DIR"]
     );
     assert_eq!(run.invocations[1].arguments[0], "-p");
     assert_eq!(
         run.invocations[1].environment,
-        ["WAIT_PROOF", "HOME", "EARLY_EXIT", "TERM", "MCP_TOOL_TIMEOUT", "CLAUDE_CONFIG_DIR", "ANTHROPIC_CONFIG_DIR"]
+        [
+            "WAIT_PROOF",
+            "HOME",
+            "EARLY_EXIT",
+            "TERM",
+            "CARGO_HOME",
+            "MCP_TOOL_TIMEOUT",
+            "CLAUDE_CONFIG_DIR",
+            "ANTHROPIC_CONFIG_DIR"
+        ]
     );
     assert_eq!(run.relay_environments.len(), 1, "the print run reached its relay");
     for name in [

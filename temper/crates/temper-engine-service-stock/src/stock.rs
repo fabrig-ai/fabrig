@@ -410,7 +410,7 @@ pub fn models(llm: &jig_protocol_config::Llm) -> Box<[CatalogueModel]> {
                             program: endpoint.program.clone(),
                             cache_life_ms: if row.number == 8 { 0 } else { 300_000 },
                             window: 1_048_576,
-                            output: 8192,
+                            output: if row.number == 8 { 8192 } else { 128_000 },
                             input_price: row.input,
                             cached_price: row.cached,
                             cache_write_price: row.cache_write,
@@ -442,8 +442,8 @@ pub fn models(llm: &jig_protocol_config::Llm) -> Box<[CatalogueModel]> {
 }
 
 const FORGE: u16 = 1;
-const FIRST_CHOICES: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6.1-sol"];
-const ASK_FIRST_CHOICES: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.1-sol"];
+const FIRST_CHOICES: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6.2-sol"];
+const ASK_FIRST_CHOICES: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.2-sol"];
 
 /// Each project's funding span, from its first period (protocol/configuration/stock.md).
 pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);

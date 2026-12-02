@@ -1,7 +1,14 @@
 # conversation: status
 
-2026-12-01. Where the tree's code lags or departs from [conversation.md](conversation.md).
+2026-12-02. Where the tree's code lags or departs from [conversation.md](conversation.md).
 
+
+
+- **Not yet:** 1, *while it runs*, on an agent's task's page
+  (`../task.md`, 2): its call under way comes from the run's `call` alone, since
+  `Task` (`temper/crates/temper-client-domain-pages/src/pages/task.rs`) drops
+  the call jig streams on the run's text, so an agent's first call shows only
+  once its turn commits. A chat's page takes it from either.
 
 - **Not yet:** 2: the long-message and composer manual proof remains `../../view.status.md`, 4.
 

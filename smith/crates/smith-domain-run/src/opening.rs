@@ -32,6 +32,7 @@ pub(crate) fn main(
     spent: Spend,
     left: Duration,
     limits: &crate::Limits,
+    host_reach: bool,
 ) -> Opening {
     let costs = &limits.schema_costs;
     let mut generated_schema_bytes = match charter.mode {
@@ -65,7 +66,7 @@ pub(crate) fn main(
         save: charter.grants.save,
         llm: charter.llm.clone(),
         line: super::charter::line(&charter.llm, limits.compaction_material),
-        system: prompt::system(charter, workspace, found, charter.budget.remainder(spent, left), resumed),
+        system: prompt::system(charter, workspace, found, charter.budget.remainder(spent, left), resumed, host_reach),
         prompt: copy_of(prompt::BEGIN),
         summary: copy_of(prompt::SUMMARY),
         preamble: copy_of(prompt::PREAMBLE),

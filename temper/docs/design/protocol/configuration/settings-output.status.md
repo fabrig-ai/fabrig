@@ -1,12 +1,11 @@
 # settings-output: status
 
-2026-11-22. Where the tree's code lags or departs from [settings-output.md](settings-output.md).
+2026-12-02. Where the tree's code lags or departs from [settings-output.md](settings-output.md).
 
-- **Not yet:** 1: the supplied retirement inventory has no outcome
-  for the seven-model stock's largest-turn remeasurement or its affected
-  process and live stories. Init pins T at 16,803,810 bytes and
-  `temper/bin/temper-box/tests/suite/startup.rs`'s `turn_bounds` measures it;
-  the plan notes give that figure by reading. The process stories and walks
+- **Not yet:** 1: no outcome is supplied for the stock's largest-turn
+  remeasurement in its process and live stories. Init's agent is the
+  stock agent (`derived.md`, 3), and
+  `temper/bin/temper-box/tests/domain/startup.rs`'s `turn_bounds` measures it. The process stories and walks
   were left for after landing by the user's focused-and-fuzzy-only rule;
   their results, and a fresh measurement log, are unknown here.
 
@@ -24,8 +23,6 @@ remain `README.md`, section 9's deferred work.
   naming that relation; the forge limits' validity check supplies only
   the enclosing limits refusal. The new named checks cover
   `hub.outcome_bytes` and `forge.client.op_bytes`.
-- **Not yet:** 1: the host-answer bound gap remains `smith/docs/design/protocol/limits.status.md`, 2.4. This does not
-  refuse the reference's fallback.
 - **Departs:** 1: the host-input bound departure remains `smith/docs/design/protocol/limits.status.md`, 2.4.
 
-- **Design departs:** 1: the user's request of 2026-11-03 asks 128 kB of a spec and a message and 256 kB of a report, and a box from `temper-box init` takes less, its figures in `temper-init/template/temper.json`: `tasks.message_bytes` and `tasks.result_bytes` 10,660, its agent's message, and templates 1 and 2's report take that bound, because a call's payload is bounded by its model's output of 8,192 tokens and smith offers a message within it. The asked figures stand only in `standard`, 262,144, for a deployment with larger models; `tasks.spec_bytes` 131,072 is reached only from a model whose output admits that payload, and a spec a person writes stops at `people.words`, 8,192. So the largest figures seen, a spec of 19 kB and a report of 46 kB, do not fit a fresh box.  the same request asks a run's brief of 1 MB, and `standard`'s `root.brief.brief_bytes` is 336,713 (`temper-service/src/limits.rs`), because smith's host part must also hold stock charter 5; the owner approved this allowance on 2026-11-08. The larger requested sizes remain unanswered (`README.md`, section 9).
+- **Design departs:** 1: the user's request of 2026-11-03 asks 128 kB of a spec and a message and 256 kB of a report, and a box from `temper-box init` takes less, its figures derived at its start (`derived.md`, 5.1): `tasks.message_bytes` and `tasks.result_bytes` 106,462, its agent's message, and templates 1 and 2's report take that bound, because smith's transcript bounds a call's payload at 106,464 at the stock's output of 128,000 (`derived.md`, 3), its stored `said_text` kept as it is by the user on 2026-12-02, and smith offers a message within the payload. The asked figures stand only in `standard`, 262,144, for a deployment whose agent admits more; `tasks.spec_bytes` 131,072 is reached only by a payload past 106,464, and a spec a person writes stops at `people.words`, 8,192. So a report of the largest size seen, 46 kB, fits a fresh box, and so does a spec of 19 kB that a run writes. The same request asks a run's brief of 1 MB, and `standard`'s `root.brief.brief_bytes` is about 235,505 (`temper-engine-service-vocabulary/src/limits.rs`), because smith's host part must also hold stock charter 5 beside two of the stock's 128,000-token outputs; the owner approved this allowance's rule on 2026-11-08. The larger requested sizes remain unanswered (`README.md`, section 9).

@@ -627,7 +627,8 @@ fn an_anthropic_list_can_make_haiku_the_duplicate_at_model_63() {
     engine.send(protocol::lost(channel));
     engine.settle();
     let bounds = jig_domain_link::Bounds {
-        endpoints: Box::new([EndpointBound { endpoint: 4, window: 1_048_576, output: 8192 }]),
+        // The stock agent's endpoint output (temper/docs/design/protocol/configuration/derived.md, 3).
+        endpoints: Box::new([EndpointBound { endpoint: 4, window: 1_048_576, output: 128_000 }]),
         turns: 1024,
         spend: 1_000_000_000,
         time: skein_lib::Duration::from_secs(86_400),
@@ -1728,7 +1729,7 @@ fn a_claude_configuration_replaces_openai_and_keeps_the_demo() {
                 "address":"api.anthropic.com:443", "transport":"tls", "server_name":"api.anthropic.com",
                 "connect":10000, "handshake":10000, "headers":[],
                 "limits": {
-                    "window":1_048_576, "output":48_000, "reasoning_item":65536, "head":60000, "idle":300_000,
+                    "window":1_048_576, "output":128_000, "reasoning_item":65536, "head":60000, "idle":300_000,
                     "oversized_reasoning":"fail"}},
             demo
         ])

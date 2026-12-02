@@ -321,24 +321,20 @@ fn a_documents_models_are_refused_at_their_paths() {
 }
 
 #[test]
-fn a_model_added_by_rest_is_checked_against_the_agents_bounds() {
+fn a_smaller_rest_output_does_not_warn() {
     let mut engine = engine(&generated());
     engine.charters[0].policy.alternatives = Box::new([]);
-    let mut agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap());
+    let mut agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     let mut problems = crate::startup::Problems::empty();
     let core = config::core(&engine, [7; 16], 7);
     let warnings = crate::startup::checks::admission(&core, &engine, &agent.declaration(), &mut problems);
     assert!(problems.is_empty());
     assert!(warnings.is_empty());
     let rest = agent.bounds.endpoints.iter_mut().find(|endpoint| endpoint.endpoint == 1).unwrap();
-    rest.output = 8191;
+    rest.output = 47_999;
     let warnings = crate::startup::checks::admission(&core, &engine, &agent.declaration(), &mut problems);
     assert!(problems.is_empty());
-    assert_eq!(warnings.problems.len(), 1);
-    assert_eq!(
-        crate::startup::lines(&warnings).as_ref(),
-        b"engine.charters[0].alternatives[2]: needs 8192 output tokens; the agent offers 8191 tokens\n"
-    );
+    assert!(warnings.is_empty());
 }
 
 pub(super) fn generated() -> fixtures::Start {

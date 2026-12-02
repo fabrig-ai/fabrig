@@ -189,6 +189,12 @@ policy.
   configuration directory in its view, and no other login
   (protocol/programs.md, 4.2). A run whose agent could not be started
   fails as such.
+- **With its host's reach and environment, where it gives them.** A
+  host's launch may carry a reach, which the spawn takes whole to io, so
+  the kernel holds the agent's tree to it, and an environment, which is
+  the agent process's own (protocol/agent.md, section 3). Both are the
+  host's: the host domain reads neither, and a spawn io refuses for its
+  reach is an agent that could not be started, its detail io's words.
 - **Gone only once gone:** its process exited, its tree empty, which io
   proves, and its channel read to the end, so what it said before it went
   is heard.

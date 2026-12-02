@@ -349,7 +349,7 @@ impl World {
             | Request::Git { .. }
             | Request::AgentSignalled { .. }
             | Request::AgentStopped { .. }
-            | Request::Unprepared { .. }
+            | Request::Unprepared { .. } | Request::FenceRefused { .. }
             // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
             | Request::Link(host::LinkUp::Paused { .. } | host::LinkUp::Draining) => {}
             Request::Abandon => panic!("unexpected stop bound"),

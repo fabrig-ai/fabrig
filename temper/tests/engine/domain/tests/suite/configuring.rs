@@ -2122,8 +2122,8 @@ fn bounded_call(
     input: &serde_json::Value,
 ) -> (Box<[u8]>, bool) {
     let input = input.to_string();
-    // protocol/configuration/settings-output.md, 1: init's output 8,192 leaves about 10,662 payload bytes.
-    assert!(input.len() <= 10_662, "call exceeds configured payload ceiling: {}", input.len());
+    // protocol/configuration/settings-output.md, 1: init's output 48,000 leaves 63,740 payload bytes.
+    assert!(input.len() <= 63_740, "call exceeds configured payload ceiling: {}", input.len());
     host_tool(&mut world.driver, run, completion, tool, input.as_bytes())
 }
 

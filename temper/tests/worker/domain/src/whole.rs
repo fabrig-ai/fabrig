@@ -363,7 +363,10 @@ impl World {
                     observer.signals.push(note);
                 }
             }
-            Request::ResultsIgnored { .. } | Request::AgentStopped { .. } | Request::Unprepared { .. } => {}
+            Request::ResultsIgnored { .. }
+            | Request::AgentStopped { .. }
+            | Request::Unprepared { .. }
+            | Request::FenceRefused { .. } => {}
             Request::EncodeGuides { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }

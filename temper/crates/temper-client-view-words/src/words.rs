@@ -1649,6 +1649,11 @@ pub enum Word {
     ModelsBack,
     AllModels,
     Effort,
+    Speed,
+    SpeedUsual,
+    SpeedTimes,
+    SpeedHigher,
+    SpeedCredits,
     ModelDefault,
     Model,
 
@@ -2464,7 +2469,8 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Four project Home decision phrases (temper/docs/design/client/pages/home-decisions.md, 1).
 // Four answer refusal phrases (client/pages/needs-you-state.md, 1).
 // An unreadable run end can include the recorded reason (client/pages/task.md, 2).
-const PHRASES: u32 = 3041;
+// The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
+const PHRASES: u32 = 3046;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2495,10 +2501,11 @@ const PHRASES: u32 = 3041;
 // Attention and its waits add twenty-one literal and hole segments.
 // Project Home decisions add eight literal and hole segments.
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
-const SEGMENTS: u32 = 5720;
+// The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
+const SEGMENTS: u32 = 5727;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71087;
-const ALL: [Word; 2282] = [
+const ENGLISH_BYTES: u32 = 71168;
+const ALL: [Word; 2287] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -4068,6 +4075,11 @@ const ALL: [Word; 2282] = [
     Word::ModelsBack,
     Word::AllModels,
     Word::Effort,
+    Word::Speed,
+    Word::SpeedUsual,
+    Word::SpeedTimes,
+    Word::SpeedHigher,
+    Word::SpeedCredits,
     Word::ModelDefault,
     Word::Model,
     Word::WaitRefused,
@@ -6442,6 +6454,11 @@ impl Word {
             Self::ModelsBack => 3955,
             Self::AllModels => 3954,
             Self::Effort => 3953,
+            Self::Speed => 3946,
+            Self::SpeedUsual => 3947,
+            Self::SpeedTimes => 3948,
+            Self::SpeedHigher => 3949,
+            Self::SpeedCredits => 3950,
             Self::ModelDefault => 3952,
             Self::Model => 3951,
             Self::WaitRefused => 1029,
@@ -9043,6 +9060,11 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::Model => (&[b"Model"], &[]),
         Word::ModelDefault => (&[b"default"], &[]),
         Word::Effort => (&[b"Effort"], &[]),
+        Word::Speed => (&[b"Speed"], &[]),
+        Word::SpeedUsual => (&[b"the usual price"], &[]),
+        Word::SpeedTimes => (&[b"", b"\xc3\x97 the price"], &[Name]),
+        Word::SpeedHigher => (&[b"a higher price"], &[]),
+        Word::SpeedCredits => (&[b"from usage credits beyond your plan"], &[]),
         Word::AllModels => (&[b"All models"], &[]),
         Word::ModelsBack => (&[b"\xe2\x80\xb9 Models"], &[]),
         Word::FindModel => (&[b"Find a model"], &[]),

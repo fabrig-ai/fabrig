@@ -876,8 +876,15 @@ fn a_stock_goal_is_reminded_once_of_a_passed_up_question() {
     };
     world.scripted_read_inbox(&reading);
     park(&mut world, &reading);
-    // The unrecorded words have their own one wake; let it park before the next message.
+    // The kept words wake the goal with their own reminder, distinct from the question's.
     let unrecorded = next_goal_run(&mut world, &reading);
+    let reminder = format!(
+        "You heard message {message} and left it: record it with mark_read or a note's records, or defer it naming what you wait for."
+    );
+    assert!(unrecorded.messages.iter().any(|entry| {
+        entry.kind == tasks::MessageKind::HoldingReminder && entry.words.as_ref() == reminder.as_bytes()
+    }));
+    world.scripted_read_inbox(&unrecorded);
     park(&mut world, &unrecorded);
     world.until(Until::Ready);
     assert_goal_idle(&world, &unrecorded);

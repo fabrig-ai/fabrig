@@ -31,9 +31,7 @@ fn a_worker_alone_with_the_owned_examples_worker_fits_one_ring() {
     const IORING_MAX_ENTRIES: u32 = 32_768;
     let input = fixtures::owned_worker_alone_document();
     let directories = config::Directories::working();
-    let mut agent = fixtures::owned_worker_agent();
-    agent.host_limits.message_bytes = 63_740;
-    agent.host_limits.messages = 82;
+    let mut agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     let mut part = crate::startup::worker_part(&input, &directories, Some(b"/usr/bin/git"), &[]).unwrap();
     crate::figures::apply(&mut part, super::figures::stock_figures()).unwrap();
     agent.host_limits.accounts = part.worker.jig.limits.as_ref().unwrap().hub.accounts;
@@ -46,7 +44,8 @@ fn a_worker_alone_with_the_owned_examples_worker_fits_one_ring() {
     );
     let operations = temper_service_core::process::Process::operations_for(
         &part.worker.jig.limits.as_ref().expect("checked worker limits").io,
-        crate::worker_settings::operations(&crate::worker_settings::git_component(part.limits.git_component)).unwrap(),
+        crate::worker_settings::operations(&crate::worker_settings::git_component(part.limits.git_component), 0)
+            .unwrap(),
     )
     .unwrap();
     let mut files = settings::Files { entries: List::with_capacity(2) };

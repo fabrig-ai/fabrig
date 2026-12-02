@@ -739,9 +739,7 @@ fn admission_needs(
                 .push(model_path(charter_index(engine, charter), model), What::Half(crate::startup::EngineWhat::Agent));
             return warnings;
         }
-        AgentShortfall::Window { charter, model } | AgentShortfall::Output { charter, model } => {
-            model_path(charter_index(engine, charter), model)
-        }
+        AgentShortfall::Window { charter, model } => model_path(charter_index(engine, charter), model),
         AgentShortfall::Turns { charter } => admission_charter_path(charter_index(engine, charter)).member(b"turns"),
         AgentShortfall::Time { charter } => admission_charter_path(charter_index(engine, charter)).member(b"time_ms"),
         AgentShortfall::Waiting { charter } => {
@@ -751,7 +749,10 @@ fn admission_needs(
             admission_charter_path(charter_index(engine, charter)).member(b"reserve_time_ms")
         }
         AgentShortfall::Spend => engine_path.member(b"rules").member(b"maximum_run_spend"),
-        AgentShortfall::Message | AgentShortfall::Inbox | AgentShortfall::Unacknowledged => return warnings,
+        AgentShortfall::Output { .. }
+        | AgentShortfall::Message
+        | AgentShortfall::Inbox
+        | AgentShortfall::Unacknowledged => return warnings,
     };
     let figures = fleet::figures(needs, bounds, fleet::HostKind::Worker, why).expect("selected numerical shortfall");
     warnings.push(

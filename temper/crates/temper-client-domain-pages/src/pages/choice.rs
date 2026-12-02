@@ -14,6 +14,9 @@ pub const EFFORTS: u32 = jig_client_protocol_wire::CEILINGS.me_model_efforts;
 /// The search admits at most this many UTF-8 bytes.
 pub const FIND: u32 = 256;
 
+/// The provider's usual speed, kept and sent by this name (jig/docs/design/domain/tasks/README.md, 3).
+pub const STANDARD: &[u8] = b"standard";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Context {
     Template {
@@ -88,10 +91,12 @@ impl Default for Draft {
         }
     }
 }
+/// A press in the picker. `Speed`'s none is standard, and `Some(i)` the selected model's `speeds[i]`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
     Model { index: u32, account: Option<u32> },
     Effort { index: u32 },
+    Speed { index: Option<u32> },
     All,
     Back,
     Find { words: Box<[u8]> },
@@ -104,6 +109,28 @@ pub fn offer(me: &c::Me, project: u32) -> Option<&List<c::MeModel>> {
         }
     }
     None
+}
+/// Whether a model takes this speed: none and `standard` always, another where it declares it.
+fn takes_speed(model: &c::MeModel, speed: Option<&c::Text>) -> bool {
+    let Some(speed) = speed else { return true };
+    if speed.bytes() == STANDARD {
+        return true;
+    }
+    for offered in &model.speeds {
+        if offered.name == *speed {
+            return true;
+        }
+    }
+    false
+}
+/// The speed a pressed model keeps: one it declares, and `standard` where it declares any
+/// (temper/docs/design/client/pages/chat/composer.md, 1, *The menu*).
+fn kept_speed(model: &c::MeModel, speed: Option<&c::Text>) -> Option<c::Text> {
+    let speed = speed?;
+    if model.speeds.is_empty() || !takes_speed(model, Some(speed)) {
+        return None;
+    }
+    Some(speed.clone())
 }
 impl Draft {
     pub(crate) fn reset(&mut self, context: Option<Context>, original: Option<&c::LlmChoice>) {
@@ -203,13 +230,14 @@ impl Draft {
         let Some(project) = self.project() else { return false };
         let Some(models) = offer(me, project) else { return false };
         let Some(model) = models.get(index) else { return false };
-        if model.efforts.is_empty() {
+        let effort = if model.efforts.is_empty() {
             choice.main.effort.is_none()
         } else if let Some(effort) = &choice.main.effort {
             model.efforts.as_slice().contains(effort)
         } else {
             false
-        }
+        };
+        effort && takes_speed(model, choice.main.speed.as_ref())
     }
     pub(crate) fn edit(&mut self, me: &c::Me, act: Act) {
         if self.pending.is_some() {
@@ -233,22 +261,45 @@ impl Draft {
                     self.outcome = None;
                     return;
                 }
+                let speed = match self.chosen(me) {
+                    Some(choice) => kept_speed(model, choice.main.speed.as_ref()),
+                    None => None,
+                };
                 let Some(context) = &mut self.context else { return };
                 let Ok(index) = u8::try_from(index) else { return };
                 context.select(Some(index));
                 self.picked = true;
+                let main = c::ModelEffort { model: model.name.clone(), effort: model.effort.clone(), speed };
                 if let Some(choice) = &mut self.requested {
                     choice.account = account;
-                    choice.main =
-                        c::ModelEffort { model: model.name.clone(), effort: model.effort.clone(), speed: None };
+                    choice.main = main;
                 } else {
-                    self.requested = Some(c::LlmChoice {
-                        later: None,
-                        account,
-                        main: c::ModelEffort { model: model.name.clone(), effort: model.effort.clone(), speed: None },
-                        subagents: List::with_capacity(0),
-                    });
+                    self.requested =
+                        Some(c::LlmChoice { later: None, account, main, subagents: List::with_capacity(0) });
                 }
+            }
+            Act::Speed { index } => {
+                let Some(selected) = self.selected(me) else { return };
+                let Some(model) = models.get(selected) else { return };
+                if model.speeds.is_empty() {
+                    return;
+                }
+                let speed = match index {
+                    Some(index) => {
+                        let Some(speed) = model.speeds.get(index) else { return };
+                        speed.name.clone()
+                    }
+                    None => {
+                        let Ok(standard) = c::Text::new(Box::from(STANDARD), u32::MAX) else { return };
+                        standard
+                    }
+                };
+                if self.requested.is_none() {
+                    self.requested = self.chosen(me).cloned();
+                }
+                let Some(choice) = &mut self.requested else { return };
+                choice.main.speed = Some(speed);
+                self.picked = true;
             }
             Act::Effort { index } => {
                 let Some(selected) = self.selected(me) else { return };
@@ -376,7 +427,7 @@ fn refresh_template(pages: &mut Pages, me: &c::Me, number: u32) {
 pub(crate) fn act(pages: &mut Pages, client: &Client, act: Act, out: &mut Queue<Request>) {
     let Some(me) = accounts::current_me(client) else { return };
     let sends = match &act {
-        Act::Model { .. } | Act::Effort { .. } => true,
+        Act::Model { .. } | Act::Effort { .. } | Act::Speed { .. } => true,
         Act::All | Act::Back | Act::Find { .. } => false,
     };
     pages.choice.edit(me, act);

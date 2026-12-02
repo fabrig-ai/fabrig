@@ -196,6 +196,16 @@ const USAGE_OWNER: Token = Token::new(u64::MAX - 1);
 impl Service {
     /// Prepare every child and queue before a channel byte is read.
     pub fn new(config: Config, seed: u64) -> Result<Service, ConfigError> {
+        Self::with_host_places(config, seed, false, smith_protocol_program::backend::RunFiles::Programs)
+    }
+
+    /// Prepare a service with the host's runtime reach and program files parent.
+    pub fn with_host_places(
+        config: Config,
+        seed: u64,
+        host_reach: bool,
+        run_files: smith_protocol_program::backend::RunFiles,
+    ) -> Result<Service, ConfigError> {
         let limits = config.limits;
         if !limits.io.is_usable() || limits.io.sockets < 3 || limits.file_slots < limits.machine.roots {
             return Err(ConfigError::Io);
@@ -211,14 +221,15 @@ impl Service {
             return Err(ConfigError::Limits);
         }
         let rg_available = config.rg.is_some();
-        let Parts { stages, domain, channel_endpoints, stream_mode } = Stages::parts(config)?;
+        let Parts { mut stages, domain, channel_endpoints, stream_mode } = Stages::parts(config)?;
+        program::use_run_files(&mut stages, run_files);
         let limits = stages.limits;
         let channel = match channel::Component::new(&limits.channel, stream_mode, channel_endpoints) {
             Ok(channel) => channel,
             Err(error) => return Err(ConfigError::Channel(error)),
         };
         let frame = Frame {
-            domain: domain::Domain::new(&limits.domain, domain, rg_available, seed),
+            domain: domain::Domain::new(&limits.domain, domain, rg_available, seed).with_host_reach(host_reach),
             channel,
             io: io::Io::new(&limits.io),
             program_diagnostics: Queue::with_capacity(limits.queue),

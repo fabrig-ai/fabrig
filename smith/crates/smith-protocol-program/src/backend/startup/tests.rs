@@ -43,6 +43,7 @@ fn closing_a_check_keeps_its_late_spawn_until_every_resource_settles() {
     let command = Command::new(
         owner,
         Launch {
+            reach: None,
             program: b"/claude".as_slice().into(),
             arguments: Box::default(),
             environment: Box::default(),

@@ -1,7 +1,7 @@
 # `.temper/ci.toml`, a repository's gates and tiers
 
-Provisional, 2026-11-30, from `../draft/temper-dir-settings.md`, sections
-3, 4.1, 6 and 8 (`../draft/temper-dir-settings.execution.md`, S1). What a repository's `.temper/ci.toml` says: which of its own CI
+Provisional, 2026-11-30, from `../draft/archive/temper-dir-settings.md`, sections
+3, 4.1, 6 and 8 (`../draft/archive/temper-dir-settings.execution.md`, S1). What a repository's `.temper/ci.toml` says: which of its own CI
 workflows temper runs as its test gates and its tiers after landing, how
 it reads their reports, and how often and how long it tries them. Its
 form is read here, and the checks it adds to the judgement of `.temper/`
@@ -178,7 +178,7 @@ the forge's (`../domain/forge/temper-dir.md`, 7).
 ## 10. Later
 
 - **Kind 5 and kind 4's tries leave the store** once every deployment
-  temper reads from carries its files (`../draft/temper-dir-settings.md`,
+  temper reads from carries its files (`../draft/archive/temper-dir-settings.md`,
   section 9). The draft's other files are designed where each belongs:
   `areas-file.md`; `way-file.md`, 6, for `combine`; and
   `../domain/agent/project-charters.md`, 3, for the triager's words.

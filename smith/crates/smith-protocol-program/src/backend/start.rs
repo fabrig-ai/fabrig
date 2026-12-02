@@ -65,6 +65,20 @@ impl Backend {
             self.fail(env, llm::Failure::SignedOut, b"smith: the program source grant is unavailable", up, below);
             return;
         }
+        let files_unavailable = match &self.settings.run_files {
+            super::RunFiles::Programs | super::RunFiles::Host { .. } => false,
+            super::RunFiles::Unavailable => true,
+        };
+        if files_unavailable {
+            self.fail(
+                env,
+                llm::Failure::Program { exit: None },
+                b"smith: SMITH_PROGRAM_FILES is not an existing private absolute directory",
+                up,
+                below,
+            );
+            return;
+        }
         if self.files.prepared() {
             self.current.retain(request, up);
             self.startup.prepare(&mut self.server_up, below);
@@ -98,7 +112,7 @@ impl Backend {
         let mut requests = Queue::uncapped();
         let check = Command::new(
             self.token(Owner::Status),
-            Launch { program, arguments, environment, root: root.descriptor, directory: Box::default() },
+            Launch { program, arguments, environment, root: root.descriptor, directory: Box::default(), reach: None },
             env.now.saturating_add(self.settings.startup),
             self.settings.receiving.max_failure_bytes,
             &mut requests,
@@ -287,11 +301,15 @@ impl Backend {
         } else {
             Box::default()
         };
-        let root = self.settings.workspace.or(self.settings.directory)?;
-        let directory = if self.settings.workspace.is_some() {
-            Box::default()
+        let (root, directory) = if let Some(workspace) = self.settings.workspace {
+            (workspace.descriptor, Box::default())
         } else {
-            skein_lib::bytes::concat(&[&self.run_relative(), b"/work"])
+            let root = match &self.settings.run_files {
+                super::RunFiles::Programs => self.settings.directory?.descriptor,
+                super::RunFiles::Host { root, .. } => *root,
+                super::RunFiles::Unavailable => return None,
+            };
+            (root, skein_lib::bytes::concat(&[&self.run_relative(), b"/work"]))
         };
         let configuration = configuration_directory(&self.settings.program, &self.grant.as_ref()?.source).ok()?;
         let instructions = self.run_path(b"instructions.md");
@@ -338,7 +356,7 @@ impl Backend {
             program,
             args: arguments,
             env: super::replies::environment(&self.settings.environment, &configuration, self.run_time)?,
-            root: root.descriptor,
+            root,
             dir: directory,
             pipes: Box::new([
                 kernel::Pipe { child: 0, way: kernel::Way::In, parent: None },

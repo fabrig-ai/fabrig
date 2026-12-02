@@ -125,6 +125,7 @@ pub(crate) struct Cache {
     releases: u64,
     next_token: u64,
     reuse: bool,
+    pub(crate) workstream_caches: bool,
     stores: Slab<Store>,
 }
 
@@ -222,6 +223,7 @@ impl Cache {
             releases: 0,
             next_token: 0,
             reuse: false,
+            workstream_caches: false,
             stores: Slab::with_capacity(stores),
         }
     }

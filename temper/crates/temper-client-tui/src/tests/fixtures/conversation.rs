@@ -133,8 +133,12 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) weekly: bool,
     pub(in crate::tests) task: Option<Box<c::Task>>,
     pub(in crate::tests) rows: Box<[c::DecodedActivityLine]>,
+    /// An older page's rows, read after `rows` and reaching the history's start.
+    pub(in crate::tests) earlier: Box<[c::DecodedActivityLine]>,
     pub(in crate::tests) writing: Option<&'static [u8]>,
     pub(in crate::tests) current: Option<jig_client_protocol_wire::CurrentCall>,
+    /// A current call delivered on the run text after the run state.
+    pub(in crate::tests) streamed: Option<jig_client_protocol_wire::CurrentCall>,
     pub(in crate::tests) working: bool,
     pub(in crate::tests) older: bool,
     pub(in crate::tests) shown: Option<Shown>,
@@ -157,8 +161,10 @@ impl Input {
             weekly: true,
             task: None,
             rows: Box::default(),
+            earlier: Box::default(),
             writing: None,
             current: None,
+            streamed: None,
             working: false,
             older: false,
             shown: None,
@@ -204,9 +210,12 @@ fn question_entry() -> c::InboxEntry {
     }
 }
 fn activity_page(input: &Input, before: Option<c::Cursor>, answered: &mut bool) -> c::ActivityPage {
+    let earlier = !input.earlier.is_empty();
+    // The older fixture names the same cursor again; an earlier page reaches the start.
+    let more = input.older || (earlier && before.is_none());
     let rows = if before.is_some() {
-        assert!(input.older && *answered, "only the older fixture continues its first page");
-        List::with_capacity(0)
+        assert!((input.older || earlier) && *answered, "only an older fixture continues its first page");
+        List::from_boxed(input.earlier.clone())
     } else {
         assert!(!*answered, "fixture requested its latest activity page twice");
         *answered = true;
@@ -215,7 +224,7 @@ fn activity_page(input: &Input, before: Option<c::Cursor>, answered: &mut bool) 
     c::ActivityPage {
         rows,
         cut: false,
-        before: if input.older { Some(c::Cursor::new(b"older".as_slice().into(), 32).unwrap()) } else { None },
+        before: if more { Some(c::Cursor::new(b"older".as_slice().into(), 32).unwrap()) } else { None },
         after: None,
     }
 }
@@ -311,6 +320,7 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
     run.call.clone_from(&input.current);
     let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
     let mut activity_answered = false;
+    let mut run_watch = None;
     while let Some(request) = out.pop() {
         let up = match request {
             d::Request::Unlinked {
@@ -509,10 +519,13 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
                                 ..
                             },
                     },
-            } => Some(jig_client::Up::Watched {
-                watch,
-                event: c::WatchEvent::Delivered(c::Delivery::RunState(Box::new(run.clone()))),
-            }),
+            } => {
+                run_watch = Some(watch);
+                Some(jig_client::Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::RunState(Box::new(run.clone()))),
+                })
+            }
             d::Request::Unlinked {
                 request:
                     UnlinkedRequest::Down {
@@ -661,7 +674,26 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
             }
         }
     }
+    if let Some(call) = &input.streamed {
+        step(&mut root, streamed_call(run_watch.expect("run watch opened"), call));
+    }
     root
+}
+
+fn streamed_call(watch: skein_lib::Token, call: &jig_client_protocol_wire::CurrentCall) -> Event {
+    let mut writing = jig_client_test_records::run_text_record();
+    writing.attempt = ATTEMPT;
+    writing.turn = jig_client_protocol_wire::ProvisionalTurnName { attempt: ATTEMPT, number: 1, retry: 0 };
+    writing.from = 0;
+    writing.through = 0;
+    writing.call =
+        Some(jig_client_protocol_wire::LiveCall::Raw(jig_client_protocol_wire::LiveCallRaw { value: call.clone() }));
+    let text = jig_client_protocol_link::translate::live::run_text(writing, &link()).unwrap();
+    Event::Client {
+        event: jig_client::Event::Up {
+            up: jig_client::Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Run(Box::new(text))) },
+        },
+    }
 }
 
 #[expect(clippy::manual_map, reason = "the fixture keeps the optional branch without a closure")]

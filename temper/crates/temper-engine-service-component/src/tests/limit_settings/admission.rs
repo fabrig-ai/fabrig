@@ -476,7 +476,7 @@ fn mixed_revisions_take_only_the_live_timeout() {
 #[test]
 fn an_invalid_live_mix_takes_nothing() {
     // The start holds checkout.message_bytes at least as high as the carrier payload.
-    let high = item(b"tool_payload", 64_000);
+    let high = item(b"tool_payload", 110_000);
     let mut service = restart_with_temper_limits(Box::new([high.clone()]));
     let engine = service.engine.as_mut().unwrap();
     let against = engine.domain.settings_revision();

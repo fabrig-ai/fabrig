@@ -71,7 +71,7 @@ fn the_binary_logout_accepts_an_absent_directory() {
 
 use crate::support;
 
-use smith_fake_claude::{Answer, STORY_FILE, ServerScript, Step, Story, Tool, Turn};
+use smith_fake_claude::{Answer, STORY_FILE, Seen, ServerScript, Step, Story, Tool, Turn, Verdict, seen};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Stdio};
 
@@ -194,4 +194,54 @@ fn the_binary_connects_to_its_server() {
     assert_eq!(read_message(&mut reader)["subtype"], "success");
     child.stdin.take();
     assert_eq!(child.wait().expect("exit").code(), Some(0));
+}
+
+#[test]
+fn bash_obeys_permission_and_reports_exit_status_and_output() {
+    let run = |command: &str| Step::Bash { command: command.into() };
+    let success = "test \"$HOME\" = \"$(pwd)\" && printf 'in %s\\n' \"${PWD##*/}\"";
+    let failure = "printf 'before failure\\n'; printf 'diagnostic\\n' >&2; exit 7";
+    let story =
+        Story { turns: vec![Turn::new(vec![run("touch denied"), run(success), run(failure)])], ..Story::default() };
+    let script = ServerScript { verdicts: vec![Verdict::Deny("Not allowed".into())], ..ServerScript::default() };
+    let (scratch, mut child) = print_scripted_child(story, script);
+    let mut reader = BufReader::new(child.stdout.take().expect("output"));
+    assert_eq!(read_message(&mut reader)["subtype"], "init");
+    assert_eq!(read_message(&mut reader)["subtype"], "status");
+    send_user(&mut child);
+    let directory = scratch.path().file_name().expect("scratch name").to_string_lossy();
+    let stdout = format!("in {directory}\n");
+    let ok = format!("exit status: 0\nstdout:\n{stdout}\nstderr:\n");
+    for (expected, error) in [
+        ("Not allowed", true),
+        (ok.as_str(), false),
+        ("exit status: 7\nstdout:\nbefore failure\n\nstderr:\ndiagnostic\n", true),
+    ] {
+        let mut message = read_message(&mut reader);
+        while message["type"] == "system" {
+            message = read_message(&mut reader);
+        }
+        assert_eq!(message["message"]["content"][0]["name"], "Bash");
+        let result = read_message(&mut reader);
+        assert_eq!(result["message"]["content"][0]["content"], expected);
+        assert_eq!(result["message"]["content"][0]["is_error"], error);
+    }
+    assert_eq!(read_message(&mut reader)["subtype"], "success");
+    child.stdin.take();
+    assert_eq!(child.wait().expect("exit").code(), Some(0));
+    assert!(!scratch.path().join("denied").exists());
+    let observations = fs::read(scratch.path().join("config").join(OBSERVATIONS_FILE)).expect("observations");
+    let commands: Vec<_> = seen(&observations).into_iter().filter(|row| matches!(row, Seen::Bash { .. })).collect();
+    assert_eq!(
+        commands,
+        [
+            Seen::Bash { command: success.into(), status: Some(0), stdout, stderr: String::new() },
+            Seen::Bash {
+                command: failure.into(),
+                status: Some(7),
+                stdout: "before failure\n".into(),
+                stderr: "diagnostic\n".into(),
+            },
+        ]
+    );
 }

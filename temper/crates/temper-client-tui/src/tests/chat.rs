@@ -322,6 +322,16 @@ fn the_chat_draws_each_entry() {
             },
             &[(look::SAID, "What landed overnight?")],
         ),
+        row(
+            "opened whole past a screen and a half",
+            two_pages(),
+            &[
+                (look::SAID, "What landed overnight?"),
+                (look::RUN, "Listed changes, read 3 changes"),
+                (look::SAID, "Later words"),
+                (look::AGENT, "The answer"),
+            ],
+        ),
     ];
     rows[4].failed = true;
     rows[7].end = 1;
@@ -383,6 +393,29 @@ fn the_chat_draws_each_entry() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.as_slice().join("\n"));
+}
+
+/// A chat of two activity pages: an older one from its start with a run and its first words
+/// line, and a newest one that weighs a screen and a half, where an opening by weight stops.
+fn two_pages() -> Input {
+    let run = turn(&[
+        call(1, b"see", b"{\"address\":\"changes\"}", false),
+        call(2, b"see", b"{\"address\":\"change 1\"}", false),
+        call(3, b"see", b"{\"address\":\"change 2\"}", false),
+        call(4, b"see", b"{\"address\":\"change 3\"}", false),
+    ]);
+    let mut said = words(c::Requester::Person(73), b"Later words");
+    said.source.position = 2;
+    let mut newest = turn(&[
+        c::Block::Opaque { dialect: text(&[b'x'; 1500]), size: 1500 },
+        c::Block::Opaque { dialect: text(&[b'y'; 1500]), size: 1500 },
+        c::Block::Text(text(b"The answer")),
+    ]);
+    newest.source.position = 3;
+    newest.source.line = c::Activity::Turn { reply: 2, attempt: ATTEMPT, turn: 2, read: None };
+    newest.decoded.as_mut().unwrap().name.number = 2;
+    assert!(newest.weight() >= d::pages::chat::OPENING_WEIGHT, "the newest page holds a screen and a half");
+    Input { rows: Box::new([newest]), earlier: Box::new([run, said]), ..Input::empty() }
 }
 
 fn card_entries() -> Box<[Entry]> {
@@ -1507,6 +1540,32 @@ fn a_list_takes_escape_without_hiding_the_clock() {
 
 fn after_run_began(millis: u64) -> Wall {
     Wall::from_nanos(RUN_BEGAN.as_nanos().checked_add(Duration::from_millis(millis).as_nanos()).unwrap())
+}
+
+#[test]
+fn a_streamed_call_draws_before_the_first_turn_commits() {
+    const REQUEST: &[u8] = b"What does held.txt on qa-held say?";
+    const INPUT: &[u8] = br#"{"address":"file work/hello held.txt qa-held"}"#;
+    const NAME: &str = "Reading held.txt…";
+    const ARGUMENT: &str = "  └  file work/hello held.txt qa-held";
+    let mut task = task();
+    task.chip.title = c::DocumentText::complete(text(REQUEST));
+    task.spec.specification.words = c::DocumentText::complete(text(REQUEST));
+    let root = root(&Input {
+        working: true,
+        task: Some(Box::new(task)),
+        streamed: Some(current_call(b"see", INPUT, Some(RUN_BEGAN))),
+        ..Input::empty()
+    });
+    let tui = run_tui();
+    let mut view = view();
+    let printed = run_frame(&mut view, &tui, &root, after_run_began(100)).text();
+    let (row, name) = frame_row(&printed, NAME);
+    assert_eq!(name, "▸ Reading held.txt…");
+    assert_eq!(frame_row(&printed, ARGUMENT), (row + 1, ARGUMENT));
+
+    let printed = run_frame(&mut view, &tui, &root, after_run_began(2000)).text();
+    assert_eq!(frame_row(&printed, ARGUMENT).1, "  └  file work/hello held.txt qa-held · 2 s");
 }
 
 #[test]

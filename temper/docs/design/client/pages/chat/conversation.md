@@ -128,7 +128,12 @@
       status is active (`chats::working`) or an agent's run is out (`../task.md`, 2),
       has `temper-work-running` and no time. It counts what has ended, and
       its description is the call under way, from the run's `call` (jig's
-      `RunState`), the phrase's present form in faint words: "checking
+      `RunState`), which jig also streams on the run's text while a turn is
+      being written (`RunText.call`, its raw form, `LiveCall::Raw`), so that
+      the call stands from its start, before its turn commits: the chat
+      takes it from whichever of the two its run watch delivered last
+      (`jig/docs/design/client/domain/client/watches.md`, 3, *The call
+      being written*). It reads as the phrase's present form in faint words: "checking
       template 2", "reading index", "reading src/main.rs", "searching for
       WORDS", "running cargo test"; any other tool, and a call whose input
       can't be read, its name. The stylesheet adds the "…", and the
@@ -270,6 +275,10 @@ measures it (skein's `ui/web/patches.md`, section 1).
   newest rows and older cursor intact. Empty pages spend the same bounded
   initial read count as nonempty pages, at most the window's row capacity.
   Transient failures retry the same read under the conversation's retry rule.
+  A shell that reads no earlier page as the head nears, the TUI, asks for
+  its opening whole: its initial reads go on past that weight and stop at
+  the others alone (`../../tui/pages/chat.md`, 1, *Reading back*). The
+  browser and the terminal keep the weight.
 - **The window** fills `document_bytes`, with no count of lines: its `lines`
   is what its bytes hold (`thread_limits`). `Limits::window_bytes` names a
   narrower window, of at least `long_text` and at most `document_bytes`, where

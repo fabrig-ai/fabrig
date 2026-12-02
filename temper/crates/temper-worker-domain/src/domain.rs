@@ -36,6 +36,7 @@ use crate::workspace::{Items, Workspace};
 #[derive(Debug)]
 pub struct Domain {
     pub(crate) host: host::Hub,
+    pub(crate) fence_refusal: Option<Box<[u8]>>,
     pub(crate) checkout: checkout::Domain,
     pub(crate) push_admits: crate::push_admission::Admits,
     pub(crate) agent: agent::Domain,
@@ -102,6 +103,29 @@ pub struct Domain {
 }
 
 impl Domain {
+    /// Before serving, record why starts that rely on the fence must be refused.
+    pub fn refuse_without_fence(&mut self, detail: Box<[u8]>) {
+        self.fence_refusal = Some(detail);
+    }
+
+    #[must_use]
+    pub const fn fence_unavailable(&self) -> bool {
+        self.fence_refusal.is_some()
+    }
+
+    /// The hosted attempt and the start smith holds until its agent opens.
+    #[must_use]
+    pub fn spawning(&self, owner: Token) -> Option<(Hosting, &agent::Start)> {
+        let (client, start) = self.agent.spawning(owner)?;
+        Some((self.host.hosting(client)?, start))
+    }
+
+    /// The store borrowed by a prepared run's repository in the start's directory order.
+    #[must_use]
+    pub fn prepared_store(&self, directory: Token, repository: u32) -> Option<Token> {
+        crate::workspace::prepared_store(self, directory, repository)
+    }
+
     /// The items' hook ceiling in seconds for an agent start's held checkout.
     #[must_use]
     pub fn hook_timeout_ceiling(&self, run: Token, directory: Token) -> Option<u32> {
@@ -215,6 +239,7 @@ impl Domain {
         let agents = limits.agent.agents;
         Domain {
             host: host::Hub::new(&limits.host),
+            fence_refusal: None,
             checkout: checkout::Domain::new(&limits.checkout),
             push_admits: crate::push_admission::Admits::new(slots),
             agent: agent::Domain::new(&limits.agent),
@@ -272,6 +297,11 @@ impl Domain {
     /// Restore the workspaces the protocol start kept for their runs.
     pub fn restore_workspaces(&mut self, marks: Box<[checkout::git::Kept]>) {
         self.checkout.restore_workspaces(marks);
+    }
+
+    /// The checkout has a private cache tree even when it takes up existing clones.
+    pub fn use_workstream_caches(&mut self) {
+        self.checkout.use_workstream_caches();
     }
 
     /// Keep matching clones when an idle checkout workspace is evicted.

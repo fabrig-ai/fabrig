@@ -1,4 +1,8 @@
 //! The worker binary's table and dispatch (temper/docs/design/protocol/binaries.md, 5).
+// macOS deliberately never refuses a run for lack of Landlock.
+#[cfg(target_os = "linux")]
+mod fence;
+
 use std::process::{Command, Stdio};
 use temper_config_shell::{File, Shape, render};
 use temper_worker_shell::WORKER;

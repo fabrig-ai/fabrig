@@ -1,0 +1,18 @@
+recipe 1
+web see "No project yet"
+web see "Set up temper"
+ctl project make Hello --key qa-hello-project
+ctl forge connect forgejo-admin {forgejo.admin} --first work/hello --project Hello --api {forgejo.api} --git {forgejo.git} --git-program {git} --key qa-hello
+ctl forge list --until made:1
+ctl account add-key 1 {model.key} --key qa-model
+ctl account list --until usable
+web reload "/projects/1"
+web see "work/hello is in Hello"
+forge push forgejo work/hello qa-held "Hold held.txt's read for 7 s" ".fake-forge/reads" "held.txt"
+web reload "/projects/1"
+tui see "Ask temper"
+tui key paste "/ask What does held.txt on qa-held say?"
+tui key enter
+tui see "was read after its hold"
+check
+tui see "Where you left off"

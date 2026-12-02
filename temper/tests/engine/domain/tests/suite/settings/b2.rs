@@ -6,7 +6,7 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::{fixtures, forge_stand::ForgeStand, protocol};
 use temper_engine_service_stock::stock::CHAT_INSTRUCTIONS;
 
-const K: u64 = 8_720;
+const K: u64 = 13_512; // Sol: C = ceil((1,048,576 × 2,000 + 128,000 × 10,000) / 1,000,000), K = 4C.
 const CHANNEL: Token = Token::new(7);
 
 use super::stock::box_model;

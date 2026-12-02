@@ -11,6 +11,11 @@
       "name": "gpt-6.1-sol",
       "window": 1048576,
       "output": 8192
+    }},
+    {{
+      "name": "gpt-6.2-sol",
+      "window": 1048576,
+      "output": 8192
     }}
   ],
   "cued": [

@@ -67,13 +67,15 @@ pub fn without(entries: List<(Box<[u8]>, Secret)>, name: &[u8]) -> List<(Box<[u8
 /// The small worlds' provider and catalogue facts are typed inputs, not deployment members.
 pub fn given(input: &(impl Input + ?Sized), _directories: &jig_protocol_config::Directories) -> crate::stock::Given {
     use jig_protocol_config as config;
+    use temper_service_core::derived::{LIVE_GOALS, STOCK, TOOL_PAYLOAD_FLOOR};
     let input = input.configured();
     let words = input.jig.core.tasks.result_bytes;
     let llm = config::Llm { models: Box::new([]), providers: Box::new([]), endpoints: Box::new([]) };
     let models = crate::stock::models(&llm).into_vec().into_iter().filter(|row| row.model.provider == 1).collect();
     let mut jig = crate::stock::with_models(models, words);
     jig.providers = temper_worker_service_fixtures::providers();
-    let root = crate::limits::engine(&config::stock(), &crate::limits::stock()).expect("stock fixture limits");
+    let (jig_stock, own) = crate::limits::base(LIVE_GOALS, TOOL_PAYLOAD_FLOOR, STOCK).unwrap();
+    let root = crate::limits::engine(&jig_stock, &own).expect("stock fixture limits");
     crate::stock::Given::Own { jig, forge: crate::stock::forge(&root), ways: crate::stock::ways() }
 }
 pub fn checked_start(
@@ -173,7 +175,9 @@ pub fn startup_agent_with_spend(spend: u64) -> settings::Agent {
     agent.host_limits.message_bytes = hub.event_bytes.checked_add(temper_worker_domain::SEPARATOR).unwrap();
     agent.bounds.message_bytes = 512;
     agent.bounds.spend = spend;
-    agent.bounds.endpoints = Box::new([EndpointBound { endpoint: 1, window: 1_048_576, output: 8192 }]);
+    // The stock agent's endpoint output (protocol/configuration/derived.md, 3),
+    // which the stock models declare.
+    agent.bounds.endpoints = Box::new([EndpointBound { endpoint: 1, window: 1_048_576, output: 48_000 }]);
     agent
 }
 

@@ -355,7 +355,7 @@ fn profile_question_bound(input: &(impl fixtures::Input + ?Sized)) -> u32 {
 #[test]
 fn the_reference_profile_keeps_four_questions_per_change() {
     let generated = super::stock::generated();
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).expect("init agent"));
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).expect("init agent"));
     assert_eq!(profile_question_bound(&generated), 80, "init keeps standard's bound");
     complete_profile_startup(&generated, &agent);
     let reference = reference_document(&generated);
@@ -366,7 +366,7 @@ fn the_reference_profile_keeps_four_questions_per_change() {
 #[test]
 fn shipped_payload_profiles_pass_complete_startup_checks() {
     let generated = super::stock::generated();
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).expect("stock agent"));
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).expect("stock agent"));
     complete_profile_startup(&generated, &agent);
     complete_profile_startup(&reference_document(&generated), &reference_agent());
 }
@@ -376,7 +376,7 @@ fn raised_checkout_profiles_pass_complete_startup_checks() {
     let mut stock = super::stock::generated();
     stock.own.checkout.conflicts = 1024;
     stock.own.git_component.stdout_bytes = 262_144;
-    let stock_agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).expect("stock agent"));
+    let stock_agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).expect("stock agent"));
     complete_profile_startup(&stock, &stock_agent);
     let mut small = fixtures::document();
     let mut agent = fixtures::startup_agent();
@@ -517,7 +517,7 @@ fn landing_members_fits_the_prepare_prefixes_channel_envelope() {
 #[test]
 fn init_documents_start_without_carrier_overrides() {
     let generated = super::stock::generated();
-    let agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap());
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     let checked = crate::startup::checked_start_with(
         &generated,
         &jig_protocol_config::Directories::working(),
@@ -531,7 +531,7 @@ fn init_documents_start_without_carrier_overrides() {
     )
     .unwrap();
     assert_eq!(checked.engine.jig.limits.hub.turn_bytes, u64::from(agent.limits.bodies.turn_body));
-    assert_eq!(checked.engine.jig.limits.core.tasks.message_bytes, 63_738);
+    assert_eq!(checked.engine.jig.limits.core.tasks.message_bytes, 106_462);
     assert_eq!(checked.engine.limits.tool_payload, 63_740);
     assert_eq!(checked.engine.limits.root.transcript_memory, 1_073_741_824);
 }
@@ -548,7 +548,7 @@ fn reference_overrides_stand_over_the_derived_base() {
 #[test]
 fn box_start_refuses_twice_the_stock_turn_without_panicking() {
     let document = super::stock::generated();
-    let mut agent = fixtures::parsed_agent(fixtures::stock_configuration(63_740, 48_000).unwrap());
+    let mut agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
     agent.limits.bodies.turn_body = temper_service_core::derived::STOCK.turn * 2;
     let found = crate::startup::checked_start_with(
         &document,

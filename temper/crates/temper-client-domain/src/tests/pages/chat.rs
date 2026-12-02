@@ -99,6 +99,91 @@ fn a_chat_opens_to_its_opening_or_a_screen_and_a_half() {
         assert!(f.out.is_empty(), "{name}: no additional read");
     }
 }
+fn whole_limits() -> crate::Limits {
+    let mut limits = fixtures::limits();
+    limits.opening = crate::limits::Opening::Whole;
+    limits
+}
+#[test]
+fn a_chat_opened_whole_reads_past_a_screen_and_a_half_to_its_start() {
+    use jig_client::thread::window::End;
+    let (mut chat, client, mut out) = reading_chat(&whole_limits());
+    let cursor = c::Cursor::new(Box::from(*b"opening"), 7).unwrap();
+    // Two lines, one message and one text block carry the reply's bytes.
+    let mut words = skein_lib::bytes::zeroed(usize::try_from(OPENING_WEIGHT - 4 * u64::from(c::LINE_ROOM)).unwrap());
+    words.fill(b'x');
+    let page = completed_activity(Some(cursor.clone()), &words);
+    let mut weight = 0_u64;
+    for row in &page.rows {
+        weight = weight.checked_add(row.weight()).unwrap();
+    }
+    assert_eq!(weight, OPENING_WEIGHT, "the newest page holds a screen and a half");
+    chat.told(Time::ZERO, &client, Told::Page { handle: chat.activity, page: activity_answer(page) }, &mut out);
+    assert_eq!(
+        out.pop(),
+        Some(Request::Client(Event::Read {
+            handle: chat.activity,
+            read: Readable::Jig(c::Read::Activity { task: f::TASK, before: Some(cursor) }),
+        })),
+        "a whole opening reads on past the weight"
+    );
+    assert!(out.is_empty());
+    let mut rows = skein_lib::List::with_capacity(1);
+    rows.push(owner_activity(
+        1,
+        c::Activity::RunBegan { attempt: f::ATTEMPT, why: c::RunWhy::Made, resumed: false, fresh: None },
+    ))
+    .unwrap();
+    chat.told(
+        Time::ZERO,
+        &client,
+        Told::Page {
+            handle: chat.activity,
+            page: activity_answer(c::ActivityPage { rows, before: None, after: None, cut: false }),
+        },
+        &mut out,
+    );
+    assert!(chat.thread.lines.edges.reaches(End::After), "the opening reaches the history's start");
+    assert_eq!(chat.thread.lines.rows.len(), 3);
+    assert!(chat.thread.reading.is_none());
+    assert!(out.is_empty(), "the history's end ends the opening");
+}
+#[test]
+fn a_whole_opening_stops_at_the_window_a_lasting_failure_or_a_still_cursor() {
+    use jig_client::thread::window::End;
+    for name in ["window", "failure", "cursor"] {
+        let mut limits = whole_limits();
+        if name == "window" {
+            limits.client.domain.document_bytes = u64::from(3 * c::LINE_ROOM);
+        }
+        let (mut chat, client, mut out) = reading_chat(&limits);
+        window_page(&mut chat, &client, &mut out, 0, WINDOW_PAGES);
+        assert!(out.pop().is_some(), "{name}: the opening reads an older page");
+        let rows = chat.thread.lines.rows.clone();
+        let edges = chat.thread.lines.edges.clone();
+        if name == "failure" {
+            chat.told(
+                Time::ZERO,
+                &client,
+                Told::Page {
+                    handle: chat.activity,
+                    page: jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
+                },
+                &mut out,
+            );
+            assert_eq!(chat.thread.read_failed, Some(End::After));
+        } else {
+            // Each window page names the same older cursor.
+            window_page(&mut chat, &client, &mut out, 1, WINDOW_PAGES);
+            assert!(chat.thread.reading.is_none(), "{name}");
+        }
+        if name != "cursor" {
+            assert_eq!(chat.thread.lines.rows, rows, "{name}: the newest rows are held");
+            assert_eq!(chat.thread.lines.edges, edges, "{name}: the older cursor is kept");
+        }
+        assert!(out.is_empty(), "{name}: the opening ends");
+    }
+}
 const FAST_REPLY: &[u8] = b"Hello from the local fake model.";
 fn completed_activity(before: Option<c::Cursor>, words: &[u8]) -> c::ActivityPage {
     let mut blocks = skein_lib::List::with_capacity(1);
@@ -276,6 +361,85 @@ fn run_state(writing: Option<c::RunText>) -> c::Delivery {
         call: None,
     }))
 }
+const HELD_INPUT: &[u8] = br#"{"address":"file work/hello held.txt qa-held"}"#;
+const CALL_BEGAN: skein_lib::Wall = skein_lib::Wall::from_nanos(3_000_000_000);
+
+fn held_call() -> c::CurrentCall {
+    c::CurrentCall {
+        identity: c::CallIdentity {
+            owner: skein_lib::Token::new(1),
+            sequence: 1,
+            retry: 0,
+            id: fixtures::acts::text(b"r1"),
+        },
+        tool: fixtures::acts::text(b"see"),
+        input: c::Text::new(HELD_INPUT.into(), u32::try_from(HELD_INPUT.len()).unwrap()).unwrap(),
+        cut: false,
+        began: Some(CALL_BEGAN),
+    }
+}
+
+#[test]
+fn a_chats_stream_names_the_call_before_the_first_turn_commits() {
+    let mut f = f::opened();
+    let watch = open_run(&mut f);
+    run_delivery(&mut f, watch, run_state(None));
+    let mut text = run_text(0, b"");
+    text.turn.number = 1;
+    text.call = Some(c::LiveCall::Raw(held_call()));
+    run_delivery(&mut f, watch, c::Delivery::Run(Box::new(text)));
+
+    let call = f.chat.current_call().expect("the streamed call is under way");
+    assert_eq!(call.tool.bytes(), b"see");
+    assert_eq!(call.input.bytes(), HELD_INPUT);
+    assert_eq!(call.began, Some(CALL_BEGAN));
+}
+
+#[test]
+fn a_chats_latest_run_delivery_sets_or_clears_the_call() {
+    let mut f = f::opened();
+    let watch = open_run(&mut f);
+    let mut text = run_text(0, b"");
+    text.call = Some(c::LiveCall::Raw(held_call()));
+    let streamed = c::Delivery::Run(Box::new(text.clone()));
+    let c::Delivery::RunState(mut state) = run_state(None) else { panic!("run state") };
+    let mut other = held_call();
+    other.identity.sequence = 2;
+    other.identity.id = fixtures::acts::text(b"r2");
+    other.tool = fixtures::acts::text(b"search");
+    other.input = fixtures::acts::text(br#"{"words":"held.txt"}"#);
+    state.call = Some(other);
+    let named = c::Delivery::RunState(state.clone());
+
+    run_delivery(&mut f, watch, streamed.clone());
+    assert_eq!(f.chat.current_call(), Some(&held_call()));
+    run_delivery(&mut f, watch, run_state(None));
+    assert_eq!(f.chat.current_call(), None, "a run state clears a streamed call");
+
+    run_delivery(&mut f, watch, named.clone());
+    assert_eq!(f.chat.current_call(), state.call.as_ref());
+    text.call = None;
+    run_delivery(&mut f, watch, c::Delivery::Run(Box::new(text.clone())));
+    assert_eq!(f.chat.current_call(), None, "a stream clears a run state's call");
+
+    run_delivery(&mut f, watch, streamed);
+    run_delivery(&mut f, watch, named);
+    assert_eq!(f.chat.current_call(), state.call.as_ref(), "a run state replaces a streamed call");
+
+    text.call = Some(c::LiveCall::Decoded(c::Call {
+        number: 1,
+        tool: fixtures::acts::text(b"see"),
+        input: fixtures::acts::text(b"{}"),
+        outcome: None,
+        failed: false,
+        answer: None,
+        objects: skein_lib::List::with_capacity(0),
+        parts: skein_lib::List::with_capacity(0),
+    }));
+    run_delivery(&mut f, watch, c::Delivery::Run(Box::new(text)));
+    assert_eq!(f.chat.current_call(), None, "decoded text names no current call");
+}
+
 #[test]
 fn a_chats_stream_suffix_extends_its_provisional_turn_until_committed() {
     let mut f = f::opened();

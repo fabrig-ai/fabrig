@@ -320,7 +320,7 @@ baseline recounted, a generated file made again), with no model.
   outlasts the rule's timer or leaves a conflict marker puts the
   directory back as the merge left it, every process it started
   stopped first, and leaves its files unmerged (fabrig's
-  `tools/merge/README.md`; `../draft/settle-while-stacking.md`, 3).
+  `tools/merge/README.md`; `../draft/archive/settle-while-stacking.md`, 3).
   The kept images beside it, `settled/` and `dev/`, are left to the
   resolution. A generator that is unavailable, fails or
   does not produce a fresh file free of conflict markers leaves the

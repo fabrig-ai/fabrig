@@ -104,34 +104,19 @@ fn a_hello_without_required_models_is_admitted() {
 }
 
 #[test]
-fn a_declared_models_smaller_window_or_output_refuses_hello() {
-    for (window, output, why) in [
-        (MODEL_WINDOW - 1, MODEL_OUTPUT, AgentShortfall::Window { charter: MODEL_CHARTER, model: 0 }),
-        (MODEL_WINDOW, MODEL_OUTPUT - 1, AgentShortfall::Output { charter: MODEL_CHARTER, model: 0 }),
-    ] {
-        let mut fleet = Fleet::new();
-        let mut bounds = model_bounds(&[b"alternative", b"main"]);
-        let model = bounds.endpoints.iter_mut().find(|model| model.endpoint == 1).expect("declared main model");
-        model.window = window;
-        model.output = output;
-        let figures = match why {
-            AgentShortfall::Window { .. } => {
-                fleet::Figures { required: u64::from(MODEL_WINDOW), offered: u64::from(window) }
-            }
-            AgentShortfall::Output { .. } => {
-                fleet::Figures { required: u64::from(MODEL_OUTPUT), offered: u64::from(output) }
-            }
-            _ => unreachable!("window or output fixture"),
-        };
-        assert_eq!(
-            fleet.send(Event::Hello { worker: 0, channel: FIRST, hello: hello(bounds) }),
-            vec![Request::Refuse {
-                channel: FIRST,
-                hello: Some(fleet::HelloRefused { why: HelloRefusal::Agent { why }, figures: Some(figures) })
-            }]
-        );
-        assert_eq!(fleet.domain.hello_refusals().get(0).expect("refused hello").why, HelloRefusal::Agent { why });
-    }
+fn a_smaller_window_refuses_hello_with_its_figures() {
+    let mut fleet = Fleet::new();
+    let mut bounds = model_bounds(&[b"alternative", b"main"]);
+    let main = bounds.endpoints.iter_mut().find(|model| model.endpoint == 1).expect("declared main model");
+    main.window = MODEL_WINDOW - 1;
+    main.output = MODEL_OUTPUT - 1;
+    let why = HelloRefusal::Agent { why: AgentShortfall::Window { charter: MODEL_CHARTER, model: 0 } };
+    let figures = fleet::Figures { required: u64::from(MODEL_WINDOW), offered: u64::from(MODEL_WINDOW - 1) };
+    assert_eq!(
+        fleet.send(Event::Hello { worker: 0, channel: FIRST, hello: hello(bounds) }),
+        vec![Request::Refuse { channel: FIRST, hello: Some(fleet::HelloRefused { why, figures: Some(figures) }) }]
+    );
+    assert_eq!(fleet.domain.hello_refusals().get(0).expect("refused hello").why, why);
 }
 
 #[test]
@@ -164,7 +149,10 @@ fn a_waiting_run_is_placed_when_a_suitable_host_joins() {
     assert_eq!(fleet.settle().len(), 0);
     assert_eq!(fleet.domain.waiting(), 1);
     assert!(!fleet.domain.is_ready(), "an unavailable model does not spin");
-    fleet.hello(SUITABLE, &[b"main", b"alternative"]);
+    let mut bounds = model_bounds(&[b"alternative", b"main"]);
+    bounds.endpoints.iter_mut().find(|model| model.endpoint == 1).expect("declared main model").output =
+        MODEL_OUTPUT - 1;
+    assert_eq!(fleet.send(Event::Hello { worker: 0, channel: SUITABLE, hello: hello(bounds) }), []);
     assert_eq!(fleet.settle(), vec![SUITABLE]);
     assert_eq!(fleet.domain.waiting(), 0);
 }

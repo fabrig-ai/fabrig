@@ -294,6 +294,24 @@ It may also run on any other model the deployment offers; read_models lists them
 }
 
 #[test]
+fn a_confined_agent_describes_command_reach_in_its_whole_main_system_text() {
+    let settings =
+        Settings { job: Job::Reporting, host_reach: true, network: Span::millis(1, 1), ..Settings::calm(1101) };
+    let (disk, mounted) = workspace();
+    let mut charter = charter(&settings, MAIN_INSTRUCTIONS);
+    charter.grants.tools.shell = true;
+    let mut world =
+        World::with_workspace_scripts_charter(settings, None, Some(mounted), disk, typed_scripts(), charter);
+    world.run(10_000);
+    let mechanics = MAIN_MECHANICS.replace(
+        "You can write and edit files in its writable repositories.\n",
+        "You can write and edit files in its writable repositories.\nYou can run shell commands.\nCommands reach only the checkout, the machine's programs, read-only, and a scratch directory of their own, `$HOME` and `$TMPDIR`; any other path fails with *permission denied*.\n",
+    );
+    let expected = [MAIN_INSTRUCTIONS, "\n\n", SECTIONS, GUIDES, &mechanics, MAIN_BUDGET].concat();
+    assert_eq!(world.prompts().first().expect("main opened").system.as_ref(), expected.as_bytes());
+}
+
+#[test]
 fn ordered_sections_and_instructions_reach_main_but_child_receives_only_its_own_task() {
     let settings = Settings { job: Job::Reporting, network: Span::millis(1, 1), ..Settings::calm(1101) };
     let (disk, mounted) = workspace();

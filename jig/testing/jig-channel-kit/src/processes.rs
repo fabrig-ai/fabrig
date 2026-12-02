@@ -352,31 +352,36 @@ pub(crate) fn worker_document(
         .expect("worker configuration");
     Proc::Worker(Box::new(ServiceHost::new(service, true)))
 }
-pub(crate) fn agent(_spawn: &kernel::Spawn, inherited: &Inherited) -> Proc {
-    agent_configured(inherited, fixtures::agent_configuration(), false)
+pub(crate) fn agent(spawn: &kernel::Spawn, inherited: &Inherited) -> Proc {
+    agent_configured(spawn, inherited, fixtures::agent_configuration(), false)
 }
-pub(crate) fn agent_providers(_spawn: &kernel::Spawn, inherited: &Inherited) -> Proc {
+pub(crate) fn agent_providers(spawn: &kernel::Spawn, inherited: &Inherited) -> Proc {
     let mut config = fixtures::agent_configuration();
     config.limits.llm.llms = 2;
     config.limits.llm.accounts = 3;
     config.limits.memory = 4 << 30;
-    agent_configured(inherited, config, false)
+    agent_configured(spawn, inherited, config, false)
 }
-pub(crate) fn agent_slow(_spawn: &kernel::Spawn, inherited: &Inherited) -> Proc {
-    agent_configured(inherited, fixtures::agent_configuration(), true)
+pub(crate) fn agent_slow(spawn: &kernel::Spawn, inherited: &Inherited) -> Proc {
+    agent_configured(spawn, inherited, fixtures::agent_configuration(), true)
 }
 /// An agent calling Anthropic's path, where a key goes out as a key.
-pub(crate) fn agent_anthropic(_spawn: &kernel::Spawn, inherited: &Inherited) -> Proc {
-    agent_configured(inherited, fixtures::anthropic_agent_configuration(), false)
+pub(crate) fn agent_anthropic(spawn: &kernel::Spawn, inherited: &Inherited) -> Proc {
+    agent_configured(spawn, inherited, fixtures::anthropic_agent_configuration(), false)
 }
-fn agent_configured(inherited: &Inherited, mut configuration: smith_agent_service::Config, slow: bool) -> Proc {
+fn agent_configured(
+    spawn: &kernel::Spawn,
+    inherited: &Inherited,
+    mut configuration: smith_agent_service::Config,
+    slow: bool,
+) -> Proc {
     let fd = inherited.pipes.iter().find(|(child, _)| *child == 2).expect("stderr").1;
     let (errors, capture) = agent_fixture::AgentErrors::pipe(fd);
     if slow {
         configuration.domain.limits[0].head = skein_lib::Duration::from_secs(30);
     }
 
-    let agent = agent_fixture::configured(configuration, fixtures::SEED, inherited, errors.clone());
+    let agent = agent_fixture::configured(configuration, fixtures::SEED, inherited, errors.clone(), spawn);
     Proc::Agent {
         host: Box::new(capture.host(agent)),
         errors,

@@ -88,6 +88,7 @@ fn accepted_mixed_workspace_drives_discovery_opening_and_child_metadata() {
             time_set: crate::Set::Pool,
         },
         LIMITS.answer_bytes,
+        false,
     );
     assert!(skein_lib::bytes::find(&child, b"initial merge conflicts: `src/merge.rs`").is_some());
     assert!(skein_lib::bytes::find(&child, b"`reference`, which you may only read").is_some());
@@ -146,6 +147,7 @@ fn a_merge_in_progress_says_what_its_staged_files_are() {
                     time_set: crate::Set::Pool,
                 },
                 LIMITS.answer_bytes,
+                false,
             );
             for text in [&opening.system, &child] {
                 if conflict_directories == 0 {

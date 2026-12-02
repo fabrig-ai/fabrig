@@ -9,8 +9,8 @@ fn engine_figures_keep_the_hub_capacity_required_by_the_stock_agent() {
     let mut engine = temper_service_core::derived::stock();
     temper_service_core::derived::engine(&mut engine, temper_service_core::derived::STOCK).unwrap();
     assert_eq!(engine.hub.accounts, 4);
-    // Fabrig's own development's 63,740-byte payload, less the separator.
-    assert_eq!(engine.hub.event_bytes, 63_738);
+    // The stock agent's 106,464-byte payload, less the separator.
+    assert_eq!(engine.hub.event_bytes, 106_462);
     assert_eq!(engine.hub.run_calls, 48);
     for worker in document["workers"].as_array().unwrap() {
         assert!(worker.get("limits").is_none());

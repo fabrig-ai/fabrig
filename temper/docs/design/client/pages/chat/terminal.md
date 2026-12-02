@@ -92,7 +92,7 @@
     chat"; words that are no command note "This chat is closed. /new starts
     another." Under it, *the quiet line:* at its left "/ for commands", or "paused ·
     a message resumes it" on a chat the person paused (`README.md`, 1, *A person's pause*); at its
-    right the picker's closed line, "Claude Opus `../accounts-words.md`, 1 · high", a button that opens
+    right the picker's closed line, "Claude Opus 5.5 · high" (`composer.md`, 1, *The work's account and model*), a button that opens
     `/model`'s list, then " · 778 spent", the chat's own spend. On a phone the spend
     goes. While a list is open the quiet line gives it its place.
   - *Commands,* typed in the box: words that begin with "/" and hold no white space
@@ -107,6 +107,7 @@
     |---|---|---|---|
     | `/model` | Change the model, from the next turn | its list (below) | where the picker is |
     | `/effort` | Change the effort | its list (below) | where the chosen model has efforts |
+    | `/speed` | Change the speed | its list (below) | where the picker is and the chosen model has speeds |
     | `/draft` | Show or hide the draft | as "Draft" | where "Draft" or "+ Draft" is |
     | `/pause` | Pause this chat; a message resumes it | `Act::Stop` | where Pause is |
     | `/close` | Close this chat; it stays in Chats | `Act::Close`, its confirmation as a list | where Close is |
@@ -130,6 +131,10 @@
       browser look's.
     - `/effort`: "Effort. A change applies from the next turn."; the chosen model's
       efforts, `choice::Act::Effort`.
+    - `/speed` (the user's request of 2026-12-02): "Speed. A change applies from the
+      next turn."; "standard", then the chosen model's speeds, the current one
+      selected, each with what it costs as the picker's "Speed" says it (`composer.md`,
+      1, *The work's account and model*), `choice::Act::Speed`.
     - `/chats`: "Chats"; the person's live chats in the project, newest activity
       first, each "TN" and its title, as the Chats page's Live filter reads them
       (`tasks{query}`, its first page), read when the list opens; taking one is

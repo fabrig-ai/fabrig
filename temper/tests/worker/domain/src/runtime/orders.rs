@@ -143,6 +143,7 @@ impl Driver {
                     | Request::AgentSignalled { .. }
                     | Request::AgentStopped { .. }
                     | Request::Unprepared { .. }
+                    | Request::FenceRefused { .. }
                     | Request::ResultsIgnored { .. }
                     | Request::RedsAsk { .. }
                     | Request::RedsAnswer { .. }

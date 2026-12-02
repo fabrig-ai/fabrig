@@ -318,9 +318,12 @@ The fleet child domain knows the hosts and the runs they host:
 - **A host's agent must run the engine's charters.** The fleet refuses
   a hello, as not admitted and naming why, whose agent's bounds
   (../hosts/README.md, section 2) do not hold every run the engine may place there:
-  an endpoint it serves held with a smaller window or output than a
+  an endpoint it serves held with a smaller window than a
   charter's model needs, never an endpoint it does not declare, which only
-  narrows what is placed there (above); turns, spend, time or waiting per
+  narrows what is placed there (above), and never a smaller output, since
+  the host puts a model's output at most its endpoint's in the run's
+  charter (smith's `protocol/limits.md`, 2.1), so that a deployment whose
+  agent keeps a smaller output than its models runs them at its own; turns, spend, time or waiting per
   run smaller than the deployment's most for a run, or a charter's; a checks' timeout longer
   than the reserve's time of a charter that allows a change; a largest
   message smaller than the deployment's message bound (../tasks/messages.md, 2), or
@@ -342,9 +345,11 @@ The fleet child domain knows the hosts and the runs they host:
   checker used by hello admission. It returns the first shortfall for
   applicable charters in configuration order, then checks deployment-wide
   bounds if any charter applies. Turns, time, waiting and checks name the
-  failing charter's number; model window and output also name the model's
+  failing charter's number; a model's window also names the model's
   position. Callers can then read required and offered amounts without
-  repeating admission policy.
+  repeating admission policy. `AgentShortfall`'s `Output` stays in the
+  contract and the wires that carry it, though no fleet of this build
+  gives it, so that a refusal from the build before it still reads.
 - **The needs fit their bound before the fleet holds them.** The fleet
   keeps the charters' needs, in owned bytes, within `fleet.needs_bytes`
   and each held version's room beside it. Both sides of that bound come
@@ -403,8 +408,8 @@ The fleet child domain knows the hosts and the runs they host:
   task's run takes and `kinds` its hosts. It answers only while at least
   one admitted, connected, non-draining host of an allowed kind exists and
   every one of them falls short of a bound of that version, the bounds
-  `shortfall` checks for one charter (a declared endpoint's window and
-  output, turns, time, waiting, the checks timeout), then the
+  `shortfall` checks for one charter (a declared endpoint's window,
+  turns, time, waiting, the checks timeout), then the
   deployment-wide ones (spend, message, inbox, unacknowledged turns). Its
   `kind` is the worker if any of those hosts is a worker, else the engine,
   and it reads that kind's hosts alone: `why` is the first bound, in that

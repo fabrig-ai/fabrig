@@ -5,9 +5,11 @@ use temper_service_core::derived::{self, STOCK};
 
 #[test]
 fn stock_journal_holds_the_deepest_row() {
-    let jig = config::stock();
-    let mut own = limits::stock();
-    limits::engine(&jig, &own).expect("the stock journal holds its largest wrapped row");
+    let (jig, mut own) = limits::base(derived::LIVE_GOALS, derived::TOOL_PAYLOAD_FLOOR, STOCK).unwrap();
+    let root = limits::engine(&jig, &own).expect("the stock journal holds its largest wrapped row");
+    let row = temper_engine_domain_limits::row_bound(&root).expect("largest wrapped row");
+    own.root.journal.transcript_bytes = u32::try_from(row).unwrap();
+    limits::engine(&jig, &own).expect("the largest wrapped row fits at equality");
     own.root.journal.transcript_bytes -= 1;
     assert!(limits::engine(&jig, &own).is_none());
 }

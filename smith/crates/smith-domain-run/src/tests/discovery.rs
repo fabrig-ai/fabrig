@@ -33,7 +33,7 @@ fn an_admitted_run_reads_its_checkout_then_opens_main_with_the_whole_budget() {
         save: false,
         llm: charter().llm,
         line: 7168,
-        system: crate::prompt::system(&charter(), Some(&workspace()), &found, BUDGET, false),
+        system: crate::prompt::system(&charter(), Some(&workspace()), &found, BUDGET, false, false),
         prompt: bytes(crate::prompt::BEGIN),
         summary: bytes(crate::prompt::SUMMARY),
         preamble: bytes(crate::prompt::PREAMBLE),
@@ -166,6 +166,6 @@ fn a_guide_that_is_not_text_is_not_there() {
     let [Request::Open { opening, .. }] = &*requests else { panic!("expected main to open, got {requests:?}") };
     assert_eq!(
         opening.system,
-        crate::prompt::system(&charter(), Some(&workspace()), &Found::with_capacity(1), opening.budget, false)
+        crate::prompt::system(&charter(), Some(&workspace()), &Found::with_capacity(1), opening.budget, false, false)
     );
 }

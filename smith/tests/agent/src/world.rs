@@ -90,6 +90,7 @@ impl HostReply {
 /// Immutable deterministic scenario inputs for the composed agent on a
 /// Scripted typed host; terminal choices are sealed only at submission.
 #[derive(Clone, Copy, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "the fixture varies independent host, workspace and referee choices")]
 pub struct Settings {
     /// Endpoint identity used by this host activation; a resume may choose another.
     pub endpoint: u32,
@@ -115,6 +116,8 @@ pub struct Settings {
     /// The run's token and wall-time allowance, shared across conversations.
     pub budget: run::Budget,
     pub writable: bool,
+    /// Whether the simulated host confined the agent.
+    pub host_reach: bool,
     /// The fake provider's latency, failures and ownership limits.
     pub provider: provider::Config,
     /// Latency of host and IO terminals; zero is permitted.
@@ -148,6 +151,7 @@ impl Settings {
             limits: LIMITS,
             budget: BUDGET,
             writable: true,
+            host_reach: false,
             provider,
             network: Span::millis(1, 20),
             check: Span::millis(100, 500),
@@ -564,7 +568,8 @@ impl<B: Backend> World<B> {
             settings: *settings,
             now: Time::ZERO,
             rng: Rng::new(settings.seed ^ 0x0b),
-            agent: agent::Domain::new(&settings.limits, config, true, settings.seed ^ 0x17),
+            agent: agent::Domain::new(&settings.limits, config, true, settings.seed ^ 0x17)
+                .with_host_reach(settings.host_reach),
             stage,
             backend,
             parent_deliveries: false,

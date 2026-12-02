@@ -135,6 +135,8 @@ Help lists these.
 | `[programs]` `git`, `claude` | S W | an absolute path to an executable | found on `PATH` at each start, or `claude` fetched, as today (`figures.md`, section 6) | a program that isn't found, by its path |
 | `[programs]` `directory` | S W | an absolute path | `programs` in the data directory (`directories.md`) | the agent's programs directory, which holds each program source's login at `<directory>/NAME` (`../credentials-llm-accounts.md`, 1) |
 | `[programs]` `forgejo`, `runner` | S | an absolute path to an executable | fetched at the owned Forgejo's set-up, as today (`../setup/place.md`, 2) | the owned Forgejo's binaries, by their paths |
+| `[reach]` `unconfined`, `scratch`, `machine` | S W | as `reach.md`, section 1 | the table absent: `unconfined` `true`; present: `false`, the scratch in the worker's root and the stock machine paths (`reach.md`, sections 1 and 3) | whether runs are confined, where their scratch is made, and the machine's paths they read |
+| `[[reach.toolchains]]` `path`, `variables`; `[[reach.caches]]` `name`, `way`, `path`, `variables` | S W | as `reach.md`, section 1 | none | the toolchains and caches runs reach, and the variables naming them |
 | `[environment]` | S W | a table of strings, `NAME = "value"`: names unique, not empty, with no `=` or NUL; values with no NUL | the worker's own `PATH` and `HOME`, appended where absent (`worker.md`, section 1) | variables its agents' programs get, in the file's order |
 
 - **`[openid]` on a box.** Without the table, a box's start gives its
@@ -159,6 +161,7 @@ Help lists neither; the `configuration` page lists both, each marked
 | `[internal]` `bundle` | internal | S E | an absolute directory | the binary's own bundle | a client bundle of another build |
 | `[test.github]` `api`, `transport`, `remote`, `web`, `git` | test | S E | `api` `"HOST:PORT"`, a socket address or a host name and port; `transport` `"plaintext"`, to a loopback socket alone, or `{ server_name = "...", trust = "..." }`, `trust` a configuration path or absent for the machine's roots; `remote`, `web` URL bases with no final slash; `git` a data path, optional | github.com's | a fake GitHub (`../setup/place.md`, 7) |
 | `[test.google]` `issuer`, `authorization`, `token`, `keys`, `transport` | test | S E | URLs within `sign_in.url_bytes`; `transport` as `[test.github]`'s; with `[sign_in.google]` alone | Google's | a fake issuer for Google's sign-in |
+| `[test]` `restrict` | test | S W | `"absent"`, `"disabled"` or `"helper"` | the kernel's answer | a fake failure of the worker's confinement check; ignored on macOS and by unconfined workers |
 | `[test.push]` `services` | test | S E | 1 to 8 origins; with `[push]` alone | Google's, Mozilla's and Apple's | fake push services |
 
 Each carries the bounds and checks its member has today (`engine.md`;

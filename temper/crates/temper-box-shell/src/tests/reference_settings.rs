@@ -156,7 +156,8 @@ fn the_reference_charters_fit_a_stock_worker_and_the_run_bound() {
         serde_json::from_slice(temper_docs::reference::ROOM.as_bytes()).expect("reference room");
     let run_bytes = 65_536_u64;
     let bounds = reference_worker_bounds(&room["agent"]);
-    let engine = reference_engine(false);
+    // The pinned worker and the engine take the same reference agents setting.
+    let engine = reference_engine(true);
     let config = jig_protocol_config::core(&engine, [0; 16], 1);
     let stock = temper_service::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     for number in [CODER, COORDINATOR] {

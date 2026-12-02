@@ -16,7 +16,8 @@ pub fn compose(engine: &settings::Engine, agents: &s::AgentFigures) -> w::Figure
     Composer::new(&engine.jig, &engine.limits).compose(agents)
 }
 
-/// The agent's call bound, independent of the carriers' `tool_payload` floor.
+/// The declared payload's contribution to P. A setting without one adds nothing
+/// to the carriers' `tool_payload` floor.
 #[must_use]
 pub fn tool_payload(agents: &s::AgentFigures) -> u32 {
     for figure in &agents.profile {
@@ -24,7 +25,7 @@ pub fn tool_payload(agents: &s::AgentFigures) -> u32 {
             return u32::try_from(figure.value).expect("judged agent payload fits u32");
         }
     }
-    temper_service_core::derived::STOCK.payload
+    0
 }
 
 /// Limits in force and the configured endpoints.

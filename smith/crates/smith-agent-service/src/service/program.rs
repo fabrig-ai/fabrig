@@ -195,6 +195,12 @@ pub(super) fn parts(
     Ok(Parts { program, files, file_limits })
 }
 
+pub(super) fn use_run_files(stages: &mut Stages, run_files: backend::RunFiles) {
+    if let Some(program) = &mut stages.program {
+        program.backend.use_run_files(run_files);
+    }
+}
+
 impl Service {
     /// Adopt the shell's private programs root, closing it with the backend (5.1).
     pub fn adopt_program_root(&mut self, descriptor: kernel::Fd) -> Result<(), AdoptError> {
@@ -471,6 +477,7 @@ fn start_child(
         unreachable!("admitted program settings");
     };
     settings.workspace = program.workspace;
+    settings.run_files = program.backend.run_files().clone();
     settings.max_turns = program.turns;
     let first = Token::new(
         FIRST

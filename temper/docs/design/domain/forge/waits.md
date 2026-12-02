@@ -251,7 +251,7 @@ The first row that holds, in this order:
   `../../client/forge/README.md`, 4.1).
   A member waiting on its owners' ask reports the ask's
   `sign-off` wait, not its step's (2026-12-01,
-  `../../draft/owner-sign-off.md`, 4.5). Its *since* is stored, the
+  `../../draft/archive/owner-sign-off.md`, 4.5). Its *since* is stored, the
   ask's opening on the change's row, so a restart keeps it (10). Its
   object names what it waits for in words, the owners' sign-off by code
   18 as the wait without an ask does, then the ask by its task, so a

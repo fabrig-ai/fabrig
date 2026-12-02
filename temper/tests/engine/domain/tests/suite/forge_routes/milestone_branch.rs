@@ -18,7 +18,7 @@ const TITLE: &[u8] = b"Ship the examples";
 const WORKER: Token = Token::new(7);
 const OWNER: u64 = 7;
 const MILESTONE_BUDGET: u64 = 200_000;
-const GOAL_BUDGET: u64 = 95_920;
+const GOAL_BUDGET: u64 = 148_632;
 fn until(world: &mut World, description: &str, met: impl Fn(&World) -> bool) {
     for _ in 0..LANDING_TICKS {
         if met(world) {

@@ -125,6 +125,7 @@ impl Default for Font {
 pub enum Command {
     Model,
     Effort,
+    Speed,
     Draft,
     Pause,
     Close,
@@ -138,9 +139,10 @@ pub enum Command {
     Exit,
 }
 impl Command {
-    pub const ALL: [Command; 13] = [
+    pub const ALL: [Command; 14] = [
         Self::Model,
         Self::Effort,
+        Self::Speed,
         Self::Draft,
         Self::Pause,
         Self::Close,
@@ -158,6 +160,7 @@ impl Command {
         match self {
             Self::Model => b"/model",
             Self::Effort => b"/effort",
+            Self::Speed => b"/speed",
             Self::Draft => b"/draft",
             Self::Pause => b"/pause",
             Self::Close => b"/close",
@@ -187,6 +190,7 @@ impl Command {
 pub enum Listing {
     Model,
     Effort,
+    Speed,
     Chats,
 }
 /// The page's notes after the conversation, never sent (client/pages/README.md).
@@ -293,6 +297,10 @@ impl super::Pages {
             }
             Command::Effort => {
                 self.listing = Some(Listing::Effort);
+                return None;
+            }
+            Command::Speed => {
+                self.listing = Some(Listing::Speed);
                 return None;
             }
             Command::Chats => {

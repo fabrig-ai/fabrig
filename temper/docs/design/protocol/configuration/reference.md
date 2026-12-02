@@ -168,8 +168,13 @@ place (jig's `domain/engine/overlays.md`).
   |---|---|---|---|
   | `tasks.tree_tasks` | 384 | 1,024 | a goal's tree over its life: about a hundred changes of about eight tasks each, G and its person tasks (N21) |
   | `forge.change_policy.questions` | 80 | 4 | questions per change (`../../draft/reference-code-production.md`, sections 8 and 14) |
-  | the agent's `tool_payload`, its endpoints' and charters' `output`, and what moves with them | 10,662, 8,192 | 63,740, 48,000 | a call's room, a whole spec (`settings-output.md`, 1) |
 
+  The agent's `tool_payload` and its endpoints' and charters' `output`
+  are the reference's own, 63,740 and 48,000 (`room.json`): a call's room
+  for a whole spec of the draft's fallback (`settings-output.md`, 1),
+  below the box's (`stock.md`, 6). It is a deployment that declares a
+  smaller output than the stock's and keeps it, and what moves with them
+  follows its own figures (`derived.md`, 2).
   Every other limit the case needs the box's `standard` profiles hold
   (`stock.md`): G's live delegates (80) with the operations and the inbox
   that follow them, a family's

@@ -13,6 +13,7 @@ pub(crate) fn description(command: Command) -> &'static [u8] {
     match command {
         Command::Model => b"Change the model, from the next turn",
         Command::Effort => b"Change the effort",
+        Command::Speed => b"Change the speed",
         Command::Draft => b"Show or hide the draft",
         Command::Pause => b"Pause this chat; a message resumes it",
         Command::Close => b"Close this chat; it stays in Chats",
@@ -27,14 +28,25 @@ pub(crate) fn description(command: Command) -> &'static [u8] {
     }
 }
 
-fn efforts(root: &Domain) -> bool {
-    let Some(me) = root.pages().me(root.client()) else { return false };
+fn chosen_model(root: &Domain) -> Option<&c::MeModel> {
+    let me = root.pages().me(root.client())?;
     let draft = root.pages().choice();
-    let Some(project) = draft.project() else { return false };
-    let Some(models) = temper_client_domain::pages::choice::offer(me, project) else { return false };
-    let Some(index) = draft.selected(me) else { return false };
-    let Some(model) = models.get(index) else { return false };
-    !model.efforts.is_empty()
+    let models = temper_client_domain::pages::choice::offer(me, draft.project()?)?;
+    models.get(draft.selected(me)?)
+}
+
+fn efforts(root: &Domain) -> bool {
+    match chosen_model(root) {
+        Some(model) => !model.efforts.is_empty(),
+        None => false,
+    }
+}
+
+fn speeds(root: &Domain) -> bool {
+    match chosen_model(root) {
+        Some(model) => !model.speeds.is_empty(),
+        None => false,
+    }
 }
 
 #[expect(
@@ -48,6 +60,7 @@ pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -
         return match command {
             Command::Model
             | Command::Effort
+            | Command::Speed
             | Command::Draft
             | Command::Pause
             | Command::Close
@@ -59,6 +72,7 @@ pub(crate) fn offered(root: &Domain, task: Option<&c::Task>, command: Command) -
     match command {
         Command::Model => crate::choice::changeable(root, task),
         Command::Effort => crate::choice::changeable(root, task) && efforts(root),
+        Command::Speed => crate::choice::changeable(root, task) && speeds(root),
         Command::Draft => {
             if let Some(chat) = root.pages().chat() {
                 chat.draft.is_some()

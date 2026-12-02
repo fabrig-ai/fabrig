@@ -5,8 +5,8 @@ Provisional, 2026-11-28, from `../../draft/ways-temper-dir.md`, sections
 the home repository's `.temper/` at its landing branch's tip and keeps
 it as the project's repository revision, how it checks `.temper/`
 before a change lands, and the owners' sign-off. Revised 2026-11-30
-from `../../draft/temper-dir-settings.md`, sections 3.1, 3.4 and 6
-(`../../draft/temper-dir-settings.execution.md`, S1): each of a
+from `../../draft/archive/temper-dir-settings.md`, sections 3.1, 3.4 and 6
+(`../../draft/archive/temper-dir-settings.execution.md`, S1): each of a
 project's writable repositories' own revision, which keeps its
 `.temper/ci.toml`, and an owner's approval of every change of that
 file. What is read of the files, and the judgement made of them, is
@@ -394,13 +394,13 @@ so that what a page accepts is what lands:
   (`../landing-settings.md`, 1.1). Owners turn it off there, by any
   entrance a kind 4 member takes; no file of `.temper/` names it, so no
   landing turns it off, whether a guard holds at all being the owners'
-  (`../../draft/temper-dir-settings.md`, section 2).
+  (`../../draft/archive/temper-dir-settings.md`, section 2).
 - **In force wherever it is on:** on, it holds on each of the project's
   writable forges, the playground's included and one where no owner has
   an account, since an owner signs in temper (5.1): the setting alone
   decides, the owners' choice of whether the method's and `.temper/`'s
   changes wait at all (draft-9, 2026-12-01, making
-  `../../draft/owner-sign-off.md`, 4.4 explicit: a limit to forges where
+  `../../draft/archive/owner-sign-off.md`, 4.4 explicit: a limit to forges where
   an owner has an account was only ever about who could sign). Where no
   person owns the project, a covered change holds (5.2). On is never
   refused.

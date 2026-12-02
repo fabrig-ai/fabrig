@@ -1256,7 +1256,7 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
         .into_iter()
         .filter(|model| {
             model.model.name.as_ref() != b"claude-opus-5-5"
-                && model.model.name.as_ref() != b"gpt-6.1-sol"
+                && model.model.name.as_ref() != b"gpt-6.2-sol"
                 && model.model.name.as_ref() != b"gpt-6-astra"
         })
         .collect();
@@ -1267,52 +1267,52 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
             engine(&generated()).llm,
             vec![
                 "claude-opus-5-5",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6-astra",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
             vec![
                 "claude-opus-5-5",
                 "gpt-6-astra",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
         ),
         (
             engine(&temper_config_shell::init_document(false)).llm,
             vec![
                 "claude-opus-5-5",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6-astra",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
             vec![
                 "claude-opus-5-5",
                 "gpt-6-astra",
-                "gpt-6.1-sol",
+                "gpt-6.2-sol",
                 "claude-sonnet-5-5",
                 "claude-fable-5-1",
+                "gpt-6.1-sol",
                 "gpt-6.1-terra",
                 "gpt-6-luna",
-                "gpt-6.2-sol",
             ],
         ),
         (
             unnamed.llm,
-            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-sol"],
-            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-terra", "gpt-6-luna", "gpt-6.2-sol"],
+            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"],
+            vec!["claude-sonnet-5-5", "claude-fable-5-1", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-luna"],
         ),
     ] {
         let defaults = crate::stock::checked_with(llm.models.clone(), 10_660).expect("representable stock");
@@ -1320,9 +1320,9 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
             let names = if charter.number == 11 { &asking } else { &ordinary };
             assert!(charter.rest);
             let first_choices: &[&[u8]] = if charter.number == 11 {
-                &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.1-sol"]
+                &[b"claude-opus-5-5", b"gpt-6-astra", b"gpt-6.2-sol"]
             } else {
-                &[b"claude-opus-5-5", b"gpt-6.1-sol"]
+                &[b"claude-opus-5-5", b"gpt-6.2-sol"]
             };
             let choices: Box<[_]> =
                 core::iter::once(&charter.policy.model).chain(&charter.policy.alternatives).collect();
@@ -1387,8 +1387,8 @@ fn the_reviewers_words_say_to_fail_when_it_cannot_review() {
 
 #[test]
 fn init_inbox_holds_three_message_credits_within_the_store_codec() {
-    // Fabrig's own development's 63,740-byte payload, less the separator.
-    const MESSAGE: u32 = 63_738;
+    // The stock agent's 106,464-byte payload, less the separator.
+    const MESSAGE: u32 = 106_462;
     let engine = engine(&generated());
     let limits = &engine.limits.core;
     assert_eq!(limits.tasks.result_bytes, MESSAGE);
@@ -1397,7 +1397,7 @@ fn init_inbox_holds_three_message_credits_within_the_store_codec() {
     // protocol/configuration/stock.md: news and answer credits, four live
     // delegates' result reservations, and one unread result coexist.
     let required = 2 * limits.tasks.message_bytes + 5 * limits.tasks.result_bytes;
-    assert_eq!(required, 446_166);
+    assert_eq!(required, 745_234);
     assert!(limits.tasks.inbox_bytes >= required);
     assert!(jig_protocol_store::codec::limits(limits).is_some(), "the three-credit inbox fits the pinned store codec");
 }
@@ -1408,11 +1408,12 @@ fn stock_budgets_follow_the_costliest_completion_and_run_turn_floor() {
     let init = engine.llm.models.clone();
     let fable = &init[2].model;
     let c = (u64::from(fable.window) * 12_500 + u64::from(fable.output) * 50_000).div_ceil(1_000_000);
-    assert_eq!(c, 13_517, "Fable's window at its cache-write rate plus output, rounded once");
+    assert_eq!(c, 19_508, "Fable's window at its cache-write rate plus output, rounded once");
     assert_eq!(jig_domain_core::most_costly(fable), Some(c));
+    assert_eq!((4 * c, 24 * 4 * c), (78_032, 1_872_768), "K and a chat's 24K at init's models");
     let astra = init[4].clone();
     let astra_c = jig_domain_core::most_costly(&astra.model).unwrap();
-    assert_eq!(astra_c, 10_896, "without Claude the costliest completion is unchanged");
+    assert_eq!(astra_c, 16_886, "Astra's window and output at their rates, rounded once");
     let mut cheap = init[0].clone();
     cheap.model.window = 1501;
     cheap.model.output = 503;
@@ -2575,7 +2576,7 @@ fn stock_numbers_each_model_for_good() {
         assert!(!entry.withdrawn);
         assert!(!entry.estimated);
         assert_eq!(entry.model.window, 1_048_576);
-        assert_eq!(entry.model.output, 8192);
+        assert_eq!(entry.model.output, if number == 8 { 8192 } else { 128_000 }, "{name}");
         assert_eq!(entry.model.cached_price, cached, "{name}");
         assert_eq!(entry.model.cache_write_price, cache_write, "{name}");
         assert!(entry.description.is_none());
@@ -2726,6 +2727,14 @@ fn the_stock_ceiling_needs_both_executor_limits() {
 #[test]
 fn agents_default_is_declared() {
     let stock = crate::stock::agents();
+    assert_eq!(stock.fallback.output, 128_000);
+    assert_eq!(stock.endpoints.len(), 4);
+    for name in [b"openai".as_slice(), b"anthropic", b"anthropic-api", b"demo"] {
+        let endpoint = stock.endpoints.iter().find(|entry| entry.endpoint.as_ref() == name).unwrap();
+        assert_eq!(endpoint.limits.output, 128_000, "{name:?}");
+    }
+    let payload = stock.profile.iter().find(|item| item.name.as_ref() == b"declared.tool_payload").unwrap();
+    assert_eq!(payload.value, 106_464);
     let engine = fixtures::engine();
     let limits = crate::limits::engine(&engine.jig.limits, &engine.limits).unwrap();
     let kinds = crate::stock::kinds(&limits, 1);

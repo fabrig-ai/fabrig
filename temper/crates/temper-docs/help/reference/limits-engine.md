@@ -53,11 +53,11 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `tasks.inputs` | count | 16 | next start | Bounds retained input identities checked by the root before delegation. |
 | `tasks.spec_bytes` | bytes | 131,072 | next start | Bounds combined specification words and byte-valued parameter bytes per task. |
 | `tasks.parameters` | count | 8 | next start | Bounds parameters per specification. |
-| `tasks.result_bytes` | bytes | 63,738 | next start | Bounds result or reason bytes, with one bounded reason and one bounded partial result retained on cancellation. |
+| `tasks.result_bytes` | bytes | 106,462 | next start | Bounds result or reason bytes, with one bounded reason and one bounded partial result retained on cancellation. |
 | `tasks.run_inbox` | count | 82 | next start | Bounds messages a run starts with and holds relayed and unread in its inbox. |
 | `tasks.inbox_messages` | count | 82 | next start | Bounds whole unread word messages kept by one live task. |
-| `tasks.inbox_bytes` | bytes | 5,226,516 | next start | Bounds total unread word bytes kept by one live task. |
-| `tasks.message_bytes` | bytes | 63,738 | next start | Bounds bytes in one admitted word message. |
+| `tasks.inbox_bytes` | bytes | 8,729,884 | next start | Bounds total unread word bytes kept by one live task. |
+| `tasks.message_bytes` | bytes | 106,462 | next start | Bounds bytes in one admitted word message. |
 | `tasks.person_stall_ms` | milliseconds | 3,600,000 | next start | Bounds time an active person task waits before becoming news for its requester. |
 | `tasks.proposal_stall_ms` | milliseconds | 3,600,000 | next start | Bounds time an undecided proposal waits at a nonfinal holder before passing upward. |
 | `tasks.escalation_stall_ms` | milliseconds | 3,600,000 | next start | Bounds time an undecided escalation waits at a nonfinal holder before passing upward. |
@@ -224,19 +224,19 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `hub.slots` | count | 80 | next start | Bounds runs and jobs hosted at once: the shared slots. |
 | `hub.accounts` | count | 4 | live | Bounds distinct grants retained for a hosted attempt. |
 | `hub.charter_bytes` | bytes | 262,144 | next start | Bounds bytes of a charter. |
-| `hub.transcript_bytes` | bytes | 73,727,378 | next start | Bounds opaque transcript bytes, including the committed call tail. |
+| `hub.transcript_bytes` | bytes | 84,316,050 | next start | Bounds opaque transcript bytes, including the committed call tail. |
 | `hub.delivery_evidence_bytes` | bytes | 4,096 | next start | Bounds opaque evidence bytes in one settled delivery call. |
-| `hub.turn_bytes` | bytes | 18,431,842 | next start | Bounds bytes of one completed turn body. |
+| `hub.turn_bytes` | bytes | 21,079,010 | next start | Bounds bytes of one completed turn body. |
 | `hub.outcome_bytes` | bytes | 131,072 | next start | Bounds bytes of a run's declared outcome. |
 | `hub.detail_bytes` | bytes | 4,096 | next start | Bounds bytes of detail an answer carries for operators: the tail of what it is given. |
 | `hub.held` | count | 8 | next start | Bounds inbound events a run holds until it is live. |
 | `hub.inbox` | count | 82 | next start | Bounds messages a run starts with and refusals a turn or answer carries. |
-| `hub.event_bytes` | bytes | 63,738 | live | Bounds bytes of an inbound event. |
+| `hub.event_bytes` | bytes | 106,462 | live | Bounds bytes of an inbound event. |
 | `hub.run_calls` | count | 48 | next start | Bounds host calls a run has in flight at once, including delivery. |
 | `hub.facts` | count | 256 | next start | Bounds facts kept until the parent drains them. |
 | `hub.told` | count | 256 | next start | Bounds activity and live pieces kept for the core while the link cannot take it. |
 | `hub.turns` | count | 8 | next start | Bounds retained turns per attempt, with an additional window reserved for stopping. |
-| `hub.turn_queue_bytes` | bytes | 147,454,736 | live | Bounds retained body bytes per attempt, with an additional window reserved for stopping. |
+| `hub.turn_queue_bytes` | bytes | 168,632,080 | live | Bounds retained body bytes per attempt, with an additional window reserved for stopping. |
 | `hub.piece_bytes` | bytes | 4,096 | next start | Bounds bytes of one piece of live content. |
 
 ## documents
@@ -263,7 +263,7 @@ The store starts a snapshot for each map when the log since its last snapshot st
 | `core.templates` | count | 16 | next start | Bounds configured templates and overrides per project policy. |
 | `core.fill_mark` | bytes | 1,073,741,824 | next start | Bounds store map bytes at or above which new party work is refused. |
 | `core.connectors` | count | 4 | next start | Bounds numbered connectors retained by the core. |
-| `core.resume_bytes` | bytes | 18,431,846 | next start | Bounds bytes retained for one task's resumable transcript tail. |
+| `core.resume_bytes` | bytes | 21,079,014 | next start | Bounds bytes retained for one task's resumable transcript tail. |
 | `core.run_bytes` | bytes | 65,536 | next start | Bounds owned bytes of the configured run policy and its model alternatives. |
 | `core.policy_bytes` | bytes | 16,384 | next start | Bounds bytes in one encoded mutable policy row the application journal accepts. |
 | `core.escalation_reason_bytes` | bytes | 512 | next start | Bounds bytes in an ended person escalation rejection reason. |
@@ -359,4 +359,4 @@ The store starts a snapshot for each map when the log since its last snapshot st
 
 | Name | Unit | Stock | Applies | Bounds |
 |---|---|---|---|---|
-| `io.output` | bytes | 18,432,866 | next start | Bounds queued output per stream and the largest whole frame the stream can send. |
+| `io.output` | bytes | 21,079,802 | next start | Bounds queued output per stream and the largest whole frame the stream can send. |

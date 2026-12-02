@@ -855,6 +855,7 @@ impl Bounded {
             &self.seeds,
             Some(self.accounts()),
             Some(temper_service::WorkerRuntime {
+                reach: None,
                 root: skein_io::kernel::Fd::new(9),
                 path: b"/worker".as_slice().into(),
                 agent: temper_playground::documents::pinned_agent(),
@@ -928,6 +929,7 @@ fn merge_profile(value: &mut serde_json::Value, overlay: serde_json::Value) {
 
 fn bounded_template_profile(directory: &Path, room: Option<&[u8]>) -> Bounded {
     use temper_init::{Content, Directories, Facts};
+    use temper_service_core::derived::{LIVE_GOALS, STOCK, TOOL_PAYLOAD_FLOOR};
     let answer = temper_init::files(
         &Facts {
             binary: b"/usr/local/bin/temper",
@@ -956,14 +958,18 @@ fn bounded_template_profile(directory: &Path, room: Option<&[u8]>) -> Bounded {
     let mut agent =
         temper_agent_fixtures::with_figures(&value, &temper_service::stock::agents(), directory, &given.running());
     let mut limits_document = value.clone();
+    let mut sources = STOCK;
     let given = if let Some(room) = room {
         let room: serde_json::Value = serde_json::from_slice(room).expect("reference room");
-        agent["profile"]["declared"]["tool_payload"] = room["agent"]["tool_payload"].clone();
+        sources.payload = u32::try_from(room["agent"]["tool_payload"].as_u64().expect("reference payload"))
+            .expect("reference payload fits u32");
+        agent["profile"]["declared"]["tool_payload"] = sources.payload.into();
         for endpoint in agent["endpoints"].as_array_mut().expect("init endpoints") {
             endpoint["limits"]["output"] = room["agent"]["output"].clone();
         }
         let setting = temper_agent_fixtures::compose_setting(&mut limits_document, &agent, &given.running(), directory);
         agent = temper_agent_fixtures::with_figures(&value, &setting.figures, directory, &setting.providers);
+        sources.turn = temper_playground::documents::turn_bounds::turn_body(&agent);
         merge_profile(&mut limits_document["engine"]["limits"], room["worker"]["limits"].clone());
         if let Some(application) = room.get("application") {
             merge_profile(&mut limits_document["application"], application.clone());
@@ -975,9 +981,10 @@ fn bounded_template_profile(directory: &Path, room: Option<&[u8]>) -> Bounded {
     local_program(&mut agent, directory);
 
     let (trust, _) = skein_tls::Config::from_der(&[skein_tls_kit::pki::ROOT.into()], &[]).expect("fixture trust");
+    let (jig, own) = temper_service::limits::base(LIVE_GOALS, TOOL_PAYLOAD_FLOOR, sources).expect("agent-derived base");
     bounded_document(
         directory,
-        temper_playground::documents::Configuration::from_jig(limits_document),
+        temper_playground::documents::Configuration::from_jig_over(limits_document, &jig, &own),
         given,
         agent,
         worker_secret,

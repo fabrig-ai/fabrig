@@ -161,6 +161,18 @@ fn assign(
     if domain.host.is_hosting(run, attempt) {
         return;
     }
+    if let Some(detail) = &domain.fence_refusal
+        && crate::assignment::needs_fence(&assignment.assignment)
+    {
+        out.push(Request::FenceRefused { run, attempt, why: detail.clone() });
+        let why = words(detail, env.limits.host.detail_bytes);
+        return refuse(
+            run,
+            attempt,
+            host::Refusal::Invalid(host::Invalid::Start { cause: host::StartCause::Other, why }),
+            out,
+        );
+    }
     let items = match items {
         Ok(items) => items,
         Err(wire::ItemsRefusal::Version(mismatch)) => {

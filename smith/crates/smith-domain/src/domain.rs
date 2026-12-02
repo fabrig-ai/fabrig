@@ -248,6 +248,13 @@ impl Domain {
         &self.flights
     }
 
+    /// Install the startup confinement fact before the domain handles a run.
+    #[must_use]
+    pub fn with_host_reach(mut self, host_reach: bool) -> Self {
+        self.run = self.run.with_host_reach(host_reach);
+        self
+    }
+
     /// A domain with room for `limits`, which [`crate::valid`] accepts,
     /// drawing randomness from `seed`: each child domain's seed is drawn from
     /// it. `rg_available` records the machine’s startup lookup.

@@ -226,8 +226,8 @@ QA's host starts from a copy and `temper box --config COPY` runs it
   (`../configuration/figures.md`, section 6). They're `temper-box init`'s figures, sized
   for a project of fabrig's scale (../configuration/stock.md): smith's
   `standard`, with `declared` `memory` 2,147,483,648, `tool_payload`
-  the largest smith admits at its model's output of 8,192 tokens (about
-  10,662 bytes; ../configuration/settings-output.md, 1), `read_window` 256,
+  the largest smith admits at its endpoints' and models' output of 128,000
+  tokens (106,464 bytes; ../configuration/derived.md, 3), `read_window` 256,
   `conversations` 26 (room for a run and 25 sub-agents, smith's
   `protocol/limits.md`, 2.2: a run's main conversation and its
   sub-agents', each a program session of its own on Claude Code, smith's
@@ -259,7 +259,7 @@ QA's host starts from a copy and `temper box --config COPY` runs it
     `client/domain/contract/documents.md`, 3), and refuses a longer one. It is
     also the piece a client reads a task's text in (jig's
     `client/domain/contract/reads.md`, 1), so it is as large as they take. A
-    run's `read_task` has its own room, the agent's `tool_payload`, 10,662
+    run's `read_task` has its own room, the agent's `tool_payload`, 106,464
     (`../../domain/routing.md`, 2);
   - `tasks.message_bytes` and `tasks.result_bytes`, the agent's
     advertised message bytes (above): the fleet holds the agent to the

@@ -595,6 +595,7 @@ fn a_program_without_modify_has_no_remove_tool() {
             | Seen::Settings { .. }
             | Seen::UnreadableSettings
             | Seen::Acted { .. }
+            | Seen::Bash { .. }
             | Seen::Called { .. }
             | Seen::ReportedCall { .. }
             | Seen::ReplyMismatch { .. }

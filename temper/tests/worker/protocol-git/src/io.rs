@@ -166,6 +166,11 @@ impl Below {
         self.files.clear();
         self.files.insert(root, OpenFile::default());
     }
+    /// Adopt another directory already opened by the shell.
+    pub fn adopt_directory(&mut self, fd: kernel::Fd, path: &[u8]) {
+        assert!(matches!(self.tree.get(path), Some(Node::Directory)));
+        assert!(self.files.insert(fd, OpenFile { path: path.to_vec(), after: None }).is_none());
+    }
     fn token(&mut self) -> Token {
         self.serial += 1;
         Token::new(self.serial)

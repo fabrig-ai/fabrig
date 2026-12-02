@@ -218,13 +218,16 @@ impl Host {
         wall: Wall,
     ) -> Host {
         let limits = &settings.limits;
+        // The TUI reads no earlier page as the head nears, so each chat it opens asks for its
+        // opening whole (temper/docs/design/client/tui/pages/chat.md, 1, *Reading back*).
+        let client = root::Limits { opening: root::limits::Opening::Whole, ..limits.native.client };
         Host {
             #[cfg(test)]
             events: Vec::new(),
-            root: root::new(&limits.native.client, seed),
+            root: root::new(&client, seed),
             state: None,
             view: tui::View::new(&limits.view, words),
-            env: Env { now, wall, limits: limits.native.client },
+            env: Env { now, wall, limits: client },
             out: Queue::uncapped(),
             patches: Queue::with_capacity(limits.view.patches),
             bounds: limits.view,

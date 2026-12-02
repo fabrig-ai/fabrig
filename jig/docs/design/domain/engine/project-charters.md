@@ -13,7 +13,7 @@ an overlay, `overlays.md`; a run's preparation, `executors.md`, 1; a
 part and its reasons, `../tasks/messages.md`, 6. What temper puts
 through it is temper's `temper/docs/design/domain/agent/project-charters.md`.
 Revised 2026-11-30 from temper's
-`temper/docs/design/draft/temper-dir-settings.md`, 4.4 (its execution
+`temper/docs/design/draft/archive/temper-dir-settings.md`, 4.4 (its execution
 file's S2): a set names the charters whose live standing tasks follow
 it (4, *Following*).
 

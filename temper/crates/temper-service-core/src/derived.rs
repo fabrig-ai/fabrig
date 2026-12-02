@@ -26,9 +26,11 @@ pub struct Sources {
     pub inbox: u32,
     pub unacknowledged: u32,
 }
-/// Smith's standard agent with init's declarations and endpoints, a 63,740-byte
-/// tool payload and 48,000-token endpoint outputs (derived.md, 3).
-pub const STOCK: Sources = Sources { turn: 18_431_842, payload: 63_740, inbox: 82, unacknowledged: 8 };
+/// Smith's standard agent with init's declarations and endpoints, a 106,464-byte
+/// tool payload and 128,000-token endpoint outputs (derived.md, 3).
+pub const STOCK: Sources = Sources { turn: 21_079_010, payload: 106_464, inbox: 82, unacknowledged: 8 };
+/// The stock of the `tool_payload` limit, before taking the agent setting into account.
+pub const TOOL_PAYLOAD_FLOOR: u32 = 63_740;
 /// Fabrig’s own development of 2026-11-16: T + 1,024 bytes of frame margin
 /// (configuration/limits.md, the stock covers fabrig’s development).
 pub const OUTPUT_FLOOR: u32 = 18_432_866;
@@ -234,13 +236,13 @@ pub fn base(
 #[must_use]
 pub fn figures(document: &skein_json::Document) -> (u32, u32) {
     use crate::startup::member;
-    let Some(application) = member(document, 0, b"application") else { return (LIVE_GOALS, STOCK.payload) };
+    let Some(application) = member(document, 0, b"application") else { return (LIVE_GOALS, TOOL_PAYLOAD_FLOOR) };
     let goals = figure(document, application, b"live_goals", LIVE_GOALS);
-    let payload = figure(document, application, b"tool_payload", STOCK.payload);
-    (if goals == 0 { LIVE_GOALS } else { goals }, if payload == 0 { STOCK.payload } else { payload })
+    let payload = figure(document, application, b"tool_payload", TOOL_PAYLOAD_FLOOR);
+    (if goals == 0 { LIVE_GOALS } else { goals }, if payload == 0 { TOOL_PAYLOAD_FLOOR } else { payload })
 }
-/// Select the setting alone for an engine with no agent; otherwise keep the
-/// agent's payload when it is larger (configuration/derived.md, 2).
+/// Standalone document readers take the stock agent when no local one is
+/// supplied, then combine its payload with the limit (configuration/derived.md, 2).
 #[must_use]
 pub fn process_sources(document: &skein_json::Document, sources: Sources) -> Sources {
     use crate::startup::member;
@@ -251,7 +253,7 @@ pub fn process_sources(document: &skein_json::Document, sources: Sources) -> Sou
     {
         return sources.with_payload(payload);
     }
-    Sources { payload, ..STOCK }
+    STOCK.with_payload(payload)
 }
 fn figure(document: &skein_json::Document, application: u32, name: &[u8], stock: u32) -> u32 {
     use crate::startup::member;

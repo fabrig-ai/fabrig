@@ -4,14 +4,14 @@ The data behind [settle-while-stacking.md](settle-while-stacking.md), read on 20
 
 ## 1. How it was read
 
-- **The history:** dev.fabrig.ai's landing history of project 2 (fabrig), read whole with `temper ctl landing history --json`: 79,954 events, complete from 2026-11-17 18:09Z, since older ones had been swept (`../domain/landing-history.md`, 4.5).
+- **The history:** dev.fabrig.ai's landing history of project 2 (fabrig), read whole with `temper ctl landing history --json`: 79,954 events, complete from 2026-11-17 18:09Z, since older ones had been swept (`../../domain/landing-history.md`, 4.5).
 - **Main's train:** a change whose `turn` or `landed` head is on main's first-parent line counts as a change into main: 865 of them. Changes into goals' branches are left out, since each goal's branch is a train of its own.
 - **Conflicted files:** each `conflict` with the branch was replayed with `git merge-tree --write-tree --name-only BASE HEAD`, from the event's base and head. All 375 replayed in conflict. All 89 conflicts with an earlier member alone replayed clean against the base, as they should.
 - **Which rule knows each path:** each replayed conflict's files were sorted by the rule that knows them. This shows which paths the rules know, not what the hooks would have done: no hook was run, and the replay used the round's base, not the prefix below:
   - today's hook: the codec list, the journeys' files, the counted baselines and story A's log (`tools/merge/README.md`);
   - the image: anything under `temper/tests/one-process/golden/`;
   - other derived files: `Cargo.lock`, `.layouts` and `.bounds`;
-  - status documents: `.status.md`, `.execution.md`, `.notes.md` and `STATUS.md` under `temper/docs/design/`;
+  - status documents: `.status.md`, `.execution.md`, `.notes.md` and `../../STATUS.md` under `temper/docs/design/`;
   - source: the rest.
 - **Not read:** why the top's reds failed, flake or real; dev's `batch`, though rounds of up to 4 members were seen.
 
@@ -40,7 +40,7 @@ The data behind [settle-while-stacking.md](settle-while-stacking.md), read on 20
 - **Files most often in conflict,** out of 375 conflicts, p50 2 files each:
   - `temper/tests/one-process/golden/settled/state/generations/1/store/` files: its first log in 97 and its `snapshot` in 38. A golden file appears in 144 (38%).
   - Generated codecs: the store's in 36, the client wire's in 27 and jig's client's in 15.
-  - Status documents: `slow-tests-down.status.md` in 28, `STATUS.md` in 13.
+  - Status documents: `../slow-tests-down.status.md` in 28, `../../STATUS.md` in 13.
   - The TUI journey `launchpad-drawn`'s pages, in 11 each.
   - `Cargo.lock` in 11.
   - Hand-written tables: the forge route in 18 and the words table in 16.

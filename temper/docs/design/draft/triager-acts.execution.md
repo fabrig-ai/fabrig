@@ -10,5 +10,5 @@
 
 ## 2. Order
 
-- **On the user's approval,** alone or beside [temper-dir-settings.execution.md](temper-dir-settings.execution.md)'s S1, which touches none of its code.
+- **On the user's approval,** alone or beside [archive/temper-dir-settings.execution.md](archive/temper-dir-settings.execution.md)'s S1, which touches none of its code.
 - **After landing:** a walk, on the user's word, covers a routine red repaired with no one asked and shown under Decided for you; a red the class asks, escalated and repaired on the answer; an answer that backlogs; and an overturned repair. At the redeploy that carries it, dev.fabrig.ai's triager, charter 14 on project 2, reads the new words at its next wake; its kind 8 holds no table of its own, so the stock's eighth item, with its `act`, decides its routine repairs.

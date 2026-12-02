@@ -84,7 +84,7 @@ pub fn fixed_prompt() -> Box<[u8]> {
 }
 
 fn render_fixed(text: &mut Text) {
-    render_tools(text, Tools { inspect: true, modify: true, shell: true });
+    render_tools(text, Tools { inspect: true, modify: true, shell: true }, true);
     text.put(b"\n");
     render_checkout(text, &[], &[], b"");
     text.put(b"\n");
@@ -322,7 +322,7 @@ fn count_host_bytes(charter: &Charter, mounted: Option<&Workspace>, guide_bytes:
     }
     let mut text = Text::measuring();
     render_main_prefix(&mut text, charter, brief);
-    render_system(&mut text, charter, mounted, &found, Families::of(&charter.grants), true);
+    render_system(&mut text, charter, mounted, &found, Families::of(&charter.grants), true, false);
     for directory in repositories {
         let name = if repositories.len() == 1 { None } else { Some(directory.name.as_ref()) };
         count_guide(&mut text, conventions::guide(charter), name, guide_bytes)?;
@@ -377,7 +377,7 @@ pub(crate) fn child_host_bytes(
 ) -> Option<u64> {
     let mut text = Text::measuring();
     render_child_prefix(&mut text, brief);
-    render_system(&mut text, charter, mounted, found, families, false);
+    render_system(&mut text, charter, mounted, found, families, false, false);
     text.host_bytes
 }
 
@@ -389,6 +389,7 @@ pub(crate) fn system(
     found: &Found,
     budget: Budget,
     resumed: bool,
+    host_reach: bool,
 ) -> Box<[u8]> {
     let families = workspace::families(mounted, Families::of(&charter.grants));
     let brief = match charter.mode {
@@ -397,16 +398,17 @@ pub(crate) fn system(
     };
     let mut measured = Text::measuring();
     render_main_prefix(&mut measured, charter, brief);
-    render_system(&mut measured, charter, mounted, found, families, true);
+    render_system(&mut measured, charter, mounted, found, families, true, host_reach);
     render_budget(charter.reply_mode(), &mut measured, budget, charter.reserve, families.agents);
     let mut text = measured.writing();
     render_main_prefix(&mut text, charter, brief);
-    render_system(&mut text, charter, mounted, found, families, true);
+    render_system(&mut text, charter, mounted, found, families, true, host_reach);
     render_budget(charter.reply_mode(), &mut text, budget, charter.reserve, families.agents);
     text.finish()
 }
 
 /// The system text of a sub-agent asked for with `brief` and `families`.
+#[expect(clippy::too_many_arguments, reason = "the child opening renders its own grant and the host reach")]
 pub(crate) fn child(
     charter: &Charter,
     mounted: Option<&Workspace>,
@@ -415,14 +417,15 @@ pub(crate) fn child(
     families: Families,
     granted: Granted,
     answer_bytes: u32,
+    host_reach: bool,
 ) -> Box<[u8]> {
     let mut measured = Text::measuring();
     render_child_prefix(&mut measured, brief);
-    render_system(&mut measured, charter, mounted, found, families, false);
+    render_system(&mut measured, charter, mounted, found, families, false, host_reach);
     render_share(&mut measured, granted, answer_bytes);
     let mut text = measured.writing();
     render_child_prefix(&mut text, brief);
-    render_system(&mut text, charter, mounted, found, families, false);
+    render_system(&mut text, charter, mounted, found, families, false, host_reach);
     render_share(&mut text, granted, answer_bytes);
     text.finish()
 }
@@ -549,6 +552,7 @@ fn render_system(
     found: &Found,
     families: Families,
     main: bool,
+    host_reach: bool,
 ) {
     let repositories = workspace::directories(mounted);
     let families = workspace::families(mounted, families);
@@ -556,7 +560,7 @@ fn render_system(
         render_guide(text, repositories, guide, conventions::guide(charter));
     }
     if mounted.is_some() {
-        render_tools(text, families.tools);
+        render_tools(text, families.tools, host_reach);
         text.put(b"\n");
         render_checkout(text, repositories, found.checks.as_slice(), conventions::hooks(charter));
         text.put(b"\n");
@@ -700,7 +704,7 @@ fn count_guide(text: &mut Text, guide_path: &[u8], directory: Option<&[u8]>, gui
     Some(())
 }
 
-fn render_tools(text: &mut Text, tools: Tools) {
+fn render_tools(text: &mut Text, tools: Tools, host_reach: bool) {
     let Tools { inspect, modify, shell } = tools;
     text.put(b"## Tools\n\n");
     if inspect {
@@ -711,6 +715,9 @@ fn render_tools(text: &mut Text, tools: Tools) {
     }
     if shell {
         text.put(b"You can run shell commands.\n");
+        if host_reach {
+            text.put(b"Commands reach only the checkout, the machine's programs, read-only, and a scratch directory of their own, `$HOME` and `$TMPDIR`; any other path fails with *permission denied*.\n");
+        }
     }
     if !inspect && !modify && !shell {
         text.put(b"You have no tools that act on the checkout.\n");
@@ -1010,7 +1017,7 @@ mod tests {
             },
             ..charter()
         };
-        let rendered = system(&charter, Some(&workspace()), &found(), charter.budget, false);
+        let rendered = system(&charter, Some(&workspace()), &found(), charter.budget, false, false);
         let rendered = text(&rendered);
         let brief = rendered.find("Review the change.").expect("brief");
         let guide = rendered.find("## AGENTS.md").expect("guide");
@@ -1036,11 +1043,36 @@ mod tests {
     }
 
     #[test]
+    fn shell_instructions_only_describe_reach_when_the_host_confined_them() {
+        let mut policy = charter();
+        let mounted = workspace();
+        let found = found();
+        for (shell, reach, expected) in [
+            (true, false, "You can run shell commands.\n"),
+            (
+                true,
+                true,
+                "You can run shell commands.\nCommands reach only the checkout, the machine's programs, read-only, and a scratch directory of their own, `$HOME` and `$TMPDIR`; any other path fails with *permission denied*.\n",
+            ),
+            (false, true, ""),
+        ] {
+            policy.grants.tools = Tools { inspect: true, modify: false, shell };
+            let rendered = system(&policy, Some(&mounted), &found, policy.budget, false, reach);
+            let (_, tools) = text(&rendered).split_once("## Tools\n\n").expect("tools section");
+            let (tools, _) = tools.split_once("\n## Checkout").expect("checkout follows tools");
+            assert_eq!(
+                tools.strip_prefix("You can read, list and search the files in the checkout.\n"),
+                Some(expected)
+            );
+        }
+    }
+
+    #[test]
     fn optional_checks_are_described_for_final_and_mid_run_delivery() {
         let mut charter = charter();
         charter.outcome.change = Some(ChangeSpec { checks_must_pass: false, fields: Box::new([]) });
         charter.grants.deliver = Some(ChangeSpec { checks_must_pass: true, fields: Box::new([]) });
-        let rendered = system(&charter, Some(&workspace()), &found(), charter.budget, false);
+        let rendered = system(&charter, Some(&workspace()), &found(), charter.budget, false, false);
         assert!(skein_lib::bytes::find(&rendered, b"A failed check does not block delivery.").is_some());
         assert!(skein_lib::bytes::find(&rendered, b"a failing check does not block it.").is_some());
     }
@@ -1065,7 +1097,7 @@ mod tests {
             ..charter()
         };
         for mounted in [None, Some(workspace())] {
-            let rendered = system(&charter, mounted.as_ref(), &Found::with_capacity(0), charter.budget, false);
+            let rendered = system(&charter, mounted.as_ref(), &Found::with_capacity(0), charter.budget, false, false);
             let rendered = text(&rendered);
             for heading in ["## Tools", "## Checkout"] {
                 assert_eq!(rendered.contains(heading), mounted.is_some(), "{heading}");
@@ -1109,7 +1141,8 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
                 b"Find where tabs are parsed.",
                 families,
                 share(750_000_000),
-                8192
+                8192,
+                false,
             )),
             text(expected)
         );
@@ -1126,7 +1159,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
             policy.grants.agents = agents;
             policy.reserve = crate::charter::Reserve { turns: 2, time: skein_lib::Duration::from_nanos(750_000_000) };
             let budget = crate::Budget { turns: 7, time: skein_lib::Duration::from_nanos(1_999_000_000), spend: 123 };
-            let rendered = system(&policy, None, &Found::with_capacity(0), budget, false);
+            let rendered = system(&policy, None, &Found::with_capacity(0), budget, false, false);
             let expected = "\n## Budget\n\nAt open, you have 7 turns and 1 second of wall time. Spend is bounded too.\nKeep 2 turns and less than a second to finish. When the ordinary budget is spent, live children close and you finish on that reserve.\n";
             let delegation = "Sub-agents share only what is above the reserve. Ask for focused turn or time shares; leaving a part unasked gives the child all of that part left.\n";
             let expected = if agents { [expected, delegation].concat() } else { expected.into() };
@@ -1161,6 +1194,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
                 Families { tools: Tools { inspect: false, modify: false, shell: false }, agents: false },
                 share(nanos),
                 8192,
+                false,
             );
             let expected = ["\n## Your share\n\nAt open, your share is 3 turns and ", seconds, ". Your answer may hold at most 8192 bytes; anything past it is cut with a marker. Your last turn has no tools: answer with what you have.\n"].concat();
             assert!(text(&rendered).ends_with(&expected));
@@ -1182,7 +1216,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
     fn saving_mechanics_fit_the_fixed_prompt_measurement() {
         let mut policy = charter();
         policy.grants.save = true;
-        let rendered = system(&policy, None, &Found::with_capacity(0), policy.budget, false);
+        let rendered = system(&policy, None, &Found::with_capacity(0), policy.budget, false, false);
         let note = b"You may call `save` with an empty object";
         assert!(skein_lib::bytes::find(&rendered, note).is_some());
         assert!(skein_lib::bytes::find(&super::fixed_prompt(), note).is_some());
@@ -1197,10 +1231,10 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
         let found = Found::with_capacity(0);
         let shared = super::fixed_prompt();
         let shared_bytes = super::fixed_prompt_bytes().expect("bounded fixed prompt");
-        let ordinary = system(&policy, Some(&mounted), &found, policy.budget, false);
+        let ordinary = system(&policy, Some(&mounted), &found, policy.budget, false, false);
         let ordinary_host = super::host_bytes(&policy, Some(&mounted), 0).unwrap();
         policy.conversation = true;
-        let conversation = system(&policy, Some(&mounted), &found, policy.budget, false);
+        let conversation = system(&policy, Some(&mounted), &found, policy.budget, false, false);
         let conversation_host = super::host_bytes(&policy, Some(&mounted), 0).unwrap();
 
         for note in [super::CONVERSATION_REPLY, super::CONVERSATION_CHILDREN] {
@@ -1208,7 +1242,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
             assert!(skein_lib::bytes::find(&ordinary, note).is_none());
         }
         assert_eq!(conversation_host - ordinary_host, 276);
-        assert_eq!(shared_bytes, 2_935, "conversation does not grow the shared fixed prompt");
+        assert_eq!(shared_bytes, 3_112, "conversation does not grow the shared fixed prompt");
         for note in [super::CONVERSATION_REPLY, super::CONVERSATION_CHILDREN] {
             assert!(skein_lib::bytes::find(&shared, note).is_none());
         }
@@ -1229,7 +1263,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
             },
             ..charter()
         };
-        let main = system(&selected, None, &Found::with_capacity(0), selected.budget, false);
+        let main = system(&selected, None, &Found::with_capacity(0), selected.budget, false, false);
         let prefix = b"literal role\n\n## Repeated\n\nparent first body\n\n## \n\n\n\n## Repeated\n\nparent last body\n\nCall `wait`";
         assert!(main.starts_with(prefix), "host bytes and exact paragraph delimiters: {}", text(&main));
         let child = child(
@@ -1240,6 +1274,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
             Families { tools: Tools { inspect: false, modify: false, shell: false }, agents: false },
             share(1_999_000_000),
             8192,
+            false,
         );
         assert!(child.starts_with(b"own task\n\n## Answering\n\n"));
         for inherited in [b"literal role".as_slice(), b"Repeated", b"parent first body", b"parent last body"] {
@@ -1252,7 +1287,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
         let selected =
             Charter { instructions: Box::new([]), brief: crate::Brief { sections: Box::new([]) }, ..charter() };
         for mounted in [None, Some(workspace())] {
-            let rendered = system(&selected, mounted.as_ref(), &Found::with_capacity(0), selected.budget, false);
+            let rendered = system(&selected, mounted.as_ref(), &Found::with_capacity(0), selected.budget, false, false);
             let first = if mounted.is_some() { b"## Tools\n\n".as_slice() } else { super::WAIT };
             assert!(rendered.starts_with(first));
             for heading in ["## Tools", "## Checkout"] {
@@ -1265,7 +1300,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
             ..selected
         };
         for mounted in [None, Some(workspace())] {
-            let rendered = system(&selected, mounted.as_ref(), &Found::with_capacity(0), selected.budget, false);
+            let rendered = system(&selected, mounted.as_ref(), &Found::with_capacity(0), selected.budget, false, false);
             let prefix = b"role without LF\n\n## \n\n\n\n";
             assert!(rendered.starts_with(prefix));
             let mechanics = rendered.get(prefix.len()..).expect("prefix precedes mechanics");
@@ -1312,7 +1347,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
         mounted.directories = Box::new([mounted.directories[0].clone()]);
         let mut found = Found::with_capacity(1);
         found.guides.push(Guide { directory: 0, text: bytes(b"Guide text."), whole: true }).unwrap();
-        let rendered = system(&charter, Some(&mounted), &found, charter.budget, false);
+        let rendered = system(&charter, Some(&mounted), &found, charter.budget, false, false);
         let rendered = text(&rendered);
         assert!(!rendered.contains(text(&mounted.directories[0].name)), "the one mount's name is hidden");
         assert!(rendered.contains("## AGENTS.md in the working directory\n\nGuide text."));
@@ -1327,7 +1362,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
         other.name = bytes(b"docs");
         other.root = skein_lib::Token::new(901);
         mounted.directories = Box::new([mounted.directories[0].clone(), other]);
-        let rendered = system(&charter, Some(&mounted), &Found::with_capacity(0), charter.budget, false);
+        let rendered = system(&charter, Some(&mounted), &Found::with_capacity(0), charter.budget, false, false);
         let rendered = text(&rendered);
         assert!(rendered.contains("Your working directory is `temper`. Relative paths start there; reach the other directories as `/name/...`. Use `list /` to list their names."));
         for directory in &mounted.directories {

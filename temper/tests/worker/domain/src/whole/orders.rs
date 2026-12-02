@@ -93,6 +93,7 @@ fn collect(
             | Request::AgentSignalled { .. }
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
+            | Request::FenceRefused { .. }
             | Request::Hello(_)
             | Request::Link(_) => {}
             other @ (Request::ReadUsage { .. }

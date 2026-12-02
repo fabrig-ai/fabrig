@@ -1,5 +1,28 @@
 use super::*;
 
+// smith/docs/design/protocol/limits.md, 2.4: the fixed vocabulary bound.
+const HOST_ANSWER_CAP: usize = 262_144;
+// smith/docs/design/protocol/limits-derivation.md, 1.10: the stock payload at the transcript ceiling.
+const HOST_REPLY_BYTES: u32 = 106_464;
+
+fn host_text(length: usize) -> Box<[u8]> {
+    let mut text = skein_lib::bytes::zeroed(length);
+    text.fill(b'x');
+    text
+}
+
+#[test]
+fn host_answer_holds_the_full_vocabulary_bound() {
+    let text = host_text(HOST_ANSWER_CAP);
+    let answer = crate::HostAnswer::new(text.clone(), true).expect("answer at the vocabulary bound");
+    assert_eq!(answer.into_parts(), (text, true));
+}
+
+#[test]
+fn host_answer_refuses_one_byte_past_the_vocabulary_bound() {
+    assert!(crate::HostAnswer::new(host_text(HOST_ANSWER_CAP + 1), false).is_none());
+}
+
 #[test]
 fn host_relay_retries_keep_the_call_name_and_input() {
     let mut harness = Harness::new(LIMITS);
@@ -70,18 +93,40 @@ fn a_host_call_busy_many_times_keeps_its_name_until_it_succeeds() {
     );
 }
 
-#[test]
-fn a_decided_host_answer_over_the_receiving_cap_is_not_unknown() {
-    let limits = Limits { host_reply_bytes: 8, ..LIMITS };
+fn return_host_answer(length: u32, host_reply_bytes: u32) -> (Box<[Request]>, crate::HostAnswer) {
+    let limits = Limits { host_reply_bytes, ..LIMITS };
     let mut harness = Harness::new(limits);
     let (_, conversation) = harness.running(71, 99);
     let deadline = harness.env.now.saturating_add(Duration::from_secs(30));
     let relay = host_submission(&harness.step(host_ask(conversation, 41, deadline)));
-    let answer = crate::HostAnswer::new(bytes(b"nine bytes"), false).expect("constructor-bounded host text");
+    let text = host_text(usize::try_from(length).expect("fixture length fits"));
+    let answer = crate::HostAnswer::new(text, false).expect("constructor-bounded host text");
+    let requests = harness.step(Event::HostReturned { relay, reply: crate::HostReply::Answered(answer.clone()) });
+    (requests, answer)
+}
+
+#[test]
+fn a_host_answer_at_the_receiving_cap_is_returned_whole() {
+    let (requests, answer) = return_host_answer(HOST_REPLY_BYTES, HOST_REPLY_BYTES);
     assert_eq!(
-        &*harness.step(Event::HostReturned { relay, reply: crate::HostReply::Answered(answer) }),
-        &[Request::Return { spent: 0, call: Token::new(41), result: Returned::HostTooLarge { bytes: 10, max: 8 } }]
+        &*requests,
+        &[Request::Return { spent: 0, call: Token::new(41), result: Returned::HostAnswered(answer) }]
     );
+}
+
+#[test]
+fn a_decided_host_answer_over_the_receiving_cap_is_not_unknown() {
+    for (length, cap) in [(10, 8), (HOST_REPLY_BYTES + 1, HOST_REPLY_BYTES)] {
+        let (requests, _) = return_host_answer(length, cap);
+        assert_eq!(
+            &*requests,
+            &[Request::Return {
+                spent: 0,
+                call: Token::new(41),
+                result: Returned::HostTooLarge { bytes: length, max: cap }
+            }]
+        );
+    }
 }
 
 #[test]

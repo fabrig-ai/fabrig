@@ -196,25 +196,37 @@ impl Files {
 
 impl Backend {
     pub(super) fn run_relative(&self) -> Box<[u8]> {
-        skein_lib::bytes::concat(&[b".runs/", &self.names.run])
+        match &self.settings.run_files {
+            super::RunFiles::Programs | super::RunFiles::Unavailable => {
+                skein_lib::bytes::concat(&[b".runs/", &self.names.run])
+            }
+            super::RunFiles::Host { .. } => self.names.run.as_slice().into(),
+        }
     }
 
     pub(super) fn run_path(&self, name: &[u8]) -> Box<[u8]> {
-        let separator: &[u8] = if self.settings.program.directory.ends_with(b"/") { b"" } else { b"/" };
-        skein_lib::bytes::concat(&[&self.settings.program.directory, separator, &self.run_relative(), b"/", name])
+        let parent = match &self.settings.run_files {
+            super::RunFiles::Programs | super::RunFiles::Unavailable => &self.settings.program.directory,
+            super::RunFiles::Host { path, .. } => path,
+        };
+        let separator: &[u8] = if parent.ends_with(b"/") { b"" } else { b"/" };
+        skein_lib::bytes::concat(&[parent, separator, &self.run_relative(), b"/", name])
     }
 
     pub(super) fn open_runs(&mut self, now: Time, below: &mut Queue<Below>) {
-        self.file(
-            Step::Runs,
-            file::Request::OpenPrivate {
-                owner: self.token(Owner::Files),
+        let owner = self.token(Owner::Files);
+        let request = match &self.settings.run_files {
+            super::RunFiles::Programs => file::Request::OpenPrivate {
+                owner,
                 root: self.settings.directory.expect("checked programs root").file,
                 path: b".runs".as_slice().into(),
             },
-            now,
-            below,
-        );
+            super::RunFiles::Host { root, .. } => {
+                file::Request::OpenDirectory { owner, root: *root, name: b".".as_slice().into(), no_follow: true }
+            }
+            super::RunFiles::Unavailable => unreachable!("program start refuses an unavailable files root"),
+        };
+        self.file(Step::Runs, request, now, below);
     }
 
     pub(super) fn tools(&self) -> Box<[mcp::Tool]> {

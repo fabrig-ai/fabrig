@@ -232,6 +232,12 @@ pub enum Request {
         repository: Box<[u8]>,
         what: Git,
     },
+    /// An assignment was refused at the entrance because the fence was unavailable.
+    FenceRefused {
+        run: Token,
+        attempt: Token,
+        why: Box<[u8]>,
+    },
     /// An agent left its signal to this worker to decide (domain/worker/README.md, 2).
     AgentSignalled {
         run: Token,

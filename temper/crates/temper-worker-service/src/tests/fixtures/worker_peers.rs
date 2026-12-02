@@ -588,11 +588,16 @@ impl AgentPeer {
 }
 
 pub(crate) fn decoded_chat_start(agent: &crate::settings::Agent) -> Box<smith_host_domain::Start> {
+    let (run, start) = chat_start();
+    crate::worker_route::decode(run, start, agent).unwrap()
+}
+
+pub(crate) fn chat_start() -> (Token, hub::Start) {
     let link::Request::Down { down: hub::LinkDown::Assign { assignment }, .. } = fixtures::chat_assignment() else {
         panic!("chat assignment")
     };
     let source = assignment.assignment;
-    crate::worker_route::decode(
+    (
         source.run,
         hub::Start {
             tell_parts: false,
@@ -607,9 +612,7 @@ pub(crate) fn decoded_chat_start(agent: &crate::settings::Agent) -> Box<smith_ho
             messages: Box::new([]),
             grants: Box::new([]),
         },
-        agent,
     )
-    .unwrap()
 }
 
 pub(crate) fn cancellation_turn() -> Box<[u8]> {

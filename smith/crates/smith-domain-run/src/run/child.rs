@@ -309,6 +309,7 @@ fn child_opening(
             plan.families,
             plan.granted,
             limits.answer_bytes,
+            run.host_reach,
         ),
         prompt: prompt::child_begin(run.activation),
         summary: copy_of(prompt::SUMMARY),
