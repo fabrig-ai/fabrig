@@ -270,15 +270,15 @@ pub(crate) fn decoded(
     }
     let pending = domain.push_admits.pending.remove(&client).expect("just found");
     let answer = match answer {
-        Some(wire::Answer::Offered { standing: true, .. }) if pending.offer => {
-            route::checkout_step(domain, env, checkout::Event::OfferStanding { hold: pending.hold });
-            return;
+        Some(wire::Answer::Offered { number, way, standing }) if pending.offer => {
+            let offer = checkout::Offer { number, way };
+            Ok(if standing { checkout::Admitted::StandingOffer(offer) } else { checkout::Admitted::Offer(offer) })
         }
-        Some(wire::Answer::Offered { standing: false, .. }) if pending.offer => Ok(()),
-        Some(wire::Answer::Admitted) => Ok(()),
+        Some(wire::Answer::Admitted) if !pending.offer => Ok(checkout::Admitted::Push),
         Some(wire::Answer::Unadmitted { words }) => Err(words),
         Some(
-            wire::Answer::Kept
+            wire::Answer::Admitted
+            | wire::Answer::Kept
             | wire::Answer::Landed
             | wire::Answer::Unlanded
             | wire::Answer::Reds { .. }
@@ -340,6 +340,6 @@ fn deny(domain: &mut Domain, env: &Env<Limits>, client: Token, why: &[u8]) {
     reply(domain, env, pending.hold, Err(why.into()));
 }
 
-fn reply(domain: &mut Domain, env: &Env<Limits>, hold: Token, answer: Result<(), Box<[u8]>>) {
+fn reply(domain: &mut Domain, env: &Env<Limits>, hold: Token, answer: Result<checkout::Admitted, Box<[u8]>>) {
     route::checkout_step(domain, env, checkout::Event::PushAdmission { hold, answer });
 }

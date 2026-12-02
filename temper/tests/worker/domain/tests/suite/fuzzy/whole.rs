@@ -30,3 +30,10 @@ fn seeded_worker_faults_fall_and_the_checks_hold() {
     }
     sweep.check_fell().expect("all configured faults fell");
 }
+
+#[test]
+fn seeded_copy_deliveries_always_name_a_new_or_standing_offer() {
+    for seed in 0..16 {
+        drop(super::super::offers::run(seed, seed / 4 % 2 == 0));
+    }
+}

@@ -244,6 +244,7 @@ pub(crate) fn landing(landing: checkout::Landing) -> wire::Landing {
         },
         checkout::Landing::CaughtUpSaved { commit, .. }
         | checkout::Landing::Landed { commit }
+        | checkout::Landing::Offered { commit, .. }
         | checkout::Landing::Prefixes { commit, .. }
         | checkout::Landing::DesignMerged { commit, .. } => wire::Landing::Landed { commit: commit.raw() },
         checkout::Landing::Unadmitted { words } => wire::Landing::Explained {
@@ -254,7 +255,7 @@ pub(crate) fn landing(landing: checkout::Landing) -> wire::Landing {
             },
         },
         checkout::Landing::Moved => wire::Landing::Moved,
-        checkout::Landing::Unchanged => wire::Landing::Unchanged,
+        checkout::Landing::Unchanged | checkout::Landing::OfferStanding { .. } => wire::Landing::Unchanged,
         checkout::Landing::CaughtUp { .. }
         | checkout::Landing::DesignCode { .. }
         | checkout::Landing::DesignMoving

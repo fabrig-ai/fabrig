@@ -1165,6 +1165,9 @@ impl World {
                     stats.push_refused += 1;
                 }
                 Landing::Aborted => stats.landings_aborted += 1,
+                Landing::Offered { .. } | Landing::OfferStanding { .. } => {
+                    unreachable!("this world does not admit copy offers")
+                }
             }
         }
         client.landings.push((saved, landings));
@@ -1736,7 +1739,6 @@ fn describe_event(event: &Event) -> String {
     match event {
         Event::DependencyLanded { hold, landed } => format!("dependency landed {} {landed}", hold.raw()),
         Event::PushAdmission { hold, answer } => format!("push admission {} {answer:?}", hold.raw()),
-        Event::OfferStanding { hold } => format!("offer standing {}", hold.raw()),
         Event::DocumentsTold { hold, answer } => format!("documents told {} {answer:?}", hold.raw()),
         Event::PrepareMergeJob { client, spec } => format!("prepare merge job {} {:?}", client.raw(), spec.key),
         Event::PreMerge { hold, answer } => format!("pre-merge {} {answer:?}", hold.raw()),

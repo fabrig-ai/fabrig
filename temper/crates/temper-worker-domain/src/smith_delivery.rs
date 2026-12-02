@@ -6,7 +6,7 @@
 
 use alloc::boxed::Box;
 use jig_domain_host as host;
-use skein_lib::{List, Writer};
+use skein_lib::{Decimal, List, Writer};
 use smith_host_domain as smith;
 
 use crate::{Domain, checkout, wire, workspace};
@@ -70,6 +70,7 @@ pub(crate) fn landings(
     landings_with_documents(landings, branches, unchecked, None)
 }
 
+#[expect(clippy::too_many_lines, reason = "the delivery classifies every checkout terminal in workspace order")]
 pub(crate) fn landings_with_documents(
     landings: &[checkout::Landing],
     branches: &[Option<Box<[u8]>>],
@@ -89,6 +90,7 @@ pub(crate) fn landings_with_documents(
     };
     let mut first = None;
     let mut moved = false;
+    let mut standing = None;
     for (directory, landing) in landings.iter().enumerate() {
         let directory = u32::try_from(directory).expect("bounded directories");
         let failure = match landing {
@@ -96,6 +98,18 @@ pub(crate) fn landings_with_documents(
                 receipts
                     .push(receipt(directory, &commit.raw(), branches, unchecked, None))
                     .expect("room for changed directories");
+                None
+            }
+            checkout::Landing::Offered { commit, offer, copy_moved } => {
+                let branch = if *copy_moved { Some(delivery_branch(directory, branches)) } else { None };
+                let receipt = smith::Receipt::new(directory, offer_text(&commit.raw(), offer, branch, false));
+                receipts.push(receipt.expect("bounded offer receipt")).expect("one receipt per directory");
+                None
+            }
+            checkout::Landing::OfferStanding { commit, offer } => {
+                if standing.is_none() {
+                    standing = Some((commit, offer));
+                }
                 None
             }
             checkout::Landing::Prefixes { commit, branch } => {
@@ -170,7 +184,12 @@ pub(crate) fn landings_with_documents(
     } else if let Some(failed) = first {
         failed
     } else if receipts.is_empty() {
-        smith::Delivery::Nothing(None)
+        let why = if let Some((commit, offer)) = standing {
+            Some(smith::NothingWhy::new(offer_text(&commit.raw(), offer, None, true)).expect("bounded standing offer"))
+        } else {
+            None
+        };
+        smith::Delivery::Nothing(why)
     } else {
         smith::Delivery::Delivered(
             smith::Delivered::new(receipts.into_boxed()).expect("one unique receipt per changed directory"),
@@ -219,7 +238,9 @@ fn document_delivery(
         | Landing::DesignConflict { .. }
         | Landing::DesignCode { .. }
         | Landing::DesignMoving
-        | Landing::DesignUnchecked => unreachable!("documents do not merge or project branches"),
+        | Landing::DesignUnchecked
+        | Landing::Offered { .. }
+        | Landing::OfferStanding { .. } => unreachable!("documents do not merge, project branches or offer"),
     }
 }
 
@@ -265,12 +286,16 @@ fn receipt(
     unchecked: bool,
     merged: Option<&[u8; 32]>,
 ) -> smith::Receipt {
-    let branch = branches
+    let branch = delivery_branch(directory, branches);
+    smith::Receipt::new(directory, receipt_text(commit, branch, unchecked, merged)).expect("bounded commit receipt")
+}
+
+fn delivery_branch(directory: u32, branches: &[Option<Box<[u8]>>]) -> &[u8] {
+    branches
         .get(skein_lib::usize_of(directory))
         .expect("every item has a branch slot")
         .as_deref()
-        .expect("a landed repository is writable");
-    smith::Receipt::new(directory, receipt_text(commit, branch, unchecked, merged)).expect("bounded commit receipt")
+        .expect("a landed repository is writable")
 }
 
 fn head_width(commit: &[u8; 32]) -> usize {
@@ -285,14 +310,63 @@ fn put_head(text: &mut Writer, commit: &[u8; 32]) {
     }
 }
 
-fn receipt_text(commit: &[u8; 32], branch: &[u8], unchecked: bool, merged: Option<&[u8; 32]>) -> Box<[u8]> {
-    const TO_BRANCH: &[u8] = b" to branch ";
-    let prefix: &[u8] = if unchecked { b"saved " } else { b"pushed " };
-    let suffix: &[u8] = if unchecked {
-        b", unchecked: no check ran; your checkout stays detached, as expected"
-    } else {
-        b"; your checkout stays detached, as expected"
+const TO_BRANCH: &[u8] = b" to branch ";
+const DETACHED: &[u8] = b"; your checkout stays detached, as expected";
+
+fn offer_text(commit: &[u8; 32], offer: &checkout::Offer, branch: Option<&[u8]>, standing: bool) -> Box<[u8]> {
+    let number = Decimal::of(u64::from(offer.number));
+    let (way_prefix, way, way_suffix): (&[u8], &[u8], &[u8]) = match &offer.way {
+        Some(way) => (b", way `", way, b"`"),
+        None => (b"", b"", b""),
     };
+    let name = b"offer ".as_slice();
+    let digits = number.as_bytes();
+    let label = [name, digits, way_prefix, way, way_suffix];
+    let (prefix, between, suffix, cap): (&[u8], &[u8], &[u8], usize) = if standing {
+        (b"", b", already stands at ", b" with these documents: nothing new was offered", smith::NothingWhy::CAPACITY)
+    } else if branch.is_some() {
+        (b"pushed ", b"; ", DETACHED, smith::Receipt::CAPACITY)
+    } else {
+        (b"", b", at ", DETACHED, smith::Receipt::CAPACITY)
+    };
+    let mut base = head_width(commit).checked_mul(2).expect("fixed commit digits");
+    for part in [prefix, between, suffix, name, digits, way_prefix, way, way_suffix] {
+        base = base.checked_add(part.len()).expect("bounded offer words");
+    }
+    let (branch_prefix, branch): (&[u8], &[u8]) = match branch {
+        Some(branch) if branch.len() <= cap.saturating_sub(base).saturating_sub(TO_BRANCH.len()) => (TO_BRANCH, branch),
+        Some(_) | None => (b"", b""),
+    };
+    let len = base
+        .checked_add(branch_prefix.len())
+        .expect("bounded branch prefix")
+        .checked_add(branch.len())
+        .expect("bounded offer words");
+    let mut text = Writer::new(len);
+    if prefix.is_empty() {
+        for part in label {
+            text.put(part).expect("measured offer label");
+        }
+        text.put(between).expect("measured offer separator");
+        put_head(&mut text, commit);
+    } else {
+        text.put(prefix).expect("measured receipt prefix");
+        put_head(&mut text, commit);
+        for part in [branch_prefix, branch, between] {
+            text.put(part).expect("measured receipt branch and separator");
+        }
+        for part in label {
+            text.put(part).expect("measured offer label");
+        }
+    }
+    text.put(suffix).expect("measured offer suffix");
+    text.finish()
+}
+
+fn receipt_text(commit: &[u8; 32], branch: &[u8], unchecked: bool, merged: Option<&[u8; 32]>) -> Box<[u8]> {
+    let prefix: &[u8] = if unchecked { b"saved " } else { b"pushed " };
+    let suffix: &[u8] =
+        if unchecked { b", unchecked: no check ran; your checkout stays detached, as expected" } else { DETACHED };
     let merge_prefix: &[u8] = if unchecked { b", merging the landing tip " } else { b", merging its tip " };
     let width = head_width(commit);
     let merged_size = match merged {

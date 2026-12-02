@@ -1990,7 +1990,8 @@ pub fn design_admits_each_leased_attempt() {
     assert_eq!(world.push_attempts, 0);
     assert_eq!(world.forge.branch(b"forge/temper", b"g"), Some(old));
 
-    let second = world.finish(Event::PushAdmission { hold, answer: Ok(()) }, false);
+    let second =
+        world.finish(Event::PushAdmission { hold, answer: Ok(temper_worker_domain_checkout::Admitted::Push) }, false);
     let Request::AdmitPush { hold: waiting, repository: 0, branch, expected: Some(tip), commit: second, .. } = second
     else {
         panic!("the lease race starts a new admission: {second:?}")
@@ -2003,7 +2004,8 @@ pub fn design_admits_each_leased_attempt() {
     assert_eq!(world.forge.merge_parent(translate::fake(second)), Some(moved));
     assert_eq!(world.push_attempts, 1);
 
-    let result = world.finish(Event::PushAdmission { hold, answer: Ok(()) }, false);
+    let result =
+        world.finish(Event::PushAdmission { hold, answer: Ok(temper_worker_domain_checkout::Admitted::Push) }, false);
     let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = result else {
         panic!("delivered: {result:?}")
     };
@@ -2053,7 +2055,8 @@ pub fn a_refused_prefix_keeps_the_prefix_before_it() {
     };
     assert_eq!(&*branch, FIRST);
     assert_eq!(world.forge.branch(REMOTE, FIRST), None);
-    let question = world.finish(Event::PushAdmission { hold, answer: Ok(()) }, false);
+    let question =
+        world.finish(Event::PushAdmission { hold, answer: Ok(temper_worker_domain_checkout::Admitted::Push) }, false);
     let Request::AdmitPush { repository: 0, branch, expected: None, commit: next, .. } = question else {
         panic!("next creation waits: {question:?}")
     };

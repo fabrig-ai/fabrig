@@ -47,7 +47,7 @@ fn delivery_and_both_saves_wait_and_use_the_fresh_tip_as_their_lease() {
                 None => missing_branch(),
             };
             assert_eq!(h.one(Event::Done { owner: hold, done }), ask(hold, branch, expected, head));
-            let op = io(h.one(Event::PushAdmission { hold, answer: Ok(()) }), hold);
+            let op = io(h.one(Event::PushAdmission { hold, answer: Ok(crate::Admitted::Push) }), hold);
             let leased = match expected {
                 Some(_) => Op::Push {
                     rewind: false,
@@ -98,7 +98,7 @@ fn a_base_creation_rechecks_absence_and_waits_for_admission() {
         assert_eq!(h.one(Event::Done { owner: hold, done: missing_branch() }), ask(hold, BASE, None, head));
         if admitted {
             let Op::Create { branch, commit: created, .. } =
-                io(h.one(Event::PushAdmission { hold, answer: Ok(()) }), hold)
+                io(h.one(Event::PushAdmission { hold, answer: Ok(crate::Admitted::Push) }), hold)
             else {
                 panic!("admission permits creation, not an unguarded push");
             };
@@ -141,6 +141,6 @@ fn aborting_a_waiting_push_withdraws_the_question_without_io() {
             },
         ]
     );
-    h.none(Event::PushAdmission { hold, answer: Ok(()) });
+    h.none(Event::PushAdmission { hold, answer: Ok(crate::Admitted::Push) });
     h.one(Event::Release { hold });
 }

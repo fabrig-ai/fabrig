@@ -137,21 +137,7 @@ impl Domain {
 pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     match event {
         Event::DependencyLanded { hold, landed } => hold::dependency_landed(domain, env, hold, landed, out),
-        Event::PushAdmission { hold, answer } => {
-            hold::push_admission(
-                domain,
-                env,
-                hold,
-                match answer {
-                    Ok(()) => Ok(hold::Admitted::Push),
-                    Err(why) => Err(why),
-                },
-                out,
-            );
-        }
-        Event::OfferStanding { hold } => {
-            hold::push_admission(domain, env, hold, Ok(hold::Admitted::StandingOffer), out);
-        }
+        Event::PushAdmission { hold, answer } => hold::push_admission(domain, env, hold, answer, out),
         Event::DocumentsTold { hold, answer } => hold::documents_told(domain, env, hold, answer, out),
         Event::Reds { hold, action } => hold::reds(domain, env, hold, action, out),
         Event::Prepare { client, spec } => hold::prepare(domain, env, client, spec, false, out),

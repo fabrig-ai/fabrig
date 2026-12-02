@@ -352,7 +352,9 @@ fn finish(
             | Landing::DesignMoving
             | Landing::DesignUnchecked
             | Landing::Conflicted { .. }
-            | Landing::Prefixes { .. } => false,
+            | Landing::Prefixes { .. }
+            | Landing::Offered { .. }
+            | Landing::OfferStanding { .. } => false,
         }
     } else {
         false

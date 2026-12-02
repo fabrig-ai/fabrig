@@ -1616,7 +1616,8 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
         };
         assert_eq!(&*branch, REF.as_bytes());
         assert_eq!(expected, prior);
-        let told = world.finish(checkout::Event::PushAdmission { hold, answer: Ok(()) });
+        let told = world
+            .finish(checkout::Event::PushAdmission { hold, answer: Ok(temper_worker_domain_checkout::Admitted::Push) });
         assert!(
             matches!(told, checkout::Request::TellDocuments { outcome, .. } if *outcome == (checkout::Landing::Landed { commit }))
         );

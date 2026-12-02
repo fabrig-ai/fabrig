@@ -25,6 +25,7 @@ pub mod faults;
 pub mod head;
 pub mod jobs;
 pub mod merge;
+pub mod offers;
 pub mod orders;
 pub mod parts;
 pub mod pause;
@@ -110,6 +111,7 @@ struct World {
     report: Report,
     opening: Option<Box<agent::Start>>,
     documents: Option<bool>,
+    copy_offers: Option<offers::Copy>,
     documents_admits: Vec<wire::Ask>,
     documents_titles: Vec<Box<[u8]>>,
     document_settlements: Vec<wire::Landing>,
@@ -173,6 +175,7 @@ impl World {
             busy: Vec::new(),
             opening: None,
             documents: None,
+            copy_offers: None,
             documents_admits: Vec::new(),
             documents_titles: Vec::new(),
             document_settlements: Vec::new(),
@@ -246,6 +249,25 @@ impl World {
         Ok(())
     }
 
+    fn admit_ask(&mut self, ask: wire::Ask) -> Box<[u8]> {
+        if let Some(copy) = &mut self.copy_offers {
+            return copy.ask(ask);
+        }
+        assert_eq!(self.documents, Some(true));
+        let bytes: &[u8] = match ask {
+            wire::Ask::Documents(outcome) => {
+                self.document_settlements.push(outcome.landing);
+                b"tell documents"
+            }
+            ask @ wire::Ask::Admit { documents: Some(_), .. } => {
+                self.documents_admits.push(ask);
+                b"admit documents"
+            }
+            other => panic!("unexpected push ask: {other:?}"),
+        };
+        bytes.into()
+    }
+
     fn take(&mut self, request: Request) {
         match request {
             Request::Paused { state } => self.root_pauses.push(state),
@@ -253,26 +275,15 @@ impl World {
                 self.owed.push_back(Event::RedsAsk { owner, check, bytes: b"reds".as_slice().into() });
             }
             Request::AdmitAsk { client, cookie, ask } => {
-                assert_eq!(self.documents, Some(true));
-                let bytes: &[u8] = match ask {
-                    wire::Ask::Documents(outcome) => {
-                        self.document_settlements.push(outcome.landing);
-                        b"tell documents"
-                    }
-                    ask @ wire::Ask::Admit { documents: Some(_), .. } => {
-                        self.documents_admits.push(ask);
-                        b"admit documents"
-                    }
-                    other => panic!("unexpected push ask: {other:?}"),
-                };
-                self.owed.push_back(Event::AdmitAsk { client, cookie, bytes: bytes.into() });
+                let bytes = self.admit_ask(ask);
+                self.owed.push_back(Event::AdmitAsk { client, cookie, bytes });
             }
             Request::AdmitAnswer { client, cookie, bytes } => {
                 let answer = match &*bytes {
                     b"admitted" => wire::Answer::Admitted,
                     b"kept" => wire::Answer::Kept,
                     b"unadmitted" => wire::Answer::Unadmitted { words: documents::UNADMITTED.into() },
-                    other => panic!("unexpected push answer: {other:?}"),
+                    bytes => self.copy_offers.as_ref().expect("only a copy receives an offer").decode(bytes),
                 };
                 self.owed.push_back(Event::AdmitAnswer { client, cookie, answer: Some(answer) });
             }
@@ -372,7 +383,11 @@ impl World {
             }
             // The scripted engine has no inherited reds for these delivery checks.
             host::LinkUp::Ask { run, attempt, number, bytes } => {
-                let answer = if bytes.as_ref() == b"admit documents" {
+                let answer = if let Some(copy) = &self.copy_offers
+                    && bytes.as_ref() != b"reds"
+                {
+                    copy.answer(&bytes)
+                } else if bytes.as_ref() == b"admit documents" {
                     host::AskAnswer::Bytes(b"admitted".as_slice().into())
                 } else if bytes.as_ref() == b"tell documents" {
                     self.document_tells.push(number);
@@ -430,6 +445,12 @@ impl World {
                 }),
                 "the note precedes every fetch and check out"
             );
+        }
+        if let Op::FinishHook { commit, .. } = op {
+            let copy = self.copy_offers.as_mut().expect("a copy reads its committed hooks");
+            let done = copy.read_hook(&self.forge.tree(translate::fake(commit)), commit);
+            self.owed.push_back(Event::Done { owner, done });
+            return;
         }
         let keep = if let Op::Keep { workspace, mark } = &op { Some((*workspace, mark.clone())) } else { None };
         if let Op::Make { workspace, .. } = &op {
@@ -543,6 +564,9 @@ impl World {
                 if self.documents.is_none() {
                     assert_eq!(receipts.receipts().len(), 1);
                     assert_eq!(receipts.receipts()[0].directory(), 0);
+                }
+                if self.copy_offers.is_some() {
+                    return true; // The copy story checks both the offer and its receipt.
                 }
                 let Some(receipt) = receipts.receipts().iter().find(|receipt| receipt.directory() == 0) else {
                     return true; // A documents-only delivery has no repository receipt.
