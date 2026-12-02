@@ -424,7 +424,10 @@ impl Project {
                     w::Subject::Tasks(tasks) => {
                         assert_eq!(tasks.window, limits().client.domain.rows, "no narrower twin");
                         assert_eq!((&tasks.query.project), &Some(PROJECT), "the project's tasks");
-                        let rows = self.rows(tasks.query.label, false);
+                        let rows = match (tasks.query.label, tasks.query.phase) {
+                            (None, Some(w::PhaseClass::Working | w::PhaseClass::Held | w::PhaseClass::Waiting)) => &[],
+                            (label, _) => self.rows(label, false),
+                        };
                         w::DeliveryValue::Tasks(w::Tasks {
                             rows: pieces(rows.iter().map(wire_line)),
                             more: false,

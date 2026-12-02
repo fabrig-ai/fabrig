@@ -60,6 +60,12 @@ struct Fixture {
     decided: Token,
     changes: Token,
     away: Token,
+    dashboard: [Token; 3],
+}
+fn open_home_watches(f: &mut Fixture) {
+    for watch in [f.status, f.live, f.inbox].into_iter().chain(f.dashboard) {
+        up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
+    }
 }
 fn fixture() -> Fixture {
     fixture_with_me(f::chats::me())
@@ -110,7 +116,9 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
     let mut closed = None;
     for request in &out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
-            if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }), .. } = down {
+            if let Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } = down
+                && query.phase.is_none()
+            {
                 live = Some(*watch);
             }
             if let Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } = down {
@@ -132,9 +140,27 @@ fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Reque
             decided,
             changes,
             away,
+            dashboard: [c::PhaseClass::Working, c::PhaseClass::Held, c::PhaseClass::Waiting]
+                .map(|phase| dashboard_watch(&out, phase)),
         },
         out,
     )
+}
+fn dashboard_watch(out: &Queue<Request>, phase: c::PhaseClass) -> Token {
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. },
+                },
+        } = request
+            && query.project == Some(f::PROJECT)
+            && query.phase == Some(phase)
+        {
+            return *watch;
+        }
+    }
+    panic!("Home opens the {phase:?} tasks watch");
 }
 fn settings(fixture: &mut Fixture, follows: c::SettingFollows) -> Queue<Request> {
     setting(fixture, c::Setting::Application { kind: 2, scope: f::PROJECT, number: 1 }, follows)
@@ -910,7 +936,11 @@ fn to_begin_waits_for_every_fact() {
         while let Some(request) = out.pop() {
             if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
                 match down {
-                    Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }), .. } => f.live = watch,
+                    Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
+                        if query.phase.is_none() =>
+                    {
+                        f.live = watch;
+                    }
                     Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } => f.closed = read,
                     Down::Close { watch } => {
                         let mut closed = up(&mut f.root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });
@@ -1421,7 +1451,7 @@ fn a_second_entry_looks_again() {
     event(&mut f.root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
     let out = looked(&mut f, first, family_answer(w::Outcome::Looked));
     assert_eq!(look_sends(&out), 0, "an answer after leaving sends nothing");
-    for watch in [f.status, f.live, f.inbox] {
+    for watch in [f.status, f.live, f.inbox].into_iter().chain(f.dashboard) {
         up(&mut f.root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });
     }
     let out = go(&mut f.root, f::PROJECT);
@@ -1432,7 +1462,11 @@ fn a_second_entry_looks_again() {
     for request in &out {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
             match down {
-                Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }), .. } => f.live = *watch,
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
+                    if query.phase.is_none() =>
+                {
+                    f.live = *watch;
+                }
                 Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { .. }) } => f.closed = *read,
                 Down::Open { .. }
                 | Down::Read { .. }
@@ -2257,6 +2291,7 @@ fn home_watches_decided_while_open() {
             me.projects.push(c::MeProject { project, ..template.clone() }).unwrap();
         }
         let mut f = fixture_with_me(me);
+        open_home_watches(&mut f);
         let out = event(&mut f.root, Event::Went { place: Place::Address(address.clone()) });
         finish_closes(&mut f, &out);
         if let Some(project) = shown {
@@ -2293,6 +2328,7 @@ fn home_watches_decided_while_open() {
         Address::Inbox { filter: Filter { project: None, kind: None, goal: None } },
     ] {
         let mut f = fixture();
+        open_home_watches(&mut f);
         decisions(&mut f, &[decision(1, 100)]);
         let delivery = decisions(&mut f, &[decision(2, 100)]);
         assert!(task_reads(&delivery).is_empty());
@@ -3232,4 +3268,171 @@ fn home_read_and_refresh_are_optimistic_on_separate_look_routes() {
     status_document(&mut f, &status);
     assert_eq!(facts(&f).brief().unwrap().at, 180);
     assert!(facts(&f).refreshing_from.is_none());
+}
+
+const TILE_WORK: u64 = 100;
+const TILE_CHARTER: u32 = 7;
+const TILE_MINUTE: u64 = 60_000_000_000;
+const TILE_DAY: u64 = 24 * 60 * TILE_MINUTE;
+const TILE_NOW: u64 = 6 * TILE_DAY;
+
+fn tile_task(task: u64, executor: c::ChipExecutor) -> c::TaskLine {
+    let mut row = super::goals::line(task, Wall::EPOCH);
+    row.chip.executor = executor;
+    row
+}
+
+fn tile_agent(scope: Option<&[u8]>) -> c::ChipExecutor {
+    let scope = match scope {
+        Some(name) => Some(Box::from(name)),
+        None => None,
+    };
+    c::ChipExecutor::Agent { charter: TILE_CHARTER, scope }
+}
+
+fn tile_rows(f: &mut Fixture, phase: usize, rows: List<c::TaskLine>, more: bool) {
+    deliver(&mut f.root, f.dashboard[phase], c::Delivery::Tasks(Box::new(c::Tasks { rows, more, ended_mark: 0 })));
+}
+
+fn tile_facts(f: &Fixture, now: Wall) -> home::dashboard::Tiles {
+    home::dashboard::facts(&f.root, f::PROJECT, &home::facts(&f.root, f::PROJECT, now).status, now)
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the fixture table compares owned names with its expected ranked lines")]
+fn dashboard_ranks_only_running_agents_and_jobs() {
+    const IMPLEMENTERS: u64 = 5;
+    const GOALS: u64 = 2;
+    const FULL: u32 = 9; // Five implementers, two goals, one job, one unbound agent.
+    let implementer: (&[u8], u32) = (b"implementer", 5);
+    let goal: (&[u8], u32) = (b"goal", 2);
+    let job: (&[u8], u32) = (b"job", 1);
+    for (charter, extra, count, lines, other, cut) in [
+        (true, None, FULL, &[implementer, goal, job, (b"status", 1)][..], 0, false),
+        (true, Some(b"reviewer".as_slice()), FULL + 1, &[implementer, goal, job][..], 2, true),
+        (false, None, FULL, &[implementer, goal, (b"agent", 1), job][..], 0, false),
+    ] {
+        let mut me = f::chats::me();
+        if charter {
+            me.charters =
+                List::from_boxed(Box::new([c::MeCharter { number: TILE_CHARTER, name: Box::from(*b"status") }]));
+        }
+        let mut fixture = fixture_with_me(me);
+        let mut rows = List::uncapped();
+        for (copies, scope) in [(IMPLEMENTERS, b"implementer".as_slice()), (GOALS, b"goal")] {
+            for _ in 0..copies {
+                rows.push(tile_task(TILE_WORK + u64::from(rows.len()), tile_agent(Some(scope)))).unwrap();
+            }
+        }
+        for executor in [
+            c::ChipExecutor::Job { kind: 1 },
+            tile_agent(None),
+            c::ChipExecutor::Procedure { connector: FORGE, kind: 1 },
+            c::ChipExecutor::Party { party: 1 },
+            c::ChipExecutor::Role { project: f::PROJECT, role: 1 },
+        ] {
+            rows.push(tile_task(TILE_WORK + u64::from(rows.len()), executor)).unwrap();
+        }
+        if let Some(scope) = extra {
+            rows.push(tile_task(TILE_WORK + u64::from(rows.len()), tile_agent(Some(scope)))).unwrap();
+        }
+        tile_rows(&mut fixture, 0, rows, cut);
+        let flight = tile_facts(&fixture, Wall::EPOCH).flight.unwrap();
+        let names: Box<[_]> = flight.names.iter().map(|(name, n)| (name.as_ref(), *n)).collect();
+        assert_eq!((flight.count, names.as_ref(), flight.other, flight.more), (count, lines, other, cut));
+    }
+}
+
+#[test]
+fn dashboard_attributes_each_blocked_task_to_one_group() {
+    const NEEDS: u32 = 4;
+    const HELD: u32 = 3;
+    const WAITING: u32 = 3;
+    const NEED_AGE: u64 = 23 * 60 * TILE_MINUTE;
+    const HOLD_AGE: u64 = 4 * TILE_DAY;
+    const WAIT_AGE: u64 = 5 * TILE_MINUTE;
+    let mut fixture = fixture();
+    let mut needs = List::with_capacity(NEEDS);
+    for n in 0..NEEDS {
+        needs
+            .push(temper_fixtures::client_documents::entry(
+                c::ObjectKey::PersonTask(TILE_WORK + u64::from(n)),
+                f::PROJECT,
+                u64::from(n),
+                Wall::from_nanos(TILE_NOW - NEED_AGE + u64::from(n) * TILE_MINUTE),
+                None,
+            ))
+            .unwrap();
+    }
+    deliver_needs(&mut fixture, needs, NEEDS);
+    let mut held = List::with_capacity(HELD + 1);
+    for n in 0..=HELD {
+        let task = if n == HELD { TILE_WORK } else { TILE_WORK + u64::from(NEEDS + n) };
+        let mut row = tile_task(task, tile_agent(None));
+        row.changed = Wall::from_nanos(TILE_NOW - HOLD_AGE + u64::from(n) * TILE_MINUTE);
+        held.push(row).unwrap();
+    }
+    tile_rows(&mut fixture, 1, held, false);
+    let mut waiting = List::uncapped();
+    for (n, kind) in [c::WaitKind::Party, c::WaitKind::Question, c::WaitKind::SignOff, c::WaitKind::Dependency]
+        .into_iter()
+        .enumerate()
+    {
+        let task = TILE_WORK + u64::from(NEEDS + HELD) + u64::try_from(n).unwrap();
+        let mut row = tile_task(task, tile_agent(None));
+        row.wait = Some(c::Wait {
+            task,
+            kind,
+            object: c::WaitObject::Task(task),
+            since: Wall::from_nanos(TILE_NOW - WAIT_AGE + u64::try_from(n).unwrap() * TILE_MINUTE),
+            bound: c::waits::Bound::None(c::Unbounded::NoDeadline),
+            hears: None,
+            deferral: None,
+        });
+        waiting.push(row).unwrap();
+    }
+    tile_rows(&mut fixture, 2, waiting, true);
+    let group = |count, age| Some(home::dashboard::Group { count, oldest: Wall::from_nanos(TILE_NOW - age) });
+    assert_eq!(
+        tile_facts(&fixture, Wall::from_nanos(TILE_NOW)).blocked,
+        Some(home::dashboard::Blocked {
+            count: NEEDS + HELD + WAITING,
+            more: true,
+            on_you: group(NEEDS, NEED_AGE),
+            held: group(HELD, HOLD_AGE),
+            on_others: group(WAITING, WAIT_AGE),
+        })
+    );
+}
+
+#[test]
+fn dashboard_bins_landings_from_the_viewers_local_midnight() {
+    const ZONE: i32 = 60;
+    const LOCAL_MIDNIGHT: u64 = TILE_NOW - 60 * TILE_MINUTE;
+    const NOW: u64 = LOCAL_MIDNIGHT + (18 * 60 + 24) * TILE_MINUTE;
+    const READ_AT: u64 = LOCAL_MIDNIGHT + (18 * 60 + 7) * TILE_MINUTE;
+    let previous_day = LOCAL_MIDNIGHT - 10 * TILE_MINUTE;
+    let mut fixture = enter_skipped();
+    fixture.root.set_zone_minutes(ZONE);
+    let mut status = crate::tests::fixtures::status::document(5, 0, None);
+    status.recent_main = List::from_boxed(Box::new([
+        previous_day,
+        LOCAL_MIDNIGHT + 30 * TILE_MINUTE,
+        LOCAL_MIDNIGHT + (9 * 60 + 10) * TILE_MINUTE,
+        LOCAL_MIDNIGHT + (9 * 60 + 40) * TILE_MINUTE,
+        LOCAL_MIDNIGHT + (18 * 60 + 19) * TILE_MINUTE,
+    ]));
+    for (read, expected) in [(READ_AT, Some(home::dashboard::Read { hour: 18, since: 1 })), (previous_day, None)] {
+        status.read = Some(read);
+        status_document(&mut fixture, &status);
+        assert_eq!(
+            tile_facts(&fixture, Wall::from_nanos(NOW)).today,
+            Some(home::dashboard::Today {
+                count: 4,
+                hours: [1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+                read: expected,
+                midnight: Some(Wall::from_nanos(LOCAL_MIDNIGHT + TILE_DAY)),
+            })
+        );
+    }
 }

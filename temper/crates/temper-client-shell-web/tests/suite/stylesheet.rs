@@ -338,6 +338,56 @@ fn home_modes_share_kept_cells_and_the_switch_draws_in_ink() {
 }
 
 #[test]
+fn dashboard_tiles_keep_their_grid_type_and_signals() {
+    let grid = ".temper-home-tiles";
+    assert_eq!(
+        property_values(grid, "grid-template-columns"),
+        ["repeat(4, minmax(0, 1fr))", "repeat(2, minmax(0, 1fr))"]
+    );
+    assert_eq!(property_values(grid, "gap"), ["12px", "8px"]);
+    assert_eq!(property_values(grid, "block-size"), ["100%"]);
+    let tile = ".temper-home-tiles > a";
+    for (property, value) in [
+        ("padding", "14px 16px 12px"),
+        ("border", "1px solid var(--gf-line)"),
+        ("border-radius", "10px"),
+        ("background", "var(--gf-surface)"),
+    ] {
+        assert_eq!(property_values(tile, property), [value]);
+    }
+    let label = ".temper-home-tile-label";
+    let number = ".temper-home-tile-number";
+    let line = ".temper-home-tile-line";
+    assert_eq!(property_values(label, "font"), ["12px/1.5 var(--gf-mono)"]);
+    assert_eq!(property_values(label, "color"), ["var(--gf-muted)"]);
+    assert_eq!(property_values(number, "font"), ["500 34px/1.2 var(--gf-sans)"]);
+    assert_eq!(property_values(number, "font-size"), ["28px"]);
+    assert_eq!(property_values(number, "font-variant-numeric"), ["tabular-nums"]);
+    for (property, value) in [
+        ("font", "12.5px/1.2 var(--gf-sans)"),
+        ("color", "var(--gf-muted)"),
+        ("text-overflow", "ellipsis"),
+        ("white-space", "nowrap"),
+        ("overflow", "hidden"),
+    ] {
+        assert_eq!(property_values(line, property), [value]);
+    }
+    let blocked = ".temper-home-tiles > a:nth-child(2)";
+    assert_eq!(property_values(blocked, "border-color"), ["var(--gf-signal-line)"]);
+    for words in [label, number] {
+        assert_eq!(property_values(&format!("{blocked} > {words}"), "color"), ["var(--gf-signal)"]);
+    }
+    assert_eq!(property_values(".temper-home-tile-red", "color"), ["var(--gf-signal)"]);
+    assert_eq!(
+        property_values(".temper-home-tiles > a:nth-child(4) > .temper-home-tile-number", "color"),
+        ["var(--gf-good)"]
+    );
+    assert_eq!(property_values(".temper-home-tile-hours", "block-size"), ["36px"]);
+    assert_eq!(property_values(".temper-home-tile-hour", "color"), ["var(--gf-line-2)"]);
+    assert_eq!(property_values(".temper-home-tile-after-read", "color"), ["var(--gf-good)"]);
+}
+
+#[test]
 fn latest_rows_keep_three_columns_and_the_empty_row_rhythm() {
     let row = ".temper-home-latest-row";
     assert_eq!(property_values(row, "display"), ["grid"]);

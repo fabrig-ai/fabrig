@@ -1698,6 +1698,14 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-latest-name",
         b"temper-home-latest-time",
         b"temper-home-latest-landed",
+        b"temper-home-tile-label",
+        b"temper-home-tile-number",
+        b"temper-home-tile-foot",
+        b"temper-home-tile-line",
+        b"temper-home-tile-red",
+        b"temper-home-tile-hours",
+        b"temper-home-tile-hour",
+        b"temper-home-tile-after-read",
     ],
     regions: &[b"temper-link"],
 };
@@ -2273,6 +2281,14 @@ pub const HOME_AREA: Style = Style { owner: owner(), token: 878 };
 pub const HOME_BRIEF: Style = Style { owner: owner(), token: 879 };
 pub const HOME_POINTS: Style = Style { owner: owner(), token: 880 };
 pub const HOME_TILES: Style = Style { owner: owner(), token: 881 };
+pub const HOME_TILE_LABEL: Style = Style { owner: owner(), token: 890 };
+pub const HOME_TILE_NUMBER: Style = Style { owner: owner(), token: 891 };
+pub const HOME_TILE_FOOT: Style = Style { owner: owner(), token: 892 };
+pub const HOME_TILE_LINE: Style = Style { owner: owner(), token: 893 };
+pub const HOME_TILE_RED: Style = Style { owner: owner(), token: 894 };
+pub const HOME_TILE_HOURS: Style = Style { owner: owner(), token: 895 };
+pub const HOME_TILE_HOUR: Style = Style { owner: owner(), token: 896 };
+pub const HOME_TILE_AFTER_READ: Style = Style { owner: owner(), token: 897 };
 pub const HOME_LIST: Style = Style { owner: owner(), token: 882 };
 pub const HOME_PROGRESS: Style = Style { owner: owner(), token: 883 };
 pub const HOME_PROGRESS_ROW: Style = Style { owner: owner(), token: 864 };

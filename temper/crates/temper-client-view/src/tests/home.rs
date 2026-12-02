@@ -3014,3 +3014,220 @@ fn chat_rows_stop_at_five_without_changing_the_total() {
         }
     }
 }
+
+const TILE_WORK: u64 = 100;
+const TILE_DAY: u64 = 24 * 60 * STATUS_MINUTE;
+const TILE_NOW: u64 = STATUS_NOW + TILE_DAY;
+
+fn dashboard_status() -> w::ProjectStatus {
+    let mut status = status_parts();
+    status.seen_main = status.main;
+    status
+}
+
+fn tile_task(task: u64) -> c::TaskLine {
+    let mut row = f::chats::line();
+    row.chip.task = task;
+    row
+}
+
+fn tile_rows(root: &mut d::Domain, watch: Token, rows: List<c::TaskLine>, more: bool) {
+    deliver(root, watch, c::Delivery::Tasks(Box::new(c::Tasks { rows, more, ended_mark: 0 })));
+}
+
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the fixture checks lines and counts terminal runs in the semantic subtree"
+)]
+fn check_tile(view: &mut crate::View, label: &str, number: &str, lines: &[&str], address: Address, browser: bool) {
+    let tree = view.tree();
+    let nodes = subtree(tree, main_find(tree, Role::Link, label.as_bytes()));
+    if browser {
+        let count = nodes.iter().find(|node| node.styles.as_slice().contains(&crate::look::HOME_TILE_NUMBER)).unwrap();
+        assert_eq!(count.name.as_deref(), Some(number.as_bytes()), "{label}");
+        let drawn: Box<[_]> = nodes
+            .iter()
+            .filter(|node| node.styles.as_slice().contains(&crate::look::HOME_TILE_LINE))
+            .map(|node| core::str::from_utf8(&node.text.get(0).unwrap().text).unwrap())
+            .collect();
+        assert_eq!(drawn.as_ref(), lines, "{label}");
+    } else {
+        let mut words = label.to_owned();
+        words.push(' ');
+        words.push_str(number);
+        for line in lines {
+            words.push_str(" · ");
+            words.push_str(line);
+        }
+        let runs: Box<[_]> = nodes.iter().flat_map(|node| node.text.iter()).map(|run| run.text.as_ref()).collect();
+        assert_eq!(runs.as_ref(), [words.as_bytes()], "a single terminal run for {label}");
+    }
+    assert_action(view, Role::Link, label.as_bytes(), d::pages::Act::Go { address });
+}
+
+#[test]
+fn dashboard_links_the_ranked_and_cut_running_work() {
+    const IMPLEMENTERS: u32 = 5;
+    const GOALS: u32 = 2;
+    const CHARTER: u32 = 7;
+    let mut page = f::home::home_dashboard_entry();
+    f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
+    let mut rows = List::uncapped();
+    for (name, count) in [(b"implementer".as_slice(), IMPLEMENTERS), (b"goal", GOALS), (b"status", 1), (b"reviewer", 1)]
+    {
+        for _ in 0..count {
+            let mut row = tile_task(TILE_WORK + u64::from(rows.len()));
+            row.chip.executor = c::ChipExecutor::Agent { charter: CHARTER, scope: Some(name.into()) };
+            rows.push(row).unwrap();
+        }
+    }
+    let mut job = tile_task(TILE_WORK + u64::from(rows.len()));
+    job.chip.executor = c::ChipExecutor::Job { kind: 1 };
+    rows.push(job).unwrap();
+    tile_rows(&mut page.root, page.working, rows, true);
+    for browser in [true, false] {
+        check_tile(
+            &mut status_view(&page.root, browser),
+            "In flight",
+            "10+",
+            &["implementer 5", "goal 2", "job 1", "other 2"],
+            Address::Work { project: f::PROJECT, filter: d::WorkFilter::All },
+            browser,
+        );
+    }
+}
+
+#[test]
+fn dashboard_links_each_blocked_group_with_its_oldest_age() {
+    const NEEDS: u32 = 4;
+    const HELD: u32 = 3;
+    const WAITING: u32 = 2;
+    let mut page = f::home::home_dashboard_entry();
+    f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
+    let mut needs = List::with_capacity(NEEDS);
+    let mut held = List::with_capacity(HELD);
+    let mut waiting = List::with_capacity(WAITING);
+    for n in 0..NEEDS {
+        needs
+            .push(temper_fixtures::client_documents::entry(
+                c::ObjectKey::PersonTask(TILE_WORK + u64::from(n)),
+                f::PROJECT,
+                u64::from(n),
+                skein_lib::Wall::from_nanos(TILE_NOW - 23 * 60 * STATUS_MINUTE + u64::from(n) * STATUS_MINUTE),
+                None,
+            ))
+            .unwrap();
+    }
+    for n in 0..HELD {
+        let mut row = tile_task(TILE_WORK + u64::from(NEEDS + n));
+        row.changed = skein_lib::Wall::from_nanos(TILE_NOW - 4 * TILE_DAY + u64::from(n) * STATUS_MINUTE);
+        held.push(row).unwrap();
+    }
+    for n in 0..WAITING {
+        let task = TILE_WORK + u64::from(NEEDS + HELD + n);
+        let mut row = tile_task(task);
+        row.wait = Some(c::Wait {
+            task,
+            kind: c::WaitKind::SignOff,
+            object: c::WaitObject::Task(task),
+            since: skein_lib::Wall::from_nanos(TILE_NOW - 5 * STATUS_MINUTE + u64::from(n) * STATUS_MINUTE),
+            bound: c::waits::Bound::None(c::Unbounded::NoDeadline),
+            hears: None,
+            deferral: None,
+        });
+        waiting.push(row).unwrap();
+    }
+    deliver(
+        &mut page.root,
+        page.needs,
+        c::Delivery::Inbox(Box::new(temper_fixtures::client_documents::inbox(
+            needs,
+            NEEDS,
+            c::Count { value: 0, limited: false },
+            0,
+            false,
+        ))),
+    );
+    tile_rows(&mut page.root, page.held, held, true);
+    tile_rows(&mut page.root, page.waiting, waiting, false);
+    for browser in [true, false] {
+        let mut view = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(TILE_NOW));
+        check_tile(
+            &mut view,
+            "Blocked",
+            "9+",
+            &["4 on you, oldest 23 h", "3 held, oldest 4 d", "2 waiting on others, oldest 5 min"],
+            Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), kind: None, goal: None } },
+            browser,
+        );
+    }
+}
+
+#[test]
+fn dashboard_links_the_queue_with_recent_movement_and_red() {
+    let moved = STATUS_NOW - 5 * STATUS_MINUTE;
+    for (queued, branch, at, red, count, lines) in [
+        (3, b"main".as_slice(), Some(moved), true, "3", &["main moved 5 min ago", "main red"][..]),
+        (0, b"", None, false, "0", &["nothing queued", "nothing has landed yet"][..]),
+        (0, b"", Some(moved), true, "0", &["nothing queued", "landing moved 5 min ago", "landing red"][..]),
+    ] {
+        let mut status = dashboard_status();
+        status.queued = queued;
+        status.branch = branch.into();
+        status.last_main = at;
+        status.red = red;
+        let root = status_home(status, true, false, false);
+        for browser in [true, false] {
+            let mut view = status_view(&root, browser);
+            check_tile(&mut view, "Landing queue", count, lines, Address::Changes { project: f::PROJECT }, browser);
+            if browser && red {
+                let node = styled(view.tree(), crate::look::HOME_TILE_RED);
+                assert_eq!(node.text.get(0).unwrap().text.as_ref(), lines.last().unwrap().as_bytes());
+            }
+        }
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the view test inspects every hour in the semantic tree")]
+fn dashboard_draws_the_local_days_bars_since_a_same_day_read() {
+    const ZONE: i32 = 60;
+    const MIDNIGHT: u64 = STATUS_NOW - 60 * STATUS_MINUTE;
+    const NOW: u64 = MIDNIGHT + (18 * 60 + 24) * STATUS_MINUTE;
+    const READ_AT: u64 = MIDNIGHT + (18 * 60 + 7) * STATUS_MINUTE;
+    const YESTERDAY: u64 = MIDNIGHT - 10 * STATUS_MINUTE;
+    const COUNTS: [u64; 24] = [1, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+    const PEAK: u64 = 2;
+    for (read, lines, first_good_hour) in [(READ_AT, &["1 since you read it"][..], 18), (YESTERDAY, &[][..], 24)] {
+        let mut status = dashboard_status();
+        status.read = Some(read);
+        status.recent_main = List::from_boxed(Box::new([
+            YESTERDAY,
+            MIDNIGHT + 30 * STATUS_MINUTE,
+            MIDNIGHT + (9 * 60 + 10) * STATUS_MINUTE,
+            MIDNIGHT + (9 * 60 + 40) * STATUS_MINUTE,
+            MIDNIGHT + (18 * 60 + 19) * STATUS_MINUTE,
+        ]));
+        let mut root = status_home(status, true, false, false);
+        root.set_zone_minutes(ZONE);
+        for browser in [true, false] {
+            let mut view = home_view_at(&root, browser, skein_lib::Wall::from_nanos(NOW));
+            check_tile(&mut view, "Landed today", "4", lines, Address::Changes { project: f::PROJECT }, browser);
+            let tree = view.tree();
+            let tile = subtree(tree, main_find(tree, Role::Link, b"Landed today"));
+            let bars: Box<[_]> = tile.iter().filter(|node| node.role == Role::Meter).collect();
+            if browser {
+                assert_eq!(bars.len(), COUNTS.len());
+                for (hour, (bar, count)) in bars.into_iter().zip(COUNTS).enumerate() {
+                    assert_eq!(bar.fraction, Some(skein_ui::Fraction { done: count, total: PEAK }));
+                    assert_eq!(
+                        bar.styles.as_slice().contains(&crate::look::HOME_TILE_AFTER_READ),
+                        hour >= first_good_hour
+                    );
+                }
+            } else {
+                assert!(bars.is_empty(), "the terminal does not draw the bars");
+            }
+        }
+    }
+}

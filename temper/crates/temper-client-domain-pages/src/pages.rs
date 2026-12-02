@@ -1616,6 +1616,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
     // Home's project watches join the opening batch after the hello, beside the lists.
     if signed_in && let Some(home) = &mut pages.home {
         home.watch_status(&mut pages.next, env.limits.forge, out);
+        home.watch_dashboard(&mut pages.next, env.limits.client.domain.rows, out);
     }
     configure_project_needs(pages, env, client, signed_in, out);
     if let Address::Work { project, .. }

@@ -1209,6 +1209,14 @@ pub enum Word {
     HomeBlocked,
     HomeLandingQueue,
     HomeLandedToday,
+    HomeTileNamedCount,
+    HomeTileOther,
+    HomeTileOnYou,
+    HomeTileHeld,
+    HomeTileOnOthers,
+    HomeTileMoved,
+    HomeTileSinceRead,
+    HomeTileHour,
     HomeProgress,
     HomeProgressCount,
     HomeProgressGoals,
@@ -2479,7 +2487,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Four answer refusal phrases (client/pages/needs-you-state.md, 1).
 // An unreadable run end can include the recorded reason (client/pages/task.md, 2).
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
-const PHRASES: u32 = 3055;
+const PHRASES: u32 = 3063;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2511,10 +2519,10 @@ const PHRASES: u32 = 3055;
 // Project Home decisions add eight literal and hole segments.
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
-const SEGMENTS: u32 = 5742;
+const SEGMENTS: u32 = 5776;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71453;
-const ALL: [Word; 2296] = [
+const ENGLISH_BYTES: u32 = 71551;
+const ALL: [Word; 2304] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3658,6 +3666,14 @@ const ALL: [Word; 2296] = [
     Word::HomeBlocked,
     Word::HomeLandingQueue,
     Word::HomeLandedToday,
+    Word::HomeTileNamedCount,
+    Word::HomeTileOther,
+    Word::HomeTileOnYou,
+    Word::HomeTileHeld,
+    Word::HomeTileOnOthers,
+    Word::HomeTileMoved,
+    Word::HomeTileSinceRead,
+    Word::HomeTileHour,
     Word::HomeProgress,
     Word::HomeProgressCount,
     Word::HomeProgressGoals,
@@ -6006,6 +6022,14 @@ impl Word {
             Self::HomeBlocked => 10213,
             Self::HomeLandingQueue => 10214,
             Self::HomeLandedToday => 10215,
+            Self::HomeTileNamedCount => 10243,
+            Self::HomeTileOther => 10244,
+            Self::HomeTileOnYou => 10245,
+            Self::HomeTileHeld => 10246,
+            Self::HomeTileOnOthers => 10247,
+            Self::HomeTileMoved => 10248,
+            Self::HomeTileSinceRead => 10249,
+            Self::HomeTileHour => 10250,
             Self::HomeProgress => 10216,
             Self::HomeProgressCount => 10240,
             Self::HomeProgressGoals => 10241,
@@ -8715,6 +8739,14 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeBlocked => (&[b"Blocked"], &[]),
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
         Word::HomeLandedToday => (&[b"Landed today"], &[]),
+        Word::HomeTileNamedCount => (&[b"", b" ", b""], &[Name, Number]),
+        Word::HomeTileOther => (&[b"other ", b""], &[Number]),
+        Word::HomeTileOnYou => (&[b"", b" on you, oldest ", b""], &[Number, Name]),
+        Word::HomeTileHeld => (&[b"", b" held, oldest ", b""], &[Number, Name]),
+        Word::HomeTileOnOthers => (&[b"", b" waiting on others, oldest ", b""], &[Number, Name]),
+        Word::HomeTileMoved => (&[b"", b" moved ", b" ago"], &[Name, Name]),
+        Word::HomeTileSinceRead => (&[b"", b" since you read it"], &[Number]),
+        Word::HomeTileHour => (&[b"Hour ", b""], &[Number]),
         Word::HomeProgress => (&[b"Progress"], &[]),
         Word::HomeProgressCount => (&[b"", b" of ", b""], &[Number, Number]),
         Word::HomeProgressGoals => (&[b"", b" of ", b" goals"], &[Number, Number]),

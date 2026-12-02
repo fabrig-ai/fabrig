@@ -1530,10 +1530,25 @@ a.temper-repository-link:hover { text-decoration: underline; }
 .temper-home-points > li > a:hover { text-decoration-color: var(--gf-ink); }
 
 /* Dashboard tiles. */
-.temper-home-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; block-size: 100%; }
-.temper-home-tiles > a { box-sizing: border-box; padding: 14px 16px 12px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); color: var(--gf-muted); font: 12px/1.5 var(--gf-mono); text-decoration: none; }
+.temper-home-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 12px; block-size: 100%; }
+.temper-home-tiles > a { display: flex; flex-direction: column; min-inline-size: 0; box-sizing: border-box; padding: 14px 16px 12px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); text-decoration: none; }
 .temper-home-tiles > a:hover { background: var(--gf-hover); }
-.temper-home-tiles > a:nth-child(2) { border-color: var(--gf-signal-line); color: var(--gf-signal); }
+.temper-home-tile-label { color: var(--gf-muted); font: 12px/1.5 var(--gf-mono); }
+.temper-home-tile-number { min-block-size: 1.2em; color: var(--gf-ink); font: 500 34px/1.2 var(--gf-sans); font-variant-numeric: tabular-nums; }
+.temper-home-tile-foot { margin-block-start: auto; }
+.temper-home-tile-line { display: block; color: var(--gf-muted); font: 12.5px/1.2 var(--gf-sans); }
+.temper-home-tile-label,
+.temper-home-tile-number,
+.temper-home-tile-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.temper-home-tiles > a:nth-child(2) { border-color: var(--gf-signal-line); }
+.temper-home-tiles > a:nth-child(2) > .temper-home-tile-label,
+.temper-home-tiles > a:nth-child(2) > .temper-home-tile-number,
+.temper-home-tile-red { color: var(--gf-signal); }
+.temper-home-tiles > a:nth-child(4) > .temper-home-tile-number { color: var(--gf-good); }
+.temper-home-tile-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; gap: 2px; block-size: 36px; margin-block-end: 4px; }
+.temper-home-tile-hour { display: flex; align-items: end; block-size: 100%; color: var(--gf-line-2); font-size: 0; line-height: 0; }
+.temper-home-tile-hour::before { content: ""; inline-size: 100%; block-size: var(--skein-ui-progress); min-block-size: 2px; border-radius: 2px 2px 0 0; background: currentColor; }
+.temper-home-tile-after-read { color: var(--gf-good); }
 
 /* Progress and Latest share their section head and ruled rows' rhythm. */
 :is(.temper-home-progress, .temper-home-latest) > .temper-home-head { padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
@@ -1550,7 +1565,8 @@ a.temper-repository-link:hover { text-decoration: underline; }
 @media (max-width: 760px) {
   .temper-home-top-states { min-block-size: 45px; }
   .temper-home-area { min-block-size: 302px; }
-  .temper-home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, 1fr); gap: 8px; }
+  .temper-home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .temper-home-tile-number { font-size: 28px; }
   .temper-home-empty-row,
   .temper-home-latest-row { min-block-size: 52px; }
 }

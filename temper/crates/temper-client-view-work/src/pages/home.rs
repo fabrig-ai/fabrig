@@ -70,7 +70,8 @@ pub fn main(
             b.close();
         }
         if open_mode(b, w, &facts, HomeMode::Dashboard) {
-            tiles::draw(b, w, bindings, project);
+            let counts = temper_client_domain::pages::home::dashboard::facts(root, project, &facts.status, times.now);
+            tiles::draw(b, w, bindings, project, &facts.status, counts, times);
             b.close();
         }
         b.close();

@@ -1,5 +1,6 @@
 //! Home's facts, watches and looks (temper/docs/design/client/pages/home.md, 1.1;
 //! temper/docs/design/client/pages/home-decisions.md, 1, On Home).
+pub mod dashboard;
 mod latest;
 pub use latest::{LATEST_ROWS, LatestEvents, LatestKind, LatestRow};
 mod progress;
@@ -36,6 +37,7 @@ pub struct Home {
     pub settings: Handle,
     project: u32,
     status: StatusWatch,
+    dashboard: Option<dashboard::Reads>,
     document: Option<Box<w::ProjectStatus>>,
     sitting: Option<Sitting>,
     read: Option<ReadMark>,
@@ -82,6 +84,7 @@ impl Home {
             settings: forge::ways::handle(),
             project,
             status: StatusWatch::Waiting,
+            dashboard: None,
             document: None,
             sitting: None,
             read: None,
@@ -111,7 +114,15 @@ impl Home {
             StatusWatch::Ended
         };
     }
+    pub(super) fn watch_dashboard(&mut self, next: &mut u64, window: u32, out: &mut Queue<Request>) {
+        if self.dashboard.is_none() {
+            self.dashboard = Some(dashboard::Reads::open(self.project, next, window, out));
+        }
+    }
     pub(super) fn leave(&self, out: &mut Queue<Request>) {
+        if let Some(reads) = &self.dashboard {
+            reads.leave(out);
+        }
         if let StatusWatch::Watching(handle) = self.status {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
@@ -254,7 +265,9 @@ impl Home {
                 }
                 true
             }
-            Told::Changed { handle } | Told::Ended { handle, .. } => *handle == self.settings,
+            Told::Changed { handle } | Told::Ended { handle, .. } => {
+                *handle == self.settings || self.dashboard_told(told, out)
+            }
             Told::Pending { key } if Some(*key) == self.skip => true,
             Told::Answered { key, outcome } if Some(*key) == self.skip => {
                 self.skip = None;
@@ -272,6 +285,12 @@ impl Home {
             | Told::Dropped { .. }
             | Told::Page { .. }
             | Told::Text { .. } => false,
+        }
+    }
+    fn dashboard_told(&mut self, told: &Told, out: &mut Queue<Request>) -> bool {
+        match &mut self.dashboard {
+            Some(reads) => reads.told(told, out),
+            None => false,
         }
     }
     fn looking(&self, key: Key) -> bool {
