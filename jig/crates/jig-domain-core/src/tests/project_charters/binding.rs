@@ -292,6 +292,7 @@ fn create(core: &mut Core, env: &Env<Limits>, path: Path) -> Queue<Output> {
                         state: tasks::ProposalState::Pending {
                             holder: tasks::ProposalHolder::Person(1),
                             since: env.wall,
+                            holding: None,
                         },
                     },
                 },

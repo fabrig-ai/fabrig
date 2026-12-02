@@ -116,10 +116,7 @@ pub(super) fn head_worker(world: &mut World, turn: bool, update: bool) {
     };
     let head = temper_engine_service_vocabulary::limits::head_bound();
     hello.jobs = if turn {
-        let mut prepare = protocol::merge_bound();
-        prepare.kind = jig_domain_link::JobKind(1);
-        prepare.deadline = Duration::from_secs(600);
-        Box::new([prepare, head])
+        Box::new([protocol::prepare_bound(), head])
     } else if update {
         Box::new([protocol::merge_bound(), head])
     } else {
@@ -507,7 +504,7 @@ fn a_prepared_landing_recovers_without_a_duplicate_job_or_pull() {
         let delegate = wait_delegated(&mut world, task);
         if cut == Cut::Delegated {
             restart(&mut world);
-            assert_eq!(change_row(&world, task).delegate, Some(delegate));
+            assert_eq!(change_row(&world, task).delegate, Some(delegate.clone()));
         }
         head_worker(&mut world, false, false);
         let job = next_job(&mut world);

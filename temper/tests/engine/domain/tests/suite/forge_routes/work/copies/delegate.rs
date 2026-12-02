@@ -382,6 +382,7 @@ fn the_handover_producers_question_waits_with_the_chat_for_its_person() {
     let view = world.party_copy(PROJECT, chat).expect("chat copy");
     let [work] = view.started.as_ref() else { panic!("one handover") };
     assert_eq!(work.state.as_ref(), b"asks you");
+    assert_eq!(work.title, task_header(&mut world, change).0);
     assert_eq!(
         work.questions.as_ref(),
         &[forge_top::CopyWorkQuestion { task: change, number: message, suggestion: None }]

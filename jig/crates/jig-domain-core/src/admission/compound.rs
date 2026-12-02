@@ -127,6 +127,7 @@ fn check(
         | Op::HandBackPerson { .. }
         | Op::AnswerPerson { .. }
         | Op::Defer { .. }
+        | Op::DeferHolding { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }
@@ -287,6 +288,7 @@ fn check(
         | Op::HandBackPerson { .. }
         | Op::AnswerPerson { .. }
         | Op::Defer { .. }
+        | Op::DeferHolding { .. }
         | Op::Subscribe { .. }
         | Op::Unsubscribe { .. }
         | Op::Note { .. }

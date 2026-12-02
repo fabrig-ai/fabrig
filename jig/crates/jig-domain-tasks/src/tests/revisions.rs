@@ -960,7 +960,11 @@ fn pending_task_proposal_room_keeps_original_action_and_excludes_wrong_project()
         action: crate::ProposalAction::Release { task: 1 },
         reason: Box::new([]),
         as_holder: false,
-        state: crate::ProposalState::Pending { holder: crate::ProposalHolder::Person(9), since: Wall::EPOCH },
+        state: crate::ProposalState::Pending {
+            holder: crate::ProposalHolder::Person(9),
+            since: Wall::EPOCH,
+            holding: None,
+        },
     };
     let accepted = h.send(Event::Propose { reply_to: to(), proposal: proposal.clone() });
     assert!(accepted.iter().any(|r| match r {
@@ -1692,6 +1696,7 @@ fn the_last_holder_moving_releases_its_revision() {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "both admissions show the same charter selection against one setup")]
 fn a_recurring_tasks_period_batch_and_an_accepted_proposals_tasks_are_made_on_the_newest() {
     let mut h = Harness::new();
     let mut master = task(100, &[]);
@@ -1744,7 +1749,11 @@ fn a_recurring_tasks_period_batch_and_an_accepted_proposals_tasks_are_made_on_th
             action: crate::ProposalAction::Batch(batch.clone()),
             reason: b"Please make this delegate".as_slice().into(),
             as_holder: false,
-            state: crate::ProposalState::Pending { holder: crate::ProposalHolder::Person(9), since: h.env.wall },
+            state: crate::ProposalState::Pending {
+                holder: crate::ProposalHolder::Person(9),
+                since: h.env.wall,
+                holding: None,
+            },
         },
     });
     assert!(
@@ -1827,7 +1836,11 @@ fn a_refused_release_refuses_its_acceptance_and_changes_nothing() {
             action: crate::ProposalAction::ReleasePlaced { task: 200, hold: 400, revision: 1 },
             reason: Box::new([]),
             as_holder: false,
-            state: crate::ProposalState::Pending { holder: crate::ProposalHolder::Person(1), since: h.env.wall },
+            state: crate::ProposalState::Pending {
+                holder: crate::ProposalHolder::Person(1),
+                since: h.env.wall,
+                holding: None,
+            },
         },
     });
     // Inject the stale boundary case: ordinary lifting would already withdraw it.
@@ -1867,7 +1880,11 @@ fn a_release_acceptance_reserves_the_siblings_withdrawal_and_release_revisions()
                 action: crate::ProposalAction::ReleasePlaced { task: 200, hold: 400, revision: 1 },
                 reason: Box::new([]),
                 as_holder: false,
-                state: crate::ProposalState::Pending { holder: crate::ProposalHolder::Person(1), since: h.env.wall },
+                state: crate::ProposalState::Pending {
+                    holder: crate::ProposalHolder::Person(1),
+                    since: h.env.wall,
+                    holding: None,
+                },
             },
         });
     }
@@ -1935,7 +1952,11 @@ fn a_proposal_s_lines_name_it_and_say_its_making() {
         action: crate::ProposalAction::Release { task: 1 },
         reason: Box::from(b"release".as_slice()),
         as_holder: false,
-        state: crate::ProposalState::Pending { holder: crate::ProposalHolder::Person(9), since: Wall::EPOCH },
+        state: crate::ProposalState::Pending {
+            holder: crate::ProposalHolder::Person(9),
+            since: Wall::EPOCH,
+            holding: None,
+        },
     };
     for (change, state, made) in [
         (crate::Change::Proposed, proposal.state.clone(), true),

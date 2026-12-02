@@ -83,7 +83,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         (Step::Ancestry { old }, Done::IsAncestor { contains: true }) => next(repository, Step::Checkout { old }),
         (Step::Checkout { old }, Done::Succeeded) => next(repository, Step::Apply { old }),
         (Step::Apply { old }, Done::Replayed { commit }) => next(repository, Step::Admit { old, commit }),
-        (Step::Apply { old }, Done::Conflicted { files, cut }) => {
+        (Step::Apply { old }, Done::Conflicted { files, cut, .. }) => {
             holding.replayed.push(Conflicts { repository, files, cut }).expect("one replay per repository");
             finish(holding, repository, old, None)
         }

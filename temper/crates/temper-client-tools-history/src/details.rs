@@ -1,8 +1,12 @@
 //! Train, round and prefix evidence (temper/docs/design/domain/landing.md, 14).
-use super::{Encoder, Text, hex, optional_hex, w};
+use skein_json::writer::Encoder;
+use temper_client_domain_forge::readout::hex;
+use temper_client_protocol_wire::v1 as w;
+use temper_client_tools_jig::jig::render::Text;
 mod search;
 
-pub(super) fn step(value: &w::LandingStep) -> &'static [u8] {
+#[must_use]
+pub fn step(value: &w::LandingStep) -> &'static [u8] {
     match value {
         w::LandingStep::Waiting => b"waiting",
         w::LandingStep::Preparing => b"preparing",
@@ -34,11 +38,11 @@ fn verdict(value: &w::Ci) -> &'static [u8] {
         w::Ci::Failed => b"failed",
     }
 }
-pub(super) fn train_text(value: &w::Train, out: &mut Text) {
+pub fn train_text(value: &w::Train, out: &mut Text) {
     out.put(b"train: ");
     train_name(value, out);
 }
-pub(super) fn train_name(value: &w::Train, out: &mut Text) {
+pub fn train_name(value: &w::Train, out: &mut Text) {
     out.put(&value.owner);
     out.put(b"/");
     out.put(&value.name);
@@ -47,7 +51,7 @@ pub(super) fn train_name(value: &w::Train, out: &mut Text) {
     out.put(b" into ");
     out.put(&value.branch);
 }
-pub(super) fn round_text(value: &w::LandingRound, out: &mut Text) {
+pub fn round_text(value: &w::LandingRound, out: &mut Text) {
     out.put(b"round ");
     out.number(u64::from(value.number));
     out.put(b": ");
@@ -96,7 +100,7 @@ fn bound_text(value: &w::SearchBound, out: &mut Text) {
     out.put(b" at ");
     out.put(&hex(&value.prefix));
 }
-pub(super) fn member_text(value: &w::Member, round: Option<&w::LandingRound>, out: &mut Text) {
+pub fn member_text(value: &w::Member, round: Option<&w::LandingRound>, out: &mut Text) {
     if let Some(round) = round
         && let Some(search) = &round.search
         && let Some(prefix) = &value.candidate
@@ -107,6 +111,9 @@ pub(super) fn member_text(value: &w::Member, round: Option<&w::LandingRound>, ou
         out.put(b"  round head: ");
         out.put(&hex(head));
         out.put(b"\n");
+    }
+    if let Some(settled) = &value.settled {
+        settlement_text(settled, out);
     }
     if let Some(judgement) = &value.judgement {
         out.put(b"  judgement at ");
@@ -127,6 +134,26 @@ pub(super) fn member_text(value: &w::Member, round: Option<&w::LandingRound>, ou
         left_text(left, out);
         out.put(b"\n");
     }
+}
+fn settlement_text(value: &w::LandingSettlement, out: &mut Text) {
+    out.put(b"  settled in the stack: ");
+    if value.count == 0 {
+        out.put(b"files unknown\n");
+        return;
+    }
+    out.number(u64::from(value.count));
+    out.put(b" files");
+    let mut separator = b": ".as_slice();
+    for file in &value.files {
+        out.put(separator);
+        out.put(file);
+        separator = b", ";
+    }
+    if value.cut {
+        out.put(separator);
+        out.put("…".as_bytes());
+    }
+    out.put(b"\n");
 }
 fn left_text(value: &w::LandingLeave, out: &mut Text) {
     match value {
@@ -159,7 +186,7 @@ fn left_text(value: &w::LandingLeave, out: &mut Text) {
         }
     }
 }
-pub(super) fn hold_text(value: &w::LandingHold, out: &mut Text) {
+pub fn hold_text(value: &w::LandingHold, out: &mut Text) {
     match value {
         w::LandingHold::Faults(_) => (),
         w::LandingHold::Prepare => out.put(b"held: preparation failed\n"),
@@ -185,7 +212,7 @@ pub(super) fn hold_text(value: &w::LandingHold, out: &mut Text) {
         }
     }
 }
-pub(super) fn train_json(value: Option<&w::Train>, out: &mut Encoder) {
+pub fn train_json(value: Option<&w::Train>, out: &mut Encoder) {
     let Some(value) = value else {
         out.null();
         return;
@@ -201,7 +228,7 @@ pub(super) fn train_json(value: Option<&w::Train>, out: &mut Encoder) {
     }
     out.object_end();
 }
-pub(super) fn round_json(value: Option<&w::LandingRound>, out: &mut Encoder) {
+pub fn round_json(value: Option<&w::LandingRound>, out: &mut Encoder) {
     let Some(value) = value else {
         out.null();
         return;
@@ -257,9 +284,24 @@ fn bound_json(value: &w::SearchBound, out: &mut Encoder) {
     out.string(&hex(&value.prefix));
     out.object_end();
 }
-pub(super) fn member_json(value: &w::Member, out: &mut Encoder) {
+pub fn member_json(value: &w::Member, out: &mut Encoder) {
     out.key(b"head");
     optional_hex(value.head.as_ref(), out);
+    if let Some(settled) = &value.settled {
+        out.key(b"settled");
+        out.object_start();
+        out.key(b"count");
+        out.unsigned(u64::from(settled.count));
+        out.key(b"files");
+        out.array_start();
+        for file in &settled.files {
+            out.string(file);
+        }
+        out.array_end();
+        out.key(b"cut");
+        out.boolean(settled.cut);
+        out.object_end();
+    }
     out.key(b"left");
     match &value.left {
         Some(value) => left_json(value, out),
@@ -336,7 +378,7 @@ fn left_json(value: &w::LandingLeave, out: &mut Encoder) {
         }
     }
 }
-pub(super) fn hold_json(value: &w::LandingHold, out: &mut Encoder) {
+pub fn hold_json(value: &w::LandingHold, out: &mut Encoder) {
     match value {
         w::LandingHold::Prepare => out.string(b"prepare"),
         w::LandingHold::Turn => out.string(b"turn"),
@@ -378,7 +420,8 @@ pub(super) fn hold_json(value: &w::LandingHold, out: &mut Encoder) {
         }
     }
 }
-pub(super) fn live(phase: &w::LandingPhase) -> bool {
+#[must_use]
+pub fn live(phase: &w::LandingPhase) -> bool {
     match phase {
         w::LandingPhase::Landed | w::LandingPhase::Cancelled => false,
         w::LandingPhase::Waiting
@@ -387,5 +430,12 @@ pub(super) fn live(phase: &w::LandingPhase) -> bool {
         | w::LandingPhase::Proved
         | w::LandingPhase::Turn
         | w::LandingPhase::Held => true,
+    }
+}
+
+pub fn optional_hex(value: Option<&[u8; 32]>, out: &mut Encoder) {
+    match value {
+        Some(value) => out.string(&hex(value)),
+        None => out.null(),
     }
 }

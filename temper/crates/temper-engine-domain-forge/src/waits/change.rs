@@ -32,7 +32,7 @@ pub(super) enum PolicyWait {
     PlainChecking { since: Wall },
 }
 
-pub(super) fn observe_policy(row: &ChangeRow, decision: change::Decision, execution: bool) -> Option<PolicyWait> {
+pub(super) fn observe_policy(row: &ChangeRow, decision: &change::Decision, execution: bool) -> Option<PolicyWait> {
     if let change::Decision::Wait { until } = decision {
         let since = row.change.since;
         if until.is_none() {

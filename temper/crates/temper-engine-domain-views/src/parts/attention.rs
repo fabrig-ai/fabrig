@@ -62,7 +62,7 @@ impl Joined {
             return Some(w::Attention::Failed(failed));
         }
         if let Some((_, why)) = self.repairing {
-            return Some(encode::repairing(why));
+            return Some(encode::repairing(&why));
         }
         (reds != 0).then_some(w::Attention::Reds(w::AttentionReds { owed: reds }))
     }
@@ -168,7 +168,7 @@ pub(super) fn change(forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -
 
 /// The last saved forge input, for marking transitions even out of attention.
 /// Never read by the join; the change row is the authority.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 struct Saved {
     fact: ChangeFact,
     project: u32,
@@ -241,10 +241,10 @@ fn changed(
     task: u64,
     mut next: Option<Saved>,
 ) -> Option<List<u64>> {
-    let old = marks.saved.get(&task).copied();
+    let old = marks.saved.get(&task).cloned();
     // Jig can drop the task before the forge finishes saving the step's progress.
     if let Some(next) = &mut next
-        && let Some(old) = old
+        && let Some(old) = &old
         && next.project == old.project
         && context.is_none()
     {
@@ -253,9 +253,9 @@ fn changed(
     if old == next {
         return None;
     }
-    match next {
+    match &next {
         Some(saved) => {
-            marks.saved.insert(task, saved).expect("one mark input per retained change");
+            marks.saved.insert(task, saved.clone()).expect("one mark input per retained change");
         }
         None => {
             marks.saved.remove(&task);

@@ -21,6 +21,15 @@ fn copy_subjects_are_disjoint_from_other_forge_subjects() {
         }
         for project in [0, adopted().project, u32::MAX] {
             for other in [
+                CHATS_SUBJECT,
+                OFFERS_SUBJECT,
+                AWAY_SUBJECT,
+                DEVICES_SUBJECT,
+                DISMISSED_SUBJECT,
+                APPROVALS_SUBJECT,
+                temper_engine_domain_trials::TRIALS_SUBJECT,
+                temper_engine_domain_ways::subject(project),
+                decided_subject(project),
                 drafts_subject(project),
                 status_subject(project),
                 changes_subject(project),
@@ -28,6 +37,9 @@ fn copy_subjects_are_disjoint_from_other_forge_subjects() {
                 landings_subject(project, true),
                 follows_subject(project),
             ] {
+                if other != CHATS_SUBJECT {
+                    assert_ne!(CHATS_SUBJECT, other);
+                }
                 assert_ne!(subject, other);
                 assert_eq!(copy_task(other), None);
             }
@@ -389,6 +401,8 @@ fn pending_offer_documents_survive_restart_and_leave_with_the_settled_write() {
             &mut before,
             Event::Restore {
                 record: Stored::Documents(Documents {
+                    ending: None,
+                    unsaved_holding: None,
                     work: HOLDER,
                     reference: b"refs/temper/temper/7/d8".as_slice().into(),
                     repository: REPO,

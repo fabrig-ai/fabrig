@@ -362,7 +362,9 @@ record HistoryJobFailed { class: HistoryJobFailure }
 enum HistoryJobOutcome { done, conflict, failed: HistoryJobFailed, lost, timeout, cancelled }
 record HistoryJobEnded { job: HistoryJob outcome: HistoryJobOutcome }
 enum HistoryWith { branch, earlier }
-record HistoryConflict { with: HistoryWith files: u32 }
+enum HistoryHooksLeft { left, none, failed, time, deadline }
+record HistoryConflict { with: HistoryWith files: u32 left: option HistoryHooksLeft = none }
+record HistorySettled { with: HistoryWith files: u32 }
 enum HistoryAsk { resolution, repair, judgement }
 record HistoryAsked { ask: HistoryAsk task: u64 gate: option u16 }
 enum HistoryDelegateOutcome { pushed, passed, refused, nothing, failed, cancelled }
@@ -394,7 +396,7 @@ record HistoryHold { on: HistoryOn reason: bytes 256 by: option HistoryBy }
 enum HistoryAfterVerdict { verified, red, cleared, uncleared }
 record HistoryAfter { verdict: HistoryAfterVerdict }
 record HistoryUnreadyStep { why: HistoryUnready }
-enum HistoryWhat { ready, unready: HistoryUnreadyStep, joined: HistoryJoined, departed: HistoryDeparted, selected, update: HistoryUpdate, updated: HistoryUpdated, job: HistoryJobStarted, job_ended: HistoryJobEnded, conflict: HistoryConflict, asked: HistoryAsked, answered: HistoryAnswered, pushed, delivered: HistoryDelivered, paused: HistoryPaused, resumed, formed: HistoryFormed, round_ended: HistoryRoundEnded, gate: HistoryGate, gate_ended: HistoryGateEnded, proved: HistoryProved, search, searched: HistorySearched, probe, probe_ended: HistoryProbeEnded, turn: HistoryTurn, landed, recorded: HistoryRecorded, ended: HistoryEnded, landing_ended: HistoryLandingEnded, held: HistoryHold, released: HistoryHold, after: HistoryAfter }
+enum HistoryWhat { ready, unready: HistoryUnreadyStep, joined: HistoryJoined, departed: HistoryDeparted, selected, update: HistoryUpdate, updated: HistoryUpdated, job: HistoryJobStarted, job_ended: HistoryJobEnded, conflict: HistoryConflict, asked: HistoryAsked, answered: HistoryAnswered, pushed, delivered: HistoryDelivered, paused: HistoryPaused, resumed, formed: HistoryFormed, round_ended: HistoryRoundEnded, gate: HistoryGate, gate_ended: HistoryGateEnded, proved: HistoryProved, search, searched: HistorySearched, probe, probe_ended: HistoryProbeEnded, turn: HistoryTurn, landed, recorded: HistoryRecorded, ended: HistoryEnded, landing_ended: HistoryLandingEnded, held: HistoryHold, released: HistoryHold, after: HistoryAfter, settled: HistorySettled }
 record HistoryEvent { project: u32 number: u64 at: u64 source_at: option u64 change: u64 repository: HistoryRepository landing: option HistoryInLanding head: option fixed 32 base: option fixed 32 operation: u64 attempt: u32 what: HistoryWhat }
 record HistoryPage { events: list 32 HistoryEvent after: option fixed 17 upper: u64 whole_since: option u64 }
 record HistoryGone { from: u64 first: option u64 }
@@ -436,7 +438,8 @@ record CopyChangesRead { task: u64 since: CopySince path: option bytes 4096 = no
 record WaysDefault { command: Command way: text 32 }
 record BatchFile { path: text 256 text: bytes 65536 }
 record WaysBatchRead { project: u32 offer: list 64 text 32 default: list 3 WaysDefault files: list 64 BatchFile }
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, copy_changes: CopyChangesRead }
+record ChatsRead { project: option u32 }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead }
 versioned record Reading { read: Read }
 
 # temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
@@ -454,12 +457,14 @@ record CopyWorkMilestone { goals: u32 landed: u32 }
 record CopyWorkRed { goal: u64 key: bytes 256 }
 record CopyWorkSuggestion { took: bytes 120 why: bytes 400 }
 record CopyWorkQuestion { task: u64 number: u64 suggestion: option CopyWorkSuggestion = none }
-record CopyStarted { offer: u32 way: text 32 task: u64 state: text 16 milestone: option CopyWorkMilestone = none reds: list 1024 CopyWorkRed = [] questions: list 128 CopyWorkQuestion = [] answered: u32 = 0 cut: bool = false }
+record CopyStarted { offer: u32 way: text 32 task: u64 state: text 16 milestone: option CopyWorkMilestone = none reds: list 1024 CopyWorkRed = [] questions: list 128 CopyWorkQuestion = [] answered: u32 = 0 cut: bool = false title: text 240 = "" }
+record ChatRow { chat: u64 project: u32 title: text 240 last_activity: u64 state: CopyState change: option CopyChange started: list 16 CopyStarted cut: bool }
+versioned record Chats { rows: list 32 ChatRow cut: bool }
 record CopyAsk { task: u64 revision: u64 words: text 1024 }
-versioned record CopyAnswer { branch: bytes 1024 head: fixed 32 base: fixed 32 saved: option CopySaved conflicts: list 64 bytes 4096 offer: option StandingOffer change: option CopyChange asks: list 2 CopyAsk state: CopyState exits: list 64 ChatExit = [] offers: list 16 StandingOffer = [] started: list 272 CopyStarted = [] attended: bool = false }
+versioned record CopyAnswer { branch: bytes 1024 head: fixed 32 base: fixed 32 saved: option CopySaved conflicts: list 64 bytes 4096 offer: option StandingOffer change: option CopyChange asks: list 2 CopyAsk state: CopyState exits: list 64 ChatExit = [] offers: list 16 StandingOffer = [] started: list 272 CopyStarted = [] attended: bool = false repair_holding: option FindingHeld = none }
 
 # temper/docs/design/domain/documents/README.md, 8.
-record DocumentsSummary { reference: bytes 1024 head: option fixed 32 = none saved: option CopySaved = none }
+record DocumentsSummary { reference: bytes 1024 head: option fixed 32 = none saved: option CopySaved = none unsaved_holding: option FindingHeld = none }
 versioned record TaskDetailsAnswer { copy: option CopyAnswer = none documents: option DocumentsSummary = none }
 record LinkedDocument { name: bytes 128 bytes: bytes 65536 link: bytes 12288 }
 record DocumentsVersion { commit: fixed 32 kept: bool = false files: list 32 LinkedDocument = [] }
@@ -500,7 +505,8 @@ record StatusSubject { project: u32 }
 record DecidedSubject { project: u32 }
 record FollowsSubject { project: u32 }
 record CopySubject { task: u64 }
-enum Watch { change: ChangeSubject, forges, landing: LandingSubject, landings: LandingsSubject, dismissed, changes: ChangesSubject, status: StatusSubject, away, decided: DecidedSubject, trials, approvals, ways: WaysSubject, drafts: DraftsSubject, follows: FollowsSubject, devices, findings: FindingsSubject, copy: CopySubject, offers }
+record ChatsSubject { project: option u32 }
+enum Watch { change: ChangeSubject, forges, landing: LandingSubject, landings: LandingsSubject, dismissed, changes: ChangesSubject, status: StatusSubject, away, decided: DecidedSubject, trials, approvals, ways: WaysSubject, drafts: DraftsSubject, follows: FollowsSubject, devices, findings: FindingsSubject, copy: CopySubject, offers, chats: ChatsSubject }
 enum LandingPhase { waiting, preparing, proving, proved, turn, landed, held, cancelled }
 record Receipted { run: u64 number: u64 address: bytes 2048 }
 record Dispatched { attempt: u16 run: option u64 }
@@ -532,7 +538,8 @@ enum LandingLeave { conflict, head_moved: MovedHead, cancelled, held, refused: R
 record PrefixGate { number: u64 blocking: bool verdict: Ci }
 record PrefixJudgement { prefix: fixed 32 verdict: Ci gates: list 64 PrefixGate }
 record TrainLanding { task: u64 member: u64 round: u16 step: LandingStep title: bytes 256 ready_since: u64 probe: option fixed 32 goal: option ChangeFrom chat: option ChangeFrom milestone: option ChangeFrom }
-record Member { change: u64 forge: u16 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 landing: bytes 1024 pull: option Pull base: option fixed 32 candidate: option fixed 32 landed: option fixed 32 gates: list 8 GateProof head: option fixed 32 left: option LandingLeave judgement: option PrefixJudgement }
+record LandingSettlement { count: u32 files: list 8 bytes 4096 cut: bool }
+record Member { change: u64 forge: u16 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 landing: bytes 1024 pull: option Pull base: option fixed 32 candidate: option fixed 32 landed: option fixed 32 gates: list 8 GateProof head: option fixed 32 left: option LandingLeave judgement: option PrefixJudgement settled: option LandingSettlement = none }
 enum LandingWaitFor { nothing, release, ready, turn, prepare, prefixes, open, close, delete, post, run, receipt, judgement, merge, record, ancestry, read, room }
 enum LandingWaitThen { hold, pass_up, overdue, give_up }
 record LandingWaitAt { at: u64 then: LandingWaitThen }

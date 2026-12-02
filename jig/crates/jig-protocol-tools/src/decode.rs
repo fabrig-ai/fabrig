@@ -150,8 +150,23 @@ fn delegates(value: json::Node<'_>, limits: &Limits) -> Result<Box<[core::Delega
 fn message(value: json::Node<'_>) -> Result<Op, Problem> {
     let form = value.required(b"form")?.text()?;
     let until = value.field(b"until")?;
+    let holding = value.field(b"holding")?;
     if form.as_ref() == b"defer" {
         let until = until.ok_or(Problem { field: b"until", why: Why::Missing })?;
+        if let Some(holding) = holding {
+            if value.field(b"question")?.is_some() || value.field(b"target")?.is_some() {
+                return Err(Problem { field: b"holding", why: Why::Malformed });
+            }
+            let subject = holding.text()?;
+            if !(1..=64).contains(&subject.len()) {
+                return Err(Problem { field: b"holding", why: Why::Range });
+            }
+            return Ok(Op::DeferHolding {
+                subject,
+                until: defer_until(until)?,
+                words: value.required(b"words")?.text()?,
+            });
+        }
         return Ok(Op::Defer {
             task: value.required(b"target")?.number()?,
             question: value.required(b"question")?.number()?,
@@ -161,6 +176,9 @@ fn message(value: json::Node<'_>) -> Result<Op, Problem> {
     }
     if until.is_some() {
         return Err(Problem { field: b"until", why: Why::Malformed });
+    }
+    if holding.is_some() {
+        return Err(Problem { field: b"holding", why: Why::Malformed });
     }
     let kind = match form.as_ref() {
         b"words" => tasks::MessageKind::Words,

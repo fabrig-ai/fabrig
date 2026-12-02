@@ -46,9 +46,10 @@ mod limits;
 mod tests;
 
 pub use boundary::{
-    Admission, Candidate, CandidateMember, CandidateSpec, Combination, Conflicts, Event, Failure, FinishHook, HeadSpec,
-    Landing, Message, OfferTarget, Outcome, PreMerge, PreMergeAnswer, PreMergeNote, Prepared, Refusal, Repository,
-    Request, SAVED, Spec, Start,
+    Admission, Candidate, CandidateHooks, CandidateMember, CandidateSpec, Combination, Conflicts, DEFAULT_HOOK_SECONDS,
+    DocumentsSavePhase, Event, Failure, FinishHook, HeadSpec, HookBudget, HookKind, Landing, Left, MemberConflict,
+    Message, OfferTarget, Outcome, PreMerge, PreMergeAnswer, PreMergeNote, Prepared, Refusal, Repository, Request,
+    SAVED, Spec, Start,
 };
 pub use cache::{Store, Workspace};
 pub use domain::{Domain, step};

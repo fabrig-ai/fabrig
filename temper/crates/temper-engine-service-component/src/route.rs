@@ -264,6 +264,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
                             None => None,
                         },
                         other @ (root::ForgeReadAnswer::Copy(_)
+                        | root::ForgeReadAnswer::Chats(_)
                         | root::ForgeReadAnswer::TaskDetails(_)
                         | root::ForgeReadAnswer::DocumentsShow(_)
                         | root::ForgeReadAnswer::DocumentsVersions(_)

@@ -1127,6 +1127,7 @@ fn world_in_layout(
                         | v1::Read::DocumentsVersions(_)
                         | v1::Read::CopyChanges(_)
                         | v1::Read::WaysBatch(_)
+                        | v1::Read::Chats(_)
                         | v1::Read::Copy(_) => {}
                     }
                 }
@@ -1254,6 +1255,7 @@ fn world_in_layout(
                         | w::Watch::Trials
                         | w::Watch::Approvals
                         | w::Watch::Offers
+                        | w::Watch::Chats(_)
                         | w::Watch::Copy(_)
                         | w::Watch::Findings(_)
                         | w::Watch::Changes(_)

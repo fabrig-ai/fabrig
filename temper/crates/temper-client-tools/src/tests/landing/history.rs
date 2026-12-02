@@ -382,3 +382,49 @@ fn job_attempt_outcomes_and_failure_classes_render_in_text_and_json() {
         }
     }
 }
+
+#[test]
+fn settled_and_conflict_left_are_named_in_history_text_and_json() {
+    for json in [false, true] {
+        let mut root = f::signed_in(f::PARTY);
+        let call = root.submit_prepared(f::call(&["landing", "history", "--project", "1"]), json, None);
+        let events = List::from_boxed(Box::new([
+            event(
+                1,
+                w::HistoryWhat::Conflict(w::HistoryConflict { with: w::HistoryWith::Branch, files: 0, left: None }),
+            ),
+            event(2, w::HistoryWhat::Settled(w::HistorySettled { with: w::HistoryWith::Earlier, files: 3 })),
+            event(
+                3,
+                w::HistoryWhat::Conflict(w::HistoryConflict {
+                    with: w::HistoryWith::Branch,
+                    files: 0,
+                    left: Some(w::HistoryHooksLeft::Deadline),
+                }),
+            ),
+        ]));
+        serve(&mut root, call, page(events, None));
+        let answer = root.answer(call).unwrap();
+        assert_eq!(answer.status, 0);
+        if json {
+            let value: serde_json::Value = serde_json::from_slice(&answer.stdout).unwrap();
+            for (index, expected) in [
+                (0_usize, br#"{"kind":"conflict","with":"branch","files":0}"#.as_slice()),
+                (1, br#"{"kind":"settled","with":"earlier","files":3}"#.as_slice()),
+                (2, br#"{"kind":"conflict","with":"branch","files":0,"left":"deadline"}"#.as_slice()),
+            ] {
+                let expected: serde_json::Value = serde_json::from_slice(expected).unwrap();
+                assert_eq!(value["events"][index]["what"], expected);
+            }
+        } else {
+            for words in [
+                b" settled change 51 landing 61 round 2 unit 1".as_slice(),
+                b" with branch files 0\n",
+                b" with earlier files 3\n",
+                b" with branch files 0 left deadline\n",
+            ] {
+                assert!(f::has(&answer, words), "{:?}", answer.stdout);
+            }
+        }
+    }
+}

@@ -52,7 +52,7 @@ pub enum Ask {
     Landed {
         head: [u8; 32],
     },
-    Documents(temper_engine_domain_forge::CopyLanding),
+    Documents(temper_engine_domain_forge::CopyLanding, Option<temper_engine_domain_forge::DocumentsSavePhase>),
 }
 
 /// The address of an application ask and its answer.

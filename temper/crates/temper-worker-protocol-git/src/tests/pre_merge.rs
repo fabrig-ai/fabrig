@@ -186,7 +186,7 @@ fn supplied_trees_restore_real_parents_before_reporting_the_merge() {
             invoke(&mut s, b"", b"", b"", 0);
             command(&s, &[b"diff-files", b"--name-only", b"-z", b"--diff-filter=U"], false);
             invoke(&mut s, b"", b"b.md\0", b"", 0);
-            git::Done::Conflicted { files: Box::new([b"b.md".as_slice().into()]), cut: false }
+            git::Done::conflicted(Box::new([b"b.md".as_slice().into()]), false)
         } else {
             git::Done::Merged
         };

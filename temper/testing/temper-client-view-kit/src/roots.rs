@@ -695,6 +695,7 @@ fn root_at_with_classes_from(
                 | w::Read::DocumentsVersions(_)
                 | w::Read::CopyChanges(_)
                 | w::Read::WaysBatch(_)
+                | w::Read::Chats(_)
                 | w::Read::Copy(_) => {}
             }
         }

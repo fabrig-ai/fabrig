@@ -791,7 +791,7 @@ pub fn change_delegate(
     };
     parameters.push(tasks::Parameter::Bytes { name: 2, value: base }).ok()?;
     parameters.push(tasks::Parameter::Bytes { name: 3, value: branch }).ok()?;
-    let failure = match kind {
+    let failure = match &kind {
         forge_change::Delegate::Repair(why) => forge.landing_failure(task, why),
         forge_change::Delegate::Produce
         | forge_change::Delegate::Close
@@ -801,7 +801,7 @@ pub fn change_delegate(
         | forge_change::Delegate::Resolve { .. }
         | forge_change::Delegate::Merge { .. } => None,
     };
-    let choices: Box<[tasks::Verdict]> = if let forge_change::Delegate::Repair(why) = kind
+    let choices: Box<[tasks::Verdict]> = if let forge_change::Delegate::Repair(why) = &kind
         && repair_flake(why, failure.as_ref())
     {
         Box::from([tasks::Verdict {
@@ -810,7 +810,7 @@ pub fn change_delegate(
             followups: 0,
             fields: Box::new([]),
         }])
-    } else if let forge_change::Delegate::Repair(why) = kind
+    } else if let forge_change::Delegate::Repair(why) = &kind
         && repair_no_test(why, failure.as_ref())
     {
         Box::from([tasks::Verdict {
@@ -899,14 +899,15 @@ pub fn change_delegate(
             )
         }
     };
-    let (executor, charter_scope, charter) = match temper_engine_domain_ways::work::change::delegate(row, kind) {
+    let (executor, charter_scope, charter) = match temper_engine_domain_ways::work::change::delegate(row, kind.clone())
+    {
         Some((executor, scope, reference)) => (executor, scope, reference),
         None => (executor, charter_scope, None),
     };
     let change = forge.task_context(task)?;
     let words = delegate_words(
         row,
-        kind,
+        &kind,
         (change.revisions.spec, &change.spec.words),
         questions.unwrap_or(&row.questions),
         failure.as_ref(),

@@ -983,7 +983,7 @@ fn stale_holding_notices_do_not_change_a_handoff_or_reopen_a_settle() {
         .collect();
     let [
         topics::Up::Settle { task: old, generation: 1, subject: a },
-        topics::Up::Hold { task: new, generation: 2, subject: b, line },
+        topics::Up::Hold { task: new, generation: 2, subject: b, line, wakes: true },
         topics::Up::News { .. },
     ] = topic_ups.as_ref()
     else {
@@ -1001,7 +1001,7 @@ fn stale_holding_notices_do_not_change_a_handoff_or_reopen_a_settle() {
     let received = topics::HoldingNews::Heard { attempt: 1, at: env.wall };
     let connector = domain.config.forge_connector;
     for (holder, generation, news) in
-        [(task, 1, received), (task, 1, topics::HoldingNews::Ended), (task + 1, 2, received)]
+        [(task, 1, received.clone()), (task, 1, topics::HoldingNews::Ended), (task + 1, 2, received.clone())]
     {
         super::super::asks::ask(
             &mut domain,
@@ -1060,7 +1060,7 @@ fn a_blocked_hold_is_retried_in_place_even_after_another_refusal() {
     assert_eq!((blocked.holder, blocked.generation, &blocked.state), (Some(task), 1, &forge::HoldingState::Blocked));
 
     env.wall = blocked.due.unwrap();
-    backstop::pass(&mut domain, &env, &mut decision, &[(1, 2)]);
+    backstop::pass(&mut domain, &env, &mut decision, &[forge::HoldingOwner::Finding { project: 1, number: 2 }]);
     let offers: Box<[_]> = domain
         .work
         .iter()
@@ -1080,7 +1080,7 @@ fn a_blocked_hold_is_retried_in_place_even_after_another_refusal() {
 
     env.limits.tasks.inbox_messages = 2;
     env.wall = again.due.unwrap();
-    backstop::pass(&mut domain, &env, &mut decision, &[(1, 2)]);
+    backstop::pass(&mut domain, &env, &mut decision, &[forge::HoldingOwner::Finding { project: 1, number: 2 }]);
     super::super::route_into(&mut domain, &env, &mut decision);
     let delivered = holding(&domain);
     assert_eq!(delivered.due, Some(skein_lib::Wall::from_nanos(env.wall.as_nanos() + PACE)));

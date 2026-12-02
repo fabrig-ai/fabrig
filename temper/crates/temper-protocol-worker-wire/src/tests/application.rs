@@ -684,7 +684,10 @@ fn the_guides_layouts_open_in_both_orders_and_leave_answers_unchanged() {
 fn before_documents_end() -> Box<str> {
     let mut text = wire::TEXT.replace(", documents: DocumentsEnd", "");
     for line in wire::TEXT.split_inclusive('\n') {
-        if line.starts_with("enum DocumentsLanding ") || line.starts_with("record DocumentsEnd ") {
+        if line.starts_with("enum DocumentsLanding ")
+            || line.starts_with("enum DocumentsSavePhase ")
+            || line.starts_with("record DocumentsEnd ")
+        {
             text = text.replace(line, "");
         }
     }
@@ -819,7 +822,7 @@ fn documents_end_asks_round_trip_all_four_outcomes() {
         }),
         v1::DocumentsLanding::Failed,
     ] {
-        let ask = v1::Ask::Documents(v1::DocumentsEnd { landing });
+        let ask = v1::Ask::Documents(v1::DocumentsEnd { landing, phase: None });
         let bytes = crate::ask(&ask);
         let mut reader = skein_lib::Reader::new(&bytes);
         assert_eq!(v1::Ask::decode(&fixtures::limits(), &mut reader).unwrap(), ask);

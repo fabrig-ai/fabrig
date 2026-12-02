@@ -167,6 +167,7 @@ pub struct World {
     /// Ways documents delivered to the same watch as the home's method moves.
     pub ways_documents: Vec<(Token, engine::ways::WaysDocument)>,
     pub watch_ends: Option<Vec<(Token, jig_domain_views::End)>>,
+    pub watch_refusals: Option<Vec<(Token, jig_domain_core::WatchRefusal)>>,
     /// Delivered deployment forge rows, including updates to a live watch.
     pub forges_documents: Vec<(Token, forge_top::Forges)>,
     /// Core query documents, including parts-watch updates.
@@ -175,6 +176,7 @@ pub struct World {
     pub milestone_reads: Vec<Option<forge_top::MilestoneTotals>>,
     pub finding_reads: Vec<Option<Box<forge_top::FindingAnswer>>>,
     copy_reads: Vec<(ReplyTo, Option<Box<forge_top::CopyView>>)>,
+    pub chats_reads: Vec<(ReplyTo, forge_top::Chats)>,
     pub documents_reads: Vec<(ReplyTo, engine::ForgeReadAnswer)>,
     oracle_watcher: u64,
     broken: bool,
@@ -1396,9 +1398,7 @@ impl World {
             }
             if turn {
                 limits.tasks.spec_bytes = spec_bytes.unwrap_or(4096);
-                let mut bound = protocol::merge_bound();
-                bound.kind = jig_domain_link::JobKind(1);
-                bound.deadline = Duration::from_secs(600);
+                let mut bound = protocol::prepare_bound();
                 bound.spec = bound.spec.min(limits.tasks.spec_bytes);
                 bound.result = bound.result.min(limits.tasks.result_bytes);
                 config.core.jobs = if omit_prepare { Box::new([]) } else { Box::new([bound]) };
@@ -1957,11 +1957,13 @@ impl World {
             oracle_documents: Vec::new(),
             ways_documents: Vec::new(),
             watch_ends: None,
+            watch_refusals: None,
             forges_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
             finding_reads: Vec::new(),
             copy_reads: Vec::new(),
+            chats_reads: Vec::new(),
             documents_reads: Vec::new(),
             oracle_watcher: 0x4e33,
             broken: false,
@@ -2336,6 +2338,7 @@ impl World {
         .expect("prepare spec");
         assert_eq!(spec.command.as_ref(), b"");
         let request: serde_json::Value = serde_json::from_slice(&spec.request).expect("prepare request");
+        assert_eq!(request["hooks"], true);
         let engine::ForgeStart::Commit(from) = item.start else { panic!("immutable stack start") };
         assert_eq!(request["from"], String::from_utf8(engine::commit_text(&from).into_vec()).expect("from hex"));
         let mut base = fake::commit_count(&from).expect("fake base");
@@ -3377,6 +3380,9 @@ impl World {
                     }
                     Delivery::Read { reply, answer } => self.reads.push((reply, answer)),
                     Delivery::Document { watcher, document } => self.documents.push((watcher, *document)),
+                    Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Chats(chats) } => {
+                        self.chats_reads.push((reply, chats));
+                    }
                     Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Copy(copy) } => {
                         self.copy_reads.push((reply, copy));
                     }
@@ -3501,6 +3507,11 @@ impl World {
                     })));
                 }
                 request @ engine::Request::LimitSettingsCommitted { .. } => self.limit_settings.push(request),
+                engine::Request::Party(engine::PartyRequest::WatchRefused { watcher, why }) => {
+                    if let Some(refusals) = &mut self.watch_refusals {
+                        refusals.push((watcher, why));
+                    }
+                }
                 engine::Request::Worker(engine::WorkerRequest::Settings(_))
                 | engine::Request::Account(_)
                 | engine::Request::ForgeKept(_)

@@ -228,7 +228,7 @@ fn a_replay_conflict_names_the_path_and_leaves_the_old_tree() {
     let names: Box<[Box<[u8]>]> = Box::new([b"source".as_slice().into()]);
     for (path_bytes, files, cut) in [(fixtures::checkout().path_bytes, names, false), (5, Box::new([]), true)] {
         let limits = temper_worker_domain_checkout::Limits { path_bytes, ..fixtures::checkout() };
-        assert_eq!(tree.perform_with_limits(&op, &limits), git::Done::Conflicted { files, cut });
+        assert_eq!(tree.perform_with_limits(&op, &limits), git::Done::conflicted(files, cut));
         assert_eq!(tree.head(), old);
         assert_eq!(fs::read(tree.0.path().join("source")).expect("old copy"), b"copy\n");
     }

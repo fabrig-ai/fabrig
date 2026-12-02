@@ -4,15 +4,16 @@ use super::{Decision, Domain, Env, Limits, Work, emit, forge, people};
 use crate::{CopyChangesQuery, CopySince, Delivery, DocumentsRead, ForgeReadAnswer, TaskDetails};
 use alloc::boxed::Box;
 use jig_domain_core::{
-    documents::{Document, PhaseLine},
+    documents::PhaseLine,
     engine::{Event, party},
-    reads::{Answer as TaskAnswer, EndedValue, Read as TaskRead, Reader, Why},
+    reads::{Answer as TaskAnswer, Read as TaskRead, Reader, Why},
 };
 use skein_forge::api::{Answer, Error, Read, Repository};
 use skein_lib::{Decimal, ReplyTo, bytes};
 use temper_engine_domain_views::{
     copy_changes::{Comparison, Step},
-    documents::{Reading as Documents, Response, summary},
+    documents::{Reading as Documents, Response, no_documents, scoped_project, summary},
+    task_lineage::live_task,
 };
 
 #[derive(Debug, Hash)]
@@ -77,25 +78,14 @@ pub(super) fn admitted(
     admission: Admission,
     answer: TaskAnswer,
 ) {
-    let (project, live) = if let TaskAnswer::Document(document) = &answer
-        && let Document::Task(task) = document.as_ref()
-    {
-        (task.project, task.chip.phase != PhaseLine::Ended)
-    } else if let TaskAnswer::Ended(ended) = &answer
-        && let EndedValue::Task { document, .. } = &ended.value
-    {
-        (document.project, false)
-    } else {
-        let why = if let TaskAnswer::None(why) = answer { why } else { Why::Unknown };
-        return refuse_task(decision, env, reply, why);
+    let project = match scoped_project(&answer, admission.scope) {
+        Ok(project) => project,
+        Err(why) => return refuse_task(decision, env, reply, why),
     };
-    match admission.scope {
-        people::ApplicationScope::Deployment => {}
-        people::ApplicationScope::Project(scoped) if project == scoped => {}
-        people::ApplicationScope::Own | people::ApplicationScope::Project(_) => {
-            return refuse_task(decision, env, reply, Why::Unknown);
-        }
-    }
+    let live = match live_task(&answer) {
+        Some(task) => task.chip.phase != PhaseLine::Ended,
+        None => false,
+    };
     let visible = Visible { sign_in: admission.sign_in, scope: admission.scope, task: admission.task, project, live };
     match admission.query {
         Query::Documents(query) => documents(domain, env, decision, reply, visible, query),
@@ -129,10 +119,12 @@ fn documents(
         super::copy_read::start(domain, env, decision, party, visible.scope, task, to);
         return;
     }
-    let Some(row) = row else { return no_documents(decision, env, reply, task, &query) };
+    let Some(row) = row else { return deliver_response(decision, env, reply, no_documents(task, &query)) };
     // Before the first save the chat's ref pins this head, afterward the
     // work's ref pins it. The forge reads files and history by commit either way.
-    let Some(head) = row.head else { return no_documents(decision, env, reply, task, &query) };
+    let Some(head) = row.head else {
+        return deliver_response(decision, env, reply, no_documents(task, &query));
+    };
     let repository = row.repository;
     let reading = match Documents::start(reply, task, repository, head, query) {
         Ok(reading) => Reading::Documents(reading),
@@ -182,16 +174,6 @@ fn copy_changes(
     };
     let comparison = Box::new(Comparison::start(from, copy.copy_head, query));
     advance(domain, env, decision, Reading::CopyChanges { reply, comparison, repository });
-}
-
-fn no_documents(decision: &mut Decision, env: &Env<Limits>, reply: ReplyTo, task: u64, query: &DocumentsRead) {
-    let words = bytes::concat(&[b"task ", Decimal::of(task).as_bytes(), b" has no documents"]);
-    let answer = match query {
-        DocumentsRead::Show { .. } => ForgeReadAnswer::DocumentsShow(Err(words)),
-        DocumentsRead::Versions { .. } => ForgeReadAnswer::DocumentsVersions(Err(words)),
-        DocumentsRead::TaskDetails => unreachable!("task details hold optional documents"),
-    };
-    deliver(decision, env, reply, answer);
 }
 
 fn deliver(decision: &mut Decision, env: &Env<Limits>, reply: ReplyTo, answer: ForgeReadAnswer) {

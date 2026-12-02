@@ -229,6 +229,7 @@ impl Domain {
             unit: 0,
             branch: Box::new([]),
             combined: None,
+            settled: None,
             recorded: false,
             told: false,
             judging: false,

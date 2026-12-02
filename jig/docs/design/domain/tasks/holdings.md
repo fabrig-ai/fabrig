@@ -15,8 +15,9 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 
 - **A holding** (2) is a piece of work an owner hands a task: an owner,
   a subject of at most 64 bytes, its holder and a generation. Its
-  owners are jig's questions and connectors. A connector's holding is
-  started by its owner's `hold`, in the decision that assigns the work.
+  owners are jig's questions, proposals and escalations and kept words,
+  and connectors. A connector's holding is started by its owner's
+  `hold`, in the decision that assigns the work.
 - **Offered by its entry** (3): a numbered entry whose number names one
   payload, never two, carried and relayed as messages are and taking
   no inbox room. A run's start carries a page of them; what is past the
@@ -53,6 +54,14 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
     holder its current holder, and each holder's holding is a
     generation of its own, told apart by where it is kept
     (`deferrals.md`, 2), so no number is stored;
+  - *jig's proposals and escalations* (`proposals.md`, 7): a proposal or
+    an escalation waiting for a task, its subject `proposal P of task T`,
+    `proposal P of person N` or `escalation of task T`, each task it
+    waits at a generation told apart by where it is kept, as a
+    question's;
+  - *jig's kept words* (`messages.md`, 2, *Kept, they are held*): a
+    directing words message, a kept answer or a delegate's kept failed
+    result, its subject `message M`, one generation;
   - *a connector*: the subject is its own bytes, the generation its own
     number, which it advances each time the work starts again (filed,
     handed back, reopened), and the holding's **line**, 1 to 256 bytes
@@ -133,6 +142,14 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 - **It wakes its holder** when it arrives, whatever the wake policy says,
   no try spent, as every holding entry does (`deferrals.md`, 5). Several
   made in one decision share one activation.
+- **A quiet one wakes nothing as it arrives:** a connector holding whose
+  `hold` says `wakes: false` (8) makes no activation of its own. It is
+  offered as any is, by the next run's page and its brief's line, so a
+  holder that runs for anything else hears it, and its reminder and met
+  entries wake as every holding entry does. Why: an owner's events that
+  never woke their holder, a chat's lines of its work among them
+  (`temper/docs/design/domain/copies/following.md`, 3), keep their
+  wake as they are and still can't be lost.
 
 ## 4. Heard, and the receipt
 
@@ -186,7 +203,8 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 - **At the park after it was heard.** When a run of its holder parks,
   each owed holding the holder heard, with no reminder pending and its
   reminder for that hearing unspent, gets one reminder entry: always,
-  for a connector holding; for a question, when the stuck walk finds
+  for a connector holding, a proposal or escalation and a kept message;
+  for a question, when the stuck walk finds
   its task stuck, at that park or when it is judged again (`stuck.md`,
   4 to 6). The entry's taking spends it.
 - **Then every 30 minutes** while it stays owed. Each holding keeps its
@@ -211,15 +229,21 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
   reminder at once; a question is judged again by the stuck walk
   (`stuck.md`, 6), and otherwise due 30 minutes on.
 - **Who is reminded:** a connector holding's holder, any agent task; a
-  question's holder only where the question rule wakes it (`stuck.md`,
-  4; `lifecycle.md`, 2).
+  proposal's or an escalation's, the task it waits for; a kept
+  message's, a task that keeps words; a question's holder only where
+  the question rule wakes it (`stuck.md`, 4; `lifecycle.md`, 2).
 - **The bound wins.** A question's reminder that would be made at or
   after its bound is not made: the pass-up comes first in that decision,
   as a met deferral's does (`deferrals.md`, 4, *At equality the bound
-  wins*).
+  wins*). A proposal's or an escalation's stall is its bound so
+  (`proposals.md`, 7).
+- **Dead, due at once:** a holding of any owner but questions whose
+  deferral dies is due its reminder at once (`deferrals.md`, 4).
 - **Its words:** a question's as `deferrals.md`, 5 gives them; a
   connector holding's `You heard SUBJECT and left it: settle it or defer
-  it.`, from the same sender as its entry.
+  it.`, from the same sender as its entry; a proposal's, an escalation's
+  and a kept message's as `proposals.md`, 7 and `messages.md`, 2 give
+  them.
 
 ## 7. Questions as holdings
 
@@ -241,21 +265,29 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 What crosses between a connector and jig's core for its holdings, on
 the topics capability (`../connectors.md`, 2), each within one decision:
 
-- **`hold`,** unasked: `{ task, subject, generation, line }`, started,
-  started again, repeated or ignored as 2 says.
+- **`hold`,** unasked: `{ task, subject, generation, line, wakes }`,
+  started, started again, repeated or ignored as 2 says; `wakes` a bool,
+  `= true`, `false` for a quiet holding (3). A repeat of the kept
+  generation changes nothing, its `wakes` too.
 - **`settle`,** unasked: `{ task, subject, generation }`, ending the kept
   generation (5), or ignored.
 - **`defer`,** unasked, made on its holder's behalf by the holder's own
   call to the connector's tool: `{ task, subject, generation, attempt,
-  until, words }`, admitted or refused as `deferrals.md`, 3 says.
+  until, words }`, admitted or refused as `deferrals.md`, 3 says. The
+  holder may defer it with `message`'s defer form too, naming its
+  subject (`deferrals.md`, 3), and the owner then hears `deferred`
+  alone.
 - **`holding`,** a notification to the owner, `{ holder, subject,
   generation }` with one of:
   - `heard { attempt, at }`: the receipt (4), in the fence's decision;
   - `refused`: its `hold` was refused (2), in that decision;
   - `ended`: its holder ended, in the decision that ended it (2);
-  - `deferred`, or `defer_refused` naming the check that failed
-    (`deferrals.md`, 3), answering its `defer` in that decision, so the
-    connector answers the call that asked it there too;
+  - `deferred { attempt, until, words }`, or `defer_refused` naming the
+    check that failed (`deferrals.md`, 3), answering its `defer` in that
+    decision, so the connector answers the call that asked it there too;
+    `deferred` alone, unasked, where the holder's `message` deferred it,
+    in that decision, so the owner keeps what it waits for and why as it
+    would for its own `defer`;
   - `deferral_ended { met }`: its deferral ended, met (`true`) or dead
     (`false`, past six hours or its condition gone, `deferrals.md`, 4),
     in the decision that ended it, the holding owed again (5), so the
@@ -271,7 +303,9 @@ connector of the previous build hears nothing new.
 - **Added, never moved** (`skein/docs/design/data/codec/layouts.md`; `../../protocol/store/layouts.md`, 5.6):
   a connector's holdings are an added list member of the task record in
   the tasks family's schema, empty by default and `droppable`, each
-  with its owner, subject, generation, line, entry number and state; a
+  with its owner, subject, generation, line, entry number, state and
+  whether it wakes, an added member `= true`, so the previous build's
+  rows wake as they did; a
   question's holding stays where it is (`deferrals.md`, 7) and gains
   its receipt and pace mark as added `droppable` members, `none` by
   default.
@@ -294,10 +328,10 @@ connector of the previous build hears nothing new.
 - Questions as *What you hold*'s first kind (the draft, 6): the waiting
   section's open questions (`../engine/briefs.md`, 1.2) moving into it.
   Until then a question is listed there and offered by its word, its
-  passed-up entry and the page, as 3 says.
+  passed-up entry and the page, as 3 says; so are proposals,
+  escalations and kept messages, each in its own section of the brief
+  and offered by its entry or its inbox message alone.
 - The owner's coalesced signal and its backstop, with its six hours (the
   draft, 8), are each owner's: temper's findings keep theirs
   (`temper/docs/design/domain/areas.md`, 5).
-- Proposals, escalations, a failed delegate's result and directing
-  words as holdings (the draft, 10).
 - A reminder inside the run, before it parks (`deferrals.md`, 8).

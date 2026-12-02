@@ -158,6 +158,7 @@ pub struct Member {
     pub head: Option<Commit>,
     pub base: Option<Commit>,
     pub candidate: Option<Commit>,
+    pub settled: Option<Settlement>,
     /// One per repository gate, in configuration order.
     pub gates: Box<[GateProof]>,
     /// Preparation last asked of the change.
@@ -328,6 +329,29 @@ pub enum Outcome {
     EarlierConflict,
 }
 
+/// A conflict the prepare job's hooks settled in the stack (domain/landing-prepare.md, 1.4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Settlement {
+    /// Whether the conflict was with an earlier member alone.
+    pub earlier: bool,
+    /// Zero means the prefix was taken without the job's report and the files are unknown.
+    pub count: u32,
+    /// Up to eight paths, in report order.
+    pub files: Box<[Box<[u8]>]>,
+    /// The report or the engine cut the sample.
+    pub cut: bool,
+}
+
+/// Why the hooks left a conflict (protocol/tooling.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum HooksLeft {
+    Left,
+    None,
+    Failed,
+    Time,
+    Deadline,
+}
+
 /// Current dispatch of this key. The top follows the current try, clearing
 /// its old run when committing a retry (domain/landing-proof.md, 2.4).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -388,6 +412,7 @@ pub struct MemberFacts {
     /// The base already contains the head.
     pub contained: Status,
     pub candidate: Option<(Commit, Combine)>,
+    pub settled: Option<Settlement>,
     pub preparation: Preparation,
     pub record: Status,
     pub held: bool,

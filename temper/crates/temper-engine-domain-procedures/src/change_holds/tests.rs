@@ -329,7 +329,7 @@ fn cancelled_resolutions_and_merge_jobs_keep_bounded_procedure_accounts() {
                 was: Box::new(forge_change::State::Resolving { requested: true, base: SHA1 }),
                 hold: forge_change::Hold::new(forge_change::Cause::Failed, Wall::EPOCH),
             };
-            row.delegate = Some((9, kind));
+            row.delegate = Some((9, kind.clone()));
             let (mut forge, env) = restored_change([forge::Stored::Change(Box::new(row))]);
             let mut out = Queue::uncapped();
             forge::step(

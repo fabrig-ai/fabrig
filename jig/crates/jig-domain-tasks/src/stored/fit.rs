@@ -548,7 +548,7 @@ fn inbox(value: &TaskRecord, limits: &Limits) -> Result<(), RestoreCause> {
     let mut amendments = 0_usize;
     let mut met = 0_usize;
     let mut ordinary_count = 0_usize;
-    for word in value.inbox.iter().chain(value.unrecorded().iter()) {
+    for word in &value.inbox {
         let size = payload(word, limits)?;
         let (which, limit) = payload_bound(value, word, limits);
         count(which, size, limit)?;
@@ -570,6 +570,14 @@ fn inbox(value: &TaskRecord, limits: &Limits) -> Result<(), RestoreCause> {
                 | MessageFamily::Virtual => {}
             }
         }
+    }
+    for message in value.unrecorded() {
+        let word = &message.word;
+        let size = payload(word, limits)?;
+        let (which, limit) = payload_bound(value, word, limits);
+        count(which, size, limit)?;
+        ordinary_count = ordinary_count.checked_add(1).ok_or(RestoreCause::Accounting)?;
+        bytes = bytes.checked_add(size).ok_or(RestoreCause::Accounting)?;
     }
     count(RestoreBound::AmendmentSlots, amendments, 2)?;
     count(RestoreBound::MetSlots, met, 1)?;
@@ -607,8 +615,8 @@ pub(super) fn linked_inbox(domain: &Domain, limits: &Limits, value: &TaskRecord)
             stalls = stalls.checked_add(1).ok_or(RestoreCause::Accounting)?;
         }
     }
-    let mut ordinary_count = 0_usize;
-    for word in value.inbox.iter().chain(value.unrecorded().iter()) {
+    let mut ordinary_count = value.unrecorded().len();
+    for word in &value.inbox {
         if ordinary(&word.kind) {
             ordinary_count = ordinary_count.checked_add(1).ok_or(RestoreCause::Accounting)?;
         }

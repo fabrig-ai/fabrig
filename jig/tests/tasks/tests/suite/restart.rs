@@ -330,9 +330,15 @@ fn waiting_restore_keeps_saved_recipient_entry_and_time_without_routing() {
     let since = Wall::from_nanos(7);
     let entry = 41;
     let states = [
-        Escalation::Waiting { revision: 4, holder: EscalationHolder::Task(2), entry, since },
-        Escalation::Waiting { revision: 4, holder: EscalationHolder::Person(1), entry, since },
-        Escalation::Waiting { revision: 4, holder: EscalationHolder::Role { project: 1, role: 0 }, entry, since },
+        Escalation::Waiting { revision: 4, holder: EscalationHolder::Task(2), entry, since, holding: None },
+        Escalation::Waiting { revision: 4, holder: EscalationHolder::Person(1), entry, since, holding: None },
+        Escalation::Waiting {
+            revision: 4,
+            holder: EscalationHolder::Role { project: 1, role: 0 },
+            entry,
+            since,
+            holding: None,
+        },
         Escalation::Rejected {
             revision: 4,
             by: jig_domain_tasks::EscalationDecider::Person(1),
@@ -664,6 +670,7 @@ fn restore_does_not_rejudge_shape_phase_authorization_or_funding_conservation() 
                     holder: EscalationHolder::Person(2),
                     entry: 0,
                     since: Wall::EPOCH,
+                    holding: None,
                 }
             },
         },

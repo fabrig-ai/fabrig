@@ -511,6 +511,9 @@ fn read_message(stdout: &[u8], code: u8) -> git::Done {
 
 #[test]
 fn a_merges_unmerged_stdout_alone_keeps_a_prefix_past_its_cap() {
+    const PREFIX: &[u8] = b"one\0two\0three\0four\0";
+    const LATER: &[u8] = b"later\0";
+    const HOOK: &[u8] = b".temper/hooks/merge\0";
     let mut component = fixtures::Started::new();
     let op = git::Op::Merge { at: fixtures::at(), theirs: fixtures::COMMIT, trees: None, identity: 1, account: None };
     component.down(Request::Io {
@@ -527,14 +530,20 @@ fn a_merges_unmerged_stdout_alone_keeps_a_prefix_past_its_cap() {
     super::view::invocation(&mut component, b"", 0);
     let (child, pipes) = component.spawned();
     let cap = fixtures::limits().stdout_bytes;
-    let mut stdout = skein_lib::List::with_capacity(cap.checked_add(6).expect("room for the last path"));
-    for byte in b"one\0two\0three\0four\0" {
+    let mut stdout =
+        skein_lib::List::with_capacity(cap + u32::try_from(LATER.len() + HOOK.len()).expect("fixture sizes"));
+    let mut total = 4_u64;
+    for byte in PREFIX {
         stdout.push(*byte).expect("named paths fit");
     }
     while stdout.len() <= cap {
-        for byte in b"later\0" {
+        for byte in LATER {
             stdout.push(*byte).expect("room through the first path past the cap");
         }
+        total += 1;
+    }
+    for byte in HOOK {
+        stdout.push(*byte).expect("hook path past the cap");
     }
     component.stdout(pipes[0], stdout.as_slice());
     assert!(!component.below.out.io.is_empty(), "reading continues past the cap");
@@ -550,6 +559,8 @@ fn a_merges_unmerged_stdout_alone_keeps_a_prefix_past_its_cap() {
             Box::from(b"four".as_slice()),
         ]),
         cut: true,
+        count: total + 1,
+        merge_hook_conflicted: true,
     };
     super::view::empty(&mut component);
     assert_eq!(component.done(), Some((fixtures::OWNER, done)));
@@ -711,7 +722,7 @@ fn a_merges_progress_stdout_does_not_refuse_its_conflict_listing() {
             assert_eq!(component.done(), None, "the conflict listing still runs");
             super::view::invocation(&mut component, b"", 0);
             super::view::invocation(&mut component, b"baseline\0", 0);
-            git::Done::Conflicted { files: Box::new([b"baseline".as_slice().into()]), cut: false }
+            git::Done::conflicted(Box::new([b"baseline".as_slice().into()]), false)
         };
         super::view::empty(&mut component);
         assert_eq!(component.done(), Some((fixtures::OWNER, expected)));
@@ -728,7 +739,7 @@ fn overlong_unterminated_history_stdout_does_not_refuse_conflicts() {
     super::view::empty(&mut component);
     assert_eq!(
         component.done(),
-        Some((fixtures::OWNER, git::Done::Conflicted { files: Box::new([b"baseline".as_slice().into()]), cut: false }))
+        Some((fixtures::OWNER, git::Done::conflicted(Box::new([b"baseline".as_slice().into()]), false)))
     );
 }
 

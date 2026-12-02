@@ -1,23 +1,26 @@
-//! One decision for a page of unheard findings (temper/docs/design/domain/finding-holdings.md, 8 and 10).
+//! One decision for a page of unheard holdings (temper/docs/design/domain/copies/holdings.md, 6).
 use super::{Decision, Domain, Env, Limits, forge_route, holdings, news, roster, subscribe};
 use alloc::boxed::Box;
-use skein_lib::{Decimal, List, Map, Queue, Wall, bytes, len_u64, usize_of};
+use skein_lib::{Decimal, List, Map, Queue, Set, Wall, bytes, len_u64, usize_of};
 use temper_engine_domain_forge::{
-    HoldingState,
-    findings::{holding_line, holding_subject},
+    CopyHoldingKind, HoldingOwner, HoldingState, Topic,
+    findings::{HOLDING_RAISE_AFTER, holding_line, holding_next_due, holding_subject},
 };
 
-const PACE: u64 = 30 * 60 * 1_000_000_000;
-const RAISE_AFTER: u64 = 6 * 60 * 60 * 1_000_000_000;
-
-pub(super) fn next_due(now: Wall) -> Wall {
-    Wall::from_nanos(now.as_nanos().saturating_add(PACE))
-}
-
-pub(crate) fn pass(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, page: &[(u32, u32)]) {
+pub(crate) fn pass(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, page: &[HoldingOwner]) {
     let mut signals = Map::uncapped();
+    let mut copies = Set::with_capacity(32);
     let mut out = Queue::uncapped();
-    for &(project, number) in page {
+    for &owner in page {
+        let (project, number) = match owner {
+            HoldingOwner::Finding { project, number } => (project, number),
+            HoldingOwner::Copy { holder, kind } => {
+                if let Some(since) = domain.forge.copy_holding_due(holder, kind, env.wall, &mut out) {
+                    copies.insert((holder, since, kind)).expect("one key per due copy holding");
+                }
+                continue;
+            }
+        };
         let Some(row) = domain.forge.finding(project, number) else { continue };
         let Some(mut holding) = row.holding.clone() else {
             // Legacy rows are due once, except those left for their routed goal.
@@ -33,7 +36,7 @@ pub(crate) fn pass(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         if due > env.wall {
             continue;
         }
-        if env.wall.as_nanos().saturating_sub(holding.since.as_nanos()) >= RAISE_AFTER {
+        if env.wall.as_nanos().saturating_sub(holding.since.as_nanos()) >= HOLDING_RAISE_AFTER {
             holding.due = None;
             holding.raised = true;
         } else {
@@ -46,7 +49,7 @@ pub(crate) fn pass(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
                 HoldingState::Delivered => group(&mut signals, task, project, number),
                 HoldingState::Heard { .. } | HoldingState::Deferred { .. } | HoldingState::Settled => continue,
             }
-            holding.due = Some(next_due(env.wall));
+            holding.due = Some(holding_next_due(env.wall));
         }
         domain.forge.keep_finding_holding(&env.limits.forge, project, number, holding, &mut out);
     }
@@ -63,6 +66,48 @@ pub(crate) fn pass(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
             );
         }
     }
+    copy_signals(domain, env, &copies);
+}
+
+fn copy_signals(domain: &mut Domain, env: &Env<Limits>, copies: &Set<(u64, Wall, CopyHoldingKind)>) {
+    let mut holder = None;
+    let mut kinds = List::with_capacity(2);
+    for &(task, _, kind) in copies {
+        if holder != Some(task) {
+            if let Some(previous) = holder {
+                signal_copy(domain, env, previous, kinds.as_slice());
+            }
+            kinds.clear();
+            holder = Some(task);
+        }
+        kinds.push(kind).expect("a work holds at most a repair and unsaved documents");
+    }
+    if let Some(task) = holder {
+        signal_copy(domain, env, task, kinds.as_slice());
+    }
+}
+
+fn signal_copy(domain: &mut Domain, env: &Env<Limits>, holder: u64, kinds: &[CopyHoldingKind]) {
+    let topic = Topic::Copy { holder };
+    let Some(subscription) = domain.forge.topic_subscriber(holder, &topic) else {
+        forge_route::subscribe_copy(domain, env, holder);
+        return;
+    };
+    let words = match kinds {
+        [one] => bytes::concat(&[b"You hold 1 item not heard yet: ", &one.subject(), b"."]),
+        [first, second] => {
+            bytes::concat(&[b"You hold 2 items not heard yet: ", &first.subject(), b", ", &second.subject(), b"."])
+        }
+        [] | [_, _, _, ..] => unreachable!("one or two subjects per holder"),
+    };
+    let subscription = subscription.number;
+    news(
+        domain,
+        holder,
+        subscription,
+        false,
+        temper_engine_domain_forge::text::fit(&words, usize_of(env.limits.tasks.message_bytes), b"..."),
+    );
 }
 
 fn group(groups: &mut Map<(u64, u32), List<u32>>, task: u64, project: u32, number: u32) {

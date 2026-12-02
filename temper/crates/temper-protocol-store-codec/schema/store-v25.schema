@@ -52,7 +52,17 @@ enum FinishHook { same, other, none }
 record CopyRepair { change: u64 head: fixed 32 }
 record OfferWork { task: u64 }
 enum CopyOfferState { standing, superseded, landed, retired, started: OfferWork, starting: OfferWork }
-record Documents { work: u64 repository: Repository reference: bytes 1024 head: option fixed 32 = none saved: option CopySave = none source: option u64 = none }
+record FindingAnswerCondition { question: u64 }
+record FindingTaskCondition { task: u64 }
+record FindingTimeCondition { at: u64 }
+enum FindingDeferUntil { answer: FindingAnswerCondition, task: FindingTaskCondition, at: FindingTimeCondition }
+record FindingHeard { attempt: u32 at: u64 }
+record FindingDeferred { until: FindingDeferUntil words: bytes 200 }
+enum FindingHoldingState { delivered, blocked, heard: FindingHeard, deferred: FindingDeferred, settled }
+record FindingHolding { generation: u64 holder: option u64 since: u64 state: FindingHoldingState due: option u64 raised: bool heard: option FindingHeard = none }
+record CopyHolding { holding: FindingHolding line: bytes 256 }
+record DocumentsEnding { attempt: u64 save: CopySave }
+record Documents { work: u64 repository: Repository reference: bytes 1024 head: option fixed 32 = none saved: option CopySave = none source: option u64 = none unsaved_holding: option CopyHolding = none ending: option DocumentsEnding = none }
 record OfferGoal { name: bytes 32 title: bytes 120 after: list 16 bytes 32 budget: u64 budget_line: option u32 = none words: bytes 4096 }
 record CopyOffer { number: u32 commit: fixed 32 base: fixed 32 finish: FinishHook title: bytes 256 body: bytes 16384 repairs: option CopyRepair = none state: CopyOfferState way: option bytes 32 = none revision: u64 = 0 recipe: bytes 232000 = 0x spend: option u64 = none prompt: bytes 8192 = 0x hook: option bytes 64 = none documents: option fixed 32 = none recipe_digest: option fixed 32 = none goals: list 16 OfferGoal = [] kept_at: u64 = 0 }
 record CopyExitOffer { offer: CopyOffer saves_after: u32 }
@@ -62,7 +72,7 @@ record CopyReplay { from: fixed 32 onto: fixed 32 }
 enum CopyDue { replay: CopyReplay, repair: CopyRepair }
 record CopyTurn { attempt: u64 start: option CopyDue }
 record MilestoneStart { offer: u32 project: u32 person: u64 sign_in: u64 key: fixed 16 digest: fixed 32 budget: option u64 milestone: u64 way: bytes 32 after: option u64 documents: option fixed 32 goals: list 16 OfferGoal made: list 16 u64 refusal: option bytes 1024 = none }
-record CopyRecord { task: u64 repository: u64 base: fixed 32 copy_head: fixed 32 offer_head: fixed 32 saved: option CopySave = none next_offer: u32 = 1 offer: option CopyOffer = none change: option CopyChange = none due: option CopyDue = none conflicts: list 64 bytes 4096 = [] asks: list 4 u64 = [] saves_after: u32 = 0 turn: option CopyTurn = none offers: list 16 CopyExitOffer = [] older_offers: list 256 OlderOffer = [] tracked_from: u32 = 0 milestones: list 16 MilestoneStart = [] turn_from: option fixed 32 = none }
+record CopyRecord { task: u64 repository: u64 base: fixed 32 copy_head: fixed 32 offer_head: fixed 32 saved: option CopySave = none next_offer: u32 = 1 offer: option CopyOffer = none change: option CopyChange = none due: option CopyDue = none conflicts: list 64 bytes 4096 = [] asks: list 4 u64 = [] saves_after: u32 = 0 turn: option CopyTurn = none offers: list 16 CopyExitOffer = [] older_offers: list 256 OlderOffer = [] tracked_from: u32 = 0 milestones: list 16 MilestoneStart = [] work_lines: u64 = 0 repair_holding: option CopyHolding = none turn_from: option fixed 32 = none }
 record LimitHold { task: u64 member: bytes 128 configured: u64 needed: u64 revision: u64 at: u64 room: u64 set: LimitSet order: u64 = 0 }
 # 04.2: family 5, Subscription (forge::Subscriber).
 record LandingsTopic { repository: Repository branch: bytes 4096 }
@@ -200,7 +210,8 @@ enum EffectResult { none, pending, made, conflict, failed, stale }
 record LandingRepair { gate: u16 }
 record LandedBelow { change: u64 pull: u64 }
 record LandingBelow { green: fixed 32 changes: list 4 LandedBelow by_test: bool = false top: bool = false }
-record LandingRepairAt { gate: u16 candidate: fixed 32 below: option LandingBelow }
+record LandingSettlement { earlier: bool count: u32 files: list 8 bytes 4096 cut: bool }
+record LandingRepairAt { gate: u16 candidate: fixed 32 below: option LandingBelow settled: option LandingSettlement = none }
 enum Repair { ci, gate: Number, semantic, landing: LandingRepair, review: Commit, landing_at: LandingRepairAt, temper_dir: Commit, owner: Commit }
 record RepairValue { why: Repair }
 record DelegateGate { number: u64 head: fixed 32 }
@@ -238,7 +249,7 @@ enum Early { none, started: EarlyHeads, spent: EarlyHeads }
 enum Execution { unknown, waiting, running }
 record ExecutionClock { since: u64 head: fixed 32 run: u64 attempt: u32 ran: u64 waited: u64 unknown: u64 at: u64 seen: Execution }
 record LandingPrepare { head: fixed 32 main: fixed 32 }
-record LandingRepairAsk { gate: u16 candidate: fixed 32 below: option LandingBelow }
+record LandingRepairAsk { gate: u16 candidate: fixed 32 below: option LandingBelow settled: option LandingSettlement = none }
 record LandingPrefix { prefix: fixed 32 }
 record LandingResolve { base: fixed 32 }
 enum LandingAsk { prepare: LandingPrepare, repair: LandingRepairAsk, landed: LandingPrefix, resolve: LandingResolve, judge: Judgement }
@@ -353,7 +364,7 @@ record LandingBlamed { gate: u16 run: u64 red: fixed 32 green: fixed 32 }
 record LandingTemperDir { red: fixed 32 green: fixed 32 }
 enum LandingLeave { conflict, head_moved: Commit, cancelled, held, refused: LandingGateRefused, failed: LandingGateFailed, earlier_conflict, unit: LandingLeftChange, dependency: LandingLeftChange, fallback: LandingFallback, blamed: LandingBlamed, temper_dir: LandingTemperDir }
 enum LandingCombine { merge, squash }
-record LandingMember { round: option u16 change: u64 repository: Repository pull: u64 head: option fixed 32 base: option fixed 32 candidate: option fixed 32 gates: list 64 GateProof asked: option u16 landed: option fixed 32 left: option LandingLeave unit: u16 branch: bytes 4096 combined: option LandingCombine recorded: bool told: bool judging: bool leave_told: bool }
+record LandingMember { round: option u16 change: u64 repository: Repository pull: u64 head: option fixed 32 base: option fixed 32 candidate: option fixed 32 gates: list 64 GateProof asked: option u16 landed: option fixed 32 left: option LandingLeave unit: u16 branch: bytes 4096 combined: option LandingCombine recorded: bool told: bool judging: bool leave_told: bool settled: option LandingSettlement = none }
 enum LandingRoundEnd { stale, leave, conflict, cut }
 record LandingRecordHold { member: u16 }
 record LandingClaimed { change: u64 }
@@ -602,7 +613,9 @@ record HistoryUpdated { outcome: HistoryUpdateOutcome forge_base: option fixed 3
 record HistoryJobStarted { job: HistoryJob task: u64 }
 record HistoryJobEnded { job: HistoryJob outcome: HistoryJobOutcome }
 enum HistoryWith { branch, earlier }
-record HistoryConflict { with: HistoryWith files: u32 }
+enum HistoryHooksLeft { left, none, failed, time, deadline }
+record HistoryConflict { with: HistoryWith files: u32 left: option HistoryHooksLeft = none }
+record HistorySettled { with: HistoryWith files: u32 }
 enum HistoryAsk { resolution, repair, judgement }
 record HistoryAsked { ask: HistoryAsk task: u64 gate: option u16 }
 enum HistoryAnswer { pushed, passed, refused, nothing, failed, cancelled }
@@ -634,7 +647,7 @@ record HistoryHold { on: HistoryOn reason: bytes 256 by: option HistoryBy }
 enum HistoryAfterVerdict { verified, red, cleared, uncleared }
 record HistoryAfter { verdict: HistoryAfterVerdict }
 record HistoryUnreadyStep { why: HistoryUnready }
-enum HistoryWhat { ready, unready: HistoryUnreadyStep, joined: HistoryJoined, departed: HistoryDeparted, selected, update: HistoryUpdate, updated: HistoryUpdated, job: HistoryJobStarted, job_ended: HistoryJobEnded, conflict: HistoryConflict, asked: HistoryAsked, answered: HistoryAnswered, pushed, delivered: HistoryDelivered, paused: HistoryPaused, resumed, formed: HistoryFormed, round_ended: HistoryRoundEnded, gate: HistoryGate, gate_ended: HistoryGateEnded, proved: HistoryProved, search, searched: HistorySearched, probe, probe_ended: HistoryProbeEnded, turn: HistoryTurn, landed, recorded: HistoryRecorded, ended: HistoryEnded, landing_ended: HistoryLandingEnded, held: HistoryHold, released: HistoryHold, after: HistoryAfter }
+enum HistoryWhat { ready, unready: HistoryUnreadyStep, joined: HistoryJoined, departed: HistoryDeparted, selected, update: HistoryUpdate, updated: HistoryUpdated, job: HistoryJobStarted, job_ended: HistoryJobEnded, conflict: HistoryConflict, asked: HistoryAsked, answered: HistoryAnswered, pushed, delivered: HistoryDelivered, paused: HistoryPaused, resumed, formed: HistoryFormed, round_ended: HistoryRoundEnded, gate: HistoryGate, gate_ended: HistoryGateEnded, proved: HistoryProved, search, searched: HistorySearched, probe, probe_ended: HistoryProbeEnded, turn: HistoryTurn, landed, recorded: HistoryRecorded, ended: HistoryEnded, landing_ended: HistoryLandingEnded, held: HistoryHold, released: HistoryHold, after: HistoryAfter, settled: HistorySettled }
 record HistoryEvent { project: u32 number: u64 at: u64 source_at: option u64 change: u64 repository: Repository landing: option HistoryInLanding head: option fixed 32 base: option fixed 32 operation: u64 attempt: u32 what: HistoryWhat }
 record HistoryChange { project: u32 change: u64 number: u64 landing: option u64 }
 record HistoryLanding { project: u32 landing: u64 number: u64 change: u64 }
@@ -689,12 +702,6 @@ enum FindingRefusal { no_area: FindingAreas, full: FindingCount, not_yours: Find
 
 record FindingRefused { why: FindingRefusal }
 
-record FindingAnswerCondition { question: u64 }
-record FindingTaskCondition { task: u64 }
-record FindingTimeCondition { at: u64 }
-enum FindingDeferUntil { answer: FindingAnswerCondition, task: FindingTaskCondition, at: FindingTimeCondition }
-record FindingHeard { attempt: u32 at: u64 }
-record FindingDeferred { until: FindingDeferUntil words: bytes 200 }
 enum FindingResult { filed: FindingHeld, handed: FindingHeld, routed: Number, backlog, dropped, refused: FindingRefused, repaired: Number, blamed, escalated: Number, deferred: FindingDeferred }
 
 record FindingReply { project: u32 number: u32 area: option bytes 32 result: FindingResult more: list 15 u32 = [] landing: option fixed 32 = none }
@@ -765,8 +772,6 @@ record FindingRepair { goal: u64 made: bool attempts: u8 cancelled: bool failing
 record FindingSignature { repository: Repository source: bytes 64 ids: list 64 bytes 512 first: bytes 512 many: bool = false }
 record VerdictFiling { project: u32 kind: FindingKind severity: Severity title: bytes 200 body: bytes 4096 signature: FindingSignature blame: option FindingBlame follow: option u32 }
 record TierRow { waiting: list 8 VerdictFiling = [] unkept: u32 = 0 many: option ManyTests observations: bytes 8192 repository: Repository tier: bytes 32 record: TierRecord task: option u64 requested: bool cancelled: bool purpose: option fixed 30 pending: list 1537 TierPending baseline: option TierPending branch: TierBranch probe: option TierProbeBranch flight: option TierFlight held: option TierFault runner_wait: bool = false hold: option TierHold result: option Receipt posting: option TierPosting received: bool goals: list 256 TierGoal goal: option u64 started: option u64 stalled: option bytes 512 = none }
-enum FindingHoldingState { delivered, blocked, heard: FindingHeard, deferred: FindingDeferred, settled }
-record FindingHolding { generation: u64 holder: option u64 since: u64 state: FindingHoldingState due: option u64 raised: bool heard: option FindingHeard = none }
 record Finding { project: u32 number: u32 kind: FindingKind severity: Severity area: option bytes 32 state: FindingState title: bytes 200 body: bytes 4096 filer: Filer at: u64 why: option bytes 200 hander: option Filer goal: option u64 reason: option bytes 400 signature: option FindingSignature seen: option u32 blame: option FindingBlame = none cleared: option FindingCleared = none repair: option FindingRepair = none escalation: option u64 = none holding: option FindingHolding = none }
 record Escalation { task: u64 project: u32 by: Filer findings: list 16 u32 repair: option bytes 120 answered: bool }
 record Device { party: u64 number: u32 endpoint: bytes 1024 p256dh: fixed 65 auth: fixed 16 label: bytes 60 at: u64 }

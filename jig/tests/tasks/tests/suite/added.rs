@@ -674,7 +674,11 @@ fn a_proposal_below_a_kept_task_waits_at_the_holder_above() {
         action: tasks::ProposalAction::Batch(Box::new([proposed])),
         reason: Box::new([1]),
         as_holder: false,
-        state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(1), since: world.env.wall },
+        state: tasks::ProposalState::Pending {
+            holder: tasks::ProposalHolder::Task(1),
+            since: world.env.wall,
+            holding: None,
+        },
     };
     assert_eq!(response(&mut world, |reply_to| Event::Propose { reply_to, proposal }), Reply::Done);
     assert!(matches!(

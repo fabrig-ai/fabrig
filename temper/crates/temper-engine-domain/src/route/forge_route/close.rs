@@ -9,7 +9,8 @@ use jig_domain_contract::procedures;
 // The change, not the failed job, owns the hold.
 fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     let row = domain.forge.change(task)?;
-    let Some((child, kind @ (forge_change::Delegate::Close | forge_change::Delegate::Finish))) = row.delegate else {
+    let Some((child, ref kind @ (forge_change::Delegate::Close | forge_change::Delegate::Finish))) = row.delegate
+    else {
         return None;
     };
     let forge_change::State::Held {
@@ -19,7 +20,7 @@ fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     else {
         return None;
     };
-    let step = if kind == forge_change::Delegate::Finish {
+    let step = if *kind == forge_change::Delegate::Finish {
         forge_change::State::Taking { requested: false }
     } else {
         forge_change::State::Producing { requested: true }

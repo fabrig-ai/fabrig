@@ -228,6 +228,7 @@ fn proposal(world: &World, number: u64) -> tasks::Proposal {
         state: tasks::ProposalState::Pending {
             holder: tasks::ProposalHolder::Task(ROOT),
             since: skein_lib::Wall::EPOCH,
+            holding: None,
         },
     }
 }

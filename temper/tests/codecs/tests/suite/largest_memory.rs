@@ -36,6 +36,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             Reading,
             WaysBatchAnswer,
             Offers,
+            Chats,
             TaskDetailsAnswer,
             DocumentsShowAnswer,
             DocumentsVersionsAnswer,

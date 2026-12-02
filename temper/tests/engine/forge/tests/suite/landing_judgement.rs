@@ -10,6 +10,9 @@ use temper_engine_forge_world::{
 };
 const MEMBER: &[u8] = b"temper/51";
 const GATE: u64 = 9;
+const CLEAN_REPORT: &[u8] = br#"{"combined":[{"member":1,"by":"merge"}]}"#;
+const SETTLED_REPORT: &[u8] =
+    br#"{"combined":[{"member":1,"by":"merge","settled":{"with":"branch","count":1,"files":["FILE"],"cut":false}}]}"#;
 fn reviewed(kind: change::GateKind, freshness: change::Freshness) -> World {
     reviewed_history(kind, freshness, false)
 }
@@ -41,13 +44,28 @@ fn reviewed_history(kind: change::GateKind, freshness: change::Freshness, histor
     landings::register(&mut world, row);
     world
 }
+fn prepare_prefix(world: &mut World, first: u64, report: &[u8], squash: bool) -> api::Commit {
+    for entry in first..first + 40 {
+        if matches!(landings::step_landing_raw(world, LANDING, entry), landing::Decision::Prepare { .. }) {
+            let member = &world.landing(LANDING).landing.members[0];
+            assert_eq!(member.candidate, None);
+            assert_eq!(member.settled, None, "no settlement without a prefix");
+            let prefix = translate::commit(world.prepare_landing(LANDING, squash));
+            if !report.is_empty() {
+                landings::step_landing_report(world, LANDING, entry + 1, report);
+            }
+            return prefix;
+        }
+    }
+    panic!("no prepare: {:?}", world.landing(LANDING));
+}
 fn request_judgement(world: &mut World, first: u64) -> api::Commit {
     for entry in first..first + 40 {
         let decision = landings::step_landing(world, LANDING, entry);
         if decision == (landing::Decision::Judge { member: 0 }) {
             return world.landing(LANDING).landing.members[0].candidate.expect("prefix");
         }
-        assert_ne!(decision, landing::Decision::Finish, "exact judgement is asked at the prefix");
+        assert_ne!(decision, landing::Decision::Finish, "judgement is asked at the prefix");
     }
     panic!("no prefix judgement: {:?}", world.landing(LANDING));
 }
@@ -84,7 +102,8 @@ fn verdict(world: &mut World, passed: bool) {
 #[test]
 fn a_clean_review_at_the_members_head_carries_to_its_prefix_without_an_ask() {
     let mut world = reviewed(change::GateKind::Agent, change::Freshness::Clean);
-    for entry in 100..160 {
+    prepare_prefix(&mut world, 100, CLEAN_REPORT, false);
+    for entry in 150..210 {
         let decision = landings::step_landing(&mut world, LANDING, entry);
         assert_ne!(decision, landing::Decision::Judge { member: 0 }, "clean review carries without a delegate");
         if decision == landing::Decision::Finish {
@@ -94,6 +113,48 @@ fn a_clean_review_at_the_members_head_carries_to_its_prefix_without_an_ask() {
     }
     panic!("clean judgement did not land");
 }
+fn judge_settled_prefix(world: &mut World, prefix: api::Commit, expected: landing::Settlement) {
+    assert_eq!(request_judgement(world, 150), prefix);
+    assert_eq!(world.landing(LANDING).landing.members[0].settled, Some(expected.clone()));
+    ask_gate(world, prefix, 200);
+    world.restart();
+    assert_eq!(world.landing(LANDING).landing.members[0].settled, Some(expected));
+    let mut waiting = false;
+    for entry in 210..250 {
+        let decision = landings::step_landing(world, LANDING, entry);
+        assert_ne!(decision, landing::Decision::Finish);
+        if decision == (landing::Decision::Wait { until: None, on: landing::Awaited::Judgement { member: 0 } }) {
+            waiting = true;
+            break;
+        }
+    }
+    assert!(waiting, "the landing waits for the prefix review");
+    assert!(world.landing(LANDING).landing.members[0].landed.is_none());
+    verdict(world, true);
+    change_step(world, 250);
+    landings::drive_landing(world, LANDING);
+    assert_eq!(world.landing(LANDING).landing.members[0].landed, Some(prefix));
+}
+
+#[test]
+fn a_reported_settlement_asks_for_clean_review_at_the_prefix_and_waits() {
+    let mut world = reviewed(change::GateKind::Agent, change::Freshness::Clean);
+    let prefix = prepare_prefix(&mut world, 100, SETTLED_REPORT, false);
+    let settlement =
+        landing::Settlement { earlier: false, count: 1, files: Box::new([b"FILE".as_slice().into()]), cut: false };
+    judge_settled_prefix(&mut world, prefix, settlement);
+}
+
+#[test]
+fn an_unreported_prefix_asks_for_clean_review_at_the_prefix_and_waits() {
+    for squash in [false, true] {
+        let mut world = reviewed(change::GateKind::Agent, change::Freshness::Clean);
+        let prefix = prepare_prefix(&mut world, 100, b"", squash);
+        let unknown = landing::Settlement { earlier: false, count: 0, files: Box::new([]), cut: false };
+        judge_settled_prefix(&mut world, prefix, unknown);
+    }
+}
+
 #[test]
 fn exact_reviews_and_checks_wait_at_the_round_pull_beside_tests_and_survive_restart() {
     for (kind, freshness) in
@@ -178,12 +239,16 @@ fn a_refused_prefix_review_repairs_at_the_changes_own_pull_and_the_member_leaves
 #[test]
 fn a_prefix_rebuilt_in_a_new_round_asks_for_its_exact_review_again() {
     let mut world = reviewed(change::GateKind::Agent, change::Freshness::Exact);
-    let first = request_judgement(&mut world, 100);
+    let first = prepare_prefix(&mut world, 100, SETTLED_REPORT, false);
+    assert_eq!(request_judgement(&mut world, 150), first);
+    assert!(world.landing(LANDING).landing.members[0].settled.is_some());
     ask_gate(&mut world, first, 200);
     verdict(&mut world, true);
     change_step(&mut world, 210);
     world.push_file(b"main", b"second", b"new base");
-    let second = request_judgement(&mut world, 300);
+    let second = prepare_prefix(&mut world, 300, CLEAN_REPORT, false);
+    assert_eq!(request_judgement(&mut world, 350), second);
+    assert_eq!(world.landing(LANDING).landing.members[0].settled, None);
     assert_ne!(second, first);
     ask_gate(&mut world, second, 400);
     assert_eq!(world.landing(LANDING).landing.preparation, 2);
@@ -192,7 +257,8 @@ fn a_prefix_rebuilt_in_a_new_round_asks_for_its_exact_review_again() {
 #[test]
 fn a_clean_review_carried_through_a_clean_update_counts_at_the_prefix() {
     let mut world = reviewed_history(change::GateKind::Agent, change::Freshness::Clean, true);
-    for entry in 100..160 {
+    prepare_prefix(&mut world, 100, CLEAN_REPORT, false);
+    for entry in 150..210 {
         let decision = landings::step_landing(&mut world, LANDING, entry);
         assert_ne!(decision, landing::Decision::Judge { member: 0 }, "clean predecessor carries to the prefix");
         if decision == landing::Decision::Finish {

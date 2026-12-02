@@ -127,7 +127,7 @@ fn decided_escalation_entries_remain_readable_by_their_holder() {
         let mut h = running_holder();
         h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
         h.route(CHILD, EscalationHolder::Task(HOLDER), ENTRY);
-        let offered = crate::escalation::waiting_for(&h.domain, HOLDER);
+        let offered = crate::decision_holdings::project(&h.domain, HOLDER, false);
         let read = offered.iter().find(|word| word.number == ENTRY).expect("holder offered escalation").number;
         let revision = h.domain.task(CHILD).expect("held child").revisions.hold;
         // The model reads the entry and calls decide during this turn. Tool
@@ -177,10 +177,14 @@ fn decided_proposal_entries_remain_readable_by_their_holder() {
                 action: ProposalAction::Release { task: CHILD },
                 reason: Box::from(b"please release".as_slice()),
                 as_holder: false,
-                state: ProposalState::Pending { holder: ProposalHolder::Task(HOLDER), since: h.env.wall },
+                state: ProposalState::Pending {
+                    holder: ProposalHolder::Task(HOLDER),
+                    since: h.env.wall,
+                    holding: None,
+                },
             },
         });
-        let offered = crate::proposals::waiting_for(&h.domain, HOLDER);
+        let offered = crate::decision_holdings::project(&h.domain, HOLDER, false);
         let read = offered.iter().find(|word| word.number == ENTRY).expect("holder offered proposal").number;
         let out = h.send(Event::DecideProposal {
             reply_to: to(),
@@ -293,7 +297,11 @@ fn an_old_passed_proposal_decided_without_an_offer_does_not_supply_a_read_fence(
             action: ProposalAction::Release { task: CHILD },
             reason: Box::from(b"release".as_slice()),
             as_holder: false,
-            state: ProposalState::Pending { holder: ProposalHolder::Person(REQUESTER), since: h.env.wall },
+            state: ProposalState::Pending {
+                holder: ProposalHolder::Person(REQUESTER),
+                since: h.env.wall,
+                holding: None,
+            },
         },
     });
     h.send(Event::DecideProposal {
@@ -304,7 +312,7 @@ fn an_old_passed_proposal_decided_without_an_offer_does_not_supply_a_read_fence(
         by: Party::Person(REQUESTER),
         decision: ProposalDecision::Pass { holder: ProposalHolder::Task(HOLDER) },
     });
-    assert!(crate::proposals::waiting_for(&h.domain, HOLDER).iter().any(|word| word.number == old));
+    assert!(crate::decision_holdings::project(&h.domain, HOLDER, false).iter().any(|word| word.number == old));
     h.send(Event::DecideProposal {
         reply_to: to(),
         proposer: CHILD,
@@ -356,7 +364,7 @@ fn a_run_refuses_an_offered_escalation_and_it_stays_pending() {
     h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
     h.route(CHILD, EscalationHolder::Task(HOLDER), ENTRY);
     let pending = h.domain.task(CHILD).unwrap().escalation.clone();
-    let offers = crate::escalation::waiting_for(&h.domain, HOLDER);
+    let offers = crate::decision_holdings::project(&h.domain, HOLDER, false);
     assert_eq!(offers.iter().map(|word| word.number).collect::<Vec<_>>(), [ENTRY]);
     let expected = crate::hold_words(Some(&h.domain), h.domain.task(CHILD).unwrap()).unwrap();
     assert_eq!(offers[0].words, expected.bytes);
@@ -364,7 +372,7 @@ fn a_run_refuses_an_offered_escalation_and_it_stays_pending() {
 
     assert_eq!(turn(&mut h, READING_TURN, Some(ENTRY), TURN_SPEND, &offers, &[ENTRY]), Ok(Accepted::New));
     assert_eq!(h.domain.task(CHILD).unwrap().escalation, pending);
-    assert_eq!(crate::escalation::waiting_for(&h.domain, HOLDER), offers);
+    assert_eq!(crate::decision_holdings::project(&h.domain, HOLDER, false), offers);
     assert!(h.domain.next_waiting(HOLDER, None).is_none());
     // A later turn and its publication must retain the earlier refusal.
     assert_eq!(turn(&mut h, READING_TURN + 1, None, TURN_SPEND, &[], &[]), Ok(Accepted::New));
@@ -389,17 +397,17 @@ fn a_run_refuses_an_offered_proposal_and_it_stays_pending() {
             action: ProposalAction::Release { task: CHILD },
             reason: Box::from(b"please release".as_slice()),
             as_holder: false,
-            state: ProposalState::Pending { holder: ProposalHolder::Task(HOLDER), since: h.env.wall },
+            state: ProposalState::Pending { holder: ProposalHolder::Task(HOLDER), since: h.env.wall, holding: None },
         },
     });
     let pending = h.domain.task(CHILD).unwrap().proposal.clone();
-    let offers = crate::proposals::waiting_for(&h.domain, HOLDER);
+    let offers = crate::decision_holdings::project(&h.domain, HOLDER, false);
     assert_eq!(offers.iter().map(|word| word.number).collect::<Vec<_>>(), [ENTRY]);
     assert_eq!(h.domain.next_waiting(HOLDER, None).unwrap().number, ENTRY);
 
     assert_eq!(turn(&mut h, READING_TURN, Some(ENTRY), TURN_SPEND, &offers, &[ENTRY]), Ok(Accepted::New));
     assert_eq!(h.domain.task(CHILD).unwrap().proposal, pending);
-    assert_eq!(crate::proposals::waiting_for(&h.domain, HOLDER), offers);
+    assert_eq!(crate::decision_holdings::project(&h.domain, HOLDER, false), offers);
     assert!(h.domain.next_waiting(HOLDER, None).is_none());
     assert_eq!(turn(&mut h, READING_TURN + 1, None, TURN_SPEND, &[], &[]), Ok(Accepted::New));
     h.restart();
@@ -413,7 +421,7 @@ fn a_refusal_of_an_entry_never_offered_is_refused() {
     let mut h = running_holder();
     h.send(Event::HoldTask { task: CHILD, why: Hold::Stopped });
     h.route(CHILD, EscalationHolder::Task(HOLDER), ENTRY);
-    let offers = crate::escalation::waiting_for(&h.domain, HOLDER);
+    let offers = crate::decision_holdings::project(&h.domain, HOLDER, false);
     // An unknown name below the offer, and a real entry above the offer.
     h.send(Event::Message {
         reply_to: to(),

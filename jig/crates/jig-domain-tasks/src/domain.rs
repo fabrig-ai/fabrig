@@ -107,7 +107,7 @@ pub struct Domain {
     pub(crate) wakes: Deadlines<u64>,
     pub(crate) proposal_alarms: Deadlines<u64>,
     pub(crate) escalation_alarms: Deadlines<u64>,
-    pub(crate) escalation_holders: Map<(u64, u64), ()>,
+    pub(crate) decision_holders: Map<(u64, crate::DecisionRef), ()>,
     pub(crate) hold_alarms: Deadlines<u64>,
     pub(crate) work_changes: Option<Map<u64, crate::work_moves::Change>>,
     pub(crate) holder_changes: Map<u64, crate::holds::HolderFacts>,
@@ -362,7 +362,7 @@ impl Domain {
             wakes: Deadlines::with_capacity(limits.tasks),
             proposal_alarms: Deadlines::with_capacity(limits.tasks),
             escalation_alarms: Deadlines::with_capacity(limits.tasks),
-            escalation_holders: Map::with_capacity(limits.tasks),
+            decision_holders: Map::uncapped(),
             hold_alarms: Deadlines::with_capacity(limits.tasks),
             work_changes: None,
             holder_changes: Map::uncapped(),
@@ -1401,8 +1401,8 @@ fn step_with_facts(
         Event::Settled { task } => crate::closing::settled(domain, env, task, out),
         Event::QuestionOwedNotice { task, message } => crate::questions::owed(domain, env, task, message, out),
         Event::RecheckStuck => crate::stuck::review(domain, env, out),
-        Event::Hold { connector, task, subject, generation, line } => {
-            crate::connector_holdings::start(domain, env, task, connector, subject, generation, line, out);
+        Event::Hold { connector, task, subject, generation, line, wakes } => {
+            crate::connector_holdings::start(domain, env, task, connector, subject, generation, line, wakes, out);
         }
         Event::Settle { connector, task, subject, generation } => {
             crate::connector_holdings::settle(domain, env, task, connector, &subject, generation, out);
@@ -1412,6 +1412,16 @@ fn step_with_facts(
                 domain,
                 env,
                 crate::connector_holdings::Defer { connector, task, subject, generation, attempt, until, words },
+                holding_admission,
+                out,
+            );
+        }
+        Event::DeferSubject { reply_to, task, subject, attempt, until, words, message } => {
+            crate::connector_holdings::defer_subject(
+                domain,
+                env,
+                reply_to,
+                crate::connector_holdings::DeferSubject { task, subject, attempt, until, words, message },
                 holding_admission,
                 out,
             );
@@ -1443,9 +1453,8 @@ fn step_with_facts(
             crate::stored::restored(domain, env, out);
             if replay && domain.ready() {
                 crate::proposals::rearm_all(domain, env);
-                crate::proposals::wake_restored(domain, env, out);
                 crate::escalation::rearm_all(domain, env);
-                crate::escalation::wake_restored(domain, env, out);
+                crate::decision_holdings::restored(domain, env, out);
                 crate::stuck::restored(domain, &env.limits);
             }
         }
@@ -1488,12 +1497,12 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         return;
     }
     let held = crate::settings::before(domain);
+    crate::proposals::fire(domain, env, out);
+    crate::escalation::fire(domain, env, out);
     crate::questions::holdings::pace::fire(domain, env, out);
     crate::grace::fire(domain, env, out);
     crate::subscriptions::timer_due(domain, env, out);
     crate::wake::fire(domain, env, out);
-    crate::proposals::fire(domain, env, out);
-    crate::escalation::fire(domain, env, out);
     crate::holds::expire(domain, env, out);
     if let Some(number) = domain.alarms.expire(env.now)
         && let Some(row) = record(domain, number)
@@ -1628,10 +1637,7 @@ impl Domain {
         for word in &task.inbox {
             last = last.max(word.number);
         }
-        for word in crate::proposals::waiting_for(self, number) {
-            last = last.max(word.number);
-        }
-        for word in crate::escalation::waiting_for(self, number) {
+        for word in crate::decision_holdings::project(self, number, false) {
             last = last.max(word.number);
         }
         for word in crate::questions::waiting_for(self, number) {
@@ -1824,8 +1830,7 @@ pub(crate) fn publish_claim(
         crate::subscriptions::notify_state(domain, number, crate::NoticeState::Held { revision }, &[], out);
     }
     if unavailable {
-        crate::proposals::holder_unavailable(domain, number, out);
-        crate::escalation::holder_unavailable(domain, number, out);
+        crate::decision_holdings::unavailable(domain, number, out);
     }
 }
 
@@ -1870,8 +1875,7 @@ pub(crate) fn schedule_alarm(domain: &mut Domain, env: &Env<Limits>, number: u64
 }
 
 pub(crate) fn save_live(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
-    // Compare the waiting holder before replacing the published snapshot.
-    crate::escalation::refresh_holder(domain, env, number);
+    crate::decision_holdings::published(domain, env, number);
     crate::questions::index(domain, number);
     crate::questions::holdings::pace::published(domain, number);
     crate::stuck::refresh(domain, number);

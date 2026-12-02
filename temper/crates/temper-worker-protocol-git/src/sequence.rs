@@ -78,6 +78,7 @@ pub fn first(op: &git::Op) -> Next {
         git::Op::Contents { theirs, .. } => Command::Contents(contents::Step::Bases { theirs: *theirs }),
         git::Op::ProjectHead { base, .. } => Command::Project(crate::projection::Step::Base { commit: *base }),
         git::Op::Commit { snapshot: Some(_), .. } => Command::SnapshotHead,
+        git::Op::Commit { staged: true, .. } => Command::Staged(crate::staged::Step::Unmerged),
         git::Op::Commit { merging, snapshot: None, .. } => {
             if merging.is_some() {
                 Command::Unmerged
@@ -291,6 +292,11 @@ pub fn after(
             }
         }
         Command::MergeHistory { .. } | Command::UpdateIndex { .. } if code == 0 => return Next::Run(Command::Unmerged),
+        Command::Staged(step) => {
+            if let Some(next) = crate::staged::after(op, step, code, stdout) {
+                return next;
+            }
+        }
         Command::Unmerged if code == 0 => {
             if let Some(next) = unmerged(op, stdout, checkout) {
                 return next;
@@ -443,7 +449,7 @@ fn packed(store: Option<skein_lib::Token>) -> Next {
         None => Next::End(git::Done::Succeeded),
     }
 }
-fn id(stdout: &[u8]) -> Option<git::Commit> {
+pub(crate) fn id(stdout: &[u8]) -> Option<git::Commit> {
     invocation::object(stdout.strip_suffix(b"\n")?)
 }
 fn is_rewind(op: &git::Op) -> bool {
@@ -530,11 +536,24 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
             if files.is_empty() {
                 return None;
             }
-            Some(Next::End(git::Done::Conflicted { cut, files }))
+            let mut listing = output::ConflictListing::new();
+            listing.feed(stdout);
+            Some(Next::End(git::Done::Conflicted {
+                cut,
+                files,
+                count: listing.count,
+                merge_hook_conflicted: listing.hook_conflicted,
+            }))
         }
-        git::Op::Commit { .. } => {
+        git::Op::Commit { staged, .. } => {
             if files.is_empty() {
-                return if cut { None } else { Some(Next::Run(Command::Add)) };
+                return if cut {
+                    None
+                } else if *staged {
+                    Some(Next::Run(Command::Staged(crate::staged::Step::WriteTree)))
+                } else {
+                    Some(Next::Run(Command::Add))
+                };
             }
             Some(Next::Scan { files, cut })
         }
@@ -643,6 +662,7 @@ fn remote(command: &Command) -> bool {
         | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Clean
+        | Command::Staged(_)
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add
@@ -799,6 +819,7 @@ pub(crate) fn after_view(
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
+        | Command::Staged(_)
         | Command::Unmerged
         | Command::UpdateIndex { .. }
         | Command::Add

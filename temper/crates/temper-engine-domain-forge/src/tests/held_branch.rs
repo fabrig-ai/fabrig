@@ -959,7 +959,7 @@ fn a_landing_changes_repair_writes_the_goal_branch_under_its_goals_hold() {
         for holder in [GOAL, fixtures::CHANGE] {
             let mut d = held_by(Some(holder));
             let mut row = landing_row();
-            row.delegate = Some((DELEGATE, kind));
+            row.delegate = Some((DELEGATE, kind.clone()));
             outputs(&mut d, Event::Change { row });
             let item = d
                 .workspace_item(items::Seed {

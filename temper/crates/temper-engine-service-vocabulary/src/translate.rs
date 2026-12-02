@@ -40,9 +40,10 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
         v1::Ask::Reds => engine::wire::Ask::Reds,
         v1::Ask::Results(results) => engine::wire::Ask::Results(worker_wire::check_results_to_domain(results).ok()?),
         v1::Ask::Landed(v1::Head { head }) => engine::wire::Ask::Landed { head },
-        v1::Ask::Documents(v1::DocumentsEnd { landing }) => {
-            engine::wire::Ask::Documents(worker_wire::documents_landing_to_domain(landing))
-        }
+        v1::Ask::Documents(v1::DocumentsEnd { landing, phase }) => engine::wire::Ask::Documents(
+            worker_wire::documents_landing_to_domain(landing),
+            if let Some(phase) = phase { Some(worker_wire::documents_save_phase_to_domain(phase)) } else { None },
+        ),
         v1::Ask::Admit(v1::Admit { tag, branch, expected, commit, offer, rewind, documents, documents_parent }) => {
             let (offer, goals) = match offer {
                 Some(facts) => (
@@ -510,6 +511,7 @@ mod tests {
     #[test]
     fn documents_end_decodes_the_push_failure_into_the_engine_ask() {
         let bytes = wire::ask(&v1::Ask::Documents(v1::DocumentsEnd {
+            phase: None,
             landing: v1::DocumentsLanding::Explained(v1::PushFailure {
                 repository: None,
                 reason: v1::PushReason::Unreachable,
@@ -518,11 +520,14 @@ mod tests {
         }));
         assert_eq!(
             ask(&bytes, &v1::CEILINGS),
-            Some(engine::wire::Ask::Documents(forge::CopyLanding::Explained(forge::CopyPushFailure {
-                repository: None,
-                reason: forge::CopyPushReason::Unreachable,
-                diagnostic: forge::CopyDiagnostic { output: b"connection lost".as_slice().into(), cut: 8 },
-            })))
+            Some(engine::wire::Ask::Documents(
+                forge::CopyLanding::Explained(forge::CopyPushFailure {
+                    repository: None,
+                    reason: forge::CopyPushReason::Unreachable,
+                    diagnostic: forge::CopyDiagnostic { output: b"connection lost".as_slice().into(), cut: 8 },
+                }),
+                None
+            ))
         );
     }
 

@@ -1080,12 +1080,19 @@ pub fn call_part_to_record(value: &jig_domain_core_vocabulary::CallPart, context
         jig_domain_core_vocabulary::CallPart::ControlDenied { answer: field_000000 } => crate::core_v6::CallPart::ControlDenied(crate::core_v6::CallPartControlDenied {
             answer: answer_to_record(field_000000)
         }),
-        jig_domain_core_vocabulary::CallPart::Sent { message: field_000000, deferred: field_000001, passed: field_000002 } => crate::core_v6::CallPart::Sent(crate::core_v6::CallPartSent {
+        jig_domain_core_vocabulary::CallPart::Sent { message: field_000000, deferred: field_000001, passed: field_000002, subject: field_000003 } => crate::core_v6::CallPart::Sent(crate::core_v6::CallPartSent {
             message: *field_000000,
             deferred: *field_000001,
             passed: match field_000002 {
                 Some(item) => {
                     let converted = message_pass_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            },
+            subject: match field_000003 {
+                Some(item) => {
+                    let converted = item.clone();
                     Some(converted)
                 }
                 None => None,
@@ -1317,13 +1324,20 @@ pub fn call_part_to_domain(record: crate::core_v6::CallPart, context: &crate::co
             }
         },
         crate::core_v6::CallPart::Sent(held) => {
-            let crate::core_v6::CallPartSent { message: field_000000, deferred: field_000001, passed: field_000002 } = held;
+            let crate::core_v6::CallPartSent { message: field_000000, deferred: field_000001, passed: field_000002, subject: field_000003 } = held;
             jig_domain_core_vocabulary::CallPart::Sent {
                 message: field_000000,
                 deferred: field_000001,
                 passed: match field_000002 {
                     Some(item) => {
                         let converted = message_pass_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                subject: match field_000003 {
+                    Some(item) => {
+                        let converted = item;
                         Some(converted)
                     }
                     None => None,

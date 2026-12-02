@@ -155,8 +155,8 @@ impl Driver {
                     && entry.state == FollowState::Producing
                 {
                     let change = entry.change.expect("producing change");
-                    let producer =
-                        self.world.store.change_hot(change).and_then(|row| row.delegate).and_then(|(task, _)| {
+                    let producer = self.world.store.change_hot(change).and_then(|row| row.delegate.clone()).and_then(
+                        |(task, _)| {
                             let record = self
                                 .world
                                 .store
@@ -174,7 +174,8 @@ impl Driver {
                                 .rev()
                                 .find(|run| run.task == task && run.attempt == attempt)
                                 .cloned()
-                        });
+                        },
+                    );
                     if let Some(producer) = producer {
                         proof::port(&mut self.world, change, &producer, false);
                     }

@@ -837,7 +837,7 @@ fn landing_repair_panel(reason: change::Repair, gate: u16) {
     value.in_landing = Some(13);
     value.task = 4;
     value.runs = Some(15);
-    value.step = forge::PanelStep::Repairing(reason);
+    value.step = forge::PanelStep::repairing(&reason);
     let decoded = decoded_panel(value, &fixtures::forge_table(&[]));
     assert_eq!(decoded.task, 4);
     assert_eq!(decoded.runs, Some(15));
@@ -850,6 +850,7 @@ fn a_blamed_landing_repair_panel_keeps_its_gate_and_delegate() {
         change::Repair::LandingAt {
             gate: 0,
             candidate: [7; 32],
+            settled: None,
             below: Some(change::Below {
                 by_test: false,
                 top: false,
@@ -884,10 +885,10 @@ fn every_panel_step_keeps_its_payload_on_the_wire() {
         (forge::PanelStep::First, w::Step::First),
         (forge::PanelStep::Updating, w::Step::Updating),
         (forge::PanelStep::Resolving, w::Step::Resolving),
-        (forge::PanelStep::Repairing(change::Repair::Ci), repairing(w::Reason::Ci)),
-        (forge::PanelStep::Repairing(change::Repair::Gate(9)), repairing(w::Reason::Gate(w::GateReason { gate: 9 }))),
-        (forge::PanelStep::Repairing(change::Repair::Semantic), repairing(w::Reason::Semantic)),
-        (forge::PanelStep::Repairing(change::Repair::Review { head: [7; 32] }), repairing(w::Reason::Review)),
+        (forge::PanelStep::repairing(&change::Repair::Ci), repairing(w::Reason::Ci)),
+        (forge::PanelStep::repairing(&change::Repair::Gate(9)), repairing(w::Reason::Gate(w::GateReason { gate: 9 }))),
+        (forge::PanelStep::repairing(&change::Repair::Semantic), repairing(w::Reason::Semantic)),
+        (forge::PanelStep::repairing(&change::Repair::Review { head: [7; 32] }), repairing(w::Reason::Review)),
         (forge::PanelStep::Landing, w::Step::Landing),
         (forge::PanelStep::Landed { merge: [8; 32] }, w::Step::Landed(w::Landed { merge: [8; 32] })),
     ] {
@@ -1871,6 +1872,7 @@ fn landing_view() -> forge::LandingView {
         stale_proofs: 3,
         turn: Some(62),
         members: Box::new([forge::LandingMember {
+            settled: None,
             head: Some([1; 32]),
             left: Some(forge::LandingLeave::Refused { gate: 4 }),
             judgement: Some(forge::PrefixJudgement {
@@ -1908,6 +1910,23 @@ fn landing_view() -> forge::LandingView {
         }]),
     }
 }
+#[test]
+fn a_landing_family_document_keeps_its_members_settlement() {
+    let mut value = landing_view();
+    value.members[0].left = None;
+    value.members[0].settled = Some(forge::preparation::Settlement {
+        earlier: true,
+        count: 3,
+        files: Box::new([Box::from(b"one".as_slice()), Box::from(b"two".as_slice())]),
+        cut: true,
+    });
+    let bytes = family::document(forge::Document::Landing(value), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
+    let got = wire::decode_landing_panel(&bytes, &w::CEILINGS).unwrap();
+    let settled = got.members.get(0).unwrap().settled.as_ref().unwrap();
+    assert_eq!((settled.count, settled.cut), (3, true));
+    assert_eq!(settled.files.as_slice(), [Box::from(b"one".as_slice()), Box::from(b"two".as_slice())]);
+}
+
 #[test]
 fn a_first_round_search_uses_its_members_base_at_boundary_zero() {
     let mut value = landing_view();
@@ -3875,8 +3894,8 @@ fn the_worst_small_changes_document_fits_its_decision() {
         attending_more: 0,
     });
     let bytes = document.owned_bytes();
-    // The shared Document enum charges inline space for the Change variant's signed slice too.
-    assert_eq!(bytes, 171_408, "the stock's worst changes document's measured floor");
+    // This charges both the shared Document enum's inline storage and the owned rows.
+    assert_eq!(bytes, 171_288, "the stock's worst changes document's measured floor");
     assert!(
         bytes <= usize::try_from(limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)).unwrap(),
         "changes document owns {bytes} bytes; allowance {}",
@@ -5674,17 +5693,77 @@ fn history_reads_and_replies_keep_the_project_query_events_and_refusals() {
 }
 
 #[test]
+fn history_replies_round_trip_settlements_and_conflict_left_reasons() {
+    use forge::{history as h, preparation::HooksLeft};
+    let event = h::Event {
+        project: 7,
+        number: 33,
+        at: skein_lib::Wall::from_nanos(6),
+        source_at: None,
+        change: 52,
+        repository: skein_forge::api::Repository { forge: 2, repository: 3 },
+        landing: Some(h::InLanding { task: 61, round: 2, unit: 1 }),
+        head: Some([1; 32]),
+        base: Some([2; 32]),
+        operation: 61,
+        attempt: 2,
+        what: h::What::Settled { with: h::With::Earlier, files: 3 },
+    };
+    let mut events = List::uncapped();
+    let mut expected = List::uncapped();
+    events.push(event.clone()).unwrap();
+    expected.push(w::HistoryWhat::Settled(w::HistorySettled { with: w::HistoryWith::Earlier, files: 3 })).unwrap();
+    for (left, mapped) in [
+        (None, None),
+        (Some(HooksLeft::Left), Some(w::HistoryHooksLeft::Left)),
+        (Some(HooksLeft::None), Some(w::HistoryHooksLeft::None)),
+        (Some(HooksLeft::Failed), Some(w::HistoryHooksLeft::Failed)),
+        (Some(HooksLeft::Time), Some(w::HistoryHooksLeft::Time)),
+        (Some(HooksLeft::Deadline), Some(w::HistoryHooksLeft::Deadline)),
+    ] {
+        events
+            .push(h::Event {
+                number: event.number + u64::from(events.len()),
+                what: h::What::Conflict { with: h::With::Branch, files: 0, left },
+                ..event.clone()
+            })
+            .unwrap();
+        expected
+            .push(w::HistoryWhat::Conflict(w::HistoryConflict { with: w::HistoryWith::Branch, files: 0, left: mapped }))
+            .unwrap();
+    }
+    let bytes = family::forge_read(
+        root::ForgeReadAnswer::History(h::Reply::Page {
+            events: events.into_boxed(),
+            after: None,
+            upper: 40,
+            whole_since: None,
+        }),
+        b"",
+        &w::CEILINGS,
+    )
+    .unwrap();
+    let got = wire::decode_history_answer(&bytes, &w::CEILINGS).unwrap();
+    let w::HistoryReply::Page(page) = got.result else { panic!("history page") };
+    assert_eq!(page.events.len(), expected.len());
+    for (got, expected) in page.events.iter().zip(&expected) {
+        assert_eq!(&got.what, expected);
+    }
+}
+
+#[test]
 fn a_landing_repair_keeps_its_change_panel_readable() {
     for reason in [
         change::Repair::Landing { gate: 0 },
         change::Repair::LandingAt {
             gate: 0,
             candidate: [8; 32],
+            settled: None,
             below: Some(change::Below { by_test: false, top: false, green: [7; 32], changes: [None; 4] }),
         },
     ] {
         let mut value = panel();
-        value.step = forge::PanelStep::Repairing(reason);
+        value.step = forge::PanelStep::repairing(&reason);
         value.way = change::Way::Turn;
         value.in_landing = Some(61);
         value.runs = Some(88);
@@ -5827,8 +5906,15 @@ fn a_findings_document_translates_every_delivery_state() {
     use skein_lib::Wall;
     use w::{FindingDeferUntil as Until, FindingDelivery as WireDelivery, FindingHoldingState as WireState};
 
-    let held =
-        |state, raised| Some(Delivery::Held { task: 17817, generation: 2, since: Wall::from_nanos(10), state, raised });
+    let held = |state, raised| {
+        Some(Delivery::Held(forge::HoldingView {
+            task: 17817,
+            generation: 2,
+            since: Wall::from_nanos(10),
+            state,
+            raised,
+        }))
+    };
     let wire_held = |state, raised| {
         Some(WireDelivery::Held(w::FindingHeld { task: 17817, generation: 2, since: 10, state, raised }))
     };

@@ -65,7 +65,7 @@ fn admit(kind: change::Delegate, close_at: Option<change::CloseAt>) -> Domain {
 fn admitting_a_close_keeps_its_tips_and_delegate() {
     let d = admit(change::Delegate::Close, Some(TIPS));
     let row = d.change(fixtures::CHANGE).expect("change");
-    assert_eq!((row.close_at, row.delegate), (Some(TIPS), Some((CHILD, change::Delegate::Close))));
+    assert_eq!((row.close_at, row.delegate.clone()), (Some(TIPS), Some((CHILD, change::Delegate::Close))));
 }
 
 #[test]

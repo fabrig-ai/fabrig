@@ -1,6 +1,7 @@
 //! Chat recipes and offer inputs (temper/docs/design/protocol/way-file.md, 4.4, 6.1 and 10).
 #![cfg(test)]
 #![expect(clippy::disallowed_macros, reason = "the fixtures compose TOML and label the faulty cases")]
+use temper_protocol_ways::judgement::{File, Report, way, way_path};
 use temper_protocol_ways::{
     AgentCharter, ContractKind, Executor, Exit, ExitKind, Holding, Take, Wake, exit_kind, exits, read_way,
     read_ways_toml, stock_ways,
@@ -73,7 +74,7 @@ fn exits_keep_offer_order_and_the_ways_words() {
 #[test]
 fn takes_reads_delegate_inputs_on_each_eligible_start() {
     let cases: &[(&str, &str, &[Take])] = &[
-        ("['words']", PERSON, &[Take::Words]),
+        ("['words']", AGENT, &[Take::Words]),
         ("['branch']", BRANCH, &[Take::Branch]),
         ("['documents']", AGENT, &[Take::Documents]),
         ("['branch', 'words', 'documents']", BRANCH, &[Take::Branch, Take::Words, Take::Documents]),
@@ -91,6 +92,8 @@ fn takes_reads_delegate_inputs_on_each_eligible_start() {
 #[test]
 fn takes_reports_bad_inputs_combinations_and_placement_at_their_lines() {
     type Case<'a> = (&'a str, &'a str, &'a [(u32, &'a str)]);
+    const PERSON_TAKES: &str =
+        "`takes`: an accept can't start a person, so no chat offers this way; `first` is a person";
     let cases: &[Case<'_>] = &[
         ("'diff'", HANDED, &[(3, "`takes`: an array of distinct offer input names")]),
         ("[\n 42,\n]", HANDED, &[(4, "`takes`: an array of distinct offer input names")]),
@@ -122,18 +125,17 @@ fn takes_reports_bad_inputs_combinations_and_placement_at_their_lines() {
         ),
         ("['diff']", AGENT, &[(3, "`takes`: `diff` needs a start that is a handed change; `first` is an agent")]),
         ("['branch']", AGENT, &[(3, "`takes`: `branch` needs a start that holds a branch; `first` is an agent")]),
-        (
-            "['documents']",
-            PERSON,
-            &[(
-                3,
-                "`takes`: `documents` needs a start that is an agent, a gathering or a change an agent produces; `first` is a person",
-            )],
-        ),
+        ("['words']", PERSON, &[(3, PERSON_TAKES)]),
+        ("[\n 'words',\n 'documents',\n]", PERSON, &[(3, PERSON_TAKES)]),
     ];
     for &(takes, recipe, expected) in cases {
         let body = format!("{HEAD}takes = {takes}\n{recipe}");
-        let faults = read_way(b"ship", body.as_bytes()).expect_err("the input is refused");
+        let mut file = File::open(body.as_bytes(), true).expect("the fixture is valid TOML");
+        let _way = way(&mut file, b"ship", true);
+        let mut report = Report::bounded();
+        file.report(&way_path(b"ship"), &mut report);
+        let (faults, more) = report.into_parts();
+        assert_eq!(more, 0, "{body}");
         assert_eq!(faults.len(), expected.len(), "{body}: {faults:?}");
         for (fault, &(at, why)) in faults.iter().zip(expected) {
             assert_eq!(fault.path.as_ref(), b".temper/ways/ship.toml");

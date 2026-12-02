@@ -981,8 +981,11 @@ fn rendered(
             text.add(b"Done")?;
             false
         }
-        CallAnswer::Sent { message, deferred, passed } => {
-            if *deferred {
+        CallAnswer::Sent { message, deferred, passed, subject } => {
+            if let Some(subject) = subject {
+                text.add(subject)?;
+                text.add(b" deferred")?;
+            } else if *deferred {
                 text.add(b"Question ")?;
                 text.number(*message)?;
                 text.add(b" deferred")?;
@@ -1494,11 +1497,23 @@ fn deferral_problem(text: &mut Text, problem: &tasks::Problem, why: tasks::Defer
             text.add(b"'s bound, ")?;
             text.number(bound.as_nanos())
         }
+        DeferralRefusal::AtStall { stall } => {
+            text.add(b"until at: the time is not before ")?;
+            text.add(problem.deferral_subject().expect("stall refusal names its subject"))?;
+            text.add(b"'s stall, ")?;
+            text.number(stall.as_nanos())
+        }
         DeferralRefusal::AtHorizon { horizon } => {
             text.add(b"until at: the time is more than six hours ahead, past ")?;
             text.number(horizon)
         }
-        DeferralRefusal::HoldingNotHeld => text.add(b"the holding is not held here"),
+        DeferralRefusal::HoldingNotHeld => match problem.deferral_subject() {
+            Some(subject) => {
+                text.add(subject)?;
+                text.add(b" is no holding of this task's")
+            }
+            None => text.add(b"the holding is not held here"),
+        },
         DeferralRefusal::ConditionRoom => ordinary_task_problem(text, problem),
         DeferralRefusal::Circle { question } => {
             text.add(b"deferring question ")?;
@@ -1515,7 +1530,7 @@ fn deferral_question(text: &mut Text, question: u64, why: &[u8]) -> Result<(), P
 }
 
 fn task_problem(text: &mut Text, problem: &tasks::Problem) -> Result<(), Problem> {
-    if let Some(why) = problem.deferral {
+    if let Some(why) = problem.deferral_check() {
         return deferral_problem(text, problem, why);
     }
     ordinary_task_problem(text, problem)

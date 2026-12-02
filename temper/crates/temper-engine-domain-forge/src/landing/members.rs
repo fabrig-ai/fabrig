@@ -13,6 +13,18 @@ impl Domain {
     pub fn landing_of(&self, change: u64) -> Option<u64> {
         self.landing.memberships.get(&change).copied()
     }
+
+    /// The current prefix of a landing member that cannot carry its clean verdicts.
+    #[must_use]
+    pub fn settled_prefix(&self, change: u64) -> Option<policy::Commit> {
+        let row = self.landing.rows.get(&self.landing_of(change)?)?;
+        for member in &row.landing.members {
+            if member.change == change && member.left.is_none() && member.settled.is_some() {
+                return member.candidate;
+            }
+        }
+        None
+    }
 }
 
 pub(super) fn holds(row: &LandingRow, change: u64) -> bool {

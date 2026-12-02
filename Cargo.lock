@@ -2505,8 +2505,11 @@ dependencies = [
  "jig-domain-people",
  "jig-domain-tasks",
  "jig-protocol-store-records",
+ "jig-protocol-store-tasks",
+ "jig-protocol-tools",
  "jig-tasks-kit",
  "jig-test-domain",
+ "skein-codec",
  "skein-lib",
  "skein-world",
 ]
@@ -6616,6 +6619,7 @@ version = "0.0.0"
 dependencies = [
  "skein-json",
  "skein-lib",
+ "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-client-tools-jig",
 ]

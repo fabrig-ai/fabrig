@@ -1063,6 +1063,7 @@ fn welcome_read(rows: &[w::ForgeRow], linked: bool, model: Option<c::Accounts>, 
                     | w::Read::DocumentsVersions(_)
                     | w::Read::CopyChanges(_)
                     | w::Read::WaysBatch(_)
+                    | w::Read::Chats(_)
                     | w::Read::Copy(_) => continue,
                 };
                 Up::ReadDone { read, result: jig_client::Readout::Family { family: wire::FORGE, record } }

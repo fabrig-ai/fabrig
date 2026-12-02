@@ -735,7 +735,9 @@ fn close_moves_party_funded_work_with_its_question_and_reroutes_its_escalation()
         Op::Message { task: chat, kind: tasks::MessageKind::Question, words: b"keep going?".as_slice().into() },
         None,
     ));
-    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None })) = world.answers.last() else {
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None, subject: None })) =
+        world.answers.last()
+    else {
         panic!("question: {:?}", world.answers.last())
     };
     let question = *message;

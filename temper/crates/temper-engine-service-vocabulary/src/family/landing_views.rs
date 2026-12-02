@@ -90,6 +90,10 @@ pub(super) fn judgement(value: &forge::PrefixJudgement, limits: &w::Limits) -> O
     Some(record)
 }
 
+pub(super) fn settlement(value: forge::preparation::Settlement) -> w::LandingSettlement {
+    w::LandingSettlement { count: value.count, files: skein_lib::List::from_boxed(value.files), cut: value.cut }
+}
+
 // Prefix evidence omits the change gate's kind.
 pub(crate) fn prefix_gate_to_record(value: &forge::PanelGate) -> w::PrefixGate {
     w::PrefixGate { number: value.number, blocking: value.blocking, verdict: maps::ci_to_record(&value.verdict) }
