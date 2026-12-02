@@ -523,6 +523,15 @@ struct Push {
     /// What came of each repository so far, in the spec's order.
     landings: List<Landing>,
     documents: Option<Box<crate::documents::Saved>>,
+    /// Repositories advance in order; an unchecked save can retry the current one.
+    last_catch_up: Option<u32>,
+}
+
+impl Push {
+    fn new(holding: &Holding, to: To, message: Message) -> Self {
+        let landings = List::with_capacity(count(holding.repositories.len()));
+        Self { to, message, landings, documents: None, last_catch_up: None }
+    }
 }
 
 /// Where a push goes: each writable repository's push branch, or its
@@ -780,12 +789,7 @@ fn start(domain: &mut Domain, env: &Env<Limits>, hold: Token, to: To, message: M
     let state = mem::replace(&mut hold.state, State::Closed);
     hold.state = match state {
         State::Ready if hold.cut => {
-            let push = Push {
-                to,
-                message,
-                landings: List::with_capacity(count(hold.holding.repositories.len())),
-                documents: None,
-            };
+            let push = Push::new(&hold.holding, to, message);
             end_push(&hold.holding, push, Asked::Abort, out)
         }
         State::Ready => begin(&hold.holding, id, to, message, env, out),
@@ -3143,8 +3147,8 @@ fn begin(
         answer(holding.client, &to, Outcome::Refused { refusal: Refusal::Invalid }, out);
         return State::Ready;
     }
-    let landings = List::with_capacity(count(holding.repositories.len()));
-    documents::begin(holding, id, Push { to, message, landings, documents: None }, env, out)
+    let push = Push::new(holding, to, message);
+    documents::begin(holding, id, push, env, out)
 }
 
 /// Pushing, from the repository at `from`: commits the next writable one, a
@@ -3317,7 +3321,9 @@ fn pushed(
                     }
                 },
                 Err(Done::ParentUnreachable { head, merging, parent }) => {
-                    if catch_up::eligible(holding, &push.to, repository, parent) {
+                    if push.last_catch_up != Some(repository)
+                        && catch_up::eligible(holding, &push.to, repository, parent)
+                    {
                         out.push(Request::DependencyLanded { client: holding.client, head: parent });
                         return State::Pushing {
                             push,

@@ -314,6 +314,21 @@ fn a_squashed_dependency_catches_up_and_records_an_unchecked_save() {
 }
 
 #[test]
+fn a_save_covers_an_already_contained_dependency_without_merging() {
+    temper_worker_checkout_world::merges::dependency_tip_already_contained_save();
+}
+
+#[test]
+fn delivery_of_an_already_contained_dependency_waits_for_rechecks() {
+    temper_worker_checkout_world::merges::dependency_tip_already_contained_delivery();
+}
+
+#[test]
+fn a_second_unreachable_parent_is_refused_without_another_catch_up() {
+    temper_worker_checkout_world::merges::dependency_catches_up_only_once();
+}
+
+#[test]
 fn a_landed_dependency_that_kept_ancestry_needs_no_question() {
     temper_worker_checkout_world::merges::dependency_kept_ancestry();
 }
