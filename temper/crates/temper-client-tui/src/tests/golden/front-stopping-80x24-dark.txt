@@ -54,6 +54,6 @@ c: bold
 d: fore #8E2CF8
 e: fore #6A655C
 f: fore #9A9388
-g: fore #E08A68
+g: fore #B1B9F9
 h: fore #8FC28F
 cursor 21 2

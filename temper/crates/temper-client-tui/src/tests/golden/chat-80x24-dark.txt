@@ -52,7 +52,7 @@ a: fore #9A9388 back #2D2C2A
 b: back #2D2C2A
 c: fore #9A9388
 d: fore #9A9388 bold
-e: fore #E08A68
+e: fore #B1B9F9
 f: reverse
 g: fore #6A655C
 h: bold

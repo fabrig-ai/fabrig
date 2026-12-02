@@ -25,7 +25,7 @@ dddddddddddddddddddddddddddddddddddddddd
 .ffffffdddccccc.............bbbbbbbbbbb.
 --
 a: reverse
-b: fore #E08A68
+b: fore #B1B9F9
 c: fore #9A9388
 d: fore #6A655C
 e: bold

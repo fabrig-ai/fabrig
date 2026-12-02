@@ -65,7 +65,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 .eeeeeecccddddddcccdddddddcccdddddddddddddddd...ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.
 --
 a: bold
-b: fore #E08A68
+b: fore #B1B9F9
 c: fore #6A655C
 d: fore #9A9388
 e: fore #8FC28F

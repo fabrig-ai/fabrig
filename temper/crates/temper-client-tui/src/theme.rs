@@ -99,23 +99,26 @@ pub const fn band(background: Rgb) -> Rgb {
 
 /// The named palette shared by the terminal and its journey pages (temper/docs/design/client/tui/journeys.md, 6.4).
 #[must_use]
-pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 6] {
+pub const fn palette(scheme: Scheme) -> [(&'static str, Rgb); 7] {
+    const LIGHT_ACCENT: Rgb = rgb(0xb8, 0x66, 0x4e);
     match scheme {
         Scheme::Dark => [
             ("bg", rgb(0x19, 0x18, 0x16)),
             ("ink", rgb(0xe8, 0xe3, 0xda)),
             ("dim", rgb(0x9a, 0x93, 0x88)),
             ("faint", rgb(0x6a, 0x65, 0x5c)),
-            ("accent", rgb(0xe0, 0x8a, 0x68)),
+            ("accent", rgb(0xb1, 0xb9, 0xf9)),
             ("good", rgb(0x8f, 0xc2, 0x8f)),
+            ("alarm", rgb(0xf2, 0x8b, 0x82)),
         ],
         Scheme::Light => [
             ("bg", rgb(0xff, 0xfe, 0xfd)),
             ("ink", rgb(0x34, 0x31, 0x2c)),
             ("dim", rgb(0x7a, 0x73, 0x6a)),
             ("faint", rgb(0xb5, 0xae, 0xa3)),
-            ("accent", rgb(0xb8, 0x66, 0x4e)),
+            ("accent", LIGHT_ACCENT),
             ("good", rgb(0x3f, 0x7d, 0x4e)),
+            ("alarm", LIGHT_ACCENT),
         ],
     }
 }
@@ -142,7 +145,7 @@ fn region(region: skein_ui::Region, place: Place, arrange: Arrange, pad: u16, bo
 #[must_use]
 #[expect(clippy::manual_map, reason = "step code spells out the optional background")]
 pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
-    let [_, _, (_, dim), (_, faint), (_, accent), (_, good)] = palette(scheme);
+    let [_, _, (_, dim), (_, faint), (_, accent), (_, good), (_, alarm)] = palette(scheme);
     let back = match background {
         Some(background) => Some(band(background)),
         None => None,
@@ -175,12 +178,12 @@ pub fn theme(scheme: Scheme, background: Option<Rgb>) -> Theme {
                 Some(Border { title: false, sides: false, ..border }),
             ),
         ]),
-        styles: styles(dim, faint, accent, good, back),
+        styles: styles(dim, faint, accent, good, alarm, back),
         glyphs: Glyphs { focus: '❯', mask: '•' },
     }
 }
 
-fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, back: Option<Rgb>) -> Box<[StyleLook]> {
+fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, alarm: Rgb, back: Option<Rgb>) -> Box<[StyleLook]> {
     let star = Some(Mark { glyph: '✦', paint: fore(accent), gap: 1 });
     let bold = Paint { bold: true, ..Paint::NONE };
     Box::new([
@@ -188,8 +191,8 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, back: Option<Rgb>) -> Bo
         style(look::HINT, fore(dim)),
         style(look::LIVE, fore(good)),
         style(look::WAITING, fore(dim)),
-        style(look::DOWN, fore(accent)),
-        style(look::REFUSED, fore(accent)),
+        style(look::DOWN, fore(alarm)),
+        style(look::REFUSED, fore(alarm)),
         style(look::NAME, bold),
         style(look::FAINT, fore(faint)),
         StyleLook { align: Align::End, ..style(look::ADDRESS, fore(dim)) },
@@ -204,7 +207,7 @@ fn styles(dim: Rgb, faint: Rgb, accent: Rgb, good: Rgb, back: Option<Rgb>) -> Bo
         StyleLook { mark: star, ..style(look::AGENT, Paint::NONE) },
         StyleLook { mark: Some(Mark { glyph: '▸', paint: fore(dim), gap: 1 }), ..style(look::RUN, fore(dim)) },
         StyleLook { mark: Some(Mark { glyph: ' ', paint: fore(dim), gap: 1 }), ..style(look::RUN_OFF, fore(dim)) },
-        style(look::RUN_FAILED, fore(accent)),
+        style(look::RUN_FAILED, fore(alarm)),
         StyleLook { mark: Some(Mark { glyph: '└', paint: fore(faint), gap: 2 }), ..style(look::RESULT, Paint::NONE) },
         StyleLook { mark: star, ..style(look::RUNNING, fore(dim)) },
         style(look::END, Paint { reverse: true, ..Paint::NONE }),

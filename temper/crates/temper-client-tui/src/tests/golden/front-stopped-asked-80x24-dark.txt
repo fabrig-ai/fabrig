@@ -46,7 +46,7 @@
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 ggeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..............................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-.hhhhhheeefffff.....................................................ggggggggggg.
+.hhhhhheeefffff.....................................................iiiiiiiiiii.
 --
 a: fore #1B76FD
 b: fore #00C4FE
@@ -54,6 +54,7 @@ c: bold
 d: fore #8E2CF8
 e: fore #6A655C
 f: fore #9A9388
-g: fore #E08A68
+g: fore #B1B9F9
 h: fore #8FC28F
+i: fore #F28B82
 cursor 21 2
