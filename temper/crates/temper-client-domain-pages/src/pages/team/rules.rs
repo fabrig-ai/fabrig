@@ -39,7 +39,7 @@ impl Reader {
             return;
         };
         let charter = match task.chip.executor {
-            c::ChipExecutor::Agent { charter } => charter,
+            c::ChipExecutor::Agent { charter, .. } => charter,
             c::ChipExecutor::Procedure { .. }
             | c::ChipExecutor::Party { .. }
             | c::ChipExecutor::Role { .. }

@@ -95,7 +95,7 @@ pub(super) fn encode_executor(value: &jig_client::contract::ChipExecutor, out: &
             out.object_end();
             out.object_end();
         }
-        jig_client::contract::ChipExecutor::Agent { charter } => {
+        jig_client::contract::ChipExecutor::Agent { charter, .. } => {
             out.object_start();
             out.key(b"agent");
             out.object_start();

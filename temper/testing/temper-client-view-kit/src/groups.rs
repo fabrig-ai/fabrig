@@ -194,7 +194,7 @@ fn at_with(
                         let mut standing = f::task::document();
                         standing.chip.task = task;
                         standing.chip.title = f::task::document_words(b"Standing triager");
-                        standing.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+                        standing.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
                         standing.chip.details.details.executor = c::Executor::Agent { charter: 1 };
                         standing.flags.ended_by = c::EndedBy::Standing;
                         standing.project = PROJECT;

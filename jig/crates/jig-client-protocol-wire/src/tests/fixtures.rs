@@ -310,8 +310,8 @@ pub fn wake_policy() -> WakePolicy {
     }
 }
 
-pub fn chip_executor_agent() -> ChipExecutorAgent {
-    ChipExecutorAgent { charter: u32::MAX }
+pub fn chip_executor_agent(scope: Option<Box<[u8]>>) -> ChipExecutorAgent {
+    ChipExecutorAgent { charter: u32::MAX, scope }
 }
 
 pub fn chip_phase_owner_fields() -> ChipPhaseOwnerFields {
@@ -408,7 +408,7 @@ pub fn chip_facts(limits: &Limits, phase: ChipPhaseOwnerFields) -> List<Fact> {
         value: ChipFields {
             task: u64::MAX,
             title: document_text(limits),
-            executor: ChipExecutor::Agent(chip_executor_agent()),
+            executor: ChipExecutor::Agent(chip_executor_agent(None)),
             phase: Phase::Ended,
             details: 1,
         },

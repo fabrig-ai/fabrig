@@ -247,7 +247,7 @@ pub fn chip_root_fact() -> w::Fact {
         value: w::ChipFields {
             task: 7,
             title: wire_text(b""),
-            executor: w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 7 }),
+            executor: w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 7, scope: None }),
             phase: w::Phase::Waiting,
             details: 1,
         },

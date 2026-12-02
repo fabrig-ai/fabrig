@@ -50,6 +50,10 @@ pub fn from_row(
         dependencies: super::task_tree::dependency_rows(limits, row),
         project: row.project,
         executor: row.executor(),
+        scope: match row.scope() {
+            Some(tasks::CharterRef::Project(name)) => Some(name.clone()),
+            Some(tasks::CharterRef::Composed { .. }) | None => None,
+        },
         phase_since: row.phase_since,
         run_since: row.run_since(),
         attempt: if row.attempt == 0 { None } else { Some(row.attempt) },
@@ -82,6 +86,7 @@ pub fn from_summary(limits: &Limits, summary: &tasks::TaskSummary) -> ChipDetail
         dependencies: List::with_capacity(0),
         project: summary.project,
         executor: summary.executor,
+        scope: None,
         phase_since: summary.ended_at,
         run_since: None,
         attempt: if summary.attempt == 0 { None } else { Some(summary.attempt) },
@@ -115,6 +120,7 @@ pub fn heap_bound(limits: &super::DocumentLimits) -> Option<u64> {
     u64::try_from(size_of::<ChipDetails>())
         .ok()?
         .checked_add(u64::try_from(tasks::HOLD_WORDS).ok()?)?
+        .checked_add(u64::from(jig_domain_contract::recipes::NAME_BYTES))?
         .checked_add(text.checked_mul(8)?)?
         .checked_add(List::<u64>::price(limits.lines)?)?
         .checked_add(List::<u16>::price(limits.lines)?)?

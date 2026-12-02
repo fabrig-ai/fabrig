@@ -321,7 +321,7 @@ pub fn header(
     } else {
         b.open(Role::Slot);
         text(b, Role::Paragraph, &words.say(Word::Task, &[Hole::Number(task.chip.task)]));
-        executor(b, task.chip.executor, words);
+        executor(b, &task.chip.executor, words);
         b.close();
     }
     let project = match super::project_name(me, task.project) {
@@ -358,10 +358,10 @@ pub fn header(
     b.close();
 }
 
-pub(crate) fn executor(b: &mut Builder, executor: c::ChipExecutor, words: &Words) {
+pub(crate) fn executor(b: &mut Builder, executor: &c::ChipExecutor, words: &Words) {
     let word = match executor {
         c::ChipExecutor::Job { kind } => {
-            return text(b, Role::Paragraph, &words.say(Word::Job, &[Hole::Number(u64::from(kind))]));
+            return text(b, Role::Paragraph, &words.say(Word::Job, &[Hole::Number(u64::from(*kind))]));
         }
         c::ChipExecutor::Agent { .. } => Word::Agent,
         c::ChipExecutor::Procedure { .. } => Word::Procedure,
@@ -492,7 +492,7 @@ fn chip(b: &mut Builder, chip: &c::Chip, words: &Words, bindings: &mut Bindings)
     let title = crate::common::chat::row_title(chip.title.bytes());
     text(b, Role::Paragraph, &title);
     b.close();
-    executor(b, chip.executor, words);
+    executor(b, &chip.executor, words);
     state(b, task::row_state(chip), words);
     {
         let c::ChipPhaseFacts { details, .. } = chip.details.as_ref();

@@ -177,7 +177,7 @@ fn task_sheet(act: ActKind, goal: bool) -> temper_client_domain::Domain {
     let mut task = fixtures::task::document();
     task.chip.task = fixtures::chat::TASK;
     task.priority = if goal { Some(1) } else { None };
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     task.acts = List::with_capacity(1);
     task.acts.push(c::Offered { act, admission: Admission::Allowed, effect: None }).unwrap();
     let mut root = fixtures::task::supplied_root(task, false);

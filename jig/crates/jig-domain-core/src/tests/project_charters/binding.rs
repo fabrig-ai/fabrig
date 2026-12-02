@@ -420,6 +420,25 @@ fn unbound_creations_keep_the_requested_charter() {
     }
 }
 
+#[test]
+fn a_chip_takes_its_scope_from_the_task_binding() {
+    for (requested, charter_scope, executor, scope) in [
+        (REQUESTED, CharterScope::Project, CAREFUL, Some(NAME)),
+        (CAREFUL, CharterScope::Project, CAREFUL, None),
+        (REQUESTED, CharterScope::Deployment, REQUESTED, None),
+    ] {
+        let (mut core, env) = fixture(&[]);
+        take(&mut core, &env, REVISION, b"careful", PROJECT_WORDS);
+        let mut new = member(&core, CHILD, PERIOD);
+        new.executor = requested;
+        new.charter_scope = charter_scope;
+        let out = make(&mut core, &env, new);
+        let Some(row) = core.tasks.task(CHILD) else { panic!("{out:?}") };
+        let chip = chip_from_row_with_core(&core, &env.limits, row).unwrap();
+        assert_eq!((chip.details.executor, chip.details.scope.as_deref()), (executor, scope));
+    }
+}
+
 fn choice(model: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,

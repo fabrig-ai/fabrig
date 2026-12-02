@@ -86,7 +86,7 @@ fn report(work: ChipWork, started: Option<Wall>) -> ChipObservation {
 }
 fn task(observation: Option<ChipObservation>, context: bool) -> Task {
     let mut task = crate::tests::tree::cards_objects::task_doc(&[]);
-    task.chip.executor = ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = ChipExecutor::Agent { charter: 1, scope: None };
     let mut details = crate::tests::tree::fragments::chip::details();
     details.project = task.project;
     details.executor = Executor::Agent { charter: 1 };

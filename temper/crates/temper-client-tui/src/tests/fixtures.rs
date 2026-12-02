@@ -430,7 +430,7 @@ impl GoalCase {
         task.chip.task = 9;
         task.project = 1;
         task.label = 7;
-        task.chip.executor = c::ChipExecutor::Agent { charter: if self.asking { 1 } else { 12 } };
+        task.chip.executor = c::ChipExecutor::Agent { charter: if self.asking { 1 } else { 12 }, scope: None };
         task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
         task.chip.phase = c::Phase::Active;
         task.flags.conversation = true;

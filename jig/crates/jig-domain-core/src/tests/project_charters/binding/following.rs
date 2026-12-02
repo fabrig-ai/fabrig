@@ -86,9 +86,15 @@ fn row(core: &Core, number: u64) -> &tasks::TaskRecord {
     core.tasks.task(number).expect("fixture task is live")
 }
 
-fn follows(core: &Core, revision: u64, scope: Option<CharterRef>, settings: u32, instructions: &[u8]) {
+fn follows(core: &Core, env: &Env<Limits>, revision: u64, scope: Option<&[u8]>, settings: u32, instructions: &[u8]) {
     let row = row(core, FOLLOWER);
-    assert_eq!((row.charters, row.scope()), (revision, scope.as_ref()));
+    let binding = match scope {
+        Some(name) => Some(CharterRef::Project(name.into())),
+        None => None,
+    };
+    assert_eq!((row.charters, row.scope().cloned()), (revision, binding));
+    let chip = chip_from_row_with_core(core, &env.limits, row).unwrap();
+    assert_eq!((chip.details.executor, chip.details.scope.as_deref()), (REQUESTED, scope));
     assert_eq!((row.executor(), row.settings.task), (REQUESTED, settings));
     assert_eq!(words(core, Reasons::FIRST).as_ref(), instructions);
 }
@@ -100,20 +106,20 @@ fn only_named_standing_agents_outside_works_follow_and_release_their_old_sets() 
     let settings = setting(&mut core, &env, s::Value::Overlay(Box::new(overlay(old, Box::new([])))), s::Running::Stays);
     task(&mut core, &env, FOLLOWER, 2, true, false);
     setting(&mut core, &env, s::Value::Overlay(Box::new(overlay(b"New overlay.", Box::new([])))), s::Running::Stays);
-    follows(&core, 0, None, settings, b"Deployment instructions.\n\nOriginal overlay.");
+    follows(&core, &env, 0, None, settings, b"Deployment instructions.\n\nOriginal overlay.");
 
     // The file can advertise a different (even unavailable) settings charter;
     // the standing follower has already been admitted under charter 2.
     let first = input(1, b"unoffered", b"First words.");
     let eight: [&[u8]; 8] = [NAME, b"one", b"two", b"three", b"four", b"five", b"six", b"seven"];
     assert!(saved(&offer(&mut core, &env, first.clone(), &eight), &first));
-    follows(&core, 1, Some(CharterRef::Project(NAME.into())), settings, b"First words.\n\nOriginal overlay.");
+    follows(&core, &env, 1, Some(NAME), settings, b"First words.\n\nOriginal overlay.");
 
     let second = input(2, NAME, b"Second words.");
     let out = offer(&mut core, &env, second.clone(), &[NAME]);
     assert!(saved(&out, &second));
     assert!(erased_for_project(&out, 1));
-    follows(&core, 2, Some(CharterRef::Project(NAME.into())), settings, b"Second words.\n\nOriginal overlay.");
+    follows(&core, &env, 2, Some(NAME), settings, b"Second words.\n\nOriginal overlay.");
     task(&mut core, &env, NON_STANDING, 2, false, false);
     task(&mut core, &env, OTHER_ROLE, 33, true, false);
     task(&mut core, &env, IN_WORK, 2, true, true);
@@ -127,13 +133,13 @@ fn only_named_standing_agents_outside_works_follow_and_release_their_old_sets() 
     let out = offer(&mut core, &env, empty.clone(), &[NAME]);
     assert!(saved(&out, &empty));
     assert!(!erased_for_project(&out, 2));
-    follows(&core, 3, None, settings, b"Deployment instructions.\n\nOriginal overlay.");
+    follows(&core, &env, 3, None, settings, b"Deployment instructions.\n\nOriginal overlay.");
 
     let back = input(4, b"careful", b"Back again.");
     let out = offer(&mut core, &env, back.clone(), &[NAME]);
     assert!(saved(&out, &back));
     assert!(erased_for_project(&out, 3));
-    follows(&core, 4, Some(CharterRef::Project(NAME.into())), settings, b"Back again.\n\nOriginal overlay.");
+    follows(&core, &env, 4, Some(NAME), settings, b"Back again.\n\nOriginal overlay.");
     for want in &keep {
         assert_eq!(row(&core, want.number), want);
     }

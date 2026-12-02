@@ -32,7 +32,7 @@ fn task_facts(title: &[u8], ended: bool, hold: Option<w::ChipHold>) -> w::Task {
             let mut fields = row.value;
             fields.task = CHAT;
             fields.title = records::wire_text(title);
-            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5 });
+            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5, scope: None });
             if ended {
                 fields.phase = w::Phase::Ended;
             }

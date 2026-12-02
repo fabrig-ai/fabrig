@@ -203,7 +203,7 @@ pub fn task() -> Task {
         chip: Chip {
             task: 9,
             title: DocumentText::complete(text(b"Chat nine")),
-            executor: ChipExecutor::Agent { charter: 1 },
+            executor: ChipExecutor::Agent { charter: 1, scope: None },
             phase: Phase::Running,
             details: Box::new(owner_chip(ChipPhase::Active(RunStage::Running { attempt: 1 }), None)),
         },
