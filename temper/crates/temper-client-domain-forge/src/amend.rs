@@ -71,6 +71,9 @@ impl Draft {
     pub fn address(&mut self, change: c::AddressChange) {
         self.change.addressed = Some(change);
     }
+    pub fn name(&mut self, name: c::Text) {
+        self.change.name = Some(name);
+    }
     pub fn track(&mut self, tracking: c::Tracking) {
         self.change.tracked = if tracking == self.tracked { None } else { Some(tracking) };
     }
@@ -131,22 +134,33 @@ impl Draft {
     }
     #[must_use]
     pub fn amendment(&self) -> Option<Drafted> {
-        let other = self.change.addressed.is_some()
-            || self.change.spec.is_some()
-            || self.change.authority.is_some()
-            || self.change.instructions.is_some()
-            || self.change.dependencies.is_some()
-            || self.change.llm.is_some();
-        if !other && self.change.tracked.is_none() {
+        if self.change.name.is_none() && self.change.tracked.is_none() && !spec_fields(&self.change) {
             return None;
         }
-        let priority_alone = match self.tracked {
-            c::Tracking::Tracked { .. } => match self.change.tracked {
-                Some(c::Tracking::Tracked { .. }) => !other,
-                Some(c::Tracking::Untracked) | None => false,
-            },
-            c::Tracking::Untracked => false,
-        };
-        Some(Drafted { revision: if priority_alone { None } else { Some(self.revision) }, change: self.change.clone() })
+        Some(Drafted { revision: self.revision_for(&self.change), change: self.change.clone() })
     }
+
+    /// A name or an existing priority, alone or together, needs no spec revision.
+    #[must_use]
+    pub fn revision_for(&self, change: &c::Amendment) -> Option<c::Revision> {
+        let only_name_or_priority = match change.tracked {
+            Some(c::Tracking::Tracked { .. }) => match self.tracked {
+                c::Tracking::Tracked { .. } => true,
+                c::Tracking::Untracked => false,
+            },
+            Some(c::Tracking::Untracked) => false,
+            None => change.name.is_some(),
+        };
+        if only_name_or_priority && !spec_fields(change) { None } else { Some(self.revision) }
+    }
+}
+
+fn spec_fields(change: &c::Amendment) -> bool {
+    change.addressed.is_some()
+        || change.spec.is_some()
+        || change.wake.is_some()
+        || change.authority.is_some()
+        || change.instructions.is_some()
+        || change.dependencies.is_some()
+        || change.llm.is_some()
 }
