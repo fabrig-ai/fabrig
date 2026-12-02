@@ -10,31 +10,39 @@ use skein_sim::{Ask, Config, Handle, Pid, Sim};
 // the next, with room for all completions of the eight driver flights.
 const QUEUE: u32 = 128;
 
-pub(super) struct Disk {
+/// A component's directory file driver on a deterministic fake machine.
+/// The calling shell owns the component and answers its events.
+pub struct Disk {
     machine: Machine,
     sim: Sim,
     pid: Pid,
     root: Root,
     host: Drivers,
-    pub operations: u32,
-    pub mutations: Vec<u32>,
-    pub cut: Option<u32>,
-    pub reached: bool,
-    pub sweep: Vec<(crate::KillFrom, u32)>,
-    pub sweeping: Option<crate::KillFrom>,
-    pub fork_child: Option<(crate::KillFrom, u32)>,
-    pub forked: Vec<(crate::KillFrom, u32)>,
+    pub(super) operations: u32,
+    pub(super) mutations: Vec<u32>,
+    pub(super) cut: Option<u32>,
+    pub(super) reached: bool,
+    pub(super) sweep: Vec<(crate::KillFrom, u32)>,
+    pub(super) sweeping: Option<crate::KillFrom>,
+    pub(super) fork_child: Option<(crate::KillFrom, u32)>,
+    pub(super) forked: Vec<(crate::KillFrom, u32)>,
 }
 impl Disk {
+    #[must_use]
     pub fn new(limits: &Limits) -> Self {
         let mut machine = Machine::for_user(0);
         let handle = machine.lay(&[]);
         Self::over(limits, machine, handle)
     }
-    pub fn image(&self) -> Machine {
+    #[must_use]
+    pub fn fork(&self, limits: &Limits) -> Self {
+        Self::from_image(limits, self.image())
+    }
+
+    pub(super) fn image(&self) -> Machine {
         self.machine.fork()
     }
-    pub fn from_image(limits: &Limits, mut machine: Machine) -> Self {
+    pub(super) fn from_image(limits: &Limits, mut machine: Machine) -> Self {
         let handle = machine.reopen_root(0);
         Self::over(limits, machine, handle)
     }
@@ -56,9 +64,11 @@ impl Disk {
             forked: Vec::new(),
         }
     }
+    #[must_use]
     pub fn root(&self) -> Root {
         self.root
     }
+    #[must_use]
     pub fn seeded(&self) -> Seeded {
         self.host.seeded()
     }
@@ -72,7 +82,7 @@ impl Disk {
         self.reached = false;
         self.sweeping = None;
     }
-    pub fn unread_transcript(&mut self, task: u64) {
+    pub(super) fn unread_transcript(&mut self, task: u64) {
         let root = self.machine.reopen_root(0);
         let name = format!("transcripts/{:016x}/{task:016x}", task >> 12);
         let file = if let Ok(file) = self.machine.open(root, name.as_bytes(), How::Write) {
@@ -90,14 +100,14 @@ impl Disk {
         self.machine.close(root);
     }
     /// Stable file bytes beneath one directory, for generation-isolation stories.
-    pub fn contents(&mut self, name: &[u8]) -> std::collections::BTreeMap<Vec<u8>, Vec<u8>> {
+    pub(super) fn contents(&mut self, name: &[u8]) -> std::collections::BTreeMap<Vec<u8>, Vec<u8>> {
         let root = self.machine.reopen_root(0);
         let mut result = std::collections::BTreeMap::new();
         collect(&mut self.machine, root, name, &mut result);
         self.machine.close(root);
         result
     }
-    pub fn read(&mut self, name: &[u8]) -> Option<Vec<u8>> {
+    pub(super) fn read(&mut self, name: &[u8]) -> Option<Vec<u8>> {
         let root = self.machine.reopen_root(0);
         let bytes = self.machine.open(root, name, How::ReadNoFollow).ok().map(|file| {
             let bytes = self.machine.read(file, 0, u32::MAX).expect("scenario file");
@@ -150,7 +160,7 @@ impl Disk {
         Ok(())
     }
 
-    pub fn drive(&mut self, store: &mut Store, env: &Env<Limits>, above: &mut Queue<Event>) {
+    pub(super) fn drive(&mut self, store: &mut Store, env: &Env<Limits>, above: &mut Queue<Event>) {
         let mut idle = false;
         for _ in 0..100_000 {
             if self.reached {

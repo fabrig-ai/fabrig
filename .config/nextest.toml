@@ -70,6 +70,8 @@ default-filter = """
   & not (
     (binary_id(=temper-engine-domain-world::suite) & not (
       test(=forge_routes::landing::a_prepare_job_waits_for_a_worker_with_enough_time)
+      | test(=forge_routes::landing::a_landing_completes_with_production_owner_sets)
+      | test(=forge_routes::landing::a_receipt_from_before_the_switch_reads_at_the_current_layout)
       | test(=forge_routes::landing::restarts::a_landing_released_while_its_prepare_lives_waits_then_asks_once)
     ))
     | binary_id(=temper-one-process-world::suite)
