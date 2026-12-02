@@ -1,7 +1,7 @@
 # temper's parts of task rows
 
-Provisional, 2026-11-17. From `../../draft/page-round-trips.md`, sections
-4, 5 and 8, milestone R2 of `../../draft/page-round-trips.execution.md`,
+Provisional, 2026-11-17. From `../../draft/archive/page-round-trips.md`, sections
+4, 5 and 8, milestone R2 of `../../draft/archive/page-round-trips.execution.md`,
 on jig's mechanism (jig's `client/domain/contract/parts.md`), and from
 `../../draft/home-at-a-glance.md`, section 7, for what needs attention,
 and from `../../draft/steady-pages.md`, section 5, for a need's from line

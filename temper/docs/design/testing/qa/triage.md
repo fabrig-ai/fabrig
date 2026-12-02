@@ -166,7 +166,7 @@ this order:
   quote and backslash (`../../client/drive.md`, 3.1).
   Where `web` is configured, the case form lets a page whose draft
   promises a request budget, so many requests in so many waves on
-  opening it (`../../draft/page-round-trips.md`, 2), take a step whose
+  opening it (`../../draft/archive/page-round-trips.md`, 2), take a step whose
   do is `web requests`, after a step that opens the page cold, its see
   that line's last line (`../../client/drive.md`, 3.2), in these words:
   "For a web page whose draft promises a request budget, a step's do may

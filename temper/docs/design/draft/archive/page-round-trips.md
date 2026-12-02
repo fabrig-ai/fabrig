@@ -49,7 +49,7 @@ is not this draft's (section 9).
   change's task so refused is not read again, so a big project's rows can stay
   drawn without their details.
 - **The budget.** A cold open of Work, a reload among them, under any of its
-  filters (Goals and Changes share its reads, `../client/pages/work.md`,
+  filters (Goals and Changes share its reads, `../../client/pages/work.md`,
   section 1), is drawn whole in **two waves of two requests** after its page
   and bundle, whatever the project's size: the stream, then one batch.
   - *A wave* is every exchange the client has sent and that waits for an
@@ -155,7 +155,7 @@ is not this draft's (section 9).
     their ended pages go, and a milestone's goals outside the project's goal
     windows still draw.
 - **temper's own rows name theirs too.** The `changes` subject's queued,
-  in-flight and landed rows (`../client/forge/records.md`, *A project's
+  in-flight and landed rows (`../../client/forge/records.md`, *A project's
   changes*) each name the change's goal, the chat it came from and its
   milestone, each by number and title, as the engine knows them from the
   change's task, and a landed row names its signers as the project's people
@@ -204,7 +204,7 @@ is not this draft's (section 9).
   in the batch in the page's order, so the top's answers tend to come first.
   No section waits for another's details or for the frame's own reads. Today
   Work's heading and every section wait for the milestones', goals', chats',
-  notes', changes' and drafts' lists together (`../client/pages/work.md`,
+  notes', changes' and drafts' lists together (`../../client/pages/work.md`,
   section 1).
 - **The heading waits only for its counts,** its line held so that nothing
   below it moves when it comes; the kicker, the lede and the filters draw at
@@ -244,13 +244,13 @@ All focused, with no walk or measure in a plan.
 - **Recordings:** a journey the changed wire stales is recorded again with the
   change where the change can, as R1 to R3 did, and otherwise removed,
   recording and prints, and recorded again with `again` after landing
-  (`../client/web/journeys.md`, 8).
+  (`../../client/web/journeys.md`, 8).
 
 ## 8. Upgrades
 
 - jig's client wire and HTTP mapping and temper's client family move their
   versions, unbridged: a page of an earlier version is refused by name and
-  reloads to the engine's bundle (`archive/redeploys.md`, section 8). The hello keeps
+  reloads to the engine's bundle (`redeploys.md`, section 8). The hello keeps
   its served ranges first, so that refusal stays readable whatever `me`'s
   layout.
 - A part is versioned by its owner, as the owner's reads are, so temper's
@@ -270,9 +270,9 @@ All focused, with no walk or measure in a plan.
   mechanisms.
 - **More exchanges in flight:** batches make eight enough, and a raise would
   meet the engine's per-sign-in admission first.
-- **Home's budget** (`../client/pages/home.md`, section 1): Home gains from
+- **Home's budget** (`../../client/pages/home.md`, section 1): Home gains from
   sections 3 to 5 at once, its goals, chats and milestones being Work's, but
-  its inbox cards are still read one per card (section 10).
+  its inbox cards are still read one per card (`page-round-trips.md`, section 10).
 
 ## 10. Open questions
 

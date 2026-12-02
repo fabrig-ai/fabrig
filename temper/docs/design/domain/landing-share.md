@@ -113,7 +113,7 @@ each whole, as before:
   prepare request, so a landing that changes it reaches the next round
   formed after it; else kind 4's `combine` as the start took it
   (`landing-settings.md`, 1.1). Kind 4's stays settable meanwhile, and
-  is ignored while the file holds one (`../draft/temper-dir-settings.md`,
+  is ignored while the file holds one (`../draft/archive/temper-dir-settings.md`,
   4.3).
 - **In the request** (`../protocol/tooling.md`, 4), a member's `combine`
   is given only where it differs from the train's; temper's own prepare

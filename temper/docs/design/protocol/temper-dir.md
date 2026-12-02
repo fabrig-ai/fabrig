@@ -3,8 +3,8 @@
 Provisional, 2026-11-28, revised 2026-11-30, from `../draft/ways-temper-dir.md`, sections 1,
 6 and 8 (`../draft/ways.execution.md`, W2), and `../draft/one-door.md`,
 7 (`../draft/one-door.execution.md`, C1), and revised 2026-11-30 from
-`../draft/temper-dir-settings.md`, sections 3, 4.1, 6 and 8
-(`../draft/temper-dir-settings.execution.md`, S1), for `ci.toml`, and
+`../draft/archive/temper-dir-settings.md`, sections 3, 4.1, 6 and 8
+(`../draft/archive/temper-dir-settings.execution.md`, S1), for `ci.toml`, and
 from its sections 4.2 and 6 (S2) for `areas.toml`. What temper reads of a
 repository's `.temper/` and the one judgement it makes of it: its
 entries, each file's form and format, names, links and home. The forge

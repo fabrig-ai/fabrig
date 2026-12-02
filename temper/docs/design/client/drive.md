@@ -377,7 +377,7 @@ The session takes them from its start, whatever line runs or none:
   its answer's first body bytes, its end and its failure. So a stream,
   which never ends, is answered at its first event, the hello (jig's
   `protocol/client/default-http.md`, 2), and a batch at its first reply.
-- **Its wave** is counted as `../draft/page-round-trips.md`, 2 counts
+- **Its wave** is counted as `../draft/archive/page-round-trips.md`, 2 counts
   waves, every exchange the client has sent that waits for an answer,
   for answers that come apart rather than all at once: a request's wave
   is one more than the greatest wave among the listed requests answered
@@ -415,7 +415,7 @@ ok
 ```
 
 A reload whose small store kept keyed requests lists them too, beside
-the batch, though `../draft/page-round-trips.md`, 2 puts them outside
+the batch, though `../draft/archive/page-round-trips.md`, 2 puts them outside
 its budget.
 
 ### 3.3 The TUI's lines

@@ -13,12 +13,12 @@ Draft, 2026-12-02, from a session with the user that morning. The user: "I think
 ## 2. Today
 
 - **smith's `list` and `search` run `rg`** (smith's `smith/docs/design/domain/tools.md`, section 3; `smith/docs/design/protocol/agent.md`, section 2). An agent process finds it once, at its start, as the first executable `rg` in an absolute directory of the commands' `PATH`, else `/usr/bin/rg` whether or not it is there. Where it isn't, every listing and search fails as a spawn that fails, mid-run; `shell` still runs, so a model falls back to `grep` and `find` where it thinks to.
-- **The machine is asked for it:** `../release.md`, sections 1 and 4, list `/usr/bin/rg` among what the machine must have, checked at `temper box`'s start and installed by no one but the person.
-- **Forgejo and its runner are fetched** at temper's pins from fabrig.ai, packed, by `temper-fetch`'s machine and `temper-fetch-shell`'s host (`../protocol/setup/owned.md`, section 6), and Claude Code by the same machine from Anthropic's site.
+- **The machine is asked for it:** `../../release.md`, sections 1 and 4, list `/usr/bin/rg` among what the machine must have, checked at `temper box`'s start and installed by no one but the person.
+- **Forgejo and its runner are fetched** at temper's pins from fabrig.ai, packed, by `temper-fetch`'s machine and `temper-fetch-shell`'s host (`../../protocol/setup/owned.md`, section 6), and Claude Code by the same machine from Anthropic's site.
 
 ## 3. Served by fabrig.ai
 
-- **Where:** `https://fabrig.ai/temper/ripgrep/VERSION/rg-VERSION-OS-ARCH.zst`, `OS-ARCH` one of `linux-amd64`, `linux-arm64` and `darwin-arm64`, as Forgejo's are named (`../protocol/setup/owned.md`, section 6). Each version's directory also holds a `SHA256SUMS` of the unpacked binaries, for a person fetching by hand, and the project's licence files, `COPYING`, `LICENSE-MIT` and `UNLICENSE`.
+- **Where:** `https://fabrig.ai/temper/ripgrep/VERSION/rg-VERSION-OS-ARCH.zst`, `OS-ARCH` one of `linux-amd64`, `linux-arm64` and `darwin-arm64`, as Forgejo's are named (`../../protocol/setup/owned.md`, section 6). Each version's directory also holds a `SHA256SUMS` of the unpacked binaries, for a person fetching by hand, and the project's licence files, `COPYING`, `LICENSE-MIT` and `UNLICENSE`.
 - **What:** the project's own release builds, unchanged but for the packing: for Linux its static musl builds, so no glibc floor applies, and for macOS its Apple Silicon build, which its linker signs ad hoc, as Apple Silicon needs. No Homebrew build is needed, unlike Forgejo's.
 - **The pin,** ripgrep 16.0.0 (2026-11-22), each upstream archive checked against the `.sha256` file its release publishes, and its `rg` taken out whole:
 
@@ -35,19 +35,19 @@ Draft, 2026-12-02, from a session with the user that morning. The user: "I think
 
 ### 4.1 When
 
-- **At the box's start,** once its configuration is read and the agents' environment composed (`../protocol/configuration/figures.md`, section 6): where that environment's `PATH` holds no executable `rg`, by smith's rule (`smith/docs/design/protocol/agent.md`, section 2), and `/usr/bin/rg` is no executable file, the box fetches the pinned build. Where one is found, nothing is fetched and nothing below applies.
-- **The box alone:** a worker alone, a deployment's `temper-agent`, fetches nothing. Its machine gives `rg`, as `../release.md`, section 4 asks, and section 6 below says what a run there meets without one.
+- **At the box's start,** once its configuration is read and the agents' environment composed (`../../protocol/configuration/figures.md`, section 6): where that environment's `PATH` holds no executable `rg`, by smith's rule (`smith/docs/design/protocol/agent.md`, section 2), and `/usr/bin/rg` is no executable file, the box fetches the pinned build. Where one is found, nothing is fetched and nothing below applies.
+- **The box alone:** a worker alone, a deployment's `temper-agent`, fetches nothing. Its machine gives `rg`, as `../../release.md`, section 4 asks, and section 6 below says what a run there meets without one.
 - **Every start decides again.** A build already in the cache is hashed, never fetched again, as Forgejo's is.
 
 ### 4.2 In the background, unseen
 
-- **Nothing waits for it.** The box's steps, its engine, its worker and the welcome journey start as they do today, while the fetch runs beside them (`../protocol/setup/box.md`, section 1). Its failure stops nothing.
+- **Nothing waits for it.** The box's steps, its engine, its worker and the welcome journey start as they do today, while the fetch runs beside them (`../../protocol/setup/box.md`, section 1). Its failure stops nothing.
 - **Nothing shows it:** no line of it reaches the web or the TUI, and no step's status names it. The box's log says `Fetching ripgrep 16.0.0` at its start and `Fetched ripgrep 16.0.0` at its end, or the failure, naming the URL and the cause.
 - **A failure is tried again** while the box runs, after 1 minute, then 5, then 30, then at the next start. Meanwhile runs that need `rg` are refused as section 6 says, and the hold's words say how to give it.
 
 ### 4.3 How
 
-- **The machine and the host are Forgejo's** (`../protocol/setup/owned.md`, section 6): one request and one answer, `200` and no redirect; the body streamed to `<file>.zst.part`; unpacked by the one decoder into `<file>.part`, one frame and nothing after it; the digest checked against the pin; `0o755`, synced and renamed into place; staging files an interrupted fetch left written again from their start; a file already there with another digest refused, naming its path, and never overwritten.
+- **The machine and the host are Forgejo's** (`../../protocol/setup/owned.md`, section 6): one request and one answer, `200` and no redirect; the body streamed to `<file>.zst.part`; unpacked by the one decoder into `<file>.part`, one frame and nothing after it; the digest checked against the pin; `0o755`, synced and renamed into place; staging files an interrupted fetch left written again from their start; a file already there with another digest refused, naming its path, and never overwritten.
 - **Into** `<cache>/ripgrep/VERSION/rg`.
 - **Its bound is the pin's size,** as Claude Code's is, not `setup.fetch_bytes`: the size is known.
 - **fabrig.ai alone:** no mirror and no other site. A machine that can't reach fabrig.ai installs ripgrep itself, which the hold's words say (section 6).
@@ -55,7 +55,7 @@ Draft, 2026-12-02, from a session with the user that morning. The user: "I think
 
 ## 5. Handed to the agents
 
-- **By `PATH`:** where the box fetches (4.1), it appends `<cache>/ripgrep/VERSION` to the agents' `PATH`, at its start, before the file is there. That is the one addition to the agents' environment's rule (`../protocol/configuration/figures.md`, section 6), in the box alone.
+- **By `PATH`:** where the box fetches (4.1), it appends `<cache>/ripgrep/VERSION` to the agents' `PATH`, at its start, before the file is there. That is the one addition to the agents' environment's rule (`../../protocol/configuration/figures.md`, section 6), in the box alone.
 - **Found at each run's start:** each run is its own agent process (jig's `jig/docs/design/domain/hosts/README.md`, 5.1), and smith finds `rg` at the process's start, so every run started once the file is in place finds it, with no restart of the box or its worker.
 - **The agents' commands find it too,** on the same `PATH`: a model's `rg` in `shell` runs the same build.
 - **Appended, never first,** so it shadows nothing a machine gives.
@@ -76,11 +76,11 @@ Draft, 2026-12-02, from a session with the user that morning. The user: "I think
 
 ## 7. What it changes elsewhere
 
-- `../release.md`: section 1 and section 4, `rg` no longer asked of a box's machine, and no start check for it, the run's refusal in its place; a worker alone still needs it; section 5, ripgrep's files beside Forgejo's on fabrig.ai.
-- `../protocol/setup/owned.md`, section 6: ripgrep's fetch beside Forgejo's and Claude Code's, where it differs from them.
-- `../protocol/setup/box.md`, section 1: the fetch at the box's start, which nothing waits for.
-- `../protocol/configuration/figures.md`, section 6: the cache's directory appended to the agents' `PATH` in a box that fetches.
-- `../protocol/setup/crate-layout.md`, section 1: ripgrep's pin in `temper-fetch`.
+- `../../release.md`: section 1 and section 4, `rg` no longer asked of a box's machine, and no start check for it, the run's refusal in its place; a worker alone still needs it; section 5, ripgrep's files beside Forgejo's on fabrig.ai.
+- `../../protocol/setup/owned.md`, section 6: ripgrep's fetch beside Forgejo's and Claude Code's, where it differs from them.
+- `../../protocol/setup/box.md`, section 1: the fetch at the box's start, which nothing waits for.
+- `../../protocol/configuration/figures.md`, section 6: the cache's directory appended to the agents' `PATH` in a box that fetches.
+- `../../protocol/setup/crate-layout.md`, section 1: ripgrep's pin in `temper-fetch`.
 - smith's `smith/docs/design/protocol/agent.md`, section 2: the fallback only where it is a file, and the refused start.
 - jig's `jig/docs/design/domain/hosts/charters.md`, section 4: a refused start's words kept as the hold's, where they aren't already.
 

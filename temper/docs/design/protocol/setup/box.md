@@ -228,7 +228,7 @@ temper-box
   playground (`playground.md`), and the owned kind's until the person sets up an
   owned Forgejo (`owned.md`, 5). No step is a link: serve's links are the
   person's.
-- **ripgrep, fetched in the background** (`../../draft/box-ripgrep.md`,
+- **ripgrep, fetched in the background** (`../../draft/archive/box-ripgrep.md`,
   4): at each start, once the box has read its configuration, it
   composes its agents' environment as serve does
   (`../configuration/figures.md`, 6), and where that environment has a

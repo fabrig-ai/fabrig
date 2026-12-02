@@ -71,7 +71,7 @@ gives them (`../../draft/confinement.md`, 6.2):
 | the program's executable, through its links | `READ_EXECUTE` | a run on a program source |
 | the agent's pinned executable and configuration (`agent-processes.md`, section 1) | `READ_EXECUTE`; `READ` | every run |
 | each file the pinned configuration names for the agent to read (trust roots), or to write (an event stream) | `READ`; `READ_WRITE_FILE` | as it names them |
-| the directory the box fetched `rg` into, where it did (`../../draft/box-ripgrep.md`, 5) | `READ_EXECUTE` | every run, on such a box |
+| the directory the box fetched `rg` into, where it did (`../../draft/archive/box-ripgrep.md`, 5) | `READ_EXECUTE` | every run, on such a box |
 
 - **Nothing else is granted:** not the worker's root, its git directories
   but their objects, its stores but the objects a repository borrows,
