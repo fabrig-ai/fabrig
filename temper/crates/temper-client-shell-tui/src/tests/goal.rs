@@ -254,6 +254,7 @@ pub(super) fn forges(mode: f::Mode) -> Box<[u8]> {
             owner: b"work".as_slice().into(),
             name: b"shop".as_slice().into(),
             project: 3,
+            landing: Some(b"main".as_slice().into()),
         }])),
         owned: None,
         admin: false,

@@ -708,6 +708,7 @@ impl Domain {
                     owner: adopted.owner.clone(),
                     name: adopted.name.clone(),
                     project: adopted.project,
+                    landing: Some(adopted.landing.clone()),
                 })
                 .expect("bounded adopted repositories");
             }

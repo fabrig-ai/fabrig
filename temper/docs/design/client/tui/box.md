@@ -463,8 +463,8 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
   head then "Stop the box?"; and the facts the working sitting's TUI
   may read, a chat's start and then its wait with nothing read between:
   an Ask temper chat waiting on its person's words, never drawn
-  "Working", Ctrl+C then stopping the box at once, and a chat started by
-  `/change` waiting on its live delegate, drawn "waiting on 1
+  "Working", Ctrl+C then stopping the box at once, and a chat in its own
+  copy waiting on its live delegate, drawn "waiting on 1
   delegate", each Ctrl+C read after it asking (section 7); of the run, with fakes for its children and pipes,
   for the configuration directory absent, empty and with an entry, the
   fetch's lines, `found` and its failure, the box's spawn and its
@@ -495,15 +495,16 @@ The header says "temper box" in its stead (`pages/README.md`, 3).
   macOS by skein-world's walk, as the box is not in `temper`'s group
   (`skein/docs/design/examples.md`, 6). The working sitting, which asks
   the question, starts its box with every landing held
-  (`../../domain/landing-settings.md`, 1.3) and its chat with
-  `/change Add CSV export to widget` (`pages/README.md`, 2): the
-  project's chat template, whose charter delegates. Bare words on the
-  launchpad ask Ask temper instead, whose charter has no delegate tool:
-  the scripted model's `delegate` call is refused, no change is made,
-  and the chat waits on its person's words within milliseconds of its
-  start, so no hold keeps it working. Started by `/change`, the chat's
-  delegated change is made and checked and then waits, ready to land,
-  and the chat waits on its live delegate until the box stops. Ctrl+C is
+  (`../../domain/landing-settings.md`, 1.3) and its chat with the words
+  "Add CSV export to widget" on the launchpad, a chat in its own copy
+  (`pages/copy.md`, 1), whose scripted model offers the work as a
+  hand-over, which the sitting accepts by Enter once its offer is drawn
+  (`pages/copy.md`, 4 and 5): the hand-over is the chat's delegate. Ask
+  temper's chat, by `/ask`, has no delegate tool: it waits on its
+  person's words within milliseconds of its start, so no hold keeps it
+  working. Accepted, the hand-over's change is made and checked and
+  then waits, ready to land, and the chat waits on its live delegate
+  until the box stops. Ctrl+C is
   sent once the chat is drawn "waiting on 1 delegate", and meets the
   question on every run: that drawing stays while the delegate lives,
   and `work_runs` reads the chat as working at every read from the one

@@ -1,6 +1,10 @@
 use jig_client_protocol_wire::Record as _;
 #[path = "tests/close.rs"]
 mod close;
+#[path = "tests/copy.rs"]
+mod copy;
+#[path = "tests/copy_start.rs"]
+mod copy_start;
 
 #[path = "tests/talk.rs"]
 mod talk;
@@ -2244,24 +2248,18 @@ fn no_project_composer_accepts_commands() {
 
 #[test]
 fn a_command_prefix_moves_and_acts_only_on_matching_rows() {
-    for (keys, command) in [
-        (&[][..], "/change"),
-        (&[(Key::Down, "/chats"), (Key::Down, "/chats"), (Key::Up, "/change")][..], "/change"),
-        (&[(Key::Down, "/chats")][..], "/chats"),
-    ] {
+    for keys in [&[][..], &[Key::Down, Key::Down, Key::Up][..]] {
         let mut host = left_off_host();
         key_words(&mut host, "/c");
-        assert_command_focus(&mut host, "/change");
-        for (key, active) in keys {
+        for key in keys {
             empty(&host.report(Report::Key(key.clone())));
-            assert_command_focus(&mut host, active);
+            assert_command_focus(&mut host, "/chats");
         }
         empty(&host.report(Report::Key(Key::Tab)));
-        assert_eq!(host.words(), command.as_bytes());
+        assert_eq!(host.words(), b"/chats");
     }
     let mut host = left_off_host();
     key_words(&mut host, "/c");
-    empty(&host.report(Report::Key(Key::Down)));
     assert_command_focus(&mut host, "/chats");
     empty(&host.report(Report::Key(Key::Enter)));
     assert_eq!(host.root.pages().listing(), Some(terminal::Listing::Chats));
@@ -2341,15 +2339,8 @@ fn keys_typed_during_the_file_sign_in_stay_in_the_box() {
         assert!(text(&mut host).contains("❯ a"));
         let duties = host.report(Report::Key(Key::Enter));
         let duties = admit(&mut host, duties);
-        let asks = sent_ask(&duties);
-        let [(_, w::Ask::Create(create))] = asks.as_slice() else {
-            panic!("Enter after landing starts a chat: {asks:?}");
-        };
-        let mut reader = Reader::new(create.tasks.as_ref());
-        let bytes = skein_codec::piece::split(&mut reader).expect("task piece").expect("created task");
-        let task = w::NewTask::decode(&w::CEILINGS, &mut Reader::new(&bytes)).expect("new task");
-        assert_eq!(create.project, 3);
-        assert_eq!(task.spec.words.as_ref(), b"a");
+        let (_, work) = copy_start::one_start(&duties);
+        assert_eq!(work.words.as_ref(), b"a");
     }
 }
 
@@ -2692,7 +2683,7 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
         "dim words",
         "boxed",
         "unboxed",
-        "created chat",
+        "started copy chat",
         "show chat",
         "show ask",
         "show talk",
@@ -2779,25 +2770,21 @@ fn the_host_goes_to_the_launchpad_and_follows_the_root() {
                 })
             }
             "boxed" | "unboxed" => host.state().boxed() == (row == "boxed"),
-            "created chat" => {
+            "started copy chat" => {
                 typed(&mut host, b"Please help");
                 let duties = give(&mut host, Event::Send);
-                let asks = sent_ask(&duties);
-                if let Some((exchange, _)) = asks.first() {
-                    let before = host.state().focus();
-                    let duties = reply(&mut host, *exchange, created_bytes(9));
-                    host.root.pages().address() == &Address::Chat { task: 9 }
-                        && host.state().focus() > before
-                        && duties.asked.iter().any(|request| {
-                            if let Request::Exchange { message, .. } = request {
-                                !openings(message).is_empty()
-                            } else {
-                                false
-                            }
-                        })
-                } else {
-                    false
-                }
+                let (exchange, _) = copy_start::one_start(&duties);
+                let before = host.state().focus();
+                let duties = copy_start::answer(&mut host, exchange, copy_start::started());
+                host.root.pages().address() == &Address::Chat { task: NEWEST }
+                    && host.state().focus() > before
+                    && duties.asked.iter().any(|request| {
+                        if let Request::Exchange { message, .. } = request {
+                            !openings(message).is_empty()
+                        } else {
+                            false
+                        }
+                    })
             }
             "show without project" => {
                 let (mut host, _, _) = signed_host(false);
@@ -2851,6 +2838,7 @@ enum LaunchAt {
 
 #[derive(Debug)]
 enum LaunchWant {
+    Copy,
     Started { label: u32, words: &'static [u8], from: Address },
     Place(Own),
     Brief,
@@ -2861,7 +2849,7 @@ enum LaunchWant {
 }
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "one table checks launchpad commands and refused starts")]
+#[expect(clippy::too_many_lines, reason = "one table checks launchpad commands and the words they send")]
 fn the_launchpad_takes_its_own_words() {
     for (words, at, want) in [
         (
@@ -2873,15 +2861,8 @@ fn the_launchpad_takes_its_own_words() {
                 from: Address::NewChat { draft: true },
             },
         ),
-        (
-            b"/change Add a CSV export".as_slice(),
-            LaunchAt::Home,
-            LaunchWant::Started { label: 8, words: b"Add a CSV export", from: Address::NewChat { draft: false } },
-        ),
         (b"/draft", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
         (b"/d", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
-        (b"/change", LaunchAt::Home, LaunchWant::Place(Own::Change)),
-        (b"/c", LaunchAt::Home, LaunchWant::Place(Own::Change)),
         (b"/", LaunchAt::Home, LaunchWant::Place(Own::Draft)),
         (b"/ask", LaunchAt::Home, LaunchWant::Place(Own::Ask)),
         (b"/tell", LaunchAt::Home, LaunchWant::Place(Own::Tell)),
@@ -2890,38 +2871,21 @@ fn the_launchpad_takes_its_own_words() {
         (b"/needs", LaunchAt::Need, LaunchWant::Walk),
         (b"/open", LaunchAt::Home, LaunchWant::Opened),
         (
-            b"/ask What landed?",
+            b"/ask Please help",
             LaunchAt::Home,
-            LaunchWant::Started { label: 7, words: b"What landed?", from: Address::Home { project: 3 } },
+            LaunchWant::Started { label: 7, words: b"Please help", from: Address::Home { project: 3 } },
         ),
         (
             b"/ask What landed?",
             LaunchAt::NewChat,
             LaunchWant::Started { label: 7, words: b"What landed?", from: Address::Home { project: 3 } },
         ),
-        (
-            b"/chats 1",
-            LaunchAt::Home,
-            LaunchWant::Started { label: 7, words: b"/chats 1", from: Address::Home { project: 3 } },
-        ),
-        (
-            b"/chats 9",
-            LaunchAt::Home,
-            LaunchWant::Started { label: 7, words: b"/chats 9", from: Address::Home { project: 3 } },
-        ),
-        (
-            b"/new 1",
-            LaunchAt::Home,
-            LaunchWant::Started { label: 7, words: b"/new 1", from: Address::Home { project: 3 } },
-        ),
+        (b"/chats 1", LaunchAt::Home, LaunchWant::Copy),
+        (b"/chats 9", LaunchAt::Home, LaunchWant::Copy),
+        (b"/new 1", LaunchAt::Home, LaunchWant::Copy),
         (b"/br", LaunchAt::Home, LaunchWant::Brief),
         (b"Use a comma", LaunchAt::Aside, LaunchWant::Reply),
         (b"Use a comma", LaunchAt::AsideFromRow, LaunchWant::Reply),
-        (
-            b"Please help",
-            LaunchAt::Home,
-            LaunchWant::Started { label: 7, words: b"Please help", from: Address::Home { project: 3 } },
-        ),
     ] {
         let aside = matches!(at, LaunchAt::Aside | LaunchAt::AsideFromRow);
         let mut host = if matches!(at, LaunchAt::Aside | LaunchAt::AsideFromRow | LaunchAt::Need) {
@@ -2942,6 +2906,7 @@ fn the_launchpad_takes_its_own_words() {
         typed(&mut host, words);
         let duties = give(&mut host, Event::Send);
         match want {
+            LaunchWant::Copy => assert_eq!(copy_start::one_start(&duties).1.words.as_ref(), words),
             LaunchWant::Started { label, words: expected, from } => {
                 assert_eq!(host.root.pages().address(), &from, "{words:?}");
                 assert_eq!(host.state().notice(), None, "{words:?}");
@@ -2997,45 +2962,6 @@ fn the_launchpad_takes_its_own_words() {
                 assert_eq!((host.words()).len(), 0);
             }
         }
-    }
-    for missing_template in [true, false] {
-        let (mut host, me_watch, _) = signed_host(true);
-        if missing_template {
-            let mut me = launchpad_me(true);
-            let mut projects = Vec::new();
-            let mut reader = Reader::new(&me.projects);
-            while let Some(bytes) = skein_codec::piece::split(&mut reader).expect("project piece") {
-                let mut project = w::MeProject::decode(&w::CEILINGS, &mut Reader::new(&bytes)).expect("project");
-                project.templates = Box::default();
-                let project = project;
-                projects.push(project_bytes(&project));
-            }
-            me.projects = pieces(&projects);
-            delivery(&mut host, me_watch, &w::DeliveryValue::Me(me));
-        }
-        typed(&mut host, b"/change Add a CSV export");
-        let duties = give(&mut host, Event::Send);
-        let mut duties = admit(&mut host, duties);
-        if !missing_template {
-            if sent_ask(&duties).is_empty() {
-                host.clocks(host.env.now.saturating_add(host.env.limits.client.domain.requests.first), host.env.wall);
-                let more = host.report(Report::Due);
-                duties.asked.extend(admit(&mut host, more).asked);
-            }
-            let asks = sent_ask(&duties);
-            let [(exchange, _)] = asks.as_slice() else { panic!("one change start: {asks:?}") };
-            let answer = w::Final::Refused(w::Refused { refusal: w::Refusal::NotOffered, at: None });
-            reply(&mut host, *exchange, final_bytes(&answer));
-        }
-        assert_eq!(host.root.pages().address(), &Address::NewChat { draft: false }, "refusal stays with its composer");
-        assert_eq!(host.words(), b"Add a CSV export", "refused words retained");
-        let refusal = temper_client_view::shared::refusal(&host.root, host.view.words().view());
-        assert!(refusal.is_some(), "missing template={missing_template}: refusal drawn under box");
-        host.went(Address::Home { project: 3 });
-        assert!(
-            host.root.pages().chats().is_some_and(|chats| chats.refusal.is_none() && chats.outcome.is_none()),
-            "leaving NewChat drops refusal"
-        );
     }
 }
 
@@ -3460,16 +3386,6 @@ fn background_single(request: &Request) -> Option<Report> {
         | Message::SignOut => unreachable!("background answer"),
     }
     Some(Report::Heard(jig_client::Event::Reply { exchange: *exchange, message: writer.finish() }))
-}
-
-fn one_asking_task(bytes: &[u8]) -> bool {
-    let mut reader = Reader::new(bytes);
-    let bytes = skein_codec::piece::split(&mut reader).expect("created task piece").expect("one task");
-    let task = w::NewTask::decode(&w::CEILINGS, &mut Reader::new(&bytes)).expect("created task");
-    reader.is_empty()
-        && task.spec.words.as_ref() == b"Please help"
-        && task.label == 7
-        && matches!( &task.executor, w::Executor::Agent(agent) if agent.charter == 5)
 }
 
 fn created_bytes(task: u64) -> Box<[u8]> {

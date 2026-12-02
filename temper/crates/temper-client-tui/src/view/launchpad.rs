@@ -80,14 +80,14 @@ pub(crate) struct TeamRow {
     pub areas: Box<[u8]>,
     pub line: Box<[u8]>,
 }
-const START: [Own; 5] = [Own::Draft, Own::Change, Own::Talk, Own::Ask, Own::Web];
+const START: [Own; 4] = [Own::Draft, Own::Talk, Own::Ask, Own::Web];
 
 impl Launchpad {
     pub(crate) fn rows(&self) -> List<Row> {
         if self.start == Start::Reading {
             return List::with_capacity(0);
         }
-        let mut rows = List::with_capacity(17); // 3 left off, 5 needs, 4 roles, 5 Start.
+        let mut rows = List::with_capacity(16); // 3 left off, 5 needs, 4 roles, 4 Start.
         for left in &self.left_off {
             rows.push(left.row()).expect("left-off rows counted");
         }
@@ -111,7 +111,7 @@ impl Launchpad {
         self.project.is_some()
             && match command {
                 Own::Draft => self.drafts,
-                Own::Change | Own::Ask => true,
+                Own::Ask => true,
                 Own::Talk => self.talk,
                 Own::Web => self.web,
                 Own::Brief | Own::Needs | Own::Open | Own::Tell | Own::Theme => false,
@@ -699,20 +699,23 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
         b.close();
     }
     draw_team(b, part, words);
-    if part.start != Start::Reading
-        && let Some(project) = &part.project
-    {
+    if part.start != Start::Reading && part.project.is_some() {
         b.open(Role::Region);
         text(b, Role::Paragraph, &words.say(Word::StartHead, &[]), Some(look::HEAD));
         b.open(Role::List);
         b.style(look::LEFT_OFF);
+        let mut widest = 0;
+        for command in START {
+            if part.starts(command) {
+                widest = widest.max(columns(command.name()));
+            }
+        }
         for command in START {
             if !part.starts(command) {
                 continue;
             }
             let description = match command {
                 Own::Draft => words.say(Word::DraftStart, &[]),
-                Own::Change => words.say(Word::ChangeStart, &[Hole::Name(copy_of(project))]),
                 Own::Talk => words.say(Word::TalkStart, &[]),
                 Own::Ask => words.say(Word::AskTemper, &[]),
                 Own::Web => words.say(Word::WebCommand, &[]),
@@ -720,12 +723,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
             };
             let picked = part.picks(Row::Start { command });
             item(b, picked);
-            text(
-                b,
-                Role::Text,
-                &padded(command.name(), columns(Own::Change.name()).saturating_add(3)),
-                ink(picked, look::NAME),
-            );
+            text(b, Role::Text, &padded(command.name(), widest.saturating_add(3)), ink(picked, look::NAME));
             text(b, Role::Text, &description, ink(picked, look::HINT));
             b.close();
         }

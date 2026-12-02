@@ -304,6 +304,7 @@ fn forges(repository: bool) -> List<w::ForgeRow> {
                 owner: b"work".as_slice().into(),
                 name: b"shop".as_slice().into(),
                 project: f::PROJECT,
+                landing: Some(b"main".as_slice().into()),
             })
             .unwrap();
         *rows.get_mut(0).unwrap() = row;

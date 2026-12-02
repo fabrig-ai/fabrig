@@ -361,7 +361,12 @@ fn forge_rows() -> List<w::ForgeRow> {
         row.repositories = List::with_capacity(u32::try_from(repos.len()).unwrap());
         for (project, owner, name) in repos {
             row.repositories
-                .push(w::Adoption { project, owner: owner.as_bytes().into(), name: name.as_bytes().into() })
+                .push(w::Adoption {
+                    project,
+                    owner: owner.as_bytes().into(),
+                    name: name.as_bytes().into(),
+                    landing: Some(b"main".as_slice().into()),
+                })
                 .unwrap();
         }
         rows.push(row).unwrap();

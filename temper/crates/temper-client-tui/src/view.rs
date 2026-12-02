@@ -16,6 +16,7 @@ pub(crate) mod foot;
 pub(crate) mod pane;
 pub(crate) mod talk;
 pub use pane::HALVES;
+pub(crate) mod copy;
 mod download;
 pub(crate) mod front;
 pub(crate) mod header;
@@ -75,6 +76,7 @@ pub struct View {
     escape: Option<Event>,
     back: Option<Event>,
     reply: Box<[Event]>,
+    show_offers: Option<u64>,
     rows: List<Row>,
     picked: Option<(u32, bool)>,
     row_event: Option<Event>,
@@ -99,6 +101,7 @@ impl View {
             escape: None,
             back: None,
             reply: Box::default(),
+            show_offers: None,
             rows: List::with_capacity(0),
             picked: None,
             row_event: None,
@@ -443,6 +446,17 @@ fn conversation_drawn(root: &Domain, tui: &Tui) -> bool {
     }
 }
 
+/// A copy chat whose conversation is on screen and whose copy watch has answered.
+#[must_use]
+pub fn attended_chat(root: &Domain, tui: &Tui) -> Option<u64> {
+    let Address::Chat { task } = *root.pages().address() else { return None };
+    if !conversation_drawn(root, tui) {
+        return None;
+    }
+    let temper_client_domain::pages::chat::Copy::Held(_) = root.pages().chat()?.copy() else { return None };
+    Some(task)
+}
+
 /// The sign-in has not landed: the link is signed out, or `me` is not yet read.
 #[must_use]
 pub fn landing(root: &Domain) -> bool {
@@ -469,6 +483,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.work_seen = None;
         view.back = None;
         view.reply = Box::default();
+        view.show_offers = None;
         view.row_event = None;
         view.pane = None;
         view.conversation = false;
@@ -610,6 +625,13 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
         Some(composer) => composer.value.is_empty(),
         None => false,
     };
+    view.show_offers = None;
+    if view.list_entry
+        && view.box_empty
+        && let Some((chat, _)) = &signed.foot.offer_hint
+    {
+        view.show_offers = Some(*chat);
+    }
     let list_focused = view.list_focused();
     view.binds.events.clear();
     let mut b = view.render.builder();
@@ -649,9 +671,9 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.render.finish(b, view.shown, out);
 }
 fn back_event(signed: &Signed, list_escape: Option<&Event>) -> Option<Event> {
-    // Questions, proposals and replies stand on their own; other lists must be closed first.
+    // Questions, offers, proposals and replies stand on their own; other lists must be closed first.
     if let Some(event) = list_escape {
-        let (Event::Aside { .. } | Event::ReplyAside { .. }) = event else { return None };
+        let (Event::Aside { .. } | Event::OffersAside { .. } | Event::ReplyAside { .. }) = event else { return None };
     }
     match &signed.body {
         Body::Place(_) => Some(Event::Back),
@@ -748,7 +770,15 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
     if landing(root) {
         return Box::new([Command::Help, Command::Exit]);
     }
-    let task = if let Some(chat) = root.pages().chat() { chat.task(root.client()) } else { None };
+    let (task, in_copy) = if let Some(chat) = root.pages().chat() {
+        let in_copy = match chat.copy() {
+            temper_client_domain::pages::chat::Copy::Held(_) => true,
+            temper_client_domain::pages::chat::Copy::Unknown | temper_client_domain::pages::chat::Copy::None => false,
+        };
+        (chat.task(root.client()), in_copy)
+    } else {
+        (None, false)
+    };
     let chat = root.pages().chat().is_some();
     let project = root.pages().project().is_some();
     let picker = match (root.pages().me(root.client()), root.pages().choice().project()) {
@@ -771,7 +801,8 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
                 None => false,
             },
             Command::Pause => chat,
-            Command::Close | Command::StartOver => chat && no_delegate,
+            Command::Close => chat && (no_delegate || in_copy),
+            Command::StartOver => chat && no_delegate && !in_copy,
             Command::New | Command::Chats => project,
             Command::Help | Command::Exit => true,
             Command::Goal => goal_offered(root),
@@ -831,9 +862,14 @@ fn section(row: Row) -> u8 {
     }
 }
 
-/// The event made on the launchpad list last built, or None for the key reader.
+/// The event made on the launchpad or to bring back offers, or None for the key reader.
 #[must_use]
 pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
+    if arrow == Arrow::Down
+        && let Some(chat) = view.show_offers
+    {
+        return Some(Event::ShowOffers { chat });
+    }
     if !view.list_entry {
         return None;
     }
@@ -921,7 +957,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
     if landing(root) {
         return Box::new([Own::Theme]);
     }
-    let mut commands = List::with_capacity(10);
+    let mut commands = List::with_capacity(u32::try_from(Own::ALL.len()).expect("own commands fit"));
     let web = web_offered(root, tui);
     if welcome::shown(root, tui) {
         if web {
@@ -945,7 +981,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         for command in Own::ALL {
             let offered = match command {
                 Own::Draft => temper_client_domain::pages::drafts_offered(root, project),
-                Own::Change | Own::Ask | Own::Open | Own::Tell => true,
+                Own::Ask | Own::Open | Own::Tell => true,
                 Own::Talk => talk::available(root, project),
                 Own::Theme => false,
                 Own::Web => web,

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xcb, 0x60, 0xef, 0xb4, 0x2f, 0x57, 0x38, 0xb3, 0x9b, 0x42, 0x04, 0xa3, 0x8f, 0x22, 0x42, 0xb1, 0xea, 0xbd, 0x9c,
-    0xf1, 0x17, 0xe3, 0x36, 0x30, 0xa3, 0x1a, 0x84, 0x6d, 0x65, 0x98, 0x16, 0x7c,
+    0x52, 0x78, 0xdc, 0x39, 0xeb, 0x92, 0x06, 0xab, 0x41, 0xaf, 0xc3, 0x9b, 0x2e, 0xe4, 0xf7, 0xc6, 0xdc, 0x78, 0x82,
+    0x23, 0x29, 0xb5, 0xcf, 0x2f, 0x71, 0xac, 0xa5, 0x53, 0xb0, 0x3b, 0x76, 0xe8,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -162,6 +162,7 @@ pub struct Limits {
     pub connect_stopped_why: u32,
     pub adoption_owner: u32,
     pub adoption_name: u32,
+    pub adoption_landing_some: u32,
     pub owned_forge_forgejo: u32,
     pub owned_forge_runner_some: u32,
     pub owned_forge_password: u32,
@@ -642,6 +643,7 @@ pub const CEILINGS: Limits = Limits {
     connect_stopped_why: 256,
     adoption_owner: 1_024,
     adoption_name: 1_024,
+    adoption_landing_some: 1_024,
     owned_forge_forgejo: 64,
     owned_forge_runner_some: 64,
     owned_forge_password: 512,
@@ -1122,6 +1124,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "connect_stopped_why",
     "adoption_owner",
     "adoption_name",
+    "adoption_landing_some",
     "owned_forge_forgejo",
     "owned_forge_runner_some",
     "owned_forge_password",
@@ -1606,6 +1609,7 @@ impl Limits {
             self.connect_stopped_why,
             self.adoption_owner,
             self.adoption_name,
+            self.adoption_landing_some,
             self.owned_forge_forgejo,
             self.owned_forge_runner_some,
             self.owned_forge_password,
@@ -2091,6 +2095,7 @@ impl Limits {
             connect_stopped_why: self.connect_stopped_why.min(most),
             adoption_owner: self.adoption_owner.min(most),
             adoption_name: self.adoption_name.min(most),
+            adoption_landing_some: self.adoption_landing_some.min(most),
             owned_forge_forgejo: self.owned_forge_forgejo.min(most),
             owned_forge_runner_some: self.owned_forge_runner_some.min(most),
             owned_forge_password: self.owned_forge_password.min(most),
@@ -2573,6 +2578,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CONNECT_STOPPED_WHY,
     paths::ADOPTION_OWNER,
     paths::ADOPTION_NAME,
+    paths::ADOPTION_LANDING,
     paths::OWNED_FORGE_FORGEJO,
     paths::OWNED_FORGE_RUNNER,
     paths::OWNED_FORGE_PASSWORD,
@@ -3589,6 +3595,7 @@ pub mod paths {
     pub const ADOPTION_OWNER: Path = Path::new("Adoption.owner");
     pub const ADOPTION_NAME: Path = Path::new("Adoption.name");
     pub const ADOPTION_PROJECT: Path = Path::new("Adoption.project");
+    pub const ADOPTION_LANDING: Path = Path::new("Adoption.landing");
     pub const ADOPTION_TAIL: Path = Path::new("Adoption (tail)");
     pub const OWNED_FORGE_FORGEJO: Path = Path::new("OwnedForge.forgejo");
     pub const OWNED_FORGE_RUNNER: Path = Path::new("OwnedForge.runner");
@@ -18627,6 +18634,7 @@ pub struct Adoption {
     pub owner: Box<[u8]>,
     pub name: Box<[u8]>,
     pub project: u32,
+    pub landing: Option<Box<[u8]>>,
 }
 
 // Record: Adoption.
@@ -18635,11 +18643,13 @@ impl Adoption {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, adoption_owner) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, adoption_name) },
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, adoption_landing_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 12;
+    pub const ENCODED_AT_ZERO: u64 = 17;
 }
 
 impl Record for Adoption {
@@ -18667,6 +18677,7 @@ impl Record for Adoption {
         field::write(field::Bytes { limit: limits.adoption_owner.min(CEILINGS.adoption_owner) }, &self.owner, limits, out, paths::ADOPTION_OWNER)?;
         field::write(field::Bytes { limit: limits.adoption_name.min(CEILINGS.adoption_name) }, &self.name, limits, out, paths::ADOPTION_NAME)?;
         field::write(field::U32, &self.project, limits, out, paths::ADOPTION_PROJECT)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.adoption_landing_some.min(CEILINGS.adoption_landing_some) } }, &self.landing, limits, out, paths::ADOPTION_LANDING)?;
         Ok(())
     }
 
@@ -18675,6 +18686,7 @@ impl Record for Adoption {
             owner: field::read(field::Bytes { limit: limits.adoption_owner.min(CEILINGS.adoption_owner) }, limits, reader, paths::ADOPTION_OWNER)?,
             name: field::read(field::Bytes { limit: limits.adoption_name.min(CEILINGS.adoption_name) }, limits, reader, paths::ADOPTION_NAME)?,
             project: field::read(field::U32, limits, reader, paths::ADOPTION_PROJECT)?,
+            landing: field::read(field::Optional { item: field::Bytes { limit: limits.adoption_landing_some.min(CEILINGS.adoption_landing_some) } }, limits, reader, paths::ADOPTION_LANDING)?,
         })
     }
 }
@@ -19410,7 +19422,7 @@ impl Record for ForgeRow {
         field::write(field::Optional { item: field::Nested }, &self.ended, limits, out, paths::FORGE_ROW_ENDED)?;
         field::write(field::Optional { item: field::Nested }, &self.app, limits, out, paths::FORGE_ROW_APP)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.forge_row_web_some.min(CEILINGS.forge_row_web_some) } }, &self.web, limits, out, paths::FORGE_ROW_WEB)?;
-        field::write(field::Sequence { limit: limits.forge_row_repositories.min(CEILINGS.forge_row_repositories), minimum: 12, item: field::Nested }, &self.repositories, limits, out, paths::FORGE_ROW_REPOSITORIES)?;
+        field::write(field::Sequence { limit: limits.forge_row_repositories.min(CEILINGS.forge_row_repositories), minimum: 13, item: field::Nested }, &self.repositories, limits, out, paths::FORGE_ROW_REPOSITORIES)?;
         field::write(field::Optional { item: field::Nested }, &self.owned, limits, out, paths::FORGE_ROW_OWNED)?;
         field::write(field::Boolean, &self.admin, limits, out, paths::FORGE_ROW_ADMIN)?;
         field::write(field::Optional { item: field::Nested }, &self.ended_stop, limits, out, paths::FORGE_ROW_ENDED_STOP)?;
@@ -19434,7 +19446,7 @@ impl Record for ForgeRow {
             ended: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FORGE_ROW_ENDED)?,
             app: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FORGE_ROW_APP)?,
             web: field::read(field::Optional { item: field::Bytes { limit: limits.forge_row_web_some.min(CEILINGS.forge_row_web_some) } }, limits, reader, paths::FORGE_ROW_WEB)?,
-            repositories: field::read(field::Sequence { limit: limits.forge_row_repositories.min(CEILINGS.forge_row_repositories), minimum: 12, item: field::Nested }, limits, reader, paths::FORGE_ROW_REPOSITORIES)?,
+            repositories: field::read(field::Sequence { limit: limits.forge_row_repositories.min(CEILINGS.forge_row_repositories), minimum: 13, item: field::Nested }, limits, reader, paths::FORGE_ROW_REPOSITORIES)?,
             owned: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FORGE_ROW_OWNED)?,
             admin: field::read(field::Boolean, limits, reader, paths::FORGE_ROW_ADMIN)?,
             ended_stop: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FORGE_ROW_ENDED_STOP)?,
@@ -45808,6 +45820,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.connect_stopped_why,
     CEILINGS.adoption_owner,
     CEILINGS.adoption_name,
+    CEILINGS.adoption_landing_some,
     CEILINGS.owned_forge_forgejo,
     CEILINGS.owned_forge_runner_some,
     CEILINGS.owned_forge_password,

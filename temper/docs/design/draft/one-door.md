@@ -100,7 +100,7 @@ A way's file gains `takes`, a list of what its starting task reads from an offer
 ### 4.4 Suggesting an exit
 
 - **The agent suggests one when the shape is clear,** in its words, and delivers the offer on its person's yes, or at once where the exit is plain, as a finished small change's "Land this?" is.
-- **The person can ask for one:** `/land`, `/hand-over`, `/milestone` and a project's own `/NAME`, one per exit, ask the agent to prepare that offer. `/ways` says what each does, from its headline and line.
+- **The person can ask for one** in words, and the chat's charter has its agent prepare that offer: no command names an exit (the user, 2026-12-01, of a command per exit: "do we actually need it at all?"). The chat's first line names its exits, from their headlines.
 
 ## 5. Who requests the work
 
@@ -185,7 +185,7 @@ landing = { ci = true, up_to_date = true }
 
 - **The launchpad's prompt starts a chat.** Its Start lists `/ask` and `/talk`; `/draft` and `/change` go.
 - **Where you left off** lists chats, each with what its work is doing: talking, landing, handed over and in review, a milestone and how far it is, what it answered for you.
-- **In a chat:** offers drawn as prompts, accepted by number; `/land`, `/hand-over`, `/milestone`, a project's own `/NAME` and `/ways` (4.4); the pane (Ctrl-o) holds the copy's files, its diff and its draft.
+- **In a chat:** its first line naming its exits (4.4); its standing offers drawn as a list under the box, each with its prompt, accepted by Enter; the pane (Ctrl-o) holds the copy's files, its diff and its draft.
 - **Needs you** carries the chat's suggested answer beside a question (section 6).
 
 ### 8.2 The web

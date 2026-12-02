@@ -7,7 +7,7 @@
  shop: One change landed in shop.
  Hello: 3 changes landed overnight.
 ────────────────────────────────────────
-❯ Ask for a change, or ask temper.  / fo
+❯ What do you want to do in Hello?  / fo
 ────────────────────────────────────────
  ● Live · Hello             1 needs you
 --

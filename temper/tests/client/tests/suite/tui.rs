@@ -153,11 +153,11 @@ fn a_tuis_launchpad_asks_temper_and_draws_the_chat() {
     tui.press(&mut world, vec![Key::Escape]);
     tui.run(&mut world, STEP);
     let text = tui.text();
-    assert!(text.contains("❯ Ask for a change, or ask temper.  / for commands"), "Esc clears the box: {text}");
+    assert!(text.contains("❯ What do you want to do in Project 1?  / for commands"), "Esc clears the box: {text}");
     assert!(!text.contains("/quit"), "Esc closes the commands: {text}");
     assert!(text.contains(PROJECTS), "{text}");
 
-    tui.type_words(&mut world, QUESTION);
+    tui.type_words(&mut world, &format!("/ask {QUESTION}"));
     tui.press(&mut world, vec![Key::Enter]);
     tui.run(&mut world, fixtures::WITHIN);
     let front = world.front();
@@ -275,33 +275,19 @@ fn a_need_the_engine_asks_is_walked_from_the_launchpad_and_answered() {
 }
 
 #[test]
-fn a_change_asked_from_the_launchpad_starts_a_chat() {
+fn a_copy_start_without_an_adopted_home_keeps_its_words() {
     const REQUEST: &str = "Add a CSV export";
+    const REFUSAL: &str = "a copy needs a project with an adopted home";
     let mut world = fixtures::tui_asking_world(fixtures::SEED);
     let mut tui = Tui::hello_launchpad(&mut world, TUI);
-    let reader = world.client(fixtures::PARTY, fixtures::inbox());
-    tui.run(&mut world, fixtures::WITHIN);
-    let root = world.root(reader).person();
-    let me = root.pages().me(root.client()).expect("the engine's project templates");
-    let template = jig_client::shapes::template(me, 1, jig_client::shapes::CHAT).expect("project's chat template");
-    let jig_client::contract::TemplateExecutor::Charter(charter) = template.executor else {
-        panic!("the chat template supplies its charter")
-    };
-    assert_ne!(charter, 11, "the project's chat and Ask temper have distinct charters");
     let before = fixtures::chats(&world.front().engine);
-    tui.type_words(&mut world, &format!("/change {REQUEST}"));
+    tui.type_words(&mut world, REQUEST);
     tui.press(&mut world, vec![Key::Enter]);
     tui.run(&mut world, fixtures::WITHIN);
-    assert_eq!(fixtures::chats(&world.front().engine), before + 1, "one new chat");
-    let front = world.front();
-    let assignment = front.assignments.last().expect("the new chat's run");
-    let task = front.engine.task(assignment.task).expect("the engine's new chat");
-    assert_eq!(task.executor(), jig_domain_tasks::Executor::Agent { charter });
-    assert_eq!(task.spec.words.as_ref(), REQUEST.as_bytes());
-    let heading =
-        format!("Hello / Add a CSV export T{} on {}", assignment.task, core::str::from_utf8(ADDRESS).expect("address"));
-    assert!(tui.rows().iter().any(|row| row.contains(&heading)), "{}", tui.text());
-    assert!(tui.rows().iter().any(|row| row == &format!("❯ {REQUEST}")), "{}", tui.text());
+    let rows = tui.rows();
+    let composer = rows.iter().position(|row| row == &format!("❯ {REQUEST}")).expect("kept launchpad words");
+    assert!(rows.iter().skip(composer + 1).any(|row| row.contains(REFUSAL)), "{}", tui.text());
+    assert_eq!(fixtures::chats(&world.front().engine), before, "no new chat");
 }
 
 #[test]
@@ -398,8 +384,9 @@ fn resize_tui(tui: &mut Tui, columns: u16, rows: u16) {
 fn complete_fast_chat(world: &mut World<Temper, Joint>, tui: &mut Tui, question: &str) {
     world.front().reply_at_once(FAST_ANSWER.as_bytes());
     let assigned = world.front().assignments.len();
-    tui.type_words(world, question);
-    assert!(tui.text().contains(&format!("❯ {question}")), "the question is typed before Enter");
+    let command = format!("/ask {question}");
+    tui.type_words(world, &command);
+    assert!(tui.text().contains(&format!("❯ {command}")), "the question is typed before Enter");
     tui.press(world, vec![Key::Enter]);
     for _ in 0..100 {
         tui.run(world, STEP);
@@ -434,7 +421,7 @@ fn a_tuis_fast_completed_chats_keep_the_opening_said_row() {
         tui.run(&mut world, STEP);
         let text = tui.text();
         assert!(
-            text.contains("❯ Ask for a change, or ask temper.  / for commands"),
+            text.contains("❯ What do you want to do in Project 1?  / for commands"),
             "new returns to the launchpad: {text}"
         );
     }

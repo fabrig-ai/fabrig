@@ -1,6 +1,6 @@
 //! The chat's ordered conversation (temper/docs/design/client/pages/README.md and temper/docs/design/client/tui/pages/README.md).
 use super::{
-    foot, pane,
+    copy, foot, pane,
     printed::{self, Printed},
     text, working,
 };
@@ -11,7 +11,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
-use skein_lib::{Wall, Writer};
+use skein_lib::{List, Wall, Writer};
 use skein_ui::{Builder, Role, Run as TextRun, Style, phrases::Hole};
 use temper_client_domain::{Domain, pages::chat::document::Mode};
 use temper_client_view_parts::shared::{self, RunCall, RunLine, TerminalWord};
@@ -23,7 +23,9 @@ pub(crate) mod read;
 pub(crate) struct Chat {
     pub head: Option<super::talk::Head>,
     pub to_end: u64,
+    pub intro: Option<Box<[u8]>>,
     pub entries: Box<[Entry]>,
+    pub accepted: Box<[Box<[u8]>]>,
     pub notes: foot::Notes,
     pub pane: Option<pane::Pane>,
     pub wall: Wall,
@@ -95,15 +97,25 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
     let mut part = Chat {
         head: super::talk::read(root, tui, words),
         to_end: 0,
+        intro: None,
         entries: Box::default(),
+        accepted: Box::default(),
         notes: foot::read_notes(root, tui, words),
         pane: None,
         wall,
     };
     if let Some(chat) = root.pages().chat() {
         part.to_end = chat.to_end();
+        part.intro = read::copy_intro(root, chat, words);
         part.pane = pane::read(chat, tui.columns());
         part.entries = read::entries(root, tui.calls_shown(), words);
+        let mut lines = List::uncapped();
+        for accept in chat.accepts() {
+            if let Some(line) = copy::accepted(accept, words) {
+                lines.push(line).expect("accepted notes fit memory");
+            }
+        }
+        part.accepted = lines.into_boxed();
     }
     part
 }
@@ -328,6 +340,10 @@ pub(super) fn draw(b: &mut Builder, part: &Chat, words: &Words) {
     }
     b.open(Role::Log);
     b.end_request(part.to_end);
+    if let Some(intro) = &part.intro {
+        b.style(look::SPACED);
+        text(b, Role::Paragraph, intro, Some(look::HINT));
+    }
     if part.head.is_some() {
         text(b, Role::Paragraph, b"", None);
     }
@@ -337,6 +353,9 @@ pub(super) fn draw(b: &mut Builder, part: &Chat, words: &Words) {
         entry(b, item, words, part.wall);
     }
     b.close();
+    for line in &part.accepted {
+        text(b, Role::Paragraph, line, Some(look::NOTE));
+    }
     b.close();
     foot::draw_notes(b, &part.notes, words);
     if let Some(pane) = &part.pane

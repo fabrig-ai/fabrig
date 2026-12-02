@@ -361,7 +361,9 @@ fn draw(part: foot::Foot) -> crate::View {
             wall: f::NOW,
             pane: None,
             to_end: 0,
+            intro: None,
             entries: Box::default(),
+            accepted: Box::default(),
             notes: foot::read_notes(&root, &Tui::new(f::ADDRESS), &f::words()),
         })
     } else {
@@ -393,13 +395,13 @@ fn a_command_prefix_paints_the_match_and_leaves_other_rows_faint() {
         render(view.tree(), &theme, size, &mut focus, &mut frame);
         let text = frame.text();
         let text = core::str::from_utf8(&text).unwrap();
-        let change = text.lines().position(|line| line.starts_with("❯ /change ")).expect("first match is marked");
+        let chats = text.lines().position(|line| line.starts_with("❯ /chats ")).expect("first match is marked");
         let draft = text
             .lines()
             .position(|line| line.starts_with("  /draft    A design session"))
             .expect("faint command keeps its name and description");
-        assert_eq!(change, draft.checked_add(1).unwrap());
-        let active = frame.row(u16::try_from(change).unwrap()).unwrap();
+        assert!(chats > draft);
+        let active = frame.row(u16::try_from(chats).unwrap()).unwrap();
         assert!(active.iter().all(|cell| cell.paint.back == theme.active.back), "active band");
         let disabled = frame.row(u16::try_from(draft).unwrap()).unwrap();
         assert_eq!((disabled[0].glyph, disabled[1].glyph), (' ', ' '));
@@ -467,7 +469,7 @@ fn command_paints(frame: &skein_ui_screen::Frame, active: &[u8], theme: &skein_u
             }
         }
     }
-    assert_eq!(commands, 12);
+    assert_eq!(commands, 11);
 }
 #[expect(clippy::disallowed_methods, reason = "test assertions search the rendered tree")]
 fn has(tree: &skein_ui::Tree, style: skein_ui::Style, words: &[u8]) -> bool {
@@ -528,19 +530,19 @@ fn a_named_handshake_failure_stands_on_the_sign_in_and_launchpads_state_line_unt
 fn the_foot_says_each_state() {
     let mut failures = List::with_capacity(32);
     for (name, project, chat, typed, listing, placeholder, commands) in [
-        ("launchpad", true, false, "", None, Some("Ask for a change, or ask temper.  / for commands"), &[][..]),
+        ("launchpad", true, false, "", None, Some("What do you want to do in Demo?  / for commands"), &[][..]),
         ("no project", false, false, "", None, Some("/ for commands"), &[][..]),
         ("chat", true, true, "", None, Some("Reply, or ← to leave."), &[][..]),
         ("chat prefix", true, true, "/c", None, None, &[Command::Close, Command::Chats][..]),
-        ("unknown", true, false, "/zz", None, Some("Ask for a change, or ask temper.  / for commands"), &[][..]),
-        ("whitespace", true, false, "/new ", None, Some("Ask for a change, or ask temper.  / for commands"), &[][..]),
+        ("unknown", true, false, "/zz", None, Some("What do you want to do in Demo?  / for commands"), &[][..]),
+        ("whitespace", true, false, "/new ", None, Some("What do you want to do in Demo?  / for commands"), &[][..]),
         (
             "unicode whitespace",
             true,
             false,
             "/new\u{a0}",
             None,
-            Some("Ask for a change, or ask temper.  / for commands"),
+            Some("What do you want to do in Demo?  / for commands"),
             &[][..],
         ),
         ("models", true, false, "", Some(Listing::Model), None, &[][..]),
@@ -578,7 +580,14 @@ fn the_foot_says_each_state() {
         let field = tree.nodes().iter().find(|node| node.role == Role::TextArea);
         let mut good = false;
         if let Some(field) = field {
-            good = field.name.as_deref() == Some(if chat { b"Message" } else { b"Ask temper" })
+            good = field.name.as_deref()
+                == Some(if chat {
+                    b"Message"
+                } else if project {
+                    b"New chat"
+                } else {
+                    b"Ask temper"
+                })
                 && field.placeholder.as_deref() == placeholder.map(str::as_bytes)
                 && field.value.as_ref().unwrap().text.as_ref() == typed.as_bytes()
                 && field.value.as_ref().unwrap().written == tui.box_written()
@@ -1002,7 +1011,7 @@ fn quiet_states() {
     let part = foot::read(&root, &tui, &words, f::NOW);
     assert_eq!(
         part.composer.as_ref().unwrap().placeholder.as_ref(),
-        b"Ask for a change, or ask temper.  / for commands"
+        b"What do you want to do in Demo?  / for commands"
     );
     let view = draw(part);
     let bottom = view.tree().nodes().iter().find(|node| node.region == Some(look::BOTTOM)).unwrap();
@@ -1889,7 +1898,6 @@ fn note_states() {
     let notes: foot::Notes = foot::read_notes(&root, &tui, &words);
     let want = [
         "/draft   A design session that ends in a draft and a goal",
-        "/change  One change, run as the project's way says",
         "/ask     Ask temper",
         "/model   Change the model, from the next turn",
         "/effort  Change the effort",
@@ -2101,7 +2109,7 @@ fn the_launchpad_effort_list_changes_homes_choice() {
     let head = b"Effort. A change applies from the next turn.";
     let heading = f::find(view.tree(), Role::Text, head);
     assert_eq!(heading.styles.as_slice(), [look::LIST_HEAD]);
-    let field = f::find(view.tree(), Role::TextArea, b"Ask temper");
+    let field = f::find(view.tree(), Role::TextArea, b"New chat");
     assert!(f::index(view.tree(), field.id) < f::index(view.tree(), heading.id));
     for (name, index) in [(b"low".as_slice(), 0), (b"high".as_slice(), 1)] {
         let item = f::find(view.tree(), Role::MenuItem, name);
@@ -3168,14 +3176,6 @@ fn the_places_before_their_first_words_are_empty_chats() {
             Scheme::Dark,
             "not-started-ask-80x24-dark",
             include_bytes!("golden/not-started-ask-80x24-dark.txt").as_slice(),
-        ),
-        (
-            Own::Change,
-            "New change",
-            "Say the change, or ← to go back.",
-            Scheme::Dark,
-            "not-started-change-80x24-dark",
-            include_bytes!("golden/not-started-change-80x24-dark.txt").as_slice(),
         ),
         (
             Own::Draft,

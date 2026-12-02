@@ -393,6 +393,7 @@ fn forges(name: &str) -> Box<[u8]> {
                     owner: b"work".as_slice().into(),
                     name: title.as_bytes().into(),
                     project: *project,
+                    landing: Some(b"main".as_slice().into()),
                 })
                 .expect("four repositories");
         }

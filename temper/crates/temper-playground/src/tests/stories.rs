@@ -14,12 +14,18 @@ use temper_fake::{forge, llm};
 const OTHERWISE: &str = "I am the scripted model of temper's playground, running in your browser: I answer only its three suggested requests: Add CSV export to widget, Add a dark theme to widget and Fix widget's empty search state. A real model comes with temper itself: download it to connect yours.";
 const CODING: &str = "Read only what the change needs, then write it in its files.\n\n## Task\n\nExport widget's table as CSV\n[Change connector 1, kind 2, at most 4096 bytes]\n[This task: 3, in project 1]\n[Requested by task 2]\n";
 const REVIEW: &str = "Review the change with read-only authority.\n\n## Task\n\nReview this change at the named head\nChange words:\nExport widget's table as CSV\n[This task: 4, in project 1]\n[Requested by task 2]\n";
-const BRIEFS: [(&str, &str, usize, run::Mode); 5] = [
-    ("Add CSV export to widget", "asked", 0, run::Mode::Open),
+const CSV: &str = "Add CSV export to widget";
+const COPY_CSV: &str =
+    "Add CSV export to widget\n[Report: at most 128 bytes]\n[This task: 2, in project 1]\n[Requested by person 1]\n";
+const COPY_CSV_CUE: &str = "## Task\n\nAdd CSV export to widget\n[Report: at most ";
+const COPY_CSV_REPLY: &str = "I can plan CSV export in this copy of widget.";
+const BRIEFS: [(&str, &str, usize, run::Mode); 6] = [
+    (CSV, "asked", 0, run::Mode::Open),
     ("Add a dark theme to widget", "asked", 1, run::Mode::Open),
     ("Fix widget's empty search state", "asked", 2, run::Mode::Open),
     (CODING, "cued", 0, run::Mode::Finite),
     (REVIEW, "cued", 1, run::Mode::Finite),
+    (COPY_CSV, "cued", 2, run::Mode::Open),
 ];
 
 #[test]
@@ -257,11 +263,17 @@ fn story_as_scripts_are_the_binarys() {
         for script in story[scripts].as_array().expect("story scripts") {
             let matching = templates.iter().find(|candidate| candidate["cue"] == script["cue"]).expect("template cue");
             let mut expected = matching.clone();
-            if scripts == "asked" && script["cue"] == "Add CSV export to widget" {
+            if scripts == "asked" && script["cue"] == CSV {
                 // The standalone story prices its delegate with its own model.
                 expected["turns"][0]["lines"][1]["arguments"]["batch"][0]["authority"]["budget"]["spend"] =
                     json!(21_140_u64);
                 expected["turns"][0]["tokens"] = json!(269_u32);
+            } else if scripts == "cued" && script["cue"] == COPY_CSV_CUE {
+                // The native playground walk waits for a text reply; the box
+                // walk uses the same brief to write and hand over a change.
+                expected["turns"] = json!([
+                    {"lines":[{"text":COPY_CSV_REPLY}],"finish":"stop","tokens":COPY_CSV_REPLY.len().div_ceil(4)}
+                ]);
             }
             assert_eq!(script, &expected, "{scripts}");
         }
@@ -276,11 +288,10 @@ fn story_as_scripts_are_the_binarys() {
 fn story_as_cues_are_matched_apart() {
     let value: Value = serde_json::from_slice(A.llm).expect("story LLM");
     assert_eq!(value["asked"].as_array().expect("asked scripts").len(), 3);
-    assert_eq!(value["cued"].as_array().expect("cued scripts").len(), 2);
+    assert_eq!(value["cued"].as_array().expect("cued scripts").len(), 3);
     for (own, list, index, _) in BRIEFS {
         let script = &value[list][index];
-        let cue = script["cue"].as_str().expect("cue");
-        assert!(own.contains(cue));
+        let cue = script["cue"].as_str().expect("cue").as_bytes();
         let mut only = value.clone();
         only["asked"] = json!([]);
         only["cued"] = json!([]);
@@ -288,22 +299,36 @@ fn story_as_cues_are_matched_apart() {
         let document =
             llm::Document::decode(&serde_json::to_vec(&only).expect("isolated script")).expect("script document");
         for (words, _, _, mode) in BRIEFS {
-            let answer = answer(&document, opening(words, mode));
-            if words == own {
-                let first = &script["turns"][0]["lines"][0];
-                if let Some(text) = first["text"].as_str() {
-                    let Some(api::Part::Text { text: said }) = answer.parts.first() else { panic!("script's text") };
-                    assert_eq!(said.as_ref(), text.as_bytes());
-                } else {
-                    let Some(api::Part::ToolCall { name, .. }) = answer.parts.first() else { panic!("script's call") };
-                    assert_eq!(name.as_ref(), first["call"].as_str().expect("call name").as_bytes());
-                }
+            let opening = opening(words, mode);
+            // The bare CSV cue is also inside the copy brief. In isolation it
+            // answers both; with all scripts present the copy cue wins below.
+            let matches = words == own || (own == CSV && words == COPY_CSV);
+            let has_cue = skein_lib::bytes::find(&opening.system, cue).is_some()
+                || skein_lib::bytes::find(&opening.prompt, cue).is_some();
+            assert_eq!(has_cue, matches, "{list}[{index}] against {words:?}");
+            let answer = answer(&document, opening);
+            if matches {
+                assert_first_line(script, &answer);
             } else {
-                assert!(!words.contains(cue), "{cue:?} only selects its own brief");
                 assert_eq!(answer.parts.as_ref(), &[api::Part::Text { text: OTHERWISE.as_bytes().into() }]);
                 assert_eq!(answer.finish, api::Finish::Stop);
             }
         }
+    }
+    let document = llm::Document::decode(A.llm).expect("all scripts");
+    for (words, list, index, mode) in BRIEFS {
+        assert_first_line(&value[list][index], &answer(&document, opening(words, mode)));
+    }
+}
+
+fn assert_first_line(script: &Value, answer: &api::Answer) {
+    let first = &script["turns"][0]["lines"][0];
+    if let Some(text) = first["text"].as_str() {
+        let Some(api::Part::Text { text: said }) = answer.parts.first() else { panic!("script's text") };
+        assert_eq!(said.as_ref(), text.as_bytes());
+    } else {
+        let Some(api::Part::ToolCall { name, .. }) = answer.parts.first() else { panic!("script's call") };
+        assert_eq!(name.as_ref(), first["call"].as_str().expect("call name").as_bytes());
     }
 }
 

@@ -5,13 +5,18 @@ use jig_client::{
     contract as c,
     thread::{Line, window::Edge},
 };
-use skein_lib::{List, Wall};
+use skein_lib::{
+    List, Wall,
+    bytes::{concat, hex_digit},
+};
 use skein_ui::phrases::Hole;
 use temper_client_domain::{
     Domain,
+    forge::forges::State,
     pages::{
-        chat::{Chat, document},
+        chat::{Chat, Copy, document},
         delegation,
+        home::{self, Repository},
     },
     views::{self, Part},
 };
@@ -239,7 +244,7 @@ fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words) -> Optio
             Some(Entry::Agent { words: words.view().say(Word::DecisionMade, &[]), growing: false })
         }
         c::Activity::NowWritten { line, .. } => Some(Entry::Agent {
-            words: skein_lib::bytes::concat(&[&words.view().say(Word::NowWritten, &[]), line.bytes()]),
+            words: concat(&[&words.view().say(Word::NowWritten, &[]), line.bytes()]),
             growing: false,
         }),
         c::Activity::Stood { .. }
@@ -340,6 +345,59 @@ pub(crate) fn delegated(task: &c::Task, words: &Words) -> Entry {
 
 pub(crate) fn proposal(card: &temper_client_domain::pages::inbox::Card) -> Option<Entry> {
     Some(Entry::Proposal(shared::proposal_title(card)?))
+}
+
+fn landing_branch<'a>(root: &'a Domain, project: u32, owner: &[u8], name: &[u8]) -> Option<&'a [u8]> {
+    let State::Rows(rows) = root.forges() else { return None };
+    for row in rows {
+        for repository in &row.repositories {
+            if repository.project == project
+                && repository.owner.as_ref() == owner
+                && repository.name.as_ref() == name
+                && let Some(branch) = &repository.landing
+            {
+                return Some(branch);
+            }
+        }
+    }
+    None
+}
+
+pub(super) fn copy_intro(root: &Domain, chat: &Chat, words: &Words) -> Option<Box<[u8]>> {
+    let Copy::Held(copy) = chat.copy() else { return None };
+    let project = match chat.task(root.client()) {
+        Some(task) => task.project,
+        None => root.pages().project()?,
+    };
+    let (name, branch) = if let Repository::In { owner, name } = home::repository(root, project) {
+        let branch = landing_branch(root, project, &owner, &name);
+        (name, branch)
+    } else {
+        (super::foot::project_name(root, Some(project))?, None)
+    };
+    let mut base = [0; 7];
+    for (at, digit) in base.iter_mut().enumerate() {
+        let byte = *copy.base.get(at / 2).expect("the base holds a full object id");
+        *digit = hex_digit(if at % 2 == 0 { byte >> 4 } else { byte });
+    }
+    let separator = words.say(crate::words::Word::Separator, &[]);
+    let mut parts: List<&[u8]> = List::uncapped();
+    parts.push(b"A chat with its own copy of ").expect("first line fits memory");
+    parts.push(&name).expect("first line fits memory");
+    if let Some(branch) = branch {
+        parts.push(b", from ").expect("first line fits memory");
+        parts.push(branch).expect("first line fits memory");
+    } else {
+        parts.push(b",").expect("first line fits memory");
+    }
+    parts.push(b" at ").expect("first line fits memory");
+    parts.push(&base).expect("first line fits memory");
+    parts.push(b".").expect("first line fits memory");
+    for (index, exit) in copy.exits.iter().enumerate() {
+        parts.push(if index == 0 { b" When it's ready: " } else { &separator }).expect("exit headlines fit memory");
+        parts.push(&exit.headline).expect("exit headlines fit memory");
+    }
+    Some(concat(parts.as_slice()))
 }
 
 pub(super) fn entries(root: &Domain, whole: bool, words: &Words) -> Box<[Entry]> {

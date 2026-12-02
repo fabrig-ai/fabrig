@@ -61,7 +61,7 @@ pub(in crate::tests) fn turn(blocks: &[c::Block]) -> c::DecodedActivityLine {
     row.decoded = Some(turn);
     row
 }
-fn chat_limits() -> d::Limits {
+pub(in crate::tests) fn chat_limits() -> d::Limits {
     let mut limits = f::limits();
     // The run watch carries the task address in its bounded raw input.
     limits.client.domain.text = 64;
@@ -70,8 +70,12 @@ fn chat_limits() -> d::Limits {
     limits
 }
 pub(in crate::tests) fn chat_event(root: &mut Domain, event: Event) -> Queue<d::Request> {
+    chat_event_under(root, event, chat_limits())
+}
+
+pub(in crate::tests) fn chat_event_under(root: &mut Domain, event: Event, limits: d::Limits) -> Queue<d::Request> {
     let mut out = Queue::uncapped();
-    d::step(root, &Env { now: Time::ZERO, wall: f::NOW, limits: chat_limits() }, event, &mut out);
+    d::step(root, &Env { now: Time::ZERO, wall: f::NOW, limits }, event, &mut out);
     out
 }
 fn link() -> jig_client_protocol_link::Limits {
@@ -110,6 +114,17 @@ pub(in crate::tests) fn cancelled_task() -> c::Task {
     })));
     task
 }
+pub(in crate::tests) enum CopyRead {
+    Waiting,
+    None,
+    Held(Box<w::CopyAnswer>),
+}
+
+pub(in crate::tests) struct CopyFixture {
+    pub read: CopyRead,
+    pub home: Option<(&'static [u8], Option<&'static [u8]>)>,
+}
+
 #[expect(clippy::struct_excessive_bools, reason = "fixture flags independently supply chat, prompt and document facts")]
 pub(in crate::tests) struct Input {
     pub(in crate::tests) proposal: bool,
@@ -131,6 +146,7 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) body: Option<&'static [u8]>,
     pub(in crate::tests) draft_title: Option<&'static [u8]>,
     pub(in crate::tests) goal: Option<bool>,
+    pub(in crate::tests) copy: Option<CopyFixture>,
 }
 impl Input {
     pub(in crate::tests) fn empty() -> Self {
@@ -154,6 +170,7 @@ impl Input {
             body: None,
             draft_title: None,
             goal: None,
+            copy: None,
         }
     }
 }
@@ -202,17 +219,31 @@ fn activity_page(input: &Input, before: Option<c::Cursor>, answered: &mut bool) 
         after: None,
     }
 }
+pub(in crate::tests) fn root(input: &Input) -> Domain {
+    root_under(input, chat_limits())
+}
+
 #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture answers its task, activity and run documents alone")]
 #[expect(clippy::too_many_lines, reason = "the fixture answers chat and view reads through the root's events")]
 #[expect(clippy::manual_map, reason = "the read answer uses an explicit match rather than a closure")]
-pub(in crate::tests) fn root(input: &Input) -> Domain {
-    let mut root = d::unlinked(&chat_limits(), f::SEED);
-    chat_event(&mut root, Event::Client { event: jig_client::Event::StartUnlinked { kept: List::with_capacity(0) } });
-    chat_event(
+#[expect(clippy::disallowed_methods, reason = "the fixture locates the chip for a delegate watch")]
+pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
+    let env = Env { now: Time::ZERO, wall: f::NOW, limits };
+    let mut root = d::unlinked(&limits, f::SEED);
+    let step = |root: &mut Domain, event| {
+        let mut out = Queue::uncapped();
+        d::step(root, &env, event, &mut out);
+        out
+    };
+    step(&mut root, Event::Client { event: jig_client::Event::StartUnlinked { kept: List::with_capacity(0) } });
+    step(
         &mut root,
         Event::LookKept { look: d::pages::terminal::Look { terminal: true, ..d::pages::terminal::Look::default() } },
     );
-    let mut opened = chat_event(
+    if input.copy.is_some() {
+        step(&mut root, Event::Launchpad);
+    }
+    let mut opened = step(
         &mut root,
         Event::Start {
             address: if input.talk { Address::Talk { project: 1, task: TASK } } else { Address::Chat { task: TASK } },
@@ -220,18 +251,15 @@ pub(in crate::tests) fn root(input: &Input) -> Domain {
             with: Some(jig_client::With::Transport),
         },
     );
-    chat_event(
-        &mut root,
-        Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Served { served: true } } },
-    );
+    step(&mut root, Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Served { served: true } } });
     let mut out = Queue::uncapped();
-    let mut me = f::me(&[b"Hello"]);
+    let mut me = f::me(&[if input.copy.is_some() { b"hello" } else { b"Hello" }]);
     if input.session || input.asking {
         let mut template = crate::tests::foot::template(if input.session { 6 } else { 5 });
         template.executor = c::TemplateExecutor::Charter(if input.session { 12 } else { 1 });
         me.projects.get_mut(0).unwrap().templates = List::from_boxed(Box::new([template]));
     }
-    let mut replies = chat_event(
+    let mut replies = step(
         &mut root,
         Event::Client {
             event: jig_client::Event::Up {
@@ -451,15 +479,20 @@ pub(in crate::tests) fn root(input: &Input) -> Domain {
                     UnlinkedRequest::Down {
                         down:
                             Down::Open {
-                                watch,
-                                subject: jig_client::Watchable::Jig(c::Subject::Task { task: DELEGATE }),
-                                ..
+                                watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task: child }), ..
                             },
                     },
-            } => {
+            } if child != TASK => {
                 let mut delegate = task.clone();
-                delegate.chip.task = DELEGATE;
-                delegate.chip.title = c::DocumentText::complete(text(b"Check the records"));
+                if child == DELEGATE {
+                    delegate.chip.task = DELEGATE;
+                    delegate.chip.title = c::DocumentText::complete(text(b"Check the records"));
+                } else if let Some(chip) = task.delegates.iter().find(|delegate| delegate.chip.task == child) {
+                    delegate.chip = chip.chip.clone();
+                } else {
+                    continue;
+                }
+                delegate.delegates.clear();
                 delegate.requester = c::Requester::Task(TASK);
                 Some(jig_client::Up::Watched {
                     watch,
@@ -535,13 +568,24 @@ pub(in crate::tests) fn root(input: &Input) -> Domain {
                     UnlinkedRequest::Down {
                         down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                     },
-            } if input.goal.is_some() => {
+            } if input.goal.is_some() || input.copy.is_some() => {
                 let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
                     w::Watch::Forges => wire::forges(&w::Forges {
-                        forges: f::goal_forges(true),
+                        forges: match &input.copy {
+                            Some(copy) => copy_forges(copy),
+                            None => f::goal_forges(true),
+                        },
                         full: List::with_capacity(0),
                         linked: false,
                     }),
+                    w::Watch::Copy(subject) if input.copy.is_some() => {
+                        assert_eq!(subject.task, TASK);
+                        match &input.copy.as_ref().unwrap().read {
+                            CopyRead::Waiting => continue,
+                            CopyRead::None => Box::default(),
+                            CopyRead::Held(copy) => w::Record::encode(copy.as_ref(), &w::CEILINGS).unwrap(),
+                        }
+                    }
                     w::Watch::Dismissed => {
                         let mut dismissed = List::with_capacity(wire::DISMISSED);
                         if input.goal == Some(true) {
@@ -611,11 +655,25 @@ pub(in crate::tests) fn root(input: &Input) -> Domain {
             _ => None,
         };
         if let Some(up) = up {
-            let mut replies = chat_event(&mut root, Event::Client { event: jig_client::Event::Up { up } });
+            let mut replies = step(&mut root, Event::Client { event: jig_client::Event::Up { up } });
             while let Some(reply) = replies.pop() {
                 out.push(reply);
             }
         }
     }
     root
+}
+
+#[expect(clippy::manual_map, reason = "the fixture keeps the optional branch without a closure")]
+fn copy_forges(copy: &CopyFixture) -> List<w::ForgeRow> {
+    let mut rows = f::goal_forges(copy.home.is_some());
+    if let Some((name, branch)) = copy.home {
+        let home = rows.get_mut(0).unwrap().repositories.get_mut(0).unwrap();
+        home.name = name.into();
+        home.landing = match branch {
+            Some(branch) => Some(branch.into()),
+            None => None,
+        };
+    }
+    rows
 }

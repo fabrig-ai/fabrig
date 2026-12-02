@@ -100,6 +100,9 @@ pub struct StyleLook {
     pub label: bool,
     pub mark: Option<Mark>,
     pub described: Option<Paint>,
+    /// An options item's description wraps below its name at this indent from the row's start.
+    /// A named text child aligned End can then share the name's row. None keeps the inline description.
+    pub option_description_indent: Option<u16>,
     /// Replaces an active options item's name paint over its region, beneath active and focus paint.
     /// None keeps the item's composed paint; descriptions, marks and bands are unchanged.
     pub active_name: Option<Paint>,

@@ -134,6 +134,7 @@ fn forge_rows(root: &mut Domain, watch: Token, number: Option<u16>, adopted: boo
                                 owner: b"work".as_slice().into(),
                                 name: b"hello".as_slice().into(),
                                 project: f::PROJECT,
+                                landing: Some(b"main".as_slice().into()),
                             })
                             .unwrap();
                     }

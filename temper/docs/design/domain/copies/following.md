@@ -161,8 +161,9 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
   wall reads as not attended at the next read or mark.
 - **Nothing decides by it:** it is a fact for the clients, which draw a
   chat's suggestion and offers inline while attended and on Needs you
-  while not (`../../draft/one-door.md`, 6 and 8). Today's pages send no
-  `Attend`, so no chat is attended and all of it is on Needs you.
+  while not (`../../draft/one-door.md`, 6 and 8). The terminal attends
+  a chat in its own copy while it is on screen
+  (`../../client/tui/pages/copy.md`, 8); the web sends none yet.
 - **`temper ctl chat attend CHAT [--leave]`** sends one
   (`../../client/ctl/tools-acts.md`, 1).
 

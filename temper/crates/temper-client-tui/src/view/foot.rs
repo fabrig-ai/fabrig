@@ -1,5 +1,5 @@
 //! The composer, quiet line and lists (temper/docs/design/client/tui/pages/README.md, 1 and temper/docs/design/client/tui/box.md, The foot).
-use super::{Binds, chat as conversation, front, text, working};
+use super::{Binds, chat as conversation, copy, front, text, working};
 use crate::{
     Event, Local, Tui, look,
     words::{Word, Words},
@@ -34,6 +34,7 @@ pub(crate) struct Foot {
     pub composer: Option<Composer>,
     pub working: working::Row,
     pub project: Option<Box<[u8]>>,
+    pub own_change: Option<Box<[u8]>>,
     pub paused: bool,
     pub calls: Calls,
     pub pause: bool,
@@ -41,6 +42,8 @@ pub(crate) struct Foot {
     pub launchpad: bool,
     pub needs: Count,
     pub notice: Option<Box<[u8]>>,
+    pub offer_hint: Option<(u64, Box<[u8]>)>,
+    pub offer_refusal: Option<Box<[u8]>>,
     pub box_start: Option<Box<[u8]>>,
     pub box_state: Option<(Box<[u8]>, Style)>,
     pub playground: bool,
@@ -82,6 +85,7 @@ pub(crate) struct Composer {
 pub(crate) struct Options {
     pub style: Style,
     pub head: Option<Box<[u8]>>,
+    pub close_work: Box<[Box<[u8]>]>,
     pub why: Option<Box<[u8]>>,
     pub name: Box<[u8]>,
     pub items: Box<[OptionItem]>,
@@ -91,6 +95,7 @@ pub(crate) struct Options {
 pub(crate) struct OptionItem {
     pub name: Box<[u8]>,
     pub words: Box<[u8]>,
+    pub side: Box<[u8]>,
     pub selected: bool,
     pub disabled: bool,
     pub event: Event,
@@ -165,6 +170,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         Some(command) => crate::words::place(command),
         None => None,
     };
+    let project_name = project_name(root, project);
     let placeholder = if let Some((_title, placeholder)) = place_words {
         words.say(placeholder, &[])
     } else if let Some(talking) = talking {
@@ -174,8 +180,10 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         )
     } else if chat.is_some() {
         words.say(if ended { Word::Ended } else { Word::ChatReply }, &[])
-    } else if project.is_some() {
-        words.say(Word::BoxStart, &[])
+    } else if project.is_some()
+        && let Some(name) = &project_name
+    {
+        words.say(Word::BoxStart, &[Hole::Name(name.clone())])
     } else {
         shared::say(words.view(), TerminalWord::Commands)
     };
@@ -202,9 +210,13 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     if place.is_none() && list.is_none() && value.is_empty() && !signing_in {
         list = lists::proposal(root, tui, words);
     }
+    let in_chat = super::conversation_drawn(root, tui);
+    if list.is_none() && value.is_empty() && in_chat {
+        list = copy::list(root, tui, words);
+    }
     let rule = if let Some((title, _placeholder)) = place_words {
         Some(Rule {
-            project: project_name(root, project).unwrap_or_default(),
+            project: project_name.clone().unwrap_or_default(),
             title: words.say(title, &[]),
             task: None,
             place: crate::place(tui.address(), tui.front() || tui.boxed()),
@@ -276,6 +288,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                         None => {
                             if chat.is_some() {
                                 Word::Message
+                            } else if project.is_some() {
+                                Word::NewChat
                             } else {
                                 Word::AskTemper
                             }
@@ -304,6 +318,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             Some(notice) => Some(words.notice(notice)),
             None => None,
         },
+        offer_hint: if in_chat { copy::hint(root, tui, words) } else { None },
+        offer_refusal: if in_chat { copy::refusal(root, tui, words) } else { None },
         box_start: if super::welcome::shown(root, tui)
             && !temper_client_domain::pages::welcome::signed_in(root)
             && !super::sign_in_drawn(root, tui)
@@ -315,7 +331,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         },
         box_state: front::box_state(tui, words),
         playground: front::playground(root, project),
-        project: project_name(root, project),
+        project: project_name,
+        own_change: own_change(chat, words),
         paused,
         calls: if tui.calls_shown() && super::conversation_drawn(root, tui) { Calls::Shown } else { Calls::None },
         pause: talking.is_none() && shared::offered(root, task, Command::Pause),
@@ -361,6 +378,16 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         list,
         reply: reply.into_boxed(),
     }
+}
+
+fn own_change(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
+    let chat::Copy::Held(copy) = chat?.copy() else { return None };
+    let change = copy.change.as_ref()?;
+    Some(concat(&[
+        &words.view().say(Shared::Chat, &[Hole::Number(change.task)]),
+        &words.say(Word::Separator, &[]),
+        &change.state,
+    ]))
 }
 
 fn proposal_refusal(root: &Domain, words: &Words) -> Option<Box<[u8]>> {
@@ -464,23 +491,29 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
     } else {
         Box::default()
     };
-    let mut right = List::with_capacity(10);
+    let mut right = List::with_capacity(12);
     if let Some(notice) = &part.notice {
         right.push((copy_of(notice), look::SIGNAL, QuietPart::Keep)).expect("one notice fits");
     } else {
+        if let Some(change) = &part.own_change {
+            right.push((copy_of(change), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
+        }
+        if let Some((_, hint)) = &part.offer_hint {
+            right.push((copy_of(hint), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
+        }
         if let Some(start) = &part.box_start {
-            right.push((copy_of(start), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
+            right.push((copy_of(start), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
         }
         if let Some((state, style)) = &part.box_state {
-            right.push((copy_of(state), *style, QuietPart::Keep)).expect("ten quiet line parts");
+            right.push((copy_of(state), *style, QuietPart::Keep)).expect("quiet line parts fit");
         }
         if part.playground {
-            right.push((words.say(Word::Playground, &[]), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
+            right.push((words.say(Word::Playground, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
         }
         if part.paused {
             right
                 .push((shared::say(words.view(), TerminalWord::Paused), look::HINT, QuietPart::Keep))
-                .expect("ten quiet line parts");
+                .expect("quiet line parts fit");
         }
         if let Some(mode) = part.pane {
             let (state, key) = match mode {
@@ -488,14 +521,14 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
                 chat::document::Mode::Split => (Word::PaneHalf, Word::PaneWidens),
                 chat::document::Mode::Draft => (Word::PaneAll, Word::PaneFolds),
             };
-            right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
-            right.push((words.say(key, &[]), look::HINT, QuietPart::PaneKey)).expect("ten quiet line parts");
+            right.push((words.say(state, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
+            right.push((words.say(key, &[]), look::HINT, QuietPart::PaneKey)).expect("quiet line parts fit");
             if let Some(line) = &part.goal {
-                right.push((copy_of(line), look::HINT, QuietPart::Goal)).expect("ten quiet line parts");
+                right.push((copy_of(line), look::HINT, QuietPart::Goal)).expect("quiet line parts fit");
             }
         }
         if let Some(session) = &part.talk_session {
-            right.push((copy_of(session), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
+            right.push((copy_of(session), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
         }
         let calls: &[Word] = match part.calls {
             Calls::None => &[],
@@ -503,12 +536,12 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
             Calls::Shown => &[Word::CallsShown, Word::CallsHide],
         };
         for word in calls {
-            right.push((words.say(*word, &[]), look::HINT, QuietPart::Calls)).expect("ten quiet line parts");
+            right.push((words.say(*word, &[]), look::HINT, QuietPart::Calls)).expect("quiet line parts fit");
         }
         if list_focused {
-            right.push((words.say(Word::ListKeys, &[]), look::HINT, QuietPart::Keep)).expect("ten quiet line parts");
+            right.push((words.say(Word::ListKeys, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
         } else if !needing.is_empty() {
-            right.push((needing, look::SIGNAL, QuietPart::Keep)).expect("ten quiet line parts");
+            right.push((needing, look::SIGNAL, QuietPart::Keep)).expect("quiet line parts fit");
         }
     }
     let drafter = words.say(Word::Drafter, &[]);
@@ -642,9 +675,15 @@ pub(crate) fn draw(
     }
     b.close();
     let escape = if let Some(list) = &part.list {
-        lists::draw(b, list, binds);
+        lists::draw(b, list, binds, part.offer_refusal.as_deref());
         Some(list.escape.clone())
     } else {
+        if let Some(line) = &part.offer_refusal {
+            b.open(Role::Region);
+            b.region(look::LIST);
+            text(b, Role::Paragraph, line, Some(look::SIGNAL));
+            b.close();
+        }
         quiet(b, part, words, list_focused);
         None
     };

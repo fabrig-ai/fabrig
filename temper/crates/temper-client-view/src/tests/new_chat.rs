@@ -120,6 +120,7 @@ fn meta_line_uses_the_home_repository_or_the_project_name() {
                     owner: b"owner".as_slice().into(),
                     name: b"repo".as_slice().into(),
                     project: f::PROJECT,
+                    landing: Some(b"main".as_slice().into()),
                 })
                 .unwrap();
         }

@@ -3229,13 +3229,37 @@ fn forges_lists_web_and_only_each_forges_adoptions_for_every_kind() {
         );
         let own = adopted();
         outputs(&mut d, Event::Restore { record: Stored::Repository(own.clone()) });
+        let second = Repository {
+            name: b"other".as_slice().into(),
+            provider: skein_forge::api::Repository { repository: 3, ..own.provider },
+            home: false,
+            landing: b"trunk".as_slice().into(),
+            ..own.clone()
+        };
+        outputs(&mut d, Event::Restore { record: Stored::Repository(second.clone()) });
         let mut elsewhere = own.clone();
         elsewhere.provider.forge = 2;
         outputs(&mut d, Event::Restore { record: Stored::Repository(elsewhere) });
         let rows = d.forges();
         let [row] = rows.rows.as_ref() else { panic!("one configured forge") };
         assert_eq!(row.web.as_deref(), Some(b"https://forge.example".as_slice()));
-        assert_eq!(row.repositories.as_ref(), &[AdoptedRow { owner: own.owner, name: own.name, project: own.project }]);
+        assert_eq!(
+            row.repositories.as_ref(),
+            &[
+                AdoptedRow {
+                    owner: own.owner,
+                    name: own.name,
+                    project: own.project,
+                    landing: Some(b"main".as_slice().into())
+                },
+                AdoptedRow {
+                    owner: second.owner,
+                    name: second.name,
+                    project: second.project,
+                    landing: Some(b"trunk".as_slice().into())
+                },
+            ],
+        );
     }
 }
 

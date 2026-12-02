@@ -34,11 +34,10 @@ Illustrative, a person in two projects, Hello and shop:
    ✓ shop    Expired coupons say why · asked yesterday        /needs walks them
 
  Start
-   /change   one change, run as Hello's way says
-   /ask      Ask temper
+   /ask   Ask temper
 
 ────────────────────────────────────────────────────────────────────────────────
-❯ Ask for a change, or ask temper.  / for commands
+❯ What do you want to do in Hello?  / for commands
 ────────────────────────────────────────────────────────────────────────────────
  ● Live · Hello · Claude Opus 5.5 · high                    2 need you · /needs
 ```
@@ -76,9 +75,9 @@ Illustrative, a person in two projects, Hello and shop:
 ## 2. Its reads, across the person's projects
 
 - **Its project:** the root's, `Home { project }`. Start, the box and
-  the quiet line are that project's: the box asks
-  Ask temper in it with Home's composer and picker (`../../pages/home.md`, 1,
-  *In the TUI*), and `/change` starts its chat. The brief, Where you
+  the quiet line are that project's: the box's words start a chat in its
+  own copy of it, with Home's composer's words and picker (`copy.md`,
+  1), and `/ask` asks Ask temper in it. The brief, Where you
   left off and Needs you are the person's, across their projects, as
   `../../../draft/surfaces.md`, 11.1 has them.
 - **Asked by the TUI alone:** the domain's
@@ -405,11 +404,11 @@ letter starts the walk. On a chat a chat's question is its own.
   while the roles' watch has not answered, and with no row.
 - **Start,** the next section, while the launchpad has a project: the
   term "Start" (`tui-head`) and a row each for the TUI's commands that
-  start work, its name (`tui-name`) padded with spaces to the longer and
-  three more, then its words (`tui-hint`): "/draft", "a design session
+  start work, its name (`tui-name`) padded with spaces to the longest of
+  the rows drawn and three more, then its words (`tui-hint`): "/draft", "a design session
   that ends in a draft and a goal", while the project offers drafts
   (`pages::drafts_offered(root, project)`, `../../pages/README.md`, *A chat's
-  document*); "/change", "one change, run as PROJECT's way says";
+  document*);
   "/talk", "a role, about its area", while the project has a live
   standing role (`README.md`, 2, *`/talk`*); "/ask", "Ask temper"; and
   in front of a box, while `/web` is offered, "/web", "Open temper in
@@ -451,7 +450,7 @@ letter starts the walk. On a chat a chat's question is its own.
     a need's starts the walk from it (6); a role's opens a talk with
     it, `Act::Go` to its `Talk { project, task }`, as `/talk`'s choice
     does (`README.md`, section 2, *`/talk`*); a Start row does what its
-    command pressed does: `/draft`, `/change` and `/ask` go to their
+    command pressed does: `/draft` and `/ask` go to their
     place not yet started, `/talk` opens its list, `/web` the browser.
   - *Out of it:* Esc goes back to the box and its words; so does a key
     that types (a character, a paste, Backspace or Delete), which then

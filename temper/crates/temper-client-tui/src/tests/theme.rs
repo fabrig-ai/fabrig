@@ -292,6 +292,7 @@ fn the_themes_are_valid_and_name_every_look() {
                     label,
                     mark,
                     described,
+                    option_description_indent: None,
                     active_name,
                     focused_value: if style == look::FIELD { Some(Paint::NONE) } else { None },
                     spaced,

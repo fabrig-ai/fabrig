@@ -44,7 +44,12 @@ pub(super) fn forges(world: World) -> Box<[u8]> {
     if step == 22 {
         parts
             .repositories
-            .push(w::Adoption { owner: b"sam".as_slice().into(), name: b"widget".as_slice().into(), project: 1 })
+            .push(w::Adoption {
+                owner: b"sam".as_slice().into(),
+                name: b"widget".as_slice().into(),
+                project: 1,
+                landing: Some(b"main".as_slice().into()),
+            })
             .expect("adoption room");
     }
     let mut forges = List::with_capacity(1);
