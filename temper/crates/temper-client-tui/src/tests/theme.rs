@@ -43,6 +43,7 @@ fn the_themes_are_valid_and_name_every_look() {
             let theme = theme(scheme, background);
             assert!(theme.valid());
             assert_eq!(theme.placeholder, fore(faint));
+            assert_eq!(theme.heading, Paint { bold: true, ..Paint::NONE });
             assert_eq!(theme.glyphs, Glyphs { focus: '❯', mask: '•' });
             if theme.active != (Paint { back, ..Paint::NONE }) {
                 failures.push((scheme, "active")).unwrap();

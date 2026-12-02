@@ -47,6 +47,81 @@ fn border_titles_keep_their_heading_paint() {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the frame's validated print gives readable paint mismatches")]
+fn body_headings_use_themes_paint_but_border_titles_do_not() {
+    let mut b = Builder::new(&LIMITS);
+    b.open(Role::Page);
+    b.open(Role::Banner);
+    b.region(fixtures::TOP);
+    b.open(Role::Heading { level: 1 });
+    b.open(Role::Text);
+    b.style(fixtures::BLUE);
+    b.text(skein_ui::Run::Plain, b"Title");
+    b.close();
+    b.close();
+    b.close();
+    b.open(Role::Main);
+    b.region(fixtures::SIDE);
+    for (level, words) in [(1, b"First".as_slice()), (2, b"Second"), (3, b"Purpose")] {
+        fixtures::leaf(&mut b, Role::Heading { level }, words);
+    }
+    b.open(Role::Heading { level: 4 });
+    b.text(skein_ui::Run::Plain, b"Fourth ");
+    b.open(Role::Text);
+    b.style(fixtures::BLUE);
+    b.text(skein_ui::Run::Plain, b"ink");
+    b.close();
+    b.close();
+    fixtures::leaf(&mut b, Role::Paragraph, b"Plain");
+    b.close();
+    b.close();
+    let tree = fixtures::finish(b);
+    let mut theme = fixtures::theme();
+    theme.heading = fixtures::RED_PAINT;
+    for look in &mut theme.regions {
+        if look.region == fixtures::SIDE {
+            look.place = crate::Place::Body;
+            look.border = None;
+            look.pad = 0;
+            look.paint.fore = fixtures::BLUE_PAINT.fore;
+        }
+    }
+    let size = Size { columns: 16, rows: 7 };
+    let mut frame = Frame::new(size);
+    render(&tree, &theme, size, &mut Focus::default(), &mut frame);
+    assert_eq!(
+        frame.text().as_ref(),
+        b"+- Title ------+\n+--------------+\nFirst\nSecond\nPurpose\nFourth ink\nPlain\n"
+    );
+    let print = frame.print();
+    assert_eq!(
+        core::str::from_utf8(&print).unwrap(),
+        "+- Title ------+\n\
+         +--------------+\n\
+         First\n\
+         Second\n\
+         Purpose\n\
+         Fourth ink\n\
+         Plain\n\
+         --\n\
+         aaabbbbbaaaaaaaa\n\
+         aaaaaaaaaaaaaaaa\n\
+         cccccddddddddddd\n\
+         ccccccdddddddddd\n\
+         cccccccddddddddd\n\
+         ccccccceeedddddd\n\
+         dddddddddddddddd\n\
+         --\n\
+         a: bold\n\
+         b: fore #0000FF italic\n\
+         c: fore #FF0000 back #202020 bold\n\
+         d: fore #0000FF back #202020\n\
+         e: fore #0000FF back #202020 bold italic\n\
+         no cursor\n",
+    );
+}
+
+#[test]
 #[expect(clippy::disallowed_macros, reason = "hand-written frames are the independent every-role oracle")]
 #[expect(clippy::disallowed_types, reason = "lossy strings make the golden's failed byte comparison readable")]
 fn every_role_state_and_property_is_laid() {

@@ -139,8 +139,10 @@ Illustrative (the request's 03, with the look request
     lists are numbered, as skein's reader orders them, and a table's
     columns line up, two columns in with the other blocks, ruled and its
     head bold (skein's `ui/screen.md`, 5.5), so that the chat reads as
-    its mockups do (the user's request of 2026-12-01). The words being
-    written are read inside the same group;
+    its mockups do (the user's request of 2026-12-01); a heading, of any
+    level, is its words alone, bold, without its `#`s (`../theme.md`, 2,
+    *Its headings*). The words being written are read inside the same
+    group, a heading among them drawn the same while it grows;
     - *Its blocks stand apart* (the user's request of 2026-12-01: "the
       spacing is often a bit tight"): the group carries `tui-spaced`
       too, as the conversation's list does, so that one blank row stands
