@@ -2,6 +2,7 @@
 //! whole rows: the parent saves them in the decision and only then sends
 //! `Committed` for a new outbox entry (jig's domain/connectors-effects.md, 1.2).
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::tasks::NewsClass;
 use skein_lib::{List, Token};
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_issues as issues;
@@ -1159,6 +1160,22 @@ pub enum Topic {
         goal: u64,
     },
 }
+
+impl Topic {
+    /// Deliver each pull transition separately: successive transitions have the same generic words.
+    pub const fn delivers_each(&self) -> bool {
+        match self {
+            Self::Pull { .. } => true,
+            Self::Landings { .. }
+            | Self::Ci { .. }
+            | Self::Participation { .. }
+            | Self::Findings { .. }
+            | Self::Copy { .. }
+            | Self::Documents { .. } => false,
+        }
+    }
+}
+
 /// A subscriber's classification of observed news.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Class {
@@ -1169,6 +1186,18 @@ pub enum Class {
     /// The task has no need to hear this event.
     Dropped,
 }
+
+impl Class {
+    /// Translate the forge classification to jig's task inbox classification.
+    pub const fn news_class(self) -> NewsClass {
+        match self {
+            Self::Wakes => NewsClass::Wakes,
+            Self::Kept => NewsClass::Kept,
+            Self::Dropped => NewsClass::Dropped,
+        }
+    }
+}
+
 /// News delivered through a topic to task inboxes.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum News {

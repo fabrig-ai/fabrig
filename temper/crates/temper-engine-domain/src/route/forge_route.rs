@@ -2889,28 +2889,14 @@ fn outputs_judging(
             forge::Request::News { task, subscription, topic, news, class } => {
                 // A subscribed reader need not be a procedure or a resource holder.
                 // Jig checks that the subscription and its task still accept news.
-                let class = match class {
-                    forge::Class::Wakes => tasks::NewsClass::Wakes,
-                    forge::Class::Kept => tasks::NewsClass::Kept,
-                    forge::Class::Dropped => tasks::NewsClass::Dropped,
-                };
                 super::forge_up(
                     domain,
                     Up::Topics(topics::Up::News {
                         task,
                         subscription,
                         topic: subscription,
-                        class,
-                        // Successive pull transitions have the same generic words.
-                        each: match topic {
-                            forge::Topic::Pull { .. } => true,
-                            forge::Topic::Landings { .. }
-                            | forge::Topic::Ci { .. }
-                            | forge::Topic::Participation { .. }
-                            | forge::Topic::Findings { .. }
-                            | forge::Topic::Copy { .. }
-                            | forge::Topic::Documents { .. } => false,
-                        },
+                        class: class.news_class(),
+                        each: topic.delivers_each(),
                         words: news_words(&news, env.limits.tasks.message_bytes),
                     }),
                 );
