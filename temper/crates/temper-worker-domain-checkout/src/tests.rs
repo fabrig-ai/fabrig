@@ -946,10 +946,9 @@ fn preparation_detail_bounds_names_and_keeps_fields_before_cutting_words() {
             assert_eq!(h.next(hold, Done::Fetched { commit: commit(7) }).kind(), Kind::CheckOut);
             assert_eq!(h.next(hold, Done::Succeeded).kind(), Kind::IsAncestor);
             assert_eq!(h.next(hold, Done::IsAncestor { contains: false }).kind(), Kind::Merge);
-            let Prepared::Failed { failure, detail } = prepared(h.one(Event::Done {
-                owner: hold,
-                done: Done::Conflicted { files: Box::new([bytes(b"code")]), cut: false },
-            })) else {
+            let Prepared::Failed { failure, detail } =
+                prepared(h.one(Event::Done { owner: hold, done: Done::conflicted(Box::new([bytes(b"code")]), false) }))
+            else {
                 panic!("conflicted head fails")
             };
             assert_eq!(failure, Failure::Conflicted { repository: 0, head: commit(7) });
@@ -999,7 +998,7 @@ fn a_push_commits_the_tree_on_its_start_and_pushes_it_to_the_push_branch() {
     let mut h = Harness::new(LIMITS);
     let hold = h.ready(1, two(b"w"));
     let commit_op = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
-    let Op::Commit { at, parent, title, body, identity, merging: None, always: false, snapshot } = commit_op else {
+    let Op::Commit { at, parent, title, body, identity, merging: None, always: false, snapshot, .. } = commit_op else {
         panic!("a commit: {commit_op:?}")
     };
     assert_eq!(snapshot, Some(crate::git::Snapshot { remote: remote(b"a"), account: None, pushed: Some(commit(1)) }));
@@ -1193,7 +1192,7 @@ fn repushing_the_tasks_delivery_refuses_a_branch_moved_since_prepare() {
 fn a_save_does_not_repush_the_tasks_delivery() {
     let mut h = Harness::new(LIMITS);
     let hold = delivered_hold(&mut h, 1, Some(commit(11)), commit(11));
-    h.one(Event::PushUnchecked { hold });
+    h.one(Event::PushUnchecked { hold, deadline: Time::from_nanos(u64::MAX) });
     assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
     h.one(Event::Save { hold, message: message() });
     assert_eq!(&*landings(h.one(Event::Done { owner: hold, done: Done::Unchanged })), &[Landing::Unchanged]);
@@ -2393,7 +2392,7 @@ fn merge_preparation_transfers_conflict_paths_and_facts_keep_only_counts() {
     let Op::Merge { theirs, .. } = h.next(hold, Done::Succeeded) else { panic!("merge") };
     assert_eq!(theirs, commit(7));
     let files = Box::new([bytes(b"src/a"), bytes(b"src/b")]);
-    let ready = h.one(Event::Done { owner: hold, done: Done::Conflicted { files, cut: false } });
+    let ready = h.one(Event::Done { owner: hold, done: Done::conflicted(files, false) });
     let Request::Prepared { prepared: Prepared::Ready { replayed: _, workspace, conflicts }, .. } = ready else {
         panic!("ready with conflicts")
     };
@@ -2479,8 +2478,7 @@ fn merge_marker_refusal_preserves_second_parent_until_commit_and_verification_ad
     let asked = io(h.one(Event::Push { way: None, hold, message: message() }), hold);
     let Op::Commit { parent, merging, .. } = asked else { panic!("merge commit") };
     assert_eq!((parent, merging), (commit(1), Some(commit(7))));
-    let end =
-        h.one(Event::Done { owner: hold, done: Done::Conflicted { files: Box::new([bytes(b"src/a")]), cut: false } });
+    let end = h.one(Event::Done { owner: hold, done: Done::conflicted(Box::new([bytes(b"src/a")]), false) });
     assert_eq!(
         end,
         Request::Pushed {
@@ -2547,7 +2545,7 @@ fn oversized_or_duplicate_terminal_paths_are_dropped_without_retention() {
         let mut h = Harness::new(MERGES);
         let hold = h.ready(1, merge_spec());
         h.one(Event::Push { way: None, hold, message: message() });
-        let end = h.one(Event::Done { owner: hold, done: Done::Conflicted { files, cut: false } });
+        let end = h.one(Event::Done { owner: hold, done: Done::conflicted(files, false) });
         let Request::Pushed { outcome: Outcome::Pushed { landings, .. }, .. } = end else { panic!("ended") };
         let Landing::Explained { fault: Fault::Broken, .. } = &landings[0] else { panic!("broken terminal") };
     }
@@ -2555,9 +2553,7 @@ fn oversized_or_duplicate_terminal_paths_are_dropped_without_retention() {
 
 #[test]
 fn releasing_an_inflight_merge_waits_for_its_terminal_and_never_exposes_a_ready_workspace() {
-    for done in
-        [Done::Merged, Done::Conflicted { files: Box::new([bytes(b"src/a")]), cut: false }, failed(Fault::Cancelled)]
-    {
+    for done in [Done::Merged, Done::conflicted(Box::new([bytes(b"src/a")]), false), failed(Fault::Cancelled)] {
         let mut h = Harness::new(MERGES);
         let (hold, _) = h.prepare(1, merge_spec());
         h.next(hold, Done::Succeeded);
@@ -2935,7 +2931,7 @@ fn a_producers_uncontained_base_still_leaves_a_conflicted_two_parent_merge() {
     };
     assert_eq!(theirs, commit(7));
     let files = Box::new([bytes(b"code")]);
-    let ready = h.one(Event::Done { owner: hold, done: Done::Conflicted { files, cut: false } });
+    let ready = h.one(Event::Done { owner: hold, done: Done::conflicted(files, false) });
     let Request::Prepared { prepared: Prepared::Ready { conflicts, .. }, .. } = ready else {
         panic!("ready with conflicts")
     };
@@ -3017,7 +3013,7 @@ fn merged_head_conflict_fails_naming_it() {
     h.next(hold, Done::Succeeded);
     h.next(hold, Done::IsAncestor { contains: false });
     assert_eq!(
-        h.one(Event::Done { owner: hold, done: Done::Conflicted { files: Box::new([bytes(b"code")]), cut: false } }),
+        h.one(Event::Done { owner: hold, done: Done::conflicted(Box::new([bytes(b"code")]), false) }),
         Request::Prepared {
             client: Token::new(1),
             prepared: Prepared::Failed {
@@ -3194,7 +3190,7 @@ fn unchecked_work_pushes_to_its_own_branch_and_the_next_commit_is_fresh() {
     for (saved_work, push_lands) in [(false, true), (true, true), (false, false), (true, false)] {
         let mut h = Harness::new(LIMITS);
         let hold = h.ready(1, one(b"w"));
-        let op = io(h.one(Event::PushUnchecked { hold }), hold);
+        let op = io(h.one(Event::PushUnchecked { hold, deadline: Time::from_nanos(u64::MAX) }), hold);
         let Op::Commit { title, body, always, snapshot, .. } = op else { panic!("save commits: {op:?}") };
         assert_eq!(
             snapshot,

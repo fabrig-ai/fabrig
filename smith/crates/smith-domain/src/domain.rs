@@ -248,9 +248,9 @@ impl Domain {
 
     /// A domain with room for `limits`, which [`crate::valid`] accepts,
     /// drawing randomness from `seed`: each child domain's seed is drawn from
-    /// it.
+    /// it. `rg_available` records the machine’s startup lookup.
     #[must_use]
-    pub fn new(limits: &Limits, config: Config, seed: u64) -> Domain {
+    pub fn new(limits: &Limits, config: Config, rg_available: bool, seed: u64) -> Domain {
         assert!(config.valid(limits), "configured endpoints and models fit their limits and are unique");
         let mut rng = Rng::new(seed);
         let session_seed = rng.next_u64();
@@ -260,7 +260,7 @@ impl Domain {
         let handoffs = limits::handoffs(limits).expect("valid limits");
         Domain {
             config,
-            run: run::Domain::new(&limits.run, run_seed),
+            run: run::Domain::new(&limits.run, rg_available, run_seed),
             session: session::Domain::new(&limits.session, session_seed),
             peers: Slab::with_capacity(peers),
             starts: Slab::with_capacity(limits.run.runs),

@@ -34,13 +34,15 @@ fn a_documents_end_confirms_only_the_admitted_commit_and_is_idempotent() {
     assert!(d.documents(WORK).is_none());
     let outcome = CopyLanding::Landed { commit: FIRST };
     assert_eq!(
-        d.tell_documents_push(at, &name, SENDER, CopyLanding::Landed { commit: NEXT }, &mut out),
+        d.tell_documents_push(at, &name, SENDER, CopyLanding::Landed { commit: NEXT }, None, &mut out),
         Err(b"the landed commit is not the admitted documents push".as_slice()),
     );
     assert!(d.documents_push_waiting(&name, SENDER));
-    d.tell_documents_push(at, &name, SENDER, outcome.clone(), &mut out).unwrap();
+    d.tell_documents_push(at, &name, SENDER, outcome.clone(), None, &mut out).unwrap();
     assert_eq!(d.nearest_write(&name).unwrap().state, WriteState::Confirmed);
     let row = Documents {
+        unsaved_holding: None,
+        ending: None,
         work: WORK,
         reference: REFERENCE.into(),
         repository: REPO,
@@ -50,7 +52,7 @@ fn a_documents_end_confirms_only_the_admitted_commit_and_is_idempotent() {
     };
     assert_eq!(d.documents(WORK), Some(&row));
     let mut duplicate = Queue::uncapped();
-    d.tell_documents_push(at, &name, SENDER, outcome, &mut duplicate).unwrap();
+    d.tell_documents_push(at, &name, SENDER, outcome, None, &mut duplicate).unwrap();
     assert!(duplicate.is_empty());
     assert!(!d.documents_push_waiting(&name, SENDER));
     d.admit_documents_push(&LIMITS, &name, Some(FIRST), None, NEXT, SENDER, DocumentsChange::default(), &mut out)
@@ -70,7 +72,7 @@ fn a_failed_documents_push_stops_fencing_but_waits_for_full_ref_readback() {
         let at = env().wall;
         d.admit_documents_push(&LIMITS, &name, None, None, FIRST, SENDER, DocumentsChange::default(), &mut out)
             .unwrap();
-        d.tell_documents_push(at, &name, SENDER, outcome.clone(), &mut out).unwrap();
+        d.tell_documents_push(at, &name, SENDER, outcome.clone(), None, &mut out).unwrap();
         assert_eq!(d.nearest_write(&name).unwrap().state, state);
         let row = d.documents(WORK).unwrap();
         assert_eq!(row.head, None);
@@ -148,7 +150,7 @@ fn admit(w: &mut World, before: Option<Commit>, after: Commit) {
 }
 
 fn tell(w: &mut World, outcome: CopyLanding, out: &mut Queue<Request>) {
-    w.d.tell_documents_push(env().wall, &reference(), SENDER, outcome, out).unwrap();
+    w.d.tell_documents_push(env().wall, &reference(), SENDER, outcome, None, out).unwrap();
 }
 
 fn repeated(w: &mut World, outcome: CopyLanding) {
@@ -338,7 +340,8 @@ fn a_final_documents_save_reports_the_failure_and_keeps_the_head() {
             if head.is_some() {
                 d.admit_documents_push(&LIMITS, &name, None, None, FIRST, SENDER, DocumentsChange::default(), &mut out)
                     .unwrap();
-                d.tell_documents_push(at, &name, SENDER, CopyLanding::Landed { commit: FIRST }, &mut out).unwrap();
+                d.tell_documents_push(at, &name, SENDER, CopyLanding::Landed { commit: FIRST }, None, &mut out)
+                    .unwrap();
             }
             d.documents_answered(at, &name, SENDER, outcome.clone(), &mut out);
             let row = d.documents(WORK).unwrap();
@@ -439,6 +442,8 @@ fn start_documents_keeps_the_source_until_the_absent_lease_settles() {
         let own = w.advance(DRAFT, b"at the work's save");
         w.event(Event::Restore {
             record: Stored::Documents(Documents {
+                ending: None,
+                unsaved_holding: None,
                 work: CHAT,
                 repository: REPO,
                 reference: CHAT_REF.into(),
@@ -452,6 +457,8 @@ fn start_documents_keeps_the_source_until_the_absent_lease_settles() {
         step(&mut w.d, &env(), Event::StartDocuments { task: WORK, source: CHAT, commit: offered }, &mut out);
         assert!(!w.d.can_start_documents(WORK, CHAT, LIMITS.name_bytes));
         let started = Documents {
+            unsaved_holding: None,
+            ending: None,
             work: WORK,
             repository: REPO,
             reference: REFERENCE.into(),

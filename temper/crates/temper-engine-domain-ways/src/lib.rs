@@ -21,4 +21,5 @@ pub use resolving::{
     landing_offer_prompt, loosens, resolve, resolve_chat,
 };
 pub use ways::*;
-pub use words::{can, cut_on_word, first_sentence, role_who};
+pub(crate) use words::AGENT_LINE;
+pub use words::{asked_room, can, chat_can, cut_on_word, first_sentence, instruction_line, line_from_asked, role_who};

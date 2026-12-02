@@ -32,7 +32,7 @@ pub const SAID: Style = Style { owner: OWNER, token: 12 };
 pub const AGENT: Style = Style { owner: OWNER, token: 13 };
 pub const RUN: Style = Style { owner: OWNER, token: 14 };
 pub const RUN_FAILED: Style = Style { owner: OWNER, token: 15 };
-pub const DOTS: Style = Style { owner: OWNER, token: 16 };
+pub const RESULT: Style = Style { owner: OWNER, token: 16 };
 pub const RUNNING: Style = Style { owner: OWNER, token: 17 };
 pub const END: Style = Style { owner: OWNER, token: 18 };
 pub const FIELD: Style = Style { owner: OWNER, token: 19 };
@@ -56,7 +56,7 @@ pub const MARK_VIOLET: Style = Style { owner: OWNER, token: 35 };
 /// The same mark as `STEP_NOW`, with bold confined to the step's words.
 pub(crate) const BOX_STEP: Style = Style { owner: OWNER, token: 36 };
 pub const RUN_OFF: Style = Style { owner: OWNER, token: 37 };
-pub const RESULT: Style = Style { owner: OWNER, token: 38 };
+pub const OFFER: Style = Style { owner: OWNER, token: 38 };
 pub const NAMES: Names<'static> = Names {
     owner: OWNER,
     prefix: b"tui",
@@ -77,7 +77,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-agent",
         b"tui-run",
         b"tui-run-failed",
-        b"tui-dots",
+        b"tui-result",
         b"tui-running",
         b"tui-end",
         b"tui-field",
@@ -99,7 +99,7 @@ pub const NAMES: Names<'static> = Names {
         b"tui-mark-violet",
         b"tui-box-step",
         b"tui-run-off",
-        b"tui-result",
+        b"tui-offer",
     ],
     regions: &[
         b"tui-top",

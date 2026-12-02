@@ -25,7 +25,7 @@ impl World {
                     .names
                     .task(&change.name)
                     .and_then(|task| self.store.change_hot(task))
-                    .and_then(|row| row.delegate.map(|(task, _)| task))
+                    .and_then(|row| row.delegate.as_ref().map(|(task, _)| *task))
                 else {
                     continue;
                 };
@@ -75,7 +75,7 @@ impl World {
         let mut answers = Vec::new();
         let story = self.workload.as_ref().expect("workload");
         for row in self.workload_tasks() {
-            if !matches!(row.executor, tasks::Executor::Person(_)) || story.answered.contains(&row.number) {
+            if !matches!(row.executor(), tasks::Executor::Person(_)) || story.answered.contains(&row.number) {
                 continue;
             }
             for goal in &story.workload.goals {

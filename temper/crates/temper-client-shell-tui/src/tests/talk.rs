@@ -23,7 +23,9 @@ fn role_chip() -> w::Chip {
     records::chip_from_rows(&rows)
 }
 pub(super) fn roles_host() -> Host {
-    roles_fixture().0
+    let (mut host, _) = roles_fixture();
+    finish_launchpad_wait(&mut host);
+    host
 }
 fn roles_fixture() -> (Host, Duties) {
     let (mut host, _, mut duties) = signed_host(true);

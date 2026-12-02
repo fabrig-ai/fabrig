@@ -212,6 +212,8 @@ fn panel(current: Option<u32>, may_change: bool) -> w::WaysPanel {
         own: path(0),
         may_change,
         files: List::with_capacity(0),
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
     }
 }
 #[expect(clippy::too_many_lines, reason = "the three paths keep their stops and supplied cards in one fixture")]
@@ -338,6 +340,7 @@ fn path(index: usize) -> w::BranchPath {
                 },
                 card: if let Some((_, who, name, label, value)) = code {
                     w::Card {
+                        line: None,
                         who: who.as_bytes().into(),
                         name: name.as_bytes().into(),
                         facts: List::from_boxed(Box::new([w::Fact {
@@ -347,6 +350,7 @@ fn path(index: usize) -> w::BranchPath {
                     }
                 } else if *actor == Person {
                     w::Card {
+                        line: None,
                         who: "a person · decides whether it lands".as_bytes().into(),
                         name: b"owner".as_slice().into(),
                         facts: List::from_boxed(Box::new([w::Fact {
@@ -356,6 +360,7 @@ fn path(index: usize) -> w::BranchPath {
                     }
                 } else {
                     w::Card {
+                        line: None,
                         who: "an agent · holds a change until it approves".as_bytes().into(),
                         name: if *step == S::Produce {
                             b"the producer".as_slice().into()
@@ -377,7 +382,12 @@ fn path(index: usize) -> w::BranchPath {
             }
         })
         .collect();
-    w::BranchPath { repository: None, branch: b"main".as_slice().into(), stops: List::from_boxed(stops) }
+    w::BranchPath {
+        gathered: None,
+        repository: None,
+        branch: b"main".as_slice().into(),
+        stops: List::from_boxed(stops),
+    }
 }
 fn way_item(tree: &Tree, index: usize) -> &Node {
     styled(tree, look::WAY_MENU)

@@ -8,6 +8,7 @@ mod outlook;
 mod owed;
 mod repairs;
 use super::*;
+pub(super) use repairs::save_in as save_finding_settings;
 use temper_engine_domain_world::{
     kinds,
     tier_runs::{self, LANDING_TICKS, RUN_TICKS, task, tier, until},
@@ -17,9 +18,14 @@ pub(super) fn project_two_triager() -> (World, engine::Assignment) {
     repairs::project_two(b"Triage project two's findings", Vec::new(), None)
 }
 
+pub(super) fn triager_after_finding(number: u32) -> (World, engine::Assignment) {
+    let before = forge_top::Finding { state: forge_top::FindingState::Dropped, ..repairs::finding(number) };
+    repairs::project_two(b"Triage project two's findings", vec![before], None)
+}
+
 /// The first park with an owed finding can wake the holder with its reminder.
 pub(super) fn reminded_run(world: &mut World, previous: &engine::Assignment) -> Option<engine::Assignment> {
-    if !task(world, previous.task).connector_holdings.iter().any(|kept| kept.state.reminder.is_some()) {
+    if !task(world, previous.task).connector_holdings().iter().any(|kept| kept.state.reminder.is_some()) {
         return None;
     }
     until(world, LANDING_TICKS, "holding reminder wakes its holder", |world| {
@@ -539,7 +545,7 @@ fn an_unlanded_routed_goal_ends_and_returns_its_red_to_the_triager_with_the_judg
     assert_eq!(findings(&world)[0].goal, Some(goal.task));
     let routed = findings(&world)[0].holding.as_ref().expect("goal holding");
     assert_eq!((routed.holder, routed.generation), (Some(goal.task), 2));
-    assert!(task(&world, triager).connector_holdings.is_empty());
+    assert_eq!(task(&world, triager).connector_holdings(), []);
     goal_landing::finish_goal(&mut world, &goal);
     let back = findings(&world)[0];
     assert_eq!(back.state, forge_top::FindingState::New);
@@ -549,7 +555,7 @@ fn an_unlanded_routed_goal_ends_and_returns_its_red_to_the_triager_with_the_judg
     assert_eq!(restarted.holder, Some(triager));
     assert_eq!(restarted.generation, 3);
     assert_eq!(restarted.state, forge_top::HoldingState::Delivered);
-    assert!(task(&world, goal.task).connector_holdings.is_empty());
+    assert_eq!(task(&world, goal.task).connector_holdings(), []);
     let repair = back.repair.as_ref().unwrap();
     assert_eq!(
         (repair.goal, repair.made, repair.attempts, repair.until, repair.judging),

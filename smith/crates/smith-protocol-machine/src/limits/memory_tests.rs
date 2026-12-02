@@ -68,7 +68,7 @@ fn every_pending_listing_keeps_its_largest_filter_within_the_bound() {
     let mut component = Component::new(
         &limits,
         Environment::encode(&[], &limits).expect("empty environment"),
-        Box::from(b"/usr/bin/rg".as_slice()),
+        Some(Box::from(b"/usr/bin/rg".as_slice())),
     );
     component.workspace(&workspace);
     meter.check(meter.end(), FILTERS_CEILING, &"component and root");

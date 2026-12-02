@@ -122,6 +122,7 @@ fn command(name: &[u8], arguments: &[&[u8]], kind: Kind) -> Step {
 }
 #[derive(Debug)]
 pub struct Launch {
+    pub program: Box<[u8]>,
     pub args: Box<[Box<[u8]>]>,
     pub name: Box<[u8]>,
     pub environment: Box<[Box<[u8]>]>,
@@ -186,6 +187,7 @@ pub struct Harness {
 }
 pub struct Opening {
     pub parent: Option<u32>,
+    pub ripgrep: Option<crate::host::Ripgrep>,
     pub link_form: crate::terminal::LinkForm,
     pub log_lines: Box<[Box<[u8]>]>,
     pub first_link: Option<crate::host::FirstLink>,
@@ -246,6 +248,7 @@ impl Harness {
             limits,
             echo,
             Opening {
+                ripgrep: None,
                 parent: None,
                 link_form: crate::terminal::LinkForm::Bare,
                 log_lines,
@@ -312,6 +315,7 @@ impl Harness {
             log_lines: opening.log_lines,
             front,
             first_link: opening.first_link,
+            ripgrep: opening.ripgrep,
             after_block: opening.after_block,
             echo,
             data: bytes::copy_of(b"/data"),
@@ -372,9 +376,10 @@ impl Harness {
         self.sim.calls(&mut self.calls);
         for _ in 0..self.calls.len() {
             let call = self.calls.pop().expect("counted call");
-            if let Ask::Spawn { args, env, pipes, .. } = &call.ask {
+            if let Ask::Spawn { program, args, env, pipes, .. } = &call.ask {
                 self.launches
                     .push(Launch {
+                        program: program.clone(),
                         args: args.clone(),
                         name: bytes::copy_of(child_name(args, self.script_owned)),
                         environment: env.clone(),
@@ -383,7 +388,8 @@ impl Harness {
                     })
                     .expect("bounded launches");
                 if self.script_owned
-                    || (self.stubborn && fixture_arguments(args).first().expect("program").as_ref() == b"never")
+                    || (self.stubborn
+                        && (is_ripgrep(args) || fixture_arguments(args).first().expect("program").as_ref() == b"never"))
                 {
                     let (_, token, _) = self.sim.hosted_spawn(call.ticket);
                     self.pending.push(token).expect("bounded hosted launches");
@@ -391,7 +397,7 @@ impl Harness {
             }
             if let Some(name) = &self.hold_spawn
                 && let Ask::Spawn { args, .. } = &call.ask
-                && args.last().expect("step name").as_ref() == name.as_ref()
+                && child_name(args, self.script_owned) == name.as_ref()
             {
                 assert!(self.held_spawn.is_none());
                 self.held_spawn = Some(call);
@@ -438,7 +444,7 @@ impl Harness {
                 return;
             }
             // The fake executes the wrapped fixture; launches retain the whole exec boundary.
-            *args = if self.script_owned {
+            *args = if self.script_owned || is_ripgrep(args) {
                 Box::new([bytes::copy_of(b"never")])
             } else {
                 Box::from(fixture_arguments(args))
@@ -1019,7 +1025,18 @@ pub fn kind_steps() -> temper_forge_setup::Steps {
     }
 }
 
+pub const RIPGREP: &[u8] = b"fetch-ripgrep";
+fn is_ripgrep(args: &[Box<[u8]>]) -> bool {
+    match args {
+        [command, action, ..] => command.as_ref() == b"internal" && action.as_ref() == RIPGREP,
+        _ => false,
+    }
+}
+
 fn child_name(args: &[Box<[u8]>], script_owned: bool) -> &[u8] {
+    if is_ripgrep(args) {
+        return RIPGREP;
+    }
     if script_owned {
         match args {
             [command, action, ..] if command.as_ref() == b"internal" && action.as_ref() == b"serve" => action,

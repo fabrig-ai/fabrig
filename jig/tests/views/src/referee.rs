@@ -358,6 +358,7 @@ impl Referee {
             | Event::WatchChanged { .. }
             | Event::Gone { .. }
             | Event::RunEnded { .. }
+            | Event::CallEnded { .. }
             | Event::TurnCommitted { .. }
             | Event::EndWatch { .. } => {}
         }

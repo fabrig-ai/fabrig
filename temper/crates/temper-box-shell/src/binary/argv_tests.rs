@@ -116,6 +116,7 @@ const ROWS: &[Case] = &[
     (&["init", "--help"], 0, init_help, ""),
     (&["fake", "llm", "--help"], 0, internal_help, ""),
     (&["forge", "fetch", "--help"], 0, internal_help, ""),
+    (&["internal", "fetch-ripgrep", "--help"], 0, internal_help, ""),
     (&["help", "pages"], 0, pages, ""),
     (&["help", "commands"], 0, commands_page, ""),
     (&["help", "config"], 0, config_page, ""),
@@ -186,10 +187,13 @@ fn reply(words: &[&str]) -> (ExitCode, String, String) {
 fn config_reply(root: &Path, words: &[&str]) -> (ExitCode, String, String) {
     let mut words = words.to_vec();
     words.extend(["--config", "config", "--data", "data", "--cache", "cache"]);
-    let capture = Capture { working: Ok(root.into()), ..captured(&words) };
+    run_reply(&Capture { working: Ok(root.into()), ..captured(&words) })
+}
+
+fn run_reply(capture: &Capture) -> (ExitCode, String, String) {
     let mut stdout = String::new();
     let result = dispatch_with(
-        &capture,
+        capture,
         VERSION,
         COMMIT,
         |text| panic!("unexpected help: {text}"),
@@ -259,6 +263,35 @@ fn forge_fetch_usage() {
     );
     let row = TABLE.commands.iter().find(|row| row.reach == skein_shell::Reach::Words(&["forge", "fetch"]));
     assert_eq!(row.expect("fetch row").forms, ["[DIRECTORIES] FORGE"]);
+}
+
+#[cfg(any(
+    all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")),
+    all(target_os = "macos", target_arch = "aarch64")
+))]
+#[test]
+fn fetch_ripgrep_refuses_a_mismatched_cache_without_downloading() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let scratch = skein_scratch::Scratch::new("box-ripgrep-digest");
+    let root = scratch.path();
+    let file = root.join("cache/ripgrep/16.0.0/rg");
+    std::fs::create_dir_all(file.parent().expect("pin directory")).expect("create cache");
+    std::fs::write(&file, b"other bytes").expect("cached file");
+    let mut capture = Capture {
+        working: Ok(root.into()),
+        ..captured(&["internal", "fetch-ripgrep", "--config", "config", "--data", "data", "--cache", "cache"])
+    };
+    // The local refusal comes before reading roots. An accidental download cannot get as far as the network.
+    let mut environment = capture.environment.into_vec();
+    environment.push((b"SSL_CERT_FILE".as_slice().into(), root.join("no-roots.pem").as_os_str().as_bytes().into()));
+    capture.environment = environment.into_boxed_slice();
+    let (exit, stdout, stderr) = run_reply(&capture);
+    assert_eq!(exit, ExitCode::from(1), "{stderr}");
+    assert!(stdout.is_empty(), "{stdout}");
+    assert_eq!(stderr.lines().count(), 1, "{stderr}");
+    assert!(stderr.ends_with(&format!(": {}: does not match the pinned digest\n", file.display())), "{stderr}");
+    assert_eq!(std::fs::read(file).expect("cached file kept"), b"other bytes");
 }
 
 #[test]

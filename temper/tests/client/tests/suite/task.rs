@@ -39,10 +39,10 @@ fn a_message_from_a_delegates_page_reaches_its_run() {
     assert!(row.inbox.iter().any(|message| {
         message.from == jig_domain_tasks::Party::Person(fixtures::PARTY) && message.words.as_ref() == words
     }));
-    let next_turn = row.turn + 1;
+    let next_turn = row.turn() + 1;
     let number = fixtures::read_messages(world.front(), task);
     let row = world.front().engine.task(task).expect("delegate after reading");
-    assert_eq!(row.turn, next_turn);
+    assert_eq!(row.turn(), next_turn);
     assert_eq!(row.last_message, number);
     assert!(row.inbox.iter().all(|message| message.number > number), "the committed turn took the message");
     world.person(
@@ -94,7 +94,7 @@ fn a_delegate_paused_from_its_page_is_held_then_resumed() {
     let row = world.front().engine.task(task).expect("resumed delegate");
     assert!(matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { .. })));
     assert!(row.attempt > attempt, "resume assigned a new run");
-    assert_eq!(row.tries, tasks::Tries::NONE);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
 }
 
 #[test]
@@ -905,7 +905,7 @@ fn a_held_task_released_from_a_goals_plan_runs_again() {
     let outcome = world.run(Until::Done);
     assert_eq!(outcome.verdict, Verdict::Passed, "{outcome:?}");
     let delegate = world.front().engine.task(held).expect("released delegate");
-    assert_eq!(delegate.tries, jig_domain_tasks::Tries::NONE);
+    assert_eq!(delegate.tries(), jig_domain_tasks::Tries::NONE);
     assert!(matches!(delegate.phase, jig_domain_tasks::Phase::Active(jig_domain_tasks::Active::Running { .. })));
 }
 

@@ -1,6 +1,6 @@
 //! The screens' and chat page's bound (temper/docs/design/client/tui/pages/README.md and temper/docs/design/client/tui/box.md).
 use crate::words::Word;
-use temper_client_domain::Limits as Domain;
+use temper_client_domain::{Limits as Domain, pages::chat::ACCEPTS};
 
 pub const BOX_LOG: u32 = 50;
 pub const LOG_LINE: u32 = 512;
@@ -13,9 +13,14 @@ pub const CLOSED_CHATS: u32 = 16;
 pub const KEPT: u32 = 32;
 /// The wall-clock period of one phase of a live call's mark.
 pub const BLINK: skein_lib::Duration = skein_lib::Duration::from_millis(600);
+pub const ATTEND: skein_lib::Duration = skein_lib::Duration::from_secs(30);
 pub const NOTICE: skein_lib::Duration = skein_lib::Duration::from_secs(6);
 
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the frame limits account for the signing, launchpad and conversation screens together"
+)]
 pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<skein_ui::Limits> {
     // SignInFull is the longest borrowed line: its literals, ten count digits
     // and two thirteen-byte moments fit in 256 bytes. The other borrowed
@@ -49,10 +54,24 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(Word::QuitKeys.capacity(domain)?)?
         .checked_add(Word::State.capacity(domain)?)?;
     let forge = temper_client_domain::forge::wire_limits(&domain.forge)?;
+    let offers = forge.copy_answer_offers.checked_add(1)?; // Includes the landing offer.
+    let choices = offers.checked_add(1)?; // Includes Tell it something else.
+    let offer_name = Word::Numbered
+        .capacity(domain)?
+        .checked_add(forge.chat_exit_headline.max(forge.chat_exit_name).checked_mul(3)?)?
+        .checked_add(Word::Separator.capacity(domain)?)?
+        .checked_add(forge.standing_offer_title.checked_mul(3)?)?;
+    let offer_side = Word::OfferOpens.capacity(domain)?.max(Word::OfferStarts.capacity(domain)?);
+    let prompt = forge.standing_offer_prompt_some.checked_mul(3)?;
+    let offer_text = offers.checked_mul(offer_name.checked_add(offer_side)?.checked_add(prompt)?)?;
+    line = line.max(offer_name);
     let named = domain.client.domain.text.checked_add(2)?;
     let brief = named.checked_add(forge.status_brief_sentence)?.checked_add(1)?.checked_add(forge.status_brief_lede)?;
-    // Four project names and first sentences of ledes, separated by spaces.
-    let joined = named.checked_add(forge.status_brief_lede)?.checked_mul(4)?.checked_add(3)?;
+    // Four named sentences, separated by spaces. The open header replaces them with four whole briefs.
+    let joined = named.checked_add(forge.status_brief_sentence)?.checked_mul(4)?.checked_add(3)?;
+    let byline = Word::Byline.capacity(domain)?;
+    let closed_byline = byline.checked_add(Word::BriefMore.capacity(domain)?)?;
+    let brief_header = joined.checked_add(closed_byline)?.max(brief.checked_mul(4)?.checked_add(byline)?);
     let need = domain
         .client
         .domain
@@ -60,15 +79,13 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .max(domain.forge.field_bytes)
         .checked_add(domain.client.domain.long_text.max(domain.forge.field_bytes))?
         .checked_add(256)?;
-    line = line.max(brief).max(joined).max(need);
+    line = line.max(brief).max(joined).max(closed_byline).max(need);
     let launchpad = Word::Title
         .capacity(domain)?
         .checked_add(Word::Separator.capacity(domain)?)?
         .checked_add(domain.client.domain.text)?
         .checked_add(64)?
-        .checked_add(joined)?
-        .checked_add(brief.checked_mul(4)?)?
-        .checked_add(Word::Byline.capacity(domain)?)?
+        .checked_add(brief_header)?
         .checked_add(Word::NotKept.capacity(domain)?)?
         .checked_add(Word::LeftOff.capacity(domain)?)?
         .checked_add(domain.client.domain.text)?
@@ -77,7 +94,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(need.checked_mul(5)?)?;
     // The TUI owns its form and command menu even with no supplied page bound.
     // The browser page bound covers model, effort, chat and question lists.
-    let foot_nodes = 68_u32;
+    let foot_nodes = 68_u32.checked_add(choices)?.checked_add(offers)?;
     // Up to eight help notes, and the TUI's unknown-command note.
     let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
     let nodes = foot_nodes.checked_add(64)?.checked_add(note_lines.checked_mul(2)?)?;
@@ -85,7 +102,8 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     // /log and the stopping note can each draw the retained log.
     let front_text = BOX_LOG.checked_mul(2)?.checked_mul(LOG_LINE)?.checked_add(most)?.checked_add(4096)?;
     let front_nodes = 192_u32.checked_add(BOX_LOG.checked_mul(2)?)?;
-    let foot_text = field.checked_add(line.checked_mul(16)?)?;
+    let foot_text = field.checked_add(line.checked_mul(16)?)?.checked_add(offer_text)?;
+    let copy = copy_room(domain, &forge)?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
         // the field, ContentInfo and its paragraph and status text pairs.
@@ -96,17 +114,21 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
             .max(launchpad.checked_add(own)?.checked_add(foot_text)?.checked_add(line.checked_mul(note_lines)?)?),
         styles_per_node: 2,
         patches: nodes.checked_mul(4)?,
-        bindings: 14,
+        bindings: 14_u32.max(choices),
         ..skein_ui::Limits::EMPTY
     };
     let limits = skein_ui::Limits {
-        nodes: screens.nodes.max(view.nodes).checked_add(front_nodes)?,
+        nodes: screens.nodes.max(view.nodes).checked_add(front_nodes)?.checked_add(copy.nodes)?,
         depth: screens.depth.max(view.depth),
-        text_per_node: screens.text_per_node.max(view.text_per_node),
-        text_bytes: screens.text_bytes.max(view.text_bytes).checked_add(front_text)?,
+        text_per_node: screens.text_per_node.max(view.text_per_node).max(copy.text_per_node),
+        text_bytes: screens.text_bytes.max(view.text_bytes).checked_add(front_text)?.checked_add(copy.text_bytes)?,
         drawing_bytes: screens.drawing_bytes.max(view.drawing_bytes),
         styles_per_node: screens.styles_per_node.max(view.styles_per_node),
-        patches: screens.patches.max(view.patches).checked_add(front_nodes.checked_mul(4)?)?,
+        patches: screens
+            .patches
+            .max(view.patches)
+            .checked_add(front_nodes.checked_mul(4)?)?
+            .checked_add(copy.patches)?,
         bindings: screens.bindings.max(view.bindings).checked_add(1)?,
         slots: screens.slots.max(view.slots),
         markdown_depth: screens.markdown_depth.max(view.markdown_depth),
@@ -114,4 +136,38 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         scene_bytes: screens.scene_bytes.max(view.scene_bytes),
     };
     if skein_ui::valid(&limits) { Some(limits) } else { None }
+}
+
+fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -> Option<skein_ui::Limits> {
+    // The copy's opening paragraph holds each headline and separator in one node.
+    let copy_intro = domain
+        .client
+        .domain
+        .text
+        .max(forge.adoption_name)
+        .max(domain.forge.field_bytes)
+        .checked_add(forge.adoption_landing_some)?
+        .checked_add(64)?
+        .checked_add(forge.copy_answer_exits.checked_mul(forge.chat_exit_headline.checked_add(4)?)?)?;
+    // One unbound line per live delegate, plus two nodes each for the opening paragraph and the quiet line part.
+    let delegates = domain.client.domain.delegates;
+    let copy_nodes = delegates.checked_add(4)?.checked_add(ACCEPTS)?;
+    let close_line = domain.client.domain.long_text.checked_add(64)?;
+    // The delegate lines, the longer confirmation's head, its numbered choices, and the change hint.
+    let copy_foot = delegates.checked_mul(close_line)?.checked_add(192)?;
+    // Each answered accept is one node, with the longer of the two line forms.
+    let stop = Word::OfferFullStop.capacity(domain)?;
+    let landed = Word::OfferLanded.capacity(domain)?.checked_add(Word::OfferWaits.capacity(domain)?.max(stop))?;
+    let started = Word::OfferStarted
+        .capacity(domain)?
+        .checked_add(Word::OfferThisWork.capacity(domain)?)?
+        .checked_add(Word::OfferAfter.capacity(domain)?.max(stop))?;
+    let accepted = landed.max(started);
+    Some(skein_ui::Limits {
+        nodes: copy_nodes,
+        text_per_node: copy_intro.max(close_line).max(accepted),
+        text_bytes: copy_intro.checked_add(copy_foot)?.checked_add(ACCEPTS.checked_mul(accepted)?)?,
+        patches: copy_nodes.checked_mul(4)?,
+        ..skein_ui::Limits::EMPTY
+    })
 }

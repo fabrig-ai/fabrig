@@ -234,7 +234,7 @@ pub(super) fn deployment(
                     }
                 }
             }
-            let needs = match row.executor {
+            let needs = match row.executor() {
                 tasks::Executor::Agent { .. }
                     if (row.phase == tasks::Phase::Active(tasks::Active::Due)
                         || row.phase == tasks::Phase::Active(tasks::Active::Preparing)) =>

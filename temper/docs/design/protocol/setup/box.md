@@ -22,6 +22,7 @@ temper-box
 │   └── forgejo web                   via temper-box internal forge-child; execs without fd 3
 ├── forgejo-runner daemon             long: temper-box forge run DIRS N runner
 ├── temper-box forge source DIRS N        once, then again until the source serves, when the setup file's sign_in is set (`place.md`, 6)
+├── temper-box internal fetch-ripgrep DIRS  no step: ripgrep's try, in the background, where the agents find no rg (below)
 └── temper-box internal serve DIRS --box  long: its own tree (../binaries.md); its setup
                                       host takes each handover and reconciles (`box-backends.md`, 1);
                                       its listeners from fd 3, then its pipe to the box (below)
@@ -227,6 +228,40 @@ temper-box
   playground (`playground.md`), and the owned kind's until the person sets up an
   owned Forgejo (`owned.md`, 5). No step is a link: serve's links are the
   person's.
+- **ripgrep, fetched in the background** (`../../draft/box-ripgrep.md`,
+  4): at each start, once the box has read its configuration, it
+  composes its agents' environment as serve does
+  (`../configuration/figures.md`, 6), and where that environment has a
+  `PATH` holding no executable `rg`, by smith's own finding (smith's
+  `smith/docs/design/protocol/agent.md`, section 2), and `/usr/bin/rg`
+  is no executable file, the box fetches ripgrep's pin (`owned.md`, 6)
+  and serve appends its directory to the agents' `PATH`; the two decide
+  by one function, from the same document and environment. Where `rg`
+  is found, or the agents' environment has no `PATH`, nothing below
+  happens.
+  - **A try** is the box's child `temper-box internal fetch-ripgrep
+    DIRS`, apart from every group and step: no step's status names it,
+    no `step` or `fetched` line goes on the pipe, no line of it reaches
+    the terminal or the front (`box-front.md`, 1), and nothing waits for
+    it. The steps, serve, its worker and the welcome journey start as
+    they would without it, while it runs beside them; its failure stops
+    nothing and never gives the box up.
+  - **Tried again** while the box runs, after a failed try: 1 minute
+    after the first, 5 after the second, 30 after the third; after the
+    fourth, at the box's next start. A try that succeeds is the last of
+    that start.
+  - **Its lines are the box's log's alone** (`box-supervision.md`, 1,
+    *Its own log*).
+  - **At the box's stop,** a try still running is closed with the
+    steps, by the same signals, and a try waiting for its time is not
+    started; the staging files it leaves are written again from their
+    start by the next.
+  - **Why the box and in the background** (the user, 2026-12-02):
+    smith's `list` and `search` need `rg`, so a box without it can't run
+    a coding task; the box's start is when it knows, and about 1.8 MB
+    is fetched long before a person's first goal runs. A run started
+    before it ends is refused and held, and released once it has
+    (smith's `smith/docs/design/protocol/agent.md`, section 2).
 
 ## 3. What it names
 

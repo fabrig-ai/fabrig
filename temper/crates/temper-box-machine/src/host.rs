@@ -14,6 +14,7 @@ use crate::{
     terminal::{self, Fact, Formatter, Item, Place, Tail, Target},
 };
 mod front_pipes;
+mod ripgrep;
 use alloc::boxed::Box;
 use skein_io::{
     self as io, Event, Io, Request,
@@ -53,6 +54,14 @@ impl core::fmt::Debug for Front {
         f.debug_struct("Front").field("input", &self.input).finish_non_exhaustive()
     }
 }
+/// The background try (temper/docs/design/protocol/setup/box.md, 1).
+#[derive(Debug)]
+pub struct Ripgrep {
+    /// `internal fetch-ripgrep` and the box's directory flags.
+    pub args: Box<[Box<[u8]>]>,
+    /// The pinned version named in box.log.
+    pub version: Box<[u8]>,
+}
 /// The descriptors and command inherited from the binary.
 pub struct Settings {
     pub program: Box<[u8]>,
@@ -68,6 +77,8 @@ pub struct Settings {
     pub log_lines: Box<[Box<[u8]>]>,
     pub first_link: Option<FirstLink>,
     pub front: Option<Front>,
+    /// Absent when the box fetches nothing.
+    pub ripgrep: Option<Ripgrep>,
     /// How the first and fresh links reach stdout (temper/docs/design/protocol/setup/box-supervision.md, 1).
     pub link_form: terminal::LinkForm,
     /// The word running this binary (temper/docs/design/protocol/setup/box-supervision.md, 1).
@@ -93,6 +104,7 @@ impl core::fmt::Debug for Settings {
             .field("log_lines", &self.log_lines)
             .field("first_link", &self.first_link)
             .field("front", &self.front)
+            .field("ripgrep", &self.ripgrep)
             .field("link_form", &self.link_form)
             .field("word", &self.word)
             .field("after_block_bytes", &self.after_block.len())
@@ -223,6 +235,12 @@ struct Told {
 }
 
 #[derive(Debug)]
+enum BoxLine {
+    Usual(Item),
+    Private(Item),
+}
+
+#[derive(Debug)]
 pub struct Service {
     io: Io,
     env: Env<io::Limits>,
@@ -232,7 +250,8 @@ pub struct Service {
     bound_names: Box<[Option<u16>]>,
     records: Records,
     logs: Logs,
-    box_lines: Queue<Item>,
+    box_lines: Queue<BoxLine>,
+    ripgrep: Option<ripgrep::Background>,
     box_echo: bool,
     started_notices: Queue<(usize, Wall)>,
     record_wall: Wall,
@@ -310,6 +329,13 @@ impl Service {
         if settings.front.is_some() {
             bounds.sockets = bounds.sockets.checked_add(3).expect("parent pipes");
         }
+        let ripgrep = match settings.ripgrep.take() {
+            Some(fetch) => {
+                bounds.sockets = bounds.sockets.checked_add(2).expect("background child and its stderr");
+                Some(ripgrep::Background::new(fetch, limits.grace, limits.log_bytes))
+            }
+            None => None,
+        };
         bounds.intake = bounds.intake.max(limits.line_bytes);
         bounds.output = bounds
             .output
@@ -357,6 +383,7 @@ impl Service {
             records,
             logs,
             box_lines: Queue::uncapped(),
+            ripgrep,
             box_echo: false,
             started_notices: Queue::uncapped(),
             record_wall: Wall::EPOCH,
@@ -466,7 +493,7 @@ impl Service {
             {
                 true
             }
-            Some(Order::Terminal { fact }) if fact.place() == Place::Log => !self.bindings_pending(),
+            Some(Order::Terminal { fact }) if fact.place() == Place::Log => self.log_fact_ready(*fact),
             Some(Order::Terminal { fact }) => {
                 self.failure.is_none()
                     && !self.bindings_pending()
@@ -488,6 +515,9 @@ impl Service {
             None => false,
         }
     }
+    fn log_fact_ready(&self, fact: Fact) -> bool {
+        !self.bindings_pending() && (fact != Fact::Stopped || self.ripgrep_settled())
+    }
     fn reply_ready(&self) -> bool {
         match &self.control {
             Some(control) => !control.sink.room() || control.sink.takes(),
@@ -497,11 +527,18 @@ impl Service {
     fn input(&mut self, input: Input) {
         policy_input(&mut self.machine, &self.env, input, &mut self.orders, &mut self.order_walls);
     }
+    fn terminate(&mut self) {
+        if let Some(background) = &mut self.ripgrep {
+            background.stop(self.machine.outcome().is_some());
+        }
+        self.input(Input::Terminate);
+    }
     #[expect(
         clippy::too_many_lines,
         reason = "Dispatch each io event to the terminal, front, control link or step that owns it."
     )]
     fn event(&mut self, event: Event) {
+        let Some(event) = self.ripgrep_event(event) else { return };
         for state in &mut self.children {
             if let Some(ready) = &mut state.ready
                 && ready.owns(&event)
@@ -611,7 +648,7 @@ impl Service {
             Event::Failed { owner, .. } => {
                 if owner == self.signals {
                     self.failed = true;
-                    self.input(Input::Terminate);
+                    self.terminate();
                 }
             }
             Event::Listening { .. }
@@ -700,7 +737,7 @@ impl Service {
             && front.owns_stream(owner)
         {
             if front.stream(owner, up, &mut self.requests) {
-                self.input(Input::Terminate);
+                self.terminate();
             }
             return;
         }
@@ -811,7 +848,7 @@ impl Service {
             return;
         }
         if fact.place() == Place::Log {
-            self.box_lines.push(self.formatter.fact(fact, &self.steps, wall));
+            self.box_lines.push(BoxLine::Usual(self.formatter.fact(fact, &self.steps, wall)));
         } else if self.tail_candidate(fact).is_some() && (self.front_running() || !self.terminal.failed()) {
             assert!(self.failure.is_none(), "one waiting failure block");
             self.failure = Some((fact, wall));
@@ -904,7 +941,7 @@ impl Service {
             if let Source::Failed(why) = outcome {
                 let label = layout::label(&self.steps, forge).expect("source group's label");
                 let line = lines::joined(&[label, b": no sign-in through temper: ", why, b"\n"]);
-                self.box_lines.push(self.formatter.notice(&line, wall));
+                self.box_lines.push(BoxLine::Usual(self.formatter.notice(&line, wall)));
             }
         }
         pipe::source(forge, outcome)
@@ -1049,12 +1086,7 @@ impl Service {
                     ready.cancel(&mut self.requests);
                 }
                 if let Some(child) = self.children.get(step).expect("machine step").process {
-                    self.requests.push(Request::Signal {
-                        child,
-                        signal: kernel::Signal::Terminate,
-                        to: kernel::Target::Child,
-                        reason: kernel::Reason::Unknown,
-                    });
+                    terminate_child(child, &mut self.requests);
                 }
             }
             Order::Close { step } => {
@@ -1109,7 +1141,7 @@ impl Service {
         for order in &self.orders {
             match order {
                 Order::Terminal { fact } => {
-                    if fact.place() == Place::Log && !self.bindings_pending() {
+                    if fact.place() == Place::Log && self.log_fact_ready(*fact) {
                         return true;
                     }
                 }
@@ -1577,17 +1609,17 @@ impl Service {
         }
         let wall = self.env.wall;
         for line in &self.settings.log_lines {
-            self.box_lines.push(self.formatter.notice(line, wall));
+            self.box_lines.push(BoxLine::Usual(self.formatter.notice(line, wall)));
         }
         let logs = lines::joined(&[b"Logs: ", &self.logs.directory(), b"\n"]);
-        self.box_lines.push(self.formatter.notice(&logs, wall));
-        self.box_lines.push(self.formatter.notice(terminal::CTRL_C, wall));
+        self.box_lines.push(BoxLine::Usual(self.formatter.notice(&logs, wall)));
+        self.box_lines.push(BoxLine::Usual(self.formatter.notice(terminal::CTRL_C, wall)));
         if self.front.is_some() {
             let link = self.settings.first_link.as_ref().expect("front's first link");
             let words = crate::front::block_words(&self.formatter, &link.url);
-            self.box_lines.push(self.formatter.notice(&words, wall));
+            self.box_lines.push(BoxLine::Usual(self.formatter.notice(&words, wall)));
             if !self.settings.after_block.is_empty() {
-                self.box_lines.push(self.formatter.notice(&self.settings.after_block, wall));
+                self.box_lines.push(BoxLine::Usual(self.formatter.notice(&self.settings.after_block, wall)));
             }
             self.formatter.admitted_block();
             let url = self.settings.first_link.as_ref().expect("first link").url.clone();
@@ -1623,7 +1655,7 @@ impl Service {
     }
     fn say(&mut self, item: Item) {
         if self.front_running() {
-            self.box_lines.push(item);
+            self.box_lines.push(BoxLine::Usual(item));
         } else if !self.terminal.failed() {
             self.terminal.push(item);
         }
@@ -1697,12 +1729,21 @@ impl Service {
             }
         }
         if self.box_log_ready()
-            && let Some(item) = self.box_lines.pop()
+            && let Some(line) = self.box_lines.pop()
         {
-            for line in crate::front::logs(&item.bytes).into_boxed() {
-                self.front_line(line);
-            }
-            self.box_echo = !self.front_running();
+            let item = match line {
+                BoxLine::Usual(item) => {
+                    for line in crate::front::logs(&item.bytes).into_boxed() {
+                        self.front_line(line);
+                    }
+                    self.box_echo = !self.front_running();
+                    item
+                }
+                BoxLine::Private(item) => {
+                    self.box_echo = false;
+                    item
+                }
+            };
             self.logs.put(Piece { step: self.logs.box_step(), bytes: item.bytes, wall: self.env.wall, log_only: true });
         }
         if self.logs.takes()
@@ -1860,6 +1901,7 @@ impl Service {
             || !self.deferred.is_empty()
             || !self.started_notices.is_empty()
             || !self.box_lines.is_empty()
+            || !self.ripgrep_settled()
         {
             return;
         }
@@ -1976,6 +2018,15 @@ fn spawn_arguments(settings: &Settings, arguments: &[Box<[u8]>]) -> Box<[Box<[u8
         args.push(argument.clone()).expect("uncapped arguments");
     }
     args.into_boxed()
+}
+
+fn terminate_child(child: Token, requests: &mut Queue<Request>) {
+    requests.push(Request::Signal {
+        child,
+        signal: kernel::Signal::Terminate,
+        to: kernel::Target::Child,
+        reason: kernel::Reason::Unknown,
+    });
 }
 
 fn spawn_environment(environment: &[Box<[u8]>], listeners: usize) -> Box<[Box<[u8]>]> {
@@ -2128,6 +2179,7 @@ impl skein_shell::Host for Service {
         self.sync_bindings();
         self.front_work();
         self.children();
+        self.ripgrep_work();
         self.control_work();
         self.record_work();
         self.log_work();
@@ -2282,6 +2334,9 @@ impl skein_shell::Host for Service {
             return None;
         }
         let mut deadline = self.machine.next_deadline();
+        if let Some(at) = self.ripgrep_deadline() {
+            deadline = Some(deadline.unwrap_or(at).min(at));
+        }
         for state in &self.children {
             if self.requests.room() >= 8
                 && let Some(ready) = &state.ready

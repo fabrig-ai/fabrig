@@ -58,8 +58,8 @@ pub(crate) fn judge_way(
 ) {
     match File::open(body, true) {
         Ok(mut file) => {
-            let hold_line = if let Some(below) = laid_on { below.method_file(path) != Some(body) } else { true };
-            let parsed = way(&mut file, name, hold_line);
+            let written = if let Some(below) = laid_on { below.method_file(path) != Some(body) } else { true };
+            let parsed = way(&mut file, name, written);
             file.faults_mut().next_phase();
             charters(&mut file, &parsed.tasks, tree, deployment);
             if let Some(tree) = tree {

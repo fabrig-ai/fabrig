@@ -83,7 +83,8 @@ impl Domain {
     }
 
     /// Validate local choices and build the agent with the configured endpoints.
-    pub fn new(mut config: Config, limits: &Limits, seed: u64) -> Result<Domain, Invalid> {
+    /// `rg_available` is the inline machine’s startup finding; spawned agents resolve independently.
+    pub fn new(mut config: Config, limits: &Limits, rg_available: bool, seed: u64) -> Result<Domain, Invalid> {
         config.validate(limits)?;
         let mut endpoint_limits =
             List::with_capacity(u32::try_from(limits.endpoints.len()).expect("validated endpoints"));
@@ -141,7 +142,7 @@ impl Domain {
             chat_seed: seed,
             choice: None,
             interactive: false,
-            agent: Agent::new(&child_limits, agent_config, seed)?,
+            agent: Agent::new(&child_limits, agent_config, rg_available, seed)?,
             chat: Chat::new(seed),
             child: Child::Starting,
             ending: crate::end::End::new(),
@@ -703,7 +704,7 @@ impl Domain {
 
     /// A parent-face harness with a live child whose requests are injected by the test.
     pub(crate) fn starting_parent(config: Config, limits: &Limits, seed: u64) -> Self {
-        let mut domain = Self::new(config, limits, seed).expect("bounded parent harness");
+        let mut domain = Self::new(config, limits, true, seed).expect("bounded parent harness");
         domain.chat.phase = State::Running {
             live: Live {
                 heads: Map::with_capacity(limits.smith.run.directories),

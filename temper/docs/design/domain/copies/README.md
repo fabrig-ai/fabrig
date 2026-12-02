@@ -3,7 +3,8 @@
 Provisional, 2026-11-29, from `../../draft/archive/pair.md`, sections 3 to 5,
 `../../draft/ways-recipes.md`, sections 2 and 3
 (`../../draft/archive/pair.execution.md`, P1), and `../../draft/one-door.md`,
-sections 3.1, 3.2, 4 and 7 (`../../draft/one-door.execution.md`, C1). A
+sections 3.1, 3.2, 4 and 7 (`../../draft/one-door.execution.md`, C1),
+revised 2026-12-02 for an offer's heading in `task show`. A
 **chat** is an agent in a conversation with its person holding a
 **copy** of a repository of its own: a branch and an offer ref on the
 forge, and a warm checkout on a worker, kept between its turns and saved
@@ -14,9 +15,11 @@ for its person to accept, by code. Its recipe is `[chat]` in
 `ways.toml`, or the stock's (`../../protocol/way-file.md`, 6.1). This
 document is the chat, its copy, its run, what it holds and its bounds;
 its exits, offers, accepts, its change's repairs and its move after
-landing are `offers.md`. The forge child keeps a copy's records, as it
-keeps a change's. The chats today's pages start, from templates, hold no
-copy and run as before (`../agent/agents.md`).
+landing are `offers.md`; following its work is `following.md`; the work its
+copy hands it as jig's holdings is `holdings.md`; and the files it changed
+and their diff, read for the pane, are `changes.md`. The forge child keeps
+a copy's records, as it keeps a change's. The chats today's pages start,
+from templates, hold no copy and run as before (`../agent/agents.md`).
 
 ## 1. In one page
 
@@ -67,8 +70,9 @@ copy and run as before (`../agent/agents.md`).
   assigned until both are made.
 - **Its record,** the forge's, keyed by the chat's task: the
   repository; the base; the copy's head and the offer's, as their
-  settled writes leave them; the last save, its outcome and when; its
-  offers (`offers.md`, 2); its change and the offer that change landed
+  settled writes leave them; `turn_from`, the head its latest turn
+  started from (`changes.md`, 2); the last save, its outcome and when;
+  its offers (`offers.md`, 2); its change and the offer that change landed
   (`offers.md`, 3); a repair's or a replay's due start (`offers.md`, 5
   and 6); and its asks.
 - **Written by its chat's runs alone,** one at a time, through the
@@ -284,6 +288,22 @@ copy and run as before (`../agent/agents.md`).
   (`following.md`, 7, *Marked as its work moves*), which
   `task show --until offered` waits on (`../../client/ctl/tools-waiting.md`),
   and which the terminal's `/ways` and its prompts are to draw later.
+- **An offer in `task show`,** headed by its way (`offers.md`, 2,
+  *Headed by its way*): a head line, `offer N for WAY: HEADLINE,
+  "TITLE"`, HEADLINE the headline of the copy's exit named WAY,
+  `offer N for WAY: "TITLE"` where no exit is, and `offer N: "TITLE"`
+  for an offer naming no way; then, each indented two spaces, `COMMIT,
+  K saves after it; documents: DOCUMENTS` (`1 save`, and `none` for no
+  documents), its prompt, `landing requirements unavailable` where it
+  has none, and its goals' lines as before. The stock Hand it over's:
+  `offer 3 for hand-it-over: Hand it over, "Hand off receipts"`, then
+  `  1212121, 0 saves after it; documents: none` and `  It lands after
+  CI, once up to date, after its review.` With `--json`, each offer's
+  object gains `headline`, that headline or `null`.
+- **What it changed:** the copy's files changed from its base, or in
+  its last turn, with their lines and their diff, a read of the client's
+  wire under the chat's visibility (`changes.md`), which the pane is to
+  draw.
 - **Talking and closing** are `task message`, `task answer` for the
   agent's own questions, `task release` for its asks, and `task cancel`
   or `chat close`, which move its live work to its person (5).

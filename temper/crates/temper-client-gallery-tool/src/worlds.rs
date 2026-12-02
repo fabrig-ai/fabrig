@@ -1125,6 +1125,9 @@ fn world_in_layout(
                         | v1::Read::TaskDetails(_)
                         | v1::Read::DocumentsShow(_)
                         | v1::Read::DocumentsVersions(_)
+                        | v1::Read::CopyChanges(_)
+                        | v1::Read::WaysBatch(_)
+                        | v1::Read::Chats(_)
                         | v1::Read::Copy(_) => {}
                     }
                 }
@@ -1252,6 +1255,7 @@ fn world_in_layout(
                         | w::Watch::Trials
                         | w::Watch::Approvals
                         | w::Watch::Offers
+                        | w::Watch::Chats(_)
                         | w::Watch::Copy(_)
                         | w::Watch::Findings(_)
                         | w::Watch::Changes(_)
@@ -1486,6 +1490,7 @@ fn forges(world: World) -> Box<[u8]> {
                         owner: b"robin".as_slice().into(),
                         name: b"tally".as_slice().into(),
                         project: PROJECT,
+                        landing: Some(b"main".as_slice().into()),
                     })
                     .expect("one repository");
                 repositories
@@ -1503,7 +1508,12 @@ fn forges(world: World) -> Box<[u8]> {
         let mut repositories = List::with_capacity(1);
         if step == 7 {
             repositories
-                .push(w::Adoption { owner: b"work".as_slice().into(), name: b"hello".as_slice().into(), project: 2 })
+                .push(w::Adoption {
+                    owner: b"work".as_slice().into(),
+                    name: b"hello".as_slice().into(),
+                    project: 2,
+                    landing: Some(b"main".as_slice().into()),
+                })
                 .expect("one repository");
         }
         let connection = match step {
@@ -5695,7 +5705,9 @@ pub(super) fn home_copies(
             continue;
         }
         if matches!(state, "home-copied" | "home-copy-one") || state == "home-copy-failed" && *address == addresses[0] {
-            row.repositories.push(w::Adoption { owner: org, name, project: PROJECT }).expect("two copies");
+            row.repositories
+                .push(w::Adoption { owner: org, name, project: PROJECT, landing: Some(b"main".as_slice().into()) })
+                .expect("two copies");
         } else {
             row.makings
                 .push(w::RepositoryMaking {

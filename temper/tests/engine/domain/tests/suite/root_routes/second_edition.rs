@@ -83,7 +83,7 @@ fn the_director_p_and_both_implementers_start_assigned_without_holds_or_findings
         assert_eq!(row.requester, tasks::Party::Task(cast.p.task));
         assert_eq!(row.authority.delegation.depth, 0);
         assert_eq!(row.authority.delegation.tasks, 0);
-        assert_eq!(row.executor, tasks::Executor::Agent { charter: 2 });
+        assert_eq!(row.executor(), tasks::Executor::Agent { charter: 2 });
         assert_eq!(run.run.policy.model.name.as_ref(), b"gpt");
     }
     for run in [&cast.director, &cast.p, &cast.implementers[0], &cast.implementers[1]] {

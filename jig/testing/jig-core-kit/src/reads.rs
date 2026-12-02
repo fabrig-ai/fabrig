@@ -133,9 +133,8 @@ impl Parties {
         self.person.remove(&reply);
         let fence = self.awaiting.remove(&reply).expect("one answer for the admitted read");
         fence.answered(store.applied).expect("read follows every prior commit");
-        if self.admissions.front() == Some(&reply) {
-            self.admissions.pop_front();
-        }
+        // A live answer or an overflow refusal can pass a waiting load.
+        self.admissions.retain(|pending| *pending != reply);
         self.receipts.push((reply, fence.0, answer));
     }
 
@@ -150,9 +149,7 @@ impl Parties {
         self.person.remove(&reply);
         let fence = self.awaiting.remove(&reply).expect("one application read terminal");
         fence.answered(store.applied).expect("application read follows every prior commit");
-        if self.admissions.front() == Some(&reply) {
-            self.admissions.pop_front();
-        }
+        self.admissions.retain(|pending| *pending != reply);
         self.application_receipts.push((reply, fence.0, number, answer));
     }
 

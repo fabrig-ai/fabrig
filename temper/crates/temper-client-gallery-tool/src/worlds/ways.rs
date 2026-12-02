@@ -151,6 +151,8 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
         },
         may_change: name != Some("ask-ways-member"),
         files: files(name),
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
     };
     for up in [
         jig_client::Up::Watched { watch, event: c::WatchEvent::Opened },
@@ -460,7 +462,7 @@ fn card(who: &str, name: &str, facts: &[(&str, &str)]) -> w::Card {
     for (label, value) in facts {
         rows.push(fact(label, value)).expect("card facts");
     }
-    w::Card { who: who.as_bytes().into(), name: name.as_bytes().into(), facts: rows }
+    w::Card { line: None, who: who.as_bytes().into(), name: name.as_bytes().into(), facts: rows }
 }
 fn agent(who: &str, name: &str, can: &str, asked: &str) -> w::Card {
     // The derivation keeps the sentence whole within 184 bytes, both quotation marks included.
@@ -600,6 +602,7 @@ fn stop(step: w::PathStep) -> w::Stop {
 
 fn branch(stops: Vec<w::Stop>) -> w::BranchPath {
     w::BranchPath {
+        gathered: None,
         repository: Some(b"work/hello".as_slice().into()),
         branch: b"main".as_slice().into(),
         stops: List::from_boxed(stops.into_boxed_slice()),

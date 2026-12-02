@@ -775,7 +775,7 @@ fn the_fake_list_preserves_openais_stock() {
 }
 
 #[test]
-fn box_forge_documents_declare_head_owned_ci() {
+fn box_forge_documents_declare_head_owned_ci_and_file_read_latency() {
     let (temper, paths, peers) = fixture();
     let docs = write(&temper, &paths, &peers).expect("rewrite init");
     for bytes in [&docs.forgejo, &docs.github] {
@@ -784,6 +784,7 @@ fn box_forge_documents_declare_head_owned_ci() {
         assert_eq!(doc["repositories"][0]["name"], "widget");
         assert_eq!(doc["repositories"][0]["ci"], json!({"declared":".fake-forge/ci"}));
         assert_eq!(doc["made_ci"], json!({"declared":".fake-forge/ci"}));
+        assert_eq!(doc["held_reads"], ".fake-forge/reads");
         crate::forge::Document::decode(bytes).expect("generated forge document");
     }
 }

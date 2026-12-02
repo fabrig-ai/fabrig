@@ -67,8 +67,8 @@ pub struct Config {
     pub domain: domain::Config,
     pub channel_endpoints: smith_protocol_translate::Endpoints,
     pub llm_endpoints: llm::Endpoints,
-    /// Executable found once on the commands' PATH, used by every listing and search.
-    pub rg: Box<[u8]>,
+    /// Executable found at startup, used by every listing and search.
+    pub rg: Option<Box<[u8]>>,
     pub environment: machine::Environment,
     pub stream_mode: StreamMode,
     pub program: Option<ProgramBackend>,

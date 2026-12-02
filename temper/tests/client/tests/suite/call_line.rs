@@ -1,17 +1,13 @@
-//! Calls read through the client and engine (temper/docs/design/client/pages/README.md and temper/docs/design/client/pages/task.md, 2).
-use jig_client::contract as c;
-use jig_client_kit::harness::{ClientId, Front, Until, World};
+//! Calls read through the client and engine (temper/docs/design/client/pages/chat/conversation.md, 1,
+//! temper/docs/design/client/pages/task.md, 2, and temper/docs/design/client/tui/pages/chat.md, 1).
+use jig_client_kit::harness::{ClientId, Until, World};
 use skein_fake_person::{Find, Step};
-use skein_lib::Token;
+use skein_lib::{Duration, Token};
 use skein_ui::{Node, Role};
 use skein_world::domain::Verdict;
 use smith_domain_session::llm::{Block, Decoded, Message, Returned, Role as Speaker, ToolCall};
 use temper_client_domain::Address;
-use temper_client_world::{
-    app::{Event, Temper},
-    fixtures,
-    front::Joint,
-};
+use temper_client_world::{app::Temper, fixtures, front::Joint};
 
 type CallsWorld = World<Temper, Joint>;
 type Row<'a> = (&'a [u8], &'a [u8], &'a [u8]);
@@ -41,12 +37,12 @@ fn chat() -> (CallsWorld, u64, ClientId) {
 }
 
 /// Commit the same call/result messages that a worker's session sends.
-fn commit(world: &mut CallsWorld, task: u64, rows: &[Row<'_>], text: Option<&[u8]>) {
+fn commit(world: &mut CallsWorld, task: u64, rows: &[Row<'_>], text: Option<&[u8]>) -> u32 {
     let driver = &mut world.front().engine;
     let run = driver.task(task).expect("running task");
     let attempt = run.attempt;
-    let number = run.turn.checked_add(1).expect("story turn");
-    let spent = run.run_spent;
+    let number = run.turn().checked_add(1).expect("story turn");
+    let spent = run.run_spent();
     let mut calls = Vec::new();
     let mut results = Vec::new();
     for (index, (tool, input, outcome)) in rows.iter().enumerate() {
@@ -83,53 +79,20 @@ fn commit(world: &mut CallsWorld, task: u64, rows: &[Row<'_>], text: Option<&[u8
     )
     .expect("call turn encodes");
     driver.send(temper_engine_domain_world::protocol::turn(WORKER, task, attempt, number, spent, None, &body));
-    driver.settle();
+    // The turn can commit while the renderer still owes an answer.
+    driver.pump();
+    number
 }
 
-/// Supply the run delivery's call while the joint world's decoder cannot stay unanswered.
-/// All other delivery fields and all committed turns come from the engine.
-fn outstanding(world: &mut CallsWorld, task: u64) {
-    let now = world.now();
-    let mut supplied = false;
-    for (person, mut event) in world.front().poll(now, fixtures::NOW) {
-        if let Event::Root(temper_client_domain::Event::Client {
-            event:
-                jig_client::Event::Up {
-                    up:
-                        jig_client::Up::Watched {
-                            event: c::WatchEvent::Document { value: c::Delivery::RunState(run), .. },
-                            ..
-                        },
-                },
-        }) = &mut event
-            && run.task == task
-        {
-            let text = |bytes: &[u8]| {
-                c::Text::new(bytes.into(), fixtures::domain_limits().client.domain.turn_text)
-                    .expect("call snapshot fits")
-            };
-            run.call = Some(c::CurrentCall {
-                identity: c::CallIdentity {
-                    owner: Token::new(task),
-                    sequence: run.committed_turn,
-                    retry: 0,
-                    id: text(b"checking-template"),
-                },
-                tool: text(SETTINGS.0),
-                input: text(SETTINGS.1),
-                cut: false,
-                began: None,
-            });
-            supplied = true;
-        }
-        world.event(person, event);
-    }
-    assert!(supplied, "engine supplied the task's run delivery");
+fn check_template(world: &mut CallsWorld, task: u64, turn: u32) {
+    // The next model completion is the one making the settings read.
+    let completion = turn.checked_add(1).expect("completion");
+    world.front().hold_host_read(task, completion, SETTINGS.0, SETTINGS.1);
 }
 
 fn begin_checking(world: &mut CallsWorld, task: u64, person: ClientId) {
-    commit(world, task, &[], Some(b"Checking the configuration."));
-    outstanding(world, task);
+    let turn = commit(world, task, &[], Some(b"Checking the configuration."));
+    check_template(world, task, turn);
     follow(world, person, vec![see(Find::exactly_named(Role::Disclosure, b"Checking template 2"))]);
 }
 
@@ -161,12 +124,17 @@ fn description(world: &CallsWorld, person: ClientId, name: &[u8], expected: &[u8
     assert_eq!(line.description.as_deref(), Some(expected), "the call under way is the line's description");
 }
 
-#[test]
-fn a_person_at_the_terminal_reads_a_run_of_calls() {
+fn terminal_chat() -> (CallsWorld, u64, ClientId) {
     let mut world = fixtures::terminal::world(fixtures::SEED);
     let task = fixtures::chat(world.front(), b"Hello");
     let person = fixtures::terminal::client(&mut world, task);
     follow(&mut world, person, vec![see(Find::exactly_named(Role::TextArea, b"Message"))]);
+    (world, task, person)
+}
+
+#[test]
+fn a_person_at_the_terminal_reads_a_run_of_calls() {
+    let (mut world, task, person) = terminal_chat();
     commit(
         &mut world,
         task,
@@ -185,6 +153,35 @@ fn a_person_at_the_terminal_reads_a_run_of_calls() {
     assert!(!page.contains("read_docs ×"), "{page}");
     assert!(!page.contains("# Hold"), "{page}");
     assert!(!page.contains("▍"), "a committed reply has no provisional marker: {page}");
+}
+
+#[test]
+fn a_terminal_shows_and_times_the_read_under_way() {
+    // The elapsed time used in the live call example (client/tui/pages/chat.md, 1).
+    const ELAPSED: Duration = Duration::from_secs(3);
+    const FIRST_COMPLETION: u32 = 1;
+    let (mut world, task, person) = terminal_chat();
+    let input = format!(r#"{{"task":{task}}}"#);
+    let through = world.now().saturating_add(ELAPSED);
+    world.front().hold_host_read(task, FIRST_COMPLETION, b"read_task", input.as_bytes());
+    assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
+
+    let mut screen = fixtures::terminal::Screen::chat();
+    let page = screen.printed(&world, person);
+    let branch = format!("└  task {task}");
+    let mut rows = page.lines().skip_while(|row| !row.ends_with("read_task…"));
+    assert!(rows.next().is_some(), "{page}");
+    assert_eq!(rows.next().map(str::trim_start), Some(branch.as_str()), "{page}");
+
+    assert_eq!(world.run(Until::Time(through)).verdict, Verdict::Passed);
+    let page = screen.printed(&world, person);
+    let timed = format!("{branch} · 3 s");
+    assert!(page.lines().any(|row| row.trim_start() == timed), "{page}");
+
+    world.front().release_host_read(b"The chat's task");
+    assert_eq!(world.run(Until::Done).verdict, Verdict::Passed);
+    let page = screen.printed(&world, person);
+    assert!(!page.contains('└'), "{page}");
 }
 
 #[test]
@@ -207,14 +204,14 @@ fn calls_across_turns_read_as_one_line() {
 #[test]
 fn calls_delivered_one_turn_at_a_time_keep_one_line() {
     let (mut world, task, person) = chat();
-    commit(&mut world, task, &[HOLD], None);
-    outstanding(&mut world, task);
+    let turn = commit(&mut world, task, &[HOLD], None);
+    check_template(&mut world, task, turn);
     follow(&mut world, person, vec![see(Find::exactly_named(Role::Disclosure, b"Read the page hold"))]);
     lines(&world, person, &[b"Read the page hold"]);
     commit(&mut world, task, &[CHANGE], None);
-    outstanding(&mut world, task);
     follow(&mut world, person, vec![see(Find::exactly_named(Role::Disclosure, b"Read 2 docs"))]);
     lines(&world, person, &[b"Read 2 docs"]);
+    world.front().release_host_read(SETTINGS.2);
     commit(&mut world, task, &[], Some(ANSWER));
     follow(&mut world, person, vec![see(Find::text(ANSWER))]);
     lines(&world, person, &[b"Read 2 docs"]);
@@ -269,11 +266,11 @@ fn the_line_counts_up_and_says_the_call_under_way() {
         ((b"read_docs".as_slice(), br#"{"topic":"index"}"#.as_slice(), b"Index overview".as_slice()), b"Read 3 docs"),
     ] {
         commit(&mut world, task, &[row], None);
-        outstanding(&mut world, task);
         follow(&mut world, person, vec![see(Find::exactly_named(Role::Disclosure, name))]);
         lines(&world, person, &[name]);
         description(&world, person, name, "checking template 2…".as_bytes());
     }
+    world.front().release_host_read(SETTINGS.2);
 }
 
 #[test]
@@ -329,4 +326,5 @@ fn an_agents_page_says_the_call_under_way() {
     begin_checking(&mut world, task, person);
     lines(&world, person, &[b"Checking template 2"]);
     description(&world, person, b"Checking template 2", "checking template 2…".as_bytes());
+    world.front().release_host_read(SETTINGS.2);
 }

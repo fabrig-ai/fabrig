@@ -1,0 +1,1 @@
+From project-landing: an Ask temper chat asked from the TUI's launchpad box, 'What goals does Hello have?', answered by the local fake model after one run of see calls (goals, then task 1 and help side by side) with 'Hello has no goals yet.'. It serves the TUI chat screen's run of calls and Ctrl-t.

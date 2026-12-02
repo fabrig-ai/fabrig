@@ -27,14 +27,15 @@ pub(super) fn lineage() -> [tasks::TaskRecord; 3] {
     milestone.number = 1;
     milestone.root = 1;
     milestone.spec.words = b"Store shape\nMilestone words".as_slice().into();
-    milestone.executor = tasks::Executor::Procedure { connector: core::RECURRING, code: core::GATHERING };
+    milestone.part =
+        tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: core::RECURRING, code: core::GATHERING });
     milestone.flags.ended_by = tasks::EndedBy::Requester;
     milestone.delegates = Box::new([2]);
     let mut goal = milestone.clone();
     goal.number = 2;
     goal.requester = tasks::Party::Task(1);
     goal.depth = 1;
-    goal.executor = tasks::Executor::Procedure { connector: 0, code: 1 };
+    goal.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 0, code: 1 });
     goal.flags = tasks::Flags::PLAIN;
     goal.spec.words = b"Ship the store\nGoal words".as_slice().into();
     goal.delegates = Box::new([3]);
@@ -300,7 +301,7 @@ fn own_task(task: u64, tracked: Option<u32>, executor: tasks::Executor) -> tasks
     row.depth = 0;
     row.requester = tasks::Party::Person(REQUESTER);
     row.tracked = tracked;
-    row.executor = executor;
+    row.part = tasks::ExecutorPart::new(executor);
     row
 }
 
@@ -465,7 +466,7 @@ fn only_a_lineage_root_on_the_projects_chat_charter_names_a_chat() {
         row.root = 2;
         row.depth = 0;
         row.requester = tasks::Party::Deployment { project: 1 };
-        row.executor = tasks::Executor::Agent { charter: 1 };
+        row.part = tasks::ExecutorPart::new(tasks::Executor::Agent { charter: 1 });
         row.spec.words = format!("{}€\nChat words", "é".repeat(127)).into_bytes().into();
         row.delegates = Box::new([3]);
         let mut child = lineage()[2].clone();

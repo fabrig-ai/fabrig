@@ -170,10 +170,10 @@ fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Qu
             }
         }
         Event::Hosting(host::Hosting::Answered { to, answer }) => {
-            hosts::calls::answered(&mut engine.core, to, answer, out);
+            hosts::calls::answer_call(&mut engine.core, env, to, answer, out);
         }
         Event::Hosting(host::Hosting::Rendered { to, key, call }) => {
-            hosts::calls::rendered(&mut engine.core, &env.limits, to, key, call, out);
+            hosts::calls::rendered(&mut engine.core, env, to, key, call, out);
         }
         // The connector keeps the reply right. This exchange records only the core part.
         Event::Hosting(host::Hosting::ConnectorDecided { connector, key, part }) => {
@@ -401,5 +401,7 @@ pub fn idle(engine: &Engine) -> bool {
     let core = &engine.core;
     !(core.finish_owed()
         || !core.stopping()
-            && (core.fleet.ready_to_resume(!core.settling()) || crate::admission::deletion::ready(core)))
+            && (core.fleet.ready_to_resume(!core.settling())
+                || crate::admission::deletion::ready(core)
+                || core.loads.waiting_read_ready()))
 }

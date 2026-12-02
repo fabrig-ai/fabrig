@@ -18,7 +18,7 @@ impl Joins {
         self.amendments.remove(key);
         self.named_people.remove(key);
         if let Some(core::Record::Tasks(tasks::Stored::Live(task) | tasks::Stored::Ended(task))) = row
-            && let tasks::Executor::Person(tasks::PersonAddress::Person(person)) = task.executor
+            && let tasks::Executor::Person(tasks::PersonAddress::Person(person)) = task.executor()
         {
             self.named_people.insert(key.clone(), (task.number, task.project, person));
         }

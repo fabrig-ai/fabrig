@@ -177,7 +177,7 @@ impl World {
             if self.store.rows.values().any(|row| {
                 matches!(row,
                 engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))
-                    if row.number == after && matches!(row.retry_notice, Some(tasks::RetryNotice::Failed { .. })))
+                    if row.number == after && matches!(row.run().expect("hosted fixture").retry_notice, Some(tasks::RetryNotice::Failed { .. })))
             }) {
                 return;
             }

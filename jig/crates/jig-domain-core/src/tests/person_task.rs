@@ -341,7 +341,7 @@ fn a_persons_plan_and_key_choose_the_first_usable_model_and_keep_its_account() {
         let choice = core.run_choice(task).expect("person's account serves projectless task");
         assert_eq!(choice.policy.model.name.as_ref(), b"second");
         assert_eq!(choice.accounts.first().unwrap().account, 1);
-        assert_eq!(core.tasks.task(task).unwrap().llm, None);
+        assert_eq!(core.tasks.task(task).unwrap().llm(), None);
         claim(&mut core, &env, task, Some(1));
         assert_eq!(task_document(&core, &env, task).kept_account, Some(1));
     }
@@ -505,7 +505,7 @@ fn failures_past_the_tries_hold_without_an_inbox_until_cancelled() {
                 panic!("no recipient is valid for projectless work");
             }
         }
-        assert_eq!(core.tasks.task(task).unwrap().tries.permanent, count);
+        assert_eq!(core.tasks.task(task).unwrap().tries().permanent, count);
         if count == 1 {
             let tasks::Phase::Active(tasks::Active::BackingOff { until }) = core.tasks.task(task).unwrap().phase else {
                 panic!("first failure backs off")

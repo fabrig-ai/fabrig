@@ -368,7 +368,14 @@ fn a_message_and_host_call_keep_their_fields_across_the_fleet() {
     let to = admit_call(&mut h.domain, &LIMITS, C1, (R1, A1), b"call-one", true, true).expect("one call slot");
     assert_eq!(
         answer_call(&mut h.domain, to),
-        Some(CallRoute { channel: C1, run: R1, attempt: A1, name: Box::from(b"call-one".as_slice()), writes: true })
+        Some(CallRoute {
+            channel: C1,
+            run: R1,
+            attempt: A1,
+            name: Box::from(b"call-one".as_slice()),
+            writes: true,
+            begun: None
+        })
     );
 }
 
@@ -897,7 +904,14 @@ fn a_relayed_call_goes_up_once_and_its_answer_down_once() {
     let reply_to = h.relay(R1, A1, call);
     assert_eq!(
         answer_call(&mut h.domain, reply_to),
-        Some(CallRoute { channel: C1, run: R1, attempt: A1, name: Box::from(call.raw().to_be_bytes()), writes: false })
+        Some(CallRoute {
+            channel: C1,
+            run: R1,
+            attempt: A1,
+            name: Box::from(call.raw().to_be_bytes()),
+            writes: false,
+            begun: None
+        })
     );
     h.domain.reclaim();
     assert_eq!(h.domain.calls(), 0);
@@ -1002,13 +1016,27 @@ fn worker_inputs_require_the_current_host_but_accepted_calls_survive_its_channel
     owned_worker_notices(&mut h, C3);
     assert_eq!(
         answer_call(&mut h.domain, in_flight),
-        Some(CallRoute { channel: C3, run: R1, attempt: A1, name: Box::from(call.raw().to_be_bytes()), writes: false })
+        Some(CallRoute {
+            channel: C3,
+            run: R1,
+            attempt: A1,
+            name: Box::from(call.raw().to_be_bytes()),
+            writes: false,
+            begun: None
+        })
     );
     let to = admit_call(&mut h.domain, &LIMITS, C3, (R1, A1), &8_u64.to_be_bytes(), false, true)
         .expect("the current host's call is relayed");
     assert_eq!(
         answer_call(&mut h.domain, to),
-        Some(CallRoute { channel: C3, run: R1, attempt: A1, name: Box::from(8_u64.to_be_bytes()), writes: false })
+        Some(CallRoute {
+            channel: C3,
+            run: R1,
+            attempt: A1,
+            name: Box::from(8_u64.to_be_bytes()),
+            writes: false,
+            begun: None
+        })
     );
 }
 

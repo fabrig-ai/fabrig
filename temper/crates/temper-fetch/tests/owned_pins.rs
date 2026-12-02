@@ -1,4 +1,4 @@
-//! The owned setup's Claude Code pins (tools/repository-step/design.md, 3).
+//! The owned setup's Claude Code and ripgrep pins (tools/repository-step/design.md, 3).
 #![cfg(test)]
 
 use std::fs;
@@ -7,7 +7,7 @@ use skein_forge::forgejo::pin::Platform;
 use skein_scratch::paths;
 use temper_fetch::{
     claude_code::{self, Libc},
-    fetch,
+    fetch, ripgrep,
 };
 
 #[expect(
@@ -37,5 +37,32 @@ fn every_build_is_pinned_to_the_design_table() {
         let columns: Vec<_> = row.split('|').map(str::trim).collect();
         assert_eq!(fetch::hex(&build.digest).as_ref(), columns[2].trim_matches('`').as_bytes(), "{name} digest");
         assert_eq!(build.bytes, columns[3].replace(',', "").parse::<u64>().expect("byte count"), "{name} size");
+    }
+}
+
+#[expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the test parses the ripgrep section of the committed pin table"
+)]
+#[test]
+fn every_ripgrep_build_matches_its_design_row() {
+    let root = paths::workspace();
+    let design =
+        fs::read_to_string(root.join("temper/docs/design/protocol/setup/owned.md")).expect("read ripgrep pin table");
+    let marker = format!("**The pin:** ripgrep `{}`", ripgrep::VERSION);
+    let (_, ripgrep_table) = design.split_once(&marker).expect("find ripgrep's pin after Claude Code's");
+    for (platform, arch, name) in [
+        (Platform::Linux, "x86_64", "linux-amd64"),
+        (Platform::Linux, "aarch64", "linux-arm64"),
+        (Platform::Macos, "aarch64", "darwin-arm64"),
+    ] {
+        let build = ripgrep::build(platform, arch).expect("supported ripgrep build");
+        let row = ripgrep_table.lines().find(|line| line.contains(&format!("| `{name}` |"))).expect(name);
+        let columns: Vec<_> = row.split('|').map(str::trim).collect();
+        let [_, _, digest, size, _] = columns.as_slice() else { unreachable!("ripgrep's pin table has three columns") };
+        assert_eq!(fetch::hex(&build.digest).as_ref(), digest.trim_matches('`').as_bytes(), "{name} digest");
+        assert_eq!(build.bytes, size.replace(',', "").parse::<u64>().expect("byte count"), "{name} size");
     }
 }

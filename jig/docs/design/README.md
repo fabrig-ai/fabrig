@@ -29,7 +29,7 @@ section 14.
   reviews.
 - **The application owns the root.** skein's model nests step machines
   inside one another, and the top one is always the application's. The
-  application's root domain composes jig's core with the application's
+  application's root domain composes jig's engine with the application's
   connectors and its own domain logic, and translates between them
   (programming-model.md, 4.5). Extension is composition: no traits, no
   generic items, no callbacks. That is what makes jig a kit and not a
@@ -54,10 +54,12 @@ section 14.
   - a conformance world crashes the application's domain at every
     commit;
   - a reference root is the template every application copies.
-- **Connectors meet the core through one vocabulary** (section 7):
-  resources as paths, effects keyed, topics, procedures' steps,
-  requirements as verdicts. A connector keeps its own state per task,
-  keyed by the task's number. The core never sees a connector's types.
+- **Connectors meet the engine through one contract** (section 7),
+  `jig-domain-contract`: a declaration, and per capability what the
+  engine asks and what the connector says up: resources as paths,
+  effects keyed, topics, procedures' steps, requirements as verdicts. A
+  connector keeps its own state per task, keyed by the task's number.
+  The engine never sees a connector's types.
 - **The store, the hosts and the client follow the same pattern.**
   - The store holds jig's records and the application's, in one commit.
   - Agents are optional. An application may have none, run them inside
@@ -143,19 +145,20 @@ systems   what the application's connectors drive
 
 ```
 application root    routing between its children, translation; its store, channel and web vocabularies
-├── core            jig: tasks, authority, people, fleet, accounts, brief, notes, views, and their routing
+├── core            jig's engine: the core and its children behind its functions (domain/engine/vocabulary.md, 2)
 ├── <connector>     the application's: one subtree per system it drives
 ├── …
 └── …               the application's own child domains, if it has any
 ```
 
 - **Control.** The application chooses its connectors, what it adds
-  around the core, its limits, and its entrances. The core is the top of
-  a subtree of its own, as a connector is.
+  around the engine, its limits, and its entrances. The engine is the
+  top of a subtree of its own, as a connector is.
 - **Composition only.** Step code defines no traits or generic items, and
   uses no `dyn` or closures (programming-model.md, 10.3). The root
-  therefore matches on what the core and each connector ask for, and
-  calls the one each request goes to.
+  therefore matches on what the engine asks for, by mark and then peer,
+  and on what each connector says, and calls the one each request goes
+  to (`domain/root.md`, 3).
 - **Change arrives on purpose.** Matches are exhaustive, with no `_`
   arm, so a new variant in jig breaks every application's build in one
   place. A change in jig reaches an application through a new pin, and
@@ -180,18 +183,19 @@ application root    routing between its children, translation; its store, channe
     turn;
   - the gathering of a run's brief;
   - the restart script (`rails.md`, 1.4).
-- **Its vocabulary toward the root:**
-  - the store: its own records, saved, erased, loaded and restored, as
-    every child's are (`domain/engine/README.md`);
-  - agents' hosts: the workers' channel, the engine's side, or the host
-    inside the engine (section 9);
-  - people's requests, and the replies to them;
-  - LLM accounts: signed in and out, keys added and removed, wanted,
-    granted, failed, and the limited, refused and unauthorized notices;
-  - the connectors' vocabulary (section 7).
-- **Connectors are numbered.** The core knows from its configuration that
-  connector `k` exists and that its resources are paths under its
-  prefix, and nothing more.
+- **Its ports toward the root:** the engine's `Event` by peer and
+  `Request` by mark, then peer (`domain/engine/vocabulary.md`, 2.2):
+  - the store's: its own records, saved, erased, loaded and restored
+    (`domain/engine/vocabulary.md`, 2.4);
+  - the connectors' (section 7; `domain/engine/vocabulary.md`, 2.5);
+  - the hosts', one for every host, the engine's own slots too
+    (section 9; `domain/engine/vocabulary.md`, 2.7);
+  - the parties', the accounts' and the application's, and its own
+    continuations (`domain/engine/peers.md`).
+- **Connectors are numbered and declared.** The engine knows from its
+  configuration that connector `k` exists, and from its declaration its
+  resource kinds and their holds, its effect kinds and the capabilities
+  it takes (`domain/connectors.md`, 2).
 - **Its children** are each a child domain of their own, with their own
   vocabulary, limits and worlds (`domain/engine/README.md`, section 3):
   - **tasks**, the center of the core, which keeps every live task:
@@ -212,8 +216,10 @@ application root    routing between its children, translation; its store, channe
 
 ## 7. Connectors
 
-- **The vocabulary between the root and a connector is jig's API**
-  (`domain/connectors.md`):
+- **The contract between the engine and a connector is jig's API**
+  (`domain/connectors.md`, 2): `jig-domain-contract`, values alone, one
+  module per capability, which the root routes by connector number and
+  translates none of:
   - resources named as paths of bytes, with roles: owned, fork,
     context; the objects behind them owned or participating;
   - write holds, and one writer at a time;
@@ -241,8 +247,8 @@ application root    routing between its children, translation; its store, channe
 - **The set is closed in each application.** The application's root
   knows every connector and matches on them exhaustively. Nothing below
   the root knows any connector but itself.
-- **A missing place in the vocabulary is jig's to add,** since no root
-  can add one. A second application tests the vocabulary for that reason.
+- **A missing place in the contract is jig's to add,** since no root
+  can add one. A second application tests the contract for that reason.
 
 ## 8. The store
 
@@ -315,8 +321,10 @@ application root    routing between its children, translation; its store, channe
   - smith's payloads, bytes in the hub and typed in the agent,
     translated by hand-out to the root's protocol layer
     (`domain/hosts/hub.md`, 8);
-  - its link to the core, its root's: a channel the worker dials, or the
-    core's fleet directly, in the engine.
+  - its link to the engine, one way for every host: a channel the worker
+    dials, to the engine's hosts' port, the engine's own slots dialling
+    it at an in-process address (`domain/hosts/README.md`, 1;
+    `domain/engine/vocabulary.md`, 2.7).
 - **Workspaces are the application's.** A connector says which of its
   resources a run needs prepared. A connector whose resources are not
   files gives a run tools instead. The worker's root is the
@@ -328,11 +336,159 @@ application root    routing between its children, translation; its store, channe
 
 ## 11. Building an application on jig
 
+What an application's author meets, in the order they meet it
+(`temper/docs/design/draft/jig-domain-api.md`, 3).
+
+### 11.1 Who writes what
+
+| You write | You depend on | You meet |
+|---|---|---|
+| a connector, one per system it drives | `skein-lib` and `jig-domain-contract` alone | its `Declaration`, the asks of what it declared or owns, what it says up and what is released to it (`domain/connectors.md`, 2); the acts it may make (`domain/operations.md`) |
+| the engine's root | `jig-domain-core`, `jig-domain-contract` and its connectors | `Engine::new`, `step`, `fire`, `finish`, `seal`, `due`, `next_deadline`, `idle`, `reclaim` and `class`; `Request` by mark, then peer; one arm per connector (`domain/root.md`, 3; `domain/engine/vocabulary.md`, 2.1) |
+| the protocol layer | `jig-domain-core-vocabulary` and jig's service parts | the ports' values, to encode and decode (`protocol/service-parts.md`, 1) |
+| a worker's root, if agents run on workers | the hub, `jig-domain-host`, and smith's agent | the workers' channel (section 9) |
+| its worlds | `jig-conformance` | the kit's `Application`, its store and its systems' fakes (`domain/testing.md`, 5.2) |
+
+### 11.2 The line between jig and a connector
+
+- **jig decides about work:** tasks, their executors, messages and
+  delegation; waits, holds and their release; authority, parties,
+  proposals and escalations; admission, scheduling, runs on hosts,
+  accounts and restart; its records, in one commit with the
+  application's.
+- **A connector decides about its system:** its resources' names and
+  roles, their facts and the verdicts on its requirements; its effects,
+  made once from the outbox, and what became of each; which news
+  matters, for whom; what an agent sees of it; how its procedures step.
+- **A connector adds to jig** by declaring its kinds once, and **uses
+  jig** by acting, `Up::Act`, checked by the authority every party meets
+  (`domain/operations.md`).
+- **Neither reaches into the other.** The engine never sees a
+  connector's types (section 7). A connector sees jig through the
+  contract alone, values without state.
+
+### 11.3 What a connector's author reads
+
+- **The contract's root:** `Connector`, `Declaration`, `Class`, `Ask`,
+  `Up` and `Released`; then the module of each capability it takes:
+  `lifecycle`, which every connector has, `resources`, `effects`,
+  `topics`, `parts`, `procedures`, `projections`, `settings` and
+  `requests`; and `ops` for the operations' values (`domain/connectors.md`, 2).
+- **Asked only about what it declared or owns.** The engine asks about
+  resources, effects, projections and plans only the connectors that
+  declare resource kinds, effect kinds, `projects_goals` or `plans`, and
+  about topics, procedures, settings and requests only the connector
+  that owns the subject (`domain/engine/vocabulary.md`, 2.5). Its `step`
+  matches every other capability with an empty arm.
+- **Three kinds of ask:** a judgement, answered in the step that asked
+  it; a notification, answered by nothing; an operation that ends
+  later, answered whenever it ends, across a restart too.
+- **What jig promises it, and what it promises jig,** are
+  `domain/connectors.md`, 2's: nothing released to it before the commit
+  its writes join; restored, then caught up, before anything new is
+  admitted after a start; never another connector's kinds or a core
+  child's types. It answers every judgement in its step, keys its
+  records by jig's task numbers, says unasked what it saw of its system,
+  and makes an effect only from an entry released to it,
+  `Released::Make`.
+- **Its own face:** its `step` takes `Ask`, `Released` and its system's
+  events; its output has the engine's marks with `Up` in place of `Ask`;
+  it classes its own events and gives its own declaration
+  (`domain/connectors.md`, 2).
+
+### 11.4 A connector in one page
+
+A connector to a ticket tracker that comments on tickets, follows their
+changes and gives agents a ticket's text:
+
+```rust
+// tickets-domain: depends on skein-lib and jig-domain-contract alone
+use jig_domain_contract::{self as jig, effects, lifecycle, parts, resources, topics};
+use skein_lib::{Env, Queue};
+
+pub enum Event { Ask(jig::Ask), Released(jig::Released), Tracker(tracker::Answer) }
+pub enum Out { Up(jig::Up), Write(Write), Held(tracker::Call), Now(tracker::Call) }
+
+pub fn declaration(number: jig::Connector) -> jig::Declaration {
+    use effects::{EffectForm, EffectKind, Recovery};
+    use resources::{ResourceKind, Rule, Taken};
+    jig::Declaration {
+        // tickets/<project>/<number>: one holder, the next waits
+        resources: Box::new([ResourceKind { kind: TICKET, hold: Rule::Exclusive { taken: Taken::Waits } }]),
+        // a comment: keyed, made once across a restart, waits for nothing
+        effects: Box::new([EffectKind { kind: COMMENT, form: EffectForm::Creation,
+                                        recovery: Recovery::Keyed, waits_for_dependencies: false }]),
+        plans: true, // a brief section: the ticket's text
+        ..jig::Declaration::empty(number)
+    }
+}
+
+pub fn class(event: &Event) -> jig::Class {
+    match event {
+        Event::Ask(_) | Event::Released(_) => jig::Class::Taken,
+        Event::Tracker(answer) => if answer.is_news() { jig::Class::New } else { jig::Class::Taken },
+    }
+}
+
+pub fn step(tickets: &mut Tickets, env: &Env<Limits>, event: Event, out: &mut Queue<Out>) {
+    match event {
+        Event::Ask(jig::Ask::Lifecycle(ask)) => lifecycle(tickets, env, ask, out), // restore, catch up, release
+        Event::Ask(jig::Ask::Resources(ask)) => resources(tickets, ask, out),      // holdings, held, released, lost
+        Event::Ask(jig::Ask::Effects(ask)) => effects(tickets, env, ask, out),     // describe, judge, keep, drop
+        Event::Ask(jig::Ask::Topics(ask)) => topics(tickets, ask, out),            // subscribed, unsubscribed, ended
+        Event::Ask(jig::Ask::Parts(ask)) => parts(tickets, env, ask, out),         // plan, gather, cut, drop
+        Event::Ask(jig::Ask::Procedures(_) | jig::Ask::Projections(_)
+                   | jig::Ask::Settings(_) | jig::Ask::Requests(_)) => {}          // none of its own: never asked
+        Event::Released(jig::Released::Make { entry }) => out.push(Out::Held(tickets.call(entry))),
+        Event::Released(jig::Released::Answered { .. }) => {}                     // it makes no acts
+        Event::Tracker(answer) => tracker(tickets, env, answer, out),              // outcomes, news, drift
+    }
+}
+```
+
+Its records are its own, keyed by jig's task numbers, and nothing in it
+names a core child or the engine's vocabulary. The reference connectors,
+`jig/examples/ops/domain-infrastructure` and `domain-observability`
+(`examples.md`, 3), show the rest: a restore walk over their own
+records, and a `fire` for their own timers.
+
+### 11.5 The root in one page
+
+The root builds `Engine::new` from its configuration and its connectors'
+declarations, steps the engine with each input by its port, and routes
+what comes back by mark: a write into the decision, an ask to the
+connector it names, a held output into the decision and a now one
+through the journal's door, each through `assemble`; a connector's `Up`
+goes back to the engine in the same decision. It ends each decision
+with `finish` and `seal`, and fires `Timer::Advance` while the engine is
+not `idle` (`domain/root.md`, 3). The reference root,
+`jig/examples/ops/domain`, is that shape with one module per part of
+`domain/root.md` (its section 12). A new application copies it,
+replaces `ops`'s connectors with its own, and lets the compiler list
+the arms to fill.
+
+### 11.6 The order
+
+Before code, an application writes its connectors' vocabularies and
+limits, and the worst cases of its root (`domain/root.md`, 10). Then,
+in order:
+
+1. its connectors, each a domain on the contract, with its system's
+   fake;
+2. its root, copied from the reference root;
+3. its worlds, on jig's conformance kit (`domain/testing.md`, 5);
+4. its protocol layers, its `iterate` and `main`.
+
+What it finds missing in jig along the way is added to jig, with the
+application as its first user.
+
+### 11.7 Every part, and who writes it
+
 | Part | Written by |
 |---|---|
 | the engine's root domain: routing, translations, its vocabularies | the application, copied from the reference root |
-| the core and its children | jig |
-| connectors: their domains, protocol layers and fakes | the application |
+| the engine, `jig-domain-core`, with the core and its children behind it; its vocabulary, `jig-domain-core-vocabulary`; the connector contract, `jig-domain-contract` | jig |
+| connectors: their domains, on `jig-domain-contract`, their protocol layers and fakes | the application |
 | the journal | skein (skein-lib) |
 | the store's encoding: of jig's records / of the application's, and their composition | jig / the application (`protocol/README.md`, section 9) |
 | the protocol layers' components for jig's vocabularies: the workers' channel, accounts, host tools, configuration / its connectors' protocols, its parts' encodings | jig / the application (`protocol/components.md`, section 1, and `protocol/README.md`, section 6) |
@@ -346,18 +502,7 @@ application root    routing between its children, translation; its store, channe
 | the transport: jig's default HTTP mapping at both ends, `jig-client-protocol-http` and `jig-protocol-engine-clients-http`, with its example guards, and attack stories in jig's test kit / the default mapping as it is, wrapped, or its own: HTTP, a local socket, or in-process | jig / the application (`protocol/client/default-http.md`; `protocol/browser/README.md`) |
 | the reference UI: pages, cards, the frame, the confirmation, drafts and the view, on skein's UI kit, over the native shell and jig's browser parts, and jig's test application's browser shell to copy / whether it takes it, whole or in part; its families' views beside it; its browser shell, `<application>-client-shell-web`, copied from jig's test application's, `jig-client-test-shell-web` | jig / the application (`client/domain/pages.md`; `client/domain/view.md`; `protocol/browser/README.md`) |
 | the request table | skein (skein-lib) |
-| the conformance world, the referee, jig's check, the attack stories, scripted workers and people, the client's test kits / its worlds and its systems' fakes | jig / the application |
-
-Before code, an application writes its connectors' vocabularies and
-limits, and the worst cases of its root. Then, in order:
-
-1. its connectors' domains;
-2. its root;
-3. its worlds, on jig's conformance world;
-4. its protocol layers, its `iterate` and `main`.
-
-What it finds missing in jig along the way is added to jig, with the
-application as its first user.
+| the conformance world, the referee, jig's check, the attack stories, scripted workers and people, the client's test kits / its worlds and its systems' fakes, its adapter to the kit | jig / the application |
 
 ## 12. Documents
 

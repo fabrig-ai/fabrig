@@ -1,6 +1,7 @@
 # A chat's exits, its offers, and accepting one
 
-Provisional, 2026-11-29, revised 2026-11-30, from `../../draft/archive/pair.md`, sections 3.4 to
+Provisional, 2026-11-29, revised 2026-11-30, and 2026-12-02 for an
+offer's heading and a milestone's `takes`, from `../../draft/archive/pair.md`, sections 3.4 to
 3.7 (`../../draft/archive/pair.execution.md`, P1), and `../../draft/one-door.md`,
 4.1 to 4.3 and 5 (`../../draft/one-door.execution.md`, C1 and C3).
 What a chat (`README.md`) offers when it delivers, and for which of its
@@ -136,17 +137,18 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   within the copy's last 256, its number and its way, so that an accept
   of it is refused naming its way's newest (3.1, step 1).
 - **Its prompt,** computed by code as the offer is kept, never written
-  by the agent, and drawn as kept: the question its exit's kind asks,
-  `Land this?` for a landing exit, and for a delegate exit `Start this
-  milestone?` where its start is a gathering, else `Hand this over?`;
-  for a milestone, ` Its goals: ` and each goal's name in the file's
+  by the agent, and drawn as kept: what the work waits for, and never a
+  question, since a client heads the offer with its way's headline and
+  its title (*What its person reads*), so that two delegate exits, the
+  stock Hand it over and a project's own, read apart. For a milestone,
+  `Its goals: ` and each goal's name in the file's
   order, with `, after ` and the names its `After:` gives joined by ` and
-  `, the goals joined by `; ` and ended by `.`; then where the work lands
-  and what that waits for: ` It lands ` where the recipe that lands into
+  `, the goals joined by `; ` and ended by `.`, then a space; then where the work lands
+  and what that waits for: `It lands ` where the recipe that lands into
   the base is the start itself (a landing exit's change, a change, or a
-  start holding a branch into the base), ` Each goal lands ` where it is
-  the gathering's `gathers` recipe, ` Its changes land ` where it is the
-  change recipe an agent start's `delegates` names first, or ` It lands
+  start holding a branch into the base), `Each goal lands ` where it is
+  the gathering's `gathers` recipe, `Its changes land ` where it is the
+  change recipe an agent start's `delegates` names first, or `It lands
   nothing by itself.` where none lands into the base; and, for the first
   three, what that recipe's resolved criteria wait for, joined by `, ` in
   this order:
@@ -157,18 +159,25 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   then, where the start recipe sets a budget, ` It may spend up to
   AMOUNT.`, and for a milestone, the sum of its goals' budgets (2.1),
   AMOUNT printed as `temper ctl` prints a budget. The stock `land`'s:
-  `Land this? It lands after CI, once up to date.`; the stock Hand it
-  over's: `Hand this over? It lands after CI, once up to date, after its
-  review.`; the stock Milestone's, with three goals: `Start this
-  milestone? Its goals: shape; reads, after shape; pages, after shape
-  and reads. Each goal lands after CI, once up to date. It may spend up
-  to 60.` The floor's rules,
+  `It lands after CI, once up to date.`, and with a start's budget of 5,
+  `It lands after CI, once up to date. It may spend up to 5.00.`; the
+  stock Hand it over's: `It lands after CI, once up to date, after its
+  review.`; the stock Milestone's, with three goals: `Its
+  goals: shape; reads, after shape; pages, after shape and reads. Each
+  goal lands after CI, once up to date. It may spend up to 60.` The floor's rules,
   which may add waits by the paths a change touches, are the change's
   to compute when it starts, not the prompt's.
 - **What its person reads** (`README.md`, 6): its number, its way, its
   commit, its title cut at 60 characters, how many saves came after it,
   its prompt, and, for a milestone, each goal's name, title, waits and
   budget.
+- **Headed by its way:** a client draws an offer under its way's
+  headline, the `ChatExit` of the chat's exits naming its way, and its
+  title, then its prompt; an offer whose way no exit names now, or which
+  names none (8), is headed by its title alone. `temper ctl task show`
+  heads each so (`README.md`, 6), and the terminal's and the browser's
+  offers, when their frames come (`../../draft/one-door.md`, 8), draw the
+  headline where a question stood.
 
 ### 2.1 A milestone's goals
 
@@ -368,15 +377,18 @@ milestone, its goals and its whole in one accept, by three acts of the
 person's that the host makes in order, each a step of its own:
 
 1. **The milestone,** as 3.2: the gathering beneath the chat, funded by
-   `--budget`, its name the offer's title and its words the description
-   (`../milestones.md`, 3).
+   `--budget`, its name the offer's title and, where its way takes
+   `words`, its words the description; a way without `words` gives it
+   the title alone (`../milestones.md`, 3).
 2. **Its goals,** each of 2.1 in the file's order, one party's
    `Delegate` beneath the milestone from its `gathers` recipe, as `goal
    start --milestone` makes one (`../milestones.md`, 4): its words its
    title, then a blank line and its words; its budget its own or its
    recipe's; its dependencies the goals its `After:` names, as made,
    and the chat's live change where 3.2 found one; its documents
-   starting at the offer's documents commit.
+   starting at the offer's documents commit where its way takes
+   `documents`, as a goal started by hand where it doesn't. The goals are the goals
+   file's (2.1) whatever `takes` says: it is how the chat cuts them.
 3. **Whole,** jig's `Conclude` (`../milestones.md`, 6).
 
 - **Resumed, not repeated:** each act is keyed by the accept's key and
@@ -441,7 +453,10 @@ it (`../worker/jobs.md`):
   in its inbox; or the person releases the change's hold, and the
   change waits for the chat's repair, held no more, while temper sends
   the chat news that wakes it: `Person N asks you to repair change C
-  at HEAD: WHAT`.
+  at HEAD: WHAT`. The release also starts the chat's holding `repair of
+  change C`, settled when its repair's offer is accepted or the change
+  stops waiting for it (`holdings.md`, 2 to 4), so a yes whose news
+  merged away is still heard, reminded and, unheard, signalled again.
 - **A repair's turn:** every turn of the chat that starts while its
   change waits for its repair, held for it or released to it, starts
   with the change's head merged into the copy, so that what the queue
@@ -538,6 +553,17 @@ work's states, and whether it is attended, are `following.md`, 6 and
   on the client's wire, its version frozen: a client of another layout
   is refused at the hello, a browser reloading and a terminal saying it
   must be upgraded (`../../protocol/wires.md`, 9).
+- **The prompt without its question** (2): a meaning, not a layout:
+  `StandingOffer.prompt` and `StandingOfferRow.prompt` stay text under
+  the client wire's fingerprint, so no version moves, and nothing stored
+  moves. An offer the build before kept keeps its prompt, its question
+  with it, until it is accepted, superseded or retired, or offered again
+  by code (3.1, step 2), which reads its prompt afresh; clients draw it as
+  kept, under its heading. A client of the build before prints a new
+  offer's prompt as it printed any.
+- **A milestone's `takes`** (3.3): the stock Milestone takes both, so its
+  accepts start as before; an accept resumed across the upgrade keeps
+  the plan its first act saved.
 
 ## 9. Testing
 
@@ -564,8 +590,8 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   standing side by side, each superseded by its own exit's newer one
   alone; an accept of a superseded one naming its way's newest; an older
   standing offer accepted after a later delivery moved the offer ref;
-  each delegate prompt form, the stock Hand it over's and Milestone's
-  word for word.
+  each prompt form, the stock `land`'s, Hand it over's and Milestone's
+  word for word, none opening with a question.
 - **A milestone's goals** (2.1): the reader's form and each fault with
   its line, fuzzy over any file within the bounds read the same twice;
   at admission, none written, a fault, a goal with no budget and a
@@ -583,7 +609,13 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   budgets and documents, and its whole, in order; a restart between two
   acts going on at the next; a goal refused, the milestone cancelled and
   the offer standing again; `--budget` below the goals' sum refused;
-  the goals' questions waiting with the chat for its person.
+  the goals' questions waiting with the chat for its person; a way
+  taking `documents` alone, the milestone's words the title alone, and
+  one taking `words` alone, its goals' documents not started at the
+  offer's.
+- **Headed by its way** (2): `task show` heading each offer with its
+  exit's headline and its title, and by its title alone where no exit
+  names its way.
 - **The finish job:** `same` and `none` running none; `other` passing,
   refused with its tail, refused for a tracked file changed; the job not
   placed on a worker that doesn't declare it.

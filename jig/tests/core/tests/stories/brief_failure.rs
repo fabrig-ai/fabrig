@@ -47,7 +47,7 @@ fn a_brief_that_cannot_be_read_counts_to_a_hold_naming_it() {
     let (mut world, task) = failing_brief(permanent(), 924);
     let allowance = world.env().limits.engine.tasks.retries.permanent.retries;
     assert_eq!(
-        live_row(&world, task).retry_notice,
+        live_row(&world, task).run().expect("hosted fixture").retry_notice,
         Some(tasks::RetryNotice::Failed {
             class: tasks::Class::Permanent,
             count: 1,
@@ -96,10 +96,10 @@ fn no_room_for_a_brief_pauses_past_any_allowance_and_then_runs() {
     for count in 1..=allowance + 2 {
         logged(&mut world, task, capacity());
         assert_eq!(
-            live_row(&world, task).retry_notice,
+            live_row(&world, task).run().expect("hosted fixture").retry_notice,
             Some(tasks::RetryNotice::Refused { count, reason: Some(capacity().reason()) })
         );
-        assert_eq!(live_row(&world, task).tries, tasks::Tries::NONE);
+        assert_eq!(live_row(&world, task).tries(), tasks::Tries::NONE);
         assert!(matches!(live_row(&world, task).phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
         assert!(!world.assignments.iter().any(|(number, _)| *number == task));
         world.advance(Duration::from_secs(2));
@@ -128,7 +128,7 @@ fn a_release_counts_again_and_runs() {
     );
     logged(&mut world, task, permanent());
     assert!(matches!(
-        live_row(&world, task).retry_notice,
+        live_row(&world, task).run().expect("hosted fixture").retry_notice,
         Some(tasks::RetryNotice::Failed { class: tasks::Class::Permanent, count: 1, .. })
     ));
     world.domain.script_brief_failure(None);
@@ -148,7 +148,7 @@ fn a_late_section_counts_as_infrastructure() {
     let (mut world, task) = failing_brief(failure.clone(), 927);
     let allowance = world.env().limits.engine.tasks.retries.infrastructure.retries;
     assert_eq!(
-        live_row(&world, task).retry_notice,
+        live_row(&world, task).run().expect("hosted fixture").retry_notice,
         Some(tasks::RetryNotice::Failed {
             class: tasks::Class::Infrastructure,
             count: 1,
@@ -157,9 +157,9 @@ fn a_late_section_counts_as_infrastructure() {
         })
     );
     logged(&mut world, task, failure);
-    assert_eq!(live_row(&world, task).tries.permanent, 0);
-    assert_eq!(live_row(&world, task).tries.transient, 0);
-    assert_eq!(live_row(&world, task).tries.infrastructure, 1);
+    assert_eq!(live_row(&world, task).tries().permanent, 0);
+    assert_eq!(live_row(&world, task).tries().transient, 0);
+    assert_eq!(live_row(&world, task).tries().infrastructure, 1);
     assert!(!world.assignments.iter().any(|(number, _)| *number == task));
     world.domain.script_brief_failure(None);
     world.advance(Duration::from_secs(10));

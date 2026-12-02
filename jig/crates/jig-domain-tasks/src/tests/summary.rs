@@ -113,7 +113,7 @@ fn closer_failure(reason: &[u8], bound: u32) -> Harness {
     h.make(vec![task(12, &[])]);
     let row = &mut domain::task_mut(&mut h.domain, 12).unwrap().record;
     row.closer = Some(13);
-    row.tries.run = h.env.limits.retries.run.retries;
+    row.run_mut().unwrap().tries.run = h.env.limits.retries.run.retries;
     let mut out = Queue::uncapped();
     closer::ended(&mut h.domain, &h.env, 12, 13, &Ending::Failed { reason: reason.into() }, &mut out);
     closing::progress(&mut h.domain, &h.env, &mut out);
@@ -162,7 +162,7 @@ fn ending_saves_summary_and_next_stage_beside_the_ended_record() {
     for turned in [false, true] {
         let mut h = Harness::new();
         h.make(vec![task(12, &[])]);
-        domain::task_mut(&mut h.domain, 12).unwrap().record.ever_turned = turned;
+        domain::task_mut(&mut h.domain, 12).unwrap().record.agent_mut().expect("agent task").ever_turned = turned;
         h.env.wall = Wall::from_nanos(1000);
         h.send(Event::Cancel {
             reply_to: to(),

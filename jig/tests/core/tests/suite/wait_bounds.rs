@@ -301,9 +301,9 @@ fn restart_preserves_the_park_and_its_quiet_wake_count() {
         mark_park(&mut world, task, plus(wake, 60));
     }
     let wait = tasks::NewsWait { since: T, quiet_wakes: 2 };
-    assert_eq!(live_row(&world, task).news_wait, Some(wait));
+    assert_eq!(live_row(&world, task).news_wait(), Some(wait));
     world.restart_with(jig_core_world::faults::plan_fixture(seed).0);
-    assert_eq!(live_row(&world, task).news_wait, Some(wait));
+    assert_eq!(live_row(&world, task).news_wait(), Some(wait));
     assert_eq!(news_since(&world, task), T);
     fire_at(&mut world, plus(T, NEWS));
     assert!(held(&world, task, Hold::Waited).contains("2026-11-24T06:07Z, through 2 timer wakes with no news"));
@@ -354,7 +354,7 @@ fn a_timer_run_kept_across_restart_parks_afresh() {
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Running { attempt }));
     let park = plus(wake, 60);
     mark_park(&mut world, task, park);
-    assert_eq!(live_row(&world, task).news_wait, Some(tasks::NewsWait { since: park, quiet_wakes: 0 }));
+    assert_eq!(live_row(&world, task).news_wait(), Some(tasks::NewsWait { since: park, quiet_wakes: 0 }));
     assert_eq!(news_since(&world, task), park);
 }
 
@@ -413,7 +413,7 @@ fn release_restarts_the_news_wait_after_a_quiet_wake_hold() {
     assert!(first.contains("2026-11-24T06:07Z, through 1 timer wake with no news"));
     release(&mut world, task, 2);
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
-    assert_eq!(live_row(&world, task).news_wait, None);
+    assert_eq!(live_row(&world, task).news_wait(), None);
     assert_eq!(news_since(&world, task), bound);
     fire_at(&mut world, before(plus(bound, NEWS)));
     assert_eq!(live_row(&world, task).phase, Phase::Active(Active::Idle));
@@ -487,8 +487,8 @@ fn a_waiting_run_is_cancelled_then_held_as_parked_with_its_turn() {
     world.end(tasks::End::Failed(tasks::Class::Agent), 2); // the host's engine-cancelled acknowledgement
     assert_eq!(held(&world, task, Hold::Waited), "Waited 24 h for news since 2026-11-24T06:07Z.");
     let row = live_row(&world, task);
-    assert_eq!(row.tries, tasks::Tries::NONE);
-    assert_eq!(row.run_spent, 2);
+    assert_eq!(row.tries(), tasks::Tries::NONE);
+    assert_eq!(row.run_spent(), 2);
     assert!(matches!(row.phase, Phase::Held { was: tasks::Was::Active(Active::Due), .. }));
     assert!(world.store.rows.values().any(|record| matches!(record,
         root::Record::Core(core::Record::Tasks(tasks::Stored::Activity(line))) if line.task == task && matches!(line.line,
@@ -632,7 +632,7 @@ fn a_closed_suspension_moves_the_deadline_cap_and_the_hold_together() {
     assert!(matches!(live_row(&world, task).phase, Phase::Active(Active::Running { .. })));
     world.park_for_message(0);
     let moved = plus(deadline, 600);
-    assert_eq!(live_row(&world, task).suspended, Duration::from_secs(600).as_nanos());
+    assert_eq!(live_row(&world, task).run().expect("hosted fixture").suspended, Duration::from_secs(600).as_nanos());
     assert_eq!(
         world.domain.core().waits(task).first.unwrap().bound,
         core::Bound::At { at: moved, then: core::AtBound::Hold }
@@ -962,11 +962,11 @@ fn a_deferrals_at_time_is_checked_against_the_askers_deadline_capped_wait() {
     assert_eq!(question_wait(&tree).bound, core::Bound::At { at: cap, then: core::AtBound::PassUp });
     let refused = defer_call(&mut tree, first, tasks::DeferUntil::At { at: cap }, 2);
     let core::CallPart::MessageRefused(problem) = refused else { panic!("expected bound refusal: {refused:?}") };
-    assert_eq!(problem.deferral, Some(tasks::DeferralRefusal::AtBound { question: tree.question, bound: cap }));
+    assert_eq!(problem.deferral_check(), Some(tasks::DeferralRefusal::AtBound { question: tree.question, bound: cap }));
     let at = before(cap);
     assert_eq!(
         defer_call(&mut tree, first, tasks::DeferUntil::At { at }, 3),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     let row = live_row(&tree.world, first.0);
     let deferral = row.question_lines[0].holding.as_ref().unwrap().deferral.as_ref().unwrap();
@@ -992,7 +992,8 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
     let at = plus(T, 60);
     fire_at(&mut tree.world, at);
     question_call(&mut tree.world, first, covering.0, tasks::MessageKind::Question, QUESTION_TEXT, 2);
-    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None })) = tree.world.answers.last()
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None, subject: None })) =
+        tree.world.answers.last()
     else {
         panic!("requester's question refused: {:?}", tree.world.answers.last());
     };
@@ -1001,7 +1002,7 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
     assert_eq!(expected.deferral, None);
     assert_eq!(
         defer_call(&mut tree, first, until, 3),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     expected.deferral = Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at });
 
@@ -1044,7 +1045,7 @@ fn a_deferral_changes_only_the_current_questions_wait_member() {
     let until = tasks::DeferUntil::Task { task: covering.0 };
     assert_eq!(
         defer_call(&mut tree, first, until, 4),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     expected.deferral = Some(core::WaitDeferral { until, words: DEFER_TEXT.into(), since: at });
     assert_eq!(question_wait(&tree), expected);
@@ -1113,7 +1114,8 @@ pub(super) fn received_questions_world() -> ReceivedQuestions {
     let at = plus(T, 60);
     fire_at(&mut passed.world, at);
     question_call(&mut passed.world, holder, asker, tasks::MessageKind::Question, QUESTION_TEXT, 3);
-    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None })) = passed.world.answers.last()
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None, subject: None })) =
+        passed.world.answers.last()
     else {
         panic!("holder's question to its delegate refused: {:?}", passed.world.answers.last());
     };
@@ -1124,7 +1126,8 @@ pub(super) fn received_questions_world() -> ReceivedQuestions {
     assert_eq!(question_document(&passed.world, former, lines).received.as_slice(), &[question_wait(&passed)]);
 
     question_call(&mut passed.world, run, holder.0, tasks::MessageKind::Question, QUESTION_TEXT, 1);
-    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None })) = passed.world.answers.last()
+    let Some((_, _, core::CallPart::Sent { message, deferred: false, passed: None, subject: None })) =
+        passed.world.answers.last()
     else {
         panic!("delegate's question to its requester refused: {:?}", passed.world.answers.last());
     };
@@ -1134,7 +1137,7 @@ pub(super) fn received_questions_world() -> ReceivedQuestions {
     let mut direct = QuestionTree { world: passed.world, covering: holder, first: holder, asker, question };
     assert_eq!(
         defer_call(&mut direct, holder, until, 4),
-        core::CallPart::Sent { message: question, deferred: true, passed: None }
+        core::CallPart::Sent { message: question, deferred: true, passed: None, subject: None }
     );
     assert_eq!(
         question_wait(&direct).deferral,
@@ -1198,7 +1201,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
     let watched = tasks::DeferUntil::Task { task: covering.0 };
     assert_eq!(
         defer_call(&mut tree, first, watched, 2),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     let row = live_row(&tree.world, first.0);
     let old = row.question_lines[0].holding.as_ref().unwrap().deferral.clone().unwrap();
@@ -1230,7 +1233,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
     let at = plus(bound, HOUR);
     assert_eq!(
         defer_call(&mut tree, covering, tasks::DeferUntil::At { at }, 2),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
     let [timer] = &*live_row(&tree.world, covering.0).subscriptions else { panic!("one fresh timer") };
     assert!(timer.number > old_number);
@@ -1249,7 +1252,7 @@ fn a_deferral_passes_at_the_same_bound_and_the_new_holder_can_defer_without_a_re
 fn defer_to_timer(tree: &mut QuestionTree, at: Wall, call: (u32, u32)) {
     assert_eq!(
         defer_in_turn(tree, tree.first, tasks::DeferUntil::At { at }, call),
-        core::CallPart::Sent { message: tree.question, deferred: true, passed: None }
+        core::CallPart::Sent { message: tree.question, deferred: true, passed: None, subject: None }
     );
 }
 
@@ -1271,7 +1274,7 @@ fn turn_and_read(tree: &mut QuestionTree, fence: u64, refused: Box<[u64]>) {
 fn park_holder(tree: &mut QuestionTree, read: Option<u64>) {
     jig_core_world::stories::per_wake::park_on_wakes(&mut tree.world, tree.first, read);
     assert_eq!(live_row(&tree.world, tree.first.0).phase, Phase::Active(Active::Idle));
-    assert_eq!(live_row(&tree.world, tree.first.0).tries, tasks::Tries::NONE);
+    assert_eq!(live_row(&tree.world, tree.first.0).tries(), tasks::Tries::NONE);
 }
 
 #[test]
@@ -1427,8 +1430,8 @@ fn an_escalation_holder_wakes_for_words_not_its_deferred_question() {
     question_call(&mut tree.world, tree.covering, first.0, tasks::MessageKind::Words, b"unrelated words", 2);
     let row = live_row(&tree.world, first.0);
     assert!(row.attempt > first.1);
-    assert!(row.reasons.contains(tasks::Reasons::WORDS));
-    assert!(!row.reasons.contains(tasks::Reasons::QUESTION));
+    assert!(row.run().expect("hosted fixture").reasons.contains(tasks::Reasons::WORDS));
+    assert!(!row.run().expect("hosted fixture").reasons.contains(tasks::Reasons::QUESTION));
     let attempt = row.attempt;
     per_wake::park_on_wakes(&mut tree.world, (first.0, attempt), None);
 }

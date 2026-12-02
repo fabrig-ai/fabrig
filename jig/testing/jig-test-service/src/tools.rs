@@ -40,7 +40,7 @@ impl Tools {
             })),
             LinkUp::Call { run, attempt, call: name, tool, writes, input, deadline, contract: _ } => {
                 let decoded = self.decode(channel, (run, attempt), &name, &tool, &input);
-                host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded }))
+                host::In::Call(Box::new(host::Call { run, attempt, name, tool, input, writes, deadline, decoded }))
             }
             LinkUp::Answer { run, attempt, answer } => {
                 let end = if let jig_domain_link::Ending::Ended { outcome, .. } = &answer.ending {
@@ -212,12 +212,15 @@ fn result(bytes: &[u8]) -> tasks::End {
             tasks::End::Finished { result: tasks::TaskResult::Failure { reason }, cancel_delegates: false }
         }
         Ok(jig_protocol_charter::RunResult::Verdict { label, fields, words }) => verdict(label, fields, words),
-        Err(_) => tasks::End::Failed(tasks::Class::Invalid),
+        Err(error) => tasks::End::FailedWithReason { class: tasks::Class::Invalid, reason: Box::from(error.words()) },
     }
 }
 fn verdict(label: Box<[u8]>, fields: Box<[jig_protocol_charter::Field]>, words: Box<[u8]>) -> tasks::End {
     let Some(code) = number(&label) else {
-        return tasks::End::Failed(tasks::Class::Invalid);
+        return tasks::End::FailedWithReason {
+            class: tasks::Class::Invalid,
+            reason: Box::from(b"its verdict label is not a 32-bit unsigned integer".as_slice()),
+        };
     };
     let mut mapped = skein_lib::List::with_capacity(u32::try_from(fields.len()).expect("bounded result fields"));
     for field in fields {

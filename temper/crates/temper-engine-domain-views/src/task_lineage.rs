@@ -67,3 +67,22 @@ pub(crate) fn next(rows: &Map<u64, TaskRow>, project: u32, parent: u64) -> Optio
     }
     Some(row)
 }
+
+/// The task named by a party's live answer.
+#[must_use]
+pub fn live_task(answer: &Answer) -> Option<&documents::Task> {
+    let Answer::Document(document) = answer else { return None };
+    let documents::Document::Task(row) = document.as_ref() else { return None };
+    Some(row)
+}
+
+/// The task named by a party's answer, live or ended.
+#[must_use]
+pub fn task_document(answer: &Answer) -> Option<&documents::Task> {
+    if let Answer::Ended(ended) = answer
+        && let EndedValue::Task { document, .. } = &ended.value
+    {
+        return Some(document.as_ref());
+    }
+    live_task(answer)
+}

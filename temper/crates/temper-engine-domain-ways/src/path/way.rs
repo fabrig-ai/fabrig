@@ -1,6 +1,6 @@
 //! The work's recorded path inputs (temper/docs/design/domain/forge/change/branch-path.md, 2.1).
 use super::{
-    Card, Opens,
+    Card, CharterLine, Inputs, Opens,
     cards::{card, fact},
 };
 use crate::resolving::{gate_charter, landing};
@@ -13,14 +13,17 @@ use jig_domain_core_vocabulary::tasks::{
 use jig_domain_core_vocabulary::{Charter, GATHERING, ProjectCharter, ProjectCharters, RECURRING};
 use skein_lib::{List, Stack, bytes};
 use temper_protocol_temper_dir::{
-    self as dir, CatchUp, CharterScope, Executor, FloorReviewer, GateCharter, Holding, Into, WayChange, WayLlm,
-    read_change, read_llm, stock_defaults,
+    self as dir, AgentCharter, CatchUp, CharterScope, Executor, FloorReviewer, GateCharter, Holding, Into, WayChange,
+    WayLlm, read_change, read_llm, stock_defaults,
 };
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct WayStart {
     pub(super) held: Box<[Branch]>,
     pub(super) base: Box<[Landing]>,
+    pub(super) gathered: Option<RecipeName>,
+    project_lines: Box<[CharterLine]>,
+    composed_lines: Box<[CharterLine]>,
 }
 
 impl WayStart {
@@ -131,7 +134,21 @@ pub fn way_start(
             })
             .expect("recorded recipes");
     }
-    from_route(route.as_slice(), start)
+    let mut start = from_route(route.as_slice(), start)?;
+    start.project_lines = project_lines(charters);
+    if let Some(set) = set {
+        let mut lines = List::uncapped();
+        for charter in &set.composed {
+            if charter.way == recipes.name {
+                let line = crate::instruction_line(&charter.instructions);
+                lines
+                    .push(CharterLine { name: charter.recipe.clone(), line })
+                    .expect("compositions in the charter set");
+            }
+        }
+        start.composed_lines = lines.into_boxed();
+    }
+    Some(start)
 }
 
 fn matches_agent(executor: &RecipeExecutor) -> bool {
@@ -217,7 +234,39 @@ pub fn candidate_start(
             })
             .expect("parsed recipes");
     }
-    from_route(route.as_slice(), &way.start)
+    let mut start = from_route(route.as_slice(), &way.start)?;
+    start.project_lines = project_lines(charters);
+    let mut composed = List::uncapped();
+    for recipe in &way.tasks {
+        if let Executor::Agent { charter: AgentCharter::Composed { instructions, .. }, .. } = &recipe.executor
+            && let Some(file) = instructions.first()
+            && let Some(line) = named_line(&start.project_lines, file)
+        {
+            composed
+                .push(CharterLine { name: recipe.name.clone(), line: line.into() })
+                .expect("compositions in the way");
+        }
+    }
+    start.composed_lines = composed.into_boxed();
+    Some(start)
+}
+
+fn project_lines(charters: &[ProjectCharter]) -> Box<[CharterLine]> {
+    let mut lines = List::uncapped();
+    for charter in charters {
+        let line = crate::instruction_line(&charter.instructions);
+        lines.push(CharterLine { name: charter.name.clone(), line }).expect("the tree bounds its charters");
+    }
+    lines.into_boxed()
+}
+
+fn named_line<'a>(lines: &'a [CharterLine], name: &[u8]) -> Option<&'a [u8]> {
+    for item in lines {
+        if item.name.as_ref() == name {
+            return Some(&item.line);
+        }
+    }
+    None
 }
 
 #[derive(Debug)]
@@ -259,8 +308,9 @@ fn named<'a>(route: &'a [RouteRecipe<'_>], name: &[u8]) -> Option<&'a RouteRecip
 
 fn from_route(route: &[RouteRecipe<'_>], start: &[u8]) -> Option<WayStart> {
     let start = named(route, start)?;
-    let start = if start.gathering && start.kind.is_none() {
-        let goal = named(route, start.children.first()?)?;
+    let gathered = if start.gathering { Some(RecipeName::from(*start.children.first()?)) } else { None };
+    let start = if let (Some(recipe), None) = (&gathered, start.kind) {
+        let goal = named(route, recipe)?;
         if goal.kind != Some(BranchKind::Goal) {
             return None;
         }
@@ -301,7 +351,13 @@ fn from_route(route: &[RouteRecipe<'_>], start: &[u8]) -> Option<WayStart> {
     if base.is_empty() {
         return None;
     }
-    Some(WayStart { held, base: base.into_boxed() })
+    Some(WayStart {
+        held,
+        base: base.into_boxed(),
+        gathered,
+        project_lines: Box::default(),
+        composed_lines: Box::default(),
+    })
 }
 
 fn gathering(recipe: &Recipe) -> bool {
@@ -431,8 +487,16 @@ fn shared_gate(change: &WayChange, reviewer: &ReviewerWords<'_>, charters: &[Pro
     None
 }
 
-pub(super) fn agent_card(charter: &GateCharter, models: Option<&WayLlm>, lens: Option<&[u8]>, who: &[u8]) -> Card {
+pub(super) fn agent_card(
+    inputs: &Inputs,
+    charter: &GateCharter,
+    models: Option<&WayLlm>,
+    lens: Option<&[u8]>,
+    who: &[u8],
+) -> Card {
+    let gallery = named_line(&inputs.card_charters.gallery, &charter.name);
     let value = match charter.scope {
+        CharterScope::Project if gallery.is_some() => bytes::concat(&[&charter.name, b", the gallery's"]),
         CharterScope::Project => bytes::concat(&[&charter.name, b", the project's"]),
         CharterScope::Deployment => bytes::concat(&[&charter.name, b", the deployment's"]),
         CharterScope::Composed => b"composed for this way".as_slice().into(),
@@ -447,5 +511,21 @@ pub(super) fn agent_card(charter: &GateCharter, models: Option<&WayLlm>, lens: O
     if let Some(lens) = lens {
         facts.push(fact(b"Judges by", lens)).expect("the gate's lens");
     }
-    card(who, &charter.name, facts.into_boxed())
+    let line = charter_line(inputs, charter).unwrap_or(crate::AGENT_LINE);
+    card(who, &charter.name, facts.into_boxed(), line)
+}
+
+fn charter_line<'a>(inputs: &'a Inputs, charter: &GateCharter) -> Option<&'a [u8]> {
+    let start = match &inputs.start {
+        super::Start::Way(start) => Some(start.as_ref()),
+        super::Start::Chat | super::Start::Goal { .. } => None,
+    };
+    let name = charter.name.as_ref();
+    match charter.scope {
+        CharterScope::Project => named_line(&inputs.card_charters.gallery, name)
+            .or(named_line(&inputs.card_charters.project, name))
+            .or(if let Some(start) = start { named_line(&start.project_lines, name) } else { None }),
+        CharterScope::Deployment => named_line(&inputs.card_charters.deployment, name),
+        CharterScope::Composed => named_line(&start?.composed_lines, name),
+    }
 }

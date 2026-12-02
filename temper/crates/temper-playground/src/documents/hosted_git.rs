@@ -87,6 +87,7 @@ pub fn config() -> skein_fake_forge_domain::Config {
         limits: LIMITS,
         latency_min: Duration::ZERO,
         latency_max: Duration::ZERO,
+        held_reads: None,
         settle_min: Duration::from_secs(2),
         settle_max: Duration::from_secs(2),
         late: 0,

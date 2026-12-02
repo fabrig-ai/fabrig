@@ -8,6 +8,7 @@ use temper_protocol_temper_dir::{Home, Reading, Touch, Verdict};
 
 mod path_bound;
 pub(crate) use path_bound::judge as judge_tree;
+pub use path_bound::{project_charters, revision_files};
 
 use super::{PendingStep, StepStage, finish_step, gather_read, prepared_head, step_evidence};
 use crate::{
@@ -239,7 +240,7 @@ fn can_check(d: &Domain, row: &ChangeRow, repository: &Repository, step: &Pendin
     if let Some(pull) = &step.pull { pull.state == State::Open && pull.merged.is_none() } else { false }
 }
 
-pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decision: change::Decision) -> bool {
+pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decision: &change::Decision) -> bool {
     if step.temper_dir.started || step.woken {
         return false;
     }

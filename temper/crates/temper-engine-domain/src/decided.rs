@@ -170,7 +170,7 @@ pub(crate) fn saved(domain: &mut Domain, record: &core::Record, amended: &Set<u6
         return;
     };
     // A milestone's decisions may name any of its descendants, even ended ones.
-    let task = if tasks::gathering::executor(row.executor) { None } else { Some(row.number) };
+    let task = if tasks::gathering::executor(row.executor()) { None } else { Some(row.number) };
     if !domain.forge.has_decided_for(row.project, task) {
         return;
     }

@@ -1,6 +1,6 @@
 use super::*;
 use core::fmt::Write as _;
-use temper_protocol_temper_dir::STOCK_LAND;
+use temper_protocol_temper_dir::{STOCK_LAND, exit_kind, exits, judge_files_with_omissions};
 
 fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
     let (reading, _) = tree.read(FILE_BYTES);
@@ -14,9 +14,14 @@ fn only_fault(tree: &Tree, wanted: (&str, u32, &str)) {
     assert_eq!(verdict.more, 0);
 }
 
+fn overlong_way() -> String {
+    const OVERLONG: usize = 161; // temper/docs/design/protocol/way-file.md, 2: one byte past the bound.
+    BASE.replace("[tasks.build]", &format!("line = '{}'\n[tasks.build]", "x".repeat(OVERLONG)))
+}
+
 #[test]
 fn a_way_line_is_held_unless_the_file_is_unchanged() {
-    let source = BASE.replace("[tasks.build]", &format!("line = '{}'\n[tasks.build]", "x".repeat(161)));
+    let source = overlong_way();
     let edited = format!("{source}\n# just a comment");
     let (reading, _) = project(source.as_bytes()).read(FILE_BYTES);
     let (same, _) = project(source.as_bytes()).read(FILE_BYTES);
@@ -35,6 +40,82 @@ fn a_way_line_is_held_unless_the_file_is_unchanged() {
     let files = reading.method_files();
     let files: Vec<_> = files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
     assert!(judge_files(&files, &deployment, &[]).faults.is_empty());
+}
+
+const ASK_PATH: &str = ".temper/ways/ask.toml";
+const PERSON_TAKES: [&str; 2] = ["['words']", "[\n 'words',\n 'documents',\n]"];
+
+fn person_start(takes: &str, comment: &str) -> Reading {
+    let source = format!(
+        "format = 1\nheadline = 'Ask'\nstart = 'ask'\ntakes = {takes}\n[tasks.ask]\nexecutor = 'person'\n{comment}"
+    );
+    let project =
+        tree(&[At::Listing(WAYS), At::File(OFFERS, b"offer = ['ask']\n"), At::File(ASK_PATH, source.as_bytes())]);
+    project.read(FILE_BYTES).0
+}
+
+#[test]
+fn a_written_person_start_cannot_take_an_offer() {
+    let deployment = deployment();
+    for takes in PERSON_TAKES {
+        let reading = person_start(takes, "");
+        let other = person_start(takes, "# Just a comment\n");
+        for laid_on in [None, Some(&other)] {
+            let verdict = reading.judge(Home::Here, &deployment, laid_on);
+            let [fault] = verdict.faults.as_ref() else { panic!("expected one fault: {verdict:?}") };
+            assert_eq!(
+                shown(fault),
+                ".temper/ways/ask.toml:4: `takes`: an accept can't start a person, so no chat offers this way; `ask` is a person"
+            );
+            assert_eq!(verdict.more, 0);
+        }
+    }
+}
+
+#[test]
+fn an_unchanged_person_start_judges_without_a_fault() {
+    let deployment = deployment();
+    for takes in PERSON_TAKES {
+        let reading = person_start(takes, "");
+        let same = person_start(takes, "");
+        let files = reading.method_files();
+        let files: Vec<_> = files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
+        for verdict in [reading.judge(Home::Here, &deployment, Some(&same)), judge_files(&files, &deployment, &[])] {
+            assert_eq!(verdict, Verdict { method: true, ci: false, faults: Box::new([]), more: 0 });
+        }
+    }
+}
+
+#[test]
+fn an_unchanged_person_start_is_not_an_exit() {
+    for takes in PERSON_TAKES {
+        let reading = person_start(takes, "");
+        let body = reading.method_file(ASK_PATH.as_bytes()).expect("the retained way file");
+        let way = read_way(b"ask", body).expect("the retained way reads");
+        assert_eq!(way.takes.as_ref(), []);
+        assert_eq!(exit_kind(&way), None);
+        assert!(exits(&[way]).is_empty());
+    }
+}
+
+#[test]
+fn a_batch_judgement_holds_only_edited_overlong_way_lines() {
+    const UNTOUCHED: &[u8] = b".temper/ways/untouched.toml";
+    let source = overlong_way();
+    let edited = format!("{source}\n# Just a comment\n");
+    let (reading, _) = project(source.as_bytes()).read(FILE_BYTES);
+    let files = reading.method_files();
+    let mut below: Vec<_> = files.iter().map(|file| (file.path.as_ref(), file.bytes.as_ref())).collect();
+    below.push((UNTOUCHED, source.as_bytes()));
+    let mut candidate = below.clone();
+    for (path, body) in &mut candidate {
+        if *path == WAY.as_bytes() {
+            *body = edited.as_bytes();
+        }
+    }
+    let (verdict, _) = judge_files_with_omissions(&candidate, &deployment(), &[], &below);
+    let [fault] = verdict.faults.as_ref() else { panic!("expected one fault: {verdict:?}") };
+    assert_eq!(shown(fault), ".temper/ways/fast.toml:3: `line` is 161 bytes; at most 160");
 }
 
 #[test]

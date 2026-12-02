@@ -1,6 +1,3 @@
-❯ Add a CSV export to the report
-
-✦ A CSV export question waits for you.
 
 ✦ T3 · csv-export: comma or semicolon?
   Choice: Comma (recommended)
@@ -8,17 +5,20 @@
 
 ✦ Choose the CSV export delimiter. · Running
 
+● You accepted Hand it over: T3, Choose the CSV export delimiter., is this
+chat's work.
 
-
-
-
-
-
-
-
-
-
+✦ waiting on 1 delegate
 ────────────────────────── Hello / Add a CSV export to… T2 on 127.0.0.1:10001 ──
 ❯ /new
 ────────────────────────────────────────────────────────────────────────────────
-❯ /new   Start a new chat
+  /model   Change the model, from the next turn
+  /pause   Pause this chat; a message resumes it
+  /close   Close this chat; it stays in Chats
+❯ /new     Start a new chat
+  /chats   Open another chat
+  /open    Open this on the web
+  /tell    Tell temper what's off
+  /theme   Auto, light or dark
+  /help    Commands and keys
+  /quit    Close temper

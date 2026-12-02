@@ -6,7 +6,7 @@ use forge::routing::{branch_what, workspace_repository};
 use jig_domain_contract::procedures::Delegate;
 use jig_domain_core_vocabulary::{authority, tasks};
 use jig_domain_link::JobBound;
-use skein_lib::{Env, List};
+use skein_lib::{Duration, Env, List};
 use temper_engine_domain_boundary::ForgeWorkspace;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
@@ -278,6 +278,7 @@ pub fn prepare_delegate(
     let context = forge.procedure_context(task).ok_or(b"landing task has no delegation context".as_slice())?;
     let spec = prepare::spec(&request, bound.spec)
         .ok_or(b"prepare specification exceeds its declared spec bytes".as_slice())?;
+    let ceiling = crate::workspace::hook_timeout_max_seconds(forge, context.project);
     let mut authority = context.authority.clone();
     authority.tools.0 = 0;
     authority.budget.spend = 0;
@@ -291,7 +292,7 @@ pub fn prepare_delegate(
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Job { kind: forge::PREPARE_KIND },
         spec: tasks::Spec {
-            job: Some(Box::new(tasks::JobSpec { bytes: spec, deadline: bound.deadline })),
+            job: Some(Box::new(prepare_job_spec(spec, ceiling))),
             asks: false,
             words: Box::new([]),
             parameters: Box::new([]),
@@ -309,6 +310,11 @@ pub fn prepare_delegate(
         wake: Some(tasks::WakePolicy::DEFAULT),
         llm: None,
     })
+}
+
+fn prepare_job_spec(bytes: Box<[u8]>, ceiling: u32) -> tasks::JobSpec {
+    const MIN_PREPARE_SECONDS: u32 = 600;
+    tasks::JobSpec { bytes, deadline: Duration::from_secs(u64::from(ceiling.max(MIN_PREPARE_SECONDS))) }
 }
 
 #[must_use]
@@ -533,7 +539,7 @@ pub fn lifecycle_saved(
         return;
     }
     wake_member(forge, connector_number, work, task.number);
-    if task.executor == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
+    if task.executor() == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
         && let tasks::Party::Task(owner) = task.requester
         && forge.landing(owner).is_some()
     {
@@ -772,4 +778,19 @@ pub fn start_landing_step(
 
 fn hold(forge: &forge::Domain, connector: u16, env: &Env<Limits>, task: u64, words: Box<[u8]>) -> ProcedureStep {
     crate::delegates::hold_decision(forge, connector, env, task, tasks::Hold::Procedure, words)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Duration, forge, prepare_job_spec};
+    use alloc::boxed::Box;
+
+    #[test]
+    fn a_prepare_job_has_at_least_ten_minutes_and_covers_the_project_hook_ceiling() {
+        let default = forge::settings::ProjectLanding::default().hook_timeout_max_seconds;
+        for (ceiling, seconds) in [(default, 3_600), (300, 600), (86_400, 86_400)] {
+            let job = prepare_job_spec(Box::new([]), ceiling);
+            assert_eq!(job.deadline, Duration::from_secs(seconds), "project hook ceiling {ceiling} s");
+        }
+    }
 }

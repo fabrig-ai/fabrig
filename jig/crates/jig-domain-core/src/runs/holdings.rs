@@ -80,6 +80,7 @@ mod tests {
             generation: 1,
             started: Wall::from_nanos(started),
             line: line.into(),
+            wakes: true,
             state,
             entry,
         }

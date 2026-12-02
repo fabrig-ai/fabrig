@@ -19,26 +19,6 @@ pub(crate) fn changed(record: &mut TaskRecord, at: Wall, prepared: Option<ClaimS
         | Phase::Closing(_)
         | Phase::Ended(_) => false,
     };
-    if !keeps_suspension && let Some(suspension) = record.suspension.take() {
-        record.suspended = record.suspended.saturating_add(at.as_nanos().saturating_sub(suspension.since.as_nanos()));
-    }
-    let next = names(&record.phase);
-    let closes = match &record.open_attempt {
-        Some(open) => Some(open.attempt) != next,
-        None => false,
-    };
-    if closes {
-        let open = record.open_attempt.take().expect("open attempt closes");
-        let phases = if open.from == 0 {
-            None
-        } else {
-            Some(
-                u32::try_from(record.milestone.checked_sub(open.from).expect("attempt positions ordered"))
-                    .expect("attempt phases fit"),
-            )
-        };
-        save(record.number, &open, Some(at), phases, out);
-    }
     let running = match record.phase {
         Phase::Active(Active::Running { .. }) => true,
         Phase::Waiting
@@ -49,15 +29,37 @@ pub(crate) fn changed(record: &mut TaskRecord, at: Wall, prepared: Option<ClaimS
         | Phase::Closing(_)
         | Phase::Ended(_) => false,
     };
+    let next = names(&record.phase);
+    let (number, milestone, charters) = (record.number, record.milestone, record.charters);
+    let Some(run) = record.run_mut() else { return };
+    if !keeps_suspension && let Some(suspension) = run.suspension.take() {
+        run.suspended = run.suspended.saturating_add(at.as_nanos().saturating_sub(suspension.since.as_nanos()));
+    }
+    let closes = match &run.open_attempt {
+        Some(open) => Some(open.attempt) != next,
+        None => false,
+    };
+    if closes {
+        let open = run.open_attempt.take().expect("open attempt closes");
+        let phases = if open.from == 0 {
+            None
+        } else {
+            Some(
+                u32::try_from(milestone.checked_sub(open.from).expect("attempt positions ordered"))
+                    .expect("attempt phases fit"),
+            )
+        };
+        save(number, &open, Some(at), phases, out);
+    }
     if let Some(attempt) = next {
-        match &mut record.open_attempt {
+        match &mut run.open_attempt {
             None => {
                 let (sources, guide_limit) = match prepared {
                     Some(prepared) => (
                         Some(RunSources {
                             build: prepared.build,
                             settings: prepared.settings,
-                            charters: record.charters,
+                            charters,
                             source: prepared.source,
                             guides: None,
                         }),
@@ -69,18 +71,18 @@ pub(crate) fn changed(record: &mut TaskRecord, at: Wall, prepared: Option<ClaimS
                     attempt,
                     claimed: Some(at),
                     started: if running { Some(at) } else { None },
-                    from: record.milestone,
+                    from: milestone,
                     end: None,
                     sources,
                     guide_limit,
                 };
-                save(record.number, &open, None, None, out);
-                record.open_attempt = Some(open);
+                save(number, &open, None, None, out);
+                run.open_attempt = Some(open);
             }
             Some(open) => {
                 if running && open.started.is_none() && open.from != 0 {
                     open.started = Some(at);
-                    save(record.number, open, None, None, out);
+                    save(number, open, None, None, out);
                 }
             }
         }
@@ -99,7 +101,8 @@ pub(crate) fn report(
         return;
     }
     let Some(live) = crate::domain::task_mut(domain, task) else { return };
-    let Some(open) = &mut live.record.open_attempt else { return };
+    let Some(run) = live.record.run_mut() else { return };
+    let Some(open) = &mut run.open_attempt else { return };
     if open.attempt != attempt || guides.len() > usize_of(open.guide_limit.min(crate::GUIDES)) {
         return;
     }
@@ -128,7 +131,7 @@ fn save(task: u64, open: &OpenAttempt, ended: Option<Wall>, phases: Option<u32>,
             claimed: open.claimed,
             started: open.started,
             ended,
-            end: open.end,
+            end: open.end.clone(),
             phases,
             sources: open.sources.clone(),
         }),

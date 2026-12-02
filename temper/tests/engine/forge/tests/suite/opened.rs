@@ -136,8 +136,9 @@ fn an_opened_changes_landing_repair_pins_the_rounds_newer_base_not_its_source() 
     }
     let gate = failure.expect("the candidate's gate fails");
     let candidate = world.landing(LANDING).landing.members[0].candidate.expect("candidate");
-    let why = change::Repair::LandingAt { gate, candidate, below: None };
-    assert_eq!(step(&mut world, 300, Box::new([])), change::Decision::Delegate(change::Delegate::Repair(why)));
+    let why =
+        change::Repair::LandingAt { gate, candidate, settled: Some(landings::unreported_settlement()), below: None };
+    assert_eq!(step(&mut world, 300, Box::new([])), change::Decision::Delegate(change::Delegate::Repair(why.clone())));
     world.event(top::Event::Delegated { task: 51, child: 71, kind: change::Delegate::Repair(why), close_at: None });
     let receipt = world
         .stored()

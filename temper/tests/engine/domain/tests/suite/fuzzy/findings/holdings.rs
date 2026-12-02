@@ -79,7 +79,8 @@ impl Evidence {
                     let offers = self.offers.entry((run.task, run.attempt)).or_default();
                     offers.page.extend(run.messages.iter().map(|message| message.number));
                     if let Some(text) = brief_holdings(run) {
-                        for holding in driver.task(run.task).into_iter().flat_map(|task| &task.connector_holdings) {
+                        for holding in driver.task(run.task).into_iter().flat_map(tasks::TaskRecord::connector_holdings)
+                        {
                             let Some(entry) = holding.entry else { continue };
                             let line = [holding.subject.as_ref(), b": ", holding.line.as_ref()].concat();
                             if text.split(|&byte| byte == b'\n').any(|words| words == line) {
@@ -103,7 +104,7 @@ impl Evidence {
         let core = test_access::core(driver.root.test_engine());
         let mut kept = BTreeMap::new();
         for task in core.tasks.view_tasks().iter().filter_map(|view| driver.task(view.number)) {
-            for holding in task.connector_holdings.iter().filter(|holding| holding.connector == 0) {
+            for holding in task.connector_holdings().iter().filter(|holding| holding.connector == 0) {
                 assert!(
                     kept.insert(holding.subject.as_ref(), (task.number, holding)).is_none(),
                     "seed {seed:#x} step {step:?}: one task per live holding: {holding:?}"

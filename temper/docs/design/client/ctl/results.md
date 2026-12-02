@@ -338,9 +338,11 @@ digest: task 7c1e09a2b44f0d13
   An invalid run's end prints `run N ended: its result broke its
   contract (KIND)`, where KIND is form, verdict, words, change or
   followups. An invalid end with no recorded contract kind prints
-  `run N ended: its result couldn't be read`. JSON preserves the cause
+  `run N ended: its result couldn't be read`, then `: WHY` where the end
+  kept why (jig's `protocol/client/wire.md`, 1, `RunEndFailed.unreadable`).
+  JSON preserves the cause
   as the failed end's optional `invalid_reason`, with `unreadable result`
-  for the latter. Other failure classes omit the cause. These words do
+  for the latter, and the words as its optional `unreadable`. Other failure classes omit the cause. These words do
   not change the class or the retry counts (jig's `protocol/client/wire.md`, 1).
   A heard `QuestionAnswered` notice prints `POSITION · You answered
   question N in your inbox`, including when its words are empty.

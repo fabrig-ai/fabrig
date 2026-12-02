@@ -8,7 +8,9 @@
 //! | --- | --- | --- | --- |
 //! | absent | visible live read | absent | held document or live page |
 //! | absent | stored read, room | loading | held owner-range load |
-//! | absent | full load slab | absent | held busy |
+//! | absent | read room owed, queue room | waiting | nothing |
+//! | absent | read room owed, queue full | absent | held busy |
+//! | waiting | advance with room | absent or loading | same admission as a new read |
 //! | loading | bounded visible page | retired | held answer |
 //! | loading | signed out or invisible | retired | held unknown |
 //! | loading | missing transport range | retired | held gone |
@@ -20,6 +22,7 @@ use jig_domain_contract as contract;
 pub use jig_domain_core_vocabulary::reads::*;
 
 pub(crate) mod activity;
+mod admission;
 mod answers;
 mod app_facts;
 pub(crate) mod application;
@@ -42,6 +45,8 @@ mod waits;
 pub(crate) mod watches;
 
 use crate::engine::store as engine_store;
+use admission::Admission;
+pub(crate) use admission::{WaitingRead, resume_waiting, stop_waiting};
 pub(crate) use watches::start_watch;
 use watches::watch_loaded;
 
@@ -173,10 +178,6 @@ fn terminal_with(to: ReadTo, answer: Answer, facts: Option<ApplicationFacts>) ->
     let mut out = Queue::uncapped();
     out.push(Output::Port(Request::Held(peer)));
     out
-}
-
-fn unsigned(core: &Core, reply: ReadTo) -> Queue<Output> {
-    terminal(reply, Answer::None(if core.people.ready() { Why::SignedOut } else { Why::Unknown }))
 }
 
 pub(crate) fn scope(read: &Read) -> Option<Scope> {
@@ -447,12 +448,23 @@ pub(crate) fn start(
     reader: Reader,
     read: Read,
 ) -> Queue<Output> {
+    start_with(core, env, work, reader, read, Admission::New)
+}
+
+fn start_with(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    reader: Reader,
+    read: Read,
+    admission: Admission,
+) -> Queue<Output> {
     match reader {
-        Reader::Party { reply, sign_in } => start_party(core, env, reply, sign_in, read),
+        Reader::Party { reply, sign_in } => start_party(core, env, reply, sign_in, read, admission),
         Reader::Application { reply, party } => {
             let reply = ReadTo::Application(reply);
             if known_party(core, party) {
-                start_for_party(core, env, reply, 0, party, read)
+                start_for_party(core, env, reply, 0, party, read, admission)
             } else {
                 terminal(reply, Answer::None(Why::Unknown))
             }
@@ -461,11 +473,12 @@ pub(crate) fn start(
             if !core.current_proof(key.task, key.attempt) {
                 return Queue::uncapped();
             }
-            start_run(core, env, work, to, key, standing, read)
+            start_run(core, env, work, to, key, standing, read, admission)
         }
     }
 }
 
+#[expect(clippy::too_many_arguments, reason = "run dispatch carries the call, its standing and read admission")]
 fn start_run(
     core: &mut Core,
     env: &Env<Limits>,
@@ -474,18 +487,21 @@ fn start_run(
     key: CallKey,
     standing: Standing,
     read: Read,
+    admission: Admission,
 ) -> Queue<Output> {
     match standing {
-        Standing::Requester => person::run(core, env, to, key, read),
+        Standing::Requester => person::run(core, env, to, key, read, admission),
         Standing::Itself => match read {
             Read::RelatedTaskText { task, field, from, room } => {
-                run_task::run(core, env, to, key, run_task::Read { task, field, from, room, joined: false })
+                run_task::run(core, env, to, key, run_task::Read { task, field, from, room, joined: false }, admission)
             }
-            Read::Proposal { proposer, proposal } => settings::run_proposal(core, env, to, key, proposer, proposal),
+            Read::Proposal { proposer, proposal } => {
+                settings::run_proposal(core, env, to, key, proposer, proposal, admission)
+            }
             read @ (Read::Settings
             | Read::Setting { proposal: None, project: None, .. }
             | Read::Revision { .. }
-            | Read::Revisions { .. }) => settings::run(core, env, to, key, read),
+            | Read::Revisions { .. }) => settings::run(core, env, to, key, read, admission),
             Read::Recall { by, page } => recall(core, work, to, key, by, page),
             Read::Setting { .. } | Read::RevisionMetadata { .. } | Read::ProjectProposal { .. } => {
                 run_answer(to, key, RunReadKind::Settings, Answer::None(Why::Unknown))
@@ -549,13 +565,20 @@ fn run_answer(to: ReplyTo, key: CallKey, kind: RunReadKind, answer: Answer) -> Q
     out
 }
 
-fn start_party(core: &mut Core, env: &Env<Limits>, reply: ReplyTo, sign_in: u64, read: Read) -> Queue<Output> {
+fn start_party(
+    core: &mut Core,
+    env: &Env<Limits>,
+    reply: ReplyTo,
+    sign_in: u64,
+    read: Read,
+    admission: Admission,
+) -> Queue<Output> {
     let reply = ReadTo::Party(reply);
     let Some(party) = core.people.person(sign_in, env.now, env.wall) else {
         let why = if core.people.ready() { Why::SignedOut } else { Why::Unknown };
         return refused_application(Destination::Read(reply), &read, why);
     };
-    start_for_party(core, env, reply, sign_in, party, read)
+    start_for_party(core, env, reply, sign_in, party, read, admission)
 }
 
 fn start_for_party(
@@ -565,6 +588,7 @@ fn start_for_party(
     sign_in: u64,
     party: u64,
     read: Read,
+    admission: Admission,
 ) -> Queue<Output> {
     match read {
         // Connector-owned documents return to client bindings, not to an application's jig read.
@@ -582,18 +606,18 @@ fn start_for_party(
             ReadTo::Party(_) | ReadTo::Application(_) => terminal(reply, Answer::None(Why::Unknown)),
         },
         Read::RelatedTaskText { .. } | Read::Recall { .. } => terminal(reply, Answer::None(Why::Unknown)),
-        Read::RevisionMetadata { project, number } => match reply {
-            ReadTo::Party(_) => terminal(reply, Answer::None(Why::Unknown)),
-            ReadTo::Application(_) => {
-                settings::revision_metadata_for(core, env, reply, sign_in, party, project, number)
+        Read::RevisionMetadata { project, number } => {
+            if !admission.admits_scoped_settings(&reply) {
+                return terminal(reply, Answer::None(Why::Unknown));
             }
-        },
-        Read::ProjectProposal { project, proposer, number } => match reply {
-            ReadTo::Party(_) => terminal(reply, Answer::None(Why::Unknown)),
-            ReadTo::Application(_) => {
-                settings::project_proposal_for(core, env, reply, sign_in, party, project, proposer, number)
+            settings::revision_metadata_for(core, env, reply, sign_in, party, project, number, admission)
+        }
+        Read::ProjectProposal { project, proposer, number } => {
+            if !admission.admits_scoped_settings(&reply) {
+                return terminal(reply, Answer::None(Why::Unknown));
             }
-        },
+            settings::project_proposal_for(core, env, reply, sign_in, party, project, proposer, number, admission)
+        }
         Read::Setting { setting, revision, proposal, project } => {
             if let Some(project) = project {
                 if revision != 0 || proposal.is_some() {
@@ -611,8 +635,8 @@ fn start_for_party(
                 None => settings::setting(core, reply, party, setting, revision),
             }
         }
-        Read::Revision { number } => settings::revision(core, env, reply, sign_in, party, number),
-        Read::Revisions { before } => settings::revisions(core, env, reply, sign_in, party, before),
+        Read::Revision { number } => settings::revision(core, env, reply, sign_in, party, number, admission),
+        Read::Revisions { before } => settings::revisions(core, env, reply, sign_in, party, before, admission),
         read @ (Read::Settings
         | Read::Tasks { .. }
         | Read::Waits { .. }
@@ -636,7 +660,7 @@ fn start_for_party(
         | Read::Notes { .. }
         | Read::ScopedNotes { .. }
         | Read::Spend { .. }
-        | Read::Deployment) => start_jig(core, env, Destination::Read(reply), sign_in, party, read, false),
+        | Read::Deployment) => start_jig(core, env, Destination::Read(reply), sign_in, party, read, admission),
     }
 }
 
@@ -777,7 +801,7 @@ fn start_jig(
     sign_in: u64,
     party: u64,
     read: Read,
-    continuing: bool,
+    admission: Admission,
 ) -> Queue<Output> {
     if !bounded_query(&read, &env.limits) {
         return answer(destination, Answer::None(Why::Busy));
@@ -818,17 +842,7 @@ fn start_jig(
     if let Some(page) = &tasks
         && page.ended == EndedGroup::None
     {
-        let Read::Tasks { query, .. } = &read else { unreachable!("task page") };
-        return parts::read(
-            core,
-            env,
-            destination,
-            sign_in,
-            party,
-            query.clone(),
-            tasks.take().expect("task page"),
-            continuing,
-        );
+        return parts::read(core, env, destination, sign_in, party, read, tasks.take().expect("task page"), admission);
     }
     let ReadStart { after_live, after_store, stored } = start;
     if let Some(position) = &after_store
@@ -879,11 +893,9 @@ fn start_jig(
     if !rows::scope_allowed(core, party, &scope) {
         return answer(destination, Answer::None(Why::Unknown));
     }
-    let occupied =
-        core.loads.reads().checked_sub(u32::from(continuing)).expect("continuation retains its retired slot");
-    if occupied >= env.limits.load_slots {
-        return answer(destination, Answer::None(Why::Busy));
-    }
+    let Some(slot) = admission.slot(core) else {
+        return admission::wait_for(core, destination, sign_in, party, read);
+    };
     let range = Range {
         party,
         backwards: match &read {
@@ -926,17 +938,7 @@ fn start_jig(
         rows: env.limits.documents.rows,
         bytes: env.limits.load_bytes,
     };
-    let emitted = range.clone();
-    let pending = Pending { destination, sign_in, party, range, tasks, parts: None };
-    let load = match core.loads.insert_read(pending) {
-        Ok(load) => load,
-        Err(mut pending) => {
-            return answer(core::mem::replace(&mut pending.destination, Destination::Done), Answer::None(Why::Busy));
-        }
-    };
-    let mut out = Queue::uncapped();
-    out.push(crate::loads::read(load, emitted));
-    out
+    load_read(core, slot, Pending { destination, sign_in, party, range, tasks, parts: None })
 }
 
 pub(crate) fn loaded(
@@ -1131,15 +1133,9 @@ fn task_live(
     Ok(TaskPage { ended_mark: lines.ended_mark, live: lines.lines, live_next, ended })
 }
 
-pub(super) fn load_settings(core: &mut Core, env: &Env<Limits>, pending: Pending) -> Queue<Output> {
-    if core.loads.reads() >= env.limits.load_slots {
-        return settings::answer(core, pending.destination, Answer::None(Why::Busy));
-    }
+fn load_read(core: &mut Core, slot: admission::Slot, pending: Pending) -> Queue<Output> {
     let emitted = pending.range.clone();
-    let load = match core.loads.insert_read(pending) {
-        Ok(load) => load,
-        Err(pending) => return settings::answer(core, pending.destination, Answer::None(Why::Busy)),
-    };
+    let load = slot.insert(core, pending);
     let mut out = Queue::uncapped();
     out.push(crate::loads::read(load, emitted));
     out

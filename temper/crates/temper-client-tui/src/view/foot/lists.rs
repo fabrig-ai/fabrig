@@ -2,13 +2,19 @@
 use super::{Binds, Event, OptionItem, Options, Words, look, text};
 use crate::{Own, Scheme, Tui, WalkStep, theme::ThemeChoice, view::front, words::Word};
 use alloc::boxed::Box;
-use skein_lib::{List, bytes::copy_of};
+use jig_client::contract as c;
+use skein_lib::{
+    Decimal, List,
+    bytes::{concat, copy_of},
+};
 use skein_ui::{Builder, Role, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
     address::{self, Filter},
     pages::{
-        Act, needs,
+        Act,
+        chat::Copy,
+        delegation, needs,
         terminal::{Command, Listing},
     },
 };
@@ -30,9 +36,13 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
     if let Some(prompt) = walk(root, tui, words) {
         return Some(prompt);
     }
+    if let Some(option) = copy_close(root, words) {
+        return Some(option);
+    }
     if let Some(confirmation) = shared::confirmation(root) {
         return Some(Options {
             style: look::OPTION,
+            close_work: Box::default(),
             why: None,
             head: Some(copy_of(confirmation.head)),
             name: copy_of(confirmation.head),
@@ -40,13 +50,17 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
                 OptionItem {
                     name: copy_of(confirmation.take),
                     words: Box::default(),
+                    side: Box::default(),
                     selected: false,
+                    disabled: false,
                     event: Event::Act { act: Act::Confirm },
                 },
                 OptionItem {
                     name: copy_of(confirmation.keep),
                     words: Box::default(),
+                    side: Box::default(),
                     selected: false,
+                    disabled: false,
                     event: Event::Act { act: Act::Cancel },
                 },
             ]),
@@ -69,13 +83,16 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
                 .push(OptionItem {
                     name: choice.name,
                     words: choice.words,
+                    side: Box::default(),
                     selected: choice.selected,
+                    disabled: false,
                     event: Event::Act { act: choice.act },
                 })
                 .expect("choices fit");
         }
         return Some(Options {
             style: look::OPTION,
+            close_work: Box::default(),
             why: None,
             head: Some(copy_of(shared::list_head(listing))),
             name: copy_of(shared::list_head(listing)),
@@ -96,6 +113,83 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
     question_list(question, tui.aside(), words)
 }
 
+fn copy_close(root: &Domain, words: &Words) -> Option<Options> {
+    let chat = root.pages().chat()?;
+    let open = root.pages().confirmation()?;
+    if open.act != c::ActKind::Cancel
+        || open.object != c::ObjectKey::Task(chat.task)
+        || open.sent.is_some()
+        || chat.closing.is_none()
+    {
+        return None;
+    }
+    let Copy::Held(copy) = chat.copy() else { return None };
+    let task = chat.task(root.client())?;
+    if task.delegates.is_empty() {
+        return None;
+    }
+    let separator = words.say(Word::Separator, &[]);
+    let mut work = List::with_capacity(task.delegates.len());
+    for delegate in &task.delegates {
+        let document = chat.delegation(root.client(), delegate.chip.task);
+        let title = match document {
+            Some(document) => delegation::facts(document).title,
+            None => delegate.chip.title.bytes(),
+        };
+        let mut state = None;
+        for started in &copy.started {
+            if started.task == delegate.chip.task {
+                state = Some(if let Some(milestone) = &started.milestone {
+                    concat(&[
+                        b"a milestone",
+                        &separator,
+                        Decimal::of(u64::from(milestone.landed)).as_bytes(),
+                        b" of ",
+                        Decimal::of(u64::from(milestone.goals)).as_bytes(),
+                        b" goals in",
+                    ])
+                } else {
+                    copy_of(&started.state)
+                });
+                break;
+            }
+        }
+        let state = match (state, document) {
+            (Some(state), _) => state,
+            (None, Some(document)) => shared::delegation_line(document, words.view()).state,
+            (None, None) => words.view().say_word(jig_client::words::Word::Phase(delegate.chip.phase), &[]),
+        };
+        work.push(concat(&[b"  ", title, &separator, &state])).expect("one line per delegate");
+    }
+    let head = b"Close this chat? Its work goes on, and what it asks comes to you.";
+    Some(Options {
+        style: look::OPTION,
+        head: Some(copy_of(head)),
+        close_work: work.into_boxed(),
+        why: None,
+        name: copy_of(head),
+        items: Box::new([
+            OptionItem {
+                name: numbered(b"Close it", 1, words),
+                words: Box::default(),
+                side: Box::default(),
+                selected: false,
+                disabled: false,
+                event: Event::Act { act: Act::Confirm },
+            },
+            OptionItem {
+                name: numbered(b"Keep it open", 2, words),
+                words: Box::default(),
+                side: Box::default(),
+                selected: false,
+                disabled: false,
+                event: Event::Act { act: Act::Cancel },
+            },
+        ]),
+        escape: Event::Act { act: Act::Cancel },
+    })
+}
+
 /// A reply may stand behind typed words, but never behind another prompt.
 pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
     if shared::running(root, words.view()).is_some() || shared::question(root, words.view()).is_some() {
@@ -113,7 +207,9 @@ pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> 
             .push(OptionItem {
                 name: numbered(&choice.words, number, words),
                 words: choice.reason.unwrap_or_default(),
+                side: Box::default(),
                 selected: items.is_empty(),
+                disabled: false,
                 event: Event::Answer { words: choice.words },
             })
             .expect("reply choices fit memory");
@@ -123,12 +219,15 @@ pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> 
         .push(OptionItem {
             name: numbered(&words.say(Word::Else, &[]), number, words),
             words: Box::default(),
+            side: Box::default(),
             selected: false,
+            disabled: false,
             event: Event::ReplyAside { turn },
         })
         .expect("else fits memory");
     Some(Options {
         style: look::OPTION,
+        close_work: Box::default(),
         why: None,
         head: None,
         name: words.say(Word::Reply, &[]),
@@ -154,7 +253,9 @@ fn goal(root: &Domain, start: &temper_client_domain::pages::start_goal::StartGoa
                     .push(OptionItem {
                         name: numbered(&way.name, number, words),
                         words: way.line.clone().unwrap_or_default(),
+                        side: Box::default(),
                         selected,
+                        disabled: false,
                         event: Event::Way { template: way.number },
                     })
                     .expect("project ways fit memory");
@@ -165,12 +266,15 @@ fn goal(root: &Domain, start: &temper_client_domain::pages::start_goal::StartGoa
         .push(OptionItem {
             name: words.view().say(temper_client_view_words::words::Word::Cancel, &[]),
             words: Box::default(),
+            side: Box::default(),
             selected: false,
+            disabled: false,
             event: Event::Act { act: Act::StartCancel },
         })
         .expect("cancel fits memory");
     Options {
         style: look::OPTION,
+        close_work: Box::default(),
         why: None,
         name: head.clone(),
         head: Some(head),
@@ -194,7 +298,9 @@ fn talk(root: &Domain, words: &Words) -> Options {
                     .push(OptionItem {
                         name: role.name.clone(),
                         words: if held.is_empty() { role.now.clone().unwrap_or_default() } else { held },
+                        side: Box::default(),
                         selected: items.is_empty(),
+                        disabled: false,
                         event: Event::Act { act: Act::Go { address: Address::Talk { project, task: role.task } } },
                     })
                     .expect("roles fit memory");
@@ -204,6 +310,7 @@ fn talk(root: &Domain, words: &Words) -> Options {
     let head = words.say(Word::TalkHead, &[Hole::Name(name)]);
     Options {
         style: look::OPTION,
+        close_work: Box::default(),
         why: None,
         name: head.clone(),
         head: Some(head),
@@ -228,6 +335,7 @@ pub(crate) fn proposal(root: &Domain, tui: &Tui, words: &Words) -> Option<Option
         let object = card.object;
         return Some(Options {
             style: look::OPTION,
+            close_work: Box::default(),
             why: None,
             name: head.clone(),
             head: Some(head),
@@ -235,13 +343,17 @@ pub(crate) fn proposal(root: &Domain, tui: &Tui, words: &Words) -> Option<Option
                 OptionItem {
                     name: numbered(&words.say(Word::AcceptIt, &[]), 1, words),
                     words: Box::default(),
+                    side: Box::default(),
                     selected: true,
+                    disabled: false,
                     event: Event::Accept { object, revision: None },
                 },
                 OptionItem {
                     name: numbered(&words.say(Word::NotNow, &[]), 2, words),
                     words: Box::default(),
+                    side: Box::default(),
                     selected: false,
+                    disabled: false,
                     event: Event::Aside { object },
                 },
             ]),
@@ -275,13 +387,16 @@ fn theme(tui: &Tui, words: &Words) -> Options {
             .push(OptionItem {
                 name: words.say(name, &[]),
                 words: description,
+                side: Box::default(),
                 selected: choice == tui.theme_choice(),
+                disabled: false,
                 event: Event::Theme { choice: Some(choice) },
             })
             .expect("three theme choices");
     }
     Options {
         style: look::OPTION,
+        close_work: Box::default(),
         why: None,
         head: Some(words.say(Word::ThemeHead, &[])),
         name: words.say(Word::ThemeHead, &[]),
@@ -326,25 +441,24 @@ fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Opt
     if !command_prefix(value) {
         return None;
     }
-    let commands = command_items(root, tui, words);
-    let mut items = List::with_capacity(u32::try_from(commands.len()).expect("commands fit"));
-    for item in commands {
-        if item.name.starts_with(value) {
-            items.push(item).expect("offered commands counted");
-        }
+    let mut items = command_items(root, tui, words);
+    let mut matched = false;
+    for item in &mut items {
+        item.disabled = !item.name.starts_with(value);
+        matched |= !item.disabled;
     }
-    if items.is_empty() {
-        None
-    } else {
-        Some(Options {
-            style: look::COMMAND,
-            why: None,
-            head: None,
-            name: words.say(Word::Commands, &[]),
-            items: items.into_boxed(),
-            escape: Event::Dismiss,
-        })
+    if !matched {
+        return None;
     }
+    Some(Options {
+        style: look::COMMAND,
+        close_work: Box::default(),
+        why: None,
+        head: None,
+        name: words.say(Word::Commands, &[]),
+        items,
+        escape: Event::Dismiss,
+    })
 }
 // Both the list and /help read this order, including front's /log before /quit.
 pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[OptionItem]> {
@@ -354,7 +468,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
     let mut items = List::with_capacity(u32::try_from(capacity).expect("commands fit"));
     for command in &own {
         match command {
-            Own::Draft | Own::Change | Own::Talk | Own::Ask => {
+            Own::Draft | Own::Talk | Own::Ask => {
                 items.push(own_item(*command, words)).expect("own commands counted");
             }
             Own::Web => {
@@ -374,7 +488,9 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                 .push(OptionItem {
                     name: copy_of(crate::LOG_COMMAND),
                     words: words.say(Word::LogCommand, &[]),
+                    side: Box::default(),
                     selected: false,
+                    disabled: false,
                     event: Event::Log,
                 })
                 .expect("log counted");
@@ -383,7 +499,9 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
             .push(OptionItem {
                 name: copy_of(crate::command_name(command)),
                 words: description(command, words, tui.front()),
+                side: Box::default(),
                 selected: false,
+                disabled: false,
                 event: Event::Command { command },
             })
             .expect("root commands counted");
@@ -393,7 +511,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     Own::Brief | Own::Needs | Own::Open | Own::Web | Own::Tell => {
                         items.push(own_item(*command, words)).expect("own commands counted");
                     }
-                    Own::Draft | Own::Change | Own::Talk | Own::Ask | Own::Theme => {}
+                    Own::Draft | Own::Talk | Own::Ask | Own::Theme => {}
                 }
             }
         }
@@ -403,7 +521,6 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
 fn own_item(command: Own, words: &Words) -> OptionItem {
     let word = match command {
         Own::Draft => Word::DraftCommand,
-        Own::Change => Word::ChangeCommand,
         Own::Talk => Word::TalkCommand,
         Own::Ask => Word::AskTemper,
         Own::Brief => Word::BriefCommand,
@@ -416,7 +533,9 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
     OptionItem {
         name: copy_of(command.name()),
         words: words.say(word, &[]),
+        side: Box::default(),
         selected: false,
+        disabled: false,
         event: Event::Own { command },
     }
 }
@@ -449,13 +568,16 @@ pub(crate) fn walk(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
         .push(OptionItem {
             name: numbered(&name, 1, words),
             words: Box::default(),
+            side: Box::default(),
             selected: false,
+            disabled: false,
             event: Event::Walk { object: prompt.object, step: WalkStep::Open { address } },
         })
         .expect("open counted");
     next(&mut items, prompt.object, words);
     Some(Options {
         style: look::OPTION,
+        close_work: Box::default(),
         why: prompt.why,
         name: prompt.line.words.clone(),
         head: Some(prompt.line.words),
@@ -463,7 +585,7 @@ pub(crate) fn walk(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
         escape: Event::EndWalk,
     })
 }
-fn numbered(name: &[u8], number: u64, words: &Words) -> Box<[u8]> {
+pub(crate) fn numbered(name: &[u8], number: u64, words: &Words) -> Box<[u8]> {
     super::notes::join(&[&words.say(Word::Numbered, &[Hole::Number(number)]), name])
 }
 fn next(items: &mut List<OptionItem>, object: jig_client::contract::ObjectKey, words: &Words) {
@@ -475,7 +597,9 @@ fn next(items: &mut List<OptionItem>, object: jig_client::contract::ObjectKey, w
                 words,
             ),
             words: Box::default(),
+            side: Box::default(),
             selected: false,
+            disabled: false,
             event: Event::Walk { object, step: WalkStep::Next },
         })
         .expect("next counted");
@@ -515,7 +639,9 @@ fn question_options(question: shared::Question, words: &Words, walking: bool, wh
                 .push(OptionItem {
                     name: super::notes::join(&[&numbered, &choice.words]),
                     words: Box::default(),
+                    side: Box::default(),
                     selected,
+                    disabled: false,
                     event: if walking {
                         Event::Walk { object: question.object, step: WalkStep::Choose { words: choice.words.clone() } }
                     } else {
@@ -536,7 +662,9 @@ fn question_options(question: shared::Question, words: &Words, walking: bool, wh
         .push(OptionItem {
             name: super::notes::join(&[&numbered, &words.say(Word::Else, &[])]),
             words: Box::default(),
+            side: Box::default(),
             selected: false,
+            disabled: false,
             event: Event::Aside { object: question.object },
         })
         .expect("else fits");
@@ -545,6 +673,7 @@ fn question_options(question: shared::Question, words: &Words, walking: bool, wh
     }
     Options {
         style: look::OPTION,
+        close_work: Box::default(),
         why,
         name: question.head.clone(),
         head: Some(question.head),
@@ -552,11 +681,17 @@ fn question_options(question: shared::Question, words: &Words, walking: bool, wh
         escape: if walking { Event::EndWalk } else { Event::Aside { object: question.object } },
     }
 }
-pub(super) fn draw(b: &mut Builder, list: &Options, binds: &mut Binds) {
+pub(super) fn draw(b: &mut Builder, list: &Options, binds: &mut Binds, offer_refusal: Option<&[u8]>) {
     b.open(Role::Region);
     b.region(look::LIST);
+    if let Some(line) = offer_refusal {
+        text(b, Role::Paragraph, line, Some(look::SIGNAL));
+    }
     if let Some(head) = &list.head {
         text(b, Role::Text, head, Some(look::LIST_HEAD));
+    }
+    for work in &list.close_work {
+        text(b, Role::Text, work, Some(look::HINT));
     }
     if let Some(why) = &list.why {
         text(b, Role::Text, why, Some(look::WHY));
@@ -566,13 +701,24 @@ pub(super) fn draw(b: &mut Builder, list: &Options, binds: &mut Binds) {
     b.state(State::Options);
     for item in &list.items {
         b.open(Role::MenuItem);
-        b.style(list.style);
+        if item.disabled {
+            b.state(State::Disabled);
+            b.style(look::FAINT);
+        } else {
+            b.style(list.style);
+        }
         b.name(&item.name);
         b.description(&item.words);
         if item.selected {
             b.state(State::Selected);
         }
         b.bind(binds.bind(item.event.clone()));
+        if !item.side.is_empty() {
+            b.open(Role::Text);
+            b.style(look::BYLINE);
+            b.name(&item.side);
+            b.close();
+        }
         b.close();
     }
     b.close();

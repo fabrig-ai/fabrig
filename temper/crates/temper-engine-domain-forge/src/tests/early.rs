@@ -329,14 +329,14 @@ fn only_a_writable_current_delegate_gets_its_own_delivery() {
     let own = Some(CHILD);
     let head = Some(fixtures::HEAD);
     for (kind, task, parent, context, push, by, expected) in [
-        (repair, CHILD, parent, false, true, own, head),
+        (repair.clone(), CHILD, parent, false, true, own, head),
         (change::Delegate::Produce, CHILD, parent, false, true, own, head),
         (resolve, CHILD, parent, false, true, own, head),
-        (repair, 41, parent, false, true, own, None),
+        (repair.clone(), 41, parent, false, true, own, None),
         (change::Delegate::Produce, 41, parent, false, true, own, None),
-        (repair, CHILD, parent, false, true, None, None),
-        (repair, CHILD, parent, true, true, own, None),
-        (repair, CHILD, parent, false, false, own, None),
+        (repair.clone(), CHILD, parent, false, true, None, None),
+        (repair.clone(), CHILD, parent, true, true, own, None),
+        (repair.clone(), CHILD, parent, false, false, own, None),
         (gate, CHILD, parent, false, true, own, None),
         (repair, CHILD, None, false, true, own, None),
     ] {

@@ -274,7 +274,7 @@ fn decision(requests: &[Request]) -> (Decision, Option<&ChangeEvidence>) {
             return (Decision::Wait { until: Some(*until) }, None);
         }
         if let Request::ChangeDecision { task: CHANGE, decision, evidence, .. } = request {
-            return (*decision, evidence.as_ref());
+            return (decision.clone(), evidence.as_ref());
         }
     }
     panic!("no decision: {requests:?}");
@@ -532,10 +532,10 @@ fn temper_dir_landing_repairs_a_charter_with_unknown_settings() {
             }),
         );
         let why = Repair::TemperDir { head: HEAD };
-        assert_eq!(decision(&checked).0, Decision::Delegate(Delegate::Repair(why)));
+        assert_eq!(decision(&checked).0, Decision::Delegate(Delegate::Repair(why.clone())));
         let row = d.change(CHANGE).expect("repairing change");
         assert_eq!(row.change.repairs, 1);
-        let words = change_words::repair_words(row, why, None, &[], 4096).expect("repair spec words");
+        let words = change_words::repair_words(row, &why, None, &[], 4096).expect("repair spec words");
         let expected = skein_lib::bytes::concat(&[
             b"temper's check of .temper/ at ",
             &commit_text(&HEAD),
@@ -566,10 +566,10 @@ fn temper_dir_failures_wait_for_a_read_and_repair_only_faults_at_the_own_head() 
         walk_change(&mut d, BASE, WAYS, true);
         let fault = offers(&mut d, b"offer = [\"pair\"]\n");
         let why = Repair::TemperDir { head: HEAD };
-        assert_eq!(decision(&fault).0, Decision::Delegate(Delegate::Repair(why)));
+        assert_eq!(decision(&fault).0, Decision::Delegate(Delegate::Repair(why.clone())));
         let row = d.change(CHANGE).expect("repairing change");
         assert_eq!(row.change.repairs, 1);
-        let words = change_words::repair_words(row, why, None, &[], 4096).expect("repair spec words");
+        let words = change_words::repair_words(row, &why, None, &[], 4096).expect("repair spec words");
         let expected = skein_lib::bytes::concat(&[
             b"temper's check of .temper/ at ",
             &commit_text(&HEAD),
@@ -856,10 +856,10 @@ fn queue_repairs_its_own_fault_only_after_judging_the_base() {
     let (requests, reads) = own.judge(false);
     assert_eq!(reads, [own.head, own.base]);
     let why = Repair::TemperDir { head: own.head };
-    assert_eq!(decision(&requests).0, Decision::Delegate(Delegate::Repair(why)));
+    assert_eq!(decision(&requests).0, Decision::Delegate(Delegate::Repair(why.clone())));
     let row = own.d.change(CHANGE).unwrap();
     assert_eq!(row.change.repairs, 1);
-    let words = change_words::repair_words(row, why, None, &[], 4096).unwrap();
+    let words = change_words::repair_words(row, &why, None, &[], 4096).unwrap();
     assert!(words.starts_with(&skein_lib::bytes::concat(&[
         b"temper's check of .temper/ at ",
         &commit_text(&own.head),
@@ -1317,11 +1317,11 @@ fn a_declined_owner_ask_repairs_with_the_admitted_words() {
         end_owner_ask(&mut d, OwnerAskEnd::Declined { words: words.into() });
         let requests = gather(&mut d, BASE, Status::Passed);
         let repair = Repair::Owner { head: HEAD };
-        assert_eq!(decision(&requests).0, Decision::Delegate(Delegate::Repair(repair)));
+        assert_eq!(decision(&requests).0, Decision::Delegate(Delegate::Repair(repair.clone())));
         let row = d.change(CHANGE).unwrap();
         assert_eq!(row.owner_words.as_deref(), Some(expected));
         assert!(row.owner_ask.is_none());
-        let brief = change_words::repair_words(row, repair, None, &[], 8192).unwrap();
+        let brief = change_words::repair_words(row, &repair, None, &[], 8192).unwrap();
         assert!(skein_lib::bytes::find(&brief, expected).is_some());
     }
 }

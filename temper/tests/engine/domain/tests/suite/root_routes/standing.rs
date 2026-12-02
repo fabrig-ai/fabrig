@@ -256,7 +256,7 @@ fn a_roles_save_moves_only_the_leavers_standing_role_after_commit() {
     assert!(
         saves[moved].iter().any(|write| matches!(write,
         Write::Save(Record::Core(core::Record::Tasks(tasks::Stored::Live(row))))
-        if row.number == question && row.executor == tasks::Executor::Person(tasks::PersonAddress::Person(people[1])))),
+        if row.number == question && row.executor() == tasks::Executor::Person(tasks::PersonAddress::Person(people[1])))),
         "the person task is re-addressed in the move's decision"
     );
     assert!(people[0] < people[1], "the saver is not the lowest owner");
@@ -268,14 +268,14 @@ fn a_roles_save_moves_only_the_leavers_standing_role_after_commit() {
     assert!(has_question(&inbox(&mut driver, sessions[1]), question));
     assert!(!has_question(&inbox(&mut driver, sessions[2]), question), "the leaver's inbox loses the person task");
     assert!(!has_question(&inbox(&mut driver, sessions[0]), question));
-    assert_eq!(live(&driver, role_question).executor, tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+    assert_eq!(live(&driver, role_question).executor(), tasks::Executor::Person(tasks::PersonAddress::Role(0)));
     assert_eq!(
         live(&driver, role_question).revisions.person,
         role_revision,
         "role-addressed delegates are not re-addressed"
     );
     assert_eq!(
-        live(&driver, others_question).executor,
+        live(&driver, others_question).executor(),
         tasks::Executor::Person(tasks::PersonAddress::Person(people[3]))
     );
     assert_eq!(

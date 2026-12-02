@@ -55,6 +55,11 @@ fn b1_plan_commits_exactly_the_twins_gate_before_waiting_on_checks() {
 }
 
 #[test]
+fn tui_call_held_waits_for_the_live_call_and_reply_before_checking_the_launchpad() {
+    repository::tui_call_held_waits_for_the_live_call_and_reply_before_checking_the_launchpad(&workspace());
+}
+
+#[test]
 fn tui_chat_waits_for_the_answer_but_checks_the_fresh_launchpad() {
     repository::tui_chat_waits_for_the_answer_but_checks_the_fresh_launchpad(&workspace());
 }

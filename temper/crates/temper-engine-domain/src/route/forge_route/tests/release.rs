@@ -2,7 +2,8 @@
 
 use super::super::{
     CHANGE_CODE,
-    delegate_record::{is_release, release, start},
+    change_holds::is_release,
+    delegate_record::{release, start},
 };
 use super::{adopted, change_start_fixture, connector_event, restore_forge, task_change_row, task_event};
 use crate::{Decision, Work, route::forge_route::forge};
@@ -96,7 +97,7 @@ fn a_release_told_before_start_still_reaches_the_offered_step() {
     domain.forge.keep_procedure_context(context.clone());
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     assert!(release(&mut domain, &env, &mut decision, task));
-    assert!(!is_release(&domain, task), "the release is already durable");
+    assert!(!is_release(&domain.forge, task), "the release is already durable");
     assert!(domain.forge_delegating.is_empty(), "the notice precedes the offer");
 
     domain.forge.offer_procedure_step(connector, CHANGE_CODE, step, context.clone());

@@ -72,7 +72,7 @@ fn up_enters_the_launchpad_list_but_other_arrows_go_to_the_key_reader() {
     f::event(&mut chat, DomainEvent::Went { place: Place::Address(Address::Chat { task: 9 }) });
     for (root, up) in [
         (&f::signed_out(), None),
-        (&launchpad, Some(Event::Picked { row: Some(Row::Start { command: Own::Change }) })),
+        (&launchpad, Some(Event::Picked { row: Some(Row::Start { command: Own::Ask }) })),
         (&chat, None),
     ] {
         let mut view = f::view();
@@ -87,7 +87,6 @@ fn the_own_commands_have_their_names() {
     let mut failures = skein_lib::List::with_capacity(u32::try_from(crate::Own::ALL.len()).unwrap());
     for (command, name) in crate::Own::ALL.into_iter().zip([
         b"/draft".as_slice(),
-        b"/change",
         b"/talk",
         b"/ask",
         b"/brief",

@@ -626,6 +626,7 @@ fn landing_criteria_wait_until_rebuild_and_the_fresh_reads() {
                 unit: 0,
                 branch: b"temper/7/l61".as_slice().into(),
                 combined: None,
+                settled: None,
                 recorded: false,
                 told: false,
                 judging: false,

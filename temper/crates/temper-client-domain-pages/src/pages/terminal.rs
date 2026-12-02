@@ -407,7 +407,9 @@ pub(super) fn prepare(
     out: &mut skein_lib::Queue<super::Request>,
 ) -> Option<super::Event> {
     use super::{Act as P, Event};
+    // A host lease renewal is not a terminal input and must not dismiss its lists.
     let event = match event {
+        event @ Event::Act { act: P::Attend { .. } } => return Some(event),
         Event::Act { act } => {
             if act != P::Confirm && act != P::Cancel && confirmation_list(pages, client) {
                 super::confirmation(pages, env, client, P::Cancel, out);
@@ -472,11 +474,15 @@ fn confirmation_list(pages: &super::Pages, client: &jig_client::Client) -> bool 
     if pages.look.terminal && open.act == jig_client::contract::ActKind::Accept && open.sent.is_none() {
         return true;
     }
+    let in_copy = match chat.copy() {
+        super::chat::Copy::Held(_) => true,
+        super::chat::Copy::None | super::chat::Copy::Unknown => false,
+    };
     pages.look.terminal
         && draws(&pages.address)
         && open.act == jig_client::contract::ActKind::Cancel
         && open.object == jig_client::contract::ObjectKey::Task(chat.task)
         && open.sent.is_none()
         && chat.closing.is_some()
-        && task.delegates.is_empty()
+        && (task.delegates.is_empty() || in_copy)
 }

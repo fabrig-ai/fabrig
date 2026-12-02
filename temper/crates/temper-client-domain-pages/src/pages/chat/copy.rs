@@ -1,0 +1,245 @@
+//! A launchpad chat's copy, accepts and attendance (temper/docs/design/client/tui/pages/copy.md, 2, 5 and 8).
+use super::{Chat, Request, handle, unwatch};
+use crate::{forge, owner::Owner};
+use alloc::boxed::Box;
+use jig_client::{Client, Family, Handle, Key, Latest, Told, Watchable, contract as c};
+use skein_lib::{List, Queue};
+use temper_client_protocol_wire::{self as wire, v1 as w};
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Copy<'a> {
+    Unknown,
+    None,
+    Held(&'a w::CopyAnswer),
+}
+
+pub const ACCEPTS: u32 = 16;
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Accept {
+    pub offer: w::StandingOffer,
+    pub exit: Option<w::ChatExit>,
+    pub answer: Accepted,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Accepted {
+    Asked,
+    Landing {
+        task: u64,
+    },
+    Started {
+        task: u64,
+        after: Option<u64>,
+        goals: Box<[u64]>,
+    },
+    Refused(w::LandRefusal),
+    /// Jig's refusal record, kept whole for the caller to word.
+    CoreRefused(Box<[u8]>),
+    Lost,
+}
+
+#[derive(Debug)]
+enum Read {
+    Unknown,
+    None,
+    Held(Box<w::CopyAnswer>),
+}
+
+#[derive(Debug)]
+pub(super) struct Watching {
+    handle: Handle,
+    read: Read,
+    accepts: List<Accept>,
+    pending: Option<Key>,
+}
+
+impl Chat {
+    /// The latest copy answer; only a launchpad chat watches for one.
+    #[must_use]
+    pub fn copy(&self) -> Copy<'_> {
+        let Some(copy) = &self.copy else { return Copy::Unknown };
+        match &copy.read {
+            Read::Unknown => Copy::Unknown,
+            Read::None => Copy::None,
+            Read::Held(copy) => Copy::Held(copy),
+        }
+    }
+
+    /// The latest accepts this page sent, in sending order.
+    #[must_use]
+    pub fn accepts(&self) -> &[Accept] {
+        match &self.copy {
+            Some(copy) => copy.accepts.as_slice(),
+            None => &[],
+        }
+    }
+
+    pub(in crate::pages) fn watch_copy(&mut self, out: &mut Queue<Request>) {
+        if self.copy.is_some() {
+            return;
+        }
+        let handle = handle(self.next);
+        self.next = self.next.checked_add(1).expect("chat handles fit");
+        self.copy =
+            Some(Watching { handle, read: Read::Unknown, accepts: List::with_capacity(ACCEPTS), pending: None });
+        let bytes = wire::watching(&w::Watching { watch: w::Watch::Copy(w::CopySubject { task: self.task }) });
+        out.push(Request::Client(jig_client::Event::Watch {
+            handle,
+            subject: Watchable::Family {
+                scope: c::Scope::Deployment,
+                window: c::Window { rows: 1, after: None },
+                record: Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+            },
+        }));
+    }
+
+    pub(super) fn leave_copy(&self, out: &mut Queue<Request>) {
+        if let Some(copy) = &self.copy {
+            unwatch(copy.handle, out);
+        }
+    }
+
+    pub(in crate::pages) fn accept_offer(
+        &mut self,
+        number: u32,
+        client: &Client,
+        limits: forge::Limits,
+        serial: &mut u64,
+        out: &mut Queue<Request>,
+    ) {
+        let Some(task) = self.task(client) else { return };
+        let project = task.project;
+        let Some(copy) = &mut self.copy else { return };
+        if copy.pending.is_some() {
+            return;
+        }
+        let Read::Held(held) = &copy.read else { return };
+        let Some(offer) = standing(held, number) else { return };
+        let request = w::Request::AcceptOffer(w::AcceptOffer {
+            project,
+            task: self.task,
+            offer: number,
+            budget: w::OpenBudget::AsAllowed,
+        });
+        let Some(request) = forge::family::scoped_request(c::Scope::Project(project), request, &limits) else { return };
+        let accept = Accept { offer: offer.clone(), exit: exit(held, offer).cloned(), answer: Accepted::Asked };
+        if let Err(mut accept) = copy.accepts.push(accept) {
+            // Shift from the newest end so the pending accept stays last.
+            for previous in copy.accepts.iter_mut().rev() {
+                core::mem::swap(previous, &mut accept);
+            }
+        }
+        copy.pending = Some(send(request, serial, out));
+    }
+
+    pub(in crate::pages) fn copy_told(&mut self, client: &Client, told: &Told, limits: forge::Limits) -> bool {
+        let Some(copy) = &mut self.copy else { return false };
+        match told {
+            Told::Changed { handle } if *handle == copy.handle => copy.changed(client, limits),
+            Told::Ended { handle, .. } if *handle == copy.handle => {
+                copy.read = Read::Unknown;
+                true
+            }
+            Told::Answered { key, outcome } if Some(*key) == copy.pending => {
+                copy.pending = None;
+                let tail = copy.accepts.len().checked_sub(1).expect("pending accept is the last sent");
+                let accept = copy.accepts.get_mut(tail).expect("pending accept is the last sent");
+                accept.answer = answered(outcome, limits);
+                true
+            }
+            Told::Changed { .. }
+            | Told::Ended { .. }
+            | Told::Answered { .. }
+            | Told::Pending { .. }
+            | Told::Link { .. }
+            | Told::Kept { .. }
+            | Told::Dropped { .. }
+            | Told::Page { .. }
+            | Told::Text { .. } => false,
+        }
+    }
+}
+
+impl Watching {
+    fn changed(&mut self, client: &Client, limits: forge::Limits) -> bool {
+        let Some(Latest::Family(record)) = super::latest(client, self.handle) else { return false };
+        if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
+            return false;
+        }
+        // A visible task holding no copy delivers an empty family record.
+        if record.bytes.is_empty() {
+            self.read = Read::None;
+            return true;
+        }
+        let Some(bounds) = forge::wire_limits(&limits) else { return false };
+        let Some(answer) = wire::decode_copy_answer(&record.bytes, &bounds) else { return false };
+        self.read = Read::Held(Box::new(answer));
+        true
+    }
+}
+
+#[expect(clippy::manual_find, reason = "the subset searches the standing offers without a closure")]
+fn standing(copy: &w::CopyAnswer, number: u32) -> Option<&w::StandingOffer> {
+    if let Some(offer) = &copy.offer
+        && offer.number == number
+    {
+        return Some(offer);
+    }
+    for offer in &copy.offers {
+        if offer.number == number {
+            return Some(offer);
+        }
+    }
+    None
+}
+
+fn exit<'a>(copy: &'a w::CopyAnswer, offer: &w::StandingOffer) -> Option<&'a w::ChatExit> {
+    for exit in &copy.exits {
+        let fits = match &offer.way {
+            Some(way) => way == &exit.name,
+            None => exit.kind == w::ExitKind::Landing,
+        };
+        if fits {
+            return Some(exit);
+        }
+    }
+    None
+}
+
+fn answered(outcome: &jig_client::Outcome, limits: forge::Limits) -> Accepted {
+    let answer = forge::findings::outcome(outcome, limits);
+    if let Some(w::Outcome::OfferLanding(landed)) = answer {
+        return Accepted::Landing { task: landed.task };
+    }
+    if let Some(w::Outcome::OfferStarted(started)) = answer {
+        return Accepted::Started { task: started.task, after: started.after, goals: started.goals.into_boxed() };
+    }
+    if let Some(w::Outcome::LandRefused(refused)) = answer {
+        return Accepted::Refused(refused.reason);
+    }
+    if let Some(w::Outcome::CoreRefused(refused)) = answer {
+        return Accepted::CoreRefused(refused.refusal);
+    }
+    Accepted::Lost
+}
+
+pub(in crate::pages) fn attend(
+    chat: u64,
+    leave: bool,
+    limits: forge::Limits,
+    serial: &mut u64,
+    out: &mut Queue<Request>,
+) {
+    let request = w::Request::Attend(w::Attend { chat, leave });
+    if let Some(request) = forge::family::scoped_request(c::Scope::Own, request, &limits) {
+        send(request, serial, out);
+    }
+}
+
+fn send(request: jig_client::Ask, serial: &mut u64, out: &mut Queue<Request>) -> Key {
+    *serial = serial.checked_add(1).expect("page keys fit");
+    let key = Key { asker: Owner::Pages.asker(), number: *serial };
+    out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
+    key
+}

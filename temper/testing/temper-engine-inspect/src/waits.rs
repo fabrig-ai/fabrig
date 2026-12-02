@@ -115,7 +115,8 @@ fn admission(view: &View<'_>, task: u64, wakes: &mut Vec<Wake>) {
         wakes.push(Wake::Party(format!("operator limits: {}", String::from_utf8_lossy(&hold.member))));
         wakes.push(Wake::Party("operator restart".into()));
     }
-    let Some(wait) = test_access::core(root.test_engine()).tasks.task(task).and_then(|row| row.room_wait) else {
+    let Some(wait) = test_access::core(root.test_engine()).tasks.task(task).and_then(tasks::TaskRecord::room_wait)
+    else {
         return;
     };
     for row in test_access::core(root.test_engine()).tasks.view_tasks() {
@@ -420,7 +421,7 @@ fn bound(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> Option
     ) {
         return None;
     }
-    if let Some((delegate, kind)) = row.delegate
+    if let Some((delegate, ref kind)) = row.delegate
         && !matches!(kind, temper_engine_domain_forge_change::Delegate::Gate { .. })
         && !view.ended(delegate)
     {

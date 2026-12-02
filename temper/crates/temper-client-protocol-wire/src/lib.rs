@@ -327,6 +327,13 @@ pub fn decode_reading(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Reading> 
     let record = v1::Reading::decode(limits, &mut reader).ok()?;
     if reader.is_empty() { Some(record) } else { None }
 }
+/// Decode one complete chats document (temper/docs/design/client/forge/records.md, 6).
+#[must_use]
+pub fn decode_chats(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Chats> {
+    let mut reader = Reader::new(bytes);
+    let document = v1::Chats::decode(limits, &mut reader).ok()?;
+    if reader.is_empty() { Some(document) } else { None }
+}
 /// Decode one complete copy record (temper/docs/design/domain/copies/README.md, 6).
 #[must_use]
 pub fn decode_copy_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::CopyAnswer> {
@@ -681,6 +688,14 @@ pub fn view_answer(record: &v1::ViewAnswer) -> Box<[u8]> {
 pub fn decode_view_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::ViewAnswer> {
     let mut reader = Reader::new(bytes);
     let record = v1::ViewAnswer::decode(limits, &mut reader).ok()?;
+    if reader.is_empty() { Some(record) } else { None }
+}
+
+/// Decode the preview of a pending ways batch, with no trailing byte.
+#[must_use]
+pub fn decode_ways_batch_answer(bytes: &[u8], limits: &v1::Limits) -> Option<v1::WaysBatchAnswer> {
+    let mut reader = Reader::new(bytes);
+    let record = v1::WaysBatchAnswer::decode(limits, &mut reader).ok()?;
     if reader.is_empty() { Some(record) } else { None }
 }
 

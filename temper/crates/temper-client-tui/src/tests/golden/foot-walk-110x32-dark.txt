@@ -3,7 +3,7 @@
  ▄█▄█▄█  127.0.0.1:8367
 
  3 pieces of work landed in Hello. Four things need you.
- Hello: csv-export is two of three tasks in; one waits on you.
+ Hello: 3 changes landed overnight.
                                                                    written by the status agent 07:42 · /brief
 
  Where you left off
@@ -17,9 +17,9 @@
    • Demo    Proposal: review the new way · asked 20 min ago                                /needs walks them
 
  Start
-   /draft    a design session that ends in a draft and a goal
-   /change   one change, run as Hello's way says
-   /ask      Ask temper
+   /draft   a design session that ends in a draft and a goal
+   /ask     Ask temper
+
 
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ❯
@@ -50,9 +50,9 @@ Reached you because it is an implementation choice, which asks you unless you’
 ...f.cccccccc............................eeeeeeeeeeeeeeeeeee................................eeeeeeeeeeeeeeeee.
 ..............................................................................................................
 .ccccc........................................................................................................
-...cccccccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.................................................
-...cccccccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..............................................................
-...cccccccccceeeeeeeeee.......................................................................................
+...ccccccccceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..................................................
+...ccccccccceeeeeeeeee........................................................................................
+..............................................................................................................
 ..............................................................................................................
 gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 ff............................................................................................................

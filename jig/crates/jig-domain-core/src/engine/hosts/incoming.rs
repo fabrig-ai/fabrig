@@ -152,8 +152,11 @@ fn terminal_bytes(outcome: &fleet::Outcome, refused: &[u64], saved: Option<&[tas
     bytes
 }
 
-const fn invalid_end() -> fleet::Outcome {
-    fleet::Outcome::End(tasks::End::Failed(tasks::Class::Invalid))
+fn invalid_end() -> fleet::Outcome {
+    fleet::Outcome::End(tasks::End::FailedWithReason {
+        class: tasks::Class::Invalid,
+        reason: Box::from(b"its answer's parts are past their bounds".as_slice()),
+    })
 }
 
 fn untooled(ending: &host::Ending) -> bool {
@@ -266,7 +269,10 @@ fn run_end(ending: &host::Ending) -> tasks::End {
                 tasks::End::Failed(tasks::Class::Agent)
             }
         },
-        host::Ending::Ended { .. } => tasks::End::Failed(tasks::Class::Invalid),
+        host::Ending::Ended { .. } => tasks::End::FailedWithReason {
+            class: tasks::Class::Invalid,
+            reason: Box::from(b"it ended with no end its application read".as_slice()),
+        },
     }
 }
 

@@ -136,10 +136,10 @@ pub fn is_answer(kind: &tasks::MessageKind) -> bool {
     }
 }
 
-pub fn asking_delegate(delegate: Option<(u64, change::Delegate)>, target: u64) -> bool {
+pub fn asking_delegate(delegate: Option<&(u64, change::Delegate)>, target: u64) -> bool {
     match delegate {
         Some((child, change::Delegate::Produce | change::Delegate::Repair(_) | change::Delegate::Resolve { .. })) => {
-            child == target
+            *child == target
         }
         Some((
             _,

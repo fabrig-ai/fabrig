@@ -164,19 +164,46 @@ fn read_inbox(world: &mut World) {
     let attempt = world.record(TASK).attempt;
     if read != 0 {
         let outstanding = world.record(TASK).inbox.iter().map(|word| word.number).collect();
-        jig_tasks_world::response(world, |reply_to| tasks::Event::Turn {
-            holding_offers: Box::new([]),
+        fence(world, attempt, read, outstanding);
+    }
+}
+
+fn fence(world: &mut World, attempt: u64, read: u64, outstanding: Box<[u64]>) -> Reply {
+    jig_tasks_world::response(world, |reply_to| tasks::Event::Turn {
+        holding_offers: Box::new([]),
+        reply_to,
+        task: TASK,
+        attempt,
+        turn: 1,
+        read: Some(read),
+        offered: Some(read),
+        refused: Box::new([]),
+        outstanding,
+        cumulative: 0,
+    })
+}
+
+fn record_failure(world: &mut World, delegate: u64) {
+    read_inbox(world);
+    let failure = world
+        .record(TASK)
+        .unrecorded()
+        .iter()
+        .find(|message| {
+            message.word.from == Party::Task(delegate)
+                && message.word.kind == tasks::MessageKind::Result(tasks::ResultKind::Failed)
+        })
+        .expect("the delegate's kept failure")
+        .word
+        .number;
+    assert_eq!(
+        jig_tasks_world::response(world, |reply_to| tasks::Event::RecordWords {
             reply_to,
             task: TASK,
-            attempt,
-            turn: 1,
-            read: Some(read),
-            offered: Some(read),
-            refused: Box::new([]),
-            outstanding,
-            cumulative: 0,
-        });
-    }
+            messages: Box::new([failure]),
+        }),
+        Reply::WordsRecorded { recorded: Box::new([failure]), unknown: Box::new([]) }
+    );
 }
 
 fn parked_closer() -> World {
@@ -226,9 +253,9 @@ fn a_finish_parks_and_its_closer_reports_to_its_requester() {
         finish_work(&mut world);
         finish(&mut world, report(b"delivered"), false);
         let parent = world.record(TASK);
-        assert_eq!(parent.parked_result, Some(report(b"delivered")));
+        assert_eq!(parent.parked_result(), Some(&report(b"delivered")));
         assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
-        assert_eq!(parent.tries, tasks::Tries::NONE);
+        assert_eq!(parent.tries(), tasks::Tries::NONE);
         let closer = live_closer(&world);
         assert_eq!(world.record(closer).spec.words.as_ref(), tasks::CLOSER_WORDS);
         assert_eq!(world.record(closer).requester, Party::Task(TASK));
@@ -253,14 +280,14 @@ fn a_parked_finish_waits_for_live_work_before_making_its_closer() {
     finish(&mut world, result.clone(), false);
     let parent = world.record(TASK);
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(parent.parked_result.as_ref(), Some(&result));
+    assert_eq!(parent.parked_result(), Some(&result));
     assert_eq!(parent.closer, None);
     let attempt = parent.attempt;
     world.finish_task(WORK);
     let parent = world.record(TASK);
     assert!(parent.closer.is_some());
     assert_eq!(parent.attempt, attempt);
-    assert_eq!(parent.parked_result, Some(result));
+    assert_eq!(parent.parked_result(), Some(&result));
     assert_eq!(world.activations(TASK), 1);
 }
 
@@ -280,7 +307,7 @@ fn a_parked_finish_cancels_work_then_makes_its_closer() {
     let parent = world.record(TASK);
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
     assert!(parent.closer.is_some());
-    assert_eq!(parent.parked_result, Some(result));
+    assert_eq!(parent.parked_result(), Some(&result));
     assert_eq!(world.activations(TASK), 1);
 }
 
@@ -306,9 +333,9 @@ fn parking_a_verdict_keeps_the_result_but_makes_no_followups() {
         Reply::Acknowledged(tasks::Accepted::New)
     );
     let parent = world.record(TASK);
-    assert_eq!(parent.parked_result, Some(result));
+    assert_eq!(parent.parked_result(), Some(&result));
     assert_eq!(parent.delegates.as_ref(), [live_closer(&world)]);
-    assert!(parent.result_followups.is_empty());
+    assert_eq!(parent.result_followups(), []);
     assert!(parent.proposal.is_none());
 }
 
@@ -319,9 +346,9 @@ fn a_finished_failure_parks_for_the_closer() {
     let failure = tasks::TaskResult::Failure { reason: b"stuck".as_slice().into() };
     finish(&mut world, failure.clone(), false);
     let parent = world.record(TASK);
-    assert_eq!(parent.parked_result, Some(failure));
+    assert_eq!(parent.parked_result(), Some(&failure));
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(parent.tries, tasks::Tries::NONE);
+    assert_eq!(parent.tries(), tasks::Tries::NONE);
     assert!(parent.closer.is_some());
 }
 
@@ -329,7 +356,7 @@ fn a_finished_failure_parks_for_the_closer() {
 fn a_later_parked_finish_replaces_the_first() {
     let mut world = working();
     finish(&mut world, report(b"first"), false);
-    assert_eq!(world.record(TASK).parked_result, Some(report(b"first")));
+    assert_eq!(world.record(TASK).parked_result(), Some(&report(b"first")));
     world.claim(WORK, 1);
     world.terminal(
         WORK,
@@ -341,9 +368,9 @@ fn a_later_parked_finish_replaces_the_first() {
     world.settle(WORK);
     assert_eq!(world.record(TASK).phase, tasks::Phase::Active(tasks::Active::Due));
     world.claim(TASK, 2);
-    read_inbox(&mut world);
+    record_failure(&mut world, WORK);
     finish(&mut world, report(b"second"), false);
-    assert_eq!(world.record(TASK).parked_result, Some(report(b"second")));
+    assert_eq!(world.record(TASK).parked_result(), Some(&report(b"second")));
     assert!(world.record(TASK).closer.is_some());
 }
 
@@ -353,10 +380,10 @@ fn a_finish_outside_its_contract_fails_before_it_can_park() {
     finish_work(&mut world);
     finish(&mut world, report(&[b'x'; 33]), false);
     let parent = world.record(TASK);
-    assert_eq!(parent.invalid_result, Some(tasks::InvalidResult::Words));
-    assert_eq!(parent.tries.invalid, 1);
+    assert_eq!(parent.run().expect("hosted fixture").invalid_result, Some(tasks::InvalidResult::Words));
+    assert_eq!(parent.tries().invalid, 1);
     assert!(matches!(parent.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
-    assert_eq!(parent.parked_result, None);
+    assert_eq!(parent.parked_result(), None);
     assert_eq!(parent.closer, None);
 }
 
@@ -368,7 +395,7 @@ fn the_parked_finish_is_still_available_to_its_closer_after_restart() {
     let closer = live_closer(&world);
     world.restart();
     assert_eq!(live_closer(&world), closer);
-    assert_eq!(world.record(TASK).parked_result, Some(report(b"delivered")));
+    assert_eq!(world.record(TASK).parked_result(), Some(&report(b"delivered")));
     assert_eq!(result_step(&mut world, closer, b"closed"), Reply::Done);
     world.settle(closer);
     world.settle(TASK);
@@ -383,7 +410,7 @@ fn a_task_without_a_closer_still_takes_its_finish() {
     let result = report(b"done");
     finish(&mut world, result.clone(), false);
     assert!(matches!(world.record(TASK).phase, tasks::Phase::Closing(_)));
-    assert_eq!(world.record(TASK).parked_result, None);
+    assert_eq!(world.record(TASK).parked_result(), None);
     world.settle(TASK);
     assert_eq!(world.results[&TASK], tasks::Ending::Done(result));
 }
@@ -395,9 +422,9 @@ fn a_closer_is_made_where_the_notice_would_be() {
     let closer = live_closer(&world);
     let row = world.record(closer);
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(parent.tries, tasks::Tries::NONE);
+    assert_eq!(parent.tries(), tasks::Tries::NONE);
     assert_eq!(parent.delegates.as_ref(), [closer]);
-    assert_eq!(row.executor, Executor::Procedure { connector: 1, code: 6 });
+    assert_eq!(row.executor(), Executor::Procedure { connector: 1, code: 6 });
     assert_eq!(row.requester, Party::Task(TASK));
     assert_eq!(row.spec.words.as_ref(), tasks::CLOSER_WORDS);
     assert!(row.spec.parameters.is_empty() && row.spec.inputs.is_empty());
@@ -447,6 +474,28 @@ fn a_failure_still_wakes_a_closer_ended_task() {
     world.claim(TASK, 2);
     read_inbox(&mut world);
     world.terminal(TASK, tasks::End::Parked);
+    assert_eq!(world.record(TASK).closer, None);
+    let context = world.run_context(TASK);
+    let [reminder] = context.inbox.as_ref() else { panic!("failure reminder") };
+    assert_eq!(reminder.kind, tasks::MessageKind::HoldingReminder);
+    world.claim(TASK, 3);
+    let attempt = world.runs[&TASK];
+    assert_eq!(
+        jig_tasks_world::response(&mut world, |reply_to| tasks::Event::Turn {
+            reply_to,
+            holding_offers: Box::new([]),
+            task: TASK,
+            attempt,
+            turn: 1,
+            read: Some(reminder.number),
+            offered: Some(reminder.number),
+            outstanding: Box::new([reminder.number]),
+            refused: Box::new([]),
+            cumulative: 0,
+        }),
+        Reply::Turn(tasks::Accepted::New)
+    );
+    world.terminal(TASK, tasks::End::Parked);
     assert!(world.record(TASK).closer.is_some());
 }
 
@@ -458,7 +507,7 @@ fn a_task_with_no_closer_keeps_the_notice() {
     world.terminal(TASK, tasks::End::Parked);
     let row = world.record(TASK);
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
-    assert_eq!(row.tries.run, 1);
+    assert_eq!(row.tries().run, 1);
     assert_eq!(row.closer, None);
     assert!(row.inbox.iter().any(|word| word.kind == tasks::MessageKind::NothingAwaited));
 }
@@ -535,7 +584,7 @@ fn a_closer_that_fails_spends_a_run_try_and_is_made_again() {
         );
         world.settle(closer);
         assert_eq!(world.record(TASK).closer, None);
-        assert_eq!(world.record(TASK).tries.run, failure);
+        assert_eq!(world.record(TASK).tries().run, failure);
         if failure > world.env.limits.retries.run.retries {
             assert!(matches!(
                 world.record(TASK).phase,
@@ -552,9 +601,9 @@ fn a_closer_that_fails_spends_a_run_try_and_is_made_again() {
         }
         assert_eq!(world.record(TASK).phase, tasks::Phase::Active(tasks::Active::Due));
         world.claim(TASK, u64::from(failure) + 1);
-        read_inbox(&mut world);
+        record_failure(&mut world, closer);
         world.terminal(TASK, tasks::End::Parked);
-        assert_eq!(world.record(TASK).tries.run, failure);
+        assert_eq!(world.record(TASK).tries().run, failure);
     }
 }
 
@@ -647,8 +696,30 @@ fn an_idle_task_gives_what_it_has_left_to_its_closer() {
     let mut child = task(work, &[]);
     child.funder = tasks::Funder::Task(TASK);
     assert_eq!(world.make(Party::Task(TASK), vec![child]), Reply::Made(vec![work]));
-    read_inbox(&mut world);
+    let offer = world
+        .run_context(TASK)
+        .inbox
+        .iter()
+        .find(|word| matches!(word.kind, tasks::MessageKind::Escalation { task, .. } if task == closer))
+        .expect("the closer's escalation")
+        .number;
+    assert_eq!(fence(&mut world, 2, offer, Box::new([offer])), Reply::Turn(tasks::Accepted::New));
+    // Keep the closer held while the work runs, but do not leave its escalation owed.
+    let until = tasks::DeferUntil::Task { task: work };
+    assert_eq!(
+        jig_tasks_world::response(&mut world, |reply_to| tasks::Event::DeferSubject {
+            reply_to,
+            task: TASK,
+            subject: format!("escalation of task {closer}").into_bytes().into_boxed_slice(),
+            attempt: 2,
+            until,
+            words: b"wait for the delegate".as_slice().into(),
+            message: offer + 1,
+        }),
+        Reply::Done
+    );
     assert_eq!(world.terminal(TASK, tasks::End::Parked), Reply::Acknowledged(tasks::Accepted::New));
+    assert_eq!(world.record(TASK).phase, tasks::Phase::Active(tasks::Active::Idle));
     let parent = world.record(TASK).numbers;
     assert_eq!(parent.budget - parent.spent - parent.spent_below - parent.reserved, 0);
     assert_eq!(world.record(closer).numbers.budget, 900);

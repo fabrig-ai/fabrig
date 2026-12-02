@@ -45,7 +45,7 @@ fn branch(d: &mut Domain, name: &[u8], head: Option<Commit>) -> Box<[Request]> {
 fn decision(requests: &[Request]) -> c::Decision {
     for request in requests {
         if let Request::ChangeDecision { task: CHANGE, decision, .. } = request {
-            return *decision;
+            return decision.clone();
         }
     }
     panic!("no change decision: {requests:?}");

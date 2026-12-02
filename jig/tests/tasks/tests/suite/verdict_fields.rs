@@ -69,7 +69,7 @@ fn a_verdict_result_refuses_one_field_past_the_schema_ceiling() {
         answer(&mut world, schema_fields(tasks::VERDICT_FIELDS + 1)),
         Reply::Refused(tasks::Problem::new(Some(1), Refusal::Contract))
     );
-    assert_eq!(world.record(1).person_answer, None);
+    assert_eq!(world.record(1).person_answer(), None);
 }
 
 fn rules() -> Box<[FieldRule]> {
@@ -126,7 +126,7 @@ fn verdict_answers_require_every_closed_machine_field_once_within_its_cap() {
         vec![field(b"", b"1"), field(b"b", b"2")],
     ] {
         assert!(matches!(answer(&mut world, fields), Reply::Refused(_)));
-        assert_eq!(world.record(1).person_answer, None);
+        assert_eq!(world.record(1).person_answer(), None);
     }
     let fields = vec![field(b"b", b"\x00\xff"), field(b"a", b"2")];
     assert_eq!(answer(&mut world, fields.clone()), Reply::Done);

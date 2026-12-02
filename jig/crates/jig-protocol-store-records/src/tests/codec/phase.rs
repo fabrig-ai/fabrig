@@ -231,11 +231,20 @@ fn each_proposal_action_reads_back() {
 fn each_proposal_decision_reads_back() {
     use jig_domain_tasks::{Party, ProposalHolder, ProposalKind, ProposalState};
     for state in [
-        ProposalState::Pending { holder: ProposalHolder::Task(19), since: skein_lib::Wall::from_nanos(23) },
-        ProposalState::Pending { holder: ProposalHolder::Person(31), since: skein_lib::Wall::from_nanos(37) },
+        ProposalState::Pending {
+            holder: ProposalHolder::Task(19),
+            since: skein_lib::Wall::from_nanos(23),
+            holding: None,
+        },
+        ProposalState::Pending {
+            holder: ProposalHolder::Person(31),
+            since: skein_lib::Wall::from_nanos(37),
+            holding: None,
+        },
         ProposalState::Pending {
             holder: ProposalHolder::Policy { project: 3, kind: ProposalKind::Widen },
             since: skein_lib::Wall::from_nanos(41),
+            holding: None,
         },
         ProposalState::Accepted { by: Party::Person(31) },
         ProposalState::Rejected { by: Party::Task(19), reason: Box::from(b"no".as_slice()) },

@@ -6,6 +6,7 @@ use skein_lib::{Wall, bytes};
 use temper_client_protocol_wire::v1 as w;
 
 pub mod follow;
+pub mod holding;
 
 /// Append the copy section of the task's text document.
 pub fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
@@ -39,7 +40,7 @@ pub fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
         exit_text(exit, out);
     }
     for offer in copy.offer.iter().chain(copy.offers.iter()) {
-        offer_text(offer, out);
+        offer_text(offer, exit_headline(copy.exits.as_slice(), offer.way.as_deref()), out);
     }
     for work in &copy.started {
         out.put(b"offer ");
@@ -83,6 +84,12 @@ pub fn copy_text(copy: &w::CopyAnswer, out: &mut Text) {
     out.put(b"\nattended: ");
     out.put(if copy.attended { b"yes" } else { b"no" });
     out.put(b"\n");
+    if let Some(held) = &copy.repair_holding
+        && let Some(change) = &copy.change
+    {
+        let subject = bytes::concat(&[b"repair of change ", skein_lib::Decimal::of(change.task).as_bytes()]);
+        holding::work_holding(&subject, held, out);
+    }
 }
 
 fn work_text(work: &w::CopyStarted, out: &mut Text) {
@@ -152,7 +159,7 @@ pub fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {
     out.key(b"offers");
     out.array_start();
     for offer in copy.offer.iter().chain(copy.offers.iter()) {
-        offer_json(offer, out);
+        offer_json(offer, exit_headline(copy.exits.as_slice(), offer.way.as_deref()), out);
     }
     out.array_end();
     out.key(b"started");
@@ -174,6 +181,10 @@ pub fn copy_json(copy: &w::CopyAnswer, out: &mut Encoder) {
     links_json(copy, out);
     out.key(b"attended");
     out.boolean(copy.attended);
+    if let Some(held) = &copy.repair_holding {
+        out.key(b"holding");
+        holding::json(Some(&w::FindingDelivery::Held(held.clone())), out);
+    }
     out.object_end();
 }
 
@@ -255,6 +266,9 @@ pub fn documents_text(documents: Option<&w::DocumentsSummary>, out: &mut Text) {
         out.put(b", no save");
     }
     out.put(b"\n");
+    if let Some(held) = &documents.unsaved_holding {
+        holding::work_holding(b"unsaved documents", held, out);
+    }
 }
 
 /// Append the documents member of the task's JSON document.
@@ -279,6 +293,10 @@ pub fn documents_json(documents: Option<&w::DocumentsSummary>, out: &mut Encoder
         out.object_end();
     } else {
         out.null();
+    }
+    if let Some(held) = &documents.unsaved_holding {
+        out.key(b"holding");
+        holding::json(Some(&w::FindingDelivery::Held(held.clone())), out);
     }
     out.object_end();
 }
@@ -310,12 +328,24 @@ fn exit_json(exit: &w::ChatExit, out: &mut Encoder) {
     out.object_end();
 }
 
-fn offer_json(offer: &w::StandingOffer, out: &mut Encoder) {
+fn exit_headline<'a>(exits: &'a [w::ChatExit], way: Option<&[u8]>) -> Option<&'a [u8]> {
+    let way = way?;
+    for exit in exits {
+        if exit.name.as_ref() == way {
+            return Some(&exit.headline);
+        }
+    }
+    None
+}
+
+fn offer_json(offer: &w::StandingOffer, headline: Option<&[u8]>, out: &mut Encoder) {
     out.object_start();
     out.key(b"number");
     out.unsigned(u64::from(offer.number));
     out.key(b"way");
     optional_json(offer.way.as_deref(), out);
+    out.key(b"headline");
+    optional_json(headline, out);
     out.key(b"commit");
     out.string(&hex(&offer.commit));
     out.key(b"title");
@@ -438,7 +468,7 @@ fn take(take: &w::ExitTake) -> &'static [u8] {
     }
 }
 
-fn offer_text(offer: &w::StandingOffer, out: &mut Text) {
+fn offer_text(offer: &w::StandingOffer, headline: Option<&[u8]>, out: &mut Text) {
     out.put(b"offer ");
     out.number(u64::from(offer.number));
     if let Some(way) = &offer.way {
@@ -446,19 +476,24 @@ fn offer_text(offer: &w::StandingOffer, out: &mut Text) {
         out.single_line_words(way);
     }
     out.put(b": ");
-    short(&offer.commit, out);
-    out.put(b" \"");
+    if let Some(headline) = headline {
+        out.single_line_words(headline);
+        out.put(b", ");
+    }
+    out.put(b"\"");
     out.single_line_words(&offer.title);
-    out.put(b"\", ");
+    out.put(b"\"\n  ");
+    short(&offer.commit, out);
+    out.put(b", ");
     out.number(u64::from(offer.saves_after));
-    out.put(if offer.saves_after == 1 { b" save after it, " } else { b" saves after it, " });
-    out.single_line_words(offer.prompt.as_deref().unwrap_or(b"landing requirements unavailable"));
-    out.put(b"; documents: ");
+    out.put(if offer.saves_after == 1 { b" save after it; documents: " } else { b" saves after it; documents: " });
     if let Some(digest) = &offer.documents {
         out.put(&commit(digest));
     } else {
         out.put(b"none");
     }
+    out.put(b"\n  ");
+    out.single_line_words(offer.prompt.as_deref().unwrap_or(b"landing requirements unavailable"));
     out.put(b"\n");
     for goal in &offer.goals {
         out.put(b"  goal ");

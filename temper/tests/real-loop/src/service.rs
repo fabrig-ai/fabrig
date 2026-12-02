@@ -596,7 +596,7 @@ fn record_tries(
                     Party::Task(number) => Some(number),
                     Party::Person(_) | Party::Deployment { .. } => None,
                 },
-                agent: matches!(task.executor, Executor::Agent { .. }),
+                agent: matches!(task.executor(), Executor::Agent { .. }),
             });
             if let Phase::Closing(closing) | Phase::Held { was: Was::Closing(closing), .. } = &task.phase
                 && let Ending::Cancelled { by, .. } = &closing.ending
@@ -607,12 +607,12 @@ fn record_tries(
                     .or_insert(crate::cancel_kills::Cancellation { by: *by, at: now });
             }
             let seen = tries.entry(row.number).or_insert(jig_domain_tasks::Tries::NONE);
-            seen.transient = seen.transient.max(task.tries.transient);
-            seen.permanent = seen.permanent.max(task.tries.permanent);
-            seen.run = seen.run.max(task.tries.run);
-            seen.agent = seen.agent.max(task.tries.agent);
-            seen.lost = seen.lost.max(task.tries.lost);
-            seen.invalid = seen.invalid.max(task.tries.invalid);
+            seen.transient = seen.transient.max(task.tries().transient);
+            seen.permanent = seen.permanent.max(task.tries().permanent);
+            seen.run = seen.run.max(task.tries().run);
+            seen.agent = seen.agent.max(task.tries().agent);
+            seen.lost = seen.lost.max(task.tries().lost);
+            seen.invalid = seen.invalid.max(task.tries().invalid);
         }
     }
 }

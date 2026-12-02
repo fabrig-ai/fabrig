@@ -244,6 +244,7 @@ pub(crate) fn told_documents(
     decision: &mut Decision,
     asking: Asking,
     outcome: forge::CopyLanding,
+    phase: Option<forge::DocumentsSavePhase>,
 ) {
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
@@ -254,6 +255,7 @@ pub(crate) fn told_documents(
             &name,
             forge::Sender::Attempt { task, attempt },
             outcome,
+            phase,
             &mut out,
         ) {
             Ok(()) => Answer::Kept,

@@ -76,6 +76,10 @@ fn an_instruction_amendment_is_heard_whole_and_keeps_immutable_settings_across_r
         _ => false,
     }));
     assert_eq!(h.domain.task(1).unwrap().revisions, Revisions { spec: 1, hold: 0, person: 0 });
+    assert_eq!(
+        h.domain.task(1).unwrap().agent().unwrap().instructions.as_deref(),
+        Some(b"Use the new evidence".as_slice())
+    );
     let Stored::History(history) = &h.stored[&Key::History { task: 1, revision: 1 }] else {
         panic!("history");
     };
@@ -85,12 +89,15 @@ fn an_instruction_amendment_is_heard_whole_and_keeps_immutable_settings_across_r
     assert_eq!(settings.after.instructions.as_deref(), Some(b"Use the new evidence".as_slice()));
     let owned = crate::task_bytes(h.domain.task(1).unwrap()).unwrap();
     h.restart();
-    assert_eq!(h.domain.task(1).unwrap().instructions.as_deref(), Some(b"Use the new evidence".as_slice()));
+    assert_eq!(
+        h.domain.task(1).unwrap().agent().unwrap().instructions.as_deref(),
+        Some(b"Use the new evidence".as_slice())
+    );
     assert_eq!(crate::task_bytes(h.domain.task(1).unwrap()), Some(owned));
     amend(&mut h, change(b"Use the new evidence"));
     assert_eq!(h.domain.task(1).unwrap().revisions.spec, 1, "equal replacement keeps semantic revision");
     amend(&mut h, change(b""));
-    assert_eq!(h.domain.task(1).unwrap().instructions.as_deref(), Some(b"".as_slice()));
+    assert_eq!(h.domain.task(1).unwrap().agent().unwrap().instructions.as_deref(), Some(b"".as_slice()));
     assert_eq!(h.domain.task(1).unwrap().revisions.spec, 2);
     let Stored::History(history) = &h.stored[&Key::History { task: 1, revision: 3 }] else {
         panic!("history");
@@ -128,7 +135,8 @@ fn unsupported_and_oversized_instruction_edits_leave_the_task_unchanged() {
             _ => false,
         }));
         let mut corrupt = before;
-        corrupt.instructions = Some(oversized().into_boxed_slice());
+        let Some(agent) = corrupt.agent_mut() else { continue };
+        agent.instructions = Some(oversized().into_boxed_slice());
         let mut fresh = Harness::new();
         fresh.domain = crate::Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]));
         let out = fresh.send(Event::Restore { record: Stored::Live(Box::new(corrupt)) });

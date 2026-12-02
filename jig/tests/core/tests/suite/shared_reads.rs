@@ -74,6 +74,7 @@ fn related_task_text_matches_on_the_hosts_port_and_from_the_root() {
                 attempt: Token::new(key.attempt),
                 name: b"one related task read".as_slice().into(),
                 tool: TOOL.into(),
+                input: Box::new([]),
                 writes: false,
                 deadline: Duration::from_secs(1),
                 decoded: host::Decoded::Read {

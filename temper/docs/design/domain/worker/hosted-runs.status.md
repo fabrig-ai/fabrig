@@ -1,6 +1,7 @@
 # hosted-runs: status
 
-2026-11-30. Where the tree's code lags or departs from [hosted-runs.md](hosted-runs.md).
+2026-12-02. Where the tree's code lags or departs from [hosted-runs.md](hosted-runs.md).
+
 
 
 

@@ -154,17 +154,20 @@ fn a_ready_change_lands_only_when_told_its_prefix() {
 fn a_repair_ask_delegates_a_landing_repair_counted_against_repairs() {
     let mut f = facts();
     f.contains_base = Status::Failed;
-    f.ask = Some(handed(Ask::Repair { gate: 3, candidate: NEW, below: None }));
+    f.ask = Some(handed(Ask::Repair { gate: 3, candidate: NEW, settled: None, below: None }));
     let repairing = decide(&ready(), &f, &heard());
     assert_eq!(
         repairing.decision,
-        Decision::Delegate(Delegate::Repair(Repair::LandingAt { gate: 3, candidate: NEW, below: None }))
+        Decision::Delegate(Delegate::Repair(Repair::LandingAt { gate: 3, candidate: NEW, settled: None, below: None }))
     );
     assert_eq!(repairing.change.repairs, 1);
     assert_eq!(repairing.took, Some(Took::Taken(17)));
     assert_eq!(
         repairing.change.state,
-        State::Repairing { requested: true, why: Repair::LandingAt { gate: 3, candidate: NEW, below: None } }
+        State::Repairing {
+            requested: true,
+            why: Repair::LandingAt { gate: 3, candidate: NEW, settled: None, below: None }
+        }
     );
     let mut exhausted = ready();
     exhausted.repairs = LIMITS.repairs;
@@ -247,8 +250,8 @@ fn ready_and_judging_changes_keep_the_blamed_repair_context() {
         green: BASE,
         changes: [Some(Landed { change: 2341, pull: 7 }), None, None, None],
     });
-    let why = Repair::LandingAt { gate: 3, candidate: NEW, below };
-    let f = Facts { ask: Some(handed(Ask::Repair { gate: 3, candidate: NEW, below })), ..facts() };
+    let why = Repair::LandingAt { gate: 3, candidate: NEW, settled: None, below };
+    let f = Facts { ask: Some(handed(Ask::Repair { gate: 3, candidate: NEW, settled: None, below })), ..facts() };
     let mut judging = ready();
     judging.state = State::Judging {
         head: HEAD,
@@ -266,8 +269,8 @@ fn ready_and_judging_changes_keep_the_blamed_repair_context() {
     };
     for c in [ready(), judging] {
         let next = decide(&c, &f, &heard());
-        assert_eq!(next.decision, Decision::Delegate(Delegate::Repair(why)));
-        assert_eq!(next.change.state, State::Repairing { requested: true, why });
+        assert_eq!(next.decision, Decision::Delegate(Delegate::Repair(why.clone())));
+        assert_eq!(next.change.state, State::Repairing { requested: true, why: why.clone() });
         let waiting = decide(&next.change, &facts(), &heard());
         assert_eq!(waiting.change.state, next.change.state, "the ask need not be read again");
     }
@@ -300,7 +303,9 @@ fn a_clean_gate_counts_at_a_clean_prepares_candidate_and_an_exact_one_is_asked_a
 
 #[test]
 fn a_queue_change_ignores_an_ask() {
-    for ask in [Ask::Prepare { head: HEAD, main: BASE }, Ask::Repair { gate: 3, candidate: NEW, below: None }] {
+    for ask in
+        [Ask::Prepare { head: HEAD, main: BASE }, Ask::Repair { gate: 3, candidate: NEW, settled: None, below: None }]
+    {
         let mut f = facts();
         f.ask = Some(handed(ask.clone()));
         for c in [

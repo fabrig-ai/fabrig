@@ -251,7 +251,7 @@ fn change(front: &mut Joint, chat: u64) -> u64 {
     };
     let change = children[0].task;
     // The requesting run yields its repository while its delegated change lands.
-    let spent = front.engine.task(chat).expect("requesting chat").run_spent;
+    let spent = front.engine.task(chat).expect("requesting chat").run_spent();
     front.engine.answer(WORKER, chat, attempt, spent, tasks::End::Parked, engine::Parts::none());
     front.engine.settle();
     change

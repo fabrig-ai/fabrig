@@ -61,7 +61,7 @@ record PartyPerson { value: u64 }
 record PartyDeployment { project: u32 }
 enum Party { task: PartyTask, person: PartyPerson, deployment: PartyDeployment }
 record MessagePass { addressed: u64 reader: Party question: bool }
-record CallPartSent { message: u64 droppable deferred: bool = false droppable passed: option MessagePass = none }
+record CallPartSent { message: u64 droppable deferred: bool = false droppable passed: option MessagePass = none droppable subject: option bytes 64 = none }
 record CallPartSubscribed { subscription: u64 }
 record CallPartDelegationDenied { answer: Answer findings: list 1024 Finding }
 record CallPartNoteDeleted { name: u64 }

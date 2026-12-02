@@ -1393,6 +1393,7 @@ fn fresh(gates: &[policy::Gate]) -> policy::MemberFacts {
         failed: failed.into_boxed(),
         contained: policy::Status::Unknown,
         candidate: None,
+        settled: None,
         preparation: policy::Preparation::Idle,
         record: policy::Status::Unknown,
         held: false,
@@ -1853,7 +1854,7 @@ fn claim_decision(d: &mut Domain, env: &Env<Limits>, task: u64, released: bool, 
         stepped.decision
     };
     if row != prior {
-        crate::landing_history::transition(d, env.wall, &prior, &row, out);
+        crate::landing_history::transition(d, env.wall, &prior, &row, &[], out);
         save(d, env, row, out);
     }
     if let policy::Decision::Hold(policy::Hold::Claimed { .. }) = decision {
@@ -1971,7 +1972,7 @@ fn read_decision(d: &mut Domain, env: &Env<Limits>, task: u64, step: ReadStep, o
         }
     };
     if row != prior {
-        crate::landing_history::transition(d, env.wall, &prior, &row, out);
+        crate::landing_history::transition(d, env.wall, &prior, &row, &[], out);
         if row.landing.round.ending.is_some() && prior.landing.round.ending.is_none() {
             end_runs(d, env, &prior, &mut row, crate::history::GateVerdict::Superseded, None, out);
         }
@@ -2911,6 +2912,10 @@ fn round_pull(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, o
     let read = api::Read::PullFor { head: member.branch.clone(), base: row.landing.branch.clone() };
     ask(d, env, owner, p, repo, read, out);
 }
+fn unreported_settlement() -> policy::Settlement {
+    policy::Settlement { earlier: false, count: 0, files: Box::new([]), cut: false }
+}
+
 #[expect(clippy::too_many_arguments, reason = "one stage of the coherent round read")]
 #[expect(clippy::too_many_lines, reason = "the bounded prefix read keeps each validation beside its next read")]
 fn round_read(
@@ -2931,12 +2936,7 @@ fn round_read(
     let base = member.base.unwrap_or(fresh.main);
     let head = member.head.unwrap_or(fresh.head);
     let mut below = base;
-    let outcomes = if p.heard.outcomes.is_empty() {
-        crate::preparation::outcomes(&row.landing.round.failure, d.landing.limits.landing_members)
-            .unwrap_or(Box::new([]))
-    } else {
-        p.heard.outcomes.clone()
-    };
+    let report = crate::preparation::report(&row.landing.round.failure, d.landing.limits.landing_members);
     let mut chain = true;
     for (position, (prior, fact)) in row.landing.members.iter().zip(&p.facts).enumerate().take(usize::from(index)) {
         if prior.left.is_some() || prior.landed.is_some() {
@@ -2947,9 +2947,17 @@ fn round_read(
             continue;
         }
         let mut skipped = false;
-        for outcome in &outcomes {
-            if usize::from(outcome.member) == position && outcome.outcome != policy::Outcome::Combined {
-                skipped = true;
+        if let Some(report) = &report {
+            for entry in report {
+                if usize::from(entry.prepared.member) == position && entry.by.is_none() {
+                    skipped = true;
+                }
+            }
+        } else {
+            for outcome in &p.heard.outcomes {
+                if usize::from(outcome.member) == position && outcome.outcome != policy::Outcome::Combined {
+                    skipped = true;
+                }
             }
         }
         chain &= skipped;
@@ -2974,15 +2982,21 @@ fn round_read(
                     return;
                 }
             };
-            let combined = crate::preparation::combined(&row.landing.round.failure, index);
-            if chain && let Some(combined) = combined {
-                let Some(tip) = candidate else {
-                    gather_read_failed(d, &p, error, out);
-                    return;
-                };
-                fact.candidate = Some((tip, combined));
-                round_member(d, env, owner, p, index.checked_add(1).expect("member bound"), out);
-                return;
+            if chain && let Some(report) = report {
+                for entry in report.into_boxed() {
+                    if entry.prepared.member == index
+                        && let Some(by) = entry.by
+                    {
+                        let Some(tip) = candidate else {
+                            gather_read_failed(d, &p, error, out);
+                            return;
+                        };
+                        fact.candidate = Some((tip, by));
+                        fact.settled = entry.prepared.settled;
+                        round_member(d, env, owner, p, index.checked_add(1).expect("member bound"), out);
+                        return;
+                    }
+                }
             }
             match candidate {
                 Some(tip) => (RoundRead::Prefix(1), api::Read::Commits { before: below, after: tip, page: 1 }),
@@ -2996,6 +3010,7 @@ fn round_read(
             }
             let mut merge = false;
             fact.candidate = None;
+            fact.settled = None;
             if let Some(tip) = candidate
                 && let Ok(api::Answer::Commits { commits, more }) = answer
             {
@@ -3009,6 +3024,7 @@ fn round_read(
                     }
                     if commit.parents.as_ref() == [below] && squash_head(&commit.message, head) {
                         fact.candidate = Some((tip, policy::Combine::Squash));
+                        fact.settled = Some(unreported_settlement());
                     } else {
                         merge = true;
                     }
@@ -3033,7 +3049,10 @@ fn round_read(
         RoundRead::Head => {
             // Read::Commits may expose only a merge's first parent; containment checks its head.
             match crate::domain::ancestry_status(answer) {
-                change::Status::Passed => fact.candidate = Some((candidate.expect("prefix"), policy::Combine::Merge)),
+                change::Status::Passed => {
+                    fact.candidate = Some((candidate.expect("prefix"), policy::Combine::Merge));
+                    fact.settled = Some(unreported_settlement());
+                }
                 change::Status::Failed => {}
                 change::Status::Unknown | change::Status::Pending => {
                     gather_read_failed(d, &p, error, out);
@@ -3714,7 +3733,11 @@ fn prefix_gate(
     if !gate.blocking {
         return;
     }
-    if !member.judging && (gate.kind == change::GateKind::Check || gate.freshness == change::Freshness::Exact) {
+    if !member.judging
+        && (gate.kind == change::GateKind::Check
+            || gate.freshness == change::Freshness::Exact
+            || member.settled.is_some())
+    {
         fact.judgement = policy::Status::Pending;
         return;
     }
@@ -3722,7 +3745,7 @@ fn prefix_gate(
         &row.change,
         gate,
         &row.verdicts,
-        member.head.expect("round head"),
+        if member.settled.is_none() { member.head } else { None },
         prefix,
         row.spec_revision,
     ) {
@@ -4098,7 +4121,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             }
         }
     }
-    crate::landing_history::transition(d, env.wall, &prior, &row, out);
+    crate::landing_history::transition(d, env.wall, &prior, &row, &outcomes, out);
     let decision = stepped.decision;
     crate::landing_proofs::search(d, env.wall, &prior, &row, out);
     if (row.landing.round.ending.is_some()
@@ -4314,7 +4337,9 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                     for gate in selected.as_deref().unwrap_or(&change.change.gates) {
                         if gate.number == verdict.number
                             && gate.blocking
-                            && (gate.freshness == change::Freshness::Exact || gate.kind == change::GateKind::Check)
+                            && (gate.freshness == change::Freshness::Exact
+                                || gate.kind == change::GateKind::Check
+                                || (m.settled.is_some() && Some(verdict.head) == m.candidate))
                         {
                             exact = true;
                         }
@@ -4341,7 +4366,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             let ask = match why {
                 policy::Leave::Conflict => Some(change::Ask::Resolve { base: m.base.expect("round base") }),
                 policy::Leave::Failed { gate, .. } => {
-                    Some(change::Ask::Repair { gate, candidate: failed_candidate(d, &row, member, gate), below: None })
+                    Some(repair_ask(m, gate, failed_candidate(d, &row, member, gate), None))
                 }
                 policy::Leave::Cancelled
                 | policy::Leave::Held
@@ -4352,7 +4377,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                 | policy::Leave::Dependency { .. }
                 | policy::Leave::TemperDir { .. } => None,
                 policy::Leave::Blamed { gate, red, green, .. } => {
-                    Some(change::Ask::Repair { gate, candidate: red, below: Some(repair_below(&row, green)) })
+                    Some(repair_ask(m, gate, red, Some(repair_below(&row, green))))
                 }
             };
             let task = m.change;
@@ -4363,9 +4388,9 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             }
         }
         policy::Decision::Repair { member, gate } => {
-            let candidate =
-                row.landing.members.get(usize::from(member)).expect("member").candidate.expect("proved candidate");
-            members::hand(d, &row, member, change::Ask::Repair { gate, below: None, candidate }, out);
+            let m = row.landing.members.get(usize::from(member)).expect("member");
+            let ask = repair_ask(m, gate, m.candidate.expect("proved candidate"), None);
+            members::hand(d, &row, member, ask, out);
         }
         policy::Decision::Key { member, gate, candidate } => {
             let repo = repository(row.landing.members.get(usize::from(member)).expect("member"));
@@ -5441,6 +5466,24 @@ pub(crate) fn hinted(d: &mut Domain, hint: &api::Hint, out: &mut Queue<Request>)
     }
 }
 /// The boundary context of domain/landing-search.md, 7 and landing-search-by-test.md, 7.
+pub(crate) fn repair_ask(
+    member: &policy::Member,
+    gate: u16,
+    candidate: api::Commit,
+    below: Option<change::Below>,
+) -> change::Ask {
+    let settled = match &member.settled {
+        Some(value) => Some(change::Settlement {
+            earlier: value.earlier,
+            count: value.count,
+            files: value.files.clone(),
+            cut: value.cut,
+        }),
+        None => None,
+    };
+    change::Ask::Repair { gate, candidate, below, settled }
+}
+
 fn repair_below(row: &LandingRow, green: api::Commit) -> change::Below {
     let search = row.landing.round.search.as_ref().expect("blamed boundary");
     let by_test = match &search.tests {
@@ -6046,13 +6089,22 @@ pub(crate) fn judge(
             return Some(crate::JudgeVerdict::Met);
         }
         let change = d.changes.get(&member.change)?;
+        let carry = match criterion {
+            crate::Criterion::Gate { .. } | crate::Criterion::WayGate { .. } => member.settled.is_none(),
+            crate::Criterion::Ci
+            | crate::Criterion::UpToDate
+            | crate::Criterion::Approval { .. }
+            | crate::Criterion::TemperDirOwner => true,
+        };
         let mut clean =
             List::with_capacity(u32::try_from(change.change.clean.len()).expect("bounded clean").saturating_add(1));
-        for head in &change.change.clean {
-            clean.push(*head).expect("clean room");
-        }
-        if let Some(head) = member.head {
-            clean.push(head).expect("head room");
+        if carry {
+            for head in &change.change.clean {
+                clean.push(*head).expect("clean room");
+            }
+            if let Some(head) = member.head {
+                clean.push(head).expect("head room");
+            }
         }
         return Some(crate::judge::judge(
             criterion,
@@ -6340,7 +6392,7 @@ impl Domain {
     }
     /// The receipt pins the gate run and its jobs for a repair's required words.
     #[must_use]
-    pub fn landing_failure(&self, change: u64, why: change::Repair) -> Option<crate::LandingFailure> {
+    pub fn landing_failure(&self, change: u64, why: &change::Repair) -> Option<crate::LandingFailure> {
         let (_, gate, receipt) = self.repair_receipt(change, why)?;
         Some(crate::LandingFailure {
             gate: gate.into(),
@@ -6361,8 +6413,8 @@ impl Domain {
         commit: api::Commit,
     ) -> Option<crate::LandingFailure> {
         let row = self.change(parent)?;
-        let (child, change::Delegate::Repair(why)) = row.delegate? else { return None };
-        if row.terminal() || child != task || row.repository != repository {
+        let (child, change::Delegate::Repair(why)) = row.delegate.as_ref()? else { return None };
+        if row.terminal() || *child != task || row.repository != repository {
             return None;
         }
         let failure = self.landing_failure(parent, why)?;
@@ -6372,11 +6424,11 @@ impl Domain {
         Some(failure)
     }
 
-    pub(super) fn landing_regate(&self, change: u64, why: change::Repair) -> Option<crate::Regate> {
+    pub(super) fn landing_regate(&self, change: u64, why: &change::Repair) -> Option<crate::Regate> {
         let (key, _, receipt) = self.repair_receipt(change, why)?;
         Some(crate::Regate { receipt: key.clone(), run: receipt.run.id, taken: None })
     }
-    pub(super) fn release_regate(&self, row: &crate::ChangeRow, why: change::Repair) -> Option<crate::Regate> {
+    pub(super) fn release_regate(&self, row: &crate::ChangeRow, why: &change::Repair) -> Option<crate::Regate> {
         if let Some(prior) = &row.regate {
             let run = prior.taken.unwrap_or(prior.run);
             let receipt = self.receipt(&prior.receipt)?;
@@ -6435,10 +6487,10 @@ impl Domain {
         }
         None
     }
-    fn repair_receipt(&self, change: u64, why: change::Repair) -> Option<(&ReceiptKey, &[u8], &Receipt)> {
+    fn repair_receipt(&self, change: u64, why: &change::Repair) -> Option<(&ReceiptKey, &[u8], &Receipt)> {
         let (gate, candidate) = match why {
-            change::Repair::LandingAt { gate, candidate, .. } => (gate, Some(candidate)),
-            change::Repair::Landing { gate } => (gate, None),
+            change::Repair::LandingAt { gate, candidate, .. } => (*gate, Some(*candidate)),
+            change::Repair::Landing { gate } => (*gate, None),
             change::Repair::Ci
             | change::Repair::Semantic
             | change::Repair::Gate(_)
@@ -6794,7 +6846,7 @@ pub(crate) fn closing(
     }
     let prior = row.clone();
     row.landing = policy::leave(row.landing, task);
-    crate::landing_history::transition(d, env.wall, &prior, &row, out);
+    crate::landing_history::transition(d, env.wall, &prior, &row, &[], out);
     if row.landing.members.len() != prior.landing.members.len() {
         remap_members(d, &mut row, &prior);
     }
@@ -6876,7 +6928,7 @@ pub(crate) fn end_row(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Qu
             emit(out, Request::WakeProcedure { task: member.change });
         }
     }
-    crate::landing_history::transition(d, env.wall, &prior, &row, out);
+    crate::landing_history::transition(d, env.wall, &prior, &row, &[], out);
     save(d, env, row, out);
     for member in told.into_boxed() {
         emit(out, Request::LandingNews { task, member, step: crate::LandingNews::Landed });

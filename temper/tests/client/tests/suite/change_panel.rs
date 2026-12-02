@@ -579,7 +579,7 @@ fn quiet(world: &mut World<Temper, Joint>, person: ClientId, goal: u64, last: &w
 fn a_forge_procedure_without_a_change_has_an_unknown_panel() {
     let mut world = fixtures::world(fixtures::SEED);
     let task = fixtures::goal_with_forge_panel(world.front());
-    let procedure = world.front().engine.task(task).expect("live procedure").executor;
+    let procedure = world.front().engine.task(task).expect("live procedure").executor();
     assert_eq!(procedure, tasks::Executor::Procedure { connector: 1, code: 2 });
     assert!(
         !world.front().engine.store.rows.values().any(|record| {

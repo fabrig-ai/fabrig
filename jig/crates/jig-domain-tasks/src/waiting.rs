@@ -4,23 +4,22 @@ use crate::domain::{Domain, record};
 
 pub(crate) fn next(domain: &Domain, task: u64, after: Option<u64>) -> Option<Word> {
     let task_record = record(domain, task)?;
-    if task_record.llm_changed {
+    if task_record.llm_changed() {
         return None;
     }
     let mut next = None;
     for word in &task_record.inbox {
-        if !task_record.refused.contains(&word.number) && crate::wake::offered(domain, task, word) {
+        if !task_record.refused().contains(&word.number) && crate::wake::offered(domain, task, word) {
             consider(&mut next, word, after);
         }
     }
     for entries in [
-        crate::proposals::waiting_for(domain, task),
-        crate::escalation::waiting_for(domain, task),
+        crate::decision_holdings::project(domain, task, false),
         crate::questions::waiting_for(domain, task),
         crate::connector_holdings::project(task_record),
     ] {
         for word in entries {
-            if !task_record.refused.contains(&word.number) {
+            if !task_record.refused().contains(&word.number) {
                 consider(&mut next, &word, after);
             }
         }

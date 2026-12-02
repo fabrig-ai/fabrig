@@ -246,6 +246,9 @@ fn encode(value: &Encodable) -> Encoded {
         }),
         Encodable::CallName(name) => Encoded::CallName(Box::new(name.completion.to_be_bytes())),
         Encodable::Result(result) => Encoded::Result(Box::from(match result {
+            agent::RunResult::Refused { refusal: agent::Refusal::Invalid(agent::RunInvalid::Ripgrep) } => {
+                agent::RunInvalid::RIPGREP_WORDS
+            }
             agent::RunResult::Refused { refusal: agent::Refusal::Invalid(_) } => &b"invalid start"[..],
             agent::RunResult::Refused { refusal: agent::Refusal::Busy } => &b"busy"[..],
             agent::RunResult::Accepted { .. } | agent::RunResult::Parked | agent::RunResult::Failed { .. } => {

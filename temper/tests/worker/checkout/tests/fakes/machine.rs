@@ -41,6 +41,7 @@ fn committing(head: u64) -> Op {
         body: Box::from([]),
         identity: 1,
         snapshot: None,
+        staged: false,
     }
 }
 fn make() -> Op {
@@ -243,7 +244,7 @@ fn a_capacity_limited_merge_keeps_the_conflict_bound() {
     assert!(matches!(refused, Done::FailedWithOutput { fault: Fault::Broken, .. }));
     assert_eq!(snapshot(&disk), before, "full disk refuses before writing conflict markers");
     let merged = perform_within_capacity(&mut forge, &mut disk, merge(theirs), 1, Some(capacity + 1));
-    let Done::Conflicted { files, cut } = merged else { panic!("conflicting merge: {merged:?}") };
+    let Done::Conflicted { files, cut, .. } = merged else { panic!("conflicting merge: {merged:?}") };
     assert_eq!(files.len(), 1, "the composed caller's conflict limit is retained");
     assert!(cut, "the second conflict is reported as cut");
 }

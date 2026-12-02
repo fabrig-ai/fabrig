@@ -39,7 +39,7 @@ fn closing(jobs: Box<[JobBound]>) -> Close {
     let closer = closer_of(&mut world, goal.task);
     for _ in 0..STEPS {
         if let Some(change) = closer_row(&world, closer).and_then(|row| row.close_changes.first().copied())
-            && let Some((job, _)) = world.store.change_hot(change).and_then(|row| row.delegate)
+            && let Some((job, _)) = world.store.change_hot(change).and_then(|row| row.delegate.clone())
         {
             return Close { world, goal: goal.task, change, job };
         }
@@ -229,6 +229,6 @@ fn an_untranslated_close_job_waits_after_its_claim_again_pause() {
     world.advance_to(Time::from_nanos(until.as_nanos()).max(world.env.now));
     assert_due(&mut world, job, None);
     assert_eq!(attempts(&world, job), [assigned.attempt.raw()], "the refusal never opens a second attempt");
-    assert_eq!(live_task(&world, job).tries, tasks::Tries::NONE);
+    assert_eq!(live_task(&world, job).tries(), tasks::Tries::NONE);
     finish_with_covering_worker(world, goal, change, job);
 }

@@ -215,7 +215,7 @@ fn a_conflict_waits_for_the_producers_last_push_and_terminal() {
     assert_eq!(change_row(&world, task).change.last_head, Some(translate::commit(head)));
     assert_preserving_resolution(&live_task(&world, resolution.task).spec.words);
     let finished = super::super::goal_landing::ended(&world, job.run.raw()).expect("merge job ended");
-    assert_eq!(finished.tries, tasks::Tries::NONE);
+    assert_eq!(finished.tries(), tasks::Tries::NONE);
     assert!(world.jobs.is_empty(), "none does not retry the merge job");
     assert_eq!(
         resolution.workspace.repositories[0].start,

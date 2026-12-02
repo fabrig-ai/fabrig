@@ -12,7 +12,7 @@ const OTHER: u32 = 9;
 const SIXTEEN: u32 = 16;
 
 fn repository(project: u32, name: &[u8]) -> Adoption {
-    Adoption { project, owner: b"work".as_slice().into(), name: name.into() }
+    Adoption { project, owner: b"work".as_slice().into(), name: name.into(), landing: Some(b"main".as_slice().into()) }
 }
 fn row(number: u16, repositories: Box<[Adoption]>) -> Row {
     Row {

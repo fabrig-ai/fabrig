@@ -1,0 +1,123 @@
+//! Starting a launchpad chat (client/tui/pages/copy.md, 1).
+use super::*;
+use temper_client_protocol_wire::{self as wire, v1 as f};
+
+const WORDS: &[u8] = b"Add a CSV export";
+const PROJECT: u32 = 3;
+
+pub(super) fn one_start(duties: &Duties) -> (skein_lib::Token, f::StartWork) {
+    let mut starts = Vec::new();
+    let owner = w::Owner::Family(w::Family { number: wire::FORGE });
+    for request in &duties.asked {
+        let Request::Exchange { exchange, message: Message::Request(bytes), .. } = request else { continue };
+        let keyed = w::Keyed::decode(&w::CEILINGS, &mut Reader::new(bytes)).unwrap();
+        if keyed.owner != owner {
+            continue;
+        }
+        let envelope = w::FamilyRequest::decode(&w::CEILINGS, &mut Reader::new(&keyed.request)).unwrap();
+        let request = wire::decode_requesting(&envelope.record, &f::CEILINGS).unwrap();
+        if let f::Request::StartWork(work) = request.request {
+            assert_eq!(envelope.scope, w::Scope::Project(w::ScopeProject { value: PROJECT }));
+            assert_eq!(keyed.version, wire::CLIENT_VERSION);
+            starts.push((*exchange, work));
+        }
+    }
+    assert!(sent_ask(duties).iter().all(|(_, ask)| !matches!(ask, w::Ask::Create(_))), "no Jig task start");
+    assert_eq!(starts.len(), 1, "one StartWork");
+    starts.pop().unwrap()
+}
+
+pub(super) fn answer(host: &mut Host, exchange: skein_lib::Token, outcome: f::Outcome) -> Duties {
+    let document = w::Owned {
+        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+        version: wire::CLIENT_VERSION,
+        record: wire::answer(&f::Answer { outcome }),
+    };
+    reply(host, exchange, keyed_bytes(document))
+}
+
+pub(super) fn started() -> f::Outcome {
+    f::Outcome::Started(f::Started {
+        task: NEWEST,
+        way: b"chat".as_slice().into(),
+        source: b"stock".as_slice().into(),
+        ignored: List::with_capacity(0),
+    })
+}
+
+fn send(host: &mut Host) -> Duties {
+    typed(host, WORDS);
+    host.frame();
+    let duties = host.report(Report::Key(Key::Enter));
+    stored(host, duties)
+}
+
+#[test]
+fn plain_launchpad_words_start_one_chat_in_a_copy() {
+    let (mut host, _, _) = signed_host(true);
+    let duties = send(&mut host);
+    let (_, work) = one_start(&duties);
+    assert_eq!(
+        (work.project, work.command, work.way, work.words.as_ref(), work.budget, work.llm),
+        (
+            PROJECT,
+            f::Command::Chat,
+            None,
+            WORDS,
+            Some(f::WorkBudget::AsAllowed(f::WorkBudgetAllowed { cap: None })),
+            None
+        )
+    );
+    empty(&host.report(Report::Key(Key::Enter)));
+}
+
+#[test]
+fn a_copy_start_takes_the_launchpads_picked_model_and_effort() {
+    let mut host = own::picker_host();
+    key_words(&mut host, "/model");
+    host.report(Report::Key(Key::Enter));
+    host.frame();
+    host.report(Report::Key(Key::Enter));
+    key_words(&mut host, "/effort");
+    host.report(Report::Key(Key::Enter));
+    host.frame();
+    host.report(Report::Key(Key::Down));
+    host.report(Report::Key(Key::Enter));
+    let duties = send(&mut host);
+    assert_eq!(
+        one_start(&duties).1.llm,
+        Some(f::WorkLlm {
+            model: Some(b"model".as_slice().into()),
+            effort: Some(b"high".as_slice().into()),
+            speed: None
+        })
+    );
+}
+
+fn refusal() -> f::Outcome {
+    let why = w::Refusal::NotOffered;
+    let mut bytes = Writer::new(usize::try_from(why.measure(&w::CEILINGS).unwrap()).unwrap());
+    why.write(&w::CEILINGS, &mut bytes).unwrap();
+    f::Outcome::CoreRefused(f::CoreRefused { refusal: bytes.finish() })
+}
+
+#[test]
+fn copy_start_refusals_keep_the_launchpad_and_its_words() {
+    const WORK: &str = "A copy needs an adopted home.";
+    for (outcome, words) in [
+        (f::Outcome::WorkRefused(f::WorkRefused { words: WORK.as_bytes().into() }), WORK),
+        (refusal(), "This act is not offered"),
+    ] {
+        let (mut host, _, _) = signed_host(true);
+        let duties = send(&mut host);
+        let (exchange, _) = one_start(&duties);
+        answer(&mut host, exchange, outcome);
+        let frame = text(&mut host);
+        let rows: Vec<_> = frame.lines().collect();
+        let composer = rows.iter().position(|row| row.as_bytes().ends_with(WORDS)).unwrap();
+        let refused = rows.iter().position(|row| row.contains(words));
+        assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
+        assert_eq!(host.words(), WORDS);
+        assert!(refused.is_some_and(|row| row > composer), "{frame}");
+    }
+}

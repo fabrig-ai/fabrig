@@ -124,6 +124,7 @@ fn candidate_spec() -> Spec {
     repo.prefixes = Box::new([bytes(b"prefix")]);
     repo.start = Start::Prepare {
         request: Box::new(CandidateSpec {
+            hooks: None,
             base: commit(1),
             from: commit(1),
             upstream: None,
@@ -175,7 +176,7 @@ fn a_candidate_packs_after_the_merge_and_checkouts_reach_the_threshold() {
             assert_eq!(end, pack_request(&h, job, workspace, None));
             end = h.one(Event::Done { owner: job, done: Done::Succeeded });
         }
-        let members = Box::new([Combination::Combined { member: 1, commit: combined, squash: false }]);
+        let members = Box::new([Combination::Combined { member: 1, commit: combined, squash: false, settled: None }]);
         assert_eq!(prepared(end), Prepared::Candidate { workspace, outcome: Candidate { members } });
     }
 }

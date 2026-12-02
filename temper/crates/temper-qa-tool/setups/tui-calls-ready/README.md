@@ -1,0 +1,1 @@
+From project-landing, with the local fake model cued for 'What goals does Hello have?': one run of see calls (goals, then task 1 and help side by side), then 'Hello has no goals yet. This chat is task 1.'. Nothing is asked yet: the TUI's launchpad is drawn, so a case asks it live and reads the chat's run of calls and Ctrl-t without a restore between.

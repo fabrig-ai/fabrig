@@ -1,8 +1,6 @@
 //! Take outbox numbers at the point the forge needs them (jig/docs/design/domain/engine/peers.md, 5.1).
 
-use super::{
-    ChangeStep, Domain, Env, Limits, Token, Work, change_step, delegate_record, forge, forge_issues, holds, relay,
-};
+use super::{ChangeStep, Domain, Env, Limits, Token, Work, change_step, forge, forge_issues, holds, relay};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Ask, Connector, Up,
@@ -54,7 +52,7 @@ pub(super) fn reserve(domain: &mut Domain, env: &Env<Limits>, resume: Candidate)
 fn release_questions(domain: &mut Domain, task: u64) {
     let Some(row) = domain.forge.change(task) else { return };
     let Some(record) = domain.forge.procedure_context(task) else { return };
-    if !relay::questions_held(&row.change.state) || !delegate_record::release_reason(record.due_reason) {
+    if !relay::questions_held(&row.change.state) || !super::change_holds::release_reason(record.due_reason) {
         return;
     }
     let Some((_, _, step)) = domain.forge.offered_step(task) else { return };

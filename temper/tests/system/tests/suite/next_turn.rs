@@ -33,7 +33,7 @@ fn occurrences(query: &Query, words: &[u8]) -> usize {
 }
 
 fn healthy(world: &World) {
-    assert_eq!(world.next_turn_task().tries, tasks::Tries::NONE);
+    assert_eq!(world.next_turn_task().tries(), tasks::Tries::NONE);
     no_failed_runs(world);
 }
 

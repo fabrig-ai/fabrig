@@ -219,14 +219,25 @@ fn goal_with_read_escalation() -> World {
     world.claim(1, 5);
     goal_turn(&mut world, 5, 1, Some(23));
     assert_eq!(world.terminal(1, End::Parked), Reply::Acknowledged(Accepted::New));
-    assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
-    say(&mut world, 24);
-    assert_eq!(world.record(1).phase, Phase::Active(Active::Due));
-    assert_eq!(world.record(1).due_reason, jig_domain_tasks::Why::Message { message: 24 });
+    let reminder = world
+        .run_context(1)
+        .inbox
+        .iter()
+        .find(|word| word.kind == MessageKind::HoldingReminder)
+        .expect("the escalation reminder")
+        .number;
     world.claim(1, 6);
-    goal_turn(&mut world, 6, 1, Some(23));
+    goal_turn(&mut world, 6, 1, Some(reminder));
+    assert_eq!(world.terminal(1, End::Parked), Reply::Acknowledged(Accepted::New));
+    assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
+    let message = reminder + 1;
+    say(&mut world, message);
+    assert_eq!(world.record(1).phase, Phase::Active(Active::Due));
+    assert_eq!(world.record(1).due_reason, Why::Message { message });
+    world.claim(1, 7);
+    goal_turn(&mut world, 7, 1, Some(23));
     let reply_to = world.to();
-    world.send(Event::RecordWords { reply_to, task: 1, messages: Box::new([24]) });
+    world.send(Event::RecordWords { reply_to, task: 1, messages: Box::new([message]) });
     world
 }
 
@@ -257,7 +268,7 @@ fn a_retired_escalation_does_not_reactivate_its_holder() {
         } else {
             world.finish_task(2);
         }
-        goal_turn(&mut world, 6, 2, None);
+        goal_turn(&mut world, 7, 2, None);
         assert_eq!(world.terminal(1, End::Parked), Reply::Acknowledged(Accepted::New));
         assert_eq!(world.record(1).phase, Phase::Active(Active::Idle));
         world.restart();
@@ -265,7 +276,7 @@ fn a_retired_escalation_does_not_reactivate_its_holder() {
         assert!(!world.activations.contains(&1));
         say(&mut world, 32);
         assert!(world.contexts[&1].inbox.iter().all(|word| word.number != 23));
-        consume_goal_wake(&mut world, 7, 32);
+        consume_goal_wake(&mut world, 8, 32);
     }
 }
 
@@ -389,12 +400,12 @@ fn a_persons_words_left_unread_wake_the_task_as_its_run_ends() {
 fn a_runs_refusals_end_with_its_attempt() {
     for end in [End::Parked, End::Failed(jig_domain_tasks::Class::Transient), End::Refused] {
         let mut world = refused_world(95);
-        assert_eq!(world.record(1).refused.as_ref(), [1]);
+        assert_eq!(world.record(1).refused(), [1]);
         assert_eq!(world.terminal(1, end), Reply::Acknowledged(Accepted::New));
-        assert!(world.record(1).refused.is_empty());
+        assert_eq!(world.record(1).refused(), []);
         assert_eq!(world.record(1).inbox[0].number, 1);
         world.restart();
-        assert!(world.record(1).refused.is_empty());
+        assert_eq!(world.record(1).refused(), []);
     }
 }
 
@@ -1003,7 +1014,7 @@ fn refusal_turn(world: &mut World, turn: u32, read: u64, offered: u64, refused: 
     let outstanding = row
         .inbox
         .iter()
-        .filter(|word| word.number <= offered && !row.refused.contains(&word.number))
+        .filter(|word| word.number <= offered && !row.refused().contains(&word.number))
         .map(|word| word.number)
         .collect();
     let reply_to = world.to();
@@ -1043,7 +1054,7 @@ fn a_refused_word_survives_a_later_fence() {
     let mut world = refused_world(91);
     advance_fence(&mut world);
     assert_eq!(inbox_numbers(&world), [1]);
-    assert_eq!(world.record(1).refused.as_ref(), [1]);
+    assert_eq!(world.record(1).refused(), [1]);
 }
 
 #[test]
@@ -1070,7 +1081,7 @@ fn a_refused_word_survives_a_restart_and_a_later_fence() {
     world.restart();
     advance_fence(&mut world);
     assert_eq!(inbox_numbers(&world), [1]);
-    assert_eq!(world.record(1).refused.as_ref(), [1]);
+    assert_eq!(world.record(1).refused(), [1]);
 }
 
 #[test]

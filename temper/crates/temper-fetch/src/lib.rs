@@ -7,6 +7,7 @@ use skein_lib::Writer;
 pub mod box_binary;
 pub mod claude_code;
 pub mod fetch;
+pub mod ripgrep;
 
 /// An HTTPS authority, without a path.
 #[derive(Clone, PartialEq, Eq, Debug)]

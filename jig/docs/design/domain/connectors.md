@@ -1,8 +1,8 @@
 # Connectors
 
-Provisional, 2026-10-07, revised 2026-10-23. The contract an external
+Provisional, 2026-10-07, revised 2026-12-01. The contract an external
 system meets to be driven by an application on jig: what a connector is,
-what crosses between it and the core through the application's root, and
+what crosses between it and the engine through the application's root, and
 what every connector does: resources and holds, effects and the outbox,
 facts and topics, procedures, requirements' verdicts, projections, reads
 and brief sections, workspaces, drift and adoption. It is the fifth
@@ -20,7 +20,8 @@ owed. What is still open is listed in section 16.
   in jig's terms: the asks of the capabilities it declared and what it
   says up, resource names, effect descriptions, verdicts, topics' news,
   procedure steps among them. A connector speaks it at its own step's
-  edge, and the root routes it by number without reading it.
+  edge, and the root routes it by number without reading it, but for the
+  staged calls it keeps (engine/decoding.md, 3).
 - **The owner keeps the value** (model.md, section 5). A connector keeps
   what is in its own terms (an effect's typed request, a procedure's
   parameters and state, a brief section, a read's answer, a result)
@@ -58,15 +59,15 @@ owed. What is still open is listed in section 16.
 ## 2. Where a connector sits
 
 ```
-application root            routes between the core and every connector
-├── core                    jig's core
+application root            routes between the engine and every connector
+├── core                    jig's engine
 └── <connector>             a connector's top: its resources, holds' kinds, topics, procedures' routing
     ├── …                   its own children, as its system needs
 ```
 
 - **A connector's top is a child of the root,** and may have children of
   its own (programming-model.md, 4.5). Its top routes between them, as
-  the root does between the core and the connectors.
+  the root does between the engine and the connectors.
 - **What crosses, by capability** (`temper/docs/design/draft/jig-domain-api.md`,
   6.3; engine/vocabulary.md, 2.5). The engine asks a connector only
   about the capabilities it declared, lifecycle of every one, and each
@@ -77,10 +78,10 @@ application root            routes between the core and every connector
 
   | Capability | jig asks | It says up |
   |---|---|---|
-  | `lifecycle`, every connector | ▷ restore your records, at a start (section 14); ▷ catch up, from the opening: read afresh, then settle the outbox; · adopt this resource into this project; ▷ release this project, being deleted, its tasks erased: drop what you keep of its adoptions and of your kinds' settings in its scope (people/acts.md, 2), asked again at each start until answered | its records restored; each half of a catch-up done; the project released, once that has committed, at once when nothing is kept; unasked: an adoption, with its role and whether it is the project's home |
+  | `lifecycle`, every connector | ▷ restore your records, at a start (section 14); ▷ catch up, from the opening: read afresh, then settle the outbox; ▷ adopt this resource into this project; ▷ release this project, being deleted, its tasks erased: drop what you keep of its adoptions and of your kinds' settings in its scope (people/acts.md, 2), asked again at each start until answered | its records restored; each half of a catch-up done; the adoption decided, and the parties it learned; the project released, once that has committed, at once when nothing is kept; unasked: an adoption, with its role and whether it is the project's home, and its collaborators |
   | `resources` | · a task is erased, so nothing it named need be kept for it (3.4); · a task took a write hold, with the taking's entry (`connectors-effects.md`, 1.7); · a fenced attempt was lost; ◆ the holdings a batch member needs, whoever made the batch (3.1); · a repair or a delegation it made was refused | the holdings, or refused with the symbol or the holder; unasked: a resource's role and kind of hold, a pool's slots, drift, a resource read afresh after a lost attempt |
   | `effects` | ◆ describe this effect, or the one kept under a proposal; ◆ judge this requirement for this effect's state (section 7); · keep it under its key or the proposal's number, or drop it, with why; ▷ resolve an uncertain entry; ▷ settle a closing task's effects; ▷ release what a closing task held, through its entry | its description: kind, resources, purpose, condition, price; refused; busy; a verdict: met, wait for what, refuse on which fact; a closing task's effects settled; its holds released; unasked: an outbox entry's outcome (made, failed, uncertain), and an effect its procedure's step or projection makes |
-  | `topics` | · a subscription to its topic taken, or refused; · an unsubscription taken; · a task's interest in its topic ended | unasked: news for these subscribers, classified (connectors-facts.md, 1.3) |
+  | `topics` | · a subscription to its topic taken, or refused; · an unsubscription taken; · a task's interest in its topic ended | unasked: news for a subscription, classified (connectors-facts.md, 1.3); its own subscriptions, notices and holdings |
   | `parts` | ▷ make a party's document of an application subject; · drop a subject's binding; · answer a party's read of an application subject, which it holds itself; ▷ make the parts of these task lines, after any read of its store; ◆ a public document; for one that plans, ▷ plan your sections of this run's brief and its workspace, from its preparation context; · forget a plan still being made; ▷ gather a section by the brief's deadline; ▷ cut it to a size; · drop a section or a workspace (engine/briefs.md, 1.4; engine/preparation.md, 3); ◆ take what this run's workspace holds, as its claim is made; · its run claimed with it (engine/preparation.md, 4) | the document made, or why not; the lines' parts; the public document; the brief's sections it would give and its workspace, with its writes, holds and credentials, or that it can't prepare one; a section gathered or cut, with its size, or why it failed; the workspace's holds taken, or not; unasked: the tasks whose parts changed |
   | `procedures` | · start this procedure task, with its context; · what its step made, with the revisions it names; · its step refused, and why, in an act's refusal's shape (operations.md, 5); · its waits refused, and why | a step: its envelope of words, marks, notices and end around its operations, the procedure's act (connectors-procedures.md, 1.3); unasked: a task's waits, whenever they change, and a procedure to step again |
   | `projections`, for one that projects goals | ▷ project this goal: its state, its plan, its milestones (section 8); · forget a goal's projection | the projection settled; unasked: its outbox entry's outcome |
@@ -89,18 +90,23 @@ application root            routes between the core and every connector
   | any connector | an act's answer, under its key, once durable | an act in the deployment's name, under a key of its own: a person's conversation closed, the deployment's key added or account removed, one of its resources adopted, a project made or deleted (people/acts.md, 3) |
   | after a commit | make this outbox entry (the journal released it) | its outcome, as above |
 
-- **Still through the root, for now** (engine/vocabulary.md, 3): a brief
-  section's and a workspace's handing over, as the root puts the
-  assignment together (root.md, section 7); what a run left on its resources; a
-  restart's restore of its records; and its operations on jig's work
-  beyond a step's decision (subscribing, cancelling, holding or releasing
-  a task, a repair or a person's task, a request's core part).
+  Each module holds more cases than the table: what the engine gives a
+  connector within a step and tells it of its own work
+  (engine/peers.md, 5.1 and 5.2).
+- **Put together by the root:** a brief section's and a workspace's
+  handing over, as `assemble` puts the assignment together (root.md,
+  section 7). A connector's operations on jig's work are cases of their
+  capability (engine/peers.md, 5).
 - **A connector speaks the contract at its own step's edge**
   (`temper/docs/design/draft/jig-domain-api.md`, 6.7): its step takes
-  `Ask` and `Released` beside its system's events, and its output holds
-  `Up` beside its own writes and outputs, so the root's arm for it reads
-  as its arm for the engine (root.md, 5). A connector that keeps a
-  vocabulary of its own translates at that edge, not in the root.
+  `Ask` and `Released` beside its system's events, and its output has
+  the engine's marks with `Up` in place of `Ask`: `Up`, `Write` (its own
+  records), `Held` and `Now`, its own continuation after a commit among
+  its held outputs. It classes its own events, `class(&Event) -> Class`,
+  `Class` the contract's (engine/vocabulary.md, 2.1), and gives its own
+  declaration (below). So the root's arm for it reads as its arm for the
+  engine (root.md, 3). A connector that keeps a vocabulary of its own
+  translates at that edge, not in the root.
 - **What jig promises a connector, and what it promises jig,** are the
   draft's (`temper/docs/design/draft/jig-domain-api.md`, 6.7): asked only
   about what it declared; a judgement asked and waited for within a
@@ -115,9 +121,9 @@ application root            routes between the core and every connector
   the children whose values it holds depend on it, and a connector may
   name it. It sits below them and every connector, depending on skein-lib
   and `jig-domain-link` alone, so the crate graph stays acyclic. Its
-  values are the core's own, each moved down from the vocabulary or the
-  child that defined it and still named along that path, so a caller
-  builds through either.
+  values are the engine's own, each moved down from the vocabulary or the
+  child that defined it, which re-exports it; outside the core a caller
+  names the contract or the vocabulary (`../README.md`, 4).
 - **One module per capability, and `ops`.** Each capability's module
   holds its `Ask` and its `Up`, and the values only they carry:
   `lifecycle` (restoring, catching up, adopting), `resources` (names,
@@ -133,16 +139,16 @@ application root            routes between the core and every connector
   the operations' values, whichever capability carries them: a batch's
   members, a task's spec, contract, authority, funding, executor, phase,
   result, holds and words, its amendments, cancels and proposals, a
-  party's acts and their outcomes. The crate's root holds `Connector`,
-  `Declaration`, and the `Ask`, `Up` and `Released` that wrap the
-  modules' (engine/vocabulary.md, 2.5).
+  party's acts and their outcomes; `recipes` a work's recipes the
+  application gives (tasks/recipes.md, 2). The crate's root holds
+  `Connector`, `Declaration`, `Class`, and the `Ask`, `Up` and `Released`
+  that wrap the modules' (engine/vocabulary.md, 2.5).
 - **Values, not decisions** (programming-model.md, 4.6): definitions, the
   methods that read or name a value, derived impls, and no state. A
   helper that reads a domain's limits or chooses an outcome stays in that
-  domain as a free function: seeding a repair or a procedure's delegate
-  (`RepairSeed` and `PersonSeed`, which carry the tasks child's events,
-  stay in the core's vocabulary), and a word's payload size, a message's
-  inbox family and a hold's check (the tasks child's).
+  domain as a free function: seeding a repair or a procedure's delegate,
+  and a word's payload size, a message's inbox family and a hold's check
+  (the tasks child's).
 - **Declared once** (`temper/docs/design/draft/jig-domain-api.md`, 6.2).
   What is a kind's, or the deployment's, a connector gives the engine
   once, as it is built, and never again per instance:
@@ -152,7 +158,9 @@ application root            routes between the core and every connector
   pub struct Declaration { pub connector: Connector, pub resources: Box<[ResourceKind]>,
                            pub effects: Box<[EffectKind]>, pub projects_goals: bool,
                            pub plans: bool,      // plans a run's sections and workspace (engine/preparation.md, 3)
-                           pub settings_revisions: bool } // follows each settings revision's facts
+                           pub settings_revisions: bool, // follows each settings revision's facts
+                           pub judges_entrances: bool,   // judges a party's role and settings acts (engine/vocabulary.md, 2.2)
+                           pub held_keys: u32 }          // unfinished party keys it keeps fenced (requests::Up::KeyHeld)
   pub struct ResourceKind { pub kind: u16, pub hold: Rule }
   pub enum Rule { Shared, Exclusive { taken: Taken }, Pooled { taken: Taken } }
   pub enum Taken { Refuses, Waits }
@@ -176,13 +184,13 @@ application root            routes between the core and every connector
     or whose configuration decides them (`ops`'s infrastructure, holding
     an uncertain restart its backend can't recover; temper's forge; the
     test connector) keeps its effect kinds, each once with all three, in
-    one table of its own vocabulary, and its root builds its declaration
-    from that table, translating each row and restating none. No
+    one table of its own vocabulary, and builds its declaration from that
+    table, translating each row and restating none. No
     description and no request of the connector carries them again, so
     the declaration and the connector can't disagree, and a kind added to
     the table is declared. A connector that reads none of them and
-    decides none (`ops`'s observability, with its one silence) leaves
-    them to its root's declaration, the one place they are stated.
+    decides none (`ops`'s observability, with its one silence) states
+    them in its declaration alone, the one place they are stated.
   - **A capability is taken by declaring a kind of it,** and a connector
     that projects goals says so (section 8), as one that plans a run's
     brief sections or its workspace does (sections 9 and 10): the engine asks a goal's projection,
@@ -193,8 +201,8 @@ application root            routes between the core and every connector
     Kind owners are told too, with each connector told once. Of the other
     capabilities whose kinds are not declared here (topics, parts,
     procedures, settings judgements, requests), a connector is asked only
-    about the subjects that are its own (engine/vocabulary.md, 3).
-  - **Said and judged per instance, as before:** a resource's role and
+    about the subjects that are its own (engine/vocabulary.md, 2.5).
+  - **Said and judged per instance:** a resource's role and
     hold in a project, said up (3.2, 3.3), which wins over its kind's
     rule; a batch member's holdings, its symbols resolved, judged by the
     connector and refused with the symbol or the holder (3.1); an effect's
@@ -207,13 +215,13 @@ application root            routes between the core and every connector
     root, kit or world steps a child to install them; it keeps the effect
     kinds, and refuses a description of a kind its connector didn't
     declare (`connectors-effects.md`, 1.1).
-  - **Why once:** the rules were repeated in every description, and each
-    root installed hold kinds by stepping the tasks child; declared, they
-    are checked once, where a wrong one stops the start rather than one
-    effect.
+  - **Why once:** declared, the rules are checked once, where a wrong one
+    stops the start rather than one effect.
 - **Tasks are named by number.** The connector keeps the numbers of the
-  tasks it serves as plain values; it never sees a task. What it projects
-  of a goal, the engine gives it, in the contract's terms.
+  tasks it serves as plain values; it never reads a task: what it
+  decides with comes as a task's facts, `ops::RunContext`
+  (engine/peers.md, 5.2). What it projects of a goal, the engine gives
+  it, in the contract's terms.
 - **Its protocol is its own.** The root passes its requests down to the
   application's protocol layer and their answers up; its system's hints
   (webhooks, a stream of alerts) arrive as events no request caused.
@@ -370,7 +378,7 @@ What a connector writes for people to read of a goal, such as an issue
 on a forge or an incident page, is a projection: neither a task nor a
 procedure, but a mechanism of the connector's, keyed to the goal.
 
-- **Fed by the root:** the goal's state, its plan as its subtree's tasks
+- **Fed by the engine** (`projections::Ask::Project`): the goal's state, its plan as its subtree's tasks
   and their phases, and its milestones as the tree's history records
   them, in the connector's own terms, whenever they change: a change to
   any task of the subtree, not only to the goal's own. Its milestones
@@ -402,10 +410,12 @@ release the writer; Uncertain and Held retain it for connector recovery.
 - **Reads an agent may call** (engine/executors-tools.md, 1): typed, each with an
   answer bounded in bytes and charged to the connector's request budget:
   a service's logs in a window, a metric's series, a pull request's
-  diff. The call reaches the root decoded as the connector's request; the
-  core checks the read grant (authority-checks.md, 1.5); the connector serves
-  it; its answer goes out through the journal's door for outputs that
-  decide nothing (root.md, section 3). The core never holds it.
+  diff. The call is staged under a token for its connector as it is
+  decoded, and taken up by `requests::Ask::Call` (engine/decoding.md, 3);
+  the engine checks the read grant (authority-checks.md, 1.5); the
+  connector serves it; its answer goes back by the hosts' port and out
+  through the journal's door for outputs that decide nothing (root.md,
+  sections 3 and 7). The engine never holds it.
 - **Sections a brief carries** for what a task names of its system, and for
   the documents its charter names (engine/settings.md, 9): a service's recent
   errors, an environment's state, a pull request against its base, a
@@ -450,7 +460,8 @@ release the writer; Uncertain and Held retain it for connector recovery.
   connector says.
 - **What a run left** on a connector's resources, as its host reports it
   in the run's answer (the heads it pushed, the state it saved), reaches
-  that connector through the root: its writer slot's provisional moves
+  that connector as `resources::Ask::Left`, naming the part the root kept
+  of the answer, which `Forget` drops: its writer slot's provisional moves
   are confirmed (section 11), its procedures step.
 - **Saved state.** A run that parks, fails or is cancelled with
   unfinished work has it saved by its host where the connector says; the
@@ -532,7 +543,7 @@ release the writer; Uncertain and Held retain it for connector recovery.
   (`../protocol/configuration-engine.md`, section 1).
 - **The project document** gets each adopted resource from the connector
   with its project, stable name, adoption role and home flag
-  (`Event::Adopted`). Live hold reports do not replace these facts.
+  (`lifecycle::Up::Adopted`). Live hold reports do not replace these facts.
 
 - **Nothing is required** of the system beyond the access the
   application is given. What is missing narrows what may be done there
@@ -572,7 +583,8 @@ reaches each step:
 
 1. **to restore its records** (`lifecycle::Ask::Restore`, in its
    `RestoreConnector` phase, connector by connector in the configured
-   order): it loads its own live ranges through the root's store, as it
+   order, the ask carrying its tasks' standing topic interests): it
+   loads its own live ranges through the root's store, as it
    loads anything of its own, and restores its live resources, its
    procedures' states and parameters, its outbox, its projections'
    states, what it made by key, and its own state. Whether its step asks

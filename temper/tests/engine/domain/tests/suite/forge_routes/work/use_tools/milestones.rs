@@ -133,7 +133,7 @@ fn accepting_a_roles_milestone_makes_work_from_its_recipes() {
     assert_eq!((*last, given.task, given.amount), (milestone, milestone, expected));
     let row = live_task(&world, milestone);
     assert_eq!((row.requester, row.funder, row.numbers.budget), (tasks::Party::Person(person), funder, expected));
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: core::RECURRING, code: core::GATHERING });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: core::RECURRING, code: core::GATHERING });
     let reads::Answer::Document(document) = world.party_read(reads::Read::Task { task: milestone }) else {
         panic!("milestone read")
     };

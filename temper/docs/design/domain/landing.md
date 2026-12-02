@@ -139,7 +139,10 @@ producing ─► opening ─► gating ─► ready ─► in its landing ─►
   freshness is `clean` (`forge/change/gates.md`, 1), given at the
   change's head or a head its clean updates led through, counts at the
   prefix: temper's merge, or the squash that stands for it, settled no
-  conflict, so the member's diff is unchanged. An `exact` verdict, and a check's, is asked again at the
+  conflict, so the member's diff is unchanged. A member whose conflict
+  the stack settled, or whose prefix was taken without the job's
+  report, has no such carry-over (`landing-prepare.md`, 1.4): its
+  `clean` verdicts are asked again at its prefix, as an `exact` one is. An `exact` verdict, and a check's, is asked again at the
   prefix, on the round's pull request: the review's brief names that
   pull request, the member's branch in the landing, the train's branch
   as its base and the prefix as its head (`forge/change/gates.md`, 1). The landing waits
@@ -151,7 +154,7 @@ producing ─► opening ─► gating ─► ready ─► in its landing ─►
   its landing's search blamed (`landing-search.md`, 7). The member leaves its
   landing; its new head makes the change ready again, and it waits for a
   later landing, first in line by its kept time.
-- **Resolving** (`forge/change/repairs.md`): a conflict with the branch the prepare job met, in
+- **Resolving** (`forge/change/repairs.md`): a conflict with the branch the prepare job met and the repository's hooks left (`landing-prepare.md`, 1.4), in
   a workspace where the round's base is merged into the change's branch
   with the files in conflict marked, made afresh from the forge. Its
   pushed merge contains the base, and it waits for a later landing. A
@@ -317,7 +320,8 @@ producing ─► opening ─► gating ─► ready ─► in its landing ─►
 
 - **A member leaves its landing,** with its whole unit, before the
   turn, when:
-  - its merge onto the stack conflicts (`landing-prepare.md`, 1.2), with the round's base:
+  - its merge onto the stack conflicts and the repository's hooks
+    leave it (`landing-prepare.md`, 1.2 and 1.4), with the round's base:
     `conflict with the branch: FILES`, and its change resolves; or with
     an earlier member alone: `conflict with an earlier member: FILES`,
     and its change waits;
@@ -497,7 +501,7 @@ Under `../client/ctl/tools.md`, 1's names (a group `landing`):
 
 | Tool | What it answers or does |
 |---|---|
-| `landing show LANDING` | a landing: its train, its round and its base, its pull request, its members in the stack's order, each with its unit, its branch, its head, its prefix and how it combined the member, its judgement, and, ended, its landed commit or why it left; each gate's key, receipt or run at the top and at each probed prefix; its round's search (`landing-search.md`, 8); its step and what it waits for (`landing-waits.md`, 4), its stale rounds and faults |
+| `landing show LANDING` | a landing: its train, its round and its base, its pull request, its members in the stack's order, each with its unit, its branch, its head, its prefix and how it combined the member, and, where the stack settled its conflict, `settled in the stack: N files: F1, F2` from its settlement's sample, `…` after a cut one, or `settled in the stack: files unknown` for a prefix taken without the job's report (`landing-prepare.md`, 1.4), its judgement, and, ended, its landed commit or why it left; each gate's key, receipt or run at the top and at each probed prefix; its round's search (`landing-search.md`, 8); its step and what it waits for (`landing-waits.md`, 4), its stale rounds and faults |
 | `landing list --project PROJECT [--ended]` | the project's landings, newest first, with their trains and phases, each live one's step and the age of its last event, and the turn holder with how long it has held its turn; the live ones first |
 | `repository receipts REPOSITORY [--gate GATE]` | a repository's receipts, newest first: gate, key, verdict, run, candidate, time |
 | `landing history --project PROJECT [--change TASK \| --landing TASK] ...` | the steps of the project's changes and landings as events, kept after their rows go (`landing-history.md`, 5.1) |

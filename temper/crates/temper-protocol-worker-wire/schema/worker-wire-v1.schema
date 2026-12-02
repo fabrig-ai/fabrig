@@ -18,7 +18,7 @@ record DocumentsItem { tag: u64 name: bytes 1024 remote: bytes 1024 git: option 
 versioned record Items { repositories: list 64 Repository rerun: option u32 = none hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none read_goals: bool = false }
 
 # A job's command path and bounded request file (temper/docs/design/protocol/tooling.md, 2 and 6).
-record JobSpec { command: bytes 4096 request: bytes 1048576 refusal: bool = false droppable result: u32 = 512 droppable outdated: bool = false droppable find: bool = false }
+record JobSpec { command: bytes 4096 request: bytes 1048576 refusal: bool = false droppable result: u32 = 512 droppable outdated: bool = false }
 
 # Up: what a run left and saved, a failed preparation (protocol/channel.md, 5).
 # Lists of repositories take Bounds.repositories; Files Bounds.conflicts
@@ -67,8 +67,9 @@ enum DocumentEdit { added, changed, removed }
 record EditedDocument { name: bytes 128 edit: DocumentEdit }
 record DocumentsChange { files: list 64 EditedDocument patch: bytes 16384 cut: u64 }
 record Admit { tag: u64 branch: bytes 1024 expected: option fixed 32 commit: fixed 32 offer: option OfferFacts = none rewind: bool = false documents: option DocumentsChange = none documents_parent: option fixed 32 = none }
-enum DocumentsLanding { landed: Commit, moved, explained: PushFailure, failed }
-record DocumentsEnd { landing: DocumentsLanding }
+enum DocumentsLanding { landed: Commit, moved, explained: PushFailure, failed, unchanged }
+enum DocumentsSavePhase { delivery, run_end }
+record DocumentsEnd { landing: DocumentsLanding phase: option DocumentsSavePhase = none }
 enum Ask { reds, results: CheckResults, landed: Head, admit: Admit, documents: DocumentsEnd }
 record Red { key: bytes 512 head: bytes 32 }
 record Reds { reds: list 256 Red }

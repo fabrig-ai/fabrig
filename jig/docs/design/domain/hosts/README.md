@@ -1,6 +1,6 @@
 # Agents and their hosts
 
-Provisional, 2026-10-07, revised 2026-10-23. Where an application's
+Provisional, 2026-10-07, revised 2026-12-01. Where an application's
 agents run, and what hosts them: the contract between the core and a
 host, the three shapes an application may take, the agent as a
 capability of two kinds, both smith's, jig's one host for runs wherever
@@ -8,8 +8,10 @@ their agents run, smith's payloads it carries, the application's
 workspaces, and how a run's charter, tools, contract, messages and
 delivery become smith's. The agent is smith, whose design is its own
 (smith's `docs/design/`, cited by path: smith's `domain/run.md`, smith's
-`protocol/channel.md`). The core's side of runs is ../engine/executors.md and ../engine/fleet.md
-, and the LLM accounts that pay for them are ../accounts.md's. What is
+`protocol/channel.md`). The core's side of runs is ../engine/executors.md and ../engine/fleet.md;
+every host reaches it by the engine's hosts' port (../engine/vocabulary.md, 2.7), and what
+arrives there is decoded on the way in (../engine/decoding.md); the LLM accounts that pay for
+runs are ../accounts.md's. What is
 still open is listed in `README.md`, section 10.
 
 ## 1. In one page
@@ -164,7 +166,9 @@ agents on workers   the hub and agent processes            workspaces, commands,
    engine at an in-process address, as one process runs an engine with
    its workers (`../../protocol/service.md`, section 10). The engine's
    root holds no hub, and the fleet reaches the engine's own slots as it
-   reaches every host, their kind its own (../engine/fleet.md, 1). The
+   reaches every host: the core's configuration names that worker its
+   own, and its hello admits the engine's kind of host (../engine/fleet.md,
+   1; ../engine/vocabulary.md, 2.7). The
    costs:
    - no process containment, which is fine when nothing runs commands;
    - the engine's process's worst case includes its runs;
@@ -256,9 +260,9 @@ keeps nothing durable (skein/docs/foundation/programming-model.md, 7.1).
   reference service holds the fence in `jig-test-service`,
   `worker::admission_tests::a_process_record_stops_the_walk_behind_its_held_call`.
 - **A run's end follows its last hand-out.**
-  `payload_handouts_complete`, the absence of a pending hand-out for the
-  run (`!hand_out_pending`), requires the final turn and result to
-  return before the hub hears that the agent is gone. The root drains
+  The root tells the hub its agent is gone only once no hand-out for the
+  run is pending (`hand_out_pending`), so the final turn and result
+  return first. The root drains
   hub outputs before agent outputs, and hand-out returns follow their
   pending FIFO (`hub.md`, 8; skein/docs/foundation/programming-model.md, 7.2). The channel world holds
   this under load in `jig-channel-world`,
@@ -411,7 +415,8 @@ for its agents, and why a worker composes it only by its root's choice.
 ## 6. Workspaces
 
 A workspace is what a run works in, prepared from the items the
-connectors named (../connectors.md, section 10). Its kinds are the
+connectors named as they planned it (../connectors.md, section 10;
+../engine/preparation.md, 3). Its kinds are the
 application's: a capability of the root that composes the hub, speaking
 jig's workspace vocabulary with the hub, through the root:
 
@@ -440,8 +445,9 @@ jig's workspace vocabulary with the hub, through the root:
   which the protocol layer maps to credentials per operation.
 - **A run with no items** needs no workspace, and its host prepares
   nothing; a worker may still run it, for containment.
-- **None in the engine,** by policy: the engine's root composes no
-  workspace, and a charter whose runs need one is placed on workers only.
+- **None in the engine,** by policy: the engine's own slots' root
+  composes no workspace (section 3), and a charter whose runs need one is
+  placed on workers only.
 
 ## 7. Messages and delivery
 
@@ -494,14 +500,22 @@ jig's workspace vocabulary with the hub, through the root:
   unchecked delivery with no title or body, one delivery in flight at a
   time with the run's others; its answer is a delivery's, which the
   worker wire and the store keep as they keep any (`../../protocol/store/records.md`,
-  1), so neither changes. A delivery that was made is the run's result
+  1), so neither changes. A save carries the time its call has left,
+  as a relay does: `Ask::Save { deadline }` and the workspace's
+  `Request::DeliverUnchecked { owner, workspace, deadline }`,
+  `deadline` a `Duration` from the step that sends it. The workspace
+  ends a save still unmade past that time, refused, so a save always
+  settles and a stopped agent's attempt answers (`hub.md`, 2, step
+  6). A delivery carries none. A delivery that was made is the run's result
   even if the run was winding down; what it left on resources reaches
   their connectors with the answer.
 
 ## 8. Below the domain
 
 - **The engine's channel,** jig's: framed, dialled by the worker and
-  authenticated, carrying the contract of section 2, versioned.
+  authenticated, carrying the contract of section 2, its layouts named
+  by fingerprint and converted between the two sides'
+  (`../../protocol/channel/layouts.md`).
 - **Agent processes:** spawning smith's agent in a contained process
   tree, with proof that the tree is empty after it stops; smith's channel
   over its pipes, `smith-channel` its codec, its host half
@@ -523,9 +537,10 @@ jig's workspace vocabulary with the hub, through the root:
 - **The hub's world:** its root scripted; an engine that assigns,
   relays, cancels and acknowledges once its fake store commits; a link
   that drops for less and for more than the grace, and one that never
-  drops, as in the engine; agent capabilities of both kinds, smith's:
-  `smith-host-domain` over smith's agent processes over skein's fake LLM,
-  which
+  drops; agents of both kinds, scripted in the hub's own world
+  (`jig/tests/host`) and smith's in the reference worker's
+  (`jig-channel-world`): `smith-host-domain` over smith's agent
+  processes over skein's fake LLM, which
   progress, hand up a conversation's text in pieces at their
   assignment's ask, call, take turns, some opening a window, wait, park
   and end,
@@ -557,31 +572,23 @@ jig's workspace vocabulary with the hub, through the root:
 ## 10. Open questions
 
 - **A delegated task's text.** A task a conversation delegates streams no
-  text for now (`hub.md`, 5). Later the conversation's run could ask for it from
+  text (`hub.md`, 5). The conversation's run could ask for it from
   its parent, so the person sees the delegate write; whether that asks
   of the assignment, or of the views, is open.
 - **Reasoning as it streams.** Its kind is in the wire (`hub.md`, 5), but smith
   has no producer for it. Agent processes produce input; reasoning needs
   each provider asked for readable reasoning.
 
-- **Fairness on the engine's loop:** whether runs in the engine need a
-  share of each iteration, so many chats never slow the engine's
+- **Fairness on the engine's loop:** whether the engine's own slots need
+  a share of each iteration, so many chats never slow the engine's
   decisions.
 - **Saving periodically,** so a dying worker loses less than the work
   since the run's last save.
 - **Before the first channel:** whether a worker's failed dials, before
   it ever reached the engine, want a grace of their own.
-- **The hand-out's cost in the engine.** smith's payloads cross the hub
-  as bytes (`hub.md`, 8), so for runs in the engine some are encoded and decoded
-  once more than they need to be: the charter, encoded by
-  `jig-protocol-charter` and decoded again for `smith-inline-agent`; a
-  result, encoded for the hub and read back by `jig-protocol-charter`.
-  Each turn is encoded once, as the core keeps it anyway. Whether that
-  ever shows, and if so whether the hub carries tokens its root
-  resolves.
-- **Workspaces in the engine.** Whether a deployment may give in-engine
-  runs a workspace, for one person's machine, knowing it has no
-  containment; the mechanism would allow it.
+- **Workspaces in the engine.** Whether a deployment may give the
+  engine's own slots a workspace, for one person's machine, knowing it
+  has no containment; their worker root would allow it.
 - **Containing a run from the programs directory,** so that a worker
   keeping several people's program logins may take each one's runs:
   ../accounts.md, section 7.
@@ -597,8 +604,8 @@ jig's workspace vocabulary with the hub, through the root:
   parts of it that are no application's, the answered calls and the start's
   messages, come apart from the charter, so that such a root shares them and
   keeps its charter, workspace and message translations, is open
-  (`jig/docs/development/debt/D004-ops-root-jig-wiring.md`). Default: it
-  keeps its own.
+  (`charters.md`, 1; temper's `temper/docs/design/domain/agent/README.md`,
+  4). Default: it keeps its own.
 - **A message's rendering allowance.** A message admitted at
   `tasks.message_bytes` reaches a run with its sender's label, kind and
   number before its words (section 7), and the host and smith measure

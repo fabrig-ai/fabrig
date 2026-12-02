@@ -197,6 +197,8 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             Stored::PersonBrief(PersonBrief { party: n, project: 0, brief: None, running: None, unpaid: None })
         }
         RecordKind::Documents => Stored::Documents(Documents {
+            unsaved_holding: None,
+            ending: None,
             work: n,
             repository: REPO,
             reference: b"refs/temper/temper/1/d1".as_slice().into(),
@@ -801,6 +803,7 @@ fn landing(members: u32, gates: u32) -> LandingRow {
         unit: 0,
         branch: Box::from(b"temper/1/l61".as_slice()),
         combined: None,
+        settled: None,
         recorded: false,
         told: false,
         judging: false,
@@ -979,6 +982,7 @@ fn unlinked_row(kind: RecordKind, number: u32) -> Stored {
             unit: 0,
             branch: Box::from(b"temper/1/l61".as_slice()),
             combined: None,
+            settled: None,
             recorded: false,
             told: false,
             judging: false,

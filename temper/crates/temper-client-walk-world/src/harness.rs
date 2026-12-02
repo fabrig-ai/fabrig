@@ -13,6 +13,9 @@ pub enum Clients {}
 impl Harness for Clients {
     type Service = Attach;
     type Process = Native;
+    fn agent_workspace_roots() -> u32 {
+        2 // the copy and its sibling documents directory
+    }
     fn prepare(
         disk: &mut skein_fake_machine::Machine,
         document: &temper_playground::documents::Configuration,
@@ -22,6 +25,18 @@ impl Harness for Clients {
     }
     fn files() -> temper_service::settings::Files {
         crate::facts::files()
+    }
+    fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
+        use temper_service::stock::Given;
+        let Given::Own { jig, forge, ways } = temper_playground::documents::given(document) else {
+            unreachable!("playground defaults")
+        };
+        // The first project's hand-overs relay producers' questions to their requesters.
+        let mut forge = forge.into_vec();
+        forge.extend(temper_playground::documents::settings::kind_defaults(
+            br#"{"items":[{"setting":{"kind":"project-questions","project":1},"set":"up"}]}"#,
+        ));
+        Given::Own { jig, forge: forge.into_boxed_slice(), ways }
     }
 }
 

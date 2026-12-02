@@ -204,35 +204,34 @@ pub(super) fn history_loaded(core: &mut Core, env: &Env<Limits>, name: Token, re
     history::loaded(core, env, name, result)
 }
 
-#[expect(clippy::too_many_arguments, reason = "the read continuation lends its retired admission slot")]
+#[expect(clippy::too_many_arguments, reason = "the live page and its original request share one admission")]
 pub(super) fn read(
     core: &mut Core,
     env: &Env<Limits>,
     destination: Destination,
     sign_in: u64,
     party: u64,
-    query: documents::TaskQuery,
+    read: super::Read,
     mut page: Box<TaskPage>,
-    continuing: bool,
+    admission: super::Admission,
 ) -> Queue<Output> {
+    let super::Read::Tasks { query, .. } = &read else { unreachable!("task page") };
     let making = prepare(core, &query.parts, &mut page);
     if making.waiting.is_empty() && !destination.application_read() {
         return super::answer(destination, Answer::Tasks(page));
     }
-    let occupied =
-        core.loads.reads().checked_sub(u32::from(continuing)).expect("continuation retains its retired slot");
-    if occupied >= env.limits.load_slots {
-        return super::answer(destination, Answer::None(Why::Busy));
-    }
+    let Some(slot) = admission.slot(core) else {
+        return super::admission::wait_for(core, destination, sign_in, party, read);
+    };
     let pending = Pending {
         destination,
         sign_in,
         party,
-        range: range(env, party, query),
+        range: range(env, party, query.clone()),
         tasks: Some(page),
         parts: Some(making),
     };
-    let name = core.loads.insert_read(pending).expect("admitted part load slot");
+    let name = slot.insert(core, pending);
     start(core, env, name, Map::uncapped())
 }
 
@@ -344,9 +343,9 @@ fn watch_page(
     let binding = core.flights.watch_binding_mut(watcher).expect("making watch");
     binding.parts = retry::Wait::None;
     let (party, sign_in) = (binding.party, binding.sign_in);
-    if making.waiting.is_empty() || core.loads.reads() >= env.limits.load_slots {
+    if making.waiting.is_empty() || !core.loads.accepts_new_read() {
         if !making.waiting.is_empty() {
-            retry::slots(core, watcher, env.limits.load_slots);
+            retry::slots(core, watcher);
         }
         for row in page.live.iter_mut() {
             for (_, slots) in &making.waiting {

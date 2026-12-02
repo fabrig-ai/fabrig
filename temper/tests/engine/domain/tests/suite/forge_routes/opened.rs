@@ -273,7 +273,7 @@ fn bounded_delegate(world: &World, task: u64, run: &engine::Assignment, head: u6
     assert_eq!((row.producing_charter, row.review_charter), (2, 4));
     assert_eq!(run.charter, row.producing_charter);
     let child = live_task(world, run.task);
-    assert_eq!(child.executor, tasks::Executor::Agent { charter: row.producing_charter });
+    assert_eq!(child.executor(), tasks::Executor::Agent { charter: row.producing_charter });
     assert_eq!(child.requester, tasks::Party::Task(task));
     let parent = live_task(world, task);
     let remaining = parent.numbers.budget - parent.numbers.spent - parent.numbers.spent_below;
@@ -417,7 +417,7 @@ fn an_opened_change_waits_for_stocks_gate_one_review_then_lands() {
         && gate.blocking
         && gate.kind == change::GateKind::Agent
         && gate.freshness == change::Freshness::Clean));
-    assert_eq!(live_task(&world, reviewer.task).executor, tasks::Executor::Agent { charter: row.review_charter });
+    assert_eq!(live_task(&world, reviewer.task).executor(), tasks::Executor::Agent { charter: row.review_charter });
     for _ in 0..10 {
         world.prepare_tick();
     }

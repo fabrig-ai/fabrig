@@ -51,6 +51,7 @@ pub(super) fn limits(
         settled_call_tool: domain.call_answer_bytes,
         call_part_effect_denied_findings: authority::stored_finding_limit(&domain.authority)?,
         call_part_tool_denied_findings: authority::stored_finding_limit(&domain.authority)?,
+        call_part_sent_subject_some: wire::CEILINGS.call_part_sent_subject_some,
         call_part_delegated_value: domain.tasks.batch,
         call_part_delegation_denied_findings: authority::stored_finding_limit(&domain.authority)?,
         call_part_note_written_recorded: domain.tasks.inbox_messages,

@@ -147,7 +147,7 @@ fn standing_budget_renewal_releases_only_the_budget_hold_and_withdraws_its_escal
         if why == Hold::Budget {
             assert_eq!(world.record(1).phase, Phase::Active(Active::Due));
             assert!(matches!(world.record(1).escalation, tasks::Escalation::Unheld { .. }));
-            assert_eq!(world.record(1).tries, Tries::NONE);
+            assert_eq!(world.record(1).tries(), Tries::NONE);
             assert!(world.activations.contains(&1));
         } else {
             assert!(matches!(world.record(1).phase, Phase::Held { why: Hold::Stopped, .. }));

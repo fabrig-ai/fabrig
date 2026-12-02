@@ -3,6 +3,7 @@ mod accounts;
 mod calls;
 mod chat_document;
 mod choice;
+mod copy;
 mod drift;
 pub(crate) mod fixtures;
 mod goal;

@@ -185,7 +185,7 @@ pub fn take<'a>(
         let tasks::Party::Task(target) = word.from else { continue };
         if questions.route != change::Route::None
             && word.kind == tasks::MessageKind::Question
-            && asking_delegate(delegate, target)
+            && asking_delegate(delegate.as_ref(), target)
             && questions.open.len().saturating_add(usize::try_from(asked.len()).expect("bounded questions"))
                 < change::QUESTIONS_OPEN
         {
@@ -212,7 +212,7 @@ pub fn take<'a>(
             }
             if word.kind == tasks::MessageKind::Words
                 && questions.route != change::Route::None
-                && asking_delegate(delegate, target)
+                && asking_delegate(delegate.as_ref(), target)
             {
                 REPORT_IN_FINISH.into()
             } else {
@@ -292,7 +292,7 @@ const REPORT_IN_FINISH: &[u8] =
 #[must_use]
 pub fn own_agents_words(forge: &forge::Domain, task: u64, target: u64) -> Option<&'static [u8]> {
     let row = forge.change(target)?;
-    if row.questions.route != change::Route::None && asking_delegate(row.delegate, task) {
+    if row.questions.route != change::Route::None && asking_delegate(row.delegate.as_ref(), task) {
         Some(REPORT_IN_FINISH)
     } else {
         None
@@ -309,8 +309,8 @@ pub fn continuing_asker(
 ) -> bool {
     let tasks = &core.tasks;
     let Some(row) = forge.change(task) else { return false };
-    let Some((child, current)) = row.delegate else { return false };
-    if kind != current {
+    let Some((child, ref current)) = row.delegate else { return false };
+    if kind != *current {
         return false;
     }
     let live = match tasks.task(child) {

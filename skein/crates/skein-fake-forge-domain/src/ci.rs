@@ -578,7 +578,8 @@ fn declaration<'a>(file: &'a [u8], limits: &crate::Limits) -> Option<(Phases, &'
     None
 }
 
-fn phase(bytes: &[u8]) -> Option<(Duration, &[u8])> {
+/// A declared span followed by a space and the rest of the line.
+pub(crate) fn phase(bytes: &[u8]) -> Option<(Duration, &[u8])> {
     let end = find(bytes, b" ")?;
     let (unit, digits) = bytes.get(..end)?.split_last()?;
     if digits.is_empty() || digits.len() > 5 {

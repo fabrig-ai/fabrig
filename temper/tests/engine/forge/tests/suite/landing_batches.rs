@@ -267,6 +267,22 @@ fn a_prepare_conflict_names_its_member_and_tells_branch_from_member() {
 }
 
 #[test]
+fn a_conflict_left_by_the_hooks_keeps_its_leave_and_words() {
+    let mut world = batch(2);
+    start_prepare(&mut world);
+    world.prepare_subset(LANDING, false, &[0]);
+    let report = br#"{"combined":[{"member":1,"by":"merge"}],"conflicts":[{"member":2,"with":"branch","files":["OTHER"],"cut":false,"left":"left"}]}"#;
+    assert_eq!(
+        landings::step_landing_report(&mut world, LANDING, 200, report),
+        landing::Decision::Leave { member: 1, why: landing::Leave::Conflict }
+    );
+    assert_eq!(world.landing_of(52), None);
+    assert!(matches!(world.change(52).asks[0].ask, change::Ask::Resolve { .. }));
+    let words = world.landing_member_leave_words(LANDING, 1).expect("leave words");
+    assert_eq!(words.as_ref(), b"conflict with the branch: OTHER");
+}
+
+#[test]
 fn drill_9_an_earlier_conflict_keeps_first_place_then_resolves_only_against_the_branch() {
     let mut world = landings::turn_in(World::batch_turn(9, None));
     world.batch(3);
@@ -611,7 +627,12 @@ fn a_blamed_repair_keeps_the_green_members_and_the_red_receipts_brief() {
             world.change(breaking).change.state,
             change::State::Repairing {
                 requested: true,
-                why: change::Repair::LandingAt { gate, candidate: red, below: Some(below) },
+                why: change::Repair::LandingAt {
+                    gate,
+                    candidate: red,
+                    settled: Some(landings::unreported_settlement()),
+                    below: Some(below)
+                },
             }
         );
         // A restored change and receipt still brief the red, not its own branch head or the top.
@@ -630,6 +651,48 @@ fn a_blamed_repair_keeps_the_green_members_and_the_red_receipts_brief() {
             assert!(brief.contains(&words), "missing {words}: {brief}");
         }
     }
+}
+
+#[test]
+fn a_blamed_repair_keeps_its_settled_files_across_restart() {
+    const BLAMED: u64 = 52;
+    const SETTLED: &[u8] = br#"{"combined":[{"member":1,"by":"merge"},{"member":2,"by":"merge","settled":{"with":"member","count":3,"files":["a","b","c"],"cut":false}},{"member":3,"by":"merge"}]}"#;
+    const SENTENCE: &[u8] =
+        b" The stack settled this change's conflict at that prefix with the repository's hooks: 3 files: a, b, c.";
+    let mut world = red_batch(BLAMED);
+    start_prepare(&mut world);
+    world.prepare_landing(LANDING, false);
+    landings::step_landing_report(&mut world, LANDING, 200, SETTLED);
+    landings::drive_landing(&mut world, LANDING);
+    let row = world.landing(LANDING);
+    let Some(landing::Leave::Blamed { gate, red, green, .. }) = row.landing.members[1].left else {
+        panic!("the settled member is blamed at its prefix")
+    };
+    let why = change::Repair::LandingAt {
+        gate,
+        candidate: red,
+        below: Some(change::Below {
+            green,
+            by_test: false,
+            top: false,
+            changes: [Some(change::Landed { change: 51, pull: row.landing.members[0].pull }), None, None, None],
+        }),
+        settled: Some(change::Settlement {
+            earlier: true,
+            count: 3,
+            files: [b"a", b"b", b"c"].map(|path| Box::from(path.as_slice())).into(),
+            cut: false,
+        }),
+    };
+    let state = change::State::Repairing { requested: true, why: why.clone() };
+    assert_eq!(world.change(BLAMED).change.state, state);
+    let words = world.repair_words(BLAMED, &why);
+    world.restart();
+    let change::State::Repairing { why, .. } = &world.change(BLAMED).change.state else { panic!("restored repair") };
+    let restored = world.repair_words(BLAMED, why);
+    assert_eq!(world.change(BLAMED).change.state, state);
+    assert_eq!(restored, words);
+    assert!(skein_lib::bytes::find(&restored, SENTENCE).is_some());
 }
 
 #[test]
@@ -834,10 +897,13 @@ fn a_path_in_the_lower_member_governs_the_turn_for_every_members_evidence() {
         ],
     );
     let before = world.branch(b"main");
+    let mut report: &[u8] = b"";
     for entry in 100..160 {
-        let step = landings::read_landing_step(&mut world, LANDING, entry, heard(landing::Preparation::Idle, b""));
+        let heard = landings::prepare_heard(&world, LANDING, core::mem::take(&mut report));
+        let step = landings::read_landing_step(&mut world, LANDING, entry, heard);
         if matches!(step.decision, landing::Decision::Prepare { .. }) {
             world.prepare_landing(LANDING, false);
+            report = br#"{"combined":[{"member":1,"by":"merge"},{"member":2,"by":"merge"},{"member":3,"by":"merge"}]}"#;
         }
         if matches!(step.decision, landing::Decision::Merge { .. }) {
             let evidence = step.evidence.expect("admission evidence");
@@ -1039,18 +1105,21 @@ fn a_probe_ending_after_its_round_only_makes_a_receipt_and_a_later_probe_uses_it
 fn a_prepare_finishing_after_a_partial_read_takes_the_reported_suffix_once() {
     let mut world = batch(3);
     start_prepare(&mut world);
-    world.prepare_subset(LANDING, false, &[0]);
+    let prefix = world.prepare_subset(LANDING, false, &[0]);
     assert_eq!(
         landings::step_landing_heard(&mut world, LANDING, 200, heard(landing::Preparation::Running, b"")),
         landing::Decision::Wait { until: None, on: landing::Awaited::Prepare }
     );
-    assert!(world.landing(LANDING).landing.members[0].candidate.is_some());
-    world.prepare_landing(LANDING, false);
+    assert_eq!(world.landing(LANDING).landing.members[0].candidate, None, "a live job can still report the prefix");
+    world.prepare_subset_from(LANDING, false, &[1, 2], prefix);
     world.script_ancestry(Some(Err(api::Error::TooLarge(api::Excess::unnamed()))));
     let report = br#"{"combined":[{"member":1,"by":"merge"},{"member":2,"by":"merge"},{"member":3,"by":"merge"}]}"#;
     let mut news = heard(landing::Preparation::Idle, report);
     news.outcomes = top::preparation::outcomes(report, 3).expect("success");
     assert_eq!(landings::step_landing_heard(&mut world, LANDING, 201, news), landing::Decision::Open);
-    assert_eq!(world.landing(LANDING).landing.preparation, 1);
-    assert!(world.landing(LANDING).landing.members.iter().all(|member| member.candidate.is_some()));
+    let landing = &world.landing(LANDING).landing;
+    assert_eq!(landing.preparation, 1);
+    assert!(landing.members.iter().all(|member| member.candidate.is_some()));
+    assert_eq!(landing.members[0].candidate, Some(translate::commit(prefix)));
+    assert_eq!(landing.members[0].settled, None, "the job reported a clean combination");
 }

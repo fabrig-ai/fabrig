@@ -143,7 +143,7 @@ impl World {
                         spec: Box::new(task.spec.clone()),
                         contract: task.contract.clone(),
                         authority: task.authority.clone(),
-                        instructions: task.instructions.clone(),
+                        instructions: task.instructions().map(Box::from),
                     },
                 ))));
             }

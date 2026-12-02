@@ -82,10 +82,10 @@ fn ctrl_c_names_the_chat_parked_on_a_live_delegate() {
 #[test]
 fn ctrl_c_stops_at_once_after_ask_temper_waits_for_words() {
     let mut front = Front::with_chat();
-    for read in [Read::Starting, Read::WaitingForWords] {
-        front.read(read);
-        assert!(!text(&mut front.host).contains("Working"), "unexpected Working frame after {read:?}");
-    }
+    front.read(Read::Starting);
+    assert!(text(&mut front.host).contains("✦ Working"), "missing working row after Starting");
+    front.read(Read::WaitingForWords);
+    assert!(!text(&mut front.host).contains("Working"), "unexpected Working frame after WaitingForWords");
     front.key_stops();
     assert!(!text(&mut front.host).contains("Stop the box?"));
 }

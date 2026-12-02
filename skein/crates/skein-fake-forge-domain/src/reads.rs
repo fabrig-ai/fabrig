@@ -26,9 +26,9 @@
 use alloc::boxed::Box;
 
 use skein_lib::bytes::copy_of;
-use skein_lib::{Id, List, Time, len_u64};
+use skein_lib::{Duration, Id, List, Time, len_u64, usize_of};
 
-use crate::api::{Answer, Error, File, Kind, Order, Read, State, Summary, What};
+use crate::api::{Answer, Error, File, Kind, Order, Permission, Read, State, Summary, What};
 use crate::domain::{self, Config, Domain};
 use crate::limits::Limits;
 use crate::store::{Repository, names, numbers};
@@ -361,6 +361,43 @@ fn open_pulls(
         answer.push(pull).expect("a pull page");
     }
     Ok(Answer::Pulls(answer.into_boxed()))
+}
+
+/// A read's hold is declared on the requested commit, not the current head.
+pub(crate) fn held(
+    domain: &Domain,
+    config: &Config,
+    repository: &[u8],
+    user: u64,
+    commit: u64,
+    path: &[u8],
+) -> Option<Duration> {
+    let cue = config.held_reads.as_deref()?;
+    if path.is_empty() {
+        return None;
+    }
+    let repository = domain.repositories.get(*domain.names.get(repository)?)?;
+    if repository.gone || !repository.has.contains(&commit) {
+        return None;
+    }
+    repository.require(user, Permission::Read).ok()?;
+    let mut file = domain.object(commit)?.tree.get(cue)?.as_ref();
+    if file.len() > usize_of(config.limits.content_bytes) {
+        return None;
+    }
+    loop {
+        let end = match skein_lib::bytes::find(file, b"\n") {
+            Some(end) => end,
+            None => file.len(),
+        };
+        let (line, rest) = file.split_at_checked(end)?;
+        if let Some((span, named)) = crate::ci::phase(line)
+            && named == path
+        {
+            return Some(span);
+        }
+        file = rest.strip_prefix(b"\n")?;
+    }
 }
 
 fn file(domain: &Domain, repository: &Repository, commit: u64, path: &[u8]) -> Result<Answer, Error> {

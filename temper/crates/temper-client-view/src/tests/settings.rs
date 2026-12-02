@@ -361,7 +361,12 @@ fn forge_rows() -> List<w::ForgeRow> {
         row.repositories = List::with_capacity(u32::try_from(repos.len()).unwrap());
         for (project, owner, name) in repos {
             row.repositories
-                .push(w::Adoption { project, owner: owner.as_bytes().into(), name: name.as_bytes().into() })
+                .push(w::Adoption {
+                    project,
+                    owner: owner.as_bytes().into(),
+                    name: name.as_bytes().into(),
+                    landing: Some(b"main".as_slice().into()),
+                })
                 .unwrap();
         }
         rows.push(row).unwrap();
@@ -1765,6 +1770,7 @@ fn role_card(rule: bool) -> w::View {
         ]
     };
     let card = w::Card {
+        line: None,
         name: if rule { b"the project's rule 1".as_slice().into() } else { b"the reviewer".as_slice().into() },
         who: if rule {
             "a landing rule · holds a merge until it is met".as_bytes().into()

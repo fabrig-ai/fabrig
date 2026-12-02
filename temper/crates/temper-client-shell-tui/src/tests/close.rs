@@ -2,6 +2,9 @@
 use super::*;
 use temper_client_tui::Notice;
 
+#[path = "close/copy.rs"]
+mod copy;
+
 const CHAT: u64 = 12;
 const PROJECT: u32 = 3;
 

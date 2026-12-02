@@ -42,13 +42,13 @@ fn wake(world: &mut World, previous: &engine::Assignment, kinds: &[tasks::Messag
     // A live delegate keeps the closer from ending the parked selection fixture.
     let _delegate = delegate(world, previous);
     world.scripted_read_inbox(previous);
-    let turns = live_task(world, previous.task).turn;
+    let turns = live_task(world, previous.task).turn();
     park_after_turn(world, previous, None, turns);
     world.until(Until::Ready);
     world.drain_cut();
     let mut row = live_task(world, previous.task).clone();
     assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
-    assert_eq!(row.reasons, tasks::Reasons::EMPTY);
+    assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::EMPTY);
     let mut header = world.store.header();
     row.inbox = kinds
         .iter()

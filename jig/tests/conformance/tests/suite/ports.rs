@@ -55,7 +55,7 @@ fn a_jig_script_tool_delegates_a_procedure_and_answers_its_run() {
         world.store.rows.values().any(|row| matches!(row,
             Record::Core(core::Record::Tasks(tasks::Stored::Live(member) | tasks::Stored::Ended(member)))
                 if member.requester == tasks::Party::Task(task)
-                    && member.executor == (tasks::Executor::Procedure { connector: 1, code: 1 })
+                    && member.executor() == (tasks::Executor::Procedure { connector: 1, code: 1 })
         )),
         "the operation makes the requested procedure"
     );

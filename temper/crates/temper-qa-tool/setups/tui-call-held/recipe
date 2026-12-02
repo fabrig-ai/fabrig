@@ -1,0 +1,11 @@
+recipe 1
+after "project-landing"
+forge push forgejo work/hello qa-held "Hold held.txt's read for 7 s" ".fake-forge/reads" "held.txt"
+web reload "/projects/1"
+tui see "Ask temper"
+tui key paste "What does held.txt on qa-held say?"
+tui key enter
+tui see "\xe2\x94\x94  file work/hello held.txt qa-held"
+tui see "was read after its hold"
+check
+tui see "Where you left off"

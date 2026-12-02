@@ -1226,26 +1226,39 @@ fn a_heard_or_notified_long_word_draws_whole() {
 
 #[test]
 fn invalid_run_ends_draw_their_reason() {
-    for (reason, expected) in [
-        (c::InvalidReason::Verdict, b"Run 3 ended: its result broke its contract (verdict)".as_slice()),
-        (c::InvalidReason::Form, b"Run 3 ended: its result broke its contract (form)"),
-        (c::InvalidReason::Words, b"Run 3 ended: its result broke its contract (words)"),
-        (c::InvalidReason::Change, b"Run 3 ended: its result broke its contract (change)"),
-        (c::InvalidReason::Followups, b"Run 3 ended: its result broke its contract (followups)"),
-        (c::InvalidReason::UnreadableResult, b"Run 3 ended: its result couldn't be read"),
-    ] {
-        let mut builder = Builder::new(&fixtures::tree_limits());
-        crate::pages::task::owner_activity(
-            &mut builder,
-            &c::Activity::RunEnded {
-                attempt: 3,
-                end: c::RunEnd::Failed { class: c::HoldFailure::Invalid, invalid_reason: Some(reason) },
-                spent: 0,
-            },
-            &fixtures::words(),
+    use c::{HoldFailure as Class, InvalidReason as Reason};
+    // RunEndFailed.unreadable's wire bound (jig/docs/design/protocol/client/wire.md, 1).
+    const WHY_BYTES: usize = 128;
+    let full_reason = "x".repeat(WHY_BYTES);
+    let full_line = skein_lib::bytes::concat(&[b"Run 3 ended: its result couldn't be read: ", full_reason.as_bytes()]);
+    for (class, invalid_reason, unreadable, expected) in [
+        (
+            Class::Invalid,
+            Some(Reason::Verdict),
             None,
-        );
-        assert_eq!(fixtures::text(&builder.finish()).as_ref(), expected, "{reason:?}");
+            b"Run 3 ended: its result broke its contract (verdict)".as_slice(),
+        ),
+        (Class::Invalid, Some(Reason::Form), None, b"Run 3 ended: its result broke its contract (form)"),
+        (Class::Invalid, Some(Reason::Words), None, b"Run 3 ended: its result broke its contract (words)"),
+        (Class::Invalid, Some(Reason::Change), None, b"Run 3 ended: its result broke its contract (change)"),
+        (Class::Invalid, Some(Reason::Followups), None, b"Run 3 ended: its result broke its contract (followups)"),
+        (Class::Invalid, Some(Reason::UnreadableResult), None, b"Run 3 ended: its result couldn't be read"),
+        (
+            Class::Invalid,
+            Some(Reason::UnreadableResult),
+            Some("a change result carries text".into()),
+            b"Run 3 ended: its result couldn't be read: a change result carries text",
+        ),
+        (Class::Invalid, Some(Reason::UnreadableResult), Some(full_reason.into_boxed_str()), full_line.as_ref()),
+        (Class::Lost, None, None, b"Run 3 ended"),
+    ] {
+        let end = c::RunEnd::Failed { class, invalid_reason, unreadable };
+        let event = c::Activity::RunEnded { attempt: 3, end, spent: 0 };
+        for words in [fixtures::words(), fixtures::browser_words()] {
+            let mut builder = Builder::new(&fixtures::tree_limits());
+            crate::pages::task::owner_activity(&mut builder, &event, &words, None);
+            assert_eq!(fixtures::text(&builder.finish()).as_ref(), expected, "{invalid_reason:?}");
+        }
     }
 }
 
