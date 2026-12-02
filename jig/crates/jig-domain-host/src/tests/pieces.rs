@@ -25,6 +25,7 @@ fn assert_activity(record: LinkUp) {
         | LinkUp::Part { .. }
             | LinkUp::Turn { .. }
         | LinkUp::Call { .. }
+        | LinkUp::Model { .. }
         | LinkUp::JobAnswer { .. }
         | LinkUp::Guides { .. }
         | LinkUp::Answer { .. }) => panic!("only activity leaves: {other:?}"),

@@ -351,7 +351,8 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
                         | host::LinkUp::Part { .. }
                         | host::LinkUp::Turn { .. }
                         | host::LinkUp::Ask { .. }
-                        | host::LinkUp::Call { .. }) => out.push(Request::Link(up)),
+                        | host::LinkUp::Call { .. }
+                        | host::LinkUp::Model { .. }) => out.push(Request::Link(up)),
                     }
                 }
             }

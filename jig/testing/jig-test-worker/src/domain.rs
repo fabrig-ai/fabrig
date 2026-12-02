@@ -425,7 +425,7 @@ fn to_agent(domain: &mut Domain, env: &Env<Limits>, request: host::ToAgent, out:
                 host::CallAnswer::Delivered(_) => {
                     smith::Reply::Delivery(call.delivered.take().expect("workspace terminal"))
                 }
-                host::CallAnswer::Unavailable => smith::Reply::Unavailable,
+                host::CallAnswer::Model(_) | host::CallAnswer::Unavailable => smith::Reply::Unavailable,
                 host::CallAnswer::Withdrawn => smith::Reply::Withdrawn,
                 host::CallAnswer::Unsent => smith::Reply::Unsent,
                 host::CallAnswer::Busy => smith::Reply::Busy,

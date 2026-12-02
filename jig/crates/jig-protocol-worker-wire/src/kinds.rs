@@ -44,6 +44,8 @@ pub enum Kind {
     PartKept,
     PartBusy,
     Guides,
+    Model,
+    ModelGiven,
 }
 
 impl Kind {
@@ -63,7 +65,13 @@ impl Kind {
     #[must_use]
     pub fn optional_at_worker(self) -> bool {
         match self {
-            Self::Restarting | Self::Figures | Self::ReadUsage | Self::Pause | Self::PartKept | Self::PartBusy => true,
+            Self::Restarting
+            | Self::Figures
+            | Self::ReadUsage
+            | Self::Pause
+            | Self::PartKept
+            | Self::PartBusy
+            | Self::ModelGiven => true,
             Self::Hello
             | Self::Turn
             | Self::Call
@@ -96,7 +104,8 @@ impl Kind {
             | Self::UsageRead
             | Self::Paused
             | Self::Part
-            | Self::Guides => false,
+            | Self::Guides
+            | Self::Model => false,
         }
     }
 }
@@ -130,6 +139,7 @@ pub const KINDS: &[KindRule] = &[
     KindRule { kind: 0x0110, direction: Direction::FromInitiator, body: Kind::Paused },
     KindRule { kind: 0x0111, direction: Direction::FromInitiator, body: Kind::Part },
     KindRule { kind: 0x0112, direction: Direction::FromInitiator, body: Kind::Guides },
+    KindRule { kind: 0x0113, direction: Direction::FromInitiator, body: Kind::Model },
     KindRule { kind: 0x0180, direction: Direction::FromResponder, body: Kind::Assignment },
     KindRule { kind: 0x0181, direction: Direction::FromResponder, body: Kind::Message },
     KindRule { kind: 0x0182, direction: Direction::FromResponder, body: Kind::Relayed },
@@ -150,6 +160,7 @@ pub const KINDS: &[KindRule] = &[
     KindRule { kind: 0x0191, direction: Direction::FromResponder, body: Kind::Pause },
     KindRule { kind: 0x0192, direction: Direction::FromResponder, body: Kind::PartKept },
     KindRule { kind: 0x0193, direction: Direction::FromResponder, body: Kind::PartBusy },
+    KindRule { kind: 0x0194, direction: Direction::FromResponder, body: Kind::ModelGiven },
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

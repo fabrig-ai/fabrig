@@ -46,9 +46,9 @@ pub use limits::{Limits, valid_hub};
 pub use jig_domain_link::{
     AgentActivity, AgentFailure, AnsweredCall, AskAnswer, Assignment, Bound, DeliveryOutcome, Ending, Exceeded,
     Failure, Invalid, JobAssignment, JobEnding, JobFailure, JobInvalid, JobRefusal, LinkDown, LinkUp, LiveAsk,
-    LiveKind, MessageRefusal, Mismatch, ModelEvidence, ModelFailure, ModelFailureKind, Piece, Preparation, Reason,
-    Refusal, Refused, Relayed, RunAnswer, RunAssignment, RunFailure, SettledAnswer, StartCause, StartMessage, Turn,
-    Work, Workspace,
+    LiveKind, MessageRefusal, Mismatch, ModelAnswer, ModelEvidence, ModelFailure, ModelFailureKind, Piece, Preparation,
+    Reason, Refusal, Refused, Relayed, RunAnswer, RunAssignment, RunFailure, SettledAnswer, StartCause, StartMessage,
+    Turn, Work, Workspace,
 };
 
 use jig_domain_link::{

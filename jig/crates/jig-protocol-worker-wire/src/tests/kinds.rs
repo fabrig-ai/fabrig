@@ -26,6 +26,8 @@ fn record(kind: Kind) -> &'static [u8] {
         Kind::Hello => b"Hello",
         Kind::Turn => b"Turn",
         Kind::Call => b"Call",
+        Kind::Model => b"Model",
+        Kind::ModelGiven => b"ModelGiven",
         Kind::Answer => b"Answer",
         Kind::Fact => b"Fact",
         Kind::Unauthorized => b"Unauthorized",

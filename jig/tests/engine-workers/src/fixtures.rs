@@ -460,6 +460,7 @@ pub fn worker_without(kind: jig_protocol_worker_wire::Kind) -> skein_fake_channe
         Kind::PartKept => ", part_kept: PartKept",
         Kind::PartBusy => ", part_busy: PartBusy",
         Kind::ReadUsage => ", read_usage: ReadUsage",
+        Kind::ModelGiven => ", model_given: ModelGiven",
         _ => panic!("an optional responder kind"),
     };
     assert_eq!(wire::SCHEMA.matches(phrase).count(), 1);

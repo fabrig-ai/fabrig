@@ -86,6 +86,7 @@ fn jobs_mixed_with_runs_keep_their_order() {
                         | host::LinkUp::Piece { .. }
                         | host::LinkUp::Activity { .. }
                         | host::LinkUp::Call { .. }
+                        | host::LinkUp::Model { .. }
                         | host::LinkUp::Unauthorized { .. }
                         | host::LinkUp::Usage { .. }
                         | host::LinkUp::Limited { .. }

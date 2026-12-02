@@ -2085,7 +2085,7 @@ impl World {
                 match &up {
                     host::LinkUp::Turn { .. } => self.observed.turns += 1,
                     host::LinkUp::Piece { .. } => self.observed.pieces += 1,
-                    host::LinkUp::Call { .. } => self.observed.relays += 1,
+                    host::LinkUp::Call { .. } | host::LinkUp::Model { .. } => self.observed.relays += 1,
                     host::LinkUp::ListRead { .. }
                     // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
                     | host::LinkUp::Paused { .. }

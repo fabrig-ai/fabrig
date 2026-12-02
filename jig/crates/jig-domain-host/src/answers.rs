@@ -75,6 +75,7 @@ pub(crate) fn opened(
             // The worker link sets process freshness when it sends the hello.
             fresh: false,
             reads_usage: true,
+            models: false,
             slots,
             stop_bound,
             workstreams,

@@ -143,7 +143,13 @@ impl World {
         if matches!(event, Event::Dialled { .. } | Event::Unreachable) {
             self.dial = DialState::Settled;
         }
-        if let Event::Up { up: jig_domain_host::LinkUp::Call { run, attempt, call, .. }, .. } = &event {
+        if let Event::Up {
+            up:
+                jig_domain_host::LinkUp::Call { run, attempt, call, .. }
+                | jig_domain_host::LinkUp::Model { run, attempt, call, .. },
+            ..
+        } = &event
+        {
             self.trace.push(Trace::RelayStarted(*run, *attempt, call.clone()));
         }
         self.component.down(self.now, event, &mut self.out);
@@ -264,7 +270,8 @@ impl World {
             }
             Request::Down { down, parts } => {
                 match &down {
-                    jig_domain_host::LinkDown::Relayed { run, attempt, call, .. } => {
+                    jig_domain_host::LinkDown::Relayed { run, attempt, call, .. }
+                    | jig_domain_host::LinkDown::ModelGiven { run, attempt, call, .. } => {
                         self.trace.push(Trace::RelayEnded(*run, *attempt, call.clone()));
                     }
                     jig_domain_host::LinkDown::TurnKept { run, attempt, turn } => {

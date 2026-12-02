@@ -40,6 +40,7 @@ impl Peers {
                         hello: link::Hello {
                             fresh: false,
                             reads_usage: true,
+                            models: false,
                             jobs: Box::default(),
                             bounds: spec.bounds.clone(),
                             slots,

@@ -390,6 +390,14 @@ impl World {
                 assert_eq!(input.as_ref(), b"{}");
                 assert!(self.call.replace(call).is_none());
             }
+            host::LinkUp::Model { run, attempt, call, .. } => {
+                self.owed.push_back(Event::Link(host::LinkDown::ModelGiven {
+                    run,
+                    attempt,
+                    call,
+                    answer: host::ModelAnswer::Refused(b"the scripted engine does not offer models".as_slice().into()),
+                }));
+            }
             // The scripted engine has no inherited reds for these delivery checks.
             host::LinkUp::Ask { run, attempt, number, bytes } => {
                 let answer = if let Some(copy) = &self.copy_offers

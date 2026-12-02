@@ -365,6 +365,21 @@ pub(crate) fn relayed(
     answer: crate::Relayed,
     out: &mut Queue<Request>,
 ) {
+    let answer = match answer {
+        crate::Relayed::Answer { error, text } => CallAnswer::Relayed { error, text },
+        crate::Relayed::Busy => CallAnswer::Busy,
+    };
+    relay_answer(domain, run, attempt, call, answer, out);
+}
+
+pub(crate) fn relay_answer(
+    domain: &mut Hub,
+    run: Token,
+    attempt: Token,
+    call: &[u8],
+    answer: CallAnswer,
+    out: &mut Queue<Request>,
+) {
     let Some(call_id) = find_relay(domain, run, attempt, call) else {
         return;
     };
@@ -372,15 +387,7 @@ pub(crate) fn relayed(
     match entry.state {
         call::State::Relayed { agent, .. } => {
             let name = take_name(entry);
-            answer_call(
-                agent,
-                name,
-                match answer {
-                    crate::Relayed::Answer { error, text } => CallAnswer::Relayed { error, text },
-                    crate::Relayed::Busy => CallAnswer::Busy,
-                },
-                out,
-            );
+            answer_call(agent, name, answer, out);
         }
         call::State::Settling => {}
         call::State::JobDelivering | call::State::Delivering { .. } | call::State::Closed => {
@@ -1160,6 +1167,7 @@ fn serve(
             Some(bytes) => bytes <= limits.event_bytes,
             None => false,
         },
+        Ask::Model { model } => len(model) <= limits.event_bytes,
         Ask::Save { .. } | Ask::Deliver { .. } => true,
     };
     if !name_fits || !input_fits {
@@ -1168,7 +1176,7 @@ fn serve(
     }
     let delivery = match &ask {
         Ask::Save { .. } | Ask::Deliver { .. } => true,
-        Ask::Relay { .. } => false,
+        Ask::Relay { .. } | Ask::Model { .. } => false,
     };
     if delivery && workspace.is_none() {
         answer_call(agent, call, CallAnswer::Unavailable, out);
@@ -1195,6 +1203,10 @@ fn serve(
         answer_call(agent, call, CallAnswer::Busy, out);
         return;
     };
+    if !delivery {
+        let added = entry.relays.insert(call_id).expect("checked the run's calls for room above");
+        assert!(added, "a call is new to its run");
+    }
     match ask {
         Ask::Save { deadline } => {
             entry.delivery = Some(call_id);
@@ -1214,10 +1226,10 @@ fn serve(
                 context,
             });
         }
+        Ask::Model { model } => {
+            out.push(Request::Up(LinkUp::Model { run: entry.run, attempt: entry.attempt, call, model }));
+        }
         Ask::Relay { tool, writes, input, deadline } => {
-            let added = entry.relays.insert(call_id).expect("checked the run's calls for room above");
-            assert!(added, "a call is new to its run");
-
             out.push(Request::Up(LinkUp::Call {
                 run: entry.run,
                 attempt: entry.attempt,

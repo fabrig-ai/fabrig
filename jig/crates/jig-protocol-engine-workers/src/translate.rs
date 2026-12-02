@@ -47,6 +47,7 @@ pub(crate) fn hello(record: wire::Hello) -> Option<Hello> {
     Some(Hello {
         fresh: record.fresh,
         reads_usage: false,
+        models: false,
         jobs: jobs.into_boxed(),
         slots: record.slots,
         stop_bound: record.stop_bound,
@@ -65,6 +66,7 @@ pub(crate) enum Up {
     Part(wire::v22::Part),
     Turn(wire::Turn),
     Call(wire::Call),
+    Model(wire::Model),
     Answer(wire::Answer),
     JobAnswer(wire::JobAnswer),
     Fact(wire::Fact),
@@ -134,6 +136,10 @@ pub(crate) fn decode(kind: u16, body: &[u8], limits: &wire::v22::Limits) -> Opti
         wire::Kind::Guides => Some(Up::Guides(wire::v22::Guides::decode(&wire::sizes::guides(limits), reader).ok()?)),
         wire::Kind::Part => Some(Up::Part(wire::v22::Part::decode(limits, reader).ok()?)),
         wire::Kind::Turn => Some(Up::Turn(wire::Turn::decode(limits, reader).ok()?)),
+        wire::Kind::Model => {
+            let record = wire::Model::decode(limits, reader).ok()?;
+            Some(Up::Model(record))
+        }
         wire::Kind::Call => Some(Up::Call(wire::Call::decode(limits, reader).ok()?)),
         wire::Kind::JobAnswer => Some(Up::JobAnswer(wire::JobAnswer::decode(limits, reader).ok()?)),
         wire::Kind::Answer => Some(Up::Answer(wire::Answer::decode(limits, reader).ok()?)),
@@ -153,6 +159,7 @@ pub(crate) fn decode(kind: u16, body: &[u8], limits: &wire::v22::Limits) -> Opti
         | wire::Kind::Hello
         | wire::Kind::Assignment
         | wire::Kind::Message
+        | wire::Kind::ModelGiven
         | wire::Kind::Relayed
         | wire::Kind::TurnKept
         | wire::Kind::PartKept
@@ -195,6 +202,12 @@ pub(crate) fn up(record: Up, parts: &mut Parts) -> host::LinkUp {
         },
         Up::Turn(record) => turn(record),
         Up::Call(record) => call(record),
+        Up::Model(record) => host::LinkUp::Model {
+            run: token_to_domain(record.task),
+            attempt: token_to_domain(record.attempt),
+            call: record.name,
+            model: record.model,
+        },
         Up::Answer(record) => answer(record, parts),
         Up::JobAnswer(record) => job_answer(record, parts),
         Up::Fact(record) => fact(record),
@@ -454,6 +467,7 @@ pub(crate) enum Down {
     AssignJob(wire::Job),
     Message(wire::Inbound),
     Relayed(wire::Relayed),
+    ModelGiven(wire::ModelGiven),
     PartKept(wire::PartKept),
     PartBusy(wire::PartBusy),
     TurnKept(wire::TurnKept),
@@ -477,6 +491,7 @@ impl Down {
             Self::AssignJob(_) => wire::Kind::Job,
             Self::Message(_) => wire::Kind::Message,
             Self::Relayed(_) => wire::Kind::Relayed,
+            Self::ModelGiven(_) => wire::Kind::ModelGiven,
             Self::PartKept(_) => wire::Kind::PartKept,
             Self::PartBusy(_) => wire::Kind::PartBusy,
             Self::TurnKept(_) => wire::Kind::TurnKept,
@@ -500,6 +515,7 @@ impl Down {
             Self::AssignJob(record) => (wire::Kind::Job.number(), record.measure(limits)),
             Self::Message(record) => (0x0181, record.measure(limits)),
             Self::Relayed(record) => (0x0182, record.measure(limits)),
+            Self::ModelGiven(record) => (wire::Kind::ModelGiven.number(), record.measure(limits)),
             Self::PartKept(record) => (wire::Kind::PartKept.number(), record.measure(limits)),
             Self::PartBusy(record) => (wire::Kind::PartBusy.number(), record.measure(limits)),
             Self::TurnKept(record) => (0x0183, record.measure(limits)),
@@ -527,6 +543,7 @@ impl Down {
             Self::AssignJob(record) => record.write(limits, &mut body),
             Self::Message(record) => record.write(limits, &mut body),
             Self::Relayed(record) => record.write(limits, &mut body),
+            Self::ModelGiven(record) => record.write(limits, &mut body),
             Self::PartKept(record) => record.write(limits, &mut body),
             Self::PartBusy(record) => record.write(limits, &mut body),
             Self::TurnKept(record) => record.write(limits, &mut body),
@@ -540,6 +557,15 @@ impl Down {
         Ok(writer.finish().expect("complete record"))
     }
 }
+fn model_given(run: Token, attempt: Token, call: Box<[u8]>, answer: host::ModelAnswer) -> wire::ModelGiven {
+    let answer = match answer {
+        host::ModelAnswer::Llm(llm) => wire::ModelAnswer::Llm(wire::ModelLlm { llm }),
+        host::ModelAnswer::Refused(words) => wire::ModelAnswer::Refused(wire::ModelWords { words }),
+        host::ModelAnswer::Busy => wire::ModelAnswer::Busy,
+    };
+    wire::ModelGiven { task: token_to_record(&run), attempt: token_to_record(&attempt), name: call, answer }
+}
+
 pub(crate) fn down(
     down: host::LinkDown,
     parts: &[wire::Part],
@@ -615,6 +641,9 @@ pub(crate) fn down(
                 name: call,
                 answer,
             }))
+        }
+        host::LinkDown::ModelGiven { run, attempt, call, answer } => {
+            Ok(Down::ModelGiven(model_given(run, attempt, call, answer)))
         }
         host::LinkDown::PartKept { run, attempt, part } => Ok(Down::PartKept(wire::PartKept {
             task: token_to_record(&run),

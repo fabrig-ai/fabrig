@@ -84,6 +84,7 @@ fn hello(bounds: Bounds) -> Hello {
     Hello {
         fresh: false,
         reads_usage: true,
+        models: false,
         jobs: Box::default(),
         bounds,
         stop_bound: Duration::ZERO,

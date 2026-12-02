@@ -21,6 +21,7 @@ pub enum In {
     Hello { worker: u32, hello: link::Hello },
     Up(link::LinkUp),
     Call(Box<Call>),
+    Model { run: Token, attempt: Token, call: Box<[u8]>, model: Box<[u8]> },
     Ask(Box<Ask>),
     Ended(Box<Ended>),
     Guides { run: Token, attempt: Token, guides: Box<[Guide]> },
@@ -33,7 +34,7 @@ impl In {
     #[must_use]
     pub fn class(&self) -> Class {
         match self {
-            Self::Call(_) | Self::Ask(_) => Class::New,
+            Self::Call(_) | Self::Model { .. } | Self::Ask(_) => Class::New,
             Self::Up(up) => {
                 if up.new_work() {
                     Class::New

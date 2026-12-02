@@ -12,9 +12,43 @@ use crate::{CallKey, CallPart, Core, CoreEvent, CoreRecord, Limits, Record, Sett
 use alloc::boxed::Box;
 use jig_domain_contract::{Ask, Connector, requests};
 use jig_domain_fleet::{self as fleet, CallRefused};
+use jig_domain_link::{LinkDown, ModelAnswer};
 use jig_domain_notes as notes;
 use jig_domain_views as views;
-use skein_lib::{Decimal, Env, Queue, ReplyTo, Token, Wall, bytes::copy_of};
+use skein_lib::{Decimal, Env, Queue, ReplyTo, Token, Wall, Writer, bytes::copy_of};
+
+/// A sub-agent's model read, answered immediately and not recorded
+/// (jig/docs/design/domain/hosts/charters.md, 3).
+pub(in crate::engine) fn model(
+    core: &mut Core,
+    env: &Env<Limits>,
+    channel: Channel,
+    (run, attempt): (Token, Token),
+    call: Box<[u8]>,
+    name: &[u8],
+    out: &mut Queue<Request>,
+) {
+    core.start_input();
+    let open = !core.stopping() && core.start_failure().is_none();
+    let answer =
+        match fleet::check_model_call(&mut core.fleet, &env.limits.fleet, channel.0, (run, attempt), &call, open) {
+            Ok(()) => refuse_model(name),
+            Err(CallRefused::Busy) => ModelAnswer::Busy,
+            Err(CallRefused::Unavailable) => return,
+        };
+    out.push(Request::Now(Peer::Host(channel, Down::Link(LinkDown::ModelGiven { run, attempt, call, answer }, None))));
+}
+
+fn refuse_model(name: &[u8]) -> ModelAnswer {
+    const BEFORE: &[u8] = b"model ";
+    const AFTER: &[u8] = b" is not one this run may give a sub-agent";
+    let size = BEFORE.len().saturating_add(name.len()).saturating_add(AFTER.len());
+    let mut words = Writer::new(size);
+    words.put(BEFORE).expect("sized model refusal");
+    words.put(name).expect("sized model refusal");
+    words.put(AFTER).expect("sized model refusal");
+    ModelAnswer::Refused(words.finish())
+}
 
 #[expect(clippy::too_many_lines, reason = "each decoded route shares one fleet, proof and record fence")]
 pub(in crate::engine) fn call(

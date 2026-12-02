@@ -45,6 +45,7 @@ fn hello(world: &mut World) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::from_millis(100),

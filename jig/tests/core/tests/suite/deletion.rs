@@ -293,6 +293,7 @@ fn restart_world(world: &mut World) {
                 hello: Hello {
                     fresh: false,
                     reads_usage: true,
+                    models: false,
                     jobs: Box::default(),
                     bounds: profile_fixtures::bounds(),
                     stop_bound: Duration::from_millis(100),

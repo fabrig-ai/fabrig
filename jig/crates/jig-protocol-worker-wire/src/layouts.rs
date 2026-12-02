@@ -30,6 +30,7 @@ pub struct Theirs<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Nested {
     Charter,
+    Llm,
     Result,
     Turn,
     Carried(Carried),
@@ -39,7 +40,7 @@ impl Nested {
     fn crosses(self, mode: Mode) -> bool {
         let down = mode == Mode::Keep;
         match self {
-            Self::Charter => down,
+            Self::Charter | Self::Llm => down,
             Self::Result => !down,
             Self::Turn => true,
             Self::Carried(carried) => match carried {
@@ -57,6 +58,7 @@ impl Nested {
     fn site(self) -> (&'static str, &'static str) {
         match self {
             Self::Charter => (smith_charter::wire::FAMILY, "Charter"),
+            Self::Llm => (smith_charter::wire::FAMILY, "Llm"),
             Self::Result => (smith_charter::wire::FAMILY, "RunResult"),
             Self::Turn => (smith_transcript::wire::FAMILY, "Turn"),
             Self::Carried(carried) => (

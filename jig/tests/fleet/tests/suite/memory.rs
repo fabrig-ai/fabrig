@@ -122,6 +122,7 @@ impl Measured {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds,
                 stop_bound: Duration::from_secs(0),
@@ -422,6 +423,7 @@ fn two_standing_refusals_with_no_history_retain_no_additional_heap() {
         hello: Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             jobs: Box::default(),
             bounds,
             stop_bound: Duration::ZERO,

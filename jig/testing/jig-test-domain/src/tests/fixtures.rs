@@ -16,6 +16,7 @@ pub fn hello() -> jig_domain_link::Hello {
     jig_domain_link::Hello {
         fresh: false,
         reads_usage: true,
+        models: false,
         jobs: Box::default(),
         slots: 2,
         stop_bound: Duration::from_secs(10),

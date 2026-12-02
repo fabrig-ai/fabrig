@@ -12,6 +12,7 @@ fn worker(h: &mut Harness, channel: Token, position: u32) {
         hello: Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             slots: 2,
             stop_bound: Duration::ZERO,
             bounds: fixtures::bounds(),

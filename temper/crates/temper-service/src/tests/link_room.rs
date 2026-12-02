@@ -30,6 +30,7 @@ fn stock_profiles_make_both_links_and_fit_every_nonstart_frame() {
                 | Kind::PartBusy
                 | Kind::Turn
                 | Kind::Call
+                | Kind::Model
                 | Kind::Answer
                 | Kind::Fact
                 | Kind::Unauthorized
@@ -40,6 +41,7 @@ fn stock_profiles_make_both_links_and_fit_every_nonstart_frame() {
                 | Kind::AccountRefused
                 | Kind::Message
                 | Kind::Relayed
+                | Kind::ModelGiven
                 | Kind::TurnKept
                 | Kind::TurnBusy
                 | Kind::Acknowledge

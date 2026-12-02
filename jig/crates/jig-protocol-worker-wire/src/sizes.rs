@@ -109,6 +109,11 @@ pub fn limits(sizes: &Sizes) -> Option<v22::Limits> {
         kept_part_body: sizes.turn,
         assignment_parts: sizes.transcript,
         call_name: sizes.call_name,
+        model_name: sizes.call_name,
+        model_model: v22::CEILINGS.model_model,
+        model_given_name: sizes.call_name,
+        model_llm_llm: v22::CEILINGS.model_llm_llm,
+        model_words_words: v22::CEILINGS.model_words_words,
         call_tool: sizes.tool_name,
         call_input: sizes.call_input,
         work_left_some: sizes.left,
@@ -185,6 +190,8 @@ pub(crate) fn body(limits: &v22::Limits, kind: Kind) -> Option<u32> {
         Kind::PartBusy => v22::PartBusy::encoded_bound(limits),
         Kind::Turn => v22::Turn::encoded_bound(limits),
         Kind::Call => v22::Call::encoded_bound(limits),
+        Kind::Model => v22::Model::encoded_bound(limits),
+        Kind::ModelGiven => v22::ModelGiven::encoded_bound(limits),
         Kind::Answer => v22::Answer::encoded_bound(limits),
         Kind::Fact => v22::Fact::encoded_bound(limits),
         Kind::Unauthorized => v22::Unauthorized::encoded_bound(limits),
@@ -224,7 +231,8 @@ pub fn engine_cap(sizes: &Sizes, room: u32) -> Option<Cap> {
     let grants = sizes.accounts.checked_add(sizes.credentials)?;
     let mut bytes = frame(&limits, Kind::Assignment)?.min(room);
     bytes = bytes.checked_add(sizes.inbox.checked_mul(frame(&limits, Kind::Message)?)?)?;
-    bytes = bytes.checked_add(sizes.calls.checked_mul(frame(&limits, Kind::Relayed)?)?)?;
+    let relay = frame(&limits, Kind::Relayed)?.max(frame(&limits, Kind::ModelGiven)?);
+    bytes = bytes.checked_add(sizes.calls.checked_mul(relay)?)?;
     bytes = bytes.checked_add(2_u32.checked_mul(frame(&limits, Kind::Asked)?)?)?;
     bytes = bytes.checked_add(sizes.turns.checked_mul(frame(&limits, Kind::TurnKept)?)?)?;
     // A kept or busy answer for each part, as for the turns.
@@ -260,7 +268,8 @@ pub fn worker_cap(sizes: &Sizes) -> Option<WorkerCap> {
     let limits = limits(sizes)?;
     let mut run = sizes.turns.checked_mul(frame(&limits, Kind::Turn)?)?;
     run = run.checked_add(frame(&limits, Kind::Answer)?)?;
-    run = run.checked_add(sizes.calls.checked_mul(frame(&limits, Kind::Call)?)?)?;
+    let call = frame(&limits, Kind::Call)?.max(frame(&limits, Kind::Model)?);
+    run = run.checked_add(sizes.calls.checked_mul(call)?)?;
     run = run.checked_add(2_u32.checked_mul(frame(&limits, Kind::Ask)?)?)?;
     let notices = frame(&limits, Kind::Unauthorized)?
         .checked_add(frame(&limits, Kind::Limited)?)?

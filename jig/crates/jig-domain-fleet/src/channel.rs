@@ -257,7 +257,7 @@ pub(crate) fn hello(
     }
     let _previous = domain.worker_links.insert(worker, (true, env.wall)).expect("configured worker link bound");
     let places = places.expect("admitted worker setting");
-    let Hello { slots, workstreams, hosting, stop_bound: _, bounds, jobs, fresh, reads_usage } = hello;
+    let Hello { slots, workstreams, hosting, stop_bound: _, bounds, jobs, fresh, reads_usage, models: _ } = hello;
     let position = worker;
     let reply_bound = bounds.reply_bytes;
     let cap = if engine { limits.engine_slots.min(limits.slots) } else { limits.slots };

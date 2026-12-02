@@ -52,6 +52,8 @@ pub const LIMITS: v22::Limits = v22::Limits {
     kept_part_body: 32,
     assignment_parts: 32,
     call_name: 16,
+    model_name: 16,
+    model_given_name: 16,
     call_tool: 16,
     call_input: 32,
     work_left_some: 16,

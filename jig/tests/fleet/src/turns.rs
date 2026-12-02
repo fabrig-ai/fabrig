@@ -319,6 +319,7 @@ impl World {
         let hello = Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             jobs: Box::default(),
             bounds: crate::fixtures::bounds(),
             stop_bound: self.settings.stop_bound,

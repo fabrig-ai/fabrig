@@ -46,6 +46,7 @@ fn reconnect_hello(hello: &jig_domain_link::Hello, hosting: Box<[jig_domain_link
     jig_domain_link::Hello {
         jobs: hello.jobs.clone(),
         reads_usage: hello.reads_usage,
+        models: hello.models,
         bounds: hello.bounds.clone(),
         stop_bound: hello.stop_bound,
         slots: hello.slots,

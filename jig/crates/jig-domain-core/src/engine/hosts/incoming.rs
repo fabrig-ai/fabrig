@@ -26,7 +26,7 @@ pub(super) fn up(domain: &mut Link, channel: Token, up: host::LinkUp) -> Option<
         host::LinkUp::Answer { .. } | host::LinkUp::JobAnswer { .. } => {
             unreachable!("the protocol decodes answers at arrival")
         }
-        host::LinkUp::Call { .. } | host::LinkUp::Ask { .. } => {
+        host::LinkUp::Call { .. } | host::LinkUp::Model { .. } | host::LinkUp::Ask { .. } => {
             unreachable!("the protocol decodes calls and asks at arrival")
         }
         host::LinkUp::Unauthorized { run, attempt, account, generation } => {

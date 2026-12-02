@@ -158,6 +158,7 @@ pub(crate) fn up(up: host::LinkUp, parts: &[Part], limits: &wire::v22::Limits) -
             };
             frame(0x0102, record.encode(limits).ok()?)
         }
+        host::LinkUp::Model { run, attempt, call, model } => model_frame(run, attempt, call, model, limits),
         host::LinkUp::Answer { run, attempt, answer } => {
             let record = wire::Answer {
                 task: token_to_record(&run),
@@ -454,6 +455,20 @@ pub(crate) fn down(
                 answer,
             }
         }
+        wire::Kind::ModelGiven => {
+            let record = wire::ModelGiven::decode(limits, &mut reader).ok()?;
+            let answer = match record.answer {
+                wire::ModelAnswer::Llm(value) => host::ModelAnswer::Llm(value.llm),
+                wire::ModelAnswer::Refused(value) => host::ModelAnswer::Refused(value.words),
+                wire::ModelAnswer::Busy => host::ModelAnswer::Busy,
+            };
+            host::LinkDown::ModelGiven {
+                run: token_to_domain(record.task),
+                attempt: token_to_domain(record.attempt),
+                call: record.name,
+                answer,
+            }
+        }
         // TurnBusy is decoded below the hub by the component; up kinds are invalid here.
         wire::Kind::Guides
         | wire::Kind::Part
@@ -470,6 +485,7 @@ pub(crate) fn down(
         | wire::Kind::Hello
         | wire::Kind::Turn
         | wire::Kind::Call
+        | wire::Kind::Model
         | wire::Kind::Answer
         | wire::Kind::Fact
         | wire::Kind::Unauthorized
@@ -655,6 +671,17 @@ fn list_read_frame(read: u64, outcome: jig_domain_link::ListOutcome, limits: &wi
     let outcome = mapped::list_outcome_to_record(&outcome).ok()?;
     let record = wire::ListRead { read, outcome };
     frame(wire::Kind::ListRead.number(), record.encode(limits).ok()?)
+}
+
+fn model_frame(
+    run: Token,
+    attempt: Token,
+    call: Box<[u8]>,
+    model: Box<[u8]>,
+    limits: &wire::v22::Limits,
+) -> Option<Frame> {
+    let record = wire::Model { task: token_to_record(&run), attempt: token_to_record(&attempt), name: call, model };
+    frame(wire::Kind::Model.number(), record.encode(limits).ok()?)
 }
 
 fn usage_read_frame(read: u64, outcome: UsageOutcome, limits: &wire::v22::Limits) -> Option<Frame> {

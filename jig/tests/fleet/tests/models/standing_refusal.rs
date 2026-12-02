@@ -21,6 +21,7 @@ impl Fleet {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 slots: 1,
                 stop_bound,

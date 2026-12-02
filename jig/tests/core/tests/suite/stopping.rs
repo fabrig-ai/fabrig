@@ -261,6 +261,7 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::new([JobBound {
                     kind: JobKind(7),
                     spec: 64,

@@ -11,6 +11,7 @@ pub enum Site {
     Frame,
     Charter,
     Turn,
+    Llm,
     Carried(Carried),
 }
 
@@ -20,6 +21,7 @@ impl Site {
             Self::Frame => Value::Frame,
             Self::Charter => Value::Part(Nested::Charter),
             Self::Turn => Value::Part(Nested::Turn),
+            Self::Llm => Value::Part(Nested::Llm),
             Self::Carried(carried) => Value::Part(Nested::Carried(carried)),
         }
     }
@@ -52,6 +54,7 @@ impl Peer {
             Site::Frame,
             Site::Charter,
             Site::Turn,
+            Site::Llm,
             Site::Carried(Carried::Items),
             Site::Carried(Carried::JobSpec),
             Site::Carried(Carried::Grant),

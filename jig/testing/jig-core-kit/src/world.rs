@@ -162,6 +162,7 @@ pub struct World {
     pub(crate) protocol: crate::protocol::Stand,
     pub host_calls: Vec<(Token, u64, u64, crate::protocol::ObservedCall)>,
     pub host_answers: Vec<(Box<[u8]>, core::SettledCall)>,
+    pub model_answers: Vec<(Token, jig_domain_link::LinkDown)>,
     pub inbound: Vec<tasks::Word>,
     /// (Task, attempt, message) for live relays, to distinguish a resumed recipient.
     pub inbound_runs: Vec<(u64, u64, u64)>,
@@ -302,6 +303,7 @@ impl World {
                 hello: Hello {
                     fresh: false,
                     reads_usage: true,
+                    models: false,
                     jobs: kinds,
                     bounds,
                     stop_bound: Duration::from_millis(100),
