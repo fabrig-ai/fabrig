@@ -1,7 +1,9 @@
 # conversation: status
 
-2026-12-01. Where the tree's code lags or departs from [conversation.md](conversation.md).
+2026-12-02. Where the tree's code lags or departs from [conversation.md](conversation.md).
 
+
+- **Not yet:** 2, *Opening history*: a shell's whole opening, the TUI's, its reads going on past the weight to the history's end within the window [in flight: change 30831].
 
 - **Not yet:** 2: the long-message and composer manual proof remains `../../view.status.md`, 4.
 
