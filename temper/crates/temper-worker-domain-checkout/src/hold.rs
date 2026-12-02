@@ -843,11 +843,24 @@ pub(crate) fn dependency_landed(
     conclude(domain, env, id, was_active, out, mark);
 }
 
+pub(crate) enum Admitted {
+    Push,
+    StandingOffer,
+}
+
+fn admitted_push(answer: Result<Admitted, Box<[u8]>>) -> Result<(), Box<[u8]>> {
+    match answer {
+        Ok(Admitted::Push) => Ok(()),
+        Ok(Admitted::StandingOffer) => Err(b"the engine answered a different ask".as_slice().into()),
+        Err(why) => Err(why),
+    }
+}
+
 pub(crate) fn push_admission(
     domain: &mut Domain,
     env: &Env<Limits>,
     hold: Token,
-    answer: Result<(), Box<[u8]>>,
+    answer: Result<Admitted, Box<[u8]>>,
     out: &mut Queue<Request>,
 ) {
     let Some(id) = addressed(&domain.holds, hold) else { return };
@@ -856,27 +869,33 @@ pub(crate) fn push_admission(
     let was_active = active(&hold.state) || hold.holding.recovering;
     hold.state = match mem::replace(&mut hold.state, State::Closed) {
         State::Pushing { push, step: PushStep::Documents(step @ documents::Step::Admit { .. }), asked } => {
-            documents::answer(&hold.holding, id, push, step, asked, answer, env, out)
+            documents::answer(&hold.holding, id, push, step, asked, admitted_push(answer), env, out)
         }
         State::Pushing { push, step: PushStep::AdmitPush { target, commit, expected }, asked } => {
             let holding = &hold.holding;
             let repository = target.repository();
             let branch = target.branch(holding, &push.to);
-            match answer {
-                Ok(()) => {
-                    io(id, admission::leased_op(holding, repository, branch, commit, expected), env, out);
-                    State::Pushing { push, step: target.step(), asked }
+            if let Ok(Admitted::StandingOffer) = answer
+                && let admission::Target::Offer { .. } = target
+            {
+                complete_push(holding, id, push, repository, Landing::Unchanged, asked, env, out)
+            } else {
+                match admitted_push(answer) {
+                    Ok(()) => {
+                        io(id, admission::leased_op(holding, repository, branch, commit, expected), env, out);
+                        State::Pushing { push, step: target.step(), asked }
+                    }
+                    Err(why) => complete_push(
+                        holding,
+                        id,
+                        push,
+                        repository,
+                        Landing::Unadmitted { words: admission::refusal(&branch, &why) },
+                        asked,
+                        env,
+                        out,
+                    ),
                 }
-                Err(why) => complete_push(
-                    holding,
-                    id,
-                    push,
-                    repository,
-                    Landing::Unadmitted { words: admission::refusal(&branch, &why) },
-                    asked,
-                    env,
-                    out,
-                ),
             }
         }
         State::Preparing {
@@ -884,7 +903,7 @@ pub(crate) fn push_admission(
             asked,
             ..
         } => {
-            let (next, words) = match answer {
+            let (next, words) = match admitted_push(answer) {
                 Ok(()) => (replay::next(repository, replay::Step::Push { old, commit }), Box::from(b"".as_slice())),
                 Err(why) => (
                     Next::Failed(Failure::Refused { repository }),
@@ -894,7 +913,7 @@ pub(crate) fn push_admission(
             prepare_next(&mut hold.holding, &mut domain.cache, id, next, words, asked, env, out)
         }
         State::Preparing { step: PrepareStep::AdmitCreate { repository, commit }, asked, .. } => {
-            let (next, words) = match answer {
+            let (next, words) = match admitted_push(answer) {
                 Ok(()) => (Next::Step(PrepareStep::Create { repository, commit }), Box::from(b"".as_slice())),
                 Err(why) => (
                     Next::Failed(Failure::Refused { repository }),

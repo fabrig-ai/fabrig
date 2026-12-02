@@ -116,6 +116,17 @@ pub(super) fn finish_turn(world: &mut World, attempt: u64) {
 }
 
 pub(super) fn offer_write(world: &mut World, attempt: u64, commit: u64, exit: Option<top::OfferExit>) -> raw::Op {
+    let (answer, write) = offer_admit(world, attempt, commit, exit);
+    assert!(!answer.standing, "a checked write was expected");
+    write
+}
+
+pub(super) fn offer_admit(
+    world: &mut World,
+    attempt: u64,
+    commit: u64,
+    exit: Option<top::OfferExit>,
+) -> (top::OfferAdmission, raw::Op) {
     let expected = world.branch(OFFER);
     let facts = top::CopyPush {
         rewind: false,
@@ -128,8 +139,9 @@ pub(super) fn offer_write(world: &mut World, attempt: u64, commit: u64, exit: Op
             finish: top::FinishHook::None,
         }),
     };
-    world.admit_copy_push(&ref_name(OFFER), (HOLDER, attempt), expected, commit, facts);
-    raw::Op::Git(raw::Git::Push { branch: OFFER.into(), commit, expected: Some(expected) })
+    let answer =
+        world.admit_copy_push(&ref_name(OFFER), (HOLDER, attempt), expected, commit, facts).expect("checked offer");
+    (answer, raw::Op::Git(raw::Git::Push { branch: OFFER.into(), commit, expected: Some(expected) }))
 }
 
 #[test]
@@ -153,7 +165,7 @@ fn an_offer_whose_push_did_not_land_is_dropped_on_readback() {
     let tip = translate::commit(later);
     assert_eq!((row.copy_head, row.offer_head), (tip, tip));
     let offer = row.offer.as_ref().expect("the later offer landed");
-    assert_eq!((row.next_offer, offer.number, offer.commit), (2, 1, tip));
+    assert_eq!((row.next_offer, offer.number, offer.commit), (3, 2, tip));
 }
 
 #[test]

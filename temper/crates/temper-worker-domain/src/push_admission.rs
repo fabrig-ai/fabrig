@@ -19,6 +19,7 @@ struct Pending {
     cookie: u64,
     deadline: Time,
     phase: Phase,
+    offer: bool,
     /// A settlement may be retransmitted with the same outcome. Admissions
     /// have no retained encoding and fail closed on a lost answer.
     settlement: Option<Box<[u8]>>,
@@ -140,7 +141,12 @@ fn request(
     let state = &mut domain.push_admits;
     state.cookie = state.cookie.checked_add(1).expect("push ask lifetime");
     let cookie = state.cookie;
-    let pending = Pending { hold, run, attempt, cookie, deadline: deadline(env), phase: Phase::Encoding, settlement };
+    let offer = match &ask {
+        wire::Ask::Admit { offer, .. } => offer.is_some(),
+        wire::Ask::Documents(_) | wire::Ask::Reds | wire::Ask::Results(_) | wire::Ask::Landed { .. } => false,
+    };
+    let pending =
+        Pending { hold, run, attempt, cookie, deadline: deadline(env), phase: Phase::Encoding, offer, settlement };
     assert!(state.pending.insert(client, pending).expect("one hold per slot").is_none(), "one push ask per hold");
     out.push(Request::AdmitAsk { client, cookie, ask });
 }
@@ -244,7 +250,11 @@ pub(crate) fn decoded(
             Some(wire::Answer::Kept) => Ok(()),
             Some(wire::Answer::Unadmitted { words }) => Err(words),
             Some(
-                wire::Answer::Admitted | wire::Answer::Landed | wire::Answer::Unlanded | wire::Answer::Reds { .. },
+                wire::Answer::Admitted
+                | wire::Answer::Offered { .. }
+                | wire::Answer::Landed
+                | wire::Answer::Unlanded
+                | wire::Answer::Reds { .. },
             )
             | None => {
                 retry(pending, env);
@@ -260,11 +270,20 @@ pub(crate) fn decoded(
     }
     let pending = domain.push_admits.pending.remove(&client).expect("just found");
     let answer = match answer {
+        Some(wire::Answer::Offered { standing: true, .. }) if pending.offer => {
+            route::checkout_step(domain, env, checkout::Event::OfferStanding { hold: pending.hold });
+            return;
+        }
+        Some(wire::Answer::Offered { standing: false, .. }) if pending.offer => Ok(()),
         Some(wire::Answer::Admitted) => Ok(()),
         Some(wire::Answer::Unadmitted { words }) => Err(words),
-        Some(wire::Answer::Kept | wire::Answer::Landed | wire::Answer::Unlanded | wire::Answer::Reds { .. }) => {
-            Err(b"the engine answered a different ask".as_slice().into())
-        }
+        Some(
+            wire::Answer::Kept
+            | wire::Answer::Landed
+            | wire::Answer::Unlanded
+            | wire::Answer::Reds { .. }
+            | wire::Answer::Offered { .. },
+        ) => Err(b"the engine answered a different ask".as_slice().into()),
         None => Err(b"the engine's answer did not decode".as_slice().into()),
     };
     reply(domain, env, pending.hold, answer);

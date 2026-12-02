@@ -71,5 +71,6 @@ pub enum Answer {
     Landed,
     Unlanded,
     Unadmitted { words: Box<[u8]> },
+    Offered { number: u32, way: Option<Box<[u8]>>, standing: bool },
     Reds { reds: Box<[RunRed]> },
 }

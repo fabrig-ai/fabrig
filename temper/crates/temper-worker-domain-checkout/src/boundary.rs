@@ -101,6 +101,8 @@ pub enum Event {
     DependencyLanded { hold: Token, landed: bool },
     /// A push waits for an answer before it touches the remote.
     PushAdmission { hold: Token, answer: Result<(), Box<[u8]>> },
+    /// The checked offer matches one that stands; no push is needed.
+    OfferStanding { hold: Token },
     /// The engine settled this hold's documents push, or explicitly refused its outcome.
     DocumentsTold { hold: Token, answer: Result<(), Box<[u8]>> },
     /// A clear supersedes check writes still in flight.
