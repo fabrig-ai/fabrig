@@ -2,6 +2,8 @@
 
 2026-12-02. Where jig's code lags or departs from [README.md](README.md).
 
+- **Not yet:** 2: a host doesn't fit a model's larger output to its
+  endpoint's, so the fleet refuses it instead [in flight: change 30944]
 
 - **Not yet:** 3, 4, 5.2, 9: `smith-inline-agent` as a hub's agent
   capability, and the engine's own slots' worker root, the hub and

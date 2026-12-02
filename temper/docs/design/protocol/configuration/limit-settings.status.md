@@ -1,7 +1,11 @@
 # limit-settings: status
 
-2026-11-29. Where the tree's code lags or departs from [limit-settings.md](limit-settings.md).
+2026-12-02. Where the tree's code lags or departs from [limit-settings.md](limit-settings.md).
 
+- **Not yet:** 2.3: an `agents` value that names no payload takes the
+  stock agent's, where `tool_payload`'s 63,740 is the design's floor
+  (`temper-engine-service-component/src/limit_settings.rs`) [in flight:
+  change 30945]
 
 - **Not yet:** 3: `temper-box`'s stopped tools, `upgrade`, `checkpoint` and `restore`, size their engine from the stock alone: they take neither `limits-held` nor, for `upgrade --check`, the copy's two kinds (`temper-box-shell/src/upgrade.rs`).
 

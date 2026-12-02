@@ -1,7 +1,10 @@
 # init: status
 
-2026-11-27. Where the tree's code lags or departs from [init.md](init.md).
+2026-12-02. Where the tree's code lags or departs from [init.md](init.md).
 
+- **Not yet:** 4: the agent's endpoints take an output of 48,000 and its
+  `tool_payload` is 63,740 (`../configuration/derived.md`, 3) [in flight:
+  change 30945]
 
 - **Not yet:** 3 and 2's `agent.json` row: `anthropic` offering keys, its `direct` and the `anthropic-api` endpoint in both documents [in flight: change 929].
 

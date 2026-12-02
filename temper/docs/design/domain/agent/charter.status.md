@@ -1,7 +1,13 @@
 # charter: status
 
-2026-12-01. Where the tree's code lags or departs from [charter.md](charter.md).
+2026-12-02. Where the tree's code lags or departs from [charter.md](charter.md).
 
+- **Not yet:** 5: a model's output isn't fitted to its endpoint's: a host
+  whose endpoint declares less is refused at its hello
+  (`jig-domain-fleet/src/needs.rs`) and smith refuses the charter
+  [in flight: change 30944]
+- **Not yet:** 5: the host part and the offer are 360,125 and 180,062,
+  at the stock agent's 48,000 [in flight: change 30945]
 
 
 - **Not yet:** 4, *What a delivery checks*: a repair's and a resolution's

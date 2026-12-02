@@ -2,6 +2,12 @@
 
 2026-12-02. Where the tree's code lags or departs from [stock.md](stock.md).
 
+- **Not yet:** 5, 6 and 8: the stock models declare an output of 48,000,
+  so C is 15,508 and K 62,032 (`temper-engine-service-stock/src/stock.rs`,
+  `models`) [in flight: change 30946]
+- **Not yet:** 3: the brief's bound is 315,505, the room the host part
+  leaves at the stock agent's 48,000 (`temper-engine-service-vocabulary/src/limits.rs`,
+  `BRIEF`) [in flight: change 30945]
 
 
 
