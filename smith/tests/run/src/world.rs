@@ -469,7 +469,7 @@ impl World {
             wind_down_seen: Vec::new(),
             share_seen: Vec::new(),
             workspace_of_call: BTreeMap::new(),
-            run: run::Domain::new(&settings.run, settings.seed),
+            run: run::Domain::new(&settings.run, true, settings.seed),
             run_stage: Stage::uncapped(settings.run),
             host,
             partner,

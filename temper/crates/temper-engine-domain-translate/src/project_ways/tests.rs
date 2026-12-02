@@ -1,0 +1,167 @@
+use super::{forge, gallery as rows, read_card_lines, way_row, ways};
+use skein_lib::List;
+use temper_engine_domain_forge::{CopyExitKind, CopyExitTake};
+use temper_protocol_ways::{GalleryEntry, GalleryKind, Way, gallery, read_way, read_ways_toml, stock_ways_toml};
+
+fn entry(name: &[u8]) -> &GalleryEntry {
+    for entry in gallery() {
+        if entry.name == name {
+            return entry;
+        }
+    }
+    panic!("missing shipped gallery entry")
+}
+
+fn fixture(name: &[u8]) -> Way {
+    let file = entry(name).files.first().expect("the way's file comes first");
+    read_way(name, file.text).expect("the shipped way reads")
+}
+
+fn inputs() -> ways::Inputs {
+    ways::Inputs {
+        branch: b"main".as_slice().into(),
+        repository: None,
+        rules: Box::default(),
+        sets: Box::default(),
+        start: ways::Start::Chat,
+        producer: 1,
+        reviewer: 2,
+        by: temper_engine_domain_forge_change::Way::Turn,
+        roles: Box::default(),
+        agents: Box::default(),
+        card_charters: ways::CardCharters::empty(),
+    }
+}
+
+#[test]
+fn a_way_row_describes_its_exit_and_derives_its_path() {
+    use CopyExitTake::{Diff, Documents, Words};
+
+    let defaults = stock_ways_toml();
+    for (name, exit, takes) in [
+        (b"land".as_slice(), Some(CopyExitKind::Landing), [Diff].as_slice()),
+        (b"hand-it-over", Some(CopyExitKind::Delegate), [Words, Documents].as_slice()),
+        (b"careful-newcomer", None, [].as_slice()),
+    ] {
+        let way = fixture(name);
+        let mut inputs = inputs();
+        let row = way_row(&way, &defaults, None, &[], &inputs);
+        assert_eq!((row.name, row.headline, row.line), (way.name.clone(), way.headline.clone(), way.line.clone()));
+        assert_eq!((row.exit, row.takes.as_ref()), (exit, takes));
+        assert!(row.faults.is_empty());
+        let start = ways::candidate_start(&way, &defaults, None, &[]).expect("a start that lands");
+        inputs.start = ways::Start::Way(Box::new(start));
+        assert_eq!(row.path, Some(ways::derive(&inputs)));
+    }
+}
+
+#[test]
+fn an_agent_start_without_a_landing_has_no_path() {
+    let mut way = fixture(b"hand-it-over");
+    // Use the stock agent recipe as the start. It produces but delegates no change.
+    way.start = b"build".as_slice().into();
+    way.takes = Box::default();
+    let row = way_row(&way, &stock_ways_toml(), None, &[], &inputs());
+    assert!(row.path.is_none());
+    assert!(row.faults.is_empty());
+}
+
+#[test]
+fn gallery_rows_draw_ways_and_list_the_other_entries() {
+    let stock = stock_ways_toml();
+    let docs = entry(b"docs-fast-lane").files.first().unwrap();
+    let own = read_ways_toml(docs.text).unwrap();
+    let safety = entry(b"second-opinion").files.get(1).unwrap();
+    let home = [(docs.path, docs.text), (b".temper/charters/reviewer.md".as_slice(), safety.text)];
+    for (tree, defaults) in [([].as_slice(), &stock), (home.as_slice(), &own)] {
+        let inputs = inputs();
+        let rows = rows::rows(tree, defaults, None, &inputs);
+        assert_eq!(rows.len(), gallery().len());
+        for (row, entry) in rows.iter().zip(gallery()) {
+            assert_eq!(row.name.as_ref(), entry.name);
+            assert_eq!(row.kind, entry.kind);
+            assert_eq!(row.line.as_ref(), entry.line);
+            assert!(row.needs.is_none());
+            let mut files = List::uncapped();
+            for file in &row.files {
+                files.push(file.as_ref()).unwrap();
+            }
+            let files = files.as_slice();
+            match row.kind {
+                GalleryKind::Way => {
+                    assert_eq!(files.len(), entry.files.len());
+                    let mut overlay = List::uncapped();
+                    for &file in tree {
+                        overlay.push(file).unwrap();
+                    }
+                    for (&path, file) in files.iter().zip(entry.files) {
+                        assert_eq!(path, file.path);
+                        overlay.push((file.path, file.text)).unwrap();
+                    }
+                    let charters = forge::project_charters(overlay.as_slice());
+                    let mut inputs = inputs.clone();
+                    inputs.card_charters.project = read_card_lines(overlay.as_slice());
+                    let way = fixture(entry.name);
+                    let mut expected = way_row(&way, defaults, None, &charters, &inputs).path.unwrap();
+                    if entry.name == b"second-opinion" {
+                        let safety = charter_fact(&mut expected, b"safety");
+                        assert_eq!(safety.value.as_ref(), b"data-safety-reviewer, the project's");
+                        safety.value = b"data-safety-reviewer, the gallery's".as_slice().into();
+                        let mut drawn = row.path.clone().unwrap();
+                        assert_eq!(charter_fact(&mut drawn, b"safety"), safety);
+                        assert_eq!(charter_fact(&mut drawn, b"review"), charter_fact(&mut expected, b"review"));
+                    }
+                    assert_eq!(row.path.as_ref(), Some(&expected), "{:?}", way.name);
+                }
+                GalleryKind::Defaults => {
+                    assert_eq!(row.name.as_ref(), b"docs-fast-lane");
+                    assert_eq!(
+                        files,
+                        [
+                            b".temper/ways.toml".as_slice(),
+                            b".temper/ways/hand-it-over.toml",
+                            b".temper/ways/milestone.toml",
+                            b"settings.json",
+                        ]
+                    );
+                    assert!(row.path.is_none());
+                }
+                GalleryKind::Floor => {
+                    assert_eq!(row.name.as_ref(), b"sensitive-paths");
+                    assert_eq!(files, [b"settings.json".as_slice()]);
+                    assert!(row.path.is_none());
+                }
+                GalleryKind::Grant => {
+                    assert_eq!(row.name.as_ref(), b"standing-triage");
+                    assert_eq!(files, [b"grant".as_slice()]);
+                    assert!(row.path.is_none());
+                }
+            }
+        }
+    }
+}
+
+fn charter_fact<'a>(path: &'a mut ways::Path, recipe: &[u8]) -> &'a mut ways::Fact {
+    for stop in &mut path.stops {
+        if let ways::Opens::Recipe(name) = &stop.opens
+            && name.as_ref() == recipe
+        {
+            for fact in &mut stop.card.facts {
+                if fact.label.as_ref() == b"Charter" {
+                    return fact;
+                }
+            }
+        }
+    }
+    panic!("missing Charter fact for recipe")
+}
+
+#[test]
+fn a_held_gallery_entry_only_lists_what_it_needs() {
+    let needs = b"A landing rule";
+    let entry = GalleryEntry { needs: Some(needs), files: &[], ..*entry(b"second-opinion") };
+    let row = rows::row(&entry, &[], &stock_ways_toml(), None, &inputs());
+    assert_eq!(row.needs.as_deref(), Some(needs.as_slice()));
+    assert!(row.files.is_empty());
+    assert!(row.path.is_none());
+}

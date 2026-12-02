@@ -26,8 +26,8 @@ pub(crate) use jig_protocol_store_kit::{
     ended_of, ended_task, escalation_decision, header_record, history, history_with_proposal, hold_row, key,
     ledger_period, live_task, note_entry, notes_entry, notes_entry_in, notes_key, notes_line, notified_line, number,
     pattern, pattern_key, people_key, people_policy, person, person_proposal, proposal_decision, question_line, read,
-    result_index, run_proof, task_record, tasks_key, terminal, turn, update, window_turn, with_hold, with_links,
-    with_proposal_rows, with_question_lines, within,
+    recurring_task_record, result_index, run_proof, task_record, tasks_key, terminal, turn, update, window_turn,
+    with_hold, with_links, with_proposal_rows, with_question_lines, within,
 };
 
 pub use store::floor_put;

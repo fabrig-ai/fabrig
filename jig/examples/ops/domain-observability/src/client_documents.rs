@@ -263,6 +263,7 @@ pub(crate) fn records_changed(domain: &Domain, env: &Env<Limits>, out: &mut Queu
             | Request::Restarted { .. }
             | Request::Verdict { .. }
             | Request::Answer { .. }
+            | Request::StagedReadAnswer { .. }
             | Request::News { .. }
             | Request::Health { .. }
             | Request::WatchInterest { .. }

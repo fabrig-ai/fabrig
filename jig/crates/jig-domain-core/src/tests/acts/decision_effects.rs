@@ -24,7 +24,11 @@ fn proposal(core: &Core, task: u64) -> tasks::Proposal {
         action: tasks::ProposalAction::Batch(Box::new([new_row(core, 5, tasks::Funder::Task(task), None)])),
         reason: Box::new([]),
         as_holder: false,
-        state: tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Person(1), since: Wall::EPOCH },
+        state: tasks::ProposalState::Pending {
+            holder: tasks::ProposalHolder::Person(1),
+            since: Wall::EPOCH,
+            holding: None,
+        },
     }
 }
 #[test]
@@ -130,10 +134,10 @@ fn cancellation_fixture() -> (Core, Limits) {
     ]);
     rows[0].phase = tasks::Phase::Active(tasks::Active::Running { attempt: ROOT });
     rows[0].attempt = ROOT;
-    rows[0].run_since = Some(Wall::EPOCH);
+    rows[0].run_mut().unwrap().run_since = Some(Wall::EPOCH);
     rows[1].phase = tasks::Phase::Active(tasks::Active::Running { attempt: RUNNING });
     rows[1].attempt = RUNNING;
-    rows[1].run_since = Some(Wall::EPOCH);
+    rows[1].run_mut().unwrap().run_since = Some(Wall::EPOCH);
     assert!(!rows[3].proposal_rows.is_empty());
     assert!(rows[1].holdings.is_empty());
     fixtures::restore(&mut core, &limits, rows);

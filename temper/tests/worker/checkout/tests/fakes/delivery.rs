@@ -26,6 +26,7 @@ fn deliver(scenario: &mut Scenario, unchecked: bool, saved: Option<u64>) -> git:
         body: Box::default(),
         identity: 1,
         snapshot: Some(git::Snapshot { remote: scenario.remote.clone().into(), account: None, pushed: None }),
+        staged: false,
     };
     let mut next = sequence::first(&op);
     let mut check_merge = None;
@@ -168,6 +169,7 @@ fn a_producers_local_commit_is_kept_when_its_tree_is_delivered() {
                 body: Box::default(),
                 identity: 1,
                 snapshot: Some(git::Snapshot { remote: scenario.remote.clone().into(), account: None, pushed: None }),
+                staged: false,
             };
             assert_eq!(
                 translate::perform(&mut scenario.transport, &mut scenario.checkout, op),
@@ -309,6 +311,26 @@ fn a_squashed_dependency_catches_up_delivery_without_pushing() {
 #[test]
 fn a_squashed_dependency_catches_up_and_records_an_unchecked_save() {
     temper_worker_checkout_world::merges::dependency_caught_up(true);
+}
+
+#[test]
+fn a_save_covers_an_already_contained_dependency_without_merging() {
+    temper_worker_checkout_world::merges::dependency_tip_already_contained_save();
+}
+
+#[test]
+fn delivery_of_an_already_contained_dependency_waits_for_rechecks() {
+    temper_worker_checkout_world::merges::dependency_tip_already_contained_delivery();
+}
+
+#[test]
+fn a_save_past_its_deadline_ends_refused_without_starting_another_step() {
+    temper_worker_checkout_world::merges::save_runs_past_deadline();
+}
+
+#[test]
+fn a_second_unreachable_parent_is_refused_without_another_catch_up() {
+    temper_worker_checkout_world::merges::dependency_catches_up_only_once();
 }
 
 #[test]

@@ -115,8 +115,9 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
             let (class, _) = worker_job_ending(&ending);
             run_detail_line(format!("{prefix}{class}: "), &why)
         }
-        service::Note::PreMerge { run, attempt, text, stderr } => {
-            let prefix = format!("{binary} worker: run {run} attempt {attempt} job 3 merge pre-merge: ");
+        service::Note::PreMerge { run, attempt, prepare, text, stderr } => {
+            let job = if prepare { "1 prepare" } else { "3 merge pre-merge" };
+            let prefix = format!("{binary} worker: run {run} attempt {attempt} job {job}: ");
             let mut line = run_detail_line(prefix, &text);
             if !stderr.is_empty() {
                 line.push_str(&run_detail_line("  stderr: ".into(), &stderr));

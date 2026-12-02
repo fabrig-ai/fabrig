@@ -653,8 +653,10 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
     assert_eq!(super::tracked_ancestor(&domain, tasks::Party::Task(number)), Some(number));
     assert_eq!(temper_engine_domain_procedures::registration::milestone_of(&context, Some(number)), None);
     let mut gathering = test_access::core(&domain.engine).tasks.task(number).unwrap().clone();
-    gathering.executor =
-        tasks::Executor::Procedure { connector: jig_domain_core::RECURRING, code: jig_domain_core::GATHERING };
+    gathering.part = tasks::ExecutorPart::new(tasks::Executor::Procedure {
+        connector: jig_domain_core::RECURRING,
+        code: jig_domain_core::GATHERING,
+    });
     gathering.flags.ended_by = tasks::EndedBy::Requester;
     let mut domain = crate::Domain::new(crate::tests::resume_fixture::config(7), &env.limits).unwrap();
     let mut out = skein_lib::Queue::uncapped();
@@ -669,7 +671,7 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
     let mut goal = gathering;
     goal.number = number + 1;
     goal.requester = tasks::Party::Task(number);
-    goal.executor = executor;
+    goal.part = tasks::ExecutorPart::new(executor);
     tasks::step(
         &mut test_access::core_mut(&mut domain.engine).tasks,
         &env.with(env.limits.tasks),
@@ -684,7 +686,7 @@ fn tracked_ancestry_skips_gatherings_and_plain_goals_have_no_milestone() {
         .map(|row| jig_domain_contract::ops::AncestorContext {
             task: row.number,
             requester: row.requester,
-            executor: row.executor,
+            executor: row.executor(),
             contract: row.contract.clone(),
             work: None,
             flags: row.flags,
@@ -1793,11 +1795,12 @@ fn repair_section_order_puts_every_repairs_reason_before_its_pull() {
         (Repair::Ci, [1, 3]),
         (Repair::Semantic, [1, 3]),
         (Repair::Landing { gate: 1 }, [1, 3]),
-        (Repair::LandingAt { gate: 1, candidate: SHA1, below: None }, [1, 3]),
+        (Repair::LandingAt { gate: 1, candidate: SHA1, settled: None, below: None }, [1, 3]),
         (
             Repair::LandingAt {
                 gate: 1,
                 candidate: SHA1,
+                settled: None,
                 below: Some(super::forge_change::Below {
                     green: SHA256,
                     changes: [None; 4],
@@ -1811,7 +1814,7 @@ fn repair_section_order_puts_every_repairs_reason_before_its_pull() {
         (Repair::Review { head: [7; 32] }, [2, 3]),
     ] {
         let (mut domain, env) = two_forges();
-        restore_repair_brief(&mut domain, &env, why);
+        restore_repair_brief(&mut domain, &env, why.clone());
         plan_brief(&mut domain, &env, 8, ops::Party::Task(7), 7, &[]);
         let mut gathered = None;
         let mut partners = List::with_capacity(2);
@@ -1953,19 +1956,25 @@ fn a_landing_repair_charter_fit_cuts_pull_contents_and_keeps_its_whole_ci() {
     use skein_lib::Duration;
     use smith_domain_run as run;
 
-    let brief = planned_ci_repair(super::forge_change::Repair::LandingAt { gate: 1, candidate: SHA1, below: None });
+    let brief = planned_ci_repair(super::forge_change::Repair::LandingAt {
+        gate: 1,
+        candidate: SHA1,
+        settled: None,
+        below: None,
+    });
     let ci = last_section_text(&brief, b"CI");
     let pull = last_section_text(&brief, b"Pull request");
     let why = super::forge_change::Repair::LandingAt {
         gate: 1,
         candidate: SHA1,
+        settled: None,
         below: Some(super::forge_change::Below { green: SHA256, changes: [None; 4], by_test: false, top: false }),
     };
     let mut row = change_row(Some(42));
     row.change.last_head = Some(SHA1);
     let mut failure = repair_failure(SHA1, Some(SHA256));
     failure.report = report_tests();
-    let instructions = super::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
+    let instructions = super::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap();
     let mut charter = run::Charter {
         check_timeout: None,
         mode: run::Mode::Finite,
@@ -2245,7 +2254,7 @@ fn a_forge_hold_save_and_clear_mark_the_changes_chat() {
     let ledger = *source.funding(chat.funder).expect("fixture period");
     let mut child = chat.clone();
     child.number = CHANGE;
-    child.executor = tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE };
+    child.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 0, code: super::CHANGE_CODE });
     child.requester = tasks::Party::Task(chat.number);
     child.depth = 1;
     chat.delegates = Box::new([CHANGE]);
@@ -2480,60 +2489,6 @@ fn repair_failure(prefix: [u8; 32], base: Option<[u8; 32]>) -> super::forge::Lan
         prefix,
         base,
         jobs: Box::new([super::forge::ReceiptJob { job: 9001, attempt: 1, name: b"gate".as_slice().into() }]),
-    }
-}
-
-#[test]
-fn cancelled_resolutions_and_merge_jobs_keep_bounded_procedure_accounts() {
-    use super::{forge, forge_change};
-    let long = "é".repeat(256);
-    for (kind, name) in [
-        (forge_change::Delegate::Resolve { base: SHA1 }, "resolution"),
-        (forge_change::Delegate::Merge { base: SHA1, from: Some(SHA256) }, "merge job"),
-    ] {
-        for reason in [b"another approach".as_slice(), b"".as_slice(), long.as_bytes()] {
-            let mut row = change_row(Some(42));
-            row.change.state = forge_change::State::Held {
-                was: Box::new(forge_change::State::Resolving { requested: true, base: SHA1 }),
-                hold: forge_change::Hold::new(forge_change::Cause::Failed, skein_lib::Wall::EPOCH),
-            };
-            row.delegate = Some((9, kind));
-            let (mut domain, env, mut out) = restored_change([forge::Stored::Change(Box::new(row))]);
-            forge::step(
-                &mut domain.forge,
-                &env.with(env.limits.forge),
-                forge::Event::DelegateResult {
-                    ended_at: None,
-                    task: 7,
-                    child: 9,
-                    status: forge_change::Status::Failed,
-                    no_change: false,
-                    flake: false,
-                    no_test: false,
-                    failed: false,
-                    lost: false,
-                    cancelled: true,
-                    words: reason.into(),
-                },
-                &mut out,
-            );
-            let decision = super::hold_change_decision(&domain, &env, 7, forge_change::Cause::Failed, None);
-            let super::StepEnd::HoldFrom { why: tasks::Hold::Procedure, source } = decision.end else {
-                panic!("cancelled {name} needs a procedure hold with its account")
-            };
-            let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("delegate account") };
-            let opening = skein_lib::bytes::concat(&[b"its ", name.as_bytes(), b", task 9, was cancelled"]);
-            if reason.is_empty() {
-                assert_eq!(words.as_ref(), opening.as_ref());
-            } else if reason.len() < 512 {
-                assert_eq!(words.as_ref(), skein_lib::bytes::concat(&[&opening, b": ", reason]).as_ref());
-            } else {
-                assert!(words.starts_with(&skein_lib::bytes::concat(&[&opening, ": é".as_bytes()])));
-                assert!(words.ends_with(b"..."));
-                assert!(words.len() <= usize::try_from(tasks::HOLD_ACCOUNT_BYTES).unwrap());
-                assert!(skein_lib::bytes::is_utf8(words));
-            }
-        }
     }
 }
 
@@ -2936,7 +2891,7 @@ fn form_turn_landing(domain: &mut super::Domain, env: &skein_lib::Env<super::Lim
 fn a_landing_by_turn_starts_while_the_period_is_reserved_whole() {
     let (domain, _, landing) = reserved_turn_landing();
     let row = test_access::core(&domain.engine).tasks.task(landing.landing.task).expect("zero-budget landing admitted");
-    assert_eq!(row.executor, tasks::Executor::Procedure { connector: 0, code: super::LANDING_CODE });
+    assert_eq!(row.executor(), tasks::Executor::Procedure { connector: 0, code: super::LANDING_CODE });
     assert_eq!(row.numbers.budget, 0);
     assert_eq!(row.spec.words.as_ref(), b"Land Change");
 }
@@ -3274,142 +3229,6 @@ fn a_change_made_with_parameter_14_keeps_its_route() {
     }
 }
 
-fn account_hold(why: tasks::Hold, words: &[u8]) -> super::StepEnd {
-    super::StepEnd::HoldFrom {
-        why,
-        source: Box::new(tasks::HoldSource::Account { connector: 0, entry: None, words: words.into() }),
-    }
-}
-
-#[test]
-fn branch_moved_and_stalled_holds_keep_the_heads_and_wait_in_their_accounts() {
-    use super::forge_change as change;
-    let expected = [
-        0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0,
-    ];
-    let found = [
-        0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0,
-    ];
-    for (was, why, words) in [
-        (
-            change::State::Opening { requested: true },
-            change::Cause::Stalled,
-            b"no progress at opening for 30 minutes: waiting for its pull request to open".as_slice(),
-        ),
-        (
-            change::State::Updating { from: expected, base: found, ready_since: skein_lib::Wall::EPOCH },
-            change::Cause::BranchMoved,
-            b"its branch moved: expected 0123456789ab, found 89abcdef0123".as_slice(),
-        ),
-        (
-            change::State::Checking { head: expected },
-            change::Cause::BranchMoved,
-            b"its branch moved: expected 0123456789ab, found 89abcdef0123".as_slice(),
-        ),
-        (
-            change::State::Updating { from: expected, base: found, ready_since: skein_lib::Wall::EPOCH },
-            change::Cause::Stalled,
-            b"no progress at updating for 30 minutes: waiting for its update of 0123456789ab with main at 89abcdef0123"
-                .as_slice(),
-        ),
-        (
-            change::State::Checking { head: expected },
-            change::Cause::Stalled,
-            b"no progress at checking for 30 minutes: waiting for CI at 0123456789ab".as_slice(),
-        ),
-        (
-            change::State::First { head: expected, ready_since: skein_lib::Wall::EPOCH },
-            change::Cause::Stalled,
-            b"no progress at first for 30 minutes: waiting for the forge to settle whether 0123456789ab merges"
-                .as_slice(),
-        ),
-        (
-            change::State::Landing { head: expected },
-            change::Cause::Stalled,
-            b"no progress at landing for 30 minutes: waiting for its merge of 0123456789ab".as_slice(),
-        ),
-    ] {
-        let mut row = change_row(Some(1));
-        row.change.last_head = Some(expected);
-        row.ci = Some(change::Ci { head: found, status: change::Status::Pending });
-        row.change.state =
-            change::State::Held { was: Box::new(was), hold: change::Hold::new(why, skein_lib::Wall::EPOCH) };
-        let (domain, mut env, _) = restored_change([
-            super::forge::Stored::Change(Box::new(row)),
-            super::forge::Stored::BranchHead(super::forge::BranchHead {
-                name: change_names(None)[0].clone(),
-                commit: found,
-                owned: true,
-            }),
-        ]);
-        env.limits.forge.change_policy.stall = skein_lib::Duration::from_secs(1800);
-        let decision = temper_engine_domain_procedures::delegates::change_hold_step(
-            &domain.forge,
-            domain.config.forge_connector,
-            &env,
-            7,
-            why,
-            None,
-        );
-        let category = if why == change::Cause::BranchMoved { tasks::Hold::Drift } else { tasks::Hold::Stalled };
-        assert_eq!(decision.end, account_hold(category, words));
-    }
-}
-
-#[test]
-fn a_record_judged_hold_names_the_deciding_read_and_its_nearest_write() {
-    use super::{forge, forge_change as change};
-    let expected = [0x12; 32];
-    let found = [0x89; 32];
-    let saved = [0x34; 32];
-    for (behind, why, category, words) in [
-        (
-            None,
-            change::Cause::BranchMoved,
-            tasks::Hold::Drift,
-            b"its branch moved: expected 121212121212, found 898989898989; temper's last write on it: push of 121212121212 by task 412 attempt 2, confirmed".as_slice(),
-        ),
-        (
-            Some(forge::ReadBehind { read: forge::BehindRead::Branch, expected: Some(expected), found: Some(found) }),
-            change::Cause::Stalled,
-            tasks::Hold::Stalled,
-            b"its branch reads 898989898989, an older head of temper's (expected 121212121212): the read may be stale or another's write".as_slice(),
-        ),
-    ] {
-        let mut row = change_row(Some(1));
-        row.change.last_head = Some(saved);
-        row.change.state = change::State::Checking { head: expected };
-        let prior = row.change.clone();
-        row.change.state = change::State::Held { was: Box::new(row.change.state), hold: change::Hold::new(why, skein_lib::Wall::EPOCH) };
-        let name = change_names(None)[0].clone();
-        let (domain, env, _) = restored_change([
-            forge::Stored::Change(Box::new(row)),
-            forge::Stored::BranchHead(forge::BranchHead { name: name.clone(), commit: saved, owned: true }),
-            forge::Stored::Writes(forge::Writes {
-                name,
-                head: Some(expected),
-                next: 4,
-                entries: Box::new([forge::Written {
-                    copy: None,
-                    order: 3,
-                    operation: forge::writes::Operation::Push { before: Some(found), after: expected },
-                    sender: forge::Sender::Attempt { task: 412, attempt: 2 },
-                    state: forge::WriteState::Confirmed,
-                }]),
-            }),
-        ]);
-        let evidence = forge::ChangeEvidence {
-            behind,
-            nearest_write: Some(3),
-            ..unavailable_evidence(prior, found)
-        };
-        let decision = temper_engine_domain_procedures::delegates::change_hold_step(&domain.forge, domain.config.forge_connector, &env, 7, why, Some(&evidence));
-        assert_eq!(decision.end, account_hold(category, words));
-    }
-}
-
 #[test]
 fn a_restored_hold_keeps_its_deciding_read_account_and_refreshes_its_release_revision() {
     use super::{forge, forge_change as change};
@@ -3515,88 +3334,6 @@ fn held_change_words(domain: &super::Domain, task: u64) -> (&[u8], u64) {
     };
     let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("held with an account") };
     (words, row.revisions.hold)
-}
-
-#[test]
-fn checking_holds_name_the_bound_the_execution_clock_reached() {
-    use super::forge_change as change;
-    use skein_lib::{Duration, Wall};
-    let head = [
-        0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0,
-    ];
-    for (seen, waited, words) in [
-        (
-            change::Execution::Waiting,
-            14_400,
-            b"no progress at checking for 240 minutes: waiting for a runner for CI at 0123456789ab".as_slice(),
-        ),
-        (
-            change::Execution::Waiting,
-            14_399,
-            b"no progress at checking for 30 minutes: waiting for CI at 0123456789ab".as_slice(),
-        ),
-        (
-            change::Execution::Running,
-            0,
-            b"no progress at checking for 30 minutes: waiting for CI at 0123456789ab".as_slice(),
-        ),
-        (
-            change::Execution::Unknown,
-            0,
-            b"no progress at checking for 30 minutes: waiting for CI at 0123456789ab".as_slice(),
-        ),
-    ] {
-        let mut row = change_row(Some(1));
-        row.change.state = change::State::Held {
-            was: Box::new(change::State::Checking { head }),
-            hold: change::Hold::new(change::Cause::Stalled, Wall::EPOCH),
-        };
-        row.change.clock = Some(change::Clock {
-            since: Wall::EPOCH,
-            head,
-            run: 7,
-            attempt: 2,
-            ran: Duration::from_secs(1800),
-            waited: Duration::from_secs(waited),
-            unknown: Duration::ZERO,
-            at: Wall::from_nanos(1_000_000_000),
-            seen,
-        });
-        let (domain, mut env, _) = restored_change([super::forge::Stored::Change(Box::new(row))]);
-        env.wall = Wall::from_nanos(1_000_000_000);
-        env.limits.forge.change_policy.stall = Duration::from_secs(1800);
-        env.limits.forge.change_policy.runner_wait = Duration::from_secs(14_400);
-        let decision = super::hold_change_decision(&domain, &env, 7, change::Cause::Stalled, None);
-        assert_eq!(decision.end, account_hold(tasks::Hold::Stalled, words));
-    }
-}
-
-#[test]
-fn a_hold_past_questions_names_its_bound() {
-    use super::forge_change;
-    for (open, words) in [
-        (&[][..], b"its questions are spent: 4 of 4 taken".as_slice()),
-        (
-            &[forge_change::Open {
-                asker: 9,
-                number: 12,
-                line: b"Which behavior?".as_slice().into(),
-                words: Box::new([]),
-                person: None,
-                stands: forge_change::Stands::Taken,
-            }][..],
-            b"its questions are spent: 4 of 4 taken; question 12 of task 9 waits; release it to pass the question up"
-                .as_slice(),
-        ),
-    ] {
-        let mut row = change_row(None);
-        row.questions.taken = 4;
-        row.questions.open = open.into();
-        let (domain, env, _) = restored_change([super::forge::Stored::Change(Box::new(row))]);
-        let decision = super::hold_change_decision(&domain, &env, 7, forge_change::Cause::Questions, None);
-        assert_eq!(decision.end, account_hold(tasks::Hold::Procedure, words));
-    }
 }
 
 fn release_held_tier(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>, task: u64) {
@@ -3766,19 +3503,24 @@ fn live_delegate_amendment(
         },
     ]);
     row.delegate = match kind {
-        Some(kind) => Some((LIVE_DELEGATE, kind)),
+        Some(ref kind) => Some((LIVE_DELEGATE, kind.clone())),
         None => None,
     };
     domain.forge.restore_begin(env.wall);
     restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-    let delegate =
-        super::change_delegate(&domain, &env, task, kind.unwrap_or(change::Delegate::Repair(change::Repair::Ci)), None)
-            .unwrap();
+    let delegate = super::change_delegate(
+        &domain,
+        &env,
+        task,
+        kind.clone().unwrap_or(change::Delegate::Repair(change::Repair::Ci)),
+        None,
+    )
+    .unwrap();
     let mut change = test_access::core(&domain.engine).tasks.task(task).unwrap().clone();
     let mut child = change.clone();
     child.number = LIVE_DELEGATE;
     child.requester = tasks::Party::Task(task);
-    child.executor = delegate.executor;
+    child.part = tasks::ExecutorPart::new(delegate.executor);
     child.spec = delegate.spec;
     child.contract = delegate.contract;
     child.phase = phase;
@@ -4019,7 +3761,7 @@ fn an_amendment_leaves_gates_and_absent_delegates_alone() {
         None,
     ] {
         let (mut domain, env, task) =
-            live_delegate_amendment(kind, tasks::Phase::Active(tasks::Active::Idle), true, &[b"Drop the file"]);
+            live_delegate_amendment(kind.clone(), tasks::Phase::Active(tasks::Active::Idle), true, &[b"Drop the file"]);
         assert_eq!(amendment_count(&live_amendment_step(&mut domain, &env, task).ops), 0, "{kind:?}");
     }
 }
@@ -4093,7 +3835,7 @@ fn change_delegates_take_their_roles_saved_llm_choice() {
         (Delegate::Gate { number: CHECK_GATE, head: SHA1 }, Some(producing)),
         (Delegate::Gate { number: PERSON_GATE, head: SHA1 }, None),
     ] {
-        let Some(delegate) = super::change_delegate(&domain, &env, task, kind, None) else {
+        let Some(delegate) = super::change_delegate(&domain, &env, task, kind.clone(), None) else {
             panic!("delegate {kind:?}")
         };
         assert_eq!(delegate.llm, expected, "{kind:?}");
@@ -4871,6 +4613,7 @@ fn producer_read() -> super::forge_change::Facts {
     use skein_lib::Duration;
     forge_change::Facts {
         copy_holder: None,
+        settled_prefix: None,
         failed_checks: 0,
         release_blocked: false,
         produced_nothing: None,
@@ -5206,7 +4949,7 @@ fn pending_dependencies_distinguish_changes_elsewhere_and_other_tasks() {
         row.waiting_on = Box::new([8]);
         let mut upstream = template.clone();
         upstream.number = 8;
-        upstream.executor = executor;
+        upstream.part = tasks::ExecutorPart::new(executor);
         upstream.waiting_on = if kept { Box::new([9]) } else { Box::new([]) };
         let task_env = env.with(env.limits.tasks);
         for row in [row, upstream] {
@@ -5273,7 +5016,7 @@ fn a_consumed_task_release_is_not_replayed_after_restore() {
         row.task_release = Some(forge::TaskRelease { revision: 1, at: env.wall, measure });
         restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
         assert_eq!(
-            super::delegate_record::is_release(&domain, 7),
+            super::change_holds::is_release(&domain.forge, 7),
             revision != 1,
             "a consumed revision survives restart; a later release remains fresh"
         );
@@ -5821,16 +5564,16 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
     let root = found.expect("job spec root");
     assert_eq!(root.wire, wire::FAMILY);
     assert_eq!(root.declaration, "JobSpec");
-    for (bytes, refusal) in [
-        (super::forge::jobs::close(b"repo", b"{}", 4096).expect("close spec"), true),
-        (super::forge::jobs::merge(b"repo", &[3; 32], &[4; 32], 4096).expect("merge spec"), false),
-    ] {
+    let close = super::forge::jobs::close(b"repo", b"{}", 4096).expect("close spec");
+    let merge = super::forge::jobs::merge(b"repo", &[3; 32], &[4; 32], 4096).expect("merge spec");
+    for (bytes, command, refusal) in
+        [(close, b"repo/.temper/hooks/close".as_slice(), true), (merge, b"repo/.temper/hooks/merge".as_slice(), false)]
+    {
         let spec = v1::JobSpec::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("JobSpec bytes");
-        assert_ne!(spec.command.as_ref(), []);
+        assert_eq!(spec.command.as_ref(), command);
         assert_ne!(spec.request.as_ref(), []);
         assert_eq!(spec.refusal, refusal);
         assert_eq!(spec.outdated, refusal);
-        assert!(spec.find, "the deployed worker still needs the discovery flag");
     }
 }
 
@@ -6501,68 +6244,6 @@ fn a_unit_holds_its_first_dependency_and_a_release_refuses_it_again() {
 }
 
 #[test]
-fn every_change_hold_has_words_even_without_an_account() {
-    use super::{StepEnd, forge, forge_change as change};
-    let (mut domain, env) = two_forges();
-    let authority = change::AuthorityHold {
-        recovery: change::AuthorityRecovery { task: 7, spec: 1, hold: 1, tasks: 3 },
-        lack: change::AuthorityLack::Tasks,
-        had: 3,
-        released: false,
-    };
-    for why in [
-        change::Cause::Stalled,
-        change::Cause::Runner,
-        change::Cause::Repairs,
-        change::Cause::Resolutions,
-        change::Cause::Updates,
-        change::Cause::BranchMoved,
-        change::Cause::BranchMissing,
-        change::Cause::PullClosed,
-        change::Cause::Retargeted,
-        change::Cause::Failed,
-        change::Cause::Rejected,
-        change::Cause::Authority(authority),
-        change::Cause::Questions,
-    ] {
-        let mut row = change_row(Some(7));
-        row.change.state = change::State::Held {
-            was: Box::new(change::State::Repairing { requested: true, why: change::Repair::Gate(1) }),
-            hold: change::Hold::new(why, skein_lib::Wall::EPOCH),
-        };
-        row.producer_failure = Some(Box::new([]));
-        row.effect = change::EffectResult::Failed;
-        row.effect_account = Some(forge::EffectAccount { entry: 1, words: Box::new([]) });
-        restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-        let step = super::hold_change_decision(&domain, &env, 7, why, None);
-        let StepEnd::HoldFrom { source, .. } = step.end else { panic!("wordless hold: {why:?}") };
-        let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("hold account: {why:?}") };
-        assert!(!words.is_empty(), "empty hold: {why:?}");
-    }
-}
-
-#[test]
-fn a_runner_hold_uses_its_own_account() {
-    use super::{StepEnd, forge, forge_change as change};
-    const TASK: u64 = 7;
-    const HEAD: [u8; 32] = [3; 32];
-    const WORDS: &[u8] =
-        b"CI's runner failed at 030303030303: job 1 of check build: set-up failed; the change wasn't judged.";
-    let (mut domain, env) = two_forges();
-    let mut row = change_row(Some(TASK));
-    row.change.state = change::State::Held {
-        was: Box::new(change::State::Checking { head: HEAD }),
-        hold: change::Hold::new(change::Cause::Runner, skein_lib::Wall::EPOCH),
-    };
-    row.runner_ci = Some(forge::RunnerCi::Held { words: WORDS.into() });
-    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-    let step = super::hold_change_decision(&domain, &env, TASK, change::Cause::Runner, None);
-    let StepEnd::HoldFrom { why: tasks::Hold::Procedure, source } = step.end else { panic!("runner hold account") };
-    let tasks::HoldSource::Account { words, .. } = source.as_ref() else { panic!("hold account") };
-    assert_eq!(words.as_ref(), WORDS);
-}
-
-#[test]
 fn a_refused_change_delegate_holds_with_words_and_recovery() {
     use super::{Work, forge, forge_change as change};
     let (mut domain, env, task) = idle_change_procedure();
@@ -6826,7 +6507,7 @@ fn prepare_child(domain: &mut super::Domain, env: &skein_lib::Env<super::Limits>
     child.number = 100;
     child.requester = tasks::Party::Task(task);
     child.delegates = Box::new([]);
-    child.executor = tasks::Executor::Job { kind: super::forge::PREPARE_KIND };
+    child.part = tasks::ExecutorPart::new(tasks::Executor::Job { kind: super::forge::PREPARE_KIND });
     child.spec.words = Box::new([]);
     child.spec.parameters = Box::new([]);
     child.spec.inputs = Box::new([]);

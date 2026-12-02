@@ -242,6 +242,13 @@ Refused unchanged if the configuration directory holds a current or former confi
 - Run an owned forge's program, sent SIGNAL when its parent PID ends.
 - **Arguments:** `PID`: The process whose end ends the program.; `PROGRAM`: The program to run, with its ARGS.
 
+### `temper-box internal fetch-ripgrep`
+
+- **Set:** internal
+- **Forms:** `[DIRECTORIES]`
+- Fetch the box's pinned ripgrep into its cache.
+- **Arguments:** `DIRECTORIES`: [--config CONFIG] [--data DATA] [--cache CACHE], anywhere among the arguments: the deployment's configuration, data and cache directories, each from its flag, else its variable, else its default.
+
 ### `temper-box fake llm`
 
 - **Set:** internal

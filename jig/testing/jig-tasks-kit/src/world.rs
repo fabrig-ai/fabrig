@@ -451,6 +451,8 @@ impl World {
     }
 
     fn holding_entries_due(&mut self, task: u64, entries: &[tasks::HoldingEntry]) {
+        // A decision's original entry can have been supplied by a scripted root route.
+        self.message = self.message.max(self.domain.run_message(task).expect("entry holder live"));
         let entries = entries
             .iter()
             .cloned()
@@ -473,7 +475,7 @@ impl World {
     }
 
     fn person_stall_due(&mut self, task: u64) {
-        let wait = self.record(task).person_wait.expect("due person task");
+        let wait = self.record(task).person_wait().expect("due person task");
         let offer = self.person_stall_next(wait);
         let message = if wait.notice.is_none() {
             self.message = self.message.checked_add(1).expect("stall message number room");
@@ -489,7 +491,7 @@ impl World {
         match request {
             Request::PersonStallDue { task } => self.person_stall_due(*task),
             Request::PersonStallRestored { task } => {
-                let wait = self.record(*task).person_wait.expect("restored person task");
+                let wait = self.record(*task).person_wait().expect("restored person task");
                 let may_pass = self.person_stall_next(wait).is_some();
                 tasks::step(
                     &mut self.domain,
@@ -693,6 +695,7 @@ impl World {
             | Event::Hold { .. }
             | Event::Settle { .. }
             | Event::DeferHolding { .. }
+            | Event::DeferSubject { .. }
             | Event::HoldTask { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
@@ -835,6 +838,7 @@ impl World {
             | Event::Hold { .. }
             | Event::Settle { .. }
             | Event::DeferHolding { .. }
+            | Event::DeferSubject { .. }
             | Event::HoldTask { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
@@ -890,7 +894,7 @@ impl World {
         }
         self.remember_input(&event);
         self.trace.input(self.env.now, &event);
-        if let Event::DeferHolding { until, .. } = &event {
+        if let Event::DeferHolding { until, .. } | Event::DeferSubject { until, .. } = &event {
             let subscription = match until {
                 tasks::DeferUntil::Answer { .. } => None,
                 tasks::DeferUntil::Task { .. } | tasks::DeferUntil::At { .. } => {
@@ -1257,7 +1261,7 @@ impl World {
                     self.stops.insert((task, attempt));
                 }
                 Request::Adopt { task, attempt, kept } => {
-                    assert_eq!(kept, self.record(task).turn, "adoption carries durable turn fence");
+                    assert_eq!(kept, self.record(task).turn(), "adoption carries durable turn fence");
                     self.runs.insert(task, attempt);
                     self.observe(Seen::Assigned {
                         task,
@@ -1440,7 +1444,7 @@ impl World {
                 if self
                     .domain
                     .task(task)
-                    .is_some_and(|row| row.executor == Executor::Procedure { connector: u16::MAX, code: 2 }) =>
+                    .is_some_and(|row| row.executor() == Executor::Procedure { connector: u16::MAX, code: 2 }) =>
             {
                 Some(PERSON)
             }

@@ -116,12 +116,13 @@ pub(crate) fn settled(
     env: &Env<Limits>,
     client: Token,
     hold: Token,
-    outcome: checkout::Landing,
+    (outcome, phase): (checkout::Landing, checkout::DocumentsSavePhase),
     out: &mut Queue<Request>,
 ) {
     let owner = workspace::report_owner(domain, client).expect("the writing workspace owns the settlement");
     let hosting = domain.host.hosting(owner).expect("the run waits for its push, even as it ends");
-    let ask = wire::Ask::Documents(crate::translate::landing(outcome));
+    let ask =
+        wire::Ask::Documents(wire::DocumentsEnd { landing: crate::translate::landing(outcome), phase: Some(phase) });
     request(domain, env, client, hold, (hosting.run, hosting.attempt), ask, Some(Box::new([])), out);
 }
 

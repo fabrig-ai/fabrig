@@ -28,6 +28,7 @@ mod ci_news;
 pub(crate) mod connection_wait;
 mod copy_attention;
 pub(crate) mod copy_branch;
+mod copy_holdings;
 
 pub(crate) mod copy_repair;
 #[cfg(test)]
@@ -321,7 +322,7 @@ pub struct Domain {
     pub(crate) aways: Map<(u64, u32), crate::Away>,
     pub(crate) decisions: Map<(u32, u32), crate::Decided>,
     pub(crate) findings: Option<Box<Map<(u32, u32), crate::Finding>>>,
-    pub(crate) finding_due: Set<(skein_lib::Wall, u32, u32)>,
+    pub(crate) holding_due: Set<(skein_lib::Wall, crate::HoldingOwner)>,
     pub(crate) escalations: Map<u64, crate::Escalation>,
     pub(crate) repairs_asked: Set<u64>,
     pub(crate) reds: Map<(u64, Box<[u8]>), crate::Red>,
@@ -707,6 +708,7 @@ impl Domain {
                     owner: adopted.owner.clone(),
                     name: adopted.name.clone(),
                     project: adopted.project,
+                    landing: Some(adopted.landing.clone()),
                 })
                 .expect("bounded adopted repositories");
             }
@@ -1206,7 +1208,7 @@ impl Domain {
             aways: Map::with_capacity(l.bindings.saturating_mul(l.judge_projects)),
             decisions: Map::with_capacity(l.decided()),
             findings: None,
-            finding_due: Set::with_capacity(l.findings()),
+            holding_due: Set::with_capacity(l.findings().saturating_add(l.tasks.saturating_mul(2))),
             escalations: Map::uncapped(),
             repairs_asked: Set::with_capacity(l.findings()),
             reds: Map::with_capacity(l.branch_reds.checked_mul(l.holds).expect("checked red capacity")),
@@ -4660,15 +4662,17 @@ fn delegated(
     close_at: Option<change::CloseAt>,
     out: &mut Queue<Request>,
 ) {
-    let base = delegate_base(d, task, kind);
+    let base = delegate_base(d, task, &kind);
     let Some(row) = d.changes.get_mut(&task) else {
         emit(out, Request::Refused { task });
         return;
     };
-    if row.frozen() || row.delegate == Some((child, kind)) {
+    if row.frozen()
+        || (if let Some((current, delegate)) = &row.delegate { *current == child && *delegate == kind } else { false })
+    {
         return;
     }
-    match kind {
+    match &kind {
         change::Delegate::Repair(why) => {
             row.regate = None;
             row.ci_recheck = None;
@@ -4686,7 +4690,7 @@ fn delegated(
         | change::Delegate::Merge { .. }
         | change::Delegate::Gate { .. } => {}
     }
-    row.delegate = Some((child, kind));
+    row.delegate = Some((child, kind.clone()));
     if let Some(at) = close_at {
         row.close_at = Some(at);
         row.report = Box::new([]);
@@ -4715,12 +4719,12 @@ fn delegated(
     row.delegate_no_test = false;
     row.delegate_words = None;
     let mut saved = row.clone();
-    crate::change_history::delegated(d, env.wall, &mut saved, child, kind, out);
+    crate::change_history::delegated(d, env.wall, &mut saved, child, &kind, out);
     d.changes.insert(task, saved.clone()).expect("retained change");
     save_change(d, out, saved);
 }
 
-fn delegate_base(d: &Domain, task: u64, kind: change::Delegate) -> Option<skein_forge::api::Commit> {
+fn delegate_base(d: &Domain, task: u64, kind: &change::Delegate) -> Option<skein_forge::api::Commit> {
     match kind {
         change::Delegate::Repair(why) => match d.landing_failure(task, why) {
             Some(failure) => failure.base,
@@ -4736,7 +4740,7 @@ fn delegate_base(d: &Domain, task: u64, kind: change::Delegate) -> Option<skein_
     }
 }
 
-fn merge_delegate(kind: change::Delegate) -> bool {
+fn merge_delegate(kind: &change::Delegate) -> bool {
     match kind {
         change::Delegate::Merge { .. } => true,
         change::Delegate::Produce
@@ -4763,11 +4767,11 @@ fn task_account(prior: &[u64], child: u64) -> Box<[u64]> {
 fn delegate_refused(d: &mut Domain, env: &Env<Limits>, task: u64, child: u64, out: &mut Queue<Request>) {
     let Some(row) = d.changes.get_mut(&task) else { return };
     let before = crate::panel::ready(row);
-    let Some((expected, kind)) = row.delegate else { return };
-    if expected != child {
+    let Some((expected, _)) = &row.delegate else { return };
+    if *expected != child {
         return;
     }
-    row.delegate = None;
+    let (_, kind) = row.delegate.take().expect("refused delegate");
     row.delegate_status = change::Status::Unknown;
     row.delegate_flake = false;
     row.delegate_no_test = false;
@@ -4777,7 +4781,7 @@ fn delegate_refused(d: &mut Domain, env: &Env<Limits>, task: u64, child: u64, ou
     if let change::State::Held { .. } = row.change.state {
         // Retire the refused delegate without replacing the current hold.
     } else {
-        let state = unasked(row, kind);
+        let state = unasked(row, &kind);
         row.change.state =
             change::State::Held { was: Box::new(state), hold: change::Hold::new(change::Cause::Failed, env.wall) };
     }
@@ -4797,20 +4801,20 @@ fn delegate_admission_refused(
     if row.delegate.is_some() {
         return;
     }
-    let asked = match (kind, &row.change.state) {
+    let asked = match (&kind, &row.change.state) {
         (change::Delegate::Produce | change::Delegate::Close, change::State::Producing { requested }) => *requested,
         (change::Delegate::Repair(why), change::State::Repairing { requested, why: current }) => {
-            *requested && why == *current
+            *requested && why == current
         }
         (
             change::Delegate::Resolve { base } | change::Delegate::Merge { base, .. },
             change::State::Resolving { requested, base: current },
-        ) => *requested && base == *current,
+        ) => *requested && base == current,
         (change::Delegate::Gate { number, head }, change::State::Judging { target, asked, .. }) => {
-            head == target.prefix && asked.contains(&number)
+            *head == target.prefix && asked.contains(number)
         }
         (change::Delegate::Gate { number, head }, change::State::Gating { head: current, asked }) => {
-            head == *current && asked.contains(&number)
+            head == current && asked.contains(number)
         }
         _ => false,
     };
@@ -4818,7 +4822,7 @@ fn delegate_admission_refused(
         return;
     }
     let before = crate::panel::ready(row);
-    row.change.state = unasked(row, kind);
+    row.change.state = unasked(row, &kind);
     match kind {
         change::Delegate::Resolve { .. } | change::Delegate::Merge { .. } => {
             row.change.state = change::State::Held {
@@ -4838,26 +4842,26 @@ fn delegate_admission_refused(
     save_queue_change(d, env, before, saved, out);
 }
 
-fn unasked(row: &mut ChangeRow, kind: change::Delegate) -> change::State {
+fn unasked(row: &mut ChangeRow, kind: &change::Delegate) -> change::State {
     match (kind, &row.change.state) {
         (change::Delegate::Produce | change::Delegate::Close, change::State::Producing { .. }) => {
             change::State::Producing { requested: false }
         }
         (change::Delegate::Repair(why), change::State::Repairing { .. }) => {
             row.change.repairs = row.change.repairs.saturating_sub(1);
-            change::State::Repairing { requested: false, why }
+            change::State::Repairing { requested: false, why: why.clone() }
         }
         (
             change::Delegate::Resolve { base } | change::Delegate::Merge { base, .. },
             change::State::Resolving { .. },
         ) => {
             row.change.resolutions = row.change.resolutions.saturating_sub(1);
-            change::State::Resolving { requested: false, base }
+            change::State::Resolving { requested: false, base: *base }
         }
         (change::Delegate::Gate { number, .. }, change::State::Judging { head, ready_since, target, asked }) => {
             let mut remaining = List::with_capacity(u32::try_from(asked.len()).expect("bounded gates"));
             for prior in asked {
-                if *prior != number {
+                if prior != number {
                     remaining.push(*prior).expect("same room");
                 }
             }
@@ -4871,7 +4875,7 @@ fn unasked(row: &mut ChangeRow, kind: change::Delegate) -> change::State {
         (change::Delegate::Gate { number, .. }, change::State::Gating { head, asked }) => {
             let mut remaining = List::with_capacity(u32::try_from(asked.len()).expect("bounded gate list"));
             for prior in asked {
-                if *prior != number {
+                if prior != number {
                     remaining.push(*prior).expect("same gate room");
                 }
             }
@@ -4911,7 +4915,7 @@ fn delegate_result(
         return;
     }
     let base = match d.change(task) {
-        Some(row) => match row.delegate {
+        Some(row) => match &row.delegate {
             Some((_, kind)) => delegate_base(d, task, kind),
             None => None,
         },
@@ -4935,17 +4939,18 @@ fn delegate_result(
     // A pushing child can end after a gate has replaced the delegate slot.
     // Its terminal still releases the procedure's conflict wait.
     d.procedure_wakes.insert(task, true).expect("one pending wake per change");
-    let Some((expected, kind)) = row.delegate else { return };
-    if expected != child
-        || ((crate::change_history::asked(kind).is_some() || merge_delegate(kind) || kind == change::Delegate::Close)
+    let Some((expected, kind)) = &row.delegate else { return };
+    if *expected != child
+        || ((crate::change_history::asked(kind).is_some() || merge_delegate(kind) || *kind == change::Delegate::Close)
             && (row.delegate_status == change::Status::Passed || row.delegate_status == change::Status::Failed))
     {
         return;
     }
+    let kind = kind.clone();
     let fresh = row.ending.is_none() && !row.terminal();
     let owned = row.change.owns_turn;
     let empty_repair =
-        if let change::Delegate::Repair(why) = kind { why.ci() || crate::recheck::landing(why) } else { false };
+        if let change::Delegate::Repair(why) = &kind { why.ci() || crate::recheck::landing(why) } else { false };
     let agent = match kind {
         change::Delegate::Gate { .. } => false,
         change::Delegate::Produce
@@ -4999,7 +5004,7 @@ fn delegate_result(
             | change::Delegate::Resolve { .. }
             | change::Delegate::Merge { .. } => false,
         };
-    row.delegate_no_test = no_test && crate::routing::repair_verdict(kind, crate::REPAIR_NO_TEST);
+    row.delegate_no_test = no_test && crate::routing::repair_verdict(&kind, crate::REPAIR_NO_TEST);
     match kind {
         change::Delegate::Gate { number, head } => {
             if let Err(cause) = record_review(row, env, number, head, (status, failed, cancelled), words) {
@@ -5045,9 +5050,9 @@ fn delegate_result(
         change::Delegate::Resolve { .. } => producer_result(row, false, failed, words),
     }
     if cancelled {
-        row.producer_failure = cancelled_delegate_words(kind, child, words);
+        row.producer_failure = cancelled_delegate_words(&kind, child, words);
     } else if (failed || (no_change && !empty_repair))
-        && let Some(account) = failed_delegate_words(row, kind, child, no_change, words, base)
+        && let Some(account) = failed_delegate_words(row, &kind, child, no_change, words, base)
     {
         row.producer_failure = Some(account);
     }
@@ -5069,7 +5074,7 @@ fn delegate_result(
     } else {
         crate::history::Answer::Failed
     };
-    crate::change_history::answered(d, env.wall, &mut saved, child, kind, outcome, out);
+    crate::change_history::answered(d, env.wall, &mut saved, child, &kind, outcome, out);
     let no_change = produced_nothing(&saved);
     let owes_readback = release_owes_readback(d, env, &saved);
     let mut ended = if fresh {
@@ -5159,7 +5164,7 @@ fn dependencies_met(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queu
 /// (temper/docs/design/domain/forge/change/repairs.md).
 fn failed_delegate_words(
     row: &ChangeRow,
-    kind: change::Delegate,
+    kind: &change::Delegate,
     child: u64,
     no_change: bool,
     words: &[u8],
@@ -5211,7 +5216,7 @@ fn failed_delegate_words(
 }
 
 /// A delegate's cancellation account (temper/docs/design/domain/forge/change/repairs.md).
-fn cancelled_delegate_words(kind: change::Delegate, child: u64, words: &[u8]) -> Option<Box<[u8]>> {
+fn cancelled_delegate_words(kind: &change::Delegate, child: u64, words: &[u8]) -> Option<Box<[u8]>> {
     let name: &[u8] = match kind {
         change::Delegate::Produce | change::Delegate::Close => b"producer",
         change::Delegate::Head { .. } => b"head job",
@@ -7404,8 +7409,8 @@ fn titled_change(
 ) -> Option<ChangeRow> {
     let task = pending.task;
     let mut row = d.changes.get(&task)?.clone();
-    let producing = match row.delegate {
-        Some((_, kind)) => kind == change::Delegate::Produce,
+    let producing = match &row.delegate {
+        Some((_, kind)) => *kind == change::Delegate::Produce,
         None => false,
     };
     if row.title.is_empty()
@@ -7635,7 +7640,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
         }
         let effect_prior = row.change.clone();
         let mut stepped = step_with_merge_bound(d, env, &row, &mut facts, &heard);
-        if temper_dir::needs_probe(d, &row, &pending, stepped.decision) {
+        if temper_dir::needs_probe(d, &row, &pending, &stepped.decision) {
             temper_dir::probe(d, env, pending, out);
             return;
         }
@@ -7754,7 +7759,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
             &effect_prior,
             &facts,
             heard.delegate,
-            stepped.decision,
+            &stepped.decision,
             env.limits.client.answer_bytes,
         );
         take_ci_repair(&mut row, &effect_prior, &facts, heard.delegate, env.limits.client.answer_bytes);
@@ -7772,7 +7777,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
                 crate::recheck::hold_words(&row, measured)
             };
         }
-        if let change::Decision::Delegate(change::Delegate::Repair(why)) = stepped.decision {
+        if let change::Decision::Delegate(change::Delegate::Repair(why)) = &stepped.decision {
             row.temper_dir_fault = if let change::Repair::TemperDir { .. } = why {
                 pending.temper_dir.fault.take().or(row.temper_dir_fault.take())
             } else {
@@ -7889,7 +7894,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
                 wake_after_turn(d, &row, prior.owns_turn);
                 save_queue_change(d, env, before, row.clone(), out);
                 topics::refresh(d, env, row.task, out);
-                crate::waits::change_policy(d, &row, decision, facts.execution.is_some());
+                crate::waits::change_policy(d, &row, &decision, facts.execution.is_some());
                 if let change::Decision::ReplayJudgement(replay) = decision {
                     let prior_rejection = if let change::Replay::Rejected { .. } = replay
                         && let change::State::Held { hold, .. } = effect_prior.state
@@ -7908,6 +7913,8 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
                 };
                 let close_refusal =
                     if decision == change::Decision::Hold(change::Cause::CloseRefused) { close_refusal } else { None };
+                let hold_evidence = decision == change::Decision::Hold(change::Cause::BranchMoved)
+                    || decision == change::Decision::Hold(change::Cause::GoalBase);
                 let choice = if close_at.is_some() || close_refusal.is_some() {
                     decision
                 } else {
@@ -7933,8 +7940,7 @@ fn decide_step(d: &mut Domain, env: &Env<Limits>, mut pending: PendingStep, out:
                     if let change::Decision::Delegate(change::Delegate::Merge { from: None, .. }) = choice {
                         true
                     } else {
-                        decision == change::Decision::Hold(change::Cause::BranchMoved)
-                            || decision == change::Decision::Hold(change::Cause::GoalBase)
+                        hold_evidence
                     };
                 emit(
                     out,
@@ -8022,7 +8028,7 @@ fn drive_check(
                 Action::Done => change::Decision::Wait { until: None },
                 Action::Read { .. } | Action::Write => unreachable!("settled check action"),
             };
-            let quiet = if let Action::Wait = action { change::Decision::Wait { until: None } } else { decision };
+            let quiet = if let Action::Wait = action { &change::Decision::Wait { until: None } } else { &decision };
             crate::waits::change_policy(d, &row, quiet, false);
             crate::readiness::reconcile(d, env, &mut row, None, out);
             d.changes.insert(task, row.clone()).expect("known change");
@@ -8070,7 +8076,7 @@ fn repair_poll(
     heard: &change::Heard,
     decision: change::Decision,
 ) -> change::Decision {
-    if let change::State::Repairing { why, .. } = row.change.state
+    if let change::State::Repairing { why, .. } = &row.change.state
         && why.ci()
         && heard.delegate_running
         && facts.branch == Some(facts.ci.head)
@@ -8236,14 +8242,14 @@ fn take_landing_repair(
     prior: &change::Change,
     facts: &change::Facts,
     status: change::Status,
-    decision: change::Decision,
+    decision: &change::Decision,
     bound: u32,
 ) {
-    let withheld = decision == change::Decision::Hold(change::Cause::RedStands);
+    let withheld = *decision == change::Decision::Hold(change::Cause::RedStands);
     if let Some(why) = crate::recheck::released_repair(prior)
         && crate::recheck::landing(why)
     {
-        if decision == change::Decision::None
+        if *decision == change::Decision::None
             && prior.last_head == facts.branch
             && let change::State::Gating { .. } | change::State::Checking { .. } = row.change.state
         {
@@ -8257,7 +8263,7 @@ fn take_landing_repair(
         return;
     }
     let rereading =
-        decision == change::Decision::None && prior.state != row.change.state && status == change::Status::Passed;
+        *decision == change::Decision::None && prior.state != row.change.state && status == change::Status::Passed;
     let ended = row.terminal() && status == change::Status::Passed && facts.branch.is_some();
     if rereading || withheld || ended {
         let unchanged = facts.branch.is_some() && facts.branch == facts.repair_head.or(prior.last_head);
@@ -8418,6 +8424,7 @@ fn change_facts(
         red_until: red_step_bound(d, env, row, verification),
         wait,
         ask: crate::landing::members::head(row).cloned(),
+        settled_prefix: d.settled_prefix(row.task),
         landing: d.landing_of(row.task),
         branch: pending.branch,
         titled: !row.title.is_empty() || row.pull.is_some(),
@@ -8445,8 +8452,8 @@ fn change_facts(
         merge_job: pending.merge_job
             && d.merge_kind.is_some()
             && !(row.source.is_some() && row.effect == change::EffectResult::Conflict),
-        delegate: match row.delegate {
-            Some((_, kind)) => Some(kind),
+        delegate: match &row.delegate {
+            Some((_, kind)) => Some(kind.clone()),
             None => None,
         },
         catch_up: row.catch_up,
@@ -8712,7 +8719,7 @@ fn emit_change_effect(
                         Some(b"a repair changed nothing".as_slice())
                     };
                 } else if ci_repair(&before.state)
-                    && let change::State::Repairing { why, .. } = before.state
+                    && let change::State::Repairing { why, .. } = &before.state
                 {
                     repair = Some(why);
                     reason = Some(b"a repair changed nothing".as_slice());
@@ -8723,7 +8730,7 @@ fn emit_change_effect(
                     unreachable!("a CI rerun writes its chosen attempt")
                 };
                 row.ci_recheck =
-                    Some(crate::CiRecheck { job: attempt, taken: None, semantic: why == change::Repair::Semantic });
+                    Some(crate::CiRecheck { job: attempt, taken: None, semantic: *why == change::Repair::Semantic });
             }
             match pending.failed.account(head, reason) {
                 Some(words) => Some(crate::EffectAccount { entry: pending.entry, words }),
@@ -9367,7 +9374,7 @@ fn release_change(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<
         emit(out, Request::Refused { task });
         return ReleasedStep::NotOffered;
     };
-    copy_repair::yes(d, &row, out);
+    copy_repair::yes(d, env.wall, &row, out);
     let before = crate::panel::ready(&row);
     let owes_readback = release_owes_readback(d, env, &row) || produced_nothing(&row).is_some();
     let due = take_release_step(d, task);
@@ -9622,6 +9629,7 @@ fn settle_effects(
         emit(out, Request::Up(jig::Up::Effects(jig::effects::Up::Closed { task })));
         return;
     }
+    d.close_copy_holdings(task, out);
     crate::goal_plan::releasing(d, task);
     leave_room_change(d, task, out);
     crate::room::release_started(d, task, env.wall);
@@ -9737,6 +9745,7 @@ fn release(
     row.failed = false;
     d.releases.insert(task, row.clone()).expect("release capacity checked");
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Release(row) });
+    d.close_copy_holdings(task, out);
     crate::goal_plan::releasing(d, task);
     leave_room_change(d, task, out);
     crate::room::release_started(d, task, env.wall);
@@ -12063,7 +12072,9 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
                     "distinct restored accept keys"
                 );
             }
-            d.copies.insert(row.task, *row).expect("restored copy room checked");
+            let task = row.task;
+            let previous = d.copies.insert(task, *row).expect("restored copy room checked");
+            copy_holdings::restore_copy(d, task, previous.as_ref());
         }
         Stored::Hold(row) => {
             d.holds.insert(row.name.clone(), row).expect("restored hold within limits");
@@ -12122,7 +12133,9 @@ pub(super) fn restore(d: &mut Domain, env: &Env<Limits>, record: Stored) {
         }
         Stored::KeptDocuments(row) => d.goal_plans.restore(row),
         Stored::Documents(row) => {
-            d.documents.insert(row.work, row).expect("bounded documents on restore");
+            let work = row.work;
+            let previous = d.documents.insert(work, row).expect("bounded documents on restore");
+            copy_holdings::restore_documents(d, work, previous.as_ref());
         }
         Stored::PendingOfferDocuments(row) => {
             d.pending_offer_documents.insert((row.name, row.order), row.commit).expect("one commit per admitted offer");
@@ -12774,7 +12787,7 @@ impl Domain {
     pub(crate) fn remember_change_step(&mut self, row: &ChangeRow) -> bool {
         crate::waits::relay_answer::remember_change(self, row);
         let step = crate::parts::change_step(&row.change);
-        if self.change_steps.get(&row.task).copied() == step {
+        if self.change_steps.get(&row.task) == step.as_ref() {
             return false;
         }
         if let Some(step) = step {
@@ -13327,6 +13340,10 @@ impl Domain {
         unreachable!("unmade link has a referencing retained row")
     }
 }
+
+#[cfg(test)]
+#[path = "tests/copy_holdings.rs"]
+mod copy_holding_tests;
 
 #[cfg(test)]
 #[path = "tests/queue_turn.rs"]

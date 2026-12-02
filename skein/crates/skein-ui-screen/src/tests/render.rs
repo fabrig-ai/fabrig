@@ -930,7 +930,7 @@ fn rendering_lays_end_alignment_bands_and_title_parts() {
             "options names without descriptions stay unpadded",
             fixtures::options(false, false, false),
             Size { columns: 24, rows: 8 },
-            "────────────────────────\n  Command: /\n  /model\n  /new\n  /chats (disabled)\n  /theme\n  /help\n────────────────────────\n",
+            "────────────────────────\n  Command: /\n  /model\n  /new\n  /chats\n  /theme\n  /help\n────────────────────────\n",
             &[(Position { row: 2, column: 8 }, Cell { glyph: ' ', paint: Paint::NONE })][..],
         ),
         ("exact room", fixtures::look_line(b"12345678", fixtures::END, None), line_size, "12345678\n", &[][..]),
@@ -1257,6 +1257,12 @@ fn active_name_paint_replaces_tokens_only_for_the_active_name() {
                 assert_eq!(cells[59].paint, theme.active.over(composed), "band");
             } else {
                 assert_eq!(cells[2].paint, composed, "inactive name");
+            }
+            if cells[3].glyph == 'c' {
+                assert_eq!((cells[0].glyph, cells[1].glyph), (' ', ' '), "disabled focus columns");
+                for cell in &cells[2..8] {
+                    assert_eq!(cell.paint, composed, "disabled name");
+                }
             }
         }
         assert_eq!(found, 5);

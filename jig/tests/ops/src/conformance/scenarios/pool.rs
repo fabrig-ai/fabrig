@@ -10,18 +10,18 @@ pub(super) fn quota(world: &mut World, slots: u32) {
     let event =
         world.systems.infrastructure(infra::SystemRequest::Pool { pool: infra::Pool(b"staging".as_slice().into()) });
     for event in event {
-        world.send(root::Event::Infrastructure(infra::Event::System(event)));
+        world.send(crate::conformance::Entrance::Event(root::Event::Infrastructure(infra::Event::System(event))));
     }
 }
 pub(super) fn fill(world: &mut World) -> Result<(), Violation> {
     for resource in std::iter::once(infra::Resource::Pool(infra::Pool(b"staging".as_slice().into())))
         .chain((0..3).map(|index| infra::Resource::Environment(environment(index))))
     {
-        world.send(root::Event::Infrastructure(infra::Event::Names {
+        world.send(crate::conformance::Entrance::Event(root::Event::Infrastructure(infra::Event::Names {
             task: 0,
             project: 1,
             resources: Box::new([resource]),
-        }));
+        })));
     }
     quota(world, 2);
     world.drain()?;
@@ -151,64 +151,66 @@ fn start(world: &mut World, index: usize) {
     let mut child = standing.clone();
     child.budget.spend = 40;
     child.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Engine(core::Event::Application(application::In::StartRecurring {
-        project: 1,
-        authority: standing,
-        template: tasks::RecurringTemplate {
-            key: u32::try_from(index + 1).expect("three templates"),
-            overlap: tasks::RecurringOverlap::Skip,
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: jig_domain_tasks::CharterScope::Project,
-                deadline: tasks::Deadline::Named,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                number: 1,
-                project: 1,
-                executor: tasks::Executor::Procedure { connector: 2, code: infra::PROVISION_CODE },
-                llm: None,
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"pool holder".as_slice().into(),
-                    parameters: Box::new([
-                        tasks::Parameter::Bytes { name: 1, value: b"staging".as_slice().into() },
-                        tasks::Parameter::Bytes { name: 2, value: NAMES[index].as_bytes().into() },
-                        tasks::Parameter::Number { name: 3, value: 10_000 },
-                        tasks::Parameter::Number { name: 4, value: 40 },
-                        tasks::Parameter::Number { name: 5, value: 10_000 },
+    world.send(crate::conformance::Entrance::Event(root::Event::Jig(core::Event::Application(
+        application::In::StartRecurring {
+            project: 1,
+            authority: standing,
+            template: tasks::RecurringTemplate {
+                key: u32::try_from(index + 1).expect("three templates"),
+                overlap: tasks::RecurringOverlap::Skip,
+                batch: Box::new([tasks::New {
+                    recipe: None,
+                    recipes: None,
+                    symbols: Box::new([]),
+                    charter: None,
+                    charter_scope: jig_domain_tasks::CharterScope::Project,
+                    deadline: tasks::Deadline::Named,
+                    label: 0,
+                    flags: tasks::Flags::PLAIN,
+                    number: 1,
+                    project: 1,
+                    executor: tasks::Executor::Procedure { connector: 2, code: infra::PROVISION_CODE },
+                    llm: None,
+                    spec: tasks::Spec {
+                        job: None,
+                        asks: false,
+                        words: b"pool holder".as_slice().into(),
+                        parameters: Box::new([
+                            tasks::Parameter::Bytes { name: 1, value: b"staging".as_slice().into() },
+                            tasks::Parameter::Bytes { name: 2, value: NAMES[index].as_bytes().into() },
+                            tasks::Parameter::Number { name: 3, value: 10_000 },
+                            tasks::Parameter::Number { name: 4, value: 40 },
+                            tasks::Parameter::Number { name: 5, value: 10_000 },
+                        ]),
+                        inputs: Box::new([]),
+                    },
+                    contract: tasks::Contract::Report { words: 128 },
+                    authority: child,
+                    numbers: tasks::Numbers { budget: 40, spent: 0, spent_below: 0, reserved: 0 },
+                    funder: tasks::Funder::Period { project: 1, period: 0 },
+                    dependencies: Box::new([]),
+                    holdings: Box::new([
+                        tasks::Holding::Write {
+                            resource: tasks::Name {
+                                connector: 2,
+                                path: infra::Resource::Environment(environment(index)).segments(),
+                            },
+                            kind: 2,
+                            idle_bound: None,
+                        },
+                        tasks::Holding::Slot {
+                            pool: tasks::Name {
+                                connector: 2,
+                                path: infra::Resource::Pool(infra::Pool(b"staging".as_slice().into())).segments(),
+                            },
+                            kind: 3,
+                        },
                     ]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 128 },
-                authority: child,
-                numbers: tasks::Numbers { budget: 40, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: 1, period: 0 },
-                dependencies: Box::new([]),
-                holdings: Box::new([
-                    tasks::Holding::Write {
-                        resource: tasks::Name {
-                            connector: 2,
-                            path: infra::Resource::Environment(environment(index)).segments(),
-                        },
-                        kind: 2,
-                        idle_bound: None,
-                    },
-                    tasks::Holding::Slot {
-                        pool: tasks::Name {
-                            connector: 2,
-                            path: infra::Resource::Pool(infra::Pool(b"staging".as_slice().into())).segments(),
-                        },
-                        kind: 3,
-                    },
-                ]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: None,
-            }]),
+                    wake: tasks::WakePolicy::DEFAULT,
+                    recurring: None,
+                    tracked: None,
+                }]),
+            },
         },
-    })));
+    ))));
 }

@@ -169,7 +169,7 @@ fn reviewed_batch(world: &mut World) -> (u64, [(u64, u64); 2]) {
         panic!("person latch delegated")
     };
     let latch = made[0].task;
-    assert_eq!(live_task(world, latch).executor, tasks::Executor::Person(tasks::PersonAddress::Person(1)));
+    assert_eq!(live_task(world, latch).executor(), tasks::Executor::Person(tasks::PersonAddress::Person(1)));
     let (c1, p1) = restarts::pushed_change(world, &a, 96);
     // Amend before finishing the producer so no readiness decision can race the person.
     wait_on(world, c1, latch);

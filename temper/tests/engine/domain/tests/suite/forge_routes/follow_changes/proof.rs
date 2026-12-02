@@ -275,7 +275,7 @@ fn cold_engine_restart_keeps_three_entries_live_work_and_reasks_the_inflight_rea
         .values()
         .filter_map(|record| match record {
             Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))
-                if task.executor == (tasks::Executor::Procedure { connector: 0, code: 2 }) =>
+                if task.executor() == (tasks::Executor::Procedure { connector: 0, code: 2 }) =>
             {
                 Some(task.number)
             }

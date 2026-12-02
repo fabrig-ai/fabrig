@@ -4,6 +4,17 @@ use skein_lib::Writer;
 use smith_channel::Record;
 use smith_host_domain as agent;
 
+/// smith/docs/design/protocol/agent.md, 2: the host uses smith's words for missing ripgrep.
+#[test]
+fn a_ripgrep_refusal_encodes_as_the_designs_words() {
+    let result = agent::RunResult::Refused { refusal: agent::Refusal::Invalid(agent::RunInvalid::Ripgrep) };
+    let encoded = route::encode_result(result, &smith_host_protocol_fixtures::small()).expect("refusal has words");
+    assert_eq!(
+        encoded.as_ref(),
+        b"ripgrep (rg) not found on the agents' PATH or at /usr/bin/rg; list and search need it"
+    );
+}
+
 #[test]
 fn delivery_evidence_disagreeing_with_its_outcome_is_invalid() {
     let record = smith_channel::DeliveryReply { value: smith_channel::Delivery::Nothing };

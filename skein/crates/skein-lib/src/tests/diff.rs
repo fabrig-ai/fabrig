@@ -1,4 +1,8 @@
-use crate::{Buffer, bytes, diff::unified, len_u64};
+use crate::{
+    Buffer, bytes,
+    diff::{Counts, counts, unified},
+    len_u64,
+};
 
 const NAME: &[u8] = b"plan.md";
 const HEADERS: &[u8] = b"--- a/plan.md\n+++ b/plan.md\n";
@@ -7,6 +11,42 @@ fn check_diff(before: Option<&[u8]>, after: Option<&[u8]>, expected: &[u8]) {
     let mut out = Buffer::with_capacity(512);
     assert_eq!(unified(NAME, before, after, &mut out), 0);
     assert_eq!(out.as_slice(), expected);
+}
+
+#[expect(clippy::disallowed_methods, reason = "count the emitted lines independently of the diff's line scanner")]
+fn rendered_counts(diff: &[u8]) -> Counts {
+    let mut counts = Counts { added: 0, removed: 0 };
+    for line in diff.split(|&byte| byte == b'\n').skip(2) {
+        match line.first() {
+            Some(b'+') => counts.added = counts.added.checked_add(1).expect("the test diff fits a buffer"),
+            Some(b'-') => counts.removed = counts.removed.checked_add(1).expect("the test diff fits a buffer"),
+            _ => (),
+        }
+    }
+    counts
+}
+
+#[test]
+fn counts_agree_with_the_complete_diff() {
+    type Case<'a> = (Option<&'a [u8]>, Option<&'a [u8]>, u32, u32);
+    let cases: &[Case<'_>] = &[
+        (None, Some(b"x\ny\n"), 2, 0),
+        (Some(b"x\ny\n"), None, 0, 2),
+        (None, Some(b""), 0, 0),
+        (Some(b"a\nb\nc\n"), Some(b"a\nB\nc\n"), 1, 1),
+        (Some(b"a\nb\nc\n"), Some(b"a\nB\nc\nd\n"), 2, 1),
+        (Some(b"a\nb\n"), Some(b"a\nb\nb\n"), 1, 0),
+        (Some(b"a\nb\n"), Some(b"a\nb"), 1, 1),
+        (Some(b"a\nb\n"), Some(b"a\nb\n"), 0, 0),
+    ];
+    let mut out = Buffer::with_capacity(512);
+    for &(before, after, added, removed) in cases {
+        assert_eq!(unified(NAME, before, after, &mut out), 0);
+        let counted = counts(before, after);
+        assert_eq!(counted, rendered_counts(out.as_slice()), "{before:?} -> {after:?}");
+        assert_eq!(counted, Counts { added, removed }, "{before:?} -> {after:?}");
+        out.clear();
+    }
 }
 
 #[test]
@@ -52,6 +92,11 @@ fn an_unterminated_line_gets_its_own_marker() {
         Some(b"a"),
         Some(b"a\n"),
         b"--- a/plan.md\n+++ b/plan.md\n@@ -1,1 +1,1 @@\n-a\n\\ No newline at end of file\n+a\n",
+    );
+    check_diff(
+        Some(b"a\nsame"),
+        Some(b"b\nsame"),
+        b"--- a/plan.md\n+++ b/plan.md\n@@ -1,2 +1,2 @@\n-a\n+b\n same\n\\ No newline at end of file\n",
     );
 }
 
@@ -133,15 +178,68 @@ fn maximal_texts_with_a_small_change_keep_a_small_hunk() {
 }
 
 #[test]
+fn a_long_text_with_one_change_keeps_a_small_hunk() {
+    const LINES: usize = 8_192;
+    const LINE: &[u8; 18] = b"an unchanged line\n";
+    const MIDDLE: usize = LINES / 2 * LINE.len();
+    let mut old = bytes::zeroed(LINES * LINE.len());
+    old.as_chunks_mut::<{ LINE.len() }>().0.fill(*LINE);
+    let mut new = bytes::copy_of(&old);
+    new[MIDDLE] = b'A';
+    check_diff(
+        Some(&old),
+        Some(&new),
+        b"--- a/plan.md\n+++ b/plan.md\n@@ -4094,7 +4094,7 @@\n an unchanged line\n an unchanged line\n an unchanged line\n-an unchanged line\n+An unchanged line\n an unchanged line\n an unchanged line\n an unchanged line\n",
+    );
+    assert_eq!(counts(Some(&old), Some(&new)), Counts { added: 1, removed: 1 });
+}
+
+#[test]
+fn an_oversized_middle_is_replaced_with_context_from_the_shared_ends() {
+    const LINE_BYTES: usize = 65_536;
+    const PREFIX: &[u8] = b"ignored start\nfirst\nsecond\nthird\n";
+    const SUFFIX: &[u8] = b"fourth\nfifth\nsixth\nignored end\n";
+    let mut long = bytes::zeroed(LINE_BYTES);
+    long.fill(b'a');
+    let old = bytes::concat(&[PREFIX, &long, b"\ncommon\nold\n", SUFFIX]);
+    long.fill(b'b');
+    let new = bytes::concat(&[PREFIX, &long, b"\ncommon\nnew\n", SUFFIX]);
+    let expected = bytes::concat(&[
+        HEADERS,
+        b"@@ -2,9 +2,9 @@\n first\n second\n third\n-",
+        &old[PREFIX.len()..][..LINE_BYTES],
+        b"\n-common\n-old\n+",
+        &new[PREFIX.len()..][..LINE_BYTES],
+        b"\n+common\n+new\n fourth\n fifth\n sixth\n",
+    ]);
+    let mut out = Buffer::with_capacity(u32::try_from(expected.len()).expect("the expected patch fits a buffer"));
+    assert_eq!(unified(NAME, Some(&old), Some(&new), &mut out), 0);
+    assert!(
+        out.as_slice() == expected.as_ref(),
+        "replace even the common interior line, with just three shared lines per end"
+    );
+    let counted = counts(Some(&old), Some(&new));
+    assert_eq!(counted, rendered_counts(out.as_slice()));
+    assert_eq!(counted, Counts { added: 3, removed: 3 });
+}
+
+#[test]
 fn an_exhausted_search_replaces_even_a_common_line() {
     const LINES: usize = 400;
-    const PREFIX: &[u8] = b"--- a/plan.md\n+++ b/plan.md\n@@ -1,400 +1,400 @@\n-c\n-a\n";
+    const PREFIX: &[u8] = b"--- a/plan.md\n+++ b/plan.md\n@@ -1,402 +1,402 @@\n first\n-a\n-c\n-a\n";
     let mut old = [b'\n'; 2 * LINES];
-    old[0] = b'c';
     let mut new = old;
-    old[2..].as_chunks_mut::<2>().0.fill(*b"a\n");
-    new[2..].as_chunks_mut::<2>().0.fill(*b"b\n");
+    old.as_chunks_mut::<2>().0.fill(*b"a\n");
+    new.as_chunks_mut::<2>().0.fill(*b"b\n");
+    old[2] = b'c';
+    new[2] = b'c';
+    let old = bytes::concat(&[b"first\n", &old, b"last\n"]);
+    let new = bytes::concat(&[b"first\n", &new, b"last\n"]);
     let mut out = Buffer::with_capacity(4_096);
     assert_eq!(unified(NAME, Some(&old), Some(&new), &mut out), 0);
-    assert_eq!(out.as_slice().get(..PREFIX.len()), Some(PREFIX), "fallback removes even the common first line");
+    assert_eq!(out.as_slice().get(..PREFIX.len()), Some(PREFIX), "fallback removes even a common interior line");
+    assert!(out.as_slice().ends_with(b"+b\n last\n"));
+    let counted = counts(Some(&old), Some(&new));
+    assert_eq!(counted, rendered_counts(out.as_slice()));
+    assert_eq!(counted, Counts { added: 400, removed: 400 });
 }

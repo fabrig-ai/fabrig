@@ -39,6 +39,12 @@ pub fn merge_bound() -> JobBound {
     JobBound { kind: JobKind(3), spec: 4096, result: 512, deadline: Duration::from_secs(86_400) }
 }
 
+/// Keep the engine world's small prepare carriers and use the stock deadline.
+#[must_use]
+pub fn prepare_bound() -> JobBound {
+    JobBound { spec: 4096, result: 512, ..temper_service_core::limits::prepare_bound() }
+}
+
 /// One worker's hello on `channel`, listing the runs it hosts.
 #[must_use]
 pub fn hello(channel: Token, hosting: Box<[Hosting]>) -> engine::Event {
@@ -67,10 +73,7 @@ pub fn hello_with(channel: Token, worker: u32, slots: u32, bounds: Bounds, hosti
             hello: jig_domain_link::Hello {
                 fresh: false,
                 reads_usage: true,
-                jobs: Box::new([
-                    JobBound { kind: JobKind(1), deadline: Duration::from_secs(600), ..merge_bound() },
-                    merge_bound(),
-                ]),
+                jobs: Box::new([prepare_bound(), merge_bound()]),
                 slots,
                 stop_bound: Duration::from_millis(100),
                 workstreams: Box::new([]),
@@ -168,6 +171,25 @@ pub fn shutdown(channel: Token, task: u64, attempt: u64, spent: u64) -> engine::
     )
 }
 
+/// A read as relayed by the worker, with the run's completion and original input.
+#[must_use]
+pub fn host_read(task: u64, attempt: u64, completion: u32, tool: &[u8], input: &[u8]) -> host::LinkUp {
+    let mut name = skein_lib::Writer::new(16);
+    name.put(&attempt.to_be_bytes()).expect("attempt");
+    name.put(&completion.to_be_bytes()).expect("completion");
+    name.put(&0_u32.to_be_bytes()).expect("first call in the completion");
+    host::LinkUp::Call {
+        run: Token::new(task),
+        attempt: Token::new(attempt),
+        contract: Protocol::TOOL_CONTRACT,
+        call: name.finish(),
+        tool: tool.into(),
+        writes: false,
+        input: input.into(),
+        deadline: Duration::from_secs(10),
+    }
+}
+
 /// One hub record with no application part.
 #[must_use]
 pub fn up(channel: Token, up: host::LinkUp, parts: engine::Parts) -> engine::Event {
@@ -234,6 +256,7 @@ fn fixture_call(
             attempt: Token::new(attempt),
             name: name.to_be_bytes().into(),
             tool: tool.into(),
+            input: Box::new([]),
             writes: true,
             deadline: Duration::from_secs(10),
             decoded,

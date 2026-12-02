@@ -73,7 +73,11 @@ fn followups_past_the_batch_bytes_are_invalid() {
         action: ProposalAction::Batch(batch.clone()),
         reason: Box::new([]),
         as_holder: false,
-        state: ProposalState::Pending { holder: ProposalHolder::Person(1), since: skein_lib::Wall::EPOCH },
+        state: ProposalState::Pending {
+            holder: ProposalHolder::Person(1),
+            since: skein_lib::Wall::EPOCH,
+            holding: None,
+        },
     };
     for followups in [ResultFollowups::Delegates(batch), ResultFollowups::Proposal(Box::new(proposal))] {
         let framing = match &followups {

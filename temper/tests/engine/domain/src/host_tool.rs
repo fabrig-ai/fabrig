@@ -42,6 +42,7 @@ pub fn host_tool(
             attempt: Token::new(run.attempt),
             name: name.clone(),
             tool: tool.into(),
+            input: input.into(),
             writes: tool != b"settings" && !tool.starts_with(b"read_"),
             deadline: Duration::from_secs(10),
             decoded,

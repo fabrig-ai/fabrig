@@ -250,6 +250,15 @@ pub fn documents_landing_to_domain(record: temper_protocol_worker_wire::v1::Docu
         temper_protocol_worker_wire::v1::DocumentsLanding::Moved => temper_engine_domain_forge::CopyLanding::Moved,
         temper_protocol_worker_wire::v1::DocumentsLanding::Explained(held) => temper_engine_domain_forge::CopyLanding::Explained(push_failure_to_domain(held)),
         temper_protocol_worker_wire::v1::DocumentsLanding::Failed => temper_engine_domain_forge::CopyLanding::Failed,
+        temper_protocol_worker_wire::v1::DocumentsLanding::Unchanged => temper_engine_domain_forge::CopyLanding::Unchanged,
+    }
+}
+
+#[must_use]
+pub fn documents_save_phase_to_domain(record: temper_protocol_worker_wire::v1::DocumentsSavePhase) -> temper_engine_domain_forge::DocumentsSavePhase {
+    match record {
+        temper_protocol_worker_wire::v1::DocumentsSavePhase::Delivery => temper_engine_domain_forge::DocumentsSavePhase::Delivery,
+        temper_protocol_worker_wire::v1::DocumentsSavePhase::RunEnd => temper_engine_domain_forge::DocumentsSavePhase::RunEnd,
     }
 }
 

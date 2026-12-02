@@ -31,7 +31,7 @@ fn connector_holding<'a>(driver: &'a Driver, task: u64, subject: &[u8]) -> &'a t
     driver
         .task(task)
         .expect("holder live")
-        .connector_holdings
+        .connector_holdings()
         .iter()
         .find(|kept| kept.subject.as_ref() == subject && kept.connector == 0)
         .expect("jig keeps the holding")
@@ -86,7 +86,7 @@ pub(super) fn offer_and_hear(driver: &mut Driver, run: &engine::Assignment) {
                 if turn.task == retry.task && turn.attempt == retry.attempt)
             }) && writes.iter().any(|write| {
                 matches!(write, Write::Save(Record::Core(Core::Tasks(tasks::Stored::Live(row))))
-                if row.number == retry.task && row.connector_holdings.contains(&kept))
+                if row.number == retry.task && row.connector_holdings().contains(&kept))
             })
         }),
         "the fence and both halves of the receipt are committed together"

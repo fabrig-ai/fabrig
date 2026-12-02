@@ -347,7 +347,7 @@ fn saving_repair_rebriefs(reported: bool) {
     assert!(contains(pull, &head), "{}", String::from_utf8_lossy(pull));
     assert!(contains(pull, b"saved repair in progress"));
     assert_eq!(row(&world, landing).change.last_head, Some(translate::commit(saved)));
-    assert_eq!(live_task(&world, repair.task).tries, tasks::Tries::NONE);
+    assert_eq!(live_task(&world, repair.task).tries(), tasks::Tries::NONE);
     assert_eq!(row(&world, landing).change.state, state);
     assert_eq!(row(&world, landing).delegate, delegate);
     assert_eq!(row(&world, landing).pull, pull_number);

@@ -196,7 +196,7 @@ fn follows_are_readable_in_the_project_but_only_the_owning_task_may_act() {
         Token::new(7),
         other.task,
         other.attempt,
-        live_task(&world, other.task).turn + 1,
+        live_task(&world, other.task).turn() + 1,
         0,
         read,
         b"Read the follow refusal",

@@ -50,14 +50,14 @@ fn second_opinion_runs_safety_by_its_own_charter_and_lens() {
         assert!(matches!(task.contract, tasks::Contract::Verdict { .. }));
         match opens {
             Opens::Gate { number: FLOOR, .. } => {
-                assert!(task.scope.is_none(), "the floor review runs the deployment's charter");
+                assert!(task.scope().is_none(), "the floor review runs the deployment's charter");
                 assert_eq!(run.run.policy.instructions, ways::floor_words(&world));
                 assert!(task.spec.words.split(|byte| *byte == b'\n').any(|line| {
                     line == b"This review also judges way gate `review`: its charter is the deployment's reviewer word for word."
                 }), "the floor's words name the review it shares");
             }
             Opens::Recipe(name) if name.as_ref() == SAFETY_RECIPE => {
-                assert_eq!(task.scope, Some(tasks::CharterRef::Project(SAFETY_CHARTER.into())));
+                assert_eq!(task.scope().cloned(), Some(tasks::CharterRef::Project(SAFETY_CHARTER.into())));
                 assert!(
                     task.spec
                         .words

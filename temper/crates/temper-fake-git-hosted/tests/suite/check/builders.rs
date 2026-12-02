@@ -109,6 +109,7 @@ fn classification(op: &Op, command: &Command, spawn: &Spawn) -> Result<(), Refus
         | Command::Clean
         | Command::Merge { .. }
         | Command::MergeHistory { .. }
+        | Command::Staged(_)
         | Command::Unmerged
         | Command::Add
         | Command::DiffPaths { .. }
@@ -346,6 +347,7 @@ impl Examples {
             body: Box::new([]),
             identity: 1,
             snapshot: snapshot.then(|| Snapshot { remote: REMOTE.into(), account: None, pushed: None }),
+            staged: false,
         }
     }
 

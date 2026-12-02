@@ -353,6 +353,8 @@ fn charter_faults_follow_format_lines_settings_room_count_and_home() {
             "unknown key `model`: a charter's file holds words alone; models, tools, wakes and budgets are settings",
         ),
         (b"+++\nsettings = false\n+++\n", 2, "`settings`: a charter name"),
+        (b"+++\nline = ''\n+++\n", 2, "`line`: one line of 1 to 184 bytes"),
+        (b"+++\nline = \"one\\ntwo\"\n+++\n", 2, "`line`: one line of 1 to 184 bytes"),
         (b"+++\nsettings = '9'\n+++\n", 2, "`9` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter"),
         (
             b"+++\nsettings = 'missing'\n+++\n## part, on: frist\n",
@@ -807,7 +809,7 @@ fn retained_files_and_forge_read_give_the_same_judgement() {
             ),
         ),
     ] {
-        let charter = format!("+++\nsettings = '{settings}'\n+++\nRead the brief.\n");
+        let charter = format!("+++\nsettings = '{settings}'\nline = 'Readies the work.'\n+++\nRead the brief.\n");
         let files =
             [(PAIR.as_bytes(), GOOD_WAY), (OFFERS.as_bytes(), GOOD_OFFERS), (CHARTER.as_bytes(), charter.as_bytes())];
         let (reading, _) = tree(&[
@@ -1289,10 +1291,19 @@ mod fuzzy {
                     ("['diff']", "'diff'", 3, "`takes`: an array of distinct offer input names"),
                 ],
             );
+            let person =
+                format!("headline = 'Ask {seed}'\nstart = 'ask'\ntakes = []\n[tasks.ask]\nexecutor = 'person'\n");
+            let person_takes = (
+                "takes = []",
+                pick(&mut rng, &["takes = ['words']", "takes = ['words', 'documents']"]),
+                3,
+                "`takes`: an accept can't start a person, so no chat offers this way; `ask` is a person",
+            );
             for (way, defaults, (from, to, line, why)) in [
                 (good.as_str(), None, old_member),
                 (with_gate.as_str(), Some(DEFAULTS), new_member),
                 (land.as_str(), None, take_member),
+                (person.as_str(), None, person_takes),
             ] {
                 let (reading, _) = project_with_defaults(way, defaults).read(FILE_BYTES);
                 let judged = reading.judge(Home::Here, &deployment, Some(&reading));
@@ -1305,8 +1316,8 @@ mod fuzzy {
 
                 let changed = way.replace(from, to);
                 let changed_defaults = defaults.map(|text| text.replace(from, to));
-                let (reading, _) = project_with_defaults(&changed, changed_defaults.as_deref()).read(FILE_BYTES);
-                let judged = reading.judge(Home::Here, &deployment, Some(&reading));
+                let (candidate, _) = project_with_defaults(&changed, changed_defaults.as_deref()).read(FILE_BYTES);
+                let judged = candidate.judge(Home::Here, &deployment, Some(&reading));
                 assert_eq!(judged.faults.len(), 1, "seed {seed}: {judged:?}");
                 assert_eq!(
                     (judged.faults[0].line, judged.faults[0].why.as_ref()),

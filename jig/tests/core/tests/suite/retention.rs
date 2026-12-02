@@ -56,7 +56,7 @@ pub(super) fn read(world: &mut World, record: &tasks::TaskRecord) {
         jig_domain_people::PartyIntent::one(
             jig_domain_contract::requests::ApplicationScope::Own,
             jig_domain_contract::ops::Op::Seen {
-                seen: people::Seen::Conversation { task: record.number, through: record.last_reply },
+                seen: people::Seen::Conversation { task: record.number, through: record.last_reply() },
             },
         ),
     );

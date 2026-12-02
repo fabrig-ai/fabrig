@@ -7,9 +7,9 @@ const HAND: &[u8] = b"hand-it-over";
 const MILE: &[u8] = b"milestone";
 const EXITS: [&[u8]; 3] = [LAND, HAND, MILE];
 const PROMPTS: [&[u8]; 3] = [
-    b"Land this? It lands after CI, once up to date.",
-    b"Hand this over? It lands after CI, once up to date, after its review.",
-    b"Start this milestone? Its goals: shape; reads, after shape; pages, after shape and reads. Each goal lands after CI, once up to date. It may spend up to 60.",
+    b"It lands after CI, once up to date.",
+    b"It lands after CI, once up to date, after its review.",
+    b"Its goals: shape; reads, after shape; pages, after shape and reads. Each goal lands after CI, once up to date. It may spend up to 60.",
 ];
 
 pub(super) const GOALS: &[u8] = b"# Goals\n\n## shape: The store's new shape\nBudget: 20\n\nRewrite the store to the shape the draft names.\n\n## reads: Reads of the new shape\nAfter: shape\nBudget: 20\n\nThe reads the pages draw.\n\n## pages: Draw the pages\nAfter: shape, reads\nBudget: 20\n";

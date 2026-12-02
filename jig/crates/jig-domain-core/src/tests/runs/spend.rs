@@ -68,7 +68,7 @@ fn a_delegating_run_reserves_half_the_task_funds_up_to_the_cap() {
         assert_eq!(claim(&mut core, &limits), expected);
         let row = core.tasks.task(TASK).expect("claimed task");
         assert_eq!(row.numbers.reserved, expected);
-        assert_eq!(row.run_reserved, expected);
+        assert_eq!(row.run_reserved(), expected);
     }
 }
 
@@ -79,7 +79,7 @@ fn small_delegating_runs_reserve_the_whole_up_to_the_cap() {
         assert_eq!(claim(&mut core, &limits), expected);
         let row = core.tasks.task(TASK).expect("claimed task");
         assert_eq!(row.numbers.reserved, expected);
-        assert_eq!(row.run_reserved, expected);
+        assert_eq!(row.run_reserved(), expected);
     }
 }
 
@@ -90,7 +90,7 @@ fn a_delegating_run_whose_half_is_at_the_minimum_reserves_the_whole() {
         assert_eq!(claim(&mut core, &limits), budget);
         let row = core.tasks.task(TASK).expect("claimed task");
         assert_eq!(row.numbers.reserved, budget);
-        assert_eq!(row.run_reserved, budget);
+        assert_eq!(row.run_reserved(), budget);
     }
 }
 
@@ -116,7 +116,7 @@ fn a_whole_at_or_below_the_minimum_or_a_half_short_of_the_reserve_is_held_for_bu
             tasks::Phase::Held { was: tasks::Was::Active(tasks::Active::Due), why: tasks::Hold::Budget, source: None }
         );
         assert_eq!(row.numbers.reserved, 0);
-        assert_eq!(row.run_reserved, 0);
+        assert_eq!(row.run_reserved(), 0);
     }
 }
 

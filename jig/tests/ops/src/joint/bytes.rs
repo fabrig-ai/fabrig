@@ -7,8 +7,11 @@ use jig_client_protocol_kit::{fixtures, native::wire::Wire, net::Net};
 use jig_client_protocol_wire::Record as _;
 use jig_client_shell_native::{Conn, Connections};
 use jig_domain_core as core;
+use jig_domain_core::engine::{Peer, party};
 use jig_ops_client_domain as d;
-use jig_ops_domain as root;
+use jig_ops_domain::{self as root, ObservabilityOutput};
+use jig_ops_domain_infrastructure as infra;
+use jig_ops_domain_observability as obs;
 use jig_protocol_engine_clients::{self as clients, FromApplication, SecretsAnswer, SecretsRequest};
 use jig_protocol_engine_clients_http as http;
 use skein_lib::{Env, Queue, Time, Token, Wall};
@@ -523,7 +526,7 @@ impl Bytes {
             }
             clients::Request::Party(event) => {
                 let watcher = jig_client_protocol_kit::watcher(&event);
-                joint.send_event(root::Event::Party(*event));
+                joint.send_event(root::Event::Jig(core::Event::Party(*event)));
                 if let Some(watcher) = watcher {
                     self.pending_admissions.push(watcher);
                 }
@@ -575,7 +578,14 @@ impl Bytes {
     }
     fn packet(&mut self, joint: &mut Joint, packet: root::Output) {
         match packet {
-            root::Output::Party(held) => {
+            root::Output::Jig(Peer::Party(
+                now @ (party::Out::RunText { .. } | party::Out::WatchRefused { .. } | party::Out::SignInRefused { .. }),
+            )) => {
+                if let Some(event) = jig_client_protocol_kit::now_event(now) {
+                    self.event(event);
+                }
+            }
+            root::Output::Jig(Peer::Party(held)) => {
                 if let core::engine::party::Out::ApplicationWatchEnded { watcher, why, .. } = held {
                     self.subjects.remove(&watcher);
                     self.event(clients::Event::WatchEnded { watcher, why });
@@ -587,11 +597,6 @@ impl Bytes {
                         joint.lost_final_answers += 1;
                         self.net.cut_answer();
                     }
-                    self.event(event);
-                }
-            }
-            root::Output::PartyNow(now) => {
-                if let Some(event) = jig_client_protocol_kit::now_event(now) {
                     self.event(event);
                 }
             }
@@ -614,59 +619,59 @@ impl Bytes {
                 let (family, record) = document_bytes(subject.clone(), document, &joint.limits);
                 self.event(clients::Event::Application(FromApplication::Delivery { watcher, family, record }));
             }
-            root::Output::ApplicationRead { reply, answer } => {
+            root::Output::Infrastructure(infra::Held::ClientRead { reply, answer }) => {
                 let token = reply.into_token();
                 let Some(subject) = self.reads.remove(&token) else { return };
-                let reply = skein_lib::ReplyTo::new(token);
-                let (family, record) = match subject {
-                    Subject::Infrastructure(subject) => {
-                        let value = match answer {
-                            Ok(document) => {
-                                joint.observe_environment(&document);
-                                let ApplicationDocument::Infrastructure(value) =
-                                    application_document(Subject::Infrastructure(subject), document, &joint.limits)
-                                else {
-                                    panic!("infrastructure read")
-                                };
-                                d::infrastructure::ReadResult::Value(value)
-                            }
-                            Err(root::ClientMissing::Unknown) => d::infrastructure::ReadResult::Unknown,
-                            Err(root::ClientMissing::NotAllowed) => d::infrastructure::ReadResult::NotAllowed,
+                let value = match answer {
+                    Ok(document) => {
+                        let document = root::ClientDocument::Infrastructure(Box::new(document));
+                        joint.observe_environment(&document);
+                        let ApplicationDocument::Infrastructure(value) =
+                            application_document(subject, document, &joint.limits)
+                        else {
+                            panic!("infrastructure read")
                         };
-                        (2, d::wire::infrastructure::read_answer(&value).expect("whole infrastructure read"))
+                        d::infrastructure::ReadResult::Value(value)
                     }
-                    Subject::Observability(subject) => {
-                        let value = match answer {
-                            Ok(document) => {
-                                joint.observe_environment(&document);
-                                let ApplicationDocument::Observability(value) =
-                                    application_document(Subject::Observability(subject), document, &joint.limits)
-                                else {
-                                    panic!("observability read")
-                                };
-                                d::observability::ReadResult::Value(value)
-                            }
-                            Err(root::ClientMissing::Unknown) => d::observability::ReadResult::Unknown,
-                            Err(root::ClientMissing::NotAllowed) => d::observability::ReadResult::NotAllowed,
-                        };
-                        (1, d::wire::observability::read_answer(&value).expect("whole observability read"))
-                    }
+                    Err(infra::DocumentMissing::Unknown) => d::infrastructure::ReadResult::Unknown,
+                    Err(infra::DocumentMissing::NotAllowed) => d::infrastructure::ReadResult::NotAllowed,
                 };
-                self.event(clients::Event::Application(FromApplication::Read { reply, family, record: Some(record) }));
+                let record = d::wire::infrastructure::read_answer(&value).expect("whole infrastructure read");
+                self.event(clients::Event::Application(FromApplication::Read {
+                    reply: skein_lib::ReplyTo::new(token),
+                    family: 2,
+                    record: Some(record),
+                }));
             }
-            root::Output::IncidentAssociationRefused { .. }
-            | root::Output::Account(_)
+            root::Output::Observability(ObservabilityOutput::Held(obs::Held::ClientRead { reply, answer })) => {
+                let token = reply.into_token();
+                let Some(subject) = self.reads.remove(&token) else { return };
+                let value = match answer {
+                    Ok(document) => {
+                        let document = root::ClientDocument::Observability(Box::new(document));
+                        joint.observe_environment(&document);
+                        let ApplicationDocument::Observability(value) =
+                            application_document(subject, document, &joint.limits)
+                        else {
+                            panic!("observability read")
+                        };
+                        d::observability::ReadResult::Value(value)
+                    }
+                    Err(obs::DocumentMissing::Unknown) => d::observability::ReadResult::Unknown,
+                    Err(obs::DocumentMissing::NotAllowed) => d::observability::ReadResult::NotAllowed,
+                };
+                let record = d::wire::observability::read_answer(&value).expect("whole observability read");
+                self.event(clients::Event::Application(FromApplication::Read {
+                    reply: skein_lib::ReplyTo::new(token),
+                    family: 1,
+                    record: Some(record),
+                }));
+            }
+            root::Output::Jig(_)
             | root::Output::Commit { .. }
-            | root::Output::ConnectorLoad(_)
-            | root::Output::Store(_)
             | root::Output::Observability(_)
             | root::Output::Infrastructure(_)
-            | root::Output::Read { .. }
-            | root::Output::Host { .. }
             | root::Output::ToChild(_)
-            | root::Output::EngineApplication(_)
-            | root::Output::ProjectMade { .. }
-            | root::Output::Assemble(_)
             | root::Output::Stop => panic!("only public client packets enter the byte face"),
         }
     }

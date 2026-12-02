@@ -63,7 +63,7 @@ temper-engine-domain                       the root: the journal, routing, trans
 │   └── temper-engine-domain-forge-issues  the goals' issues
 ├── temper-engine-domain-see               addresses, read order and answers for `see` (agent/ask-temper.md, 1)
 ├── temper-engine-domain-views             row parts, milestone reads, Changes provenance and status words
-├── temper-engine-domain-procedures        work and procedure decisions; procedure, effect and status flights
+├── temper-engine-domain-procedures        work and procedure decisions, change hold accounts, procedure flights
 ├── temper-engine-domain-settings          typed setting judgements, work settings and playground flights
 ├── temper-engine-domain-reporting         read projections, host calls and proposal views
 ├── temper-engine-domain-calendar          each project's funding period, renewed on a span (5.7)
@@ -102,6 +102,11 @@ temper-engine-domain                       the root: the journal, routing, trans
   landing formation and unavailable phases, status role reads, way
   catch-up reads and makes, effect descriptions and entry admissions,
   and the volatile observations and release marks of durable limit holds.
+  Procedures assemble change hold accounts from the forge's retained records
+  and the current decision's evidence, including on replay and restore, and
+  attach recovery commands at the task's current hold revision
+  (`forge/change/repairs.md`, 1). The root orders those saves and holds in
+  the journal.
   Settings keeps playground start, reset and reply bindings. Reporting
   keeps staged host calls and asks, keyed and rendering replies, and ways
   proposal reads. The root still admits and orders every hand-off (section
@@ -149,7 +154,8 @@ temper-engine-domain/src/
 ├── admission.rs        what the journal takes before any child changes (section 4)
 ├── domain.rs           Domain, step, fire, release: the one shape (section 4)
 ├── decision.rs         the decision and the journal's limits (section 4)
-├── route.rs, route/    which child each event and hand-off goes to, including `see` flights (section 5)
+├── route.rs, route/    routes child events and hand-offs, including `see` flights (section 5)
+│   └── forge_route/    routes forge decisions; change hold accounts come from procedures' change_holds.rs
 ├── translate.rs        Config and the small total functions (section 6)
 ├── assemble.rs         assignments and briefs from their owners' parts (section 7)
 ├── link.rs             the hub's link records, and what a run left (sections 3 and 7)

@@ -29,8 +29,8 @@ pub(super) fn fact(label: &[u8], value: &[u8]) -> Fact {
     Fact { label: text(label, LABEL), value: cut_on_word(value, VALUE) }
 }
 
-pub(super) fn card(who: &[u8], name: &[u8], facts: Box<[Fact]>) -> Card {
-    Card { who: text(who, WHO), name: text(name, NAME), facts }
+pub(super) fn card(who: &[u8], name: &[u8], facts: Box<[Fact]>, line: &[u8]) -> Card {
+    Card { who: text(who, WHO), name: text(name, NAME), facts, line: Some(line.into()) }
 }
 
 pub(super) fn stop(actor: Actor, step: Step, words: &[u8], opens: Opens, card: Card) -> Stop {
@@ -45,7 +45,7 @@ pub(super) fn agent_card(inputs: &Inputs, charter: u32, who: &[u8], name: &[u8])
         return role_card(agent, who, name);
     }
     let value = bytes::concat(&[b"charter ", &number(charter)]);
-    card(who, name, Box::new([fact(b"Charter", &value)]))
+    card(who, name, Box::new([fact(b"Charter", &value)]), crate::AGENT_LINE)
 }
 
 /// The coordinator's agent facts followed by its order or landing (temper/docs/design/domain/forge/change/branch-path.md).
@@ -92,6 +92,7 @@ pub fn role_card(agent: &super::Agent, who: &[u8], name: &[u8]) -> Card {
             fact(b"Can", &agent.can),
             Fact { label: text(b"Asked to", LABEL), value: asked },
         ]),
+        &crate::line_from_asked(&agent.asked),
     )
 }
 

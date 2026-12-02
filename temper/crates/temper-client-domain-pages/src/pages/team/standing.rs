@@ -54,6 +54,7 @@ struct Listed {
     line: c::TaskLine,
     handle: Option<Handle>,
     now: Option<Now>,
+    now_answered: bool,
     reading: bool,
     refresh: bool,
 }
@@ -106,6 +107,17 @@ impl Standing {
     }
     pub(super) fn count(&self) -> Option<u32> {
         if self.read { Some(self.rows.len()) } else { None }
+    }
+    pub(super) fn launchpad_answered(&self) -> bool {
+        if !self.read {
+            return false;
+        }
+        for row in self.rows.iter().take(4) {
+            if !row.now_answered {
+                return false;
+            }
+        }
+        true
     }
     pub(super) fn configure(
         &mut self,
@@ -305,8 +317,12 @@ impl Standing {
                         if let Some(handle) = row.handle.take() {
                             unwatch(handle, out);
                         }
+                        row.now_answered = false;
                         row.now = match page {
-                            Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(page))) => note_body(page, b"now"),
+                            Readout::Jig(c::ReadResult::Value(c::ReadValue::Notes(page))) => {
+                                row.now_answered = page.after.is_none() && !page.cut;
+                                note_body(page, b"now")
+                            }
                             Readout::Jig(_) | Readout::Family { .. } | Readout::Limit | Readout::NotServed { .. } => {
                                 None
                             }
@@ -321,6 +337,7 @@ impl Standing {
                     if row.handle == Some(*handle) {
                         row.reading = false;
                         row.now = None;
+                        row.now_answered = false;
                         if let Some(handle) = row.handle.take() {
                             unwatch(handle, out);
                         }
@@ -359,11 +376,19 @@ impl Standing {
             if duplicate {
                 continue;
             }
-            let mut listed = Listed { line: line.clone(), handle: None, now: None, reading: false, refresh: true };
+            let mut listed = Listed {
+                line: line.clone(),
+                handle: None,
+                now: None,
+                now_answered: false,
+                reading: false,
+                refresh: true,
+            };
             for row in self.rows.iter_mut() {
                 if row.line.chip.task == line.chip.task {
                     listed.handle = row.handle.take();
                     listed.now = row.now.take();
+                    listed.now_answered = row.now_answered;
                     listed.reading = row.reading;
                     // A note write and a park do not move last_activity. Each
                     // delivered line invalidates its Now; an in-flight read coalesces it.
@@ -537,6 +562,7 @@ fn close_now(row: &mut Listed, out: &mut Queue<Request>) {
         unwatch(handle, out);
     }
     row.now = None;
+    row.now_answered = false;
     row.reading = false;
     row.refresh = true;
 }

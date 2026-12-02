@@ -177,24 +177,29 @@ pub(crate) fn finish(
     result
 }
 
-/// When a call's answer goes out: after its latency, or late.
+/// When a call's answer goes out: after its drawn latency or a read's hold.
 pub(crate) fn latency(
     domain: &mut Domain,
     env: &Env<Config>,
     subject: &Fell,
     repository: &[u8],
     extra: Duration,
+    held: Option<Duration>,
 ) -> Time {
     let config = &env.limits;
     let late = domain.rng.chance(config.late);
     let span = if late {
-        domain.tally.late = domain.tally.late.saturating_add(1);
         draw(domain, config.late_min, config.late_max)
     } else {
         draw(domain, config.latency_min, config.latency_max)
     };
+    // A held read consumes both draws without reporting a late fault.
+    if let Some(held) = held {
+        return env.now.saturating_add(held);
+    }
     let until = env.now.saturating_add(span).saturating_add(extra);
     if late {
+        domain.tally.late = domain.tally.late.saturating_add(1);
         domain.call_fell(subject, Some(repository), Fault::Late, Some(until));
     }
     until

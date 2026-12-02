@@ -56,8 +56,23 @@ pub(crate) fn route_answer(
             for number in refused {
                 invalid |= *number == 0 || Some(*number) > proof.offered;
             }
-            if invalid_saved || invalid || past_batch_bytes(&limits.tasks, &end) {
-                (cumulative, tasks::End::Failed(tasks::Class::Invalid), None)
+            let unreadable = if invalid_saved {
+                Some(b"its saved state does not translate".as_slice())
+            } else if invalid {
+                Some(b"it read a message it was never offered".as_slice())
+            } else if invalid_reason(&end) {
+                Some(b"its answer's parts are past their bounds".as_slice())
+            } else if past_batch_bytes(&limits.tasks, &end) {
+                Some(b"its result is past the batch's bytes".as_slice())
+            } else {
+                None
+            };
+            if let Some(reason) = unreadable {
+                (
+                    cumulative,
+                    tasks::End::FailedWithReason { class: tasks::Class::Invalid, reason: Box::from(reason) },
+                    None,
+                )
             } else {
                 if !refused.is_empty() {
                     work.push(Work::Tasks(tasks::Event::Refusals {
@@ -249,12 +264,14 @@ fn place_reason(words: &[u8]) -> Box<[u8]> {
     reason.finish()
 }
 
-fn past_batch_bytes(limits: &tasks::Limits, end: &tasks::End) -> bool {
-    if let tasks::End::FailedWithReason { reason, .. } = end
-        && (reason.len() > skein_lib::usize_of(tasks::REASON_BYTES) || !skein_lib::bytes::is_utf8(reason))
-    {
-        return true;
+fn invalid_reason(end: &tasks::End) -> bool {
+    if let tasks::End::FailedWithReason { reason, .. } = end {
+        return reason.len() > skein_lib::usize_of(tasks::REASON_BYTES) || !skein_lib::bytes::is_utf8(reason);
     }
+    false
+}
+
+fn past_batch_bytes(limits: &tasks::Limits, end: &tasks::End) -> bool {
     let batch = match end {
         tasks::End::FinishedWithFollowups { followups, .. } => match followups {
             tasks::ResultFollowups::Delegates(batch) => Some(batch),

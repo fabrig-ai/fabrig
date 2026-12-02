@@ -88,7 +88,7 @@ fn gate_repair(world: &mut World, sweep: &Sweep) -> u64 {
     assert_eq!(world.try_inspect(&raw::Read::PullFiles { number: pull, page: 1, limit: 1 }), Err(raw::Error::TooLarge));
     let fault = world.inject(PULL_FILES, struck(world, task));
     world.take_calls();
-    let mut brief = String::from_utf8(world.repair_words(task, why).into()).expect("instruction");
+    let mut brief = String::from_utf8(world.repair_words(task, &why).into()).expect("instruction");
     brief.push_str(&String::from_utf8(world.ci_brief(task, head).into()).expect("CI brief"));
     evidence(
         world,

@@ -504,7 +504,12 @@ fn stop_answer(which: u8) -> d::Domain {
 
 fn ways_panel(kept: bool) -> temper_client_protocol_wire::v1::WaysPanel {
     use temper_client_protocol_wire::v1 as w;
-    let path = w::BranchPath { repository: None, branch: b"main".as_slice().into(), stops: List::with_capacity(0) };
+    let path = w::BranchPath {
+        gathered: None,
+        repository: None,
+        branch: b"main".as_slice().into(),
+        stops: List::with_capacity(0),
+    };
     let way = w::StockWay {
         headline: b"".as_slice().into(),
         name: b"A way".as_slice().into(),
@@ -528,5 +533,7 @@ fn ways_panel(kept: bool) -> temper_client_protocol_wire::v1::WaysPanel {
         own: path,
         may_change: true,
         files: List::with_capacity(0),
+        offered: List::with_capacity(0),
+        gallery: List::with_capacity(0),
     }
 }

@@ -445,6 +445,7 @@ const CURRENT_REGISTRY_TYPES: &[(Owner, &str, &str)] = &[
     (Owner::Application, "temper-store", "setting"), // Named area and triager owners.
     (Owner::Application, "temper-store", "hold"),    // Catch-up tip defaults to none.
     (Owner::Application, "temper-store", "landing"),
+    (Owner::Application, "temper-store", "history_event"), // A history event can be settled.
     // A forge's client ID defaults to none; people's own links have their own type.
     (Owner::Application, "temper-store", "forge"),
     (Owner::Application, "temper-store", "person_link"),

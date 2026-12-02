@@ -544,12 +544,19 @@ pub const TRIALS_SUBJECT: u64 = temper_engine_domain_trials::TRIALS_SUBJECT;
 /// Forge reads through party authorization (temper/docs/design/client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeRead {
+    Chats {
+        project: Option<u32>,
+    },
     Copy {
         task: u64,
     },
     Documents {
         task: u64,
         query: DocumentsRead,
+    },
+    CopyChanges {
+        task: u64,
+        query: CopyChangesQuery,
     },
     /// The service supplies rows after the root authorizes the read and counts held bytes.
     Limits {
@@ -565,6 +572,7 @@ pub enum ForgeRead {
     Ways {
         project: u32,
     },
+    WaysBatch(Box<WaysBatchRead>),
     History(forge::history::Query),
     Finding {
         project: u32,
@@ -593,6 +601,34 @@ pub enum ForgeRead {
         key: u64,
     },
 }
+/// A client's uncommitted method (client/forge/records.md, 13).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaysBatchRead {
+    pub project: u32,
+    pub offer: Box<[Box<[u8]>]>,
+    pub default: Box<[WaysDefault]>,
+    pub files: Box<[forge::DotTemperFile]>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaysDefault {
+    pub command: WorkCommand,
+    pub way: Box<[u8]>,
+}
+
+/// The drawing and judgement of a batch, with nothing retained by the read.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WaysBatchAnswer {
+    pub ways: Box<[temper_engine_domain_ways::WayRow]>,
+    pub faults: Box<[Box<[u8]>]>,
+    pub past: u32,
+    pub exits: Box<[forge::CopyExitView]>,
+}
+
+pub use temper_engine_domain_views::copy_changes::{
+    CopyChangedFile, CopyChanges, CopyChangesQuery, CopyFileChange, CopyFileRename, CopyLineCounts, CopyLines,
+    CopySince,
+};
 pub use temper_engine_domain_views::documents::{
     DocumentsCommit, DocumentsRead, DocumentsSummary, DocumentsVersion, DocumentsVersionsPage, LinkedDocument,
     TaskDetails,
@@ -609,10 +645,12 @@ pub struct HeldAreas {
 /// Typed forge read answers, encoded at the clients' boundary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeReadAnswer {
+    Chats(forge::Chats),
     Copy(Option<Box<forge::CopyView>>),
     TaskDetails(Box<TaskDetails>),
     DocumentsShow(Result<Box<DocumentsVersion>, Box<[u8]>>),
     DocumentsVersions(Result<Box<DocumentsVersionsPage>, Box<[u8]>>),
+    CopyChanges(Result<Box<CopyChanges>, Box<[u8]>>),
     Limits {
         after: Option<Box<[u8]>>,
         held: u64,
@@ -623,6 +661,7 @@ pub enum ForgeReadAnswer {
     },
     Milestone(Option<forge::MilestoneTotals>),
     Ways(Box<WorkWays>),
+    WaysBatch(Box<WaysBatchAnswer>),
     History(forge::history::Reply),
     /// Keep finding detail out of every journal delivery slot's inline size.
     Finding(Option<Box<forge::FindingAnswer>>),

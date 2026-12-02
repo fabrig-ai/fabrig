@@ -28,6 +28,7 @@ fn first_link_opening(
         &crate::limits::stock(),
         crate::host::Echo::None,
         super::fixtures::Opening {
+            ripgrep: None,
             parent: None,
             link_form: crate::terminal::LinkForm::Bare,
             log_lines,
@@ -55,6 +56,7 @@ fn front_harness_buffer(steps: &[Step], parent: Option<u32>, buffer: u32) -> Har
         &crate::limits::stock(),
         crate::host::Echo::None,
         super::fixtures::Opening {
+            ripgrep: None,
             parent,
             link_form: crate::terminal::LinkForm::Bare,
             log_lines: Box::new([]),
@@ -77,6 +79,7 @@ fn group_front_harness(steps: temper_forge_setup::Steps, items: &[skein_fake_mac
         &crate::limits::stock(),
         crate::host::Echo::None,
         super::fixtures::Opening {
+            ripgrep: None,
             parent: None,
             link_form: crate::terminal::LinkForm::Bare,
             log_lines: Box::new([]),
@@ -882,6 +885,7 @@ fn startup_log_and_record_diagnostics_follow_the_block() {
         &crate::limits::stock(),
         crate::host::Echo::None,
         super::fixtures::Opening {
+            ripgrep: None,
             parent: None,
             link_form: crate::terminal::LinkForm::Bare,
             log_lines: Box::new([]),
@@ -919,6 +923,7 @@ fn with_no_first_link_after_block_is_at_the_start_and_the_first_serve_link_gets_
         &crate::limits::stock(),
         crate::host::Echo::None,
         super::fixtures::Opening {
+            ripgrep: None,
             parent: None,
             link_form: crate::terminal::LinkForm::Bare,
             log_lines: Box::new([]),
@@ -1143,6 +1148,7 @@ fn parent_harness(parent: Option<u32>) -> Harness {
         &crate::limits::stock(),
         crate::host::Echo::None,
         super::fixtures::Opening {
+            ripgrep: None,
             parent,
             link_form: crate::terminal::LinkForm::Bare,
             log_lines: Box::new([]),
@@ -2768,6 +2774,7 @@ fn debug_of_settings_and_first_link_hides_credentials_and_the_url() {
                 None
             },
             first_link: Some(link),
+            ripgrep: None,
             after_block: Box::new([]),
             log_lines: Box::new([]),
             parent: None,
@@ -2783,7 +2790,7 @@ fn debug_of_settings_and_first_link_hides_credentials_and_the_url() {
             stderr: Fd::new(2),
         };
         let expected = alloc::fmt::format(format_args!(
-            "Settings {{ program: {:?}, parent: None, environment_entries: 2, serve: {:?}, listeners: {:?}, root: {:?}, echo: {:?}, data: {:?}, log_lines: [], first_link: Some(FirstLink {{ .. }}), front: {}, link_form: Bare, word: {:?}, after_block_bytes: 0, signals: {:?}, stdout: {:?}, stderr: {:?} }}",
+            "Settings {{ program: {:?}, parent: None, environment_entries: 2, serve: {:?}, listeners: {:?}, root: {:?}, echo: {:?}, data: {:?}, log_lines: [], first_link: Some(FirstLink {{ .. }}), front: {}, ripgrep: None, link_form: Bare, word: {:?}, after_block_bytes: 0, signals: {:?}, stdout: {:?}, stderr: {:?} }}",
             settings.program,
             settings.serve,
             settings.listeners,
@@ -3102,6 +3109,7 @@ fn each_link_reads_on_stdout_as_its_form_has_it() {
             &crate::limits::stock(),
             crate::host::Echo::None,
             super::fixtures::Opening {
+                ripgrep: None,
                 parent: None,
                 link_form: form,
                 log_lines: Box::new([]),
@@ -3141,6 +3149,7 @@ fn the_widest_link_is_whole_on_a_terminal_and_one_byte_more_is_refused() {
             &crate::limits::stock(),
             crate::host::Echo::None,
             super::fixtures::Opening {
+                ripgrep: None,
                 parent: None,
                 link_form: crate::terminal::LinkForm::Osc8,
                 log_lines: Box::new([]),

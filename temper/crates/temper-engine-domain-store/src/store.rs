@@ -155,6 +155,7 @@ pub enum CallAnswer {
         message: u64,
         deferred: bool,
         passed: Option<jig_domain_core::MessagePass>,
+        subject: Option<Box<[u8]>>,
     },
     /// Reciprocal task references were installed.
     Introduced,
@@ -387,8 +388,8 @@ impl CallAnswer {
             Self::EffectRefused(problem) => Part::EffectRefused(problem.clone()),
             Self::ControlRefused(problem) => Part::ControlRefused(problem.clone()),
             Self::ControlDenied { answer } => Part::ControlDenied { answer: *answer },
-            Self::Sent { message, deferred, passed } => {
-                Part::Sent { message: *message, deferred: *deferred, passed: *passed }
+            Self::Sent { message, deferred, passed, subject } => {
+                Part::Sent { message: *message, deferred: *deferred, passed: *passed, subject: subject.clone() }
             }
             Self::Introduced => Part::Introduced,
             Self::MessageRefused(problem) => Part::MessageRefused(problem.clone()),
@@ -461,8 +462,8 @@ impl CallAnswer {
             Part::EffectRefused(problem) => Self::EffectRefused(problem.clone()),
             Part::ControlRefused(problem) => Self::ControlRefused(problem.clone()),
             Part::ControlDenied { answer } => Self::ControlDenied { answer: *answer },
-            Part::Sent { message, deferred, passed } => {
-                Self::Sent { message: *message, deferred: *deferred, passed: *passed }
+            Part::Sent { message, deferred, passed, subject } => {
+                Self::Sent { message: *message, deferred: *deferred, passed: *passed, subject: subject.clone() }
             }
             Part::Introduced => Self::Introduced,
             Part::MessageRefused(problem) => Self::MessageRefused(problem.clone()),
@@ -935,6 +936,7 @@ pub fn record_bytes(record: &Record) -> Option<u64> {
                     | Op::Conclude { .. }
                     | Op::Message { .. }
                     | Op::Defer { .. }
+                    | Op::DeferHolding { .. }
                     | Op::Talk { .. }
                     | Op::Leave { .. }
                     | Op::Introduce { .. }

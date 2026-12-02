@@ -837,7 +837,7 @@ fn landing_repair_panel(reason: change::Repair, gate: u16) {
     value.in_landing = Some(13);
     value.task = 4;
     value.runs = Some(15);
-    value.step = forge::PanelStep::Repairing(reason);
+    value.step = forge::PanelStep::repairing(&reason);
     let decoded = decoded_panel(value, &fixtures::forge_table(&[]));
     assert_eq!(decoded.task, 4);
     assert_eq!(decoded.runs, Some(15));
@@ -850,6 +850,7 @@ fn a_blamed_landing_repair_panel_keeps_its_gate_and_delegate() {
         change::Repair::LandingAt {
             gate: 0,
             candidate: [7; 32],
+            settled: None,
             below: Some(change::Below {
                 by_test: false,
                 top: false,
@@ -884,10 +885,10 @@ fn every_panel_step_keeps_its_payload_on_the_wire() {
         (forge::PanelStep::First, w::Step::First),
         (forge::PanelStep::Updating, w::Step::Updating),
         (forge::PanelStep::Resolving, w::Step::Resolving),
-        (forge::PanelStep::Repairing(change::Repair::Ci), repairing(w::Reason::Ci)),
-        (forge::PanelStep::Repairing(change::Repair::Gate(9)), repairing(w::Reason::Gate(w::GateReason { gate: 9 }))),
-        (forge::PanelStep::Repairing(change::Repair::Semantic), repairing(w::Reason::Semantic)),
-        (forge::PanelStep::Repairing(change::Repair::Review { head: [7; 32] }), repairing(w::Reason::Review)),
+        (forge::PanelStep::repairing(&change::Repair::Ci), repairing(w::Reason::Ci)),
+        (forge::PanelStep::repairing(&change::Repair::Gate(9)), repairing(w::Reason::Gate(w::GateReason { gate: 9 }))),
+        (forge::PanelStep::repairing(&change::Repair::Semantic), repairing(w::Reason::Semantic)),
+        (forge::PanelStep::repairing(&change::Repair::Review { head: [7; 32] }), repairing(w::Reason::Review)),
         (forge::PanelStep::Landing, w::Step::Landing),
         (forge::PanelStep::Landed { merge: [8; 32] }, w::Step::Landed(w::Landed { merge: [8; 32] })),
     ] {
@@ -1871,6 +1872,7 @@ fn landing_view() -> forge::LandingView {
         stale_proofs: 3,
         turn: Some(62),
         members: Box::new([forge::LandingMember {
+            settled: None,
             head: Some([1; 32]),
             left: Some(forge::LandingLeave::Refused { gate: 4 }),
             judgement: Some(forge::PrefixJudgement {
@@ -1908,6 +1910,23 @@ fn landing_view() -> forge::LandingView {
         }]),
     }
 }
+#[test]
+fn a_landing_family_document_keeps_its_members_settlement() {
+    let mut value = landing_view();
+    value.members[0].left = None;
+    value.members[0].settled = Some(forge::preparation::Settlement {
+        earlier: true,
+        count: 3,
+        files: Box::new([Box::from(b"one".as_slice()), Box::from(b"two".as_slice())]),
+        cut: true,
+    });
+    let bytes = family::document(forge::Document::Landing(value), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
+    let got = wire::decode_landing_panel(&bytes, &w::CEILINGS).unwrap();
+    let settled = got.members.get(0).unwrap().settled.as_ref().unwrap();
+    assert_eq!((settled.count, settled.cut), (3, true));
+    assert_eq!(settled.files.as_slice(), [Box::from(b"one".as_slice()), Box::from(b"two".as_slice())]);
+}
+
 #[test]
 fn a_first_round_search_uses_its_members_base_at_boundary_zero() {
     let mut value = landing_view();
@@ -3247,12 +3266,18 @@ fn ways_path() -> (ways::Path, w::BranchPath) {
         ways::Fact { label: b"Asked to".as_slice().into(), value: b"Make the change.".as_slice().into() },
         ways::Fact { label: b"Charter".as_slice().into(), value: b"charter 3".as_slice().into() },
     ]);
-    let card = ways::Card { who: b"an agent".as_slice().into(), name: b"the coder".as_slice().into(), facts };
+    let card = ways::Card {
+        who: b"an agent".as_slice().into(),
+        name: b"the coder".as_slice().into(),
+        facts,
+        line: Some(b"Make the change.".as_slice().into()),
+    };
     let mut wire_facts = List::with_capacity(4);
     for fact in &card.facts {
         wire_facts.push(w::Fact { label: fact.label.clone(), value: fact.value.clone() }).unwrap();
     }
-    let wire_card = w::Card { who: card.who.clone(), name: card.name.clone(), facts: wire_facts };
+    let wire_card =
+        w::Card { who: card.who.clone(), name: card.name.clone(), facts: wire_facts, line: card.line.clone() };
     let mut stops = List::uncapped();
     let mut wire_stops = List::with_capacity(7);
     for (actor, step, words, opens, wire_actor, wire_step, wire_opens, needed, over) in [
@@ -3352,8 +3377,13 @@ fn ways_path() -> (ways::Path, w::BranchPath) {
     let repository = Some(Box::from(b"acme/shop".as_slice()));
     let branch: Box<[u8]> = Box::from(b"main".as_slice());
     (
-        ways::Path { repository: repository.clone(), branch: branch.clone(), stops: stops.into_boxed() },
-        w::BranchPath { repository, branch, stops: wire_stops },
+        ways::Path {
+            repository: repository.clone(),
+            branch: branch.clone(),
+            stops: stops.into_boxed(),
+            gathered: None,
+        },
+        w::BranchPath { repository, branch, stops: wire_stops, gathered: None },
     )
 }
 
@@ -3405,6 +3435,8 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         }),
         may_change: true,
         files: Box::default(),
+        offered: Box::default(),
+        gallery: Box::default(),
     }
 }
 
@@ -3539,17 +3571,18 @@ fn ways_and_view_answers_preserve_paths_cards_and_items() {
 fn ways_and_views_refuse_over_bound_values_without_cutting_them() {
     let (path, _) = ways_path();
     for limits in [
-        w::Limits { branch_path_repository_some: 8, ..w::CEILINGS },
-        w::Limits { branch_path_branch: 3, ..w::CEILINGS },
-        w::Limits { branch_path_stops: 3, ..w::CEILINGS },
-        w::Limits { stop_words: 6, ..w::CEILINGS },
-        w::Limits { card_who: 7, ..w::CEILINGS },
-        w::Limits { card_name: 8, ..w::CEILINGS },
-        w::Limits { card_facts: 3, ..w::CEILINGS },
-        w::Limits { fact_label: 7, ..w::CEILINGS },
-        w::Limits { fact_value: 15, ..w::CEILINGS },
+        &w::Limits { branch_path_repository_some: 8, ..w::CEILINGS },
+        &w::Limits { branch_path_branch: 3, ..w::CEILINGS },
+        &w::Limits { branch_path_stops: 3, ..w::CEILINGS },
+        &w::Limits { stop_words: 6, ..w::CEILINGS },
+        &w::Limits { card_who: 7, ..w::CEILINGS },
+        &w::Limits { card_name: 8, ..w::CEILINGS },
+        &w::Limits { card_facts: 3, ..w::CEILINGS },
+        &w::Limits { fact_label: 7, ..w::CEILINGS },
+        &w::Limits { fact_value: 15, ..w::CEILINGS },
+        &w::Limits { card_line_some: 15, ..w::CEILINGS },
     ] {
-        assert!(family::ways_panel(ways_document(&path), &limits).is_none(), "panel: {limits:?}");
+        assert!(family::ways_panel(ways_document(&path), limits).is_none(), "panel: {limits:?}");
         assert!(
             family::forge_read(
                 root::ForgeReadAnswer::View(Box::new(ways::View::Proposal {
@@ -3557,22 +3590,22 @@ fn ways_and_views_refuse_over_bound_values_without_cutting_them() {
                     after: path.clone(),
                 })),
                 &[],
-                &limits
+                limits
             )
             .is_none(),
             "view: {limits:?}"
         );
     }
     for limits in [
-        w::Limits { stock_way_name: 8, ..w::CEILINGS },
-        w::Limits { stock_way_line: 11, ..w::CEILINGS },
-        w::Limits { stock_way_items: 1, ..w::CEILINGS },
-        w::Limits { ways_panel_ways: 2, ..w::CEILINGS },
-        w::Limits { setting_value_value: 3, ..w::CEILINGS },
-        w::Limits { project_words_headline: 1, ..w::CEILINGS },
-        w::Limits { project_words_lede: 1, ..w::CEILINGS },
+        &w::Limits { stock_way_name: 8, ..w::CEILINGS },
+        &w::Limits { stock_way_line: 11, ..w::CEILINGS },
+        &w::Limits { stock_way_items: 1, ..w::CEILINGS },
+        &w::Limits { ways_panel_ways: 2, ..w::CEILINGS },
+        &w::Limits { setting_value_value: 3, ..w::CEILINGS },
+        &w::Limits { project_words_headline: 1, ..w::CEILINGS },
+        &w::Limits { project_words_lede: 1, ..w::CEILINGS },
     ] {
-        assert!(family::ways_panel(ways_document(&path), &limits).is_none(), "panel: {limits:?}");
+        assert!(family::ways_panel(ways_document(&path), limits).is_none(), "panel: {limits:?}");
     }
 }
 
@@ -3861,12 +3894,23 @@ fn the_worst_small_changes_document_fits_its_decision() {
         attending_more: 0,
     });
     let bytes = document.owned_bytes();
-    // The shared Document enum charges inline space for the Change variant's signed slice too.
-    assert_eq!(bytes, 171_408, "the stock's worst changes document's measured floor");
+    // This charges both the shared Document enum's inline storage and the owned rows.
+    assert_eq!(bytes, 171_288, "the stock's worst changes document's measured floor");
     assert!(
         bytes <= usize::try_from(limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)).unwrap(),
         "changes document owns {bytes} bytes; allowance {}",
         limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)
+    );
+}
+
+#[test]
+fn the_worst_ways_batch_answer_fits_its_decision() {
+    let limits = crate::limits::stock();
+    let delivery_bytes = limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes);
+    let worst = w::WaysBatchAnswer::encoded_bound(&w::CEILINGS).unwrap();
+    assert!(
+        worst <= u64::from(delivery_bytes),
+        "WaysBatchAnswer: {worst} encoded bytes; decision allowance: {delivery_bytes}"
     );
 }
 
@@ -3881,6 +3925,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         worst_view <= u64::from(delivery_bytes),
         "ViewAnswer: {worst_view} encoded bytes; decision allowance: {delivery_bytes}"
     );
+    // The panel's stock and own paths aren't nested and have no gathering band.
     let card = worst_ways_card();
     let mut stops = List::uncapped();
     for _ in 0..ways::STOPS {
@@ -3902,6 +3947,7 @@ fn the_worst_small_ways_document_fits_its_decision() {
         repository: Some(skein_lib::bytes::concat(&[&owner, b"/", &name])),
         branch: repeated(b'b', limits.forge.name_bytes),
         stops: stops.into_boxed(),
+        gathered: None,
     };
     let project = 7;
     let kind7 = forge::settings::ProjectWays { drafts: true, goals: true, changes: true, way: u32::MAX };
@@ -3934,6 +3980,9 @@ fn the_worst_small_ways_document_fits_its_decision() {
     for _ in 0..w::CEILINGS.path_rules_rows {
         rows.push(row.clone()).unwrap();
     }
+    let nested = worst_nested_ways_path(&path);
+    let offered = worst_offered_ways(&nested);
+    let gallery = worst_gallery_rows(&nested);
     let document = ways::WaysDocument {
         rules: ways::PathRules { rows: rows.into_boxed(), note: repeated(b'n', w::CEILINGS.path_rules_note) },
         project,
@@ -3946,10 +3995,14 @@ fn the_worst_small_ways_document_fits_its_decision() {
         }),
         may_change: true,
         files: worst_ways_files(),
+        offered,
+        gallery,
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(panel.files.len(), w::CEILINGS.ways_panel_files);
+    assert_eq!(panel.offered.len(), w::CEILINGS.ways_panel_offered);
+    assert_worst_gallery(&panel);
     assert_eq!(panel.rules.rows.len(), w::CEILINGS.path_rules_rows);
     assert_eq!(panel.rules.note.len(), usize::try_from(w::CEILINGS.path_rules_note).unwrap());
     assert_eq!(wire::decode_ways_panel(&bytes, &w::CEILINGS), Some(panel));
@@ -3963,6 +4016,81 @@ fn the_worst_small_ways_document_fits_its_decision() {
         "WaysPanel: {} encoded bytes; decision allowance: {delivery_bytes}",
         bytes.len()
     );
+}
+
+fn assert_worst_gallery(panel: &w::WaysPanel) {
+    assert_eq!(panel.gallery.as_slice().len(), temper_protocol_ways::gallery().len());
+    for (row, entry) in panel.gallery.as_slice().iter().zip(temper_protocol_ways::gallery()) {
+        if entry.kind == ways::GalleryKind::Way && entry.needs.is_none() {
+            assert_eq!(row.path.as_ref().unwrap().stops.len(), w::CEILINGS.branch_path_stops);
+        } else {
+            assert!(row.path.is_none());
+        }
+    }
+}
+
+fn worst_nested_ways_path(own: &ways::Path) -> ways::Path {
+    let mut stops = List::with_capacity(w::CEILINGS.branch_path_stops);
+    for _ in 0..w::CEILINGS.branch_path_stops {
+        stops.push(own.stops.first().unwrap().clone()).unwrap();
+    }
+    ways::Path {
+        stops: stops.into_boxed(),
+        gathered: Some(ways::Gathered { first: 2, end: 24, recipe: repeated(b'r', w::CEILINGS.gathered_recipe) }),
+        ..own.clone()
+    }
+}
+
+fn worst_offered_ways(path: &ways::Path) -> Box<[ways::WayRow]> {
+    use forge::CopyExitTake::{Branch, Diff, Documents, Words};
+
+    // A watch draws only good rows; exercise the row's full wire bounds here.
+    let mut faults = List::with_capacity(w::CEILINGS.way_row_faults);
+    for _ in 0..w::CEILINGS.way_row_faults {
+        faults.push(repeated(b'f', w::CEILINGS.way_row_faults_item)).unwrap();
+    }
+    let row = ways::WayRow {
+        name: repeated(b'n', w::CEILINGS.way_row_name),
+        headline: repeated(b'h', w::CEILINGS.way_row_headline),
+        line: Some(repeated(b'l', w::CEILINGS.way_row_line_some)),
+        exit: Some(forge::CopyExitKind::Delegate),
+        takes: Box::new([Diff, Branch, Words, Documents]),
+        path: Some(path.clone()),
+        faults: faults.into_boxed(),
+    };
+    let mut rows = List::with_capacity(w::CEILINGS.ways_panel_offered);
+    for _ in 0..w::CEILINGS.ways_panel_offered {
+        rows.push(row.clone()).unwrap();
+    }
+    rows.into_boxed()
+}
+
+fn worst_gallery_rows(nested: &ways::Path) -> Box<[ways::GalleryRow]> {
+    let path = ways::Path {
+        repository: Some(repeated(b'r', w::CEILINGS.branch_path_repository_some)),
+        branch: repeated(b'b', w::CEILINGS.branch_path_branch),
+        ..nested.clone()
+    };
+    let mut files = List::with_capacity(w::CEILINGS.gallery_row_files);
+    for _ in 0..w::CEILINGS.gallery_row_files {
+        files.push(repeated(b'f', w::CEILINGS.gallery_row_files_item)).unwrap();
+    }
+    let files = files.into_boxed();
+    let mut rows = List::with_capacity(w::CEILINGS.ways_panel_gallery);
+    // Use the compiled gallery's row and path counts, with every field at its byte and list bounds.
+    for entry in temper_protocol_ways::gallery() {
+        let held = entry.needs.is_some();
+        rows.push(ways::GalleryRow {
+            name: repeated(b'n', w::CEILINGS.gallery_row_name),
+            kind: entry.kind,
+            line: repeated(b'l', w::CEILINGS.gallery_row_line),
+            needs: Some(repeated(b'n', w::CEILINGS.gallery_row_needs_some)),
+            files: files.clone(),
+            path: if entry.kind == ways::GalleryKind::Way && !held { Some(path.clone()) } else { None },
+        })
+        .unwrap();
+    }
+    rows.into_boxed()
 }
 
 fn worst_ways_files() -> Box<[ways::RepositoryFile]> {
@@ -3994,9 +4122,10 @@ fn worst_ways_card() -> ways::Card {
     ways::Card {
         who: "an agent · repairs what a check or a review found, then goes back through them".as_bytes().into(),
         name: b"the coding agent".as_slice().into(),
+        line: Some(repeated(b'l', w::CEILINGS.card_line_some)),
         facts: Box::new([
             ways::Fact { label: b"Model".as_slice().into(), value: repeated(b'm', value_bytes) },
-            ways::Fact { label: b"Can".as_slice().into(), value: ways::can(true, true, true, true, false).into() },
+            ways::Fact { label: b"Can".as_slice().into(), value: ways::can(true, true, true, true, false) },
             ways::Fact {
                 label: b"Asked to".as_slice().into(),
                 value: repeated(b'a', u32::try_from(ways::ASKED).unwrap()),
@@ -5564,17 +5693,77 @@ fn history_reads_and_replies_keep_the_project_query_events_and_refusals() {
 }
 
 #[test]
+fn history_replies_round_trip_settlements_and_conflict_left_reasons() {
+    use forge::{history as h, preparation::HooksLeft};
+    let event = h::Event {
+        project: 7,
+        number: 33,
+        at: skein_lib::Wall::from_nanos(6),
+        source_at: None,
+        change: 52,
+        repository: skein_forge::api::Repository { forge: 2, repository: 3 },
+        landing: Some(h::InLanding { task: 61, round: 2, unit: 1 }),
+        head: Some([1; 32]),
+        base: Some([2; 32]),
+        operation: 61,
+        attempt: 2,
+        what: h::What::Settled { with: h::With::Earlier, files: 3 },
+    };
+    let mut events = List::uncapped();
+    let mut expected = List::uncapped();
+    events.push(event.clone()).unwrap();
+    expected.push(w::HistoryWhat::Settled(w::HistorySettled { with: w::HistoryWith::Earlier, files: 3 })).unwrap();
+    for (left, mapped) in [
+        (None, None),
+        (Some(HooksLeft::Left), Some(w::HistoryHooksLeft::Left)),
+        (Some(HooksLeft::None), Some(w::HistoryHooksLeft::None)),
+        (Some(HooksLeft::Failed), Some(w::HistoryHooksLeft::Failed)),
+        (Some(HooksLeft::Time), Some(w::HistoryHooksLeft::Time)),
+        (Some(HooksLeft::Deadline), Some(w::HistoryHooksLeft::Deadline)),
+    ] {
+        events
+            .push(h::Event {
+                number: event.number + u64::from(events.len()),
+                what: h::What::Conflict { with: h::With::Branch, files: 0, left },
+                ..event.clone()
+            })
+            .unwrap();
+        expected
+            .push(w::HistoryWhat::Conflict(w::HistoryConflict { with: w::HistoryWith::Branch, files: 0, left: mapped }))
+            .unwrap();
+    }
+    let bytes = family::forge_read(
+        root::ForgeReadAnswer::History(h::Reply::Page {
+            events: events.into_boxed(),
+            after: None,
+            upper: 40,
+            whole_since: None,
+        }),
+        b"",
+        &w::CEILINGS,
+    )
+    .unwrap();
+    let got = wire::decode_history_answer(&bytes, &w::CEILINGS).unwrap();
+    let w::HistoryReply::Page(page) = got.result else { panic!("history page") };
+    assert_eq!(page.events.len(), expected.len());
+    for (got, expected) in page.events.iter().zip(&expected) {
+        assert_eq!(&got.what, expected);
+    }
+}
+
+#[test]
 fn a_landing_repair_keeps_its_change_panel_readable() {
     for reason in [
         change::Repair::Landing { gate: 0 },
         change::Repair::LandingAt {
             gate: 0,
             candidate: [8; 32],
+            settled: None,
             below: Some(change::Below { by_test: false, top: false, green: [7; 32], changes: [None; 4] }),
         },
     ] {
         let mut value = panel();
-        value.step = forge::PanelStep::Repairing(reason);
+        value.step = forge::PanelStep::repairing(&reason);
         value.way = change::Way::Turn;
         value.in_landing = Some(61);
         value.runs = Some(88);
@@ -5717,8 +5906,15 @@ fn a_findings_document_translates_every_delivery_state() {
     use skein_lib::Wall;
     use w::{FindingDeferUntil as Until, FindingDelivery as WireDelivery, FindingHoldingState as WireState};
 
-    let held =
-        |state, raised| Some(Delivery::Held { task: 17817, generation: 2, since: Wall::from_nanos(10), state, raised });
+    let held = |state, raised| {
+        Some(Delivery::Held(forge::HoldingView {
+            task: 17817,
+            generation: 2,
+            since: Wall::from_nanos(10),
+            state,
+            raised,
+        }))
+    };
     let wire_held = |state, raised| {
         Some(WireDelivery::Held(w::FindingHeld { task: 17817, generation: 2, since: 10, state, raised }))
     };
@@ -5762,4 +5958,91 @@ fn a_findings_document_translates_every_delivery_state() {
     let bytes = family::document(forge::Document::Findings(value), &fixtures::forge_table(&[]), &w::CEILINGS).unwrap();
     let doc = wire::decode_findings(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(doc.rows.as_slice(), expected.as_slice());
+}
+
+#[test]
+fn copy_changes_read_and_answer_cross_the_engine_boundary() {
+    let scope = people::ApplicationScope::Project(7);
+    let task = 71;
+    let path = b"src/old.rs";
+    let input = kit::ToApplication::Read {
+        reply: REPLY,
+        sign_in: 3,
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        record: wire::reading(&w::Reading {
+            read: w::Read::CopyChanges(w::CopyChangesRead {
+                task,
+                since: w::CopySince::Turn,
+                path: Some(path.as_slice().into()),
+                diff: true,
+            }),
+        }),
+        scope,
+        window: jig_domain_core::documents::Window { rows: 1, after: None },
+    };
+    let event = family::to_root(
+        &jig_protocol_config::Directories::working(),
+        input,
+        &fixtures::forge_table(&[]),
+        None,
+        &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+        None,
+        &w::CEILINGS,
+    )
+    .unwrap();
+    let root::Event::Party(root::PartyInput::ForgeRead { reply, sign_in, scope: seen, query }) = event else {
+        panic!("copy changes read")
+    };
+    assert_eq!((reply, sign_in, seen), (REPLY, 3, scope));
+    assert_eq!(
+        query,
+        root::ForgeRead::CopyChanges {
+            task,
+            query: root::CopyChangesQuery {
+                since: root::CopySince::Turn,
+                path: Some(path.as_slice().into()),
+                diff: true,
+            }
+        }
+    );
+
+    let file = root::CopyChangedFile {
+        path: b"src/new.rs".as_slice().into(),
+        change: root::CopyFileChange::Renamed(root::CopyFileRename { from: path.as_slice().into() }),
+        lines: root::CopyLines::Counted(root::CopyLineCounts { added: 0, removed: 0 }),
+    };
+    let changes = root::CopyChanges {
+        from: [4; 32],
+        to: [6; 32],
+        files: Box::new([file]),
+        cut: Some(b"z.rs".as_slice().into()),
+        diff: Box::new([]),
+        diff_cut: None,
+    };
+    let record =
+        family::forge_read(root::ForgeReadAnswer::CopyChanges(Ok(Box::new(changes))), b"", &w::CEILINGS).unwrap();
+    let mut reader = Reader::new(&record);
+    assert_eq!(
+        w::CopyChangesAnswer::decode(&w::CEILINGS, &mut reader).unwrap().result,
+        w::CopyChangesShown::Changes(w::CopyChanges {
+            from: [4; 32],
+            to: [6; 32],
+            files: List::from_boxed(Box::new([w::CopyChangedFile {
+                path: b"src/new.rs".as_slice().into(),
+                change: w::CopyFileChange::Renamed(w::CopyRenamed { from: path.as_slice().into() }),
+                lines: w::CopyLines::Counted(w::CopyLineCounts { added: 0, removed: 0 }),
+            }])),
+            cut: Some(b"z.rs".as_slice().into()),
+            diff: Box::new([]),
+            diff_cut: None,
+        })
+    );
+    assert!(reader.is_empty());
+    let words: Box<[u8]> = b"forge timed out".as_slice().into();
+    let record = family::forge_read(root::ForgeReadAnswer::CopyChanges(Err(words.clone())), b"", &w::CEILINGS).unwrap();
+    assert_eq!(
+        w::CopyChangesAnswer::decode(&w::CEILINGS, &mut Reader::new(&record)).unwrap().result,
+        w::CopyChangesShown::Refused(w::CopyChangesRefusal { words })
+    );
 }

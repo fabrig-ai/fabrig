@@ -5,6 +5,7 @@ mod copy;
 mod creation;
 mod cues;
 mod fell;
+mod held_reads;
 mod lag;
 mod locate;
 mod next;

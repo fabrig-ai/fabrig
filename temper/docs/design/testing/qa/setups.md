@@ -183,6 +183,24 @@ and adds to them is `places.md`.
   with an Ask temper chat asked and answered from the TUI, and serves
   the TUI's chat screen (`../../client/tui/pages/chat.md`) and the web
   client's view of a chat the TUI started.
+- **`tui-call-held`,** after `project-landing`: a chat held mid-call,
+  so that a case reads its call under way, the '└' line beneath the
+  present form's "…" (`../../client/tui/pages/chat.md`, 1, *a run of
+  calls*), and the web's (`../../client/pages/chat/conversation.md`,
+  1). Its first step, a `forge push`, puts `held.txt` and the fake's cue
+  `.fake-forge/reads`, the line `7s held.txt`, on work/hello's branch
+  `qa-held` (`../../protocol/setup/box-backends.md`, 1). Then, from
+  the launchpad as `tui-chat`'s steps do, it asks an Ask temper chat a
+  question its `scripts.json` cues: a `see file work/hello held.txt
+  qa-held` call (`../../domain/agent/ask-temper.md`), then a reply. The
+  fake Forgejo answers the file's read 7 s after the call, under the
+  chat's 10 s call timeout, so the call stays under way that long: a
+  step's `tui see` reads its '└' line, and a later one the reply. Its
+  check, `tui see "Where you left off"` as `tui-chat`'s, reads a
+  settled state, since a check runs after the walk's `tui stop` and
+  again on a restored copy (`../../client/recipe.md`, 5.1), when the
+  hold has passed. On a restored copy, the question asked again holds
+  its read again.
 - **A TUI state** a later case needs is a pass's to add, as any other
   (`places.md`, 6): its lines are `tui` lines, and its check `tui see`
   or `web see` lines, read on the root page and a TUI started afresh
@@ -485,6 +503,7 @@ box generates for its fake model, or a B0 or B1 rung walked on a box (`../../../
 | `project-landing` | the first-run root checked by its `welcome` parent; its model is a fake key added through ctl | the box's |
 | `chat-draft` | the box's generated scripts, which answer its chat and write its draft, after `project-landing` | the box's |
 | `tui-chat` | the box's generated scripts, which answer its chat, after `project-landing` | the box's |
+| `tui-call-held` | the box's fake Forgejo, whose held read keeps its chat's call under way, after `project-landing` | the box's |
 | `chat-landed` | the box's generated scripts, whose copy chat writes and delivers, after `hello-made` | the box's |
 | `widget` | `project-landing`'s chain | the box's |
 | `b0-plan`, `b0-landed` | B0's rung on a box, after `widget` | the box's |

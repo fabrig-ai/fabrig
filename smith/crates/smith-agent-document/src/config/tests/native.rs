@@ -53,40 +53,101 @@ fn rg_finding_has_no_result_for_empty_or_absent_path() {
 }
 
 #[cfg(unix)]
-#[test]
-fn resolving_finds_rg_after_decoding_without_running_it() {
-    use std::path::Path;
+const SYSTEM_RG: &str = "/usr/bin/rg";
 
-    let mut document = shaped_document();
-    document["environment"] = serde_json::json!([{"name":"PATH", "value":"/fixture/bin"}]);
-    let decoded = crate::config::decode(&serde_json::to_vec(&document).expect("document JSON"))
-        .expect("decode without filesystem effects");
-    let rg = Path::new("/fixture/bin/rg");
-    let configuration = decoded
-        .resolve_native(
-            &mut Vec::new(),
-            |path| {
-                crate::config::native::find_rg_with(path, |file| {
-                    (file == rg).then_some(crate::config::native::FileFacts { is_file: true, mode: 0o700 })
-                })
-            },
-            crate::config::native::RootReader::Native,
-        )
-        .expect("configuration resolution");
-    assert_eq!(configuration.service.rg.as_ref(), rg.as_os_str().as_encoded_bytes(), "startup's rg");
+#[cfg(unix)]
+const PATHS_WITHOUT_RG: [Option<&[u8]>; 3] = [None, Some(b""), Some(b"/opt/x:/usr/local/bin")];
+
+#[cfg(unix)]
+fn find_agent_rg_with_facts(
+    path: Option<&[u8]>,
+    mut facts: impl FnMut(&std::path::Path) -> Option<crate::config::native::FileFacts>,
+) -> Option<std::path::PathBuf> {
+    use crate::config::native::{find_agent_rg_with, find_rg_with};
+
+    find_agent_rg_with(path, |path| find_rg_with(path, &mut facts))
 }
 
 #[cfg(unix)]
 #[test]
-fn resolving_without_rg_on_path_uses_the_system_fallback() {
-    let scratch = skein_scratch::Scratch::new("smith-rg-fallback");
-    let absent = shaped_document();
-    let mut missing = shaped_document();
-    missing["environment"] = serde_json::json!([{"name":"PATH", "value":scratch.path()}]);
-    for document in [absent, missing] {
-        let configuration = from_value(document).expect("fallback configuration");
-        assert_eq!(configuration.service.rg.as_ref(), b"/usr/bin/rg", "compatible fallback");
+fn agent_rg_prefers_the_first_absolute_path_match() {
+    use crate::config::native::FileFacts;
+    use std::path::PathBuf;
+
+    let first = PathBuf::from("/opt/x/rg");
+    let mut checked = Vec::new();
+    let found = find_agent_rg_with_facts(Some(b"relative:/opt/x:/usr/local/bin"), |candidate| {
+        checked.push(candidate.to_path_buf());
+        Some(FileFacts { is_file: true, mode: 0o700 })
+    });
+    assert_eq!(found.as_ref(), Some(&first), "the first absolute PATH match wins");
+    assert_eq!(checked, [first], "no relative, later or fallback candidate is consulted");
+}
+
+#[cfg(unix)]
+#[test]
+fn agent_rg_uses_executable_fallback_without_a_path_match() {
+    use crate::config::native::FileFacts;
+    use std::path::Path;
+
+    for path in PATHS_WITHOUT_RG {
+        let found = find_agent_rg_with_facts(path, |candidate| {
+            (candidate == Path::new(SYSTEM_RG)).then_some(FileFacts { is_file: true, mode: 0o001 })
+        });
+        assert_eq!(found.as_deref(), Some(Path::new(SYSTEM_RG)), "regular executable fallback for {path:?}");
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn agent_rg_requires_a_regular_executable_fallback() {
+    use crate::config::native::FileFacts;
+    use std::path::Path;
+
+    let cases = [None, Some((false, 0o755)), Some((true, 0o644))];
+    for path in PATHS_WITHOUT_RG {
+        for fallback in cases {
+            let found = find_agent_rg_with_facts(path, |candidate| {
+                fallback
+                    .filter(|_| candidate == Path::new(SYSTEM_RG))
+                    .map(|(is_file, mode)| FileFacts { is_file, mode })
+            });
+            assert_eq!(found, None, "ineligible fallback {fallback:?} for {path:?}");
+        }
+    }
+}
+
+#[cfg(unix)]
+fn resolve_with_rg(lookup: impl FnOnce(Option<&[u8]>) -> Option<std::path::PathBuf>) -> crate::config::Configuration {
+    let mut document = shaped_document();
+    document["environment"] = serde_json::json!([{"name":"PATH", "value":"/fixture/bin"}]);
+    crate::config::decode(&serde_json::to_vec(&document).expect("configuration JSON"))
+        .expect("decode without filesystem effects")
+        .resolve_with(|address| Ok(address.parse().expect("fixture endpoint address")), None, lookup)
+        .expect("configuration resolution")
+}
+
+#[cfg(unix)]
+#[test]
+fn resolution_keeps_the_path_the_agent_lookup_found() {
+    use crate::config::native::FileFacts;
+    use std::path::Path;
+
+    for path in [Path::new("/fixture/bin/rg"), Path::new(SYSTEM_RG)] {
+        let configuration = resolve_with_rg(|candidate| {
+            find_agent_rg_with_facts(candidate, |file| {
+                (file == path).then_some(FileFacts { is_file: true, mode: 0o700 })
+            })
+        });
+        assert_eq!(configuration.service.rg.as_deref(), Some(path.as_os_str().as_encoded_bytes()));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn resolution_keeps_no_rg_when_neither_lookup_finds_it() {
+    let configuration = resolve_with_rg(|candidate| find_agent_rg_with_facts(candidate, |_| None));
+    assert_eq!(configuration.service.rg, None);
 }
 
 #[cfg(unix)]

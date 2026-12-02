@@ -45,7 +45,7 @@ fn standard_profile_admits_the_priced_shell_run_defaults() {
     profile.declared.memory = u64::MAX;
     let limits = crate::profile::derive(&profile, &declarations(0)).expect("standard profile").domain;
     let charter = priced_charter();
-    let mut domain = run::Domain::new(&limits.run, 0);
+    let mut domain = run::Domain::new(&limits.run, true, 0);
     let mut out = Queue::uncapped();
     run::step(
         &mut domain,
@@ -79,7 +79,7 @@ fn seen_entrance_answer(
 ) -> smith_domain::run::Answer {
     use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
     use smith_domain::run;
-    let mut domain = run::Domain::new(limits, 0);
+    let mut domain = run::Domain::new(limits, true, 0);
     let mut out = Queue::uncapped();
     run::step(
         &mut domain,
@@ -187,7 +187,7 @@ fn standard_profile_builds_a_complete_bounded_service() {
         channel_endpoints: smith_protocol_translate::Endpoints::new(List::with_capacity(0)),
         llm_endpoints: smith_protocol_llm::Endpoints::new(Box::new([]), crate::profile::ENDPOINTS)
             .expect("empty endpoints"),
-        rg: Box::from(b"/usr/bin/rg".as_slice()),
+        rg: Some(Box::from(b"/usr/bin/rg".as_slice())),
         environment: smith_protocol_machine::Environment::encode(&[], &limits.machine).expect("empty environment fits"),
         stream_mode: skein_channel::StreamMode::Two,
     };
@@ -352,7 +352,7 @@ fn the_measured_large_contract_is_admitted_at_the_host_edge_and_refused_one_byte
                 .collect::<Vec<_>>()
                 .into_boxed_slice(),
         });
-        let mut domain = run::Domain::new(&limits, 0);
+        let mut domain = run::Domain::new(&limits, true, 0);
         let mut out = Queue::uncapped();
         run::step(
             &mut domain,
@@ -429,7 +429,7 @@ fn an_admitted_opening_fits_the_derived_request_with_escaped_host_text() {
     let limits = crate::profile::derive(&profile, &declarations(0)).expect("real model");
     let mut selected = priced_charter();
     selected.outcome.report = Some(run::outcome::TextSpec { max: 32, fields: Box::default() });
-    let mut domain = run::Domain::new(&limits.domain.run, 0);
+    let mut domain = run::Domain::new(&limits.domain.run, true, 0);
     let mut out = Queue::uncapped();
     selected.instructions = vec![1; 3500].into();
     run::step(
@@ -747,7 +747,7 @@ fn start_with_workspace(
 ) -> skein_lib::Queue<smith_domain::run::Request> {
     use skein_lib::{Env, Queue, ReplyTo, Time, Token, Wall};
     use smith_domain::run;
-    let mut domain = run::Domain::new(limits, 0);
+    let mut domain = run::Domain::new(limits, true, 0);
     let mut out = Queue::uncapped();
     run::step(
         &mut domain,

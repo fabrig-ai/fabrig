@@ -541,7 +541,7 @@ record RunWhyMessage { message: u64 }
 record RunWhyRetry { tries: FailureTries }
 enum RunWhy { made, ready, message: RunWhyMessage, released, retry: RunWhyRetry, narrowed, changed }
 enum InvalidReason { form, verdict, words, change, followups, unreadable_result }
-record RunEndFailed { class: HoldFailure invalid_reason: option InvalidReason }
+record RunEndFailed { class: HoldFailure invalid_reason: option InvalidReason unreadable: option text 128 = none }
 enum SuspendWhy { stopped, restarted }
 record RunEndSuspended { worker: u32 why: SuspendWhy }
 enum RunEnd { parked, finished, cancelled, failed: RunEndFailed, refused, suspended: RunEndSuspended }

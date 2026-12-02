@@ -1,6 +1,6 @@
 //! The real Ops engine and client meet at an ordinary protocol face (testing.md, 5).
 use super::engine::OpsApplication;
-use crate::conformance::{Config, Story};
+use crate::conformance::{Config, Entrance, Story};
 use jig_client_kit::harness::{ClientId, Front, FrontFault, Observed};
 use jig_conformance::Harness;
 use jig_ops_client_domain::{self as client, infrastructure as infra, observability as obs};
@@ -72,9 +72,8 @@ impl Joint {
         self.work = true;
         self.engine.systems.inbound(&self.engine.store, &mut event);
         match event {
-            root::Event::Party(input) => self.engine.give(jig_domain_core::Event::Party(input)),
-            root::Event::Engine(input) => self.engine.give(input),
-            other => self.engine.send(other),
+            root::Event::Jig(input) => self.engine.give(input),
+            other => self.engine.send(Entrance::Event(other)),
         }
     }
     pub fn source(&mut self, event: root::Event) {

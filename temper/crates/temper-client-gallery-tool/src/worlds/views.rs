@@ -71,7 +71,10 @@ fn card() -> w::Card {
         facts.push(w::Fact { label: label.as_bytes().into(), value: value.as_bytes().into() }).expect("three facts");
     }
     w::Card {
-        name: b"The coding agent".as_slice().into(), who: "an agent · makes the change".as_bytes().into(), facts
+        line: None,
+        name: b"The coding agent".as_slice().into(),
+        who: "an agent · makes the change".as_bytes().into(),
+        facts,
     }
 }
 
@@ -109,5 +112,10 @@ fn path(review: bool) -> w::BranchPath {
             })
             .expect("ten stops");
     }
-    w::BranchPath { repository: Some(b"robin/tally".as_slice().into()), branch: b"main".as_slice().into(), stops }
+    w::BranchPath {
+        gathered: None,
+        repository: Some(b"robin/tally".as_slice().into()),
+        branch: b"main".as_slice().into(),
+        stops,
+    }
 }

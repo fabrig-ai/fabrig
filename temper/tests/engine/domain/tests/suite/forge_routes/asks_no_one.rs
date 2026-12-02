@@ -22,7 +22,7 @@ fn holds_no_message(world: &World, task: u64) {
     let parent_tools = live_task(world, chat).authority.tools.0;
     assert_ne!(parent_tools & message, 0, "the chat holds Message");
     let task = live_task(world, task);
-    let expected = if task.executor == (tasks::Executor::Agent { charter: 4 }) {
+    let expected = if task.executor() == (tasks::Executor::Agent { charter: 4 }) {
         parent_tools & jig_domain_core::ToolFamilies::JIG.read.0
     } else {
         parent_tools & !message

@@ -110,7 +110,16 @@ This document holds the box's supervision, split from [`box.md`](box.md).
   `First run: wrote the configuration, <path>` when `temper-box init` ran
   (`box.md`, 1), and `First run: no sign-in through temper: <why>` when it made no
   provider's key (`init.md`, 5); `Logs: <data>/box/logs/`; `Ctrl-C stops temper.`; `Starting
-  <step>` as each step of `always` starts; for an asked group, named by its
+  <step>` as each step of `always` starts; for each of ripgrep's tries
+  (`box.md`, 1), `Fetching ripgrep VERSION` as it starts, then `Fetched
+  ripgrep VERSION` once it exits 0, or `ripgrep VERSION not fetched:
+  WHY; trying again in N min`, `N` 1, 5 or 30, after the fourth `ripgrep
+  VERSION not fetched: WHY; trying again at the next start`, `WHY` the
+  line the try wrote on its stderr, naming the URL and the cause
+  (`owned.md`, 6), or where it wrote none `failed`'s words
+  (`box.md`, 1), `fetch-ripgrep exited <code>`, `fetch-ripgrep killed by
+  signal <n>` or `fetch-ripgrep did not start`, these alone of the log's
+  lines never reaching the front (`box-front.md`, 1); for an asked group, named by its
   label (`box.md`, 3), `<label>: starting` at its `start`, then `<label>: started`
   and `<label>: stopped` as the pipe says them, and `<label>: no sign-in
   through temper: <why>` when its `source` step did not add the source;

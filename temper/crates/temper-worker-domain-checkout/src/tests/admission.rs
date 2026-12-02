@@ -35,7 +35,7 @@ fn delivery_and_both_saves_wait_and_use_the_fresh_tip_as_their_lease() {
             let hold = h.ready(CLIENT.raw(), spec(b"w", Box::new([repo])));
             let (event, branch) = match which {
                 0 => (Event::Push { way: None, hold, message: message() }, TOPIC),
-                1 => (Event::PushUnchecked { hold }, TOPIC),
+                1 => (Event::PushUnchecked { hold, deadline: Time::from_nanos(u64::MAX) }, TOPIC),
                 2 => (Event::Save { hold, message: message() }, SAVED),
                 _ => unreachable!("three ways to write"),
             };

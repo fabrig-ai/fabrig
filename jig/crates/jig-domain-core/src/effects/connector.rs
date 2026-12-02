@@ -213,7 +213,7 @@ impl Core {
     /// or a person's pool.
     pub(crate) fn procedure_effect_funder(&self, task: u64) -> Option<tasks::Funder> {
         let row = self.tasks.task(task)?;
-        let procedure = match row.executor {
+        let procedure = match row.executor() {
             tasks::Executor::Procedure { .. } => true,
             tasks::Executor::Agent { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => false,
         };

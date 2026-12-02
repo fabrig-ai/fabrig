@@ -1211,7 +1211,12 @@ fn admin_ready_uses_the_durable_label_and_repository_link() {
     parts.repositories = List::with_capacity(1);
     parts
         .repositories
-        .push(w::Adoption { owner: b"work".as_slice().into(), name: b"hello".as_slice().into(), project: 7 })
+        .push(w::Adoption {
+            owner: b"work".as_slice().into(),
+            name: b"hello".as_slice().into(),
+            project: 7,
+            landing: Some(b"main".as_slice().into()),
+        })
         .unwrap();
     let root = admin_root(Some(Choice::Forge(HERE)), parts);
     let view = f::page_view(&root);

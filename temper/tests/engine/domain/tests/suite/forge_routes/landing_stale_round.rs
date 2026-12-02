@@ -169,7 +169,7 @@ fn assert_fresh_landing(world: &World, landing: u64, change: u64, base: u64) {
             matches!(record,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task) | tasks::Stored::Ended(task)))
         if task.requester == tasks::Party::Task(landing)
-            && task.executor == tasks::Executor::Job { kind: 1 })
+            && task.executor() == tasks::Executor::Job { kind: 1 })
         })
         .count();
     assert_eq!(prepares, 2, "one prepare child per round; retries keep their child");

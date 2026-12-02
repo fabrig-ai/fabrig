@@ -41,7 +41,7 @@ impl Source<'_> {
                     tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
                 },
                 priority: row.tracked,
-                excluded: row.flags.conversation || row.recurring.is_some(),
+                excluded: row.flags.conversation || row.recurring().is_some(),
                 ended: row.ended_at.is_some(),
             });
         }

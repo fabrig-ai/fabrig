@@ -2,7 +2,9 @@
 use crate::{BoxEnd, BoxLine, BoxStage, Own, Row, Scheme, limits, theme::ThemeChoice};
 use alloc::boxed::Box;
 use jig_client::contract::{ObjectKey, TurnName};
-use skein_lib::{List, Lru, Queue, Secret, Set, Wall, bytes::copy_of};
+use skein_lib::{Duration, List, Lru, Map, Queue, Secret, Set, Wall, bytes::copy_of};
+
+const LAUNCHPAD_WAIT: Duration = Duration::from_secs(3);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Download {
@@ -35,6 +37,8 @@ pub struct Tui {
     written: u64,
     columns: u16,
     aside: Option<ObjectKey>,
+    offers_aside: Map<u64, u32>,
+    offer_refusal_aside: Option<(u64, usize)>,
     reply_aside: Option<TurnName>,
     start_chat: Option<u64>,
     notice: Option<Notice>,
@@ -62,6 +66,8 @@ pub struct Tui {
     stop_asked: bool,
     printed: Option<Secret>,
     link_live: bool,
+    first_live: Option<Wall>,
+    launchpad_ended: bool,
     last_linked: Option<bool>,
     link_not_opened: bool,
     box_log: Queue<Box<[u8]>>,
@@ -211,6 +217,14 @@ pub enum Told {
     Aside {
         object: Option<ObjectKey>,
     },
+    OffersAside {
+        chat: u64,
+        through: u32,
+        refusal: Option<usize>,
+    },
+    ShowOffers {
+        chat: u64,
+    },
     ReplyAside {
         turn: TurnName,
     },
@@ -243,7 +257,10 @@ pub enum Told {
     },
     Link {
         link: jig_client::Link,
+        at: Wall,
     },
+    /// A frame drew the launchpad after its start wait.
+    LaunchpadWaitEnded,
     Kept {
         written: bool,
     },
@@ -315,6 +332,8 @@ impl Tui {
             written: 0,
             columns: 0,
             aside: None,
+            offers_aside: Map::uncapped(),
+            offer_refusal_aside: None,
             reply_aside: None,
             start_chat: None,
             notice: None,
@@ -339,6 +358,8 @@ impl Tui {
             stop_asked: false,
             printed: None,
             link_live: false,
+            first_live: None,
+            launchpad_ended: false,
             last_linked: None,
             link_not_opened: false,
             box_log: Queue::with_capacity(limits::BOX_LOG),
@@ -441,6 +462,20 @@ impl Tui {
     #[must_use]
     pub const fn aside(&self) -> Option<ObjectKey> {
         self.aside
+    }
+
+    pub(crate) fn offers_aside(&self, chat: u64) -> Option<u32> {
+        self.offers_aside.get(&chat).copied()
+    }
+
+    pub(crate) fn offer_refusal_hidden(&self, chat: u64, count: usize) -> bool {
+        self.offer_refusal_aside == Some((chat, count))
+    }
+
+    pub(crate) fn hide_offer_refusal(&mut self, chat: u64, count: usize) -> bool {
+        let changed = !self.offer_refusal_hidden(chat, count);
+        self.offer_refusal_aside = Some((chat, count));
+        changed
     }
     #[must_use]
     pub const fn reply_aside(&self) -> Option<TurnName> {
@@ -784,7 +819,18 @@ impl Tui {
         self.local = local;
         changed
     }
-    fn set_link(&mut self, link: jig_client::Link) -> bool {
+    pub(crate) fn launchpad_deadline(&self) -> Option<Wall> {
+        let at = self.first_live?;
+        if self.launchpad_ended {
+            return None;
+        }
+        Some(Wall::from_nanos(at.as_nanos().saturating_add(LAUNCHPAD_WAIT.as_nanos())))
+    }
+    fn set_link(&mut self, link: jig_client::Link, at: Wall) -> bool {
+        let first = link == jig_client::Link::Live && self.first_live.is_none();
+        if first {
+            self.first_live = Some(at);
+        }
         match link {
             jig_client::Link::SignedOut => {
                 if self.linked {
@@ -821,7 +867,7 @@ impl Tui {
                 self.local = Local::Idle;
                 self.linked = true;
                 self.signed_out = false;
-                changed
+                changed || first
             }
         }
     }
@@ -993,6 +1039,7 @@ impl Tui {
                 }
             }
             Told::Went => {
+                self.offer_refusal_aside = None;
                 self.closing = None;
                 self.tell_refusal = None;
                 self.start_chat = None;
@@ -1038,6 +1085,12 @@ impl Tui {
                 self.aside = object;
                 changed
             }
+            Told::OffersAside { chat, through, refusal } => {
+                let before = self.offers_aside.insert(chat, through).expect("asides grow with the chats set aside");
+                let changed = if let Some(count) = refusal { self.hide_offer_refusal(chat, count) } else { false };
+                changed || before != Some(through)
+            }
+            Told::ShowOffers { chat } => self.offers_aside.remove(&chat).is_some(),
             Told::ReplyAside { turn } => {
                 let changed = self.reply_aside != Some(turn);
                 self.reply_aside = Some(turn);
@@ -1105,7 +1158,12 @@ impl Tui {
                 }
                 Signing::Idle | Signing::Refused(..) | Signing::Answered { .. } => false,
             },
-            Told::Link { link } => self.set_link(link),
+            Told::Link { link, at } => self.set_link(link, at),
+            Told::LaunchpadWaitEnded => {
+                // The frame already reflects this transition, so it needs no new revision.
+                self.launchpad_ended = true;
+                false
+            }
             Told::Kept { written } => {
                 let changed = self.unkept == written;
                 self.unkept = !written;

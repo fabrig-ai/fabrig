@@ -397,12 +397,12 @@ fn stop(step: Step, words: &[u8], opens: Opens, needed: bool, over: &[u8]) -> St
         opens,
         needed,
         over: over.into(),
-        card: Card { who: Box::default(), name: Box::default(), facts: Box::default() },
+        card: Card { line: None, who: Box::default(), name: Box::default(), facts: Box::default() },
     }
 }
 
 fn path(stops: Vec<Stop>) -> Path {
-    Path { repository: None, branch: b"main".as_slice().into(), stops: stops.into() }
+    Path { gathered: None, repository: None, branch: b"main".as_slice().into(), stops: stops.into() }
 }
 
 #[test]

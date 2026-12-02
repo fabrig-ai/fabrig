@@ -651,7 +651,7 @@ pub(crate) fn named_subject(value: &core::documents::Watched, party: u64) -> Sub
 fn query_subject(watched: &Watched, row: &tasks::TaskRecord) -> bool {
     use core::documents::ExecutorKind;
     let Watched::Jig(Subject::Query { query }) = watched else { return false };
-    let kind = match row.executor {
+    let kind = match row.executor() {
         tasks::Executor::Agent { .. } => ExecutorKind::Agent,
         tasks::Executor::Procedure { .. } => ExecutorKind::Procedure,
         tasks::Executor::Person(_) => ExecutorKind::Person,

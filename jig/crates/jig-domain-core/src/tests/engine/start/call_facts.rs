@@ -141,6 +141,7 @@ fn call(task: u64, attempt: u64, position: u32) -> Event {
             attempt: Token::new(attempt),
             name: position.to_be_bytes().into(),
             tool: b"settings".as_slice().into(),
+            input: Box::new([]),
             writes: false,
             deadline: Duration::from_secs(1),
             decoded: host::Decoded::Staged {

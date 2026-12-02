@@ -143,7 +143,9 @@ This document holds the forge's deployment records, split from [`records.md`](re
   after a restart and while no App is connected (`deployment.md`,
   Connecting); its `web` address, none on a forge with none; the
   repositories adopted on it, `repositories`, at most 16, each
-  `Adoption`, its owner, name and project (u32); on an owned Forgejo,
+  `Adoption`, its owner, name, project (u32) and landing branch
+  (at most 1024 bytes; none from an engine of the previous layout);
+  on an owned Forgejo,
   `owned`, `OwnedForge`, the Forgejo and runner versions the box pins
   (at most 64 bytes each, the runner's optional) and the path of the
   person's first password's file, never the password (at most 512

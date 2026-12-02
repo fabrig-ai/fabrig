@@ -107,7 +107,7 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
     let w::Final::Done(done) = final_answer(&peer, socket) else { panic!("done") };
     let w::Outcome::Document(owner) = &done.outcome else { panic!("owner outcome") };
     let w::DocumentOutcome::Created(created) = &owner.value else { panic!("created: {:?}", owner.value) };
-    assert_eq!(live_row(&world, created.first).llm, Some(expected.clone()));
+    assert_eq!(live_row(&world, created.first).llm(), Some(&expected));
 
     // Both translations meet at the core boundary; the core owns retaining a party's choice.
     let models = super::real_core_settings().models;
@@ -251,7 +251,7 @@ fn an_undeclared_speed_reaches_the_tasks_child_and_its_refusal_names_the_model()
 fn an_amend_naming_a_choice_changes_the_one_the_task_s_next_run_takes() {
     let (mut peer, mut world, bearer) = amendment_setup(363);
     let before = live_row(&world, 2);
-    assert_eq!(before.llm, None, "an omitted choice is resolved at the run check");
+    assert_eq!(before.llm(), None, "an omitted choice is resolved at the run check");
     for (key, named, kept) in
         [([65; 16], Some(b"standard".as_slice()), Some(speed(b"standard"))), ([69; 16], None, None)]
     {
@@ -263,8 +263,8 @@ fn an_amend_naming_a_choice_changes_the_one_the_task_s_next_run_takes() {
         let w::Final::Done(_) = final_answer(&peer, socket) else { panic!("amended") };
         let row = live_row(&world, 2);
         assert_eq!(
-            row.llm,
-            Some(tasks::LlmChoice {
+            row.llm(),
+            Some(&tasks::LlmChoice {
                 later: None,
                 account: None,
                 main: tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: kept },
@@ -272,7 +272,7 @@ fn an_amend_naming_a_choice_changes_the_one_the_task_s_next_run_takes() {
             })
         );
         assert_eq!(
-            jig_protocol_engine_clients::translate::llm::choice(row.llm.as_ref(), &super::real_core_settings().models)
+            jig_protocol_engine_clients::translate::llm::choice(row.llm(), &super::real_core_settings().models)
                 .unwrap(),
             Some(llm),
         );

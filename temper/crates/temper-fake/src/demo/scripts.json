@@ -317,6 +317,50 @@
           "tokens": 17
         }
       ]
+    },
+    {
+      "cue": "## Task\n\nAdd CSV export to widget\n[Report: at most ",
+      "turns": [
+        {
+          "lines": [
+            {
+              "call": "write",
+              "arguments": {
+                "path": "csv-export-plan.md",
+                "content": "Add a --csv option to print the table with a header.\n"
+              }
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 32
+        },
+        {
+          "lines": [
+            {
+              "call": "deliver",
+              "arguments": {
+                "fields": {
+                  "way": "hand-it-over",
+                  "title": "Export widget's table as CSV",
+                  "body": "Add a --csv option to widget."
+                }
+              }
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 32
+        },
+        {
+          "lines": [
+            {
+              "call": "wait",
+              "arguments": {}
+            }
+          ],
+          "finish": "tool_calls",
+          "tokens": 2
+        }
+      ]
     }
   ],
   "otherwise": [

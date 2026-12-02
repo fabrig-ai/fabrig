@@ -206,7 +206,7 @@ impl Turn {
         let head = self.d.change(change).unwrap().change.last_head.unwrap();
         let why = change::Repair::TemperDir { head };
         let row = self.d.change(change).unwrap();
-        assert_eq!(row.change.state, change::State::Repairing { requested: false, why });
+        assert_eq!(row.change.state, change::State::Repairing { requested: false, why: why.clone() });
         assert_eq!(row.change.repairs, 0, "only the change's own step takes the repair");
         let Event::StepChange { heard, .. } = fixtures::change_step() else { panic!("change step") };
         let requests = self.event(Event::StepChange {
@@ -228,7 +228,7 @@ impl Turn {
         );
         let row = self.d.change(change).unwrap();
         assert_eq!(row.change.repairs, 1);
-        let words = change_words::repair_words(row, why, None, &[], 4096).unwrap();
+        let words = change_words::repair_words(row, &why, None, &[], 4096).unwrap();
         assert!(
             words.starts_with(
                 &[

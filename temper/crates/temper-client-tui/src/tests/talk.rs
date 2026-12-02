@@ -114,6 +114,27 @@ fn the_talk_head_conversation_and_quiet_line_follow_its_facts() {
     assert!(shown.contains("talking with role T7"), "{shown}");
 }
 #[test]
+fn open_and_unopened_talks_reserve_the_row_without_a_stop_hint() {
+    use f::conversation::{Input, root, task};
+    let tui = Tui::new(f::ADDRESS);
+    for (open, expected) in [(true, b"Working \xc2\xb7 0 s".as_slice()), (false, b"".as_slice())] {
+        let mut role = task();
+        role.talk = open.then_some(c::Talk { party: 73, opened: f::NOW, last: f::NOW });
+        role.acts = List::from_boxed(Box::new([c::Offered {
+            act: c::ActKind::Stop,
+            admission: c::Admission::Allowed,
+            effect: None,
+        }]));
+        let root = root(&Input { talk: true, working: true, task: Some(Box::new(role)), ..Input::empty() });
+        let view = build(&root, &tui);
+        let tree = view.tree();
+        let row = tree.nodes().iter().find(|node| node.region == Some(crate::look::WORKING)).unwrap();
+        assert_eq!(f::text(tree, row).as_ref(), expected);
+        assert_eq!(crate::escape(&view), None);
+    }
+}
+
+#[test]
 fn the_roles_reply_choices_win_over_a_proposal_without_a_document() {
     let root = chat::talk_root("proposal");
     let tui = Tui::new(f::ADDRESS);
@@ -154,9 +175,9 @@ fn talk_lists_roles_in_team_order_with_areas_or_now() {
         you: true,
     });
     let mut tui = Tui::new(f::ADDRESS);
-    assert!(crate::offered_own(&root, &tui).windows(3).any(|items| items == [Own::Change, Own::Talk, Own::Ask]));
+    assert!(crate::offered_own(&root, &tui).windows(2).any(|items| items == [Own::Talk, Own::Ask]));
     let view = build(&root, &tui);
-    f::find(view.tree(), Role::Item, b"/talk     a role, about its area");
+    f::find(view.tree(), Role::Item, b"/talk    a role, about its area");
     tui.step(Told::TalkList { open: true });
     let list = foot::read(&root, &tui, &f::words(), WALL).list.unwrap();
     assert_eq!(list.head.as_deref(), Some(b"Talk with a role on Hello".as_slice()));
@@ -201,7 +222,8 @@ fn the_talks_are_their_goldens() {
         part.head.as_mut().unwrap().project = b"vsr-rs".as_slice().into();
         let mut footer = foot::read(&root, &tui, &f::words(), WALL);
         footer.project = Some(b"vsr-rs".as_slice().into());
-        let mut view = f::view();
+        // Use the chat tree's Markdown depth so the numbered list is parsed as one block.
+        let mut view = chat::view();
         view::signed(&mut view, &view::Signed { body: view::Body::Chat(part), foot: footer }, &mut Queue::uncapped());
         views.push(view).unwrap();
     }

@@ -5,20 +5,20 @@
  Nothing needs you.
 
  Start
-   /draft    a design session that ends in a draft and a goal
-   /change   one change, run as Hello's way says
-   /ask      Ask temper
+   /draft   a design session that ends in a draft and a goal
+   /ask     Ask temper
+
+
 ────────────────────────────────────────────────────────────────────────────────
 ❯ /
 ────────────────────────────────────────────────────────────────────────────────
-❯ /draft    A design session that ends in a draft and a goal
-  /change   One change, run as the project's way says
-  /ask      Ask temper
-  /model    Change the model, from the next turn
-  /new      Start a new chat
-  /chats    Open another chat
-  /open     Open this on the web
-  /tell     Tell temper what's off
-  /theme    Auto, light or dark
-  /help     Commands and keys
-  /quit     Close temper
+❯ /draft   A design session that ends in a draft and a goal
+  /ask     Ask temper
+  /model   Change the model, from the next turn
+  /new     Start a new chat
+  /chats   Open another chat
+  /open    Open this on the web
+  /tell    Tell temper what's off
+  /theme   Auto, light or dark
+  /help    Commands and keys
+  /quit    Close temper

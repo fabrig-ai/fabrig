@@ -632,6 +632,9 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
                 };
                 assert_eq!(card.who.as_ref(), expected_who.as_ref(), "charter {number}");
                 let can = match card.name.as_ref() {
+                    b"Chat" => {
+                        "read the code and the forge; change its copy; run commands; start sub-agents; never merge"
+                    }
                     b"Ask temper" => "read temper's records and the forge; propose settings; never change anything",
                     b"Status agent" => "read the facts in its task; never merge",
                     _ => {
@@ -650,6 +653,12 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
                     _ => "“Complete the task within its authority.”",
                 };
                 assert_eq!(card.facts[2].value.as_ref(), asked.as_bytes(), "charter {number}");
+                let line = match *number {
+                    3 => "Read only what the change needs.",
+                    4 => "An agent does this part of the work.",
+                    _ => "Complete the task within its authority.",
+                };
+                assert_eq!(card.line.as_deref(), Some(line.as_bytes()), "charter {number}");
             }
             if let Some(expected) = &expected {
                 assert_eq!(view.as_ref(), expected);
@@ -814,9 +823,16 @@ fn roles_fixture(
     let mut template = goal_template();
     let mut templates = List::uncapped();
     for (number, charter) in [(1, 1), (4, 5), (5, 8)] {
-        template.number = number;
-        template.executor = TemplateExecutor::Charter(charter);
-        templates.push(template.clone()).unwrap();
+        let mut row = template.clone();
+        row.number = number;
+        row.executor = TemplateExecutor::Charter(charter);
+        if number == 1 {
+            row.resources = Box::new([people::Symbol {
+                connector: *config.core.connectors.first().unwrap(),
+                symbol: forge::COPY_SYMBOL,
+            }]);
+        }
+        templates.push(row).unwrap();
     }
     if let Some(executor) = drafting {
         template.number = 6;
@@ -1125,11 +1141,16 @@ fn a_charter_card_keeps_the_withdrawn_configured_models_shown_name() {
     let Some(answer) = answer else { panic!("a root charter card: {outputs:?}") };
     let crate::ForgeReadAnswer::View(view) = answer else { panic!("a Ways view") };
     let ways::View::Charter { charter: 1, card } = view.as_ref() else { panic!("the requested charter card") };
+    assert_eq!(card.line.as_deref(), Some(b"Complete the task within its authority.".as_slice()));
+    assert_eq!(
+        card.facts[1].value.as_ref(),
+        b"read the code and the forge; change its copy; run commands; start sub-agents; never merge"
+    );
     let model = card.facts.first().expect("model fact");
     assert_eq!(model.label.as_ref(), b"Models");
     assert!(model.value.starts_with(b"Withdrawn chat model"), "card model: {:?}", model.value);
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     let project = page_reads::project(&mut domain, &env, &mut decision, READER, PROJECT).unwrap();
-    let agent = project_ways::agent(&project, 1).unwrap();
+    let agent = project_ways::agent(&project, 1, false).unwrap();
     assert_eq!((agent.model, agent.usable), (None, false), "a withdrawn model cannot be chosen");
 }

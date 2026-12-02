@@ -557,7 +557,7 @@ fn hears_answer_notice(domain: &Domain, ticket: QuestionTicket, row: &crate::Tas
         return !passed.requester;
     }
     // Questions without a stored pass use the executor's declaration.
-    match row.executor {
+    match row.executor() {
         crate::Executor::Procedure { connector, code } => domain.procedure_reads(connector, code, true),
         crate::Executor::Job { .. } => false,
         crate::Executor::Agent { .. } | crate::Executor::Person(_) => true,

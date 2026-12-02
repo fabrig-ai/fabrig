@@ -892,6 +892,7 @@ impl World {
                             holder: tasks::EscalationHolder::Role { project: 1, role: 0 },
                             entry: 1,
                             since: self.environment.wall,
+                            holding: None,
                         },
                     ),
                     210 | 220 => self.after_choice(outcome),
@@ -930,6 +931,7 @@ impl World {
                             holder: tasks::EscalationHolder::Person(self.people[0].expect("requester")),
                             entry: 1,
                             since: self.environment.wall,
+                            holding: None,
                         },
                     );
                 }

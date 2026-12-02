@@ -1,0 +1,6 @@
+recipe 1
+after "project-landing"
+web reload "/projects/1"
+tui see "Ask temper"
+check
+tui see "Ask temper"

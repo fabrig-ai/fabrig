@@ -6,8 +6,9 @@ use crate::way_exits::read_takes;
 use crate::way_names::{Name as SchemaName, Place};
 use crate::way_reaches::reaches;
 use crate::way_recipe::{chat, tasks};
+use crate::way_record::Text;
 use crate::way_stock::stock_chat;
-use crate::way_toml::{File, control_free, line, name_words, unknown};
+use crate::way_toml::{File, LIMITS, control_free, line, name_words, unknown};
 use crate::{Command, Defaults, Fault, Name, WAYS, WAYS_TOML, Way, WaysToml};
 use alloc::boxed::Box;
 use jig_domain_contract::recipes::is_name;
@@ -27,7 +28,28 @@ pub fn read_ways_toml(body: &[u8]) -> Result<WaysToml, Box<[Fault]>> {
     if file.faults.count() == 0 { Ok(parsed) } else { Err(file.faults.boxed(WAYS_TOML)) }
 }
 
-/// Read a way by stem, without checking its charter links against a tree.
+/// Write a batch's catalogue keys before the rest of the last good catalogue.
+/// The fault lines of this text belong to the batch, not to the kept file.
+#[must_use]
+pub fn batch_ways_toml(old: &[u8], offer: &[Name], defaults: &[(Command, &[u8])]) -> Box<[u8]> {
+    let bom = b"\xef\xbb\xbf";
+    let (bom, source) =
+        if let Some(source) = old.strip_prefix(bom) { (bom.as_slice(), source) } else { (b"".as_slice(), old) };
+    let rest = skein_toml::without_root_keys(source, &LIMITS, &[b"offer", b"default"]);
+    // Wire names are at most 32 bytes, even when each byte needs six bytes of escaping.
+    let mut keys = Text::new(crate::FILE_BYTES);
+    keys.strings(b"offer", offer);
+    if defaults.is_empty() {
+        keys.put(b"default = {}\n");
+    }
+    for (command, name) in defaults {
+        keys.put(b"default.");
+        keys.quoted(command.name(), name);
+    }
+    bytes::concat(&[bom, &keys.finish(), rest.as_deref().unwrap_or(source)])
+}
+
+/// Read a retained way by stem, without checking its charter links against a tree.
 /// # Errors
 /// The name or file does not read, or the recipes do not agree.
 pub fn read_way(name: &[u8], body: &[u8]) -> Result<Way, Box<[Fault]>> {
@@ -43,7 +65,8 @@ pub fn read_way(name: &[u8], body: &[u8]) -> Result<Way, Box<[Fault]>> {
 }
 
 /// Read a way at the file stage, retaining ordered faults for judgement.
-pub fn way(file: &mut File, name: &[u8], hold_line: bool) -> Way {
+/// `written` holds the rules that apply only to new or changed files.
+pub fn way(file: &mut File, name: &[u8], written: bool) -> Way {
     if name == b"chat" {
         file.faults.add(
             0,
@@ -57,7 +80,7 @@ pub fn way(file: &mut File, name: &[u8], hold_line: bool) -> Way {
     } else {
         Box::default()
     };
-    let description = description(file, hold_line);
+    let description = description(file, written);
     let start = if let Some(raw) = file.required(root, b"start", 0) {
         file.name(raw, b"start", b"a starting recipe name").unwrap_or_default()
     } else {
@@ -92,7 +115,7 @@ pub fn way(file: &mut File, name: &[u8], hold_line: bool) -> Way {
     }
     file.faults.next_phase();
     let before_takes = file.faults.count();
-    parsed.takes = read_takes(file, &parsed);
+    parsed.takes = read_takes(file, &parsed, written);
     if complete && let Some(table) = task_table {
         if before_takes == file.faults.count() {
             check_handed(file, &parsed, table);
@@ -106,7 +129,7 @@ pub fn way(file: &mut File, name: &[u8], hold_line: bool) -> Way {
 const LINE_BYTES: usize = 160;
 const ELLIPSIS: &[u8] = "…".as_bytes();
 
-fn description(file: &mut File, hold_line: bool) -> Option<Box<[u8]>> {
+fn description(file: &mut File, written: bool) -> Option<Box<[u8]>> {
     let value = file.value(file.root(), b"line")?;
     if let Some(raw) = file.string(value)
         && !raw.is_empty()
@@ -115,7 +138,7 @@ fn description(file: &mut File, hold_line: bool) -> Option<Box<[u8]>> {
         if raw.len() <= LINE_BYTES {
             return Some(bytes::copy_of(raw));
         }
-        if !hold_line {
+        if !written {
             return Some(bytes::concat(&[
                 bytes::utf8_prefix(raw, LINE_BYTES.saturating_sub(ELLIPSIS.len())),
                 ELLIPSIS,
@@ -226,6 +249,13 @@ pub fn way_path(name: &[u8]) -> Box<[u8]> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_new_catalogue_contains_only_the_batch_keys() {
+        let name = b"hand-it-over".as_slice();
+        let text = super::batch_ways_toml(b"", &[name.into()], &[(crate::Command::Change, name)]);
+        assert_eq!(text.as_ref(), b"offer = [\"hand-it-over\"]\ndefault.change = \"hand-it-over\"\n");
+    }
+
     #[test]
     fn branch_tracking_is_derived_without_filling_the_written_value() {
         let way = crate::read_way(b"track", b"headline = 'Track'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'goal' }\nholds = ['branch']\n[tasks.ask]\nexecutor = 'person'\n[tasks.chat]\nexecutor = { agent = 'pair' }\nconversation = true\n[tasks.explicit]\nexecutor = 'person'\ntracked = true\n").expect("tracking choices read");

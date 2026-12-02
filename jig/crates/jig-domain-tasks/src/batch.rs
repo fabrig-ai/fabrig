@@ -236,12 +236,12 @@ fn check_with_result_proposal(
             let Some(parent) = record(domain, number) else {
                 return Err(problem(Some(number), Refusal::Unknown));
             };
-            if let Some(concluded) = parent.concluded
+            if let Some(concluded) = parent.concluded()
                 && maker.is_some()
             {
                 return Err(problem(Some(number), Refusal::Concluded { at: concluded.at }));
             }
-            if matches_job(parent.executor) {
+            if matches_job(parent.executor()) {
                 return Err(problem(Some(number), Refusal::Executor));
             }
             if let Some(proposal) = result_proposal
@@ -252,13 +252,13 @@ fn check_with_result_proposal(
             match &parent.phase {
                 Phase::Closing(_)
                     if result_proposal.is_some()
-                        && parent.result_proposal
+                        && parent.result_proposal()
                         && result_proposal_number(parent) == result_proposal => {}
                 Phase::Closing(_) | Phase::Ended(_) => return Err(problem(Some(number), Refusal::State)),
                 Phase::Held { was, .. } => match was {
                     Was::Closing(_)
                         if result_proposal.is_some()
-                            && parent.result_proposal
+                            && parent.result_proposal()
                             && result_proposal_number(parent) == result_proposal => {}
                     Was::Closing(_) => return Err(problem(Some(number), Refusal::State)),
                     Was::Waiting | Was::Active(_) => {}
@@ -345,7 +345,7 @@ fn person_creator(creator: Party) -> bool {
 
 fn matches_result_action(parent: &crate::TaskRecord, number: u64, batch: &[New]) -> bool {
     let proposed = match &parent.proposal {
-        Some(proposal) if parent.result_proposal && proposal.number == number => match &proposal.action {
+        Some(proposal) if parent.result_proposal() && proposal.number == number => match &proposal.action {
             crate::ProposalAction::Batch(members) => members,
             crate::ProposalAction::Settings { .. }
             | crate::ProposalAction::Effect { .. }
@@ -390,7 +390,7 @@ fn matches_result_action(parent: &crate::TaskRecord, number: u64, batch: &[New])
 }
 
 fn result_proposal_number(parent: &crate::TaskRecord) -> Option<u64> {
-    if !parent.result_proposal {
+    if !parent.result_proposal() {
         return None;
     }
     match &parent.proposal {
@@ -607,7 +607,7 @@ pub(crate) fn person_report_at_least(executor: Executor, contract: &Contract, fl
 /// A job delegates nothing and only a procedure creates one (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
 pub(crate) fn job_creator(parent: Option<&crate::TaskRecord>) -> bool {
     match parent {
-        Some(parent) => match parent.executor {
+        Some(parent) => match parent.executor() {
             Executor::Procedure { .. } => true,
             Executor::Agent { .. } | Executor::Person(_) | Executor::Job { .. } => false,
         },
@@ -869,7 +869,7 @@ fn check_placed(domain: &Domain, creator: Party) -> Result<(), Problem> {
     let Some(parent) = record(domain, number) else {
         return Err(problem(Some(number), Refusal::Unknown));
     };
-    match parent.executor {
+    match parent.executor() {
         Executor::Agent { .. } => {}
         Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => return Ok(()),
     }

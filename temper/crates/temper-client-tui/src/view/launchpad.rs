@@ -1,4 +1,4 @@
-//! Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 3–7).
+//! Home's launchpad (temper/docs/design/client/tui/pages/launchpad.md, 2–7).
 use super::{Binds, foot, front, text};
 use crate::{
     Own, Row, Tui, look,
@@ -13,7 +13,7 @@ use skein_lib::{
 use skein_ui::{Builder, Role, Run, Style, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
-    pages::{all_home, chats, home, team},
+    pages::{all_home, chats, home, launchpad::answered, team},
 };
 use temper_client_view_parts::shared::{self, NeedMark};
 use temper_client_view_words::words::{TimeForm, Word as Shared};
@@ -34,15 +34,21 @@ pub(crate) struct Launchpad {
     pub version: Box<[u8]>,
     pub playground: bool,
     pub lines: List<Line>,
+    pub start: Start,
     pub left_off: List<LeftOff>,
     pub picked: Option<(Row, bool)>,
     pub needs: Box<[NeedRow]>,
-    pub brief: List<Line>,
     pub team: List<TeamRow>,
     pub columns: u16,
     pub notes: foot::Notes,
     pub tick: Option<Wall>,
     pub wall: Wall,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Start {
+    Ordinary,
+    Reading,
+    Ended,
 }
 #[derive(Debug)]
 pub(crate) struct LeftOff {
@@ -74,11 +80,14 @@ pub(crate) struct TeamRow {
     pub areas: Box<[u8]>,
     pub line: Box<[u8]>,
 }
-const START: [Own; 5] = [Own::Draft, Own::Change, Own::Talk, Own::Ask, Own::Web];
+const START: [Own; 4] = [Own::Draft, Own::Talk, Own::Ask, Own::Web];
 
 impl Launchpad {
     pub(crate) fn rows(&self) -> List<Row> {
-        let mut rows = List::with_capacity(17); // 3 left off, 5 needs, 4 roles, 5 Start.
+        if self.start == Start::Reading {
+            return List::with_capacity(0);
+        }
+        let mut rows = List::with_capacity(16); // 3 left off, 5 needs, 4 roles, 4 Start.
         for left in &self.left_off {
             rows.push(left.row()).expect("left-off rows counted");
         }
@@ -102,7 +111,7 @@ impl Launchpad {
         self.project.is_some()
             && match command {
                 Own::Draft => self.drafts,
-                Own::Change | Own::Ask => true,
+                Own::Ask => true,
                 Own::Talk => self.talk,
                 Own::Web => self.web,
                 Own::Brief | Own::Needs | Own::Open | Own::Tell | Own::Theme => false,
@@ -144,7 +153,7 @@ pub(crate) struct Line {
     pub style: Option<Style>,
 }
 fn push(lines: &mut List<Line>, role: Role, words: &[u8], style: Option<Style>) {
-    lines.push(Line { role, words: copy_of(words), style }).expect("launchpad lines fit their header or brief bound");
+    lines.push(Line { role, words: copy_of(words), style }).expect("launchpad lines fit their header bound");
 }
 fn project(root: &Domain, me: &c::Me) -> Option<u32> {
     match root.pages().address() {
@@ -272,37 +281,7 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
         let (headline, tick) = shared::all_home_headline(words.view(), &facts, wall);
         push(&mut part.lines, Role::Paragraph, &headline, None);
         part.tick = tick;
-        if let Some(brief) = all_home::brief(&facts) {
-            push(&mut part.lines, Role::Paragraph, &shared::joined_brief(words.view(), &brief), None);
-            let (clock, tick) = words.view().time(TimeForm::Clock, brief.at, wall);
-            part.tick = [part.tick, tick].into_iter().flatten().min();
-            let byline = words.say(Word::Byline, &[Hole::Name(clock)]);
-            push(
-                &mut part.lines,
-                Role::Paragraph,
-                &concat(&[&byline, &words.say(Word::BriefMore, &[])]),
-                Some(look::BYLINE),
-            );
-            if tui.brief_shown() {
-                for line in &brief.lines {
-                    for project in &facts.projects {
-                        if project.project == line.project
-                            && let home::Status::Shown(document) = &project.status
-                            && let Some(brief) = &document.brief
-                        {
-                            push(
-                                &mut part.brief,
-                                Role::Paragraph,
-                                &concat(&[&line.name, b": ", &brief.sentence]),
-                                Some(look::NOTE),
-                            );
-                            push(&mut part.brief, Role::Paragraph, &brief.lede, Some(look::NOTE));
-                        }
-                    }
-                }
-                push(&mut part.brief, Role::Paragraph, &byline, Some(look::NOTE));
-            }
-        }
+        briefs(part, &facts, words, wall, tui.brief_shown());
     }
     part.team = team_rows(root, project, me, words, wall);
     part.left_off = left_off(root, tui, me, words, wall, &mut part.tick);
@@ -336,6 +315,35 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
             .expect("five launchpad needs");
     }
     part.needs = needs.into_boxed();
+}
+fn briefs(part: &mut Launchpad, facts: &all_home::Facts, words: &Words, wall: Wall, opened: bool) {
+    let Some(brief) = all_home::brief(facts) else { return };
+    let mut joined: Box<[u8]> = Box::default();
+    for line in &brief.lines {
+        for project in &facts.projects {
+            if project.project == line.project
+                && let home::Status::Shown(document) = &project.status
+                && let Some(brief) = &document.brief
+            {
+                if opened {
+                    push(&mut part.lines, Role::Paragraph, &concat(&[&line.name, b": ", &brief.sentence]), None);
+                    push(&mut part.lines, Role::Paragraph, &brief.lede, None);
+                } else {
+                    let gap: &[u8] = if joined.is_empty() { b"" } else { b" " };
+                    joined = concat(&[&joined, gap, &line.name, b": ", &brief.sentence]);
+                }
+                break;
+            }
+        }
+    }
+    if !joined.is_empty() {
+        push(&mut part.lines, Role::Paragraph, &joined, None);
+    }
+    let (clock, tick) = words.view().time(TimeForm::Clock, brief.at, wall);
+    part.tick = [part.tick, tick].into_iter().flatten().min();
+    let byline = words.say(Word::Byline, &[Hole::Name(clock)]);
+    let byline = if opened { byline } else { concat(&[&byline, &words.say(Word::BriefMore, &[])]) };
+    push(&mut part.lines, Role::Paragraph, &byline, Some(look::BYLINE));
 }
 fn held_areas(areas: Option<&team::HeldAreas>, holder: &team::Holder, words: &Words) -> Box<[u8]> {
     let Some(areas) = areas else { return Box::default() };
@@ -408,11 +416,12 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         plain: tui.plain(),
         version: copy_of(tui.version()),
         playground: front::playground(root, number),
-        lines: List::with_capacity(4),
+        // The headline, four opened brief pairs, the byline and the sign-in alert.
+        lines: List::with_capacity(11),
+        start: Start::Ordinary,
         left_off: List::with_capacity(3),
         picked: tui.picked(),
         needs: Box::default(),
-        brief: List::with_capacity(9),
         team: List::with_capacity(4),
         columns: tui.columns(),
         notes: foot::read_notes(root, tui, words),
@@ -423,10 +432,24 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         push(&mut part.lines, Role::Paragraph, &words.view().say(Shared::OutOfDateMain, &[]), None);
     } else if let Some(me) = me {
         if let Some(number) = number {
-            if part.project.is_some() {
-                home(&mut part, root, number, me, words, wall, tui);
-                if part.playground {
-                    push(&mut part.lines, Role::Paragraph, &words.say(Word::PlaygroundBanner, &[]), None);
+            if let Some(project) = &part.project {
+                if let Some(until) = tui.launchpad_deadline()
+                    && root.pages().address() == &(Address::Home { project: number })
+                {
+                    if wall < until && !answered(root, number) {
+                        part.start = Start::Reading;
+                        part.tick = Some(until);
+                        let reading = words.say(Word::ReadingProject, &[Hole::Name(project.clone())]);
+                        push(&mut part.lines, Role::Paragraph, &reading, Some(look::HINT));
+                    } else {
+                        part.start = Start::Ended;
+                    }
+                }
+                if part.start != Start::Reading {
+                    home(&mut part, root, number, me, words, wall, tui);
+                    if part.playground {
+                        push(&mut part.lines, Role::Paragraph, &words.say(Word::PlaygroundBanner, &[]), None);
+                    }
                 }
             }
         } else {
@@ -598,7 +621,6 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
         || !part.notes.lines.is_empty()
         || part.notes.gave_up.is_some()
         || part.notes.log.is_some()
-        || !part.brief.is_empty()
     {
         text(b, Role::Paragraph, b"", None);
     }
@@ -677,18 +699,23 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
         b.close();
     }
     draw_team(b, part, words);
-    if let Some(project) = &part.project {
+    if part.start != Start::Reading && part.project.is_some() {
         b.open(Role::Region);
         text(b, Role::Paragraph, &words.say(Word::StartHead, &[]), Some(look::HEAD));
         b.open(Role::List);
         b.style(look::LEFT_OFF);
+        let mut widest = 0;
+        for command in START {
+            if part.starts(command) {
+                widest = widest.max(columns(command.name()));
+            }
+        }
         for command in START {
             if !part.starts(command) {
                 continue;
             }
             let description = match command {
                 Own::Draft => words.say(Word::DraftStart, &[]),
-                Own::Change => words.say(Word::ChangeStart, &[Hole::Name(copy_of(project))]),
                 Own::Talk => words.say(Word::TalkStart, &[]),
                 Own::Ask => words.say(Word::AskTemper, &[]),
                 Own::Web => words.say(Word::WebCommand, &[]),
@@ -696,12 +723,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
             };
             let picked = part.picks(Row::Start { command });
             item(b, picked);
-            text(
-                b,
-                Role::Text,
-                &padded(command.name(), columns(Own::Change.name()).saturating_add(3)),
-                ink(picked, look::NAME),
-            );
+            text(b, Role::Text, &padded(command.name(), widest.saturating_add(3)), ink(picked, look::NAME));
             text(b, Role::Text, &description, ink(picked, look::HINT));
             b.close();
         }
@@ -714,9 +736,6 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
         b.close();
     }
     foot::draw_other_notes(b, &part.notes);
-    for line in &part.brief {
-        text(b, line.role, &line.words, line.style);
-    }
     foot::draw_link_note(b, &part.notes, words);
     if part.notes.follows_end() {
         b.close();

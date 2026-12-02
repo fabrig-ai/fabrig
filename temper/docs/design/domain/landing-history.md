@@ -82,7 +82,8 @@ what the row's `head` and `base` hold.
 | `updated` | that update settles | `outcome`: `updated`, `conflict` or `failed`; `forge_base`, the base commit the forge reported: the pin, when updated, the client's `BaseMoved`'s, when refused so, none otherwise | the new head, when updated; its pin | the entry's number, 0 |
 | `job` | a prepare job (`turn`) or a merge job (`queue`) is delegated, its task heard | `job`: `prepare` or `merge`; `task` | its head; the base | the job's task, its attempt |
 | `job-ended` | that attempt's end is heard, each attempt's as it ends (*A job's attempt*, below) | `job`; `outcome`: `done`, `conflict`, `failed`, `timeout`, `cancelled` or `lost`; `class`, where `failed`: `unprepared`, `run`, `result`, `unstarted`, `undelivered` or `unknown` | the prefix or head it pushed, where it pushed one | the job's task, its attempt |
-| `conflict` | a conflict is found: by a job, an update, the forge's mergeability or its merge | `with`: `branch` or `earlier` (an earlier member alone); `files`, how many, 0 where unknown | its head; the base | own |
+| `conflict` | a conflict is found: by a job, an update, the forge's mergeability or its merge | `with`: `branch` or `earlier` (an earlier member alone); `files`, how many, 0 where unknown; `left`, for a prepare job's conflict, why the repository's hooks left it: `left`, `none`, `failed`, `time` or `deadline` (`../protocol/tooling.md`, 4), none where its result gives none | its head; the base | own |
+| `settled` | under `turn`, the landing takes the prefix of a member whose conflict the prepare job's hooks settled, from the job's report (`landing-prepare.md`, 1.4), once | `with`: `branch` or `earlier`; `files`, how many the hooks settled | its head; the round's base | the landing's task, the round |
 | `asked` | a resolution, a repair or a judgement is delegated to the change, its task heard | `ask`: `resolution`, `repair` or `judgement`; `task`; `gate`, the judgement's or a repair's gate number, where it has one | the head asked at; the base, for a resolution | the delegate's task, 0 |
 | `answered` | that delegate's result is heard | `ask`; `outcome`: `pushed`, `passed`, `refused`, `nothing`, `failed` or `cancelled` | the head it pushed, where it pushed one | the delegate's task, 0 |
 | `pushed` | a head reaches the change's branch, observed | none | the head | own |
@@ -107,7 +108,7 @@ what the row's `head` and `base` hold.
 | `after` | after landing, its verdict: verifying ended `verified`, `red`, `cleared` or `uncleared` (`after-landing.md`, 6) | `verdict` | the landed commit | own |
 
 - **`queue` writes** every kind but `formed`, `round-ended`, `proved`,
-  `search`, `searched`, `probe`, `probe-ended` and `landing-ended`;
+  `search`, `searched`, `probe`, `probe-ended`, `settled` and `landing-ended`;
   **`turn` writes** them all but `selected` and `paused`.
 - **A forge's own merge queue:** `joined` and `departed` with its line
   are written where the forge's top observes the queue admitting or

@@ -147,6 +147,11 @@ A fence that commits after a settle reopens nothing (the same, 5).
 - **Refused before jig** where the caller holds no live holding of it:
   `finding P/N is not yours: its owner is HOLDER` (`areas.md`, 7) where
   another holds it, `finding P/N is held by no task` where none does.
+- **Or by its holder's `message`,** the defer form naming `finding P/N`
+  (`jig/docs/design/domain/tasks/deferrals.md`, 3), which jig admits and
+  answers itself: the owner hears `holding { deferred }` with what it
+  waits for and why, unasked, and the record says deferred as `finding
+  defer` leaves it.
 - **Met,** jig's met entry wakes the holder (`your deferral of finding
   2/174 is met`); **dead,** past six hours or its condition gone, the
   holding is owed again; either way the owner hears `deferral_ended`

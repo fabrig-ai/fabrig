@@ -16,6 +16,7 @@ pub(crate) mod foot;
 pub(crate) mod pane;
 pub(crate) mod talk;
 pub use pane::HALVES;
+pub(crate) mod copy;
 mod download;
 pub(crate) mod front;
 pub(crate) mod header;
@@ -25,6 +26,7 @@ pub(crate) mod starting;
 pub(crate) mod welcome;
 pub(crate) mod work;
 pub use work::work_runs;
+pub(crate) mod working;
 
 /// The box's binding, beside the look's BOX region.
 pub(crate) const BOX: Token = Token::new(3);
@@ -68,11 +70,13 @@ pub struct View {
     words: Words,
     built: Option<(u64, u64)>,
     tick: Option<Wall>,
+    work_seen: Option<working::FirstSeen>,
     shown: u64,
     binds: Binds,
     escape: Option<Event>,
     back: Option<Event>,
     reply: Box<[Event]>,
+    show_offers: Option<u64>,
     rows: List<Row>,
     picked: Option<(u32, bool)>,
     row_event: Option<Event>,
@@ -91,11 +95,13 @@ impl View {
             words,
             built: None,
             tick: None,
+            work_seen: None,
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
             escape: None,
             back: None,
             reply: Box::default(),
+            show_offers: None,
             rows: List::with_capacity(0),
             picked: None,
             row_event: None,
@@ -440,6 +446,17 @@ fn conversation_drawn(root: &Domain, tui: &Tui) -> bool {
     }
 }
 
+/// A copy chat whose conversation is on screen and whose copy watch has answered.
+#[must_use]
+pub fn attended_chat(root: &Domain, tui: &Tui) -> Option<u64> {
+    let Address::Chat { task } = *root.pages().address() else { return None };
+    if !conversation_drawn(root, tui) {
+        return None;
+    }
+    let temper_client_domain::pages::chat::Copy::Held(_) = root.pages().chat()?.copy() else { return None };
+    Some(task)
+}
+
 /// The sign-in has not landed: the link is signed out, or `me` is not yet read.
 #[must_use]
 pub fn landing(root: &Domain) -> bool {
@@ -447,7 +464,9 @@ pub fn landing(root: &Domain) -> bool {
 }
 
 /// Rebuild when the root's shown count or the TUI's revision changes, or the tick is reached.
-pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Queue<Patch>) {
+/// Returns whether this frame ends the launchpad's start wait (`Told::LaunchpadWaitEnded`).
+#[expect(clippy::too_many_lines, reason = "the frame keeps page selection, tick state and the launchpad wait together")]
+pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Queue<Patch>) -> bool {
     let root_shown = temper_client_domain::shown(root);
     let revision = tui.revision();
     let ticked = match view.tick() {
@@ -455,14 +474,16 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         None => false,
     };
     if view.built == Some((root_shown, revision)) && !ticked {
-        return;
+        return false;
     }
     view.page = page_focus(root, tui.address());
     view.focus = view.page.clone();
     let refused = refused(root, tui);
-    if refused || sign_in_drawn(root, tui) {
+    let start_ended = if refused || sign_in_drawn(root, tui) {
+        view.work_seen = None;
         view.back = None;
         view.reply = Box::default();
+        view.show_offers = None;
         view.row_event = None;
         view.pane = None;
         view.conversation = false;
@@ -494,6 +515,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         };
         b.close();
         view.render.finish(b, view.shown, out);
+        false
     } else {
         let body = if tui.place().is_some() {
             Body::Place(foot::read_notes(root, tui, &view.words))
@@ -535,13 +557,21 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
                 | Address::Adopt { .. } => Body::Launchpad(launchpad::read(root, tui, &view.words, wall)),
             }
         };
+        let start_ended = if let Body::Launchpad(part) = &body { part.start == launchpad::Start::Ended } else { false };
         let mut foot = foot::read(root, tui, &view.words, wall);
+        if let Body::Chat(_) = &body {
+            foot.working = working::read(&mut view.work_seen, root, &view.words, wall);
+        } else {
+            view.work_seen = None;
+        }
         if !tui.calls_shown() && body.has_run() {
             foot.calls = foot::Calls::Folded;
         }
         signed(view, &Signed { body, foot }, out);
-    }
+        start_ended
+    };
     view.built = Some((root_shown, revision));
+    start_ended
 }
 /// The signed-in tree from data alone (client/tui/pages/README.md).
 pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
@@ -595,10 +625,18 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
         Some(composer) => composer.value.is_empty(),
         None => false,
     };
+    view.show_offers = None;
+    if view.list_entry
+        && view.box_empty
+        && let Some((chat, _)) = &signed.foot.offer_hint
+    {
+        view.show_offers = Some(*chat);
+    }
     let list_focused = view.list_focused();
     view.binds.events.clear();
     let mut b = view.render.builder();
     b.open(Role::Page);
+    let escape_pauses = view.conversation && signed.foot.escape_pauses();
     match &signed.body {
         Body::Place(notes) => {
             b.open(Role::Main);
@@ -610,15 +648,20 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
         Body::Starting(part) => starting::draw(&mut b, part, &view.words),
         Body::Welcome(part) => welcome::draw(&mut b, part, &view.words),
         Body::Launchpad(part) => launchpad::draw(&mut b, part, &view.words, &mut view.binds),
-        Body::Chat(part) => chat::draw(&mut b, part, &view.words, &mut view.binds),
+        Body::Chat(part) => {
+            b.open(Role::Main);
+            chat::draw(&mut b, part, &view.words);
+            // The working region belongs to Main; its look pins it to the foot.
+            working::draw(&mut b, &signed.foot.working, signed.foot.columns, escape_pauses, &view.words);
+            b.close();
+            if let Some(tick) = signed.foot.working.tick() {
+                view.tick = Some(view.tick.unwrap_or(tick).min(tick));
+            }
+        }
     }
     view.escape = foot::draw(&mut b, &signed.foot, &view.words, &mut view.binds, list_focused);
     view.back = back_event(signed, view.escape.as_ref());
-    if let Body::Chat(_) = &signed.body
-        && view.escape.is_none()
-        && view.reply.is_empty()
-        && signed.foot.pause
-    {
+    if escape_pauses {
         view.escape = Some(Event::Command { command: temper_client_domain::pages::terminal::Command::Pause });
     }
     if signed.foot.list.is_none() && view.picked.is_some() {
@@ -628,9 +671,9 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.render.finish(b, view.shown, out);
 }
 fn back_event(signed: &Signed, list_escape: Option<&Event>) -> Option<Event> {
-    // Questions, proposals and replies stand on their own; other lists must be closed first.
+    // Questions, offers, proposals and replies stand on their own; other lists must be closed first.
     if let Some(event) = list_escape {
-        let (Event::Aside { .. } | Event::ReplyAside { .. }) = event else { return None };
+        let (Event::Aside { .. } | Event::OffersAside { .. } | Event::ReplyAside { .. }) = event else { return None };
     }
     match &signed.body {
         Body::Place(_) => Some(Event::Back),
@@ -727,7 +770,15 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
     if landing(root) {
         return Box::new([Command::Help, Command::Exit]);
     }
-    let task = if let Some(chat) = root.pages().chat() { chat.task(root.client()) } else { None };
+    let (task, in_copy) = if let Some(chat) = root.pages().chat() {
+        let in_copy = match chat.copy() {
+            temper_client_domain::pages::chat::Copy::Held(_) => true,
+            temper_client_domain::pages::chat::Copy::Unknown | temper_client_domain::pages::chat::Copy::None => false,
+        };
+        (chat.task(root.client()), in_copy)
+    } else {
+        (None, false)
+    };
     let chat = root.pages().chat().is_some();
     let project = root.pages().project().is_some();
     let picker = match (root.pages().me(root.client()), root.pages().choice().project()) {
@@ -750,7 +801,8 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
                 None => false,
             },
             Command::Pause => chat,
-            Command::Close | Command::StartOver => chat && no_delegate,
+            Command::Close => chat && (no_delegate || in_copy),
+            Command::StartOver => chat && no_delegate && !in_copy,
             Command::New | Command::Chats => project,
             Command::Help | Command::Exit => true,
             Command::Goal => goal_offered(root),
@@ -810,9 +862,14 @@ fn section(row: Row) -> u8 {
     }
 }
 
-/// The event made on the launchpad list last built, or None for the key reader.
+/// The event made on the launchpad or to bring back offers, or None for the key reader.
 #[must_use]
 pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
+    if arrow == Arrow::Down
+        && let Some(chat) = view.show_offers
+    {
+        return Some(Event::ShowOffers { chat });
+    }
     if !view.list_entry {
         return None;
     }
@@ -900,7 +957,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
     if landing(root) {
         return Box::new([Own::Theme]);
     }
-    let mut commands = List::with_capacity(10);
+    let mut commands = List::with_capacity(u32::try_from(Own::ALL.len()).expect("own commands fit"));
     let web = web_offered(root, tui);
     if welcome::shown(root, tui) {
         if web {
@@ -924,7 +981,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
         for command in Own::ALL {
             let offered = match command {
                 Own::Draft => temper_client_domain::pages::drafts_offered(root, project),
-                Own::Change | Own::Ask | Own::Open | Own::Tell => true,
+                Own::Ask | Own::Open | Own::Tell => true,
                 Own::Talk => talk::available(root, project),
                 Own::Theme => false,
                 Own::Web => web,

@@ -33,7 +33,7 @@ impl Driver {
                 .parent
                 .and_then(|parent| self.progress[parent].number)
                 .and_then(|parent| row(world, parent))
-                .is_some_and(|row| row.last_answer.is_some());
+                .is_some_and(|row| row.last_answer().is_some());
             let allowed = holds(act.moment, act.kind, current, parent_ended);
             if !allowed {
                 continue;
@@ -239,8 +239,8 @@ fn request(
 }
 
 fn holds(moment: Moment, kind: Kind, current: &tasks::TaskRecord, parent_ended: bool) -> bool {
-    let question = current.person_wait.is_some()
-        && current.person_answer.is_none()
+    let question = current.person_wait().is_some()
+        && current.person_answer().is_none()
         && matches!(current.phase, tasks::Phase::Active(_));
     match moment {
         Moment::Exists => !matches!(current.phase, tasks::Phase::Closing(_) | tasks::Phase::Ended(_)),
@@ -250,7 +250,7 @@ fn holds(moment: Moment, kind: Kind, current: &tasks::TaskRecord, parent_ended: 
         }
         Moment::DeadlineHeld => matches!(current.phase, tasks::Phase::Held { why: tasks::Hold::Deadline, .. }),
         Moment::RunEnded if kind == people::ANSWERS_AN_ENDED_RUN => parent_ended && question,
-        Moment::RunEnded => current.last_answer.is_some() || matches!(current.phase, tasks::Phase::Ended(_)),
+        Moment::RunEnded => current.last_answer().is_some() || matches!(current.phase, tasks::Phase::Ended(_)),
     }
 }
 
@@ -271,7 +271,11 @@ mod tests {
         assert!(!holds(Moment::Held, people::RELEASES_A_TASK, &row, false));
         assert!(!holds(Moment::QuestionOpen, people::ANSWERS_LATE, &row, false));
         assert!(!holds(Moment::RunEnded, people::ANSWERS_AN_ENDED_RUN, &row, true));
-        row.person_wait = Some(tasks::PersonWait {
+        row.run_mut().expect("hosted fixture").last_answer = Some(row.attempt);
+        assert!(holds(Moment::RunEnded, people::WORDS_AFTER_ITS_RUN_ENDED, &row, false));
+        row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(0)));
+        let part = row.person_mut().expect("person task fixture");
+        part.person_wait = Some(tasks::PersonWait {
             since: Wall::EPOCH,
             stall: Duration::from_secs(60),
             deadline: Wall::from_nanos(60_000_000_000),
@@ -295,7 +299,5 @@ mod tests {
             source: None,
         };
         assert!(holds(Moment::DeadlineHeld, crate::open::AMENDS_A_PASSED_DEADLINE, &row, false));
-        row.last_answer = Some(row.attempt);
-        assert!(holds(Moment::RunEnded, people::WORDS_AFTER_ITS_RUN_ENDED, &row, false));
     }
 }

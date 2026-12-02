@@ -33,6 +33,7 @@ pub use temper_shell::link_file;
 pub mod lines;
 pub mod open;
 mod program_login;
+mod ripgrep;
 mod scripted;
 mod serve;
 mod served;
@@ -110,6 +111,9 @@ pub enum Command {
     },
     AgentList {
         configuration: PathBuf,
+    },
+    FetchRipgrep {
+        directories: Directories,
     },
     Open {
         arguments: Vec<OsString>,
@@ -329,6 +333,7 @@ fn configure_row(
         ["init"] if rest == ["--box"] => Ok(Command::Init { directories, boxed: true }),
         ["serve"] if rest.is_empty() => Ok(Command::Serve { directories, boxed: false, record }),
         ["internal", "serve"] if rest == ["--box"] => Ok(Command::Serve { directories, boxed: true, record }),
+        ["internal", "fetch-ripgrep"] if rest.is_empty() => Ok(Command::FetchRipgrep { directories }),
         ["program-login"] if rest.len() == 1 => Ok(Command::ProgramLogin { directories, name: rest[0].clone() }),
         _ => Err(invalid()),
     }
@@ -427,6 +432,7 @@ fn run_with_stdout(
         Command::AgentList { configuration } => {
             return temper_agent_shell::list("temper internal agent-list", &configuration);
         }
+        Command::FetchRipgrep { directories } => return ripgrep::fetch(&directories, environment),
         Command::ProgramLogin { directories, name } => {
             return program_login::run(&directories, &name, environment);
         }

@@ -172,7 +172,7 @@ fn a_stale_attempts_decoded_answer_is_fenced_and_decides_nothing() {
             },
         },
     });
-    let root::Event::Host { input: core::engine::host::In::Ended(ended), .. } = &answer else {
+    let root::Event::Jig(core::Event::Host(_, core::engine::host::In::Ended(ended))) = &answer else {
         panic!("result decoded at arrival");
     };
     assert_eq!(ended.end, Some(tasks::End::Failed(tasks::Class::Invalid)));
@@ -220,10 +220,9 @@ fn connector_call(
 
 fn relay_error(world: &jig_conformance::Harness<jig_ops_world::conformance::Ops>, error: bool) -> bool {
     let answer = format!("answer: Host {{ error: {error},");
-    world
-        .trace
-        .iter()
-        .any(|line| line.starts_with("output ") && line.contains("Engine(Relayed {") && line.contains(&answer))
+    world.trace.iter().any(|line| {
+        line.starts_with("output Deliver(Jig(Host(") && line.contains(", Relayed {") && line.contains(&answer)
+    })
 }
 
 #[test]

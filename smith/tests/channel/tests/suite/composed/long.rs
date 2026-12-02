@@ -29,7 +29,7 @@ impl LongWorld {
         host.live();
         let wire = World::started();
         Self {
-            domain: agent::Domain::new(limits, configuration, 97),
+            domain: agent::Domain::new(limits, configuration, true, 97),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },
             out: Queue::uncapped(),
             wire,

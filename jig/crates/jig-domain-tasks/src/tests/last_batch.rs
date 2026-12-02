@@ -48,13 +48,13 @@ fn accepted() -> Harness {
     let mut test = pending();
     for numbers in [Box::new([0, 11]), Box::new([10, 10]), Box::new([100, 11])] {
         test.send(Event::RecurringBatch { task: 100, period: 1, numbers });
-        assert!(test.domain.task(100).unwrap().recurring.as_ref().unwrap().last_batch.is_empty());
+        assert!(test.domain.task(100).unwrap().recurring().unwrap().last_batch.is_empty());
         assert!(test.domain.funding(Funder::Recurring { project: 1, task: 100, period: 1 }).is_none());
     }
     test.send(Event::RecurringBatch { task: 100, period: 1, numbers: Box::new([10, 11]) });
     assert!(test.domain.task(10).is_some());
     assert!(test.domain.task(11).is_some());
-    assert_eq!(test.domain.task(100).unwrap().recurring.as_ref().unwrap().last_batch.as_ref(), [10, 11]);
+    assert_eq!(test.domain.task(100).unwrap().recurring().unwrap().last_batch.as_ref(), [10, 11]);
     test
 }
 
@@ -74,7 +74,7 @@ fn a_rejected_recurring_batch_restores_funding_without_emitting_writes() {
     assert_eq!(out.len(), 0);
     assert_eq!(test.domain.funding(period), Some(&before));
     assert!(test.domain.funding(Funder::Recurring { project: PROJECT, task: MASTER, period: FIRST_PERIOD }).is_none());
-    assert!(test.domain.task(MASTER).unwrap().recurring.as_ref().unwrap().last_batch.is_empty());
+    assert!(test.domain.task(MASTER).unwrap().recurring().unwrap().last_batch.is_empty());
     assert_eq!(test.stored, stored);
 }
 
@@ -83,11 +83,11 @@ fn the_complete_last_batch_survives_skips_endings_restart_and_rejected_replaceme
     let mut test = accepted();
     let row = test.domain.task(100).unwrap();
     let mut without = row.clone();
-    without.recurring.as_mut().unwrap().last_batch = Box::new([]);
+    without.procedure_mut().expect("procedure task fixture").recurring.as_mut().unwrap().last_batch = Box::new([]);
     assert_eq!(task_bytes(row), task_bytes(&without).unwrap().checked_add(16));
     test.send(Event::OpenPeriod { reply_to: to(), project: 1, period: 2, budget: 1000 });
     test.send(Event::TickRecurring { task: 100, period: 2 });
-    assert_eq!(test.domain.task(100).unwrap().recurring.as_ref().unwrap().last_period, 2);
+    assert_eq!(test.domain.task(100).unwrap().recurring().unwrap().last_period, 2);
     test.send(Event::RecurringBatch { task: 100, period: 2, numbers: Box::new([12, 13]) });
     assert!(test.domain.task(12).is_none());
     test.restart();
@@ -103,15 +103,15 @@ fn the_complete_last_batch_survives_skips_endings_restart_and_rejected_replaceme
     }
     assert!(test.domain.task(100).unwrap().delegates.is_empty());
     test.restart();
-    assert_eq!(test.domain.task(100).unwrap().recurring.as_ref().unwrap().last_batch.as_ref(), [10, 11]);
+    assert_eq!(test.domain.task(100).unwrap().recurring().unwrap().last_batch.as_ref(), [10, 11]);
     test.send(Event::OpenPeriod { reply_to: to(), project: 1, period: 3, budget: 1000 });
     test.send(Event::TickRecurring { task: 100, period: 3 });
     test.send(Event::RecurringBatch { task: 100, period: 3, numbers: Box::new([12, 12]) });
-    assert_eq!(test.domain.task(100).unwrap().recurring.as_ref().unwrap().last_batch.as_ref(), [10, 11]);
+    assert_eq!(test.domain.task(100).unwrap().recurring().unwrap().last_batch.as_ref(), [10, 11]);
     test.send(Event::RecurringBatch { task: 100, period: 3, numbers: Box::new([12, 13]) });
-    assert_eq!(test.domain.task(100).unwrap().recurring.as_ref().unwrap().last_batch.as_ref(), [12, 13]);
+    assert_eq!(test.domain.task(100).unwrap().recurring().unwrap().last_batch.as_ref(), [12, 13]);
     test.restart();
-    assert_eq!(test.domain.task(100).unwrap().recurring.as_ref().unwrap().last_batch.as_ref(), [12, 13]);
+    assert_eq!(test.domain.task(100).unwrap().recurring().unwrap().last_batch.as_ref(), [12, 13]);
 }
 
 #[test]
@@ -134,9 +134,9 @@ fn taking_over_a_batch_member_preserves_its_original_batch_identity_after_restar
     assert!(moved);
     assert_eq!(test.domain.task(11).unwrap().requester, Party::Person(9));
     assert_eq!(test.domain.task(100).unwrap().delegates.as_ref(), [10]);
-    assert_eq!(test.domain.task(100).unwrap().recurring.as_ref().unwrap().last_batch.as_ref(), [10, 11]);
+    assert_eq!(test.domain.task(100).unwrap().recurring().unwrap().last_batch.as_ref(), [10, 11]);
     test.restart();
-    assert_eq!(test.domain.task(100).unwrap().recurring.as_ref().unwrap().last_batch.as_ref(), [10, 11]);
+    assert_eq!(test.domain.task(100).unwrap().recurring().unwrap().last_batch.as_ref(), [10, 11]);
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn cold_restore_bounds_last_batch_storage_without_repeating_writer_rules() {
     for numbers in invalid {
         let mut row = original.clone();
         let oversized = numbers.len() > usize::try_from(LIMITS.batch).unwrap();
-        row.recurring.as_mut().unwrap().last_batch = numbers;
+        row.procedure_mut().expect("procedure task fixture").recurring.as_mut().unwrap().last_batch = numbers;
         let mut domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]));
         let mut out = Queue::uncapped();
         step(&mut domain, &test.env, Event::Restore { record: Stored::Live(Box::new(row)) }, &mut out);

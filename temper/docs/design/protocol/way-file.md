@@ -7,7 +7,8 @@ Provisional, 2026-11-28, revised 2026-11-29, from
 `../draft/one-door.md`, sections 4.2 and 7 (`../draft/one-door.execution.md`,
 C1), and revised 2026-11-30 from `../draft/temper-dir-settings.md`, 4.3
 (`../draft/temper-dir-settings.execution.md`, S2), for `[defaults]
-combine`, and 2026-12-01 for `line`'s bound. What a way's file
+combine`, 2026-12-01 for `line`'s bound, and 2026-12-02 for `takes`
+on a person's start. What a way's file
 `.temper/ways/NAME.toml` says, what it takes from a chat's offer, what
 `ways.toml` adds for the project's defaults across its ways and for the
 chat's own recipe, the stock ways' own files, the checks they
@@ -300,6 +301,17 @@ names that have it, in `offer`'s order (`temper-dir.md`, 3.1).
   `takes`: `documents` needs a start that is an agent, a gathering or a
   change an agent produces; `land` is a handed change``. A handed change
   whose way doesn't take `diff` is refused (3.2).
+- **Only a start an accept makes:** an accept starts a goal from an
+  agent, a change, or a milestone from a gathering
+  (`../domain/copies/offers.md`, 3.2 and 3.3), never a person, so a way
+  whose start is a person takes nothing, one fault at `takes`' line in
+  place of its values' own: ``.temper/ways/ask.toml:4: `takes`: an
+  accept can't start a person, so no chat offers this way; `ask` is a
+  person``. As `line`'s length (2), it is a fault only in a way's file
+  the tree it is laid on lacks byte for byte (`temper-dir.md`, 8), so
+  only a change that writes the file is refused for it; anywhere else
+  the way reads with no `takes`, the value every reader gives (7), so it
+  is no exit, and a file that landed with it keeps reading (11).
 - **At most one landing exit** among the ways `offer` names, judged with
   `ways.toml` (9): ``.temper/ways.toml:2: `offer` names two landing
   exits, `land` and `ship`; a project offers one``.
@@ -610,7 +622,8 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   the ways `offer` names (4.4).
 - **Each way's file:** its keys (2), `line`'s length among them where
   the tree it is laid on lacks the file, each recipe's members (3, 4), the
-  recipes agreeing (3.2), its `takes` (4.4), the guardrails (3.3), then
+  recipes agreeing (3.2), its `takes` (4.4), on a person's start alike
+  where that tree lacks the file, the guardrails (3.3), then
   its charters, and `[chat]`'s in `ways.toml` likewise: each
   charter a recipe names, and each composed file, a charter file of the
   tree, ``.temper/ways/milestone.toml:22: `careful-implementer` has no
@@ -622,8 +635,9 @@ In `temper-dir.md`, 8's order, a file's lines in order:
   `share.with` names `nightly`, which has no file:
   .temper/ways/nightly.toml``. No model is judged against the catalogue
   (3.1).
-- **Each nested path,** past the judgement, by both its callers alike
-  (`temper-dir.md`, 8): for each recipe of a way's file whose branch
+- **Each nested path,** past the judgement, by every caller alike
+  (`temper-dir.md`, 8), a batch drawn before it's written among them
+  (`../domain/forge/temper-dir.md`, 4.1): for each recipe of a way's file whose branch
   lands into its parent's, the path of work through it, derived over
   the project's floor as held then and the tree's own defaults
   (`../domain/forge/change/branch-path.md`, 2.1), within 32 stops:
@@ -656,7 +670,11 @@ Focused, with fuzzy where it says, in the reader's crate.
   `[chat]`'s recipes are 8's.
 - **`takes` and the exits** (4.4): each value read where it may stand,
   `documents` on an agent's, a gathering's and an agent-produced
-  change's start; each combination and placement fault with its line; a handed change outside a landing exit refused; two landing
+  change's start; each combination and placement fault with its line;
+  `takes` on a person's start refused at its line where the file is
+  laid on nothing or the tree it is laid on holds it otherwise, and read
+  with no `takes`, no fault and no exit where that tree holds it byte
+  for byte or is itself; a handed change outside a landing exit refused; two landing
   exits offered refused; a landing exit named as a command's default
   refused; the kind of each stock way and of a project's own.
 - **`[chat]`** (6.1): read as written and left out; each member's fault,
@@ -777,6 +795,14 @@ Focused, with fuzzy where it says, in the reader's crate.
   client of the build before finds temper's owner not served
   (`wires.md`, 9). The stock lines are 59, 80 and 71 bytes, fabrig's
   `.temper/` ways' the same, and the gallery's files carry no other.
+- **`takes` on a person's start,** valid before and format 1's still: a
+  revision holding it is judged laid on itself, so it is taken and the
+  way resolves with no `takes`, no longer an exit; an offer kept for it,
+  whose accept was refused, is refused as a way no longer offered and
+  offered again by none (`../domain/copies/offers.md`, 3.1). A change
+  that writes the file is refused until it drops `takes` or starts
+  otherwise. No stored value moves; the stock ways, the gallery's and
+  fabrig's `.temper/` hold none.
 
 ## 12. Later
 

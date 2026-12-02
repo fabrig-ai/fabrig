@@ -126,7 +126,7 @@ fn make_and_claim_have_independent_before_and_after_durable_cuts() {
     assert!(w.runs.is_empty());
     w.restart();
     assert_eq!(w.record(2).attempt, 0);
-    assert_eq!(w.record(2).kept_account, None);
+    assert_eq!(w.record(2).kept_account(), None);
     assert!(w.activations.contains(&2));
     let reply_to = w.to();
     w.send(Event::Prepare { reply_to, task: 2 });
@@ -149,7 +149,7 @@ fn make_and_claim_have_independent_before_and_after_durable_cuts() {
     assert!(w.runs.is_empty());
     w.restart();
     assert_eq!(w.runs.get(&2), Some(&11));
-    assert_eq!(w.record(2).kept_account, Some(DURABLE_CLAIM_ACCOUNT));
+    assert_eq!(w.record(2).kept_account(), Some(DURABLE_CLAIM_ACCOUNT));
     assert_eq!(w.record(2).phase, Phase::Active(Active::Claimed { attempt: 11 }));
     w.finish(2);
     w.settle(2);
@@ -202,7 +202,7 @@ fn a_crash_before_finished_decision_resumes_current_attempt() {
     let mut w = World::new(24, LIMITS);
     w.make(Party::Person(1), vec![task(1, &[])]);
     w.claim_task(1);
-    let started = w.record(1).run_since;
+    let started = w.record(1).run_since();
     assert!(started.is_some());
     let reply_to = w.to();
     w.stage(Event::Activation {
@@ -218,7 +218,7 @@ fn a_crash_before_finished_decision_resumes_current_attempt() {
     assert!(w.closing.is_empty());
     w.restart();
     assert_eq!(w.runs.get(&1), Some(&1));
-    assert_eq!(w.record(1).run_since, started);
+    assert_eq!(w.record(1).run_since(), started);
     w.finish(1);
     w.settle(1);
 }
@@ -330,9 +330,15 @@ fn waiting_restore_keeps_saved_recipient_entry_and_time_without_routing() {
     let since = Wall::from_nanos(7);
     let entry = 41;
     let states = [
-        Escalation::Waiting { revision: 4, holder: EscalationHolder::Task(2), entry, since },
-        Escalation::Waiting { revision: 4, holder: EscalationHolder::Person(1), entry, since },
-        Escalation::Waiting { revision: 4, holder: EscalationHolder::Role { project: 1, role: 0 }, entry, since },
+        Escalation::Waiting { revision: 4, holder: EscalationHolder::Task(2), entry, since, holding: None },
+        Escalation::Waiting { revision: 4, holder: EscalationHolder::Person(1), entry, since, holding: None },
+        Escalation::Waiting {
+            revision: 4,
+            holder: EscalationHolder::Role { project: 1, role: 0 },
+            entry,
+            since,
+            holding: None,
+        },
         Escalation::Rejected {
             revision: 4,
             by: jig_domain_tasks::EscalationDecider::Person(1),
@@ -355,7 +361,7 @@ fn waiting_restore_keeps_saved_recipient_entry_and_time_without_routing() {
                         task.escalation = state.clone();
                     } else {
                         task.phase = Phase::Active(Active::Idle);
-                        task.offered = jig_domain_tasks::Reasons::FIRST;
+                        task.run_mut().expect("hosted fixture").offered = jig_domain_tasks::Reasons::FIRST;
                     }
                 }
                 step(&mut domain, &env, Event::Restore { record }, &mut out);
@@ -625,7 +631,7 @@ fn restore_does_not_rejudge_shape_phase_authorization_or_funding_conservation() 
         Case {
             name: "run observation",
             apply: |row| {
-                row.run_since = Some(Wall::EPOCH);
+                row.run_mut().expect("hosted fixture").run_since = Some(Wall::EPOCH);
             },
         },
         Case {
@@ -638,7 +644,7 @@ fn restore_does_not_rejudge_shape_phase_authorization_or_funding_conservation() 
             name: "attempt disagreement",
             apply: |row| {
                 row.phase = Phase::Active(Active::Running { attempt: 99 });
-                row.open_attempt = Some(jig_domain_tasks::OpenAttempt {
+                row.run_mut().expect("hosted fixture").open_attempt = Some(jig_domain_tasks::OpenAttempt {
                     sources: None,
                     guide_limit: 0,
                     attempt: 99,
@@ -664,6 +670,7 @@ fn restore_does_not_rejudge_shape_phase_authorization_or_funding_conservation() 
                     holder: EscalationHolder::Person(2),
                     entry: 0,
                     since: Wall::EPOCH,
+                    holding: None,
                 }
             },
         },
@@ -774,7 +781,7 @@ fn writer_referee_catches_phase_observations_and_positions_that_restore_does_not
             name: "run observation",
             expected: "writer lifecycle observations or positions disagree",
             apply: |row| {
-                row.run_since = Some(Wall::EPOCH);
+                row.run_mut().expect("hosted fixture").run_since = Some(Wall::EPOCH);
             },
         },
         Case {
@@ -847,7 +854,8 @@ fn retained_llm_choices_must_fit_the_configured_executor_models() {
         let mut rows = source.records.values().filter(|row| row.key().live()).cloned().collect::<Vec<_>>();
         for row in &mut rows {
             if let Stored::Live(row) = row {
-                row.llm = Some(LlmChoice { later: None, account: None, main, subagents: Box::new([]) });
+                row.agent_mut().expect("agent fixture").llm =
+                    Some(LlmChoice { later: None, account: None, main, subagents: Box::new([]) });
             }
         }
         let mut domain = jig_tasks_world::domain(&LIMITS, 49);

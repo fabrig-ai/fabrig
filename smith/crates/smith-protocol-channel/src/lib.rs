@@ -56,7 +56,7 @@ pub use limits::{EdgeRoom, Error, Limits, edge_room, schema, schema_for_start, v
 pub use live::{Piece, PieceKind};
 
 pub use smith_protocol_translate::{
-    DecodedStart, Endpoint, Endpoints, Grant, GrantValue, Mount, answer_record, decode_charter, decode_declared,
-    decode_transcript, decode_turn, encode_charter, encode_result, encode_turn, host_path, program_name, start_context,
-    transcript_piece,
+    DecodeResultError, DecodedStart, Endpoint, Endpoints, Grant, GrantValue, Mount, ResultPart, answer_record,
+    decode_charter, decode_declared, decode_transcript, decode_turn, encode_charter, encode_result, encode_turn,
+    host_path, program_name, start_context, transcript_piece,
 };

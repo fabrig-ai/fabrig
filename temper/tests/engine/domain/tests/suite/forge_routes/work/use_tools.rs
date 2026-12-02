@@ -132,7 +132,7 @@ fn delegated(world: &mut World, run: &engine::Assignment, number: u64, tool: Too
 fn refused_tool(world: &mut World, run: &engine::Assignment, number: u64, tool: Tool, words: &[u8]) {
     let before = world.call_errors.len();
     let delegates = live_task(world, run.task).delegates.clone();
-    let turn = live_task(world, run.task).turn + 1;
+    let turn = live_task(world, run.task).turn() + 1;
     let event = world.protocol.call(
         CHANNEL,
         run.task,
@@ -244,7 +244,7 @@ fn a_milestone_goal_changes_by_its_only_change_recipe() {
         assert_eq!(row.spec.words.as_ref(), WORDS);
         assert_eq!(bytes_parameter(parameters, forge_top::WAY_CHANGE), text.as_ref());
         assert_eq!(bytes_parameter(parameters, 2), branch.as_bytes());
-        let tasks::Executor::Procedure { connector, .. } = row.executor else { panic!("a change procedure") };
+        let tasks::Executor::Procedure { connector, .. } = row.executor() else { panic!("a change procedure") };
         assert!(parameters.contains(&tasks::Parameter::Resource {
             name: 1,
             connector,
@@ -333,8 +333,8 @@ fn a_way_goal_uses_its_edge_and_an_advisor_is_a_leaf() {
     let row = live_task(&world, child);
     let recipe = test_access::core(world.root.test_engine()).work(run.task).unwrap().named(b"inner").unwrap();
     assert_eq!((row.work, row.recipe.as_deref()), (run.task, Some(b"inner".as_slice())));
-    assert_eq!(row.scope, Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
-    assert_eq!(row.executor, live_task(&world, run.task).executor);
+    assert_eq!(row.scope().cloned(), Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
+    assert_eq!(row.executor(), live_task(&world, run.task).executor());
     assert_eq!(
         (&row.contract, row.flags, row.label),
         (&recipe.template.contract, recipe.template.flags, recipe.template.label)
@@ -397,8 +397,8 @@ fn assert_lens(world: &mut World, change: u64, mut at: usize) {
         if row.requester != tasks::Party::Task(change) || !matches!(row.contract, tasks::Contract::Verdict { .. }) {
             continue;
         }
-        if row.scope.is_none() {
-            assert_eq!(row.llm, None, "the floor's review does not take the way gate's choice");
+        if row.scope().is_none() {
+            assert_eq!(row.llm(), None, "the floor's review does not take the way gate's choice");
             super::super::goal_landing::finish_run(
                 world,
                 &gate,
@@ -406,8 +406,8 @@ fn assert_lens(world: &mut World, change: u64, mut at: usize) {
             );
             continue;
         }
-        assert_eq!(row.scope, Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
-        assert_eq!(row.llm, Some(model_at(0)));
+        assert_eq!(row.scope().cloned(), Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
+        assert_eq!(row.llm().cloned(), Some(model_at(0)));
         return;
     }
     let row = super::super::light_rules::change_row(world, change);
@@ -460,7 +460,11 @@ fn finish_nested_goal(world: &mut World, goal: &engine::Assignment) -> u64 {
     let row = live_task(world, goal.task);
     panic!(
         "closer: phase {:?}, flags {:?}, parked {:?}, depth {}, run acks {:?}",
-        row.phase, row.flags, row.parked_result, row.authority.delegation.depth, world.call_errors
+        row.phase,
+        row.flags,
+        row.parked_result(),
+        row.authority.delegation.depth,
+        world.call_errors
     )
 }
 
@@ -772,9 +776,9 @@ fn a_change_tool_uses_way_agent_models_and_can_replace_the_producer() {
         );
         let producer = super::super::reviews::producer_for(&mut world, change);
         let row = live_task(&world, producer.task);
-        assert_eq!(row.llm, Some(expected));
+        assert_eq!(row.llm().cloned(), Some(expected));
         assert_eq!(
-            row.scope,
+            row.scope().cloned(),
             Some(tasks::CharterRef::Composed { way: b"nest".as_slice().into(), recipe: b"build".as_slice().into() })
         );
         let at = world.assigned.len();

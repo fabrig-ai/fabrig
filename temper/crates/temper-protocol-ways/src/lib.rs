@@ -30,14 +30,14 @@ pub use way_llm::{read_llm, write_llm};
 pub use way_names::way_file_reference;
 pub use way_reaches::{read_classes, write_classes};
 pub use way_record::{read_change, read_landing, write_change, write_landing};
-pub use way_stock::{STOCK_LAND, stock_chat, stock_defaults, stock_ways};
+pub use way_stock::{STOCK_LAND, stock_chat, stock_defaults, stock_ways, stock_ways_toml};
 pub use way_types::{
     AgentCharter, Approval, CatchUp, CharterScope, Combine, Command, ComposedPart, ContractKind, DefaultRule,
     DefaultSet, Defaults, Edge, Executor, Exit, ExitKind, Freshness, GateCharter, GateFrom, Holding, Into, Landing,
     Name, Producer, ProjectCombine, Questions, Recipe, ResolvedLanding, Share, StockWay, Take, Wake, Way, WayChange,
     WayGate, WayLlm, WayModel, WayRule, WaysToml,
 };
-pub use ways::{read_way, read_ways_toml};
+pub use ways::{batch_ways_toml, read_way, read_ways_toml};
 
 const FAULTS: u32 = 16;
 

@@ -112,9 +112,15 @@ pub fn prepare_with_limits(
         |worker| {
             part.as_mut()
                 .map(|part| -> Result<_, String> {
+                    crate::ripgrep::agents_path(
+                        &mut part.environment,
+                        under_box,
+                        &directories.cache,
+                        smith_agent_document::config::find_agent_rg,
+                    );
                     let prepared = prepare_agent(part, directories, environment, programs)?;
                     let declaration = prepared.agent.declaration();
-                    *part = match limits {
+                    let mut declared = match limits {
                         Some(limits) => service::startup::box_worker_with_limits(
                             bytes,
                             &jig_directories(directories),
@@ -137,6 +143,8 @@ pub fn prepare_with_limits(
                     }
                     .map_err(|why| String::from_utf8_lossy(&service::startup::lines(&why)).into_owned())?
                     .expect("box worker already read");
+                    declared.environment = core::mem::take(&mut part.environment);
+                    *part = declared;
                     box_inputs_worker(part, directories)?;
                     if let Some(program) = program {
                         part.named.program = program.as_os_str().as_encoded_bytes().into();
@@ -201,7 +209,7 @@ pub fn prepare_with_limits(
     let models = jig_protocol_config::core(&engine, seeds.deployment, seeds.seed).settings.models;
     let (mut store, state) =
         engine::open_limits(inputs, &models, path(&directories.data), &named.deployment, user, build_name, owned)?;
-    if part.is_some() {
+    if let Some(part) = &mut part {
         let rebuilt = service::startup::box_worker_with_limits(
             bytes,
             &jig_directories(directories),
@@ -219,12 +227,14 @@ pub fn prepare_with_limits(
                 return Err(String::from_utf8_lossy(&service::startup::lines(&why)).into_owned());
             }
         };
+        // Match the environment already pinned in the agent document, without looking up rg again.
+        rebuilt.environment = core::mem::take(&mut part.environment);
         box_inputs_worker(&mut rebuilt, directories)?;
         if let Some(program) = program {
             rebuilt.named.program = program.as_os_str().as_encoded_bytes().into();
             rebuilt.worker.jig.agent.as_mut().expect("derived agent").program.clone_from(&rebuilt.named.program);
         }
-        part = Some(rebuilt);
+        *part = rebuilt;
     }
     let start = service::startup::checked_start_with_resolved(
         bytes,

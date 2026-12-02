@@ -1,6 +1,7 @@
 //! Admitted continuations and separate news at the root's watermark (domain/root.md, 3).
 use jig_domain_contract::{self as contract, Up, topics};
 use jig_domain_core as core;
+use jig_domain_core::engine::Peer;
 use jig_domain_core::engine::host::Assemble;
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
@@ -56,7 +57,15 @@ fn replies(driver: &Driver) -> Vec<(Token, &[u8])> {
         .released
         .iter()
         .filter_map(|output| {
-            if let root::Output::Read { owner, bytes } = output { Some((*owner, bytes.as_ref())) } else { None }
+            if let root::Output::Observability(root::ObservabilityOutput::Now(obs::Now::ReadAnswer {
+                token: owner,
+                bytes,
+            })) = output
+            {
+                Some((*owner, bytes.as_ref()))
+            } else {
+                None
+            }
         })
         .collect()
 }
@@ -225,8 +234,8 @@ fn admitted_work_is_taken_at_the_watermark() {
         finish: host::Finish::Parked,
     });
     driver.send_agent(host::FromAgent::Gone { owner: driver.owner, detail: Box::new([]) });
-    driver.send(root::Event::InfrastructureTimer);
-    driver.send(root::Event::Timer(core::Timer::Fleet));
+    driver.fire(root::Timer::Infrastructure);
+    driver.fire(root::Timer::Core(core::Timer::Fleet));
     assert_eq!(driver.returned, returned, "records and retries of admitted work enter at the watermark");
     driver.settle();
     assert_eq!(terminal_count(&driver), ONCE);
@@ -237,7 +246,7 @@ fn a_health_fact_settles_under_load_and_its_news_waits() {
     let mut driver = Driver::started(SEED);
     driver.chat();
     let connector = number(Connector::Observability);
-    driver.send(root::Event::Engine(core::Event::Connector(
+    driver.send(root::Event::Jig(core::Event::Connector(
         contract::Connector(connector),
         Up::Topics(topics::Up::Subscribe {
             reply: ReplyTo::new(FIRST),
@@ -416,19 +425,21 @@ fn a_call_answer_and_its_released_callback_enter_under_pressure() {
     let index = driver
         .released
         .iter()
-        .position(|output| matches!(output, root::Output::Assemble(Assemble::Answer { .. })))
+        .position(|output| matches!(output, root::Output::Jig(Peer::Hosting(Assemble::Answer { .. }))))
         .expect("the admitted decoded call is decided");
-    let root::Output::Assemble(Assemble::Answer { to, .. }) = driver.released.remove(index) else { unreachable!() };
+    let root::Output::Jig(Peer::Hosting(Assemble::Answer { to, .. })) = driver.released.remove(index) else {
+        unreachable!()
+    };
     driver.fill_to_watermark();
     let returned = driver.returned;
-    driver.send(root::Event::CallAnswered {
+    driver.send(root::Event::Jig(core::Event::Hosting(core::engine::host::Hosting::Answered {
         to,
-        call: core::SettledCall {
+        answer: Some(core::SettledCall {
             serial: 0,
             tool: b"subscribe".as_slice().into(),
             answer: core::SettledAnswer::Host { error: true, body: b"invalid call".as_slice().into() },
-        },
-    });
+        }),
+    })));
     assert_eq!(driver.returned, returned);
     assert!(
         !driver.agent_requests.iter().any(|output| matches!(output, host::ToAgent::Answer { .. })),
@@ -500,7 +511,7 @@ fn read_only_worker_calls_still_wait_as_new_work() {
     assert_eq!(driver.returned, returned + ONE_REFUSAL);
     assert!(matches!(
         driver.events.front(),
-        Some(root::Event::Host { input: core::engine::host::In::Call(call), .. }) if !call.writes
+        Some(root::Event::Jig(core::Event::Host(_, core::engine::host::In::Call(call)))) if !call.writes
     ));
     driver.settle();
     assert_eq!(
@@ -515,13 +526,14 @@ fn every_worker_call_entrance_classes_read_only_calls_as_new() {
     driver.chat();
     for input in [
         driver.worker_call(worker_call(driver.owner, false)),
-        root::Event::Host {
-            channel: core::engine::host::Channel(FIRST),
-            input: core::engine::host::In::Call(Box::new(core::engine::host::Call {
+        root::Event::Jig(core::Event::Host(
+            core::engine::host::Channel(FIRST),
+            core::engine::host::In::Call(Box::new(core::engine::host::Call {
                 run: FIRST,
                 attempt: FIRST,
                 name: Box::new([]),
                 tool: b"logs".as_slice().into(),
+                input: Box::new([]),
                 writes: false,
                 deadline: Duration::from_secs(30),
                 decoded: core::engine::host::Decoded::Answered(core::SettledAnswer::Host {
@@ -529,7 +541,7 @@ fn every_worker_call_entrance_classes_read_only_calls_as_new() {
                     body: Box::new([]),
                 }),
             })),
-        },
+        )),
     ] {
         assert_eq!(root::class(&input), root::Class::New);
     }

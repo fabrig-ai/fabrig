@@ -86,7 +86,7 @@ fn cause(
     placed: Option<&crate::PlacedHold>,
     since: Wall,
 ) {
-    if crate::gathering::executor(row.executor)
+    if crate::gathering::executor(row.executor())
         && let Some(HoldSource::Preparation { words }) = source
     {
         note.put(words);
@@ -116,7 +116,7 @@ fn cause(
             note.put(class_name(class));
             note.put(b" failures");
             if source.is_none()
-                && let Some(crate::RetryNotice::Failed { class: last, reason: Some(words), .. }) = &row.retry_notice
+                && let Some(crate::RetryNotice::Failed { class: last, reason: Some(words), .. }) = row.retry_notice()
                 && *last == class
             {
                 note.put(b": ");

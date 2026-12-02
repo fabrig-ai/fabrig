@@ -135,7 +135,7 @@ impl ChangeResult {
         self.failed = failed;
         true
     }
-    pub fn repaired(&mut self, why: change::Repair, head: Option<Commit>, bound: u32) {
+    pub fn repaired(&mut self, why: &change::Repair, head: Option<Commit>, bound: u32) {
         if self.repair_count != 0 {
             self.repairs.add(b"; ", bound);
         }
@@ -155,7 +155,7 @@ impl ChangeResult {
             change::Repair::Semantic => self.repairs.add(b"the base broke it", bound),
             change::Repair::LandingAt { gate, .. } | change::Repair::Landing { gate } => {
                 self.repairs.add(b"landing gate ", bound);
-                self.repairs.add(Decimal::of(u64::from(gate)).as_bytes(), bound);
+                self.repairs.add(Decimal::of(u64::from(*gate)).as_bytes(), bound);
                 self.repairs.add(b" failed", bound);
             }
         }

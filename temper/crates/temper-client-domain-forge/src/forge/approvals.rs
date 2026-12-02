@@ -106,6 +106,14 @@ impl Default for Approvals {
     }
 }
 impl Approvals {
+    /// Whether a whole approvals delivery is held, even when it contains no rows.
+    #[must_use]
+    pub const fn known(&self) -> bool {
+        match self.state {
+            State::Rows { .. } => true,
+            State::Unknown | State::Ended => false,
+        }
+    }
     /// The delivered rows, oldest wait first; empty until delivered or once ended.
     #[must_use]
     pub fn rows(&self) -> &[Row] {

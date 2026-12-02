@@ -14,6 +14,7 @@ pub(super) struct Request {
     base: checkout::git::Commit,
     from: checkout::git::Commit,
     upstream: Option<checkout::git::Commit>,
+    hooks: bool,
     members: Box<[Member]>,
 }
 #[derive(Debug)]
@@ -38,6 +39,7 @@ pub(super) fn decode(bytes: &[u8]) -> Option<Request> {
         return None;
     }
     let train_squash = squash(string(&d, 0, b"combine")?)?;
+    let hooks = flag(&d, 0, b"hooks")?;
     let at = field(&d, 0, b"members")?;
     if d.token(at)?.kind != Kind::ArrayStart {
         return None;
@@ -72,22 +74,7 @@ pub(super) fn decode(bytes: &[u8]) -> Option<Request> {
             Some(at) => squash(text(&d, at, Kind::String)?)?,
             None => train_squash,
         };
-        let head_trailers = match optional_field(&d, cursor, b"head_trailers").ok()? {
-            None => false,
-            Some(at) => match d.token(at)?.kind {
-                Kind::True => true,
-                Kind::False => false,
-                Kind::ObjectStart
-                | Kind::ObjectEnd
-                | Kind::ArrayStart
-                | Kind::ArrayEnd
-                | Kind::Key
-                | Kind::String
-                | Kind::Number
-                | Kind::Null
-                | Kind::Long => return None,
-            },
-        };
+        let head_trailers = flag(&d, cursor, b"head_trailers")?;
         members
             .push(Member {
                 number: member_number,
@@ -125,8 +112,26 @@ pub(super) fn decode(bytes: &[u8]) -> Option<Request> {
         base,
         from,
         upstream,
+        hooks,
         members: members.into_boxed(),
     })
+}
+
+fn flag(d: &Document, object: u32, key: &[u8]) -> Option<bool> {
+    let Some(at) = optional_field(d, object, key).ok()? else { return Some(false) };
+    match d.token(at)?.kind {
+        Kind::True => Some(true),
+        Kind::False => Some(false),
+        Kind::ObjectStart
+        | Kind::ObjectEnd
+        | Kind::ArrayStart
+        | Kind::ArrayEnd
+        | Kind::Key
+        | Kind::String
+        | Kind::Number
+        | Kind::Null
+        | Kind::Long => None,
+    }
 }
 
 fn squash(combine: &[u8]) -> Option<bool> {
@@ -224,7 +229,7 @@ pub(super) fn check(request: &Request, items: &wire::Workspace, limits: &crate::
     };
     repository.name == request.repository && starts && access
 }
-pub(super) fn start(request: &Request) -> checkout::Start {
+pub(super) fn start(request: &Request, deadline: skein_lib::Time, ceiling: u32) -> checkout::Start {
     let mut members = skein_lib::List::uncapped();
     for member in &request.members {
         members
@@ -243,46 +248,62 @@ pub(super) fn start(request: &Request) -> checkout::Start {
             base: request.base,
             from: request.from,
             upstream: request.upstream,
+            hooks: if request.hooks { Some(checkout::CandidateHooks { deadline, ceiling }) } else { None },
             members: members.into_boxed(),
         }),
     }
 }
 
 pub(super) fn result(outcome: &checkout::Candidate, most: u32) -> Option<(Box<[u8]>, u8)> {
-    let limits = Limits { depth: 4, length: most };
+    let limits = Limits { depth: 5, length: most };
     let mut kept = 0;
     let mut combined = false;
+    let mut conflicts = false;
     for member in &outcome.members {
         match member {
-            checkout::Combination::Combined { .. } => combined = true,
-            checkout::Combination::Conflict { files, .. } => kept = kept.max(files.len()),
+            checkout::Combination::Combined { settled, .. } => {
+                combined = true;
+                if let Some(conflict) = settled {
+                    kept = kept.max(conflict.files.len());
+                }
+            }
+            checkout::Combination::Conflict { conflict, .. } => {
+                conflicts = true;
+                kept = kept.max(conflict.files.len());
+            }
         }
     }
     // A common per-list ceiling cuts every long list, retaining their order.
     loop {
         let mut measure = Encoder::measure(&limits);
-        encode(&mut measure, outcome, combined, kept);
+        encode(&mut measure, outcome, combined, conflicts, kept);
         if let Ok(length) = measure.measured() {
             let mut writer = Encoder::write(length, &limits);
-            encode(&mut writer, outcome, combined, kept);
+            encode(&mut writer, outcome, combined, conflicts, kept);
             return Some((writer.finish(), if combined { 0 } else { 3 }));
         }
         kept = kept.checked_sub(1)?;
     }
 }
-fn encode(json: &mut Encoder, outcome: &checkout::Candidate, combined: bool, kept: usize) {
+fn encode(json: &mut Encoder, outcome: &checkout::Candidate, combined: bool, conflicts: bool, kept: usize) {
     json.object_start();
     if combined {
         json.key(b"combined");
         json.array_start();
         for member in &outcome.members {
             match member {
-                checkout::Combination::Combined { member, squash, .. } => {
+                checkout::Combination::Combined { member, squash, settled, .. } => {
                     json.object_start();
                     json.key(b"member");
                     json.unsigned(*member);
                     json.key(b"by");
                     json.string(if *squash { b"squash" } else { b"merge" });
+                    if let Some(conflict) = settled {
+                        json.key(b"settled");
+                        json.object_start();
+                        encode_conflict(json, conflict, kept, true);
+                        json.object_end();
+                    }
                     json.object_end();
                 }
                 checkout::Combination::Conflict { .. } => {}
@@ -290,32 +311,20 @@ fn encode(json: &mut Encoder, outcome: &checkout::Candidate, combined: bool, kep
         }
         json.array_end();
     }
-    let mut conflicts = false;
-    for member in &outcome.members {
-        match member {
-            checkout::Combination::Combined { .. } => {}
-            checkout::Combination::Conflict { .. } => conflicts = true,
-        }
-    }
     if conflicts {
         json.key(b"conflicts");
         json.array_start();
         for member in &outcome.members {
             match member {
-                checkout::Combination::Conflict { member, branch, files, cut } => {
+                checkout::Combination::Conflict { member, conflict, left } => {
                     json.object_start();
                     json.key(b"member");
                     json.unsigned(*member);
-                    json.key(b"with");
-                    json.string(if *branch { b"branch" } else { b"member" });
-                    json.key(b"files");
-                    json.array_start();
-                    for file in files.iter().take(kept) {
-                        json.string(file);
+                    encode_conflict(json, conflict, kept, false);
+                    if let Some(left) = left {
+                        json.key(b"left");
+                        json.string(left_word(*left));
                     }
-                    json.array_end();
-                    json.key(b"cut");
-                    json.boolean(*cut || kept < files.len());
                     json.object_end();
                 }
                 checkout::Combination::Combined { .. } => {}
@@ -326,9 +335,70 @@ fn encode(json: &mut Encoder, outcome: &checkout::Candidate, combined: bool, kep
     json.object_end();
 }
 
+fn encode_conflict(json: &mut Encoder, conflict: &checkout::MemberConflict, kept: usize, counted: bool) {
+    json.key(b"with");
+    json.string(if conflict.branch { b"branch" } else { b"member" });
+    if counted {
+        json.key(b"count");
+        json.unsigned(conflict.count);
+    }
+    json.key(b"files");
+    json.array_start();
+    for file in conflict.files.iter().take(kept) {
+        json.string(file);
+    }
+    json.array_end();
+    json.key(b"cut");
+    json.boolean(conflict.cut || kept < conflict.files.len());
+}
+
+const fn left_word(left: checkout::Left) -> &'static [u8] {
+    match left {
+        checkout::Left::Left => b"left",
+        checkout::Left::None => b"none",
+        checkout::Left::Failed => b"failed",
+        checkout::Left::Time => b"time",
+        checkout::Left::Deadline => b"deadline",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn prepare_bounds_both_path_samples_without_changing_settlement_count() {
+        const BOUND: u32 = 4_096;
+        const PATHS: u32 = 200;
+        const PATH: &[u8] = b"a-very-long-conflicting-path-in-the-round";
+        let mut files = skein_lib::List::with_capacity(PATHS);
+        for _ in 0..PATHS {
+            files.push(Box::from(PATH)).expect("fixture list");
+        }
+        let conflict =
+            checkout::MemberConflict { branch: true, count: u64::from(PATHS), files: files.into_boxed(), cut: false };
+        let (bytes, code) = result(
+            &checkout::Candidate {
+                members: Box::new([
+                    checkout::Combination::Combined {
+                        member: 1,
+                        squash: false,
+                        commit: checkout::git::Commit::new([0; 32]),
+                        settled: Some(conflict.clone()),
+                    },
+                    checkout::Combination::Conflict { member: 2, conflict, left: Some(checkout::Left::Left) },
+                ]),
+            },
+            BOUND,
+        )
+        .expect("bounded result with both rows");
+        assert_eq!(code, 0);
+        assert!(bytes.len() <= skein_lib::usize_of(BOUND));
+        assert_eq!(skein_lib::bytes::count(&bytes, b"\"cut\":true", 3), 2);
+        assert_eq!(skein_lib::bytes::count(&bytes, b"\"count\":200", 2), 1);
+        let kept = skein_lib::bytes::count(&bytes, PATH, 2 * PATHS);
+        assert!(kept > 0 && kept < 2 * PATHS);
+    }
+
     #[test]
     fn conflict_results_keep_a_prefix_within_the_bound_and_preserve_git_truncation() {
         let files = Box::new([
@@ -338,7 +408,11 @@ mod tests {
         ]);
         let (bytes, code) = result(
             &checkout::Candidate {
-                members: Box::new([checkout::Combination::Conflict { member: 12, branch: true, files, cut: false }]),
+                members: Box::new([checkout::Combination::Conflict {
+                    member: 12,
+                    conflict: checkout::MemberConflict { branch: true, count: 3, files, cut: false },
+                    left: None,
+                }]),
             },
             100,
         )
@@ -352,9 +426,13 @@ mod tests {
             &checkout::Candidate {
                 members: Box::new([checkout::Combination::Conflict {
                     member: 12,
-                    branch: true,
-                    files: Box::new([Box::from(&b"code"[..])]),
-                    cut: true,
+                    conflict: checkout::MemberConflict {
+                        branch: true,
+                        count: 2,
+                        files: Box::new([Box::from(&b"code"[..])]),
+                        cut: true,
+                    },
+                    left: None,
                 }]),
             },
             4096,
@@ -371,9 +449,13 @@ mod tests {
             members
                 .push(checkout::Combination::Conflict {
                     member,
-                    branch: member != 2,
-                    files: files.into_boxed(),
-                    cut: false,
+                    conflict: checkout::MemberConflict {
+                        branch: member != 2,
+                        count: 200,
+                        files: files.into_boxed(),
+                        cut: false,
+                    },
+                    left: None,
                 })
                 .expect("fixture");
         }
@@ -389,6 +471,7 @@ mod tests {
                 member: 1,
                 commit: checkout::git::Commit::new([0; 32]),
                 squash: false,
+                settled: None,
             }]),
         };
         assert_eq!(result(&combined, 4096).expect("combined").1, 0);

@@ -99,11 +99,15 @@ mod funders;
 mod hold_origin;
 mod hold_words;
 pub use hold_words::{HOLD_WORDS, HoldWords, hold_words};
+pub use words::KeptMessage;
 mod holds;
 mod inbox;
 pub use inbox::words_address;
 mod words;
 pub use words::directing_words;
+mod decision_holdings;
+pub use decision_holdings::DecisionRef;
+pub use jig_domain_contract::ops::{Deferral, Heard, HoldingState};
 mod deferrals;
 pub use deferrals::DEFERRAL_WORDS;
 mod index;
@@ -123,9 +127,7 @@ mod placed;
 mod positions;
 pub use notice_room::NoticeCredit;
 pub use placed::{Mode, Owner, PlacedHold, Scope};
-pub use positions::{
-    AnswerLine, Deferral, Heard, HoldingState, ProposalRow, QuestionAnswerNotice, QuestionLine, QuestionResolution,
-};
+pub use positions::{AnswerLine, ProposalRow, QuestionAnswerNotice, QuestionLine, QuestionResolution};
 pub use questions::ANSWER_NOTICE_BYTES;
 mod charter_binding;
 mod person;
@@ -176,16 +178,17 @@ pub use batch::{MakeOrigin, bounded_batch, valid_authority, valid_contract, vali
 /// The smallest answer capacity for a new report to a person or role.
 pub const REPORT_FLOOR: u32 = 256;
 pub use boundary::{
-    Accepted, Active, Added, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, ConnectorHolding, Contract,
-    Deadline, DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, FieldRule, Hold, HoldSource,
-    Holding, HoldingEntry, HoldingEntryKind, HoldingRef, IdleBound, InvalidResult, JobSpec, KeptStart, Key, Message,
-    MessageKind, Name, New, NewsClass, NewsWait, NoticeState, NumberedEntry, Parameter, Party, Passed, PersonAddress,
-    PersonAnswer, PersonOffer, PersonStallNotice, PersonWait, Phase, PoolSlots, Problem, ProcedureDecision,
-    ProcedureInput, ProcedureMessage, ProcedureTakes, QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer,
-    QuestionRelay, RecurringOverlap, RecurringState, RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess,
-    ResultField, ResultFollowups, ResultKind, ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision,
-    Spec, Stage, Status, StepEnd, Stored, Stub, Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension,
-    TaskRecord, TaskResult, Verdict, WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
+    Accepted, Active, Added, AgentPart, Bound, Cause, ChangeTitle, CharterScope, Circle, Closing, ConnectorHolding,
+    Contract, Deadline, DelegateState, DelegationContext, End, Ending, Event, Exceeded, Executor, ExecutorPart,
+    FieldRule, Hold, HoldSource, Holding, HoldingEntry, HoldingEntryKind, HoldingRef, HostedRun, IdleBound,
+    InvalidResult, JobPart, JobSpec, KeptStart, Key, Message, MessageKind, Name, New, NewsClass, NewsWait, NoticeState,
+    NumberedEntry, Parameter, Party, Passed, PersonAddress, PersonAnswer, PersonOffer, PersonPart, PersonStallNotice,
+    PersonWait, Phase, PoolSlots, Problem, ProcedureDecision, ProcedureInput, ProcedureMessage, ProcedurePart,
+    ProcedureTakes, QuestionAnswerer, QuestionCredit, QuestionNotice, QuestionOffer, QuestionRelay, RecurringOverlap,
+    RecurringState, RecurringTemplate, Refusal, ReplyHint, Request, ResourceAccess, ResultField, ResultFollowups,
+    ResultKind, ResultsWake, Revisions, RunContext, SavedResource, SettingsRevision, Spec, Stage, Status, StepEnd,
+    Stored, Stub, Subscription, SubscriptionKind, SuspendWhy, Suspended, Suspension, TaskRecord, TaskResult, Verdict,
+    WakePolicy, WakeRule, Was, Word, Writer, WriterSlot,
 };
 pub use boundary::{
     Hint, MessageFamily, Separate, Slot, Spoken, WAIT_WORDS, finish_requested, message_family, procedure_input,

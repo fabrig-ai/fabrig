@@ -68,14 +68,26 @@ pub(crate) fn sent(
     };
     match core.sent(request, task, &word, env.limits.tasks.inbox_messages, env.limits.tasks.tasks) {
         SentRoute::Call { request, key, message } => {
-            call_decision(core, out, ReplyTo::new(request), key, CallPart::Sent { message, deferred: false, passed });
+            call_decision(
+                core,
+                out,
+                ReplyTo::new(request),
+                key,
+                CallPart::Sent { message, deferred: false, passed, subject: None },
+            );
         }
         SentRoute::Stale => {}
         SentRoute::Person(event) => append_people(core, env, *event, out),
     }
 }
 
-pub(crate) fn deferred(core: &mut Core, reply_to: ReplyTo, question: u64, out: &mut Queue<Output>) {
+pub(crate) fn deferred(
+    core: &mut Core,
+    reply_to: ReplyTo,
+    message: u64,
+    subject: Option<Box<[u8]>>,
+    out: &mut Queue<Output>,
+) {
     if let Some(Flight::Call { request, route: crate::RoutedCall::Message(key), .. }) =
         core.flights.land_task(reply_to.into_token())
     {
@@ -84,7 +96,9 @@ pub(crate) fn deferred(core: &mut Core, reply_to: ReplyTo, question: u64, out: &
             out,
             ReplyTo::new(request),
             key,
-            CallPart::Sent { message: question, deferred: true, passed: None },
+            // The question mark is left off a subject acknowledgement, so a reader
+            // that drops `subject` renders the numbered sent answer.
+            CallPart::Sent { message, deferred: subject.is_none(), passed: None, subject },
         );
     }
 }

@@ -1143,7 +1143,7 @@ fn each_change_delegate_round_trips_unchanged() {
         Delegate::Gate { number: 3, head: [4; 32] },
     ] {
         let mut row = fixtures::change_row(State::Checking { head: [5; 32] });
-        row.delegate = Some((6, delegate));
+        row.delegate = Some((6, delegate.clone()));
         let row = fixtures::change_hot(row);
         let bytes = records::encode(&row);
         assert_eq!(records::decode(&bytes, &bounds), Ok(row), "{delegate:?}");
@@ -1944,6 +1944,7 @@ fn a_change_round_trips_its_previous_link_and_ask() {
         ask: Some(Ask::Repair {
             gate: 3,
             candidate: [4; 32],
+            settled: None,
             below: Some(Below {
                 green: [5; 32],
                 changes: [Some(Landed { change: 6, pull: 7 }), None, None, None],
@@ -1954,6 +1955,31 @@ fn a_change_round_trips_its_previous_link_and_ask() {
     });
     let stored = fixtures::change_hot(row);
     assert_eq!(records::decode(&records::encode(&stored), &bounds), Ok(stored));
+}
+
+#[test]
+fn a_landing_repair_round_trips_its_settlement() {
+    use temper_engine_domain_forge_change::{Ask, Delegate, Handed, Repair, Settlement, State};
+    const RED_PREFIX: [u8; 32] = [4; 32];
+    const GATE: u16 = 3;
+    // The report names two of the three settled files.
+    let settled = Some(Settlement {
+        earlier: true,
+        count: 3,
+        files: Box::new([Box::from(b"a".as_slice()), Box::from(b"b".as_slice())]),
+        cut: true,
+    });
+    let why = Repair::LandingAt { gate: GATE, candidate: RED_PREFIX, below: None, settled: settled.clone() };
+    let mut row = fixtures::change_row(State::Repairing { requested: true, why: why.clone() });
+    row.delegate = Some((11, Delegate::Repair(why)));
+    row.asks = Box::new([Handed {
+        number: 2,
+        landing: 8,
+        round: 1,
+        ask: Ask::Repair { gate: GATE, candidate: RED_PREFIX, below: None, settled },
+    }]);
+    row.handed = 2;
+    new_family_round_trip(&fixtures::change_hot(row));
 }
 
 #[test]
@@ -2100,7 +2126,7 @@ fn landing_rows_preserve_phases_proofs_asks_and_effects() {
             for ask in [
                 None,
                 Some(c::Ask::Prepare { head: [1; 32], main: [2; 32] }),
-                Some(c::Ask::Repair { gate: 0, candidate: [1; 32], below: None }),
+                Some(c::Ask::Repair { gate: 0, candidate: [1; 32], settled: None, below: None }),
             ] {
                 let row = forge::Stored::Landing(forge::LandingRow {
                     read_hold: None,
@@ -2137,6 +2163,7 @@ fn landing_rows_preserve_phases_proofs_asks_and_effects() {
                             unit: 0,
                             branch: Box::from(b"temper/1/l61".as_slice()),
                             combined: None,
+                            settled: None,
                             recorded: false,
                             told: false,
                             judging: false,
@@ -2213,6 +2240,61 @@ fn landing_with_clock(clock: Option<temper_engine_domain_forge_change::Clock>) -
     })
 }
 
+fn landing_with_settlement(settled: Option<temper_engine_domain_forge_landing::Settlement>) -> forge::Stored {
+    use temper_engine_domain_forge_landing as l;
+    let forge::Stored::Landing(mut row) = landing_with_clock(None) else { panic!("landing fixture") };
+    row.landing.members = Box::new([l::Member {
+        round: Some(1),
+        unit: 0,
+        branch: b"temper/1/l61".as_slice().into(),
+        combined: Some(l::Combine::Merge),
+        settled,
+        recorded: false,
+        told: false,
+        judging: false,
+        leave_told: false,
+        left: None,
+        change: 51,
+        repository: l::Repository { forge: 1, repository: 2 },
+        pull: 7,
+        head: Some([1; 32]),
+        base: Some([2; 32]),
+        candidate: Some([7; 32]),
+        gates: Box::new([]),
+        asked: None,
+        landed: None,
+    }]);
+    forge::Stored::Landing(row)
+}
+
+#[test]
+fn a_landing_member_keeps_its_settlement_in_the_store() {
+    use temper_engine_domain_forge_landing::Settlement;
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).expect("fixture bounds");
+    for value in [
+        Settlement {
+            earlier: true,
+            count: 6,
+            files: Box::new([b"one".as_slice().into(), b"two".as_slice().into()]),
+            cut: true,
+        },
+        Settlement { earlier: false, count: 0, files: Box::new([]), cut: false },
+    ] {
+        let row = landing_with_settlement(Some(value));
+        let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).expect("stored key");
+        assert_eq!(records::row(&key, &records::encode(&row), &bounds), Ok(row));
+    }
+}
+
+#[test]
+fn a_landing_member_written_before_settlements_reads_as_none() {
+    use temper_engine_domain_forge_landing::Settlement;
+    let mut previous = super::dev_layouts::Dev::new();
+    let row = landing_with_settlement(Some(Settlement { earlier: false, count: 0, files: Box::new([]), cut: false }));
+    let stored = previous.row(&row, "landing");
+    assert_eq!(previous.read(&stored, "landing"), landing_with_settlement(None));
+}
+
 #[test]
 fn temper_dir_departure_round_trips_in_a_landing_and_its_history() {
     use forge::history as h;
@@ -2225,6 +2307,7 @@ fn temper_dir_departure_round_trips_in_a_landing_and_its_history() {
         unit: 0,
         branch: b"temper/1/l61".as_slice().into(),
         combined: Some(l::Combine::Merge),
+        settled: None,
         recorded: false,
         told: false,
         judging: false,
@@ -4155,7 +4238,10 @@ fn prefix_judgement_and_candidate_failure_snapshots_survive_the_store() {
     };
     for state in [
         State::Judging { head: [1; 32], ready_since: Wall::from_nanos(7), target, asked: Box::new([9, 12]) },
-        State::Repairing { requested: true, why: Repair::LandingAt { gate: 3, candidate: [4; 32], below: None } },
+        State::Repairing {
+            requested: true,
+            why: Repair::LandingAt { gate: 3, candidate: [4; 32], settled: None, below: None },
+        },
     ] {
         new_family_round_trip(&fixtures::change_hot(fixtures::change_row(state)));
     }
@@ -4750,9 +4836,9 @@ fn a_receipt_at_devs_layout_keeps_bits_and_defaults_the_labels() {
         base: receipt.base,
         jobs: receipt.jobs,
     };
-    let why = Repair::LandingAt { gate: 0, candidate: failure.prefix, below: None };
+    let why = Repair::LandingAt { gate: 0, candidate: failure.prefix, settled: None, below: None };
     let row = fixtures::change_row(State::Ended);
-    let words = forge::change_words::repair_words(&row, why, Some(&failure), &[], 4096).unwrap();
+    let words = forge::change_words::repair_words(&row, &why, Some(&failure), &[], 4096).unwrap();
     assert!(
         skein_lib::bytes::find(
             &words,
@@ -5165,7 +5251,7 @@ fn a_temper_dir_repair_round_trips_but_cannot_be_kept_by_the_previous_layout() {
     };
     use temper_engine_domain_forge_change::{Repair, State};
     let why = Repair::TemperDir { head: [7; 32] };
-    let mut row = fixtures::change_row(State::Repairing { requested: true, why });
+    let mut row = fixtures::change_row(State::Repairing { requested: true, why: why.clone() });
     row.temper_dir_fault =
         Some(Box::from(b"temper's check of .temper/ at 0707:\n.temper/ways.toml:1: unknown key `x`".as_slice()));
     let stored = fixtures::change_hot(row);

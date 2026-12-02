@@ -7,6 +7,7 @@ mod drafts;
 mod drift;
 pub(crate) mod fixtures;
 mod forge_words;
+mod holdings;
 mod milestones;
 mod parts;
 mod public;

@@ -12,7 +12,7 @@ use temper_engine_domain_ways::{
     WorkValues,
     work::{party, tool_refusal_words},
 };
-use temper_protocol_temper_dir::Command;
+use temper_protocol_temper_dir::{Command, Take};
 
 /// The original application identity, passed only between trusted engine parts.
 #[derive(Clone, Copy, Hash, Debug)]
@@ -81,7 +81,12 @@ pub(super) fn start(
         );
         return;
     };
-    let words = bytes::concat(&[&offer.offer.title, b"\n\n", &offer.offer.body]);
+    let words = if exit.takes.contains(&Take::Words) {
+        bytes::concat(&[&offer.offer.title, b"\n\n", &offer.offer.body])
+    } else {
+        offer.offer.title.clone()
+    };
+    let documents = if exit.takes.contains(&Take::Documents) { offer.offer.documents } else { None };
     let call_start = work_start(call.project, Command::Milestone, None, words);
     let member = work::delegate_exit_member(
         domain,
@@ -124,7 +129,7 @@ pub(super) fn start(
         milestone: 0,
         way: offer.offer.way.expect("a gathering's exit names its way"),
         after,
-        documents: offer.offer.documents,
+        documents,
         goals: offer.offer.goals,
         made: Box::default(),
         refusal: None,

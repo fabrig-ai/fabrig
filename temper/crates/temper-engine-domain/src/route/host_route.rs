@@ -101,7 +101,7 @@ pub(super) fn bind_jig(domain: &mut Domain, to: ReplyTo, key: CallKey) -> ReplyT
 }
 
 pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
-    let IncomingCall { run, attempt, name, tool, writes, deadline, decoded } = call;
+    let IncomingCall { run, attempt, name, tool, input, writes, deadline, decoded } = call;
     let status = if let Some(run) = domain.claimed_run(run.raw(), attempt.raw()) {
         super::forge_route::status_route::status_agent(run.executor)
     } else {
@@ -118,7 +118,7 @@ pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
         }),
         CallInput::Answered(answer) => host::Decoded::Answered(answer),
         CallInput::Jig { decoded, from } => {
-            let call = Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded });
+            let call = Box::new(host::Call { run, attempt, name, tool, input, writes, deadline, decoded });
             domain.work.push(Work::JigCall { channel, call, from });
             return;
         }
@@ -126,7 +126,7 @@ pub(crate) fn arrival(domain: &mut Domain, channel: Token, call: IncomingCall) {
     };
     domain.work.push(Work::Engine(engine::Event::Host(
         Channel(channel),
-        host::In::Call(Box::new(host::Call { run, attempt, name, tool, writes, deadline, decoded })),
+        host::In::Call(Box::new(host::Call { run, attempt, name, tool, input, writes, deadline, decoded })),
     )));
 }
 

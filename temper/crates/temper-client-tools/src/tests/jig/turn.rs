@@ -366,24 +366,71 @@ fn supplied_system_words_print_in_text_and_json() {
 
 #[test]
 fn invalid_run_ends_print_their_reason() {
-    use jig_client::contract as c;
-    for (reason, expected) in [
-        (c::InvalidReason::Form, b"run 3 ended: its result broke its contract (form)".as_slice()),
-        (c::InvalidReason::Verdict, b"run 3 ended: its result broke its contract (verdict)"),
-        (c::InvalidReason::Words, b"run 3 ended: its result broke its contract (words)"),
-        (c::InvalidReason::Change, b"run 3 ended: its result broke its contract (change)"),
-        (c::InvalidReason::Followups, b"run 3 ended: its result broke its contract (followups)"),
-        (c::InvalidReason::UnreadableResult, b"run 3 ended: its result couldn't be read"),
+    use jig_client::contract::{self as c, HoldFailure as Class, InvalidReason as Reason};
+    use skein_lib::bytes;
+    const TASK: u64 = 41;
+    let json_call = fixtures::extended(fixtures::ACTIVITY_CALL, &["--json"]);
+    for (class, invalid_reason, unreadable, text, failed) in [
+        (
+            Class::Invalid,
+            Some(Reason::Form),
+            None,
+            b"run 3 ended: its result broke its contract (form)\n".as_slice(),
+            br#""failed":{"class":"invalid","invalid_reason":"form"}"#.as_slice(),
+        ),
+        (
+            Class::Invalid,
+            Some(Reason::Verdict),
+            None,
+            b"run 3 ended: its result broke its contract (verdict)\n",
+            br#""failed":{"class":"invalid","invalid_reason":"verdict"}"#,
+        ),
+        (
+            Class::Invalid,
+            Some(Reason::Words),
+            None,
+            b"run 3 ended: its result broke its contract (words)\n",
+            br#""failed":{"class":"invalid","invalid_reason":"words"}"#,
+        ),
+        (
+            Class::Invalid,
+            Some(Reason::Change),
+            None,
+            b"run 3 ended: its result broke its contract (change)\n",
+            br#""failed":{"class":"invalid","invalid_reason":"change"}"#,
+        ),
+        (
+            Class::Invalid,
+            Some(Reason::Followups),
+            None,
+            b"run 3 ended: its result broke its contract (followups)\n",
+            br#""failed":{"class":"invalid","invalid_reason":"followups"}"#,
+        ),
+        (
+            Class::Invalid,
+            Some(Reason::UnreadableResult),
+            None,
+            b"run 3 ended: its result couldn't be read\n",
+            br#""failed":{"class":"invalid","invalid_reason":"unreadable result"}"#,
+        ),
+        (
+            Class::Invalid,
+            Some(Reason::UnreadableResult),
+            Some("WHY".into()),
+            b"run 3 ended: its result couldn't be read: WHY\n",
+            br#""failed":{"class":"invalid","invalid_reason":"unreadable result","unreadable":"WHY"}"#,
+        ),
+        (Class::Lost, None, None, b"run 3 ended\n", br#""failed":{"class":"lost"}"#),
     ] {
         let mut rows = skein_lib::List::with_capacity(1);
         rows.push(c::DecodedActivityLine {
             source: Box::new(c::ActivityLine {
-                task: 41,
+                task: TASK,
                 position: 1,
-                at: skein_lib::Wall::from_nanos(0),
+                at: skein_lib::Wall::EPOCH,
                 line: c::Activity::RunEnded {
                     attempt: 3,
-                    end: c::RunEnd::Failed { class: c::HoldFailure::Invalid, invalid_reason: Some(reason) },
+                    end: c::RunEnd::Failed { class, invalid_reason, unreadable },
                     spent: 0,
                 },
             }),
@@ -398,8 +445,8 @@ fn invalid_run_ends_print_their_reason() {
         })));
         let printed = fixtures::read_answer(fixtures::ACTIVITY_CALL, page.clone());
         assert_eq!(printed.status, 0);
-        assert!(skein_lib::bytes::find(&printed.stdout, expected).is_some(), "{reason:?}: {:?}", printed.stdout);
-        let json = fixtures::read_answer(&["task", "activity", "41", "--json"], page);
-        assert!(skein_lib::bytes::find(&json.stdout, b"invalid_reason").is_some(), "{reason:?}: {:?}", json.stdout);
+        assert!(bytes::find(&printed.stdout, text).is_some(), "{invalid_reason:?}: {:?}", printed.stdout);
+        let json = fixtures::read_answer(json_call.as_slice(), page);
+        assert!(bytes::find(&json.stdout, failed).is_some(), "{invalid_reason:?}: {:?}", json.stdout);
     }
 }

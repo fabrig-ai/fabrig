@@ -1,17 +1,19 @@
 //! A round's ordered stack, committed before delivery (temper/docs/design/domain/worker/jobs.md).
-use super::{Holding, Next, PrepareStep, Tips, borrowed, failure, nth, place, tips_mut};
+use super::{Holding, Next, PrepareStep, Tips, borrowed, failure, nth, place, pre_merge, tips_mut};
 use crate::{
-    Candidate, CandidateMember, CandidateSpec, Combination, Repository, Start,
-    git::{Commit, Done, Into, Op, Want},
+    Candidate, CandidateMember, CandidateSpec, Combination, HookBudget, HookKind, Left, MemberConflict, Repository,
+    Start,
+    git::{Commit, Done, Into, Op, Place, Trees, Want},
 };
 use alloc::boxed::Box;
-use skein_lib::List;
+use skein_lib::{Duration, List, len_u64};
 
 #[derive(Debug)]
 pub(super) struct Stack {
     outcomes: List<Combination>,
     parent: Commit,
-    conflict: Option<Combination>,
+    conflict: Option<MemberConflict>,
+    deadline_left: bool,
     squash_with_head_trailers: Option<Box<[u8]>>,
     pending: Option<Combination>,
     existing: Option<Commit>,
@@ -24,6 +26,7 @@ pub(super) fn new(repositories: &[Repository]) -> Option<Box<Stack>> {
             outcomes: List::with_capacity(super::count(request.members.len())),
             parent: request.from,
             conflict: None,
+            deadline_left: false,
             squash_with_head_trailers: None,
             pending: None,
             existing: None,
@@ -75,6 +78,8 @@ pub(super) enum Step {
     Advance,
     MainCheckout,
     MainMerge,
+    HookCheckout,
+    HookMerge { trees: Option<Trees> },
     Restore,
 }
 
@@ -83,6 +88,22 @@ pub(super) fn first(repository: u32) -> Next {
 }
 fn next(repository: u32, step: Step) -> Next {
     Next::Step(PrepareStep::Candidate { repository, step })
+}
+
+pub(super) fn hook_commits(holding: &Holding, repository: u32) -> (Commit, Commit) {
+    (member(holding, repository).head, stack(holding).parent)
+}
+
+pub(super) fn hook_budget(holding: &Holding, repository: u32) -> Option<(HookBudget, u32)> {
+    let request = request(holding, repository);
+    let hooks = request.hooks?;
+    let remaining = request.members.len().saturating_sub(skein_lib::usize_of(stack(holding).outcomes.len()));
+    let margin = Duration::from_secs(60).saturating_mul(len_u64(remaining).saturating_add(1));
+    Some((HookBudget { deadline: hooks.deadline, margin }, hooks.ceiling))
+}
+
+pub(super) fn hook_merge(repository: u32, trees: Option<Trees>) -> Next {
+    next(repository, Step::HookMerge { trees })
 }
 
 pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
@@ -120,6 +141,8 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
                 | Step::Advance
                 | Step::MainCheckout
                 | Step::MainMerge
+                | Step::HookCheckout
+                | Step::HookMerge { .. }
                 | Step::Restore => unreachable!("fetch step"),
             };
             Op::Fetch {
@@ -132,9 +155,26 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
                 account: spec.account,
             }
         }
-        Step::Checkout | Step::Advance | Step::MainCheckout | Step::Restore => Op::CheckOut {
+        Step::Checkout | Step::Advance | Step::MainCheckout | Step::HookCheckout | Step::Restore => Op::CheckOut {
             at,
-            commit: if step == Step::MainCheckout { request.base } else { stack.parent },
+            commit: match step {
+                Step::MainCheckout => request.base,
+                Step::HookCheckout => member(holding, repository).head,
+                Step::Checkout | Step::Advance | Step::Restore => stack.parent,
+                Step::Head
+                | Step::Upstream
+                | Step::Base
+                | Step::Merge
+                | Step::Brings
+                | Step::Message
+                | Step::Commit { .. }
+                | Step::Existing
+                | Step::SameTree
+                | Step::Parent
+                | Step::Member
+                | Step::MainMerge
+                | Step::HookMerge { .. } => unreachable!("checkout step"),
+            },
             clean: true,
             keep_ignored: false,
             identity: spec.identity,
@@ -147,6 +187,9 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
             identity: spec.identity,
             account: spec.account,
         },
+        Step::HookMerge { trees } => {
+            Op::Merge { at, theirs: stack.parent, trees, identity: spec.identity, account: spec.account }
+        }
         Step::Brings => Op::Brings {
             at,
             head: member(holding, repository).head,
@@ -154,24 +197,28 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
             upstream: request.upstream.expect("upstream step"),
         },
         Step::Message => Op::Message { at, commit: member(holding, repository).head },
-        Step::Commit { squash } => {
-            let member = member(holding, repository);
-            let title = if squash {
-                stack.squash_with_head_trailers.as_ref().unwrap_or(&member.squash_message)
-            } else {
-                &member.message
-            };
-            Op::Commit {
-                at,
-                parent: stack.parent,
-                merging: if squash { None } else { Some(member.head) },
-                always: true,
-                title: title.clone(),
-                body: Box::new([]),
-                identity: spec.identity,
-                snapshot: None,
-            }
-        }
+        Step::Commit { squash } => commit_op(holding, repository, at, squash),
+    }
+}
+
+fn commit_op(holding: &Holding, repository: u32, at: Place, squash: bool) -> Op {
+    let stack = stack(holding);
+    let member = member(holding, repository);
+    let title = if squash {
+        stack.squash_with_head_trailers.as_ref().unwrap_or(&member.squash_message)
+    } else {
+        &member.message
+    };
+    Op::Commit {
+        at,
+        parent: stack.parent,
+        merging: if squash { None } else { Some(member.head) },
+        always: true,
+        title: title.clone(),
+        body: Box::new([]),
+        identity: nth(holding, repository).identity,
+        snapshot: None,
+        staged: stack.conflict.is_some(),
     }
 }
 
@@ -250,6 +297,12 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
     }
     match done {
         Done::Replayed { .. } | Done::FinishHook { .. } => unreachable!("not a candidate terminal"),
+        Done::Failed { fault: crate::git::Fault::Broken }
+        | Done::FailedWithOutput { fault: crate::git::Fault::Broken, .. }
+            if let Step::HookMerge { trees: Some(_) } = step =>
+        {
+            pre_merge::recheck(repository, None)
+        }
         Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
         Done::Fetched { .. } => match step {
             Step::Head if stack(holding).outcomes.is_empty() && upstream.is_some() => next(repository, Step::Upstream),
@@ -268,6 +321,8 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Step::Advance
             | Step::MainCheckout
             | Step::MainMerge
+            | Step::HookCheckout
+            | Step::HookMerge { .. }
             | Step::Restore => unreachable!("fetch terminal"),
         },
         Done::Succeeded => match step {
@@ -291,6 +346,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
                 next(repository, Step::Merge)
             }
             Step::MainCheckout => next(repository, Step::MainMerge),
+            Step::HookCheckout => pre_merge::check_hook(repository, HookKind::PreMerge, false),
             Step::Advance | Step::Restore => {
                 if skein_lib::usize_of(stack(holding).outcomes.len()) == count {
                     super::reds_prepare(holding, 0)
@@ -309,22 +365,12 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Step::Brings
             | Step::Message
             | Step::Commit { .. }
+            | Step::HookMerge { .. }
             | Step::MainMerge => unreachable!("checkout terminal"),
         },
         Done::Merged => match step {
-            Step::Merge => {
-                let squash = member(holding, repository).squash;
-                if squash && upstream.is_some() {
-                    next(repository, Step::Brings)
-                } else {
-                    commit_member(holding, repository, squash)
-                }
-            }
-            Step::MainMerge => {
-                let conflict = stack_mut(holding).conflict.take().expect("stack conflict");
-                stack_mut(holding).outcomes.push(conflict).expect("one outcome per member");
-                next(repository, Step::Restore)
-            }
+            Step::Merge | Step::HookMerge { .. } => combined_next(holding, repository),
+            Step::MainMerge => classified(holding, repository),
             Step::Existing
             | Step::SameTree
             | Step::Parent
@@ -338,6 +384,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Step::Commit { .. }
             | Step::Advance
             | Step::MainCheckout
+            | Step::HookCheckout
             | Step::Restore => unreachable!("merge terminal"),
         },
         Done::Brings { brings } => {
@@ -358,41 +405,33 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             let member = member(holding, repository).number;
             let stack = stack_mut(holding);
             stack.squash_with_head_trailers = None;
-            stack.pending = Some(Combination::Combined { member, commit, squash });
+            stack.pending = Some(Combination::Combined { member, commit, squash, settled: stack.conflict.take() });
             next(repository, Step::Existing)
         }
-        Done::Conflicted { files, cut } => {
-            let member = member(holding, repository).number;
-            let stack = stack_mut(holding);
-            match step {
-                Step::Merge if stack.parent != base => {
-                    stack.conflict = Some(Combination::Conflict { member, branch: false, files, cut });
-                    next(repository, Step::MainCheckout)
-                }
-                Step::Merge | Step::MainMerge => {
-                    stack.conflict = None;
-                    stack
-                        .outcomes
-                        .push(Combination::Conflict { member, branch: true, files, cut })
-                        .expect("one outcome per member");
-                    next(repository, Step::Restore)
-                }
-                Step::Existing
-                | Step::SameTree
-                | Step::Parent
-                | Step::Member
-                | Step::Head
-                | Step::Upstream
-                | Step::Base
-                | Step::Checkout
-                | Step::Brings
-                | Step::Message
-                | Step::Commit { .. }
-                | Step::Advance
-                | Step::MainCheckout
-                | Step::Restore => unreachable!("merge conflicts precede commit"),
+        Done::Conflicted { files, cut, count, merge_hook_conflicted } => match step {
+            Step::Merge | Step::MainMerge => {
+                let branch = step == Step::MainMerge || stack(holding).parent == base;
+                stack_mut(holding).conflict = Some(MemberConflict { branch, count, files, cut });
+                if branch { classified(holding, repository) } else { next(repository, Step::MainCheckout) }
             }
-        }
+            Step::HookMerge { .. } => pre_merge::check_hook(repository, HookKind::Merge, merge_hook_conflicted),
+            Step::Commit { .. } if stack(holding).conflict.is_some() => left(holding, repository, Some(Left::Failed)),
+            Step::Commit { .. } => Next::Failed(crate::Failure::Transient),
+            Step::Existing
+            | Step::SameTree
+            | Step::Parent
+            | Step::Member
+            | Step::Head
+            | Step::Upstream
+            | Step::Base
+            | Step::Checkout
+            | Step::Brings
+            | Step::Message
+            | Step::Advance
+            | Step::MainCheckout
+            | Step::HookCheckout
+            | Step::Restore => unreachable!("merge conflicts precede commit"),
+        },
         Done::DocumentFiles { .. }
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
@@ -406,6 +445,35 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
     }
 }
 
+fn classified(holding: &mut Holding, repository: u32) -> Next {
+    if request(holding, repository).hooks.is_none() {
+        left(holding, repository, None)
+    } else if stack(holding).deadline_left {
+        left(holding, repository, Some(Left::Deadline))
+    } else {
+        next(repository, Step::HookCheckout)
+    }
+}
+
+pub(super) fn left(holding: &mut Holding, repository: u32, reason: Option<Left>) -> Next {
+    let member = member(holding, repository).number;
+    let stack = stack_mut(holding);
+    let conflict = stack.conflict.take().expect("the conflict was classified before hooks");
+    stack.deadline_left |= reason == Some(Left::Deadline);
+    stack.squash_with_head_trailers = None;
+    stack.outcomes.push(Combination::Conflict { member, conflict, left: reason }).expect("one outcome per member");
+    next(repository, Step::Restore)
+}
+
+pub(super) fn combined_next(holding: &Holding, repository: u32) -> Next {
+    let squash = member(holding, repository).squash;
+    if squash && request(holding, repository).upstream.is_some() {
+        next(repository, Step::Brings)
+    } else {
+        commit_member(holding, repository, squash)
+    }
+}
+
 fn commit_member(holding: &Holding, repository: u32, squash: bool) -> Next {
     if squash && member(holding, repository).head_trailers {
         next(repository, Step::Message)
@@ -416,14 +484,15 @@ fn commit_member(holding: &Holding, repository: u32, squash: bool) -> Next {
 
 fn finish_member(holding: &mut Holding, repository: u32, reuse: bool) -> Next {
     let stack = stack_mut(holding);
-    let Combination::Combined { member, mut commit, squash } = stack.pending.take().expect("pending prefix") else {
+    let Combination::Combined { member, mut commit, squash, settled } = stack.pending.take().expect("pending prefix")
+    else {
         unreachable!("only combined prefixes are pending")
     };
     if reuse {
         commit = stack.existing.expect("verified existing prefix");
     }
     stack.existing = None;
-    stack.outcomes.push(Combination::Combined { member, commit, squash }).expect("one outcome per member");
+    stack.outcomes.push(Combination::Combined { member, commit, squash, settled }).expect("one outcome per member");
     stack.parent = commit;
     tips_mut(holding, repository).head = commit;
     next(repository, Step::Advance)
@@ -447,7 +516,7 @@ pub(super) fn fits(repository: &Repository, request: &CandidateSpec, limits: &cr
     }
     for member in &request.members {
         for message in [&member.message, &member.squash_message] {
-            if message.is_empty() || skein_lib::len_u64(message.len()) > u64::from(limits.message_bytes) {
+            if message.is_empty() || len_u64(message.len()) > u64::from(limits.message_bytes) {
                 return false;
             }
         }

@@ -1581,7 +1581,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
         engine::{Engine, step},
     };
     use jig_domain_tasks as tasks;
-    use skein_lib::{Env, Queue, Time, Wall};
+    use skein_lib::{Duration, Env, Queue, Time, Wall};
 
     const LANDING_CONNECTOR: Connector = Connector(1);
     const TEST_RESOURCE: u16 = 1;
@@ -1674,7 +1674,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Job { kind: prepare.kind.0 },
         spec: tasks::Spec {
-            job: Some(Box::new(tasks::JobSpec { bytes: Box::new([]), deadline: prepare.deadline })),
+            job: Some(Box::new(tasks::JobSpec { bytes: Box::new([]), deadline: Duration::from_secs(3_600) })),
             asks: false,
             words: Box::new([]),
             parameters: Box::new([]),
@@ -1748,7 +1748,7 @@ fn a_stock_landing_can_start_its_prepare_job() {
     drop(out);
     let core = test_access::core(&jig);
     let child = *core.tasks.task(task).expect("landing").delegates.first().expect("prepare delegate");
-    assert_eq!(core.tasks.task(child).expect("prepare task").executor, tasks::Executor::Job { kind: prepare.kind.0 });
+    assert_eq!(core.tasks.task(child).expect("prepare task").executor(), tasks::Executor::Job { kind: prepare.kind.0 });
 }
 
 #[test]

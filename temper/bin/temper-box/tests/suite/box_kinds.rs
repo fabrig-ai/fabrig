@@ -205,6 +205,7 @@ fn a_box_starts_an_owned_slot_on_start_kind_and_removes_it() {
                 &limits,
                 steps,
                 Settings {
+                    ripgrep: None,
                     word: b"temper".as_slice().into(),
                     link_form: temper_box_machine::terminal::LinkForm::Bare,
                     front: None,

@@ -266,7 +266,7 @@ fn effect(world: &mut World, completion: u32, proposal: bool) {
     );
 }
 fn run_act(call: core::CallKey, reply: ReplyTo, project: u32, op: ops::Op) -> root::Event {
-    root::Event::Engine(core::Event::Hosting(Hosting::Act {
+    root::Event::Jig(core::Event::Hosting(Hosting::Act {
         act: Box::new(ops::Act::one(ops::Actor::Run { call, reply }, ApplicationScope::Project(project), op)),
         carrying: None,
         models: Box::new([]),
@@ -354,7 +354,9 @@ impl ScenarioApplication for Ops {
                 });
                 for event in events {
                     super::observations::fact(&mut world.systems.outside.observed, &event);
-                    world.send(root::Event::Observability(obs::Event::System(event)));
+                    world.send(crate::conformance::Entrance::Event(root::Event::Observability(obs::Event::System(
+                        event,
+                    ))));
                 }
                 world.drain()?;
                 check(!world.peers.assignments.is_empty(), "caller not assigned")?;
@@ -372,9 +374,11 @@ impl ScenarioApplication for Ops {
                 let clock = world.clock();
                 state_mut(world).replaying = true;
                 for call in std::mem::take(&mut state_mut(world).pending) {
-                    for event in
-                        world.systems.deliver(&mut world.store, clock, Box::new(root::Output::Infrastructure(call)))?
-                    {
+                    for event in world.systems.deliver(
+                        &mut world.store,
+                        clock,
+                        Box::new(root::Output::Infrastructure(infra::Held::System(call))),
+                    )? {
                         world.send(event);
                     }
                 }
@@ -409,7 +413,9 @@ impl ScenarioApplication for Ops {
                 });
                 for event in events {
                     super::observations::fact(&mut world.systems.outside.observed, &event);
-                    world.send(root::Event::Observability(obs::Event::System(event)));
+                    world.send(crate::conformance::Entrance::Event(root::Event::Observability(obs::Event::System(
+                        event,
+                    ))));
                 }
             }
             Action::Propose => effect(world, 2, true),
@@ -627,7 +633,7 @@ impl ScenarioApplication for Ops {
                     }
                     check(
                         row(world, task).phase == tasks::Phase::Active(tasks::Active::Idle)
-                            && row(world, task).last_answer.is_some(),
+                            && row(world, task).last_answer().is_some(),
                         "conversation did not park before cancellation",
                     )?;
                     ask(
@@ -687,12 +693,9 @@ impl ScenarioApplication for Ops {
                     .expect("standing batch");
                 finish(world, task)?;
                 for _ in 0..2 {
-                    world.send(root::Event::Engine(core::Event::Application(application::In::Period {
-                        project: 1,
-                        period,
-                        budget: 1000,
-                        next: None,
-                    })));
+                    world.send(crate::conformance::Entrance::Event(root::Event::Jig(core::Event::Application(
+                        application::In::Period { project: 1, period, budget: 1000, next: None },
+                    ))));
                     world.drain()?;
                 }
             }
@@ -839,42 +842,44 @@ pub(super) fn infrastructure(peers: &mut Outside, call: &infra::SystemRequest) -
 fn standing(world: &mut World) {
     let mut authority = super::config::task_authority(10);
     authority.delegation = tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 };
-    world.send(root::Event::Engine(core::Event::Application(application::In::StartRecurring {
-        project: 1,
-        authority: super::config::task_authority(100),
-        template: tasks::RecurringTemplate {
-            key: 1,
-            overlap: tasks::RecurringOverlap::Skip,
-            batch: Box::new([tasks::New {
-                recipe: None,
-                recipes: None,
-                symbols: Box::new([]),
-                charter: None,
-                charter_scope: tasks::CharterScope::Project,
-                deadline: tasks::Deadline::Named,
-                label: 0,
-                flags: tasks::Flags::PLAIN,
-                number: 1,
-                project: 1,
-                executor: tasks::Executor::Agent { charter: 1 },
-                llm: None,
-                spec: tasks::Spec {
-                    job: None,
-                    asks: false,
-                    words: b"standing batch".as_slice().into(),
-                    parameters: Box::new([]),
-                    inputs: Box::new([]),
-                },
-                contract: tasks::Contract::Report { words: 128 },
-                authority,
-                numbers: tasks::Numbers { budget: 10, spent: 0, spent_below: 0, reserved: 0 },
-                funder: tasks::Funder::Period { project: 1, period: 0 },
-                dependencies: Box::new([]),
-                holdings: Box::new([]),
-                wake: tasks::WakePolicy::DEFAULT,
-                recurring: None,
-                tracked: None,
-            }]),
+    world.send(crate::conformance::Entrance::Event(root::Event::Jig(core::Event::Application(
+        application::In::StartRecurring {
+            project: 1,
+            authority: super::config::task_authority(100),
+            template: tasks::RecurringTemplate {
+                key: 1,
+                overlap: tasks::RecurringOverlap::Skip,
+                batch: Box::new([tasks::New {
+                    recipe: None,
+                    recipes: None,
+                    symbols: Box::new([]),
+                    charter: None,
+                    charter_scope: tasks::CharterScope::Project,
+                    deadline: tasks::Deadline::Named,
+                    label: 0,
+                    flags: tasks::Flags::PLAIN,
+                    number: 1,
+                    project: 1,
+                    executor: tasks::Executor::Agent { charter: 1 },
+                    llm: None,
+                    spec: tasks::Spec {
+                        job: None,
+                        asks: false,
+                        words: b"standing batch".as_slice().into(),
+                        parameters: Box::new([]),
+                        inputs: Box::new([]),
+                    },
+                    contract: tasks::Contract::Report { words: 128 },
+                    authority,
+                    numbers: tasks::Numbers { budget: 10, spent: 0, spent_below: 0, reserved: 0 },
+                    funder: tasks::Funder::Period { project: 1, period: 0 },
+                    dependencies: Box::new([]),
+                    holdings: Box::new([]),
+                    wake: tasks::WakePolicy::DEFAULT,
+                    recurring: None,
+                    tracked: None,
+                }]),
+            },
         },
-    })));
+    ))));
 }

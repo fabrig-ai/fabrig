@@ -226,7 +226,7 @@ fn two_preparations_share_one_load_slot_without_failing() {
         let tasks::Phase::Active(tasks::Active::Claimed { .. }) = row.phase else {
             panic!("both preparations can claim after the ordered reads");
         };
-        assert_eq!(row.tries, tasks::Tries::NONE);
+        assert_eq!(row.tries(), tasks::Tries::NONE);
     }
 }
 
@@ -331,9 +331,9 @@ fn unavailable_or_rejected_results_back_off_without_spending_attempts() {
             panic!("{label}: preparation did not back off");
         };
         assert_eq!(row.attempt, 0, "{label}");
-        assert_eq!(row.tries, tasks::Tries { transient: 1, ..tasks::Tries::NONE }, "{label}");
+        assert_eq!(row.tries(), tasks::Tries { transient: 1, ..tasks::Tries::NONE }, "{label}");
         assert_eq!(
-            row.retry_notice,
+            row.run().unwrap().retry_notice,
             Some(tasks::RetryNotice::Failed {
                 class: tasks::Class::Transient,
                 count: 1,

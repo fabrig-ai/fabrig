@@ -35,44 +35,64 @@ pub fn catalog<'a>(
     Ok(Catalog::Own { ways: Box::new(ways), row, source })
 }
 
-/// Read the offered ways in catalogue order before projecting their chat exits.
-pub fn exits(catalog: &Catalog<'_>) -> Result<Box<[method::Exit]>, Refusal> {
+/// Read the offered ways in catalogue order, without the chat recipe.
+pub fn read_offered(catalog: &Catalog<'_>) -> Result<Box<[Way]>, Refusal> {
     let names = names(catalog);
     let mut offered = List::with_capacity(u32::try_from(names.len()).expect("bounded catalogue"));
     for name in &names {
         offered.push(read_way(catalog, name)?).expect("one way per offered name");
     }
-    Ok(method::exits(offered.as_slice()))
+    Ok(offered.into_boxed())
+}
+
+/// The offered ways that take a chat's delivery.
+pub fn exits(catalog: &Catalog<'_>) -> Result<Box<[method::Exit]>, Refusal> {
+    Ok(method::exits(&read_offered(catalog)?))
 }
 
 /// Project the offered catalogue's exits into a readable copy.
 #[must_use]
 pub fn exit_views(catalog: &Catalog<'_>) -> Box<[forge::CopyExitView]> {
     let Ok(exits) = exits(catalog) else { return Box::default() };
+    exit_views_from(exits)
+}
+
+/// Give parsed chat exits the copy's vocabulary.
+#[must_use]
+pub fn exit_views_from(exits: Box<[method::Exit]>) -> Box<[forge::CopyExitView]> {
     let mut view = List::with_capacity(u32::try_from(exits.len()).expect("bounded exits"));
     for exit in exits {
-        let kind = match exit.kind {
-            method::ExitKind::Landing => forge::CopyExitKind::Landing,
-            method::ExitKind::Delegate => forge::CopyExitKind::Delegate,
-        };
-        let mut takes = List::with_capacity(4);
-        for take in exit.takes {
-            let take = match take {
-                method::Take::Diff => forge::CopyExitTake::Diff,
-                method::Take::Branch => forge::CopyExitTake::Branch,
-                method::Take::Words => forge::CopyExitTake::Words,
-                method::Take::Documents => forge::CopyExitTake::Documents,
-            };
-            takes.push(take).expect("one of four inputs");
-        }
         view.push(forge::CopyExitView {
             name: exit.name,
-            kind,
+            kind: exit_kind_view(exit.kind),
             headline: exit.headline,
             line: exit.line,
-            takes: takes.into_boxed(),
+            takes: exit_takes_view(&exit.takes),
         })
         .expect("one row per exit");
+    }
+    view.into_boxed()
+}
+
+#[must_use]
+pub const fn exit_kind_view(kind: method::ExitKind) -> forge::CopyExitKind {
+    match kind {
+        method::ExitKind::Landing => forge::CopyExitKind::Landing,
+        method::ExitKind::Delegate => forge::CopyExitKind::Delegate,
+    }
+}
+
+#[must_use]
+pub fn exit_takes_view(takes: &[method::Take]) -> Box<[forge::CopyExitTake]> {
+    let mut view = List::with_capacity(u32::try_from(takes.len()).expect("bounded takes"));
+    for take in takes {
+        let take = match take {
+            method::Take::Diff => forge::CopyExitTake::Diff,
+            method::Take::Branch => forge::CopyExitTake::Branch,
+            method::Take::Words => forge::CopyExitTake::Words,
+            method::Take::Documents => forge::CopyExitTake::Documents,
+        };
+        view.push(take).expect("one entry per input");
     }
     view.into_boxed()
 }

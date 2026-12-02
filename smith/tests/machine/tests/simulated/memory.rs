@@ -49,7 +49,7 @@ fn saturated_searches_and_pipe_routes_stay_within_the_machine_bound() {
     let mut component = Component::new(
         &limits,
         machine::Environment::encode(&variables, &limits).expect("empty environment fits"),
-        Box::from(b"/usr/bin/rg".as_slice()),
+        Some(Box::from(b"/usr/bin/rg".as_slice())),
     );
     component.workspace(&workspace);
     meter.check(meter.end(), SEARCH_CEILING, &"new and workspace");
@@ -197,7 +197,7 @@ fn saturated_configured_environments_and_command_check_copies_fit_the_machine_bo
         let mut component = Component::new(
             &limits,
             machine::Environment::encode(&variables, &limits).expect("exact byte ceiling"),
-            Box::from(b"/usr/bin/rg".as_slice()),
+            Some(Box::from(b"/usr/bin/rg".as_slice())),
         );
         component.workspace(&workspace);
         meter.check(meter.end(), ENVIRONMENT_CEILING, &"maximum environment encoding and retained configuration");

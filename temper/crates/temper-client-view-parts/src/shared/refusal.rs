@@ -5,7 +5,10 @@ use alloc::boxed::Box;
 use jig_client::{Answered, Outcome, contract as c};
 use skein_lib::List;
 use skein_ui::phrases::Hole;
-use temper_client_domain::{Address, Domain, pages::chat::Sending};
+use temper_client_domain::{
+    Address, Domain,
+    pages::{chat::Sending, chats::CopyRefusal},
+};
 
 /// Words beneath the composer's last send (temper/docs/design/client/tui/pages/chat.md, 2).
 /// Explanatory paragraphs follow the status with a space between them.
@@ -162,6 +165,14 @@ pub fn live_tasks_words(mut head: Box<[u8]>, value: &c::Refusal) -> Box<[u8]> {
     head
 }
 
+/// A jig refusal carried in a forge answer, worded as a refused start.
+#[must_use]
+pub fn core_refusal_words(bytes: &[u8], client: &jig_client::DomainLimits, words: &Words) -> Option<Box<[u8]>> {
+    let limits = jig_client_protocol_link::Limits::new(*client, 1).ok()?;
+    let refusal = temper_client_domain::forge::family::core_refusal(bytes, &limits)?;
+    Some(refused(&refusal, words, false).words())
+}
+
 /// A failed send in jig's words (temper/docs/design/client/pages/README.md).
 #[must_use]
 pub fn outcome_feedback(outcome: &Outcome, words: &Words, answer: bool) -> Option<Feedback> {
@@ -207,6 +218,13 @@ pub fn composer_refusals(root: &Domain, w: &Words) -> List<Feedback> {
                 if let Some(chats) = root.pages().chats() {
                     if chats.refusal.is_some() {
                         feedback.push(refused(&c::Refusal::NotOffered, w, false)).expect("one local refusal");
+                    }
+                    if let Some(why) = &chats.copy_refusal {
+                        let line = match why {
+                            CopyRefusal::Work(head) => Feedback { head: head.clone(), refused: true, after: None },
+                            CopyRefusal::Core(why) => refused(why, w, false),
+                        };
+                        feedback.push(line).expect("one copy start refusal");
                     }
                     if let Some(outcome) = &chats.outcome
                         && let Some(line) = outcome_feedback(outcome, w, false)

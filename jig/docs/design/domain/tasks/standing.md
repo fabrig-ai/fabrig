@@ -347,8 +347,8 @@ Each is a contract the changes that build this document share:
 
 - **The tasks child** (`jig-domain-tasks`): `EndedBy::Standing`; a
   `Session { first: u64, reasons: Reasons, last: Wall }` and
-  `TaskRecord.session: Option<Session>`; `TaskRecord.activation_open:
-  bool` (5.1); `SessionEnd`, one of `Quiet`,
+  the agent's part's `AgentPart.session: Option<Session>`; the hosted
+  run's `HostedRun.activation_open: bool` (5.1; `record.md`, 2); `SessionEnd`, one of `Quiet`,
   `Bound`, `Unoffered`, `Fresh`, `Closed` and `Rules`; and the activity
   lines `Line::Stood { attempt: u64, words: Box<[u8]> }` and
   `Line::SessionEnded { attempt: u64, end: SessionEnd }`.
@@ -371,7 +371,7 @@ Each is a contract the changes that build this document share:
 A talk and the Now's line (5.6 and section 6) add:
 
 - **The tasks child:** `Talk { party: u64, opened: Wall, last: Wall }`
-  and `TaskRecord.talk: Option<Talk>`; `SessionEnd`'s `Talk` and `Left`;
+  and `AgentPart.talk: Option<Talk>`; `SessionEnd`'s `Talk` and `Left`;
   the constant `TALK_LAPSE`, 30 minutes; the session's judgement taking
   the talk, open, lapsed or none, beside its other facts; and the
   activity lines `Line::TalkOpened { party: u64 }`,

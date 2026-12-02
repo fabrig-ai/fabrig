@@ -32,7 +32,7 @@ fn a_waiting_writers_brief_is_held_once_per_run() {
 
 fn waiting_writer_bytes(limits: &Limits, brief: u64, bound: u64) -> u64 {
     let meter = Meter::new();
-    let mut domain = Domain::new(limits, 0);
+    let mut domain = Domain::new(limits, true, 0);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits };
     let mut out = Queue::uncapped();
     let conversation = open_main_for_waiting_writer(&mut domain, &env, &mut out, bound);

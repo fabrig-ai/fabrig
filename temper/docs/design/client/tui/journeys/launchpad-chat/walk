@@ -10,7 +10,7 @@ tui key char "/"
 tui see "Start a new chat"
 tui mark
 tui key escape
-tui key paste "What can you tell me about Hello?"
+tui key paste "/ask What can you tell me about Hello?"
 tui mark
 tui key enter
 tui see "Hello from the local fake model."

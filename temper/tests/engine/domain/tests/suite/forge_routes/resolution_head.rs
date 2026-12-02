@@ -48,7 +48,7 @@ fn moved_head(conflict: bool) {
     find_spec(&job);
     finish_job(&mut world, &job, NONE);
     let resolution = idle_resolution(&mut world, change);
-    assert_eq!(ended(&world, job.run.raw()).expect("merge job ended").tries, tasks::Tries::NONE);
+    assert_eq!(ended(&world, job.run.raw()).expect("merge job ended").tries(), tasks::Tries::NONE);
     let branch = change_row(&world, change).branch.clone();
     let before_move = world.env.wall;
     let moved = if conflict {
@@ -170,7 +170,7 @@ fn fresh_resolution(world: &mut World, change: u64, prior: u64, head: [u8; 32]) 
         })
         .clone();
     assert_ne!(fresh.task, prior);
-    assert_eq!(live_task(world, fresh.task).tries, tasks::Tries::NONE, "the fresh pin gathers on its first try");
+    assert_eq!(live_task(world, fresh.task).tries(), tasks::Tries::NONE, "the fresh pin gathers on its first try");
     let pull = fresh
         .sections
         .iter()

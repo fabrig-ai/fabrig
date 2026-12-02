@@ -235,7 +235,7 @@ pub(super) fn resolve(snapshot: &mut r::Snapshot, records: &BTreeMap<core::Key, 
 }
 
 pub(super) fn connector_holding_receipts(receipts: &mut BTreeSet<r::Receipt>, row: &tasks::TaskRecord) {
-    for holding in &row.connector_holdings {
+    for holding in row.connector_holdings() {
         if let Some(entry) = holding.entry {
             receipts.insert(r::Receipt::Word(row.number, entry));
         }

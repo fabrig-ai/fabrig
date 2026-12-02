@@ -658,7 +658,6 @@ fn a_closer_makes_a_find_close_job_without_a_hook_read() {
     assert_eq!(spec.request.as_ref(), request.as_bytes());
     assert_eq!(spec.command.as_ref(), b"repo/.temper/hooks/close");
     assert!(spec.refusal);
-    assert!(spec.find, "the deployed worker still needs the discovery flag");
     super::merge_job::assert_no_hook_reads(&world);
     world.close();
 }
@@ -1566,7 +1565,7 @@ fn a_closers_inflight_check_steps_nothing_until_the_next_start() {
     let (mut world, goal, task) = reading_containment();
     let saved = closer_row(&world, task).expect("closer before check").clone();
     let step = live_task(&world, task).attempt;
-    let completion = live_task(&world, goal.task).turn + 1;
+    let completion = live_task(&world, goal.task).turn() + 1;
     world.hold_write_answers = Some(HoldWrite::All);
     let event = world.protocol.call(
         CHANNEL,

@@ -553,7 +553,7 @@ impl World {
         let disk_start = disk.tree(b"work");
         let provider = agent_world::scripted_provider(&provider_config, seed ^ 0x25);
         let out = Queue::uncapped();
-        let domain = local::Domain::new(config, &limits, seed ^ 0x17).expect("world config fits local limits");
+        let domain = local::Domain::new(config, &limits, true, seed ^ 0x17).expect("world config fits local limits");
         World {
             domain,
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },

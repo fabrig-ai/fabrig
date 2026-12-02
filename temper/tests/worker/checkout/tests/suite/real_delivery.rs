@@ -1,6 +1,6 @@
 //! Delivery and isolation from a run's git, against real git and a throwaway HTTP remote.
 //! temper/docs/design/protocol/git.md, 3, temper/docs/design/protocol/git-operations.md, 1.7, temper/docs/design/protocol/git.md, 9; domain/worker/checkouts.md, Two git directories.
-use skein_lib::{Env, Queue, Secret, Time, Token, Wall};
+use skein_lib::{Duration, Env, Queue, Secret, Time, Token, Wall};
 use skein_throwaway_forgejo::{Forgejo, Init, Settings};
 use std::{
     collections::BTreeMap,
@@ -484,6 +484,7 @@ impl World {
             body: Box::default(),
             identity: 1,
             snapshot: Some(git::Snapshot { remote: remote.into(), account: None, pushed: None }),
+            staged: false,
         }) else {
             panic!("peer committed")
         };
@@ -532,6 +533,7 @@ impl World {
                 match request {
                     checkout::Request::Held { hold, .. } => self.hold = Some(hold),
                     checkout::Request::Io { owner, op, .. } => pending = Some((owner, op)),
+                    checkout::Request::PreMergeNote { .. } => {}
                     terminal => return terminal,
                 }
             }
@@ -1253,6 +1255,7 @@ fn squash_kept_merge(
 ) {
     let start = checkout::Start::Prepare {
         request: Box::new(checkout::CandidateSpec {
+            hooks: None,
             base,
             from: base,
             upstream: None,
@@ -1431,7 +1434,7 @@ fn supplied_trees_leave_the_moved_path_conflicted_in_the_view() {
     fetch_contents(&world, &section);
     assert_eq!(
         merge_supplied_trees(&world, &section),
-        git::Done::Conflicted { files: Box::new([b"b.md".as_slice().into()]), cut: false }
+        git::Done::conflicted(Box::new([b"b.md".as_slice().into()]), false)
     );
     assert_real_merge_parents(&world, &section);
     assert_eq!(world.inspect(&section.directory, &["diff-files", "--name-only", "--diff-filter=U"]), "b.md\n");
@@ -1443,23 +1446,15 @@ fn supplied_trees_leave_the_moved_path_conflicted_in_the_view() {
     instance.stop().expect("stopped");
 }
 
-#[test]
-#[expect(clippy::too_many_lines, reason = "the real story shares a bare remote through two saves and a fresh fetch")]
-fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
-    use checkout::documents::Saved;
-    const REF: &str = "refs/temper/temper/1/d2";
-    // Worker git runs at the fixture's root. Keep the remote within the
-    // checkout name limit regardless of the path to the scratch directory.
-    const REMOTE: &str = "./documents.git";
-    let scratch = skein_scratch::Scratch::new_in(&skein_scratch::paths::target_tmp(), "documents-delivery");
-    let root = scratch.path().join("worker");
+fn bare_remote_world(scratch: &Path) -> World {
+    let root = scratch.join("worker");
     fs::create_dir_all(&root).expect("workspace root");
     // Only the bare-remote fixture permits file transport.
-    let git = scratch.path().join("fixture-git");
+    let git = scratch.join("fixture-git");
     fs::write(&git, b"#!/bin/sh\nexec /usr/bin/git -c protocol.file.allow=always \"$@\"\n")
         .expect("fixture git program");
     fs::set_permissions(&git, fs::Permissions::from_mode(0o700)).expect("fixture program is executable");
-    let mut world = World {
+    World {
         git: std::cell::RefCell::new(io::Driver::with_program(&root, git.as_os_str().as_bytes())),
         root,
         identity: Identity {
@@ -1471,7 +1466,99 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
         domain: checkout::Domain::new(&LIMITS),
         hold: None,
         operations: Vec::new(),
+    }
+}
+
+#[test]
+fn a_settled_prepare_prefix_records_the_staged_tree_and_parents() {
+    const REMOTE: &[u8] = b"./round.git";
+    const BRANCH: &[u8] = b"round/settled";
+    const HOOK_SECONDS: u32 = 5;
+    const ATTEMPT_SECONDS: u64 = 600;
+    use checkout::{Combination, Event, HookKind, PreMerge, PreMergeAnswer, PreMergeNote, Prepared, Request};
+    let scratch = skein_scratch::Scratch::new_in(&skein_scratch::paths::target_tmp(), "prepare-settlement");
+    let mut world = bare_remote_world(scratch.path());
+    world.run_git(".", &["init", "--bare", "--initial-branch=main", "round.git"]);
+    let (_, prefix, _, head) = seed_kept_merge(&world, b"../round.git");
+    let start = checkout::Start::Prepare {
+        request: Box::new(checkout::CandidateSpec {
+            base: prefix,
+            from: prefix,
+            upstream: None,
+            hooks: Some(checkout::CandidateHooks {
+                deadline: Time::ZERO.saturating_add(Duration::from_secs(ATTEMPT_SECONDS)),
+                ceiling: HOOK_SECONDS,
+            }),
+            members: Box::new([checkout::CandidateMember {
+                number: 1,
+                head,
+                message: b"Settle the topic".as_slice().into(),
+                squash_message: b"Not a squash".as_slice().into(),
+                squash: false,
+                head_trailers: false,
+            }]),
+        }),
     };
+    let mut spec = delivery_spec(REMOTE, BRANCH, start);
+    spec.repositories[0].landing = None;
+    let check = world.finish(Event::Prepare { client: Token::new(1), spec });
+    let Request::PreMerge { hold, op: PreMerge::Check { kind: HookKind::PreMerge, .. }, .. } = check else {
+        panic!("pre-merge from the member's head: {check:?}")
+    };
+    let check = world.finish(Event::PreMerge { hold, answer: PreMergeAnswer::Absent });
+    let Request::PreMerge { op: PreMerge::Check { kind: HookKind::Merge, conflicted: false, .. }, .. } = check else {
+        panic!("merge in progress: {check:?}")
+    };
+    let run = world.finish(Event::PreMerge { hold, answer: PreMergeAnswer::Found { seconds: Some(HOOK_SECONDS) } });
+    let Request::PreMerge { op: PreMerge::Run { at, head: asked_head, base: asked_base, .. }, .. } = run else {
+        panic!("run merge hook: {run:?}")
+    };
+    let directory = format!("workspaces/{}/specimen", at.workspace.raw());
+    assert_eq!((asked_head, asked_base), (head, prefix));
+    assert_eq!(
+        world.inspect(&directory, &["rev-parse", "HEAD", "MERGE_HEAD"]),
+        format!("{}\n{}\n", id_string(head), id_string(prefix))
+    );
+    let work = world.root.join(&directory);
+    fs::write(work.join("shared.txt"), b"settled\n").expect("hook's edited file");
+    world.run_git(&directory, &["add", "--", "shared.txt"]);
+    fs::write(work.join("shared.txt"), b"<<<<<<< unstaged\n").expect("unstaged edit after resolving");
+    fs::write(work.join("unstaged.txt"), b"not part of the resolution\n").expect("unstaged new file");
+    let prepared = world.finish(Event::PreMerge {
+        hold,
+        answer: PreMergeAnswer::MergeRan {
+            left: None,
+            note: PreMergeNote::Said { text: Box::new([]), stderr: Box::new([]) },
+        },
+    });
+    let Request::Prepared { prepared: Prepared::Candidate { outcome, .. }, .. } = prepared else {
+        panic!("prepared settlement: {prepared:?}")
+    };
+    let [Combination::Combined { commit, squash: false, settled: Some(conflict), .. }] = outcome.members.as_ref()
+    else {
+        panic!("prepared settlement: {outcome:?}")
+    };
+    assert_eq!(conflict.count, 1);
+    assert_eq!(world.push_view(), *commit);
+    assert_eq!(
+        world.inspect(&directory, &["show", "-s", "--format=%P%n%s", "HEAD"]),
+        format!("{} {}\nSettle the topic\n", id_string(prefix), id_string(head))
+    );
+    assert_kept_tree(&world, &directory, "settled\n");
+    assert_eq!(world.inspect(&directory, &["ls-tree", "--name-only", "HEAD", "unstaged.txt"]), "");
+    world.release();
+    world.git.borrow_mut().close();
+}
+
+#[test]
+fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
+    use checkout::documents::Saved;
+    const REF: &str = "refs/temper/temper/1/d2";
+    // Worker git runs at the fixture's root. Keep the remote within the
+    // checkout name limit regardless of the path to the scratch directory.
+    const REMOTE: &str = "./documents.git";
+    let scratch = skein_scratch::Scratch::new_in(&skein_scratch::paths::target_tmp(), "documents-delivery");
+    let mut world = bare_remote_world(scratch.path());
     world.run_git(".", &["init", "--bare", REMOTE]);
     let spec = |start| checkout::Spec {
         key: b"documents".as_slice().into(),

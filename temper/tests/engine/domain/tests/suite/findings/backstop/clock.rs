@@ -98,7 +98,7 @@ fn a_blocked_finding_retries_at_its_due_after_backlog_frees_a_holding() {
     at(&mut driver, first);
     let second = plus(first, PACE);
     assert_eq!(holding(&driver, waiting), &forge::FindingHolding { due: Some(second), ..blocked.clone() });
-    assert_eq!(driver.task(run.task).unwrap().connector_holdings.len(), 4);
+    assert_eq!(driver.task(run.task).unwrap().connector_holdings().len(), 4);
 
     driver.delivered.clear();
     driver.sign_in();
@@ -111,7 +111,7 @@ fn a_blocked_finding_retries_at_its_due_after_backlog_frees_a_holding() {
         ApplicationAnswer::TriageFinding(forge::TriageFindingAnswer::Triaged)
     );
     holdings::settled(&driver, 1, 1);
-    let live = &driver.task(run.task).unwrap().connector_holdings;
+    let live = driver.task(run.task).unwrap().connector_holdings();
     assert_eq!(live.len(), 3);
     assert!(live.iter().all(|held| held.subject.as_ref() != b"finding 1/1"));
 
@@ -122,7 +122,7 @@ fn a_blocked_finding_retries_at_its_due_after_backlog_frees_a_holding() {
         holding(&driver, waiting),
         &forge::FindingHolding { state: forge::HoldingState::Delivered, due: Some(plus(second, PACE)), ..blocked }
     );
-    let kept = &driver.task(run.task).unwrap().connector_holdings;
+    let kept = driver.task(run.task).unwrap().connector_holdings();
     assert_eq!(kept.len(), 4);
     assert!(
         kept.iter().any(|held| held.subject.as_ref() == b"finding 1/5" && held.generation == 1 && held.entry.is_some())
@@ -325,12 +325,12 @@ fn a_due_page_is_one_commit_and_its_news_keeps_whole_subjects() {
     settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
     file_at(&mut driver, None, 1);
     let mut holder = driver.task(run.task).expect("triager kept").clone();
-    let prior = holder.connector_holdings[0].clone();
+    let prior = holder.connector_holdings()[0].clone();
     let finding = row(&driver, 1).clone();
     let first = due(&driver, 1);
     let mut header = driver.store.header();
     let mut rows = vec![];
-    let mut entries = holder.connector_holdings.into_vec();
+    let mut entries = holder.connector_holdings().to_vec();
     for number in 2..=40 {
         header.messages += 1;
         let subject = format!("finding 1/{number}").into_bytes().into_boxed_slice();
@@ -339,7 +339,7 @@ fn a_due_page_is_one_commit_and_its_news_keeps_whole_subjects() {
             row: Box::new(forge::Stored::Finding(forge::Finding { number, ..finding.clone() })),
         });
     }
-    holder.connector_holdings = entries.into_boxed_slice();
+    holder.agent_mut().expect("triager kept").connector_holdings = entries.into_boxed_slice();
     rows.push(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(Box::new(holder)))));
     rows.push(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Deployment(header))));
     driver.store.seed(rows.into_boxed_slice(), Box::new([]));
@@ -383,4 +383,73 @@ fn a_due_page_is_one_commit_and_its_news_keeps_whole_subjects() {
             ((33..=40).collect::<Vec<_>>(), b"You hold 8 findings not heard yet: finding 1/33, and 7 more.".as_slice()),
         ]
     );
+}
+
+#[test]
+fn one_restored_backstop_pages_findings_and_documents_together() {
+    let mut limits = limits();
+    limits.forge.tasks = 40;
+    limits.forge.findings_per_project = 40;
+    limits.tasks.inbox_messages = 40;
+    let (mut driver, run) = configured_driver(&limits, configuration(), 0, 1);
+    super::super::home::adopt(&mut driver, super::super::home::TESTS);
+    disconnect(&mut driver, &run);
+    settings(&mut driver, None, Some(s::AreaOwner::Task(run.task)));
+    file_at(&mut driver, None, 1);
+    let first = due(&driver, 1);
+    let finding = row(&driver, 1).clone();
+    let mut rows = vec![];
+    for number in 2..=20 {
+        rows.push(Record::Forge {
+            row: Box::new(forge::Stored::Finding(forge::Finding { number, ..finding.clone() })),
+        });
+    }
+    // Twelve copies are earlier than the findings; eight are later. A
+    // separate alarm for copies could not keep these two mixed pages.
+    for number in 0..20 {
+        let work = 100 + number;
+        let mut holding = forge::FindingHolding::started(1, work, driver.env.wall);
+        // Fixture document owners are not live agents: retry the refused
+        // offer rather than manufacturing a subscription for a dead worker.
+        holding.state = forge::HoldingState::Blocked;
+        holding.due = Some(if number < 12 { Wall::from_nanos(first.as_nanos() - 1) } else { first });
+        rows.push(Record::Forge {
+            row: Box::new(forge::Stored::Documents(forge::Documents {
+                work,
+                repository: skein_forge::api::Repository { forge: 1, repository: 2 },
+                reference: format!("refs/temper/test/{work}/d{work}").into_bytes().into_boxed_slice(),
+                head: None,
+                saved: None,
+                source: None,
+                unsaved_holding: Some(forge::CopyHolding {
+                    holding,
+                    line: b"Documents were not saved".as_slice().into(),
+                }),
+                ending: None,
+            })),
+        });
+    }
+    driver.store.seed(rows.into_boxed_slice(), Box::new([]));
+    driver.reopen(driver.restart_configuration());
+    driver.settle();
+    let before = driver.transactions.len();
+    at(&mut driver, first);
+    let mut pages = vec![];
+    for writes in &driver.transactions[before..] {
+        let mut findings = Vec::new();
+        let mut documents = Vec::new();
+        for write in writes {
+            if let Write::Save(Record::Forge { row }) = write {
+                match row.as_ref() {
+                    forge::Stored::Finding(row) => findings.push(row.number),
+                    forge::Stored::Documents(row) => documents.push(row.work),
+                    _ => {}
+                }
+            }
+        }
+        if !(findings.is_empty() && documents.is_empty()) {
+            pages.push((findings, documents));
+        }
+    }
+    assert_eq!(pages, [((1..=20).collect(), (100..112).collect()), (vec![], (112..120).collect())]);
 }

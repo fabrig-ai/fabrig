@@ -532,9 +532,10 @@ pub(crate) fn search(
     bytes: u32,
     deadline: Time,
     environment: &crate::Environment,
-    rg: &[u8],
+    rg: Option<&[u8]>,
     limits: &Limits,
 ) -> Option<(Process, Below)> {
+    let rg = rg?;
     if hits > limits.search_hits || bytes > limits.search_bytes || pattern.contains(&0) {
         return None;
     }
@@ -643,9 +644,10 @@ pub(crate) fn list(
     bytes: u64,
     deadline: Time,
     environment: &crate::Environment,
-    rg: &[u8],
+    rg: Option<&[u8]>,
     limits: &Limits,
 ) -> Option<(Process, Below)> {
+    let rg = rg?;
     if maximum > limits.entries || bytes > limits.entry_bytes {
         return None;
     }

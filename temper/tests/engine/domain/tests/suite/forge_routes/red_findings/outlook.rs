@@ -25,7 +25,7 @@ pub(super) fn prior(attempts: u8, cancelled: bool) -> forge::FindingRepair {
 }
 
 fn show(world: &mut World, by: &engine::Assignment, number: u32) -> engine::CallAnswer {
-    let call = SHOW + u64::from(task(world, by.task).turn);
+    let call = SHOW + u64::from(task(world, by.task).turn());
     escalations::finding_call(world, by, call, &format!(r#"{{"act":"show","number":{number}}}"#))
 }
 

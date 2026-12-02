@@ -473,10 +473,10 @@ impl Scan {
             return Action::Operation(if self.marked.is_empty() {
                 Next::Run(self.next.clone())
             } else {
-                Next::End(git::Done::Conflicted {
-                    files: core::mem::replace(&mut self.marked, List::with_capacity(0)).into_boxed(),
-                    cut: false,
-                })
+                Next::End(git::Done::conflicted(
+                    core::mem::replace(&mut self.marked, List::with_capacity(0)).into_boxed(),
+                    false,
+                ))
             });
         };
         self.at = 0;

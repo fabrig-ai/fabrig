@@ -3,6 +3,7 @@ mod box_line;
 mod chat;
 mod choices;
 mod commands;
+mod copy;
 mod event;
 mod fixtures;
 mod foot;

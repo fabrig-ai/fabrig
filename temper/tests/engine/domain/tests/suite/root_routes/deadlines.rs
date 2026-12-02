@@ -124,10 +124,10 @@ fn ended_attempts(driver: &Driver, task: u64) {
     let ended: Vec<_> = rows
         .iter()
         .filter_map(|row| match row.line {
-            tasks::Line::RunEnded { attempt, end, spent } => {
+            tasks::Line::RunEnded { attempt, ref end, spent } => {
                 assert!(
                     matches!(end, tasks::EndKind::Parked | tasks::EndKind::Finished)
-                        || (end == tasks::EndKind::Refused
+                        || (*end == tasks::EndKind::Refused
                             && spent == 0
                             && !rows.iter().any(
                                 |row| matches!(row.line, tasks::Line::Turn { attempt: turned, .. } if turned == attempt)
@@ -232,7 +232,7 @@ fn amending_then_releasing_a_deadline_hold_runs_the_split() {
         "{:?}",
         driver.answered(705)
     );
-    assert_eq!(live(&driver, subowner.task).instructions.as_deref(), Some(SPLIT));
+    assert_eq!(live(&driver, subowner.task).instructions(), Some(SPLIT));
     assert_eq!(live(&driver, subowner.task).authority.budget.deadline, Some(LATER));
     assert_eq!(
         activity(&driver, subowner.task).iter().filter(|row| matches!(row.line, tasks::Line::RunBegan { .. })).count(),

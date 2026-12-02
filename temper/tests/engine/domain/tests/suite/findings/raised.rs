@@ -29,7 +29,7 @@ fn a_raised_holding_reaches_the_owners_watch_without_changing_the_tasks_mine_lis
     let mine = watched(&driver, owner_watch);
     assert_eq!(mine.rows.iter().map(|row| row.number).collect::<Vec<_>>(), [1]);
     assert!(
-        matches!(mine.rows[0].delivery, Some(forge::Delivery::Held { task, raised: true, .. }) if task == run.task)
+        matches!(mine.rows[0].delivery, Some(forge::Delivery::Held(forge::HoldingView { task, raised: true, .. })) if task == run.task)
     );
 
     let member = sign_in_member(&mut driver);

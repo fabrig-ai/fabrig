@@ -623,6 +623,13 @@ pub fn to_root(
                             None
                         }
                     }
+                    w::Read::WaysBatch(read) => {
+                        if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
+                            forge_settings_query(w::Read::WaysBatch(read))
+                        } else {
+                            None
+                        }
+                    }
                     w::Read::Milestone(read) => {
                         if scope == jig_domain_core::people::ApplicationScope::Project(read.project) {
                             forge_settings_query(w::Read::Milestone(read))
@@ -644,10 +651,16 @@ pub fn to_root(
                             None
                         }
                     }
+                    w::Read::Chats(read) => {
+                        let scope = chat_scope(read.project);
+                        let query = root::ForgeRead::Chats { project: read.project };
+                        return Ok(root::Event::Party(root::PartyInput::ForgeRead { reply, sign_in, scope, query }));
+                    }
                     read @ (w::Read::Copy(_)
                     | w::Read::TaskDetails(_)
                     | w::Read::DocumentsShow(_)
                     | w::Read::DocumentsVersions(_)
+                    | w::Read::CopyChanges(_)
                     | w::Read::Limits(_)
                     | w::Read::LimitHolds(_)
                     | w::Read::Setting(_)
@@ -725,6 +738,11 @@ pub fn to_root(
                         scope,
                         connector: wire::FORGE,
                         subject: Token::new(forge::status_subject(subject.project)),
+                    },
+                    w::Watch::Chats(subject) => jig_domain_core::documents::Watched::Application {
+                        scope: chat_scope(subject.project),
+                        connector: wire::FORGE,
+                        subject: Token::new(forge::CHATS_SUBJECT),
                     },
                     w::Watch::Offers => jig_domain_core::documents::Watched::Application {
                         scope: jig_domain_core::people::ApplicationScope::Own,
@@ -927,7 +945,9 @@ fn panel_step(value: forge::PanelStep, limits: &w::Limits) -> Option<w::Step> {
     Some(record)
 }
 
-pub(crate) use parts::reason_to_record;
+pub(crate) fn reason_to_record(value: &w::Reason) -> w::Reason {
+    value.clone()
+}
 
 pub(crate) fn attention_to_record(value: &w::Attention) -> w::Attention {
     value.clone()
@@ -1475,6 +1495,7 @@ pub fn document(value: forge::Document, forges: &crate::forges::Forges, limits: 
             panel.encode(limits).ok()
         }
         forge::Document::Devices(value) => devices(value, limits),
+        forge::Document::Chats(value) => chats(&value, limits),
         forge::Document::Offers(value) => maps::offers_to_record(&value).ok()?.encode(limits).ok(),
         forge::Document::Findings(value) => findings::document(&value, limits),
         forge::Document::Aways(value) => aways(value, limits),
@@ -1489,6 +1510,10 @@ pub fn document(value: forge::Document, forges: &crate::forges::Forges, limits: 
         forge::Document::Landings(value) => maps::landings_panel_to_record(&value).ok()?.encode(limits).ok(),
     }
 }
+fn chats(value: &forge::Chats, limits: &w::Limits) -> Option<Box<[u8]>> {
+    maps::chats_to_record(value).ok()?.encode(limits).ok()
+}
+
 fn copy_answer(value: &forge::CopyView, limits: &w::Limits) -> Option<Box<[u8]>> {
     maps::copy_answer_to_record(value).ok()?.encode(limits).ok()
 }
@@ -1588,6 +1613,10 @@ fn landing_member(
     {
         let value = w::Member {
             head: member.head,
+            settled: match member.settled {
+                Some(value) => Some(landing_views::settlement(value)),
+                None => None,
+            },
             left: match member.left {
                 Some(value) => Some(landing_views::left(value, limits)?),
                 None => None,
@@ -1710,6 +1739,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             let record = w::LimitHoldsAnswer { rows: encoded, next };
             record.encode(limits).ok()
         }
+        root::ForgeReadAnswer::Chats(value) => chats(&value, limits),
         root::ForgeReadAnswer::Copy(value) => copy_answer(value?.as_ref(), limits),
         root::ForgeReadAnswer::TaskDetails(value) => {
             let copy = match value.copy {
@@ -1736,8 +1766,10 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             };
             w::DocumentsVersionsAnswer { result }.encode(limits).ok()
         }
+        root::ForgeReadAnswer::CopyChanges(value) => copy_changes_answer(value, limits),
         root::ForgeReadAnswer::History(value) => history::answer(value, limits),
         root::ForgeReadAnswer::Ways(value) => work::ways(*value, limits),
+        root::ForgeReadAnswer::WaysBatch(value) => maps::ways_batch_answer_to_record(&value).ok()?.encode(limits).ok(),
         root::ForgeReadAnswer::Milestone(value) => milestones::answer(value, limits),
         root::ForgeReadAnswer::Finding(value) => findings::read_answer(value, limits),
         root::ForgeReadAnswer::View(view) => ways::view_answer(&view, limits),
@@ -1787,6 +1819,22 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
     }
 }
 
+fn copy_changes_answer(value: Result<Box<root::CopyChanges>, Box<[u8]>>, limits: &w::Limits) -> Option<Box<[u8]>> {
+    let result = match value {
+        Ok(changes) => w::CopyChangesShown::Changes(maps::copy_changes_to_record(&changes).ok()?),
+        Err(words) => w::CopyChangesShown::Refused(w::CopyChangesRefusal { words }),
+    };
+    w::CopyChangesAnswer { result }.encode(limits).ok()
+}
+
+const fn chat_scope(project: Option<u32>) -> jig_domain_core::people::ApplicationScope {
+    use jig_domain_core::people::ApplicationScope;
+    match project {
+        None => ApplicationScope::Own,
+        Some(project) => ApplicationScope::Project(project),
+    }
+}
+
 fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
     match read {
         w::Read::Copy(value) => Some(root::ForgeRead::Copy { task: value.task }),
@@ -1800,9 +1848,18 @@ fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
             task: value.task,
             query: root::DocumentsRead::Versions { page: value.page },
         }),
+        w::Read::CopyChanges(value) => Some(root::ForgeRead::CopyChanges {
+            task: value.task,
+            query: root::CopyChangesQuery {
+                since: maps::copy_since_to_domain(value.since),
+                path: value.path,
+                diff: value.diff,
+            },
+        }),
         w::Read::Limits(value) => Some(root::ForgeRead::Limits { after: value.after }),
         w::Read::LimitHolds(value) => Some(root::ForgeRead::LimitHolds { after: value.after }),
         w::Read::Ways(value) => Some(root::ForgeRead::Ways { project: value.project }),
+        w::Read::WaysBatch(value) => Some(root::ForgeRead::WaysBatch(Box::new(maps::ways_batch_read_to_domain(value)))),
         w::Read::History(value) => Some(root::ForgeRead::History(history::query(value)?)),
         w::Read::Finding(value) => Some(root::ForgeRead::Finding { project: value.project, number: value.number }),
         w::Read::Milestone(value) => Some(root::ForgeRead::Milestone { project: value.project, task: value.task }),
@@ -1821,7 +1878,7 @@ fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
             let w::ViewRead { project, address } = value;
             Some(root::ForgeRead::View { project, address })
         }
-        w::Read::Playground | w::Read::Deployment => None,
+        w::Read::Playground | w::Read::Deployment | w::Read::Chats(_) => None,
     }
 }
 

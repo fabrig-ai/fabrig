@@ -91,14 +91,13 @@ brief sentence, byline and " · /brief", else Home's headline; *Where
 you left off*'s rows, each its project, what it is, when and its state,
 the person's newest goal among them; Needs
 you's rows marked "?", "$", "✓" or "•" by the view's
-`shared::need_prompts`, and "/needs walks them"; Start's `/change` and
-`/ask`; the box's "Ask for a change, or ask temper.  / for commands"
+`shared::need_prompts`, and "/needs walks them"; Start's
+`/ask`; the box's "What do you want to do in PROJECT?  / for commands"
 and the quiet line's count with "/needs"; the walk by `/needs` or
 from a need's row, a question's choices, "Tell it something else" and "Next", a
 sign-off's "Review on FORGE ↗" and another kind's "Open it on the
 web", ending in "Nothing else needs you."; the TUI's own commands in
-the list and in `/help`'s note, `/change WORDS` starting the project's
-chat, `/ask WORDS`, `/brief`'s note, and `/open` handing
+the list and in `/help`'s note, `/ask WORDS`, `/brief`, and `/open` handing
 the opener the page's address alone, else noting it; and a reply's
 `view` blocks printed by `view::printed`, a stop a line after its
 actor's mark, code's stops and a branch's bar four columns in, a way's

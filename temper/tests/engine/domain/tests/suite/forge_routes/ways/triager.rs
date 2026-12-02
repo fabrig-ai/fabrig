@@ -33,7 +33,7 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
     assert!(first.run.policy.instructions.starts_with(&stock));
     let initial = live_task(&world, first.task).clone();
     assert_eq!(initial.charters, 0);
-    assert_eq!(initial.session.unwrap().first, first.attempt);
+    assert_eq!(initial.session().unwrap().first, first.attempt);
 
     let hand = stock_way(HAND);
     let build = charter(b"implementer", BUILD_WORDS);
@@ -83,13 +83,13 @@ fn the_triager_wakes_under_each_landed_charter_and_returns_to_stock_when_it_is_r
         world.root.project_temper_revision(PROJECT).filter(|row| row.number > changed.number).cloned()
     });
     rules(&world, &third, removed.number);
-    assert_eq!(live_task(&world, first.task).scope, None);
+    assert_eq!(live_task(&world, first.task).scope(), None);
     park_chat(&mut world, &third);
     let fourth = wake(&mut world, first.task, 107);
     assert!(fourth.run.policy.instructions.starts_with(&stock));
     assert_fresh(&fourth);
     let follower = live_task(&world, first.task);
-    assert_eq!(follower.executor, initial.executor);
+    assert_eq!(follower.executor(), initial.executor());
     assert_eq!(follower.settings.task, initial.settings.task);
     assert_eq!(
         (follower.requester, follower.funder, follower.numbers.budget),
@@ -142,7 +142,10 @@ fn the_start_backfill_moves_an_already_live_triager() {
     world.until(Until::Ready);
     assert_eq!(jig_domain_core::test_access::core(world.root.test_engine()).project_charters(PROJECT), row.number);
     assert_eq!(live_task(&world, triager.task).charters, row.number);
-    assert_eq!(live_task(&world, triager.task).scope, Some(tasks::CharterRef::Project(b"triager".as_slice().into())));
+    assert_eq!(
+        live_task(&world, triager.task).scope().cloned(),
+        Some(tasks::CharterRef::Project(b"triager".as_slice().into()))
+    );
     world.close();
 }
 
@@ -163,7 +166,7 @@ fn rules(world: &World, before: &engine::Assignment, revision: u64) {
     let task = live_task(world, before.task);
     assert_eq!(task.charters, revision);
     assert_eq!(task.phase, tasks::Phase::Active(tasks::Active::Running { attempt: before.attempt }));
-    assert!(task.session.is_none());
+    assert!(task.session().is_none());
     assert!(world.store.rows.values().any(|record| {
         matches!(record, Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Activity(row)))
             if row.task == before.task

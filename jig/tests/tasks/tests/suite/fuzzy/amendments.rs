@@ -483,7 +483,7 @@ fn apply(world: &mut World, operation: Operation, seen: &mut BTreeSet<Reached>, 
             if world.runs.contains_key(&task) {
                 let kept = !world.record(task).waiting_on.is_empty();
                 let delegates = !world.record(task).delegates.is_empty()
-                    && !world.record(task).narrowing
+                    && !world.record(task).run().expect("hosted fixture").narrowing
                     && matches!(world.record(task).phase, Phase::Active(_));
                 let result = if failed {
                     TaskResult::Failure { reason: Box::new([1]) }

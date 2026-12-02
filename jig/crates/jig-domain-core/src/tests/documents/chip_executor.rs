@@ -14,7 +14,7 @@ fn retained_chips_preserve_each_executor_identity_and_full_role_project_context(
         (tasks::Executor::Person(tasks::PersonAddress::Person(u64::MAX)), ExecutorKind::Person),
         (tasks::Executor::Person(tasks::PersonAddress::Role(u32::MAX)), ExecutorKind::Person),
     ] {
-        row.executor = executor;
+        row.part = tasks::ExecutorPart::new(executor);
         let chip = chip_from_row(&limits, &row).expect("retained chip");
         assert_eq!(chip.executor, kind);
         assert_eq!(chip.details.executor, executor);
@@ -46,17 +46,17 @@ fn live_task_tree_and_named_chips_keep_the_executors_actual_owner_identity() {
     else {
         panic!("task document")
     };
-    assert_eq!(task.chip.details.executor, row.executor);
+    assert_eq!(task.chip.details.executor, row.executor());
     assert_eq!(task.chip.details.project, task.project);
     let Document::Tree(tree) =
         make(&core, &limits, 1, &Subject::Tree { task: 1 }, &window(), Wall::EPOCH).expect("tree")
     else {
         panic!("tree document")
     };
-    assert_eq!(tree.root.details.executor, core.tasks.task(1).expect("root owner").executor);
+    assert_eq!(tree.root.details.executor, core.tasks.task(1).expect("root owner").executor());
     for child in &tree.rows {
         let owner = core.tasks.task(child.chip.number).expect("child owner");
-        assert_eq!(child.chip.details.executor, owner.executor);
+        assert_eq!(child.chip.details.executor, owner.executor());
         assert_eq!(child.chip.details.project, owner.project);
     }
 }

@@ -192,6 +192,7 @@ fn a_real_failure_snapshots_each_failed_job_and_only_changed_keys_run_after_repa
         change::Decision::Delegate(change::Delegate::Repair(change::Repair::LandingAt {
             gate,
             candidate,
+            settled: Some(landings::unreported_settlement()),
             below: None
         }))
     );

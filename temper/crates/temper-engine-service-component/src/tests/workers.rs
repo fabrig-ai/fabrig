@@ -1122,15 +1122,14 @@ fn claimed_job() -> (crate::Service, host::JobAssignment) {
     let merge = crate::limits::merge_bound();
     let mut store = fixtures::completed_store_for(fixtures::engine_with_jobs());
     let mut task = fixtures::task_record(1);
-    task.executor = tasks::Executor::Job { kind: merge.kind.0 };
+    task.part = tasks::ExecutorPart::new(tasks::Executor::Job { kind: merge.kind.0 });
     task.flags = tasks::Flags::PLAIN;
-    task.llm = None;
     task.spec.words = Box::new([]);
     task.spec.parameters = Box::new([]);
     task.spec.inputs = Box::new([]);
     task.spec.asks = false;
     let mut parent = fixtures::task_record(2);
-    parent.executor = tasks::Executor::Procedure { connector: 1, code: 2 };
+    parent.part = tasks::ExecutorPart::new(tasks::Executor::Procedure { connector: 1, code: 2 });
     parent.numbers.budget = 0;
     parent.authority.budget.spend = 0;
     parent.funder = task.funder;

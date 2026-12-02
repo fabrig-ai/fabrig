@@ -159,7 +159,11 @@ fn proposal(h: &mut Harness) -> Vec<Request> {
             },
             reason: Box::new([]),
             as_holder: false,
-            state: crate::ProposalState::Pending { holder: crate::ProposalHolder::Task(TASK), since: h.env.wall },
+            state: crate::ProposalState::Pending {
+                holder: crate::ProposalHolder::Task(TASK),
+                since: h.env.wall,
+                holding: None,
+            },
         },
     })
 }
@@ -232,7 +236,8 @@ fn setup(h: &mut Harness, actions: &[Setup]) {
                 };
             }
             Setup::Narrow => {
-                crate::domain::task_mut(&mut h.domain, TASK).expect("fixture").record.narrowing = true;
+                crate::domain::task_mut(&mut h.domain, TASK).expect("fixture").record.run_mut().unwrap().narrowing =
+                    true;
             }
             Setup::Retry => {
                 h.env.now = h.env.now.saturating_add(Duration::from_secs(1));
@@ -499,7 +504,7 @@ fn runs_hear_and_take_only_what_their_parts_offer() {
             reasons: R::QUESTION,
         },
         Offering {
-            name: "entry wakes next",
+            name: "entry fenced under another part",
             offered: R::FIRST,
             arrivals: vec![Arrival::Escalation],
             paced: false,
@@ -508,12 +513,12 @@ fn runs_hear_and_take_only_what_their_parts_offer() {
             relays: &[MESSAGE, FENCE],
             inbox: &[],
             next: MESSAGE,
-            due: true,
+            due: false,
             reasons: R::ESCALATION,
         },
     ];
     cases.push(Offering {
-        name: "proposal wakes next",
+        name: "proposal fenced under another part",
         offered: R::FIRST,
         arrivals: vec![Arrival::Proposal],
         paced: false,
@@ -522,15 +527,15 @@ fn runs_hear_and_take_only_what_their_parts_offer() {
         relays: &[MESSAGE, FENCE],
         inbox: &[],
         next: MESSAGE,
-        due: true,
+        due: false,
         reasons: R::PROPOSAL,
     });
     for (name, offered, arrival, refused, due, reasons) in [
-        ("covered escalation", R::ESCALATION, Arrival::Escalation, &[][..], false, R::ESCALATION),
-        ("covered proposal", R::PROPOSAL, Arrival::Proposal, &[][..], false, R::PROPOSAL),
+        ("covered heard escalation", R::ESCALATION, Arrival::Escalation, &[][..], false, R::ESCALATION),
+        ("covered heard proposal", R::PROPOSAL, Arrival::Proposal, &[][..], false, R::PROPOSAL),
         ("refused covered escalation", R::ESCALATION, Arrival::Escalation, &[MESSAGE][..], true, R::ESCALATION),
         ("refused covered proposal", R::PROPOSAL, Arrival::Proposal, &[MESSAGE][..], true, R::PROPOSAL),
-        ("uncovered escalation", R::QUESTION, Arrival::Escalation, &[][..], true, R::ESCALATION),
+        ("uncovered heard escalation", R::QUESTION, Arrival::Escalation, &[][..], false, R::ESCALATION),
     ] {
         cases.push(Offering {
             name,
@@ -625,7 +630,8 @@ fn runs_hear_and_take_only_what_their_parts_offer() {
         });
         // Offered words handled by this fixture are recorded; this table pins offering,
         // not the extra wake for leaving directing words unrecorded.
-        let messages = h.domain.task(TASK).expect("task").unrecorded.iter().map(|word| word.number).collect();
+        let messages =
+            h.domain.task(TASK).expect("task").unrecorded().iter().map(|message| message.word.number).collect();
         h.send(Event::RecordWords { reply_to: to(), task: TASK, messages });
         if case.park {
             end(&mut h, End::Parked);
@@ -699,8 +705,8 @@ fn live_results_follow_wake_policy_not_parts() {
             .collect();
         assert_eq!(relayed, expected, "{name}");
         let row = h.domain.task(TASK).expect("parent");
-        assert_eq!(row.offered, offered, "results choose no new part: {name}");
-        assert_eq!(row.reasons, R::FIRST, "results keep the run's reasons: {name}");
+        assert_eq!(row.offered(), offered, "results choose no new part: {name}");
+        assert_eq!(row.run().unwrap().reasons, R::FIRST, "results keep the run's reasons: {name}");
     }
 }
 
@@ -852,7 +858,7 @@ fn commit_read(h: &mut Harness, read: Option<u64>, refused: &[u64], entries: &[u
         reply_to: to(),
         task: TASK,
         attempt: row.attempt,
-        turn: row.turn.checked_add(1).expect("fixture turns"),
+        turn: row.turn().checked_add(1).expect("fixture turns"),
         read,
         refused: refused.into(),
         offered: entries.last().copied(),
@@ -1058,7 +1064,7 @@ fn live_escalation_holders_hear_nonlast_successes_without_new_parts() {
             "started={started}: {out:?}"
         );
         assert_eq!(h.domain.next_waiting(TASK, Some(ENTRY)).map(|word| word.number), Some(RESULT));
-        assert_eq!((row.offered, row.reasons), (R::FIRST, R::FIRST));
+        assert_eq!((row.offered(), row.run().unwrap().reasons), (R::FIRST, R::FIRST));
     }
 }
 
@@ -1123,11 +1129,11 @@ fn ending_escalation_wait_restores_batch_and_pace_deadlines() {
 }
 
 #[test]
-fn a_parked_escalation_waits_when_covered_regardless_of_person_delegates() {
+fn a_parked_escalation_rewakes_only_if_unheard_regardless_of_parts() {
     for (name, offered, person, read, refused, phase) in [
-        ("covered unread without person", R::ALL, false, None, &[][..], Active::Idle),
+        ("covered unread without person", R::ALL, false, None, &[][..], Active::Due),
         ("covered read with person", R::ALL, true, Some(ENTRY), &[][..], Active::Idle),
-        ("uncovered with person", R::QUESTION, true, Some(ENTRY), &[][..], Active::Due),
+        ("uncovered read with person", R::QUESTION, true, Some(ENTRY), &[][..], Active::Idle),
         ("refused with person", R::ALL, true, Some(ENTRY), &[ENTRY][..], Active::Due),
     ] {
         let mut h = held_repair(offered);
@@ -1145,14 +1151,14 @@ fn a_parked_escalation_waits_when_covered_regardless_of_person_delegates() {
 }
 
 #[test]
-fn restored_entries_wake_only_uncovered_idle_holders() {
-    for (name, arrival, offered, due) in [
-        ("covered escalation", Arrival::Escalation, R::ESCALATION, false),
-        ("unpartitioned escalation", Arrival::Escalation, R::ALL, false),
-        ("uncovered escalation", Arrival::Escalation, R::QUESTION, true),
-        ("covered proposal", Arrival::Proposal, R::PROPOSAL, false),
-        ("unpartitioned proposal", Arrival::Proposal, R::ALL, false),
-        ("uncovered proposal", Arrival::Proposal, R::QUESTION, true),
+fn restored_unheard_decisions_wake_even_after_covering_parts() {
+    for (name, arrival, offered) in [
+        ("covered escalation", Arrival::Escalation, R::ESCALATION),
+        ("unpartitioned escalation", Arrival::Escalation, R::ALL),
+        ("uncovered escalation", Arrival::Escalation, R::QUESTION),
+        ("covered proposal", Arrival::Proposal, R::PROPOSAL),
+        ("unpartitioned proposal", Arrival::Proposal, R::ALL),
+        ("uncovered proposal", Arrival::Proposal, R::QUESTION),
     ] {
         let mut h = fixture();
         start(&mut h, R::ALL);
@@ -1166,18 +1172,15 @@ fn restored_entries_wake_only_uncovered_idle_holders() {
             Arrival::Message(_) => unreachable!("entry rows only"),
         }
         end(&mut h, End::Parked);
-        crate::domain::task_mut(&mut h.domain, TASK).expect("idle holder").record.offered = offered;
-        let mut out = Queue::uncapped();
-        crate::domain::publish(&mut h.domain, &h.env, TASK, &mut out);
-        // Persist the offered kinds as part of the task row before the restart.
-        for request in core::iter::from_fn(|| out.pop()) {
-            if let Request::Save { record } = request {
-                h.stored.insert(record.key(), record);
-            }
-        }
+        // A previous build kept an idle holder once these parts covered the decision.
+        let Some(crate::Stored::Live(row)) = h.stored.get_mut(&crate::Key::Live(TASK)) else {
+            panic!("stored holder");
+        };
+        row.phase = Phase::Active(Active::Idle);
+        row.run_mut().expect("agent task").offered = offered;
         let before = h.domain.next_waiting(TASK, None);
         h.restart();
-        assert_eq!(h.domain.task(TASK).expect("holder").phase == Phase::Active(Active::Due), due, "{name}");
+        assert_eq!(h.domain.task(TASK).expect("holder").phase, Phase::Active(Active::Due), "{name}");
         assert_eq!(h.domain.next_waiting(TASK, None), before, "{name}");
     }
 }

@@ -17,7 +17,7 @@ fn green_ci_ends_due_and_failed_repairs_at_the_current_head() {
                 (crate::Way::Queue, State::Checking { head: NEW }),
                 (crate::Way::Turn, State::Gating { head: NEW, asked: Box::new([]) }),
             ] {
-                let mut c = repairing(why, requested);
+                let mut c = repairing(why.clone(), requested);
                 c.way = way;
                 let mut f = facts();
                 f.branch = Some(NEW);
@@ -38,7 +38,7 @@ fn green_ci_ends_due_and_failed_repairs_at_the_current_head() {
 #[test]
 fn green_ci_cancels_a_live_repair_without_a_run() {
     for why in [Repair::Ci, Repair::Semantic] {
-        let c = repairing(why, true);
+        let c = repairing(why.clone(), true);
         let mut f = facts();
         f.delegate = Some(Delegate::Repair(why));
         let next = decide(&c, &f, &heard());
@@ -95,7 +95,7 @@ fn ci_on_another_head_or_not_passed_keeps_the_repair() {
 #[test]
 fn green_ci_leaves_review_and_landing_repairs_alone() {
     for why in [Repair::Gate(9), Repair::Landing { gate: 3 }, Repair::Review { head: BASE }] {
-        let c = repairing(why, true);
+        let c = repairing(why.clone(), true);
         let mut f = facts();
         f.delegate = Some(Delegate::Repair(why));
         assert_eq!(decide(&c, &f, &heard()).decision, Decision::Wait { until: Some(at(30)) });
@@ -188,7 +188,7 @@ fn authority() -> Cause {
 fn green_ci_ends_only_its_own_hold_and_resets_its_allowance() {
     for reason in [Repair::Ci, Repair::Semantic] {
         for why in [Cause::Failed, Cause::Stalled, Cause::Repairs, authority(), Cause::RedStands] {
-            let mut c = repairing(reason, why != Cause::RedStands);
+            let mut c = repairing(reason.clone(), why != Cause::RedStands);
             c.state = State::Held { was: Box::new(c.state), hold: crate::Hold::new(why, Wall::EPOCH) };
             c.resolutions = 2;
             c.updates = 3;

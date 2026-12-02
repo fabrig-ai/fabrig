@@ -14,6 +14,21 @@ use jig_client_protocol_link as link;
 use skein_lib::{List, Reader};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
+/// A keyed forge request in the caller's scope.
+#[must_use]
+pub fn scoped_request(
+    scope: jig_client::contract::Scope,
+    request: w::Request,
+    limits: &forge::Limits,
+) -> Option<jig_client::Ask> {
+    let bounds = forge::wire_limits(limits)?;
+    let bytes = (w::Requesting { request }).encode(&bounds).ok()?;
+    Some(jig_client::Ask::Family {
+        scope,
+        record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+    })
+}
+
 #[must_use]
 pub fn request(a: &forge::Adoption, limits: &w::Limits) -> Option<jig_client::Family> {
     if a.checks.len() > skein_lib::usize_of(limits.adopt_checks) {

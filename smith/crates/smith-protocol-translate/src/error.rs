@@ -16,8 +16,6 @@ pub enum Error {
     Capacity,
     /// A saved answer decodes but fails the domain's sealed result bounds.
     InvalidSavedAnswer,
-    /// A result or delivery record does not form the concrete typed value.
-    InvalidResult,
     /// A concrete turn cannot be written to the durable transcript format.
     Transcript(smith_domain_session::record::Refusal),
     /// A concrete turn exceeds the transcript codec bounds.
@@ -36,4 +34,26 @@ pub enum Error {
     ChannelBody(smith_channel::v14::Problem),
     /// A measured application frame could not be built.
     Frame(skein_channel::FrameError),
+}
+
+/// An accepted outcome body that does not make a declared result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DecodeResultError {
+    /// The charter codec could not read the result record.
+    Record(smith_charter::v5::Problem),
+    /// The record carries a part its form does not allow.
+    UnexpectedPart { form: smith_charter::Form, part: ResultPart },
+    /// A verdict record has no label.
+    MissingVerdictLabel,
+}
+
+/// A part a result form may disallow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResultPart {
+    /// The record carries a label.
+    Label,
+    /// The record carries nonempty text.
+    Text,
+    /// The record carries at least one item.
+    Items,
 }

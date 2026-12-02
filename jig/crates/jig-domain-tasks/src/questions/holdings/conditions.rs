@@ -81,12 +81,32 @@ fn meet(domain: &Domain, holder: u64, condition: Condition, out: &mut Queue<Requ
             .expect("one entry per match");
     }
     if let Some(row) = record(domain, holder) {
-        for holding in &row.connector_holdings {
+        for holding in row.connector_holdings() {
             if condition.matches(Some(&holding.state)) {
                 entries
                     .push(HoldingEntry { holding: holding.reference(), kind: HoldingEntryKind::Met })
                     .expect("one entry per match");
             }
+        }
+        for message in row.unrecorded() {
+            if condition.matches(Some(&message.state)) {
+                entries
+                    .push(HoldingEntry {
+                        holding: HoldingRef::Message { message: message.word.number },
+                        kind: HoldingEntryKind::Met,
+                    })
+                    .expect("one entry per match");
+            }
+        }
+    }
+    for &wait in &crate::decision_holdings::for_holder(domain, holder) {
+        if condition.matches(wait.state(domain)) {
+            entries
+                .push(HoldingEntry {
+                    holding: HoldingRef::Decision { decision: wait.decision },
+                    kind: HoldingEntryKind::Met,
+                })
+                .expect("one entry per match");
         }
     }
     if entries.is_empty() {
@@ -124,7 +144,7 @@ fn end_questions(
     crate::stuck::deferral_ended(domain, holder, paced_through)
 }
 
-fn end_connectors(
+fn end_non_questions(
     domain: &mut Domain,
     env: &Env<Limits>,
     holder: u64,
@@ -135,13 +155,40 @@ fn end_connectors(
     let Some(row) = task_mut(domain, holder) else { return false };
     let mut entries = List::uncapped();
     let mut conditions = List::uncapped();
-    for holding in &mut row.record.connector_holdings {
+    let Some(agent) = row.record.agent_mut() else { return false };
+    for holding in &mut agent.connector_holdings {
         if condition.matches(Some(&holding.state)) {
             if let Some(subscription) = crate::connector_holdings::lose_deferral(holder, holding, env.wall, out) {
                 conditions.push(subscription).expect("one condition per deferral");
             }
             entries
                 .push(HoldingEntry { holding: holding.reference(), kind: HoldingEntryKind::Reminder })
+                .expect("one reminder per dead deferral");
+        }
+    }
+    for message in &mut agent.unrecorded {
+        if condition.matches(Some(&message.state)) {
+            let deferral = message.state.deferral.take().expect("matching message is deferred");
+            message.state.mark = Some(env.wall);
+            if let Some(subscription) = deferral.condition {
+                conditions.push(subscription).expect("one condition per deferral");
+            }
+            entries
+                .push(HoldingEntry {
+                    holding: HoldingRef::Message { message: message.word.number },
+                    kind: HoldingEntryKind::Reminder,
+                })
+                .expect("one reminder per dead deferral");
+        }
+    }
+    for &wait in &crate::decision_holdings::for_holder(domain, holder) {
+        if condition.matches(wait.state(domain)) {
+            crate::decision_holdings::lose(domain, env, wait);
+            entries
+                .push(HoldingEntry {
+                    holding: HoldingRef::Decision { decision: wait.decision },
+                    kind: HoldingEntryKind::Reminder,
+                })
                 .expect("one reminder per dead deferral");
         }
     }
@@ -152,7 +199,14 @@ fn end_connectors(
         crate::deferrals::disarm(domain, &env.limits, holder, subscription);
     }
     super::changed(domain, holder);
-    super::pace::after_loss(domain, record(domain, holder).expect("holder still live"), through, entries, out);
+    super::pace::after_loss(
+        domain,
+        &env.limits,
+        record(domain, holder).expect("holder still live"),
+        through,
+        entries,
+        out,
+    );
     true
 }
 
@@ -166,7 +220,7 @@ pub(super) fn horizon_ended(
     let condition = Condition::Horizon(through);
     let found = matching(domain, holder, condition);
     let recheck = end_questions(domain, env, holder, &found, Some(through));
-    end_connectors(domain, env, holder, condition, through, out) || recheck
+    end_non_questions(domain, env, holder, condition, through, out) || recheck
 }
 
 pub(crate) fn answer_met(domain: &Domain, holder: u64, question: u64, out: &mut Queue<Request>) {
@@ -183,7 +237,7 @@ pub(crate) fn answer_ended(
     let condition = Condition::Answer(question);
     let found = matching(domain, holder, condition);
     end_questions(domain, env, holder, &found, None);
-    end_connectors(domain, env, holder, condition, env.wall, out);
+    end_non_questions(domain, env, holder, condition, env.wall, out);
 }
 
 pub(crate) fn subscription_met(domain: &Domain, holder: u64, subscription: u64, out: &mut Queue<Request>) -> bool {
@@ -200,5 +254,5 @@ pub(crate) fn subscription_ended(
     let condition = Condition::Subscription(subscription);
     let found = matching(domain, holder, condition);
     end_questions(domain, env, holder, &found, None);
-    end_connectors(domain, env, holder, condition, env.wall, out) || !found.is_empty()
+    end_non_questions(domain, env, holder, condition, env.wall, out) || !found.is_empty()
 }

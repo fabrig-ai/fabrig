@@ -24,6 +24,10 @@ use skein_lib::{List, ReplyTo, Token};
     reason = "child events move through the decision queue without a separate allocation"
 )]
 pub(crate) enum Work {
+    RunCallEnded {
+        key: CallKey,
+        identity: views::CallIdentity,
+    },
     Answer {
         run: Token,
         attempt: Token,
@@ -322,6 +326,7 @@ fn tasks_new_work(event: &tasks::Event) -> bool {
         | tasks::Event::Retained { .. }
         | tasks::Event::Settle { .. }
         | tasks::Event::DeferHolding { .. }
+        | tasks::Event::DeferSubject { .. }
         | tasks::Event::Settled { .. }
         | tasks::Event::PersonStallNotice { .. }
         | tasks::Event::RearmPersonStall { .. }

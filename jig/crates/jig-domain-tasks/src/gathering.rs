@@ -45,14 +45,15 @@ pub(crate) fn conclude(
         return refused(to, Some(number), Refusal::NotReady, out);
     }
     let Some(row) = record(domain, number) else { return refused(to, Some(number), Refusal::Unknown, out) };
-    if !executor(row.executor) || by == 0 {
+    if !executor(row.executor()) || by == 0 {
         return refused(to, Some(number), Refusal::Contract, out);
     }
-    if row.concluded.is_none() {
+    if row.concluded().is_none() {
         if row.revision == u64::MAX {
             return refused(to, Some(number), Refusal::State, out);
         }
-        task_mut(domain, number).expect("live gathering").record.concluded = Some(Concluded { by, at: env.wall });
+        let row = &mut task_mut(domain, number).expect("live gathering").record;
+        row.procedure_mut().expect("a gathering is a procedure").concluded = Some(Concluded { by, at: env.wall });
         crate::control::history(domain, number, env.wall, Party::Person(by), crate::Change::Concluded, &[], out);
         publish(domain, env, number, out);
     }
@@ -61,7 +62,7 @@ pub(crate) fn conclude(
 }
 
 pub(crate) fn ready(row: &crate::TaskRecord) -> bool {
-    row.concluded.is_some()
+    row.concluded().is_some()
         && row.delegates.is_empty()
         && match row.phase {
             Phase::Active(_) => true,
@@ -71,7 +72,7 @@ pub(crate) fn ready(row: &crate::TaskRecord) -> bool {
 
 pub(crate) fn settle(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
     let Some(row) = record(domain, number) else { return };
-    if !executor(row.executor) || !ready(row) {
+    if !executor(row.executor()) || !ready(row) {
         return;
     }
     match row.flags.ended_by {

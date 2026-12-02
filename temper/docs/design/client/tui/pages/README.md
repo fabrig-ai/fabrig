@@ -8,7 +8,7 @@ launchpad, the root at `Home { project }`; a chat, the root at
 has one (`design-session.md`, section 1); and a talk with a standing role,
 the root at `Talk { project, task }`, drawn as a chat under a head of its
 own (`talk.md`, section 1). Over the launchpad, a chat or a talk, a
-place of the TUI's own not yet started, for `/ask`, `/change`, `/draft`
+place of the TUI's own not yet started, for `/ask`, `/draft`
 or `/tell` pressed alone, is drawn as a chat before its first message
 (`README.md`, section 2, *Not yet started*). Out of front, a build the engine
 refuses draws its own screen in place of any of them (`refused.md`).
@@ -92,6 +92,8 @@ the foot and the commands (`../box.md`).
 - `refused.md`: the screen for a build the engine refuses.
 - `launchpad.md`: the launchpad, its rows and walking what needs you.
 - `chat.md`: a chat's conversation and its question.
+- `copy.md`: a chat in its own copy: its start, first line, offers,
+  attending and close.
 - `design-session.md`: the draft pane, reply choices and starting a goal.
 - `talk.md`: talking with a standing role, its head, leaving and a
   proposal accepted in place.
@@ -100,22 +102,24 @@ the foot and the commands (`../box.md`).
 
 The launchpad's and a chat's, from the bottom up: the
 quiet line, or a list in its place; the box between two rules; on a
-chat, the running line above them.
+chat, a design session and a talk, the working row above them.
 
-- **The running line,** the region `tui-working`: on a chat, while the
-  browser's terminal draws its running line (`../../pages/chat/terminal.md`, 1, *The running line*;
-  `shared::running`), "✦" and its words, "Working", "waiting on 1
-  delegate", "Waiting for an account" (`tui-running`), with no clock and
-  no pulse.
+- **The working row,** the region `tui-working`: a blank row, then the
+  row saying, from the browser terminal's running line
+  (`../../pages/chat/terminal.md`, 1, *The running line*;
+  `shared::running`), that the agent works and for how long, why the
+  chat waits, or how long the last reply took, standing whatever it
+  says so that the conversation never moves for it (`chat.md`, 1, *The
+  working row*).
 - **The box,** the region `tui-box`, framed by two rules across the
   window and no sides (skein's `ui/screen.md`, 5.2): one text area
   (`tui-field`) that submits on Enter, named "Ask temper" on the launchpad
   and "Message" on a chat, as the browser's composers are, its name the
-  tree's and not laid (skein's `ui/screen.md`, 3, `label`); the focus's
-  mark `❯` before it. Its placeholder: "Ask for a change, or ask
-  temper.  / for commands" on the launchpad with a project (the words
-  then two spaces and the terminal's phrase, as `../../../draft/surfaces.md`,
-  11.1 and its Pair mockup have it), "/ for commands" with no project, "Reply, or ← to leave." on a chat, and on a chat
+  tree's and not laid (skein's `ui/screen.md`, 3, `label`), "New chat" on
+  the launchpad with a project (`copy.md`, 1); the focus's
+  mark `❯` before it. Its placeholder: "What do you want to do in
+  PROJECT?  / for commands" on the launchpad with a project (the words
+  then two spaces and the terminal's phrase; `copy.md`, 1), "/ for commands" with no project, "Reply, or ← to leave." on a chat, and on a chat
   that has ended "/new starts another chat, or ← to leave.", as the browser's terminal
   keeps its box for commands there; on a talk its own (`talk.md`, section
   1, *The box*); in a place not yet started its own (section 2, *Not yet
@@ -261,7 +265,9 @@ chat, the running line above them.
   - *at its right,* each left out when absent, " · " between two (`tui-faint`):
     in front of a box, on the welcome until the TUI is signed in, the
     box's start (`../box.md`, *The box's stages*), then its state and
-    "playground" (`../box.md`); "paused · a
+    "playground" (`../box.md`); on a chat in a copy, its own change, "T15
+    · landing", and its offers set aside, "an offer stands · ↓ shows it"
+    (`copy.md`, 5 and 7); "paused · a
     message resumes it" on a chat the person paused (`tui-hint`); on a
     chat whose draft can show, the pane's parts (`design-session.md`, section 1,
     *The quiet line*); on a talk with the person's talk open, its length
@@ -324,8 +330,8 @@ chat, the running line above them.
     and " · " and the rest of the left half, which skein cuts from its
     end: "● Live · Theme: dark. · Hello · Claude Opus 5.5 · high".
   - *Not a notice:* a note of more than a line stays in the
-    conversation, `/help`'s and `/log`'s among them, and so do `/brief`'s
-    note, `/open`'s "Open ADDRESS in your browser.", which holds an
+    conversation, `/help`'s and `/log`'s among them, and so do
+    `/open`'s "Open ADDRESS in your browser.", which holds an
     address to copy, `/web`'s, which holds the printed link to copy, and
     the box's give up note, which stands for good (`../box.md`).
 
@@ -367,13 +373,14 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   `/theme`, `/help`, `/log` in front and `/quit` alone (section 1,
   *Typed before the sign-in lands*). On the launchpad `/model` and `/effort` change
   Home's composer's choice, which the chat its box starts takes
-  (`Act::StartChat`, `../../pages/home.md`, 1). `/close` and `/start-over` are
+  (`copy.md`, 1). `/close` and `/start-over` are
   offered only on a chat with no delegate: a close that asks its
-  delegates' fates is the web's sheet (`../../README.md`, section 5).
+  delegates' fates is the web's sheet (`../../README.md`, section 5);
+  but `/close` on a chat in a copy, whatever its work (`copy.md`, 9).
 - **The TUI's own commands** (`../../../draft/surfaces.md`, 11.4), which the
   root's `Command` does not hold and which never reach the root as
   commands, as `/quit` and `/new` don't: offered on the launchpad with a
-  project, `/draft` while the project offers drafts (`launchpad.md`, 7, *Start*), `/change`,
+  project, `/draft` while the project offers drafts (`launchpad.md`, 7, *Start*),
   `/talk` while the project has a live standing role (Team's roles'
   watch, `../../pages/team.md`, 1, *Its reads*), and `/ask` before the
   root's, and `/brief` while
@@ -382,12 +389,11 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   and `/tell` after `/chats`; in front of a box, `/web` right after
   `/open`, and first on the welcome, which offers no `/open`
   (`../box.md`, *`/web`, temper in the browser*). So the launchpad's
-  order is `/draft`, `/change`, `/talk`, `/ask`, `/model`, `/effort`, `/new`, `/chats`,
+  order is `/draft`, `/talk`, `/ask`, `/model`, `/effort`, `/new`, `/chats`,
   `/brief`, `/needs`, `/open`, `/web` in front, `/tell`, `/theme`, `/help`, `/quit`. `/theme` is
   the TUI's own wherever it is offered (*`/theme`*), in the place the
   root's held. Their words,
-  the TUI's: "A design session that ends in a draft and a goal", "One
-  change, run as the project's way says", "A role, about its area", "Ask
+  the TUI's: "A design session that ends in a draft and a goal", "A role, about its area", "Ask
   temper", "The brief, whole", "Walk what needs you", "Open this on the
   web", "Open temper in your browser", "Tell temper what's off", "Auto,
   light or dark".
@@ -398,19 +404,15 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
     its words, `Act::StartChat`, so the domain sends WORDS, a blank line
     and "Write this up as a draft beside us." from template 6 where `me`
     lists it, and from the project's chat template otherwise; the chat
-    opens as a chat started from the launchpad is, its pane at half (`design-session.md`, section 1). A refusal is drawn under the box, as `/change`'s.
-  - *`/change` and `/ask`,* pressed or sent alone, go to a new change's
-    chat or an Ask temper chat not yet started (*Not yet started*); sent
-    with words, typed whole, the shortcut they were, `/change WORDS`
-    starts a chat in the project, the one change's (the project's chat
-    template, as the browser's "+ New chat" starts it: the root to
-    `NewChat { draft: false }`, its words, `Act::StartChat`), opened as
-    a chat started from the launchpad is, and run as the project's way
-    says; `/ask WORDS` asks Ask temper, as the box's words do. A refusal
-    is drawn under the box, as a send's, and the launchpad stays.
+    opens as a chat started from the launchpad is, its pane at half (`design-session.md`, section 1). A refusal is drawn under the box, as `/ask`'s.
+  - *`/ask`,* pressed or sent alone, goes to an Ask temper chat not yet
+    started (*Not yet started*); `/ask WORDS` asks Ask temper, as the
+    box's words did before a chat in a copy took them (`copy.md`, 1). A
+    refusal is drawn under the box, as a send's, and the launchpad stays.
+    `/change` is gone (`copy.md`, 1).
   - *Not yet started* (the user's request `tui-20` of 2026-11-15, after
     "/ask" pressed left "/ask " in the box and read as doing nothing; it
-    replaces `tui-17`'s name left in the box): `/draft`, `/change`,
+    replaces `tui-17`'s name left in the box): `/draft`,
     `/ask` and `/tell`, pressed, or sent alone with or without white
     space after the name, on a screen that offers them, go to their
     place not yet started: the TUI's own, `Tui`'s, as the theme's list
@@ -433,7 +435,6 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       with no "/needs" and no pane parts. Each place's title, then
       its placeholder, the TUI's own words:
       - `/ask`: "Ask temper"; "Ask temper anything, or ← to go back."
-      - `/change`: "New change"; "Say the change, or ← to go back."
       - `/draft`: "Design session"; "Say what to design, or ← to go
         back."
       - `/tell`: "Tell temper"; "Tell temper what's off, or ← to go
@@ -451,9 +452,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       picked and ends a walk standing. On its box Up reaches no list
       and Ctrl-o moves no pane.
     - *Its first words,* sent, do what `NAME WORDS` sent on the screen
-      under it does (`/draft`, `/change` and `/ask`, `/tell`, here):
-      `/ask`'s ask Ask temper, `/change`'s start the change's chat,
-      `/draft`'s the design session, `/tell`'s are filed. The place
+      under it does (`/draft`, `/ask`, `/tell`, here):
+      `/ask`'s ask Ask temper, `/draft`'s the design session, `/tell`'s are filed. The place
       stands while the start is asked, the words in its box, and ends as
       the root opens the chat the words made; a refusal stands under its
       box, the words kept and the place standing, so that the person
@@ -464,7 +464,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       of white space alone, does nothing.
     - *Words that begin with "/"* are as on the screen under it: its
       commands offered, listed and pressed as there (*Offered*, *The
-      list*, *Pressed*), the place standing; one of the four alone goes
+      list*, *Pressed*), the place standing; one of the three alone goes
       to its own place instead; `NAME WORDS` sent whole does as on that
       screen.
     - *Left at its box's start* with no list standing (section 1, *←
@@ -477,7 +477,8 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
       talk opened, `/new`, a `Show` followed (`../host.md`, 1, *Its
       pages*), the link signed out; never by the `NewChat` or `Home` its
       own start passes through.
-  - *`/brief`* writes `/brief`'s note (`launchpad.md`, 7).
+  - *`/brief`* opens the briefs whole in the header's brief's place
+    (`launchpad.md`, 3).
   - *`/needs`* walks what needs the person (`launchpad.md`, 6), as
     Enter on a need of the launchpad's list walks from it.
   - *`/open`* opens the object in focus on the web, the opener given
@@ -536,14 +537,22 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
 - **The list:** the box's words beginning with "/" and holding no white
   space open the commands under the box in the quiet line's place, the
   region `tui-list`: an options menu after the box (skein's `ui/tree.md`,
-  1.2, *options*), named "Commands", with no head, each command offered
-  whose name begins with the words, in the order *Offered* and *The
-  TUI's own commands* give, its name and, as its description, its words (`tui-command`), the
-  first active. While it stands the box keeps the focus: Up and Down
-  move the active command, Enter presses it, Tab completes its name
-  (skein's `ui/screen.md`, 6.2), Esc closes the list and clears the
-  words (`terminal::Act::Dismiss`). With no command beginning with the
-  words, no list stands.
+  1.2, *options*), named "Commands", with no head, every command offered
+  there, in the order *Offered* and *The TUI's own commands* give, its
+  name and, as its description, its words (`tui-command`). Typed on,
+  the list stays whole and still (the user's word of 2026-12-01, "I'd
+  expect to get the focus and highlight in the matching command"),
+  where Claude Code's, and this one before, kept only the commands
+  that match: those whose name begins with the words match, the first
+  of them active; the rest keep their places, disabled and faint
+  (`tui-faint`, no `tui-command`; skein's `ui/screen.md`, 5.3). While
+  it stands the box keeps the focus: Up and Down move the active
+  command among those that match, Enter presses it, Tab completes its
+  name (skein's `ui/screen.md`, 6.2), Esc closes the list and clears
+  the words (`terminal::Act::Dismiss`). A command moved to stays active
+  while it matches, and gives way to the first that does once it
+  doesn't (skein's `ui/screen.md`, 5.4). With no command beginning with
+  the words, no list stands.
 - **Pressed,** or sent whole, which with its list standing is the same
   press: `/quit` closes the TUI (`../README.md`, 4) and never reaches the root;
   `/new` opens the launchpad (`../host.md`, 1), whose next question starts a new
@@ -561,7 +570,7 @@ The browser terminal's (`../../pages/chat/terminal.md`, 1,
   lands, such words are kept instead, with "Still signing in" (section
   1, *Typed before the sign-in lands*).
 - **Words after a command that takes none:** the commands that take
-  words are the TUI's own `/draft`, `/change`, `/ask`, `/talk` and
+  words are the TUI's own `/draft`, `/ask`, `/talk` and
   `/tell` (*The TUI's own commands*); any other command's name followed
   by a space and more, `/new WORDS`, `/theme WORDS` or `/chats WORDS`,
   presses nothing and begins no command: Enter sends the words as the

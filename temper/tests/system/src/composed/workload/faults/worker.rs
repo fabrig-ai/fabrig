@@ -225,10 +225,10 @@ impl World {
         let Some((name, producer, parked)) = &f.park else { return Ok(()) };
         let key = |attempt| Key::Core(core::Key::Tasks(tasks::Key::Attempt { task: *producer, attempt }));
         let attempt = |number| match self.store.rows.get(&key(number)) {
-            Some(engine::Record::Core(core::Record::Tasks(tasks::Stored::Attempt(row)))) => row.end,
+            Some(engine::Record::Core(core::Record::Tasks(tasks::Stored::Attempt(row)))) => row.end.as_ref(),
             _ => None,
         };
-        if attempt(*parked) != Some(tasks::EndKind::Parked) {
+        if attempt(*parked) != Some(&tasks::EndKind::Parked) {
             return Err(format!("{name}: its delivered attempt {parked} did not record the park"));
         }
         let story = self.workload.as_ref().expect("workload");

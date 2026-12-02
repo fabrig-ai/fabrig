@@ -1,4 +1,4 @@
-use smith_agent_process_world::{World, bearer, charter, key, program};
+use smith_agent_process_world::{World, bearer, charter, key, program, wire};
 use smith_channel::{InvalidStart, RunResult, StartRefusal};
 
 fn refusal(world: &World) -> Option<InvalidStart> {
@@ -32,6 +32,36 @@ fn an_uninstallable_grant_refuses_the_start_as_grants() {
         assert_eq!((settled, admitted, refusal(&world), world.exit()), expected, "row {index}");
         world.assert_agent_clean();
     }
+}
+
+fn workspace_start_without_rg(inspect: bool) -> World {
+    let charter = wire::edit_charter(&charter(), |parts| parts.tools.families.inspect = inspect);
+    let mut world = World::new(31, &charter);
+    world.root_path(b"/host/supplied");
+    world.without_rg(inspect);
+    world
+}
+
+/// smith/docs/design/protocol/agent.md, 2: a refused start has no admission or usage.
+#[test]
+fn a_workspace_start_with_inspect_but_no_rg_is_refused() {
+    let mut world = workspace_start_without_rg(true);
+    assert!(world.settle(), "a refused Start answers and settles normally");
+    assert_eq!(refusal(&world), Some(InvalidStart::Ripgrep));
+    assert!(!world.observed().iter().any(|frame| frame.kind == 0x0106));
+    assert_eq!(world.peer_queries().len(), 0);
+    let answer = world.answer().expect("host receives a refusal");
+    assert_eq!((answer.turns, answer.spent, answer.last_read), (0, 0, None));
+    assert!(skein_lib::bytes::find(&world.errors(), smith_domain::run::Invalid::RIPGREP_WORDS).is_some());
+    world.assert_agent_clean();
+}
+
+#[test]
+fn a_workspace_start_without_inspect_does_not_need_rg() {
+    let mut world = workspace_start_without_rg(false);
+    assert!(world.settle());
+    assert!(world.observed().iter().any(|frame| frame.kind == 0x0106));
+    world.assert_agent_clean();
 }
 
 #[test]

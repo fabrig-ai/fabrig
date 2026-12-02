@@ -90,6 +90,7 @@ fn settings_without_jig_heads_wait_pending_at_deployment_owners() {
         state: ProposalState::Pending {
             holder: ProposalHolder::Policy { project: 0, kind: ProposalKind::Settings },
             since: Wall::EPOCH,
+            holding: None,
         },
     };
     let out = h.send(Event::Propose { reply_to: to(), proposal: offered.clone() });
@@ -271,6 +272,7 @@ fn a_tasks_settings_proposal_waits_for_deployment_owners_and_its_outcome_wakes_i
             state: ProposalState::Pending {
                 holder: ProposalHolder::Policy { project: 0, kind: ProposalKind::Settings },
                 since: Wall::EPOCH,
+                holding: None,
             },
         };
         let out = h.send(Event::Propose { reply_to: to(), proposal: offered.clone() });

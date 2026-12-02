@@ -52,7 +52,7 @@ pub(crate) fn for_question(row: &crate::TaskRecord, question: Option<u64>) -> Ke
             let mut kept = pending(&row.waiting_on, row.flags)
                 .with_question(question)
                 .with_owing(row.spec.asks && !row.asked_requester);
-            kept.agent_delegates = match row.executor {
+            kept.agent_delegates = match row.executor() {
                 Executor::Agent { .. } => !row.delegates.is_empty(),
                 Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => false,
             };

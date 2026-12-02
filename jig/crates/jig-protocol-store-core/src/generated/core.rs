@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 6;
 pub const LAYOUT: [u8; 32] = [
-    0xfa, 0x6f, 0x80, 0x83, 0x37, 0xdc, 0x88, 0xaf, 0xa5, 0x41, 0xe6, 0x3d, 0x73, 0xdd, 0xfe, 0xe7, 0x06, 0xc6, 0x60,
-    0xa0, 0x6f, 0x0f, 0x3c, 0x3e, 0xf5, 0x9b, 0x21, 0xd2, 0xbd, 0x14, 0x5a, 0x8c,
+    0x93, 0x56, 0x29, 0x13, 0xca, 0x96, 0xe7, 0xea, 0xbb, 0xea, 0x3a, 0x71, 0xfc, 0x29, 0x9d, 0x68, 0xa7, 0xc1, 0xf7,
+    0x67, 0x56, 0x9b, 0xec, 0x90, 0xf8, 0x65, 0xa9, 0x7d, 0xf3, 0x48, 0xab, 0xe7,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -23,6 +23,7 @@ pub struct Limits {
     pub settled_call_tool: u32,
     pub call_part_effect_denied_findings: u32,
     pub call_part_tool_denied_findings: u32,
+    pub call_part_sent_subject_some: u32,
     pub call_part_delegation_denied_findings: u32,
     pub call_part_note_written_recorded: u32,
     pub call_part_note_written_unknown: u32,
@@ -55,6 +56,7 @@ pub const CEILINGS: Limits = Limits {
     settled_call_tool: 1_048_576,
     call_part_effect_denied_findings: 1_024,
     call_part_tool_denied_findings: 1_024,
+    call_part_sent_subject_some: 64,
     call_part_delegation_denied_findings: 1_024,
     call_part_note_written_recorded: 128,
     call_part_note_written_unknown: 128,
@@ -87,6 +89,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "settled_call_tool",
     "call_part_effect_denied_findings",
     "call_part_tool_denied_findings",
+    "call_part_sent_subject_some",
     "call_part_delegation_denied_findings",
     "call_part_note_written_recorded",
     "call_part_note_written_unknown",
@@ -122,6 +125,7 @@ impl Limits {
             self.settled_call_tool,
             self.call_part_effect_denied_findings,
             self.call_part_tool_denied_findings,
+            self.call_part_sent_subject_some,
             self.call_part_delegation_denied_findings,
             self.call_part_note_written_recorded,
             self.call_part_note_written_unknown,
@@ -158,6 +162,7 @@ impl Limits {
             settled_call_tool: self.settled_call_tool.min(most),
             call_part_effect_denied_findings: self.call_part_effect_denied_findings.min(most),
             call_part_tool_denied_findings: self.call_part_tool_denied_findings.min(most),
+            call_part_sent_subject_some: self.call_part_sent_subject_some.min(most),
             call_part_delegation_denied_findings: self.call_part_delegation_denied_findings.min(most),
             call_part_note_written_recorded: self.call_part_note_written_recorded.min(most),
             call_part_note_written_unknown: self.call_part_note_written_unknown.min(most),
@@ -192,6 +197,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::SETTLED_CALL_TOOL,
     paths::CALL_PART_EFFECT_DENIED_FINDINGS,
     paths::CALL_PART_TOOL_DENIED_FINDINGS,
+    paths::CALL_PART_SENT_SUBJECT,
     paths::CALL_PART_DELEGATION_DENIED_FINDINGS,
     paths::CALL_PART_NOTE_WRITTEN_RECORDED,
     paths::CALL_PART_NOTE_WRITTEN_UNKNOWN,
@@ -370,6 +376,7 @@ pub mod paths {
     pub const CALL_PART_SENT_MESSAGE: Path = Path::new("CallPartSent.message");
     pub const CALL_PART_SENT_DEFERRED: Path = Path::new("CallPartSent.deferred");
     pub const CALL_PART_SENT_PASSED: Path = Path::new("CallPartSent.passed");
+    pub const CALL_PART_SENT_SUBJECT: Path = Path::new("CallPartSent.subject");
     pub const CALL_PART_SENT_TAIL: Path = Path::new("CallPartSent (tail)");
     pub const CALL_PART_SUBSCRIBED_SUBSCRIPTION: Path = Path::new("CallPartSubscribed.subscription");
     pub const CALL_PART_SUBSCRIBED_TAIL: Path = Path::new("CallPartSubscribed (tail)");
@@ -4112,6 +4119,7 @@ pub struct CallPartSent {
     pub message: u64,
     pub deferred: bool,
     pub passed: Option<MessagePass>,
+    pub subject: Option<Box<[u8]>>,
 }
 
 // Record: CallPartSent.
@@ -4121,11 +4129,13 @@ impl CallPartSent {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Named("MessagePass"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, call_part_sent_subject_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 28;
+    pub const ENCODED_AT_ZERO: u64 = 33;
 }
 
 impl Record for CallPartSent {
@@ -4153,6 +4163,7 @@ impl Record for CallPartSent {
         field::write(field::U64, &self.message, limits, out, paths::CALL_PART_SENT_MESSAGE)?;
         field::write(field::Boolean, &self.deferred, limits, out, paths::CALL_PART_SENT_DEFERRED)?;
         field::write(field::Optional { item: field::Nested }, &self.passed, limits, out, paths::CALL_PART_SENT_PASSED)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.call_part_sent_subject_some.min(CEILINGS.call_part_sent_subject_some) } }, &self.subject, limits, out, paths::CALL_PART_SENT_SUBJECT)?;
         Ok(())
     }
 
@@ -4161,6 +4172,7 @@ impl Record for CallPartSent {
             message: field::read(field::U64, limits, reader, paths::CALL_PART_SENT_MESSAGE)?,
             deferred: field::read(field::Boolean, limits, reader, paths::CALL_PART_SENT_DEFERRED)?,
             passed: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CALL_PART_SENT_PASSED)?,
+            subject: field::read(field::Optional { item: field::Bytes { limit: limits.call_part_sent_subject_some.min(CEILINGS.call_part_sent_subject_some) } }, limits, reader, paths::CALL_PART_SENT_SUBJECT)?,
         })
     }
 }
@@ -9013,6 +9025,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.settled_call_tool,
     CEILINGS.call_part_effect_denied_findings,
     CEILINGS.call_part_tool_denied_findings,
+    CEILINGS.call_part_sent_subject_some,
     CEILINGS.call_part_delegation_denied_findings,
     CEILINGS.call_part_note_written_recorded,
     CEILINGS.call_part_note_written_unknown,
