@@ -76,6 +76,9 @@ pub(crate) fn row_bytes(row: &LandingRow) -> Option<u64> {
                 .checked_add(skein_lib::len_u64(target.branch.len()))?
                 .checked_add(skein_lib::len_u64(target.base.len()))?;
         }
+        if let Some(ask) = ask {
+            bytes = bytes.checked_add(crate::asked_settlement_bytes(ask)?)?;
+        }
     }
     for member in &row.landing.members {
         bytes = bytes.checked_add(skein_lib::len_u64(member.branch.len()))?.checked_add(

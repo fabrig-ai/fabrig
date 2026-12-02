@@ -321,7 +321,7 @@ fn prepare_keeps_the_conflicted_copy_and_reports_its_paths() {
     let mut h = Harness::new(REPLAY_LIMITS);
     let hold = applying(&mut h);
     let files: Box<[Box<[u8]>]> = Box::new([bytes(b"src/conflicted")]);
-    let pin = h.next(hold, Done::Conflicted { files: files.clone(), cut: false });
+    let pin = h.next(hold, Done::conflicted(files.clone(), false));
     let Prepared::Ready { replayed, conflicts, .. } = prepared_replay(&mut h, hold, pin, OLD, OLD) else {
         panic!("ready from old copy, with no push")
     };

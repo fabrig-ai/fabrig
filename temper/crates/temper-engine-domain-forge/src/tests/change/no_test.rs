@@ -8,7 +8,7 @@ use temper_engine_domain_forge_landing as landing;
 
 const WORDS: &[u8] = b"the build failed before tests ran";
 fn why() -> change::Repair {
-    change::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, below: None }
+    change::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, settled: None, below: None }
 }
 fn repairing_no_test() -> (Domain, ReceiptKey, api::Run) {
     let (mut d, key, mut run) = landing_routes::clocked_gate();
@@ -42,12 +42,12 @@ fn repairing_no_test() -> (Domain, ReceiptKey, api::Run) {
     row.change.last_head = Some(fixtures::HEAD);
     row.change.way = change::Way::Turn;
     assert_eq!(change_step_at(&mut d, fixtures::HEAD), change::Decision::Delegate(change::Delegate::Repair(why())));
-    let failure = d.landing_failure(fixtures::CHANGE, why()).unwrap();
+    let failure = d.landing_failure(fixtures::CHANGE, &why()).unwrap();
     let row = d.change(fixtures::CHANGE).unwrap();
-    let words = change_words::repair_words(row, why(), Some(&failure), &[], 4096).unwrap();
+    let words = change_words::repair_words(row, &why(), Some(&failure), &[], 4096).unwrap();
     assert!(skein_lib::bytes::find(&words, b"Failed tests: not known (the gate names no report)").is_some());
     assert!(skein_lib::bytes::find(&words, b"\nNo test: if no test failed in the run below").is_some());
-    assert!(change_words::repair_no_test(why(), Some(&failure)));
+    assert!(change_words::repair_no_test(&why(), Some(&failure)));
     outputs(
         &mut d,
         Event::Delegated { task: fixtures::CHANGE, child: 52, kind: change::Delegate::Repair(why()), close_at: None },

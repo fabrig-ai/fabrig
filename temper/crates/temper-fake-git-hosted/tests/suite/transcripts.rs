@@ -453,6 +453,7 @@ fn hosted_git_stages_no_hidden_log() {
             let op = git::Op::Commit {
                 always: false,
                 snapshot: None,
+                staged: false,
                 at: git::Place { git: None, workspace: skein_lib::Token::new(1), repository: b"app".as_slice().into() },
                 parent: commit(parent),
                 merging: None,

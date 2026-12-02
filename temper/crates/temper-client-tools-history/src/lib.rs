@@ -1,7 +1,10 @@
-//! History's text and JSON (temper/docs/design/domain/landing-history.md, 5.1 and 5.2).
+//! Landing history and evidence in text and JSON (temper/docs/design/domain/landing-history.md, 5.1 and 5.2;
+//! temper/docs/design/domain/landing.md, 14).
 #![no_std]
 #![forbid(unsafe_code)]
 extern crate alloc;
+
+pub mod details;
 
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
@@ -363,6 +366,7 @@ fn kind(what: &w::HistoryWhat) -> &'static [u8] {
         w::HistoryWhat::Job(_) => b"job",
         w::HistoryWhat::JobEnded(_) => b"job-ended",
         w::HistoryWhat::Conflict(_) => b"conflict",
+        w::HistoryWhat::Settled(_) => b"settled",
         w::HistoryWhat::Asked(_) => b"asked",
         w::HistoryWhat::Answered(_) => b"answered",
         w::HistoryWhat::Pushed => b"pushed",
@@ -443,6 +447,15 @@ fn job_outcome(value: &w::HistoryJobOutcome) -> &'static [u8] {
         w::HistoryJobOutcome::Timeout => b"timeout",
         w::HistoryJobOutcome::Cancelled => b"cancelled",
         w::HistoryJobOutcome::Lost => b"lost",
+    }
+}
+fn hooks_left(value: &w::HistoryHooksLeft) -> &'static [u8] {
+    match value {
+        w::HistoryHooksLeft::Left => b"left",
+        w::HistoryHooksLeft::None => b"none",
+        w::HistoryHooksLeft::Failed => b"failed",
+        w::HistoryHooksLeft::Time => b"time",
+        w::HistoryHooksLeft::Deadline => b"deadline",
     }
 }
 fn with(value: &w::HistoryWith) -> &'static [u8] {
@@ -580,6 +593,13 @@ fn fields(what: &w::HistoryWhat, out: &mut Fields<'_>) {
             }
         }
         w::HistoryWhat::Conflict(value) => {
+            out.word(b"with", with(&value.with));
+            out.number(b"files", u64::from(value.files));
+            if let Some(left) = &value.left {
+                out.word(b"left", hooks_left(left));
+            }
+        }
+        w::HistoryWhat::Settled(value) => {
             out.word(b"with", with(&value.with));
             out.number(b"files", u64::from(value.files));
         }

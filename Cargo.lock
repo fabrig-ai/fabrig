@@ -6616,6 +6616,7 @@ version = "0.0.0"
 dependencies = [
  "skein-json",
  "skein-lib",
+ "temper-client-domain-forge",
  "temper-client-protocol-wire",
  "temper-client-tools-jig",
 ]

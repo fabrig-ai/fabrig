@@ -2207,6 +2207,17 @@ pub fn history_with_to_record(value: &temper_engine_domain_forge::history::With)
 }
 
 #[must_use]
+pub fn history_hooks_left_to_record(value: &temper_engine_domain_forge::preparation::HooksLeft) -> temper_client_protocol_wire::v1::HistoryHooksLeft {
+    match value {
+        temper_engine_domain_forge::preparation::HooksLeft::Left => temper_client_protocol_wire::v1::HistoryHooksLeft::Left,
+        temper_engine_domain_forge::preparation::HooksLeft::None => temper_client_protocol_wire::v1::HistoryHooksLeft::None,
+        temper_engine_domain_forge::preparation::HooksLeft::Failed => temper_client_protocol_wire::v1::HistoryHooksLeft::Failed,
+        temper_engine_domain_forge::preparation::HooksLeft::Time => temper_client_protocol_wire::v1::HistoryHooksLeft::Time,
+        temper_engine_domain_forge::preparation::HooksLeft::Deadline => temper_client_protocol_wire::v1::HistoryHooksLeft::Deadline,
+    }
+}
+
+#[must_use]
 pub fn history_ask_to_record(value: &temper_engine_domain_forge::history::Ask) -> temper_client_protocol_wire::v1::HistoryAsk {
     match value {
         temper_engine_domain_forge::history::Ask::Resolution => temper_client_protocol_wire::v1::HistoryAsk::Resolution,
@@ -2391,9 +2402,16 @@ pub fn history_what_to_record(value: &temper_engine_domain_forge::history::What)
             job: history_job_to_record(field_000000),
             outcome: history_job_outcome_to_record(field_000001)
         }),
-        temper_engine_domain_forge::history::What::Conflict { with: field_000000, files: field_000001 } => temper_client_protocol_wire::v1::HistoryWhat::Conflict(temper_client_protocol_wire::v1::HistoryConflict {
+        temper_engine_domain_forge::history::What::Conflict { with: field_000000, files: field_000001, left: field_000002 } => temper_client_protocol_wire::v1::HistoryWhat::Conflict(temper_client_protocol_wire::v1::HistoryConflict {
             with: history_with_to_record(field_000000),
-            files: *field_000001
+            files: *field_000001,
+            left: match field_000002 {
+                Some(item) => {
+                    let converted = history_hooks_left_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
         temper_engine_domain_forge::history::What::Asked { ask: field_000000, task: field_000001, gate: field_000002 } => temper_client_protocol_wire::v1::HistoryWhat::Asked(temper_client_protocol_wire::v1::HistoryAsked {
             ask: history_ask_to_record(field_000000),
@@ -2508,6 +2526,10 @@ pub fn history_what_to_record(value: &temper_engine_domain_forge::history::What)
         }),
         temper_engine_domain_forge::history::What::After { verdict: field_000000 } => temper_client_protocol_wire::v1::HistoryWhat::After(temper_client_protocol_wire::v1::HistoryAfter {
             verdict: history_after_verdict_to_record(field_000000)
+        }),
+        temper_engine_domain_forge::history::What::Settled { with: field_000000, files: field_000001 } => temper_client_protocol_wire::v1::HistoryWhat::Settled(temper_client_protocol_wire::v1::HistorySettled {
+            with: history_with_to_record(field_000000),
+            files: *field_000001
         }),
     })
 }

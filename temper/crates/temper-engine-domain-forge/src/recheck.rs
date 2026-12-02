@@ -55,7 +55,7 @@ fn append(words: &mut List<u8>, part: &[u8]) {
     }
 }
 
-pub(super) fn landing(reason: change::Repair) -> bool {
+pub(super) fn landing(reason: &change::Repair) -> bool {
     match reason {
         change::Repair::Landing { .. } | change::Repair::LandingAt { .. } => true,
         change::Repair::Ci
@@ -67,22 +67,22 @@ pub(super) fn landing(reason: change::Repair) -> bool {
     }
 }
 
-pub(super) fn landing_repair(state: &change::State) -> Option<change::Repair> {
+pub(super) fn landing_repair(state: &change::State) -> Option<&change::Repair> {
     if let change::State::Repairing { why, .. } = state
-        && landing(*why)
+        && landing(why)
     {
-        Some(*why)
+        Some(why)
     } else {
         None
     }
 }
 
-pub(super) fn released_repair(change: &change::Change) -> Option<change::Repair> {
+pub(super) fn released_repair(change: &change::Change) -> Option<&change::Repair> {
     if change.released != Some(change::Cause::RedStands) {
         return None;
     }
     let state = if let change::State::Held { was, .. } = &change.state { was.as_ref() } else { &change.state };
-    if let change::State::Repairing { why, .. } = state { Some(*why) } else { None }
+    if let change::State::Repairing { why, .. } = state { Some(why) } else { None }
 }
 
 pub(super) fn completed(row: &mut ChangeRow, unchanged: bool, bound: u32) {

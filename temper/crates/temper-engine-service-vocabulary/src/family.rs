@@ -934,7 +934,9 @@ fn panel_step(value: forge::PanelStep, limits: &w::Limits) -> Option<w::Step> {
     Some(record)
 }
 
-pub(crate) use parts::reason_to_record;
+pub(crate) fn reason_to_record(value: &w::Reason) -> w::Reason {
+    value.clone()
+}
 
 pub(crate) fn attention_to_record(value: &w::Attention) -> w::Attention {
     value.clone()
@@ -1595,6 +1597,10 @@ fn landing_member(
     {
         let value = w::Member {
             head: member.head,
+            settled: match member.settled {
+                Some(value) => Some(landing_views::settlement(value)),
+                None => None,
+            },
             left: match member.left {
                 Some(value) => Some(landing_views::left(value, limits)?),
                 None => None,

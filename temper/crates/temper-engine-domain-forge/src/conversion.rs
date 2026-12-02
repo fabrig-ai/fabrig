@@ -117,7 +117,7 @@ fn repair(member: &landing::Member, head: Option<skein_forge::api::Commit>) -> O
     for (gate, proof) in member.gates.iter().enumerate() {
         if let landing::Proof::Failed { .. } = proof.proof {
             let gate = u16::try_from(gate).expect("restored gate index fits");
-            return Some(change::Ask::Repair { gate, candidate, below: None });
+            return Some(crate::landing::repair_ask(member, gate, candidate, None));
         }
     }
     None

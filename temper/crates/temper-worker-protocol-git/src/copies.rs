@@ -102,7 +102,7 @@ pub(crate) fn after(op: &git::Op, ran: &invocation::Command, code: u8, stdout: &
             Next::End(git::Done::Replayed { commit })
         }
         Command::Abort { files, cut } if code == 0 && (!files.is_empty() || *cut) => {
-            Next::End(git::Done::Conflicted { files: files.clone(), cut: *cut })
+            Next::End(git::Done::conflicted(files.clone(), *cut))
         }
         Command::HookDirectory { .. } if code == 0 => match entry(stdout, b".temper/hooks")? {
             Entry::Present { kind: b"040000 tree", object: tree, .. } => run(Command::HookEntries { tree }),

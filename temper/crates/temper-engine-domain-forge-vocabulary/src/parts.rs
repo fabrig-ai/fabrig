@@ -126,7 +126,7 @@ pub fn held(task: u64, since: Wall, reason: tasks::Hold) -> Option<w::Attention>
     Some(w::Attention::Held(w::AttentionHeld { task, since: since.as_nanos(), hold }))
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ChangeFact {
     Held { since: Wall, cause: change::Cause },
     Repairing { since: Wall, why: change::Repair },
@@ -137,7 +137,15 @@ pub enum ChangeFact {
 pub fn change_step(row: &change::Change) -> Option<ChangeFact> {
     match &row.state {
         change::State::Held { hold, .. } => Some(ChangeFact::Held { since: hold.since, cause: hold.cause }),
-        change::State::Repairing { why, .. } => Some(ChangeFact::Repairing { since: row.since, why: *why }),
+        change::State::Repairing { why, .. } => {
+            // Attention tracks the repair's identity, not its sampled evidence.
+            let why = if let change::Repair::LandingAt { gate, candidate, below, .. } = why {
+                change::Repair::LandingAt { gate: *gate, candidate: *candidate, below: *below, settled: None }
+            } else {
+                why.clone()
+            };
+            Some(ChangeFact::Repairing { since: row.since, why })
+        }
         change::State::Taking { .. }
         | change::State::Producing { .. }
         | change::State::Opening { .. }
@@ -176,9 +184,9 @@ pub fn fact(row: &change::Change) -> Option<ChangeFact> {
 
 impl ChangeFact {
     #[must_use]
-    pub const fn since(self) -> Wall {
+    pub const fn since(&self) -> Wall {
         match self {
-            Self::Held { since, .. } | Self::Repairing { since, .. } => since,
+            Self::Held { since, .. } | Self::Repairing { since, .. } => *since,
         }
     }
 }
@@ -192,8 +200,8 @@ pub fn forge_held(since: Wall, cause: change::Cause) -> w::Attention {
 }
 
 #[must_use]
-pub fn repairing(why: change::Repair) -> w::Attention {
-    w::Attention::Repairing(w::AttentionRepairing { why: reason_to_record(&why) })
+pub fn repairing(why: &change::Repair) -> w::Attention {
+    w::Attention::Repairing(w::AttentionRepairing { why: reason_to_record(why) })
 }
 
 /// The same repair reason in a change panel and in row attention.

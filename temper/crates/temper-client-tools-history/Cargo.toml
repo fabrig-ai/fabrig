@@ -1,6 +1,6 @@
 [package]
 name = "temper-client-tools-history"
-description = "Text and JSON rendering for the client tools' landing history"
+description = "Text and JSON rendering for the client tools' landing history and details"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,6 +13,7 @@ test = false
 [dependencies]
 skein-json.workspace = true
 skein-lib.workspace = true
+temper-client-domain-forge.workspace = true
 temper-client-protocol-wire.workspace = true
 temper-client-tools-jig.workspace = true
 

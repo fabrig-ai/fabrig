@@ -247,6 +247,17 @@ top dispatches, reads and writes for it as for the round's top.
 - **By test,** its next sentence names its failing tests, and, where the
   blamed unit is the top, that they passed at every probed prefix below
   it (`landing-search-by-test.md`, 7).
+- **A settled conflict:** where the stack settled the change's own
+  conflict at the prefix it is repaired at (`landing-prepare.md`, 1.4),
+  the ask carries that settlement, its count and its sample, kept with
+  the repair as the green prefix's members are, and its words add,
+  after the sentence that opens the repair and its list, ` The stack
+  settled this change's conflict at that prefix with the repository's
+  hooks: N files: F1, F2.`, `…` after a cut sample, or ` …: files
+  unknown.` for a prefix taken without the job's report. A candidate's
+  repair in a round of one unit (`landing-proof.md`, 2.3) adds the same
+  sentence. A spec bound too small for it cuts its files from their
+  end, then the list as above.
 - **Its result's account** is the candidate's, the landing's gate
   failed; it waits for a later landing, first in line by its kept time
   (`landing.md`, section 3).

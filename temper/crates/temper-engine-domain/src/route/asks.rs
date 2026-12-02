@@ -698,9 +698,9 @@ fn step_refused(
     }
     let pending = domain.forge_delegating.remove(&(task, step));
     let delegation = if let Some(pending) = &pending
-        && let Some((kind, _)) = pending.delegate
+        && let Some((kind, _)) = &pending.delegate
     {
-        Some(kind)
+        Some(kind.clone())
     } else {
         None
     };
@@ -716,12 +716,12 @@ fn step_refused(
     };
     let held = connector == domain.config.forge_connector
         && code == Some(2)
-        && forge_route::hold_changed_charter(domain, task, delegation, &why);
+        && forge_route::hold_changed_charter(domain, task, delegation.clone(), &why);
     if let Why::Denied { findings, .. } = &why {
         if connector == domain.config.forge_connector
-            && let Some(kind) = delegation
+            && let Some(kind) = &delegation
         {
-            domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind }));
+            domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind: kind.clone() }));
         }
         if !held
             && connector == domain.config.forge_connector

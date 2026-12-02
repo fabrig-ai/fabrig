@@ -143,6 +143,7 @@ fn row(task: u64, phase: policy::Phase) -> LandingRow {
                 unit: 0,
                 branch: Box::from(b"temper/1/l61".as_slice()),
                 combined: None,
+                settled: None,
                 recorded: false,
                 told: false,
                 judging: false,
@@ -214,7 +215,11 @@ fn list(d: &Domain, ended: bool) -> LandingsView {
 #[test]
 fn a_landing_view_shows_its_member_gate_and_turn() {
     let mut d = setup();
-    outputs(&mut d, Event::Restore { record: Stored::Landing(row(61, policy::Phase::Proving)) });
+    let mut prepared = row(61, policy::Phase::Proving);
+    let settlement =
+        policy::Settlement { earlier: false, count: 3, files: Box::new([Box::from(b"one".as_slice())]), cut: true };
+    prepared.landing.members[0].settled = Some(settlement.clone());
+    outputs(&mut d, Event::Restore { record: Stored::Landing(prepared) });
     outputs(&mut d, Event::Restore { record: Stored::Landing(row(62, policy::Phase::Turn { at: env().wall })) });
     d.landing.restore_memberships().unwrap();
     let got = view(&d, 61);
@@ -226,6 +231,7 @@ fn a_landing_view_shows_its_member_gate_and_turn() {
         (51, Some(1), Some(fixtures::BASE), Some(fixtures::HEAD))
     );
     assert_eq!(member.branch.as_ref(), b"temper/51");
+    assert_eq!(member.settled.as_ref(), Some(&settlement));
     assert_eq!(
         member.gates[0],
         LandingGate {
@@ -1019,6 +1025,32 @@ fn a_squashed_landing_keeps_its_train_round_and_prefix_judgement_after_landing()
     );
     let Document::Change(panel) = document(&d, fixtures::CHANGE) else { panic!("change panel") };
     assert_eq!((panel.way, panel.in_landing), (change::Way::Turn, Some(61)));
+}
+
+#[test]
+fn a_settled_prefix_in_the_landing_view_needs_its_own_clean_verdict() {
+    let mut d = setup();
+    let mut row = row(61, policy::Phase::Proving);
+    let prefix = [9; 32];
+    let member = &mut row.landing.members[0];
+    member.candidate = Some(prefix);
+    member.settled = Some(policy::Settlement { earlier: false, count: 0, files: Box::new([]), cut: false });
+    member.judging = true;
+    let change = d.changes.get_mut(&fixtures::CHANGE).unwrap();
+    change.change.gates = Box::new([change::Gate {
+        number: 3,
+        kind: change::GateKind::Agent,
+        blocking: true,
+        freshness: change::Freshness::Clean,
+        eager: false,
+    }]);
+    change.verdicts =
+        Box::new([change::GateReport { revision: 0, number: 3, head: fixtures::HEAD, status: change::Status::Passed }]);
+    outputs(&mut d, Event::Restore { record: Stored::Landing(row) });
+    d.landing.restore_memberships().unwrap();
+    let got = view(&d, 61);
+    let judgement = got.members[0].judgement.as_ref().unwrap();
+    assert_eq!((judgement.prefix, judgement.verdict), (prefix, change::Status::Pending));
 }
 
 #[test]

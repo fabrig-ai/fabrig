@@ -65,6 +65,7 @@ pub mod merge_job;
 mod next_turn;
 mod notes;
 mod parked;
+pub mod prepare_job;
 mod process;
 pub mod provider;
 pub mod restarts;
@@ -214,6 +215,7 @@ pub struct World {
     workload_faults: Option<workload::faults::Faults>,
     notes: notes::Party,
     merge_job: Option<merge_job::Story>,
+    prepare_job: Option<prepare_job::Story>,
     close_job: Option<close_job::Story>,
     scripts: VecDeque<Script>,
     playback: Option<provider::Playback>,
@@ -634,6 +636,7 @@ impl World {
             workload_faults: None,
             notes: notes::Party::default(),
             merge_job: None,
+            prepare_job: None,
             close_job: None,
             scripts: VecDeque::new(),
             playback: None,
@@ -773,7 +776,7 @@ impl World {
                 assignment: lane.assignment.as_ref(),
                 repository: self.adoption != Adoption::Without,
                 playback: self.playback.as_ref(),
-                merge_hook_story: self.merge_job.is_some(),
+                merge_hook_story: self.merge_job.is_some() || self.prepare_job.is_some(),
             };
             lane.process.tick(lane.worker_env.now, &mut around);
         }
@@ -1750,7 +1753,9 @@ impl World {
                 assert_eq!(watcher, RUN_WATCH);
             }
             Delivery::AssignedJob { channel, job, workspace } => {
-                if self.workload.is_some() {
+                if self.prepare_job.is_some() && job.kind.0 == 1 {
+                    self.assign_prepare_job(channel, job, workspace.as_ref());
+                } else if self.workload.is_some() {
                     self.workload_job(channel, job, workspace.as_ref());
                 } else {
                     self.assign_story_job(channel, job, workspace.as_ref());
@@ -2039,6 +2044,9 @@ impl World {
             | worker::Request::SourceFault => {
                 panic!("this fixture declares no program sources")
             }
+            worker::Request::PreMerge { job, op } if self.prepare_job.is_some() && job.prepare => {
+                self.prepare_hook(at, job, op);
+            }
             worker::Request::PreMerge { job, op } => match op {
                 worker::checkout::PreMerge::Check { .. } => {
                     self.lanes[at].worker_events.push_back(worker::Event::PreMerge {
@@ -2187,7 +2195,7 @@ impl World {
             assignment: lane.assignment.as_ref(),
             repository: self.adoption != Adoption::Without,
             playback: self.playback.as_ref(),
-            merge_hook_story: self.merge_job.is_some(),
+            merge_hook_story: self.merge_job.is_some() || self.prepare_job.is_some(),
         };
         lane.process.request(request, &mut around);
     }

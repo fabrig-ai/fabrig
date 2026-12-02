@@ -5,7 +5,7 @@ use temper_engine_domain_forge_change as change;
 impl World {
     /// Render the instruction the root gives its repair, using the connector's snapshot.
     #[must_use]
-    pub fn repair_words(&self, task: u64, why: change::Repair) -> Box<[u8]> {
+    pub fn repair_words(&self, task: u64, why: &change::Repair) -> Box<[u8]> {
         let failure = self.top.landing_failure(task, why);
         top::change_words::repair_words(self.change(task), why, failure.as_ref(), &[], 4096)
             .expect("repair instruction fits")

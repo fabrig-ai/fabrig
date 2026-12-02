@@ -7,7 +7,7 @@ use temper_engine_domain_forge_landing as landing;
 
 const WORDS: &[u8] = b"test a::t x passed again at this head";
 fn why() -> change::Repair {
-    change::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, below: None }
+    change::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, settled: None, below: None }
 }
 fn repairing_flake() -> (Domain, ReceiptKey, api::Run) {
     let (mut d, key, run) = landing_routes::regate_landing();
@@ -40,7 +40,7 @@ pub(super) fn change_step_at(d: &mut Domain, head: api::Commit) -> change::Decis
     for _ in 0..30_u32 {
         for request in &requests {
             if let Request::ChangeDecision { decision, .. } = request {
-                return *decision;
+                return decision.clone();
             }
         }
         let (call, op) = fixtures::next_call(d);

@@ -1137,6 +1137,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 None => 0,
             })?
             .checked_add(runner_ci_bytes(row.runner_ci.as_ref())?)?
+            .checked_add(change_repair_bytes(row.delegate.as_ref(), row.previous.as_ref(), &row.asks)?)?
             .checked_add(change_state_bytes(&row.change.state, 0)?),
         Stored::ChangeHot(row) => skein_lib::len_u64(row.signed.len())
             .checked_mul(u64::try_from(size_of::<SignOff>()).ok()?)?
@@ -1200,6 +1201,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 None => 0,
             })?
             .checked_add(runner_ci_bytes(row.runner_ci.as_ref())?)?
+            .checked_add(change_repair_bytes(row.delegate.as_ref(), row.previous.as_ref(), &row.asks)?)?
             .checked_add(change_state_bytes(&row.change.state, 0)?),
         Stored::ChangeCold(row) => u64::try_from(size_of::<ChangeCold>())
             .ok()?
@@ -1352,6 +1354,46 @@ fn runner_ci_bytes(ci: Option<&RunnerCi>) -> Option<u64> {
     }
 }
 
+fn settlement_bytes(files: &[Box<[u8]>]) -> Option<u64> {
+    let mut total = skein_lib::len_u64(files.len()).checked_mul(skein_lib::len_u64(size_of::<Box<[u8]>>()))?;
+    for file in files {
+        total = total.checked_add(skein_lib::len_u64(file.len()))?;
+    }
+    Some(total)
+}
+
+fn repair_bytes(why: &temper_engine_domain_forge_change::Repair) -> Option<u64> {
+    if let temper_engine_domain_forge_change::Repair::LandingAt { settled: Some(value), .. } = why {
+        settlement_bytes(&value.files)
+    } else {
+        Some(0)
+    }
+}
+
+fn asked_settlement_bytes(ask: &temper_engine_domain_forge_change::Ask) -> Option<u64> {
+    if let temper_engine_domain_forge_change::Ask::Repair { settled: Some(value), .. } = ask {
+        settlement_bytes(&value.files)
+    } else {
+        Some(0)
+    }
+}
+
+fn change_repair_bytes(
+    delegate: Option<&(u64, temper_engine_domain_forge_change::Delegate)>,
+    previous: Option<&PreviousLink>,
+    asks: &[temper_engine_domain_forge_change::Handed],
+) -> Option<u64> {
+    use temper_engine_domain_forge_change as change;
+    let mut total = if let Some((_, change::Delegate::Repair(why))) = delegate { repair_bytes(why)? } else { 0 };
+    if let Some(PreviousLink { ask: Some(ask), .. }) = previous {
+        total = total.checked_add(asked_settlement_bytes(ask)?)?;
+    }
+    for handed in asks {
+        total = total.checked_add(asked_settlement_bytes(&handed.ask)?)?;
+    }
+    Some(total)
+}
+
 fn change_state_bytes(value: &temper_engine_domain_forge_change::State, depth: u32) -> Option<u64> {
     use core::mem::size_of;
     use temper_engine_domain_forge_change as change;
@@ -1370,6 +1412,7 @@ fn change_state_bytes(value: &temper_engine_domain_forge_change::State, depth: u
             .ok()?
             .checked_add(skein_lib::len_u64(hold.words.len()))?
             .checked_add(change_state_bytes(was, depth.checked_add(1)?)?),
+        change::State::Repairing { why, .. } => repair_bytes(why),
         change::State::Taking { .. }
         | change::State::Producing { .. }
         | change::State::Opening { .. }
@@ -1384,7 +1427,6 @@ fn change_state_bytes(value: &temper_engine_domain_forge_change::State, depth: u
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
-        | change::State::Repairing { .. }
         | change::State::WaitingCopy { .. }
         | change::State::Landing { .. }
         | change::State::Ended

@@ -25,7 +25,7 @@ fn repair(why: change::Repair, requested: bool, live: bool) -> (World, skein_for
     let mut row = change_row();
     row.pull = Some(pull);
     row.change.last_head = Some(head);
-    row.change.state = change::State::Repairing { requested, why };
+    row.change.state = change::State::Repairing { requested, why: why.clone() };
     row.change.repairs = u32::from(requested);
     if live {
         row.delegate = Some((REPAIR, change::Delegate::Repair(why)));

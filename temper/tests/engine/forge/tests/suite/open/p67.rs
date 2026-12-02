@@ -27,10 +27,15 @@ fn a_no_change_landing_repair_regates_once() {
         .expect("the gate kept its failed receipt");
     let head = world.change(CHANGE).change.last_head.expect("change head");
     let candidate = world.landing(LANDING).landing.members[0].candidate.expect("failed candidate");
-    let kind = change::Delegate::Repair(change::Repair::LandingAt { gate: 0, candidate, below: None });
+    let kind = change::Delegate::Repair(change::Repair::LandingAt {
+        gate: 0,
+        candidate,
+        settled: Some(landings::unreported_settlement()),
+        below: None,
+    });
     assert_eq!(
         changes::change_step_task(&mut world, CHANGE, 300, change::Status::Passed, Box::new([]), false, false),
-        change::Decision::Delegate(kind)
+        change::Decision::Delegate(kind.clone())
     );
     world.event(top::Event::Delegated { task: CHANGE, child: 91, kind, close_at: None });
     world.event(top::Event::DelegateResult {

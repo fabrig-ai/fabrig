@@ -257,7 +257,7 @@ pub(super) fn surrender(d: &mut Domain, env: &Env<Limits>, task: u64, holder: u6
         && owner == holder
     {
         if let Some(update) = &row.copy_update
-            && (update.readback || !finish_enrolled(row.delegate))
+            && (update.readback || !finish_enrolled(row.delegate.as_ref()))
         {
             row.copy_update = None;
             super::save_queue_change(d, env, None, row, out);
@@ -266,7 +266,7 @@ pub(super) fn surrender(d: &mut Domain, env: &Env<Limits>, task: u64, holder: u6
     }
 }
 
-fn finish_enrolled(delegate: Option<(u64, change::Delegate)>) -> bool {
+fn finish_enrolled(delegate: Option<&(u64, change::Delegate)>) -> bool {
     if let Some((_, change::Delegate::Finish)) = delegate {
         return true;
     }

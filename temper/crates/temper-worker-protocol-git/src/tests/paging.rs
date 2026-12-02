@@ -212,7 +212,7 @@ fn a_last_page_marker_refuses_without_staging_the_worker_index() {
     super::view::empty(&mut started);
     assert_eq!(
         started.done(),
-        Some((fixtures::OWNER, git::Done::Conflicted { files: Box::new([b"ee".as_slice().into()]), cut: false }))
+        Some((fixtures::OWNER, git::Done::conflicted(Box::new([b"ee".as_slice().into()]), false)))
     );
     assert!(started.below.out.io.is_empty());
 }

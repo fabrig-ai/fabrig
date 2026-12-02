@@ -376,6 +376,7 @@ pub enum Request {
     PreMergeNote {
         run: Token,
         attempt: Token,
+        prepare: bool,
         text: Box<[u8]>,
         stderr: Box<[u8]>,
     },
@@ -393,6 +394,7 @@ pub struct PreMergeJob {
     pub run: Token,
     pub attempt: Token,
     pub ceiling: u32,
+    pub prepare: bool,
     pub deadline: skein_lib::Duration,
     pub most: u32,
 }

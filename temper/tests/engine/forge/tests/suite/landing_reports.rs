@@ -60,6 +60,22 @@ fn world(reports: bool, fault: bool, contents: &[u8], limit: u32, report: landin
     world
 }
 
+fn clean_landing_steps(world: &mut World) -> impl Iterator<Item = landing::Decision> + '_ {
+    // Report the clean merge after the scripted worker pushes it. A missing
+    // prepare report leaves the settlement unknown (landing-prepare.md, 1.4).
+    const CLEAN_PREPARE: &[u8] = br#"{"combined":[{"member":1,"by":"merge"}]}"#;
+    let mut report: &[u8] = b"";
+    (100..180).map(move |entry| {
+        let decision = landings::step_landing_report(world, LANDING, entry, report);
+        report = b"";
+        if matches!(decision, landing::Decision::Prepare { .. }) {
+            world.prepare_landing(LANDING, false);
+            report = CLEAN_PREPARE;
+        }
+        decision
+    })
+}
+
 fn gate_report() -> landing::GateReport {
     landing::GateReport {
         artifact: b"failed".as_slice().into(),
@@ -82,8 +98,7 @@ fn gate_receipts_read_reports_only_for_failed_workflow_steps() {
     ] {
         let mut world = world(reports, fault, contents, limit, gate_report());
         let mut terminal = None;
-        for entry in 100..180 {
-            let decision = landings::step_landing(&mut world, LANDING, entry);
+        for decision in clean_landing_steps(&mut world) {
             if matches!(
                 decision,
                 landing::Decision::Leave { .. } | landing::Decision::Finish | landing::Decision::Hold(_)
@@ -138,6 +153,7 @@ fn gate_receipts_read_reports_only_for_failed_workflow_steps() {
                 change::Decision::Delegate(change::Delegate::Repair(change::Repair::LandingAt {
                     gate: 0,
                     candidate,
+                    settled: None,
                     below: None
                 }))
             );
@@ -168,23 +184,22 @@ fn a_landing_repair_names_failed_tests_with_their_receipts_labels() {
                 ..gate_report()
             },
         );
-        let (gate, candidate) = (100..180)
-            .find_map(|entry| {
-                if let landing::Decision::Leave { why: landing::Leave::Failed { gate, .. }, .. } =
-                    landings::step_landing(&mut world, LANDING, entry)
-                {
-                    Some((gate, world.landing(LANDING).landing.members[0].candidate.expect("failed candidate")))
+        let gate = clean_landing_steps(&mut world)
+            .find_map(|decision| {
+                if let landing::Decision::Leave { why: landing::Leave::Failed { gate, .. }, .. } = decision {
+                    Some(gate)
                 } else {
                     None
                 }
             })
             .expect("the report refuses the candidate");
-        let why = change::Repair::LandingAt { gate, candidate, below: None };
+        let candidate = world.landing(LANDING).landing.members[0].candidate.expect("failed candidate");
+        let why = change::Repair::LandingAt { gate, candidate, settled: None, below: None };
         assert_eq!(
             changes::change_step_task(&mut world, CHANGE, 300, change::Status::Passed, Box::new([]), false, false),
-            change::Decision::Delegate(change::Delegate::Repair(why)),
+            change::Decision::Delegate(change::Delegate::Repair(why.clone())),
         );
-        let words = world.repair_words(CHANGE, why);
+        let words = world.repair_words(CHANGE, &why);
         let lines: Vec<_> =
             std::str::from_utf8(&words).unwrap().lines().filter(|line| line.starts_with("Failed test: ")).collect();
         assert_eq!(lines, expected);

@@ -253,7 +253,7 @@ fn a_conflicted_merge_copies_its_unmerged_index_and_merge_files() {
     );
     assert_eq!(
         s.done(),
-        Some((fixtures::OWNER, git::Done::Conflicted { files: Box::new([b"conflict".as_slice().into()]), cut: false }))
+        Some((fixtures::OWNER, git::Done::conflicted(Box::new([b"conflict".as_slice().into()]), false)))
     );
 }
 
