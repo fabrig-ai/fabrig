@@ -2505,6 +2505,7 @@ const WALK_HELD: c::ObjectKey = c::ObjectKey::Escalation(10);
 pub(super) fn walk_root(choices: bool) -> Domain {
     use jig_client::Up;
     let mut root = f::signed_out();
+    f::event(&mut root, Event::Launchpad);
     let mut out = f::event(
         &mut root,
         Event::Start {
@@ -2549,10 +2550,9 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                 subject: jig_client::Watchable::Jig(c::Subject::Inbox { project, .. }),
                 ..
             } => {
-                // Home's walks use the project's needs rows. Left-off cards are still read by object
-                // (temper/docs/design/client/pages/needs-you-state.md, 1, The needs' rows).
+                // The walk reads the launchpad's unfiltered inbox. The same objects are on Home's project watch.
                 let mut rows = List::with_capacity(2);
-                if project == Some(1) {
+                if project.is_none() || project == Some(1) {
                     for (number, object) in
                         [(9, c::InboxObject::Question { message: 1 }), (10, c::InboxObject::Escalation { revision: 1 })]
                     {
@@ -2561,7 +2561,7 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                             card: Some(c::Card::LeftOff),
                             reply: None,
                             task: c::TaskLink::Stored { number, status: None },
-                            project,
+                            project: Some(1),
                             object,
                             activity: Some(1),
                             at: Some(f::NOW),

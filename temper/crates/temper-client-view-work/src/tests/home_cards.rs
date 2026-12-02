@@ -914,7 +914,28 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
     };
     f::needs::deliver_asked(&mut cross, watch, Some(reach));
     let question_cards = cross.pages().inbox().unwrap().cards.as_slice().to_vec();
-    f::root_event(&mut cross, d::Event::Went { place: d::Place::Address(d::Address::Home { project: f::PROJECT }) });
+    // Leave the inbox's decision watches, then deliver both projects' reasons to All projects Home.
+    let mut leaving = skein_lib::Queue::uncapped();
+    f::needs::event(
+        &mut cross,
+        d::Event::Went { place: d::Place::Address(d::Address::Settings { project: f::PROJECT }) },
+        &mut leaving,
+    );
+    for request in &leaving {
+        if let d::Request::Unlinked {
+            request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Close { watch } },
+        } = request
+        {
+            f::root_event(
+                &mut cross,
+                d::Event::Client {
+                    event: jig_client::Event::Up {
+                        up: jig_client::Up::WatchEnded { watch: *watch, end: jig_client::contract::WatchEnd::Closed },
+                    },
+                },
+            );
+        }
+    }
     let mut opening = skein_lib::Queue::uncapped();
     f::needs::event(&mut cross, d::Event::Went { place: d::Place::Address(d::Address::AllHome) }, &mut opening);
     for request in &opening {
@@ -927,9 +948,8 @@ fn shared_question_reason_uses_the_first_objects_offers_but_not_across_projects(
             && let Some(watching) =
                 temper_client_protocol_wire::decode_watching(&record.bytes, &temper_client_protocol_wire::v1::CEILINGS)
             && let temper_client_protocol_wire::v1::Watch::Decided(subject) = &watching.watch
-            && subject.project == f::SECOND_PROJECT
         {
-            f::needs::deliver_asked_for(&mut cross, *watch, f::SECOND_PROJECT, Some(reach));
+            f::needs::deliver_asked_for(&mut cross, *watch, subject.project, Some(reach));
         }
     }
     let (tree, _) = draw(&cross, &question_cards.iter().map(Need::Card).collect::<Vec<_>>(), true, &f::browser_words());

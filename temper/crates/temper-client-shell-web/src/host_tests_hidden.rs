@@ -15,7 +15,11 @@ const NEED: &[u8] = b"Which label should we use?";
 #[test]
 fn hidden_home_draws_the_changed_goal_and_new_question_once_when_shown() {
     hidden_project(b"/projects/7", |tree, shown| {
-        assert_eq!(contains(&main_text(tree), NEED), shown, "Home shows the new question after drawing");
+        let count = if shown { b"Needs you 1".as_slice() } else { b"Needs you".as_slice() };
+        let links =
+            tree.nodes().iter().filter(|node| node.role == skein_ui::Role::Link && node.name.as_deref() == Some(count));
+        assert_eq!(links.count(), 1, "Home's rail counts the new question after drawing");
+        assert!(!contains(&main_text(tree), NEED), "the question itself stays on Needs you");
     });
 }
 
@@ -297,25 +301,7 @@ fn initial_document(
                     *forges = Some(delivery(watch, w::Owned { record, ..open.subject }, 1));
                     return None;
                 }
-                f::Watch::Status(_) => wire::project_status(&f::ProjectStatus {
-                    project: PLAYGROUND_PROJECT,
-                    landed: 1,
-                    main: 1,
-                    last_landed: None,
-                    last_main: None,
-                    read: None,
-                    read_main: 0,
-                    writing: false,
-                    recent_main: List::with_capacity(0),
-                    brief: None,
-                    previous: None,
-                    seen: 1,
-                    seen_main: 1,
-                    queued: 0,
-                    red: false,
-                    branch: b"main".as_slice().into(),
-                    unpaid: false,
-                }),
+                f::Watch::Status(_) => wire::project_status(&status()),
                 f::Watch::Dismissed => wire::dismissals(&f::Dismissals {
                     dismissed: List::from_boxed(Box::new([f::PersonFact::ToBegin(f::ToBegin {
                         project: PLAYGROUND_PROJECT,
@@ -325,6 +311,37 @@ fn initial_document(
             };
             Some(delivery(watch, w::Owned { record, ..open.subject }, 1))
         }
+    }
+}
+
+fn status() -> f::ProjectStatus {
+    f::ProjectStatus {
+        project: PLAYGROUND_PROJECT,
+        landed: 1,
+        main: 1,
+        last_landed: None,
+        last_main: None,
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
+        brief: Some(f::StatusBrief {
+            points: List::from_boxed(Box::new([b"The first box is ready to pack.".as_slice().into()])),
+            purposes: List::from_boxed(Box::new([f::StatusPurpose {
+                name: b"Get the boxes ready".as_slice().into(),
+                pieces: List::from_boxed(Box::new([GOAL])),
+            }])),
+            at: 0,
+            landed: 1,
+            main: 1,
+        }),
+        previous: None,
+        seen: 0,
+        seen_main: 0,
+        queued: 0,
+        red: false,
+        branch: b"main".as_slice().into(),
+        unpaid: false,
     }
 }
 

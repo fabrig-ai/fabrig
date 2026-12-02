@@ -239,7 +239,9 @@ fn load_read(down: &Down) -> LoadRead {
     let limits = f::limits().forge;
     match down {
         Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } => {
-            if query.label == Some(3) {
+            if query.phase.is_some() {
+                LoadRead::Other
+            } else if query.label == Some(3) {
                 LoadRead::Roles
             } else if query.tracked == Some(true) {
                 LoadRead::Goals
@@ -385,7 +387,14 @@ fn read_home(
             },
             Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } => {
                 let mut rows = List::with_capacity(u32::try_from(chats.len().max(goals.len())).unwrap());
-                for row in if query.tracked == Some(true) { goals } else { chats } {
+                let source = if query.phase.is_some() {
+                    &[][..]
+                } else if query.tracked == Some(true) {
+                    goals
+                } else {
+                    chats
+                };
+                for row in source {
                     if query.project.is_none() || query.project == Some(row.project) {
                         rows.push(row.clone()).unwrap();
                     }

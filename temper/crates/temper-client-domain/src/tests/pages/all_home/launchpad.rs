@@ -50,6 +50,10 @@ fn inbox_watch(fixture: &Across) -> Token {
     fixture.watch(Watchable::Jig(c::Subject::Inbox { window: inbox.window, project: inbox.filter.project, parts }))
 }
 fn inbox(fixture: &mut Across, projects: &[u32]) -> Queue<Request> {
+    let watch = inbox_watch(fixture);
+    deliver_inbox(fixture, watch, projects)
+}
+fn deliver_inbox(fixture: &mut Across, watch: Token, projects: &[u32]) -> Queue<Request> {
     let mut rows = List::uncapped();
     for (index, &project) in projects.iter().enumerate() {
         rows.push(f::inbox_entry(
@@ -72,10 +76,7 @@ fn inbox(fixture: &mut Across, projects: &[u32]) -> Queue<Request> {
         0,
         false,
     );
-    fixture.up(Up::Watched {
-        watch: inbox_watch(fixture),
-        event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(document))),
-    })
+    fixture.up(Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(document))) })
 }
 fn questions(fixture: &mut Across, out: &Queue<Request>) {
     for request in out {
@@ -128,11 +129,22 @@ fn launchpad_is_opt_in_and_applies_on_the_next_home_entry() {
                 "enabled={enabled}, project={project}"
             );
         }
-        assert_eq!(
-            fixture.root.pages().inbox().expect("Home inbox").filter,
-            if enabled { Filter::ALL } else { Filter { project: Some(FIRST), kind: None, goal: None } }
-        );
-        let out = inbox(&mut fixture, &[]);
+        let project_needs = Watchable::Jig(c::Subject::Inbox {
+            project: Some(FIRST),
+            window: fixture.limits.client.domain.rows,
+            parts: List::from_boxed(Box::new([temper_client_domain_forge::parts::asks(
+                temper_client_protocol_wire::NEED_PART,
+            )])),
+        });
+        assert_eq!(fixture.watches(project_needs.clone()), 1, "Home always reads its project needs");
+        let watch = if enabled {
+            assert_eq!(fixture.root.pages().inbox().expect("launchpad inbox").filter, Filter::ALL);
+            inbox_watch(&fixture)
+        } else {
+            assert!(fixture.root.pages().inbox().is_none(), "project Home counts needs without an inbox page");
+            fixture.watch(project_needs)
+        };
+        let out = deliver_inbox(&mut fixture, watch, &[]);
         for request in &out {
             if let Request::Unlinked {
                 request:
