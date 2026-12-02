@@ -8,9 +8,3 @@
 - **Not yet:** 1: the events table's `Own { command }` row: no `Web`,
   and `Duties.open` never carries the printed link [in flight: change
   8716].
-- **Not yet:** 1, *A key*: the host keeps no last deletion of skein's
-  key reader [in flight: change 30569].
-- **Not yet:** 1: the events table's `Back` row: Left at a chat's box's
-  start makes `Command { command: New }` and wants no row; the
-  `Picked` row: Down from the box enters nothing and Up at the list's
-  first row stays [in flight: change 30570].
