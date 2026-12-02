@@ -70,6 +70,21 @@ pub fn needs_sentence(w: &Words, needs: Needs, unknown: &[u8]) -> Box<[u8]> {
     }
 }
 
+#[must_use]
+pub fn brief_words(points: &[Box<[u8]>]) -> Option<Box<[u8]>> {
+    let least = u32::try_from(points.len()).expect("bounded points");
+    let mut parts = skein_lib::List::<&[u8]>::with_capacity(least.saturating_mul(2));
+    for point in points {
+        if !point.is_empty() {
+            if !parts.is_empty() {
+                parts.push(b" ").expect("space fits");
+            }
+            parts.push(point).expect("point fits");
+        }
+    }
+    if parts.is_empty() { None } else { Some(skein_lib::bytes::concat(parts.as_slice())) }
+}
+
 pub fn intro_words(w: &Words, name: &[u8], facts: &Facts, times: &mut Times) -> Intro {
     let previous = match &facts.status {
         Status::Shown(status) => status.previous,
@@ -85,12 +100,7 @@ pub fn intro_words(w: &Words, name: &[u8], facts: &Facts, times: &mut Times) -> 
     let accounts = brief.is_none() && facts.unpaid() && !facts.to_begin();
     let (lede, byline) = match brief {
         Some(brief) => {
-            let lede = match (brief.sentence.is_empty(), brief.lede.is_empty()) {
-                (false, false) => Some(crate::accounts::words::join(&[&brief.sentence, b" ", &brief.lede])),
-                (false, true) => Some(brief.sentence.clone()),
-                (true, false) => Some(brief.lede.clone()),
-                (true, true) => None,
-            };
+            let lede = brief_words(brief.points.as_slice());
             let at = times.say(w, TimeForm::Clock, skein_lib::Wall::from_nanos(brief.at));
             (lede, Some(w.say(Word::HomeByline, &[Hole::Name(at)])))
         }

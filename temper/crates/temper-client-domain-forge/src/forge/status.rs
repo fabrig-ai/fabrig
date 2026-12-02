@@ -27,7 +27,7 @@ pub fn document(record: &Family, limits: Limits) -> Option<w::ProjectStatus> {
 #[must_use]
 pub fn ask(project: u32, limits: &Limits) -> Option<Ask> {
     let bounds = wire_limits(limits)?;
-    let looked = w::Looked { project };
+    let looked = w::Looked { project, act: w::LookAct::Look };
     let record = w::Requesting { request: w::Request::Looked(looked) };
     Some(Ask::Family {
         scope: c::Scope::Project(project),

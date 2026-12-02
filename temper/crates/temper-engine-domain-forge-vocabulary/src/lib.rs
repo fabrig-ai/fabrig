@@ -130,8 +130,9 @@ pub use making::{
 };
 pub use public::{PublicAsk, PublicMade, PublicTask};
 pub use status::{
-    BRIEF_LEDE_BYTES, BRIEF_SENTENCE_BYTES, Brief, Looked, LookedAnswer, PersonBrief, ProjectFacts, SITTING,
-    StatusRunning, StatusView, status_paragraphs, status_subject,
+    BRIEF_POINT_BOUND, BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, LookAct, Looked, LookedAnswer, PURPOSE_NAME_BYTES,
+    PURPOSE_PIECES, PURPOSES, PersonBrief, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING, StatusRunning,
+    StatusView, status_paragraphs, status_subject,
 };
 pub use workflows::{WORKFLOW_BYTES, WORKFLOWS};
 
@@ -785,11 +786,10 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             Some(bytes)
         }
         Stored::PersonBrief(row) => Some(match &row.brief {
-            Some(brief) => {
-                skein_lib::len_u64(brief.sentence.len()).checked_add(skein_lib::len_u64(brief.lede.len()))?
-            }
+            Some(brief) => skein_lib::len_u64(brief.heap_bytes()),
             None => 0,
         }),
+        Stored::ProjectFacts(row) => Some(skein_lib::len_u64(size_of_val(row.recent_main.as_ref()))),
         Stored::Landing(row) => landing::row_bytes(row),
         Stored::Receipt { key, receipt } => landing::receipt_bytes(key, receipt),
         Stored::Call { answer, .. } => match answer {
@@ -994,7 +994,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
         | Stored::RedNumber { .. }
         | Stored::RefusedSetting(_)
         | Stored::Away(_)
-        | Stored::ProjectFacts(_)
         | Stored::Looked(_)
         | Stored::Dismissed { .. }
         | Stored::PersonLink(_)

@@ -654,9 +654,17 @@ pub fn status() -> f::ProjectStatus {
         main: 9,
         last_landed: Some(RECENT),
         last_main: Some(RECENT),
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
         brief: Some(f::StatusBrief {
-            sentence: b"The fixtures landed.".as_slice().into(),
-            lede: b"The fixtures landed. The shop is ready.".as_slice().into(),
+            points: List::from_boxed(Box::new([
+                b"The fixtures landed.".as_slice().into(),
+                b"The fixtures landed. The shop is ready.".as_slice().into(),
+            ])),
+
+            purposes: List::with_capacity(0),
             at: RECENT,
             landed: 9,
             main: 9,

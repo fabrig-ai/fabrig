@@ -337,20 +337,24 @@ fn briefs(part: &mut Launchpad, facts: &all_home::Facts, words: &Words, wall: Wa
     let Some(brief) = all_home::brief(facts) else { return };
     let mut joined: Box<[u8]> = Box::default();
     for line in &brief.lines {
-        for project in &facts.projects {
-            if project.project == line.project
-                && let home::Status::Shown(document) = &project.status
-                && let Some(brief) = &document.brief
-            {
-                if opened {
-                    push(&mut part.lines, Role::Paragraph, &concat(&[&line.name, b": ", &brief.sentence]), None);
-                    push(&mut part.lines, Role::Paragraph, &brief.lede, None);
-                } else {
-                    let gap: &[u8] = if joined.is_empty() { b"" } else { b" " };
-                    joined = concat(&[&joined, gap, &line.name, b": ", &brief.sentence]);
+        if opened {
+            push(&mut part.lines, Role::Paragraph, &concat(&[&line.name, b": ", &line.sentence]), None);
+            for project in &facts.projects {
+                if project.project == line.project
+                    && let home::Status::Shown(document) = &project.status
+                    && let Some(brief) = &document.brief
+                {
+                    if let Some((_, rest)) = brief.points.as_slice().split_first()
+                        && let Some(words) = temper_client_view_parts::common::home::brief_words(rest)
+                    {
+                        push(&mut part.lines, Role::Paragraph, &words, None);
+                    }
+                    break;
                 }
-                break;
             }
+        } else {
+            let gap: &[u8] = if joined.is_empty() { b"" } else { b" " };
+            joined = concat(&[&joined, gap, &line.name, b": ", &line.sentence]);
         }
     }
     if !joined.is_empty() {

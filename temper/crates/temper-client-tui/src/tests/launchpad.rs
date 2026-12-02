@@ -59,6 +59,10 @@ fn status(brief: bool) -> w::ProjectStatus {
         seen_main: if brief { 0 } else { 3 },
         last_landed: Some(BRIEF_AT + MINUTE),
         last_main: Some(BRIEF_AT),
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
         previous: Some(0),
         queued: 0,
         red: false,
@@ -67,8 +71,9 @@ fn status(brief: bool) -> w::ProjectStatus {
         brief: if brief {
             Some({
                 w::StatusBrief {
-                    sentence: SENTENCE.as_bytes().into(),
-                    lede: LEDE.as_bytes().into(),
+                    points: List::from_boxed(Box::new([SENTENCE.as_bytes().into(), LEDE.as_bytes().into()])),
+
+                    purposes: List::with_capacity(0),
                     at: BRIEF_AT,
                     landed: 3,
                     main: 3,
@@ -442,9 +447,15 @@ fn read_home(
                 }
                 if let Some(brief) = parts.brief {
                     let mut brief = brief;
-                    brief.lede = if other { SHOP_LEDE.as_bytes() } else { lede }.into();
+                    brief.points = if other {
+                        List::from_boxed(Box::new([
+                            b"One change landed in shop.".as_slice().into(),
+                            SHOP_LEDE.as_bytes().into(),
+                        ]))
+                    } else {
+                        List::from_boxed(Box::new([SENTENCE.as_bytes().into(), lede.into()]))
+                    };
                     if other {
-                        brief.sentence = b"One change landed in shop.".as_slice().into();
                         brief.at = 480 * MINUTE;
                         brief.landed = 4;
                         brief.main = 1;

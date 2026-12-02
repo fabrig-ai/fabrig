@@ -126,6 +126,7 @@ fn a_new_spell_takes_the_wall_and_the_landed_count() {
                         main,
                         last_landed: NOW,
                         last_main: NOW,
+                        recent_main: Box::default(),
                     }),
                 },
             );

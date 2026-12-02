@@ -270,8 +270,9 @@ fn heard(
     assert_eq!(brief.landed, running.landed);
     assert_eq!(brief.findings, running.findings);
     assert!(brief.findings.is_some());
-    assert_eq!(brief.sentence.as_ref(), SENTENCE);
-    assert_eq!(brief.lede.as_ref(), b"The review passed and the branch is ready.");
+    assert_eq!(brief.points[0].as_ref(), SENTENCE);
+    assert_eq!(brief.points.len(), 1);
+    assert!(brief.purposes.is_empty());
     brief
 }
 fn new_to(status: &forge_top::StatusView, brief: &forge_top::Brief) {

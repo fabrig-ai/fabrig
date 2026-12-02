@@ -2593,8 +2593,9 @@ pub(super) fn walk_root(choices: bool) -> Domain {
             {
                 use temper_client_protocol_wire::{self as wire, v1 as w};
                 let brief = w::StatusBrief {
-                    sentence: b"One change landed.".as_slice().into(),
-                    lede: Box::default(),
+                    points: List::from_boxed(Box::new([b"One change landed.".as_slice().into()])),
+
+                    purposes: List::with_capacity(0),
                     at: 0,
                     landed: 1,
                     main: 1,
@@ -2607,6 +2608,10 @@ pub(super) fn walk_root(choices: bool) -> Domain {
                     seen_main: 0,
                     last_landed: Some(0),
                     last_main: Some(0),
+                    read: None,
+                    read_main: 0,
+                    writing: false,
+                    recent_main: List::with_capacity(0),
                     previous: Some(0),
                     queued: 0,
                     red: false,

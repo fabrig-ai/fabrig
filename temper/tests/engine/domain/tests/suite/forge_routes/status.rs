@@ -108,7 +108,7 @@ fn look_request(world: &mut World, number: u8) {
         scope: people::ApplicationScope::Project(PROJECT),
         digest: [number; 32],
         carried: None,
-        request: engine::Application::Looked { project: PROJECT },
+        request: engine::Application::Looked { project: PROJECT, act: forge_top::LookAct::Look },
     }));
 }
 fn looked(world: &mut World, number: u8) {
@@ -341,8 +341,9 @@ fn finish(world: &mut World, run: &engine::Assignment) {
 }
 fn assert_brief(world: &mut World) {
     let brief = own_brief(world).brief.as_ref().expect("saved status brief");
-    assert_eq!(brief.sentence.as_ref(), SENTENCE);
-    assert_eq!(brief.lede.as_ref(), b"The review passed and the branch is ready.");
+    assert_eq!(brief.points[0].as_ref(), SENTENCE);
+    assert_eq!(brief.points.len(), 1);
+    assert!(brief.purposes.is_empty());
     assert_eq!(brief.landed, 1);
     assert_eq!(own_brief(world).running, None);
     let expected = brief.clone();
@@ -1263,8 +1264,8 @@ fn status_words_keep_recently_ended_but_not_live_milestones() {
     let old = ended_milestone(201, b"Old", minute(19, 59), forge_top::MilestoneOutcome::Complete);
     let mut facts = forge_top::PersonBrief { party: 1, project: PROJECT, brief: None, running: None, unpaid: None };
     facts.brief = Some(forge_top::Brief {
-        sentence: b"Earlier brief".as_slice().into(),
-        lede: Box::new([]),
+        points: Box::new([b"Earlier brief".as_slice().into()]),
+        purposes: Box::default(),
         at: minute(20, 0),
         landed: 0,
         main: 0,

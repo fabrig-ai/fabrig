@@ -121,7 +121,7 @@ fn with_brief(project: u32, landed: u64, seen: u64, previous: Option<u64>, at: u
     document.previous = previous;
     let mut brief = document.brief.unwrap();
     brief.at = at;
-    brief.lede = b"Ready! More follows.".as_slice().into();
+    brief.points = List::from_boxed(Box::new([b"Ready!".as_slice().into(), b"More follows.".as_slice().into()]));
     document.brief = Some(brief);
     project_status(document)
 }
@@ -168,26 +168,6 @@ fn joined_briefs_keep_the_four_newest_new_to_you() {
         let facts = facts(projects);
         assert_eq!(all_home::brief(&facts), expected, "{case}");
         assert_eq!(all_home::intro(&facts).brief, expected, "intro: {case}");
-    }
-}
-#[test]
-fn first_sentence_ends_at_punctuation_then_space_or_end() {
-    let rows: &[(&[u8], &[u8])] = &[
-        (b"One. Two.", b"One."),
-        (b"v1.2 is out. Then", b"v1.2 is out."),
-        (b"No stop", b"No stop"),
-        (b"Why? Because.", b"Why?"),
-        (b"Ready! More.", b"Ready!"),
-        (b"End.", b"End."),
-        (b"End!", b"End!"),
-        (b"End?", b"End?"),
-        (b"No!space?here.Then", b"No!space?here.Then"),
-        (b"Line.\nNext", b"Line.\nNext"),
-        ("Café. Next".as_bytes(), "Café.".as_bytes()),
-        (b"", b""),
-    ];
-    for (lede, expected) in rows {
-        assert_eq!(all_home::first_sentence(lede), *expected, "{lede:?}");
     }
 }
 #[test]
