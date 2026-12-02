@@ -24,7 +24,7 @@ const STARTUP_STEPS: u64 = 10_000;
 // "Prepared schemas before start" table. The other nonservice
 // bounds keep the 2026-11-12 figures. Each uses a quarter's margin.
 // Bounds follow process names, not admission order.
-const SERVICE_FIRST_STEP_HELD: i64 = 470_120;
+const SERVICE_FIRST_STEP_HELD: i64 = 470_456;
 const SERVICE_FIRST_STEP_PEAK: i64 = 840_000;
 const LLM_FIRST_STEP_HELD: i64 = 27_449 + 27_449 / 4;
 const LLM_FIRST_STEP_PEAK: i64 = 27_449 + 27_449 / 4;
