@@ -1,7 +1,9 @@
 # settings: status
 
-2026-11-30. Where the tree's code lags or departs from [settings.md](settings.md).
+2026-12-02. Where the tree's code lags or departs from [settings.md](settings.md).
 
+- **Not yet:** 2: a change's items completed for a return before its
+  first check [in flight: change 31074].
 
 
 - **Not yet:**  engine slots, hello and placement remain `fleet.status.md` (Not yet, the whole document).  the point-load fences remain `vocabulary.status.md`, 1.2, and `decisions.status.md`, 1.3.
