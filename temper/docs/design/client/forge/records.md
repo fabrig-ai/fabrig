@@ -426,15 +426,16 @@
   - `project`;
   - `landed`, u64, the changes landed into every landing branch of the
     project; `last_landed`, the time of the latest, option;
-  - `brief`, option, `StatusBrief`: `sentence` (at most 200 bytes), `lede`
-    (at most 600), `at`, and `landed`, the count it covers: the
-    watcher's own brief;
-  - `unpaid`, bool, appended after `branch`: whether the watcher's last
+  - `brief`, option, `StatusBrief`, the watcher's own brief: `points`,
+    one to four, each at most 200 bytes; `purposes`, at most four
+    `StatusPurpose { name, pieces }`, a name of at most 80 bytes and at
+    most 16 task numbers; `at`; `landed` and `main`, the counts it
+    covers (`../../domain/forge/attention.md`, 3, *Heard*);
+  - `unpaid`, bool: whether the watcher's last
     status run found nothing to pay for it (`../../domain/forge/attention.md`,
-    3, *When nothing pays*). Its field changes the client wire's
-    layout, its version frozen (`../../protocol/wires.md`, 9);
-  - `previous`, option, the party's last look of the sitting before; and
-    `seen`, u64, the `landed` count then;
+    3, *When nothing pays*);
+  - `previous`, option, the party's last look of the sitting before, as
+    of the read; and `seen`, u64, the `landed` count then;
   - `queued`, u32, what the subject `changes` counts, every member of its
     queues untruncated, the rows listed and `more` (9): kept by the forge
     domain, memory-only, per project, counted by the same rules that make
@@ -447,19 +448,26 @@
     wherever a queue's members can move. `red`, whether the
     home repository's landing branch is red; and `branch`, its name, at
     most 1024 bytes, empty with no home;
-  - appended after `unpaid`, each with its default: `main`, u64 `= 0`,
-    the pieces of work landed into main, a goal once and a change of no
-    goal once (`../../domain/forge/attention.md`, 2); `last_main`, the
-    time of the latest, option `= none`; and `seen_main`, u64 `= 0`, the
-    `main` count at `previous`. `StatusBrief` ends with `main`, u64 `= 0`,
-    the `main` count it covers, 0 for a brief written before it. A page
-    reads `main`, `last_main` and `seen_main` for what landed; `landed`,
-    `last_landed` and `seen` stay as they are, every landing branch
-    counted. The fields change the client wire's layout, its version
-    frozen.
+  - `main`, u64, the pieces of work landed into main, a goal once and a
+    change of no goal once (`../../domain/forge/attention.md`, 2);
+    `last_main`, the time of the latest, option; `seen_main`, u64, the
+    `main` count at `previous`. A page reads these for what landed;
+    `landed`, `last_landed` and `seen` count every landing branch;
+  - `read`, option, when the watcher last read their brief, and
+    `read_main`, u64, `main` then; `writing`, bool, a run of theirs in
+    flight; `recent_main`, at most 512 times, the pieces of work landed
+    into main in the 26 hours before the read, oldest first.
 
   Times are nanoseconds since the epoch. It is marked with the subject
-  `changes`, and at a look and a brief.
+  `changes`, and at a look, a run asked and a brief. A field moved here
+  changes the client wire's layout, its version frozen
+  (`../../protocol/wires.md`, 9): an older page is refused by name and
+  reloads.
+- **`Looked { project, act }`,** a FORGE request on the project's
+  scope, `act` the `LookAct` `look`, `read` or `refresh`: the page's
+  look, Dashboard chosen, or Brief's Refresh (`../pages/home.md`, 1;
+  `../../domain/forge/attention.md`, 2). Its outcome is `looked`; past the
+  bound of looks it is refused too large.
 ## 12. Approvals
 - **The changes waiting on a person's review, the subject `approvals`:** of
   the party's own scope, with no fields, its window unused; on the wire
