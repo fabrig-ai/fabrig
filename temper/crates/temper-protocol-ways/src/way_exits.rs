@@ -41,7 +41,7 @@ pub fn exits(offered: &[Way]) -> Box<[Exit]> {
     result.into_boxed()
 }
 
-pub(crate) fn read_takes(file: &mut File, way: &Way) -> Box<[Take]> {
+pub(crate) fn read_takes(file: &mut File, way: &Way, written: bool) -> Box<[Take]> {
     let Some(raw) = file.value(file.root(), b"takes") else { return Box::default() };
     let why = b"an array of distinct offer input names";
     let Some(array) = file.array(raw, b"takes", why, false) else { return Box::default() };
@@ -65,8 +65,23 @@ pub(crate) fn read_takes(file: &mut File, way: &Way) -> Box<[Take]> {
         values.push(take).expect("a slot per distinct input");
     }
 
-    let has_diff = values.as_slice().contains(&Take::Diff);
     let start = find(&way.tasks, &way.start);
+    if !values.as_slice().is_empty()
+        && let Some(start) = start
+        && start.executor == Executor::Person
+    {
+        if written && before == file.faults.count() {
+            let why = bytes::concat(&[
+                b"`takes`: an accept can't start a person, so no chat offers this way; `",
+                &start.name,
+                b"` is a person",
+            ]);
+            file.faults.add(file.at(file.root(), b"takes"), why);
+        }
+        return Box::default();
+    }
+
+    let has_diff = values.as_slice().contains(&Take::Diff);
     for &take in values.as_slice() {
         let at = file.name_line(file.root(), b"takes", take.name());
         if has_diff && take != Take::Diff {
