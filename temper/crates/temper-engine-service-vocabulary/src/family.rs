@@ -655,6 +655,7 @@ pub fn to_root(
                     | w::Read::TaskDetails(_)
                     | w::Read::DocumentsShow(_)
                     | w::Read::DocumentsVersions(_)
+                    | w::Read::CopyChanges(_)
                     | w::Read::Limits(_)
                     | w::Read::LimitHolds(_)
                     | w::Read::Setting(_)
@@ -1743,6 +1744,7 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
             };
             w::DocumentsVersionsAnswer { result }.encode(limits).ok()
         }
+        root::ForgeReadAnswer::CopyChanges(value) => copy_changes_answer(value, limits),
         root::ForgeReadAnswer::History(value) => history::answer(value, limits),
         root::ForgeReadAnswer::Ways(value) => work::ways(*value, limits),
         root::ForgeReadAnswer::WaysBatch(value) => maps::ways_batch_answer_to_record(&value).ok()?.encode(limits).ok(),
@@ -1795,6 +1797,14 @@ pub fn forge_read(answer: root::ForgeReadAnswer, program_environment: &[u8], lim
     }
 }
 
+fn copy_changes_answer(value: Result<Box<root::CopyChanges>, Box<[u8]>>, limits: &w::Limits) -> Option<Box<[u8]>> {
+    let result = match value {
+        Ok(changes) => w::CopyChangesShown::Changes(maps::copy_changes_to_record(&changes).ok()?),
+        Err(words) => w::CopyChangesShown::Refused(w::CopyChangesRefusal { words }),
+    };
+    w::CopyChangesAnswer { result }.encode(limits).ok()
+}
+
 fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
     match read {
         w::Read::Copy(value) => Some(root::ForgeRead::Copy { task: value.task }),
@@ -1807,6 +1817,14 @@ fn forge_settings_query(read: w::Read) -> Option<root::ForgeRead> {
         w::Read::DocumentsVersions(value) => Some(root::ForgeRead::Documents {
             task: value.task,
             query: root::DocumentsRead::Versions { page: value.page },
+        }),
+        w::Read::CopyChanges(value) => Some(root::ForgeRead::CopyChanges {
+            task: value.task,
+            query: root::CopyChangesQuery {
+                since: maps::copy_since_to_domain(value.since),
+                path: value.path,
+                diff: value.diff,
+            },
         }),
         w::Read::Limits(value) => Some(root::ForgeRead::Limits { after: value.after }),
         w::Read::LimitHolds(value) => Some(root::ForgeRead::LimitHolds { after: value.after }),

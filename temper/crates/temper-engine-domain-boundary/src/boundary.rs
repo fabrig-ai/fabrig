@@ -551,6 +551,10 @@ pub enum ForgeRead {
         task: u64,
         query: DocumentsRead,
     },
+    CopyChanges {
+        task: u64,
+        query: CopyChangesQuery,
+    },
     /// The service supplies rows after the root authorizes the read and counts held bytes.
     Limits {
         after: Option<Box<[u8]>>,
@@ -618,6 +622,10 @@ pub struct WaysBatchAnswer {
     pub exits: Box<[forge::CopyExitView]>,
 }
 
+pub use temper_engine_domain_views::copy_changes::{
+    CopyChangedFile, CopyChanges, CopyChangesQuery, CopyFileChange, CopyFileRename, CopyLineCounts, CopyLines,
+    CopySince,
+};
 pub use temper_engine_domain_views::documents::{
     DocumentsCommit, DocumentsRead, DocumentsSummary, DocumentsVersion, DocumentsVersionsPage, LinkedDocument,
     TaskDetails,
@@ -638,6 +646,7 @@ pub enum ForgeReadAnswer {
     TaskDetails(Box<TaskDetails>),
     DocumentsShow(Result<Box<DocumentsVersion>, Box<[u8]>>),
     DocumentsVersions(Result<Box<DocumentsVersionsPage>, Box<[u8]>>),
+    CopyChanges(Result<Box<CopyChanges>, Box<[u8]>>),
     Limits {
         after: Option<Box<[u8]>>,
         held: u64,

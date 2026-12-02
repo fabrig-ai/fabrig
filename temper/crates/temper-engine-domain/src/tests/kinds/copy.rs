@@ -294,3 +294,173 @@ fn make_pair(domain: &mut Domain, env: &Env<RootLimits>, text: &[u8]) -> u64 {
     assert!(test_access::core(&domain.engine).tasks.task(task).is_some(), "copy holder fixture starts");
     task
 }
+
+fn copy_changes_read(task: u64, since: crate::CopySince) -> crate::ForgeRead {
+    crate::ForgeRead::CopyChanges { task, query: crate::CopyChangesQuery { since, path: None, diff: true } }
+}
+
+#[test]
+fn copy_changes_refuses_as_documents_show_before_reading_the_forge() {
+    for (role, scope) in [
+        (None, ApplicationScope::Deployment),
+        (Some(Role::Observer), ApplicationScope::Project(PROJECT + 1)),
+        (Some(Role::Observer), ApplicationScope::Own),
+    ] {
+        let (mut domain, env, holder, _) = paired(role, IMMEDIATE);
+        let documents = read_forge(
+            &mut domain,
+            &env,
+            READ_SIGN_IN,
+            scope,
+            crate::ForgeRead::Documents { task: holder, query: crate::DocumentsRead::Show { at: None } },
+        );
+        let Delivery::Read { reply: READ_REPLY, answer: jig_domain_core::reads::Answer::None(_) } = &documents else {
+            panic!("documents refusal: {documents:?}");
+        };
+        assert_eq!(
+            read_forge(&mut domain, &env, READ_SIGN_IN, scope, copy_changes_read(holder, crate::CopySince::Turn)),
+            documents,
+        );
+        assert!(domain.task_forge_reading.is_empty());
+    }
+}
+
+#[test]
+fn copy_changes_refuses_no_copy_before_unknown_turn() {
+    let (mut domain, env, holder, no_copy) = paired(Some(Role::Observer), IMMEDIATE);
+    for (task, suffix) in [(no_copy, b" holds no copy".as_slice()), (holder, b"'s last turn is not known yet")] {
+        let words = skein_lib::bytes::concat(&[b"task ", skein_lib::Decimal::of(task).as_bytes(), suffix]);
+        assert_eq!(
+            read_forge(
+                &mut domain,
+                &env,
+                READ_SIGN_IN,
+                ApplicationScope::Project(PROJECT),
+                copy_changes_read(task, crate::CopySince::Turn)
+            ),
+            Delivery::ForgeRead { reply: READ_REPLY, answer: crate::ForgeReadAnswer::CopyChanges(Err(words)) },
+        );
+        assert!(domain.task_forge_reading.is_empty());
+    }
+}
+
+fn begin_changes_walk() -> (Domain, Env<RootLimits>) {
+    let (mut domain, env) = root_with_config(copy_roles(resume_fixture::config(7)), copy_limits(IMMEDIATE));
+    let forge_env = crate::translate::environment_forge(&env);
+    // Put the connector into runtime before seeding the adopted repository and copy.
+    domain.forge.restore_begin(env.wall);
+    forge::step(
+        &mut domain.forge,
+        &forge_env,
+        forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
+        &mut Queue::uncapped(),
+    );
+    forge::step(&mut domain.forge, &forge_env, forge::Event::CatchUp, &mut Queue::uncapped());
+    let (mut domain, env, task, _) = paired_in((domain, env), Some(Role::Observer), IMMEDIATE);
+    crate::try_step(
+        &mut domain,
+        &env,
+        crate::Event::Party(crate::PartyInput::ForgeRead {
+            reply: READ_REPLY,
+            sign_in: READ_SIGN_IN,
+            scope: ApplicationScope::Project(PROJECT),
+            query: copy_changes_read(task, crate::CopySince::Base),
+        }),
+    )
+    .unwrap();
+    (domain, env)
+}
+
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "the fixture only services commits and released handoffs; the caller checks the next output"
+)]
+fn changes_output(domain: &mut Domain, env: &Env<RootLimits>) -> crate::Request {
+    let mut out = Queue::uncapped();
+    for _ in 0_u32..32 {
+        crate::release(domain, env, &mut out);
+        crate::release(domain, env, &mut out);
+        if out.is_empty() {
+            crate::try_step(domain, env, crate::Event::Resume).unwrap();
+        }
+        while let Some(request) = out.pop() {
+            let event = match request {
+                crate::Request::Store(crate::StoreRequest::Commit { number, .. }) => {
+                    crate::Event::Store(crate::StoreInput::Committed { number, fill: 0 })
+                }
+                crate::Request::ToChild(released) => crate::Event::Released(released),
+                other => {
+                    assert!(out.is_empty(), "one read or delivery at a time: {out:?}");
+                    return other;
+                }
+            };
+            crate::try_step(domain, env, event).unwrap();
+        }
+    }
+    panic!("the copy changes route did not advance");
+}
+
+fn changes_tree(domain: &mut Domain, env: &Env<RootLimits>, head: [u8; 32]) -> Token {
+    use skein_forge::api::{Op, Read};
+    let request = changes_output(domain, env);
+    let crate::Request::Forge { call, repository, op } = request else {
+        panic!("expected a tree read, got {request:?}")
+    };
+    assert_eq!(repository, owned_repository(1).provider);
+    assert_eq!(op, Op::Read(Read::Tree { object: head, page: 1 }));
+    call
+}
+
+fn answer_tree(
+    domain: &mut Domain,
+    env: &Env<RootLimits>,
+    call: Token,
+    result: Result<skein_forge::api::Answer, skein_forge::api::Error>,
+) {
+    crate::try_step(
+        domain,
+        env,
+        crate::Event::Forge(Box::new(forge::Event::Client(skein_forge_client::Event::Answered {
+            call,
+            result,
+            cost: 1,
+            free: 0,
+            rate: None,
+        }))),
+    )
+    .unwrap();
+}
+
+#[test]
+fn copy_changes_for_a_visible_copy_reads_its_recorded_base_and_head() {
+    let (mut domain, env) = begin_changes_walk();
+    for head in [BASE, HEAD] {
+        let call = changes_tree(&mut domain, &env, head);
+        answer_tree(&mut domain, &env, call, Ok(skein_forge::api::Answer::Tree { entries: Box::new([]), more: false }));
+    }
+    let changes =
+        crate::CopyChanges { from: BASE, to: HEAD, files: Box::new([]), cut: None, diff: Box::new([]), diff_cut: None };
+    assert_eq!(
+        changes_output(&mut domain, &env),
+        crate::Request::Party(crate::PartyRequest::Deliver(Delivery::ForgeRead {
+            reply: READ_REPLY,
+            answer: crate::ForgeReadAnswer::CopyChanges(Ok(Box::new(changes))),
+        }))
+    );
+    assert!(domain.task_forge_reading.is_empty());
+}
+
+#[test]
+fn copy_changes_names_a_forge_error_during_the_walk() {
+    let (mut domain, env) = begin_changes_walk();
+    let call = changes_tree(&mut domain, &env, BASE);
+    answer_tree(&mut domain, &env, call, Err(skein_forge::api::Error::Forbidden));
+    assert_eq!(
+        changes_output(&mut domain, &env),
+        crate::Request::Party(crate::PartyRequest::Deliver(Delivery::ForgeRead {
+            reply: READ_REPLY,
+            answer: crate::ForgeReadAnswer::CopyChanges(Err(b"forge refused permission".as_slice().into())),
+        }))
+    );
+    assert!(domain.task_forge_reading.is_empty());
+}

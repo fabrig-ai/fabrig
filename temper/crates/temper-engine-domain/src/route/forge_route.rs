@@ -2760,7 +2760,7 @@ fn outputs_judging(
             forge::Request::Read { owner, result } => {
                 if let Some(reading) = domain.catch_up.read(&owner) {
                     way_catch_up::answered(domain, env, reading, result);
-                } else if let Some(reading) = domain.documents_reading.remove(&owner) {
+                } else if let Some(reading) = domain.task_forge_reading.remove(&owner) {
                     super::documents_read::answered(domain, env, decision, reading, result);
                 } else {
                     read_answer(domain, owner, result);

@@ -3385,7 +3385,8 @@ impl World {
                         answer:
                             answer @ (engine::ForgeReadAnswer::TaskDetails(_)
                             | engine::ForgeReadAnswer::DocumentsShow(_)
-                            | engine::ForgeReadAnswer::DocumentsVersions(_)),
+                            | engine::ForgeReadAnswer::DocumentsVersions(_)
+                            | engine::ForgeReadAnswer::CopyChanges(_)),
                     } => self.documents_reads.push((reply, answer)),
                     Delivery::ForgeRead { answer: engine::ForgeReadAnswer::Finding(finding), .. } => {
                         self.finding_reads.push(finding);

@@ -5873,3 +5873,90 @@ fn a_findings_document_translates_every_delivery_state() {
     let doc = wire::decode_findings(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(doc.rows.as_slice(), expected.as_slice());
 }
+
+#[test]
+fn copy_changes_read_and_answer_cross_the_engine_boundary() {
+    let scope = people::ApplicationScope::Project(7);
+    let task = 71;
+    let path = b"src/old.rs";
+    let input = kit::ToApplication::Read {
+        reply: REPLY,
+        sign_in: 3,
+        family: wire::FORGE,
+        version: wire::CLIENT_VERSION,
+        record: wire::reading(&w::Reading {
+            read: w::Read::CopyChanges(w::CopyChangesRead {
+                task,
+                since: w::CopySince::Turn,
+                path: Some(path.as_slice().into()),
+                diff: true,
+            }),
+        }),
+        scope,
+        window: jig_domain_core::documents::Window { rows: 1, after: None },
+    };
+    let event = family::to_root(
+        &jig_protocol_config::Directories::working(),
+        input,
+        &fixtures::forge_table(&[]),
+        None,
+        &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+        None,
+        &w::CEILINGS,
+    )
+    .unwrap();
+    let root::Event::Party(root::PartyInput::ForgeRead { reply, sign_in, scope: seen, query }) = event else {
+        panic!("copy changes read")
+    };
+    assert_eq!((reply, sign_in, seen), (REPLY, 3, scope));
+    assert_eq!(
+        query,
+        root::ForgeRead::CopyChanges {
+            task,
+            query: root::CopyChangesQuery {
+                since: root::CopySince::Turn,
+                path: Some(path.as_slice().into()),
+                diff: true,
+            }
+        }
+    );
+
+    let file = root::CopyChangedFile {
+        path: b"src/new.rs".as_slice().into(),
+        change: root::CopyFileChange::Renamed(root::CopyFileRename { from: path.as_slice().into() }),
+        lines: root::CopyLines::Counted(root::CopyLineCounts { added: 0, removed: 0 }),
+    };
+    let changes = root::CopyChanges {
+        from: [4; 32],
+        to: [6; 32],
+        files: Box::new([file]),
+        cut: Some(b"z.rs".as_slice().into()),
+        diff: Box::new([]),
+        diff_cut: None,
+    };
+    let record =
+        family::forge_read(root::ForgeReadAnswer::CopyChanges(Ok(Box::new(changes))), b"", &w::CEILINGS).unwrap();
+    let mut reader = Reader::new(&record);
+    assert_eq!(
+        w::CopyChangesAnswer::decode(&w::CEILINGS, &mut reader).unwrap().result,
+        w::CopyChangesShown::Changes(w::CopyChanges {
+            from: [4; 32],
+            to: [6; 32],
+            files: List::from_boxed(Box::new([w::CopyChangedFile {
+                path: b"src/new.rs".as_slice().into(),
+                change: w::CopyFileChange::Renamed(w::CopyRenamed { from: path.as_slice().into() }),
+                lines: w::CopyLines::Counted(w::CopyLineCounts { added: 0, removed: 0 }),
+            }])),
+            cut: Some(b"z.rs".as_slice().into()),
+            diff: Box::new([]),
+            diff_cut: None,
+        })
+    );
+    assert!(reader.is_empty());
+    let words: Box<[u8]> = b"forge timed out".as_slice().into();
+    let record = family::forge_read(root::ForgeReadAnswer::CopyChanges(Err(words.clone())), b"", &w::CEILINGS).unwrap();
+    assert_eq!(
+        w::CopyChangesAnswer::decode(&w::CEILINGS, &mut Reader::new(&record)).unwrap().result,
+        w::CopyChangesShown::Refused(w::CopyChangesRefusal { words })
+    );
+}

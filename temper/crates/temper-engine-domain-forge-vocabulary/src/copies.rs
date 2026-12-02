@@ -293,6 +293,12 @@ pub struct OlderOffer {
 }
 
 impl CopyRecord {
+    /// The pinned start of the latest turn, when known (domain/copies/changes.md, 2).
+    #[must_use]
+    pub const fn last_turn_start(&self) -> Option<Commit> {
+        None
+    }
+
     /// An offer's started task is a root of this chat's work (temper/docs/design/domain/copies/following.md, 2).
     #[must_use]
     pub fn started(&self, task: u64) -> bool {
