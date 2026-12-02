@@ -15,6 +15,9 @@
   for "Working"; the host's cases of a chat's start and then its wait
   with nothing read between; and the fuzzy case with the chat's passing
   facts left unread `[in flight: change 19493]`.
+- **Not yet:** 11, *Its tests*: the working sitting starts its chat
+  with `/change`, where it starts a chat in its own copy by words and
+  accepts its hand-over [in flight: change 30241].
 - **Design departs:** 11, *Its tests*: draft-13's request of
   2026-11-26 read the quit story's stall on macOS as a race in
   skein-world's watch of `temper box`'s detached descendants, and asked

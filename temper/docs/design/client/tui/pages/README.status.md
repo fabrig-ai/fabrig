@@ -15,6 +15,15 @@
   change 2180].
 - **Not yet:** 1, *The notice*: no chat closed's notice [in flight:
   change 3609].
+- **Not yet:** 1, *The box*, and 2, *Offered*, *The TUI's own
+  commands* and *`/ask`*: the launchpad's box is named "Ask temper"
+  with the old placeholder, and `/change` is offered [in flight: change
+  30236].
+- **Not yet:** 1, *The quiet line*: no chat's own change on a chat in a
+  copy [in flight: change 30240], and no offers' hint [in flight: change
+  30239].
+- **Not yet:** 2, *Offered*: `/close` is not offered on a chat in a copy
+  with a delegate [in flight: change 30240].
 - **Not yet:** 2, *Not yet started*, *`/draft`*, *`/ask`* and
   *`/tell`*: pressed or sent alone, each leaves its name and
   a space in the box, the caret after it, where it goes to its place

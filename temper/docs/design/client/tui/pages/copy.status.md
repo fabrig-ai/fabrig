@@ -4,13 +4,17 @@
 
 - **Not yet:** 1: the launchpad's box asks Ask temper, its placeholder
   "Ask for a change, or ask temper.", and `/change` starts a chat of
-  the old kind.
+  the old kind [in flight: change 30236].
 - **Not yet:** 2: the root's chat page watches no copy and keeps no
-  accept.
-- **Not yet:** 3, 5's line and the chat's own change: no first line, no
-  accepted line, no "TN · STATE" on the quiet line.
+  accept [in flight: change 30235].
+- **Not yet:** 3 and 5, *The chat's own change*: no first line, and no
+  "TN · STATE" on the quiet line [in flight: change 30240].
 - **Not yet:** 4, 5, 6 and 7: no offer is drawn, accepted, refused or
-  set aside in the terminal.
-- **Not yet:** 8: the terminal sends no `Attend`.
+  set aside in the terminal, and no accepted line drawn [in flight:
+  change 30239].
+- **Not yet:** 8: the terminal sends no `Attend` [in flight: change
+  30240].
+- **Not yet:** 9: the root's close cancels a chat's delegates [in
+  flight: change 30235].
 - **Not yet:** 9: `/close` is offered only on a chat with no delegate,
-  and the root's close cancels a chat's delegates.
+  and its list names no work [in flight: change 30240].
