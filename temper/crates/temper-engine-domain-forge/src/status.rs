@@ -23,6 +23,12 @@ pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_m
     if counts_main {
         row.main = row.main.checked_add(1).expect("project main landing count fits u64");
         row.last_main = now;
+        let mut walls = recent_walls(&row.recent_main, now);
+        if walls.room() == 0 {
+            let _oldest = walls.pop();
+        }
+        walls.push(now);
+        row.recent_main = walls.into_boxed();
     }
     out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
     out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
@@ -40,6 +46,17 @@ fn at_least(now: Wall, then: Wall, span: Duration) -> bool {
     }
 }
 
+fn recent_walls(walls: &[Wall], now: Wall) -> Queue<Wall> {
+    let mut recent = Queue::with_capacity(u32::try_from(RECENT_MAIN).expect("landing wall bound fits u32"));
+    for wall in walls {
+        if !at_least(now, *wall, RECENT_SPAN) {
+            recent.push(*wall);
+        }
+    }
+    recent
+}
+
+#[expect(clippy::too_many_arguments, reason = "the admitted look and its caller travel together")]
 pub(crate) fn looked(
     d: &mut Domain,
     env: &Env<Limits>,
@@ -47,6 +64,7 @@ pub(crate) fn looked(
     token: Token,
     party: u64,
     project: u32,
+    act: LookAct,
     out: &mut Queue<Request>,
 ) {
     let key = (party, project);
@@ -86,11 +104,27 @@ pub(crate) fn looked(
     row.latest = now;
     row.next_seen = landed;
     row.next_seen_main = main;
+    let refresh = match act {
+        LookAct::Look => false,
+        LookAct::Read => {
+            row.read = Some(now);
+            row.read_main = main;
+            false
+        }
+        LookAct::Refresh => match row.read {
+            Some(read) => {
+                row.previous = Some(read);
+                row.seen_main = row.read_main;
+                true
+            }
+            None => false,
+        },
+    };
     out.push(Request::Save { record: Stored::Looked(row.clone()), release: None, read_afresh: None });
     out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
     d.looked.insert(key, row).expect("looked room checked");
-    if sitting {
-        ask_run(d, env, party, project, out);
+    if sitting || refresh {
+        ask_run(d, env, party, project, refresh, out);
     }
     d.connect.answer(request, token, Answered::Looked(LookedAnswer::Looked), out);
 }
@@ -212,13 +246,7 @@ impl Domain {
             view.last_landed = if row.landed == 0 { None } else { Some(row.last_landed) };
             view.main = row.main;
             view.last_main = if row.main == 0 { None } else { Some(row.last_main) };
-            let mut recent = List::with_capacity(u32::try_from(row.recent_main.len()).expect("bounded landing walls"));
-            for wall in &row.recent_main {
-                if !at_least(now, *wall, RECENT_SPAN) {
-                    recent.push(*wall).expect("landing wall fits");
-                }
-            }
-            view.recent_main = recent.into_boxed();
+            view.recent_main = recent_walls(&row.recent_main, now).into_boxed();
         }
         if let Some(row) = self.person_briefs.get(&(party, project)) {
             view.brief.clone_from(&row.brief);
@@ -272,7 +300,14 @@ fn old(now: Wall, then: Wall) -> bool {
 fn save(row: &PersonBrief, out: &mut Queue<Request>) {
     out.push(Request::Save { record: Stored::PersonBrief(row.clone()), release: None, read_afresh: None });
 }
-fn ask_run(d: &mut Domain, env: &Env<Limits>, party: u64, project: u32, out: &mut Queue<Request>) {
+fn ask_run(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    party: u64,
+    project: u32,
+    waive_brief_hour: bool,
+    out: &mut Queue<Request>,
+) {
     let (findings, mark) = words::findings(d, project);
     if !d.project_facts.contains_key(&project) {
         if mark.is_none() || d.project_facts.len() == d.project_facts.capacity() {
@@ -308,7 +343,8 @@ fn ask_run(d: &mut Domain, env: &Env<Limits>, party: u64, project: u32, out: &mu
     if !fresh && !changed {
         return;
     }
-    if let Some(brief) = &row.brief
+    if !waive_brief_hour
+        && let Some(brief) = &row.brief
         && !old(env.wall, brief.at)
     {
         return;

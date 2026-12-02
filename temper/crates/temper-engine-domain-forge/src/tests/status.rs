@@ -163,7 +163,7 @@ fn a_landing_counts_once_and_at_either_site() {
                 last_landed: env().wall,
                 main: 1,
                 last_main: env().wall,
-                recent_main: Box::default(),
+                recent_main: Box::new([env().wall]),
             })
         );
         add_change(&mut d, SECOND, b"main");
@@ -184,6 +184,7 @@ fn a_goal_branch_landing_counts() {
     let shown = view(&d, PARTY);
     assert_eq!((shown.landed, shown.main, shown.last_main), (2, 1, Some(BEFORE)));
     assert_eq!(shown.last_landed, Some(after(1)));
+    assert_eq!(shown.recent_main.as_ref(), [BEFORE]);
 
     log_change(&mut d, 12, b"main", Some(5), REPO, after(2));
     let shown = view(&d, PARTY);
@@ -215,6 +216,7 @@ fn a_goal_counts_once_while_its_main_landings_are_retained() {
     log_change(&mut d, 13, b"main", Some(7), REPO, after(1));
     let shown = view(&d, PARTY);
     assert_eq!((shown.landed, shown.main, shown.last_main), (2, 1, Some(BEFORE)));
+    assert_eq!(shown.recent_main.as_ref(), [BEFORE]);
     assert_eq!(d.landing_log(REPO).unwrap().landings[0].commit, [13; 32]);
 
     log_change(&mut d, 14, b"main", None, REPO, after(2));
@@ -224,6 +226,43 @@ fn a_goal_counts_once_while_its_main_landings_are_retained() {
     let shown = view(&d, PARTY);
     assert_eq!((shown.landed, shown.main, shown.last_main), (4, 3, Some(after(3))));
 }
+fn land_with_recent_walls(walls: Box<[Wall]>, now: Wall, expected: &[Wall]) {
+    let mut d = configured_domain(&[]);
+    let count = u64::try_from(walls.len()).unwrap();
+    let last = *walls.last().unwrap();
+    restore(
+        &mut d,
+        &env(),
+        Stored::ProjectFacts(ProjectFacts { recent_main: walls, last_main: last, ..facts(PROJECT, count) }),
+    );
+    let out = log_change(&mut d, CHANGE.try_into().unwrap(), b"main", None, REPO, now);
+    let row = d.project_facts.get(&PROJECT).unwrap();
+    assert_eq!(row.recent_main.as_ref(), expected);
+    assert!(contains(
+        &out,
+        &Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None }
+    ));
+}
+
+#[test]
+fn a_main_landing_drops_walls_at_the_age_limit() {
+    let now = Wall::from_nanos(RECENT_SPAN.as_nanos() + 1);
+    let just_inside = Wall::from_nanos(2);
+    land_with_recent_walls(Box::new([Wall::EPOCH, Wall::from_nanos(1), just_inside]), now, &[just_inside, now]);
+}
+
+#[test]
+fn a_main_landing_evicts_the_oldest_at_capacity() {
+    let cap = u32::try_from(RECENT_MAIN).unwrap();
+    let mut walls = List::with_capacity(cap);
+    let mut expected = List::with_capacity(cap);
+    for seconds in 0..u64::from(cap) {
+        walls.push(after(seconds)).unwrap();
+        expected.push(after(seconds + 1)).unwrap();
+    }
+    land_with_recent_walls(walls.into_boxed(), after(u64::from(cap)), expected.as_slice());
+}
+
 #[test]
 fn a_first_look_has_no_previous_and_nothing_new() {
     let mut d = configured_domain(&[]);
@@ -258,31 +297,67 @@ fn a_first_look_has_no_previous_and_nothing_new() {
 }
 #[test]
 fn a_look_within_a_sitting_moves_latest_alone() {
-    let mut d = restored();
-    let now = after(1799);
-    look(&mut d, PARTY, now);
-    assert_eq!(
-        d.looked.get(&(PARTY, PROJECT)),
-        Some(&Looked { latest: now, next_seen: 3, next_seen_main: 3, ..look_row(PARTY, PROJECT) })
-    );
+    for act in [LookAct::Look, LookAct::Refresh] {
+        let mut d = restored();
+        let now = after(1799);
+        assert!(asks_run(look_with(&mut d, PARTY, now, act)).is_none());
+        assert_eq!(
+            d.looked.get(&(PARTY, PROJECT)),
+            Some(&Looked { latest: now, next_seen: 3, next_seen_main: 3, ..look_row(PARTY, PROJECT) })
+        );
+    }
 }
 #[test]
 fn a_look_at_thirty_minutes_starts_a_sitting() {
-    let mut d = restored();
-    let now = after(1800);
-    look(&mut d, PARTY, now);
-    assert_eq!(
-        d.looked.get(&(PARTY, PROJECT)),
-        Some(&Looked {
-            previous: Some(BEFORE),
+    for act in [LookAct::Look, LookAct::Refresh] {
+        let mut d = restored();
+        let now = after(1800);
+        assert!(asks_run(look_with(&mut d, PARTY, now, act)).is_some());
+        assert_eq!(
+            d.looked.get(&(PARTY, PROJECT)),
+            Some(&Looked {
+                previous: Some(BEFORE),
+                latest: now,
+                seen: 2,
+                next_seen: 3,
+                seen_main: 1,
+                next_seen_main: 3,
+                ..look_row(PARTY, PROJECT)
+            })
+        );
+    }
+}
+
+#[test]
+fn a_read_marks_the_counts_after_recording_the_look() {
+    for (seconds, previous, seen, seen_main) in [(1799, Wall::EPOCH, 1, 0), (1800, BEFORE, 2, 1)] {
+        let mut d = restored();
+        let now = after(seconds);
+        d.project_facts.get_mut(&PROJECT).unwrap().main = 2;
+        let out = look_with(&mut d, PARTY, now, LookAct::Read);
+        let expected = Looked {
+            previous: Some(previous),
             latest: now,
-            seen: 2,
+            seen,
             next_seen: 3,
-            seen_main: 1,
-            next_seen_main: 3,
+            seen_main,
+            next_seen_main: 2,
+            read: Some(now),
+            read_main: 2,
             ..look_row(PARTY, PROJECT)
-        })
-    );
+        };
+        assert_saved_look(&d, &out, &expected);
+    }
+}
+
+fn assert_saved_look(d: &Domain, out: &Queue<Request>, expected: &Looked) {
+    assert_eq!(d.looked.get(&(PARTY, PROJECT)), Some(expected));
+    assert!(contains(
+        out,
+        &Request::Save { record: Stored::Looked(expected.clone()), release: None, read_afresh: None }
+    ));
+    assert!(contains(out, &marked()));
+    assert_eq!(d.application_answer(ANSWER), Some(Answered::Looked(LookedAnswer::Looked)));
 }
 #[test]
 fn a_change_landed_between_sittings_reads_as_new() {
@@ -328,21 +403,6 @@ fn status_reads_the_sitting_read_mark_run_and_recent_landings_as_of_its_wall() {
         (d.looked.get(&(PARTY, PROJECT)).unwrap().previous, d.project_facts.get(&PROJECT).unwrap().recent_main.len()),
         (Some(Wall::EPOCH), 4)
     );
-}
-
-#[test]
-fn read_and_refresh_currently_decide_as_looks() {
-    let now = after(1800);
-    let mut ordinary = restored();
-    ordinary.looked.get_mut(&(PARTY, PROJECT)).unwrap().read = Some(BEFORE);
-    let expected = rows(look(&mut ordinary, PARTY, now));
-    for act in [LookAct::Read, LookAct::Refresh] {
-        let mut d = restored();
-        d.looked.get_mut(&(PARTY, PROJECT)).unwrap().read = Some(BEFORE);
-        assert_eq!(rows(look_with(&mut d, PARTY, now, act)), expected);
-        assert_eq!(d.looked.get(&(PARTY, PROJECT)), ordinary.looked.get(&(PARTY, PROJECT)));
-        assert_eq!(d.application_answer(ANSWER), Some(Answered::Looked(LookedAnswer::Looked)));
-    }
 }
 
 #[test]
@@ -1156,14 +1216,100 @@ fn nothing_new_asks_none() {
 }
 #[test]
 fn a_brief_under_an_hour_old_asks_none() {
-    for seconds in [0, 3599, 3600] {
-        let mut d = restored();
-        d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(BEFORE, 2));
-        assert!(asks_run(look(&mut d, PARTY, after(seconds))).is_none());
+    for act in [LookAct::Look, LookAct::Refresh] {
+        for (seconds, expected) in [(0, false), (3599, false), (3600, false), (3601, true)] {
+            let mut d = restored();
+            d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(BEFORE, 2));
+            assert_eq!(asks_run(look_with(&mut d, PARTY, after(seconds), act)).is_some(), expected);
+        }
     }
+}
+
+const READ_AT: u64 = 150;
+const BRIEF_AT: u64 = 190;
+const LATEST_AT: u64 = 200;
+const REFRESH_AT: u64 = 210;
+const READ_MAIN: u64 = 3;
+const NEW_MAIN: u64 = 5;
+const LANDED: u64 = 6;
+
+fn with_read_brief(main: u64) -> Domain {
     let mut d = restored();
-    d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(BEFORE, 2));
-    assert!(asks_run(look(&mut d, PARTY, after(3601))).is_some());
+    let facts = d.project_facts.get_mut(&PROJECT).unwrap();
+    facts.main = main;
+    facts.landed = LANDED;
+    let row = d.looked.get_mut(&(PARTY, PROJECT)).unwrap();
+    row.previous = Some(after(100));
+    row.latest = after(LATEST_AT);
+    row.read = Some(after(READ_AT));
+    row.read_main = READ_MAIN;
+    d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(after(BRIEF_AT), READ_MAIN));
+    d
+}
+
+#[test]
+fn a_refresh_counts_from_the_read_and_waives_the_hour() {
+    for (seconds, main, finding, seen) in [(REFRESH_AT, NEW_MAIN, None, 1), (2000, READ_MAIN, Some(high_a()), 2)] {
+        let mut d = with_read_brief(main);
+        if let Some(finding) = finding {
+            restore(&mut d, &env(), Stored::Finding(finding));
+        }
+        let now = after(seconds);
+        let out = look_with(&mut d, PARTY, now, LookAct::Refresh);
+        assert_saved_look(
+            &d,
+            &out,
+            &Looked {
+                previous: Some(after(READ_AT)),
+                latest: now,
+                seen,
+                next_seen: LANDED,
+                seen_main: READ_MAIN,
+                next_seen_main: main,
+                read: Some(after(READ_AT)),
+                read_main: READ_MAIN,
+                ..look_row(PARTY, PROJECT)
+            },
+        );
+        let mut runs = 0_u32;
+        for request in &out {
+            if let Request::StatusRun { project, party, since, .. } = request {
+                assert_eq!((*project, *party, *since), (PROJECT, PARTY, after(BRIEF_AT)));
+                runs += 1;
+            }
+        }
+        assert_eq!(runs, 1);
+    }
+}
+
+#[test]
+fn a_refresh_without_news_asks_no_run() {
+    let mut d = with_read_brief(READ_MAIN);
+    assert!(asks_run(look_with(&mut d, PARTY, after(REFRESH_AT), LookAct::Refresh)).is_none());
+}
+
+#[test]
+fn a_refresh_does_not_replace_a_run_in_flight() {
+    let mut d = with_read_brief(NEW_MAIN);
+    running(&mut d, TIER_TASK, after(LATEST_AT));
+    assert!(asks_run(look_with(&mut d, PARTY, after(REFRESH_AT), LookAct::Refresh)).is_none());
+    assert_eq!(d.person_briefs.get(&(PARTY, PROJECT)).unwrap().running.as_ref().unwrap().task, Some(TIER_TASK));
+}
+
+#[test]
+fn a_refresh_with_open_findings_creates_missing_facts() {
+    let mut d = with_read_brief(READ_MAIN);
+    d.project_facts.remove(&PROJECT);
+    restore(&mut d, &env(), Stored::Finding(high_a()));
+    let now = after(REFRESH_AT);
+    let out = look_with(&mut d, PARTY, now, LookAct::Refresh);
+    let expected = ProjectFacts { last_landed: now, last_main: Wall::EPOCH, ..facts(PROJECT, 0) };
+    assert_eq!(d.project_facts.get(&PROJECT), Some(&expected));
+    assert!(contains(
+        &out,
+        &Request::Save { record: Stored::ProjectFacts(expected), release: None, read_afresh: None }
+    ));
+    assert!(asks_run(out).is_some());
 }
 #[test]
 fn a_run_in_flight_asks_none() {
