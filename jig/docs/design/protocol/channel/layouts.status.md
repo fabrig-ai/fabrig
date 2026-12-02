@@ -2,7 +2,7 @@
 
 2026-12-02. Where jig's code lags or departs from [layouts.md](layouts.md).
 
-- **Not yet:** 2.1, 4.1 and 4.2: no model given's `Llm` is converted, and no `model` or `model given` kind exists to send by the other side's layout [in flight: change 30850].
+- **Not yet:** 2.1, 4.1 and 4.2: no model given's `Llm` is converted, and no `model` or `model given` kind exists to send by the other side's layout [in flight: change 30880].
 - **Not yet:** 2.1 and 4.1: the engine converts a kept part's `Turn` body
   but writes its `KeptPart` envelope at the engine's layout. A worker
   whose envelope adds a field with a default or narrows the body bound

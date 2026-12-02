@@ -46,6 +46,6 @@ a silent check still has no output to report (`run.md`, section 13).
   according to the retirement brief. Its landed run proposal read needs
   design coverage reconciliation against `jig/docs/design/domain/engine/executors-tools.md`,
   1; this is a design gap, not an absent implementation.
-- **Not yet:** 5.3, *The offer*: the offer has no line for the charter's `more` [in flight: change 30848].
-- **Not yet:** 5.3, *A model the host gives* and *Held as one model*: a name the charter doesn't list is refused as `unknown-llm` whatever the charter, and no host is asked for its record [in flight: change 30852].
+- **Not yet:** 5.3, *The offer*: the offer has no line for the charter's `more` [in flight: change 30879].
+- **Not yet:** 5.3, *A model the host gives* and *Held as one model*: a name the charter doesn't list is refused as `unknown-llm` whatever the charter, and no host is asked for its record [in flight: change 30883].
 
