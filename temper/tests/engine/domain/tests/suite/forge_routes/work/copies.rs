@@ -104,6 +104,20 @@ fn reply(world: &mut World, run: &engine::Assignment, parts: engine::Parts) {
 }
 
 fn park_after_reply(world: &mut World, run: &engine::Assignment, words: &[u8], end: tasks::End, parts: engine::Parts) {
+    send_reply(world, run, words, end, parts);
+    for _ in 0..BOUND {
+        world.tick();
+        if live_task(world, run.task).phase == tasks::Phase::Active(tasks::Active::Idle) {
+            return;
+        }
+    }
+    panic!(
+        "holder did not park: {:?}",
+        test_access::core(world.root.test_engine()).tasks.task(run.task).map(|row| &row.phase)
+    );
+}
+
+fn send_reply(world: &mut World, run: &engine::Assignment, words: &[u8], end: tasks::End, parts: engine::Parts) {
     let read = run.messages.last().map(|word| word.number);
     world.send(protocol::turn(CHANNEL, run.task, run.attempt, 1, 0, read, words));
     let mut event = world.protocol.answer(CHANNEL, run.task, run.attempt, 0, end, parts);
@@ -117,16 +131,6 @@ fn park_after_reply(world: &mut World, run: &engine::Assignment, words: &[u8], e
     answer.turns = 1;
     answer.read = read.map(Token::new);
     world.send(event);
-    for _ in 0..BOUND {
-        world.tick();
-        if live_task(world, run.task).phase == tasks::Phase::Active(tasks::Active::Idle) {
-            return;
-        }
-    }
-    panic!(
-        "holder did not park: {:?}",
-        test_access::core(world.root.test_engine()).tasks.task(run.task).map(|row| &row.phase)
-    );
 }
 
 fn saved(world: &mut World, run: &engine::Assignment, branch: &[u8], text: &[u8]) -> u64 {
@@ -214,6 +218,16 @@ fn deliver_as(world: &mut World, run: &engine::Assignment, commit: u64, facts: w
         reply(world, run, engine::Parts::none());
         return wire::Landing::Unchanged;
     }
+    let parts = offer_delivery(world, run, commit, facts);
+    reply(world, run, parts);
+    wait_offer(world, run.task, head);
+    wire::Landing::Landed(wire::Commit { commit: head })
+}
+
+fn offer_delivery(world: &mut World, run: &engine::Assignment, commit: u64, facts: wire::OfferFacts) -> engine::Parts {
+    let item = &run.workspace.repositories[0];
+    let checkout = item.copy.as_ref().expect("copy checkout");
+    let head = translate::commit(commit);
     let copy_branch = item.push.as_deref().expect("copy destination");
     if world.fake.branch(REPO_PATH, copy_branch) != Some(commit) {
         world.run_push(run, copy_branch, commit, 1);
@@ -234,15 +248,17 @@ fn deliver_as(world: &mut World, run: &engine::Assignment, commit: u64, facts: w
         landed: skein_lib::List::from_boxed(Box::new([wire::Landed { tag: item.tag, commit: head, checked: true }])),
         replayed: skein_lib::List::uncapped(),
     };
-    reply(world, run, temper_engine_service_vocabulary::translate::parts(Some(left), None, None));
+    temper_engine_service_vocabulary::translate::parts(Some(left), None, None)
+}
+
+fn wait_offer(world: &mut World, holder: u64, head: [u8; 32]) {
     for _ in 0..BOUND {
-        if copy(world, run.task).offer_head == head {
+        if copy(world, holder).offer_head == head {
             break;
         }
         world.tick();
     }
-    assert_eq!(copy(world, run.task).offer_head, head, "delivery settled");
-    wire::Landing::Landed(wire::Commit { commit: head })
+    assert_eq!(copy(world, holder).offer_head, head, "delivery settled");
 }
 
 fn refuse_offer(world: &mut World, run: &engine::Assignment, commit: u64, way: Option<&[u8]>, words: &[u8]) {
@@ -1943,7 +1959,18 @@ fn releasing_a_copy_hold_wakes_it_and_a_stale_push_supersedes_its_offer() {
     );
     let copy_branch = run.workspace.repositories[0].push.clone().expect("held branch");
     let commit = world.run_push_edit(&run, &copy_branch, b"chat.txt", b"repair offered", 1);
-    deliver_saved(&mut world, &run, commit);
+    let parts = offer_delivery(&mut world, &run, commit, offer_facts(wire::FinishHook::Same, None, None));
+    // Offering a repair is not yet acceptance. The repair holding was heard,
+    // but remains owed when the holder parks.
+    send_reply(&mut world, &run, b"Here is the work", tasks::End::Parked, parts);
+    wait_offer(&mut world, holder, translate::commit(commit));
+    let next = reviews::next_assignment(&mut world, starts + 1);
+    assert_eq!(next.task, holder);
+    let reminder = format!("You heard repair of change {change} and left it: settle it or defer it.");
+    assert!(next.messages.iter().any(|entry| {
+        entry.kind == tasks::MessageKind::HoldingReminder && entry.words.as_ref() == reminder.as_bytes()
+    }));
+    reply(&mut world, &next, engine::Parts::none());
     let request =
         forge_top::AcceptOffer { project: PROJECT, task: holder, offer: 4, budget: forge_top::OpenBudget::AsAllowed };
     assert_eq!(

@@ -3,7 +3,9 @@ use super::goal_branch::{branch_tip, forge_hold, goal_request};
 use super::goal_closer::{
     add_change, closer_row, finish_close, make_closer, result_words, wait_ended, wait_held, wait_landing,
 };
-use super::goal_closes::{acknowledge_goal_close, awakened, finish_outdated, next_catch_up, park_goal};
+use super::goal_closes::{
+    acknowledge_goal_close, awakened, finish_outdated, next_catch_up, park_escalation_reminder, park_goal,
+};
 use super::goal_landing::{ended, mine, row};
 use super::prepared_landing::{self as prepared, next_job};
 use super::*;
@@ -345,11 +347,11 @@ fn a_repair_reopens_a_refused_close_without_removing_the_plan() {
     wait_held(&mut world, first, goal.task);
     let goal = awakened(&mut world, goal.task);
     let (repair, producer) = super::goal_landing::producing_into_goal(&mut world, &goal, &branch, REPAIR_CALL, CODE);
-    park_goal(&mut world, &goal);
+    let reminded = park_escalation_reminder(&mut world, &goal, first);
     super::goal_landing::finish_goal_change(&mut world, repair, &producer);
     // The successful repair can wake the goal before the replacement's batch.
     if let Some(resumed) =
-        world.assigned.iter().rev().find(|run| run.task == goal.task && run.attempt != goal.attempt).cloned()
+        world.assigned.iter().rev().find(|run| run.task == goal.task && run.attempt > reminded).cloned()
     {
         park_goal(&mut world, &resumed);
     }

@@ -811,7 +811,8 @@ fn question_action(
     ));
 }
 
-fn next_brief_after_read(world: &mut World, run: (u64, u64), key: u8) -> (u64, u64) {
+fn next_brief_after_read(world: &mut World, run: (u64, u64), key: u8) -> ((u64, u64), u64) {
+    const WORDS: &[u8] = b"consider again";
     let read = live_row(world, run.0).inbox.last().map(|word| word.number);
     story::turn(world, run, read);
     story::park(world, run, read);
@@ -822,7 +823,7 @@ fn next_brief_after_read(world: &mut World, run: (u64, u64), key: u8) -> (u64, u
             jig_domain_contract::requests::ApplicationScope::Project(1),
             jig_domain_contract::ops::Op::Message {
                 task: run.0,
-                words: b"consider again".as_slice().into(),
+                words: WORDS.into(),
                 kind: jig_domain_contract::ops::MessageKind::Words,
             },
         ),
@@ -830,7 +831,19 @@ fn next_brief_after_read(world: &mut World, run: (u64, u64), key: u8) -> (u64, u
     let next = world.assigned.as_ref().expect("fresh brief");
     assert_eq!(next.task, run.0);
     assert!(next.attempt > run.1);
-    (next.task, next.attempt)
+    let words = live_row(world, run.0)
+        .inbox
+        .iter()
+        .rev()
+        .find(|word| word.kind == tasks::MessageKind::Words && word.words.as_ref() == WORDS)
+        .expect("the new directing words are delivered");
+    ((next.task, next.attempt), words.number)
+}
+
+fn waiting_words(message: u64) -> String {
+    format!(
+        "Person 1 wrote (message {message}); once it is in a spec or a note, mark_read messages=[{message}], or name {message} in that note's records:\nconsider again\n"
+    )
 }
 
 #[test]
@@ -849,7 +862,7 @@ fn waiting_keeps_whole_questions_oldest_first_and_drops_answers_and_ended_questi
     let whole = b"Which form?\nTwo lines, kept whole.";
     question_action(&mut world, child, 2, run.0, tasks::MessageKind::Question, whole);
     let second = live_row(&world, run.0).inbox.last().expect("second question").number;
-    let run = next_brief_after_read(&mut world, run, 87);
+    let (run, first_words) = next_brief_after_read(&mut world, run, 87);
     let expected = format!(
         "Questions asked of you, still open, oldest first:\nTask {} asks (question {}); answer with message target={}, form=answer, question={}:\nWhich next?\nTask {} asks (question {second}); answer with message target={}, form=answer, question={second}:\n{}\n",
         child.0,
@@ -869,14 +882,14 @@ fn waiting_keeps_whole_questions_oldest_first_and_drops_answers_and_ended_questi
         tasks::MessageKind::Answer { question: first.number },
         b"the first form",
     );
-    let run = next_brief_after_read(&mut world, run, 88);
+    let (run, second_words) = next_brief_after_read(&mut world, run, 88);
     let expected = format!(
         "Questions asked of you, still open, oldest first:\nTask {} asks (question {second}); answer with message target={}, form=answer, question={second}:\n{}\n",
         child.0,
         child.0,
         core::str::from_utf8(whole).expect("question UTF-8")
     );
-    let words = "Words sent to you, not yet recorded, oldest first:\nPerson 1 wrote (message 3); once it is in a spec or a note, mark_read messages=[3], or name 3 in that note's records:\nconsider again\n";
+    let words = format!("Words sent to you, not yet recorded, oldest first:\n{}", waiting_words(first_words));
     let expected = format!("{expected}\n{words}");
     assert_eq!(waiting(&world), Some(expected.as_bytes()));
     world.send(jig_test_domain::test_support::drive(jig_test_domain::test_support::task_input(
@@ -887,9 +900,7 @@ fn waiting_keeps_whole_questions_oldest_first_and_drops_answers_and_ended_questi
         },
     )));
     next_brief_after_read(&mut world, run, 89);
-    let expected = format!(
-        "{words}Person 1 wrote (message 5); once it is in a spec or a note, mark_read messages=[5], or name 5 in that note's records:\nconsider again\n"
-    );
+    let expected = format!("{words}{}", waiting_words(second_words));
     assert_eq!(waiting(&world), Some(expected.as_bytes()));
     world.close();
 }

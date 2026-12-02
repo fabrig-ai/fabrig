@@ -2619,15 +2619,23 @@ fn a_proposal_reaches_its_covering_task_and_is_accepted() {
             .iter()
             .any(|(name, words)| *name == proposal && words.as_ref() == b"need a helper")
     );
+    let at = driver.env.wall;
     driver.send(protocol::turn(Token::new(7), parent.task, parent.attempt, 1, 1, Some(proposal), b"consider proposal"));
     driver.settle();
     assert!(downs(&driver).into_iter().any(|down| matches!(down,
         host::LinkDown::TurnKept { run, attempt, turn: 1 }
             if run.raw() == parent.task && attempt.raw() == parent.attempt
     )));
-    let since = driver.env.wall;
-    assert!(matches!(&live(&driver, child).proposal, Some(p)
-        if p.state == tasks::ProposalState::Pending { holder: tasks::ProposalHolder::Task(parent.task), since, holding: None }));
+    let expected = tasks::ProposalState::Pending {
+        holder: tasks::ProposalHolder::Task(parent.task),
+        since: at,
+        holding: Some(Box::new(tasks::HoldingState {
+            heard: Some(tasks::Heard { attempt: u32::try_from(parent.attempt).unwrap(), at }),
+            mark: Some(at),
+            ..tasks::HoldingState::EMPTY
+        })),
+    };
+    assert_eq!(live(&driver, child).proposal.as_ref().expect("proposal stays pending").state, expected);
     let decide = engine::Tool::Decide { proposer: child, proposal, decision: engine::ProposalDecision::Accept };
     tool_call(&mut driver, &parent, 63, decide);
     let accepted = engine::CallAnswer::ProposalDecided { proposal, outcome: tasks::ProposalOutcome::Accepted };
