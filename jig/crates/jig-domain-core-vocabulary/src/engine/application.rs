@@ -11,12 +11,12 @@ use alloc::boxed::Box;
 use jig_domain_brief as brief;
 use jig_domain_contract::{
     ops,
-    settings::{CharterFacts, Member, Roster},
+    settings::{CharterFacts, CharterPart, Member, Roster},
 };
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
-use skein_lib::{Duration, List, ReplyTo, Token, Wall};
+use skein_lib::{Duration, List, ReplyTo, Set, Token, Wall};
 
 /// An input from the application.
 #[derive(Hash, Debug)]
@@ -158,6 +158,8 @@ pub enum Read {
     DeploymentAccount { provider: u32 },
     /// A named task's current context for a trusted application decision, once open.
     TaskContext { task: u64 },
+    /// Named deployment charters' base words from accepted settings, without overlays.
+    DeploymentCharterBases { names: Set<Box<[u8]>> },
 }
 
 #[derive(Hash, Debug)]
@@ -166,6 +168,15 @@ pub enum Facts {
     ProjectlessTasks(List<u64>),
     DeploymentAccount(Option<u32>),
     TaskContext(Option<Box<ops::RunContext>>),
+    DeploymentCharterBases(Box<[CharterBase]>),
+}
+
+/// The copyable words and parts of a deployment charter, without its settings or overlay.
+#[derive(Hash, Debug)]
+pub struct CharterBase {
+    pub name: Box<[u8]>,
+    pub instructions: Box<[u8]>,
+    pub parts: Box<[CharterPart]>,
 }
 
 #[derive(Hash, Debug)]

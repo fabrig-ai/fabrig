@@ -54,7 +54,7 @@ pub fn client_for(small_window: bool) -> client::Limits {
             watches: 31, // Four findings subjects and one live-goals menu.
             turn_bytes: 1_048_576,
             backoff: jig_client::Backoff { first: Duration::from_secs(1), most: Duration::from_secs(30) },
-            authority: 24, // 23 stock executors plus one deployment charter fit whole.
+            authority: client::limits::AUTHORITY_ENTRIES,
             heartbeat: Duration::from_secs(30),
             reads: 32, // Sixteen inbox cards, seven decisions and nine other Home/session reads.
             parts: 16,

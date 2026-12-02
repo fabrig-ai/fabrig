@@ -1,6 +1,7 @@
 //! Draw a pending batch over the last good tree (temper/docs/design/domain/forge/temper-dir.md, 4.1).
 use super::{forge, project_ways, ways};
 use alloc::boxed::Box;
+use jig_domain_core_vocabulary::engine::application::CharterBase;
 use skein_forge::api::Commit;
 use skein_lib::{List, Map, Set, bytes};
 use temper_engine_domain_boundary::{WaysBatchAnswer, WaysBatchRead};
@@ -15,7 +16,7 @@ const FAULT_BYTES: usize = 1024;
 ///
 /// # Errors
 /// Returns a whole-batch refusal when the project has no home or its tree is unread.
-pub fn prepare(forge: &forge::Domain, batch: WaysBatchRead) -> Result<Composed, WaysBatchAnswer> {
+pub fn prepare(forge: &forge::Domain, batch: WaysBatchRead) -> Result<Prepared, WaysBatchAnswer> {
     let project = batch.project;
     let Some(home) = forge.home(project) else {
         return Err(refused(b".temper/: this project has no home repository"));
@@ -27,7 +28,7 @@ pub fn prepare(forge: &forge::Domain, batch: WaysBatchRead) -> Result<Composed, 
     if last.home != provider || last.number == 0 || last.commit.is_none() {
         return Err(refused(b".temper/: the home's tree isn't read yet"));
     }
-    Ok(compose(forge, last, batch))
+    Ok(overlay(last, batch))
 }
 
 fn refused(words: &[u8]) -> WaysBatchAnswer {
@@ -77,7 +78,57 @@ impl Composed {
 
 type Files = Map<Box<[u8]>, Box<[u8]>>;
 
-fn compose(forge: &forge::Domain, last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Composed {
+/// The retained, submitted and gallery files, before filling any charter still missing.
+#[derive(Debug)]
+pub struct Prepared {
+    tree: Files,
+    batch: Composed,
+}
+
+impl Prepared {
+    /// Deployment charter names needed to finish this tree.
+    #[must_use]
+    pub fn missing_charters(&self) -> Set<Box<[u8]>> {
+        let mut names = Set::with_capacity(u32::MAX);
+        for (path, text) in &self.tree {
+            if let Some(name) = way_name(path)
+                && let Ok(way) = method::read_way(name, text)
+            {
+                for name in charter_names(&way).into_boxed() {
+                    if !self.tree.contains_key(charter_path(&name).as_ref()) {
+                        names.insert(name).expect("bounded charter names");
+                    }
+                }
+            }
+        }
+        names
+    }
+
+    /// Add the missing deployment texts, then finish the one tree for judging and writing.
+    #[must_use]
+    pub fn compose(mut self, charters: &[CharterBase]) -> Composed {
+        // If a name occurs twice, the last copyable charter in settings order wins.
+        for base in charters.iter().rev() {
+            let path = charter_path(&base.name);
+            if !self.tree.contains_key(path.as_ref())
+                && let Some(text) = temper_engine_domain_settings::stock_charters::copy(&base.instructions, &base.parts)
+            {
+                self.batch.stock.insert(path.clone()).expect("one entry per added stock file");
+                let _earlier = self.tree.insert(path, text).expect("one entry per stock file");
+            }
+        }
+        let mut files = List::with_capacity(self.tree.len());
+        for _ in 0..self.tree.len() {
+            let path = self.tree.first().expect("one step per file").0.clone();
+            let bytes = self.tree.remove(path.as_ref()).expect("the first file");
+            files.push(forge::DotTemperFile { path, bytes }).expect("one file per path");
+        }
+        self.batch.revision.files = files.into_boxed();
+        self.batch
+    }
+}
+
+fn overlay(last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Prepared {
     let WaysBatchRead { project: _, offer, default, files } = batch;
     let mut defaults = List::uncapped();
     for row in &default {
@@ -99,24 +150,20 @@ fn compose(forge: &forge::Domain, last: &forge::DotTemperRevision, batch: WaysBa
     let changed = lay_over(&mut overlay, last);
     let mut stock = Set::with_capacity(u32::MAX);
     stock_ways(&mut overlay, &offer, &mut stock);
-    stock_charters(forge, &mut overlay, &mut stock);
-    let mut files = List::with_capacity(overlay.len());
-    for _ in 0..overlay.len() {
-        let path = overlay.first().expect("one step per file").0.clone();
-        let bytes = overlay.remove(path.as_ref()).expect("the first file");
-        files.push(forge::DotTemperFile { path, bytes }).expect("one file per path");
-    }
     let revision = forge::DotTemperRevision {
         project: last.project,
         number: last.number,
         home: last.home,
         commit: last.commit,
         method: true,
-        files: files.into_boxed(),
+        files: Box::default(),
         observed: last.observed,
         refused: None,
     };
-    Composed { revision, offer, first: old.is_none(), stock, changed, outside: outside.into_boxed() }
+    Prepared {
+        tree: overlay,
+        batch: Composed { revision, offer, first: old.is_none(), stock, changed, outside: outside.into_boxed() },
+    }
 }
 
 fn lay_over(overlay: &mut Files, last: &forge::DotTemperRevision) -> Set<Box<[u8]>> {
@@ -152,23 +199,8 @@ fn stock_ways(tree: &mut Files, offer: &[Box<[u8]>], stock: &mut Set<Box<[u8]>>)
     }
 }
 
-fn stock_charters(forge: &forge::Domain, tree: &mut Files, stock: &mut Set<Box<[u8]>>) {
-    let mut names = Set::with_capacity(u32::MAX);
-    for (path, text) in &*tree {
-        if let Some(name) = way_name(path)
-            && let Ok(way) = method::read_way(name, text)
-        {
-            for name in charter_names(&way).into_boxed() {
-                names.insert(name).expect("bounded charter names");
-            }
-        }
-    }
-    for name in &names {
-        if let Some(text) = forge.stock_charter(name) {
-            let path = bytes::concat(&[b".temper/charters/", name, b".md"]);
-            add_stock(tree, &path, text, stock);
-        }
-    }
+fn charter_path(name: &[u8]) -> Box<[u8]> {
+    bytes::concat(&[b".temper/charters/", name, b".md"])
 }
 
 fn add_stock(tree: &mut Files, path: &[u8], text: &[u8], stock: &mut Set<Box<[u8]>>) {
@@ -325,4 +357,44 @@ fn fault_text(fault: &method::Fault) -> Box<[u8]> {
         if fault.line == 0 { bytes::concat(&[&fault.path, b": ", &fault.why]) } else { offers::fault_words(fault) };
     let text = bytes::utf8_replaced(&words);
     bytes::copy_of(bytes::utf8_prefix(&text, FAULT_BYTES))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_batch_asks_only_for_charters_still_missing_after_the_overlay() {
+        const IMPLEMENTER: &[u8] = b".temper/charters/implementer.md";
+        const REVIEWER: &[u8] = b".temper/charters/reviewer.md";
+        let last = forge::DotTemperRevision {
+            project: 1,
+            number: 1,
+            home: skein_forge::api::Repository { forge: 1, repository: 1 },
+            commit: None,
+            method: false,
+            files: Box::new([forge::DotTemperFile {
+                path: IMPLEMENTER.into(),
+                bytes: b"Kept words.".as_slice().into(),
+            }]),
+            observed: 0,
+            refused: None,
+        };
+        let submitted: Box<[_]> =
+            Box::new([forge::DotTemperFile { path: REVIEWER.into(), bytes: b"Submitted words.".as_slice().into() }]);
+        for (files, missing_reviewer) in [(Box::default(), true), (submitted, false)] {
+            let prepared = overlay(
+                &last,
+                WaysBatchRead {
+                    project: 1,
+                    offer: Box::new([b"hand-it-over".as_slice().into()]),
+                    default: Box::default(),
+                    files,
+                },
+            );
+            let names = prepared.missing_charters();
+            assert_eq!(names.len(), u32::from(missing_reviewer));
+            assert_eq!(names.contains(b"reviewer".as_slice()), missing_reviewer);
+        }
+    }
 }

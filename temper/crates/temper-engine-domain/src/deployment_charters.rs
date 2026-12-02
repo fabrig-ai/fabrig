@@ -11,7 +11,6 @@ impl Domain {
     pub(crate) fn give_deployment_charters(&mut self, charters: &[CharterFacts]) {
         let reviewer = self.forge.charters().review;
         self.forge.give_deployment_charters(snapshot(charters, reviewer, &self.limits, &self.host_part));
-        self.forge.give_stock_charters(temper_engine_domain_settings::stock_charters::snapshot(charters));
     }
 }
 

@@ -98,7 +98,7 @@ fn first_ways_open_one_personal_change_and_replay_its_task() {
         .people
         .sign_in_person(world.signed_in.expect("owner session"))
         .expect("owner");
-    let composed = ways::compose(&world, &[STOCK], &[(engine::WorkCommand::Change, STOCK)], &[]);
+    let composed = ways::compose(&mut world, &[STOCK], &[(engine::WorkCommand::Change, STOCK)], &[]);
     let files = composed.written();
     let commit = String::from_utf8(forge_top::commit_text(&composed.commit()).into_vec()).expect("commit text");
     let value = first();

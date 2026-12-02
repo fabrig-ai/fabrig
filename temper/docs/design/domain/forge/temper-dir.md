@@ -363,7 +363,8 @@ so that what a page accepts is what lands:
   (`change/written.md`, 3). A name the gallery has no built way of, and
   a charter the deployment lacks, add nothing, and the judgement says
   what is missing. The stock's texts are the deployment's charters as
-  the root last gave them, kept in memory beside their room.
+  Jig's current settings hold them, read when a batch is composed. The
+  forge keeps no copy.
 - **Judged as a landing's tree is:** the one judgement of this section,
   its ways' nested-path bound among it (`../../protocol/way-file.md`,
   9), given the composed files, the home and the deployment's charters

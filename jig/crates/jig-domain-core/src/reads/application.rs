@@ -1,12 +1,14 @@
 //! In-process reads for the application (jig/docs/design/domain/engine/peers.md, 1).
 use crate::{
     Core,
-    engine::application::{AccountChoice, Facts, Read},
+    engine::application::{AccountChoice, CharterBase, Facts, Read},
+    settings::{Current, Setting},
 };
+use alloc::boxed::Box;
 use jig_domain_accounts::Holder;
 use jig_domain_people::DEPLOYMENT;
 use jig_domain_tasks as tasks;
-use skein_lib::List;
+use skein_lib::{List, Set};
 
 pub(crate) fn facts(core: &Core, read: Read) -> Facts {
     match read {
@@ -46,7 +48,31 @@ pub(crate) fn facts(core: &Core, read: Read) -> Facts {
             let context = if core.start_opened() { core.tasks.task_context(task) } else { None };
             Facts::TaskContext(context)
         }
+        Read::DeploymentCharterBases { names } => {
+            Facts::DeploymentCharterBases(charter_bases(core.settings.current(), &names))
+        }
     }
+}
+
+fn charter_bases(current: &Current, names: &Set<Box<[u8]>>) -> Box<[CharterBase]> {
+    let mut bases = List::uncapped();
+    for number in current.offered_charters() {
+        let setting = Setting::Charter(number);
+        let value =
+            if current.overlay(setting).is_some() { current.default_value(setting) } else { current.value(setting) };
+        let Some(crate::settings::Value::Charter(charter)) = value else { continue };
+        let Some(name) = &charter.name else { continue };
+        if names.contains(name.as_ref()) {
+            bases
+                .push(CharterBase {
+                    name: name.clone(),
+                    instructions: charter.policy.instructions.clone(),
+                    parts: charter.parts.clone(),
+                })
+                .expect("bounded deployment charters");
+        }
+    }
+    bases.into_boxed()
 }
 
 pub(super) fn is_ended(phase: &tasks::Phase) -> bool {

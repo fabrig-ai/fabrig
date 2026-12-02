@@ -54,9 +54,14 @@ struct Draft {
     source: forge_route::OpenedSource,
 }
 
-fn prepare(domain: &Domain, env: &Env<Limits>, person: u64, batch: WaysBatchRead) -> Result<Draft, forge::WaysRefusal> {
+fn prepare(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    person: u64,
+    batch: WaysBatchRead,
+) -> Result<Draft, forge::WaysRefusal> {
     let project = batch.project;
-    let composed = match batch::prepare(&domain.forge, batch) {
+    let composed = match super::ways::batch::compose(domain, env, batch) {
         Ok(composed) => composed,
         Err(answer) => return Err(forge::WaysRefusal { faults: answer.faults, past: answer.past }),
     };

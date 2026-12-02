@@ -460,7 +460,6 @@ pub struct Domain {
     pub(crate) held_rules: crate::settings::HeldRules,
     pub(crate) held_charters: crate::ForgeCharters,
     pub(crate) deployment_charters: Box<crate::DeploymentCharters>,
-    pub(crate) stock_charter_files: Map<Box<[u8]>, Box<[u8]>>,
     pub(crate) charter_revision: u64,
     pub(crate) landing_logs: Map<skein_forge::api::Repository, crate::LandingLog>,
     pub(crate) verifications: Map<(skein_forge::api::Repository, skein_forge::api::Commit), crate::Verification>,
@@ -1354,7 +1353,6 @@ impl Domain {
             held_rules: empty_rules(l),
             held_charters: crate::ForgeCharters { change: 0, review: 0 },
             charter_revision: 0,
-            stock_charter_files: Map::uncapped(),
             deployment_charters: Box::new(crate::DeploymentCharters {
                 reviewer: None,
                 offered: Box::new([]),

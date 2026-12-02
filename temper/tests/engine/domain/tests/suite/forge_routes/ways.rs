@@ -20,7 +20,7 @@ use skein_lib::List;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_engine_domain_boundary::{WaysBatchRead, WaysDefault, WorkCommand};
 use temper_engine_domain_forge_change::{State, Status};
-use temper_engine_domain_reporting::way_pages::batch::{Composed, prepare};
+use temper_engine_domain_reporting::way_pages::batch::Composed;
 use temper_engine_service_vocabulary::{family, forges::Forges};
 use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
 use temper_protocol_temper_dir::{read_change, stock_ways};
@@ -951,24 +951,26 @@ fn batch_home_with(extra: &[(&[u8], &[u8])]) -> World {
 }
 
 pub(super) fn compose(
-    world: &World,
+    world: &mut World,
     offer: &[&[u8]],
     defaults: &[(WorkCommand, &[u8])],
     files: &[(&[u8], &[u8])],
 ) -> Composed {
-    prepare(
-        world.root.forge(),
-        WaysBatchRead {
-            project: PROJECT,
-            offer: offer.iter().map(|name| Box::from(*name)).collect(),
-            default: defaults.iter().map(|&(command, name)| WaysDefault { command, way: name.into() }).collect(),
-            files: files
-                .iter()
-                .map(|&(path, bytes)| forge_top::DotTemperFile { path: path.into(), bytes: bytes.into() })
-                .collect(),
-        },
-    )
-    .expect("the batch composes over the home's retained tree")
+    world
+        .root
+        .test_compose_ways_batch(
+            &world.env,
+            WaysBatchRead {
+                project: PROJECT,
+                offer: offer.iter().map(|name| Box::from(*name)).collect(),
+                default: defaults.iter().map(|&(command, name)| WaysDefault { command, way: name.into() }).collect(),
+                files: files
+                    .iter()
+                    .map(|&(path, bytes)| forge_top::DotTemperFile { path: path.into(), bytes: bytes.into() })
+                    .collect(),
+            },
+        )
+        .expect("the batch composes over the home's retained tree")
 }
 
 pub(super) fn preview(
@@ -1174,7 +1176,7 @@ fn a_first_batch_composes_the_stock_way_and_its_charters() {
     assert!(hand.path.is_some());
     assert_eq!(answer.exits[0].name.as_ref(), HAND);
 
-    let composed = compose(&world, &[HAND], &[(WorkCommand::Change, HAND)], &[]);
+    let composed = compose(&mut world, &[HAND], &[(WorkCommand::Change, HAND)], &[]);
     assert!(composed.first());
     let build = stock_text(&defaults, b"implementer");
     let review = stock_text(&defaults, b"reviewer");
@@ -1228,7 +1230,7 @@ fn a_copied_charter_uses_the_same_base_words_as_charter_copy() {
         }]),
     );
 
-    let composed = compose(&world, &[HAND], &[], &[]);
+    let composed = compose(&mut world, &[HAND], &[], &[]);
     let written = composed.written();
     let build = written.iter().find(|file| file.path.as_ref() == IMPLEMENTER_PATH).unwrap();
     assert_eq!(build.bytes.as_ref(), COPIED);
@@ -1246,7 +1248,7 @@ fn the_gallery_supplies_its_own_charter_without_overwriting_held_files() {
     for (files, text, stock) in
         [([].as_slice(), charter.text, true), ([(SECOND_CHARTER_PATH, SUBMITTED)].as_slice(), SUBMITTED, false)]
     {
-        let composed = compose(&world, &[SECOND], &[], files);
+        let composed = compose(&mut world, &[SECOND], &[], files);
         assert_written(
             &composed,
             &[(SECOND_CHARTER_PATH, text, stock), (WAYS_PATH, keys, false), (way.path, way.text, true)],
@@ -1265,7 +1267,7 @@ fn a_missing_built_way_or_deployment_charter_adds_nothing() {
     let way = std::str::from_utf8(SECOND_OPINION).unwrap().replace("implementer", "not-deployed");
     let files = [(SECOND_OPINION_PATH, way.as_bytes())];
     let keys = b"offer = [\"docs-fast-lane\", \"second-opinion\"]\ndefault = {}\n";
-    let composed = compose(&world, &[UNBUILT, SECOND], &[], &files);
+    let composed = compose(&mut world, &[UNBUILT, SECOND], &[], &files);
     assert_written(&composed, &[(WAYS_PATH, keys, false), (SECOND_OPINION_PATH, way.as_bytes(), false)]);
     let answer = preview(&mut world, &[UNBUILT, SECOND], &[], &files).unwrap();
     let [unbuilt, submitted] = answer.ways.as_ref() else { panic!("two offered rows") };
@@ -1300,16 +1302,16 @@ fn only_changed_way_and_catalogue_bytes_are_written_over_an_own_tree() {
     assert!(retained.files.iter().any(|file| file.path.as_ref() == OTHER[2].0));
     let offer = &[HAND, MILESTONE];
     let defaults = &[(WorkCommand::Change, HAND), (WorkCommand::Milestone, MILESTONE)];
-    let unchanged = compose(&world, offer, defaults, &[(HAND_PATH, stock_way(HAND))]);
+    let unchanged = compose(&mut world, offer, defaults, &[(HAND_PATH, stock_way(HAND))]);
     assert!(!unchanged.first());
     assert_eq!(unchanged.commit(), commit);
     assert!(unchanged.written().is_empty(), "{:?}", unchanged.written());
 
     let hand = [stock_way(HAND), b"\n# An edited way.\n"].concat();
     let files = [(HAND_PATH, hand.as_slice())];
-    let same_catalogue = compose(&world, offer, defaults, &files);
+    let same_catalogue = compose(&mut world, offer, defaults, &files);
     assert_written(&same_catalogue, &[(HAND_PATH, &hand, false)]);
-    let new_catalogue = compose(&world, &[HAND], &[(WorkCommand::Change, HAND)], &files);
+    let new_catalogue = compose(&mut world, &[HAND], &[(WorkCommand::Change, HAND)], &files);
     assert_written(
         &new_catalogue,
         &[

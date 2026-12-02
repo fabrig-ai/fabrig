@@ -9,7 +9,7 @@ use skein_lib::{List, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_translate::project_ways;
 
-pub(super) mod batch;
+pub(crate) mod batch;
 pub(crate) mod view;
 
 pub(crate) fn inputs(

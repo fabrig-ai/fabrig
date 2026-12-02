@@ -408,6 +408,18 @@ impl Domain {
         &self.engine
     }
 
+    /// The batch's composed tree for the worlds' checks, without starting a write.
+    #[doc(hidden)]
+    /// # Errors
+    /// The project has no home or the home's tree is unread.
+    pub fn test_compose_ways_batch(
+        &mut self,
+        env: &Env<Limits>,
+        batch: crate::WaysBatchRead,
+    ) -> Result<temper_engine_domain_reporting::way_pages::batch::Composed, crate::WaysBatchAnswer> {
+        crate::route::ways::batch::compose(self, env, batch)
+    }
+
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub fn inspection_forge_call_attempt(&self, owner: Token, task: u64) -> Option<u64> {
@@ -775,9 +787,6 @@ impl Domain {
             &model_catalogue,
             config.core.charter_capabilities,
         );
-        forge.give_stock_charters(temper_engine_domain_settings::stock_charters::configured(
-            &config.core.defaults.charters,
-        ));
         let mut engine = Engine::new(config.core, &declarations, &core_limits(limits))?;
         let status = crate::engine::status(&mut engine, &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits });
         forge.give_deployment_charters(crate::deployment_charters::snapshot_preview(

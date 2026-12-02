@@ -54,6 +54,63 @@ fn application_facts_distinguish_person_and_deployment_reads() {
 }
 
 #[test]
+fn deployment_charter_base_reads_follow_current_settings_without_overlay_words() {
+    use crate::settings::{Changed, Overlay, Setting, Value};
+    use jig_domain_contract::{ops::Reasons, settings::CharterPart};
+    use skein_lib::Set;
+
+    const WANTED: &[u8] = b"wanted";
+    const BASE: &[u8] = b"Base instructions.";
+    const REPLACED: &[u8] = b"Replacement instructions.";
+    let (mut core, env) = fixture();
+    let setting = Setting::Charter(1);
+    let current = core.settings.current_mut();
+    let default = current.defaults.get_mut(&setting).unwrap();
+    let Value::Charter(charter) = &mut default.value else { panic!("a default charter") };
+    charter.name = Some(WANTED.into());
+    charter.policy.instructions = BASE.into();
+    let part = CharterPart { on: Reasons::FIRST, instructions: b"Base part.".as_slice().into() };
+    charter.parts = Box::new([part.clone()]);
+    let mut other = default.clone();
+    let Value::Charter(charter) = &mut other.value else { unreachable!() };
+    charter.number = 2;
+    charter.name = Some(b"not-requested".as_slice().into());
+    current.defaults.insert(Setting::Charter(2), other.clone()).unwrap();
+    let Value::Charter(charter) = &mut other.value else { unreachable!() };
+    charter.number = 1;
+    charter.name = Some(WANTED.into());
+    charter.policy.instructions = REPLACED.into();
+
+    let mut overlay = Overlay::empty();
+    overlay.instructions = b"Added instructions.".as_slice().into();
+    overlay.parts = Box::new([CharterPart { on: Reasons::RESULT, instructions: b"Added part.".as_slice().into() }]);
+    let mut engine = Engine::from_core(core);
+    for (revision, value, expected) in [
+        (1, Some(Value::Overlay(Box::new(overlay))), Some(BASE)),
+        (2, Some(other.value), Some(REPLACED)),
+        (3, None, None),
+    ] {
+        engine.core.settings.current_mut().changes.insert(setting, Changed { value, revision }).unwrap();
+        let mut names = Set::with_capacity(2);
+        names.insert(WANTED.into()).unwrap();
+        names.insert(b"missing".as_slice().into()).unwrap();
+        let Facts::DeploymentCharterBases(bases) =
+            held_facts(&mut engine, &env, Read::DeploymentCharterBases { names })
+        else {
+            panic!("charter bases answer");
+        };
+        if let Some(expected) = expected {
+            let [base] = bases.as_ref() else { panic!("only the requested charter is present") };
+            assert_eq!(base.name.as_ref(), WANTED);
+            assert_eq!(base.instructions.as_ref(), expected);
+            assert_eq!(base.parts.as_ref(), core::slice::from_ref(&part));
+        } else {
+            assert!(bases.is_empty(), "removal does not fall back to the default");
+        }
+    }
+}
+
+#[test]
 fn application_task_watch_is_payer_scoped_and_carries_the_refused_runs_limit() {
     let (mut core, env) = fixture();
     person_account(&mut core, &env, 1, 1, accounts::Kind::Key, None);
