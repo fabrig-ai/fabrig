@@ -132,7 +132,13 @@ pub(crate) fn hold_as(domain: &mut Domain, task: u64, why: tasks::Hold, reason: 
 }
 
 pub(crate) fn start_refused(domain: &mut Domain, task: u64) {
-    let up = change_holds::start_refused(&domain.forge, domain.config.forge_connector, domain.config.close_kind, task);
+    let up = change_holds::start_refused(
+        &domain.forge,
+        domain.config.forge_connector,
+        domain.config.close_kind,
+        domain.config.write_kind,
+        task,
+    );
     crate::route::forge_up(domain, Up::Resources(up));
 }
 

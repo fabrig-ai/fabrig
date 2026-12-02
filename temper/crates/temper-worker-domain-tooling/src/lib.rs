@@ -27,6 +27,8 @@ pub use domain::step;
 
 /// The prepared landing's head, built by the worker (temper/docs/design/domain/worker/jobs.md, 2).
 pub const HEAD_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(6);
+/// The write job (temper/docs/design/domain/worker/jobs.md, 2).
+pub const WRITE_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(7);
 pub use limits::{Invalid, Limits, valid};
 pub use temper_protocol_hooks as hooks;
 pub use temper_protocol_hooks::{

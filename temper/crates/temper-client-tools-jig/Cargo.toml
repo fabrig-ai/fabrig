@@ -16,5 +16,8 @@ jig-client-protocol-wire.workspace = true
 settings-form.workspace = true
 temper-client-domain-forge.workspace = true
 
+[dev-dependencies]
+temper-charter-set.workspace = true
+
 [lints]
 workspace = true

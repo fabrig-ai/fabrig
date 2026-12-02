@@ -448,6 +448,7 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
         | Op::Tracked { .. }
         | Op::Merge { .. }
         | Op::ProjectHead { .. }
+        | Op::WriteFiles { .. }
         | Op::Replay { .. }
         | Op::FinishHook { .. }
         | Op::Commit { .. }

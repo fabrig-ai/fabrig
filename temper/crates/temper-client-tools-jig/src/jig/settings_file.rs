@@ -17,7 +17,7 @@ pub fn without_overlay<'a>(
     added: &[u8],
     added_parts: &[c::CharterPart],
 ) -> Option<(&'a [u8], &'a [c::CharterPart])> {
-    let instructions = if added.is_empty() {
+    let base = if added.is_empty() {
         instructions
     } else if added == instructions {
         b""
@@ -28,7 +28,7 @@ pub fn without_overlay<'a>(
         }
         base
     };
-    Some((instructions, parts.strip_suffix(added_parts)?))
+    Some((base, parts.strip_suffix(added_parts)?))
 }
 
 /// Input files stacked by one apply call, separate from delegate counts.

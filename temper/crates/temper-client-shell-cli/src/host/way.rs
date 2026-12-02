@@ -10,7 +10,7 @@ use temper_client_tools::{
     },
     table::CHARTER_COPY_AT,
 };
-use temper_protocol_ways::{AgentCharter, Executor, GalleryEntry, GalleryKind, Name, gallery, read_way};
+use temper_protocol_ways::{GalleryEntry, GalleryKind, Name, charter_names, gallery, read_way};
 
 mod offer;
 
@@ -61,7 +61,8 @@ impl WayCopy {
         let copy = Copy { target, bytes: text.into(), expected: file::Expect::Absent };
         let offers = destination.target(Kind::Offer, b"", json).ok_or_else(|| BAD_PATH.to_vec())?;
         let mut checks = vec![Check::Way(copy), Check::Offer(offers)];
-        let mut stock = charter_names(name, text);
+        let way = read_way(name, text).expect("the built-in way reads");
+        let mut stock = charter_names(&way).into_boxed().into_vec();
         for file in charters {
             let name = file
                 .path
@@ -307,31 +308,4 @@ fn names_what_a_held_way_needs() {
         gallery_way(&[held], b"handoff").expect_err("the handoff is held in the gallery"),
         b"way handoff isn't in this build: it needs document exits",
     );
-}
-
-fn charter_names(name: &[u8], text: &[u8]) -> Vec<Name> {
-    let way = read_way(name, text).expect("the built-in way reads");
-    let mut names = Vec::new();
-    for recipe in way.tasks {
-        if let Executor::Agent { charter, .. } = recipe.executor {
-            match charter {
-                AgentCharter::Named(name) => add_charter(&mut names, name),
-                AgentCharter::Composed { instructions, parts } => {
-                    for name in instructions {
-                        add_charter(&mut names, name);
-                    }
-                    for part in parts {
-                        add_charter(&mut names, part.file);
-                    }
-                }
-            }
-        }
-    }
-    names
-}
-
-fn add_charter(names: &mut Vec<Name>, name: Name) {
-    if !names.contains(&name) {
-        names.push(name);
-    }
 }

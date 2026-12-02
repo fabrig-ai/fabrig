@@ -11,6 +11,7 @@ use temper_worker_protocol_git::invocation::{self, Command, CopyCommand, Project
 
 mod documents;
 mod hooks;
+mod overlay;
 pub(super) mod replay;
 
 /// Bytes written to the invocation's pipes and its terminal status.
@@ -63,6 +64,7 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
         Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
         Command::Project(step) => project(checkout, at, transport, step, &checked.message),
+        Command::Overlay(step) => overlay::answer(checkout, at, transport, step, &checked.message),
         Command::Reds(command) => reds(command, checkout, at, transport),
         Command::SnapshotHead => {
             let Some(head) = checkout.content(&meta(checkout, at, b"temper-head")).map(count_bytes) else {
@@ -296,6 +298,9 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
             Answer::success([id(tree).as_slice(), b"\n"].concat())
         }
         Command::CommitTree { tree, parent, merging } => {
+            if let Some(answer) = overlay::commit(checkout, at, transport, *tree, *parent, *merging, &checked.message) {
+                return answer;
+            }
             let mut snapshot = staged(checkout, at);
             if count(*tree) != tree_id(&snapshot) {
                 let object = projected_tree(checkout, at, count(*tree));

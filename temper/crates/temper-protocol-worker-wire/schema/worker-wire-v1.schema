@@ -79,5 +79,9 @@ enum Answer { reds: Reds, kept, landed, unlanded, admitted, unadmitted: Unadmitt
 
 # The finish job's request and result (temper/docs/design/domain/worker/jobs.md, 1).
 record FinishRequest { hook: bool push: bool }
+
+# The write job's request (temper/docs/design/domain/worker/jobs.md, 2).
+record WriteFile { path: bytes 256 text: bytes 65536 }
+versioned record WriteRequest { message: bytes 256 files: list 64 WriteFile }
 record Pushed { commit: option fixed 32 }
 enum FinishAnswer { passed: Pushed, refused: Diagnostic, changed: Files, stale }

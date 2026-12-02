@@ -160,7 +160,8 @@ pub fn adopted(calls: &mut Calls, work: &mut Queue<Work>, token: Token, outcome:
             | forge::Answered::LinkAccount(_)
             | forge::Answered::Accept(_)
             | forge::Answered::Reachable(_)
-            | forge::Answered::Work(_),
+            | forge::Answered::Work(_)
+            | forge::Answered::WaysRefused { .. },
         )
         | None => false,
     };

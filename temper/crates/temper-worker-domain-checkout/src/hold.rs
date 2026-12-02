@@ -2474,6 +2474,7 @@ fn checked_out_merge(holding: &mut Holding, repository: u32, ours: Commit, base:
         | Start::Branch { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
@@ -2491,6 +2492,7 @@ fn start_want(start: &Start) -> Want {
         | Start::Merge { branch, .. }
         | Start::Replay { branch, .. }
         | Start::Head { branch, .. }
+        | Start::Write { branch, .. }
         | Start::Merged { branch, .. } => Want::Branch { branch: copy_of(branch) },
         Start::Commit { commit } => Want::Commit { commit: *commit },
         Start::Prepare { request } => Want::Commit { commit: request.from },
@@ -2611,7 +2613,7 @@ fn fetched_start(holding: &mut Holding, repository: u32, ours: Commit) -> Next {
     if let Start::Prepare { .. } = spec.start {
         return candidate::first(repository);
     }
-    if let Start::Head { .. } = spec.start {
+    if head::object_start(&spec.start) {
         return head::begin(holding, repository, ours);
     }
     if let Start::Replay { .. } = spec.start {
@@ -2623,6 +2625,7 @@ fn fetched_start(holding: &mut Holding, repository: u32, ours: Commit) -> Next {
         | Start::Branch { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -2649,6 +2652,7 @@ fn after_start(holding: &Holding, repository: u32, ours: Commit, pin: Option<Com
         | Start::Branch { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
@@ -2681,6 +2685,7 @@ fn after_replaced_pin(holding: &Holding, repository: u32, ours: Commit, pushed: 
         | Start::Branch { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Commit { .. } => {
             let pushed = if nth(holding, repository).copy { pushed } else { Some(ours) };
             Next::Step(PrepareStep::CheckOut { repository, commit: ours, landing: None, pushed })
@@ -3199,7 +3204,7 @@ fn push_from(
             push.landings.push(Landing::Unchanged).expect("room for each repository's landing");
             continue;
         }
-        if let Start::Head { .. } = spec.start {
+        if head::object_start(&spec.start) {
             let current = tips(holding, repository);
             let landing = match &push.to {
                 To::Branches { .. } if current.expected != current.pushed => Landing::Moved,
@@ -3926,6 +3931,9 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
                     && repository.save.is_none()
                     && skein_lib::len_u64(request.title.len()) <= u64::from(limits.message_bytes)
             }
+            Start::Write { branch, request } => {
+                repositories == 1 && crate::write::fits(repository, branch, request, limits)
+            }
             Start::Commit { .. } => true,
             Start::Replay { branch, .. } => {
                 repository.copy
@@ -4028,6 +4036,7 @@ fn matches_prepare(start: &Start) -> bool {
     match start {
         Start::Prepare { .. } => true,
         Start::Head { .. }
+        | Start::Write { .. }
         | Start::Base { .. }
         | Start::Branch { .. }
         | Start::Replay { .. }
@@ -4070,6 +4079,7 @@ fn landing_branch(repository: &Repository) -> Option<&[u8]> {
         | Start::Saved { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Merge { .. }
@@ -4086,6 +4096,7 @@ fn creates_base(holding: &Holding, repository: u32) -> bool {
         Start::Branch { .. }
         | Start::Prepare { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }

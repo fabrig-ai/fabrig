@@ -249,6 +249,7 @@ fn print(pending: &Pending, outcome: &Outcome, structured: bool, limits: &Limits
         | w::Outcome::Follow(_)
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
+        | w::Outcome::WaysRefused(_)
         | w::Outcome::OfferLanding(_)
         | w::Outcome::Attended
         | w::Outcome::OfferStarted(_)

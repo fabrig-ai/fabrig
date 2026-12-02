@@ -87,6 +87,7 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
         | git::Op::Counts { identity, .. }
         | git::Op::Create { identity, .. }
         | git::Op::ProjectHead { identity, .. }
+        | git::Op::WriteFiles { identity, .. }
         | git::Op::Commit { identity, .. }
         | git::Op::Push { identity, .. }
         | git::Op::PushLeased { identity, .. } => Some(*identity),
@@ -138,6 +139,7 @@ pub(crate) fn pick(
         git::Op::CheckOut { at, account, .. }
         | git::Op::Contents { at, account, .. }
         | git::Op::ProjectHead { at, account, .. }
+        | git::Op::WriteFiles { at, account, .. }
         | git::Op::Merge { at, account, .. }
         | git::Op::Replay { at, account, .. }
         | git::Op::Fetch { at, account, .. }

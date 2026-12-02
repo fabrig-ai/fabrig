@@ -33,6 +33,7 @@ pub(crate) fn enabled(op: &git::Op) -> bool {
         | git::Op::Contents { .. }
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
+        | git::Op::WriteFiles { .. }
         | git::Op::Push { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => false,
@@ -148,6 +149,7 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         | Command::DiffIndex { .. }
         | Command::WriteTree
         | Command::Project(_)
+        | Command::Overlay(_)
         | Command::CommitTree { .. }
         | Command::MergeBases { .. }
         | Command::ReadMessage { .. }
@@ -184,6 +186,7 @@ fn parameters(op: &git::Op) -> (&git::Commit, &Option<git::Commit>, &git::Snapsh
         | git::Op::Contents { .. }
         | git::Op::Merge { .. }
         | git::Op::ProjectHead { .. }
+        | git::Op::WriteFiles { .. }
         | git::Op::Push { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => unreachable!("snapshot sequence belongs to a delivery"),

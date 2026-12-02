@@ -288,6 +288,7 @@ impl Component {
             | git::Op::Counts { .. }
             | git::Op::Create { .. }
             | git::Op::ProjectHead { .. }
+            | git::Op::WriteFiles { .. }
             | git::Op::Commit { .. }
             | git::Op::Push { .. }
             | git::Op::PushLeased { .. } => true,
@@ -649,6 +650,7 @@ impl Component {
                     | git::Op::IsAncestor { .. }
                     | git::Op::Merge { .. }
                     | git::Op::ProjectHead { .. }
+                    | git::Op::WriteFiles { .. }
                     | git::Op::Contents { .. }
                     | git::Op::Push { .. }
                     | git::Op::Documents { .. }

@@ -8692,6 +8692,9 @@ pub fn person_fact_to_record(value: &temper_engine_domain_forge_vocabulary::Pers
             subject: class_subject_to_record(field_000001),
             at: *field_000002
         }),
+        temper_engine_domain_forge_vocabulary::PersonFact::Ways { project: field_000000 } => crate::v25::PersonFact::Ways(crate::v25::WaysKept {
+            project: *field_000000
+        }),
     }
 }
 
@@ -8719,6 +8722,12 @@ pub fn person_fact_to_domain(record: crate::v25::PersonFact) -> temper_engine_do
                 project: field_000000,
                 subject: class_subject_to_domain(field_000001),
                 at: field_000002
+            }
+        },
+        crate::v25::PersonFact::Ways(held) => {
+            let crate::v25::WaysKept { project: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::PersonFact::Ways {
+                project: field_000000
             }
         },
     }

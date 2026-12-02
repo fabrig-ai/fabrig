@@ -2535,6 +2535,7 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Contents { .. }
         | Op::Merge { .. }
         | Op::ProjectHead { .. }
+        | Op::WriteFiles { .. }
         | Op::Commit { snapshot: None, .. } => return op,
     };
     *remote = remote

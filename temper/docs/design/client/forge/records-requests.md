@@ -147,9 +147,11 @@ This document holds the forge's request records, split from [`records.md`](recor
 - **`Dismiss`:** of the project it names, from any party with a role
   there (`../../domain/forge/attention.md`, 1): `what`, `PersonFact`, a fact the party
   keeps: `to_begin`, `ToBegin`, the project (u32), "Skip" on that project's
-  "To begin"; or `goal_from`, `GoalFrom`, the project (u32), the chat (u64), the
+  "To begin"; `goal_from`, `GoalFrom`, the project (u32), the chat (u64), the
   goal (u64) and `at` (u64), that the person started that goal from that chat's
-  document, at the client's clock.
+  document, at the client's clock; or `ways`, `Ways`, the project (u32),
+  Keep these with no edits on that project's ways
+  (`../../domain/forge/change/written.md`, 7).
   The root names the project as the request's scope, whatever scope the record
   came under.
   Its outcome: *dismissed*, `dismissed`, no fields, once the row has
@@ -260,6 +262,17 @@ This document holds the forge's request records, split from [`records.md`](recor
   landing branch past it; the family's *refused by the core*,
   `core_refused`, jig's refusal facts whole, for the core's refusals and
   the builder's (`../../domain/forge/change/opened.md`, 3); or
+  *unknown*, no longer held.
+- **`WriteWays`,** `write_ways`, appended after the family's last
+  request: of the project its batch names, from any party with a role
+  there, the core judging whether the role may make the change
+  (`../../domain/forge/change/written.md`, 2): `batch`, the read's
+  `WaysBatchRead` whole (`records.md`, 13), so that what a page drew is
+  what it sends. Its outcomes: *opened*, `opened`, `Opened`, its `task`,
+  as `OpenChange`'s; *ways refused*, `ways_refused`, appended after the
+  family's last, `WaysRefused`: `faults`, at most 16, each at most 1,024
+  bytes, written as the read's are, and `past`, u32, how many the
+  judgement counted past them; the family's `core_refused`; or
   *unknown*, no longer held.
 - **`FindingRefusal`:** `no_area`, the project's areas' names, at most
   16; `full`, how many are `new`; `not_yours`, its holder, a `Holder`,

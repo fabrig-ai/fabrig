@@ -225,6 +225,7 @@ fn decode(family: &Family, pending: &Pending, limits: &Limits) -> Option<Answer>
         | w::Outcome::Tier(_)
         | w::Outcome::Opened(_)
         | w::Outcome::OpenRefused(_)
+        | w::Outcome::WaysRefused(_)
         | w::Outcome::Checkpointed(_)
         | w::Outcome::CheckpointRefused(_)
         | w::Outcome::Started(_)

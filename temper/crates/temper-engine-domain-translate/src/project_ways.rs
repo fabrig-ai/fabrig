@@ -449,7 +449,18 @@ pub fn document(
         files: repository_files(forge, project),
         offered: offered(forge, project, &own_inputs),
         gallery: gallery::document(forge, project, &own_inputs),
+        writing: None,
+        own_ways: own_ways(forge, project),
     }
+}
+
+fn own_ways(forge: &forge::Domain, project: u32) -> bool {
+    let Some(home) = forge.home(project) else { return false };
+    let Some(row) = forge.temper_revision(project) else { return false };
+    row.home == home.provider
+        && row.number != 0
+        && row.commit.is_some()
+        && offers::file(row, offers::WAYS_TOML).is_some()
 }
 
 /// The pair set by the home's last good revision, if that file holds it.

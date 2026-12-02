@@ -1,10 +1,11 @@
 //! The job capability beside smith and the checkout: routing and translation
-//! and temper's own prepare and head jobs (temper/docs/design/domain/worker/jobs.md).
+//! and temper's own prepare, head and write jobs (temper/docs/design/domain/worker/jobs.md).
 
 pub(crate) mod finish;
 mod head;
 mod pre_merge;
 mod prepare;
+mod write;
 
 use alloc::boxed::Box;
 use jig_domain_host as host;
@@ -32,6 +33,7 @@ pub(crate) struct Spec {
 enum Own {
     Prepare(Box<prepare::Request>),
     Head(Box<head::Request>),
+    Write(Box<crate::checkout::write::Request>),
 }
 
 /// Bounded by hosted slots and the entering assignment; consumed by the service, never a fact.
@@ -43,7 +45,6 @@ pub(crate) struct Evidence {
     pub(crate) noted: bool,
 }
 
-#[expect(clippy::too_many_lines, reason = "admit a job and stage its spec and attempt clock together")]
 pub(crate) fn assign(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -84,41 +85,23 @@ pub(crate) fn assign(
     if let Err(why) = checked {
         return refuse(domain, run, attempt, why, env, out);
     }
-    let Ok(spec) = spec else {
-        let why = if job.kind == tooling::FINISH_KIND { b"finish job spec".as_slice() } else { b"job spec".as_slice() };
+    let Ok(mut spec) = spec else {
+        // The wire boundary also decodes the typed requests for finish and write.
+        let why: &[u8] = match job.kind {
+            tooling::FINISH_KIND => b"finish job spec",
+            tooling::WRITE_KIND => b"write request",
+            JobKind(_) => b"job spec",
+        };
         return refuse(domain, run, attempt, why, env, out);
     };
-    let own = match job.kind {
-        JobKind(1) => {
-            if !spec.command.is_empty() {
-                return refuse(domain, run, attempt, b"prepare command", env, out);
-            }
-            let Some(request) = prepare::decode(&spec.request) else {
-                return refuse(domain, run, attempt, b"prepare request", env, out);
-            };
-            if !prepare::check(&request, &items, &env.limits) {
-                return refuse(domain, run, attempt, b"prepare items", env, out);
-            }
-            Some(Own::Prepare(Box::new(request)))
-        }
-        tooling::HEAD_KIND => {
-            if !spec.command.is_empty() {
-                return refuse(domain, run, attempt, b"head command", env, out);
-            }
-            let Some(request) = head::decode(&spec.request) else {
-                return refuse(domain, run, attempt, b"head request", env, out);
-            };
-            if let Err(why) = head::check(&items, &request, &env.limits) {
-                return refuse(domain, run, attempt, why, env, out);
-            }
-            Some(Own::Head(Box::new(request)))
-        }
-        JobKind(_) => None,
+    let own = match own_job(job.kind, &mut spec, &items, &env.limits) {
+        Ok(own) => own,
+        Err(why) => return refuse(domain, run, attempt, why, env, out),
     };
     if crate::assignment::has_prefixes(&items) {
         match &own {
             Some(Own::Prepare(_)) => {}
-            Some(Own::Head(_)) | None => {
+            Some(Own::Head(_) | Own::Write(_)) | None => {
                 return refuse(domain, run, attempt, b"prefixes require temper prepare", env, out);
             }
         }
@@ -139,7 +122,7 @@ pub(crate) fn assign(
     }
     let title = commit_title(job.kind, &spec.request);
     let result = match &own {
-        Some(Own::Head(_)) => Some((Box::from(b"".as_slice()), 0)),
+        Some(Own::Head(_) | Own::Write(_)) => Some((Box::from(b"".as_slice()), 0)),
         Some(Own::Prepare(_)) | None => None,
     };
     let prior = domain
@@ -161,6 +144,43 @@ pub(crate) fn assign(
         .expect("one staged spec per hosted slot and the entering assignment");
     assert!(prior.is_none(), "wire retries were dropped");
     route::host_step(domain, env, host::Event::Down(host::LinkDown::AssignJob { job }));
+}
+
+fn own_job(
+    kind: JobKind,
+    spec: &mut wire::JobSpec,
+    items: &wire::Workspace,
+    limits: &Limits,
+) -> Result<Option<Own>, &'static [u8]> {
+    match kind {
+        JobKind(1) => {
+            if !spec.command.is_empty() {
+                return Err(b"prepare command");
+            }
+            let request = prepare::decode(&spec.request).ok_or(b"prepare request".as_slice())?;
+            if !prepare::check(&request, items, limits) {
+                return Err(b"prepare items");
+            }
+            Ok(Some(Own::Prepare(Box::new(request))))
+        }
+        tooling::HEAD_KIND => {
+            if !spec.command.is_empty() {
+                return Err(b"head command");
+            }
+            let request = head::decode(&spec.request).ok_or(b"head request".as_slice())?;
+            head::check(items, &request, limits)?;
+            Ok(Some(Own::Head(Box::new(request))))
+        }
+        tooling::WRITE_KIND => {
+            if !spec.command.is_empty() {
+                return Err(b"write command");
+            }
+            let request = spec.write.take().ok_or(b"write request".as_slice())?;
+            write::check(items, &request, limits)?;
+            Ok(Some(Own::Write(request)))
+        }
+        JobKind(_) => Ok(None),
+    }
 }
 
 fn refuse(domain: &mut Domain, run: Token, attempt: Token, why: &[u8], env: &Env<Limits>, out: &mut Queue<Request>) {
@@ -637,6 +657,10 @@ pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut crate::che
                     title: request.title.clone(),
                 }),
             },
+            Own::Write(request) => crate::checkout::Start::Write {
+                branch: repository.push.clone().expect("a write job is writable"),
+                request: request.clone(),
+            },
         };
     }
     let kind = domain.job_evidence.get(&(hosting.run, hosting.attempt)).expect("job evidence").kind;
@@ -652,6 +676,7 @@ fn is_merge(start: &crate::checkout::Start) -> bool {
         | Start::Branch { .. }
         | Start::Commit { .. }
         | Start::Head { .. }
+        | Start::Write { .. }
         | Start::Saved { .. }
         | Start::Prepare { .. }
         | Start::Replay { .. }

@@ -333,6 +333,7 @@ pub enum Answered {
     Follow(Option<Box<[u8]>>),
     Make(MakeAnswer),
     Adopt(ApplicationOutcome),
+    WaysRefused { faults: Box<[Box<[u8]>]>, past: u32 },
     Work(WorkOutcome),
     SetUp(SetUpAnswer),
     RemoveForge(RemoveAnswer),
@@ -1349,6 +1350,7 @@ pub struct ChangeRow {
     pub prepared_base: Option<skein_forge::api::Commit>,
     pub goal_base_released: bool,
     pub way_policy: Option<Box<crate::change_way::ChangeWay>>,
+    /// A taken source commit or the starting commit of a written change’s own branch.
     pub kept: Option<skein_forge::api::Commit>,
     pub copy_update: Option<Box<crate::CopyUpdate>>,
     pub regate: Option<Regate>,
@@ -3543,7 +3545,7 @@ pub enum Event {
         ending: Ending,
     },
     /// The close change keeps the failure, not the failed job, when it holds.
-    RetireFailedClose {
+    RetireFailedChangeJob {
         task: u64,
         child: u64,
     },

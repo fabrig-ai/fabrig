@@ -3325,6 +3325,7 @@ fn dismissed_rows_round_trip_at_the_field_bounds() {
                 at: u64::MAX,
             },
             forge::PersonFact::KeepAsking { project, subject: temper_protocol_reaches::Subject::Set(u8::MAX), at: 0 },
+            forge::PersonFact::Ways { project },
         ] {
             let row = forge::Stored::Dismissed { party, what };
             let bytes = records::encode(&row);

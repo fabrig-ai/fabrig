@@ -496,7 +496,9 @@ pub fn initial_change_title(parameters: &[tasks::Parameter]) -> Box<[u8]> {
     let mut title = None;
     for parameter in parameters {
         match parameter {
-            tasks::Parameter::Bytes { name: 3 | 19 | WAY_CHANGE | PREPARED_SOURCE, .. } => handed = true,
+            tasks::Parameter::Bytes { name: 3 | 19 | WAY_CHANGE | PREPARED_SOURCE | WRITTEN_FILES, .. } => {
+                handed = true;
+            }
             tasks::Parameter::Bytes { name: 10, value } => title = Some(value.as_ref()),
             tasks::Parameter::Bytes { .. } | tasks::Parameter::Number { .. } | tasks::Parameter::Resource { .. } => {}
         }
@@ -630,6 +632,20 @@ pub const PREPARED_SOURCE: u32 = 22;
 
 /// The documents snapshot given by an offer (temper/docs/design/domain/documents/README.md, 5).
 pub const HANDED_DOCUMENTS: u32 = 23;
+
+/// Base64 of the write job’s request (temper/docs/design/domain/forge/change/written.md, 4.1).
+pub const WRITTEN_FILES: u32 = 24;
+
+/// The written producer is identified by its task's spec, not a second stored form.
+#[must_use]
+pub fn written_parameter(parameters: &[tasks::Parameter]) -> Option<&[u8]> {
+    for parameter in parameters {
+        if let tasks::Parameter::Bytes { name: WRITTEN_FILES, value } = parameter {
+            return Some(value);
+        }
+    }
+    None
+}
 
 /// Parameter 23 did not hold one `TASK:COMMIT` value.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

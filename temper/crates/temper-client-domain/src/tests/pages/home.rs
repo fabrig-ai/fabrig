@@ -7,6 +7,7 @@ use crate::{
     pages::{
         self, Act,
         home::{self, Facts, Needs, Repository, Skip},
+        stock_ways,
         welcome::First,
     },
 };
@@ -272,6 +273,91 @@ fn the_two_steps_count_only_what_is_left() {
         );
     }
 }
+fn shown_ways(project: u32, writing: Option<w::WaysWriting>, own_ways: bool) -> stock_ways::State {
+    stock_ways::State::Shown(Box::new(w::WaysPanel {
+        project,
+        ways: List::with_capacity(EMPTY),
+        current: None,
+        own: w::BranchPath {
+            gathered: None,
+            repository: None,
+            branch: b"main".as_slice().into(),
+            stops: List::with_capacity(EMPTY),
+        },
+        words: None,
+        rules: w::PathRules { rows: List::with_capacity(EMPTY), note: Box::default() },
+        may_change: false,
+        files: List::with_capacity(EMPTY),
+        offered: List::with_capacity(EMPTY),
+        gallery: List::with_capacity(EMPTY),
+        writing,
+        own_ways,
+    }))
+}
+
+#[test]
+fn a_written_change_or_own_ways_completes_the_ways_step() {
+    const WRITTEN_CHANGE: u64 = 10;
+    for (writing, own_ways) in
+        [(Some(w::WaysWriting { task: WRITTEN_CHANGE, title: b"Write ways".as_slice().into() }), false), (None, true)]
+    {
+        let state = shown_ways(f::PROJECT, writing, own_ways);
+        assert_eq!(home::ways_step(f::PROJECT, &state, Some(false)), Some(true), "own_ways={own_ways}");
+    }
+}
+
+#[test]
+fn kept_ways_complete_the_step_regardless_of_the_ways_document() {
+    for state in [
+        stock_ways::State::Loading,
+        stock_ways::State::Ended,
+        shown_ways(f::PROJECT, None, false),
+        shown_ways(OTHER_PROJECT, None, false),
+    ] {
+        assert_eq!(home::ways_step(f::PROJECT, &state, Some(true)), Some(true));
+    }
+}
+
+#[test]
+fn a_document_without_own_ways_waits_for_dismissals_unless_writing() {
+    let idle = shown_ways(f::PROJECT, None, false);
+    assert_eq!(home::ways_step(f::PROJECT, &idle, None), None);
+    assert_eq!(home::ways_step(f::PROJECT, &stock_ways::State::Ended, None), None);
+    let writing = w::WaysWriting { task: 10, title: b"Write ways".as_slice().into() };
+    let active = shown_ways(f::PROJECT, Some(writing), false);
+    assert_eq!(home::ways_step(f::PROJECT, &active, None), Some(true));
+}
+
+#[test]
+fn a_document_with_neither_leaves_the_ways_step() {
+    let state = shown_ways(f::PROJECT, None, false);
+    assert_eq!(home::ways_step(f::PROJECT, &state, Some(false)), Some(false));
+}
+
+#[test]
+fn the_ways_step_waits_for_its_document() {
+    assert_eq!(home::ways_step(f::PROJECT, &stock_ways::State::Loading, Some(false)), None);
+}
+
+#[test]
+fn a_refused_or_ended_watch_leaves_the_ways_step() {
+    for end in [c::WatchEnd::NotAllowed, c::WatchEnd::SubjectEnded] {
+        let mut f = fixture();
+        let out = event(&mut f.root, Event::Went { place: Place::Address(Address::Ask { project: f::PROJECT }) });
+        let watch = opened(&out, &stock_ways::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
+        up(&mut f.root, Up::Watched { watch, event: c::WatchEvent::Opened });
+        up(&mut f.root, Up::WatchEnded { watch, end });
+        let state = f.root.pages().stock_ways().unwrap().state();
+        assert_eq!(home::ways_step(f::PROJECT, state, Some(false)), Some(false), "{end:?}");
+    }
+}
+
+#[test]
+fn another_projects_document_does_not_count_for_the_ways_step() {
+    let state = shown_ways(OTHER_PROJECT, None, true);
+    assert_eq!(home::ways_step(f::PROJECT, &state, Some(false)), None);
+}
+
 #[test]
 fn settings_are_configured_only_after_a_change_is_delivered() {
     let mut f = fixture();

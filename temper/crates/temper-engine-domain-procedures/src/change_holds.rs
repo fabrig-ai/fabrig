@@ -182,7 +182,13 @@ pub fn reason(forge: &forge::Domain, task: u64, reason: &[u8]) -> Box<[u8]> {
 
 /// Start failures keep the effect's account when one is already recorded.
 #[must_use]
-pub fn start_refused(forge: &forge::Domain, connector: u16, close_kind: Option<JobBound>, task: u64) -> resources::Up {
+pub fn start_refused(
+    forge: &forge::Domain,
+    connector: u16,
+    close_kind: Option<JobBound>,
+    write_kind: Option<JobBound>,
+    task: u64,
+) -> resources::Up {
     if let Some(row) = forge.change(task)
         && row.effect == forge_change::EffectResult::Failed
         && let Some(account) = &row.effect_account
@@ -195,6 +201,7 @@ pub fn start_refused(forge: &forge::Domain, connector: u16, close_kind: Option<J
         };
     }
     let words = match forge.procedure_context(task) {
+        Some(context) if let Some(words) = crate::registration::written_refusal(write_kind, context) => Some(words),
         Some(context) if prepared_parameter_conflict(&context.spec.parameters) => {
             Some(b"malformed prepared landing parameter 22: another source or producer was also given.".as_slice())
         }

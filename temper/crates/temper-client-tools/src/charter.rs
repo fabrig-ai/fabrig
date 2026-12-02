@@ -13,9 +13,8 @@ use crate::jig::{
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{Decimal, List, bytes::concat};
-use temper_charter_set::{CharterFault, WritePart, write_charter};
+use temper_charter_set::{CharterFault, WritePart, copy_charter};
 
-const FILE_BYTES: usize = 65_536; // protocol/temper-dir.md, 3.3.
 pub const CHARTER_COPY_AT: u8 = 124;
 pub(crate) const CHARTER_COPY: Tool = Tool {
     name: b"charter copy",
@@ -113,15 +112,10 @@ fn words(charter: &c::Charter, overlay: Option<&c::Overlay>) -> Result<Box<[u8]>
             .expect("one write part per charter part");
     }
     let instructions = core::str::from_utf8(instructions).expect("jig texts split at UTF-8 boundaries");
-    let mut file = match write_charter(instructions, writing.as_slice()) {
-        Ok(file) => file,
-        Err(why) => return Err(writer_refusal(u64::from(charter.number), &why)),
-    };
-    // The final line feed is framing, unless the file already occupies the form's bound.
-    if !file.is_empty() && file.len() < FILE_BYTES {
-        file.push('\n');
+    match copy_charter(instructions, writing.as_slice()) {
+        Ok(file) => Ok(file),
+        Err(why) => Err(writer_refusal(u64::from(charter.number), &why)),
     }
-    Ok(file.into_bytes().into_boxed_slice())
 }
 
 fn refusal(number: u64, why: &[u8]) -> Box<[u8]> {

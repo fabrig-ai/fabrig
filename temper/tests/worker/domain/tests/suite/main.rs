@@ -18,6 +18,7 @@ mod runtime;
 mod runtime_memory;
 mod whole;
 mod workload;
+mod write;
 
 mod fuzzy {
     mod restarts;

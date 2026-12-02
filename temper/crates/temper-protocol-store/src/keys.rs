@@ -477,6 +477,9 @@ pub fn encode(key: &forge::Key, limit: u32) -> Option<Box<[u8]>> {
                 forge::PersonFact::GoalFrom { project, chat, goal, at } => {
                     writer.tag(1).u64(u64::from(*project)).u64(*chat).u64(*goal).u64(*at);
                 }
+                forge::PersonFact::Ways { project } => {
+                    writer.tag(3).u64(u64::from(*project));
+                }
             }
         }
         forge::Key::Binding(address) => {
@@ -678,6 +681,7 @@ pub fn decode(bytes: &[u8], limits: &forge::Limits) -> Option<forge::Key> {
                     },
                     at: reader.u64()?,
                 },
+                3 => forge::PersonFact::Ways { project: u32::try_from(reader.u64()?).ok()? },
                 _ => return None,
             };
             forge::Key::Dismissed { party, what }

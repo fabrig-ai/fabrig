@@ -38,6 +38,7 @@ fn merge_assignment() -> root::Event {
         items: Ok(items),
         spec: Ok(root::wire::JobSpec {
             finish: None,
+            write: None,
             command: b"app/.temper/hooks/merge".as_slice().into(),
             request: b"{}".as_slice().into(),
             refusal: false,
@@ -76,7 +77,9 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
         Op::DiffPaths { .. } => Done::paths(Box::new([])),
         Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy"),
         Op::Brings { .. } => Done::Brings { brings: false },
-        Op::Message { .. } | Op::ProjectHead { .. } => panic!("unscripted operation in merge fixture"),
+        Op::Message { .. } | Op::ProjectHead { .. } | Op::WriteFiles { .. } => {
+            panic!("unscripted operation in merge fixture")
+        }
         Op::IsAncestor { .. } => Done::IsAncestor { contains: true },
         Op::Reds { .. }
         | Op::Reset { .. }

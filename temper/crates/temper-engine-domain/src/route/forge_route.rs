@@ -17,7 +17,7 @@ use jig_domain_contract::ops::Op;
 use temper_engine_domain_procedures::change::ChangeHead;
 pub(crate) use temper_engine_domain_procedures::change::ChangeRefused;
 pub use temper_engine_domain_procedures::change::{ChangeBuildRefused, ChangeOrigin};
-pub(super) use temper_engine_domain_procedures::change::{HandedSource, OpenedSource};
+pub(super) use temper_engine_domain_procedures::change::{HandedSource, OpenedInput, OpenedSource};
 use temper_engine_domain_procedures::change_holds;
 use temper_engine_domain_procedures::delegates as procedure_delegates;
 use temper_engine_domain_procedures::effects as effect_routes;
@@ -1429,6 +1429,7 @@ fn change_start(
         models: &domain.models,
         connector: domain.config.forge_connector,
         close_kind: domain.config.close_kind,
+        write_kind: domain.config.write_kind,
     };
     let started = registration::start(input, &mut domain.work, env, context, recovered, handed);
     let (provider, base, taken, waits_word, subscribed) = match started {
@@ -3767,6 +3768,7 @@ fn delegate_config(domain: &Domain) -> procedure_delegates::DelegateConfig {
         merge_kind: domain.config.merge_kind,
         close_kind: domain.config.close_kind,
         head_kind: domain.config.head_kind,
+        write_kind: domain.config.write_kind,
         tool_families: domain.config.tool_families,
         forge_connector: domain.config.forge_connector,
     }
@@ -3808,56 +3810,5 @@ fn tracked_ancestor(domain: &Domain, requester: tasks::Party) -> Option<u64> {
 
 #[cfg(test)]
 fn change_results(domain: &mut Domain, context: &tasks::RunContext, recovered: Option<(u64, Option<skein_lib::Wall>)>) {
-    let task = context.task;
-    for word in &context.inbox {
-        let tasks::Party::Task(child) = word.from else { continue };
-        // A retired delegate's inbox terminal is not fresh evidence (change/repairs.md, A release).
-        let Some((current, ref kind)) = domain.forge.change(task).expect("registered change").delegate else {
-            continue;
-        };
-        if child != current {
-            continue;
-        }
-        let failure = if *kind == forge_change::Delegate::Close || *kind == forge_change::Delegate::Finish {
-            temper_engine_domain_procedures::landing::failure(context, child, &word.kind)
-        } else {
-            None
-        };
-        let held = failure.is_some();
-        let status = if held {
-            Some((forge_change::Status::Failed, true, false))
-        } else {
-            change_delegate_status(&word.kind, kind)
-        };
-        if let Some((status, failed, cancelled)) = status {
-            domain.work.push(Work::Forge(forge::Event::DelegateResult {
-                ended_at: match recovered {
-                    Some((recovered, at)) if recovered == child => at,
-                    Some(_) | None => None,
-                },
-                task,
-                child,
-                status,
-                no_change: word.kind == tasks::MessageKind::Result(tasks::ResultKind::NoChange),
-                flake: if let tasks::MessageKind::Result(tasks::ResultKind::Verdict { code, .. }) = word.kind {
-                    code == forge::REPAIR_FLAKE && repair_verdict(kind, code)
-                } else {
-                    false
-                },
-                no_test: if let tasks::MessageKind::Result(tasks::ResultKind::Verdict { code, .. }) = word.kind {
-                    code == forge::REPAIR_NO_TEST && repair_verdict(kind, code)
-                } else {
-                    false
-                },
-                failed,
-                lost: failure == Some(tasks::Class::Lost),
-                cancelled,
-                words: if held {
-                    registration::failure_words(context, child).unwrap_or(&word.words).into()
-                } else {
-                    word.words.clone()
-                },
-            }));
-        }
-    }
+    registration::change_results(&domain.forge, &mut domain.work, context, recovered);
 }

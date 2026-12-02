@@ -30,7 +30,7 @@ pub(super) fn history(before: &Maps, after: &Maps, upgrade_started: Wall, delega
             continue;
         }
         if release.remove(key) {
-            allowed.push("the stock status, triager and copy-chat release");
+            allowed.push("the stock charter and write-delegation release");
             continue;
         }
         if registry.contains(key) {
@@ -168,7 +168,8 @@ fn live_layout(
     true
 }
 
-/// Release the named stock charters, holding their source revisions for live tasks.
+/// Release the named stock defaults, holding prior charter revisions for live tasks.
+#[expect(clippy::too_many_lines, reason = "the release comparison names every allowed setting row change")]
 fn stock_release(
     before: &Maps,
     after: &Maps,
@@ -185,9 +186,11 @@ fn stock_release(
     const CHAT: u32 = temper_engine_domain::room::COPY_CHAT_CHARTER;
     let key = |setting| keys::encode(&Key::Core(CoreKey::Settings(setting)), 64).expect("settings key").into_vec();
     let default_key = |number| key(settings::Key::Default(settings::Setting::Charter(number)));
+    let delegation = [settings::Setting::Policy(1), settings::Setting::Rules];
     if [STATUS, TRIAGER, CHAT]
-        .iter()
-        .map(|&number| default_key(number))
+        .into_iter()
+        .map(default_key)
+        .chain(delegation.map(|setting| key(settings::Key::Default(setting))))
         .all(|key| before.store.get(&key) == after.store.get(&key))
     {
         return std::collections::BTreeSet::new();
@@ -216,8 +219,8 @@ fn stock_release(
     let settings::Record::Revision { revision: recorded, .. } = decode(settings::Key::Held(newest), &bytes) else {
         panic!("release revision")
     };
-    let [status, triager, chat] = recorded.items.as_ref() else {
-        panic!("the stock status, triager and copy chat are the only release items")
+    let [status, triager, chat, policy, rules] = recorded.items.as_ref() else {
+        panic!("the release changes only status, triager, copy chat, policy 1 and rules")
     };
     assert!(recorded.applications.is_empty(), "no application overrides change");
     let mut changed = std::collections::BTreeSet::from([held]);
@@ -277,7 +280,80 @@ fn stock_release(
         );
         changed.extend([default, kept]);
     }
+    for (setting, item) in delegation.into_iter().zip([policy, rules]) {
+        let setting_key = settings::Key::Default(setting);
+        let row = key(setting_key);
+        let mut expected = read_default(&source.serving(&row).expect("source delegation default"));
+        release_write_executor(&mut expected.value);
+        expected.revision = newest;
+        let bytes = expected.encode(&wire::CEILINGS).expect("new delegation default");
+        let settings::Record::Default { default, .. } = decode(setting_key, &bytes) else {
+            panic!("delegation default")
+        };
+        assert_eq!(item.setting, setting);
+        assert_eq!(item.replaced, settings::Replaced::Default);
+        assert_eq!(item.edit, settings::Edit::Set(default.value));
+        assert!(
+            read_default(&target.serving(&row).expect("new delegation row")) == expected,
+            "only job 7 joins {setting:?}"
+        );
+        changed.insert(row);
+    }
+    // The kept project gains the job at the end of each already-delegating list,
+    // rather than taking the stock default's executor order.
+    let project = keys::encode(&Key::People(jig_domain_people::Key::Policy(1)), 64).expect("project policy key");
+    project_write_executor(source, target, &project);
+    changed.insert(project.into_vec());
     changed
+}
+
+fn project_write_executor(source: &mut MapReader<'_>, target: &mut MapReader<'_>, key: &[u8]) {
+    use jig_protocol_store::people_v17 as wire;
+    use skein_codec::Record;
+    let read = |bytes: &[u8]| wire::Row::decode(&wire::CEILINGS, &mut Reader::new(bytes)).expect("project policy");
+    let mut expected = read(&source.serving(key).expect("source project policy"));
+    let wire::Value::Policy(policy) = &mut expected.value else { panic!("project policy row") };
+    let write = wire::Executor::Job(wire::ExecutorJob { kind: temper_engine_domain_forge::WRITE_KIND })
+        .encode(&wire::CEILINGS)
+        .expect("write executor");
+    // A project policy keeps its executors as length-prefixed pieces.
+    let length = u32::try_from(write.len()).expect("executor length").to_be_bytes();
+    let append = |kinds: &mut Box<[u8]>| *kinds = [kinds.as_ref(), &length, &write].concat().into_boxed_slice();
+    append(&mut policy.value.ceiling.delegation.kinds);
+    for role in policy.value.roles.iter_mut() {
+        if !role.authority.delegation.kinds.is_empty() {
+            append(&mut role.authority.delegation.kinds);
+        }
+    }
+    assert!(
+        read(&target.serving(key).expect("target project policy")) == expected,
+        "only job 7 joins the project policy"
+    );
+}
+
+fn release_write_executor(value: &mut jig_protocol_store::settings_v3::Value) {
+    use jig_protocol_store::settings_v3 as wire;
+    fn insert(kinds: &mut skein_lib::List<wire::Executor>) {
+        let write = wire::Executor::Job(wire::ExecutorJob { kind: temper_engine_domain_forge::WRITE_KIND });
+        assert!(!kinds.as_slice().contains(&write), "the source does not delegate the write job");
+        let at =
+            kinds.iter().position(|kind| matches!(kind, wire::Executor::Role(_))).expect("stock roles follow jobs");
+        let mut next = kinds.as_slice().to_vec();
+        next.insert(at, write);
+        *kinds = skein_lib::List::from_boxed(next.into_boxed_slice());
+    }
+    match value {
+        wire::Value::Rules(rules) => insert(&mut rules.ceiling.delegation.kinds),
+        wire::Value::Policy(policy) => {
+            insert(&mut policy.policy.ceiling.delegation.kinds);
+            for role in policy.policy.roles.iter_mut() {
+                if !role.authority.delegation.kinds.is_empty() {
+                    insert(&mut role.authority.delegation.kinds);
+                }
+            }
+        }
+        _ => panic!("only the rules and policy defaults are expected to gain delegation"),
+    }
 }
 
 fn release_words(

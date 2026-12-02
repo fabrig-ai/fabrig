@@ -119,7 +119,7 @@ requester's held branch*) lands g whole. Where g holds the goal's
   a commit whose tree is S's with the root's `.goal` entry as B's root
   holds it, none where B holds none, its parents its branch's tip and
   S, or S alone where the branch's tip is S, a commit even where S's
-  tree is already that tree. Its producer, job kind 5
+  tree is already that tree. Its producer, job kind 6
   (`../worker/jobs.md`), makes it and pushes it as a fast-forward onto
   the change's own branch, which the change makes at S as it starts.
   The change keeps on its row the source tip and the base tip its last
@@ -320,7 +320,7 @@ admits a change to a turn asks both.
   moves. An older build refuses to open a store holding a kept plan's row
   or a `GoalBase` hold: going back past this build takes the previous
   generation. `DotGoal`'s `documents` is `../documents/README.md`, 11's.
-- **Jobs:** kind 5 is new. A worker declares it once built, and the
+- **Jobs:** kind 6 is new. A worker declares it once built, and the
   engine places it on no worker of an older build
   (`../../protocol/wires.md`, 8): a prepared landing waits for one,
   saying why.

@@ -639,6 +639,23 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
     }
     facts
 }
+
+/// To begin's ways step: either source can say done; both must be settled to say left.
+/// Pass `Some(false)` for `kept` if the dismissals watch was refused or ended.
+#[must_use]
+pub fn ways_step(project: u32, state: &super::stock_ways::State, kept: Option<bool>) -> Option<bool> {
+    use super::stock_ways::State;
+    if kept == Some(true) {
+        return Some(true);
+    }
+    match state {
+        State::Shown(panel) if panel.project == project && (panel.writing.is_some() || panel.own_ways) => Some(true),
+        State::Shown(panel) if panel.project == project => kept,
+        State::Ended => kept,
+        State::Loading | State::Shown(_) => None,
+    }
+}
+
 #[must_use]
 pub fn repository(root: &dyn Root, project: u32) -> Repository {
     use forge::listed::Held;

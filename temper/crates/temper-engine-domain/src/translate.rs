@@ -25,6 +25,7 @@ pub(crate) struct RootConfig {
     pub(crate) close_kind: Option<JobBound>,
     pub(crate) finish_kind: Option<JobBound>,
     pub(crate) head_kind: Option<JobBound>,
+    pub(crate) write_kind: Option<JobBound>,
     pub(crate) forge_connector: u16,
     pub(crate) deployment_id: [u8; 16],
     pub(crate) tool_families: jig_domain_contract::settings::ToolFamilies,

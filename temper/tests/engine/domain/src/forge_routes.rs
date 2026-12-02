@@ -347,6 +347,7 @@ pub struct StoryLimits {
     pub worker_settings: Option<Box<[jig_domain_core::settings::WorkerSetting]>>,
     pub close_kind: Option<bool>,
     pub head_job: bool,
+    pub write_job: bool,
     pub goal_closer: bool,
     pub goal_question_room: Option<GoalQuestionRoom>,
     /// Ceiling for a scripted change tree deeper than the default four levels.
@@ -487,8 +488,7 @@ fn declare_close_kind(config: &mut engine::Config, limits: &mut engine::Limits, 
     limits.documents = paths::document_limits(limits.documents, limits);
 }
 
-fn configure_head_job(config: &mut engine::Config, limits: &mut engine::Limits) {
-    let bound = temper_engine_service_vocabulary::limits::head_bound();
+fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits, bound: jig_domain_link::JobBound) {
     limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(bound.spec);
     let result = limits.tasks.result_bytes.max(bound.result);
     let growth = result - limits.tasks.result_bytes;
@@ -499,7 +499,9 @@ fn configure_head_job(config: &mut engine::Config, limits: &mut engine::Limits) 
     config.core.jobs = jobs.into_boxed_slice();
     let kinds = &mut config.core.defaults.rules.ceiling.delegation.kinds;
     let mut extended = kinds.to_vec();
-    extended.push(authority::Executor::Job(bound.kind.0));
+    if !extended.contains(&authority::Executor::Job(bound.kind.0)) {
+        extended.push(authority::Executor::Job(bound.kind.0));
+    }
     let count = u32::try_from(extended.len()).expect("fixture executors");
     limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(count);
     limits.authority.executors = limits.authority.executors.max(count);
@@ -1740,7 +1742,7 @@ impl World {
         if timing.goal_question_room.is_some() {
             store_limits = question_codec(limits);
         }
-        if timing.head_job {
+        if timing.head_job || timing.write_job {
             store_limits = *limits;
         }
         store_limits
@@ -1931,10 +1933,15 @@ impl World {
             CHANGE_WRITES
         };
         if timing.head_job {
-            configure_head_job(&mut config, &mut limits);
+            configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::head_bound());
+        }
+        if timing.write_job {
+            configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::write_bound());
+        }
+        if timing.head_job || timing.write_job {
             fit_close_carriers(&mut limits);
-            // The head-job fixture opens from the same configuration as its cold root.
-            bootstrap = crate::oracle::config::copy(&config);
+            // The job fixture opens from the same configuration as its cold root.
+            bootstrap = if timing.write_job { forge_bootstrap(&config) } else { crate::oracle::config::copy(&config) };
         }
         crate::oracle::config::size_landing_stock(&mut config.kinds_stock);
         let deployment = stock.and_then(|(_, _, deployment)| deployment);
@@ -3493,6 +3500,7 @@ impl World {
                             && matches!(
                                 answer,
                                 engine::ApplicationAnswer::Work(_)
+                                    | engine::ApplicationAnswer::WaysRefused { .. }
                                     | engine::ApplicationAnswer::Attend(_)
                                     | engine::ApplicationAnswer::Adopt(
                                         forge_top::ApplicationOutcome::CoreRefused(_)

@@ -17,6 +17,7 @@ jig-domain-core.workspace = true
 jig-domain-contract.workspace = true
 jig-domain-core-vocabulary.workspace = true
 skein-lib.workspace = true
+temper-charter-set.workspace = true
 temper-engine-domain-boundary.workspace = true
 temper-engine-domain-forge.workspace = true
 temper-engine-domain-limits.workspace = true

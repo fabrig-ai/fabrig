@@ -1316,7 +1316,8 @@ impl World {
             | Op::IsAncestor { .. }
             | Op::Contents { .. }
             | Op::Merge { .. }
-            | Op::ProjectHead { .. } => {
+            | Op::ProjectHead { .. }
+            | Op::WriteFiles { .. } => {
                 panic!("a push or a save commits, pushes and verifies, nothing else: {op:?}")
             }
         }
@@ -1447,6 +1448,7 @@ impl World {
             | Op::Create { .. }
             | Op::Commit { .. }
             | Op::ProjectHead { .. }
+            | Op::WriteFiles { .. }
             | Op::Push { .. }
             | Op::Documents { .. }
             | Op::PushLeased { .. }

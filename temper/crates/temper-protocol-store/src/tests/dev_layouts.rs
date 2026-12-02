@@ -259,6 +259,35 @@ fn converts(variant: &str, (stored, expected): (d::Stored, d::Stored)) {
     assert_eq!(dev.read(&row, variant), expected, "{variant} defaults additions and preserves every other field");
 }
 #[test]
+fn dev_dismissals_read_unchanged_by_the_derived_plan() {
+    let mut dev = Dev::new();
+    let old = dev.old.root(b"Row", Some(b"dismissed")).unwrap();
+    let current = dev.binary.root(b"Row", Some(b"dismissed")).unwrap();
+    assert_ne!(dev.old.layout(old, &[]).unwrap().digest(), dev.binary.layout(current, &[]).unwrap().digest());
+    let kept = jig_protocol_store::JobLayout {
+        root: "Row".into(),
+        variant: Some("dismissed".into()),
+        text: DEV.as_bytes().into(),
+        held: Box::new([]),
+        mode: Mode::Read,
+    };
+    let sets = jig_protocol_store::OwnerSets { sets: &[crate::OWNER_SET] };
+    assert_eq!(
+        jig_protocol_store::judge_held_layout(&sets, "temper-store", 29, &kept),
+        Ok(jig_protocol_store::HeldLayout::Planned)
+    );
+    for what in [
+        d::PersonFact::ToBegin { project: 3 },
+        d::PersonFact::GoalFrom { project: 3, chat: 7, goal: 9, at: 11 },
+        d::PersonFact::KeepAsking { project: 3, subject: temper_protocol_reaches::Subject::Set(2), at: 13 },
+    ] {
+        let expected = d::Stored::Dismissed { party: 5, what };
+        let row = dev.row(&expected, "dismissed");
+        assert_eq!(dev.read(&row, "dismissed"), expected);
+    }
+}
+
+#[test]
 fn dev_landing_members_default_goal_facts_fixes_and_tiers() {
     converts("landing_log", landing_log());
 }
