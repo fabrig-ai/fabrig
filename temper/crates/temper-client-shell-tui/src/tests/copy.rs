@@ -79,6 +79,7 @@ fn copy(offers: &[f::StandingOffer]) -> f::CopyAnswer {
         offers: List::from_boxed(offers.into()),
         started: List::with_capacity(0),
         attended: false,
+        repair_holding: None,
     }
 }
 

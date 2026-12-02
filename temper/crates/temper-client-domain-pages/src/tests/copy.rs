@@ -212,6 +212,7 @@ fn record() -> w::CopyAnswer {
         offers: List::with_capacity(0),
         started: List::with_capacity(0),
         attended: false,
+        repair_holding: None,
     }
 }
 

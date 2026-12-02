@@ -11,7 +11,7 @@ const HEAD: &str = "Close this chat? Its work goes on, and what it asks comes to
 fn held(work: bool) -> f::CopyAnswer {
     let mut started = List::with_capacity(2);
     if work {
-        for (number, _) in WORK {
+        for (number, title) in WORK {
             started
                 .push(f::CopyStarted {
                     offer: u32::try_from(number).unwrap(),
@@ -23,6 +23,7 @@ fn held(work: bool) -> f::CopyAnswer {
                     questions: List::with_capacity(0),
                     answered: 0,
                     cut: false,
+                    title: title.into(),
                 })
                 .unwrap();
         }
@@ -41,6 +42,7 @@ fn held(work: bool) -> f::CopyAnswer {
         offers: List::with_capacity(0),
         started,
         attended: false,
+        repair_holding: None,
     }
 }
 
