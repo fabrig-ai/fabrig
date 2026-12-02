@@ -5,10 +5,11 @@ This document holds the settings for a model with a larger output, split from [`
 ## 1. A model with a larger output
 
 `temper-box init`'s limits hold the stock's models, each a window of 1,048,576
-tokens and an output of 48,000 (`stock.md`), its agent endpoints' 48,000-token
-ceiling. A model requesting 32,000 tokens, such as gpt-6.1-sol at effort high,
-fits that ceiling. A deployment whose model takes more than the endpoint's ceiling
-raises its agent's endpoint and overrides its profile's turn limits, each derived
+tokens and an output of 128,000 (`stock.md`), its agent endpoints' 128,000-token
+ceiling, the most each of those models allows. A deployment whose model's
+output passes its endpoint's runs it at the endpoint's
+(`../../domain/agent/charter.md`, 5); one that wants more raises its agent's
+endpoint, and its profile's turn limits follow, each derived
 from the agent's largest turn, T, which the start checks name "the
 agent's largest turn" (`temper-service`'s `startup/checks.rs`).
 
@@ -18,7 +19,7 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
   holds whichever model a charter names (smith's `protocol/limits-derivation.md`, 1.9).
   `temper-box init`'s agent takes 48 calls per response, 32
   conversations (`stock.md`'s table) and 64 models a charter, its endpoints an
-  output of 48,000 and a `reasoning_item` of at most 65,536, and efforts
+  output of 128,000 and a `reasoning_item` of at most 65,536, and efforts
   move no figure of T, smith charging an effort's name at the charter
   codec's fixed bound; T is what smith measures for it,
   within smith's own ceiling of 33,554,432 bytes (smith's
@@ -61,14 +62,22 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
 
 - **One call's payload:** skein bounds a call's decoded input by the
   completion's answer, eight bytes a token of the model's output, at
-  six bytes a payload byte with its framing, so at init's output of
-  48,000 a call carries at most 63,740 bytes; the agent's
-  `tool_payload` is the largest smith admits at init's models, and
+  six bytes a payload byte with its framing, so init's output of
+  128,000 would admit 170,406 bytes. smith admits less: a delivery's
+  check feedback, 4 × (2 × payload + 49,152) + 256 bytes, the largest
+  feedback a run is given (smith's `protocol/limits-derivation.md`,
+  1.10), is kept whole in the transcript's said text, whose stored
+  ceiling is 1,048,576 bytes, so no output admits a payload past 106,464
+  while that ceiling stands (section 2). The agent's `tool_payload` is the largest smith admits at
+  init's models, 106,464, and
   `checkout.message_bytes` equals it, so the checkout accepts the
   agent's largest call, and the engine's message and result bounds are
-  the payload less two (`stock.md`). A deployment whose models' output is
-  larger raises them with its T, up to 262,144, smith's own bound on a
-  host's input and answer (smith's `protocol/limits.md`, 2.4). A note's body is not bound by it: a
+  the payload less two (`stock.md`). A deployment whose agent declares a
+  smaller output keeps its smaller payload and carriers (`derived.md`,
+  2); one whose output is larger raises them with its T up to that
+  106,464. smith's own bound on a host's input and answer is 262,144
+  (smith's `protocol/limits.md`, 2.4), which a host's answer reaches, so
+  an answer of the payload's size is carried whole. A note's body is not bound by it: a
   run builds a body past one call in parts, by line ranges, up to
   `notes.body_bytes` (jig's `domain/engine/briefs.md`, section 2;
   `../../domain/agent/agents.md`, 3). `propose_settings` can name that note and
@@ -86,7 +95,8 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
   `temper/crates/temper-service-core/owned.json`'s declarations are the user's budget for
   the owned deployment and do not move with a box's.
 - **The budgets** follow the model's C (`stock.md`), so a larger output gives
-  larger spends with no setting changed: output 32,000 gives C 1,081.
+  larger spends with no setting changed: at the stock's models, output
+  128,000 gives C 19,508 where 48,000 gave 15,508.
 - **The reference's room** (`../../draft/goal-as-designer.md`, section 6):
   room for a whole spec in a `change`'s words. Its
   agent declares `tool_payload` 63,740 and, on every endpoint, an
@@ -98,8 +108,11 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
   131,072 and 98,500 at `turn-in-transcript`: `session.said_text`,
   1,245,440 bytes, passes `transcript.said_text`'s 1,048,576-byte ceiling.
   The fallback's T is 18,431,842 bytes, within smith's 33,554,432-byte
-  ceiling. The stock's agent takes the same pair and T (`derived.md`,
-  section 3), and the stock's models the same output (`stock.md`).
+  ceiling. The stock's agent takes more, an output of 128,000 and a
+  payload of 106,464, its T about 21,079,010 bytes within the same
+  ceiling (`derived.md`, section 3), and the stock's models that output
+  (`stock.md`, 6): the reference is a deployment that keeps the
+  smaller pair it declares (`reference.md`, 3).
 - **What moves with the payload,** P, each named by the start at its path
   against the agent's figure, beside the limits T sets above:
 
@@ -112,13 +125,13 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
 | `forge.client.op_bytes` | at least `tasks.result_bytes` | `tasks.result_bytes` |
 | `forge_component.body_bytes` | 2 × `forge.client.op_bytes` + 21 | `forge.client.op_bytes` |
 | `forge.client.answer_bytes` | at least 2 × `forge_component.body_bytes` + `forge_component.string_bytes` + skein's file-record bytes; the reference takes 255,570 | the forge client's validity check |
-| both `hub.outcome_bytes` | at least P; `standard`'s 131,072 holds the reference's | the agent's outcome (`tool_payload`) |
+| both `hub.outcome_bytes` | at least P; `standard`'s 131,072 holds the stock's and the reference's | the agent's outcome (`tool_payload`) |
 | both `core.call_answer_bytes` | at least P; follows it unless overridden | the agent's call input |
 
 - **A sub-agent's answer:** smith's `run.answer_bytes` follows P as the
   outcome does, the larger of 4,096 and P (smith's `protocol/limits-derivation.md`,
   1.10), so a survey a goal's run asks through `sub_agent` answers in up
-  to 63,740 bytes on the reference and the stock. temper
+  to 106,464 bytes on the stock and 63,740 on the reference. temper
   declares nothing for it: smith derives it at the agent's start, holds
   it under `render-in-result` and prints it among the agent's effective
   limits. A longer answer is cut, its words saying how much was left out
@@ -134,7 +147,8 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
   `standard` for it and a batch's count isn't a model's figure.
 - **A brief:** `standard`'s `hub.charter_bytes` is 262,144, and smith's
   charter allowance is the larger of 65,536 and twice the payload (smith's
-  `protocol/limits-derivation.md`, 1.10). The reference's is 127,480, so this receiving
+  `protocol/limits-derivation.md`, 1.10). The reference's is 127,480 and
+  the stock's 212,928, so this receiving
   allowance binds before the hub's 262,144: the engine fits a charter to
   the smaller of the two where its process has the agent, and to 65,536
   where it doesn't know its worker's (`../../domain/agent/room.md`, 2, and `../../domain/agent/README.md`, 8
@@ -147,11 +161,17 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
 
 ## 2. Open questions
 
-- **A reference call of 128 KB** (`settings-output.md`, 1): the 131,072-byte payload and
-  98,500-token output pass the session's rendered feedback beyond the
-  transcript's `said_text` ceiling. Raising that ceiling changes a stored
-  format and needs its owner's decision. Default: the admitted 63,740-byte
-  payload and 48,000-token output; no codec ceiling changes.
+- **A payload past 106,464** (`settings-output.md`, 1): the stock's
+  output of 128,000 admits 170,406 by skein's rule, and a reference call
+  of 131,072 bytes at 98,500 tokens is refused the same way: a
+  delivery's check feedback passes the transcript's stored `said_text`
+  ceiling, 1,048,576. Raising that ceiling in place would take the
+  payload to 170,406, and a message to one offer, about 140,062 bytes at
+  128,000, since a message is at most one offer, so the carriers of the
+  message would follow the offer rather than the payload. The payload
+  stays 106,464 at the stock's output and no codec ceiling changes (the
+  user, 2026-12-02): what was asked is the models' own replies, and
+  raising `said_text` is a change of its own, when a run needs more.
 
 - **Large arguments through a real program** (`settings-output.md`, 1): the fake-program
   table carries 65,536 and 100,000 bytes whole, while the live story asks
@@ -167,31 +187,32 @@ agent's largest turn" (`temper-service`'s `startup/checks.rs`).
 - **A message, a report or a person's spec past what a box takes**
   (`stock.md`, `settings-output.md`, 1). The user's request of 2026-11-03 sizes a message at
   128 kB and a report at 256 kB, and a box's are its agent's message,
-  63,738 bytes, since a call's payload is bounded by its model's output:
-  128 kB in one call needs an output of about 98,500 tokens, and a
-  message past one offer, 180,062 bytes at the stock agent's endpoints,
+  106,462 bytes, its payload less two: the stock's output of 128,000
+  (the user, 2026-12-02) raised it from 63,738, and the transcript's
+  `said_text` holds the payload there (the first question). A message
+  past one offer, about 140,062 bytes at the stock agent's endpoints,
   fits no offer.
   A spec a person writes stops at `people.words`, 8,192, people-v14's
   ceiling, past which the format would change, below the largest seen,
-  19 kB; `tasks.spec_bytes`, 131,072, is reached only by a model whose
-  output admits that payload. Default: as they stand, `standard`
-  holding 262,144 for a deployment with larger models. The user's to
-  choose, with no answer yet: smith's messages and host answers take a
-  bound of their own, an offer's (smith's `protocol/limits.md`, 13), so
-  a box's results reach about 180 kB while a call stays within the
-  payload; or temper's agent takes a larger output, up to the 128,000
-  its stock models allow (`stock.md`, 6), raising every agent figure
-  with T and the budgets' C; or this default stays. Past `people.words`, people-v14's ceilings
+  19 kB; `tasks.spec_bytes`, 131,072, is reached only by a payload past
+  106,464. Default: as they stand, `standard` holding 262,144 for a
+  deployment whose agent admits more. The user's to choose, with no
+  answer yet: smith's messages and host answers take a bound of their
+  own, an offer's (smith's `protocol/limits.md`, 13), so a box's results
+  reach about 140 kB while a call stays within the payload; or the
+  transcript's ceiling rises (the first question); or this default
+  stays. Past `people.words`, people-v14's ceilings
   change in place (jig's `protocol/configuration.md`, section 8).
 
 - **A brief past the host part's room** (`stock.md`). The same request sizes a
   run's brief at 1 MB, where `standard`'s `root.brief.brief_bytes`,
-  315,505, a whole spec among it, fits the room the host part leaves
-  charter 5 at init's agent, the least a stock charter keeps: at least
-  317,043 bytes, less 1,472 for its 64 sections' titles and framing and
-  66 spare (`stock.md`, 3). It is past the largest fabrig's development
-  has had, 200 kB.
-  1 MB needs a window of about 2.7M tokens or a larger share of
+  about 235,505, a whole spec among it, fits the room the host part
+  leaves charter 5 at init's agent, the least a stock charter keeps,
+  less 1,472 for its 64 sections' titles and framing and 66 spare
+  (`stock.md`, 3). The stock's output of 128,000 took 80,000 bytes of
+  that room where 48,000 left 315,505. It is past the largest fabrig's
+  development has had, 200 kB.
+  1 MB needs a window of about 3M tokens at that output, or a larger share of
   it for the host. Default: as it stands. The user's to choose, with no
   answer yet: smith's room split asked again with measurements (smith's
   `protocol/limits.md`, 13, "A window's halves"), or a larger window

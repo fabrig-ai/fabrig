@@ -113,7 +113,7 @@ this document says how settings lie over it.
   | Name | Unit | Stock | What | Applies |
   |---|---|---|---|---|
   | `live_goals` | count | 40 | the most goals live at once, at most 100, the live goals the store is sized for (section 3); the counts of `derived.md`, 5.4 scale with it | at the next start |
-  | `tool_payload` | bytes | 63,740 | the largest piece a tool writes, P; the carriers of `derived.md`, 5.1 follow it | at the next start |
+  | `tool_payload` | bytes | 63,740 | the least of P, the largest piece a tool writes: P is the larger of it and the payload the `agents` setting names (`derived.md`, 2), so the stock's P is its agent's, and the carriers of `derived.md`, 5.1 follow P | at the next start |
   | `transcript_memory` | bytes | 1,073,741,824 | the memory the runs' transcripts and turns may take while work prepares, not the process's (`../../draft/config.md`, 5.3) | at once |
 
   `transcript_memory` is the root's budget, formerly `memory_bytes`
