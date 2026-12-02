@@ -3,16 +3,19 @@ use super::{Decision, Delivery, Domain, Limits, Work, emit, forge, people};
 use alloc::boxed::Box;
 use jig_domain_core::{
     self as core,
-    reads::{Answer, ApplicationFacts, Filter, Group, NeedFacts, Read, Reader},
+    reads::{Answer, ApplicationFacts, Filter, Group, Read, Reader},
 };
-use jig_domain_core_vocabulary::{tasks, views::End};
+use jig_domain_core_vocabulary::views::End;
 
-use skein_lib::{Env, List, Map, Queue, ReplyTo, Token};
+use skein_lib::{Env, List, Queue, ReplyTo, Token};
 
 use temper_engine_domain_reporting::copies;
 use temper_engine_domain_views::copy::chats::{Candidate, document_person, owned};
-use temper_engine_domain_views::copy::{self, Copies};
-use temper_engine_domain_views::task_lineage::{live_task, task_document};
+use temper_engine_domain_views::copy::{
+    self,
+    gathering::{Gathering, Wanted},
+};
+use temper_engine_domain_views::task_lineage::live_task;
 
 pub(super) mod chats;
 
@@ -44,26 +47,9 @@ enum Stage {
 struct CopyPage {
     to: Destination,
     holder: u64,
-    project: u32,
     view: Box<forge::CopyView>,
-    own: bool,
-    after: Option<u64>,
-    tasks: Map<u64, copy::Task>,
-    needs: Box<[NeedFacts]>,
-    // Roots come from bounded offer history and exits; goal and attention
-    // lookups share a flight and are deduplicated against these roots.
-    wanted: Queue<Wanted>,
-    seen: Map<u64, ()>,
-    /// A complete live subtree lets us ignore unrelated project attention.
-    members: Map<u64, ()>,
-    members_cut: bool,
+    gathering: Gathering,
     related: bool,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-struct Wanted {
-    task: u64,
-    root: bool,
 }
 
 #[derive(Debug, Hash)]
@@ -109,10 +95,12 @@ fn issue(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, party:
         | Stage::Change { task, .. }
         | Stage::OfferChat { task, .. }
         | Stage::ChatCandidate { task, .. } => Read::Task { task: *task },
-        Stage::Work { wanted, .. } => Read::Task { task: wanted.task },
-        Stage::Needs(copy) => {
-            Read::Inbox { group: Group::Needs, filter: Filter { project: Some(copy.project), goal: None }, from: None }
-        }
+        Stage::Work { wanted, .. } => Read::Task { task: wanted.task() },
+        Stage::Needs(copy) => Read::Inbox {
+            group: Group::Needs,
+            filter: Filter { project: Some(copy.gathering.project()), goal: None },
+            from: None,
+        },
     };
     domain.copy_reads.insert(token, Pending { party, stage }).expect("bounded copy reads");
     domain.work.push(Work::Engine(core::Event::Party(core::engine::party::In::Read { reader, read })));
@@ -157,16 +145,8 @@ pub(super) fn answered(
             let page = Box::new(CopyPage {
                 to,
                 holder: task,
-                project: row.project,
                 view,
-                own: person == Some(party),
-                after: copy::unlanded_change(record),
-                tasks: Map::uncapped(),
-                needs: Box::new([]),
-                wanted: Queue::uncapped(),
-                seen: Map::uncapped(),
-                members: Map::uncapped(),
-                members_cut: !record.milestones.is_empty(),
+                gathering: Gathering::new(record, row.project, person == Some(party)),
                 related: false,
             });
             if let Some(task) = change {
@@ -177,27 +157,25 @@ pub(super) fn answered(
         }
         Stage::Change { mut copy, task } => {
             if let Some(row) = live_task(&answer)
-                && row.project == copy.project
+                && row.project == copy.gathering.project()
                 && let Some(ask) = copies::ask(row, copies::hold_words(facts.as_deref()))
             {
                 copy::join_ask(&mut copy.view, ask);
             }
-            let root = if let Some(record) = domain.forge.copy(copy.holder) { record.started(task) } else { false };
-            copy.seen.insert(task, ()).expect("first read of the linked change");
-            copy.keep(&domain.forge, Wanted { task, root }, answer, facts);
+            copy.gathering.keep_change(&domain.forge, copy.holder, task, &answer, facts);
             gather(domain, env, decision, party, copy);
         }
         Stage::Needs(mut copy) => {
             if let Some(facts) = facts
                 && let ApplicationFacts::ProjectNeeds(needs) = *facts
             {
-                copy.attention(&domain.forge, needs.into_boxed());
+                copy.gathering.attention(&domain.forge, needs.into_boxed());
             }
-            copy.members = Map::uncapped();
+            copy.gathering.forget_members();
             next_work(domain, env, decision, party, copy);
         }
         Stage::Work { mut copy, wanted } => {
-            copy.keep(&domain.forge, wanted, answer, facts);
+            copy.gathering.keep(&domain.forge, wanted, &answer, facts);
             next_work(domain, env, decision, party, copy);
         }
         Stage::ChatCandidate { page, task } => chats::candidate(domain, env, decision, page, task, &answer),
@@ -216,135 +194,32 @@ fn chat_owned(domain: &Domain, answer: &Answer, party: u64) -> bool {
     if let Some(row) = live_task(answer) { owned(&domain.forge, row, party) } else { false }
 }
 
-impl CopyPage {
-    fn want(&mut self, task: u64, root: bool) {
-        if self.seen.get(&task).is_none() {
-            self.seen.insert(task, ()).expect("one entry per named task");
-            self.wanted.push(Wanted { task, root });
-        }
-    }
-
-    fn may_belong(&self, task: u64) -> bool {
-        self.members_cut || self.members.get(&task).is_some()
-    }
-
-    fn lineage(&mut self, forge: &forge::Domain, task: u64) {
-        if self.may_belong(task) && forge.task_context(task).is_none() {
-            self.want(task, false);
-        }
-    }
-
-    fn attention(&mut self, forge: &forge::Domain, needs: Box<[NeedFacts]>) {
-        let mut kept = List::uncapped();
-        for need in needs {
-            let Some(task) = copy::need_task(&need) else { continue };
-            if self.may_belong(task) {
-                self.lineage(forge, task);
-                kept.push(need).expect("subset of the project needs");
-            }
-        }
-        self.needs = kept.into_boxed();
-    }
-
-    fn keep(&mut self, forge: &forge::Domain, wanted: Wanted, answer: Answer, facts: Option<Box<ApplicationFacts>>) {
-        let Some(facts) = facts else {
-            self.members_cut |= wanted.root;
-            return;
-        };
-        let ApplicationFacts::Task(facts) = *facts else { unreachable!("task read supplement") };
-        let Some(row) = task_document(&answer) else {
-            self.members_cut |= wanted.root;
-            return;
-        };
-        if row.project != self.project {
-            return;
-        }
-        if wanted.root {
-            for child in &facts.descendants {
-                self.members.insert(child.task, ()).expect("live subtree of a started root");
-            }
-        }
-        if wanted.root
-            && tasks::gathering::executor(facts.executor)
-            && let Some(after) = self.after
-            && !facts.pending.contains(&after)
-        {
-            for goal in &facts.delegates {
-                self.want(goal.number, false);
-            }
-        }
-        self.tasks
-            .insert(wanted.task, copy::Task::from_answer(row, *facts, forge.task_context(wanted.task)))
-            .expect("one fact row per admitted task");
-    }
-}
-
 fn gather(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, party: u64, mut page: Box<CopyPage>) {
     let Some(record) = domain.forge.copy(page.holder) else {
         return deliver(domain, env, decision, page.to, Ok(None));
     };
-    let roots = copy::roots(record);
-    if roots.is_empty() && record.milestones.is_empty() {
+    if !page.gathering.seed_roots(record) {
         return deliver(domain, env, decision, page.to, Ok(Some(page.view)));
-    }
-    for &task in &roots {
-        page.members.insert(task, ()).expect("one member per started root");
-        if page.seen.get(&task).is_some() {
-            continue;
-        }
-        page.want(task, true);
-    }
-    for start in &record.milestones {
-        page.want(start.milestone, false);
     }
     next_work(domain, env, decision, party, page);
 }
 
-fn related(forge: &forge::Domain, page: &mut CopyPage, party: u64) {
-    for (_, red) in forge.open_reds() {
-        page.lineage(forge, red.goal);
-    }
-    for (task, change) in forge.changes() {
-        if change.ending.is_none()
-            && let Some(repository) = forge.repository(change.repository)
-            && repository.project == page.project
-            && change.base == repository.landing
-        {
-            page.lineage(forge, *task);
-        }
-    }
-    if page.own {
-        for &row in &forge.chat_judgements(page.project, party, page.holder) {
-            if let Some(answer) = &row.answered {
-                page.lineage(forge, answer.asker);
-            }
-        }
-    }
-}
-
 fn next_work(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, party: u64, mut page: Box<CopyPage>) {
-    if page.wanted.is_empty() && !page.related {
+    if !page.gathering.has_pending() && !page.related {
         page.related = true;
-        related(&domain.forge, &mut page, party);
-        if page.own {
+        page.gathering.related(&domain.forge, page.holder, party);
+        if page.gathering.own() {
             return issue(domain, env, decision, party, Stage::Needs(page));
         }
-        page.members = Map::uncapped();
+        page.gathering.forget_members();
     }
-    if let Some(wanted) = page.wanted.pop() {
+    if let Some(wanted) = page.gathering.pop() {
         return issue(domain, env, decision, party, Stage::Work { copy: page, wanted });
     }
     let Some(record) = domain.forge.copy(page.holder) else {
         return deliver(domain, env, decision, page.to, Ok(None));
     };
-    let copies = Copies {
-        forge: &domain.forge,
-        depth: env.limits.tasks.depth,
-        tasks: &page.tasks,
-        needs: &page.needs,
-        own: page.own,
-    };
-    page.view.started = copy::started(&copies, record, page.project, party);
+    page.view.started = page.gathering.started(&domain.forge, env.limits.tasks.depth, record, party);
     deliver(domain, env, decision, page.to, Ok(Some(page.view)));
 }
 

@@ -7,6 +7,7 @@ use skein_lib::{List, Map, Wall, bytes};
 use temper_engine_domain_forge as forge;
 
 pub mod chats;
+pub mod gathering;
 mod work;
 
 /// The party's answers for one copy, joined with the forge's own records.
