@@ -185,7 +185,9 @@ is told from a browser's by its first fact after `clocks`, `screen`.
 
 - **A key:** a bare word for a key with no text, `enter`, `tab`,
   `backtab`, `backspace`, `delete`, `up`, `down`, `left`, `right`,
-  `home`, `end`, `pageup`, `pagedown`, `escape`; or a word and its
+  `home`, `end`, `pageup`, `pagedown`, `escape`, and, two words in
+  kebab case as a message's kind is, `alt-backspace`, `control-left`,
+  `control-right`, `alt-left`, `alt-right`; or a word and its
   bytes: `char` and the character's UTF-8, `paste` and the pasted bytes,
   `control` and the letter, `alt` and the character
   (`skein_ui_screen_terminal::Key`).

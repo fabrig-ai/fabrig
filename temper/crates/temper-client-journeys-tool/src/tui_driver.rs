@@ -52,11 +52,16 @@ pub(crate) fn key_bytes(key: &Key) -> Vec<u8> {
         Key::Tab => b"\t".to_vec(),
         Key::BackTab => b"\x1b[Z".to_vec(),
         Key::Backspace => b"\x7f".to_vec(),
+        Key::AltBackspace => b"\x1b\x7f".to_vec(),
         Key::Delete => b"\x1b[3~".to_vec(),
         Key::Up => b"\x1b[A".to_vec(),
         Key::Down => b"\x1b[B".to_vec(),
         Key::Right => b"\x1b[C".to_vec(),
         Key::Left => b"\x1b[D".to_vec(),
+        Key::ControlLeft => b"\x1b[1;5D".to_vec(),
+        Key::ControlRight => b"\x1b[1;5C".to_vec(),
+        Key::AltLeft => b"\x1b[1;3D".to_vec(),
+        Key::AltRight => b"\x1b[1;3C".to_vec(),
         Key::Home => b"\x1b[H".to_vec(),
         Key::End => b"\x1b[F".to_vec(),
         Key::PageUp => b"\x1b[5~".to_vec(),
@@ -130,6 +135,21 @@ mod tests {
             (Key::Alt('S'), b"\x1bS"),
             (Key::Paste(b"one\ntwo".as_slice().into()), b"\x1b[200~one\ntwo\x1b[201~"),
         ];
+        check_key_bytes(cases);
+    }
+
+    #[test]
+    fn shell_editing_walk_keys_are_terminal_bytes() {
+        check_key_bytes(&[
+            (Key::AltBackspace, b"\x1b\x7f"),
+            (Key::ControlLeft, b"\x1b[1;5D"),
+            (Key::ControlRight, b"\x1b[1;5C"),
+            (Key::AltLeft, b"\x1b[1;3D"),
+            (Key::AltRight, b"\x1b[1;3C"),
+        ]);
+    }
+
+    fn check_key_bytes(cases: &[(Key, &[u8])]) {
         for (key, expected) in cases {
             let bytes = key_bytes(key);
             assert_eq!(bytes, *expected, "{key:?}");

@@ -99,7 +99,7 @@ fn left_goes_home(host: &mut Host, words: &str) {
         host.report(Report::Key(Key::End));
         host.report(Report::Key(Key::Home));
     }
-    assert_eq!(host.event_of(&Key::Left), Some(Event::Command { command: Command::New }));
+    assert_eq!(host.event_of(&Key::Left), Some(Event::Back));
     host.report(Report::Key(Key::Left));
     assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
 }
@@ -170,7 +170,7 @@ fn left_leaves_a_chat_after_home() {
     left_goes_home(&mut key_chat(false).0, "hi");
 }
 
-fn design_chat() -> Host {
+pub(super) fn design_chat() -> Host {
     let mut host = reply_host_with_draft(Some(draft_note(b"# Draft".as_slice().into())));
     give(&mut host, Event::ReplyAside { turn: REPLY_TURN });
     assert!(temper_client_tui::pane_key(&host.view).is_some());
@@ -187,7 +187,7 @@ fn left_leaves_a_design_session_after_home() {
     left_goes_home(&mut design_chat(), "hi");
 }
 
-fn ended_chat() -> Host {
+pub(super) fn ended_chat() -> Host {
     let (mut host, _) = key_chat(true);
     let shown = text(&mut host);
     assert!(shown.contains("/new starts another chat"), "{shown}");
