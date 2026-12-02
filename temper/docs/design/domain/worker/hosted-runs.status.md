@@ -2,7 +2,6 @@
 
 2026-12-02. Where the tree's code lags or departs from [hosted-runs.md](hosted-runs.md).
 
-- **Not yet:** 1.2: an agent's save carries no deadline, so a save that never settles holds the hub's stop and the attempt's answer [in flight: change 30398].
 
 
 
