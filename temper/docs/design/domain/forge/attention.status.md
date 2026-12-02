@@ -1,6 +1,11 @@
 # attention: status
 
-2026-11-29. Where the tree's code lags or departs from [attention.md](attention.md).
+2026-12-02. Where the tree's code lags or departs from [attention.md](attention.md).
+
+- **Not yet:** 2: `Looked` has no `read` or `read_main`, `ProjectFacts` no `recent_main`, and the document no `read`, `read_main`, `writing` or `recent_main`, its sitting as stored rather than as of the read [in flight: change 31160].
+- **Not yet:** 2, *`Looked { project, act }`*: a read and a refresh do no more than a look, and a landing keeps no wall in `recent_main`; 3, *When*: a refresh's run keeps the brief's hour [in flight: change 31162].
+- **Not yet:** 3, *Kept per person* and *Upgrading to points and the read mark*: a brief is a `sentence` and a `lede`, with no purposes [in flight: change 31160].
+- **Not yet:** 3, *Its instructions*, *Its words*, *Who signed* and *Heard*: the stock's words ask for a sentence and a lede, a landed title carries no number, and *Heard* splits the report into two paragraphs [in flight: change 31163].
 
 
 - **Not yet:** 2: a landing is marked the main one by the forge's
