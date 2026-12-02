@@ -827,6 +827,7 @@ pub struct AdoptedRow {
     pub owner: Box<[u8]>,
     pub name: Box<[u8]>,
     pub project: u32,
+    pub landing: Option<Box<[u8]>>,
 }
 
 /// What one forge still owes after a restart (domain/forge/catching-up.md, 5).

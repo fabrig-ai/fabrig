@@ -2170,6 +2170,7 @@ pub fn sheet_root() -> temper_client_domain::Domain {
         owner: b"acme".as_slice().into(),
         name: b"kept".as_slice().into(),
         project: PROJECT,
+        landing: Some(b"main".as_slice().into()),
     }]));
     row.makings = List::from_boxed(Box::new([w::RepositoryMaking {
         org: b"acme".as_slice().into(),

@@ -606,7 +606,12 @@ pub(super) fn goal_forges(repository: bool) -> List<temper_client_protocol_wire:
     let mut repositories = List::with_capacity(1);
     if repository {
         repositories
-            .push(w::Adoption { owner: b"work".as_slice().into(), name: b"shop".as_slice().into(), project: 1 })
+            .push(w::Adoption {
+                owner: b"work".as_slice().into(),
+                name: b"shop".as_slice().into(),
+                project: 1,
+                landing: Some(b"main".as_slice().into()),
+            })
             .unwrap();
     }
     List::from_boxed(Box::new([w::ForgeRow {

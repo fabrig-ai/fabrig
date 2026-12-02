@@ -3452,7 +3452,12 @@ fn home_forges(name: &str, in_project: bool) -> skein_lib::List<temper_client_pr
     let mut repositories = List::with_capacity(1);
     if in_project {
         repositories
-            .push(w::Adoption { owner: b"work".as_slice().into(), name: b"hello".as_slice().into(), project: 1 })
+            .push(w::Adoption {
+                owner: b"work".as_slice().into(),
+                name: b"hello".as_slice().into(),
+                project: 1,
+                landing: Some(b"main".as_slice().into()),
+            })
             .expect("repository");
     }
     let mut installations = List::with_capacity(1);

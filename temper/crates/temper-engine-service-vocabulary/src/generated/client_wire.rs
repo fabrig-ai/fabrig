@@ -1489,11 +1489,18 @@ pub fn app_way_to_record(value: &temper_engine_domain_forge::AppWay) -> temper_c
 
 #[must_use]
 pub fn adoption_to_record(value: &temper_engine_domain_forge::AdoptedRow) -> temper_client_protocol_wire::v1::Adoption {
-    let temper_engine_domain_forge::AdoptedRow { owner: field_000000, name: field_000001, project: field_000002 } = value;
+    let temper_engine_domain_forge::AdoptedRow { owner: field_000000, name: field_000001, project: field_000002, landing: field_000003 } = value;
     temper_client_protocol_wire::v1::Adoption {
         owner: field_000000.clone(),
         name: field_000001.clone(),
-        project: *field_000002
+        project: *field_000002,
+        landing: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

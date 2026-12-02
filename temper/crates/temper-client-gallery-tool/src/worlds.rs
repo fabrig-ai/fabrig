@@ -1487,6 +1487,7 @@ fn forges(world: World) -> Box<[u8]> {
                         owner: b"robin".as_slice().into(),
                         name: b"tally".as_slice().into(),
                         project: PROJECT,
+                        landing: Some(b"main".as_slice().into()),
                     })
                     .expect("one repository");
                 repositories
@@ -1504,7 +1505,12 @@ fn forges(world: World) -> Box<[u8]> {
         let mut repositories = List::with_capacity(1);
         if step == 7 {
             repositories
-                .push(w::Adoption { owner: b"work".as_slice().into(), name: b"hello".as_slice().into(), project: 2 })
+                .push(w::Adoption {
+                    owner: b"work".as_slice().into(),
+                    name: b"hello".as_slice().into(),
+                    project: 2,
+                    landing: Some(b"main".as_slice().into()),
+                })
                 .expect("one repository");
         }
         let connection = match step {
@@ -5696,7 +5702,9 @@ pub(super) fn home_copies(
             continue;
         }
         if matches!(state, "home-copied" | "home-copy-one") || state == "home-copy-failed" && *address == addresses[0] {
-            row.repositories.push(w::Adoption { owner: org, name, project: PROJECT }).expect("two copies");
+            row.repositories
+                .push(w::Adoption { owner: org, name, project: PROJECT, landing: Some(b"main".as_slice().into()) })
+                .expect("two copies");
         } else {
             row.makings
                 .push(w::RepositoryMaking {
