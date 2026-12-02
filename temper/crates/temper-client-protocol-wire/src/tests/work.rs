@@ -4,7 +4,7 @@ use skein_codec::{
     layout::{Mode, Plan, Workspace},
     schema,
 };
-use skein_lib::{Buffer, Duration, List, Reader};
+use skein_lib::{Buffer, Duration, List, Reader, Writer};
 use w::Record;
 
 #[test]
@@ -411,25 +411,109 @@ fn documents_reads_and_answers_round_trip_at_the_frozen_version() {
     assert!(reader.is_empty());
 }
 
+// The batch's bounds (temper/docs/design/client/forge/records.md, 13).
+const BATCH_FILES: u32 = 62;
+const BATCH_PATH_BYTES: usize = 256;
+const BATCH_TEXT_BYTES: usize = 16_609;
+const WAY_NAME_BYTES: usize = 32;
+
+fn batch_file(text: Box<[u8]>) -> w::BatchFile {
+    w::BatchFile { path: Box::new([b'p'; BATCH_PATH_BYTES]), text }
+}
+
+fn write_ways_request(
+    offer: List<Box<[u8]>>,
+    default: List<w::WaysDefault>,
+    files: List<w::BatchFile>,
+) -> w::Requesting {
+    const PROJECT: u32 = 18;
+    w::Requesting {
+        request: w::Request::WriteWays(w::WriteWays {
+            batch: w::WaysBatchRead { project: PROJECT, offer, default, files },
+        }),
+    }
+}
+
+#[test]
+fn write_ways_at_its_bound_fits_the_family_request() {
+    // jig's carried family request ceiling, and Requesting's version and request tag.
+    const FAMILY_REQUEST: u64 = 1_048_576;
+    const REQUEST_HEAD: u64 = 2 + 1;
+    let limits = &w::CEILINGS;
+    let mut offer: List<Box<[u8]>> = List::with_capacity(limits.ways_batch_read_offer);
+    for _ in 0..limits.ways_batch_read_offer {
+        offer.push(Box::new([b'w'; WAY_NAME_BYTES])).unwrap();
+    }
+    let mut default = List::with_capacity(limits.ways_batch_read_default);
+    for command in [w::Command::Change, w::Command::Goal, w::Command::Milestone] {
+        default.push(w::WaysDefault { command, way: Box::new([b'w'; WAY_NAME_BYTES]) }).unwrap();
+    }
+    let mut files = List::with_capacity(BATCH_FILES);
+    for _ in 0..BATCH_FILES {
+        files.push(batch_file(skein_lib::bytes::zeroed(BATCH_TEXT_BYTES))).unwrap();
+    }
+    let request = write_ways_request(offer, default, files);
+    let bound = w::Requesting::encoded_bound(limits).unwrap();
+    assert!(bound < FAMILY_REQUEST, "Requesting's bound is {bound} bytes");
+    let bytes = request.encode(limits).unwrap();
+    let size = u64::try_from(bytes.len()).unwrap();
+    assert_eq!(size, w::WriteWays::encoded_bound(limits).unwrap() + REQUEST_HEAD);
+    assert!(size <= bound);
+    assert_eq!(crate::decode_requesting(&bytes, limits), Some(request));
+}
+
+#[test]
+fn write_ways_refuses_a_file_one_byte_past_its_bound() {
+    let limits = &w::CEILINGS;
+    let request = write_ways_request(
+        List::with_capacity(0),
+        List::with_capacity(0),
+        List::from_boxed(Box::new([batch_file(Box::new([]))])),
+    );
+    let bytes = request.encode(limits).unwrap();
+    // The empty file text is last: replace its length and supply all the claimed bytes.
+    let text = skein_lib::bytes::zeroed(BATCH_TEXT_BYTES + 1);
+    let mut peer = Writer::new(bytes.len() + text.len());
+    peer.put(&bytes[..bytes.len() - size_of::<u32>()]).unwrap();
+    peer.put(&u32::try_from(text.len()).unwrap().to_be_bytes()).unwrap();
+    peer.put(&text).unwrap();
+    assert_eq!(
+        w::Requesting::decode(limits, &mut Reader::new(&peer.finish())).unwrap_err(),
+        w::Problem { path: w::paths::BATCH_FILE_TEXT, reason: skein_codec::Reason::Bound },
+    );
+}
+
+#[test]
+fn write_ways_refuses_one_file_past_the_count_bound() {
+    let limits = &w::CEILINGS;
+    let request = write_ways_request(List::with_capacity(0), List::with_capacity(0), List::with_capacity(0));
+    let bytes = request.encode(limits).unwrap();
+    // Replace the empty list's count and supply a complete file for each entry.
+    let count = BATCH_FILES + 1;
+    let file = batch_file(Box::new([])).encode(limits).unwrap();
+    let mut peer = Writer::new(bytes.len() + usize::try_from(count).unwrap() * file.len());
+    peer.put(&bytes[..bytes.len() - size_of::<u32>()]).unwrap();
+    peer.put(&count.to_be_bytes()).unwrap();
+    for _ in 0..count {
+        peer.put(&file).unwrap();
+    }
+    assert_eq!(
+        w::Requesting::decode(limits, &mut Reader::new(&peer.finish())).unwrap_err(),
+        w::Problem { path: w::paths::WAYS_BATCH_READ_FILES, reason: skein_codec::Reason::Bound },
+    );
+}
+
 #[test]
 fn write_ways_and_its_refusal_round_trip_whole() {
     let limits = &w::CEILINGS;
-    let request = w::Requesting {
-        request: w::Request::WriteWays(w::WriteWays {
-            batch: w::WaysBatchRead {
-                project: 18,
-                offer: List::from_boxed(Box::new([b"quick".as_slice().into()])),
-                default: List::from_boxed(Box::new([w::WaysDefault {
-                    command: w::Command::Change,
-                    way: b"quick".as_slice().into(),
-                }])),
-                files: List::from_boxed(Box::new([w::BatchFile {
-                    path: b".temper/ways/quick.toml".as_slice().into(),
-                    text: Box::new([0xff]),
-                }])),
-            },
-        }),
-    };
+    let request = write_ways_request(
+        List::from_boxed(Box::new([b"quick".as_slice().into()])),
+        List::from_boxed(Box::new([w::WaysDefault { command: w::Command::Change, way: b"quick".as_slice().into() }])),
+        List::from_boxed(Box::new([w::BatchFile {
+            path: b".temper/ways/quick.toml".as_slice().into(),
+            text: Box::new([0xff]),
+        }])),
+    );
     let bytes = request.encode(limits).unwrap();
     assert_eq!(crate::decode_requesting(&bytes, limits), Some(request));
     let answer = w::Answer {
