@@ -24,10 +24,12 @@ impl Disk {
         Self::with_items(&[])
     }
     pub fn with_items(items: &[skein_fake_machine::Item]) -> Self {
+        // The first commit writes the registry: the map and frame types,
+        // plus the job spec's layout row, order row and schema text.
+        const FIRST_COMMIT_OPS: u32 = 260 + 3;
         let mut limits = jig_protocol_config_fixtures::small().store;
         limits.store.budget = 4_194_304;
-        // The first commit writes the registry, including the person-link value type.
-        limits.store.ops = 260;
+        limits.store.ops = FIRST_COMMIT_OPS;
         let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
         let files = Limits {
             files: 8,

@@ -64,7 +64,9 @@ fn load(build: &str, deployed: &Deployed, sources: &Sources) -> BTreeMap<String,
 }
 
 fn inventory(build: &str, family: &str, texts: &BTreeMap<String, Schema>, sources: &Sources) -> Result<(), String> {
-    if !texts.contains_key(family) && sources.keys().any(|(found, _)| found == family) {
+    // These builds spoke the worker wire but did not register a JobSpec layout.
+    let new_to_registry = matches!((build, family), (BRIDGE | RUNNING, "temper-worker-wire"));
+    if !new_to_registry && !texts.contains_key(family) && sources.keys().any(|(found, _)| found == family) {
         return Err(format!("{build} {family}: inventory: keep the family's deployed text in this build's directory"));
     }
     Ok(())
@@ -138,25 +140,32 @@ fn outside(build: &str, old: &Schema, old_held: &[&Schema], new: &Schema, new_he
     failures
 }
 
-fn frame_layout(build: &str, sets: &OwnerSets, family: &KeptFamily, old: &Schema, new: &Schema) -> Vec<String> {
-    let frames = family.frames.expect("frame value type");
-    let root = old.find(frames.root.as_bytes()).or_else(|| {
-        let current = new.find(frames.root.as_bytes())?;
+fn unkeyed_layout(
+    build: &str,
+    sets: &OwnerSets,
+    family: &str,
+    old: &Schema,
+    new: &Schema,
+    kind: &str,
+    declaration: (&str, u16),
+) -> Vec<String> {
+    let (binary_root, number) = declaration;
+    let root = old.find(binary_root.as_bytes()).or_else(|| {
+        let current = new.find(binary_root.as_bytes())?;
         new.was(skein_codec::schema::Named::Declaration(current))
             .iter()
             .find_map(|former| old.find(new.spelled(*former)))
     });
     let root = match root {
         Some(root) => std::str::from_utf8(old.spelled(old.declaration(root).name)).expect("schema name"),
-        None => frames.root,
+        None => binary_root,
     };
     let layout =
         JobLayout { root: root.into(), variant: None, text: old.text().into(), held: Box::new([]), mode: Mode::Read };
-    match store::judge_held_layout(sets, family.name, frames.number, &layout) {
+    match store::judge_held_layout(sets, family, number, &layout) {
         Ok(store::HeldLayout::Planned) => vec![],
         result => vec![format!(
-            "{build} {}: frame value type {} root {root}: {result:?}; frames must derive",
-            family.name, frames.number
+            "{build} {family}: {kind} value type {number} root {root}: {result:?}; the layout must derive"
         )],
     }
 }
@@ -174,10 +183,12 @@ fn guard(build: &str, sets: &OwnerSets, texts: &BTreeMap<String, Schema>, source
         }
         let Some(old) = texts.get(family.name) else { continue };
         let new = current.get(family.name).expect("binary family");
-        if family.frames.is_some() {
-            failures.extend(frame_layout(build, sets, family, old, new));
+        if let Some(frames) = family.frames {
+            failures.extend(unkeyed_layout(build, sets, family.name, old, new, "frame", (frames.root, frames.number)));
         }
-        if family.types.is_empty() && family.frames.is_none() {
+        if let Some(spec) = family.job_spec {
+            failures.extend(unkeyed_layout(build, sets, family.name, old, new, "job spec", (spec.root, spec.number)));
+        } else if family.types.is_empty() && family.frames.is_none() {
             failures.extend(outside(build, old, &held(texts, family.name), new, &held(&current, family.name)));
         } else {
             failures.extend(registered(build, sets, family, texts));
@@ -564,6 +575,39 @@ fn frame_body_and_turn_must_each_derive_independently() {
             assert!(failures.is_empty(), "{failures:?}");
         }
     }
+}
+
+const KEPT_JOB: &str = "family fixture-job-spec 1\nrecord Spec { command: bytes 64 }";
+
+fn held_job_failures(current: &'static str) -> Vec<String> {
+    let family = KeptFamily {
+        name: "fixture-job-spec",
+        current,
+        keys: &[],
+        types: &[],
+        job_spec: Some(store::JobSpecRoot { root: "Spec", number: 0 }),
+        ..FAMILY
+    };
+    let sets =
+        OwnerSets { sets: Box::leak(Box::new([store::OwnerSet { families: Box::leak(Box::new([family])), ..SET }])) };
+    let texts = BTreeMap::from([(family.name.to_owned(), parsed(KEPT_JOB))]);
+    guard("mutation-build", &sets, &texts, &BTreeMap::new())
+}
+
+#[test]
+fn a_held_job_spec_layout_may_derive_a_default() {
+    const DEFAULTED: &str = "family fixture-job-spec 1\nrecord Spec { command: bytes 64 asks: bool = false }";
+    let failures = held_job_failures(DEFAULTED);
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn a_held_job_spec_layout_must_derive() {
+    const UNPLANNED: &str = "family fixture-job-spec 1\nrecord Spec { command: bytes 64 asks: bool }";
+    let failures = held_job_failures(UNPLANNED);
+    let [failure] = failures.as_slice() else { panic!("one refusal: {failures:?}") };
+    assert!(failure.contains("mutation-build fixture-job-spec: job spec value type 0 root Spec"), "{failure}");
+    assert!(failure.contains("Underived"), "{failure}");
 }
 
 #[test]
