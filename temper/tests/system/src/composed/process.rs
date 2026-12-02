@@ -433,6 +433,7 @@ impl Process {
                     agent::Reply::Unavailable => run::HostReply::Unanswered(run::Unanswered::Lost),
                     agent::Reply::Busy => run::HostReply::Busy,
                     agent::Reply::TooLarge => run::HostReply::TooLarge,
+                    agent::Reply::Model(_) => panic!("the composed fixture declares no model lookup"),
                     agent::Reply::Delivery(_) => panic!("unscripted delivery reply"),
                 };
                 let agent = self.agent.as_mut().expect("live agent");

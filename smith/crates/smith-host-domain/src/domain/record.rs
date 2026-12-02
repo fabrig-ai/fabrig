@@ -10,6 +10,7 @@ pub(super) fn too_large(message: &Up, limits: &Limits) -> bool {
             Ask::Host { tool, body, .. } => {
                 !within(tool, u64::from(limits.name_bytes)) || !within(body, limits.call_bytes)
             }
+            Ask::Model { model } => !within(model, 128),
             Ask::Save => false,
             Ask::Deliver { fields } => fields.owned_bytes() > limits.call_bytes,
         },
@@ -57,6 +58,7 @@ pub(super) fn valid_record(agent: &Agent, message: &Up, env: &Env<Limits>) -> bo
                     }
                     Kind::Host
                 }
+                Ask::Model { .. } => Kind::Model,
                 Ask::Save | Ask::Deliver { .. } => Kind::Delivery,
             };
             if agent.calls.contains_key(call) {

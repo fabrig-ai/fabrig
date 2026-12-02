@@ -116,6 +116,46 @@ fn a_program_main_reads_its_sub_agents_answer() {
 }
 
 #[test]
+fn a_program_child_uses_the_hosts_unlisted_model_and_effort() {
+    const GIVEN: &str = "fake-3";
+    let story = Story {
+        turns: vec![
+            Turn::new(vec![Step::CallChecked {
+                tool: "sub_agent".into(),
+                input: json!({"brief":"CUE-MODEL Find the result.","tools":["inspect"],"llm":GIVEN}),
+                contains: "the given model answered".into(),
+            }]),
+            Turn::new(vec![Step::Outcome { input: json!({"outcome":{"form":"report","text":"done","fields":{}}}) }]),
+        ],
+        cued: vec![Script {
+            cue: "CUE-MODEL".into(),
+            turns: vec![Turn::new(vec![Step::Text("the given model answered".into())])],
+        }],
+        ..Default::default()
+    };
+    let mut offered = None;
+    let charter = smith_agent_process_world::wire::edit_charter(&program_world::child_charter(), |parts| {
+        let mut child = parts.models.as_slice()[0].clone();
+        child.model = GIVEN.as_bytes().into();
+        offered = Some(child);
+        parts.models = skein_lib::List::with_capacity(0);
+        parts.more = Some(b"Ask for more sub-agent models.".as_slice().into());
+    });
+    let run = program_world::run_with_model(&story, &charter, offered.expect("offered child model"));
+    accepted(&run);
+    let child = run
+        .invocations
+        .iter()
+        .find(|call| argument(&call.arguments, "--model") == Some(GIVEN))
+        .expect("one program child on the host's record");
+    assert_eq!(argument(&child.arguments, "--effort"), Some("high"));
+    assert_eq!(argument(&child.arguments, "--tools"), Some("Read,Glob,Grep"));
+    assert!(run.seen.contains(&Seen::Called { tool: "sub_agent".into(), error: false }));
+    let lookups: Vec<_> = run.frames.iter().filter(|frame| frame.kind == 0x0107).collect();
+    assert_eq!(lookups.len(), 1, "one host lookup");
+}
+
+#[test]
 fn a_program_child_reports_usage_for_its_account() {
     let story = Story {
         turns: vec![

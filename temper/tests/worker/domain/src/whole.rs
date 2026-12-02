@@ -1045,11 +1045,17 @@ fn host_reply(reply: agent::Reply) -> Option<smith_channel::Reply> {
             smith_channel::Reply::Host(smith_channel::HostReply { error, text: body })
         }
         agent::Reply::TooLarge => smith_channel::Reply::TooLarge,
+        agent::Reply::Model(agent::ModelReply::Refused(words)) => {
+            smith_channel::Reply::Model(smith_channel::ModelResult {
+                answer: smith_channel::ModelReply::Refused(smith_channel::ModelWords { words }),
+            })
+        }
         other @ (agent::Reply::Busy
         | agent::Reply::Unavailable
         | agent::Reply::Withdrawn
         | agent::Reply::Unsent
-        | agent::Reply::Delivery(_)) => {
+        | agent::Reply::Delivery(_)
+        | agent::Reply::Model(agent::ModelReply::Llm(_))) => {
             panic!("unscripted reply: {other:?}")
         }
     };

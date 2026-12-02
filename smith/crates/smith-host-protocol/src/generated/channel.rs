@@ -139,21 +139,6 @@ pub fn delivery_reason_to_record(value: &smith_host_domain::DeliveryReason) -> s
     }
 }
 
-pub fn reply_to_record(value: &smith_host_domain::channel::Reply, context: &smith_channel::Limits) -> Result<smith_channel::v14::Reply, smith_channel::v14::Problem> {
-    Ok(match value {
-        smith_host_domain::channel::Reply::Host { error: field_000000, body: field_000001 } => smith_channel::v14::Reply::Host(smith_channel::v14::HostReply {
-            error: *field_000000,
-            text: field_000001.clone()
-        }),
-        smith_host_domain::channel::Reply::Delivery(held) => smith_channel::v14::Reply::Delivery(smith_channel::v14::DeliveryReply { value: crate::channel_hand::delivery_to_record(held, context)? }),
-        smith_host_domain::channel::Reply::Busy => smith_channel::v14::Reply::Busy,
-        smith_host_domain::channel::Reply::Unavailable => smith_channel::v14::Reply::Unavailable,
-        smith_host_domain::channel::Reply::Withdrawn => smith_channel::v14::Reply::Withdrawn,
-        smith_host_domain::channel::Reply::TooLarge => smith_channel::v14::Reply::TooLarge,
-        smith_host_domain::channel::Reply::Unsent => smith_channel::v14::Reply::Unsent,
-    })
-}
-
 pub fn saved_reply_to_record(value: &smith_host_domain::channel::SavedReply, context: &smith_channel::Limits) -> Result<smith_channel::v14::SavedReply, smith_channel::v14::Problem> {
     Ok(match value {
         smith_host_domain::channel::SavedReply::Host { error: field_000000, body: field_000001 } => smith_channel::v14::SavedReply::Host(smith_channel::v14::HostReply {

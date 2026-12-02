@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 14;
 pub const LAYOUT: [u8; 32] = [
-    0x13, 0x79, 0x4c, 0xe5, 0xde, 0x4c, 0x49, 0x10, 0x40, 0x07, 0x10, 0xe3, 0xf8, 0xc5, 0x92, 0xba, 0x83, 0x13, 0xf3,
-    0x0d, 0xea, 0xc9, 0x8a, 0x6b, 0x3d, 0x8f, 0xac, 0x3b, 0x50, 0xad, 0xe7, 0xac,
+    0xdc, 0xb7, 0xba, 0xe9, 0xa8, 0x36, 0x48, 0xd0, 0x52, 0xcc, 0x00, 0x5e, 0x9b, 0xe2, 0x34, 0xc8, 0xd2, 0x14, 0x1c,
+    0x43, 0xb7, 0x38, 0xc8, 0xa6, 0x45, 0x43, 0xd6, 0xcf, 0x4c, 0x9e, 0xde, 0x4b,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -38,6 +38,8 @@ pub struct Limits {
     pub delivery_failure_diagnostic: u32,
     pub nothing_why_explanation: u32,
     pub host_reply_text: u32,
+    pub model_llm_llm: u32,
+    pub model_words_words: u32,
     pub answered_call_tool: u32,
     pub message_label: u32,
     pub message_text: u32,
@@ -52,6 +54,7 @@ pub struct Limits {
     pub field_name: u32,
     pub field_text: u32,
     pub deliver_ask_fields: u32,
+    pub model_ask_model: u32,
     pub turn_body: u32,
     pub part_body: u32,
     pub kept_part_body: u32,
@@ -94,6 +97,8 @@ pub const CEILINGS: Limits = Limits {
     delivery_failure_diagnostic: 512,
     nothing_why_explanation: 512,
     host_reply_text: 1_048_576,
+    model_llm_llm: 4_096,
+    model_words_words: 1_024,
     answered_call_tool: 64,
     message_label: 1_024,
     message_text: 1_048_576,
@@ -108,6 +113,7 @@ pub const CEILINGS: Limits = Limits {
     field_name: 64,
     field_text: 262_144,
     deliver_ask_fields: 32,
+    model_ask_model: 128,
     turn_body: 33_554_432,
     part_body: 33_554_432,
     kept_part_body: 33_554_432,
@@ -150,6 +156,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "delivery_failure_diagnostic",
     "nothing_why_explanation",
     "host_reply_text",
+    "model_llm_llm",
+    "model_words_words",
     "answered_call_tool",
     "message_label",
     "message_text",
@@ -164,6 +172,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "field_name",
     "field_text",
     "deliver_ask_fields",
+    "model_ask_model",
     "turn_body",
     "part_body",
     "kept_part_body",
@@ -209,6 +218,8 @@ impl Limits {
             self.delivery_failure_diagnostic,
             self.nothing_why_explanation,
             self.host_reply_text,
+            self.model_llm_llm,
+            self.model_words_words,
             self.answered_call_tool,
             self.message_label,
             self.message_text,
@@ -223,6 +234,7 @@ impl Limits {
             self.field_name,
             self.field_text,
             self.deliver_ask_fields,
+            self.model_ask_model,
             self.turn_body,
             self.part_body,
             self.kept_part_body,
@@ -269,6 +281,8 @@ impl Limits {
             delivery_failure_diagnostic: self.delivery_failure_diagnostic.min(most),
             nothing_why_explanation: self.nothing_why_explanation.min(most),
             host_reply_text: self.host_reply_text.min(most),
+            model_llm_llm: self.model_llm_llm.min(most),
+            model_words_words: self.model_words_words.min(most),
             answered_call_tool: self.answered_call_tool.min(most),
             message_label: self.message_label.min(most),
             message_text: self.message_text.min(most),
@@ -283,6 +297,7 @@ impl Limits {
             field_name: self.field_name.min(most),
             field_text: self.field_text.min(most),
             deliver_ask_fields: self.deliver_ask_fields.min(most),
+            model_ask_model: self.model_ask_model.min(most),
             turn_body: self.turn_body.min(most),
             part_body: self.part_body.min(most),
             kept_part_body: self.kept_part_body.min(most),
@@ -327,6 +342,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::DELIVERY_FAILURE_DIAGNOSTIC,
     paths::NOTHING_WHY_EXPLANATION,
     paths::HOST_REPLY_TEXT,
+    paths::MODEL_LLM_LLM,
+    paths::MODEL_WORDS_WORDS,
     paths::ANSWERED_CALL_TOOL,
     paths::MESSAGE_LABEL,
     paths::MESSAGE_TEXT,
@@ -341,6 +358,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FIELD_NAME,
     paths::FIELD_TEXT,
     paths::DELIVER_ASK_FIELDS,
+    paths::MODEL_ASK_MODEL,
     paths::TURN_BODY,
     paths::PART_BODY,
     paths::KEPT_PART_BODY,
@@ -452,6 +470,13 @@ pub mod paths {
     pub const HOST_REPLY_TAIL: Path = Path::new("HostReply (tail)");
     pub const DELIVERY_REPLY_VALUE: Path = Path::new("DeliveryReply.value");
     pub const DELIVERY_REPLY_TAIL: Path = Path::new("DeliveryReply (tail)");
+    pub const MODEL_LLM_LLM: Path = Path::new("ModelLlm.llm");
+    pub const MODEL_LLM_TAIL: Path = Path::new("ModelLlm (tail)");
+    pub const MODEL_WORDS_WORDS: Path = Path::new("ModelWords.words");
+    pub const MODEL_WORDS_TAIL: Path = Path::new("ModelWords (tail)");
+    pub const MODEL_REPLY_TAG: Path = Path::new("ModelReply (tag)");
+    pub const MODEL_RESULT_ANSWER: Path = Path::new("ModelResult.answer");
+    pub const MODEL_RESULT_TAIL: Path = Path::new("ModelResult (tail)");
     pub const REPLY_TAG: Path = Path::new("Reply (tag)");
     pub const SAVED_REPLY_TAG: Path = Path::new("SavedReply (tag)");
     pub const ANSWERED_CALL_NAME: Path = Path::new("AnsweredCall.name");
@@ -506,6 +531,8 @@ pub mod paths {
     pub const FIELD_TAIL: Path = Path::new("Field (tail)");
     pub const DELIVER_ASK_FIELDS: Path = Path::new("DeliverAsk.fields");
     pub const DELIVER_ASK_TAIL: Path = Path::new("DeliverAsk (tail)");
+    pub const MODEL_ASK_MODEL: Path = Path::new("ModelAsk.model");
+    pub const MODEL_ASK_TAIL: Path = Path::new("ModelAsk (tail)");
     pub const ASK_TAG: Path = Path::new("Ask (tag)");
     pub const CALL_NAME: Path = Path::new("Call.name");
     pub const CALL_EFFECT: Path = Path::new("Call.effect");
@@ -2322,6 +2349,213 @@ impl Record for DeliveryReply {
     }
 }
 
+// Type: ModelLlm.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ModelLlm {
+    pub llm: Box<[u8]>,
+}
+
+// Record: ModelLlm.
+impl ModelLlm {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, model_llm_llm) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for ModelLlm {
+    type Limits = Limits;
+    const TAIL: Path = paths::MODEL_LLM_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelLlm")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelLlm")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.model_llm_llm.min(CEILINGS.model_llm_llm) }, &self.llm, limits, out, paths::MODEL_LLM_LLM)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            llm: field::read(field::Bytes { limit: limits.model_llm_llm.min(CEILINGS.model_llm_llm) }, limits, reader, paths::MODEL_LLM_LLM)?,
+        })
+    }
+}
+
+// Type: ModelWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ModelWords {
+    pub words: Box<[u8]>,
+}
+
+// Record: ModelWords.
+impl ModelWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, model_words_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for ModelWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::MODEL_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.model_words_words.min(CEILINGS.model_words_words) }, &self.words, limits, out, paths::MODEL_WORDS_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Text { limit: limits.model_words_words.min(CEILINGS.model_words_words) }, limits, reader, paths::MODEL_WORDS_WORDS)?,
+        })
+    }
+}
+
+// Type: ModelReply.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ModelReply {
+    Llm(ModelLlm),
+    Refused(ModelWords),
+}
+
+// Record: ModelReply.
+impl ModelReply {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ModelLlm"),
+        skein_codec::bounds::Node::Named("ModelWords"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for ModelReply {
+    type Limits = Limits;
+    const TAIL: Path = paths::MODEL_REPLY_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelReply")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelReply")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Llm(value) => { field::put(out, &[0], paths::MODEL_REPLY_TAG)?; value.write(limits, out) },
+            Self::Refused(value) => { field::put(out, &[1], paths::MODEL_REPLY_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::MODEL_REPLY_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Llm(ModelLlm::read(limits, reader)?)),
+            1 => Ok(Self::Refused(ModelWords::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::MODEL_REPLY_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: ModelResult.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ModelResult {
+    pub answer: ModelReply,
+}
+
+// Record: ModelResult.
+impl ModelResult {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ModelReply"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for ModelResult {
+    type Limits = Limits;
+    const TAIL: Path = paths::MODEL_RESULT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelResult")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelResult")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.answer, limits, out, paths::MODEL_RESULT_ANSWER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            answer: field::read(field::Nested, limits, reader, paths::MODEL_RESULT_ANSWER)?,
+        })
+    }
+}
+
 // Type: Reply.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Reply {
@@ -2332,6 +2566,7 @@ pub enum Reply {
     Withdrawn,
     TooLarge,
     Unsent,
+    Model(ModelResult),
 }
 
 // Record: Reply.
@@ -2344,7 +2579,8 @@ impl Reply {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Named("ModelResult"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -2381,6 +2617,7 @@ impl Record for Reply {
             Self::Withdrawn => field::put(out, &[4], paths::REPLY_TAG),
             Self::TooLarge => field::put(out, &[5], paths::REPLY_TAG),
             Self::Unsent => field::put(out, &[6], paths::REPLY_TAG),
+            Self::Model(value) => { field::put(out, &[7], paths::REPLY_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -2394,7 +2631,8 @@ impl Record for Reply {
             4 => Ok(Self::Withdrawn),
             5 => Ok(Self::TooLarge),
             6 => Ok(Self::Unsent),
-            7..=u8::MAX => Err(Problem { path: paths::REPLY_TAG, reason: skein_codec::Reason::Tag }),
+            7 => Ok(Self::Model(ModelResult::read(limits, reader)?)),
+            8..=u8::MAX => Err(Problem { path: paths::REPLY_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -3420,12 +3658,63 @@ impl Record for DeliverAsk {
     }
 }
 
+// Type: ModelAsk.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ModelAsk {
+    pub model: Box<[u8]>,
+}
+
+// Record: ModelAsk.
+impl ModelAsk {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, model_ask_model) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for ModelAsk {
+    type Limits = Limits;
+    const TAIL: Path = paths::MODEL_ASK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelAsk")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ModelAsk")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.model_ask_model.min(CEILINGS.model_ask_model) }, &self.model, limits, out, paths::MODEL_ASK_MODEL)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            model: field::read(field::Text { limit: limits.model_ask_model.min(CEILINGS.model_ask_model) }, limits, reader, paths::MODEL_ASK_MODEL)?,
+        })
+    }
+}
+
 // Type: Ask.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Ask {
     Host(HostAsk),
     Deliver(DeliverAsk),
     Save,
+    Model(ModelAsk),
 }
 
 // Record: Ask.
@@ -3434,7 +3723,8 @@ impl Ask {
         skein_codec::bounds::Node::Named("HostAsk"),
         skein_codec::bounds::Node::Named("DeliverAsk"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+        skein_codec::bounds::Node::Named("ModelAsk"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -3467,6 +3757,7 @@ impl Record for Ask {
             Self::Host(value) => { field::put(out, &[0], paths::ASK_TAG)?; value.write(limits, out) },
             Self::Deliver(value) => { field::put(out, &[1], paths::ASK_TAG)?; value.write(limits, out) },
             Self::Save => field::put(out, &[2], paths::ASK_TAG),
+            Self::Model(value) => { field::put(out, &[3], paths::ASK_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -3476,7 +3767,8 @@ impl Record for Ask {
             0 => Ok(Self::Host(HostAsk::read(limits, reader)?)),
             1 => Ok(Self::Deliver(DeliverAsk::read(limits, reader)?)),
             2 => Ok(Self::Save),
-            3..=u8::MAX => Err(Problem { path: paths::ASK_TAG, reason: skein_codec::Reason::Tag }),
+            3 => Ok(Self::Model(ModelAsk::read(limits, reader)?)),
+            4..=u8::MAX => Err(Problem { path: paths::ASK_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -8115,8 +8407,13 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Message", nodes: Message::SHAPE },
     skein_codec::bounds::Declaration { name: "MessageRefusal", nodes: MessageRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "MessageRefused", nodes: MessageRefused::SHAPE },
+    skein_codec::bounds::Declaration { name: "ModelAsk", nodes: ModelAsk::SHAPE },
     skein_codec::bounds::Declaration { name: "ModelFault", nodes: ModelFault::SHAPE },
     skein_codec::bounds::Declaration { name: "ModelFaultValue", nodes: ModelFaultValue::SHAPE },
+    skein_codec::bounds::Declaration { name: "ModelLlm", nodes: ModelLlm::SHAPE },
+    skein_codec::bounds::Declaration { name: "ModelReply", nodes: ModelReply::SHAPE },
+    skein_codec::bounds::Declaration { name: "ModelResult", nodes: ModelResult::SHAPE },
+    skein_codec::bounds::Declaration { name: "ModelWords", nodes: ModelWords::SHAPE },
     skein_codec::bounds::Declaration { name: "NothingWhy", nodes: NothingWhy::SHAPE },
     skein_codec::bounds::Declaration { name: "Operation", nodes: Operation::SHAPE },
     skein_codec::bounds::Declaration { name: "Overflow", nodes: Overflow::SHAPE },
@@ -8185,6 +8482,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.delivery_failure_diagnostic,
     CEILINGS.nothing_why_explanation,
     CEILINGS.host_reply_text,
+    CEILINGS.model_llm_llm,
+    CEILINGS.model_words_words,
     CEILINGS.answered_call_tool,
     CEILINGS.message_label,
     CEILINGS.message_text,
@@ -8199,6 +8498,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.field_name,
     CEILINGS.field_text,
     CEILINGS.deliver_ask_fields,
+    CEILINGS.model_ask_model,
     CEILINGS.turn_body,
     CEILINGS.part_body,
     CEILINGS.kept_part_body,

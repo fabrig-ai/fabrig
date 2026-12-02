@@ -295,12 +295,9 @@ fn asked_child_parts_are_clamped_independently_and_name_the_cause() {
     ] {
         let plan = crate::agent::plan(
             &charter,
-            crate::agent::Means { spent: Spend::ZERO, conversations: 1, left: BUDGET.time, call_left },
-            families(true, false, true),
+            crate::agent::Means { spent: Spend::ZERO, left: BUDGET.time, call_left },
             families(true, false, false),
-            None,
             asked,
-            &LIMITS,
         )
         .expect("positive ordinary pool");
         assert_eq!(plan.granted, Granted { turns, time, spend: BUDGET.spend - 2, turns_set, time_set });
@@ -499,6 +496,71 @@ fn an_ask_the_run_cannot_grant_returns_why_and_the_run_goes_on() {
     assert_eq!(
         &*harness.step(ask(main, 7, families(true, false, false), None, None)),
         &[returned(7, refused(AskRefusal::Over))]
+    );
+}
+
+#[test]
+fn a_refused_model_record_never_opens_a_child() {
+    let mut llm = agents().models[0].clone();
+    llm.model = bytes(b"model-z");
+    let mut unpriced = llm.clone();
+    unpriced.prices.cached = 0;
+    let mut effort = llm.clone();
+    effort.effort = Some(bytes(&[b'x'; 33]));
+    let mut speed = llm.clone();
+    speed.speed = Some(crate::charter::Speed { name: bytes(b"BAD"), also: Box::new([]), prices: llm.prices });
+    let mut window = llm.clone();
+    window.window = 512;
+    let mut unaffordable = llm;
+    unaffordable.prices.unit = 1;
+    unaffordable.prices.input = BUDGET.spend;
+    let cases: [(crate::ModelReply, &[u8]); 9] = [
+        (crate::ModelReply::Invalid(Invalid::Endpoint), b"its endpoint is not configured here"),
+        (crate::ModelReply::Invalid(Invalid::Llm), b"its window or output is outside the configured bounds"),
+        (crate::ModelReply::Llm(unpriced), b"its prices must be positive"),
+        (crate::ModelReply::Llm(effort), b"its effort is outside the permitted bound"),
+        (crate::ModelReply::Llm(speed), b"its speed is invalid"),
+        (crate::ModelReply::Llm(window), b"its window cannot hold the child's brief and required room"),
+        (crate::ModelReply::Invalid(Invalid::Grants), b"its account is not among the run's grants"),
+        (crate::ModelReply::Llm(unaffordable), b"the spend above the reserve cannot hold one completion"),
+        (crate::ModelReply::Invalid(Invalid::MalformedCharter), b"the host's LLM record does not decode"),
+    ];
+    for (reply, why) in cases {
+        let mut harness = Harness::new(LIMITS);
+        let mut charter = agents();
+        charter.more = Some(bytes(b"Ask for more models."));
+        let (_, main) = harness.running_on(1, 100, charter);
+        let asked = harness.step(ask(main, 9, families(true, false, false), Some(bytes(b"model-z")), None));
+        let [Request::HostCall { relay, ask: crate::HostAsk::Model { model }, .. }] = asked.as_ref() else {
+            panic!("model lookup: {asked:?}")
+        };
+        assert_eq!(model.as_ref(), b"model-z");
+        assert_eq!(
+            harness.step(Event::HostReturned { relay: *relay, reply: crate::HostReply::Model(reply) }).as_ref(),
+            &[returned(9, refused(AskRefusal::Model { name: bytes(b"model-z"), why: bytes(why) }))]
+        );
+        assert_eq!(harness.domain.conversations(), 1, "only the parent remains");
+    }
+}
+
+#[test]
+fn a_model_read_without_a_learnable_answer_returns_refused() {
+    let mut charter = agents();
+    charter.more = Some(bytes(b"Ask for more models."));
+    let mut harness = Harness::new(LIMITS);
+    let (_, main) = harness.running_on(1, 100, charter);
+    let mut request = ask(main, 9, families(true, false, false), Some(bytes(b"model-z")), None);
+    let Event::Delegated { deadline, .. } = &mut request else { unreachable!("delegated ask") };
+    *deadline = Time::ZERO.saturating_add(LIMITS.host_backoff);
+    let asked = harness.step(request);
+    let [Request::HostCall { relay, ask: crate::HostAsk::Model { .. }, .. }] = asked.as_ref() else {
+        panic!("model lookup: {asked:?}")
+    };
+    assert_eq!(
+        harness
+            .step(Event::HostReturned { relay: *relay, reply: crate::HostReply::Unanswered(crate::Unanswered::Lost) })
+            .as_ref(),
+        &[returned(9, refused(AskRefusal::Model { name: bytes(b"model-z"), why: bytes(b"the host gave no answer") }))]
     );
 }
 

@@ -136,6 +136,8 @@ pub struct Derivation {
     pub tools: tools::Limits,
     /// Prompt line in decoded bytes, `TOKEN_BYTES` applied by the service.
     pub line_bytes: u64,
+    /// A model record held with a child opening, priced at its codec bound.
+    pub opening_model_bytes: u64,
     pub completion_bytes: u64,
     pub answer_bytes: u64,
     pub batch_result_bytes: u64,
@@ -227,6 +229,8 @@ pub fn derive(inputs: &Derivation) -> Result<Limits, Field> {
     let reserve = completion_reserve(&limits).ok_or(Field::HistoryBytes)?;
     limits.history_bytes = inputs
         .line_bytes
+        .checked_add(inputs.opening_model_bytes)
+        .ok_or(Field::HistoryBytes)?
         .checked_add(reserve)
         .ok_or(Field::HistoryBytes)?
         .checked_add(inputs.batch_result_bytes)

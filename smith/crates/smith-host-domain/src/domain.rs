@@ -32,6 +32,7 @@ pub(crate) enum Alarm {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
     Host,
+    Model,
     Delivery,
 }
 
@@ -662,8 +663,15 @@ fn answered(agent: &mut Agent, callback: Token, reply: Reply, env: &Env<Limits>)
             assert!(call.kind == Kind::Host, "tool terminal matches tool call");
             if within(&body, env.limits.answer_bytes) { Reply::Host { error, body } } else { Reply::TooLarge }
         }
+        Reply::Model(model) => {
+            assert!(call.kind == Kind::Model, "model terminal matches model call");
+            match &model {
+                crate::ModelReply::Refused(words) if !within(words, 1024) => Reply::TooLarge,
+                crate::ModelReply::Llm(_) | crate::ModelReply::Refused(_) => Reply::Model(model),
+            }
+        }
         reply @ (Reply::Busy | Reply::Unavailable | Reply::Withdrawn | Reply::Unsent | Reply::TooLarge) => {
-            assert!(call.kind == Kind::Host, "submitted delivery owes its full terminal");
+            assert!(call.kind != Kind::Delivery, "submitted delivery owes its full terminal");
             reply
         }
     };
@@ -708,6 +716,7 @@ fn receive(agent: &mut Agent, owner: Token, message: Up, env: &Env<Limits>, out:
         Up::Call { call, name, deadline, ask } => {
             let kind = match &ask {
                 Ask::Host { .. } => Kind::Host,
+                Ask::Model { .. } => Kind::Model,
                 Ask::Save | Ask::Deliver { .. } => Kind::Delivery,
             };
             agent.waiting = false;

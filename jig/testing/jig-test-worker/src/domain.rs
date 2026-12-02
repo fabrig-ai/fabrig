@@ -33,7 +33,7 @@ impl Call {
     fn new(owner: Token, agent: Token, callback: Token, deadline: Time, ask: smith::Ask) -> Self {
         let delivery = match &ask {
             smith::Ask::Save | smith::Ask::Deliver { .. } => true,
-            smith::Ask::Host { .. } => false,
+            smith::Ask::Host { .. } | smith::Ask::Model { .. } => false,
         };
         Self {
             owner,
@@ -539,6 +539,16 @@ fn up(domain: &mut Domain, env: &Env<Limits>, request: smith::parent::Request, o
     }
 }
 
+fn model_unoffered(model: &[u8]) -> smith::Reply {
+    let prefix = b"model ";
+    let suffix = b": this host gives no model";
+    let mut words = skein_lib::Writer::new(prefix.len().saturating_add(model.len()).saturating_add(suffix.len()));
+    words.put(prefix).expect("fixed prefix");
+    words.put(model).expect("bounded model name");
+    words.put(suffix).expect("fixed suffix");
+    smith::Reply::Model(smith::ModelReply::Refused(words.finish()))
+}
+
 fn encoded(domain: &mut Domain, env: &Env<Limits>, owner: Token, encoded: Encoded) {
     let pending = domain.pending.pop().expect("each hand-out is answered once in order");
     match pending {
@@ -584,6 +594,12 @@ fn encoded(domain: &mut Domain, env: &Env<Limits>, owner: Token, encoded: Encode
             let deadline = entry.deadline.saturating_since(env.now);
             let withdrawn = entry.withdrawn;
             let ask = match ask {
+                smith::Ask::Model { model } => {
+                    let agent = entry.agent;
+                    domain.calls.remove(&(owner, call)).expect("the model call retains its callback");
+                    let reply = model_unoffered(&model);
+                    return parent(domain, env, smith::parent::Event::Answer { agent, call, reply });
+                }
                 smith::Ask::Host { tool, effect, body } => {
                     host::Ask::Relay { tool, writes: effect == smith::Effect::Write, input: body, deadline }
                 }

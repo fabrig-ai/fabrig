@@ -85,6 +85,15 @@ impl HostInput {
     }
 }
 
+/// One read for a model or one declared host tool operation; both settle by `HostReply`.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum HostAsk {
+    /// A declared host tool; the input is relayed unchanged.
+    Tool { tool: Box<[u8]>, effect: HostEffect, input: HostInput },
+    /// A read for one sub-agent's model by its name, at most 128 bytes.
+    Model { model: Box<[u8]> },
+}
+
 /// Protocol-attested UTF-8 host result or error text, sealed by size before crossing
 /// the domain boundary. The sender owns text validation.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -161,6 +170,9 @@ pub enum HostReply {
         HostAnswer,
     ),
 
+    /// Decision on a model lookup, never retried.
+    Model(ModelReply),
+
     /// Predecision capacity refusal; eligible for retry after backoff.
     Busy,
 
@@ -178,6 +190,17 @@ pub enum HostReply {
         /// Settled relay status, preserving possible committed effects.
         Unanswered,
     ),
+}
+
+/// One model relay's decision, with decoding and configuration refusals kept typed.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum ModelReply {
+    /// The host gives a single LLM for the child.
+    Llm(crate::charter::Llm),
+    /// The host refuses with its own text, at most 1,024 bytes.
+    Refused(Box<[u8]>),
+    /// The record did not decode or did not pass the agent's entrance checks.
+    Invalid(crate::Invalid),
 }
 
 /// Domain admission feedback before a host effect. No host policy is inferred.

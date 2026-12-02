@@ -1386,8 +1386,18 @@ fn declared_host_reads_run_together_write_waits_and_mismatched_effect_never_rela
         ]),
     );
     let [
-        Request::HostCall { relay: first, effect: run::HostEffect::Read, name: first_name, .. },
-        Request::HostCall { relay: second, effect: run::HostEffect::Read, name: second_name, .. },
+        Request::HostCall {
+            relay: first,
+            ask: run::HostAsk::Tool { effect: run::HostEffect::Read, .. },
+            name: first_name,
+            ..
+        },
+        Request::HostCall {
+            relay: second,
+            ask: run::HostAsk::Tool { effect: run::HostEffect::Read, .. },
+            name: second_name,
+            ..
+        },
     ] = &*emitted
     else {
         panic!("adjacent host reads are concurrent, got {emitted:?}");
@@ -1400,7 +1410,8 @@ fn declared_host_reads_run_together_write_waits_and_mismatched_effect_never_rela
     assert!(h.next().is_empty(), "one pending read prevents exclusive write");
     assert!(h.step(Event::HostReturned { relay: second, reply: run::HostReply::Answered(answer.clone()) }).is_empty());
     let emitted = h.next();
-    let [Request::HostCall { relay, effect: run::HostEffect::Write, .. }] = &*emitted else {
+    let [Request::HostCall { relay, ask: run::HostAsk::Tool { effect: run::HostEffect::Write, .. }, .. }] = &*emitted
+    else {
         panic!("write follows settled reads, got {emitted:?}");
     };
     assert!(h.step(Event::HostReturned { relay: *relay, reply: run::HostReply::Answered(answer.clone()) }).is_empty());

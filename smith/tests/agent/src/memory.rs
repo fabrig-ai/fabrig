@@ -118,6 +118,7 @@ struct Driver {
     runs: Vec<(Token, Token)>,
     workers: u64,
     running: Option<smith_domain_tools::JobNumber>,
+    model_relay: Option<run::RelayName>,
     /// Requests: completions, io, looks, checks, pushes, answers; then
     /// full searches, passing/failing checks, delivered/stale/failed delivery,
     /// delivery after parent cancellation, full provider terminals, invalid semantic
@@ -132,6 +133,9 @@ impl Driver {
     fn drain(&mut self, out: &mut Queue<Request>) {
         while let Some(request) = out.pop() {
             match request {
+                Request::HostCall { relay, ask: run::HostAsk::Model { .. }, .. } => {
+                    assert!(self.model_relay.replace(relay).is_none(), "one scripted lookup at a time");
+                }
                 Request::HostCall { .. } | Request::WithdrawHost { .. } => {
                     panic!("random scripted driver has no host declarations")
                 }
@@ -432,6 +436,7 @@ pub fn churn(limits: &Limits, seed: u64, rounds: u32, bound: u64) -> [u32; 18] {
         runs: Vec::with_capacity(usize::try_from(rounds).expect("small")),
         workers: 0,
         running: None,
+        model_relay: None,
         seen: [0; 18],
     };
     let meter = Meter::new();

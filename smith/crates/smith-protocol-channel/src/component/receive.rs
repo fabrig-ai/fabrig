@@ -234,18 +234,21 @@ impl Component {
     fn host_answer(&mut self, body: &[u8], to_service: &mut Queue<Heard>) -> Result<(), Broken> {
         let answer = smith_channel::HostAnswer::decode(&self.bodies, &mut Reader::new(body)).or(Err(Broken))?;
         let key = channel::call_name_to_domain(answer.name);
-        match self.remove_call(&key).ok_or(Broken)? {
-            CallRoute::Host { relay, .. } => {
-                let reply = calls::host_reply(&answer.reply).ok_or(Broken)?;
+        match *self.calls.get(&key).ok_or(Broken)? {
+            CallRoute::Host { relay, model, .. } => {
+                let reply = calls::host_reply(answer.reply, model, &self.endpoints).ok_or(Broken)?;
+                self.remove_call(&key);
                 to_service.push(Heard::Event { event: Box::new(smith_domain::Event::HostReturned { relay, reply }) });
             }
             CallRoute::Delivery { owner, send: _ } => match answer.reply {
                 smith_channel::Reply::Delivery(delivery) => {
                     let delivery = saved_delivery(delivery.value).or(Err(Broken))?;
+                    self.remove_call(&key);
                     to_service
                         .push(Heard::Event { event: Box::new(smith_domain::Event::Delivered { owner, delivery }) });
                 }
                 smith_channel::Reply::Host(_)
+                | smith_channel::Reply::Model(_)
                 | smith_channel::Reply::Busy
                 | smith_channel::Reply::Unavailable
                 | smith_channel::Reply::Withdrawn
@@ -407,7 +410,7 @@ mod tests {
             .calls
             .insert(
                 CallKey { activation: 1, completion: 1, position: 0 },
-                CallRoute::Host { relay, send: Token::new(10), withdrawn: false },
+                CallRoute::Host { relay, send: Token::new(10), withdrawn: false, model: false },
             )
             .expect("call room");
         channel

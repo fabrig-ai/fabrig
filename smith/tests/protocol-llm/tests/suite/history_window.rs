@@ -54,6 +54,7 @@ fn fixture(provider: skein_llm::Provider) -> Fixture {
         max_time: Duration::from_secs(60),
         tools,
         line_bytes: LINE_BYTES,
+        opening_model_bytes: 0,
         completion_bytes: 4096,
         answer_bytes: u64::from(client.answer),
         batch_result_bytes: 4096,

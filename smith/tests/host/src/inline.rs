@@ -459,6 +459,9 @@ impl World {
                                 host::Ask::Host { .. } => {
                                     host::Reply::Host { error: false, body: b"host completed".as_slice().into() }
                                 }
+                                host::Ask::Model { .. } => host::Reply::Model(host::ModelReply::Refused(
+                                    b"this host gives no model".as_slice().into(),
+                                )),
                                 host::Ask::Save | host::Ask::Deliver { .. } => {
                                     host::Reply::Delivery(host::Delivery::Delivered(
                                         host::Delivered::new(Box::from([host::Receipt::new(

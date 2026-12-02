@@ -88,7 +88,8 @@ pub use limits::{Derivation, Field, Limits, derive, valid};
 pub use prompt::{brief_bytes, fixed_prompt, fixed_prompt_bytes, role_host_bytes, summary_bytes};
 pub use run::Run as InspectionRun;
 pub use run::{
-    Most, call_turn, completion_waits_for_host, offer_messages, recover_delivery, resume_answer, resume_position,
+    Most, call_turn, completion_waits_for_host, model_relay_run, offer_messages, recover_delivery, resume_answer,
+    resume_position,
 };
 pub use schema_costs::SchemaCosts;
 pub use workspace::{Directory, HOOK_FAULT_BYTES, HookTime, HookTimes, Workspace};
@@ -98,4 +99,6 @@ pub use delivery::{
     MAX_DIRECTORIES, Marker, NothingWhy, Receipt,
 };
 
-pub use host::{HostAnswer, HostEffect, HostInput, HostProblem, HostReply, HostTool, RelayName, Unanswered};
+pub use host::{
+    HostAnswer, HostAsk, HostEffect, HostInput, HostProblem, HostReply, HostTool, ModelReply, RelayName, Unanswered,
+};

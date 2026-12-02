@@ -45,7 +45,7 @@ impl CallKey {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum CallRoute {
-    Host { relay: run::RelayName, send: Token, withdrawn: bool },
+    Host { relay: run::RelayName, send: Token, withdrawn: bool, model: bool },
     Delivery { owner: Token, send: Token },
 }
 
@@ -704,6 +704,38 @@ impl Component {
         to_service: &mut Queue<Heard>,
         below: &mut Queue<Lower>,
     ) -> Result<(), Error> {
+        let frame = calls::host_call(name, tool, effect, input, deadline.saturating_since(now), &self.bodies)?;
+        self.send_relay(name, relay, frame, false, token, to_service, below)
+    }
+
+    /// Relay the typed read for one sub-agent model.
+    #[expect(clippy::too_many_arguments, reason = "the typed channel boundary carries each domain value")]
+    pub fn send_model_call(
+        &mut self,
+        now: Time,
+        name: run::CallName,
+        relay: run::RelayName,
+        model: Box<[u8]>,
+        deadline: Time,
+        token: Token,
+        to_service: &mut Queue<Heard>,
+        below: &mut Queue<Lower>,
+    ) -> Result<(), Error> {
+        let frame = calls::model_call(name, model, deadline.saturating_since(now), &self.bodies)?;
+        self.send_relay(name, relay, frame, true, token, to_service, below)
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "the frame, routing fields and queues belong to this send")]
+    fn send_relay(
+        &mut self,
+        name: run::CallName,
+        relay: run::RelayName,
+        frame: Frame,
+        model: bool,
+        token: Token,
+        to_service: &mut Queue<Heard>,
+        below: &mut Queue<Lower>,
+    ) -> Result<(), Error> {
         if !self.state.admitted() {
             return Err(Error::Order);
         }
@@ -711,8 +743,7 @@ impl Component {
         if self.calls.contains_key(&key) || self.calls.len() >= self.calls.capacity() {
             return Err(Error::Calls);
         }
-        let frame = calls::host_call(name, tool, effect, input, deadline.saturating_since(now), &self.bodies)?;
-        if self.calls.insert(key, CallRoute::Host { relay, send: token, withdrawn: false }).is_err() {
+        if self.calls.insert(key, CallRoute::Host { relay, send: token, withdrawn: false, model }).is_err() {
             return Err(Error::Calls);
         }
         self.machine.down(Request::Send { token, frame }, &mut self.events, below);

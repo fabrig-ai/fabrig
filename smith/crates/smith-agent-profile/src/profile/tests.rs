@@ -162,8 +162,8 @@ fn forty_eight_calls_per_response_derive_with_two_models() {
     }
     // Arithmetic only: the rows derive bounds without allocating their payloads.
     for (tool_payload, output, turn, run_bytes, outcome_bytes) in [
-        (10_662, 8_192, Ok(16_803_810), 65_536, 10_662),
-        (63_740, 48_000, Ok(18_431_842), 127_480, 63_740),
+        (10_662, 8_192, Ok(16_804_247), 65_536, 10_662),
+        (63_740, 48_000, Ok(18_432_279), 127_480, 63_740),
         (
             131_072,
             98_500,

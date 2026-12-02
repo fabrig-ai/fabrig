@@ -1926,6 +1926,7 @@ fn history_derivation() -> crate::Derivation {
         max_time: Duration::from_secs(60),
         tools: LIMITS.tools,
         line_bytes: LINE_BYTES,
+        opening_model_bytes: 0,
         completion_bytes: COMPLETION_BYTES,
         answer_bytes: ANSWER_BYTES,
         batch_result_bytes: BATCH_BYTES,

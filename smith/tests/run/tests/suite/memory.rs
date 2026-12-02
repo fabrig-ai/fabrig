@@ -795,7 +795,7 @@ fn host_memory_take(
     let mut relay = None;
     while let Some(request) = out.pop() {
         match request {
-            Request::HostCall { relay: name, input, tool, .. } => {
+            Request::HostCall { relay: name, ask: smith_domain_run::HostAsk::Tool { input, tool, .. }, .. } => {
                 assert_eq!(input.bytes().len(), usize::try_from(env.limits.host_input_bytes).expect("cap fits"));
                 assert_eq!(tool.len(), 1);
                 relay = Some(name);
@@ -816,7 +816,8 @@ fn host_memory_take(
             | Request::CancelJobs { .. }
             | Request::Close { .. }
             | Request::Answer { .. } => {}
-            unexpected @ (Request::CompletionReady { .. }
+            unexpected @ (Request::HostCall { ask: smith_domain_run::HostAsk::Model { .. }, .. }
+            | Request::CompletionReady { .. }
             | Request::Yield { .. }
             | Request::Return { .. }
             | Request::Say { .. }

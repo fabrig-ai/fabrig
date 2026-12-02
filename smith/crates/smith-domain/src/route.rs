@@ -70,12 +70,26 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event) {
                 });
                 return;
             }
+            let model_accounts = model_accounts(&charter, &grants, env.limits.accounts);
             for grant in grants {
                 granted(domain, env, grant);
             }
             return start(
-                domain, env, reply_to, host_run, activation, identity, window, messages, charter, workspace,
-                transcript, answered, tell_parts, parts,
+                domain,
+                env,
+                reply_to,
+                host_run,
+                activation,
+                identity,
+                window,
+                messages,
+                charter,
+                workspace,
+                transcript,
+                answered,
+                tell_parts,
+                parts,
+                model_accounts,
             );
         }
         Event::Acknowledge { run, turn } => return acknowledge(domain, env, run, turn),
@@ -98,7 +112,19 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event) {
             kept_output(domain, env, run, number, true);
             return resume_pending(domain, env, run);
         }
-        Event::HostReturned { relay, reply } => run::Event::HostReturned { relay, reply },
+        Event::HostReturned { relay, reply } => {
+            let reply = match reply {
+                run::HostReply::Model(run::ModelReply::Llm(llm)) => model_reply(domain, relay, llm),
+                reply @ (run::HostReply::Answered(_)
+                | run::HostReply::Model(_)
+                | run::HostReply::Busy
+                | run::HostReply::Withdrawn
+                | run::HostReply::Unsent
+                | run::HostReply::TooLarge
+                | run::HostReply::Unanswered(_)) => reply,
+            };
+            run::Event::HostReturned { relay, reply }
+        }
         Event::Delivered { owner, delivery } => run::Event::Delivered { owner, delivery },
         Event::Below(Below::Read { owner, read }) => run::Event::Read { owner, read },
         Event::Below(Below::HooksProbed { owner, hooks }) => run::Event::HooksProbed { owner, hooks },
@@ -358,6 +384,44 @@ fn priced_overflow(failure: Option<run::RunFailure>) -> Option<session::End> {
     }
 }
 
+fn model_accounts(charter: &run::Charter, grants: &[crate::Grant], capacity: u32) -> Box<[u32]> {
+    if charter.more.is_none() {
+        return Box::new([]);
+    }
+    let mut accounts = List::with_capacity(capacity);
+    for grant in grants {
+        if !accounts.as_slice().contains(&grant.name.account) {
+            accounts.push(grant.name.account).expect("start has room for its grants");
+        }
+    }
+    for llm in core::iter::once(&charter.llm).chain(charter.models.iter()) {
+        if let Some(account) = llm.account
+            && !accounts.as_slice().contains(&account)
+        {
+            accounts.push(account).expect("all listed accounts already installed or granted at start");
+        }
+    }
+    accounts.into_boxed()
+}
+
+fn model_reply(domain: &Domain, relay: run::RelayName, llm: run::charter::Llm) -> run::HostReply {
+    use run::{HostReply, Invalid, ModelReply};
+    let offered = match run::model_relay_run(&domain.run, relay) {
+        Some(host_run) => output_context(domain, host_run),
+        None => None,
+    };
+    let Some(context) = offered else { return HostReply::Model(ModelReply::Invalid(Invalid::Grants)) };
+    if let Err(invalid) = domain.config.check_model(&llm) {
+        return HostReply::Model(ModelReply::Invalid(invalid));
+    }
+    if let Some(account) = llm.account
+        && !domain.starts.get(context).expect("admitted run retains its start").model_accounts.contains(&account)
+    {
+        return HostReply::Model(ModelReply::Invalid(Invalid::Grants));
+    }
+    HostReply::Model(ModelReply::Llm(llm))
+}
+
 fn models_declared(domain: &Domain, charter: &run::Charter) -> Result<(), run::Invalid> {
     domain.config.check_model(&charter.llm)?;
     for model in &charter.models {
@@ -424,6 +488,7 @@ fn start(
     answered: Box<[AnsweredCall]>,
     tell_parts: bool,
     parts: Box<[session::record::Resumed]>,
+    model_accounts: Box<[u32]>,
 ) {
     let largest_turn = limits::max_turn_bytes(&env.limits).expect("representable turn cap");
     if window.turns == 0 || window.bytes < largest_turn {
@@ -504,6 +569,7 @@ fn start(
         },
     };
     let context = StartContext {
+        model_accounts,
         host_run,
         run: None,
         flow: crate::flow::Flow::new(window, tell_parts),
@@ -648,12 +714,10 @@ fn ended_session(
     let report = peer.report.clone();
     if peer.is_main() {
         domain.pending.remove(&run);
-    } else if let Some(owner) = peer.session {
-        let charter = run::conversation_charter(&domain.run, opener).expect("run outlives its conversation");
-        let llm = charter.model(model).expect("peer keeps its opening model");
-        if domain.config.program(llm.endpoint).is_some() {
-            out.push(Request::Lower(Lower::Close { owner }));
-        }
+    } else if peer.program
+        && let Some(owner) = peer.session
+    {
+        out.push(Request::Lower(Lower::Close { owner }));
     }
     free(domain, id);
     run::Event::Ended {
@@ -930,8 +994,8 @@ fn from_run(domain: &mut Domain, env: &Env<Limits>, request: run::Request, out: 
             }
             return;
         }
-        run::Request::HostCall { host_run, relay, name, tool, effect, input, deadline } => {
-            return out.push(Request::HostCall { host_run, relay, name, tool, effect, input, deadline });
+        run::Request::HostCall { host_run, relay, name, ask, deadline } => {
+            return out.push(Request::HostCall { host_run, relay, name, ask, deadline });
         }
         run::Request::WithdrawHost { relay } => return out.push(Request::WithdrawHost { relay }),
         run::Request::MessageRefused { host_run, name, reason } => {
@@ -1246,12 +1310,15 @@ fn unsent_unauthorized(domain: &mut Domain, env: &Env<Limits>, conversation: Tok
 }
 
 /// Resolve the selected LLM through the charter's main-first numbering.
-fn model_index(domain: &Domain, conversation: Token, model: &run::charter::Llm) -> u32 {
+fn model_index(domain: &Domain, conversation: Token, opening: &run::Opening) -> u32 {
     let charter = run::conversation_charter(&domain.run, conversation).expect("run owns the conversation it opens");
     let children = u32::try_from(charter.models.len()).expect("admitted model count fits u32");
+    if opening.given {
+        return children.checked_add(opening.ordinal).expect("bounded model count and child ordinal");
+    }
     for index in 0..=children {
         match charter.model(index) {
-            Some(candidate) if candidate == model => return index,
+            Some(candidate) if candidate == &opening.llm => return index,
             Some(_) | None => {}
         }
     }
@@ -1266,7 +1333,9 @@ fn model_index(domain: &Domain, conversation: Token, model: &run::charter::Llm) 
 )]
 fn open(domain: &mut Domain, env: &Env<Limits>, conversation: Token, opening: run::Opening, out: &mut Queue<Request>) {
     let endpoint = opening.llm.endpoint;
-    let model = model_index(domain, conversation, &opening.llm);
+    let model = model_index(domain, conversation, &opening);
+    let program = domain.config.program(endpoint);
+    let uses_program = program.is_some();
     let progress = domain.config.progress(&opening.llm);
     let allowance = domain.config.protocol_allowance(&opening.llm);
     let activation = opening.activation;
@@ -1328,9 +1397,7 @@ fn open(domain: &mut Domain, env: &Env<Limits>, conversation: Token, opening: ru
         dialect,
         transcript.as_ref(),
     );
-    let Some((mut spec, offered)) =
-        translate::spec(opening, env.limits.session.budget, progress, domain.config.program(endpoint))
-    else {
+    let Some((mut spec, offered)) = translate::spec(opening, env.limits.session.budget, progress, program) else {
         // Refused at the conversations' entrance, in the run's terms.
         let ended =
             run::Event::Ended { conversation, end: run::End::Invalid, spend: Spend::ZERO, detail: Box::default() };
@@ -1397,6 +1464,7 @@ fn open(domain: &mut Domain, env: &Env<Limits>, conversation: Token, opening: ru
     }
     prepare_cut(&mut cut, &spec, env);
     let mut peer = Peer::new(conversation, activation, account, model, offered, &env.limits.session);
+    peer.program = uses_program;
     peer.fallback_prompt = fallback_prompt;
     let id = domain.peers.insert(peer).expect("a peer for every conversation the run has");
     let fresh = domain.conversations.insert(conversation, id).expect("a peer for every conversation");

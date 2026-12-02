@@ -741,7 +741,9 @@ pub(crate) fn host_ask(conversation: Token, call: u64, deadline: Time) -> Event 
 }
 
 pub(crate) fn host_submission(requests: &[Request]) -> crate::RelayName {
-    let [Request::HostCall { relay, host_run, name, input, deadline, tool, effect }] = requests else {
+    let [Request::HostCall { relay, host_run, name, ask: crate::HostAsk::Tool { input, tool, effect }, deadline }] =
+        requests
+    else {
         panic!("one opaque relay, got {requests:?}");
     };
     assert_eq!(*host_run, Token::new(71));

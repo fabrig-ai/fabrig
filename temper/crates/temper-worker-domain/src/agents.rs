@@ -297,6 +297,18 @@ fn called(
 ) {
     let agent = domain.agents.get(&client).expect("an admitted run calls").agent;
     let asked = match ask {
+        smith::Ask::Model { model } => {
+            let prefix = b"model ";
+            let suffix = b": this host gives no model";
+            let mut words =
+                skein_lib::Writer::new(prefix.len().saturating_add(model.len()).saturating_add(suffix.len()));
+            words.put(prefix).expect("fixed prefix");
+            words.put(&model).expect("bounded model name");
+            words.put(suffix).expect("fixed suffix");
+            let reply = smith::Reply::Model(smith::ModelReply::Refused(words.finish()));
+            let answer = smith::parent::Event::Answer { agent, call, reply };
+            return route::agent_step(domain, env, smith::Input::Parent(answer));
+        }
         smith::Ask::Host { tool, effect, body } => {
             let writes = match effect {
                 smith::Effect::Read => false,
