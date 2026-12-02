@@ -1220,6 +1220,46 @@ fn declared_ci_and_made_ci_judge_their_heads() {
 }
 
 #[test]
+fn held_reads_path_is_carried_into_the_seeded_forge() {
+    let at_limit = "x".repeat(usize::try_from(forge::limits().limits.name_bytes).unwrap());
+    for (field, expected) in [
+        (None, None),
+        (Some(Value::Null), None),
+        (Some(json!(".fake-forge/reads")), Some(b".fake-forge/reads".as_slice())),
+        (Some(json!(at_limit)), Some(at_limit.as_bytes())),
+    ] {
+        let mut value = forge_document();
+        if let Some(field) = field {
+            value["held_reads"] = field;
+        }
+        let document = forge::Document::decode(&serde_json::to_vec(&value).unwrap()).unwrap();
+        let (forge, _) = document.seed(23);
+        assert_eq!(forge.config.held_reads.as_deref(), expected);
+    }
+}
+
+#[test]
+fn invalid_held_reads_paths_name_the_member() {
+    for path in ["", ".", "..", "a//b", "a/./b", "a/../b", "/a", "a/"] {
+        let mut value = forge_document();
+        value["held_reads"] = json!(path);
+        let why = forge::Document::decode(&serde_json::to_vec(&value).unwrap()).unwrap_err();
+        assert_eq!(
+            why.line().as_ref(),
+            b"held_reads: expected a relative file path with no empty, . or .. component\n"
+        );
+    }
+    for (field, expected) in
+        [(json!(true), "held_reads: wrong value kind\n"), (json!("x".repeat(257)), "held_reads: past its bound\n")]
+    {
+        let mut value = forge_document();
+        value["held_reads"] = field;
+        let why = forge::Document::decode(&serde_json::to_vec(&value).unwrap()).unwrap_err();
+        assert_eq!(why.line().as_ref(), expected.as_bytes());
+    }
+}
+
+#[test]
 fn declared_ci_paths_and_members_are_checked() {
     for member in ["ci", "made_ci"] {
         for path in ["", ".", "..", "a//b", "a/./b", "a/../b", "/a", "a/"] {

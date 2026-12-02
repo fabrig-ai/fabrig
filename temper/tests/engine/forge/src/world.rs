@@ -3009,6 +3009,7 @@ pub fn fake_config() -> forge::Config {
         },
         latency_min: Duration::from_millis(10),
         latency_max: Duration::from_millis(50),
+        held_reads: None,
         settle_min: Duration::from_secs(2),
         settle_max: Duration::from_secs(2),
         late: 0,
