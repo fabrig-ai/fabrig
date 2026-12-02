@@ -139,7 +139,15 @@ pub fn limits() -> Limits {
             exchanges: 8,
         };
 
-        Limits { forge: forge::Limits { field_bytes: 256, checks: 8 }, client, row_uses: 8, window_bytes: None }
+        // The TUI's host asks for every chat's opening whole
+        // (temper/docs/design/client/tui/pages/chat.md, 1, *Reading back*).
+        Limits {
+            forge: forge::Limits { field_bytes: 256, checks: 8 },
+            client,
+            row_uses: 8,
+            window_bytes: None,
+            opening: temper_client_domain::limits::Opening::Whole,
+        }
     }
 }
 

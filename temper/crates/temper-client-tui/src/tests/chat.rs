@@ -322,6 +322,16 @@ fn the_chat_draws_each_entry() {
             },
             &[(look::SAID, "What landed overnight?")],
         ),
+        row(
+            "opened whole past a screen and a half",
+            two_pages(),
+            &[
+                (look::SAID, "What landed overnight?"),
+                (look::RUN, "Listed changes, read 3 changes"),
+                (look::SAID, "Later words"),
+                (look::AGENT, "The answer"),
+            ],
+        ),
     ];
     rows[4].failed = true;
     rows[7].end = 1;
@@ -383,6 +393,29 @@ fn the_chat_draws_each_entry() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.as_slice().join("\n"));
+}
+
+/// A chat of two activity pages: an older one from its start with a run and its first words
+/// line, and a newest one that weighs a screen and a half, where an opening by weight stops.
+fn two_pages() -> Input {
+    let run = turn(&[
+        call(1, b"see", b"{\"address\":\"changes\"}", false),
+        call(2, b"see", b"{\"address\":\"change 1\"}", false),
+        call(3, b"see", b"{\"address\":\"change 2\"}", false),
+        call(4, b"see", b"{\"address\":\"change 3\"}", false),
+    ]);
+    let mut said = words(c::Requester::Person(73), b"Later words");
+    said.source.position = 2;
+    let mut newest = turn(&[
+        c::Block::Opaque { dialect: text(&[b'x'; 1500]), size: 1500 },
+        c::Block::Opaque { dialect: text(&[b'y'; 1500]), size: 1500 },
+        c::Block::Text(text(b"The answer")),
+    ]);
+    newest.source.position = 3;
+    newest.source.line = c::Activity::Turn { reply: 2, attempt: ATTEMPT, turn: 2, read: None };
+    newest.decoded.as_mut().unwrap().name.number = 2;
+    assert!(newest.weight() >= d::pages::chat::OPENING_WEIGHT, "the newest page holds a screen and a half");
+    Input { rows: Box::new([newest]), earlier: Box::new([run, said]), ..Input::empty() }
 }
 
 fn card_entries() -> Box<[Entry]> {
