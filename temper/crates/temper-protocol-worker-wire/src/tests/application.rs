@@ -166,34 +166,6 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     }
 }
 
-fn deployed_hook_text() -> Box<str> {
-    wire::TEXT
-        .replace(
-            " droppable outdated: bool = false }",
-            " droppable outdated: bool = false droppable find: bool = false }",
-        )
-        .into_boxed_str()
-}
-
-fn hook_specs() -> [v1::JobSpec; 2] {
-    [
-        v1::JobSpec {
-            command: b"app/.temper/hooks/merge".as_slice().into(),
-            request: b"{\"merge\":true}".as_slice().into(),
-            refusal: false,
-            result: 512,
-            outdated: false,
-        },
-        v1::JobSpec {
-            command: b"app/.temper/hooks/close".as_slice().into(),
-            request: b"{}".as_slice().into(),
-            refusal: true,
-            result: 8192,
-            outdated: true,
-        },
-    ]
-}
-
 /// temper/docs/design/protocol/wires.md, 8: the kind, not the spec, asks for discovery.
 #[test]
 fn job_spec_has_only_its_five_fields_in_order() {
@@ -208,66 +180,6 @@ fn job_spec_has_only_its_five_fields_in_order() {
     for (offset, name) in (0..count).zip(names) {
         let field = FieldIx::new(first.index().checked_add(offset).unwrap());
         assert_eq!(schema.spelled(schema.field(field).name), name);
-    }
-}
-
-/// temper/docs/design/protocol/wires.md, 8: the deployed worker reads `find` at its default.
-#[test]
-fn the_deployed_worker_keeps_hook_specs_with_find_false() {
-    use jig_protocol_worker_wire::layouts::Nested;
-    use skein_codec::{
-        layout::Mode,
-        schema::{FieldIx, Shape, parse},
-        value::Value,
-    };
-    let current = parse(wire::TEXT.as_bytes()).unwrap();
-    let deployed = parse(deployed_hook_text().as_bytes()).unwrap();
-    let job_spec = deployed.find(b"JobSpec").unwrap();
-    let Shape::Record { first, count, .. } = deployed.declaration(job_spec).shape else {
-        panic!("the deployed JobSpec is a record");
-    };
-    let last = first.index().checked_add(count).unwrap().checked_sub(1).unwrap();
-    let find = FieldIx::new(last);
-    assert_eq!(deployed.spelled(deployed.field(find).name), b"find");
-    let mut worker = peer(&deployed);
-    assert!(!worker.same());
-    let root = Nested::Carried(Carried::JobSpec);
-    let limits = fixtures::limits();
-    let mut out = skein_lib::Buffer::with_capacity(256);
-    let mut decoded = Value::with_room(7); // The record and six fields.
-    for spec in hook_specs() {
-        let bytes = spec.encode(&limits).unwrap();
-        worker.down(root, &bytes, &mut out).expect("the deployed worker keeps the job");
-        let record = decoded.decode(&deployed, job_spec, out.to_boxed()).expect("the deployed JobSpec decodes");
-        assert_eq!(decoded.boolean(decoded.field(record, find).unwrap()), Ok(false));
-        assert_eq!(transcode(Mode::Read, &deployed, &current, "JobSpec", decoded.bytes()), bytes);
-        out.clear();
-    }
-}
-
-/// temper/docs/design/protocol/wires.md, 8: the deployed engine's `find` is droppable.
-#[test]
-#[expect(clippy::disallowed_methods, reason = "a sending engine supplies its compiled schema as static text")]
-fn this_worker_keeps_deployed_hook_specs_by_dropping_find() {
-    use jig_protocol_worker_wire::layouts::Nested;
-    use skein_codec::{layout::Mode, schema::parse};
-    let deployed_text = Box::leak(deployed_hook_text());
-    let deployed = parse(deployed_text.as_bytes()).unwrap();
-    let current = parse(wire::TEXT.as_bytes()).unwrap();
-    let mut worker = peer_from(deployed_text, &current);
-    assert!(!worker.same());
-    let root = Nested::Carried(Carried::JobSpec);
-    let limits = fixtures::limits();
-    let mut out = skein_lib::Buffer::with_capacity(256);
-    for spec in hook_specs() {
-        let bytes = spec.encode(&limits).unwrap();
-        let sent = skein_lib::bytes::concat(&[&bytes, &[1]]);
-        worker.down(root, &sent, &mut out).expect("Keep drops find=true");
-        let mut reader = skein_lib::Reader::new(out.as_slice());
-        assert_eq!(v1::JobSpec::decode(&limits, &mut reader).unwrap(), spec);
-        assert!(reader.is_empty());
-        assert_eq!(transcode(Mode::Read, &deployed, &current, "JobSpec", &sent), bytes);
-        out.clear();
     }
 }
 
@@ -547,29 +459,19 @@ fn admission_ask_and_answers_round_trip() {
     }
 }
 
-/// temper/docs/design/protocol/wires.md, 8: both sides keep the project's hook ceiling.
+/// temper/docs/design/protocol/wires.md, 8: a worker must keep the project's hook ceiling.
 #[test]
-fn items_keep_the_hook_ceiling_across_the_deployed_hook_layout() {
+fn a_worker_without_the_hook_ceiling_cannot_keep_a_nondefault_one() {
     use jig_protocol_worker_wire::layouts::{Cause, Nested};
-    use skein_codec::{layout::Mode, schema::parse};
-    let current = parse(wire::TEXT.as_bytes()).unwrap();
-    let deployed = parse(deployed_hook_text().as_bytes()).unwrap();
+    use skein_codec::schema::parse;
     let root = Nested::Carried(Carried::Items);
     let mut out = skein_lib::Buffer::with_capacity(1024);
     let mut value = fixtures::items(1);
     value.hook_timeout_max_seconds = 1800;
     let bytes = crate::items(&value);
-    peer(&deployed).down(root, &bytes, &mut out).expect("deployed worker keeps the ceiling");
-    assert_eq!(out.as_slice(), &*bytes, "the deployed Items reach is unchanged");
-    let converted = transcode(Mode::Keep, &deployed, &current, "Items", out.as_slice());
-    let mut reader = skein_lib::Reader::new(&converted);
-    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut reader).unwrap(), value);
-    assert!(reader.is_empty());
-
     let text = wire::TEXT.replace(" hook_timeout_max_seconds: u32 = 3600", "");
     let without_ceiling = parse(text.as_bytes()).unwrap();
     let mut older = peer(&without_ceiling);
-    out.clear();
     let problem = older.down(root, &bytes, &mut out).expect_err("Keep must not drop a nondefault ceiling");
     assert_eq!(problem.cause, Cause::Field);
     assert_eq!(

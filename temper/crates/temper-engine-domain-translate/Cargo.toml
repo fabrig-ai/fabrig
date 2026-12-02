@@ -18,7 +18,6 @@ jig-domain-core.workspace = true
 jig-domain-core-vocabulary.workspace = true
 jig-domain-host.workspace = true
 temper-engine-domain-forge.workspace = true
-temper-engine-domain-limits.workspace = true
 temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-room.workspace = true
 temper-engine-domain-ways.workspace = true
