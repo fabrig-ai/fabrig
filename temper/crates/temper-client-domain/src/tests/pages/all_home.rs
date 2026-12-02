@@ -177,7 +177,6 @@ fn across_parts_use_counts_and_fresh_briefs() {
             "unknown needs",
             Facts { needs: Needs::Unknown, ..facts(Box::new([])) },
             parts::HomeFacts {
-                standing: 0,
                 across: true,
                 projects: 0,
                 brief: false,
@@ -191,7 +190,6 @@ fn across_parts_use_counts_and_fresh_briefs() {
             "shown with brief",
             facts(Box::new([with_brief(FIRST, 2, 1, None, 50), unknown()])),
             parts::HomeFacts {
-                standing: 0,
                 across: true,
                 projects: 2,
                 brief: true,

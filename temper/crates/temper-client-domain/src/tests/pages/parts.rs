@@ -1,4 +1,3 @@
-use crate::pages::findings::Counted;
 use crate::pages::{
     home,
     parts::{self, HomeFacts, HomeParts, NeedsFacts, NeedsParts},
@@ -8,18 +7,15 @@ use crate::pages::{
 fn home_parts_each_follow_their_own_facts() {
     let empty = HomeFacts::default();
     let ask = HomeParts { ask: true, ..HomeParts::default() };
+    let frame = HomeParts { frame: true, ..ask };
     for (case, facts, expected) in [
-        ("empty", empty, ask),
-        ("brief", HomeFacts { brief: true, ..empty }, HomeParts { brief: true, ..ask }),
-        ("needs", HomeFacts { open: 1, ..empty }, HomeParts { needs: true, ..ask }),
-        ("decided", HomeFacts { showing: 1, ..empty }, HomeParts { decided: true, ..ask }),
-        ("standing in a project", HomeFacts { standing: 1, ..empty }, HomeParts { stand: true, ..ask }),
-        ("not standing across projects", HomeFacts { across: true, standing: 1, ..empty }, ask),
-        ("not standing while to begin", HomeFacts { to_begin: true, standing: 1, ..empty }, HomeParts::default()),
-        ("follows on project home", HomeFacts { follows: 1, ..empty }, ask),
+        ("frame even before status", empty, frame),
+        ("brief", HomeFacts { brief: true, ..empty }, HomeParts { brief: true, ..frame }),
+        ("not needs or decided in a project", HomeFacts { open: 1, showing: 1, ..empty }, frame),
+        ("follows on project home", HomeFacts { follows: 1, ..empty }, frame),
         ("follows across", HomeFacts { across: true, follows: 1, ..empty }, HomeParts { follows: true, ..ask }),
         ("no follows across", HomeFacts { across: true, follows: 0, ..empty }, ask),
-        ("projects on project home", HomeFacts { projects: 2, ..empty }, ask),
+        ("projects on project home", HomeFacts { projects: 2, ..empty }, frame),
         ("one across", HomeFacts { across: true, projects: 1, ..empty }, ask),
         ("two across", HomeFacts { across: true, projects: 2, ..empty }, HomeParts { projects: true, ..ask }),
         ("to begin", HomeFacts { to_begin: true, brief: true, open: 1, showing: 1, ..empty }, HomeParts::default()),
@@ -38,7 +34,7 @@ fn home_parts_each_follow_their_own_facts() {
                 projects: true,
                 ask: true,
                 follows: false,
-                stand: false,
+                frame: false,
             },
         ),
     ] {
@@ -98,21 +94,13 @@ fn needs_parts_wait_for_known_and_keep_decided_independent() {
     }
 }
 #[test]
-fn project_parts_keep_to_begin_and_away_counts() {
-    for (case, delivered, needs, status, away, expected) in [
-        ("unknown", false, home::Needs::Unknown, home::Status::Unknown, None, HomeFacts::default()),
-        (
-            "to begin",
-            true,
-            home::Needs::Count { count: 2, cut: true, findings: Counted::default() },
-            home::Status::Unknown,
-            None,
-            HomeFacts { open: 2, to_begin: true, ..HomeFacts::default() },
-        ),
+fn project_parts_keep_to_begin_and_brief() {
+    for (case, delivered, status, away, expected) in [
+        ("unknown", false, home::Status::Unknown, None, HomeFacts::default()),
+        ("to begin", true, home::Status::Unknown, None, HomeFacts { to_begin: true, ..HomeFacts::default() }),
         (
             "brief and away",
             false,
-            home::Needs::Count { count: 2, cut: false, findings: Counted::default() },
             home::Status::Shown(Box::new(crate::tests::fixtures::status::document(2, 1, Some(2)))),
             Some(crate::pages::decided::Shown {
                 more: false,
@@ -120,13 +108,14 @@ fn project_parts_keep_to_begin_and_away_counts() {
                 rows: Box::default(),
                 expires: skein_lib::Wall::EPOCH,
             }),
-            HomeFacts { open: 2, brief: true, showing: 3, ..HomeFacts::default() },
+            HomeFacts { brief: true, ..HomeFacts::default() },
         ),
     ] {
         let facts = home::Facts {
             configured: false,
             repository: home::Repository::None,
-            needs,
+            mode: home::Mode::Brief,
+            refreshing_from: None,
             delivered,
             skip: home::Skip::NotSkipped,
             skip_refused: false,

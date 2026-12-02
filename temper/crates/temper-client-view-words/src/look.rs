@@ -23,18 +23,8 @@ pub const WORK_FROM_QUIET: Style = Style { owner: owner(), token: 811 };
 
 /// Where things stand (temper/docs/design/client/pages/home.md, 1.1) and
 /// Work's attention (temper/docs/design/client/pages/work.md, 1).
-pub const HOME_STAND: Style = Style { owner: owner(), token: 821 };
-pub const HOME_ENDED: Style = Style { owner: owner(), token: 822 };
-pub const HOME_STAND_MARK: Style = Style { owner: owner(), token: 823 };
-pub const HOME_STAND_NAME: Style = Style { owner: owner(), token: 824 };
-pub const HOME_STAND_LANDED: Style = Style { owner: owner(), token: 825 };
-pub const HOME_STAND_COUNT: Style = Style { owner: owner(), token: 826 };
-pub const HOME_STAND_STATE: Style = Style { owner: owner(), token: 827 };
-pub const HOME_STAND_REASON: Style = Style { owner: owner(), token: 828 };
-pub const HOME_STAND_WAIT: Style = Style { owner: owner(), token: 872 };
 pub const WORK_ATTENTION: Style = Style { owner: owner(), token: 838 };
 pub const WORK_ATTENTION_LINE: Style = Style { owner: owner(), token: 839 };
-pub const HOME_STAND_MORE: Style = Style { owner: owner(), token: 829 };
 
 /// Milestone parts (client/pages/milestone.md, 2).
 pub const MS_STRIP: Style = Style { owner: owner(), token: 794 };
@@ -1627,24 +1617,24 @@ pub const NAMES: Names<'static> = Names {
         b"temper-ms-mark",
         b"temper-ms-goal",
         b"temper-work-from-quiet",
-        b"temper-home-lines",
-        b"temper-home-line",
+        b"temper-reserved-812",
+        b"temper-reserved-813",
         b"temper-home-decided",
-        b"temper-home-line-glyph",
-        b"temper-home-line-age",
-        b"temper-home-line-detail",
-        b"temper-home-decided-line",
-        b"temper-home-decided-work",
+        b"temper-reserved-815",
+        b"temper-reserved-816",
+        b"temper-reserved-817",
+        b"temper-reserved-818",
+        b"temper-reserved-819",
         b"temper-home-compact",
-        b"temper-home-stand",
-        b"temper-home-ended",
-        b"temper-home-stand-mark",
-        b"temper-home-stand-name",
-        b"temper-home-stand-landed",
-        b"temper-home-stand-count",
-        b"temper-home-stand-state",
-        b"temper-home-stand-reason",
-        b"temper-home-stand-more",
+        b"temper-reserved-821",
+        b"temper-reserved-822",
+        b"temper-reserved-823",
+        b"temper-reserved-824",
+        b"temper-reserved-825",
+        b"temper-reserved-826",
+        b"temper-reserved-827",
+        b"temper-reserved-828",
+        b"temper-reserved-829",
         b"temper-ms-from",
         b"temper-account-check",
         b"temper-account-pays",
@@ -1683,11 +1673,24 @@ pub const NAMES: Names<'static> = Names {
         b"temper-reserved-865",
         b"temper-reserved-866",
         b"temper-reserved-867",
-        b"temper-home-decided-goal-title",
+        b"temper-reserved-868",
         b"temper-reserved-869",
         b"temper-reserved-870",
         b"temper-reserved-871",
-        b"temper-home-stand-wait",
+        b"temper-reserved-872",
+        b"temper-home-top-line",
+        b"temper-home-top-states",
+        b"temper-home-switch",
+        b"temper-home-hidden",
+        b"temper-home-refresh",
+        b"temper-home-area",
+        b"temper-home-brief",
+        b"temper-home-points",
+        b"temper-home-tiles",
+        b"temper-home-list",
+        b"temper-home-progress",
+        b"temper-home-latest",
+        b"temper-home-empty-row",
     ],
     regions: &[b"temper-link"],
 };
@@ -2253,16 +2256,22 @@ pub const TELL_CONTEXT: Style = Style { owner: owner(), token: 781 };
 pub const FINDING_ROWS: Style = Style { owner: owner(), token: 487 };
 /// A finding row’s kind and age.
 pub const FINDING_WHEN: Style = Style { owner: owner(), token: 488 };
+// A project Home after To begin (temper/docs/design/client/pages/home.md, 1.1).
+pub const HOME_TOP_LINE: Style = Style { owner: owner(), token: 873 };
+pub const HOME_TOP_STATES: Style = Style { owner: owner(), token: 874 };
+pub const HOME_SWITCH: Style = Style { owner: owner(), token: 875 };
+pub const HOME_HIDDEN: Style = Style { owner: owner(), token: 876 };
+pub const HOME_REFRESH: Style = Style { owner: owner(), token: 877 };
+pub const HOME_AREA: Style = Style { owner: owner(), token: 878 };
+pub const HOME_BRIEF: Style = Style { owner: owner(), token: 879 };
+pub const HOME_POINTS: Style = Style { owner: owner(), token: 880 };
+pub const HOME_TILES: Style = Style { owner: owner(), token: 881 };
+pub const HOME_LIST: Style = Style { owner: owner(), token: 882 };
+pub const HOME_PROGRESS: Style = Style { owner: owner(), token: 883 };
+pub const HOME_LATEST: Style = Style { owner: owner(), token: 884 };
+pub const HOME_EMPTY_ROW: Style = Style { owner: owner(), token: 885 };
 pub const HOME_COMPACT: Style = Style { owner: owner(), token: 820 };
-pub const HOME_LINES: Style = Style { owner: owner(), token: 812 };
-pub const HOME_LINE: Style = Style { owner: owner(), token: 813 };
 pub const HOME_DECIDED: Style = Style { owner: owner(), token: 814 };
-pub const HOME_LINE_GLYPH: Style = Style { owner: owner(), token: 815 };
-pub const HOME_LINE_AGE: Style = Style { owner: owner(), token: 816 };
-pub const HOME_LINE_DETAIL: Style = Style { owner: owner(), token: 817 };
-pub const HOME_DECIDED_LINE: Style = Style { owner: owner(), token: 818 };
-pub const HOME_DECIDED_WORK: Style = Style { owner: owner(), token: 819 };
-pub const HOME_DECIDED_GOAL_TITLE: Style = Style { owner: owner(), token: 868 };
 /// Home’s remaining cards.
 pub const HOME_MORE: Style = Style { owner: owner(), token: 489 };
 /// A group's question, rows and context (client/pages/home.md, 1).

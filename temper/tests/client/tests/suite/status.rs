@@ -531,7 +531,7 @@ fn returning_home_counts_a_goal_once_when_its_branch_lands_into_main() {
     assert_eq!(story.looked(fixtures::PARTY).expect("return look").previous, Some(first.latest));
     assert_eq!((status.landed, status.main, status.seen_main), (2, 1, 0));
     let words = story.words();
-    assert!(words.contains("One piece of work landed since you last looked."), "{words}");
+    assert!(words.contains("One piece of work landed since your last sitting."), "{words}");
 }
 
 impl Story {
@@ -886,7 +886,7 @@ fn a_restart_keeps_the_rows() {
         "a fresh Home has no Skip button"
     );
     let words = story.words();
-    assert!(words.contains("One piece of work landed since you last looked. Nothing needs you."), "{words}");
+    assert!(words.contains("One piece of work landed since your last sitting."), "{words}");
     assert!(words.contains("Landing: "), "{words}");
     assert!(!words.contains("nothing has landed yet"), "{words}");
     assert_eq!(story.shown(), document, "a fresh Home reads the restored rows");
@@ -976,7 +976,7 @@ fn an_unpaid_status_run_leaves_home_saying_when_the_last_change_landed_and_why_n
     temper_client_view::build(person, story.probes[CLIENT.0].root.person(), story.env.wall, &mut Queue::uncapped());
     let tree = Temper::tree(&view);
     assert!(tree.nodes().iter().any(|node| node.role == skein_ui::Role::Heading { level: 1 }
-        && node.name.as_deref() == Some(b"The last piece of work landed 31 minutes ago. Nothing needs you.")));
+        && node.name.as_deref() == Some(b"The last piece of work landed 31 minutes ago.")));
     let text: Vec<u8> =
         tree.nodes().iter().flat_map(|node| node.text.iter()).flat_map(|run| run.text.iter().copied()).collect();
     let text = String::from_utf8(text).expect("Home words");

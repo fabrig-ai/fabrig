@@ -1508,72 +1508,46 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-home .temper-home-head > a { font-size: 13px; color: var(--gf-ink); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
 #app > .temper-home .temper-home-head > a:hover { text-decoration-color: var(--gf-ink); }
 #app > .temper-rail > .temper-rail-nav > a > .temper-nav-count, #app > .temper-tabbar > a > .temper-nav-count { color: var(--gf-signal); font-weight: 600; }
-/* The compact needs and decisions on a project's Home. */
-#app > .temper-home.temper-home-compact { gap: 40px; }
-#app > .temper-home-compact > section:has(> .temper-home-decided) > .temper-home-head { padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
-#app > .temper-home-compact > :is(.temper-home-needs, section:has(> .temper-home-decided)) > .temper-home-head > a { font-size: 13.5px; }
-#app > .temper-home .temper-home-lines { margin: 0; padding: 0; list-style: none; }
-#app > .temper-home .temper-home-line { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; align-items: start; gap: 12px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--gf-line); }
-#app > .temper-home .temper-home-line > :is(.temper-home-line-glyph, .temper-home-line-age) { margin-top: 8px; }
-#app > .temper-home .temper-home-line > .temper-home-line-glyph { line-height: 1; }
-#app > .temper-home :is(.temper-home-line, .temper-home-decided-line) > details { min-width: 0; }
-#app > .temper-home :is(.temper-home-line, .temper-home-decided-line) summary { list-style: none; cursor: pointer; }
-#app > .temper-home :is(.temper-home-line, .temper-home-decided-line) summary::-webkit-details-marker { display: none; }
-#app > .temper-home :is(.temper-home-line, .temper-home-decided-line) summary:hover { text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
-#app > .temper-home .temper-home-line summary { padding: 6px 0; font-size: 15px; line-height: 1.45; }
-#app > .temper-home .temper-home-line-age { font: 11.5px/1.5 var(--gf-mono); color: var(--gf-faint); white-space: nowrap; }
-#app > .temper-home .temper-home-line > :is(button, a) { box-sizing: border-box; display: inline-flex; align-items: center; max-width: 100%; min-height: 32px; padding: 5px 12px; border: 1px solid var(--gf-line-2); border-radius: 8px; background: var(--gf-surface); color: var(--gf-ink); font: 500 13px/1.25 var(--gf-sans); text-decoration: none; }
-#app > .temper-home .temper-home-line > button { cursor: pointer; }
-#app > .temper-home .temper-home-line > .temper-recommended { border-color: var(--gf-ink); background: var(--gf-ink); color: var(--gf-paper); max-width: 220px; text-align: left; overflow-wrap: anywhere; }
-#app > .temper-home .temper-home-line-detail { margin: 4px 0 6px; color: var(--gf-muted); font-size: 13.5px; }
-#app > .temper-home .temper-home-line-detail > .temper-why { margin: 0 0 8px; }
-#app > .temper-home .temper-home-decided-line { display: flex; align-items: start; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--gf-line); font-size: 14.5px; line-height: 1.45; }
-#app > .temper-home .temper-home-decided-line > details { flex: 1; }
-#app > .temper-home .temper-home-decided-line summary > span { display: flex; align-items: baseline; gap: 12px; overflow-wrap: anywhere; }
-#app > .temper-home .temper-home-decided-line .temper-home-line-age { flex: 0 0 74px; }
-#app > .temper-home .temper-home-decided-line .temper-home-line-detail { margin-left: 86px; }
-#app > .temper-home .temper-home-decided-goal-title { color: var(--gf-ink); }
-#app > .temper-home .temper-home-decided-work { color: var(--gf-muted); }
-#app > .temper-home .temper-home-decided-line > button { flex: none; padding: 0; border: 0; background: none; color: var(--gf-ink); font: 13px/1.5 var(--gf-sans); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; cursor: pointer; }
-#app > .temper-home .temper-home-decided-line > button:disabled { opacity: .45; cursor: default; }
-#app > .temper-home .temper-home-line .temper-rec { display: none; }
+/* Project Home: states share a cell, including while status is arriving. */
+#app > .temper-home.temper-home-compact { gap: 28px; }
+.temper-home-top-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+:is(.temper-home-top-states, .temper-home-area, .temper-home-list) { display: grid; grid-template-columns: minmax(0, 1fr); }
+:is(.temper-home-top-states, .temper-home-area, .temper-home-list) > * { grid-area: 1 / 1; min-width: 0; }
+.temper-home-hidden { visibility: hidden; }
+#app > .temper-home .temper-home-top-line .temper-home-kicker { font-size: 15px; line-height: 1.5; }
+.temper-home-refresh { display: inline; border: 0; padding: 0; background: none; color: var(--gf-ink); font: 14px/1.5 var(--gf-sans); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; cursor: pointer; }
+.temper-home-refresh:hover { text-decoration-color: var(--gf-ink); }
+.temper-home-area { min-block-size: 205px; }
+.temper-home-brief { display: grid; grid-template-rows: minmax(0, 1fr) auto 18px; block-size: 100%; }
+.temper-home-brief > h1 { grid-row: 1; }
+#app > .temper-home .temper-home-brief > h1 { line-height: 34px; }
+.temper-home-brief > .temper-home-byline { grid-row: 3; }
+.temper-home-points { grid-row: 2; display: grid; gap: 6px; min-width: 0; margin: 0 0 5px; padding: 0; list-style-position: inside; font-size: 16px; line-height: 24px; color: var(--gf-ink-2); }
+.temper-home-points > li { min-block-size: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.temper-home-points > li > p { display: inline; margin: 0; }
+.temper-home-points > li::marker { color: var(--gf-faint); }
+.temper-home-points > li > a { color: var(--gf-ink); text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
+.temper-home-points > li > a:hover { text-decoration-color: var(--gf-ink); }
 
-/* Where things stand: one linked line, with its reason below the name. */
-#app > .temper-home > section:has(> :is(.temper-home-stand, .temper-home-ended)) { gap: 0; }
-#app > .temper-home > section:has(> :is(.temper-home-stand, .temper-home-ended)) > .temper-home-head { padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
-#app > .temper-home :is(.temper-home-stand, .temper-home-ended) { margin: 0; padding: 0; list-style: none; }
-#app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li { border-bottom: 1px solid var(--gf-line); }
-#app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li > a { display: grid; grid-template-columns: 18px minmax(0, 1fr) 100px 52px 96px; align-items: center; column-gap: 12px; padding: 9px 0; color: var(--gf-ink); text-decoration: none; }
-#app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li > a:hover .temper-home-stand-name { text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
-#app > .temper-home .temper-home-stand-mark { font: 13px/1 var(--gf-mono); color: var(--gf-faint); text-align: center; }
-#app > .temper-home .temper-home-stand-mark.temper-home-signal { color: var(--gf-signal); font-weight: 600; }
-#app > .temper-home .temper-home-stand-name { grid-column: 2; font-size: 15px; line-height: 1.4; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#app > .temper-home .temper-home-stand-name > .temper-home-stand-landed { margin-left: 8px; font: 11.5px/1 var(--gf-mono); color: var(--gf-good); white-space: nowrap; }
-#app > .temper-home .temper-home-stand :is(.temper-ms-strip, .temper-goal-bar) { grid-column: 3; grid-row: 1; margin: 0; }
-#app > .temper-home .temper-home-stand .temper-ms-strip > span { gap: 0; }
-#app > .temper-home .temper-home-stand .temper-ms-strip > span::before, #app > .temper-home .temper-home-stand .temper-goal-bar > span { height: 5px; }
-#app > .temper-home .temper-home-stand-count { grid-column: 4; grid-row: 1; font: 12px/1 var(--gf-mono); color: var(--gf-muted); text-align: right; }
-#app > .temper-home .temper-home-stand-state { grid-column: 5; grid-row: 1; font: 12px/1.3 var(--gf-mono); color: var(--gf-faint); }
-#app > .temper-home .temper-home-stand-state.temper-goals-state-running { color: var(--gf-goal-running); }
-#app > .temper-home .temper-home-stand-state.temper-goals-state-needs { color: var(--gf-signal); }
-#app > .temper-home .temper-home-stand-state.temper-goals-state-waits { color: var(--gf-muted); }
-#app > .temper-home .temper-home-stand-reason { grid-column: 2 / -1; margin-top: 3px; font-size: 13.5px; line-height: 1.45; color: var(--gf-signal); }
-#app > .temper-home .temper-home-stand-wait { grid-column: 2 / -1; margin-top: 3px; font-size: 13.5px; line-height: 1.45; color: var(--gf-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#app > .temper-home .temper-home-ended .temper-home-stand-name { color: var(--gf-muted); }
-#app > .temper-home .temper-home-ended .temper-home-stand-mark.temper-goals-state-landed { color: var(--gf-good); }
-#app > .temper-home a.temper-home-stand-more { align-self: start; padding: 9px 0 9px 30px; color: var(--gf-muted); font-size: 13.5px; text-underline-offset: 3px; }
+/* Dashboard tiles. */
+.temper-home-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; block-size: 100%; }
+.temper-home-tiles > a { box-sizing: border-box; padding: 14px 16px 12px; border: 1px solid var(--gf-line); border-radius: 10px; background: var(--gf-surface); color: var(--gf-muted); font: 12px/1.5 var(--gf-mono); text-decoration: none; }
+.temper-home-tiles > a:hover { background: var(--gf-hover); }
+.temper-home-tiles > a:nth-child(2) { border-color: var(--gf-signal-line); color: var(--gf-signal); }
+
+/* Progress and Latest share their section head and ruled rows' rhythm. */
+:is(.temper-home-progress, .temper-home-latest) > .temper-home-head { padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
+:is(.temper-home-progress, .temper-home-latest) > .temper-home-head > h2 { margin: 0; font: 600 13px/1.6 var(--gf-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--gf-muted); }
+.temper-home-progress > .temper-home-head > span { font-size: 12px; color: var(--gf-faint); }
+.temper-home-empty-row { min-block-size: 39px; border-bottom: 1px solid var(--gf-line); }
+
 @media (max-width: 760px) {
-  #app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li > a { grid-template-columns: 16px minmax(0, 1fr) auto auto; row-gap: 6px; column-gap: 8px; min-height: 44px; padding: 10px 0; }
-  #app > .temper-home .temper-home-stand-count { grid-column: 3; }
-  #app > .temper-home .temper-home-stand-state { grid-column: 4; }
-  #app > .temper-home .temper-home-stand :is(.temper-ms-strip, .temper-goal-bar) { grid-column: 2 / -1; grid-row: 2; }
-  #app > .temper-home .temper-home-stand-reason { grid-row: 2; }
-  #app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-reason { grid-row: 3; }
-  #app > .temper-home .temper-home-stand-wait { grid-row: 2; }
-  #app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-wait { grid-row: 3; }
+  .temper-home-top-states { min-block-size: 45px; }
+  .temper-home-area { min-block-size: 302px; }
+  .temper-home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, 1fr); gap: 8px; }
+  .temper-home-empty-row { min-block-size: 52px; }
 }
 
-/* The chats: a line each, its state and age at the right. */
 #app > .temper-home .temper-home-rows { display: flex; flex-direction: column; margin: 0; padding: 0; border-top: 1px solid var(--gf-line); list-style: none; }
 #app > .temper-home .temper-home-rows > li { border-bottom: 1px solid var(--gf-line); }
 #app > .temper-home .temper-home-rows > li > a { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 4px; color: var(--gf-ink); }
@@ -2035,10 +2009,20 @@ a.temper-repository-link:hover { text-decoration: underline; }
 
 #app > .temper-session .temper-start-over { padding: 4px 10px; border: 1px solid var(--gf-line); border-radius: 8px; background: none; color: var(--gf-muted); font: 400 13px/1.5 var(--gf-sans); white-space: nowrap; }
 #app > .temper-session .temper-start-over:hover { border-color: var(--gf-line-2); color: var(--gf-ink); }
-#app > .temper-session .temper-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--gf-hover); }
-#app > .temper-session .temper-seg > button { padding: 4px 11px; border: 0; border-radius: 7px; background: none; color: var(--gf-muted); font: 400 13px/1.5 var(--gf-sans); }
-#app > .temper-session .temper-seg > button:hover { color: var(--gf-ink); }
-#app > .temper-session .temper-seg > button[aria-pressed=true] { background: var(--gf-surface); color: var(--gf-ink); font-weight: 500; box-shadow: 0 1px 2px var(--gf-selection-shadow); }
+#app > .temper-session .temper-seg,
+#app > .temper-home .temper-home-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--gf-hover); }
+#app > .temper-session .temper-seg > button,
+#app > .temper-home .temper-home-switch > button { padding: 4px 11px; border: 0; border-radius: 7px; background: none; color: var(--gf-muted); font: 400 13px/1.5 var(--gf-sans); }
+#app > .temper-session .temper-seg > button:hover,
+#app > .temper-home .temper-home-switch > button:hover { color: var(--gf-ink); }
+#app > .temper-session .temper-seg > button[aria-pressed=true],
+#app > .temper-home .temper-home-switch > button[aria-pressed=true] { background: var(--gf-surface); color: var(--gf-ink); font-weight: 500; box-shadow: 0 1px 2px var(--gf-selection-shadow); }
+#app > .temper-home .temper-home-switch > button { position: relative; display: grid; place-items: center; width: 30px; height: 26px; padding: 0; font-size: 0; cursor: pointer; }
+.temper-home-switch > button::before { content: ''; width: 16px; height: 16px; background: currentColor; mask: url(files/home-brief.svg) center / contain no-repeat; }
+.temper-home-switch > button:last-child::before { mask-image: url(files/home-dashboard.svg); }
+.temper-home-switch > button::after { content: 'Brief' / ''; position: absolute; z-index: 1; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 3px 6px; border-radius: 4px; background: var(--gf-ink); color: var(--gf-surface); font: 12px/1.5 var(--gf-sans); opacity: 0; pointer-events: none; transition: opacity 0s; }
+.temper-home-switch > button:last-child::after { content: 'Dashboard' / ''; }
+.temper-home-switch > button:is(:hover, :focus-visible)::after { opacity: 1; transition-delay: 0.25s; }
 #app > .temper-session:is(.temper-mode-split, .temper-mode-draft) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
 #app > .temper-session.temper-mode-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 #app > .temper-session.temper-mode-draft { grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -3658,29 +3642,6 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
   #app > .temper-home .temper-need-acts :is(a, button, details, textarea) { display: none; }
   #app > .temper-home .temper-need-acts .temper-recommended { display: flex; width: 100%; min-height: 44px; }
   #app > .temper-home .temper-need-card > .temper-need-more { display: flex; min-height: 44px; border-color: transparent; background: none; color: var(--gf-muted); text-decoration: underline; }
-
-  #app > .temper-home.temper-home-compact { gap: 28px; }
-  #app > .temper-home-compact .temper-home-needs .temper-home-head > a { display: inline-flex; margin-left: auto; }
-  #app > .temper-home-compact .temper-home-needs .temper-home-sevs { order: 1; }
-  #app > .temper-home .temper-home-line {
-    grid-template-columns: 14px minmax(0, 1fr) auto;
-    grid-template-areas: "text text text" "glyph age act";
-    align-items: center;
-    gap: 4px 10px;
-    padding: 10px 0;
-  }
-  #app > .temper-home .temper-home-line > details { grid-area: text; }
-  #app > .temper-home .temper-home-line > .temper-home-line-glyph { grid-area: glyph; margin: 0; }
-  #app > .temper-home .temper-home-line > .temper-home-line-age { grid-area: age; margin: 0; }
-  #app > .temper-home .temper-home-line > :is(button, a) { grid-area: act; justify-self: end; min-height: 40px; }
-  #app > .temper-home .temper-home-line-detail .temper-need-acts,
-  #app > .temper-home .temper-home-line-detail .temper-ask-choices { display: flex; }
-  #app > .temper-home .temper-home-line-detail .temper-need-acts :is(a, button) { display: inline-flex; }
-  #app > .temper-home .temper-home-line-detail .temper-need-acts :is(details, textarea) { display: block; }
-  #app > .temper-home .temper-home-decided-line > button { min-height: 40px; }
-  #app > .temper-home .temper-home-decided-line summary > span { gap: 8px; }
-  #app > .temper-home .temper-home-decided-line .temper-home-line-age { flex-basis: auto; }
-  #app > .temper-home .temper-home-decided-line .temper-home-line-detail { margin-left: 0; }
 
   /* Small drawings keep their size; their transparent targets stand 44 px. */
   #app > .temper-home .temper-home-acts > :is(a, button),

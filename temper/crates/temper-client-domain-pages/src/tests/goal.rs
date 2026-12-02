@@ -937,7 +937,6 @@ fn resume_is_refused_unless_paused() {
         .unwrap()
         .cards
         .push(pages::inbox::Card {
-            from_project: None,
             withdraw_unread: false,
             whole: None,
             task: None,

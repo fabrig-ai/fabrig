@@ -118,6 +118,11 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
     } else {
         root.pages().needs().count(root.client(), root.forge().approvals(), project)
     };
+    if root.pages().address() == &(Address::Home { project })
+        && let Some(count) = root.pages().needs().project_count(root.client(), root.forge().approvals(), project)
+    {
+        needs = count;
+    }
     if let Some(inbox) = root.pages().inbox()
         && inbox.filter.project == Some(project)
         && inbox.filter.kind.is_none()

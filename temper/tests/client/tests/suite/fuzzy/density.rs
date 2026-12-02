@@ -720,9 +720,9 @@ fn check_rules(home: Option<&parts::HomeFacts>, needs: &parts::NeedsFacts) {
             parts::home(facts),
             parts::HomeParts {
                 brief: facts.brief && !facts.to_begin,
-                needs: facts.open != 0 && !facts.to_begin,
-                decided: facts.showing != 0 && !facts.to_begin,
-                stand: !facts.across && facts.standing != 0 && !facts.to_begin,
+                needs: facts.across && facts.open != 0 && !facts.to_begin,
+                decided: facts.across && facts.showing != 0 && !facts.to_begin,
+                frame: !facts.across && !facts.to_begin,
                 projects: facts.across && facts.projects > 1,
                 follows: facts.across && facts.follows > 0,
                 ask: !facts.to_begin,
@@ -754,8 +754,12 @@ fn check_content(
     if let Some(facts) = home {
         let shown = parts::home(facts);
         assert_eq!(shown.brief, brief_lines > 0 && !facts.to_begin, "brief has a line, or no new line is hidden");
-        assert_eq!(shown.needs, open > 0 && !facts.to_begin, "Needs you has a card, or no open card is hidden");
-        assert_eq!(shown.decided, decisions > 0 && !facts.to_begin, "Decided for you has a row");
+        assert_eq!(
+            shown.needs,
+            facts.across && open > 0 && !facts.to_begin,
+            "Needs you has a card, or no open card is hidden"
+        );
+        assert_eq!(shown.decided, facts.across && decisions > 0 && !facts.to_begin, "Decided for you has a row");
         assert_eq!(shown.projects, facts.across && projects >= 2, "Projects has at least two rows");
         assert_eq!(shown.follows, facts.across && facts.follows > 0, "What follows what has a box");
     } else {

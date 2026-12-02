@@ -180,6 +180,7 @@ pub struct Project {
     pub beginning: bool,
     pub away: bool,
     pub decisions: u32,
+    pub status: f::ProjectStatus,
 }
 fn line(task: u64, title: &str, label: u32, ended: bool) -> c::TaskLine {
     let mut line = kit::chats::line();
@@ -265,6 +266,7 @@ impl Project {
             needs: vec![(1, 100)],
             extra_needs: 0,
             left_off: Vec::new(),
+            status: status(),
             full_rail: false,
             ended_mark: 0,
             beginning: false,
@@ -617,7 +619,7 @@ impl Project {
             }
             f::Watch::Status(subject) => {
                 assert_eq!(subject.project, PROJECT);
-                wire::project_status(&status())
+                wire::project_status(&self.status)
             }
             f::Watch::Decided(subject) => {
                 assert_eq!(subject.project, PROJECT);

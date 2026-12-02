@@ -10,8 +10,18 @@ use skein_lib::{Duration, Env, List, Queue, Time, Wall, bytes};
 use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{source, v1 as w};
 
-mod stand;
-pub use stand::{Ended, Line, Stand, stand};
+/// The mode of a project's Home for this entry (temper/docs/design/client/pages/home.md, 1.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Brief,
+    Dashboard,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+    Choose(Mode),
+    Refresh,
+}
 
 const LOOK_INTERVAL: Duration = Duration::from_secs(10 * 60);
 
@@ -23,6 +33,9 @@ pub struct Home {
     status: StatusWatch,
     document: Option<Box<w::ProjectStatus>>,
     sitting: Option<Sitting>,
+    read: Option<ReadMark>,
+    refreshing_from: Option<u64>,
+    attention: List<Key>,
     pub(super) look: Look,
     look_at: Option<Time>,
     pub add: Option<AddSheet>,
@@ -43,6 +56,12 @@ struct Sitting {
     previous: Option<u64>,
     seen: u64,
     seen_main: u64,
+    mode: Mode,
+}
+#[derive(Clone, Copy, Debug)]
+struct ReadMark {
+    at: u64,
+    main: u64,
 }
 #[derive(Debug)]
 pub(super) enum Look {
@@ -60,6 +79,9 @@ impl Home {
             status: StatusWatch::Waiting,
             document: None,
             sitting: None,
+            read: None,
+            refreshing_from: None,
+            attention: List::uncapped(),
             look: Look::NotSent,
             look_at: None,
             skip: None,
@@ -100,6 +122,49 @@ impl Home {
         self.skip_refused = false;
         out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
     }
+    pub(super) fn act(&mut self, act: Act, env: &Env<crate::Limits>, serial: &mut u64, out: &mut Queue<Request>) {
+        let wire_act = match act {
+            Act::Choose(Mode::Brief) => {
+                if let Some(sitting) = &mut self.sitting {
+                    sitting.mode = Mode::Brief;
+                }
+                return;
+            }
+            Act::Choose(Mode::Dashboard) => w::LookAct::Read,
+            Act::Refresh => w::LookAct::Refresh,
+        };
+        let Some(request) = forge::status::ask_act(self.project, wire_act, &env.limits.forge) else { return };
+        match act {
+            Act::Choose(Mode::Dashboard) => {
+                if let (Some(sitting), Some(document)) = (&mut self.sitting, &self.document) {
+                    sitting.mode = Mode::Dashboard;
+                    self.read = Some(ReadMark { at: env.wall.as_nanos(), main: document.main });
+                }
+            }
+            Act::Choose(Mode::Brief) => return,
+            Act::Refresh => {
+                if self.refreshing_from.is_some() {
+                    return;
+                }
+                let Status::Shown(document) = self.shown_status() else { return };
+                let Some(read) = document.read else { return };
+                let Some(brief) = fresh_brief(&document) else { return };
+                if self.mode() != Mode::Brief || document.read <= document.previous || document.main <= brief.main {
+                    return;
+                }
+                let sitting = self.sitting.as_mut().expect("shown status has a sitting");
+                sitting.previous = Some(read);
+                sitting.seen_main = document.read_main;
+                sitting.mode = Mode::Brief;
+                self.refreshing_from = Some(brief.at);
+            }
+        }
+        *serial = serial.checked_add(1).expect("page keys fit");
+        let key = Key { asker: Owner::Pages.asker(), number: *serial };
+        self.attention.push(key).expect("admitted Home acts fit");
+        out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
+    }
+
     pub(super) fn told(
         &mut self,
         told: &Told,
@@ -109,6 +174,12 @@ impl Home {
     ) -> bool {
         match told {
             Told::Answered { key, outcome } => {
+                for index in 0..self.attention.len() {
+                    if self.attention.get(index) == Some(key) {
+                        self.attention.swap_remove(index).expect("held Home act key");
+                        return true;
+                    }
+                }
                 for index in 0..self.copies.len() {
                     if self.copies.get(index) == Some(key) {
                         self.copies.swap_remove(index).expect("held copy key");
@@ -130,6 +201,9 @@ impl Home {
                 }
             }
             Told::Pending { key } => {
+                if self.attention.as_slice().contains(key) {
+                    return true;
+                }
                 for held in &self.copies {
                     if held == key {
                         return true;
@@ -157,13 +231,7 @@ impl Home {
                     },
                     None => None,
                 };
-                if let Some(document) = &self.document {
-                    self.sitting.get_or_insert(Sitting {
-                        previous: document.previous,
-                        seen: document.seen,
-                        seen_main: document.seen_main,
-                    });
-                }
+                self.status_delivered();
                 true
             }
             Told::Ended { handle, .. } if self.status == StatusWatch::Watching(*handle) => {
@@ -207,10 +275,38 @@ impl Home {
             Look::NotSent | Look::ToBegin | Look::Answered => false,
         }
     }
-    /// The previous look as it was on this entry's first status delivery.
+    fn status_delivered(&mut self) {
+        let Some(document) = &self.document else { return };
+        if self.sitting.is_none() {
+            let mode = if document.read > document.previous
+                || (document.main == document.seen_main && fresh_brief(document).is_none() && !document.writing)
+            {
+                Mode::Dashboard
+            } else {
+                Mode::Brief
+            };
+            self.sitting =
+                Some(Sitting { previous: document.previous, seen: document.seen, seen_main: document.seen_main, mode });
+        }
+        if let Some(read) = self.read
+            && document.read >= Some(read.at)
+        {
+            self.read = None;
+        }
+        if let Some(at) = self.refreshing_from
+            && let Some(brief) = &document.brief
+            && brief.at > at
+        {
+            self.refreshing_from = None;
+        }
+    }
+
     #[must_use]
-    pub fn previous(&self) -> Option<Wall> {
-        Some(Wall::from_nanos(self.sitting.as_ref()?.previous?))
+    pub fn mode(&self) -> Mode {
+        match (&self.document, &self.sitting) {
+            (Some(_), Some(sitting)) => sitting.mode,
+            (None, _) | (Some(_), None) => Mode::Brief,
+        }
     }
 
     fn shown_status(&self) -> Status {
@@ -219,6 +315,10 @@ impl Home {
         shown.previous = sitting.previous;
         shown.seen = sitting.seen;
         shown.seen_main = sitting.seen_main;
+        if let Some(read) = self.read {
+            shown.read = Some(read.at);
+            shown.read_main = read.main;
+        }
         Status::Shown(shown)
     }
     /// Home on All projects counts the current document once the look is answered.
@@ -412,7 +512,8 @@ pub enum Skip {
 pub struct Facts {
     pub configured: bool,
     pub repository: Repository,
-    pub needs: Needs,
+    pub mode: Mode,
+    pub refreshing_from: Option<u64>,
     pub delivered: bool,
     pub skip: Skip,
     pub skip_refused: bool,
@@ -492,19 +593,9 @@ impl Facts {
     pub fn parts_facts(&self) -> super::parts::HomeFacts {
         super::parts::HomeFacts {
             across: false,
-            standing: 0,
-            follows: 0,
-            projects: 0,
             brief: self.brief().is_some(),
-            open: match self.needs {
-                Needs::Count { count, .. } => count,
-                Needs::Unknown => 0,
-            },
-            showing: match &self.decided {
-                Some(away) => away.showing,
-                None => 0,
-            },
             to_begin: self.to_begin(),
+            ..super::parts::HomeFacts::default()
         }
     }
 
@@ -520,8 +611,8 @@ impl Facts {
     #[must_use]
     pub fn brief(&self) -> Option<&w::StatusBrief> {
         match &self.status {
-            Status::Shown(document) => fresh_brief(document),
-            Status::Unknown => None,
+            Status::Shown(document) if self.refreshing_from.is_none() => fresh_brief(document),
+            Status::Shown(_) | Status::Unknown => None,
         }
     }
 
@@ -607,16 +698,11 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         }
         skip_refused = home.skip_refused;
     }
-    let needs = match root.pages().inbox() {
-        Some(inbox) if inbox.filter.project == Some(project) && inbox.known() => {
-            root.pages().needs().counted(inbox, root.forge().approvals())
-        }
-        Some(_) | None => Needs::Unknown,
-    };
     let mut facts = Facts {
         configured,
         repository,
-        needs,
+        mode: Mode::Brief,
+        refreshing_from: None,
         delivered,
         skip,
         skip_refused,
@@ -628,6 +714,10 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         && let Some(home) = home
     {
         facts.status = home.shown_status();
+        facts.mode = home.mode();
+        if home.document.is_some() {
+            facts.refreshing_from = home.refreshing_from;
+        }
         facts.decided = root.pages().decided(Some(project), wall);
         if let Some(row) = root.forge().away(project) {
             let end = row.ended(wall);

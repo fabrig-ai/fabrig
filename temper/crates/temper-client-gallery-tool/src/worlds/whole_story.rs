@@ -170,7 +170,16 @@ fn status(name: &str, project: u32) -> w::ProjectStatus {
         unpaid: false,
         red: across(name) && project == 4,
         brief: (!lede.is_empty()).then(|| w::StatusBrief {
-            points: List::from_boxed(Box::new([sentence.as_bytes().into(), lede.as_bytes().into()])),
+            points: if name == "home-step-pair" {
+                let (first, last) = lede.split_once(" The CSV").expect("bounded points for the pair");
+                List::from_boxed(Box::new([
+                    sentence.as_bytes().into(),
+                    first.as_bytes().into(),
+                    skein_lib::bytes::concat(&[b"The CSV", last.as_bytes()]),
+                ]))
+            } else {
+                List::from_boxed(Box::new([sentence.as_bytes().into(), lede.as_bytes().into()]))
+            },
             purposes: List::with_capacity(0),
             at: since(name, if nothing_new { 601 } else { age }).as_nanos(),
             landed,

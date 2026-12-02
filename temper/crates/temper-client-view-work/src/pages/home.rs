@@ -1,7 +1,10 @@
 //! A project's first page (temper/docs/design/client/pages/README.md).
 //! A stopped try (temper/docs/design/domain/trial.md, 6.3).
-pub(crate) use crate::common::home::{intro_words, kicker, need_words, needs_count, needs_sentence, number_word};
-mod stand;
+use crate::common::home::{AwayIntro, TopLine, away_intro, landed_sentence, top_line};
+pub(crate) use crate::common::home::{kicker, need_words, needs_count, needs_sentence, number_word};
+mod latest;
+mod progress;
+mod tiles;
 
 use crate::{
     bindings::Bindings,
@@ -19,8 +22,10 @@ use temper_client_domain::{
     },
     pages::{
         Act,
-        home::{AddField, AddRefused, AddSheet, CopyLine, CopyState, Facts, Needs, Repository, Status},
-        needs::ANSWERED_ON_HOME,
+        home::{
+            Act as HomeAct, AddField, AddRefused, AddSheet, CopyLine, CopyState, Facts, Mode as HomeMode, Needs,
+            Repository, Status,
+        },
         parts,
     },
 };
@@ -50,37 +55,43 @@ pub fn main(
     let fallback = w.say(Word::Project, &[Hole::Number(u64::from(project))]);
     let name = name.as_deref().unwrap_or(&fallback);
     let facts = temper_client_domain::pages::home::facts(root, project, times.now);
-    let mut part_facts = facts.parts_facts();
-    let has_goals = !part_facts.to_begin && root.has_goals(project);
-    let standing = if has_goals { stand::read(root, project, times.now) } else { None };
-    if let Some(standing) = &standing {
-        part_facts.standing = standing.count();
-    }
-    let parts = parts::home(&part_facts);
+    let parts = parts::home(&facts.parts_facts());
     b.open(Role::Main);
     b.style(look::MAIN);
     b.style(look::HOME);
-    if !facts.to_begin() {
+    if parts.frame {
         b.style(look::HOME_COMPACT);
-    }
-    intro(b, root, w, bindings, accounts, name, &facts, times);
-    if facts.to_begin() {
+        let away = away_intro(w, &facts, times);
+        top(b, w, bindings, &facts, times, away.as_ref());
+        b.open(Role::Slot);
+        b.style(look::HOME_AREA);
+        if open_mode(b, w, &facts, HomeMode::Brief) {
+            brief(b, w, bindings, &facts, times, away, parts.brief);
+            b.close();
+        }
+        if open_mode(b, w, &facts, HomeMode::Dashboard) {
+            tiles::draw(b, w, bindings, project);
+            b.close();
+        }
+        b.close();
+        b.open(Role::Slot);
+        b.style(look::HOME_LIST);
+        if open_mode(b, w, &facts, HomeMode::Brief) {
+            progress::draw(b, w, &facts.status, times);
+            b.close();
+        }
+        if open_mode(b, w, &facts, HomeMode::Dashboard) {
+            latest::draw(b, w, bindings, project);
+            b.close();
+        }
+        b.close();
+        stopped_try(b, root, w, accounts, times);
+        if !root.has_goals(project) {
+            chats(b, root, w, bindings, project, times);
+        }
+    } else {
+        begin_intro(b, root, w, bindings, accounts, name, times);
         to_begin(b, root, w, bindings, project, name, &facts);
-    }
-    if parts.needs {
-        needs(b, root, w, bindings, project, &facts, times);
-    }
-    if parts.decided
-        && let Some(shown) = &facts.decided
-    {
-        super::decided::home(b, root, w, bindings, project, shown, times);
-    }
-    if parts.stand
-        && let Some(standing) = &standing
-    {
-        stand::draw(b, root, w, bindings, project, times, standing);
-    } else if !part_facts.to_begin && !has_goals {
-        chats(b, root, w, bindings, project, times);
     }
     foot(b, w, bindings, project, &facts, times);
     if parts.ask {
@@ -91,76 +102,166 @@ pub fn main(
     b.close();
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the intro keeps page links and the trial retry in their respective bindings"
-)]
-fn intro(
+fn begin_intro(
     b: &mut Builder,
     root: &Domain,
     w: &Words,
     bindings: &mut Bindings,
     accounts: &mut crate::accounts::Bindings,
     name: &[u8],
-    facts: &Facts,
     times: &mut Times,
 ) {
     b.open(Role::Slot);
     b.style(look::HOME_INTRO);
-    let mut intro = intro_words(w, name, facts, times);
-    if facts.to_begin() {
-        intro.lede = begin_lede(root, w);
+    text(b, Role::Paragraph, &kicker(w, None, times), Some(look::HOME_KICKER));
+    text(b, Role::Heading { level: 1 }, &w.say(Word::HomeProjectReady, &[Hole::Name(name.into())]), None);
+    b.open(Role::Slot);
+    b.style(look::HOME_LEDES);
+    if let Some(lede) = begin_lede(root, w) {
+        text(b, Role::Paragraph, &lede, Some(look::HOME_LEDE));
     }
-    if w.shell == Shell::Terminal && !facts.to_begin() {
-        // The shell uses the heading as its title; the intro also reads whole in its body.
-        text(b, Role::Heading { level: 1 }, &intro.headline, None);
-        b.open(Role::Paragraph);
-        text(b, Role::Text, &intro.kicker, Some(look::HOME_KICKER));
-        b.text(Run::Plain, b" ");
-        b.text(Run::Plain, &intro.headline);
-        if let Some(lede) = &intro.lede {
-            b.text(Run::Plain, b" ");
-            intro_lede(b, w, bindings, lede, Role::Text, intro.accounts);
-        }
-        b.close();
-        if let Some(byline) = &intro.byline {
-            text(b, Role::Paragraph, byline, Some(look::HOME_BYLINE));
-        }
-        stopped_try(b, root, w, accounts, times);
-        b.close();
-        return;
-    }
-    text(b, Role::Paragraph, &intro.kicker, Some(look::HOME_KICKER));
-    text(b, Role::Heading { level: 1 }, &intro.headline, None);
-    if facts.to_begin() {
-        b.open(Role::Slot);
-        b.style(look::HOME_LEDES);
-    }
-    if let Some(lede) = intro.lede {
-        intro_lede(b, w, bindings, &lede, Role::Paragraph, intro.accounts);
-    }
-    if facts.to_begin() {
-        let (_, more) = crate::common::accounts::home_accounts(root);
-        go(b, bindings, &w.say(more, &[]), Address::Accounts, None);
-        b.close();
-    }
-    if let Some(byline) = intro.byline {
-        text(b, Role::Paragraph, &byline, Some(look::HOME_BYLINE));
-    }
+    let (_, more) = crate::common::accounts::home_accounts(root);
+    go(b, bindings, &w.say(more, &[]), Address::Accounts, None);
+    b.close();
     stopped_try(b, root, w, accounts, times);
     b.close();
 }
-fn intro_lede(b: &mut Builder, w: &Words, bindings: &mut Bindings, lede: &[u8], role: Role, accounts: bool) {
-    b.open(role);
-    b.style(look::HOME_LEDE);
-    b.name(lede);
-    b.text(Run::Plain, lede);
-    if accounts {
-        b.text(Run::Plain, b" ");
-        go(b, bindings, &w.say(Word::SettingsAccountsTab, &[]), Address::Accounts, None);
+
+/// The browser lays out both modes; only its shown mode can be seen or reached.
+fn open_mode(b: &mut Builder, w: &Words, facts: &Facts, mode: HomeMode) -> bool {
+    let shown = facts.mode == mode;
+    if !shown && w.shell == Shell::Terminal {
+        return false;
+    }
+    b.open(Role::Slot);
+    if !shown {
+        b.style(look::HOME_HIDDEN);
+    }
+    true
+}
+
+fn top(
+    b: &mut Builder,
+    w: &Words,
+    bindings: &mut Bindings,
+    facts: &Facts,
+    times: &mut Times,
+    away: Option<&AwayIntro>,
+) {
+    b.open(Role::Slot);
+    b.style(look::HOME_TOP_LINE);
+    b.open(Role::Slot);
+    b.style(look::HOME_TOP_STATES);
+    for mode in [HomeMode::Brief, HomeMode::Dashboard] {
+        if open_mode(b, w, facts, mode) {
+            let line = match (mode, away) {
+                (HomeMode::Brief, Some(away)) => TopLine { words: away.top.clone(), refresh: false },
+                (HomeMode::Brief, None) | (HomeMode::Dashboard, Some(_) | None) => top_line(w, facts, times, mode),
+            };
+            b.open(Role::Paragraph);
+            b.style(look::HOME_KICKER);
+            b.name(&line.words);
+            b.text(Run::Plain, &line.words);
+            if line.refresh {
+                let label = w.say(Word::HomeRefresh, &[]);
+                b.text(Run::Plain, b" ");
+                if facts.mode == mode {
+                    b.state(State::InlineActs);
+                    button(b, bindings, &label, Act::Home(HomeAct::Refresh), look::HOME_REFRESH, false);
+                } else {
+                    text(b, Role::Text, &label, Some(look::HOME_REFRESH));
+                }
+            }
+            b.close();
+            b.close();
+        }
+    }
+    b.close();
+    switch(b, w, bindings, facts.mode);
+    b.close();
+}
+
+fn switch(b: &mut Builder, w: &Words, bindings: &mut Bindings, shown: HomeMode) {
+    b.open(Role::Slot);
+    b.style(look::SEG);
+    b.style(look::HOME_SWITCH);
+    for (mode, word) in [(HomeMode::Brief, Word::HomeBrief), (HomeMode::Dashboard, Word::HomeDashboard)] {
+        b.open(Role::Button);
+        b.name(&w.say(word, &[]));
+        if mode == shown {
+            b.state(State::Pressed);
+        }
+        b.bind(bindings.insert(Act::Home(HomeAct::Choose(mode))));
+        b.close();
     }
     b.close();
 }
+
+fn brief(
+    b: &mut Builder,
+    w: &Words,
+    bindings: &mut Bindings,
+    facts: &Facts,
+    times: &mut Times,
+    away: Option<AwayIntro>,
+    show_brief: bool,
+) {
+    b.open(Role::Slot);
+    b.style(look::HOME_BRIEF);
+    let headline = match away {
+        Some(away) => away.headline,
+        None => landed_sentence(w, facts, times),
+    };
+    if !headline.is_empty() {
+        text(b, Role::Heading { level: 1 }, &headline, None);
+    }
+    let brief = if show_brief { facts.brief() } else { None };
+    let points = match brief {
+        Some(brief) => brief.points.as_slice(),
+        None => &[],
+    };
+    let unpaid = brief.is_none() && facts.refreshing_from.is_none() && facts.unpaid();
+    b.open(Role::List);
+    b.style(look::HOME_POINTS);
+    for index in 0..4 {
+        if let Some(point) = points.get(index) {
+            b.open(Role::Item);
+            b.text(Run::Plain, point);
+        } else if index == 0 && unpaid {
+            b.open(Role::Item);
+            b.open(Role::Paragraph);
+            b.state(State::InlineActs);
+            b.text(Run::Plain, &w.say(Word::HomeUnpaid, &[]));
+            b.text(Run::Plain, b" ");
+            go(b, bindings, &w.say(Word::SettingsAccountsTab, &[]), Address::Accounts, None);
+            b.close();
+        } else if w.shell == Shell::Browser {
+            b.open(Role::Item);
+            b.style(look::HOME_HIDDEN);
+        } else {
+            continue;
+        }
+        b.close();
+    }
+    b.close();
+    let writing = match &facts.status {
+        Status::Shown(status) => status.writing,
+        Status::Unknown => false,
+    };
+    let byline = if let Some(brief) = brief {
+        let at = times.say(w, TimeForm::Clock, skein_lib::Wall::from_nanos(brief.at));
+        w.say(Word::HomeByline, &[Hole::Name(at)])
+    } else if !unpaid && (facts.refreshing_from.is_some() || writing) {
+        w.say(Word::HomeWriting, &[])
+    } else {
+        Box::default()
+    };
+    if !byline.is_empty() {
+        text(b, Role::Paragraph, &byline, Some(look::HOME_BYLINE));
+    }
+    b.close();
+}
+
 fn stopped_try(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut crate::accounts::Bindings, times: &mut Times) {
     if let Some((why, account)) = crate::common::model_check::stopped(root, w, times) {
         text(b, Role::Paragraph, &why, Some(look::HOME_BYLINE));
@@ -202,98 +303,12 @@ fn begin_lede(root: &Domain, w: &Words) -> Option<Box<[u8]>> {
     }
     if lede.is_empty() { None } else { Some(crate::accounts::words::join(&[&lede, b"."])) }
 }
-// The first need has a card, followed by at most five other needs and five chats (3.5).
+// A project without goals shows at most five chats.
 const ROWS: usize = 5;
-pub(super) fn inbox_address(project: u32) -> Address {
-    Address::Inbox { filter: temper_client_domain::address::Filter { project: Some(project), kind: None, goal: None } }
-}
-pub(super) fn first_sentence(words: &[u8]) -> &[u8] {
-    for (index, byte) in words.iter().enumerate() {
-        if *byte == b'\n' {
-            return words.get(..index).expect("the first line is within the words").trim_ascii_end();
-        }
-        if b".?!".contains(byte) {
-            let end = index.checked_add(1).expect("sentence fits");
-            if let Some(next) = words.get(end)
-                && next.is_ascii_whitespace()
-            {
-                return words.get(..end).expect("sentence is within the words");
-            }
-        }
-    }
-    words
-}
-
-fn needs(
-    b: &mut Builder,
-    root: &Domain,
-    w: &Words,
-    bindings: &mut Bindings,
-    project: u32,
-    facts: &Facts,
-    times: &mut Times,
-) {
-    let Some(inbox) = root.pages().inbox() else { return };
-    let session = root.pages().needs();
-    let open = session.all(inbox, root.forge().approvals());
-    let (count, cut) = needs_count(facts.needs);
-    b.open(Role::Region);
-    b.style(look::HOME_NEEDS);
-    b.name(&w.say(Word::NeedsYou, &[]));
-    let heading = match (facts.spell.is_some(), cut) {
-        (true, false) => Word::HomeStillNeedsCount,
-        (true, true) => Word::HomeStillNeedsCountMore,
-        (false, false) => Word::HomeNeedsCount,
-        (false, true) => Word::NeedsHeadCut,
-    };
-    section_head(
-        b,
-        w,
-        bindings,
-        &w.say(heading, &[Hole::Number(u64::from(count))]),
-        Some((&w.say(Word::AllHomeAllNeeds, &[]), inbox_address(project))),
-        Some(facts.needs),
-    );
-    let lines = session.answered(times.now, ANSWERED_ON_HOME, Some(project));
-    if let Some(line) = lines.first() {
-        times.next = [
-            times.next,
-            Some(skein_lib::Wall::from_nanos(line.at.as_nanos().saturating_add(ANSWERED_ON_HOME.as_nanos()))),
-        ]
-        .into_iter()
-        .flatten()
-        .min();
-    }
-    super::ask::answered_lines(b, &lines, w, bindings);
-    let total = match facts.needs {
-        Needs::Count { count, .. } => count,
-        Needs::Unknown => 0,
-    };
-    super::home_cards::compact(b, root, &open, total, w, bindings, times);
-    b.close();
-}
-/// A project's Home region head (temper/docs/design/client/pages/home.md, 1.1, Needs you).
-pub(crate) fn section_head(
-    b: &mut Builder,
-    w: &Words,
-    bindings: &mut Bindings,
-    heading: &[u8],
-    link: Option<(&[u8], Address)>,
-    needs: Option<Needs>,
-) {
-    open_section_head(b, heading, needs.is_some());
-    if let Some(needs) = needs {
-        severities(b, w, needs);
-    }
-    if let Some((label, address)) = link {
-        go(b, bindings, label, address, None);
-    }
-    b.close();
-}
-fn open_section_head(b: &mut Builder, heading: &[u8], signal: bool) {
+fn open_section_head(b: &mut Builder, heading: &[u8]) {
     b.open(Role::Slot);
     b.style(look::HOME_HEAD);
-    text(b, Role::Heading { level: 2 }, heading, if signal { Some(look::HOME_SIGNAL) } else { None });
+    text(b, Role::Heading { level: 2 }, heading, None);
 }
 
 /// The head's counts follow its heading (client/pages/home.md, 1, Findings, drawn).
@@ -364,7 +379,7 @@ fn chats(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, pro
     b.open(Role::Region);
     b.style(look::HOME_CHATS);
     b.name(&w.say(Word::Chats, &[]));
-    open_section_head(b, &w.say(Word::Chats, &[]), false);
+    open_section_head(b, &w.say(Word::Chats, &[]));
     if count > 0 {
         let word = if cut || live_cut { Word::HomeAllChatsCut } else { Word::HomeAllChats };
         let label = w.say(word, &[Hole::Number(u64::try_from(count).expect("chat count fits"))]);
@@ -509,7 +524,7 @@ fn optional(b: &mut Builder, w: &Words) {
     b.close();
 }
 fn begin_head(b: &mut Builder, w: &Words, bindings: &mut Bindings) {
-    open_section_head(b, &w.say(Word::HomeBegin, &[]), false);
+    open_section_head(b, &w.say(Word::HomeBegin, &[]));
     if w.shell == Shell::Browser {
         optional(b, w);
     }

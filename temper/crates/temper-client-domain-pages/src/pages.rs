@@ -251,6 +251,7 @@ pub enum Act {
     AddClose,
     AddSubmit,
     /// Skip this project's To begin (client/pages/README.md).
+    Home(home::Act),
     SkipToBegin,
     /// Ready's name field.
     DefaultName {
@@ -1272,6 +1273,11 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
                 | Act::Cancel),
         } => confirmation(pages, env, client, act, out),
         Event::Act { act: Act::MakeDefault } => make_default(pages, out),
+        Event::Act { act: Act::Home(act) } => {
+            if let Some(home) = &mut pages.home {
+                home.act(act, env, &mut pages.serial, out);
+            }
+        }
         Event::Act { act: Act::SkipToBegin } => {
             if let Address::Home { project } = pages.address
                 && let Some(home) = &mut pages.home
@@ -1698,20 +1704,12 @@ fn configure_project_needs(
         if let Some(goals) = &mut pages.goals {
             goals.project_needs(project.ended, latest);
         }
-        if !pages.launchpad && pages.home.is_some() && pages.inbox.is_none() {
-            let mut inbox = inbox::Inbox::for_project(project, pages.next, &env.limits);
-            if let Some(latest) = latest {
-                inbox.show_project(project, latest, out);
-            }
-            pages.next = inbox.next;
-            pages.inbox = Some(inbox);
-        }
     } else if let Some(goals) = &mut pages.goals {
         goals.project_needs(false, None);
     }
 }
 
-fn project_needs_told(pages: &mut Pages, client: &Client, told: &Told, out: &mut Queue<Request>) -> bool {
+fn project_needs_told(pages: &mut Pages, client: &Client, told: &Told) -> bool {
     let Some(project) = &mut pages.needs.project else { return false };
     if let Told::Changed { handle } = told
         && *handle == project.handle
@@ -1720,13 +1718,6 @@ fn project_needs_told(pages: &mut Pages, client: &Client, told: &Told, out: &mut
             && let Some(latest) = project.latest(client)
         {
             project.receive(latest);
-            if let Some(inbox) = &mut pages.inbox
-                && inbox.entries == *handle
-            {
-                inbox.next = inbox.next.max(pages.next);
-                inbox.show_project(project, latest, out);
-                pages.next = inbox.next;
-            }
         }
         return true;
     }
@@ -1880,7 +1871,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
     }
-    if project_needs_told(pages, client, &told, out) {
+    if project_needs_told(pages, client, &told) {
         return true;
     }
     if pages.builders.told(client, &told, &mut pages.serial, out)
@@ -2953,6 +2944,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::WayStop { .. }
         | Act::UseWay { .. }
         | Act::KeepWay { .. }
+        | Act::Home(_)
         | Act::SkipToBegin
         | Act::Playground
         | Act::RetryPlayground
@@ -3215,12 +3207,6 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             }
             pages.accounts = accounts::Accounts::default();
             leave_project_needs(pages, out);
-            if let Address::Home { .. } = pages.address
-                && !pages.launchpad
-                && let Some(inbox) = pages.inbox.take()
-            {
-                pages.next = pages.next.max(inbox.leave(out));
-            }
             pages.needs.configure(false, limits, out);
             pages.needs = needs::Session::default();
             pages.was_on = None;
