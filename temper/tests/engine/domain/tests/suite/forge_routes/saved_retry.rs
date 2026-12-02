@@ -161,7 +161,7 @@ impl Workspace {
                             expected.map(fake),
                             fake(commit),
                         ) {
-                            Some(Answer::Admitted) => Ok(()),
+                            Some(Answer::Admitted) => Ok(checkout::Admitted::Push),
                             Some(Answer::Unadmitted(value)) => Err(value.words),
                             other => panic!("push answer: {other:?}"),
                         };
