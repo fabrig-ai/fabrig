@@ -53,6 +53,71 @@ fn rg_finding_has_no_result_for_empty_or_absent_path() {
 }
 
 #[cfg(unix)]
+const SYSTEM_RG: &str = "/usr/bin/rg";
+
+#[cfg(unix)]
+const PATHS_WITHOUT_RG: [Option<&[u8]>; 3] = [None, Some(b""), Some(b"/opt/x:/usr/local/bin")];
+
+#[cfg(unix)]
+fn find_agent_rg_with_facts(
+    path: Option<&[u8]>,
+    mut facts: impl FnMut(&std::path::Path) -> Option<crate::config::native::FileFacts>,
+) -> Option<std::path::PathBuf> {
+    use crate::config::native::{find_agent_rg_with, find_rg_with};
+
+    find_agent_rg_with(path, |path| find_rg_with(path, &mut facts))
+}
+
+#[cfg(unix)]
+#[test]
+fn agent_rg_prefers_the_first_absolute_path_match() {
+    use crate::config::native::FileFacts;
+    use std::path::PathBuf;
+
+    let first = PathBuf::from("/opt/x/rg");
+    let mut checked = Vec::new();
+    let found = find_agent_rg_with_facts(Some(b"relative:/opt/x:/usr/local/bin"), |candidate| {
+        checked.push(candidate.to_path_buf());
+        Some(FileFacts { is_file: true, mode: 0o700 })
+    });
+    assert_eq!(found.as_ref(), Some(&first), "the first absolute PATH match wins");
+    assert_eq!(checked, [first], "no relative, later or fallback candidate is consulted");
+}
+
+#[cfg(unix)]
+#[test]
+fn agent_rg_uses_executable_fallback_without_a_path_match() {
+    use crate::config::native::FileFacts;
+    use std::path::Path;
+
+    for path in PATHS_WITHOUT_RG {
+        let found = find_agent_rg_with_facts(path, |candidate| {
+            (candidate == Path::new(SYSTEM_RG)).then_some(FileFacts { is_file: true, mode: 0o001 })
+        });
+        assert_eq!(found.as_deref(), Some(Path::new(SYSTEM_RG)), "regular executable fallback for {path:?}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn agent_rg_requires_a_regular_executable_fallback() {
+    use crate::config::native::FileFacts;
+    use std::path::Path;
+
+    let cases = [None, Some((false, 0o755)), Some((true, 0o644))];
+    for path in PATHS_WITHOUT_RG {
+        for fallback in cases {
+            let found = find_agent_rg_with_facts(path, |candidate| {
+                fallback
+                    .filter(|_| candidate == Path::new(SYSTEM_RG))
+                    .map(|(is_file, mode)| FileFacts { is_file, mode })
+            });
+            assert_eq!(found, None, "ineligible fallback {fallback:?} for {path:?}");
+        }
+    }
+}
+
+#[cfg(unix)]
 #[test]
 fn resolving_finds_rg_after_decoding_without_running_it() {
     use std::path::Path;

@@ -30,7 +30,7 @@ pub use native::TRUST_BYTES;
 #[cfg(all(test, unix))]
 use native::trust_source;
 #[cfg(unix)]
-pub use native::{configured_trust, find_rg, trust};
+pub use native::{configured_trust, find_agent_rg, find_rg, trust};
 mod profile;
 mod programs;
 mod refusal;

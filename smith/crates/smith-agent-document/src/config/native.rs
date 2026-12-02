@@ -47,6 +47,22 @@ pub(super) fn find_rg_with(
         .find(|file| facts(file).is_some_and(|file| file.is_file && file.mode & 0o111 != 0))
 }
 
+/// Find the agent's `rg`: the first executable file in an absolute entry of `PATH`,
+/// or `/usr/bin/rg` if it is an executable file. Reads metadata only, following symbolic links.
+#[cfg(unix)]
+#[must_use]
+pub fn find_agent_rg(path: Option<&[u8]>) -> Option<std::path::PathBuf> {
+    find_agent_rg_with(path, find_rg)
+}
+
+#[cfg(unix)]
+pub(super) fn find_agent_rg_with(
+    path: Option<&[u8]>,
+    mut lookup: impl FnMut(Option<&[u8]>) -> Option<std::path::PathBuf>,
+) -> Option<std::path::PathBuf> {
+    lookup(path).or_else(|| lookup(Some(b"/usr/bin")))
+}
+
 #[cfg(unix)]
 pub(super) fn resolve(address: &str) -> Result<SocketAddr, ConfigurationRefusal> {
     let mut resolved = address.to_socket_addrs().map_err(|error| format!("endpoint address {address:?}: {error}"))?;
