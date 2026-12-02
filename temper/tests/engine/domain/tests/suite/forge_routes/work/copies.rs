@@ -2065,7 +2065,7 @@ fn a_repair_yes_is_held_until_the_chat_closes() {
             .words
             .starts_with(format!("Person 1 asks you to repair change {change} at ").as_bytes()))
     );
-    assert_eq!(live_task(&world, holder).connector_holdings[0].subject.as_ref(), subject.as_bytes());
+    assert_eq!(live_task(&world, holder).connector_holdings()[0].subject.as_ref(), subject.as_bytes());
 
     world.scripted_read_inbox(&run);
     let kept = copy(&world, holder).repair_holding.as_ref().unwrap();
@@ -2089,7 +2089,7 @@ fn a_repair_yes_is_held_until_the_chat_closes() {
             words: b"waiting for checks".as_slice().into()
         }
     );
-    let turns = live_task(&world, holder).turn;
+    let turns = live_task(&world, holder).turn();
     super::super::park_after_turn(&mut world, &run, None, turns);
     cancel_task(&mut world, holder);
     for _ in 0..BOUND {

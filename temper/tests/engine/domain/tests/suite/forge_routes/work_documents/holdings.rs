@@ -75,7 +75,7 @@ fn a_refused_unsaved_documents_offer_retries_the_same_generation_at_its_due() {
             }),
         );
     }
-    assert_eq!(live_task(&world, first.task).connector_holdings.len(), usize::try_from(ROOM).expect("tiny bound"));
+    assert_eq!(live_task(&world, first.task).connector_holdings().len(), usize::try_from(ROOM).expect("tiny bound"));
     park_with_documents(&mut world, &first, forge_top::CopyLanding::Failed);
     world.send(protocol::lost(CHANNEL));
     world.until(Until::Ready);
@@ -86,7 +86,7 @@ fn a_refused_unsaved_documents_offer_retries_the_same_generation_at_its_due() {
     assert!(subject().jig(&world, first.task).is_none());
 
     triage(&mut world, 199, 1, forge_top::Triage::Backlog);
-    assert_eq!(live_task(&world, first.task).connector_holdings.len(), 1);
+    assert_eq!(live_task(&world, first.task).connector_holdings().len(), 1);
     checks::at(&mut world, skein_lib::Wall::from_nanos(due.as_nanos() - 1));
     assert_eq!(holding(&world, first.task), &blocked, "no retry until the pace");
     checks::at(&mut world, due);
@@ -188,6 +188,6 @@ fn ending_the_holder_settles_its_unsaved_documents() {
     super::super::goal_landing::finish_goal(&mut world, &run);
     assert_eq!(holding(&world, run.task).state, HoldingState::Settled);
     let ended = super::super::goal_landing::ended(&world, run.task).expect("holder has ended");
-    assert!(ended.connector_holdings.iter().all(|hold| hold.subject.as_ref() != HELD.as_bytes()));
+    assert!(ended.connector_holdings().iter().all(|hold| hold.subject.as_ref() != HELD.as_bytes()));
     world.close();
 }

@@ -37,7 +37,7 @@ fn a_finding_deferred_by_message_keeps_its_reason_and_wakes_owed_when_met() {
 fn a_finding_deferred_by_message_returns_to_owed_when_its_timer_is_removed() {
     let (mut world, run, receipt, _) = deferred_by_message();
     let holding = live_task(&world, run.task)
-        .connector_holdings
+        .connector_holdings()
         .iter()
         .find(|holding| holding.subject.as_ref() == b"finding 2/174")
         .expect("jig keeps the finding");
@@ -47,7 +47,7 @@ fn a_finding_deferred_by_message_returns_to_owed_when_its_timer_is_removed() {
     assert!(!error, "{}", String::from_utf8_lossy(&words));
     assert!(
         live_task(&world, run.task)
-            .connector_holdings
+            .connector_holdings()
             .iter()
             .any(|holding| holding.subject.as_ref() == b"finding 2/174" && holding.state.deferral.is_none())
     );

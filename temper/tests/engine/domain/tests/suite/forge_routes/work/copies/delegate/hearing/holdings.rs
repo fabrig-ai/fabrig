@@ -46,7 +46,7 @@ fn a_landing_starts_a_quiet_work_line_that_settles_at_the_next_fence() {
     assert_eq!(heard_work(&wake), [words.as_bytes()]);
     assert_offered(&wake, 1, line);
     take_at_fence(&mut world, &wake);
-    assert!(live_task(&world, chat).connector_holdings.is_empty(), "the fence also settled the holding");
+    assert!(live_task(&world, chat).connector_holdings().is_empty(), "the fence also settled the holding");
     let claims = world.assigned.len();
     crate::forge_routes::park_after_turn(&mut world, &wake, wake.messages.last().map(|word| word.number), 1);
     world.until(Until::Ready);
@@ -91,7 +91,7 @@ fn both_work_lines_are_heard_after_their_news_merges() {
     assert_offered(&wake, 1, first);
     assert_offered(&wake, 2, second);
     take_at_fence(&mut world, &wake);
-    assert!(live_task(&world, chat).connector_holdings.is_empty(), "both lines settled at the fence");
+    assert!(live_task(&world, chat).connector_holdings().is_empty(), "both lines settled at the fence");
     world.close();
 }
 
@@ -105,7 +105,7 @@ fn work_line_numbers_belong_to_each_copy_and_survive_restart() {
     assert_work_line(&world, chat, 2, &lines[1]);
     let wake = say(&mut world, chat, 182);
     reply(&mut world, &wake, engine::Parts::none());
-    assert!(live_task(&world, chat).connector_holdings.is_empty());
+    assert_eq!(live_task(&world, chat).connector_holdings(), []);
     world.drain_cut();
     world.crash_restart(chat);
     world.sign_in();
@@ -131,17 +131,17 @@ fn a_refused_work_line_keeps_its_news_but_never_retries() {
         record(&mut world, &goal, number, &format!("red {number}"), ENTERED);
     }
     let kept = usize::try_from(ROOM).expect("fixture holding room");
-    assert_eq!(live_task(&world, chat).connector_holdings.len(), kept);
+    assert_eq!(live_task(&world, chat).connector_holdings().len(), kept);
     let refused = u64::from(ROOM) + 1;
     record(&mut world, &goal, refused, "refused but kept as news", ENTERED);
     let refused_subject = format!("work line {refused}");
     let lines = notices(&world, chat);
     assert_eq!(lines.len(), kept + 1);
     assert!(lines[kept].contains("recorded red refused but kept as news"));
-    assert_eq!(live_task(&world, chat).connector_holdings.len(), kept);
+    assert_eq!(live_task(&world, chat).connector_holdings().len(), kept);
     assert!(
         live_task(&world, chat)
-            .connector_holdings
+            .connector_holdings()
             .iter()
             .all(|holding| holding.subject.as_ref() != refused_subject.as_bytes())
     );
@@ -149,11 +149,11 @@ fn a_refused_work_line_keeps_its_news_but_never_retries() {
 
     let wake = claim_after_draining(&mut world, chat, &goal, claims);
     take_at_fence(&mut world, &wake);
-    let remaining = live_task(&world, chat).connector_holdings.len();
+    let remaining = live_task(&world, chat).connector_holdings().len();
     assert!(remaining < kept, "the fence freed room for a retry");
     world.jump(PACE);
     world.until(Until::Ready);
-    let holdings = &live_task(&world, chat).connector_holdings;
+    let holdings = live_task(&world, chat).connector_holdings();
     assert!(holdings.len() <= remaining, "no new holding after room opens");
     assert!(holdings.iter().all(|holding| holding.subject.as_ref() != refused_subject.as_bytes()));
     assert_eq!(copy(&world, chat).work_lines, refused);
@@ -173,7 +173,7 @@ fn naming_a_live_work_line_in_message_defer_settles_it() {
     let input = format!(r#"{{"form":"defer","holding":"work line 3","words":"to read later","until":{{"at":{at}}}}}"#);
     let (error, words) = host_write(&mut world, &wake, b"message", input.clone(), 1);
     assert_eq!((error, words.as_ref()), (false, b"work line 3 deferred".as_slice()));
-    assert!(live_task(&world, chat).connector_holdings.is_empty());
+    assert_eq!(live_task(&world, chat).connector_holdings(), []);
     let (error, words) = host_write(&mut world, &wake, b"message", input, 2);
     assert_eq!((error, words.as_ref()), (true, b"Refused: work line 3 is no holding of this task's".as_slice()));
     world.close();
@@ -187,7 +187,8 @@ fn a_holding_notice_with_an_unknown_subject_changes_no_copy_holding() {
     // Jig can keep subjects that temper doesn't recognize. Restore one under
     // the forge connector so its next receipt exercises the real root route.
     let mut row = live_task(&world, chat).clone();
-    let [held] = &mut *row.connector_holdings else { panic!("one work line before the cut") };
+    let holdings = &mut row.agent_mut().expect("the chat is an agent").connector_holdings;
+    let [held] = holdings.as_mut() else { panic!("one work line before the cut") };
     held.subject = b"work line 01".as_slice().into();
     world.store.seed(Box::new([Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(row))))]), Box::new([]));
     world.crash_restart(chat);
@@ -199,7 +200,7 @@ fn a_holding_notice_with_an_unknown_subject_changes_no_copy_holding() {
             .any(|word| word.kind == tasks::MessageKind::Holding && word.words.starts_with(b"You hold work line 01: "))
     );
     take_at_fence(&mut world, &wake);
-    let [held] = &*live_task(&world, chat).connector_holdings else { panic!("the unknown subject must not settle") };
+    let [held] = live_task(&world, chat).connector_holdings() else { panic!("the unknown subject must not settle") };
     assert_eq!(held.subject.as_ref(), b"work line 01");
     assert_eq!(held.state.heard.expect("jig heard it").attempt, u32::try_from(wake.attempt).unwrap());
     assert_eq!(copy(&world, chat).work_lines, 1);
@@ -270,8 +271,10 @@ fn assert_idle(world: &World, chat: u64, claims: usize) {
 
 fn assert_work_line(world: &World, chat: u64, number: u64, line: &str) {
     let subject = format!("work line {number}");
-    let holding =
-        live_task(world, chat).connector_holdings.iter().find(|holding| holding.subject.as_ref() == subject.as_bytes());
+    let holding = live_task(world, chat)
+        .connector_holdings()
+        .iter()
+        .find(|holding| holding.subject.as_ref() == subject.as_bytes());
     let holding = holding.unwrap_or_else(|| panic!("expected a holding for {subject}"));
     assert_eq!((holding.generation, holding.wakes, holding.line.as_ref()), (1, false, line.as_bytes()));
     assert!(holding.entry.is_some());
@@ -294,5 +297,5 @@ fn take_at_fence(world: &mut World, run: &engine::Assignment) {
     let read = run.messages.last().map(|word| word.number);
     world.send(protocol::turn(CHANNEL, run.task, run.attempt, 1, 0, read, b"I heard the work"));
     world.until(Until::Ready);
-    assert_eq!(live_task(world, run.task).turn, 1);
+    assert_eq!(live_task(world, run.task).turn(), 1);
 }

@@ -87,9 +87,9 @@ fn accepting_a_repair_settles_before_its_late_fence() {
     );
     world.until(Until::Ready);
     assert_settled(&world, holder, change);
-    let turn = live_task(&world, holder).turn;
+    let turn = live_task(&world, holder).turn();
     world.scripted_read_inbox(&run);
-    assert!(live_task(&world, holder).turn > turn, "the already offered fence commits");
+    assert!(live_task(&world, holder).turn() > turn, "the already offered fence commits");
     assert_settled(&world, holder, change);
     world.close();
 }

@@ -13,7 +13,7 @@ pub(super) struct Held {
 
 impl Held {
     pub fn jig<'a>(&self, world: &'a World, task: u64) -> Option<&'a tasks::ConnectorHolding> {
-        live_task(world, task).connector_holdings.iter().find(|hold| hold.subject.as_ref() == self.subject.as_bytes())
+        live_task(world, task).connector_holdings().iter().find(|hold| hold.subject.as_ref() == self.subject.as_bytes())
     }
 
     fn hear(&self, world: &mut World, run: &engine::Assignment) -> HoldingState {
@@ -163,7 +163,7 @@ fn disconnect(world: &mut World) {
 }
 
 fn park(world: &mut World, run: &engine::Assignment) {
-    park_after_turn(world, run, run.messages.last().map(|word| word.number), live_task(world, run.task).turn);
+    park_after_turn(world, run, run.messages.last().map(|word| word.number), live_task(world, run.task).turn());
     world.until(Until::Ready);
 }
 
