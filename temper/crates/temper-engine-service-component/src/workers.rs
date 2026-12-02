@@ -623,6 +623,8 @@ fn derived_limits(settings: &crate::settings::Engine) -> Option<kit::Limits> {
         call_name: u32::try_from(core.fleet.call_name_bytes).ok()?,
         tool_name: ceilings.call_tool,
         call_input: core.call_answer_bytes,
+        model_record: temper_service_core::derived::model_record_bytes()?,
+        model_refusal: ceilings.model_words_words,
         answer: core.call_answer_bytes,
         result: u32::try_from(hub.outcome_bytes).ok()?,
         detail: hub.detail_bytes,

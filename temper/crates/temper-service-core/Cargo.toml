@@ -16,6 +16,7 @@ skein-forge-connection.workspace = true
 jig-protocol-worker-wire.workspace = true
 temper-protocol-worker-wire.workspace = true
 smith-domain-run.workspace = true
+smith-charter.workspace = true
 jig-domain-link.workspace = true
 jig-protocol-config.workspace = true
 jig-domain-core-vocabulary.workspace = true

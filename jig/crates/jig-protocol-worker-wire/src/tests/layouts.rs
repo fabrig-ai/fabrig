@@ -602,7 +602,8 @@ fn the_workers_table_uses_worker_tags_and_known_limit_names() {
     let current = current_table();
     assert_eq!(table.len(), current.len().checked_sub(1).expect("one fewer kind"));
     assert!(kind_in(&table, UP).is_none(), "worker-only receipt stays out of terms");
-    assert!(kind_in(&table, Kind::PartBusy.number()).is_none(), "dropped send stays out of terms");
+    assert_eq!(peer.sends(Kind::PartBusy), None, "dropped send stays out of terms");
+    assert!(kind_in(&table, Kind::ModelGiven.number()).is_none(), "the last tag moved down");
     for rule in KINDS {
         if rule.body == Kind::PartBusy {
             continue;
@@ -613,6 +614,8 @@ fn the_workers_table_uses_worker_tags_and_known_limit_names() {
             Kind::Message.number()
         } else if rule.kind < DOWN {
             rule.kind.checked_add(1).expect("one inserted tag")
+        } else if rule.kind > Kind::PartBusy.number() {
+            rule.kind.checked_sub(1).expect("one dropped tag")
         } else {
             rule.kind
         };

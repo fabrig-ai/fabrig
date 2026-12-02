@@ -76,6 +76,15 @@ impl Encoder {
                 };
                 HostOutput::Link(link::LinkDown::Relayed { run, attempt, call, answer })
             }
+            Down::ModelGiven(given) => {
+                let host::GivenModel { run, attempt, call, model, account } = *given;
+                let llm = charter::given_model(model, account);
+                let answer = match charter::encode_llm(llm, &self.endpoints) {
+                    Some(bytes) => link::ModelAnswer::Llm(bytes),
+                    None => link::ModelAnswer::Refused(b"model record could not be encoded".as_slice().into()),
+                };
+                HostOutput::Link(link::LinkDown::ModelGiven { run, attempt, call, answer })
+            }
             Down::TurnBusy { run, attempt, turn } => HostOutput::TurnBusy { run, attempt, turn },
             Down::PartBusy { run, attempt, part } => HostOutput::PartBusy { run, attempt, part },
             Down::Refuse { hello } => HostOutput::Refuse { hello },

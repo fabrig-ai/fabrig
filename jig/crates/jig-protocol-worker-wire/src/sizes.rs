@@ -18,6 +18,10 @@ pub struct Sizes {
     pub call_name: u32,
     pub tool_name: u32,
     pub call_input: u32,
+    /// Encoded bytes of one charter LLM record.
+    pub model_record: u32,
+    /// UTF-8 bytes of a model hand-out's refusal.
+    pub model_refusal: u32,
     pub answer: u32,
     pub result: u32,
     pub detail: u32,
@@ -112,8 +116,8 @@ pub fn limits(sizes: &Sizes) -> Option<v22::Limits> {
         model_name: sizes.call_name,
         model_model: v22::CEILINGS.model_model,
         model_given_name: sizes.call_name,
-        model_llm_llm: v22::CEILINGS.model_llm_llm,
-        model_words_words: v22::CEILINGS.model_words_words,
+        model_llm_llm: sizes.model_record,
+        model_words_words: sizes.model_refusal,
         call_tool: sizes.tool_name,
         call_input: sizes.call_input,
         work_left_some: sizes.left,

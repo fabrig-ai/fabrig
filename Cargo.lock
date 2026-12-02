@@ -8996,6 +8996,7 @@ dependencies = [
  "skein-json",
  "skein-lib",
  "skein-world",
+ "smith-charter",
  "smith-domain-run",
  "temper-protocol-worker-wire",
 ]
