@@ -1,8 +1,9 @@
 //! Help and the reference from the file's rows (protocol/configuration/file.md, 7).
 use crate::{
-    File, Shape, SignIn, binary,
+    File, Reach, Shape, SignIn, binary,
     formats::{FIRST, Formats, PRODUCTION},
-    render::render_at,
+    reach::MACHINE,
+    render::{quote, render_at},
     rows::{self, Form, Row, Set},
 };
 use std::fmt::Write;
@@ -23,7 +24,15 @@ pub(crate) fn help_at(shape: Shape, formats: Formats) -> Box<[u8]> {
         }
     }
     out.push_str("\n## Example file\n\n```toml\n");
-    out.push_str(std::str::from_utf8(&render_at(&example(shape), shape, formats)).expect("rendered UTF-8"));
+    let example = example(shape);
+    out.push_str(std::str::from_utf8(&render_at(&example, shape, formats)).expect("rendered UTF-8"));
+    if example.reach.present {
+        out.push_str("# To replace the stock machine paths, uncomment and edit this list.\n# machine = [\n");
+        for path in MACHINE {
+            writeln!(out, "#     {},", quote(path)).expect("string");
+        }
+        out.push_str("# ]\n");
+    }
     out.push_str("```\n\n## Formats\n\n");
     format_help(&mut out, shape, formats);
     format_moves(&mut out, formats);
@@ -32,7 +41,11 @@ pub(crate) fn help_at(shape: Shape, formats: Formats) -> Box<[u8]> {
 
 fn example(shape: Shape) -> File {
     match shape {
-        Shape::Standalone => File { listen: Some("127.0.0.1:7100".parse().expect("socket")), ..File::default() },
+        Shape::Standalone => File {
+            listen: Some("127.0.0.1:7100".parse().expect("socket")),
+            reach: Reach::confined(),
+            ..File::default()
+        },
         Shape::EngineAlone => File {
             listen: Some("127.0.0.1:7100".parse().expect("socket")),
             public: Some("https://temper.example.com".into()),
@@ -46,24 +59,33 @@ fn example(shape: Shape) -> File {
             }),
             ..File::default()
         },
-        Shape::WorkerAlone => {
-            File { engine: Some("10.0.0.1:7200".parse().expect("socket")), name: Some("w1".into()), ..File::default() }
-        }
+        Shape::WorkerAlone => File {
+            engine: Some("10.0.0.1:7200".parse().expect("socket")),
+            name: Some("w1".into()),
+            reach: Reach::confined(),
+            ..File::default()
+        },
     }
 }
 
 fn key(row: &Row) -> String {
     match row.form {
         Form::Table | Form::Environment => format!("[{}]", row.key),
-        Form::Members | Form::Records => format!("[[{}]]", row.key),
+        Form::Members | Form::Records(_) => format!("[[{}]]", row.key),
         Form::Format
+        | Form::Boolean
         | Form::Socket
         | Form::Origin
         | Form::Address
         | Form::Name
         | Form::Visible(_)
         | Form::DataPath
-        | Form::AbsolutePath
+        | Form::AbsolutePath(_)
+        | Form::ReachMachine
+        | Form::ReachVariables
+        | Form::ReachVariable
+        | Form::CacheName
+        | Form::CacheWay
         | Form::ConfigPath
         | Form::Login
         | Form::Forge

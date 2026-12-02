@@ -5,6 +5,7 @@ mod machine;
 mod merge;
 mod pages;
 mod parse;
+pub mod reach;
 mod render;
 pub mod rows;
 mod source;
@@ -14,6 +15,7 @@ pub use formats::{Move, MoveKind, MovedOut};
 pub use machine::{facts, read, read_with};
 pub use pages::{help, reference};
 pub use parse::{parse, patch};
+pub use reach::{CacheEntry, CacheWay, Reach, ToolchainEntry};
 pub use render::render;
 pub use source::{Keys, Refusal};
 use std::{
@@ -28,7 +30,7 @@ pub const UPGRADE_LINE: &str = "print temper.toml at the newest format";
 pub const FORMER: &str = "temper.json";
 const FILE_BYTES: usize = 1 << 20;
 
-/// Explicit values alone: defaults remain absent, including those inside `[openid]`.
+/// The values the file gives. Unwritten keys stay absent where their type permits it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct File {
     pub listen: Option<SocketAddr>,
@@ -42,6 +44,7 @@ pub struct File {
     pub openid: Option<OpenId>,
     pub push: Option<Push>,
     pub programs: Programs,
+    pub reach: Reach,
     pub environment: Vec<(String, String)>,
     pub internal: Internal,
     pub test: Test,
