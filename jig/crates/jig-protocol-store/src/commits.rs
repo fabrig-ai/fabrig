@@ -247,7 +247,8 @@ fn operation(store: &mut Store, write: Write) -> Result<skein_kv::Op, CommitChec
         Write::Copy { from, to } => copy(store, from, to),
         Write::Save(record) => Ok(skein_kv::Op::Put {
             key: keys::encode(&record.key(), limit).ok_or(CommitCheck::Encoding)?,
-            value: codec::encode(&record, &store.codec_limits, &store.names).ok_or(CommitCheck::Encoding)?,
+            value: codec::encode_with_specs(&record, &store.codec_limits, &store.names, store.registry.writing_specs())
+                .ok_or(CommitCheck::Encoding)?,
         }),
         Write::Erase(key) => Ok(skein_kv::Op::Erase { key: keys::encode(&key, limit).ok_or(CommitCheck::Encoding)? }),
         Write::Put { key, value } => {

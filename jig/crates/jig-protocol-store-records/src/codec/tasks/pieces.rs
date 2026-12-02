@@ -310,18 +310,17 @@ pub(super) fn read_scopes(
 
 pub(super) fn creations(
     values: &[domain::New],
-    limits: &wire::Limits,
+    context: &mut super::Context<'_>,
     bound: u32,
     path: wire::Path,
-    moved: Option<&[u64; 64]>,
 ) -> Result<Box<[u8]>, wire::Problem> {
     let Ok(count) = u32::try_from(values.len()) else {
         return Err(wire::Problem { path, reason: skein_codec::Reason::Bound });
     };
     let mut items = List::with_capacity(count);
     for value in values {
-        let value = super::phase::new(value, limits, moved)?;
-        let item = value.encode(limits)?;
+        let value = super::phase::new_with(value, context)?;
+        let item = value.encode(context.limits)?;
         items.push(item).expect("same item count");
     }
     match crate::codec::pieces::join(items, bound) {
@@ -331,16 +330,17 @@ pub(super) fn creations(
 }
 pub(super) fn read_creations(
     bytes: Box<[u8]>,
-    limits: &wire::Limits,
+    context: &mut super::Context<'_>,
     path: wire::Path,
 ) -> Result<Box<[domain::New]>, wire::Problem> {
+    let read = context.read_limits();
     let mut reader = Reader::new(&bytes);
     let mut values = List::with_capacity(
         u32::try_from(bytes.len().checked_div(size_of::<u32>()).expect("nonzero length size")).expect("bounded piece"),
     );
     while let Some(bytes) = split(&mut reader, path)? {
-        let value = wire::Creation::decode(limits, &mut Reader::new(&bytes))?;
-        let value = super::phase::read_new(value, limits)?;
+        let value = wire::Creation::decode(&read, &mut Reader::new(&bytes))?;
+        let value = super::phase::read_new_with(value, context)?;
         values.push(value).expect("piece bounds item count");
     }
     Ok(values.into_boxed())
@@ -348,10 +348,9 @@ pub(super) fn read_creations(
 
 pub(super) fn members(
     values: &[domain::New],
-    limits: &wire::Limits,
+    context: &mut super::Context<'_>,
     bound: u32,
     path: wire::Path,
-    moved: Option<&[u64; 64]>,
 ) -> Result<Box<[u8]>, wire::Problem> {
     let Ok(count) = u32::try_from(values.len()) else {
         return Err(wire::Problem { path, reason: skein_codec::Reason::Bound });
@@ -361,8 +360,8 @@ pub(super) fn members(
         if value.recurring.is_some() {
             return Err(wire::Problem { path: wire::paths::CREATION_RECURRING, reason: skein_codec::Reason::Bound });
         }
-        let value = super::phase::member(value, limits, moved)?;
-        let item = value.encode(limits)?;
+        let value = super::phase::member(value, context)?;
+        let item = value.encode(context.limits)?;
         items.push(item).expect("same item count");
     }
     match crate::codec::pieces::join(items, bound) {
@@ -372,16 +371,17 @@ pub(super) fn members(
 }
 pub(super) fn read_members(
     bytes: Box<[u8]>,
-    limits: &wire::Limits,
+    context: &mut super::Context<'_>,
     path: wire::Path,
 ) -> Result<Box<[domain::New]>, wire::Problem> {
+    let read = context.read_limits();
     let mut reader = Reader::new(&bytes);
     let mut values = List::with_capacity(
         u32::try_from(bytes.len().checked_div(size_of::<u32>()).expect("nonzero length size")).expect("bounded piece"),
     );
     while let Some(bytes) = split(&mut reader, path)? {
-        let value = wire::Member::decode(limits, &mut Reader::new(&bytes))?;
-        let value = super::phase::read_member(value, limits)?;
+        let value = wire::Member::decode(&read, &mut Reader::new(&bytes))?;
+        let value = super::phase::read_member(value, context)?;
         values.push(value).expect("piece bounds item count");
     }
     Ok(values.into_boxed())

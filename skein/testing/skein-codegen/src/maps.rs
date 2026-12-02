@@ -68,11 +68,17 @@ impl Mapping {
     }
 }
 
+struct Context {
+    line: usize,
+    ty: String,
+    mutable: bool,
+}
+
 #[derive(Default)]
 struct Maps {
     records: String,
     hand: Option<String>,
-    context: Option<(usize, String)>,
+    context: Option<Context>,
     refuses: BTreeMap<String, usize>,
     with_context: BTreeMap<String, usize>,
     aliases: BTreeMap<String, String>,

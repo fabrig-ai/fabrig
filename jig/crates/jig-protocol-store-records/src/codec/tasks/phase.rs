@@ -20,11 +20,11 @@ pub fn read_hold(source: wire::Hold) -> domain::Hold {
 
 /// Translate `Phase` to its store value.
 pub fn phase(source: &domain::Phase, limits: &wire::Limits) -> Result<wire::Phase, wire::Problem> {
-    mapped::phase_to_record(source, &Context::new(limits, None))
+    mapped::phase_to_record(source, &mut Context::new(limits, None))
 }
 /// Read `Phase` from its store value.
 pub fn read_phase(source: wire::Phase, limits: &wire::Limits) -> Result<domain::Phase, wire::Problem> {
-    mapped::phase_to_domain(source, &Context::new(limits, None))
+    mapped::phase_to_domain(source, &mut Context::new(limits, None))
 }
 
 /// Translate `Grace` to its store record.
@@ -77,12 +77,8 @@ pub(super) fn read_references(source: List<wire::Number>) -> Box<[u64]> {
     }
     members.into_boxed()
 }
-pub(super) fn member(
-    source: &domain::New,
-    limits: &wire::Limits,
-    moved: Option<&[u64; 64]>,
-) -> Result<wire::Member, wire::Problem> {
-    let context = &Context::new(limits, None);
+pub(super) fn member(source: &domain::New, context: &mut Context<'_>) -> Result<wire::Member, wire::Problem> {
+    let limits = context.limits;
     let domain::New {
         label,
         flags,
@@ -135,9 +131,9 @@ pub(super) fn member(
         executor: mapped::executor_to_record(executor),
         charter_scope: mapped::charter_scope_to_record(charter_scope),
         llm: value::llm(llm.as_ref())?,
-        spec: value::spec(spec, limits)?,
+        spec: value::spec_with(spec, context)?,
         contract: value::contract(contract, limits)?,
-        authority: value::authority(authority, limits, moved)?,
+        authority: value::authority(authority, limits, context.moved)?,
         deadline: mapped::deadline_to_record(deadline),
         numbers: mapped::numbers_to_record(allotment),
         funder: mapped::funder_to_record(funder),
@@ -147,8 +143,8 @@ pub(super) fn member(
         tracked: *tracked,
     })
 }
-pub(super) fn read_member(source: wire::Member, limits: &wire::Limits) -> Result<domain::New, wire::Problem> {
-    let context = &Context::new(limits, None);
+pub(super) fn read_member(source: wire::Member, context: &mut Context<'_>) -> Result<domain::New, wire::Problem> {
+    let limits = context.limits;
     let wire::Member {
         label,
         flags,
@@ -196,7 +192,7 @@ pub(super) fn read_member(source: wire::Member, limits: &wire::Limits) -> Result
         executor: mapped::executor_to_domain(executor),
         charter_scope: mapped::charter_scope_to_domain(charter_scope),
         llm: value::read_llm(llm)?,
-        spec: value::read_spec(spec, limits)?,
+        spec: value::read_spec_with(spec, context)?,
         contract: value::read_contract(contract, limits)?,
         authority: value::read_authority(authority, limits)?,
         numbers: mapped::numbers_to_domain(numbers),
@@ -214,18 +210,26 @@ pub fn new(
     limits: &wire::Limits,
     moved: Option<&[u64; 64]>,
 ) -> Result<wire::Creation, wire::Problem> {
+    new_with(source, &mut Context::new(limits, moved))
+}
+
+pub(super) fn new_with(source: &domain::New, context: &mut Context<'_>) -> Result<wire::Creation, wire::Problem> {
     let recurring = match &source.recurring {
-        Some(value) => Some(template(value, limits, moved)?),
+        Some(value) => Some(template_with(value, context)?),
         None => None,
     };
-    Ok(wire::Creation { member: member(source, limits, moved)?, recurring })
+    Ok(wire::Creation { member: member(source, context)?, recurring })
 }
 /// Read one creation, including its optional one-level template.
 pub fn read_new(source: wire::Creation, limits: &wire::Limits) -> Result<domain::New, wire::Problem> {
+    read_new_with(source, &mut Context::new(limits, None))
+}
+
+pub(super) fn read_new_with(source: wire::Creation, context: &mut Context<'_>) -> Result<domain::New, wire::Problem> {
     let wire::Creation { member, recurring } = source;
-    let mut source = read_member(member, limits)?;
+    let mut source = read_member(member, context)?;
     source.recurring = match recurring {
-        Some(value) => Some(Box::new(read_template(value, limits)?)),
+        Some(value) => Some(Box::new(read_template_with(value, context)?)),
         None => None,
     };
     Ok(source)
@@ -236,13 +240,19 @@ pub fn template(
     limits: &wire::Limits,
     moved: Option<&[u64; 64]>,
 ) -> Result<wire::RecurringTemplate, wire::Problem> {
+    template_with(source, &mut Context::new(limits, moved))
+}
+
+pub(super) fn template_with(
+    source: &domain::RecurringTemplate,
+    context: &mut Context<'_>,
+) -> Result<wire::RecurringTemplate, wire::Problem> {
     let domain::RecurringTemplate { key, batch, overlap: rule } = source;
     let members = super::pieces::members(
         batch,
-        limits,
-        limits.recurring_template_batch,
+        context,
+        context.limits.recurring_template_batch,
         wire::paths::RECURRING_TEMPLATE_BATCH,
-        moved,
     )?;
     Ok(wire::RecurringTemplate { key: *key, batch: members, overlap: mapped::recurring_overlap_to_record(rule) })
 }
@@ -251,8 +261,15 @@ pub fn read_template(
     source: wire::RecurringTemplate,
     limits: &wire::Limits,
 ) -> Result<domain::RecurringTemplate, wire::Problem> {
+    read_template_with(source, &mut Context::new(limits, None))
+}
+
+pub(super) fn read_template_with(
+    source: wire::RecurringTemplate,
+    context: &mut Context<'_>,
+) -> Result<domain::RecurringTemplate, wire::Problem> {
     let wire::RecurringTemplate { key, batch, overlap } = source;
-    let members = super::pieces::read_members(batch, limits, wire::paths::RECURRING_TEMPLATE_BATCH)?;
+    let members = super::pieces::read_members(batch, context, wire::paths::RECURRING_TEMPLATE_BATCH)?;
     Ok(domain::RecurringTemplate { key, batch: members, overlap: mapped::recurring_overlap_to_domain(overlap) })
 }
 /// Translate a result within its combined byte bound.

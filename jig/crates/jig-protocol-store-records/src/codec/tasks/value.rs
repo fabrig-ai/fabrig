@@ -118,9 +118,16 @@ pub fn read_executor(value: wire::Executor) -> domain::Executor {
 
 /// Translate a specification, checking its aggregate byte bound.
 pub fn spec(value: &domain::Spec, limits: &wire::Limits) -> Result<wire::Spec, wire::Problem> {
+    spec_with(value, &Context::new(limits, None))
+}
+
+pub(super) fn spec_with(value: &domain::Spec, context: &Context<'_>) -> Result<wire::Spec, wire::Problem> {
+    let limits = context.limits;
     let domain::Spec { asks, words, parameters, inputs, job } = value;
     let job = match job {
-        Some(job) => Some(mapped::job_spec_to_record(job)),
+        Some(job) => {
+            Some(wire::JobSpec { bytes: job.bytes.clone(), deadline: job.deadline, layout: context.specs.writing() })
+        }
         None => None,
     };
     let members = super::pieces::parameters(parameters, limits, limits.spec_parameters, wire::paths::SPEC_PARAMETERS)?;
@@ -145,14 +152,17 @@ pub fn spec(value: &domain::Spec, limits: &wire::Limits) -> Result<wire::Spec, w
 }
 /// Read a specification, checking its aggregate byte bound.
 pub fn read_spec(value: wire::Spec, limits: &wire::Limits) -> Result<domain::Spec, wire::Problem> {
+    read_spec_with(value, &mut Context::new(limits, None))
+}
+
+pub(super) fn read_spec_with(value: wire::Spec, context: &mut Context<'_>) -> Result<domain::Spec, wire::Problem> {
+    let limits = context.limits;
     let wire::Spec { words, parameters, inputs, asks, job } = value;
     let job = match job {
         Some(job) => {
-            let wire::JobSpec { bytes, deadline } = job;
-            if bytes.len() > skein_lib::length::usize_of(limits.job_spec_bytes) {
-                return Err(problem(wire::paths::JOB_SPEC_BYTES));
-            }
-            Some(Box::new(mapped::job_spec_to_domain(wire::JobSpec { bytes, deadline })))
+            let wire::JobSpec { bytes, deadline, layout } = job;
+            let bytes = context.specs.read(layout, bytes, limits.job_spec_bytes)?;
+            Some(Box::new(domain::JobSpec { bytes, deadline }))
         }
         None => None,
     };
@@ -175,11 +185,11 @@ pub fn read_spec(value: wire::Spec, limits: &wire::Limits) -> Result<domain::Spe
 }
 /// Translate a connector part and its opaque key.
 pub fn part(value: &domain::Part, limits: &wire::Limits) -> Result<wire::Part, wire::Problem> {
-    mapped::part_to_record(value, &Context::new(limits, None))
+    mapped::part_to_record(value, &mut Context::new(limits, None))
 }
 /// Read a connector part and its opaque key.
 pub fn read_part(value: wire::Part, limits: &wire::Limits) -> Result<domain::Part, wire::Problem> {
-    mapped::part_to_domain(value, &Context::new(limits, None))
+    mapped::part_to_domain(value, &mut Context::new(limits, None))
 }
 fn problem(path: wire::Path) -> wire::Problem {
     wire::Problem { path, reason: skein_codec::Reason::Bound }
@@ -192,7 +202,7 @@ pub fn contract(value: &domain::Contract, limits: &wire::Limits) -> Result<wire:
         domain::Contract::Job { bytes } => wire::Contract::Job(wire::JobContract { bytes: *bytes }),
         domain::Contract::Approval { state, part: value } => wire::Contract::Approval(wire::Approval {
             state: state.clone(),
-            part: mapped::part_to_record(value, &Context::new(limits, None))?,
+            part: mapped::part_to_record(value, &mut Context::new(limits, None))?,
         }),
         domain::Contract::Report { words } => wire::Contract::Report(wire::Report { words: *words }),
         domain::Contract::Change { connector, kind, words, choices } => wire::Contract::Change(wire::ChangeContract {
@@ -217,7 +227,7 @@ pub fn read_contract(value: wire::Contract, limits: &wire::Limits) -> Result<dom
         wire::Contract::Job(value) => domain::Contract::Job { bytes: value.bytes },
         wire::Contract::Approval(value) => {
             let wire::Approval { state, part: value } = value;
-            domain::Contract::Approval { state, part: mapped::part_to_domain(value, &Context::new(limits, None))? }
+            domain::Contract::Approval { state, part: mapped::part_to_domain(value, &mut Context::new(limits, None))? }
         }
         wire::Contract::Report(value) => domain::Contract::Report { words: value.words },
         wire::Contract::Change(value) => {

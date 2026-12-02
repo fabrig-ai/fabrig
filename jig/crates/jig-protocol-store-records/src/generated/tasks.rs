@@ -204,24 +204,6 @@ pub fn parameter_to_domain(record: crate::tasks_v13::Parameter) -> jig_domain_co
 }
 
 #[must_use]
-pub fn job_spec_to_record(value: &jig_domain_core_vocabulary::tasks::JobSpec) -> crate::tasks_v13::JobSpec {
-    let jig_domain_core_vocabulary::tasks::JobSpec { bytes: field_000000, deadline: field_000001 } = value;
-    crate::tasks_v13::JobSpec {
-        bytes: field_000000.clone(),
-        deadline: *field_000001
-    }
-}
-
-#[must_use]
-pub fn job_spec_to_domain(record: crate::tasks_v13::JobSpec) -> jig_domain_core_vocabulary::tasks::JobSpec {
-    let crate::tasks_v13::JobSpec { bytes: field_000000, deadline: field_000001 } = record;
-    jig_domain_core_vocabulary::tasks::JobSpec {
-        bytes: field_000000,
-        deadline: field_000001
-    }
-}
-
-#[must_use]
 pub fn part_kind_to_record(value: &jig_domain_core_vocabulary::tasks::PartKind) -> crate::tasks_v13::PartKind {
     match value {
         jig_domain_core_vocabulary::tasks::PartKind::Resource => crate::tasks_v13::PartKind::Resource,
@@ -247,14 +229,14 @@ pub fn part_kind_to_domain(record: crate::tasks_v13::PartKind) -> jig_domain_cor
     }
 }
 
-pub fn part_key_to_record(value: &jig_domain_core_vocabulary::tasks::PartKey, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::PartKey, crate::tasks_v13::Problem> {
+pub fn part_key_to_record(value: &jig_domain_core_vocabulary::tasks::PartKey, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::PartKey, crate::tasks_v13::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::tasks::PartKey::Path(held) => crate::tasks_v13::PartKey::Path(crate::codec::tasks::part_path_to_record(held, context)?),
         jig_domain_core_vocabulary::tasks::PartKey::Number(held) => crate::tasks_v13::PartKey::Number(crate::tasks_v13::Number { value: *held }),
     })
 }
 
-pub fn part_key_to_domain(record: crate::tasks_v13::PartKey, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::PartKey, crate::tasks_v13::Problem> {
+pub fn part_key_to_domain(record: crate::tasks_v13::PartKey, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::PartKey, crate::tasks_v13::Problem> {
     Ok(match record {
         crate::tasks_v13::PartKey::Path(held) => jig_domain_core_vocabulary::tasks::PartKey::Path(crate::codec::tasks::part_path_to_domain(held, context)?),
         crate::tasks_v13::PartKey::Number(held) => jig_domain_core_vocabulary::tasks::PartKey::Number({
@@ -264,7 +246,7 @@ pub fn part_key_to_domain(record: crate::tasks_v13::PartKey, context: &crate::co
     })
 }
 
-pub fn part_to_record(value: &jig_domain_core_vocabulary::tasks::Part, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Part, crate::tasks_v13::Problem> {
+pub fn part_to_record(value: &jig_domain_core_vocabulary::tasks::Part, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Part, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::Part { connector: field_000000, kind: field_000001, key: field_000002 } = value;
     Ok(crate::tasks_v13::Part {
         connector: *field_000000,
@@ -273,7 +255,7 @@ pub fn part_to_record(value: &jig_domain_core_vocabulary::tasks::Part, context: 
     })
 }
 
-pub fn part_to_domain(record: crate::tasks_v13::Part, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Part, crate::tasks_v13::Problem> {
+pub fn part_to_domain(record: crate::tasks_v13::Part, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Part, crate::tasks_v13::Problem> {
     let crate::tasks_v13::Part { connector: field_000000, kind: field_000001, key: field_000002 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Part {
         connector: field_000000,
@@ -822,7 +804,7 @@ pub fn writer_to_domain(record: crate::tasks_v13::Writer) -> jig_domain_core_voc
     }
 }
 
-pub fn writer_slot_to_record(value: &jig_domain_core_vocabulary::tasks::WriterSlot, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::WriterSlot, crate::tasks_v13::Problem> {
+pub fn writer_slot_to_record(value: &jig_domain_core_vocabulary::tasks::WriterSlot, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::WriterSlot, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::WriterSlot { number: field_000000, resource: field_000001, writer: field_000002, lost: field_000003 } = value;
     Ok(crate::tasks_v13::WriterSlot {
         number: *field_000000,
@@ -832,7 +814,7 @@ pub fn writer_slot_to_record(value: &jig_domain_core_vocabulary::tasks::WriterSl
     })
 }
 
-pub fn writer_slot_to_domain(record: crate::tasks_v13::WriterSlot, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::WriterSlot, crate::tasks_v13::Problem> {
+pub fn writer_slot_to_domain(record: crate::tasks_v13::WriterSlot, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::WriterSlot, crate::tasks_v13::Problem> {
     let crate::tasks_v13::WriterSlot { number: field_000000, resource: field_000001, writer: field_000002, lost: field_000003 } = record;
     Ok(jig_domain_core_vocabulary::tasks::WriterSlot {
         number: field_000000,
@@ -842,7 +824,7 @@ pub fn writer_slot_to_domain(record: crate::tasks_v13::WriterSlot, context: &cra
     })
 }
 
-pub fn pool_slots_to_record(value: &jig_domain_core_vocabulary::tasks::PoolSlots, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::PoolSlots, crate::tasks_v13::Problem> {
+pub fn pool_slots_to_record(value: &jig_domain_core_vocabulary::tasks::PoolSlots, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::PoolSlots, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::PoolSlots { number: field_000000, pool: field_000001, slots: field_000002 } = value;
     Ok(crate::tasks_v13::PoolSlots {
         number: *field_000000,
@@ -851,7 +833,7 @@ pub fn pool_slots_to_record(value: &jig_domain_core_vocabulary::tasks::PoolSlots
     })
 }
 
-pub fn pool_slots_to_domain(record: crate::tasks_v13::PoolSlots, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::PoolSlots, crate::tasks_v13::Problem> {
+pub fn pool_slots_to_domain(record: crate::tasks_v13::PoolSlots, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::PoolSlots, crate::tasks_v13::Problem> {
     let crate::tasks_v13::PoolSlots { number: field_000000, pool: field_000001, slots: field_000002 } = record;
     Ok(jig_domain_core_vocabulary::tasks::PoolSlots {
         number: field_000000,
@@ -878,7 +860,7 @@ pub fn idle_bound_to_domain(record: crate::tasks_v13::IdleBound) -> jig_domain_c
     }
 }
 
-pub fn holding_to_record(value: &jig_domain_core_vocabulary::tasks::Holding, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Holding, crate::tasks_v13::Problem> {
+pub fn holding_to_record(value: &jig_domain_core_vocabulary::tasks::Holding, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Holding, crate::tasks_v13::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::tasks::Holding::Write { resource: field_000000, kind: field_000001, idle_bound: field_000002 } => crate::tasks_v13::Holding::Write(crate::tasks_v13::WriteHolding {
             resource: crate::codec::tasks::name_to_record(field_000000, context)?,
@@ -898,7 +880,7 @@ pub fn holding_to_record(value: &jig_domain_core_vocabulary::tasks::Holding, con
     })
 }
 
-pub fn holding_to_domain(record: crate::tasks_v13::Holding, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Holding, crate::tasks_v13::Problem> {
+pub fn holding_to_domain(record: crate::tasks_v13::Holding, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Holding, crate::tasks_v13::Problem> {
     Ok(match record {
         crate::tasks_v13::Holding::Write(held) => {
             let crate::tasks_v13::WriteHolding { resource: field_000000, kind: field_000001, idle_bound: field_000002 } = held;
@@ -1297,7 +1279,7 @@ pub fn recipe_symbol_to_domain(record: crate::tasks_v13::RecipeSymbol) -> jig_do
     }
 }
 
-pub fn recipe_template_to_record(value: &jig_domain_core_vocabulary::tasks::RecipeTemplate, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::RecipeTemplate, crate::tasks_v13::Problem> {
+pub fn recipe_template_to_record(value: &jig_domain_core_vocabulary::tasks::RecipeTemplate, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::RecipeTemplate, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::RecipeTemplate { executor: field_000000, contract: field_000001, shallower: field_000002, budget: field_000003, deadline: field_000004, tracked: field_000005, flags: field_000006, label: field_000007, grace: field_000008, llm: field_000009, resources: field_000010, wake: field_000011 } = value;
     Ok(crate::tasks_v13::RecipeTemplate {
         executor: recipe_executor_to_record(field_000000),
@@ -1348,7 +1330,7 @@ pub fn recipe_template_to_record(value: &jig_domain_core_vocabulary::tasks::Reci
     })
 }
 
-pub fn recipe_template_to_domain(record: crate::tasks_v13::RecipeTemplate, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::RecipeTemplate, crate::tasks_v13::Problem> {
+pub fn recipe_template_to_domain(record: crate::tasks_v13::RecipeTemplate, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::RecipeTemplate, crate::tasks_v13::Problem> {
     let crate::tasks_v13::RecipeTemplate { executor: field_000000, contract: field_000001, shallower: field_000002, budget: field_000003, deadline: field_000004, tracked: field_000005, flags: field_000006, label: field_000007, grace: field_000008, llm: field_000009, resources: field_000010, wake: field_000011 } = record;
     Ok(jig_domain_core_vocabulary::tasks::RecipeTemplate {
         executor: recipe_executor_to_domain(field_000000),
@@ -1429,7 +1411,7 @@ pub fn recipe_edge_to_domain(record: crate::tasks_v13::RecipeEdge) -> jig_domain
     }
 }
 
-pub fn recipe_to_record(value: &jig_domain_core_vocabulary::tasks::Recipe, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Recipe, crate::tasks_v13::Problem> {
+pub fn recipe_to_record(value: &jig_domain_core_vocabulary::tasks::Recipe, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Recipe, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::Recipe { name: field_000000, template: field_000001, delegates: field_000002, gathers: field_000003, parameters: field_000004 } = value;
     Ok(crate::tasks_v13::Recipe {
         name: field_000000.clone(),
@@ -1464,7 +1446,7 @@ pub fn recipe_to_record(value: &jig_domain_core_vocabulary::tasks::Recipe, conte
     })
 }
 
-pub fn recipe_to_domain(record: crate::tasks_v13::Recipe, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Recipe, crate::tasks_v13::Problem> {
+pub fn recipe_to_domain(record: crate::tasks_v13::Recipe, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Recipe, crate::tasks_v13::Problem> {
     let crate::tasks_v13::Recipe { name: field_000000, template: field_000001, delegates: field_000002, gathers: field_000003, parameters: field_000004 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Recipe {
         name: field_000000,
@@ -1499,7 +1481,7 @@ pub fn recipe_to_domain(record: crate::tasks_v13::Recipe, context: &crate::codec
     })
 }
 
-pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Recipes, crate::tasks_v13::Problem> {
+pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Recipes, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::Recipes { name: field_000000, source: field_000001, revision: field_000002, parameters: field_000003, recipes: field_000004 } = value;
     Ok(crate::tasks_v13::Recipes {
         name: field_000000.clone(),
@@ -1528,7 +1510,7 @@ pub fn recipes_to_record(value: &jig_domain_core_vocabulary::tasks::Recipes, con
     })
 }
 
-pub fn recipes_to_domain(record: crate::tasks_v13::Recipes, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Recipes, crate::tasks_v13::Problem> {
+pub fn recipes_to_domain(record: crate::tasks_v13::Recipes, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Recipes, crate::tasks_v13::Problem> {
     let crate::tasks_v13::Recipes { name: field_000000, source: field_000001, revision: field_000002, parameters: field_000003, recipes: field_000004 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Recipes {
         name: field_000000,
@@ -1575,7 +1557,7 @@ pub fn recipe_count_to_domain(record: crate::tasks_v13::RecipeCount) -> jig_doma
     }
 }
 
-pub fn work_record_to_record(value: &jig_domain_core_vocabulary::tasks::WorkRecord, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::WorkRecord, crate::tasks_v13::Problem> {
+pub fn work_record_to_record(value: &jig_domain_core_vocabulary::tasks::WorkRecord, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::WorkRecord, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::WorkRecord { root: field_000000, project: field_000001, charters: field_000002, start: field_000003, recipes: field_000004 } = value;
     Ok(crate::tasks_v13::WorkRecord {
         root: *field_000000,
@@ -1586,7 +1568,7 @@ pub fn work_record_to_record(value: &jig_domain_core_vocabulary::tasks::WorkReco
     })
 }
 
-pub fn work_record_to_domain(record: crate::tasks_v13::WorkRecord, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::WorkRecord, crate::tasks_v13::Problem> {
+pub fn work_record_to_domain(record: crate::tasks_v13::WorkRecord, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::WorkRecord, crate::tasks_v13::Problem> {
     let crate::tasks_v13::WorkRecord { root: field_000000, project: field_000001, charters: field_000002, start: field_000003, recipes: field_000004 } = record;
     Ok(jig_domain_core_vocabulary::tasks::WorkRecord {
         root: field_000000,
@@ -1615,7 +1597,7 @@ pub fn result_field_to_domain(record: crate::tasks_v13::ResultField) -> jig_doma
     }
 }
 
-pub fn ending_to_record(value: &jig_domain_core_vocabulary::tasks::Ending, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Ending, crate::tasks_v13::Problem> {
+pub fn ending_to_record(value: &jig_domain_core_vocabulary::tasks::Ending, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Ending, crate::tasks_v13::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::tasks::Ending::Done(held) => crate::tasks_v13::Ending::Done(crate::tasks_v13::Done { result: crate::codec::tasks::task_result_to_record(held, context)? }),
         jig_domain_core_vocabulary::tasks::Ending::Failed { reason: field_000000 } => crate::tasks_v13::Ending::Failed(crate::tasks_v13::FailureResult {
@@ -1636,7 +1618,7 @@ pub fn ending_to_record(value: &jig_domain_core_vocabulary::tasks::Ending, conte
     })
 }
 
-pub fn ending_to_domain(record: crate::tasks_v13::Ending, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Ending, crate::tasks_v13::Problem> {
+pub fn ending_to_domain(record: crate::tasks_v13::Ending, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Ending, crate::tasks_v13::Problem> {
     Ok(match record {
         crate::tasks_v13::Ending::Done(held) => jig_domain_core_vocabulary::tasks::Ending::Done({
             let crate::tasks_v13::Done { result: held } = held;
@@ -1865,7 +1847,7 @@ pub fn stage_to_domain(record: crate::tasks_v13::Stage) -> jig_domain_core_vocab
     }
 }
 
-pub fn closing_to_record(value: &jig_domain_core_vocabulary::tasks::Closing, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Closing, crate::tasks_v13::Problem> {
+pub fn closing_to_record(value: &jig_domain_core_vocabulary::tasks::Closing, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Closing, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::Closing { stage: field_000000, ending: field_000001 } = value;
     Ok(crate::tasks_v13::Closing {
         stage: stage_to_record(field_000000),
@@ -1873,7 +1855,7 @@ pub fn closing_to_record(value: &jig_domain_core_vocabulary::tasks::Closing, con
     })
 }
 
-pub fn closing_to_domain(record: crate::tasks_v13::Closing, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Closing, crate::tasks_v13::Problem> {
+pub fn closing_to_domain(record: crate::tasks_v13::Closing, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Closing, crate::tasks_v13::Problem> {
     let crate::tasks_v13::Closing { stage: field_000000, ending: field_000001 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Closing {
         stage: stage_to_domain(field_000000),
@@ -1881,7 +1863,7 @@ pub fn closing_to_domain(record: crate::tasks_v13::Closing, context: &crate::cod
     })
 }
 
-pub fn was_to_record(value: &jig_domain_core_vocabulary::tasks::Was, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Was, crate::tasks_v13::Problem> {
+pub fn was_to_record(value: &jig_domain_core_vocabulary::tasks::Was, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Was, crate::tasks_v13::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::tasks::Was::Waiting => crate::tasks_v13::Was::Waiting,
         jig_domain_core_vocabulary::tasks::Was::Active(held) => crate::tasks_v13::Was::Active(crate::tasks_v13::Activation { value: active_to_record(held) }),
@@ -1889,7 +1871,7 @@ pub fn was_to_record(value: &jig_domain_core_vocabulary::tasks::Was, context: &c
     })
 }
 
-pub fn was_to_domain(record: crate::tasks_v13::Was, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Was, crate::tasks_v13::Problem> {
+pub fn was_to_domain(record: crate::tasks_v13::Was, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Was, crate::tasks_v13::Problem> {
     Ok(match record {
         crate::tasks_v13::Was::Waiting => jig_domain_core_vocabulary::tasks::Was::Waiting,
         crate::tasks_v13::Was::Active(held) => jig_domain_core_vocabulary::tasks::Was::Active({
@@ -1938,7 +1920,7 @@ pub fn circle_to_domain(record: crate::tasks_v13::Circle) -> jig_domain_core_voc
     }
 }
 
-pub fn hold_source_to_record(value: &jig_domain_core_vocabulary::tasks::HoldSource, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::HoldSource, crate::tasks_v13::Problem> {
+pub fn hold_source_to_record(value: &jig_domain_core_vocabulary::tasks::HoldSource, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::HoldSource, crate::tasks_v13::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::tasks::HoldSource::Resource(held) => crate::tasks_v13::HoldSource::Resource(crate::codec::tasks::name_to_record(held, context)?),
         jig_domain_core_vocabulary::tasks::HoldSource::Effect { connector: field_000000, entry: field_000001 } => crate::tasks_v13::HoldSource::Effect(crate::tasks_v13::HoldEffect {
@@ -1966,7 +1948,7 @@ pub fn hold_source_to_record(value: &jig_domain_core_vocabulary::tasks::HoldSour
     })
 }
 
-pub fn hold_source_to_domain(record: crate::tasks_v13::HoldSource, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::HoldSource, crate::tasks_v13::Problem> {
+pub fn hold_source_to_domain(record: crate::tasks_v13::HoldSource, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::HoldSource, crate::tasks_v13::Problem> {
     Ok(match record {
         crate::tasks_v13::HoldSource::Resource(held) => jig_domain_core_vocabulary::tasks::HoldSource::Resource(crate::codec::tasks::name_to_domain(held, context)?),
         crate::tasks_v13::HoldSource::Effect(held) => {
@@ -2006,7 +1988,7 @@ pub fn hold_source_to_domain(record: crate::tasks_v13::HoldSource, context: &cra
     })
 }
 
-pub fn held_to_record(value: &jig_domain_core_vocabulary::tasks::Held, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Held, crate::tasks_v13::Problem> {
+pub fn held_to_record(value: &jig_domain_core_vocabulary::tasks::Held, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Held, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::Held { was: field_000000, why: field_000001, source: field_000002 } = value;
     Ok(crate::tasks_v13::Held {
         was: was_to_record(field_000000, context)?,
@@ -2021,7 +2003,7 @@ pub fn held_to_record(value: &jig_domain_core_vocabulary::tasks::Held, context: 
     })
 }
 
-pub fn held_to_domain(record: crate::tasks_v13::Held, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Held, crate::tasks_v13::Problem> {
+pub fn held_to_domain(record: crate::tasks_v13::Held, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Held, crate::tasks_v13::Problem> {
     let crate::tasks_v13::Held { was: field_000000, why: field_000001, source: field_000002 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Held {
         was: was_to_domain(field_000000, context)?,
@@ -2036,7 +2018,7 @@ pub fn held_to_domain(record: crate::tasks_v13::Held, context: &crate::codec::ta
     })
 }
 
-pub fn phase_to_record(value: &jig_domain_core_vocabulary::tasks::Phase, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Phase, crate::tasks_v13::Problem> {
+pub fn phase_to_record(value: &jig_domain_core_vocabulary::tasks::Phase, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Phase, crate::tasks_v13::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::tasks::Phase::Waiting => crate::tasks_v13::Phase::Waiting,
         jig_domain_core_vocabulary::tasks::Phase::Active(held) => crate::tasks_v13::Phase::Active(crate::tasks_v13::Activation { value: active_to_record(held) }),
@@ -2056,7 +2038,7 @@ pub fn phase_to_record(value: &jig_domain_core_vocabulary::tasks::Phase, context
     })
 }
 
-pub fn phase_to_domain(record: crate::tasks_v13::Phase, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Phase, crate::tasks_v13::Problem> {
+pub fn phase_to_domain(record: crate::tasks_v13::Phase, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Phase, crate::tasks_v13::Problem> {
     Ok(match record {
         crate::tasks_v13::Phase::Waiting => jig_domain_core_vocabulary::tasks::Phase::Waiting,
         crate::tasks_v13::Phase::Active(held) => jig_domain_core_vocabulary::tasks::Phase::Active({
@@ -2349,7 +2331,7 @@ pub fn tracking_to_domain(record: crate::tasks_v13::Tracking) -> jig_domain_core
     }
 }
 
-pub fn amendment_to_record(value: &jig_domain_core_vocabulary::tasks::Amendment, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Amendment, crate::tasks_v13::Problem> {
+pub fn amendment_to_record(value: &jig_domain_core_vocabulary::tasks::Amendment, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Amendment, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::Amendment { tracked: field_000000, addressed: field_000001, instructions: field_000002, release: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, reason: field_000009 } = value;
     Ok(crate::tasks_v13::Amendment {
         tracked: match field_000000 {
@@ -2428,7 +2410,7 @@ pub fn amendment_to_record(value: &jig_domain_core_vocabulary::tasks::Amendment,
     })
 }
 
-pub fn amendment_to_domain(record: crate::tasks_v13::Amendment, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Amendment, crate::tasks_v13::Problem> {
+pub fn amendment_to_domain(record: crate::tasks_v13::Amendment, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Amendment, crate::tasks_v13::Problem> {
     let crate::tasks_v13::Amendment { tracked: field_000000, addressed: field_000001, instructions: field_000002, release: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008, reason: field_000009 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Amendment {
         tracked: match field_000000 {
@@ -2592,7 +2574,7 @@ pub fn setting_head_to_domain(record: crate::tasks_v13::SettingHead) -> jig_doma
     }
 }
 
-pub fn proposal_to_record(value: &jig_domain_core_vocabulary::tasks::Proposal, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Proposal, crate::tasks_v13::Problem> {
+pub fn proposal_to_record(value: &jig_domain_core_vocabulary::tasks::Proposal, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Proposal, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::Proposal { number: field_000000, proposer: field_000001, project: field_000002, action: field_000003, reason: field_000004, as_holder: field_000005, state: field_000006 } = value;
     Ok(crate::tasks_v13::Proposal {
         number: *field_000000,
@@ -2605,7 +2587,7 @@ pub fn proposal_to_record(value: &jig_domain_core_vocabulary::tasks::Proposal, c
     })
 }
 
-pub fn proposal_to_domain(record: crate::tasks_v13::Proposal, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Proposal, crate::tasks_v13::Problem> {
+pub fn proposal_to_domain(record: crate::tasks_v13::Proposal, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Proposal, crate::tasks_v13::Problem> {
     let crate::tasks_v13::Proposal { number: field_000000, proposer: field_000001, project: field_000002, action: field_000003, reason: field_000004, as_holder: field_000005, state: field_000006 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Proposal {
         number: field_000000,
@@ -2652,7 +2634,7 @@ pub fn change_to_domain(record: crate::tasks_v13::Change) -> jig_domain_core_voc
     }
 }
 
-pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Settings, crate::tasks_v13::Problem> {
+pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Settings, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008 } = value;
     Ok(crate::tasks_v13::Settings {
         tracked: match field_000000 {
@@ -2706,7 +2688,7 @@ pub fn settings_to_record(value: &jig_domain_core_vocabulary::tasks::Settings, c
     })
 }
 
-pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Settings, crate::tasks_v13::Problem> {
+pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Settings, crate::tasks_v13::Problem> {
     let crate::tasks_v13::Settings { tracked: field_000000, addressed: field_000001, taken_by: field_000002, instructions: field_000003, spec: field_000004, wake: field_000005, dependencies: field_000006, authority: field_000007, llm: field_000008 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Settings {
         tracked: match field_000000 {
@@ -2763,7 +2745,7 @@ pub fn settings_to_domain(record: crate::tasks_v13::Settings, context: &crate::c
     })
 }
 
-pub fn amendment_history_to_record(value: &jig_domain_core_vocabulary::tasks::AmendmentHistory, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::AmendmentHistory, crate::tasks_v13::Problem> {
+pub fn amendment_history_to_record(value: &jig_domain_core_vocabulary::tasks::AmendmentHistory, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::AmendmentHistory, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::AmendmentHistory { before: field_000000, after: field_000001 } = value;
     Ok(crate::tasks_v13::AmendmentHistory {
         before: settings_to_record(field_000000, context)?,
@@ -2771,7 +2753,7 @@ pub fn amendment_history_to_record(value: &jig_domain_core_vocabulary::tasks::Am
     })
 }
 
-pub fn amendment_history_to_domain(record: crate::tasks_v13::AmendmentHistory, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::AmendmentHistory, crate::tasks_v13::Problem> {
+pub fn amendment_history_to_domain(record: crate::tasks_v13::AmendmentHistory, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::AmendmentHistory, crate::tasks_v13::Problem> {
     let crate::tasks_v13::AmendmentHistory { before: field_000000, after: field_000001 } = record;
     Ok(jig_domain_core_vocabulary::tasks::AmendmentHistory {
         before: settings_to_domain(field_000000, context)?,
@@ -2779,7 +2761,7 @@ pub fn amendment_history_to_domain(record: crate::tasks_v13::AmendmentHistory, c
     })
 }
 
-pub fn history_to_record(value: &jig_domain_core_vocabulary::tasks::History, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::History, crate::tasks_v13::Problem> {
+pub fn history_to_record(value: &jig_domain_core_vocabulary::tasks::History, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::History, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::History { task: field_000000, revision: field_000001, by: field_000002, change: field_000003, reason: field_000004, proposal: field_000005, at: field_000006, amendment: field_000007 } = value;
     Ok(crate::tasks_v13::History {
         task: *field_000000,
@@ -2805,7 +2787,7 @@ pub fn history_to_record(value: &jig_domain_core_vocabulary::tasks::History, con
     })
 }
 
-pub fn history_to_domain(record: crate::tasks_v13::History, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::History, crate::tasks_v13::Problem> {
+pub fn history_to_domain(record: crate::tasks_v13::History, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::History, crate::tasks_v13::Problem> {
     let crate::tasks_v13::History { task: field_000000, revision: field_000001, by: field_000002, change: field_000003, reason: field_000004, proposal: field_000005, at: field_000006, amendment: field_000007 } = record;
     Ok(jig_domain_core_vocabulary::tasks::History {
         task: field_000000,
@@ -2896,7 +2878,7 @@ pub fn person_proposal_state_to_domain(record: crate::tasks_v13::PersonProposalS
     }
 }
 
-pub fn person_proposal_to_record(value: &jig_domain_core_vocabulary::tasks::PersonProposal, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::PersonProposal, crate::tasks_v13::Problem> {
+pub fn person_proposal_to_record(value: &jig_domain_core_vocabulary::tasks::PersonProposal, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::PersonProposal, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::PersonProposal { number: field_000000, proposer: field_000001, project: field_000002, action: field_000003, reason: field_000004, state: field_000005 } = value;
     Ok(crate::tasks_v13::PersonProposal {
         number: *field_000000,
@@ -2908,7 +2890,7 @@ pub fn person_proposal_to_record(value: &jig_domain_core_vocabulary::tasks::Pers
     })
 }
 
-pub fn person_proposal_to_domain(record: crate::tasks_v13::PersonProposal, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::PersonProposal, crate::tasks_v13::Problem> {
+pub fn person_proposal_to_domain(record: crate::tasks_v13::PersonProposal, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::PersonProposal, crate::tasks_v13::Problem> {
     let crate::tasks_v13::PersonProposal { number: field_000000, proposer: field_000001, project: field_000002, action: field_000003, reason: field_000004, state: field_000005 } = record;
     Ok(jig_domain_core_vocabulary::tasks::PersonProposal {
         number: field_000000,
@@ -2920,7 +2902,7 @@ pub fn person_proposal_to_domain(record: crate::tasks_v13::PersonProposal, conte
     })
 }
 
-pub fn hold_row_to_record(value: &jig_domain_core_vocabulary::tasks::HoldRow, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::HoldRow, crate::tasks_v13::Problem> {
+pub fn hold_row_to_record(value: &jig_domain_core_vocabulary::tasks::HoldRow, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::HoldRow, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::HoldRow { task: field_000000, position: field_000001, held: field_000002, at: field_000003 } = value;
     Ok(crate::tasks_v13::HoldRow {
         task: *field_000000,
@@ -2930,7 +2912,7 @@ pub fn hold_row_to_record(value: &jig_domain_core_vocabulary::tasks::HoldRow, co
     })
 }
 
-pub fn hold_row_to_domain(record: crate::tasks_v13::HoldRow, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::HoldRow, crate::tasks_v13::Problem> {
+pub fn hold_row_to_domain(record: crate::tasks_v13::HoldRow, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::HoldRow, crate::tasks_v13::Problem> {
     let crate::tasks_v13::HoldRow { task: field_000000, position: field_000001, held: field_000002, at: field_000003 } = record;
     Ok(jig_domain_core_vocabulary::tasks::HoldRow {
         task: field_000000,
@@ -3616,7 +3598,7 @@ pub fn session_end_to_domain(record: crate::tasks_v13::SessionEnd) -> jig_domain
     }
 }
 
-pub fn line_to_record(value: &jig_domain_core_vocabulary::tasks::Line, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::Line, crate::tasks_v13::Problem> {
+pub fn line_to_record(value: &jig_domain_core_vocabulary::tasks::Line, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Line, crate::tasks_v13::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::tasks::Line::Words { message: field_000000, by: field_000001, kind: field_000002, words: field_000003 } => crate::tasks_v13::Line::Words(crate::tasks_v13::ActivityWords {
             message: *field_000000,
@@ -3714,7 +3696,7 @@ pub fn line_to_record(value: &jig_domain_core_vocabulary::tasks::Line, context: 
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
-pub fn line_to_domain(record: crate::tasks_v13::Line, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::Line, crate::tasks_v13::Problem> {
+pub fn line_to_domain(record: crate::tasks_v13::Line, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Line, crate::tasks_v13::Problem> {
     Ok(match record {
         crate::tasks_v13::Line::Words(held) => {
             let crate::tasks_v13::ActivityWords { message: field_000000, by: field_000001, kind: field_000002, words: field_000003 } = held;
@@ -3856,7 +3838,7 @@ pub fn line_to_domain(record: crate::tasks_v13::Line, context: &crate::codec::ta
     })
 }
 
-pub fn activity_line_to_record(value: &jig_domain_core_vocabulary::tasks::ActivityLine, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::ActivityLine, crate::tasks_v13::Problem> {
+pub fn activity_line_to_record(value: &jig_domain_core_vocabulary::tasks::ActivityLine, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::ActivityLine, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::ActivityLine { task: field_000000, position: field_000001, at: field_000002, line: field_000003 } = value;
     Ok(crate::tasks_v13::ActivityLine {
         task: *field_000000,
@@ -3866,7 +3848,7 @@ pub fn activity_line_to_record(value: &jig_domain_core_vocabulary::tasks::Activi
     })
 }
 
-pub fn activity_line_to_domain(record: crate::tasks_v13::ActivityLine, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::ActivityLine, crate::tasks_v13::Problem> {
+pub fn activity_line_to_domain(record: crate::tasks_v13::ActivityLine, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::ActivityLine, crate::tasks_v13::Problem> {
     let crate::tasks_v13::ActivityLine { task: field_000000, position: field_000001, at: field_000002, line: field_000003 } = record;
     Ok(jig_domain_core_vocabulary::tasks::ActivityLine {
         task: field_000000,
@@ -4075,7 +4057,7 @@ pub fn person_wait_to_domain(record: crate::tasks_v13::PersonWait) -> jig_domain
     }
 }
 
-pub fn recurring_state_to_record(value: &jig_domain_core_vocabulary::tasks::RecurringState, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::RecurringState, crate::tasks_v13::Problem> {
+pub fn recurring_state_to_record(value: &jig_domain_core_vocabulary::tasks::RecurringState, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::RecurringState, crate::tasks_v13::Problem> {
     let jig_domain_core_vocabulary::tasks::RecurringState { template: field_000000, last_batch: field_000001, last_period: field_000002, pending_period: field_000003 } = value;
     Ok(crate::tasks_v13::RecurringState {
         template: crate::codec::tasks::recurring_template_to_record(field_000000, context)?,
@@ -4100,7 +4082,7 @@ pub fn recurring_state_to_record(value: &jig_domain_core_vocabulary::tasks::Recu
     })
 }
 
-pub fn recurring_state_to_domain(record: crate::tasks_v13::RecurringState, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::RecurringState, crate::tasks_v13::Problem> {
+pub fn recurring_state_to_domain(record: crate::tasks_v13::RecurringState, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::RecurringState, crate::tasks_v13::Problem> {
     let crate::tasks_v13::RecurringState { template: field_000000, last_batch: field_000001, last_period: field_000002, pending_period: field_000003 } = record;
     Ok(jig_domain_core_vocabulary::tasks::RecurringState {
         template: crate::codec::tasks::recurring_template_to_domain(field_000000, context)?,
@@ -5753,14 +5735,14 @@ pub fn deferral_refusal_to_domain(record: crate::tasks_v13::DeferralRefusal) -> 
     }
 }
 
-pub fn result_followups_to_record(value: &jig_domain_core_vocabulary::tasks::ResultFollowups, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::ResultFollowups, crate::tasks_v13::Problem> {
+pub fn result_followups_to_record(value: &jig_domain_core_vocabulary::tasks::ResultFollowups, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::ResultFollowups, crate::tasks_v13::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::tasks::ResultFollowups::Delegates(held) => crate::tasks_v13::ResultFollowups::Delegates(crate::codec::tasks::result_followups_delegates_to_record(held, context)?),
         jig_domain_core_vocabulary::tasks::ResultFollowups::Proposal(held) => crate::tasks_v13::ResultFollowups::Proposal(Box::new(crate::tasks_v13::ResultFollowupsProposal { value: proposal_to_record(held, context)? })),
     })
 }
 
-pub fn result_followups_to_domain(record: crate::tasks_v13::ResultFollowups, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::ResultFollowups, crate::tasks_v13::Problem> {
+pub fn result_followups_to_domain(record: crate::tasks_v13::ResultFollowups, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::ResultFollowups, crate::tasks_v13::Problem> {
     Ok(match record {
         crate::tasks_v13::ResultFollowups::Delegates(held) => jig_domain_core_vocabulary::tasks::ResultFollowups::Delegates(crate::codec::tasks::result_followups_delegates_to_domain(held, context)?),
         crate::tasks_v13::ResultFollowups::Proposal(held) => jig_domain_core_vocabulary::tasks::ResultFollowups::Proposal(Box::new({
@@ -5790,7 +5772,7 @@ pub fn suspended_to_domain(record: crate::tasks_v13::Suspended) -> jig_domain_co
     }
 }
 
-pub fn end_to_record(value: &jig_domain_core_vocabulary::tasks::End, context: &crate::codec::tasks::Context) -> Result<crate::tasks_v13::End, crate::tasks_v13::Problem> {
+pub fn end_to_record(value: &jig_domain_core_vocabulary::tasks::End, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::End, crate::tasks_v13::Problem> {
     Ok(match value {
         jig_domain_core_vocabulary::tasks::End::Finished { result: field_000000, cancel_delegates: field_000001 } => crate::tasks_v13::End::Finished(crate::tasks_v13::EndFinished {
             result: crate::codec::tasks::task_result_to_record(field_000000, context)?,
@@ -5816,7 +5798,7 @@ pub fn end_to_record(value: &jig_domain_core_vocabulary::tasks::End, context: &c
     })
 }
 
-pub fn end_to_domain(record: crate::tasks_v13::End, context: &crate::codec::tasks::Context) -> Result<jig_domain_core_vocabulary::tasks::End, crate::tasks_v13::Problem> {
+pub fn end_to_domain(record: crate::tasks_v13::End, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::End, crate::tasks_v13::Problem> {
     Ok(match record {
         crate::tasks_v13::End::Finished(held) => {
             let crate::tasks_v13::EndFinished { result: field_000000, cancel_delegates: field_000001 } = held;

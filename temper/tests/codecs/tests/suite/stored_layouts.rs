@@ -356,6 +356,7 @@ const FAMILY: KeptFamily = KeptFamily {
     map: store::KeptMap::Store,
     keys: &[],
     frames: None,
+    job_spec: None,
     types: &[store::ValueType { number: 7, root: "Value", variant: None, keys: &[] }],
     retired: &[],
 };
@@ -526,6 +527,7 @@ fn frame_body_and_turn_must_each_derive_independently() {
         current: BODY,
         types: &[],
         frames: Some(store::Frames { root: "Frame", number: 0 }),
+        job_spec: None,
         ..FAMILY
     };
     const TURN_FAMILY: KeptFamily = KeptFamily {
@@ -533,6 +535,7 @@ fn frame_body_and_turn_must_each_derive_independently() {
         current: NEXT,
         types: &[],
         frames: Some(store::Frames { root: "Turn", number: 0 }),
+        job_spec: None,
         ..FAMILY
     };
     let old = BTreeMap::from([("fixture-body".to_owned(), parsed(BODY)), ("fixture-turn".to_owned(), parsed(TURN))]);

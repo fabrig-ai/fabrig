@@ -11,11 +11,13 @@ pub mod record;
 pub mod state;
 mod summary;
 pub mod value;
+use super::job_specs::JobSpecs;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13::{self as wire, Record};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks as domain;
 pub use jig_protocol_store_tasks::admitted_limits;
+pub const JOB_SPEC_CEILING: u32 = wire::CEILINGS.job_spec_bytes;
 use skein_lib::Reader;
 
 /// Fixed item sizes without any collection or byte payload (protocol/store/records.md, 1).
@@ -385,8 +387,17 @@ pub fn encode(
     limits: &wire::Limits,
     names: &[jig_domain_core_vocabulary::settings::ModelName],
 ) -> Result<Box<[u8]>, wire::Problem> {
+    encode_with_specs(row, limits, names, JobSpecs::Undeclared)
+}
+
+pub fn encode_with_specs(
+    row: &domain::Stored,
+    limits: &wire::Limits,
+    names: &[jig_domain_core_vocabulary::settings::ModelName],
+    specs: JobSpecs<'_>,
+) -> Result<Box<[u8]>, wire::Problem> {
     let (models, moved) = models::encode(row, names)?;
-    let context = &Context::new(limits, Some(&moved));
+    let context = &mut Context::with_specs(limits, Some(&moved), specs);
     let value = match row {
         domain::Stored::Work(row) => wire::Value::Work(Box::new(mapped::work_record_to_record(row, context)?)),
         domain::Stored::PlacedHold(row) => wire::Value::PlacedHold(mapped::placed_hold_to_record(row)?),
@@ -410,11 +421,11 @@ pub fn encode(
         domain::Stored::EndedByProject(row) => wire::Value::EndedByProject(mapped::ended_by_project_to_record(row)),
         domain::Stored::Delegate(row) => wire::Value::Delegate(mapped::edge_to_record(row)),
         domain::Stored::Activity(row) => wire::Value::Activity(mapped::activity_line_to_record(row, context)?),
-        domain::Stored::Live(row) => wire::Value::LiveHot(record::live_hot(row, limits, Some(&moved))?),
+        domain::Stored::Live(row) => wire::Value::LiveHot(record::live_hot(row, context)?),
         domain::Stored::LiveCold { spec, contract, authority, instructions, .. } => {
-            wire::Value::LiveCold(record::live_cold(spec, contract, authority, instructions, limits, Some(&moved))?)
+            wire::Value::LiveCold(record::live_cold(spec, contract, authority, instructions.as_deref(), context)?)
         }
-        domain::Stored::Ended(row) => wire::Value::EndedTalk(record::task_record(row, limits, Some(&moved))?),
+        domain::Stored::Ended(row) => wire::Value::EndedTalk(record::task_record_with(row, context)?),
         domain::Stored::Stub(row) => wire::Value::Stub(mapped::stub_to_record(row)),
         domain::Stored::Summary(row) => wire::Value::Summary(Box::new(summary::encode(row))),
         domain::Stored::Retention(row) => wire::Value::Retention(mapped::retention_row_to_record(row)),
@@ -429,8 +440,17 @@ pub fn decode(
     limits: &wire::Limits,
     names: &[jig_domain_core_vocabulary::settings::ModelName],
 ) -> Result<domain::Stored, wire::Problem> {
-    let context = &Context::new(limits, None);
-    let wire::Row { value, models: kept } = wire::Row::decode(limits, &mut Reader::new(bytes))?;
+    decode_with_specs(bytes, limits, names, JobSpecs::Undeclared)
+}
+
+pub fn decode_with_specs(
+    bytes: &[u8],
+    limits: &wire::Limits,
+    names: &[jig_domain_core_vocabulary::settings::ModelName],
+    specs: JobSpecs<'_>,
+) -> Result<domain::Stored, wire::Problem> {
+    let context = &mut Context::with_specs(limits, None, specs);
+    let wire::Row { value, models: kept } = wire::Row::decode(&context.read_limits(), &mut Reader::new(bytes))?;
     let mut row = match value {
         wire::Value::Work(row) => domain::Stored::Work(Box::new(mapped::work_record_to_domain(*row, context)?)),
         wire::Value::Summary(row) => domain::Stored::Summary(Box::new(summary::decode(*row)?)),
@@ -438,7 +458,7 @@ pub fn decode(
         wire::Value::LiveHot(_) | wire::Value::LiveCold(_) => {
             return Err(wire::Problem { path: wire::paths::ROW_VALUE, reason: skein_codec::Reason::Bound });
         }
-        wire::Value::EndedTalk(row) => domain::Stored::Ended(Box::new(record::read_task_record(row, limits)?)),
+        wire::Value::EndedTalk(row) => domain::Stored::Ended(Box::new(record::read_task_record(row, context)?)),
         wire::Value::PlacedHold(row) => domain::Stored::PlacedHold(Box::new(mapped::placed_hold_to_domain(row))),
         wire::Value::Update(row) => domain::Stored::Update(mapped::update_to_domain(row)),
         wire::Value::Result(row) => domain::Stored::Result(mapped::result_row_to_domain(row)),
@@ -447,7 +467,7 @@ pub fn decode(
         wire::Value::EndedByProject(row) => domain::Stored::EndedByProject(mapped::ended_by_project_to_domain(row)),
         wire::Value::Delegate(row) => domain::Stored::Delegate(mapped::edge_to_domain(row)),
         wire::Value::Activity(row) => domain::Stored::Activity(mapped::activity_line_to_domain(row, context)?),
-        wire::Value::Ended(row) => domain::Stored::Ended(Box::new(record::read_before_talk(row, limits)?)),
+        wire::Value::Ended(row) => domain::Stored::Ended(Box::new(record::read_before_talk(row, context)?)),
         wire::Value::Stub(row) => domain::Stored::Stub(mapped::stub_to_domain(row)),
         wire::Value::Ledger(value) => domain::Stored::Ledger(mapped::funding_record_to_domain(value)),
         wire::Value::History(value) => domain::Stored::History(mapped::history_to_domain(*value, context)?),
@@ -474,7 +494,18 @@ pub fn decode_cold(
     limits: &wire::Limits,
     names: &[jig_domain_core_vocabulary::settings::ModelName],
 ) -> Result<domain::Stored, wire::Problem> {
-    let wire::Row { value: part, models: kept } = wire::Row::decode(limits, &mut Reader::new(bytes))?;
+    decode_cold_with_specs(number, bytes, limits, names, JobSpecs::Undeclared)
+}
+
+pub fn decode_cold_with_specs(
+    number: u64,
+    bytes: &[u8],
+    limits: &wire::Limits,
+    names: &[jig_domain_core_vocabulary::settings::ModelName],
+    specs: JobSpecs<'_>,
+) -> Result<domain::Stored, wire::Problem> {
+    let context = &mut Context::with_specs(limits, None, specs);
+    let wire::Row { value: part, models: kept } = wire::Row::decode(&context.read_limits(), &mut Reader::new(bytes))?;
     let cold = match part {
         wire::Value::LiveCold(cold) => cold,
         wire::Value::Work(_)
@@ -507,7 +538,7 @@ pub fn decode_cold(
     let wire::LiveCold { spec, contract, authority, instructions } = cold;
     let mut row = domain::Stored::LiveCold {
         number,
-        spec: Box::new(value::read_spec(spec, limits)?),
+        spec: Box::new(value::read_spec_with(spec, context)?),
         contract: value::read_contract(contract, limits)?,
         authority: value::read_authority(authority, limits)?,
         instructions,
@@ -522,7 +553,19 @@ pub fn decode_live(
     limits: &wire::Limits,
     names: &[jig_domain_core_vocabulary::settings::ModelName],
 ) -> Result<domain::Stored, wire::Problem> {
-    let wire::Row { value: part, models: hot_names } = wire::Row::decode(limits, &mut Reader::new(hot))?;
+    decode_live_with_specs(hot, cold, limits, names, JobSpecs::Undeclared)
+}
+
+pub fn decode_live_with_specs(
+    hot: &[u8],
+    cold: &[u8],
+    limits: &wire::Limits,
+    names: &[jig_domain_core_vocabulary::settings::ModelName],
+    specs: JobSpecs<'_>,
+) -> Result<domain::Stored, wire::Problem> {
+    let context = &mut Context::with_specs(limits, None, specs);
+    let read = context.read_limits();
+    let wire::Row { value: part, models: hot_names } = wire::Row::decode(&read, &mut Reader::new(hot))?;
     let hot = match part {
         wire::Value::LiveHot(hot) => hot,
         wire::Value::Work(_)
@@ -552,7 +595,7 @@ pub fn decode_live(
             return Err(wire::Problem { path: wire::paths::ROW_VALUE, reason: skein_codec::Reason::Bound });
         }
     };
-    let wire::Row { value: part, models: cold_names } = wire::Row::decode(limits, &mut Reader::new(cold))?;
+    let wire::Row { value: part, models: cold_names } = wire::Row::decode(&read, &mut Reader::new(cold))?;
     let cold = match part {
         wire::Value::LiveCold(cold) => cold,
         wire::Value::Work(_)
@@ -582,7 +625,7 @@ pub fn decode_live(
             return Err(wire::Problem { path: wire::paths::ROW_VALUE, reason: skein_codec::Reason::Bound });
         }
     };
-    let record = record::read_live(hot, cold, limits)?;
+    let record = record::read_live(hot, cold, context)?;
     let models = record.authority.models.remap(&models::moves(&cold_names, names));
     let mut row = domain::Stored::Live(Box::new(record));
     row.remap_models(&models::moves(&hot_names, names));
@@ -618,19 +661,32 @@ pub fn decode_live(
 /// Translation context: the family's limits and the row's model-name remap.
 /// Carried values have no remap (skein/docs/design/data/codec/maps.md, 4).
 #[derive(Debug)]
-pub struct Context {
-    limits: wire::Limits,
-    moved: Option<[u64; 64]>,
+pub struct Context<'a> {
+    limits: &'a wire::Limits,
+    moved: Option<&'a [u64; 64]>,
+    specs: JobSpecs<'a>,
 }
-impl Context {
-    pub(crate) fn new(limits: &wire::Limits, moved: Option<&[u64; 64]>) -> Self {
-        Self { limits: *limits, moved: moved.copied() }
+impl<'a> Context<'a> {
+    pub(crate) fn new(limits: &'a wire::Limits, moved: Option<&'a [u64; 64]>) -> Self {
+        Self::with_specs(limits, moved, JobSpecs::Undeclared)
+    }
+
+    pub(crate) fn with_specs(limits: &'a wire::Limits, moved: Option<&'a [u64; 64]>, specs: JobSpecs<'a>) -> Self {
+        Self { limits, moved, specs }
+    }
+
+    fn without_model_moves(&mut self) -> Context<'_> {
+        Context::with_specs(self.limits, None, self.specs.borrow())
+    }
+
+    fn read_limits(&self) -> wire::Limits {
+        self.specs.limits(self.limits)
     }
 }
 
 // A Word's holding is only used in the task's unrecorded inbox members.
 // Activity and waiting inbox words use the bare translation.
-pub fn word_to_record(word: &domain::Word, context: &Context) -> Result<wire::Word, wire::Problem> {
+pub fn word_to_record(word: &domain::Word, context: &mut Context<'_>) -> Result<wire::Word, wire::Problem> {
     Ok(wire::Word {
         number: word.number,
         from: mapped::party_to_record(&word.from),
@@ -648,7 +704,7 @@ pub fn word_to_record(word: &domain::Word, context: &Context) -> Result<wire::Wo
     })
 }
 
-pub fn word_to_domain(word: wire::Word, context: &Context) -> Result<domain::Word, wire::Problem> {
+pub fn word_to_domain(word: wire::Word, context: &mut Context<'_>) -> Result<domain::Word, wire::Problem> {
     Ok(domain::Word {
         number: word.number,
         from: mapped::party_to_domain(word.from),
@@ -741,52 +797,70 @@ pub fn reasons_to_domain(value: u32) -> Result<domain::Reasons, skein_codec::Rea
     if value.is_known() { Ok(value) } else { Err(skein_codec::Reason::Bound) }
 }
 
-pub fn name_to_record(value: &domain::Name, context: &Context) -> Result<wire::Name, wire::Problem> {
-    value::name(value, &context.limits)
+pub fn name_to_record(value: &domain::Name, context: &mut Context<'_>) -> Result<wire::Name, wire::Problem> {
+    value::name(value, context.limits)
 }
-pub fn name_to_domain(record: wire::Name, context: &Context) -> Result<domain::Name, wire::Problem> {
-    value::read_name(record, &context.limits)
-}
-
-pub fn spec_to_record(value: &domain::Spec, context: &Context) -> Result<wire::Spec, wire::Problem> {
-    value::spec(value, &context.limits)
-}
-pub fn spec_to_domain(record: wire::Spec, context: &Context) -> Result<domain::Spec, wire::Problem> {
-    value::read_spec(record, &context.limits)
+pub fn name_to_domain(record: wire::Name, context: &mut Context<'_>) -> Result<domain::Name, wire::Problem> {
+    value::read_name(record, context.limits)
 }
 
-pub fn task_result_to_record(value: &domain::TaskResult, context: &Context) -> Result<wire::TaskResult, wire::Problem> {
-    phase::result(value, &context.limits)
+pub fn spec_to_record(value: &domain::Spec, context: &mut Context<'_>) -> Result<wire::Spec, wire::Problem> {
+    value::spec_with(value, context)
 }
-pub fn task_result_to_domain(record: wire::TaskResult, context: &Context) -> Result<domain::TaskResult, wire::Problem> {
-    phase::read_result(record, &context.limits)
+pub fn spec_to_domain(record: wire::Spec, context: &mut Context<'_>) -> Result<domain::Spec, wire::Problem> {
+    value::read_spec_with(record, context)
 }
 
-pub fn authority_to_record(value: &domain::Authority, context: &Context) -> Result<wire::Authority, wire::Problem> {
-    value::authority(value, &context.limits, context.moved.as_ref())
+pub fn task_result_to_record(
+    value: &domain::TaskResult,
+    context: &mut Context<'_>,
+) -> Result<wire::TaskResult, wire::Problem> {
+    phase::result(value, context.limits)
 }
-pub fn authority_to_domain(record: wire::Authority, context: &Context) -> Result<domain::Authority, wire::Problem> {
-    value::read_authority(record, &context.limits)
+pub fn task_result_to_domain(
+    record: wire::TaskResult,
+    context: &mut Context<'_>,
+) -> Result<domain::TaskResult, wire::Problem> {
+    phase::read_result(record, context.limits)
+}
+
+pub fn authority_to_record(
+    value: &domain::Authority,
+    context: &mut Context<'_>,
+) -> Result<wire::Authority, wire::Problem> {
+    value::authority(value, context.limits, context.moved)
+}
+pub fn authority_to_domain(
+    record: wire::Authority,
+    context: &mut Context<'_>,
+) -> Result<domain::Authority, wire::Problem> {
+    value::read_authority(record, context.limits)
 }
 
 pub fn proposal_action_to_record(
     value: &domain::ProposalAction,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<wire::ProposalAction, wire::Problem> {
-    proposals::action(value, &context.limits, context.moved.as_ref())
+    proposals::action(value, context)
 }
 pub fn proposal_action_to_domain(
     record: wire::ProposalAction,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<domain::ProposalAction, wire::Problem> {
-    proposals::read_action(record, &context.limits)
+    proposals::read_action(record, context)
 }
 
-pub fn result_kind_to_record(value: &domain::ResultKind, context: &Context) -> Result<wire::ResultKind, wire::Problem> {
-    activity::result_kind(value, &context.limits)
+pub fn result_kind_to_record(
+    value: &domain::ResultKind,
+    context: &mut Context<'_>,
+) -> Result<wire::ResultKind, wire::Problem> {
+    activity::result_kind(value, context.limits)
 }
-pub fn result_kind_to_domain(record: wire::ResultKind, context: &Context) -> Result<domain::ResultKind, wire::Problem> {
-    activity::read_result_kind(record, &context.limits)
+pub fn result_kind_to_domain(
+    record: wire::ResultKind,
+    context: &mut Context<'_>,
+) -> Result<domain::ResultKind, wire::Problem> {
+    activity::read_result_kind(record, context.limits)
 }
 
 #[must_use]
@@ -800,22 +874,22 @@ pub fn why_to_domain(record: wire::Why) -> domain::Why {
 
 pub fn recurring_template_to_record(
     value: &domain::RecurringTemplate,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<wire::RecurringTemplate, wire::Problem> {
-    phase::template(value, &context.limits, context.moved.as_ref())
+    phase::template_with(value, context)
 }
 pub fn recurring_template_to_domain(
     record: wire::RecurringTemplate,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<domain::RecurringTemplate, wire::Problem> {
-    phase::read_template(record, &context.limits)
+    phase::read_template_with(record, context)
 }
 
 pub fn part_path_to_record(
     value: &skein_lib::List<Box<[u8]>>,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<wire::PartPath, wire::Problem> {
-    let limits = &context.limits;
+    let limits = context.limits;
     let segments =
         pieces::part_segments(value.as_slice(), limits, limits.part_path_segments, wire::paths::PART_PATH_SEGMENTS)?;
     let mut bytes = 0_usize;
@@ -829,9 +903,9 @@ pub fn part_path_to_record(
 }
 pub fn part_path_to_domain(
     record: wire::PartPath,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<skein_lib::List<Box<[u8]>>, wire::Problem> {
-    let limits = &context.limits;
+    let limits = context.limits;
     let segments = pieces::read_part_segments(record.segments, limits, wire::paths::PART_PATH_SEGMENTS)?;
     let mut members = skein_lib::List::with_capacity(u32::try_from(segments.len()).expect("bounded path"));
     let mut bytes = 0_usize;
@@ -846,24 +920,23 @@ pub fn part_path_to_domain(
 }
 pub fn result_followups_delegates_to_record(
     value: &[domain::New],
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<wire::ResultFollowupsDelegates, wire::Problem> {
-    let limits = &context.limits;
+    let limits = context.limits;
     Ok(wire::ResultFollowupsDelegates {
         value: pieces::creations(
             value,
-            limits,
+            context,
             limits.result_followups_delegates_value,
             wire::paths::RESULT_FOLLOWUPS_DELEGATES_VALUE,
-            context.moved.as_ref(),
         )?,
     })
 }
 pub fn result_followups_delegates_to_domain(
     record: wire::ResultFollowupsDelegates,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<Box<[domain::New]>, wire::Problem> {
-    pieces::read_creations(record.value, &context.limits, wire::paths::RESULT_FOLLOWUPS_DELEGATES_VALUE)
+    pieces::read_creations(record.value, context, wire::paths::RESULT_FOLLOWUPS_DELEGATES_VALUE)
 }
 
 pub use proposals::{person_action_to_domain, person_action_to_record};
@@ -878,9 +951,15 @@ pub fn models_to_domain(record: wire::Models) -> domain::Models {
     domain::Models::from_parts(record.bits, record.all)
 }
 
-pub fn contract_to_record(record: &domain::Contract, context: &Context) -> Result<wire::Contract, wire::Problem> {
-    value::contract(record, &context.limits)
+pub fn contract_to_record(
+    record: &domain::Contract,
+    context: &mut Context<'_>,
+) -> Result<wire::Contract, wire::Problem> {
+    value::contract(record, context.limits)
 }
-pub fn contract_to_domain(record: wire::Contract, context: &Context) -> Result<domain::Contract, wire::Problem> {
-    value::read_contract(record, &context.limits)
+pub fn contract_to_domain(
+    record: wire::Contract,
+    context: &mut Context<'_>,
+) -> Result<domain::Contract, wire::Problem> {
+    value::read_contract(record, context.limits)
 }

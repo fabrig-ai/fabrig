@@ -485,6 +485,7 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
                 Keys { from: &[131], to: &[132], root: "Row" },
             ],
             frames: None,
+            job_spec: None,
         },
         KeptFamily {
             retired: &[],
@@ -494,6 +495,7 @@ pub const OWNER_SET: OwnerSet = OwnerSet {
             map: KeptMap::Secrets,
             keys: &[Keys { from: &[], to: &[0x80], root: "Stored" }],
             frames: None,
+            job_spec: None,
         },
     ],
 };

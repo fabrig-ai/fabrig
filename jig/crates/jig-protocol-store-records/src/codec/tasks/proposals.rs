@@ -13,25 +13,26 @@ pub fn amendment(
     limits: &wire::Limits,
     moved: Option<&[u64; 64]>,
 ) -> Result<wire::Amendment, wire::Problem> {
-    mapped::amendment_to_record(source, &Context::new(limits, moved))
+    mapped::amendment_to_record(source, &mut Context::new(limits, moved))
 }
 /// Read `Amendment` from its store record.
 pub fn read_amendment(source: wire::Amendment, limits: &wire::Limits) -> Result<domain::Amendment, wire::Problem> {
-    mapped::amendment_to_domain(source, &Context::new(limits, None))
+    mapped::amendment_to_domain(source, &mut Context::new(limits, None))
 }
 
 /// Translate `ProposalAction` to its store value.
 pub fn action(
     source: &domain::ProposalAction,
-    limits: &wire::Limits,
-    moved: Option<&[u64; 64]>,
+    context: &mut Context<'_>,
 ) -> Result<wire::ProposalAction, wire::Problem> {
+    let limits = context.limits;
+    let moved = context.moved;
     Ok(match source {
         domain::ProposalAction::Settings { against, items, projects } => {
             wire::ProposalAction::Settings(setting_heads(*against, items, projects, limits)?)
         }
         domain::ProposalAction::Batch(value) => {
-            wire::ProposalAction::Batch(wire::ProposedBatch { members: batch(value, limits, moved)? })
+            wire::ProposalAction::Batch(wire::ProposedBatch { members: batch(value, context)? })
         }
         domain::ProposalAction::Effect { connector, authority, attempt, completion, position, purpose } => {
             wire::ProposalAction::Effect(wire::ProposedEffect {
@@ -55,7 +56,7 @@ pub fn action(
             wire::ProposalAction::Amend(Box::new(wire::ProposedAmendment {
                 task: *task,
                 revision: *revision,
-                amendment: mapped::amendment_to_record(amendment, &Context::new(limits, moved))?,
+                amendment: mapped::amendment_to_record(amendment, context)?,
             }))
         }
         domain::ProposalAction::Widen { task, authority } => wire::ProposalAction::Widen(wire::ProposedWidening {
@@ -71,9 +72,9 @@ pub fn action(
 /// Read `ProposalAction` from its store value.
 pub fn read_action(
     source: wire::ProposalAction,
-    limits: &wire::Limits,
+    context: &mut Context<'_>,
 ) -> Result<domain::ProposalAction, wire::Problem> {
-    let context = &Context::new(limits, None);
+    let limits = context.limits;
     Ok(match source {
         wire::ProposalAction::Settings(value) => {
             let mut items = List::with_capacity(value.items.len());
@@ -88,7 +89,7 @@ pub fn read_action(
         }
         wire::ProposalAction::Batch(value) => {
             let wire::ProposedBatch { members } = value;
-            domain::ProposalAction::Batch(read_batch(members, limits)?)
+            domain::ProposalAction::Batch(read_batch(members, context)?)
         }
         wire::ProposalAction::Effect(value) => {
             let wire::ProposedEffect { connector, authority, attempt, completion, position, purpose } = value;
@@ -139,11 +140,11 @@ pub fn proposal(
     limits: &wire::Limits,
     moved: Option<&[u64; 64]>,
 ) -> Result<wire::Proposal, wire::Problem> {
-    mapped::proposal_to_record(source, &Context::new(limits, moved))
+    mapped::proposal_to_record(source, &mut Context::new(limits, moved))
 }
 /// Read `Proposal` from its store record.
 pub fn read_proposal(source: wire::Proposal, limits: &wire::Limits) -> Result<domain::Proposal, wire::Problem> {
-    mapped::proposal_to_domain(source, &Context::new(limits, None))
+    mapped::proposal_to_domain(source, &mut Context::new(limits, None))
 }
 
 /// Translate `PersonProposal` to its store record.
@@ -152,14 +153,19 @@ pub fn person_proposal(
     limits: &wire::Limits,
     moved: Option<&[u64; 64]>,
 ) -> Result<wire::PersonProposal, wire::Problem> {
-    mapped::person_proposal_to_record(source, &Context::new(limits, moved))
+    mapped::person_proposal_to_record(source, &mut Context::new(limits, moved))
 }
 
-fn batch(source: &[domain::New], limits: &wire::Limits, moved: Option<&[u64; 64]>) -> Result<Box<[u8]>, wire::Problem> {
-    super::pieces::creations(source, limits, limits.proposed_batch_members, wire::paths::PROPOSED_BATCH_MEMBERS, moved)
+fn batch(source: &[domain::New], context: &mut Context<'_>) -> Result<Box<[u8]>, wire::Problem> {
+    super::pieces::creations(
+        source,
+        context,
+        context.limits.proposed_batch_members,
+        wire::paths::PROPOSED_BATCH_MEMBERS,
+    )
 }
-fn read_batch(source: Box<[u8]>, limits: &wire::Limits) -> Result<Box<[domain::New]>, wire::Problem> {
-    super::pieces::read_creations(source, limits, wire::paths::PROPOSED_BATCH_MEMBERS)
+fn read_batch(source: Box<[u8]>, context: &mut Context<'_>) -> Result<Box<[domain::New]>, wire::Problem> {
+    super::pieces::read_creations(source, context, wire::paths::PROPOSED_BATCH_MEMBERS)
 }
 fn setting_heads(
     against: u32,
@@ -191,31 +197,29 @@ fn setting_heads(
 
 pub fn person_action_to_record(
     value: &domain::PersonAction,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<wire::PersonAction, wire::Problem> {
-    let limits = &context.limits;
-    let moved = context.moved.as_ref();
+    let limits = context.limits;
     Ok(match value {
         domain::PersonAction::Settings { against, items } => {
             wire::PersonAction::Settings(setting_heads(*against, items, &[], limits)?)
         }
         domain::PersonAction::Batch(members) => {
-            wire::PersonAction::Batch(wire::ProposedBatch { members: batch(members, limits, moved)? })
+            wire::PersonAction::Batch(wire::ProposedBatch { members: batch(members, context)? })
         }
         domain::PersonAction::Amend { task, revision, amendment } => {
             wire::PersonAction::Amend(Box::new(wire::ProposedAmendment {
                 task: *task,
                 revision: *revision,
-                amendment: mapped::amendment_to_record(amendment, &Context::new(limits, moved))?,
+                amendment: mapped::amendment_to_record(amendment, context)?,
             }))
         }
     })
 }
 pub fn person_action_to_domain(
     value: wire::PersonAction,
-    context: &Context,
+    context: &mut Context<'_>,
 ) -> Result<domain::PersonAction, wire::Problem> {
-    let limits = &context.limits;
     Ok(match value {
         wire::PersonAction::Settings(row) => {
             let mut items = List::with_capacity(domain::SETTINGS_ITEMS);
@@ -224,13 +228,13 @@ pub fn person_action_to_domain(
             }
             domain::PersonAction::Settings { against: row.against, items: items.into_boxed() }
         }
-        wire::PersonAction::Batch(batch) => domain::PersonAction::Batch(read_batch(batch.members, limits)?),
+        wire::PersonAction::Batch(batch) => domain::PersonAction::Batch(read_batch(batch.members, context)?),
         wire::PersonAction::Amend(value) => {
             let wire::ProposedAmendment { task, revision, amendment } = *value;
             domain::PersonAction::Amend {
                 task,
                 revision,
-                amendment: Box::new(mapped::amendment_to_domain(amendment, &Context::new(limits, None))?),
+                amendment: Box::new(mapped::amendment_to_domain(amendment, context)?),
             }
         }
     })
