@@ -45,12 +45,36 @@ struct StockBox {
     login: Option<LoginState>,
 }
 
+enum WrittenStock {
+    Current,
+    WithoutModel(u32),
+    WithOutput(u32),
+}
+
+impl WrittenStock {
+    fn apply(self, config: &mut engine::Config) {
+        let models = &mut config.core.defaults.models;
+        match self {
+            Self::Current => return,
+            Self::WithoutModel(number) => {
+                *models = models.iter().filter(|model| model.number != number).cloned().collect();
+            }
+            Self::WithOutput(output) => {
+                for entry in &mut **models {
+                    entry.model.output = output;
+                }
+            }
+        }
+        config.core.settings.models = core::settings::catalogue::rows(models);
+    }
+}
+
 fn stock_box(account: OneAccount) -> StockBox {
-    stock_box_written(account, |_| {})
+    stock_box_written(account, WrittenStock::Current)
 }
 
 /// A box whose store was written by `written`'s stock; `config` keeps the binary's stock for a restart.
-fn stock_box_written(account: OneAccount, written: impl FnOnce(&mut engine::Config)) -> StockBox {
+fn stock_box_written(account: OneAccount, written: WrittenStock) -> StockBox {
     let document = stock::generated();
     let parsed = stock::engine(&document);
     assert_eq!(parsed.llm.models[0].model.name.as_ref(), CLAUDE, "stock must put Claude first");
@@ -93,7 +117,7 @@ fn stock_box_written(account: OneAccount, written: impl FnOnce(&mut engine::Conf
         playground: None,
     };
     let restart = temper_engine_domain_world::oracle::config::copy(&config);
-    written(&mut config);
+    written.apply(&mut config);
     let models = config.core.settings.models.clone();
     let templates = config.core.defaults.templates.clone();
     let charters = config.core.defaults.charters.clone();
@@ -916,11 +940,7 @@ fn init_limits_hold_eight_models_and_five_previews_per_project_on_the_wire() {
 fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
     use core::settings::{Changed, ModelSource, Record, Setting, Value};
 
-    let mut world = stock_box_written(OneAccount::None, |config| {
-        config.core.defaults.models =
-            config.core.defaults.models.iter().filter(|model| model.number != 9).cloned().collect();
-        config.core.settings.models = core::settings::catalogue::rows(&config.core.defaults.models);
-    });
+    let mut world = stock_box_written(OneAccount::None, WrittenStock::WithoutModel(9));
     let stock = Setting::Model(9);
     let own = Setting::Model(64);
     assert!(test_access::core(world.driver.root.test_engine()).settings.current().value(stock).is_none());
@@ -1009,12 +1029,7 @@ fn a_release_raises_the_stock_output_past_the_stored_model_changes() {
             .expect("the task's stored LLM choice")
     }
 
-    let mut world = stock_box_written(OneAccount::Claude, |config| {
-        for entry in &mut config.core.defaults.models {
-            entry.model.output = WRITTEN;
-        }
-        config.core.settings.models = core::settings::catalogue::rows(&config.core.defaults.models);
-    });
+    let mut world = stock_box_written(OneAccount::Claude, WrittenStock::WithOutput(WRITTEN));
     let task = world.create(1, Some(CLAUDE));
     let chosen = stored_choice(&world, task);
     assert_eq!(chosen.main.model, 0, "model index 0 names catalogue model 1");
@@ -1051,15 +1066,19 @@ fn a_release_raises_the_stock_output_past_the_stored_model_changes() {
             released = Some(revision);
         }
     }
-    let mut raised = Vec::new();
-    for item in &released.expect("the release's revision").items {
-        let Setting::Model(number) = item.setting else { continue };
-        let Edit::Set(Value::Model(entry)) = &item.edit else { panic!("model {number}: {:?}", item.edit) };
-        assert_eq!(entry.model.output, OUTPUT, "model {number}");
-        raised.push(number);
-    }
+    let mut raised: Box<[u32]> = released
+        .expect("the release's revision")
+        .items
+        .iter()
+        .filter_map(|item| {
+            let Setting::Model(number) = item.setting else { return None };
+            let Edit::Set(Value::Model(entry)) = &item.edit else { panic!("model {number}: {:?}", item.edit) };
+            assert_eq!(entry.model.output, OUTPUT, "model {number}");
+            Some(number)
+        })
+        .collect();
     raised.sort_unstable();
-    assert_eq!(raised, [2_u32, 3, 5, 6, 7, 9], "the release carries the unchanged stock models");
+    assert_eq!(raised.as_ref(), [2_u32, 3, 5, 6, 7, 9], "the release carries the unchanged stock models");
 
     let current = test_access::core(world.driver.root.test_engine()).settings.current();
     for (number, value) in &changes {
