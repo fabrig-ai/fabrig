@@ -279,10 +279,11 @@ fn a_delegated_question_walks_its_choices_and_prints_repeatably() {
         r#"walk 2
 after project
 tui approve
-tui see "Ask for a change, or ask temper."
-tui key paste "/change Choose a report format"
+tui see "What do you want to do in "
+tui key paste "Choose a report format"
 tui key enter
-tui see "A report format question waits for you."
+tui see "1. Hand it over"
+tui key enter
 tui see "report-format: text or table?"
 tui key paste "/new"
 tui key enter
@@ -298,22 +299,27 @@ tui see "Nothing else needs you."
 tui mark
 "#,
     );
-    // The playground's first chat is T1; its delegated goal is T2.
+    // The playground's first chat is T1; the producer asks its change, T2.
     fs::write(
         f.root().join(TUI).join("question/scripts.json"),
-        r#"{
-  "asked": [{
-    "cue": "Choose a report format",
-    "turns": [{
-      "lines": [{"call": "goal", "arguments": {"words": "Ask which report format."}}],
-      "finish": "tool_calls", "tokens": 32
-    }, "A report format question waits for you."]
-  }],
+        r###"{
   "cued": [{
-    "cue": "Ask which report format.",
+    "cue": "## Task\n\nChoose a report format",
+    "turns": [{
+      "lines": [{"call": "write", "arguments": {
+        "path": "report-format.md", "content": "Ask whether to use Text or Table.\n"
+      }}], "finish": "tool_calls", "tokens": 32
+    }, {
+      "lines": [{"call": "deliver", "arguments": {"fields": {
+        "way": "hand-it-over", "title": "Ask which report format.",
+        "body": "Ask the person to choose Text or Table before proceeding."
+      }}}], "finish": "tool_calls", "tokens": 32
+    }, "The report format still needs a decision."]
+  }, {
+    "cue": "## Task\n\nAsk which report format.",
     "turns": [{
       "lines": [{"call": "message", "arguments": {
-        "target": 1, "form": "question",
+        "target": 2, "form": "question",
         "words": "report-format: text or table?\nChoice: Text (recommended)\nChoice: Table"
       }}], "finish": "tool_calls", "tokens": 32
     }, {
@@ -321,14 +327,14 @@ tui mark
       "finish": "tool_calls", "tokens": 16
     }, {
       "lines": [{"call": "finish", "arguments": {
-        "form": "report", "text": "The report format is agreed.", "fields": {}
+        "form": "failure", "reason": "The format is agreed; this scripted change writes no files."
       }}], "finish": "tool_calls", "tokens": 16
     }],
     "inputs": [{"cue": "Text", "turn": 2}, {"cue": "Table", "turn": 2},
                {"cue": "Message ", "turn": 1}, {"cue": "", "turn": 0}]
   }],
   "otherwise": ["No scripted request matched."]
-}"#,
+}"###,
     )
     .expect("question scripts");
     let a = f.root().join("a");

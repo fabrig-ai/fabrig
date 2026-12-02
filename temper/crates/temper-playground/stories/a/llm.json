@@ -251,6 +251,10 @@
           "tokens": 24
         }
       ]
+    },
+    {
+      "cue": "## Task\n\nAdd CSV export to widget\n[Report: at most ",
+      "turns": ["I can plan CSV export in this copy of widget."]
     }
   ],
   "listen": {
