@@ -420,7 +420,7 @@ record RunWhyMessage
 record RunWhyRetry
 enum RunWhy = c::RunWhy
 enum InvalidReason = c::InvalidReason
-record RunEndFailed
+record RunEndFailed { unreadable via s::text }
 enum SuspendWhy = c::SuspendWhy
 record RunEndSuspended
 enum RunEnd = c::RunEnd

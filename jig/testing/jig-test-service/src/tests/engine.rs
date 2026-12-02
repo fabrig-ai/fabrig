@@ -619,16 +619,36 @@ fn the_workers_listener_opens_before_the_restart() {
 }
 #[test]
 fn a_result_that_does_not_decode_fails_its_attempt_as_invalid() {
+    use smith_charter::{Form, Record as _, RunResult};
+
     for bytes in [b"".as_slice(), b"broken", &[0, 2]] {
-        let ended = wire_answer(bytes, None);
-        assert_eq!(ended.end, Some(jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)));
+        assert_eq!(wire_answer(bytes, None).end, Some(invalid_result(b"its result does not decode")));
     }
+    for (form, label, words) in [
+        (Form::Change, None, b"its result's form does not translate".as_slice()),
+        (Form::Verdict, Some(Box::from(b"ok".as_slice())), b"its verdict label is not a 32-bit unsigned integer"),
+    ] {
+        let bytes = RunResult {
+            form,
+            label,
+            text: Box::new([]),
+            fields: skein_lib::List::with_capacity(0),
+            items: skein_lib::List::with_capacity(0),
+        }
+        .encode(&smith_charter::CEILINGS)
+        .expect("result encodes");
+        assert_eq!(wire_answer(&bytes, None).end, Some(invalid_result(words)));
+    }
+}
+
+fn invalid_result(words: &[u8]) -> jig_domain_tasks::End {
+    jig_domain_tasks::End::FailedWithReason { class: jig_domain_tasks::Class::Invalid, reason: Box::from(words) }
 }
 
 #[test]
 fn a_worker_cannot_claim_the_scripted_result_marker() {
     let ended = wire_answer(b"not a declared result", Some(skein_lib::Token::new(u64::MAX)));
-    assert_eq!(ended.end, Some(jig_domain_tasks::End::Failed(jig_domain_tasks::Class::Invalid)));
+    assert_eq!(ended.end, Some(invalid_result(b"its result does not decode")));
 }
 
 fn wire_answer(bytes: &[u8], left: Option<skein_lib::Token>) -> Box<jig_domain_core::engine::host::Ended> {

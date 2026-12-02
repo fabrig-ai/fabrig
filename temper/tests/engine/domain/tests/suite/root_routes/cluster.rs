@@ -17,7 +17,8 @@ const SPENT: u64 = 1;
 const REPLY: &[u8] = b"First worker replied.";
 const TICK: Duration = Duration::from_nanos(1);
 const READ: ReplyTo = ReplyTo::new(Token::new(402));
-const LOST: tasks::EndKind = tasks::EndKind::Failed { class: tasks::Class::Lost, invalid_result: None };
+const LOST: tasks::EndKind =
+    tasks::EndKind::Failed { class: tasks::Class::Lost, invalid_result: None, unreadable: None };
 
 fn chat_on_first_worker() -> (Driver, engine::Assignment) {
     let (configs, bounds) = stopped_worker::two_workers([91, 91].map(sharing_config), limits());

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x84, 0x76, 0xd4, 0x57, 0x6a, 0x18, 0x18, 0x00, 0xe6, 0x4f, 0x27, 0x5d, 0xdb, 0x2a, 0xd2, 0x6b, 0xb6, 0xa5, 0x44,
-    0xc1, 0xeb, 0x3c, 0x9e, 0xa0, 0xb3, 0x6f, 0x80, 0x36, 0xd2, 0x56, 0x83, 0x9d,
+    0x56, 0x13, 0xdd, 0x35, 0x8a, 0x32, 0x09, 0x5f, 0x04, 0x77, 0xa7, 0x27, 0xf9, 0x5c, 0xa4, 0x6e, 0xab, 0x7d, 0x6a,
+    0xbd, 0xff, 0x64, 0xe5, 0x07, 0xcd, 0x32, 0xa9, 0xcd, 0xc5, 0x17, 0xd6, 0xe1,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -144,6 +144,7 @@ pub struct Limits {
     pub word_result_approved_state: u32,
     pub word_result_verdict_fields: u32,
     pub word_words: u32,
+    pub run_end_failed_unreadable_some: u32,
     pub activity_words_words: u32,
     pub activity_kept_pending: u32,
     pub activity_now_written_line: u32,
@@ -571,6 +572,7 @@ pub const CEILINGS: Limits = Limits {
     word_result_approved_state: 65_536,
     word_result_verdict_fields: 32,
     word_words: 262_144,
+    run_end_failed_unreadable_some: 128,
     activity_words_words: 262_144,
     activity_kept_pending: 32,
     activity_now_written_line: 512,
@@ -998,6 +1000,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "word_result_approved_state",
     "word_result_verdict_fields",
     "word_words",
+    "run_end_failed_unreadable_some",
     "activity_words_words",
     "activity_kept_pending",
     "activity_now_written_line",
@@ -1429,6 +1432,7 @@ impl Limits {
             self.word_result_approved_state,
             self.word_result_verdict_fields,
             self.word_words,
+            self.run_end_failed_unreadable_some,
             self.activity_words_words,
             self.activity_kept_pending,
             self.activity_now_written_line,
@@ -1861,6 +1865,7 @@ impl Limits {
             word_result_approved_state: self.word_result_approved_state.min(most),
             word_result_verdict_fields: self.word_result_verdict_fields.min(most),
             word_words: self.word_words.min(most),
+            run_end_failed_unreadable_some: self.run_end_failed_unreadable_some.min(most),
             activity_words_words: self.activity_words_words.min(most),
             activity_kept_pending: self.activity_kept_pending.min(most),
             activity_now_written_line: self.activity_now_written_line.min(most),
@@ -2290,6 +2295,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WORD_RESULT_APPROVED_STATE,
     paths::WORD_RESULT_VERDICT_FIELDS,
     paths::WORD_WORDS,
+    paths::RUN_END_FAILED_UNREADABLE,
     paths::ACTIVITY_WORDS_WORDS,
     paths::ACTIVITY_KEPT_PENDING,
     paths::ACTIVITY_NOW_WRITTEN_LINE,
@@ -3949,6 +3955,7 @@ pub mod paths {
     pub const INVALID_REASON_TAG: Path = Path::new("InvalidReason (tag)");
     pub const RUN_END_FAILED_CLASS: Path = Path::new("RunEndFailed.class");
     pub const RUN_END_FAILED_INVALID_REASON: Path = Path::new("RunEndFailed.invalid_reason");
+    pub const RUN_END_FAILED_UNREADABLE: Path = Path::new("RunEndFailed.unreadable");
     pub const RUN_END_FAILED_TAIL: Path = Path::new("RunEndFailed (tail)");
     pub const SUSPEND_WHY_TAG: Path = Path::new("SuspendWhy (tag)");
     pub const RUN_END_SUSPENDED_WORKER: Path = Path::new("RunEndSuspended.worker");
@@ -35708,6 +35715,7 @@ impl Record for InvalidReason {
 pub struct RunEndFailed {
     pub class: HoldFailure,
     pub invalid_reason: Option<InvalidReason>,
+    pub unreadable: Option<Box<[u8]>>,
 }
 
 // Record: RunEndFailed.
@@ -35716,11 +35724,13 @@ impl RunEndFailed {
         skein_codec::bounds::Node::Named("HoldFailure"),
         skein_codec::bounds::Node::Named("InvalidReason"),
         skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, run_end_failed_unreadable_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 3;
+    pub const ENCODED_AT_ZERO: u64 = 8;
 }
 
 impl Record for RunEndFailed {
@@ -35747,6 +35757,7 @@ impl Record for RunEndFailed {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.class, limits, out, paths::RUN_END_FAILED_CLASS)?;
         field::write(field::Optional { item: field::Nested }, &self.invalid_reason, limits, out, paths::RUN_END_FAILED_INVALID_REASON)?;
+        field::write(field::Optional { item: field::Text { limit: limits.run_end_failed_unreadable_some.min(CEILINGS.run_end_failed_unreadable_some) } }, &self.unreadable, limits, out, paths::RUN_END_FAILED_UNREADABLE)?;
         Ok(())
     }
 
@@ -35754,6 +35765,7 @@ impl Record for RunEndFailed {
         Ok(Self {
             class: field::read(field::Nested, limits, reader, paths::RUN_END_FAILED_CLASS)?,
             invalid_reason: field::read(field::Optional { item: field::Nested }, limits, reader, paths::RUN_END_FAILED_INVALID_REASON)?,
+            unreadable: field::read(field::Optional { item: field::Text { limit: limits.run_end_failed_unreadable_some.min(CEILINGS.run_end_failed_unreadable_some) } }, limits, reader, paths::RUN_END_FAILED_UNREADABLE)?,
         })
     }
 }
@@ -35893,7 +35905,7 @@ impl RunEnd {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 6;
+    pub const ENCODED_AT_ZERO: u64 = 9;
 }
 
 impl Record for RunEnd {
@@ -36258,7 +36270,7 @@ impl ActivityRunEnded {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 22;
+    pub const ENCODED_AT_ZERO: u64 = 25;
 }
 
 impl Record for ActivityRunEnded {
@@ -42141,7 +42153,7 @@ impl AttemptLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 81;
+    pub const ENCODED_AT_ZERO: u64 = 84;
 }
 
 impl Record for AttemptLine {
@@ -42331,7 +42343,7 @@ impl HistoryRowAttempt {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 81;
+    pub const ENCODED_AT_ZERO: u64 = 84;
 }
 
 impl Record for HistoryRowAttempt {
@@ -77012,6 +77024,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.word_result_approved_state,
     CEILINGS.word_result_verdict_fields,
     CEILINGS.word_words,
+    CEILINGS.run_end_failed_unreadable_some,
     CEILINGS.activity_words_words,
     CEILINGS.activity_kept_pending,
     CEILINGS.activity_now_written_line,

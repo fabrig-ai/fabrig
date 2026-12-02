@@ -36,8 +36,10 @@ fn through_link(line: &t::ActivityLine) -> c::RunEnd {
     let limits = jig_client_protocol_link::Limits::new(jig_client_protocol_world::fixtures::domain_limits(), 1)
         .expect("client limits");
     let page = jig_client_protocol_link::translate::pages::activity_page(page, &limits).expect("client page");
-    let c::Activity::RunEnded { end, .. } = page.rows.get(0).expect("end row").source.line else { panic!("run ended") };
-    end
+    let c::Activity::RunEnded { end, .. } = &page.rows.get(0).expect("end row").source.line else {
+        panic!("run ended")
+    };
+    end.clone()
 }
 
 fn wire_page(line: &t::ActivityLine) -> w::ActivityPage {
@@ -76,7 +78,14 @@ fn a_contract_invalid_run_end_keeps_its_reason_through_the_link() {
         result: t::TaskResult::Verdict { fields: Box::new([]), code: 0, words: Box::new([]) },
         cancel_delegates: false,
     });
-    assert_eq!(end, c::RunEnd::Failed { class: c::HoldFailure::Invalid, invalid_reason: Some(c::InvalidReason::Form) });
+    assert_eq!(
+        end,
+        c::RunEnd::Failed {
+            class: c::HoldFailure::Invalid,
+            invalid_reason: Some(c::InvalidReason::Form),
+            unreadable: None
+        }
+    );
     for (kind, reason) in [
         (t::InvalidResult::Form, c::InvalidReason::Form),
         (t::InvalidResult::Verdict, c::InvalidReason::Verdict),
@@ -91,23 +100,33 @@ fn a_contract_invalid_run_end_keeps_its_reason_through_the_link() {
             line: t::Line::RunEnded {
                 attempt: 1,
                 spent: 0,
-                end: t::EndKind::Failed { class: t::Class::Invalid, invalid_result: Some(kind) },
+                end: t::EndKind::Failed { class: t::Class::Invalid, invalid_result: Some(kind), unreadable: None },
             },
         };
         assert_eq!(
             through_link(&line),
-            c::RunEnd::Failed { class: c::HoldFailure::Invalid, invalid_reason: Some(reason) }
+            c::RunEnd::Failed { class: c::HoldFailure::Invalid, invalid_reason: Some(reason), unreadable: None }
         );
     }
 }
 
 #[test]
 fn an_unreadable_run_end_says_why_through_the_link() {
-    let end = ended(t::End::Failed(t::Class::Invalid));
-    assert_eq!(
-        end,
-        c::RunEnd::Failed { class: c::HoldFailure::Invalid, invalid_reason: Some(c::InvalidReason::UnreadableResult) }
-    );
+    let words = "résultat illisible";
+    for unreadable in [Some(words), None] {
+        let end = match unreadable {
+            Some(why) => t::End::FailedWithReason { class: t::Class::Invalid, reason: Box::from(why.as_bytes()) },
+            None => t::End::Failed(t::Class::Invalid),
+        };
+        assert_eq!(
+            ended(end),
+            c::RunEnd::Failed {
+                class: c::HoldFailure::Invalid,
+                invalid_reason: Some(c::InvalidReason::UnreadableResult),
+                unreadable: unreadable.map(Box::from),
+            }
+        );
+    }
     for (class, shown) in [
         (t::Class::Transient, c::HoldFailure::Transient),
         (t::Class::Permanent, c::HoldFailure::Permanent),
@@ -115,6 +134,9 @@ fn an_unreadable_run_end_says_why_through_the_link() {
         (t::Class::Agent, c::HoldFailure::Agent),
         (t::Class::Lost, c::HoldFailure::Lost),
     ] {
-        assert_eq!(ended(t::End::Failed(class)), c::RunEnd::Failed { class: shown, invalid_reason: None });
+        assert_eq!(
+            ended(t::End::Failed(class)),
+            c::RunEnd::Failed { class: shown, invalid_reason: None, unreadable: None }
+        );
     }
 }

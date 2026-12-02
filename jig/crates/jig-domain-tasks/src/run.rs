@@ -638,15 +638,19 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         match &end {
             End::Parked => crate::EndKind::Parked,
             End::Finished { .. } => crate::EndKind::Finished,
-            End::Exceeded(_) => crate::EndKind::Failed { class: Class::Run, invalid_result: None },
-            End::FailedWithReason { class, .. } | End::Failed(class) => {
-                crate::EndKind::Failed { class: *class, invalid_result: invalid }
-            }
+            End::Exceeded(_) => crate::EndKind::Failed { class: Class::Run, invalid_result: None, unreadable: None },
+            End::FailedWithReason { class, .. } | End::Failed(class) => crate::EndKind::Failed {
+                class: *class,
+                invalid_result: invalid,
+                unreadable: if *class == Class::Invalid && invalid.is_none() { reason.clone() } else { None },
+            },
             End::Refused | End::RefusedWithReason { .. } | End::Recheck => crate::EndKind::Refused,
             End::Suspended(suspended) => crate::EndKind::Suspended { worker: suspended.worker, why: suspended.why },
             End::FinishedWithFollowups { .. } => unreachable!("follow-ups normalized"),
         }
     };
+    let kind_parked = end_kind == crate::EndKind::Parked;
+    let kind_refused = end_kind == crate::EndKind::Refused;
     let suspension = match &end {
         End::Suspended(suspended) => Some(crate::Suspension {
             worker: suspended.worker,
@@ -765,7 +769,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     run.last_answer = Some(attempt);
     run.narrowing = false;
     if let Some(open) = &mut run.open_attempt {
-        open.end = Some(end_kind);
+        open.end = Some(end_kind.clone());
     }
     if let Some(tags) = saved {
         run.saved = tags;
@@ -820,7 +824,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
         crate::closing::cancel_delegates(domain, env, number, b"", out);
     }
     crate::writers::answered(domain, env, number, attempt, lost_writer, out);
-    if (discarded || parked || !kept.finishes_alone() && end_kind == crate::EndKind::Parked)
+    if (discarded || parked || !kept.finishes_alone() && kind_parked)
         && let Some(grace) = record(domain, number).expect("answered task live").grace.clone()
     {
         crate::closing::cancel_tree(domain, env, number, grace.by, &grace.reason, out);
@@ -830,7 +834,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     if !park && !defer_wake && (!parked || !kept.owes) {
         crate::wake::after_run(domain, env, number, out);
     }
-    let question_park = end_kind == crate::EndKind::Parked && !narrowed && !park && !defer_wake;
+    let question_park = kind_parked && !narrowed && !park && !defer_wake;
     let early = question_park && crate::stuck::park(domain, env, number);
     let (non_question, message) = if terminal_parks {
         crate::questions::holdings::pace::after_park(domain, env, number, question_park, early, out)
@@ -867,7 +871,7 @@ pub(crate) fn activation(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, en
     if parked && kept.owes && record(domain, number).expect("owing task live").phase == Phase::Active(Active::Idle) {
         out.push(Request::QuestionOwedDue { task: number });
     }
-    if (narrowed || end_kind == crate::EndKind::Refused || suspension.is_some())
+    if (narrowed || kind_refused || suspension.is_some())
         && record(domain, number).expect("amended task live").phase == Phase::Active(Active::Due)
     {
         crate::domain::activate(domain, number, out);

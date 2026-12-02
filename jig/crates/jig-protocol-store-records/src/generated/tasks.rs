@@ -3215,11 +3215,18 @@ pub fn end_kind_to_record(value: &jig_domain_core_vocabulary::tasks::EndKind) ->
         jig_domain_core_vocabulary::tasks::EndKind::Parked => crate::tasks_v13::EndKind::Parked,
         jig_domain_core_vocabulary::tasks::EndKind::Finished => crate::tasks_v13::EndKind::Finished,
         jig_domain_core_vocabulary::tasks::EndKind::Cancelled => crate::tasks_v13::EndKind::Cancelled,
-        jig_domain_core_vocabulary::tasks::EndKind::Failed { class: field_000000, invalid_result: field_000001 } => crate::tasks_v13::EndKind::Failed(crate::tasks_v13::FailedEnd {
+        jig_domain_core_vocabulary::tasks::EndKind::Failed { class: field_000000, invalid_result: field_000001, unreadable: field_000002 } => crate::tasks_v13::EndKind::Failed(crate::tasks_v13::FailedEnd {
             class: class_to_record(field_000000),
             invalid_result: match field_000001 {
                 Some(item) => {
                     let converted = invalid_result_to_record(item);
+                    Some(converted)
+                }
+                None => None,
+            },
+            unreadable: match field_000002 {
+                Some(item) => {
+                    let converted = item.clone();
                     Some(converted)
                 }
                 None => None,
@@ -3240,12 +3247,19 @@ pub fn end_kind_to_domain(record: crate::tasks_v13::EndKind) -> jig_domain_core_
         crate::tasks_v13::EndKind::Finished => jig_domain_core_vocabulary::tasks::EndKind::Finished,
         crate::tasks_v13::EndKind::Cancelled => jig_domain_core_vocabulary::tasks::EndKind::Cancelled,
         crate::tasks_v13::EndKind::Failed(held) => {
-            let crate::tasks_v13::FailedEnd { class: field_000000, invalid_result: field_000001 } = held;
+            let crate::tasks_v13::FailedEnd { class: field_000000, invalid_result: field_000001, unreadable: field_000002 } = held;
             jig_domain_core_vocabulary::tasks::EndKind::Failed {
                 class: class_to_domain(field_000000),
                 invalid_result: match field_000001 {
                     Some(item) => {
                         let converted = invalid_result_to_domain(item);
+                        Some(converted)
+                    }
+                    None => None,
+                },
+                unreadable: match field_000002 {
+                    Some(item) => {
+                        let converted = item;
                         Some(converted)
                     }
                     None => None,

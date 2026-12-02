@@ -175,9 +175,9 @@ fn an_agent_finish_waits_for_live_delegates_unless_it_cancels_them() {
         assert!(h.stored.values().any(|stored| {
             if let Stored::Activity(activity) = stored
                 && activity.task == 1
-                && let Line::RunEnded { attempt: 1, end, .. } = activity.line
+                && let Line::RunEnded { attempt: 1, end, .. } = &activity.line
             {
-                end == end_kind
+                *end == end_kind
             } else {
                 false
             }

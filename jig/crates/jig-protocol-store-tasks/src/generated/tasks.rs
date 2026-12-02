@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x2e, 0xac, 0x0f, 0x9d, 0xca, 0x1a, 0x9d, 0x71, 0x34, 0xca, 0xe2, 0xe7, 0x87, 0xa7, 0x6e, 0x91, 0x94, 0x34, 0x71,
-    0x62, 0xe2, 0xe6, 0x46, 0xd4, 0xb2, 0x1a, 0xb0, 0x2f, 0x7d, 0x44, 0xf9, 0xb8,
+    0x83, 0x37, 0xdf, 0x00, 0x95, 0x73, 0xb2, 0x38, 0xde, 0xcc, 0x99, 0xac, 0x45, 0x22, 0xde, 0x9d, 0x26, 0xc3, 0xf0,
+    0x34, 0x63, 0x53, 0x70, 0xe3, 0xaa, 0x6a, 0x8a, 0xaf, 0xd7, 0x46, 0x7e, 0x1c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -99,6 +99,7 @@ pub struct Limits {
     pub approval_message_state: u32,
     pub verdict_message_fields: u32,
     pub word_words: u32,
+    pub failed_end_unreadable_some: u32,
     pub guide_workspace: u32,
     pub guide_commit: u32,
     pub guide_path: u32,
@@ -245,6 +246,7 @@ pub const CEILINGS: Limits = Limits {
     approval_message_state: 524_288,
     verdict_message_fields: 1_048_576,
     word_words: 524_288,
+    failed_end_unreadable_some: 128,
     guide_workspace: 256,
     guide_commit: 256,
     guide_path: 256,
@@ -391,6 +393,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "approval_message_state",
     "verdict_message_fields",
     "word_words",
+    "failed_end_unreadable_some",
     "guide_workspace",
     "guide_commit",
     "guide_path",
@@ -541,6 +544,7 @@ impl Limits {
             self.approval_message_state,
             self.verdict_message_fields,
             self.word_words,
+            self.failed_end_unreadable_some,
             self.guide_workspace,
             self.guide_commit,
             self.guide_path,
@@ -692,6 +696,7 @@ impl Limits {
             approval_message_state: self.approval_message_state.min(most),
             verdict_message_fields: self.verdict_message_fields.min(most),
             word_words: self.word_words.min(most),
+            failed_end_unreadable_some: self.failed_end_unreadable_some.min(most),
             guide_workspace: self.guide_workspace.min(most),
             guide_commit: self.guide_commit.min(most),
             guide_path: self.guide_path.min(most),
@@ -840,6 +845,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::APPROVAL_MESSAGE_STATE,
     paths::VERDICT_MESSAGE_FIELDS,
     paths::WORD_WORDS,
+    paths::FAILED_END_UNREADABLE,
     paths::GUIDE_WORKSPACE,
     paths::GUIDE_COMMIT,
     paths::GUIDE_PATH,
@@ -1545,6 +1551,7 @@ pub mod paths {
     pub const INVALID_RESULT_TAG: Path = Path::new("InvalidResult (tag)");
     pub const FAILED_END_CLASS: Path = Path::new("FailedEnd.class");
     pub const FAILED_END_INVALID_RESULT: Path = Path::new("FailedEnd.invalid_result");
+    pub const FAILED_END_UNREADABLE: Path = Path::new("FailedEnd.unreadable");
     pub const FAILED_END_TAIL: Path = Path::new("FailedEnd (tail)");
     pub const SUSPEND_WHY_TAG: Path = Path::new("SuspendWhy (tag)");
     pub const SUSPENDED_END_WORKER: Path = Path::new("SuspendedEnd.worker");
@@ -14831,6 +14838,7 @@ impl Record for InvalidResult {
 pub struct FailedEnd {
     pub class: Class,
     pub invalid_result: Option<InvalidResult>,
+    pub unreadable: Option<Box<[u8]>>,
 }
 
 // Record: FailedEnd.
@@ -14839,11 +14847,13 @@ impl FailedEnd {
         skein_codec::bounds::Node::Named("Class"),
         skein_codec::bounds::Node::Named("InvalidResult"),
         skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, failed_end_unreadable_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 3;
+    pub const ENCODED_AT_ZERO: u64 = 8;
 }
 
 impl Record for FailedEnd {
@@ -14870,6 +14880,7 @@ impl Record for FailedEnd {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.class, limits, out, paths::FAILED_END_CLASS)?;
         field::write(field::Optional { item: field::Nested }, &self.invalid_result, limits, out, paths::FAILED_END_INVALID_RESULT)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.failed_end_unreadable_some.min(CEILINGS.failed_end_unreadable_some) } }, &self.unreadable, limits, out, paths::FAILED_END_UNREADABLE)?;
         Ok(())
     }
 
@@ -14877,6 +14888,7 @@ impl Record for FailedEnd {
         Ok(Self {
             class: field::read(field::Nested, limits, reader, paths::FAILED_END_CLASS)?,
             invalid_result: field::read(field::Optional { item: field::Nested }, limits, reader, paths::FAILED_END_INVALID_RESULT)?,
+            unreadable: field::read(field::Optional { item: field::Bytes { limit: limits.failed_end_unreadable_some.min(CEILINGS.failed_end_unreadable_some) } }, limits, reader, paths::FAILED_END_UNREADABLE)?,
         })
     }
 }
@@ -15016,7 +15028,7 @@ impl EndKind {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 6;
+    pub const ENCODED_AT_ZERO: u64 = 9;
 }
 
 impl Record for EndKind {
@@ -15295,7 +15307,7 @@ impl AttemptRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 81;
+    pub const ENCODED_AT_ZERO: u64 = 84;
 }
 
 impl Record for AttemptRow {
@@ -15375,7 +15387,7 @@ impl OpenAttempt {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 71;
+    pub const ENCODED_AT_ZERO: u64 = 74;
 }
 
 impl Record for OpenAttempt {
@@ -15739,7 +15751,7 @@ impl EndedLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 22;
+    pub const ENCODED_AT_ZERO: u64 = 25;
 }
 
 impl Record for EndedLine {
@@ -19354,7 +19366,7 @@ impl TaskRun {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 684;
+    pub const ENCODED_AT_ZERO: u64 = 687;
 }
 
 impl Record for TaskRun {
@@ -20214,7 +20226,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1585;
+    pub const ENCODED_AT_ZERO: u64 = 1588;
 }
 
 impl Record for BeforeTalk {
@@ -20354,7 +20366,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1650;
+    pub const ENCODED_AT_ZERO: u64 = 1653;
 }
 
 impl Record for TaskRecord {
@@ -20721,7 +20733,7 @@ impl LiveHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1569;
+    pub const ENCODED_AT_ZERO: u64 = 1572;
 }
 
 impl Record for LiveHot {
@@ -22039,7 +22051,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1651;
+    pub const ENCODED_AT_ZERO: u64 = 1654;
 }
 
 impl Record for Value {
@@ -22193,7 +22205,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1657;
+    pub const ENCODED_AT_ZERO: u64 = 1660;
 }
 
 impl Record for Row {
@@ -26470,6 +26482,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.approval_message_state,
     CEILINGS.verdict_message_fields,
     CEILINGS.word_words,
+    CEILINGS.failed_end_unreadable_some,
     CEILINGS.guide_workspace,
     CEILINGS.guide_commit,
     CEILINGS.guide_path,

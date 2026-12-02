@@ -10,7 +10,7 @@ use skein_lib::{Buffer, Reader, Wall};
 fn attempts_holds_and_open_attempts_round_trip() {
     for known in [false, true] {
         let at = known.then_some(Wall::from_nanos(17));
-        let end = known.then_some(d::EndKind::Failed { class: d::Class::Run, invalid_result: None });
+        let end = known.then_some(d::EndKind::Failed { class: d::Class::Run, invalid_result: None, unreadable: None });
         let rows = [
             d::Stored::Attempt(d::AttemptRow {
                 sources: None,
@@ -19,7 +19,7 @@ fn attempts_holds_and_open_attempts_round_trip() {
                 claimed: at,
                 started: at,
                 ended: at,
-                end,
+                end: end.clone(),
                 phases: known.then_some(5),
             }),
             d::Stored::Hold(d::HoldRow {

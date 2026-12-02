@@ -820,7 +820,7 @@ pub fn attempt_from_row(value: &tasks::AttemptRow) -> AttemptLine {
         claimed: value.claimed,
         started: value.started,
         ended: value.ended,
-        end: value.end,
+        end: value.end.clone(),
         phases: value.phases,
         sources: value.sources.clone(),
     }
