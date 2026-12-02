@@ -676,11 +676,11 @@
   `default`, at most 3, each a `WaysDefault { command, way }`, `command`
   a `Command`, `change`, `goal` or `milestone`, and `way` at most 32
   bytes: the batch's `ways.toml` `offer` and `default`; and `files`, at
-  most 64, each a `BatchFile { path, text }`, `path` at most 256 bytes,
+  most 62, each a `BatchFile { path, text }`, `path` at most 256 bytes,
   `.temper/ways/NAME.toml` or `.temper/charters/NAME.md`, and `text` at
-  most 65,536, each new or changed way's and charter's text. Read in the
-  project's scope by a party with a role there, as the subject `ways`;
-  how the batch is laid over the home's tree and judged is
+  most 16,609 bytes, each new or changed way's and charter's text. Read
+  in the project's scope by a party with a role there, as the subject
+  `ways`; how the batch is laid over the home's tree and judged is
   `../../domain/forge/temper-dir.md`, 4.1. Nothing is stored: the answer
   is the client's. A request past the client wire's bound on what one
   message carries is refused as any request is, so a client keeps a

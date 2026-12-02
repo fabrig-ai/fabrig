@@ -42,7 +42,7 @@ AttentionRepairing: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 AuthorityHold: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
 AwayRow: ceilings encoded=46 decoded=0; at_most(3) encoded=46 decoded=0
 Aways: ceilings encoded=47110 decoded=65536; at_most(3) encoded=144 decoded=192
-BatchFile: ceilings encoded=65800 decoded=65792; at_most(3) encoded=14 decoded=6
+BatchFile: ceilings encoded=16873 decoded=16865; at_most(3) encoded=14 decoded=6
 BlameStrength: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 BlamedGate: ceilings encoded=74 decoded=0; at_most(3) encoded=74 decoded=0
 BlamedGoal: ceilings encoded=26 decoded=0; at_most(3) encoded=26 decoded=0
@@ -479,8 +479,8 @@ ReachReason: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 ReachSet: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Reachable: ceilings encoded=15 decoded=0; at_most(3) encoded=15 decoded=0
 Reached: ceilings encoded=2073 decoded=2048; at_most(3) encoded=31 decoded=6
-Read: ceilings encoded=4213632 decoded=4215976; at_most(3) encoded=104 decoded=252
-Reading: ceilings encoded=4213634 decoded=4215976; at_most(3) encoded=106 decoded=252
+Read: ceilings encoded=1048558 decoded=1050854; at_most(3) encoded=104 decoded=252
+Reading: ceilings encoded=1048560 decoded=1050854; at_most(3) encoded=106 decoded=252
 ReadyDraft: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Reason: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Receipted: ceilings encoded=2068 decoded=2048; at_most(3) encoded=23 decoded=3
@@ -502,8 +502,8 @@ Replace: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 RepositoryFile: ceilings encoded=1518 decoded=1472; at_most(3) encoded=61 decoded=15
 RepositoryGates: ceilings encoded=2228494 decoded=2228480; at_most(3) encoded=20 decoded=6
 RepositoryMaking: ceilings encoded=3616 decoded=3584; at_most(3) encoded=44 decoded=12
-Request: ceilings encoded=4213632 decoded=4215976; at_most(3) encoded=160 decoded=252
-Requesting: ceilings encoded=4213634 decoded=4215976; at_most(3) encoded=162 decoded=252
+Request: ceilings encoded=1048558 decoded=1050854; at_most(3) encoded=160 decoded=252
+Requesting: ceilings encoded=1048560 decoded=1050854; at_most(3) encoded=162 decoded=252
 ReviewRead: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 RevisionSettingRead: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Role: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -610,7 +610,7 @@ WayRow: ceilings encoded=65582 decoded=72348; at_most(3) encoded=386 decoded=906
 WayView: ceilings encoded=48803 decoded=55392; at_most(3) encoded=344 decoded=843
 Ways: ceilings encoded=274236 decoded=284800; at_most(3) encoded=205 decoded=525
 WaysBatchAnswer: ceilings encoded=4235090 decoded=4686080; at_most(3) encoded=1287 decoded=3699
-WaysBatchRead: ceilings encoded=4213631 decoded=4215976; at_most(3) encoded=103 decoded=252
+WaysBatchRead: ceilings encoded=1048557 decoded=1050854; at_most(3) encoded=103 decoded=252
 WaysDefault: ceilings encoded=37 decoded=32; at_most(3) encoded=8 decoded=3
 WaysKept: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 WaysPanel: ceilings encoded=48058417 decoded=48760312; at_most(3) encoded=4396 decoded=11901
@@ -631,5 +631,5 @@ WorkFreshness: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WorkLlm: ceilings encoded=4175 decoded=4160; at_most(3) encoded=24 decoded=9
 WorkMoved: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 WorkRefused: ceilings encoded=4612 decoded=4608; at_most(3) encoded=7 decoded=3
-WriteWays: ceilings encoded=4213631 decoded=4215976; at_most(3) encoded=103 decoded=252
+WriteWays: ceilings encoded=1048557 decoded=1050854; at_most(3) encoded=103 decoded=252
 family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=4396 decoded=11901
