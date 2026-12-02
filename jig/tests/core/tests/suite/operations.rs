@@ -674,18 +674,19 @@ fn only_the_party_requester_can_name_a_task_in_a_single_or_compound_request() {
 
 #[test]
 fn a_task_name_has_four_shape_rules_but_digits_are_names() {
+    const OVERSIZED_NAME: &[u8] = &[b'a'; 257]; // One past the 256-byte admission bound.
     let mut world = world(1123);
     let task = world.task();
-    for (key, name, rule) in [
-        (41, b"".as_slice(), people::NameRule::Empty),
-        (42, &[b'a'; 257], people::NameRule::Long),
-        (43, b"a\nb", people::NameRule::Control),
-        (44, b" a", people::NameRule::Space),
+    let invalid_name = |rule| people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Name(rule) };
+    let core_refusal = |rule| people::Reply::Outcome(people::Outcome::refused(invalid_name(rule)));
+    for (key, name, reply) in [
+        (41, b"".as_slice(), core_refusal(people::NameRule::Empty)),
+        (42, OVERSIZED_NAME, people::Reply::Refused(invalid_name(people::NameRule::Long))),
+        (43, b"a\nb", core_refusal(people::NameRule::Control)),
+        (44, b" a", core_refusal(people::NameRule::Space)),
     ] {
         request(&mut world, key, task_op(naming(task, name)));
-        let outcome =
-            people::Outcome::refused(people::Refusal::NotWellFormed { at: 0, why: people::Malformed::Name(rule) });
-        assert_eq!(world.people_answers.last(), Some(&people::Reply::Outcome(outcome)));
+        assert_eq!(world.people_answers.last(), Some(&reply));
         assert_eq!(live_row(&world, task).name, None);
     }
     let exact = "é".repeat(128);
