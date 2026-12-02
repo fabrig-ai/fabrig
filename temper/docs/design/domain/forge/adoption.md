@@ -132,7 +132,9 @@
 - **An owner gives a role** to a person a forge knows, owner included:
   `temper ctl project role` (`../../client/ctl/tools-acts.md`, 1) sends
   jig's `SetRoles` (jig's `domain/people/acts.md`, 2), the project's
-  roster with that one holding set, and no other act. temper's root
+  roster with that one holding set, and no other act; with the role
+  `none` it sends the roster without that party, which takes it off the
+  project, and never the project's only owner. temper's root
   judges it before the core does, as only its own state can (jig's
   `domain/engine/peers.md`, 5): a holding that gives a party a role it
   didn't hold there, or another one, is refused `NotAPerson { party }`

@@ -1,7 +1,15 @@
 # tools-acts: status
 
-2026-12-01. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
+2026-12-02. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
+- **Design departs:** 1, the `project role` row, from the request of
+  2026-12-02 that an owner can take a person off a project's roster: it
+  has `project role PROJECT PARTY none` refuse a removal that would
+  leave the project with no owner "as jig decides". jig judges no owner
+  count in a roster (jig's `domain/people/acts.md`, 2), and an owner may
+  set one that leaves out every owner, so ctl refuses it itself, from
+  the same read, before anything is sent, naming why. jig's rules are
+  unchanged; giving the only owner another role is still sent as today.
 
 - **Departs:** 1, the `task cancel` row: on a chat holding a copy, a
   same-key retry is replayed only from the kept request. A fresh rebuild

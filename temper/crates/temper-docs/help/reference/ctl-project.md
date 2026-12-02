@@ -70,13 +70,13 @@ Only an owner deletes a project, a fresh store's default project among them. Liv
 ## project role
 
 ```
-project role PROJECT PARTY owner|maintainer|member|observer --key KEY
+project role PROJECT PARTY owner|maintainer|member|observer|none --key KEY
   PROJECT (project): a project's name or number; required. The project, by name or number
   PARTY (party): a number; required. The party's number as project show prints it
-  owner|maintainer|member|observer (role): one of owner, maintainer, member or observer; required. The role to give
-Give a person a role in a project, owner included
-Prints: `party N: ROLE in project P`, even if the party held that role already
+  owner|maintainer|member|observer|none (role): one of owner, maintainer, member, observer or none; required. The role to give, or none to remove the party
+Give a person a role in a project, or take a party off its roster with none
+Prints: `party N: ROLE in project P`, even if the party held that role already; with none, `party N: removed from project P`
 --json: the record roles_set.
 Key: --key KEY, required.
-Only a project's owner gives a role. Reads the roster as project show does and sends it whole with that one holding set. An unknown role sends nothing, exit 1. A service or the forge's writer account is refused in jig's words, as are a member who isn't the owner and an unknown party or project, exit 2. A cut roster or a result past 32 holdings is refused without sending a roster, exit 2.
+Only a project's owner gives or removes a role. Reads the roster as project show does and sends it whole with that one holding set, or without the party for none. With none, a party that holds no role or is the project's only owner is refused without sending a roster, exit 2. An unknown role sends nothing, exit 1. A service or the forge's writer account is refused in jig's words, as are a member who isn't the owner and an unknown party or project, exit 2. A cut roster or a result past 32 holdings is refused without sending a roster, exit 2.
 ```
