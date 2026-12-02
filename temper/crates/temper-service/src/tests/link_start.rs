@@ -183,6 +183,7 @@ impl Joint {
                     | temper_worker_domain::Event::Process(_)
                     | temper_worker_domain::Event::Live { .. }
                     | temper_worker_domain::Event::Decoded { .. }
+                    | temper_worker_domain::Event::ModelDecoded { .. }
                     | temper_worker_domain::Event::EncodedGuides { .. }
                     | temper_worker_domain::Event::FinishEncoded { .. }
                     | temper_worker_domain::Event::Encoded { .. }

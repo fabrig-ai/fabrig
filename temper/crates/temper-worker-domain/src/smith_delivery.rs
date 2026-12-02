@@ -5,11 +5,10 @@
 //! section 5) and operator tails as data.
 
 use alloc::boxed::Box;
-use jig_domain_host as host;
 use skein_lib::{Decimal, List, Writer};
 use smith_host_domain as smith;
 
-use crate::{Domain, checkout, wire, workspace};
+use crate::{checkout, wire};
 
 pub(crate) struct Fields {
     pub(crate) title: Box<[u8]>,
@@ -38,27 +37,6 @@ pub(crate) fn fields(fields: smith::Fields, limit: u32) -> Option<Fields> {
         return None;
     }
     Some(Fields { title, body, way })
-}
-
-/// The hub's reply to a call, as smith takes it: a delivery's terminal is the
-/// one the workspace made of its push.
-pub(crate) fn reply(domain: &Domain, reply_bytes: u32, reply: host::CallAnswer) -> smith::Reply {
-    match reply {
-        host::CallAnswer::Relayed { error, text } => {
-            if text.len() > skein_lib::usize_of(reply_bytes) {
-                smith::Reply::TooLarge
-            } else {
-                smith::Reply::Host { error, body: text }
-            }
-        }
-        host::CallAnswer::Delivered(delivery) => {
-            smith::Reply::Delivery(workspace::smith_delivery(domain, delivery.left))
-        }
-        host::CallAnswer::Model(_) | host::CallAnswer::Unavailable => smith::Reply::Unavailable,
-        host::CallAnswer::Withdrawn => smith::Reply::Withdrawn,
-        host::CallAnswer::Unsent => smith::Reply::Unsent,
-        host::CallAnswer::Busy => smith::Reply::Busy,
-    }
 }
 
 #[cfg(test)]

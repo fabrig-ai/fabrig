@@ -80,6 +80,97 @@ fn a_host_answer_past_the_agents_reply_bound_reaches_it_as_too_large() {
     }
 }
 
+const MODEL: &[u8] = b"research";
+const MODEL_REFUSAL: &[u8] = b"model research is no longer offered";
+const MODEL_SEED: u64 = 93;
+// The whole world's hosted model lookup has activation 13 and one call in its first completion.
+const MODEL_CALL: (u64, u32, u32) = (13, 1, 0);
+const MODEL_WINDOW: u32 = 4096;
+const MODEL_OUTPUT: u32 = 512;
+
+fn given_model(endpoint: &[u8]) -> host::ModelAnswer {
+    use smith_charter::Record;
+    let llm = smith_charter::Llm {
+        endpoint: endpoint.into(),
+        account: Some(17),
+        model: MODEL.into(),
+        effort: Some(b"low".as_slice().into()),
+        window: MODEL_WINDOW,
+        output: MODEL_OUTPUT,
+        prices: smith_charter::Prices { input: 1, cached: 2, cache_write: None, output: 3, unit: 1000 },
+        speed: None,
+    };
+    host::ModelAnswer::Llm(llm.encode(&smith_charter::CEILINGS).expect("bounded model"))
+}
+
+fn model_reply(answer: host::ModelAnswer) -> temper_worker_domain::agent::Reply {
+    temper_worker_domain_world::whole::model_answer(MODEL_SEED, MODEL, answer).expect("world checks").1
+}
+
+#[test]
+fn a_model_ask_reaches_the_engine_by_its_call_name() {
+    use smith_channel::Record;
+    let (ask, _) = temper_worker_domain_world::whole::model_answer(MODEL_SEED, MODEL, host::ModelAnswer::Busy)
+        .expect("world checks");
+    let host::LinkUp::Model { call, model, .. } = ask else { panic!("expected a model ask") };
+    assert_eq!(model.as_ref(), MODEL);
+    let mut reader = skein_lib::Reader::new(&call);
+    let name = smith_channel::CallName::decode(&smith_channel::CEILINGS, &mut reader).expect("call name");
+    assert_eq!((name.activation, name.completion, name.position), MODEL_CALL);
+    assert!(reader.is_empty());
+}
+
+#[test]
+fn a_given_model_reaches_smith_with_its_resolved_endpoint() {
+    use smith_domain_run::charter::{Endpoint, Llm};
+    use temper_worker_domain::agent::{ModelReply, Reply};
+    assert_eq!(
+        model_reply(given_model(b"")),
+        Reply::Model(ModelReply::Llm(Llm {
+            endpoint: Endpoint(0),
+            dialect: temper_worker_domain_world::DIALECT,
+            account: Some(17),
+            model: MODEL.into(),
+            effort: Some(b"low".as_slice().into()),
+            window: MODEL_WINDOW,
+            output: MODEL_OUTPUT,
+            prices: smith_domain_run::Prices { input: 1, cached: 2, cache_write: None, output: 3, unit: 1000 },
+            speed: None,
+        }))
+    );
+}
+
+#[test]
+fn a_model_refusal_reaches_smith_in_the_engines_words() {
+    use temper_worker_domain::agent::{ModelReply, Reply};
+    assert_eq!(
+        model_reply(host::ModelAnswer::Refused(MODEL_REFUSAL.into())),
+        Reply::Model(ModelReply::Refused(MODEL_REFUSAL.into()))
+    );
+}
+
+#[test]
+fn a_busy_model_answer_reaches_smith_as_busy() {
+    assert_eq!(model_reply(host::ModelAnswer::Busy), temper_worker_domain::agent::Reply::Busy);
+}
+
+#[test]
+fn an_unknown_endpoint_refusal_names_the_model_and_endpoint() {
+    use temper_worker_domain::agent::{ModelReply, Reply};
+    let words = b"model research: its endpoint other is not one this worker's agent serves";
+    assert_eq!(model_reply(given_model(b"other")), Reply::Model(ModelReply::Refused(words.as_slice().into())));
+}
+
+#[test]
+fn a_malformed_model_record_is_refused_by_its_asked_name() {
+    use temper_worker_domain::agent::{ModelReply, Reply};
+    let words = b"model research: the host's LLM record does not decode";
+    assert_eq!(
+        model_reply(host::ModelAnswer::Llm(Box::new([]))),
+        Reply::Model(ModelReply::Refused(words.as_slice().into()))
+    );
+}
+
 #[test]
 fn a_saved_retry_delivers_the_file_written_before_its_run_ended() {
     let report = temper_worker_domain_world::whole::retry(109, true).expect("world checks");

@@ -1076,6 +1076,10 @@ impl Worker {
                 let event = worker_route::decoded(agent, run, *start, &self.agent);
                 root::step(&mut self.root, &self.env, event, &mut self.out);
             }
+            root::Request::DecodeModel { agent, call, model, bytes } => {
+                let event = worker_route::model_decoded(agent, call, &model, &bytes, &self.agent);
+                root::step(&mut self.root, &self.env, event, &mut self.out);
+            }
             root::Request::Encode { owner, value } => {
                 let encoded = worker_route::encode(value, &self.agent);
                 root::step(&mut self.root, &self.env, root::Event::Encoded { owner, encoded }, &mut self.out);

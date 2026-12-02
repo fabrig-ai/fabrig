@@ -177,6 +177,12 @@ pub enum Event {
         /// Configured endpoint names in charter model-index order, resolved by the decoder.
         endpoints: Box<[Box<[u8]>]>,
     },
+    /// Terminal for `DecodeModel`, returned to the calling agent.
+    ModelDecoded {
+        agent: Token,
+        call: Token,
+        reply: agent::ModelReply,
+    },
     /// Terminal for `Encode`.
     Encoded {
         owner: Token,
@@ -345,6 +351,13 @@ pub enum Request {
         agent: Token,
         run: Token,
         start: Box<host::Start>,
+    },
+    /// Decode the model given to a call, or refuse it by its asked name.
+    DecodeModel {
+        agent: Token,
+        call: Token,
+        model: Box<[u8]>,
+        bytes: Box<[u8]>,
     },
     /// Encode one of smith's payloads for the hub.
     Encode {

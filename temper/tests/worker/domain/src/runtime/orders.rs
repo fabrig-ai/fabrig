@@ -109,6 +109,9 @@ impl Driver {
                             endpoints: Box::new([]),
                         });
                     }
+                    Request::DecodeModel { agent, call, model, bytes } => {
+                        self.immediate.push_back(protocol::model_decoded(agent, call, &model, &bytes, crate::DIALECT));
+                    }
                     Request::Encode { owner, value } => {
                         self.handed.push(owner);
                         self.owed.push_back(Event::Encoded { owner, encoded: protocol::encode(value) });

@@ -207,6 +207,9 @@ impl World {
                 start: protocol::decode(run, *start, &self.env.limits.agent),
                 endpoints: Box::new([]),
             }),
+            Request::DecodeModel { agent, call, model, bytes } => {
+                Some(protocol::model_decoded(agent, call, &model, &bytes, crate::DIALECT))
+            }
             Request::Encode { owner, value } => Some(Event::Encoded { owner, encoded: protocol::encode(value) }),
             Request::Fact { owner, body } => Some(Event::Activity { owner, activity: protocol::activity(&body) }),
             Request::RedsAsk { owner, check, ask: wire::Ask::Reds } => {

@@ -7505,6 +7505,7 @@ dependencies = [
  "jig-protocol-engine-clients",
  "jig-protocol-store",
  "jig-protocol-store-kit",
+ "jig-protocol-worker-agents",
  "jig-tasks-kit",
  "jig-test-domain",
  "jig-test-profile",
@@ -7526,6 +7527,8 @@ dependencies = [
  "smith-domain-run",
  "smith-domain-session",
  "smith-domain-tools",
+ "smith-host-domain",
+ "smith-host-protocol-fixtures",
  "smith-protocol-channel",
  "smith-protocol-translate",
  "smith-transcript",
@@ -9291,6 +9294,7 @@ name = "temper-worker-domain-world"
 version = "0.0.0"
 dependencies = [
  "jig-domain-link",
+ "jig-protocol-worker-agents",
  "skein-fake-llm-domain",
  "skein-lib",
  "skein-world",

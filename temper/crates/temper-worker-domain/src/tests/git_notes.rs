@@ -113,6 +113,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::ResultsIgnored { .. }
             | Request::RedsAsk { .. }
             | Request::RedsAnswer { .. }
+            | Request::DecodeModel { .. }
             | Request::EncodeGuides { .. }
             | Request::AdmitAsk { .. }
             | Request::AdmitAnswer { .. }

@@ -371,6 +371,7 @@ impl World {
             | Request::Decode { .. }
             | Request::Encode { .. }
             | Request::Fact { .. }
+            | Request::DecodeModel { .. }
             | Request::EncodeGuides { .. }
             | Request::EncodeFinish { .. }
             | Request::CancelIo { .. } => panic!("unscripted request"),

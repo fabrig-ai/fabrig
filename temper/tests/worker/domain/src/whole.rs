@@ -108,6 +108,8 @@ struct World {
     delivery_reply: Option<agent::Delivery>,
     call: Option<Box<[u8]>>,
     replies: Vec<smith_channel::Reply>,
+    model_call: Option<host::LinkUp>,
+    model_reply: Option<agent::Reply>,
     unsent: u32,
     answer: Option<(host::RunAnswer, wire::Work, Option<wire::Preparation>)>,
     /// The workstreams the last hello named.
@@ -175,6 +177,8 @@ impl World {
             delivery_reply: None,
             call: None,
             replies: Vec::new(),
+            model_call: None,
+            model_reply: None,
             unsent: 0,
             answer: None,
             workstreams: Box::new([]),
@@ -332,6 +336,9 @@ impl World {
                 let start = protocol::decode(run, *start, &self.env.limits.agent);
                 self.owed.push_back(Event::Decoded { agent, start, endpoints: Box::new([]) });
             }
+            Request::DecodeModel { agent, call, model, bytes } => {
+                self.owed.push_back(protocol::model_decoded(agent, call, &model, &bytes, crate::DIALECT));
+            }
             Request::Encode { owner, value } => {
                 self.owed.push_back(Event::Encoded { owner, encoded: protocol::encode(value) });
             }
@@ -390,13 +397,9 @@ impl World {
                 assert_eq!(input.as_ref(), b"{}");
                 assert!(self.call.replace(call).is_none());
             }
-            host::LinkUp::Model { run, attempt, call, .. } => {
-                self.owed.push_back(Event::Link(host::LinkDown::ModelGiven {
-                    run,
-                    attempt,
-                    call,
-                    answer: host::ModelAnswer::Refused(b"the scripted engine does not offer models".as_slice().into()),
-                }));
+            ask @ host::LinkUp::Model { run, attempt, .. } => {
+                assert_eq!((run, attempt), (self.run, self.attempt));
+                assert!(self.model_call.replace(ask).is_none());
             }
             // The scripted engine has no inherited reds for these delivery checks.
             host::LinkUp::Ask { run, attempt, number, bytes } => {
@@ -579,6 +582,10 @@ impl World {
             }
             agent::Down::Answer { call, reply } => {
                 assert_eq!(call, CALL);
+                if matches!(&reply, agent::Reply::Model(_) | agent::Reply::Busy) {
+                    assert!(self.model_reply.replace(reply).is_none());
+                    return true;
+                }
                 let agent::Reply::Delivery(delivery) = reply else {
                     let Some(reply) = host_reply(reply) else { return false };
                     self.replies.push(reply);
@@ -1016,6 +1023,33 @@ pub fn host_answer(seed: u64, bytes: u32, error: bool) -> Result<smith_channel::
     Ok(world.replies.pop().expect("decoded reply"))
 }
 
+/// The name and model that cross the engine link, and smith's typed reply.
+pub fn model_answer(
+    seed: u64,
+    model: &[u8],
+    answer: host::ModelAnswer,
+) -> Result<(host::LinkUp, agent::Reply), String> {
+    let mut world = World::new(seed);
+    world.start()?;
+    world.say(agent::Up::Call {
+        call: CALL,
+        name: agent::CallName { activation: ATTEMPT.raw(), completion: 1, position: 0 },
+        deadline: world.env.now.saturating_add(Duration::from_secs(60)),
+        ask: agent::Ask::Model { model: model.into() },
+    })?;
+    let ask = world.model_call.take().expect("model ask reaches engine");
+    let host::LinkUp::Model { run, attempt, call, .. } = &ask else { unreachable!("recorded only a model ask") };
+    world.event(Event::Link(host::LinkDown::ModelGiven {
+        run: *run,
+        attempt: *attempt,
+        call: call.clone(),
+        answer,
+    }))?;
+    let reply = world.model_reply.take().expect("model reply reaches agent");
+    finish_host_run(&mut world)?;
+    Ok((ask, reply))
+}
+
 fn finish_host_run(world: &mut World) -> Result<(), String> {
     world.finish()?;
     world.gone()?;
@@ -1045,17 +1079,12 @@ fn host_reply(reply: agent::Reply) -> Option<smith_channel::Reply> {
             smith_channel::Reply::Host(smith_channel::HostReply { error, text: body })
         }
         agent::Reply::TooLarge => smith_channel::Reply::TooLarge,
-        agent::Reply::Model(agent::ModelReply::Refused(words)) => {
-            smith_channel::Reply::Model(smith_channel::ModelResult {
-                answer: smith_channel::ModelReply::Refused(smith_channel::ModelWords { words }),
-            })
-        }
         other @ (agent::Reply::Busy
         | agent::Reply::Unavailable
         | agent::Reply::Withdrawn
         | agent::Reply::Unsent
         | agent::Reply::Delivery(_)
-        | agent::Reply::Model(agent::ModelReply::Llm(_))) => {
+        | agent::Reply::Model(_)) => {
             panic!("unscripted reply: {other:?}")
         }
     };

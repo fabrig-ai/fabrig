@@ -86,6 +86,7 @@ pub(super) fn cancelling(event: &root::Event) -> Option<crate::worker_alone::Not
         | root::Event::PreMerge { .. }
         | root::Event::Live { .. }
         | root::Event::Decoded { .. }
+        | root::Event::ModelDecoded { .. }
         | root::Event::FinishEncoded { .. }
         | root::Event::Encoded { .. }
         | root::Event::Activity { .. }
@@ -128,7 +129,7 @@ fn event_tag(event: &root::Event) -> WorkerEvent {
         root::Event::RelayCancelled { .. } => WorkerEvent::RelayCancelled,
         root::Event::Process(_) | root::Event::Job { .. } => WorkerEvent::Process,
         root::Event::Live { .. } => WorkerEvent::Live,
-        root::Event::Decoded { .. } => WorkerEvent::Decoded,
+        root::Event::Decoded { .. } | root::Event::ModelDecoded { .. } => WorkerEvent::Decoded,
         root::Event::Encoded { .. } | root::Event::EncodedGuides { .. } | root::Event::FinishEncoded { .. } => {
             WorkerEvent::Encoded
         }

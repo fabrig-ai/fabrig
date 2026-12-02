@@ -2142,6 +2142,9 @@ impl World {
                     endpoints: Box::new([]),
                 });
             }
+            worker::Request::DecodeModel { agent, call, model, bytes } => {
+                self.lanes[at].worker_events.push_back(worker_protocol::model_decoded(agent, call, &model, &bytes, 3));
+            }
             worker::Request::Encode { owner, value } => {
                 let encoded = worker_protocol::encode_with_dialect(value, 3);
                 self.lanes[at].worker_events.push_back(worker::Event::Encoded { owner, encoded });

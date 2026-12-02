@@ -2,7 +2,8 @@
 //! ): the hub's requests to smith's parent face, smith's notices
 //! to the hub, and smith's payloads by hand-out. A start goes out to be
 //! decoded, and comes back as smith's, which the root completes with where
-//! the repositories sit; a turn, a call's name and a run's last word go out
+//! the repositories sit. A given model goes out to be decoded and comes
+//! back as smith's answer to its call. A turn, a call's name and a run's last word go out
 //! to be encoded, and what they are for waits in order; smith's facts go out
 //! to be decoded as jig's activity. An agent that has gone waits behind its
 //! hand-outs. The hub hears an agent has started only once smith admits its
@@ -46,6 +47,8 @@ pub(crate) struct Call {
     ask: Option<Asked>,
     /// The name the hub knows it by, once encoded.
     name: Option<Box<[u8]>>,
+    /// The asked model's name, retained for a refusal if its record does not decode.
+    model: Option<Box<[u8]>>,
     /// The run withdrew it before its name came back.
     withdrawn: bool,
 }
@@ -55,6 +58,7 @@ pub(crate) struct Call {
 enum Asked {
     Save,
     Relay { tool: Box<[u8]>, writes: bool, input: Box<[u8]> },
+    Model { model: Box<[u8]> },
     Deliver { title: Box<[u8]>, body: Box<[u8]>, way: Option<Box<[u8]>> },
 }
 
@@ -98,9 +102,32 @@ pub(crate) fn to_agent(domain: &mut Domain, env: &Env<Limits>, request: host::To
                 }
             }
             let key = found.expect("the hub answers a call it was given once");
-            domain.calls.remove(&key);
-            let reply = smith_delivery::reply(domain, env.limits.reply_bytes, reply);
-            smith::parent::Event::Answer { agent, call: key.1, reply }
+            let entry = domain.calls.remove(&key).expect("the named call is still held");
+            let call = key.1;
+            let reply = match reply {
+                host::CallAnswer::Model(host::ModelAnswer::Llm(bytes)) => {
+                    let model = entry.model.expect("the hub answers a model lookup with its record");
+                    return out.push(Request::DecodeModel { agent, call, model, bytes });
+                }
+                host::CallAnswer::Model(host::ModelAnswer::Refused(words)) => {
+                    smith::Reply::Model(smith::ModelReply::Refused(words))
+                }
+                host::CallAnswer::Relayed { error, text } => {
+                    if text.len() > skein_lib::usize_of(env.limits.reply_bytes) {
+                        smith::Reply::TooLarge
+                    } else {
+                        smith::Reply::Host { error, body: text }
+                    }
+                }
+                host::CallAnswer::Delivered(delivery) => {
+                    smith::Reply::Delivery(workspace::smith_delivery(domain, delivery.left))
+                }
+                host::CallAnswer::Unavailable => smith::Reply::Unavailable,
+                host::CallAnswer::Withdrawn => smith::Reply::Withdrawn,
+                host::CallAnswer::Unsent => smith::Reply::Unsent,
+                host::CallAnswer::Model(host::ModelAnswer::Busy) | host::CallAnswer::Busy => smith::Reply::Busy,
+            };
+            smith::parent::Event::Answer { agent, call, reply }
         }
     };
     route::agent_step(domain, env, smith::Input::Parent(event));
@@ -297,18 +324,7 @@ fn called(
 ) {
     let agent = domain.agents.get(&client).expect("an admitted run calls").agent;
     let asked = match ask {
-        smith::Ask::Model { model } => {
-            let prefix = b"model ";
-            let suffix = b": this host gives no model";
-            let mut words =
-                skein_lib::Writer::new(prefix.len().saturating_add(model.len()).saturating_add(suffix.len()));
-            words.put(prefix).expect("fixed prefix");
-            words.put(&model).expect("bounded model name");
-            words.put(suffix).expect("fixed suffix");
-            let reply = smith::Reply::Model(smith::ModelReply::Refused(words.finish()));
-            let answer = smith::parent::Event::Answer { agent, call, reply };
-            return route::agent_step(domain, env, smith::Input::Parent(answer));
-        }
+        smith::Ask::Model { model } => Asked::Model { model },
         smith::Ask::Host { tool, effect, body } => {
             let writes = match effect {
                 smith::Effect::Read => false,
@@ -329,7 +345,7 @@ fn called(
             }
         },
     };
-    let entry = Call { agent, deadline, ask: Some(asked), name: None, withdrawn: false };
+    let entry = Call { agent, deadline, ask: Some(asked), name: None, model: None, withdrawn: false };
     let old = domain.calls.insert((client, call), entry).expect("smith bounds its calls");
     assert!(old.is_none(), "one callback per call");
     domain.pending.push(Pending::Call { owner: client, call });
@@ -521,6 +537,10 @@ fn named(
     let withdrawn = entry.withdrawn;
     let ask = match entry.ask.take().expect("a call goes to the hub once") {
         Asked::Relay { tool, writes, input } => host::Ask::Relay { tool, writes, input, deadline },
+        Asked::Model { model } => {
+            entry.model = Some(model.clone());
+            host::Ask::Model { model }
+        }
         Asked::Save => host::Ask::Save { deadline },
         Asked::Deliver { title, body, way } => host::Ask::Deliver { title, body, context: way },
     };
