@@ -1,17 +1,17 @@
 ❯ Plan a farewell line for hello.       │ farewell-line.md
                                         │
-  Write this up as a draft beside us.   │ ### Farewell line  new
+  Write this up as a draft beside us.   │ Farewell line  new
                                         │ Draft, with the user.
 ✦ I wrote the farewell draft beside us. │
-  Where should the farewell line go?    │ #### Purpose  new
+  Where should the farewell line go?    │ Purpose  new
                                         │ Add a farewell line to hello,
   1. At the end of README.md — it closes│ alongside its greeting.
     the page                            │
-  2. In its own file — the greeting     │ #### Checks  new
+  2. In its own file — the greeting     │ Checks  new
     stays alone                         │ Check README.md keeps its greeting
   3. Tell me something else             │ and contains one farewell line.
                                         │
-                                        │ #### Open questions  new
+                                        │ Open questions  new
                                         │ Where should the farewell line go?
                                         │ Recommendation: at the end of
 
