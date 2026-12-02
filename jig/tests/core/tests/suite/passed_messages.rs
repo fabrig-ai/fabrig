@@ -40,14 +40,17 @@ pub(crate) fn sent(world: &World) -> u64 {
 fn a_gatherings_delegate_passes_words_to_its_person() {
     let mut world = question_world(396, true);
     finish_chat(&mut world, 0, b"");
-    let reasons = live_row(&world, G).run().expect("hosted fixture").reasons;
+    let gathering = live_row(&world, G);
+    assert!(gathering.run().is_none());
+    let phase = gathering.phase.clone();
     send(&mut world, G, 0, MessageKind::Words, b"ready");
     let message = sent(&world);
     let row = live_row(&world, G);
     let item = row.inbox.iter().find(|word| word.number == message).expect("held word");
     assert_eq!(item.from, Party::Task(A));
     assert_eq!(item.passed, Some(Passed { task: G, requester: true }));
-    assert_eq!(row.run().expect("hosted fixture").reasons, reasons);
+    assert!(row.run().is_none());
+    assert_eq!(row.phase, phase);
     assert_eq!(
         receipt(&world),
         Some(core::MessagePass { addressed: G, reader: Party::Person(PARTY), question: false })
