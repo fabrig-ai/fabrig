@@ -742,6 +742,9 @@ pub const ELEMENTS: &[(skein_ui::Owner, skein_ui::Role, Style, &str)] = &[
     (owner(), skein_ui::Role::Group, USAGE_WINDOW, "span"),
     (owner(), skein_ui::Role::Group, USAGE_PACE, "span"),
     (owner(), skein_ui::Role::Meter, USAGE_BAR, "span"),
+    (owner(), skein_ui::Role::Progress, HOME_PROGRESS_BAR, "span"),
+    (owner(), skein_ui::Role::Slot, HOME_PROGRESS_BAR, "span"),
+    (owner(), skein_ui::Role::Progress, HOME_PROGRESS_UNDERWAY, "span"),
     (owner(), skein_ui::Role::Text, SETTINGS_DETAIL, "small"),
     (owner(), skein_ui::Role::Region, SETTINGS_PROPOSAL, "article"),
     (owner(), skein_ui::Role::ChoiceGroup, SHEET_FIELDSET, "fieldset"),
@@ -1669,12 +1672,12 @@ pub const NAMES: Names<'static> = Names {
         b"temper-need-overdue",
         b"temper-trial-limit-passed",
         b"temper-how-file",
-        b"temper-reserved-864",
-        b"temper-reserved-865",
-        b"temper-reserved-866",
-        b"temper-reserved-867",
-        b"temper-reserved-868",
-        b"temper-reserved-869",
+        b"temper-home-progress-row",
+        b"temper-home-progress-name",
+        b"temper-home-progress-bar",
+        b"temper-home-progress-underway",
+        b"temper-home-progress-figure",
+        b"temper-home-progress-pieces",
         b"temper-reserved-870",
         b"temper-reserved-871",
         b"temper-reserved-872",
@@ -2272,6 +2275,12 @@ pub const HOME_POINTS: Style = Style { owner: owner(), token: 880 };
 pub const HOME_TILES: Style = Style { owner: owner(), token: 881 };
 pub const HOME_LIST: Style = Style { owner: owner(), token: 882 };
 pub const HOME_PROGRESS: Style = Style { owner: owner(), token: 883 };
+pub const HOME_PROGRESS_ROW: Style = Style { owner: owner(), token: 864 };
+pub const HOME_PROGRESS_NAME: Style = Style { owner: owner(), token: 865 };
+pub const HOME_PROGRESS_BAR: Style = Style { owner: owner(), token: 866 };
+pub const HOME_PROGRESS_UNDERWAY: Style = Style { owner: owner(), token: 867 };
+pub const HOME_PROGRESS_FIGURE: Style = Style { owner: owner(), token: 868 };
+pub const HOME_PROGRESS_PIECES: Style = Style { owner: owner(), token: 869 };
 pub const HOME_LATEST: Style = Style { owner: owner(), token: 884 };
 pub const HOME_EMPTY_ROW: Style = Style { owner: owner(), token: 885 };
 pub const HOME_LATEST_ROW: Style = Style { owner: owner(), token: 886 };

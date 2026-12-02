@@ -51,7 +51,7 @@ pub fn state(line: &c::TaskLine, goals: &[c::TaskLine], totals: Option<&w::Miles
     }
     if underway { State::Waits } else { State::Open }
 }
-fn started(chip: &c::Chip) -> bool {
+pub(in crate::pages) fn started(chip: &c::Chip) -> bool {
     match chip.details.phase {
         c::ChipPhase::Waiting { .. } | c::ChipPhase::Ended => false,
         c::ChipPhase::Active(_)

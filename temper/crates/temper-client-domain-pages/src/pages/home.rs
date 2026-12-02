@@ -2,6 +2,8 @@
 //! temper/docs/design/client/pages/home-decisions.md, 1, On Home).
 mod latest;
 pub use latest::{LATEST_ROWS, LatestEvents, LatestKind, LatestRow};
+mod progress;
+pub use progress::{Progress, progress};
 
 use super::{Request, welcome};
 use crate::pages::{Root, Routing};

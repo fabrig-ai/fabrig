@@ -68,6 +68,9 @@ fn fixture_with_me(frame: c::Me) -> Fixture {
     fixture_with_limits(frame, f::limits())
 }
 fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
+    opening_fixture(frame, limits).0
+}
+fn opening_fixture(frame: c::Me, limits: crate::Limits) -> (Fixture, Queue<Request>) {
     let mut root = crate::unlinked(&limits, f::SEED);
     let me = f::start(&mut root, List::with_capacity(EMPTY));
     let out = deliver(&mut root, me, c::Delivery::Me(Box::new(frame)));
@@ -115,20 +118,23 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
             }
         }
     }
-    Fixture {
-        root,
-        settings,
-        live: live.unwrap(),
-        closed: closed.unwrap(),
-        forges,
-        inbox,
-        rail: standing,
-        dismissed,
-        status,
-        decided,
-        changes,
-        away,
-    }
+    (
+        Fixture {
+            root,
+            settings,
+            live: live.unwrap(),
+            closed: closed.unwrap(),
+            forges,
+            inbox,
+            rail: standing,
+            dismissed,
+            status,
+            decided,
+            changes,
+            away,
+        },
+        out,
+    )
 }
 fn settings(fixture: &mut Fixture, follows: c::SettingFollows) -> Queue<Request> {
     setting(fixture, c::Setting::Application { kind: 2, scope: f::PROJECT, number: 1 }, follows)
@@ -2862,6 +2868,246 @@ fn leaving_home_still_sends_it() {
     assert_eq!(sent(&out).len(), 1);
     overturn_answer(&mut f, message, jig_client::Outcome::NotKept);
     assert_eq!(f.root.pages().needs().toast(), Some(&pages::needs::Toasted::OverturnEnded));
+}
+
+const PROGRESS_MILESTONE: u64 = 812;
+const PROGRESS_ACTIVE: u64 = 845;
+const PROGRESS_DONE: u64 = 900;
+const PROGRESS_LANDED: u64 = 950;
+const PROGRESS_QUEUED: u64 = 951;
+const PROGRESS_UNKNOWN: u64 = 999;
+const PROGRESS_WALL: Wall = Wall::from_nanos(Duration::from_secs(8 * 86_400).as_nanos());
+
+fn progress_goal(task: u64, title: &[u8]) -> c::TaskLine {
+    let mut line = super::goals::line(task, PROGRESS_WALL);
+    line.chip.title = f::chat::document_text(title);
+    line
+}
+
+fn progress_opening() -> (Fixture, Queue<Request>, u32) {
+    let mut me = f::chats::me();
+    let member = me.projects.get_mut(0).unwrap();
+    let chat = member.templates.get(0).unwrap().clone();
+    let mut goal = chat.clone();
+    goal.number = jig_client::shapes::GOAL;
+    goal.tracked = Some(1);
+    goal.label = goal.label.checked_add(1).unwrap();
+    let mut milestone = goal.clone();
+    milestone.number = crate::milestones::TEMPLATE;
+    milestone.label = milestone.label.checked_add(1).unwrap();
+    let label = milestone.label;
+    member.templates = List::from_boxed(Box::new([chat, goal, milestone]));
+    let (fixture, opened) = opening_fixture(me, f::limits());
+    (fixture, opened, label)
+}
+
+fn progress_changes() -> w::ChangesPanel {
+    let landed = w::ChangesLanded {
+        task: PROGRESS_LANDED,
+        title: b"Fix fit".as_slice().into(),
+        at: PROGRESS_WALL.as_nanos(),
+        commit: [1; 32],
+        default_branch: true,
+        goal: None,
+        chat: None,
+        milestone: None,
+        signed: List::with_capacity(0),
+    };
+    w::ChangesPanel {
+        project: f::PROJECT,
+        landing: b"main".as_slice().into(),
+        queues: List::from_boxed(Box::new([w::ChangesQueue {
+            way: w::Way::Queue,
+            in_flight: None,
+            repository: b"owner/repo".as_slice().into(),
+            branch: b"main".as_slice().into(),
+            red: false,
+            changes: List::from_boxed(Box::new([w::ChangesQueued {
+                task: PROGRESS_QUEUED,
+                title: b"Fix font".as_slice().into(),
+                goal: None,
+                chat: None,
+                milestone: None,
+                ready_since: PROGRESS_WALL.as_nanos(),
+                checks_since: None,
+            }])),
+        }])),
+        more: 0,
+        landed: List::with_capacity(0),
+        landed_more: 0,
+        landed_default: List::from_boxed(Box::new([landed])),
+        landed_default_more: 0,
+        catching_up: None,
+        attending: List::with_capacity(0),
+        attending_more: 0,
+    }
+}
+
+fn deliver_progress_changes(fixture: &mut Fixture, opening: &Queue<Request>, panel: &w::ChangesPanel) {
+    let watch = opened(opening, &forge::changes::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
+    let bytes = wire::changes_panel(panel);
+    let digest = skein_lib::sha256::digest(&bytes);
+    up(
+        &mut fixture.root,
+        Up::FamilyDelivered {
+            watch,
+            digest,
+            record: jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes },
+        },
+    );
+}
+
+fn deliver_progress_goals(fixture: &mut Fixture, opening: &Queue<Request>, milestone_label: u32) {
+    let mut milestone = progress_goal(PROGRESS_MILESTONE, b"Preferences");
+    let child = progress_goal(813, b"Preferences layout");
+    let totals = w::MilestoneTotals {
+        task: PROGRESS_MILESTONE,
+        done: 3,
+        failed: 0,
+        closed: 1,
+        live: 2,
+        ended: None,
+        last_landing: None,
+        spent: 0,
+        reds: 0,
+    };
+    milestone.parts =
+        List::from_boxed(Box::new([temper_fixtures::milestones::part(None, totals, &[(child, None)], 1)]));
+    let mut done = progress_goal(PROGRESS_DONE, b"Sign-in flow");
+    done.chip.phase = c::Phase::Ended;
+    done.chip.details.phase = c::ChipPhase::Ended;
+    done.chip.details.details.ending =
+        Some(c::ChipEnding::Done(c::ResultValue::Report(f::chat::document_text(b"Ready."))));
+    let active = progress_goal(PROGRESS_ACTIVE, b"Settings links");
+    for request in opening {
+        if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
+            match down {
+                Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
+                    if query.tracked == Some(true) =>
+                {
+                    let line = if query.label == Some(milestone_label) { milestone.clone() } else { active.clone() };
+                    deliver(
+                        &mut fixture.root,
+                        *watch,
+                        c::Delivery::Tasks(Box::new(c::Tasks {
+                            ended_mark: 0,
+                            rows: List::from_boxed(Box::new([line])),
+                            more: false,
+                        })),
+                    );
+                }
+                Down::Read { read, what: jig_client::Readable::Jig(c::Read::Tasks { query, .. }) }
+                    if query.tracked == Some(true) && query.label != Some(milestone_label) =>
+                {
+                    up(
+                        &mut fixture.root,
+                        Up::ReadDone {
+                            read: *read,
+                            result: Readout::Jig(c::ReadResult::Value(c::ReadValue::Tasks(Box::new(c::TaskPage {
+                                ended_mark: 0,
+                                live: List::with_capacity(0),
+                                live_after: None,
+                                ended: c::EndedGroup::Rows {
+                                    rows: List::from_boxed(Box::new([done.clone()])),
+                                    after: None,
+                                    cut: false,
+                                },
+                            })))),
+                        },
+                    );
+                }
+                Down::Open { .. }
+                | Down::Read { .. }
+                | Down::Continue { .. }
+                | Down::Close { .. }
+                | Down::Save { .. }
+                | Down::Erase { .. }
+                | Down::Send { .. } => {}
+            }
+        }
+    }
+}
+
+#[test]
+fn progress_counts_only_work_pieces_read_for_this_project() {
+    let (mut fixture, opening, milestone_label) = progress_opening();
+    let mut status = f::status::document(5, 5, Some(5));
+    status.previous = Some(101);
+    let brief = status.brief.as_mut().unwrap();
+    brief.purposes = List::from_boxed(Box::new([
+        w::StatusPurpose {
+            name: b"Settings page".as_slice().into(),
+            pieces: List::from_boxed(Box::new([PROGRESS_MILESTONE, PROGRESS_UNKNOWN, PROGRESS_ACTIVE])),
+        },
+        w::StatusPurpose { name: b"Sign-in".as_slice().into(), pieces: List::from_boxed(Box::new([PROGRESS_DONE])) },
+        w::StatusPurpose {
+            name: b"Fixes".as_slice().into(),
+            pieces: List::from_boxed(Box::new([PROGRESS_LANDED, PROGRESS_QUEUED])),
+        },
+        w::StatusPurpose {
+            name: b"No pieces".as_slice().into(),
+            pieces: List::from_boxed(Box::new([PROGRESS_UNKNOWN])),
+        },
+    ]));
+    status_document(&mut fixture, &status);
+    let brief = status.brief.as_ref().unwrap();
+    assert!(home::facts(&fixture.root, f::PROJECT, PROGRESS_WALL).brief().is_none(), "not new to this sitting");
+    let unread = home::progress(&fixture.root, f::PROJECT, PROGRESS_WALL, brief);
+    for row in &unread {
+        assert_eq!(row.total, 0);
+        assert!(row.pieces.is_empty());
+    }
+
+    deliver_progress_goals(&mut fixture, &opening, milestone_label);
+    let changes = progress_changes();
+    deliver_progress_changes(&mut fixture, &opening, &changes);
+    assert_eq!(
+        home::progress(&fixture.root, f::PROJECT, PROGRESS_WALL, brief).as_slice(),
+        &[
+            home::Progress {
+                name: b"Settings page".as_slice().into(),
+                pieces: List::from_boxed(Box::new([
+                    b"Preferences".as_slice().into(),
+                    b"Settings links".as_slice().into()
+                ])),
+                done: 3,
+                underway: 2,
+                total: 6,
+                goals_only: true
+            },
+            home::Progress {
+                name: b"Sign-in".as_slice().into(),
+                pieces: List::from_boxed(Box::new([b"Sign-in flow".as_slice().into()])),
+                done: 1,
+                underway: 0,
+                total: 1,
+                goals_only: true
+            },
+            home::Progress {
+                name: b"Fixes".as_slice().into(),
+                pieces: List::from_boxed(Box::new([b"Fix fit".as_slice().into(), b"Fix font".as_slice().into()])),
+                done: 1,
+                underway: 1,
+                total: 2,
+                goals_only: false
+            },
+            home::Progress {
+                name: b"No pieces".as_slice().into(),
+                pieces: List::with_capacity(0),
+                done: 0,
+                underway: 0,
+                total: 0,
+                goals_only: true
+            },
+        ]
+    );
+    let old = Wall::from_nanos(PROGRESS_WALL.as_nanos() + Duration::from_secs(7 * 86_400).as_nanos() + 1);
+    let rows = home::progress(&fixture.root, f::PROJECT, old, brief);
+    let fixes = rows.get(2).unwrap();
+    assert_eq!((fixes.done, fixes.underway, fixes.total), (0, 1, 1), "expired landing is not counted");
+    for row in &home::progress(&fixture.root, OTHER_PROJECT, PROGRESS_WALL, brief) {
+        assert!(row.pieces.is_empty());
+    }
 }
 
 #[test]

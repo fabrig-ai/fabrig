@@ -77,7 +77,7 @@ pub fn main(
         b.open(Role::Slot);
         b.style(look::HOME_LIST);
         if open_mode(b, w, &facts, HomeMode::Brief) {
-            progress::draw(b, w, &facts.status, times);
+            progress::draw(b, w, root, &facts.status, times);
             b.close();
         }
         if open_mode(b, w, &facts, HomeMode::Dashboard) {
@@ -627,7 +627,7 @@ fn repository_step(
                 w,
                 1,
                 true,
-                &w.say(title, &[Hole::Name(join_copies(names)), Hole::Name(name.into())]),
+                &w.say(title, &[Hole::Name(join_names(names)), Hole::Name(name.into())]),
                 &w.say(detail, &[]),
             );
         }
@@ -716,7 +716,7 @@ fn add_step(b: &mut Builder, w: &Words, bindings: &mut Bindings, project: u32) {
     go(b, bindings, &w.say(Word::HomeAddOther, &[]), Address::Adopt { project }, Some(look::HOME_QUIET));
     b.close();
 }
-fn join_copies(names: &[Box<[u8]>]) -> Box<[u8]> {
+fn join_names(names: &[Box<[u8]>]) -> Box<[u8]> {
     let mut joined: Box<[u8]> = Box::default();
     for name in names {
         let separator = if joined.is_empty() { b"".as_slice() } else { b", ".as_slice() };

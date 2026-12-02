@@ -1555,6 +1555,26 @@ a.temper-repository-link:hover { text-decoration: underline; }
   .temper-home-latest-row { min-block-size: 52px; }
 }
 
+/* Progress by purpose: a folded summary and its rule take one empty row's room. */
+.temper-home-progress-row { border-bottom: 1px solid var(--gf-line); }
+.temper-home-progress-row > summary { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 180px 104px; align-items: center; gap: 12px; min-block-size: 38px; list-style: none; cursor: pointer; }
+.temper-home-progress-row > summary::-webkit-details-marker { display: none; }
+.temper-home-progress-name { grid-column: 1; font-size: 15px; color: var(--gf-ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.temper-home-progress-name::before { content: '▸' / ''; margin-right: 8px; color: var(--gf-faint); }
+.temper-home-progress-row[open] .temper-home-progress-name::before { content: '▾' / ''; }
+.temper-home-progress-bar { grid-column: 2; position: relative; display: block; width: 180px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--gf-line); font-size: 0; line-height: 0; }
+.temper-home-progress-bar::after, .temper-home-progress-underway { position: absolute; inset: 0 auto 0 0; width: var(--skein-ui-progress, 0%); width: calc(100% * attr(aria-valuenow type(<number>), 0) / attr(aria-valuemax type(<number>), 1)); }
+.temper-home-progress-bar::after { content: ''; background: var(--gf-ink); }
+.temper-home-progress-underway { background: var(--gf-goal-running); }
+.temper-home-progress-figure { grid-column: 3; width: 104px; font: 12px/1.5 var(--gf-mono); color: var(--gf-muted); text-align: right; }
+.temper-home-progress-pieces { margin: 0 0 8px; font-size: 13.5px; color: var(--gf-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .temper-home-progress-row > summary { grid-template-columns: minmax(0, 1fr) 104px; grid-template-areas: 'name figure' 'bar bar'; align-content: center; gap: 5px 12px; min-block-size: 51px; }
+  .temper-home-progress-name { grid-area: name; }
+  .temper-home-progress-figure { grid-area: figure; }
+  .temper-home-progress-bar { grid-area: bar; width: 100%; }
+}
+
 #app > .temper-home .temper-home-rows { display: flex; flex-direction: column; margin: 0; padding: 0; border-top: 1px solid var(--gf-line); list-style: none; }
 #app > .temper-home .temper-home-rows > li { border-bottom: 1px solid var(--gf-line); }
 #app > .temper-home .temper-home-rows > li > a { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 14px 4px; color: var(--gf-ink); }

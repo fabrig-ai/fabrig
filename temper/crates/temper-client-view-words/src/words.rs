@@ -1210,6 +1210,9 @@ pub enum Word {
     HomeLandingQueue,
     HomeLandedToday,
     HomeProgress,
+    HomeProgressCount,
+    HomeProgressGoals,
+    HomeProgressDone,
     HomeGrouped,
     HomeLatest,
     HomeLatestStarted,
@@ -2476,7 +2479,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Four answer refusal phrases (client/pages/needs-you-state.md, 1).
 // An unreadable run end can include the recorded reason (client/pages/task.md, 2).
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
-const PHRASES: u32 = 3052;
+const PHRASES: u32 = 3055;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2508,10 +2511,10 @@ const PHRASES: u32 = 3052;
 // Project Home decisions add eight literal and hole segments.
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
-const SEGMENTS: u32 = 5731;
+const SEGMENTS: u32 = 5742;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71435;
-const ALL: [Word; 2293] = [
+const ENGLISH_BYTES: u32 = 71453;
+const ALL: [Word; 2296] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3656,6 +3659,9 @@ const ALL: [Word; 2293] = [
     Word::HomeLandingQueue,
     Word::HomeLandedToday,
     Word::HomeProgress,
+    Word::HomeProgressCount,
+    Word::HomeProgressGoals,
+    Word::HomeProgressDone,
     Word::HomeGrouped,
     Word::HomeLatest,
     Word::HomeLatestStarted,
@@ -6001,6 +6007,9 @@ impl Word {
             Self::HomeLandingQueue => 10214,
             Self::HomeLandedToday => 10215,
             Self::HomeProgress => 10216,
+            Self::HomeProgressCount => 10240,
+            Self::HomeProgressGoals => 10241,
+            Self::HomeProgressDone => 10242,
             Self::HomeGrouped => 10217,
             Self::HomeLatest => 10218,
             Self::HomeLatestStarted => 10219,
@@ -8707,6 +8716,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeLandingQueue => (&[b"Landing queue"], &[]),
         Word::HomeLandedToday => (&[b"Landed today"], &[]),
         Word::HomeProgress => (&[b"Progress"], &[]),
+        Word::HomeProgressCount => (&[b"", b" of ", b""], &[Number, Number]),
+        Word::HomeProgressGoals => (&[b"", b" of ", b" goals"], &[Number, Number]),
+        Word::HomeProgressDone => (&[b"done"], &[]),
         Word::HomeGrouped => (&[b"Grouped by the status agent at ", b""], &[Name]),
         Word::HomeLatest => (&[b"Latest"], &[]),
         Word::HomeLatestStarted => (&[b"started ", b""], &[Name]),

@@ -353,3 +353,34 @@ fn latest_rows_keep_three_columns_and_the_empty_row_rhythm() {
     assert_eq!(property_values(time, "color"), ["var(--gf-muted)"]);
     assert_eq!(property_values(".temper-home-latest-landed", "color"), ["var(--gf-good)"]);
 }
+
+#[test]
+fn home_progress_keeps_ruled_rows_and_lays_out_the_shares_on_phones() {
+    let summary = ".temper-home-progress-row > summary";
+    assert_eq!(property_values(summary, "min-block-size"), ["38px", "51px"]);
+    assert_eq!(property_values(summary, "grid-template-areas"), ["'name figure' 'bar bar'"]);
+    assert_eq!(property_values(".temper-home-progress-row", "border-bottom"), ["1px solid var(--gf-line)"]);
+    let name = ".temper-home-progress-name";
+    let pieces = ".temper-home-progress-pieces";
+    for selector in [name, pieces] {
+        for (property, value) in [("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis")] {
+            assert_eq!(property_values(selector, property), [value]);
+        }
+    }
+    assert_eq!(property_values(name, "font-size"), ["15px"]);
+    assert_eq!(property_values(name, "color"), ["var(--gf-ink)"]);
+    assert_eq!(property_values(pieces, "font-size"), ["13.5px"]);
+    assert_eq!(property_values(pieces, "color"), ["var(--gf-muted)"]);
+    let bar = ".temper-home-progress-bar";
+    assert_eq!(property_values(bar, "width"), ["180px", "100%"]);
+    assert_eq!(property_values(bar, "height"), ["6px"]);
+    assert_eq!(property_values(bar, "grid-area"), ["bar"]);
+    assert_eq!(property_values(bar, "background"), ["var(--gf-line)"]);
+    assert_eq!(property_values(&format!("{bar}::after"), "background"), ["var(--gf-ink)"]);
+    assert_eq!(property_values(".temper-home-progress-underway", "background"), ["var(--gf-goal-running)"]);
+    let figure = ".temper-home-progress-figure";
+    assert_eq!(property_values(figure, "width"), ["104px"]);
+    assert_eq!(property_values(figure, "font"), ["12px/1.5 var(--gf-mono)"]);
+    assert_eq!(property_values(figure, "color"), ["var(--gf-muted)"]);
+    assert_eq!(property_values(figure, "text-align"), ["right"]);
+}
