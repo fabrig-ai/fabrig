@@ -12,6 +12,12 @@
     unknown. The separate source-update and lifetime tests do not establish
     the complete sequence. The real-box sign-in story's runtime check is
     still pending as `../openid-provider.status.md`, 9 records.
+  - 1, *ripgrep, fetched in the background*: the box's machine runs no
+    background try, with its retries, its stop and its lines kept from
+    the front and the terminal [in flight: change 30471].
+  - 1, *ripgrep, fetched in the background*: the box decides nothing
+    about ripgrep at its start, and serve appends nothing to its agents'
+    `PATH` [in flight: change 30476].
 
 `owned.md`, sections 2 and 3 have no known implementation gap in the hour-long
 owned session or the later preparation's best-effort source update.

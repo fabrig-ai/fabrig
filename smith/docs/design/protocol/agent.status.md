@@ -15,6 +15,11 @@ The fake-provider child stories establish no real-provider result.
     with no read-only git directory or machine and no writable scope;
     startup checks no machine for contained trees, and the agent says
     `containment: groups`.
+  - 2: `smith-agent-document` has no `find_agent_rg`, the one finding of
+    the agent's `rg` that a host calls too [in flight: change 30470].
+  - 2: the agent takes `/usr/bin/rg` whether or not it is there, and
+    refuses no start for want of `rg`: there is no `ripgrep` invalid
+    start, on the channel or in the domain [in flight: change 30475].
 - **Departs:** 6: a host may have the shell write each model request and what
   a program was given to a private directory (`smith-agent-shell/src/dump.rs`),
   with its lines also in `dump.log` there, because a development deployment

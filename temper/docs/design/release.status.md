@@ -21,3 +21,9 @@ through their tables, the client's through `line`.
   its start; only `temper-box init` warns of a missing git
   (`crates/temper-box-shell/src/init.rs`). 5: `scripts/release.sh`. 6: the walk on a
   fresh machine.
+- **Not yet:**
+  - 4: a run offered `list` or `search` with no `rg` is not refused at
+    its start, naming ripgrep; each listing and search fails mid-run
+    instead [in flight: change 30475].
+  - 1 and 4: the box fetches no ripgrep where its agents would find
+    none [in flight: change 30476].

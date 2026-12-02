@@ -9,6 +9,8 @@
   `message_record`), as `jig_protocol_charter::message` does.
   [in flight: change 30062]
    contained agent trees remain `README.status.md`, 8.
+- **Not yet:** 4: `jig-protocol-worker-agents` words no `ripgrep` invalid
+  start, which smith doesn't yet send [in flight: change 30475].
 - **Departs:** the whole document: a run with no `deliver` keeps the shell its policy
   grants, where the section has it inspect alone: `charter`
   (`jig/crates/jig-protocol-charter/src/charter.rs`) narrows `modify`
