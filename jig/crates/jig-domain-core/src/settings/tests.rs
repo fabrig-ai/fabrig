@@ -436,6 +436,36 @@ fn the_whole_check_refuses_unconfigured_contract_connectors() {
     );
 }
 
+/// A default charter's name that no default holds is the deployment's own model, as the
+/// items leave it and with its speeds (jig/docs/design/domain/engine/settings-store.md, 1).
+#[test]
+fn a_default_charter_resolves_a_name_only_the_deployments_model_holds() {
+    let (mut current, settings, limits, connectors) = numbered_defaults();
+    let (_, _, _, mut own) = catalogue_fixture();
+    own.model.name = b"own".as_slice().into();
+    let named = charter(&mut current);
+    named.policy.model = own.model.clone();
+    named.policy.alternatives = Box::new([]);
+    named.rest = false;
+    let refused = Err(Failure { setting: Setting::Charter(1), fault: Fault::Reference, detail: None });
+    assert_eq!(check(&current, &settings, &connectors, &limits), refused, "no default or change holds the name");
+    let model = Setting::Model(own.number);
+    current.changes.insert(model, Changed { value: Some(Value::Model(Box::new(own))), revision: 2 }).unwrap();
+    assert_eq!(check(&current, &settings, &connectors, &limits), Ok(()));
+    for edit in [Edit::Reset, Edit::Removed] {
+        let items = [Item { setting: model, edit }];
+        for defaults in [true, false] {
+            assert_eq!(
+                super::check::check_set(&current, defaults, &items, &settings, &connectors, &limits),
+                refused,
+                "{items:?}, defaults {defaults}"
+            );
+        }
+    }
+    charter(&mut current).policy.model.speed = Some(b"fast".as_slice().into());
+    assert_eq!(check(&current, &settings, &connectors, &limits), refused, "the own model declares no fast speed");
+}
+
 fn requester_template_check(executor: people::TemplateExecutor, conversation: bool, fault: Option<Fault>) {
     let mut config = config(1);
     let mut value = template();

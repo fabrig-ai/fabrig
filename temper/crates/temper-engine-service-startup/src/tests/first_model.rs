@@ -99,6 +99,13 @@ fn stock_box_with_sol(account: OneAccount, with_sol: bool) -> StockBox {
         config.core.defaults.models =
             config.core.defaults.models.into_iter().filter(|model| model.number != 9).collect();
         config.core.settings.models = core::settings::catalogue::rows(&config.core.defaults.models);
+        // The stock's charters skip a first choice the catalogue lacks
+        // (temper/docs/design/protocol/configuration/stock.md, 8).
+        for charter in &mut config.core.defaults.charters {
+            assert_ne!(charter.policy.model.name.as_ref(), SOL, "stock charters lead with Claude");
+            charter.policy.alternatives =
+                charter.policy.alternatives.iter().filter(|model| model.name.as_ref() != SOL).cloned().collect();
+        }
     }
     let models = config.core.settings.models.clone();
     let templates = config.core.defaults.templates.clone();
@@ -107,6 +114,9 @@ fn stock_box_with_sol(account: OneAccount, with_sol: bool) -> StockBox {
     let mut driver = Driver::cold(Store::with_limits(&limits), config, &limits);
     driver.period_sent = true;
     driver.settle();
+    if !with_sol {
+        assert!(driver.root.ready(), "the first start without gpt-6.2-sol: {:?}", driver.root.start_stop());
+    }
     let login = match account {
         OneAccount::Claude => Some(LoginState::Usable),
         OneAccount::Declared => Some(LoginState::NotSignedIn),
