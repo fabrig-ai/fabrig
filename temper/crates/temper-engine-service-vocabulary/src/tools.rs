@@ -9,6 +9,7 @@ use temper_engine_domain as engine;
 use temper_engine_smith::{Decoded, ForgeReadBounds, Problem};
 
 mod jig;
+mod result_reason;
 
 /// Decode one worker call using the configured model and repository names.
 #[must_use]
@@ -270,25 +271,25 @@ pub fn answer(domain: &engine::Domain, up: host::LinkUp, parts: engine::Parts) -
 /// Decode a finished run's declared outcome into its task end.
 #[must_use]
 pub fn result(outcome: &[u8], change: Option<temper_engine_smith::ChangeResource>) -> tasks::End {
-    match smith_protocol_translate::decode_declared(outcome, &smith_charter::CEILINGS) {
-        Ok(outcome) => {
-            let spent = run::Spend {
-                turns: 0,
-                input: None,
-                output: None,
-                cache_read: None,
-                cache_write: None,
-                reasoning: None,
-                units: 0,
-            };
-            match temper_engine_smith::result(run::Answer::Accepted { outcome, spent, turns: 0 }, change) {
-                Ok(terminal) => terminal.end,
-                Err(_) => tasks::End::Failed(tasks::Class::Invalid),
-            }
-        }
-        Err(_) => tasks::End::Failed(tasks::Class::Invalid),
+    let outcome = match smith_protocol_translate::decode_declared(outcome, &smith_charter::CEILINGS) {
+        Ok(outcome) => outcome,
+        Err(error) => return result_reason::decode(error),
+    };
+    let spent = run::Spend {
+        turns: 0,
+        input: None,
+        output: None,
+        cache_read: None,
+        cache_write: None,
+        reasoning: None,
+        units: 0,
+    };
+    match temper_engine_smith::result(run::Answer::Accepted { outcome, spent, turns: 0 }, change) {
+        Ok(terminal) => terminal.end,
+        Err(problem) => result_reason::translate(problem),
     }
 }
+
 /// The hub carries a settled workspace delivery as host text.
 #[must_use]
 pub fn settled(answer: core::SettledAnswer) -> host::Relayed {

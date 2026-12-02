@@ -1,7 +1,7 @@
 //! Concrete accepted result decoding (smith/docs/design/protocol/charter.md, section 5;
 //! smith/docs/design/protocol/channel.md, section 5). No state or policy is kept here.
-use crate::Error;
 use crate::generated::charter as mapped;
+use crate::{DecodeResultError, Error, ResultPart};
 use alloc::boxed::Box;
 use skein_lib::{List, Reader};
 use smith_charter as wire;
@@ -9,33 +9,35 @@ use smith_charter::Record;
 use smith_domain::run;
 
 /// Decode the accepted outcome body after the host channel has bounded it.
-pub fn decode_declared(bytes: &[u8], limits: &smith_charter::v5::Limits) -> Result<run::outcome::Declared, Error> {
+pub fn decode_declared(bytes: &[u8], limits: &wire::v5::Limits) -> Result<run::outcome::Declared, DecodeResultError> {
     let mut reader = Reader::new(bytes);
-    let Ok(record) = smith_charter::RunResult::decode(limits, &mut reader) else {
-        return Err(Error::InvalidResult);
+    let record = match wire::RunResult::decode(limits, &mut reader) {
+        Ok(record) => record,
+        Err(problem) => return Err(DecodeResultError::Record(problem)),
     };
+    if record.form != wire::Form::Verdict {
+        let part = if record.label.is_some() {
+            Some(ResultPart::Label)
+        } else if record.form == wire::Form::Change && !record.text.is_empty() {
+            Some(ResultPart::Text)
+        } else if !record.items.is_empty() {
+            Some(ResultPart::Items)
+        } else {
+            None
+        };
+        if let Some(part) = part {
+            return Err(DecodeResultError::UnexpectedPart { form: record.form, part });
+        }
+    }
     let fields = decode_fields(record.fields);
     let declared = match record.form {
-        smith_charter::Form::Change => {
-            if record.label.is_some() || !record.text.as_ref().is_empty() || !record.items.is_empty() {
-                return Err(Error::InvalidResult);
-            }
-            run::outcome::Declared::Change(run::outcome::Change { fields })
-        }
-        smith_charter::Form::Report => {
-            if record.label.is_some() || !record.items.is_empty() {
-                return Err(Error::InvalidResult);
-            }
-            run::outcome::Declared::Report(run::outcome::Report { text: record.text, fields })
-        }
-        smith_charter::Form::Failure => {
-            if record.label.is_some() || !record.items.is_empty() {
-                return Err(Error::InvalidResult);
-            }
+        wire::Form::Change => run::outcome::Declared::Change(run::outcome::Change { fields }),
+        wire::Form::Report => run::outcome::Declared::Report(run::outcome::Report { text: record.text, fields }),
+        wire::Form::Failure => {
             run::outcome::Declared::Failure(run::outcome::DeclaredFailure { reason: record.text, fields })
         }
-        smith_charter::Form::Verdict => {
-            let Some(label) = record.label else { return Err(Error::InvalidResult) };
+        wire::Form::Verdict => {
+            let Some(label) = record.label else { return Err(DecodeResultError::MissingVerdictLabel) };
             let mut items = List::with_capacity(record.items.len());
             for item in record.items.into_boxed() {
                 assert!(items.push(mapped::item_to_domain(item)).is_ok(), "one output per item");
@@ -102,8 +104,58 @@ fn copy_fields(values: &[run::outcome::Field], target: &mut List<wire::Field>) -
 #[cfg(test)]
 mod tests {
     use super::decode_declared;
+    use crate::{DecodeResultError, ResultPart};
     use alloc::boxed::Box;
+    use skein_codec::Reason;
+    use skein_lib::List;
+    use smith_charter::{CEILINGS, Form, Item, Record, RunResult, v5::paths};
     use smith_domain::run;
+
+    #[test]
+    fn an_unread_result_keeps_the_codec_problem() {
+        let version = smith_charter::wire::VERSION.to_be_bytes();
+        for (bytes, problem) in [
+            (b"".as_slice(), paths::RUN_RESULT_VERSION.problem(Reason::Short)),
+            (version.as_slice(), paths::FORM_TAG.problem(Reason::Short)),
+        ] {
+            assert_eq!(decode_declared(bytes, &CEILINGS), Err(DecodeResultError::Record(problem)));
+        }
+    }
+
+    #[test]
+    fn a_result_with_the_wrong_shape_names_its_part() {
+        let mut items = List::with_capacity(CEILINGS.run_result_items);
+        items.push(Item { kind: b"followup".as_slice().into(), fields: List::with_capacity(0) }).unwrap();
+        for (form, label, text, items, expected) in [
+            (
+                Form::Change,
+                None,
+                b"change words".as_slice(),
+                List::with_capacity(0),
+                DecodeResultError::UnexpectedPart { form: Form::Change, part: ResultPart::Text },
+            ),
+            (
+                Form::Report,
+                Some(b"label".as_slice().into()),
+                b"".as_slice(),
+                List::with_capacity(0),
+                DecodeResultError::UnexpectedPart { form: Form::Report, part: ResultPart::Label },
+            ),
+            (
+                Form::Failure,
+                None,
+                b"".as_slice(),
+                items,
+                DecodeResultError::UnexpectedPart { form: Form::Failure, part: ResultPart::Items },
+            ),
+            (Form::Verdict, None, b"".as_slice(), List::with_capacity(0), DecodeResultError::MissingVerdictLabel),
+        ] {
+            let record = RunResult { form, label, text: text.into(), fields: List::with_capacity(0), items };
+            let bytes = record.encode(&CEILINGS).expect("the codec accepts this record shape");
+            assert_eq!(decode_declared(&bytes, &CEILINGS), Err(expected));
+        }
+    }
+
     #[test]
     fn a_change_and_report_decode_from_the_agent_result_body() {
         let change = run::outcome::Declared::Change(run::outcome::Change {
@@ -112,13 +164,13 @@ mod tests {
                 value: Box::from(&b"Commit"[..]),
             }]),
         });
-        let bytes = crate::encode_result(&change, &smith_charter::CEILINGS).expect("change bytes");
-        assert_eq!(decode_declared(&bytes, &smith_charter::CEILINGS), Ok(change));
+        let bytes = crate::encode_result(&change, &CEILINGS).expect("change bytes");
+        assert_eq!(decode_declared(&bytes, &CEILINGS), Ok(change));
         let report = run::outcome::Declared::Report(run::outcome::Report {
             text: Box::from(&b"finished"[..]),
             fields: Box::new([]),
         });
-        let bytes = crate::encode_result(&report, &smith_charter::CEILINGS).expect("report bytes");
-        assert_eq!(decode_declared(&bytes, &smith_charter::CEILINGS), Ok(report));
+        let bytes = crate::encode_result(&report, &CEILINGS).expect("report bytes");
+        assert_eq!(decode_declared(&bytes, &CEILINGS), Ok(report));
     }
 }
