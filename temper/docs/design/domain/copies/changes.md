@@ -18,8 +18,9 @@ it later (`../../draft/one-door.execution.md`, C5).
   or named binary, or cut where a side is too long to read whole.
 - **The diff** (4): the files' unified diff in git's form, by skein's
   line diff, whole or for one file.
-- **Bounded** (5): at most 64 files, 262,144 bytes read of each side,
-  262,144 bytes of diff, each with a cut naming where it stops.
+- **Bounded** (5): at most 64 files and 256 tree pages read, 262,144
+  bytes read of each side, 262,144 bytes of diff, each with a cut naming
+  where it stops.
 - **Who reads it** (6): whoever may read the chat; anyone else is
   refused as `task show` refuses, with no forge read made.
 - **On the client's wire** (7), a read of its own, with nothing stored
@@ -54,9 +55,11 @@ it later (`../../draft/one-door.execution.md`, C5).
   and compared alike; an entry on one side alone is added or removed, a
   tree with every blob beneath it. A blob that became a tree, or a tree
   that became a blob, is the one side's blob and the other's blobs, each
-  added or removed. The walk goes in path order, bytewise, and stops at
-  its 129th changed path, twice the files' bound and one more, so that
-  renames pair within what it reached (5).
+  added or removed. The walk goes in path order: whole paths compared
+  bytewise, a tree's name sorting as if a `/` followed it, as git orders
+  a tree's entries. It stops at its 129th changed path, twice the files'
+  bound and one more, so that renames pair within what it reached, or at
+  its bound on reads (5).
 - **Each file's change:** `added`; `removed`; `modified`, its blob or its
   mode changed; or `renamed`, a removed blob and an added blob of one
   object id, each paired with the first such other in path order, listed
@@ -68,8 +71,8 @@ it later (`../../draft/one-door.execution.md`, C5).
   where either side holds a zero byte in its first 8,000 bytes, as git
   judges a file binary, or the entry is a submodule, whose text is no
   file's; or `cut`, where a side is longer than 5 lets the read take
-  whole. A rename, and a file whose mode alone changed, read no side and
-  count none. A symbolic link counts as the text of its target, as git
+  whole and neither is binary. A rename, and a file whose mode alone
+  changed, read no side and count none. A symbolic link counts as the text of its target, as git
   diffs it.
 - **In path order,** a rename at its new path.
 
@@ -89,10 +92,16 @@ it later (`../../draft/one-door.execution.md`, C5).
 
 ## 5. Bounds and the cut
 
-- **Files:** at most 64 listed. `cut` names the first file past them,
-  none when every changed file is listed. A path asked alone (4) answers
-  only a file among the 64, and the whole list's `cut`, so a file past
-  the list isn't read alone.
+- **Files:** at most 64 listed. `cut` names where the list stops, so
+  that every changed file whose path sorts before it is listed and none
+  after: the first file past the 64, or the path the walk stopped at
+  before reading it. None when every changed file is listed. A path
+  asked alone (4) answers only a file the whole list holds, and that
+  list's `cut`, so a file past the list isn't read alone.
+- **The walk's reads:** at most 256 tree pages, past which the walk
+  stops where it would read next. The engine's forge client takes 8
+  entries a page (`forge.client.rows`), so a change deep in wide
+  directories costs a read per 8 of their entries on each side.
 - **Sides:** each read whole up to 262,144 bytes, and within one forge
   answer (skein's `forge/client.md`, 2.2); a longer side makes the file's
   lines `cut`, and the file is still listed.
@@ -100,10 +109,10 @@ it later (`../../draft/one-door.execution.md`, C5).
   whole, it is cut at a whole line (`runtime/lib-bytes.md`, 1.4), the
   diff stops there and `diff_cut` names that file: the files after it
   write no text. None when the diff holds every listed file's text.
-- **Forge reads:** the walk's, one per tree that differs and per page,
-  and at most two per listed file. The read answers once they are in,
-  as the documents' reads do (`../documents/README.md`, 8), and nothing
-  is cached.
+- **Forge reads:** the walk's, one per page of a tree that differs, and
+  at most two per listed file, made one at a time. The read answers once
+  they are in, as the documents' reads do (`../documents/README.md`, 8),
+  and nothing is cached: each read walks again.
 
 ## 6. Who reads it, and refusals
 
@@ -161,9 +170,10 @@ Focused, in the crates' own tests:
   former path.
 - **The last turn,** from its start to the head; refused while not
   known.
-- **Bounds:** 65 files listing 64 with `cut` naming the 65th; a side
-  past its bound counted `cut`; a diff past its bound stopping at a whole
-  line, `diff_cut` naming its file and the files after it writing none.
+- **Bounds:** 65 files listing 64 with `cut` naming the 65th; a walk
+  past its pages stopping with `cut` where it stopped; a side past its
+  bound counted `cut`; a diff past its bound stopping at a whole line,
+  `diff_cut` naming its file and the files after it writing none.
 - **Named as such:** a binary file and a submodule `binary`; a rename
   with its former path, counting none; a file renamed and edited listed
   removed and added.
@@ -181,7 +191,8 @@ Focused, in the crates' own tests:
 - **Renames by likeness,** as git finds a file renamed and edited, once
   reading every removed and added file's sides pays for it.
 - **Reads together:** several forge reads in flight at once, where one
-  at a time makes a large change slow.
+  at a time makes a large change slow; and one walk serving a pane's
+  list and the diffs it asks after it.
 
 ## 11. Open questions
 
