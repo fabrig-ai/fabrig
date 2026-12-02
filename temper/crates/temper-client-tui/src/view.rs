@@ -446,6 +446,17 @@ fn conversation_drawn(root: &Domain, tui: &Tui) -> bool {
     }
 }
 
+/// A copy chat whose conversation is on screen and whose copy watch has answered.
+#[must_use]
+pub fn attended_chat(root: &Domain, tui: &Tui) -> Option<u64> {
+    let Address::Chat { task } = *root.pages().address() else { return None };
+    if !conversation_drawn(root, tui) {
+        return None;
+    }
+    let temper_client_domain::pages::chat::Copy::Held(_) = root.pages().chat()?.copy() else { return None };
+    Some(task)
+}
+
 /// The sign-in has not landed: the link is signed out, or `me` is not yet read.
 #[must_use]
 pub fn landing(root: &Domain) -> bool {
@@ -759,7 +770,15 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
     if landing(root) {
         return Box::new([Command::Help, Command::Exit]);
     }
-    let task = if let Some(chat) = root.pages().chat() { chat.task(root.client()) } else { None };
+    let (task, in_copy) = if let Some(chat) = root.pages().chat() {
+        let in_copy = match chat.copy() {
+            temper_client_domain::pages::chat::Copy::Held(_) => true,
+            temper_client_domain::pages::chat::Copy::Unknown | temper_client_domain::pages::chat::Copy::None => false,
+        };
+        (chat.task(root.client()), in_copy)
+    } else {
+        (None, false)
+    };
     let chat = root.pages().chat().is_some();
     let project = root.pages().project().is_some();
     let picker = match (root.pages().me(root.client()), root.pages().choice().project()) {
@@ -782,7 +801,8 @@ pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::page
                 None => false,
             },
             Command::Pause => chat,
-            Command::Close | Command::StartOver => chat && no_delegate,
+            Command::Close => chat && (no_delegate || in_copy),
+            Command::StartOver => chat && no_delegate && !in_copy,
             Command::New | Command::Chats => project,
             Command::Help | Command::Exit => true,
             Command::Goal => goal_offered(root),

@@ -361,6 +361,7 @@ fn draw(part: foot::Foot) -> crate::View {
             wall: f::NOW,
             pane: None,
             to_end: 0,
+            intro: None,
             entries: Box::default(),
             accepted: Box::default(),
             notes: foot::read_notes(&root, &Tui::new(f::ADDRESS), &f::words()),

@@ -23,6 +23,7 @@ pub(crate) mod read;
 pub(crate) struct Chat {
     pub head: Option<super::talk::Head>,
     pub to_end: u64,
+    pub intro: Option<Box<[u8]>>,
     pub entries: Box<[Entry]>,
     pub accepted: Box<[Box<[u8]>]>,
     pub notes: foot::Notes,
@@ -96,6 +97,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
     let mut part = Chat {
         head: super::talk::read(root, tui, words),
         to_end: 0,
+        intro: None,
         entries: Box::default(),
         accepted: Box::default(),
         notes: foot::read_notes(root, tui, words),
@@ -104,6 +106,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Chat 
     };
     if let Some(chat) = root.pages().chat() {
         part.to_end = chat.to_end();
+        part.intro = read::copy_intro(root, chat, words);
         part.pane = pane::read(chat, tui.columns());
         part.entries = read::entries(root, tui.calls_shown(), words);
         let mut lines = List::uncapped();
@@ -337,6 +340,10 @@ pub(super) fn draw(b: &mut Builder, part: &Chat, words: &Words) {
     }
     b.open(Role::Log);
     b.end_request(part.to_end);
+    if let Some(intro) = &part.intro {
+        b.style(look::SPACED);
+        text(b, Role::Paragraph, intro, Some(look::HINT));
+    }
     if part.head.is_some() {
         text(b, Role::Paragraph, b"", None);
     }

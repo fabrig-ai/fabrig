@@ -22,6 +22,11 @@ pub const LOCAL_READS: u8 = 3;
 pub const LOCAL_AGAIN: Duration = Duration::from_secs(1);
 pub const EXPIRY_SLACK: Duration = Duration::from_secs(60);
 
+struct Attendance {
+    chat: u64,
+    renew: Time,
+}
+
 struct Need {
     held: bool,
     reads: u8,
@@ -179,6 +184,7 @@ pub struct Host {
     note: Option<Note>,
     need: Option<Need>,
     notice_end: Option<Time>,
+    attending: Option<Attendance>,
     local_signing: bool,
     asked_opening: Option<u64>,
     browse: bool,
@@ -238,6 +244,7 @@ impl Host {
             note: None,
             need: None,
             notice_end: None,
+            attending: None,
             local_signing: false,
             asked_opening: None,
             browse: false,
@@ -294,6 +301,7 @@ impl Host {
             return duties;
         }
         let project = self.root.pages().project();
+        let due = matches!(report, Report::Due);
         match report {
             Report::Listening { port } => self.listening(port, &mut duties),
             Report::Returned(returned) => duties.answer = Some(self.returned(&returned)),
@@ -444,6 +452,7 @@ impl Host {
         self.lending(&mut duties);
         self.tell_outcome();
         self.approval(&mut duties);
+        self.attend(due);
         root::settle(&mut self.root, &self.env, &mut self.out);
         self.route(&mut duties);
         if self.need.as_ref().is_some_and(|need| matches!(need.phase, Phase::Signing(None))) {
@@ -456,6 +465,26 @@ impl Host {
         }
         self.draw();
         duties
+    }
+
+    fn attend(&mut self, due: bool) {
+        if self.closed {
+            return;
+        }
+        let shown = if self.stopping { None } else { tui::attended_chat(&self.root, self.state()) };
+        if let Some(attending) = &self.attending
+            && Some(attending.chat) != shown
+        {
+            let chat = attending.chat;
+            self.attending = None;
+            self.act(Act::Attend { chat, leave: true });
+        }
+        if let Some(chat) = shown
+            && self.attending.as_ref().is_none_or(|attending| due && attending.renew <= self.env.now)
+        {
+            self.attending = Some(Attendance { chat, renew: self.env.now.saturating_add(tui::limits::ATTEND) });
+            self.act(Act::Attend { chat, leave: false });
+        }
     }
 
     fn refused(&self) -> bool {
@@ -1771,6 +1800,9 @@ impl Host {
 
     fn close(&mut self, duties: &mut Duties) {
         self.unlisten(duties);
+        // The native shell closes its exchanges in the same step as this duty;
+        // a new leave queued here would be dropped. Let that lease expire.
+        self.attending = None;
         self.closed = true;
         duties.close = true;
     }
@@ -1874,9 +1906,10 @@ impl Host {
             Phase::Again(at) => Some(at),
             Phase::Reading | Phase::Signing(_) => None,
         });
+        let renew = self.attending.as_ref().map(|attending| attending.renew);
         skein_lib::earliest(
             skein_lib::earliest(skein_lib::earliest(root::next_deadline(&self.root), tick), local),
-            self.notice_end,
+            skein_lib::earliest(self.notice_end, renew),
         )
     }
 }

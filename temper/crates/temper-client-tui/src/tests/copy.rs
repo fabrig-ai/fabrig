@@ -1,4 +1,4 @@
-//! Copy offers at the view boundary (temper/docs/design/client/tui/pages/copy.md, 4–7).
+//! A copy chat's first line, quiet line and offers (temper/docs/design/client/tui/pages/copy.md, 3–7).
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,
@@ -9,6 +9,7 @@ use super::fixtures::{self as f, conversation as c};
 use crate::{Event, Told, Tui, look};
 use jig_client::{Answered, Down, Family, UnlinkedRequest, Up, Watchable, contract as j};
 use skein_lib::{Env, List, Queue, RequestEnvelope, Time, Token};
+use skein_ui::Role;
 use skein_ui_screen::{Focus, Frame, Size};
 use temper_client_domain::{self as d, Domain, pages::Act};
 use temper_client_protocol_wire::{
@@ -423,4 +424,117 @@ fn a_reoffered_choice_brings_back_a_list_set_aside() {
     let shown = shown(&h.frame(120));
     assert!(shown.contains(ONE));
     assert!(!shown.contains("Not accepted:"));
+}
+
+const LAND_HEADLINE: &str = "Land what you and the agent made";
+const HOME: Option<(&[u8], Option<&[u8]>)> = Some((b"cowsql", Some(b"main")));
+
+fn held(exits: &[&str], change: bool) -> c::CopyRead {
+    let mut base = [0; 32];
+    for (at, byte) in [0x3f, 0x9c, 0x2a, 0x15].into_iter().enumerate() {
+        *base.get_mut(at).unwrap() = byte;
+    }
+    let mut headlines = List::with_capacity(u32::try_from(exits.len()).unwrap());
+    for headline in exits {
+        headlines
+            .push(w::ChatExit {
+                name: b"exit".as_slice().into(),
+                kind: w::ExitKind::Landing,
+                headline: headline.as_bytes().into(),
+                line: None,
+                takes: List::with_capacity(0),
+            })
+            .unwrap();
+    }
+    c::CopyRead::Held(Box::new(w::CopyAnswer {
+        branch: b"temper/9/chat".as_slice().into(),
+        head: [0; 32],
+        base,
+        saved: None,
+        conflicts: List::with_capacity(0),
+        offer: None,
+        change: change.then_some(w::CopyChange { task: 15, state: b"landing".as_slice().into() }),
+        asks: List::with_capacity(0),
+        state: w::CopyState::Pairing,
+        exits: headlines,
+        offers: List::with_capacity(0),
+        started: List::with_capacity(0),
+        attended: false,
+    }))
+}
+
+fn drawn(copy: c::CopyFixture) -> crate::View {
+    let root = c::root(&c::Input { copy: Some(copy), ..c::Input::empty() });
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: 80 });
+    let mut view = f::view();
+    f::build(&mut view, &tui, &root);
+    view
+}
+
+#[test]
+fn a_copy_introduces_its_repository_base_and_exits_before_the_request() {
+    const ONE: &str =
+        "A chat with its own copy of cowsql, from main at 3f9c2a1. When it's ready: Land what you and the agent made";
+    for (read, home, expected) in [
+        (held(&[LAND_HEADLINE], false), HOME, Some(ONE)),
+        (
+            held(&[LAND_HEADLINE, "Hand it over", "Start a milestone"], false),
+            HOME,
+            Some(
+                "A chat with its own copy of cowsql, from main at 3f9c2a1. When it's ready: Land what you and the agent made · Hand it over · Start a milestone",
+            ),
+        ),
+        (held(&[], false), HOME, Some("A chat with its own copy of cowsql, from main at 3f9c2a1.")),
+        (held(&[], false), None, Some("A chat with its own copy of hello, at 3f9c2a1.")),
+        (held(&[], false), Some((b"hello", None)), Some("A chat with its own copy of hello, at 3f9c2a1.")),
+        (c::CopyRead::Waiting, HOME, None),
+        (c::CopyRead::None, HOME, None),
+    ] {
+        let view = drawn(c::CopyFixture { read, home });
+        let tree = view.tree();
+        let expected_log = if let Some(expected) = expected {
+            let intro = f::find(tree, Role::Paragraph, expected.as_bytes());
+            assert_eq!(intro.styles.as_slice(), &[look::HINT]);
+            skein_lib::bytes::concat(&[expected.as_bytes(), c::REQUEST])
+        } else {
+            Box::from(c::REQUEST)
+        };
+        f::find(tree, Role::Log, &expected_log);
+        if expected == Some(ONE) {
+            let size = Size { columns: 80, rows: 24 };
+            let mut frame = Frame::new(size);
+            skein_ui_screen::render(
+                tree,
+                &crate::theme(crate::Scheme::Dark, None),
+                size,
+                &mut Focus::default(),
+                &mut frame,
+            );
+            let drawn = frame.text();
+            assert!(skein_lib::bytes::find(&drawn, b"A chat with its own copy of cowsql, from main at 3f9c2a1. When it's ready: Land\nwhat you and the agent made\n\n").is_some(), "{}", String::from_utf8_lossy(&drawn));
+        }
+    }
+}
+
+#[test]
+fn a_copy_changes_quiet_line_begins_with_its_task_and_state() {
+    for change in [false, true] {
+        let view = drawn(c::CopyFixture { read: held(&[], change), home: HOME });
+        let tree = view.tree();
+        let right = f::text(tree, f::bottom_halves(tree).1);
+        assert_eq!(right.starts_with("T15 · landing".as_bytes()), change);
+    }
+}
+
+#[test]
+fn a_copy_change_precedes_its_offer_hint() {
+    const COLUMNS: u16 = 120; // Room for the model and both quiet-line parts.
+    let mut h = CopyChat::new(&c::Input::empty());
+    let mut copy = copy();
+    copy.change = Some(w::CopyChange { task: 15, state: b"landing".as_slice().into() });
+    h.deliver(&copy);
+    h.tui.step(Told::OffersAside { chat: c::TASK, through: copy.offer.as_ref().unwrap().number, refusal: None });
+    let printed = shown(&h.frame(COLUMNS));
+    assert!(printed.contains("T15 · landing · an offer stands · ↓ shows it"), "{printed}");
 }

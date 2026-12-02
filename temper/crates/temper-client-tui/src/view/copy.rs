@@ -198,6 +198,7 @@ pub(super) fn list(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
         why: None,
         name: head.clone(),
         head: Some(head),
+        close_work: Box::default(),
         items: items.into_boxed(),
         escape,
     })

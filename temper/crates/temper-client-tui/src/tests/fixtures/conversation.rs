@@ -114,6 +114,17 @@ pub(in crate::tests) fn cancelled_task() -> c::Task {
     })));
     task
 }
+pub(in crate::tests) enum CopyRead {
+    Waiting,
+    None,
+    Held(Box<w::CopyAnswer>),
+}
+
+pub(in crate::tests) struct CopyFixture {
+    pub read: CopyRead,
+    pub home: Option<(&'static [u8], Option<&'static [u8]>)>,
+}
+
 #[expect(clippy::struct_excessive_bools, reason = "fixture flags independently supply chat, prompt and document facts")]
 pub(in crate::tests) struct Input {
     pub(in crate::tests) proposal: bool,
@@ -135,6 +146,7 @@ pub(in crate::tests) struct Input {
     pub(in crate::tests) body: Option<&'static [u8]>,
     pub(in crate::tests) draft_title: Option<&'static [u8]>,
     pub(in crate::tests) goal: Option<bool>,
+    pub(in crate::tests) copy: Option<CopyFixture>,
 }
 impl Input {
     pub(in crate::tests) fn empty() -> Self {
@@ -158,6 +170,7 @@ impl Input {
             body: None,
             draft_title: None,
             goal: None,
+            copy: None,
         }
     }
 }
@@ -227,6 +240,9 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
         &mut root,
         Event::LookKept { look: d::pages::terminal::Look { terminal: true, ..d::pages::terminal::Look::default() } },
     );
+    if input.copy.is_some() {
+        step(&mut root, Event::Launchpad);
+    }
     let mut opened = step(
         &mut root,
         Event::Start {
@@ -237,7 +253,7 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
     );
     step(&mut root, Event::Client { event: jig_client::Event::Up { up: jig_client::Up::Served { served: true } } });
     let mut out = Queue::uncapped();
-    let mut me = f::me(&[b"Hello"]);
+    let mut me = f::me(&[if input.copy.is_some() { b"hello" } else { b"Hello" }]);
     if input.session || input.asking {
         let mut template = crate::tests::foot::template(if input.session { 6 } else { 5 });
         template.executor = c::TemplateExecutor::Charter(if input.session { 12 } else { 1 });
@@ -552,13 +568,24 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
                     UnlinkedRequest::Down {
                         down: Down::Open { watch, subject: jig_client::Watchable::Family { record, .. }, .. },
                     },
-            } if input.goal.is_some() => {
+            } if input.goal.is_some() || input.copy.is_some() => {
                 let bytes = match &wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch {
                     w::Watch::Forges => wire::forges(&w::Forges {
-                        forges: f::goal_forges(true),
+                        forges: match &input.copy {
+                            Some(copy) => copy_forges(copy),
+                            None => f::goal_forges(true),
+                        },
                         full: List::with_capacity(0),
                         linked: false,
                     }),
+                    w::Watch::Copy(subject) if input.copy.is_some() => {
+                        assert_eq!(subject.task, TASK);
+                        match &input.copy.as_ref().unwrap().read {
+                            CopyRead::Waiting => continue,
+                            CopyRead::None => Box::default(),
+                            CopyRead::Held(copy) => w::Record::encode(copy.as_ref(), &w::CEILINGS).unwrap(),
+                        }
+                    }
                     w::Watch::Dismissed => {
                         let mut dismissed = List::with_capacity(wire::DISMISSED);
                         if input.goal == Some(true) {
@@ -635,4 +662,18 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
         }
     }
     root
+}
+
+#[expect(clippy::manual_map, reason = "the fixture keeps the optional branch without a closure")]
+fn copy_forges(copy: &CopyFixture) -> List<w::ForgeRow> {
+    let mut rows = f::goal_forges(copy.home.is_some());
+    if let Some((name, branch)) = copy.home {
+        let home = rows.get_mut(0).unwrap().repositories.get_mut(0).unwrap();
+        home.name = name.into();
+        home.landing = match branch {
+            Some(branch) => Some(branch.into()),
+            None => None,
+        };
+    }
+    rows
 }

@@ -35,8 +35,8 @@ pub use theme::{Scheme, theme};
 pub use view::copy::sync_offers;
 pub use view::foot::lists::landing_command;
 pub use view::{
-    Arrow, HALVES, View, arrow, back, build, calls_key, escape, event, focus, goal_offered, landing, offered,
-    offered_own, pane_key, refused, reply_number, sign_in_drawn, work_runs,
+    Arrow, HALVES, View, arrow, attended_chat, back, build, calls_key, escape, event, focus, goal_offered, landing,
+    offered, offered_own, pane_key, refused, reply_number, sign_in_drawn, work_runs,
 };
 
 #[cfg(test)]

@@ -13,9 +13,14 @@ pub const CLOSED_CHATS: u32 = 16;
 pub const KEPT: u32 = 32;
 /// The wall-clock period of one phase of a live call's mark.
 pub const BLINK: skein_lib::Duration = skein_lib::Duration::from_millis(600);
+pub const ATTEND: skein_lib::Duration = skein_lib::Duration::from_secs(30);
 pub const NOTICE: skein_lib::Duration = skein_lib::Duration::from_secs(6);
 
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the frame limits account for the signing, launchpad and conversation screens together"
+)]
 pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<skein_ui::Limits> {
     // SignInFull is the longest borrowed line: its literals, ten count digits
     // and two thirteen-byte moments fit in 256 bytes. The other borrowed
@@ -99,6 +104,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     let front_text = BOX_LOG.checked_mul(2)?.checked_mul(LOG_LINE)?.checked_add(most)?.checked_add(4096)?;
     let front_nodes = 192_u32.checked_add(BOX_LOG.checked_mul(2)?)?;
     let foot_text = field.checked_add(line.checked_mul(16)?)?.checked_add(offer_text)?;
+    let copy = copy_room(domain, &forge)?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
         // the field, ContentInfo and its paragraph and status text pairs.
@@ -113,13 +119,17 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         ..skein_ui::Limits::EMPTY
     };
     let limits = skein_ui::Limits {
-        nodes: screens.nodes.max(view.nodes).checked_add(front_nodes)?,
+        nodes: screens.nodes.max(view.nodes).checked_add(front_nodes)?.checked_add(copy.nodes)?,
         depth: screens.depth.max(view.depth),
-        text_per_node: screens.text_per_node.max(view.text_per_node),
-        text_bytes: screens.text_bytes.max(view.text_bytes).checked_add(front_text)?,
+        text_per_node: screens.text_per_node.max(view.text_per_node).max(copy.text_per_node),
+        text_bytes: screens.text_bytes.max(view.text_bytes).checked_add(front_text)?.checked_add(copy.text_bytes)?,
         drawing_bytes: screens.drawing_bytes.max(view.drawing_bytes),
         styles_per_node: screens.styles_per_node.max(view.styles_per_node),
-        patches: screens.patches.max(view.patches).checked_add(front_nodes.checked_mul(4)?)?,
+        patches: screens
+            .patches
+            .max(view.patches)
+            .checked_add(front_nodes.checked_mul(4)?)?
+            .checked_add(copy.patches)?,
         bindings: screens.bindings.max(view.bindings).checked_add(1)?,
         slots: screens.slots.max(view.slots),
         markdown_depth: screens.markdown_depth.max(view.markdown_depth),
@@ -127,4 +137,30 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         scene_bytes: screens.scene_bytes.max(view.scene_bytes),
     };
     if skein_ui::valid(&limits) { Some(limits) } else { None }
+}
+
+fn copy_room(domain: &Domain, forge: &temper_client_protocol_wire::v1::Limits) -> Option<skein_ui::Limits> {
+    // The copy's opening paragraph holds each headline and separator in one node.
+    let copy_intro = domain
+        .client
+        .domain
+        .text
+        .max(forge.adoption_name)
+        .max(domain.forge.field_bytes)
+        .checked_add(forge.adoption_landing_some)?
+        .checked_add(64)?
+        .checked_add(forge.copy_answer_exits.checked_mul(forge.chat_exit_headline.checked_add(4)?)?)?;
+    // One unbound line per live delegate, plus two nodes each for the opening paragraph and the quiet line part.
+    let delegates = domain.client.domain.delegates;
+    let copy_nodes = delegates.checked_add(4)?;
+    let close_line = domain.client.domain.long_text.checked_add(64)?;
+    // The delegate lines, the longer confirmation's head, its numbered choices, and the change hint.
+    let copy_foot = delegates.checked_mul(close_line)?.checked_add(192)?;
+    Some(skein_ui::Limits {
+        nodes: copy_nodes,
+        text_per_node: copy_intro.max(close_line),
+        text_bytes: copy_intro.checked_add(copy_foot)?,
+        patches: copy_nodes.checked_mul(4)?,
+        ..skein_ui::Limits::EMPTY
+    })
 }

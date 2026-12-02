@@ -72,14 +72,22 @@ fn the_trees_fit_their_limits() {
     // /log and stopping each retain fifty lines, two nodes per extra line.
     let front_text = 2 * 50 * 512 + 8192 + 4096;
     let front_nodes = 192 + 2 * 50;
-    let with_front = skein_ui::Limits {
-        nodes: chat.nodes + front_nodes,
-        text_bytes: chat.text_bytes + front_text,
+    let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
+    let copy_text = domain.client.domain.text.max(forge.adoption_name).max(domain.forge.field_bytes)
+        + forge.adoption_landing_some
+        + 64
+        + forge.copy_answer_exits * (forge.chat_exit_headline + 4)
+        + domain.client.domain.delegates * (domain.client.domain.long_text + 64)
+        + 192;
+    let extra_nodes = front_nodes + domain.client.domain.delegates + 4;
+    let with_tui = skein_ui::Limits {
+        nodes: chat.nodes + extra_nodes,
+        text_bytes: chat.text_bytes + front_text + copy_text,
         bindings: chat.bindings + 1,
-        patches: chat.patches + front_nodes * 4,
+        patches: chat.patches + extra_nodes * 4,
         ..chat
     };
-    assert_eq!(crate::limits(&domain, &chat, 512), Some(with_front));
+    assert_eq!(crate::limits(&domain, &chat, 512), Some(with_tui));
     let words = f::words();
     assert!(bounds.text_per_node >= u32::try_from(crate::BoxLine::MOST).unwrap());
     assert!(bounds.nodes >= 610);
@@ -424,6 +432,7 @@ fn chat_views() -> crate::view::chat::Chat {
         wall: f::NOW,
         pane: None,
         to_end: 1,
+        intro: None,
         entries: Box::new([Entry::Viewed(pieces)]),
         accepted: Box::default(),
         notes: foot::Notes { lines: Box::default(), gave_up: None, log: None, stopping: None, link: None },

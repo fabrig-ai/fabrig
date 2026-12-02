@@ -123,6 +123,7 @@ fn data(entries: Box<[Entry]>) -> Chat {
     Chat {
         head: None,
         to_end: 1,
+        intro: None,
         entries,
         accepted: Box::default(),
         pane: None,

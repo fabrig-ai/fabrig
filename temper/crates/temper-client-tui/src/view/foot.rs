@@ -34,6 +34,7 @@ pub(crate) struct Foot {
     pub composer: Option<Composer>,
     pub working: working::Row,
     pub project: Option<Box<[u8]>>,
+    pub own_change: Option<Box<[u8]>>,
     pub paused: bool,
     pub calls: Calls,
     pub pause: bool,
@@ -84,6 +85,7 @@ pub(crate) struct Composer {
 pub(crate) struct Options {
     pub style: Style,
     pub head: Option<Box<[u8]>>,
+    pub close_work: Box<[Box<[u8]>]>,
     pub why: Option<Box<[u8]>>,
     pub name: Box<[u8]>,
     pub items: Box<[OptionItem]>,
@@ -330,6 +332,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         box_state: front::box_state(tui, words),
         playground: front::playground(root, project),
         project: project_name,
+        own_change: own_change(chat, words),
         paused,
         calls: if tui.calls_shown() && super::conversation_drawn(root, tui) { Calls::Shown } else { Calls::None },
         pause: talking.is_none() && shared::offered(root, task, Command::Pause),
@@ -375,6 +378,16 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         list,
         reply: reply.into_boxed(),
     }
+}
+
+fn own_change(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
+    let chat::Copy::Held(copy) = chat?.copy() else { return None };
+    let change = copy.change.as_ref()?;
+    Some(concat(&[
+        &words.view().say(Shared::Chat, &[Hole::Number(change.task)]),
+        &words.say(Word::Separator, &[]),
+        &change.state,
+    ]))
 }
 
 fn proposal_refusal(root: &Domain, words: &Words) -> Option<Box<[u8]>> {
@@ -478,10 +491,13 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
     } else {
         Box::default()
     };
-    let mut right = List::with_capacity(11);
+    let mut right = List::with_capacity(12);
     if let Some(notice) = &part.notice {
         right.push((copy_of(notice), look::SIGNAL, QuietPart::Keep)).expect("one notice fits");
     } else {
+        if let Some(change) = &part.own_change {
+            right.push((copy_of(change), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
+        }
         if let Some((_, hint)) = &part.offer_hint {
             right.push((copy_of(hint), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
         }
