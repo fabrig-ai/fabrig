@@ -19,7 +19,7 @@ pub fn decode(outcome: host::DeliveryOutcome, evidence: &[u8]) -> Result<agent::
     let delivery = delivery(evidence).ok_or(host::Undecoded::Evidence)?;
     let recorded = match &delivery {
         agent::Delivery::Delivered(_) => host::DeliveryOutcome::Delivered,
-        agent::Delivery::Nothing => host::DeliveryOutcome::Nothing,
+        agent::Delivery::Nothing(_) => host::DeliveryOutcome::Nothing,
         agent::Delivery::Stale => host::DeliveryOutcome::Stale,
         agent::Delivery::Refused(_) => host::DeliveryOutcome::Refused,
         agent::Delivery::Failed(_) => host::DeliveryOutcome::Failed,
@@ -41,7 +41,10 @@ pub fn encode(delivery: &agent::Delivery) -> Option<Box<[u8]>> {
             }
             wire::Delivery::Delivered(wire::Delivered { receipts })
         }
-        agent::Delivery::Nothing => wire::Delivery::Nothing,
+        agent::Delivery::Nothing(None) => wire::Delivery::Nothing,
+        agent::Delivery::Nothing(Some(why)) => {
+            wire::Delivery::NothingExplained(wire::NothingWhy { explanation: Box::from(why.explanation()) })
+        }
         agent::Delivery::Stale => wire::Delivery::Stale,
         agent::Delivery::Refused(refusal) => {
             let marker = match refusal.marker() {
@@ -79,7 +82,10 @@ fn delivery(evidence: &[u8]) -> Option<agent::Delivery> {
             }
             agent::Delivery::Delivered(agent::Delivered::new(receipts.into_boxed_slice())?)
         }
-        wire::Delivery::Nothing => agent::Delivery::Nothing,
+        wire::Delivery::Nothing => agent::Delivery::Nothing(None),
+        wire::Delivery::NothingExplained(why) => {
+            agent::Delivery::Nothing(Some(agent::NothingWhy::new(why.explanation)?))
+        }
         wire::Delivery::Stale => agent::Delivery::Stale,
         wire::Delivery::Refused(refusal) => {
             let parts = refusal;
@@ -165,7 +171,7 @@ mod tests {
 
     #[test]
     fn evidence_that_disagrees_with_its_outcome_is_invalid() {
-        let evidence = encode(&Delivery::Nothing).expect("codec accepts nothing");
+        let evidence = encode(&Delivery::Nothing(None)).expect("codec accepts nothing");
         assert_eq!(decode(DeliveryOutcome::Delivered, &evidence), Err(Undecoded::Evidence));
     }
 }

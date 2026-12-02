@@ -319,7 +319,7 @@ pub(crate) const fn failed(returned: &run::Returned) -> bool {
         | run::Returned::HostTooLarge { .. }
         | run::Returned::HostReportedTooLarge
         | run::Returned::HostRejected(_)
-        | run::Returned::Nothing
+        | run::Returned::Nothing(_)
         | run::Returned::DeliveryRefused(_)
         | run::Returned::Rejected { .. }
         | run::Returned::ChecksFailed { .. }

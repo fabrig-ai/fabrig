@@ -250,7 +250,7 @@ fn a_branch_past_the_receipts_bound_leaves_its_words_out() {
 fn a_delivery_not_made_never_says_pushed() {
     for (landing, expected) in [
         (crate::checkout::Landing::Moved, agent::Delivery::Stale),
-        (crate::checkout::Landing::Unchanged, agent::Delivery::Nothing),
+        (crate::checkout::Landing::Unchanged, agent::Delivery::Nothing(None)),
         (
             crate::checkout::Landing::Failed,
             agent::Delivery::Failed(agent::DeliveryFailure {

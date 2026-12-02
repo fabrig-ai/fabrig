@@ -131,7 +131,8 @@ fn answered_bytes(calls: &[AnsweredCall], name_bytes: u32) -> Option<u64> {
             crate::SavedReply::Delivery(delivery) => match delivery.as_ref() {
                 Delivery::Delivered(delivered) => delivered.owned_bytes(),
                 Delivery::Refused(refusal) => refusal.owned_bytes(),
-                Delivery::Nothing | Delivery::Failed(_) | Delivery::Stale => 0,
+                Delivery::Nothing(Some(why)) => why.owned_bytes(),
+                Delivery::Nothing(None) | Delivery::Failed(_) | Delivery::Stale => 0,
             },
             crate::SavedReply::TooLarge => 0,
         };

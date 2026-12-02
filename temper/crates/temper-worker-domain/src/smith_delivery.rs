@@ -170,7 +170,7 @@ pub(crate) fn landings_with_documents(
     } else if let Some(failed) = first {
         failed
     } else if receipts.is_empty() {
-        smith::Delivery::Nothing
+        smith::Delivery::Nothing(None)
     } else {
         smith::Delivery::Delivered(
             smith::Delivered::new(receipts.into_boxed()).expect("one unique receipt per changed directory"),

@@ -68,7 +68,7 @@ fn a_delivery_with_no_changes_answers_nothing_and_the_llm_is_told() {
     let mut world = World::of(smith_local_world::Scenario::PlainNothing, 192);
     world.line(b"Deliver the current state");
     world.drive(crate::bounds::TOOL);
-    assert!(matches!(world.delivery(), Some(smith_domain::run::Delivery::Nothing)));
+    assert!(matches!(world.delivery(), Some(smith_domain::run::Delivery::Nothing(None))));
     assert!(world.tool_results().iter().any(|text| skein_lib::bytes::find(text, b"nothing").is_some()));
 }
 
@@ -176,7 +176,7 @@ fn a_second_delivery_after_the_hosts_own_commit_is_not_stale() {
     world.line(b"Deliver twice");
     world.drive(crate::bounds::RECOVERY);
     assert_eq!(world.delivery_commits(), 1);
-    assert!(matches!(world.delivery(), Some(smith_domain::run::Delivery::Nothing)));
+    assert!(matches!(world.delivery(), Some(smith_domain::run::Delivery::Nothing(None))));
 }
 
 #[test]

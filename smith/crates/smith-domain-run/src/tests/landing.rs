@@ -105,14 +105,17 @@ fn a_change_finish_after_a_delivered_run_parks_is_accepted_once_with_its_report(
 }
 
 #[test]
-fn nothing_to_a_change_finish_after_a_park_is_feedback_and_the_run_can_retry() {
+fn explained_nothing_to_a_change_finish_after_a_park_is_feedback_and_the_run_can_retry() {
     let (mut harness, conversation) = coding_after_delivery_and_park();
     let owner = harness.land(conversation, 7);
     drop(harness.step(pass_checks(owner)));
     drop(harness.step(pass_checks(owner)));
+    let why = crate::NothingWhy::new(bytes(b"the offer already stands")).expect("bounded explanation");
+    let delivery = Delivery::Nothing(Some(why.clone()));
+    assert_eq!(delivery.status(), crate::DeliveryStatus::Nothing);
     assert_eq!(
-        harness.step(Event::Delivered { owner, delivery: Delivery::Nothing }).as_ref(),
-        &[returned(7, Returned::Nothing)]
+        harness.step(Event::Delivered { owner, delivery }).as_ref(),
+        &[returned(7, Returned::Nothing(Some(why)))]
     );
     let requests = harness.step(end_turn(conversation));
     let [Request::Say { peer, .. }] = requests.as_ref() else {
@@ -757,8 +760,8 @@ fn nothing_to_delivery_is_specific_feedback_and_the_run_can_retry() {
     drop(harness.step(pass_checks(owner)));
     drop(harness.step(pass_checks(owner)));
     assert_eq!(
-        &*harness.step(Event::Delivered { owner, delivery: Delivery::Nothing }),
-        &[returned(7, Returned::Nothing)]
+        &*harness.step(Event::Delivered { owner, delivery: Delivery::Nothing(None) }),
+        &[returned(7, Returned::Nothing(None))]
     );
     assert_eq!(harness.step(end_turn(conversation)).len(), 1, "a retry is nudged");
 }
@@ -1395,7 +1398,7 @@ fn saving_preserves_host_feedback_and_a_stale_branch_ends_the_run() {
     let refusal = crate::DeliveryRefusal::new(None, bytes(b"unfinished work refused")).expect("bounded refusal");
     let failure = crate::DeliveryFailure::new(0, crate::DeliveryReason::TimedOut);
     for (delivery, expected, stale) in [
-        (Delivery::Nothing, Returned::Nothing, false),
+        (Delivery::Nothing(None), Returned::Nothing(None), false),
         (Delivery::Refused(refusal.clone()), Returned::DeliveryRefused(refusal), false),
         (Delivery::Failed(failure), Returned::DeliveryFailed { failure }, false),
         (Delivery::Stale, Returned::Stale, true),

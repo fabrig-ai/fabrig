@@ -47,7 +47,7 @@ pub(crate) fn answer(answer: Answered, limits: &Limits) -> Option<crate::Feedbac
         Answered::Host(answer) => run::Returned::HostAnswered(answer),
         Answered::Delivery(delivery) => match *delivery {
             run::Delivery::Delivered(receipts) => run::Returned::Delivered(receipts),
-            run::Delivery::Nothing => run::Returned::Nothing,
+            run::Delivery::Nothing(why) => run::Returned::Nothing(why),
             run::Delivery::Refused(refusal) => run::Returned::DeliveryRefused(refusal),
             run::Delivery::Failed(failure) => run::Returned::DeliveryFailed { failure },
             run::Delivery::Stale => run::Returned::Stale,

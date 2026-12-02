@@ -3,7 +3,6 @@ use crate::generated::channel;
 use alloc::boxed::Box;
 use jig_domain_host as hub;
 use jig_domain_link::{Form, Grant, Scheme};
-use skein_codec::Reason;
 use skein_lib::{List, Reader, Token};
 use smith_channel::Record;
 use smith_host_domain as smith;
@@ -289,7 +288,7 @@ fn delivery(outcome: hub::DeliveryOutcome, evidence: Box<[u8]>) -> Result<smith:
             let receipt = smith::Receipt::new(0, evidence).ok_or(hub::Undecoded::CallName)?;
             smith::Delivery::Delivered(smith::Delivered::new(Box::new([receipt])).ok_or(hub::Undecoded::CallName)?)
         }
-        hub::DeliveryOutcome::Nothing => smith::Delivery::Nothing,
+        hub::DeliveryOutcome::Nothing => smith::Delivery::Nothing(None),
         hub::DeliveryOutcome::Stale => smith::Delivery::Stale,
         hub::DeliveryOutcome::Refused => {
             smith::Delivery::Refused(smith::DeliveryRefusal::new(None, evidence).ok_or(hub::Undecoded::CallName)?)
@@ -359,7 +358,7 @@ pub fn evidence(outcome: hub::DeliveryOutcome, bytes: &[u8]) -> Result<smith::De
     let value = decoded_delivery(bytes).ok_or(hub::Undecoded::Evidence)?;
     let recorded = match &value {
         smith::Delivery::Delivered(_) => hub::DeliveryOutcome::Delivered,
-        smith::Delivery::Nothing => hub::DeliveryOutcome::Nothing,
+        smith::Delivery::Nothing(_) => hub::DeliveryOutcome::Nothing,
         smith::Delivery::Stale => hub::DeliveryOutcome::Stale,
         smith::Delivery::Refused(_) => hub::DeliveryOutcome::Refused,
         smith::Delivery::Failed(_) => hub::DeliveryOutcome::Failed,
@@ -373,42 +372,7 @@ fn decoded_delivery(bytes: &[u8]) -> Option<smith::Delivery> {
     if !reader.is_empty() {
         return None;
     }
-    channel::delivery_to_domain(record.value).ok()
-}
-
-pub(crate) fn delivered_to_domain(
-    record: smith_channel::Delivered,
-) -> Result<smith::Delivered, smith_channel::v14::Problem> {
-    let rows = record.receipts;
-    let mut receipts = List::with_capacity(rows.len());
-    let path = smith_channel::v14::paths::DELIVERED_RECEIPTS;
-    for row in rows.into_boxed() {
-        let receipt = smith::Receipt::new(row.directory, row.text).ok_or(path.problem(Reason::Malformed))?;
-        receipts.push(receipt).or(Err(path.problem(Reason::Bound)))?;
-    }
-    smith::Delivered::new(receipts.into_boxed()).ok_or(path.problem(Reason::Malformed))
-}
-
-pub(crate) fn delivery_refusal_to_domain(
-    record: smith_channel::DeliveryRefusal,
-) -> Result<smith::DeliveryRefusal, smith_channel::v14::Problem> {
-    let marker = match record.marker {
-        Some(marker) => Some(
-            smith::Marker::new(marker.directory, marker.path)
-                .ok_or(smith_channel::v14::paths::DELIVERY_REFUSAL_MARKER.problem(Reason::Malformed))?,
-        ),
-        None => None,
-    };
-    smith::DeliveryRefusal::new(marker, record.explanation)
-        .ok_or(smith_channel::v14::paths::DELIVERY_REFUSAL_EXPLANATION.problem(Reason::Malformed))
-}
-
-pub(crate) fn delivery_failure_to_domain(record: smith_channel::DeliveryFailure) -> smith::DeliveryFailure {
-    smith::DeliveryFailure {
-        directory: record.directory,
-        reason: channel::delivery_reason_to_domain(record.reason),
-        diagnostic: smith::Diagnostic::new(&record.diagnostic, record.dropped),
-    }
+    smith_protocol_translate::saved_delivery(record.value).ok()
 }
 
 fn exited(exit: Option<skein_io::kernel::Exit>) -> Option<smith::Exit> {

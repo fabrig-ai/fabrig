@@ -672,7 +672,7 @@ impl World {
         let reply = self.delivery_reply.take().expect("finishing delivery answered");
         match &reply {
             agent::Delivery::Delivered(_) => self.accept_change(change, 0)?,
-            agent::Delivery::Nothing => {} // smith refuses the finish and keeps the run live.
+            agent::Delivery::Nothing(_) => {} // smith refuses the finish and keeps the run live.
             reply => panic!("unexpected finishing delivery: {reply:?}"),
         }
         Ok(reply)
@@ -1216,7 +1216,7 @@ pub fn delivered_across_park(seed: u64, names_delivery: bool) -> Result<(), Stri
         assert!(matches!(reply, agent::Delivery::Delivered(_)), "the finishing delivery must be delivered: {reply:?}");
         world.gone()?;
     } else {
-        assert_eq!(reply, agent::Delivery::Nothing, "a clean tree is not the task's own delivery");
+        assert_eq!(reply, agent::Delivery::Nothing(None), "a clean tree is not the task's own delivery");
         assert!(world.answer.is_none(), "a nothing refusal leaves the agent running");
         world.park()?;
     }

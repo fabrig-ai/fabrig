@@ -264,7 +264,9 @@ fn a_resumed_run_is_told_of_each_answer_its_transcript_lacks() {
             AnsweredCall {
                 name: run::CallName { activation: 1, completion: 3, position: 0 },
                 tool: b"deliver".as_slice().into(),
-                answer: Answered::Delivery(Box::new(run::Delivery::Nothing)),
+                answer: Answered::Delivery(Box::new(run::Delivery::Nothing(Some(
+                    run::NothingWhy::new(b"the offer already stands".as_slice().into()).expect("bounded explanation"),
+                )))),
             },
         ]),
     );
@@ -275,7 +277,7 @@ fn a_resumed_run_is_told_of_each_answer_its_transcript_lacks() {
         matches!(part, Part::Text { text } if skein_lib::bytes::find(text, b"opaque host answer: first decision").is_some())
     })));
     assert!(prompt.messages.iter().any(|message| message.parts.iter().any(|part| {
-        matches!(part, Part::Text { text } if skein_lib::bytes::find(text, b"tool=deliver error: nothing").is_some())
+        matches!(part, Part::Text { text } if skein_lib::bytes::find(text, br#"tool=deliver error: nothing explanation="the offer already stands""#).is_some())
     })));
 }
 
@@ -305,7 +307,7 @@ fn answers_too_many_or_too_long_are_refused_before_a_completion() {
     let answer = AnsweredCall {
         name: run::CallName { activation: 1, completion: 1, position: 0 },
         tool: b"deliver".as_slice().into(),
-        answer: Answered::Delivery(Box::new(run::Delivery::Nothing)),
+        answer: Answered::Delivery(Box::new(run::Delivery::Nothing(None))),
     };
     let calm = Settings::calm(907);
     for limits in [
@@ -468,7 +470,7 @@ fn maximum_opaque_delivery_receipt_survives_continue_saved_turn_and_resumed_prom
     assert!(
         world.pushes().iter().any(|push| match push {
             run::Delivery::Delivered(receipts) => receipts.receipts()[0].text() == vec![0xff; run::Receipt::CAPACITY],
-            run::Delivery::Nothing | run::Delivery::Refused(_) | run::Delivery::Failed(_) | run::Delivery::Stale =>
+            run::Delivery::Nothing(_) | run::Delivery::Refused(_) | run::Delivery::Failed(_) | run::Delivery::Stale =>
                 false,
         }),
         "the host produced a maximum successful receipt"

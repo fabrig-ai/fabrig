@@ -425,7 +425,7 @@ impl World {
                     agent::Reply::Delivery(agent::Delivery::Delivered(_)) => {}
                     other @ (agent::Reply::Host { .. }
                     | agent::Reply::Delivery(
-                        agent::Delivery::Nothing | agent::Delivery::Stale | agent::Delivery::Failed(_),
+                        agent::Delivery::Nothing(_) | agent::Delivery::Stale | agent::Delivery::Failed(_),
                     )
                     | agent::Reply::Busy
                     | agent::Reply::Unavailable

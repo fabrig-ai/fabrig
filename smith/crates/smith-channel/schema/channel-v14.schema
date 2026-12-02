@@ -55,9 +55,10 @@ record DeliveryFailure {
     diagnostic: bytes 512
     dropped: u64
 }
+record NothingWhy { explanation: text 512 }
 enum Delivery {
     delivered: Delivered, nothing, refused: DeliveryRefusal,
-    failed: DeliveryFailure, stale
+    failed: DeliveryFailure, stale, nothing_explained: NothingWhy
 }
 record HostReply { error: bool text: text 1048576 }
 record DeliveryReply { value: Delivery }

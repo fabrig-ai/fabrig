@@ -139,23 +139,13 @@ pub fn delivery_reason_to_record(value: &smith_host_domain::DeliveryReason) -> s
     }
 }
 
-pub fn delivery_to_record(value: &smith_host_domain::Delivery, context: &smith_channel::Limits) -> Result<smith_channel::v14::Delivery, smith_channel::v14::Problem> {
-    Ok(match value {
-        smith_host_domain::Delivery::Delivered(held) => smith_channel::v14::Delivery::Delivered(crate::channel_hand::delivered_to_record(held, context)?),
-        smith_host_domain::Delivery::Nothing => smith_channel::v14::Delivery::Nothing,
-        smith_host_domain::Delivery::Refused(held) => smith_channel::v14::Delivery::Refused(crate::channel_hand::delivery_refusal_to_record(held)),
-        smith_host_domain::Delivery::Failed(held) => smith_channel::v14::Delivery::Failed(crate::channel_hand::delivery_failure_to_record(held)),
-        smith_host_domain::Delivery::Stale => smith_channel::v14::Delivery::Stale,
-    })
-}
-
 pub fn reply_to_record(value: &smith_host_domain::channel::Reply, context: &smith_channel::Limits) -> Result<smith_channel::v14::Reply, smith_channel::v14::Problem> {
     Ok(match value {
         smith_host_domain::channel::Reply::Host { error: field_000000, body: field_000001 } => smith_channel::v14::Reply::Host(smith_channel::v14::HostReply {
             error: *field_000000,
             text: field_000001.clone()
         }),
-        smith_host_domain::channel::Reply::Delivery(held) => smith_channel::v14::Reply::Delivery(smith_channel::v14::DeliveryReply { value: delivery_to_record(held, context)? }),
+        smith_host_domain::channel::Reply::Delivery(held) => smith_channel::v14::Reply::Delivery(smith_channel::v14::DeliveryReply { value: crate::channel_hand::delivery_to_record(held, context)? }),
         smith_host_domain::channel::Reply::Busy => smith_channel::v14::Reply::Busy,
         smith_host_domain::channel::Reply::Unavailable => smith_channel::v14::Reply::Unavailable,
         smith_host_domain::channel::Reply::Withdrawn => smith_channel::v14::Reply::Withdrawn,
@@ -170,7 +160,7 @@ pub fn saved_reply_to_record(value: &smith_host_domain::channel::SavedReply, con
             error: *field_000000,
             text: field_000001.clone()
         }),
-        smith_host_domain::channel::SavedReply::Delivery(held) => smith_channel::v14::SavedReply::Delivery(smith_channel::v14::DeliveryReply { value: delivery_to_record(held, context)? }),
+        smith_host_domain::channel::SavedReply::Delivery(held) => smith_channel::v14::SavedReply::Delivery(smith_channel::v14::DeliveryReply { value: crate::channel_hand::delivery_to_record(held, context)? }),
         smith_host_domain::channel::SavedReply::TooLarge => smith_channel::v14::SavedReply::TooLarge,
     })
 }

@@ -267,7 +267,7 @@ pub(crate) fn landing(landing: checkout::Landing) -> wire::Landing {
 pub(crate) const fn delivery_outcome(result: &agent::Delivery) -> host::DeliveryOutcome {
     match result {
         agent::Delivery::Delivered(_) => host::DeliveryOutcome::Delivered,
-        agent::Delivery::Nothing => host::DeliveryOutcome::Nothing,
+        agent::Delivery::Nothing(_) => host::DeliveryOutcome::Nothing,
         agent::Delivery::Stale => host::DeliveryOutcome::Stale,
         agent::Delivery::Refused(_) => host::DeliveryOutcome::Refused,
         agent::Delivery::Failed(_) => host::DeliveryOutcome::Failed,

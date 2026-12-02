@@ -438,7 +438,7 @@ pub(crate) fn child_returned(facts: &mut Facts, run: Token, call: Token, result:
         | Returned::HostUnknown
         | Returned::HostRejected(_)
         | Returned::Delivered(_)
-        | Returned::Nothing
+        | Returned::Nothing(_)
         | Returned::DeliveryRefused(_)
         | Returned::Accepted
         | Returned::Rejected { .. }
@@ -464,7 +464,7 @@ fn result_of(result: &Returned) -> Option<Return> {
         Returned::HostUnknown => Return::HostUnknown,
         Returned::HostRejected(_) => Return::HostRejected,
         Returned::Delivered(_) => Return::Delivered,
-        Returned::Nothing => Return::Nothing,
+        Returned::Nothing(_) => Return::Nothing,
         Returned::DeliveryRefused(_) => Return::DeliveryRefused,
         Returned::Accepted => Return::Accepted,
         Returned::Rejected { .. } => Return::Rejected,

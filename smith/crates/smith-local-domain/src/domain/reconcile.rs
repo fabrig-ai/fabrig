@@ -229,7 +229,7 @@ fn reconcile_answer(reconcile: Reconcile, interrupted: Option<u32>, out: &mut Qu
         None => {
             let receipts = reconcile.receipts.into_boxed();
             if receipts.is_empty() {
-                agent::run::Delivery::Nothing
+                agent::run::Delivery::Nothing(None)
             } else {
                 agent::run::Delivery::Delivered(
                     agent::run::Delivered::new(receipts).expect("ordered unique directories"),

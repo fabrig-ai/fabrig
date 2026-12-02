@@ -16,10 +16,23 @@ pub(crate) fn list_failure_to_domain(record: wire::ListFailure) -> host::ListFai
     }
 }
 
-pub(crate) fn delivered_to_record(
-    delivered: &host::Delivered,
+pub(crate) fn delivery_to_record(
+    value: &host::Delivery,
     limits: &wire::Limits,
-) -> Result<wire::Delivered, wire::Problem> {
+) -> Result<wire::Delivery, wire::Problem> {
+    Ok(match value {
+        host::Delivery::Delivered(delivered) => wire::Delivery::Delivered(delivered_to_record(delivered, limits)?),
+        host::Delivery::Nothing(None) => wire::Delivery::Nothing,
+        host::Delivery::Nothing(Some(why)) => {
+            wire::Delivery::NothingExplained(wire::NothingWhy { explanation: Box::from(why.explanation()) })
+        }
+        host::Delivery::Refused(refused) => wire::Delivery::Refused(delivery_refusal_to_record(refused)),
+        host::Delivery::Failed(failure) => wire::Delivery::Failed(delivery_failure_to_record(failure)),
+        host::Delivery::Stale => wire::Delivery::Stale,
+    })
+}
+
+fn delivered_to_record(delivered: &host::Delivered, limits: &wire::Limits) -> Result<wire::Delivered, wire::Problem> {
     let mut receipts = List::with_capacity(limits.delivered_receipts);
     for receipt in delivered.receipts() {
         let record = wire::Receipt { directory: receipt.directory(), text: Box::from(receipt.text()) };
@@ -28,7 +41,7 @@ pub(crate) fn delivered_to_record(
     Ok(wire::Delivered { receipts })
 }
 
-pub(crate) fn delivery_refusal_to_record(value: &host::DeliveryRefusal) -> wire::DeliveryRefusal {
+fn delivery_refusal_to_record(value: &host::DeliveryRefusal) -> wire::DeliveryRefusal {
     let marker = match value.marker() {
         Some(marker) => Some(wire::Marker { directory: marker.directory(), path: Box::from(marker.path()) }),
         None => None,
@@ -36,7 +49,7 @@ pub(crate) fn delivery_refusal_to_record(value: &host::DeliveryRefusal) -> wire:
     wire::DeliveryRefusal { marker, explanation: Box::from(value.explanation()) }
 }
 
-pub(crate) fn delivery_failure_to_record(value: &host::DeliveryFailure) -> wire::DeliveryFailure {
+fn delivery_failure_to_record(value: &host::DeliveryFailure) -> wire::DeliveryFailure {
     wire::DeliveryFailure {
         directory: value.directory,
         reason: channel::delivery_reason_to_record(&value.reason),

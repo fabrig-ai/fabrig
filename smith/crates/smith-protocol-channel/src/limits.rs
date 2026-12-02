@@ -108,6 +108,7 @@ fn start_cells(limits: &smith_channel::Limits) -> Option<u64> {
         marker_path: 0,
         delivery_refusal_explanation: 0,
         delivery_failure_diagnostic: 0,
+        nothing_why_explanation: 0,
         host_reply_text: 0,
         answered_call_tool: 0,
         message_label: 0,

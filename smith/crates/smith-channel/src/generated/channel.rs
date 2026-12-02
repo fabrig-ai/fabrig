@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 14;
 pub const LAYOUT: [u8; 32] = [
-    0xba, 0x74, 0xbf, 0x8f, 0x6f, 0xa9, 0x81, 0xc9, 0xe0, 0x9b, 0x9e, 0xe8, 0x1c, 0x20, 0xb0, 0xa7, 0x0e, 0xa4, 0x1c,
-    0x5d, 0xc5, 0x36, 0x12, 0xe9, 0xec, 0x8f, 0xe1, 0x00, 0xbe, 0x81, 0x8b, 0xcd,
+    0xe8, 0x21, 0x3b, 0x96, 0x86, 0x67, 0x7c, 0x5e, 0x59, 0x07, 0xf1, 0xca, 0xa7, 0x79, 0x59, 0x00, 0x74, 0xc7, 0xce,
+    0x89, 0x4a, 0x46, 0x5d, 0x90, 0xad, 0xdc, 0xa6, 0x36, 0xb8, 0x42, 0xa0, 0xa5,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -36,6 +36,7 @@ pub struct Limits {
     pub marker_path: u32,
     pub delivery_refusal_explanation: u32,
     pub delivery_failure_diagnostic: u32,
+    pub nothing_why_explanation: u32,
     pub host_reply_text: u32,
     pub answered_call_tool: u32,
     pub message_label: u32,
@@ -91,6 +92,7 @@ pub const CEILINGS: Limits = Limits {
     marker_path: 4_096,
     delivery_refusal_explanation: 512,
     delivery_failure_diagnostic: 512,
+    nothing_why_explanation: 512,
     host_reply_text: 1_048_576,
     answered_call_tool: 64,
     message_label: 1_024,
@@ -146,6 +148,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "marker_path",
     "delivery_refusal_explanation",
     "delivery_failure_diagnostic",
+    "nothing_why_explanation",
     "host_reply_text",
     "answered_call_tool",
     "message_label",
@@ -204,6 +207,7 @@ impl Limits {
             self.marker_path,
             self.delivery_refusal_explanation,
             self.delivery_failure_diagnostic,
+            self.nothing_why_explanation,
             self.host_reply_text,
             self.answered_call_tool,
             self.message_label,
@@ -263,6 +267,7 @@ impl Limits {
             marker_path: self.marker_path.min(most),
             delivery_refusal_explanation: self.delivery_refusal_explanation.min(most),
             delivery_failure_diagnostic: self.delivery_failure_diagnostic.min(most),
+            nothing_why_explanation: self.nothing_why_explanation.min(most),
             host_reply_text: self.host_reply_text.min(most),
             answered_call_tool: self.answered_call_tool.min(most),
             message_label: self.message_label.min(most),
@@ -320,6 +325,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::MARKER_PATH,
     paths::DELIVERY_REFUSAL_EXPLANATION,
     paths::DELIVERY_FAILURE_DIAGNOSTIC,
+    paths::NOTHING_WHY_EXPLANATION,
     paths::HOST_REPLY_TEXT,
     paths::ANSWERED_CALL_TOOL,
     paths::MESSAGE_LABEL,
@@ -438,6 +444,8 @@ pub mod paths {
     pub const DELIVERY_FAILURE_DIAGNOSTIC: Path = Path::new("DeliveryFailure.diagnostic");
     pub const DELIVERY_FAILURE_DROPPED: Path = Path::new("DeliveryFailure.dropped");
     pub const DELIVERY_FAILURE_TAIL: Path = Path::new("DeliveryFailure (tail)");
+    pub const NOTHING_WHY_EXPLANATION: Path = Path::new("NothingWhy.explanation");
+    pub const NOTHING_WHY_TAIL: Path = Path::new("NothingWhy (tail)");
     pub const DELIVERY_TAG: Path = Path::new("Delivery (tag)");
     pub const HOST_REPLY_ERROR: Path = Path::new("HostReply.error");
     pub const HOST_REPLY_TEXT: Path = Path::new("HostReply.text");
@@ -2087,6 +2095,56 @@ impl Record for DeliveryFailure {
     }
 }
 
+// Type: NothingWhy.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct NothingWhy {
+    pub explanation: Box<[u8]>,
+}
+
+// Record: NothingWhy.
+impl NothingWhy {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, nothing_why_explanation) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for NothingWhy {
+    type Limits = Limits;
+    const TAIL: Path = paths::NOTHING_WHY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NothingWhy")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NothingWhy")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Text { limit: limits.nothing_why_explanation.min(CEILINGS.nothing_why_explanation) }, &self.explanation, limits, out, paths::NOTHING_WHY_EXPLANATION)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            explanation: field::read(field::Text { limit: limits.nothing_why_explanation.min(CEILINGS.nothing_why_explanation) }, limits, reader, paths::NOTHING_WHY_EXPLANATION)?,
+        })
+    }
+}
+
 // Type: Delivery.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Delivery {
@@ -2095,6 +2153,7 @@ pub enum Delivery {
     Refused(DeliveryRefusal),
     Failed(DeliveryFailure),
     Stale,
+    NothingExplained(NothingWhy),
 }
 
 // Record: Delivery.
@@ -2105,7 +2164,8 @@ impl Delivery {
         skein_codec::bounds::Node::Named("DeliveryRefusal"),
         skein_codec::bounds::Node::Named("DeliveryFailure"),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Named("NothingWhy"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -2140,6 +2200,7 @@ impl Record for Delivery {
             Self::Refused(value) => { field::put(out, &[2], paths::DELIVERY_TAG)?; value.write(limits, out) },
             Self::Failed(value) => { field::put(out, &[3], paths::DELIVERY_TAG)?; value.write(limits, out) },
             Self::Stale => field::put(out, &[4], paths::DELIVERY_TAG),
+            Self::NothingExplained(value) => { field::put(out, &[5], paths::DELIVERY_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -2151,7 +2212,8 @@ impl Record for Delivery {
             2 => Ok(Self::Refused(DeliveryRefusal::read(limits, reader)?)),
             3 => Ok(Self::Failed(DeliveryFailure::read(limits, reader)?)),
             4 => Ok(Self::Stale),
-            5..=u8::MAX => Err(Problem { path: paths::DELIVERY_TAG, reason: skein_codec::Reason::Tag }),
+            5 => Ok(Self::NothingExplained(NothingWhy::read(limits, reader)?)),
+            6..=u8::MAX => Err(Problem { path: paths::DELIVERY_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -8051,6 +8113,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "MessageRefused", nodes: MessageRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "ModelFault", nodes: ModelFault::SHAPE },
     skein_codec::bounds::Declaration { name: "ModelFaultValue", nodes: ModelFaultValue::SHAPE },
+    skein_codec::bounds::Declaration { name: "NothingWhy", nodes: NothingWhy::SHAPE },
     skein_codec::bounds::Declaration { name: "Operation", nodes: Operation::SHAPE },
     skein_codec::bounds::Declaration { name: "Overflow", nodes: Overflow::SHAPE },
     skein_codec::bounds::Declaration { name: "OverflowValue", nodes: OverflowValue::SHAPE },
@@ -8116,6 +8179,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.marker_path,
     CEILINGS.delivery_refusal_explanation,
     CEILINGS.delivery_failure_diagnostic,
+    CEILINGS.nothing_why_explanation,
     CEILINGS.host_reply_text,
     CEILINGS.answered_call_tool,
     CEILINGS.message_label,
