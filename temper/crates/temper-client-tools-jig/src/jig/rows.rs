@@ -1604,17 +1604,17 @@ pub const PROJECT_DELETE: Tool = Tool {
 pub const PROJECT_ROLE_AT: u8 = 135;
 pub const PROJECT_ROLE: Tool = Tool {
     name: b"project role",
-    line: b"Give a person a role in a project, owner included",
-    prints: b"`party N: ROLE in project P`, even if the party held that role already",
+    line: b"Give a person a role in a project, or take a party off its roster with none",
+    prints: b"`party N: ROLE in project P`, even if the party held that role already; with none, `party N: removed from project P`",
     result: b"roles_set",
     forms: &[&[
         positional(b"project", b"PROJECT", Kind::Project { empty: false }, Required, b"The project, by name or number"),
         positional(b"party", b"PARTY", Kind::Number, Required, b"The party's number as project show prints it"),
-        positional(b"role", b"owner|maintainer|member|observer", Kind::Word { set: &[b"owner", b"maintainer", b"member", b"observer"] }, Required, b"The role to give"),
+        positional(b"role", b"owner|maintainer|member|observer|none", Kind::Word { set: &[b"owner", b"maintainer", b"member", b"observer", b"none"] }, Required, b"The role to give, or none to remove the party"),
     ]],
     keyed: Keyed::Required,
     area: 1,
-    notes: b"Only a project's owner gives a role. Reads the roster as project show does and sends it whole with that one holding set. An unknown role sends nothing, exit 1. A service or the forge's writer account is refused in jig's words, as are a member who isn't the owner and an unknown party or project, exit 2. A cut roster or a result past 32 holdings is refused without sending a roster, exit 2.\n",
+    notes: b"Only a project's owner gives or removes a role. Reads the roster as project show does and sends it whole with that one holding set, or without the party for none. With none, a party that holds no role or is the project's only owner is refused without sending a roster, exit 2. An unknown role sends nothing, exit 1. A service or the forge's writer account is refused in jig's words, as are a member who isn't the owner and an unknown party or project, exit 2. A cut roster or a result past 32 holdings is refused without sending a roster, exit 2.\n",
 };
 
 /// Appended host position for claiming role-addressed person work.
