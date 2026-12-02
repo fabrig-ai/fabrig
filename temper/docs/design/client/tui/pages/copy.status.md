@@ -9,6 +9,8 @@
   accept [in flight: change 30235].
 - **Not yet:** 3 and 5, *The chat's own change*: no first line, and no
   "TN · STATE" on the quiet line [in flight: change 30240].
+- **Not yet:** 3, *What it is*: the forge row's `Adoption` names no
+  landing branch, so no read gives BRANCH [in flight: change 30266].
 - **Not yet:** 4, 5, 6 and 7: no offer is drawn, accepted, refused or
   set aside in the terminal, and no accepted line drawn [in flight:
   change 30239].
