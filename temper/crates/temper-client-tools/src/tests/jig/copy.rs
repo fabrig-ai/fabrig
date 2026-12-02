@@ -35,19 +35,23 @@ fn copy_record(outcome: w::CopySaveOutcome) -> w::CopyAnswer {
             commit: head,
             title: b"Add the export button".as_slice().into(),
             saves_after: 1,
-            prompt: Some(b"Land this? It lands after CI, once up to date.".as_slice().into()),
+            prompt: Some(b"It lands after CI, once up to date.".as_slice().into()),
             way: Some(b"land".as_slice().into()),
         }),
         change: Some(w::CopyChange { task: CHANGE, state: b"landing".as_slice().into() }),
         asks: List::from_boxed(Box::new([w::CopyAsk { task: CHANGE, revision: REVISION, words: WORDS.into() }])),
-        exits: List::from_boxed(Box::new([w::ChatExit {
-            name: b"land".as_slice().into(),
-            kind: w::ExitKind::Landing,
-            headline: b"Land it".as_slice().into(),
-            line: Some(b"Use the queue.".as_slice().into()),
-            takes: List::from_boxed(Box::new([w::ExitTake::Diff])),
-        }])),
+        exits: List::from_boxed(Box::new([land_exit()])),
         state: w::CopyState::AsksYou,
+    }
+}
+
+fn land_exit() -> w::ChatExit {
+    w::ChatExit {
+        name: b"land".as_slice().into(),
+        kind: w::ExitKind::Landing,
+        headline: b"Land it".as_slice().into(),
+        line: Some(b"Use the queue.".as_slice().into()),
+        takes: List::from_boxed(Box::new([w::ExitTake::Diff])),
     }
 }
 
@@ -60,7 +64,7 @@ fn handover() -> w::StandingOffer {
         documents: Some([0x34; 32]),
         title: b"Hand off receipts".as_slice().into(),
         saves_after: 0,
-        prompt: Some(b"Hand this over? It lands after CI.".as_slice().into()),
+        prompt: Some(b"It lands after CI.".as_slice().into()),
     }
 }
 
@@ -92,25 +96,78 @@ fn task_show_renders_each_standing_offer_in_text_and_json() {
         documents: None,
         title: b"Split the work".as_slice().into(),
         saves_after: 2,
-        prompt: Some(b"Start this milestone? Each goal lands at once.".as_slice().into()),
+        prompt: Some(
+            b"Its goals: shape; reads, after shape. Each goal lands at once. It may spend up to 40.05."
+                .as_slice()
+                .into(),
+        ),
     };
+    copy.exits = List::from_boxed(Box::new([
+        land_exit(),
+        w::ChatExit {
+            name: b"hand-it-over".as_slice().into(),
+            kind: w::ExitKind::Delegate,
+            headline: b"Hand it over".as_slice().into(),
+            line: None,
+            takes: List::from_boxed(Box::new([w::ExitTake::Branch])),
+        },
+    ]));
     copy.offers = List::from_boxed(Box::new([handover(), milestone]));
     for (json, fragments) in [
         (false, [
-            b"offer 2 for land: 1a2b3c4".as_slice(),
-            b"offer 3 for hand-it-over: 1212121 \"Hand off receipts\", 0 saves after it, Hand this over? It lands after CI.; documents: 3434343434343434343434343434343434343434343434343434343434343434",
-            b"offer 4 for milestone: 5656565 \"Split the work\", 2 saves after it, Start this milestone? Each goal lands at once.; documents: none\n  goal shape: Shape the store, budget 20.00\n  goal reads: Read the store, after shape, budget 20.05\n",
+            b"offer 2 for land: Land it, \"Add the export button\"\n".as_slice(),
+            b"offer 3 for hand-it-over: Hand it over, \"Hand off receipts\"\n  1212121, 0 saves after it; documents: 3434343434343434343434343434343434343434343434343434343434343434\n  It lands after CI.\n",
+            b"offer 4 for milestone: \"Split the work\"\n  5656565, 2 saves after it; documents: none\n  Its goals: shape; reads, after shape. Each goal lands at once. It may spend up to 40.05.\n  goal shape: Shape the store, budget 20.00\n  goal reads: Read the store, after shape, budget 20.05\n",
         ]),
         (true, [
-            br#""number":2,"way":"land""#.as_slice(),
-            br#""number":3,"way":"hand-it-over","commit":"1212121212121212121212121212121212121212121212121212121212121212","title":"Hand off receipts","saves_after":0,"prompt":"Hand this over? It lands after CI.","documents":"3434343434343434343434343434343434343434343434343434343434343434""#,
-            br#""number":4,"way":"milestone","commit":"5656565656565656565656565656565656565656565656565656565656565656","title":"Split the work","saves_after":2,"prompt":"Start this milestone? Each goal lands at once.","documents":null,"goals":[{"name":"shape","title":"Shape the store","after":[],"budget":2000},{"name":"reads","title":"Read the store","after":["shape"],"budget":2005}]"#,
+            br#""number":2,"way":"land","headline":"Land it""#.as_slice(),
+            br#""number":3,"way":"hand-it-over","headline":"Hand it over","commit":"1212121212121212121212121212121212121212121212121212121212121212","title":"Hand off receipts","saves_after":0,"prompt":"It lands after CI.","documents":"3434343434343434343434343434343434343434343434343434343434343434""#,
+            br#""number":4,"way":"milestone","headline":null,"commit":"5656565656565656565656565656565656565656565656565656565656565656","title":"Split the work","saves_after":2,"prompt":"Its goals: shape; reads, after shape. Each goal lands at once. It may spend up to 40.05.","documents":null,"goals":[{"name":"shape","title":"Shape the store","after":[],"budget":2000},{"name":"reads","title":"Read the store","after":["shape"],"budget":2005}]"#,
         ]),
     ] {
         let mut root = task_show(page(Some(&copy)), json);
         let answer = root.answer(root.next).expect("task and copy");
         for words in fragments {
             assert!(skein_lib::bytes::find(&answer.stdout, words).is_some(), "{answer:?}");
+        }
+    }
+}
+
+#[test]
+fn task_show_heads_offers_by_their_named_exit() {
+    const GONE_OFFER: u32 = 4;
+    const DETAILS: &[u8] = b"\n  1a2b3c4, 1 save after it; documents: none\n  landing requirements unavailable\n";
+    for (number, way, head, json) in [
+        (
+            OFFER,
+            Some(b"land".as_slice()),
+            b"\noffer 2 for land: Land it, \"TITLE\"".as_slice(),
+            br#""number":2,"way":"land","headline":"Land it""#.as_slice(),
+        ),
+        (
+            GONE_OFFER,
+            Some(b"gone".as_slice()),
+            b"\noffer 4 for gone: \"TITLE\"".as_slice(),
+            br#""number":4,"way":"gone","headline":null"#.as_slice(),
+        ),
+        (OFFER, None, b"\noffer 2: \"TITLE\"".as_slice(), br#""number":2,"way":null,"headline":null"#.as_slice()),
+    ] {
+        let mut copy = copy_record(w::CopySaveOutcome::Landed);
+        let offer = copy.offer.as_mut().expect("standing offer fixture");
+        offer.number = number;
+        offer.way = match way {
+            Some(way) => Some(way.into()),
+            None => None,
+        };
+        offer.title = b"TITLE".as_slice().into();
+        offer.documents = None;
+        offer.prompt = None;
+        let text = skein_lib::bytes::concat(&[head, DETAILS]);
+        for (json_mode, expected) in [(false, text.as_ref()), (true, json)] {
+            let mut root = task_show(page(Some(&copy)), json_mode);
+            let answer = root.answer(root.next).expect("task and offer");
+            assert_eq!(answer.status, 0);
+            assert!(skein_lib::bytes::find(&answer.stdout, expected).is_some(), "{answer:?}");
         }
     }
 }
@@ -330,7 +387,7 @@ fn task_show_appends_copy_exits_and_standing_offers() {
     let printed = root.answer(root.next).expect("one joined answer");
     let lines = "copy: temper/7/p7 at 1a2b3c4 on 9f8e7d6, saved 10:02\n\
         exit: land (landing), Land it\n  Use the queue.\n  takes: diff\n\
-        offer 2 for land: 1a2b3c4 \"Add the export button\", 1 save after it, Land this? It lands after CI, once up to date.; documents: 7575757575757575757575757575757575757575757575757575757575757575\n\
+        offer 2 for land: Land it, \"Add the export button\"\n  1a2b3c4, 1 save after it; documents: 7575757575757575757575757575757575757575757575757575757575757575\n  It lands after CI, once up to date.\n\
         change: task 31, landing\n\
         asks: task 31 hold 3: 2 checks failed at 1a2b3c4: task 7 repairs it\n\
         conflicts: src/button.rs\n\
@@ -369,8 +426,8 @@ fn task_show_json_joins_exits_and_offers_to_the_task() {
     for fragment in [
         br#""exits":[{"name":"land","kind":"landing","headline":"Land it","line":"Use the queue.","takes":["diff"]}]"#
             .as_slice(),
-        br#""offers":[{"number":2,"way":"land","commit":"1a2b3c4"#,
-        br#""title":"Add the export button","saves_after":1,"prompt":"Land this? It lands after CI, once up to date.""#,
+        br#""offers":[{"number":2,"way":"land","headline":"Land it","commit":"1a2b3c4"#,
+        br#""title":"Add the export button","saves_after":1,"prompt":"It lands after CI, once up to date.""#,
     ] {
         assert!(skein_lib::bytes::find(&printed.stdout, fragment).is_some(), "{printed:?}");
     }
@@ -467,7 +524,10 @@ fn offered_wait_answers_on_the_standing_copy_offer() {
     let answer = root.answer(call).expect("met when the copy delivered the offer");
     assert_eq!(answer.status, 0);
     assert_eq!(answer.stdout, f::appended(&parked_copy_read(Some(&copy)), b"met\n"));
-    assert!(skein_lib::bytes::find(&answer.stdout, b"offer 1 for land: 1a2b3c4").is_some());
+    assert!(
+        skein_lib::bytes::find(&answer.stdout, b"offer 1 for land: Land it, \"Add the export button\"\n  1a2b3c4,")
+            .is_some()
+    );
 }
 
 #[test]
@@ -483,7 +543,10 @@ fn offered_wait_answers_on_a_standing_delegate_offer() {
     let answer = root.answer(call).expect("met when the copy delivered the offer");
     assert_eq!(answer.status, 0);
     assert_eq!(answer.stdout, f::appended(&parked_copy_read(Some(&copy)), b"met\n"));
-    assert!(skein_lib::bytes::find(&answer.stdout, b"offer 3 for hand-it-over: 1212121").is_some());
+    assert!(
+        skein_lib::bytes::find(&answer.stdout, b"offer 3 for hand-it-over: \"Hand off receipts\"\n  1212121,")
+            .is_some()
+    );
 }
 
 #[test]
