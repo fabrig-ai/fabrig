@@ -46,10 +46,11 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
 ................................................................................
 ................................................................................
-.dddddddddddd....................................................cccccccccccccc.
+.eeeeeeeeeeee....................................................cccccccccccccc.
 --
 a: fore #6A655C
-b: fore #E08A68 bold
+b: fore #B1B9F9 bold
 c: fore #9A9388
-d: fore #E08A68
+d: fore #B1B9F9
+e: fore #F28B82
 no cursor

@@ -51,7 +51,7 @@ bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.................................................
 a: fore #6A655C
 b: bold
 c: fore #9A9388
-d: fore #E08A68
-e: fore #E08A68 back #2D2C2A bold
-f: fore #E08A68 back #2D2C2A
+d: fore #B1B9F9
+e: fore #B1B9F9 back #2D2C2A bold
+f: fore #B1B9F9 back #2D2C2A
 cursor 17 2

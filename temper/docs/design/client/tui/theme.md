@@ -4,7 +4,8 @@
   `temper-client-tui` gives by its `Scheme` (`Dark`, `Light`), whole
   (skein's `ui/screen.md`, section 3), from the browser's chat terminal
   (`../web/look.md`, *A chat's terminal*) and the palette its
-  stylesheet, `temper.css`, holds there.
+  stylesheet, `temper.css`, holds there, but for the dark theme's
+  accent and alarm, the TUI's own (section 1).
 
 ## 1. The terminal's own colours.
 
@@ -22,14 +23,31 @@
   | ink | `#e8e3da` | `#34312c` | nothing on a terminal: the stand-in for its default text there |
   | dim | `#9a9388` | `#7a736a` | the hints, "Connecting", the sign-in's progress, the address, the byline, a run's line, the working row's words, an option's words, the notes |
   | faint | `#6a655c` | `#b5aea3` | the border and the rules, the placeholder, the separators " · " and " / " |
-  | accent | `#e08a68` | `#b8664e` | the title, the focus, "Offline", "Signed out", "Out of date", "Refused", a refusal, "✦", what needs the person, a failed run, the mark before the person's words with no band |
+  | accent | `#b1b9f9` | `#b8664e` | the title, the focus and the picked row, "✦", what needs the person, the mark before the person's words with no band |
   | good | `#8fc28f` | `#3f7d4e` | "Live" |
+  | alarm | `#f28b82` | `#b8664e` | "Offline", "Signed out", "Out of date", "Refused", a refusal, a failed run |
+
+  `theme::palette` gives the colours by these names, in the table's
+  order, so that a colour two names share, the light theme's accent
+  and alarm, is named by the first, accent, on a journey's page
+  (`journeys.md`, 6.4).
 
   The terminal's `--line` is left out: a border's glyphs in it would
   barely show, and so is its `--sel`: the band is the terminal's own
   ground, moved (below). Beside the palette, the mark's three brand
   colours, the same in both themes: cyan `#00C4FE`, blue `#1B76FD` and
   violet `#8E2CF8` (`pages/README.md`, 3).
+- **The dark theme's accent and alarm,** the user's request of
+  2026-12-02: the browser terminal's salmon, `#e08a68`, read poorly as
+  the focus, worst on the band, and as much in the TUI's other parts.
+  The accent is the light blue-grey Claude Code's dark theme draws its
+  selected item in; the alarm, a warm red lighter than `#e08a68`, keeps
+  what is wrong apart from the focus. Each reads at a contrast of at
+  least 4.5:1, WCAG 2's ratio `(L1 + 0.05) / (L2 + 0.05)` of the two
+  colours' relative luminances, against the dark `bg` and against its
+  band, `theme::band` of it (section 2, *The band*). The light theme,
+  which drew no complaint, keeps `#b8664e` for both, as the browser
+  does: two names, one colour.
 
 ## 2. Palette bands, regions and tokens
 
@@ -78,8 +96,8 @@
   | `tui-hint` | dim | | hints, the quiet line's words; the header's build and place; on the launchpad a row's kind, time and state, a need's " · asked AGO", "/needs walks them", Start's words, "/needs", "Enter opens · Tab sections · Esc back to the box", and the box's words while its list holds the focus; the chat's number; a delegated task's state on its card in a chat; in a printed view, code's mark and words, a way's line and " · now", a card's `who`, "Drawing ADDRESS…"; the launchpad's "Reading PROJECT…" (`pages/launchpad.md`, 2); the working row's " · Esc stops it" and "Worked for TIME" |
   | `tui-live` | good | | "Live" |
   | `tui-waiting` | dim | | "Connecting", the sign-in's progress |
-  | `tui-down` | accent | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
-  | `tui-refused` | accent | | a refusal |
+  | `tui-down` | alarm | | "Offline" and why (`pages/README.md`, *The link's state*), "Signed out", "Out of date", "Refused" |
+  | `tui-refused` | alarm | | a refusal |
   | `tui-name` | bold | | "temper" and "temper box" in the header; the project's name, a row's project on the launchpad, Start's command names, a chat's heading; a printed way's or card's name; an ended run's counts, and a shown call's tool (`pages/chat.md`, 1) |
   | `tui-faint` | faint | | " · " in a title and the header, and before a delegated task's state on its card in a chat; " / " in the rule above the box; a printed branch's bar `┃`; the "└" before a run's call under way; a command of the list whose name the box's words don't begin, name and words (`pages/README.md`, 2, *The list*) |
   | `tui-address` | dim | aligned to the end | `HOST:PORT` in a talk's title, and the place in the rule above the box |
@@ -91,7 +109,7 @@
   | `tui-agent` | none | the mark `✦`, accent | the agent's texts, a delegate's words, a card |
   | `tui-run` | dim | the mark `▸`, dim | a run's line and its call under way; a shown call and its result |
   | `tui-run-off` | dim | the mark " ", a space | a run's line, or a shown call under way, while its mark blinks off |
-  | `tui-run-failed` | accent | | a failed run's description; a shown failed call's result |
+  | `tui-run-failed` | alarm | | a failed run's description; a shown failed call's result |
   | `tui-result` | none | the mark `└`, faint, with a gap of two columns, so that every row of the item stands three columns after the mark's own (skein's `ui/screen.md`, 3, *a mark*) | a shown call's result (`pages/chat.md`, 1, *Every call shown*) |
   | `tui-running` | dim | the mark `✦`, accent | the working row's "Working" and its time, and a chat's waiting words |
   | `tui-end` | reverse | | the end of the words being written |

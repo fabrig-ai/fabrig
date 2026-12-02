@@ -439,6 +439,8 @@ no cursor.
   defaults (`theme.md`), as plain text, any other in a `span`
   whose classes name its foreground and background by the theme's
   palette (`f-accent`, `f-dim`; `temper-client-tui`'s `theme::palette`),
+  a colour two of its names share by the first in the palette's order
+  (`theme.md`, 1: the light theme's alarm prints `f-accent`),
   then its attributes (`bold`, `dim`, `italic`, `underline`, `reverse`).
   A colour that is the terminal's default gets no class: the `pre`'s own
   colours stand in for it. A colour that is no palette's is the span's

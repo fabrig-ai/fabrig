@@ -1846,6 +1846,7 @@ fn the_launchpad_opens_each_row_as_its_own_object() {
 #[test]
 fn the_picked_left_off_row_has_its_mark_and_paint() {
     use skein_ui_screen::{Focus, Frame, Rgb, Size, render};
+    let accent = Rgb { red: 0xb1, green: 0xb9, blue: 0xf9 };
     let root = home(None, &[line(CHAT, b"Newest", 4, false)]);
     for (selected, background) in
         [(Some(CHAT), Some(Rgb { red: 20, green: 30, blue: 40 })), (Some(CHAT), None), (None, None), (Some(99), None)]
@@ -1878,10 +1879,7 @@ fn the_picked_left_off_row_has_its_mark_and_paint() {
             (Some(_) | None, Some(_) | None) => None,
         };
         assert_eq!(row[1].glyph, if selected == Some(CHAT) { '❯' } else { ' ' });
-        assert_eq!(
-            row[11].paint.fore,
-            if selected == Some(CHAT) { Some(Rgb { red: 0xe0, green: 0x8a, blue: 0x68 }) } else { None }
-        );
+        assert_eq!(row[11].paint.fore, if selected == Some(CHAT) { Some(accent) } else { None });
         for cell in &row[1..79] {
             assert_eq!(cell.paint.back, band);
         }
@@ -1889,11 +1887,7 @@ fn the_picked_left_off_row_has_its_mark_and_paint() {
         assert_eq!(row[79].paint.back, None);
         assert_eq!(
             row[18].paint.fore,
-            Some(if selected == Some(CHAT) {
-                Rgb { red: 0xe0, green: 0x8a, blue: 0x68 }
-            } else {
-                Rgb { red: 0x9a, green: 0x93, blue: 0x88 }
-            })
+            Some(if selected == Some(CHAT) { accent } else { Rgb { red: 0x9a, green: 0x93, blue: 0x88 } })
         );
     }
 }

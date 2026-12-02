@@ -48,7 +48,7 @@ aaeeeeeeeeeeeeeeeeeeeee.........................................................
 eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
 .ggggggeeebbbbbeeebbbbbbbbbbbbbbbbbbbbbb............................aaaaaaaaaaa.
 --
-a: fore #E08A68
+a: fore #B1B9F9
 b: fore #9A9388
 c: fore #9A9388 bold
 d: reverse
