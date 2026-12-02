@@ -481,6 +481,32 @@ pub fn tui_chat_waits_for_the_answer_but_checks_the_fresh_launchpad(root: &Path)
     assert!(!setups.join("tui-chat/scripts.json").exists());
 }
 
+pub fn tui_call_held_waits_for_the_live_call_and_reply_before_checking_the_launchpad(root: &Path) {
+    let chain = Chain::read(&root.join(SETUPS), "tui-call-held").expect("tui-call-held chain");
+    assert_eq!(chain.names().collect::<Vec<_>>(), ["welcome", "project-landing", "tui-call-held"]);
+    let recipe = chain.recipes.last().expect("tui-call-held");
+    assert_eq!(
+        recipe.steps.iter().map(|line| line.line.print()).collect::<Vec<_>>(),
+        [
+            br#"forge push forgejo work/hello qa-held "Hold held.txt's read for 7 s" ".fake-forge/reads" "held.txt""#
+                .as_slice(),
+            br#"web reload "/projects/1""#,
+            br#"tui see "Ask temper""#,
+            br#"tui key paste "What does held.txt on qa-held say?""#,
+            b"tui key enter",
+            br#"tui see "\xe2\x94\x94  file work/hello held.txt qa-held""#,
+            br#"tui see "was read after its hold""#,
+        ]
+    );
+    assert_eq!(
+        recipe.check.iter().map(|line| line.line.print()).collect::<Vec<_>>(),
+        [br#"tui see "Where you left off""#.as_slice()]
+    );
+    assert!(recipe.scripts.is_some());
+    assert!(recipe.files.contains_key(b"held.txt".as_slice()));
+    assert_eq!(recipe.files.get(b".fake-forge/reads".as_slice()).expect("held read cue"), b"7s held.txt\n");
+}
+
 pub(crate) fn shown(lines: Vec<WalkLine>) -> Vec<String> {
     lines.into_iter().map(|line| format!("{} {}", line.source, String::from_utf8_lossy(&line.line))).collect()
 }

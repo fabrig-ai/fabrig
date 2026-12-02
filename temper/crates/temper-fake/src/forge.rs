@@ -61,6 +61,7 @@ pub struct Document {
     sources: Box<[Source]>,
     github: Option<github::Github>,
     ci_ms: u32,
+    held_reads: Option<Box<[u8]>>,
     made_checks: api::Checks,
     workflows: Box<[api::Workflow]>,
     manual_merges: api::ManualMerges,
@@ -91,6 +92,7 @@ impl Document {
             sources: Box::new([]),
             github: None,
             ci_ms: 0,
+            held_reads: None,
             made_checks: limits().made_checks,
             workflows: Box::new([]),
             manual_merges: api::ManualMerges::OFF,
@@ -125,6 +127,16 @@ impl Document {
         let github = match o.member(&d, b"github") {
             Some(at) => Some(github::decode(&d, at, &p.member(b"github"))?),
             None => None,
+        };
+        let held_reads = if let Some(at) = o.member(&d, b"held_reads")
+            && !read::is_null(&d, at)
+        {
+            let p = p.member(b"held_reads");
+            let path = read::text(&d, at, limits().limits.name_bytes, &p)?;
+            check_cue_path(&path, &p)?;
+            Some(path)
+        } else {
+            None
         };
         let made_ci_at = o.member(&d, b"made_ci");
         let ci_ms = read::pace(&mut o, &d, b"ci_ms", &p)?;
@@ -212,6 +224,7 @@ impl Document {
             sources,
             github,
             ci_ms,
+            held_reads,
             made_checks,
             workflows,
             manual_merges,
@@ -248,6 +261,7 @@ impl Document {
             configuration.limits.workflows = workflows::WORKFLOWS;
             configuration.limits.workflow_runs = workflows::RUNS;
         }
+        configuration.held_reads.clone_from(&self.held_reads);
         configuration.made_checks = self.made_checks.clone();
         configuration.made_workflows.clone_from(&self.workflows);
         configuration.made_manual_merges = self.manual_merges;
@@ -334,14 +348,10 @@ fn ci(d: &skein_json::Document, at: u32, p: &Path, seed_tree: bool) -> Result<Op
     }
     let mut o = read::object(d, at, p)?;
     if let Some(at) = o.member(d, b"declared") {
-        let path = read::text(d, at, limits().limits.name_bytes, &p.member(b"declared"))?;
+        let field = p.member(b"declared");
+        let path = read::text(d, at, limits().limits.name_bytes, &field)?;
         read::finish(o, d, p)?;
-        if path.is_empty() || !relative(&path) {
-            return Err(read::why(
-                &p.member(b"declared"),
-                b"expected a relative file path with no empty, . or .. component",
-            ));
-        }
+        check_cue_path(&path, &field)?;
         return Ok(Some(Ci::Declared { path }));
     }
     let path_at = o.member(d, b"path");
@@ -361,6 +371,13 @@ fn ci(d: &skein_json::Document, at: u32, p: &Path, seed_tree: bool) -> Result<Op
     }
     read::nonempty(&green, &p.member(b"green"))?;
     Ok(Some(Ci::File { path, green }))
+}
+
+fn check_cue_path(path: &[u8], p: &Path) -> Result<(), Refusal> {
+    if !relative(path) {
+        return Err(read::why(p, b"expected a relative file path with no empty, . or .. component"));
+    }
+    Ok(())
 }
 
 fn sources(d: &skein_json::Document, at: u32, p: &Path) -> Result<Box<[Source]>, Refusal> {
@@ -655,6 +672,7 @@ pub fn limits() -> domain::Config {
         },
         latency_min: Duration::ZERO,
         latency_max: Duration::ZERO,
+        held_reads: None,
         settle_min: Duration::ZERO,
         settle_max: Duration::ZERO,
         late: 0,

@@ -1,6 +1,7 @@
 # box-backends: status
 
-2026-11-30. Where the tree's code lags or departs from [box-backends.md](box-backends.md).
+2026-12-02. Where the tree's code lags or departs from [box-backends.md](box-backends.md).
+
 
 - **Design departs:** 1: the request of 2026-11-30 (QA gaps 65 and 71)
   asked that a chat in its own copy and a pair, each started on a fresh

@@ -1,10 +1,16 @@
-//! QA scripts agree with the recorded twins and decode in the box's scripts form
+//! QA scripts decode in the box's scripts form, with twin-based ones matching their recordings
 //! (tools/repository-step/design.md, 3).
 
 use serde_json::{Value, json};
 use skein_scratch::paths::package;
 use std::fs;
 use temper_recordings::{b0, b1};
+
+#[test]
+fn tui_call_held_scripts_decode_in_box_form() {
+    let scripts = fs::read(package().join("setups/tui-call-held/scripts.json")).expect("tui-call-held scripts");
+    temper_fake::llm::Document::decode_with_scripts(b0::LLM, Some(&scripts)).expect("box --scripts form");
+}
 
 #[test]
 fn b1_plan_scripts_are_exactly_the_twins_cued_and_asked_in_box_form() {
