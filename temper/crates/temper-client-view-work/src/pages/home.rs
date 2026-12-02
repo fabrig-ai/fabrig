@@ -81,7 +81,7 @@ pub fn main(
             b.close();
         }
         if open_mode(b, w, &facts, HomeMode::Dashboard) {
-            latest::draw(b, w, bindings, project);
+            latest::draw(b, w, bindings, project, &facts.latest, times);
             b.close();
         }
         b.close();

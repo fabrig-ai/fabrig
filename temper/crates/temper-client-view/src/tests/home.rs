@@ -2589,6 +2589,107 @@ fn home_keeps_both_cells_but_the_terminal_prints_only_its_mode() {
     }
 }
 
+fn latest_home() -> d::Domain {
+    const SETTINGS_GOAL: u64 = 812;
+    const SAVE_CHANGE: u64 = 901;
+    const SAVE_FOLLOWUP: u64 = 902;
+    const FOOT_CHANGE: u64 = 905;
+    const LINK_GOAL: u64 = 810;
+    const AT_1819: u64 = STATUS_NOW + (18 * 60 + 19) * STATUS_MINUTE;
+    const AT_1810: u64 = STATUS_NOW + (18 * 60 + 10) * STATUS_MINUTE;
+    const AT_1807: u64 = STATUS_NOW + (18 * 60 + 7) * STATUS_MINUTE;
+    const AT_1805: u64 = STATUS_NOW + (18 * 60 + 5) * STATUS_MINUTE;
+    const ONE_START: u32 = 1;
+    let settings = w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() };
+    let save = w::ChangesLanded {
+        task: SAVE_FOLLOWUP,
+        title: b"Persist settings".as_slice().into(),
+        at: AT_1819,
+        goal: Some(settings),
+        chat: None,
+        milestone: None,
+        signed: List::with_capacity(0),
+        default_branch: true,
+        commit: [0; 32],
+    };
+    let form = w::ChangesLanded { task: SAVE_CHANGE, at: AT_1810, ..save.clone() };
+    let foot = w::ChangesLanded {
+        task: FOOT_CHANGE,
+        at: AT_1805,
+        title: b"Fix the foot".as_slice().into(),
+        goal: None,
+        ..save.clone()
+    };
+    let changes =
+        w::ChangesPanel { landed_default: List::from_boxed(Box::new([save, form, foot])), ..f::home::empty_changes() };
+    let mut decided = away_fixture(ONE_START);
+    decided.spell = None;
+    let start = decided.rows.get_mut(0).expect("one start");
+    start.goal = Some(LINK_GOAL);
+    start.goal_title = Some(b"Sign-in by link".as_slice().into());
+    start.at = AT_1807;
+    let fixture = StatusFixture {
+        document: Some(status_parts()),
+        changes: Some(changes),
+        answered: true,
+        goals: false,
+        shown: false,
+        goal_rows: None,
+        away: Some(decided),
+    };
+    let (mut root, _) =
+        home_documents_with_status(forge_rows(true), true, true, None, None, Some(&[]), true, Some(&fixture));
+    drive(
+        &mut root,
+        d::Event::Act {
+            action: d::Action::Pages(d::pages::Act::Home(d::pages::home::Act::Choose(d::pages::home::Mode::Dashboard))),
+        },
+    );
+    root
+}
+
+#[test]
+fn latest_draws_event_marks_names_and_clocks_in_kept_rows() {
+    use crate::look;
+    const NOW: u64 = STATUS_NOW + (18 * 60 + 24) * STATUS_MINUTE;
+    const EMPTY_ROWS: usize = 2; // The sample fills three of Latest's five rows.
+    let rows = [
+        ("✓", "Settings saving", "landed 18:19", Some(look::HOME_LATEST_LANDED)),
+        ("▸", "Sign-in by link", "started 18:07", None),
+        ("✓", "Fix the foot", "landed 18:05", Some(look::HOME_LATEST_LANDED)),
+    ];
+    let root = latest_home();
+    let wall = skein_lib::Wall::from_nanos(NOW);
+    let browser = home_view_at(&root, true, wall);
+    let tree = browser.tree();
+    let latest = styled(tree, look::HOME_LATEST);
+    let drawn = children(subtree(tree, latest.id));
+    assert_eq!(drawn.len(), 1 + rows.len() + EMPTY_ROWS); // The section head is first.
+    let (filled, empty) = drawn[1..].split_at_checked(rows.len()).expect("three drawn rows");
+    for (node, (mark, title, time, mark_style)) in filled.iter().zip(rows) {
+        assert_eq!(node.styles.as_slice(), &[look::HOME_LATEST_ROW]);
+        let fields = children(subtree(tree, node.id));
+        assert_eq!(fields.len(), 3); // Mark, name and time.
+        for (field, (label, style)) in fields.iter().zip([
+            (mark, mark_style),
+            (title, Some(look::HOME_LATEST_NAME)),
+            (time, Some(look::HOME_LATEST_TIME)),
+        ]) {
+            assert_eq!(f::nodes_text(subtree(tree, field.id)).as_ref(), label.as_bytes());
+            assert_eq!(field.styles.as_slice(), style.as_slice());
+        }
+    }
+    for node in empty {
+        assert_eq!(node.styles.as_slice(), &[look::HOME_EMPTY_ROW]);
+        assert!(node.text.is_empty());
+    }
+    let terminal = printed(&home_view_at(&root, false, wall));
+    for line in ["✓ Settings saving landed 18:19", "▸ Sign-in by link started 18:07", "✓ Fix the foot landed 18:05"]
+    {
+        contains(&terminal, line);
+    }
+}
+
 #[test]
 fn home_brief_uses_the_unpaid_point_or_writing_byline() {
     for unpaid in [true, false] {

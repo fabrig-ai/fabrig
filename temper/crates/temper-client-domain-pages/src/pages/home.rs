@@ -1,5 +1,8 @@
 //! Home's facts, watches and looks (temper/docs/design/client/pages/home.md, 1.1;
 //! temper/docs/design/client/pages/home-decisions.md, 1, On Home).
+mod latest;
+pub use latest::{LATEST_ROWS, LatestEvents, LatestKind, LatestRow};
+
 use super::{Request, welcome};
 use crate::pages::{Root, Routing};
 use crate::{forge, owner::Owner};
@@ -519,6 +522,7 @@ pub struct Facts {
     pub skip_refused: bool,
     pub status: Status,
     pub decided: Option<super::decided::Shown>,
+    pub latest: LatestEvents,
     pub spell: Option<Spell>,
 }
 /// The status document the page can draw, if any.
@@ -708,6 +712,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
         skip_refused,
         status: Status::Unknown,
         decided: None,
+        latest: LatestEvents::empty(),
         spell: None,
     };
     if !facts.to_begin()
@@ -719,6 +724,7 @@ pub fn facts(root: &dyn Root, project: u32, wall: Wall) -> Facts {
             facts.refreshing_from = home.refreshing_from;
         }
         facts.decided = root.pages().decided(Some(project), wall);
+        facts.latest = latest::facts(root.pages(), project, wall);
         if let Some(row) = root.forge().away(project) {
             let end = row.ended(wall);
             let recent = match end {

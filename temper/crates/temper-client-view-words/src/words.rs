@@ -1212,6 +1212,7 @@ pub enum Word {
     HomeProgress,
     HomeGrouped,
     HomeLatest,
+    HomeLatestStarted,
     HomeUnpaid,
     HomeTryStopped,
     HomeLanding,
@@ -2475,7 +2476,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Four answer refusal phrases (client/pages/needs-you-state.md, 1).
 // An unreadable run end can include the recorded reason (client/pages/task.md, 2).
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
-const PHRASES: u32 = 3051;
+const PHRASES: u32 = 3052;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2507,10 +2508,10 @@ const PHRASES: u32 = 3051;
 // Project Home decisions add eight literal and hole segments.
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
-const SEGMENTS: u32 = 5728;
+const SEGMENTS: u32 = 5731;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71427;
-const ALL: [Word; 2292] = [
+const ENGLISH_BYTES: u32 = 71435;
+const ALL: [Word; 2293] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3657,6 +3658,7 @@ const ALL: [Word; 2292] = [
     Word::HomeProgress,
     Word::HomeGrouped,
     Word::HomeLatest,
+    Word::HomeLatestStarted,
     Word::HomeUnpaid,
     Word::HomeTryStopped,
     Word::HomeLanding,
@@ -6001,6 +6003,7 @@ impl Word {
             Self::HomeProgress => 10216,
             Self::HomeGrouped => 10217,
             Self::HomeLatest => 10218,
+            Self::HomeLatestStarted => 10219,
             Self::HomeUnpaid => 4540,
             Self::HomeTryStopped => 3876,
             Self::HomeLanding => 3625,
@@ -8706,6 +8709,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeProgress => (&[b"Progress"], &[]),
         Word::HomeGrouped => (&[b"Grouped by the status agent at ", b""], &[Name]),
         Word::HomeLatest => (&[b"Latest"], &[]),
+        Word::HomeLatestStarted => (&[b"started ", b""], &[Name]),
         Word::HomeUnpaid => (&[b"No brief: no account pays for your work here."], &[]),
         Word::HomeLanding => (&[b"Landing: "], &[]),
         Word::HomeChatsSentence => (&[b"A chat suits one change. For bigger work, a chat can write a draft beside it and start a goal from it: a plan, its tasks, landing."], &[]),

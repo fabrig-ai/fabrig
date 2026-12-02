@@ -1691,6 +1691,10 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-progress",
         b"temper-home-latest",
         b"temper-home-empty-row",
+        b"temper-home-latest-row",
+        b"temper-home-latest-name",
+        b"temper-home-latest-time",
+        b"temper-home-latest-landed",
     ],
     regions: &[b"temper-link"],
 };
@@ -2270,6 +2274,10 @@ pub const HOME_LIST: Style = Style { owner: owner(), token: 882 };
 pub const HOME_PROGRESS: Style = Style { owner: owner(), token: 883 };
 pub const HOME_LATEST: Style = Style { owner: owner(), token: 884 };
 pub const HOME_EMPTY_ROW: Style = Style { owner: owner(), token: 885 };
+pub const HOME_LATEST_ROW: Style = Style { owner: owner(), token: 886 };
+pub const HOME_LATEST_NAME: Style = Style { owner: owner(), token: 887 };
+pub const HOME_LATEST_TIME: Style = Style { owner: owner(), token: 888 };
+pub const HOME_LATEST_LANDED: Style = Style { owner: owner(), token: 889 };
 pub const HOME_COMPACT: Style = Style { owner: owner(), token: 820 };
 pub const HOME_DECIDED: Style = Style { owner: owner(), token: 814 };
 /// Home’s remaining cards.

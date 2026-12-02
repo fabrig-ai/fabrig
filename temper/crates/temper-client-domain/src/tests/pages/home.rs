@@ -58,6 +58,7 @@ struct Fixture {
     dismissed: Token,
     status: Token,
     decided: Token,
+    changes: Token,
     away: Token,
 }
 fn fixture() -> Fixture {
@@ -91,7 +92,8 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
         &mut out,
     );
     let status = opened(&out, &forge::status::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
-    let decided = opened(&out, &forge::decided::watch(f::PROJECT, &f::limits().forge).unwrap()).unwrap();
+    let decided = opened(&out, &forge::decided::watch(f::PROJECT, &limits.forge).unwrap()).unwrap();
+    let changes = opened(&out, &forge::changes::watch(f::PROJECT, &limits.forge).unwrap()).unwrap();
     let inbox = opened(
         &out,
         &Watchable::Jig(c::Subject::Inbox {
@@ -124,6 +126,7 @@ fn fixture_with_limits(frame: c::Me, limits: crate::Limits) -> Fixture {
         dismissed,
         status,
         decided,
+        changes,
         away,
     }
 }
@@ -252,6 +255,7 @@ fn the_two_steps_count_only_what_is_left() {
         assert_eq!(
             Facts {
                 decided: None,
+                latest: home::LatestEvents::empty(),
                 spell: None,
                 configured,
                 repository,
@@ -2042,6 +2046,156 @@ fn decisions(f: &mut Fixture, values: &[w::Decision]) -> Queue<Request> {
         Up::FamilyDelivered { watch: f.decided, record: crate::tests::decided::record(values), digest: [0; 32] },
     )
 }
+const MINUTE: u64 = 60_000_000_000;
+const LATEST_NOW: u64 = DAY + (18 * 60 + 24) * MINUTE;
+const SETTINGS_GOAL: u64 = 812;
+const SAVE_CHANGE: u64 = 901;
+const SAVE_FOLLOWUP: u64 = 902;
+const FOOT_CHANGE: u64 = 905;
+const LINK_START: u32 = 810;
+
+fn latest_landing(task: u64, title: &[u8], at: u64, goal: Option<w::ChangeFrom>) -> w::ChangesLanded {
+    w::ChangesLanded {
+        task,
+        title: title.into(),
+        at,
+        goal,
+        chat: None,
+        milestone: None,
+        signed: List::with_capacity(EMPTY),
+        default_branch: true,
+        commit: [0; 32],
+    }
+}
+
+fn latest_changes(f: &mut Fixture, main: &[w::ChangesLanded], other: &[w::ChangesLanded]) {
+    let panel = w::ChangesPanel {
+        project: f::PROJECT,
+        landing: b"main".as_slice().into(),
+        queues: List::with_capacity(EMPTY),
+        more: 0,
+        landed: List::from_boxed(other.into()),
+        landed_more: 0,
+        landed_default: List::from_boxed(main.into()),
+        landed_default_more: 0,
+        catching_up: None,
+        attending: List::with_capacity(EMPTY),
+        attending_more: 0,
+    };
+    up(
+        &mut f.root,
+        Up::FamilyDelivered {
+            watch: f.changes,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::changes_panel(&panel),
+            },
+            digest: [0; 32],
+        },
+    );
+}
+
+fn latest_start(number: u32, at: u64, title: &[u8]) -> w::Decision {
+    w::Decision { goal: Some(u64::from(number)), goal_title: Some(title.into()), ..decision(number, at) }
+}
+
+fn latest_row(kind: home::LatestKind, title: &[u8], at: u64) -> home::LatestRow {
+    home::LatestRow { kind, title: title.into(), at: Wall::from_nanos(at) }
+}
+
+#[test]
+fn latest_interleaves_starts_with_newest_landings_per_goal() {
+    use home::LatestKind::{Landed, Started};
+    const AT_1819: u64 = LATEST_NOW - 5 * MINUTE;
+    const AT_1810: u64 = LATEST_NOW - 14 * MINUTE;
+    const AT_1807: u64 = LATEST_NOW - 17 * MINUTE;
+    const AT_1805: u64 = LATEST_NOW - 19 * MINUTE;
+    const BRANCH_CHANGE: u64 = 903;
+    let mut f = fixture();
+    let settings = w::ChangeFrom { task: SETTINGS_GOAL, title: b"Settings saving".as_slice().into() };
+    latest_changes(
+        &mut f,
+        &[
+            latest_landing(SAVE_FOLLOWUP, b"Persist settings", AT_1819, Some(settings.clone())),
+            latest_landing(SAVE_CHANGE, b"Add settings form", AT_1810, Some(settings)),
+            latest_landing(FOOT_CHANGE, b"Fix the foot", AT_1805, None),
+        ],
+        &[w::ChangesLanded {
+            default_branch: false,
+            ..latest_landing(BRANCH_CHANGE, b"Only on its goal branch", LATEST_NOW, None)
+        }],
+    );
+    decisions(&mut f, &[latest_start(LINK_START, AT_1807, b"Sign-in by link")]);
+    let latest = home::facts(&f.root, f::PROJECT, Wall::from_nanos(LATEST_NOW)).latest;
+    assert_eq!(
+        latest.rows.as_ref(),
+        &[
+            latest_row(Landed, b"Settings saving", AT_1819),
+            latest_row(Started, b"Sign-in by link", AT_1807),
+            latest_row(Landed, b"Fix the foot", AT_1805),
+        ]
+    );
+}
+
+#[test]
+fn latest_breaks_ties_before_keeping_five_rows() {
+    use home::LatestKind::{Landed, Started};
+    const COPY_START: u32 = 811;
+    const READ_START: u32 = 809;
+    const EXPORT_START: u32 = 808;
+    let mut f = fixture();
+    latest_changes(
+        &mut f,
+        &[
+            latest_landing(FOOT_CHANGE, b"Fix the foot", LATEST_NOW, None),
+            latest_landing(SAVE_CHANGE, b"Save the form", LATEST_NOW, None),
+        ],
+        &[],
+    );
+    decisions(
+        &mut f,
+        &[
+            latest_start(COPY_START, LATEST_NOW, b"Copy a repo"),
+            latest_start(READ_START, LATEST_NOW, b"Read a brief"),
+            latest_start(LINK_START, LATEST_NOW, b"Sign-in by link"),
+            latest_start(EXPORT_START, LATEST_NOW, b"Export settings"),
+        ],
+    );
+    let latest = home::facts(&f.root, f::PROJECT, Wall::from_nanos(LATEST_NOW)).latest;
+    assert_eq!(
+        latest.rows.as_ref(),
+        &[
+            latest_row(Landed, b"Save the form", LATEST_NOW),
+            latest_row(Landed, b"Fix the foot", LATEST_NOW),
+            latest_row(Started, b"Export settings", LATEST_NOW),
+            latest_row(Started, b"Read a brief", LATEST_NOW),
+            latest_row(Started, b"Sign-in by link", LATEST_NOW),
+        ]
+    );
+}
+
+#[test]
+fn latest_filters_to_showing_starts_before_taking_rows() {
+    // More non-starts than Decided for you can draw, all newer than the two starts.
+    const NEWER_NON_STARTS: u32 = 8;
+    const EXPIRING: u32 = LINK_START;
+    const EXPIRED: u32 = 809;
+    const AT_EXPIRY: u64 = LATEST_NOW + 1;
+    let mut f = fixture();
+    let mut values = List::with_capacity(NEWER_NON_STARTS + 2);
+    for number in 1..=NEWER_NON_STARTS {
+        values.push(decision(number, LATEST_NOW)).unwrap();
+    }
+    values.push(latest_start(EXPIRING, AT_EXPIRY - DAY, b"Sign-in by link")).unwrap();
+    values.push(latest_start(EXPIRED, LATEST_NOW - DAY, b"Read a brief")).unwrap();
+    decisions(&mut f, values.as_slice());
+    let latest = home::facts(&f.root, f::PROJECT, Wall::from_nanos(LATEST_NOW)).latest;
+    assert_eq!(latest.rows.as_ref(), &[latest_row(home::LatestKind::Started, b"Sign-in by link", AT_EXPIRY - DAY)]);
+    assert_eq!(latest.expires, Some(Wall::from_nanos(AT_EXPIRY)));
+    assert_eq!(home::facts(&f.root, f::PROJECT, Wall::from_nanos(AT_EXPIRY)).latest, home::LatestEvents::empty());
+}
+
 fn away_form(f: &Fixture, wall: u64) -> Option<pages::decided::Shown> {
     home::facts(&f.root, f::PROJECT, Wall::from_nanos(wall)).decided
 }

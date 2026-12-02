@@ -336,3 +336,20 @@ fn home_modes_share_kept_cells_and_the_switch_draws_in_ink() {
         assert_eq!(property_values(".temper-home-points > li", property), [value]);
     }
 }
+
+#[test]
+fn latest_rows_keep_three_columns_and_the_empty_row_rhythm() {
+    let row = ".temper-home-latest-row";
+    assert_eq!(property_values(row, "display"), ["grid"]);
+    assert_eq!(property_values(row, "grid-template-columns"), ["1em minmax(0, 1fr) auto"]);
+    assert_eq!(property_values(row, "min-block-size"), ["39px", "52px"]);
+    assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    for (property, value) in [("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis")] {
+        assert_eq!(property_values(".temper-home-latest-name", property), [value]);
+    }
+    let time = ".temper-home-latest-time";
+    assert_eq!(property_values(time, "inline-size"), ["13ch"]); // "started 18:07"
+    assert_eq!(property_values(time, "font"), ["12px/1.5 var(--gf-mono)"]);
+    assert_eq!(property_values(time, "color"), ["var(--gf-muted)"]);
+    assert_eq!(property_values(".temper-home-latest-landed", "color"), ["var(--gf-good)"]);
+}
