@@ -101,7 +101,15 @@ A versioned record (skein's `data/codec/README.md`, section 3):
   (../domain/run-delivery.md, 1.1). Without it, `check_timeout`. A bound outside
   that range is a malformed charter, refused at the entrance. Admission
   reads `check_timeout` alone for the reserve (../domain/budget.md, 1);
-  the field is the charter's last;
+- **more,** optional, at most 1,024 bytes of text, the charter's last
+  field, none where left out: the host's words offering its sub-agents
+  models beyond the LLMs below, which smith appends to its sub-agent
+  offer unread (../domain/run.md, 5.3). With it, a `sub_agent` call
+  naming a model the charter doesn't list asks the host for that
+  model's record (channel.md, sections 3 and 4); without it, such a
+  call is refused as it always was. A host that sends no `more` gets
+  the charter of before it, and a worker whose layout has no `more` is
+  sent none (jig's `domain/hosts/charters.md`, 3);
 - **the budget** (../domain/budget.md):
   - turns, a generous loop guard;
   - spend, in the host's unit;
@@ -115,7 +123,9 @@ A versioned record (skein's `data/codec/README.md`, section 3):
     (`../shell/README.md`);
 - **the LLMs:**
   - the main session's;
-  - those sub-agents may use, each named by its model, once.
+  - those sub-agents may use, each named by its model, once; with
+    `more`, a sub-agent may run on one more the host gives at its call,
+    an LLM of this same form (channel.md, section 3).
 
   Each LLM has:
   - an endpoint's name;

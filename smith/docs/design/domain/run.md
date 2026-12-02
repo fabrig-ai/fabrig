@@ -205,7 +205,8 @@ A sub-agent is a served call that the run answers by opening another
 session: the same workspace; its own tools, from the run's workspace
 families (often read-only), never the run's served tools or the host's;
 a share of what is left above the run's reserve; and one of the LLMs
-the charter lists, which the asking LLM may name, or else main's. Its
+the charter lists, which the asking LLM may name, or else main's, or,
+where the charter has `more`, one the host gives at the call (below). Its
 conversation carries the run's identity with an ordinal of its own
 (`run-start.md`, 1.2). When the child ends, its final message is the parent's tool
 result; its spend is counted once, through that result (session.md,
@@ -227,6 +228,37 @@ section 6).
   The brief takes the charter's place in the child's window, so a brief
   larger than a window's host part is answered as too large, and no child
   opens (../protocol/limits-derivation.md, section 1.9).
+- **The offer.** Main's system text names the models a child may run
+  on: `It runs on the run's main LLM, or pick from: ` and the charter's
+  listed models, each in backquotes, `, ` between them and ` or `
+  before the last, then `.`; with none listed, `It runs on the run's
+  main LLM.` Where the charter has `more` (`../protocol/charter.md`, 2),
+  its words follow on a line of their own, as they came. The offer's
+  bytes are the host part's, whatever the host's catalogue holds.
+- **A model the host gives.** Where the charter has `more`, a call whose
+  `llm` names no LLM the charter lists asks the host for that model:
+  a call of its own, a read, naming the model as the LLM wrote it
+  (`../protocol/channel.md`, section 4), relayed and asked again as a
+  host tool's call is (5.2). The host answers with the model's LLM
+  record or refuses it with its words. The run checks a record as its
+  entrance checks a charter's LLM (section 4): its endpoint configured,
+  its window and output within the endpoint's, its prices, its effort
+  and speed, its window's host part, its account among the run's
+  grants; and that the spend left above the reserve holds one of its
+  most costly completions (`budget.md`). A record that passes opens the
+  child on it, as on a listed LLM. A refusal, the host's or the run's,
+  is the call's answer, `refused reason=model` and on its own line
+  `model NAME: WHY`, NAME the name asked and WHY the host's words or
+  the check that failed; no child opens and the parent goes on. Without
+  `more`, a name the charter doesn't list is refused as `unknown-llm`.
+- **Held as one model.** A record the host gives is its child's alone:
+  the run holds it while that child is open and drops it when the child
+  answers, so the most a run holds at once is its charter's LLMs and
+  one more for each open child, at most `conversations` less one
+  (protocol/limits.md, 2.2). The agent counts one LLM record at its
+  codec's bounds where it counts a child's start, so that a child on a
+  given model takes no more of the agent's tables than its bounds
+  already hold.
 - **The room.** A run holds at most `conversations` conversations at
   once (protocol/limits.md, 2.2), main among them, so at most
   `conversations` less one children are open at once. A `sub_agent`

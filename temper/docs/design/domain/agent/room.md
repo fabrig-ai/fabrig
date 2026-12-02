@@ -159,19 +159,25 @@ project files on retained revisions and pinned landing trees (4.6), and
 room under limits that will only take effect at the next start. Both
 judge the same wakes, costs, and models as the charter's runs carry.
 
-- **As its runs carry it:** a charter is judged with its models
-  resolved as jig resolves a run's (jig's
+- **As its runs carry it:** a charter is judged with its models as a
+  run's charter carries them, the named part of its resolution (jig's
   `domain/engine/settings-catalogue.md`, 1, *A charter's models are
-  names, resolved*): its named choices, withdrawn ones dropped, and with
-  `rest` every other eligible model within `settings.alternatives` and
-  `run_bytes`, over the catalogue and limits it will meet: at the start
-  the configured ones, then the restored ones; at an entrance those the
+  names, resolved*): its named choices, withdrawn ones dropped, and no
+  other model, `rest` or not; with `rest` and sub-agents, the offer's
+  fixed line and `read_models`' declaration in their place (4.3). It is
+  judged over the catalogue and limits it will meet: at the start the
+  configured ones, then the restored ones; at an entrance those the
   change would make, the change's own items over the current settings.
   So a change of a model or of the limits alone is judged too, on each
-  charter whose resolution it moves, and a refusal for it names the
-  item, as a charter item's does (below). Judging the charter as set
-  priced fewer models than a run carries, which is how an engine's
-  start admitted a charter the check of a project's words refused.
+  charter that names the model or whose named part it moves, and a
+  refusal for it names the item, as a charter item's does (below); a
+  model no charter names meets no room, so adding, changing or
+  withdrawing one never refuses a settings change, a landing of a
+  project's charters or a start (`../../draft/model-offer.md`, 4).
+  Judging the charter as set once priced fewer models than a run
+  carried, which is how an engine's start admitted a charter the check
+  of a project's words refused; every entrance and a run now count the
+  same named part.
 - **Overlays.** An item setting an overlay is judged on the charter it
   makes over the charter's current default (jig's
   `domain/engine/overlays.md`, 1).
@@ -245,7 +251,11 @@ allowance (2), in decoded ownership or in encoded bytes: the comparison
   passed charters a run joining reasons could not carry.
 - **What it counts,** on that wake, beside those instructions:
   - its main model's name and effort, and each alternative model's name,
-    effort and fixed cost, the models resolved (4.1);
+    effort and fixed cost, the named part resolved (4.1);
+  - where it takes the rest and grants sub-agents, `more`: smith's
+    `more` holding the offer's fixed line and `read_models`' declaration
+    (`tools.md`, 5), whether or not a run of it has a model beyond the
+    named, so that it is an upper bound;
   - the declarations it is offered: the tools declared whatever its
     families, and those of each family its `tools` names, at the widest
     authority (`tools.md`); an asking charter's own tools and, where it
@@ -253,6 +263,17 @@ allowance (2), in decoded ownership or in encoded bytes: the comparison
   - the frame: the rest of smith's charter, at its largest: the largest
     Change contract and its delivery, the conventions and the reserved
     message's mark, whatever the charter.
+- **A main from beyond the named.** A run of a charter with `rest` whose
+  main its task's choice, or the account its payer holds, takes from
+  the rest (jig's `domain/hosts/charters.md`, 3) carries that main and
+  the named main among its alternatives: one model's record more than
+  this check counts, and one more name in the offer. Its brief's floor
+  takes it: such a run's brief is cut by at most one LLM record at
+  smith's codec bounds, far under the floor and the rendered room's
+  2,048 bytes, and its start is never refused for it. Counting a main
+  at those bounds for every charter with `rest` would cost each of them
+  that record's room for a run few have, and counting the catalogue's
+  widest would bring the catalogue back (`../../draft/model-offer.md`, 4).
 - **Without a local agent** the check runs, at the allowance of the
   smaller of `hub.charter_bytes` and 65,536 (2), rather than being
   skipped.
@@ -303,6 +324,9 @@ pub struct HostPart {
     pub fixed: Cost,
     /// One alternative model beyond its name's and effort's bytes.
     pub model: Cost,
+    /// Smith's `more` holding the offer's fixed line, with `read_models`'
+    /// declaration: paid where the charter takes the rest and grants sub-agents.
+    pub more: Cost,
     /// Declarations offered whatever the charter's families.
     pub always: Cost,
     /// Each family's own declarations, in `ToolFamilies::JIG`'s bit order,
@@ -325,10 +349,14 @@ pub struct HostPart {
 - **The costs add.** A charter's fixed part in each measure is `fixed`,
   plus its instructions' bytes on the wake, plus its main model's name and
   effort, plus each alternative model's `model` and its name and effort,
+  its models the named part (4.1), plus `more` where it takes the rest
+  and grants sub-agents,
   plus `always` and the cost of each family its `tools` names, or, for an
   asking charter, `asking` and, with settings, `asking_settings`. The
   rendered room's sum keeps its own rules (4.2): the wake's parts joined,
-  smith's closing blank line and the alternative-model offer's words.
+  smith's closing blank line and the alternative-model offer's words,
+  `more`'s line among them where it is paid. No figure of the table
+  reads the catalogue's other models.
 - **The offer fills the slots** (`declarations.md`, 1): `always` holds
   `read_docs` alone, the one tool declared to a charter that isn't asking
   whatever its families; each family's slot holds its tools at the widest
@@ -392,7 +420,9 @@ section's measure, so that a project's file that passes is a charter
 every run of it can carry:
 
 - **The charter as its runs carry it:** the newest charter by that name,
-  resolved (4.1), with its overlay's words in place of its own, since a
+  its named part resolved (4.1), so the room it leaves a project's words
+  is the same whatever the deployment's catalogue holds, with its
+  overlay's words in place of its own, since a
   bound run reads the project's words, then the overlay's
   (jig's `domain/engine/project-charters.md`, 5).
 - **On each wake 4.3 judges,** the most bytes the project's words on that

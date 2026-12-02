@@ -51,6 +51,7 @@ in each direction it crosses, and no other:
 | `jig-worker-wire` | `FromEngine`, the declaration whole | — | every frame the engine sends |
 | `smith-charter` | `Charter` | — | `Assignment.charter` |
 | `smith-charter` | `RunResult` | an ended run's outcome, `Ended.outcome` in an `Answer` | — |
+| `smith-charter` | `Llm` | — | a model given's record (`records.md`, 2) |
 | `smith-transcript` | `Turn` | `Turn.body`, `Part.body` | each turn of `Assignment.transcript`, each body of `Assignment.parts` |
 | the application's | each root's declaration (7) | `Left` (`Work.left`), `Saved` (`Work.saved`), `Preparation` (`Resource.resource`), `Guides` (`Guides.bytes`), `JobResult` (`JobFinished.result`), `Ask` (`Ask.bytes`) | `Items` (`Workspace.items`, in an assignment or a job), `JobSpec` (`Job.spec`), `Grant` (`ApplicationValue.secret`, at an assignment, a job, a `ReadList` and each renewal), `Answer` (`Asked.answer`'s bytes) |
 
@@ -160,7 +161,7 @@ at another layout whose value types' plans all keep (skein's
 - **A kind the worker's layout lacks** is one the engine does not send.
   The kinds the design sends only where a channel has them (`restart.md`,
   `pause.md`, `figures.md`, `records.md`, 5's `part kept` and `part
-  busy`, the usage reads of `records.md`) are sent where the worker's
+  busy`, the usage reads of `records.md`, its `model given`) are sent where the worker's
   layout has a `FromEngine` variant of that name, and the engine's side
   asks its channel's plans, not a version.
 
@@ -178,7 +179,7 @@ at another layout whose value types' plans all keep (skein's
   (`wires.md`, 5), so the worker does not send it: a kind the worker
   sends only where the engine takes it (`pause.md`'s `paused`,
   `records.md`, 5's `part`, the usage notices, `records.md`, 1's
-  `guides`) is sent where the
+  `guides` and `model`) is sent where the
   engine's terms list it, and a worker whose other kinds the engine's
   terms lack refuses the opening as a terms gap.
 
