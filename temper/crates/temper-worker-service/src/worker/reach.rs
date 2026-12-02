@@ -77,7 +77,7 @@ impl Confined {
         mut launch: Launch,
     ) -> Result<Plan, &'static [u8]> {
         let mut builder = Builder::new(self.runtime.machine, &launch.environment);
-        self.machine_rules(&mut builder);
+        self.machine_rules(&mut builder, start.workspace, launch.root, worker_path);
         for extra in &self.runtime.extra {
             builder.absolute(&extra.path, extra.rights);
         }
@@ -120,7 +120,7 @@ impl Confined {
         })
     }
 
-    fn machine_rules(&self, builder: &mut Builder) {
+    fn machine_rules(&self, builder: &mut Builder, workspace: Option<Token>, root: Fd, worker_path: &[u8]) {
         for path in &self.settings.machine {
             builder.absolute(path, Rights::READ_EXECUTE);
         }
@@ -133,7 +133,17 @@ impl Confined {
         for cache in &self.settings.caches {
             let (path, rights) = match &cache.way {
                 Way::ReadOnly(path) => (path, Rights::READ_EXECUTE),
-                Way::Workstream => continue,
+                Way::Workstream => {
+                    if let Some(workspace) = workspace {
+                        let path = invocation::workstream_cache(workspace, &cache.name);
+                        builder.rule(root, &path, &path, Rights::FULL);
+                        let absolute = absolute(worker_path, &path);
+                        for variable in &cache.variables {
+                            builder.bind(variable, &absolute);
+                        }
+                    }
+                    continue;
+                }
                 Way::Shared(path) => {
                     builder
                         .shared

@@ -147,6 +147,12 @@ impl Component {
         assert!(self.index.insert(key, id).expect("admitted index fits").is_none(), "unique invocation token");
         id
     }
+    /// Configure checked single-component cache names before startup.
+    pub fn set_workstream_caches(&mut self, names: Box<[Box<[u8]>]>) {
+        assert_eq!(self.start, Start::Idle, "set cache names before start");
+        self.directories.cache_names = names;
+    }
+
     /// Keep workspace and worker git directories across this worker's start.
     pub fn keep_workspaces(&mut self) {
         assert_eq!(self.start, Start::Idle, "set workspace reuse before start");
@@ -576,10 +582,11 @@ impl Component {
                 self.file_start(id, Task::keep(*workspace, mark.as_ref()), out);
             }
             Next::Make => {
-                let Some(git::Op::Make { workspace, stores }) = &self.slots.get(id).expect("live index").op else {
+                let Some(git::Op::Make { workspace, stores, trees }) = &self.slots.get(id).expect("live index").op
+                else {
                     unreachable!("Make sequence")
                 };
-                self.file_start(id, Task::make(*workspace, stores.clone()), out);
+                self.file_start(id, Task::make(*workspace, stores.clone(), *trees), out);
             }
             Next::ReadDocuments => self.documents_files(id, None, out),
             Next::WriteDocuments { files } => self.documents_files(id, Some(files), out),
@@ -925,6 +932,12 @@ impl Component {
         self.wake_stores(Time::ZERO, out);
         self.maintain(false, out);
     }
+    /// Whether startup opened a per-workstream cache tree.
+    #[must_use]
+    pub const fn has_workstream_caches(&self) -> bool {
+        self.directories.caches.is_some()
+    }
+
     #[must_use]
     pub fn take_kept(&mut self) -> Box<[git::Kept]> {
         core::mem::replace(&mut self.directories.marks, List::uncapped()).into_boxed()

@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use skein_io::kernel::{self, Error, Fd, Op, OpenHow};
 use skein_lib::{Decimal, List, Token, bytes};
 use temper_worker_domain_checkout::git;
+mod caches;
 mod documents;
 mod index;
 mod kept;
@@ -26,6 +27,8 @@ pub(crate) struct Directories {
     pub trash: Option<Fd>,
     pub workspaces: Option<Fd>,
     pub gitdirs: Option<Fd>,
+    pub caches: Option<Fd>,
+    pub cache_names: Box<[Box<[u8]>]>,
     pub stores: Option<Fd>,
     pub making: Option<Fd>,
     pub serial: u64,
@@ -41,6 +44,8 @@ impl Directories {
             trash: None,
             workspaces: None,
             gitdirs: None,
+            caches: None,
+            cache_names: Box::new([]),
             stores: None,
             making: None,
             serial,
@@ -92,6 +97,8 @@ pub(crate) enum Layout {
     NewWorkspaces,
     NewHome,
     OpenWorkspaces,
+    NewCaches,
+    OpenCaches,
 }
 #[derive(Debug)]
 pub(crate) struct Scan {
@@ -173,8 +180,8 @@ impl Task {
     pub fn keep(workspace: Token, mark: Option<&git::Kept>) -> Task {
         Task { word: Some(b"keep"), pending: Token::new(0), phase: Phase::Keep(kept::File::new(workspace, mark)) }
     }
-    pub fn make(workspace: Token, stores: Box<[Token]>) -> Task {
-        Task { word: None, pending: Token::new(0), phase: Phase::Make(Make::new(workspace, stores)) }
+    pub fn make(workspace: Token, stores: Box<[Token]>, trees: bool) -> Task {
+        Task { word: None, pending: Token::new(0), phase: Phase::Make(Make::new(workspace, stores, trees)) }
     }
     pub fn look(directory: Box<[u8]>) -> Task {
         Task { word: Some(b"look"), pending: Token::new(0), phase: Phase::Look(Look::new(directory)) }
@@ -399,6 +406,9 @@ fn closing(dirs: &mut Directories) -> Action {
     if let Some(fd) = dirs.stores.take() {
         return close(fd);
     }
+    if let Some(fd) = dirs.caches.take() {
+        return close(fd);
+    }
     if let Some(fd) = dirs.gitdirs.take() {
         return close(fd);
     }
@@ -417,7 +427,10 @@ fn layout(
     settings: &Settings,
 ) -> Action {
     let allowed = match stage {
-        Layout::Trash | Layout::NewStores | Layout::NewWorkspaces | Layout::NewGitdirs => result == Err(Error::Exists),
+        Layout::Trash | Layout::NewStores | Layout::NewWorkspaces | Layout::NewGitdirs | Layout::NewCaches => {
+            result == Err(Error::Exists)
+        }
+        Layout::OpenCaches => dirs.cache_names.is_empty() && result == Err(Error::NotFound),
         Layout::Making | Layout::Home => result == Err(Error::NotFound),
         Layout::OpenTrash
         | Layout::NewMaking
@@ -461,6 +474,17 @@ fn layout(
         }
         Layout::OpenMaking => {
             dirs.making = Some(fd(result).expect("successful open"));
+            if dirs.cache_names.is_empty() {
+                (Layout::OpenCaches, open(settings.root, invocation::CACHES.into(), OpenHow::DirectoryNoFollow))
+            } else {
+                (Layout::NewCaches, mkdir(settings.root, invocation::CACHES))
+            }
+        }
+        Layout::NewCaches => {
+            (Layout::OpenCaches, open(settings.root, invocation::CACHES.into(), OpenHow::DirectoryNoFollow))
+        }
+        Layout::OpenCaches => {
+            dirs.caches = fd(result).ok();
             return Action::Layout(Ok(()));
         }
     };

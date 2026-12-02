@@ -26,7 +26,15 @@ impl Git {
         let mut home = Writer::new(path.len().checked_add(5).ok_or(problem(b"git", What::Bound))?);
         home.put(path).expect("home path");
         home.put(b"/home").expect("home suffix");
-        let component = match component::Component::new(
+        let mut caches = skein_lib::List::uncapped();
+        if let settings::Confinement::Confined(reach) = &worker.confinement {
+            for cache in &reach.caches {
+                if let settings::Way::Workstream = &cache.way {
+                    caches.push(cache.name.clone()).expect("checked workstream caches");
+                }
+            }
+        }
+        let mut component = match component::Component::new(
             &crate::worker_settings::git_component(own.git_component),
             &crate::worker_settings::checkout(own.checkout),
             component::Settings {
@@ -42,6 +50,7 @@ impl Git {
             Ok(component) => component,
             Err(why) => return Err(unfit(why)),
         };
+        component.set_workstream_caches(caches.into_boxed());
         Ok(Self {
             component,
             out: component::Outputs {
@@ -195,6 +204,9 @@ impl crate::Worker {
         for _ in 0..self.git.out.events.len() {
             match self.git.out.events.pop().expect("git events") {
                 component::Event::Started => {
+                    if self.git.component.has_workstream_caches() {
+                        self.root.use_workstream_caches();
+                    }
                     self.root.restore_workspaces(self.git.component.take_kept());
                     self.start_run_files();
                 }

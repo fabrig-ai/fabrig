@@ -228,10 +228,19 @@ pub(crate) fn reach_stand(confined: bool) -> super::WorkerStand {
                     key: b"reach.caches[1]".as_slice().into(),
                 },
                 Cache {
-                    name: b"build".as_slice().into(),
+                    name: b"cargo".as_slice().into(),
                     way: Way::Workstream,
-                    variables: Box::new([b"CARGO_TARGET_DIR".as_slice().into()]),
+                    variables: Box::new([
+                        b"CARGO_TARGET_DIR".as_slice().into(),
+                        b"CARGO_BUILD_BUILD_DIR".as_slice().into(),
+                    ]),
                     key: b"reach.caches[2]".as_slice().into(),
+                },
+                Cache {
+                    name: b"npm".as_slice().into(),
+                    way: Way::Workstream,
+                    variables: Box::new([b"npm_config_cache".as_slice().into()]),
+                    key: b"reach.caches[3]".as_slice().into(),
                 },
             ]),
             scratch: None,

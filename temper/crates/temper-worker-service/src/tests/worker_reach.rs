@@ -131,6 +131,19 @@ mod confined {
         items
     }
 
+    fn make_workspace(stand: &mut WorkerStand, owner: Token, op: git::Op) -> git::Done {
+        stand.route_git(owner, op);
+        for _ in 0_u8..64 {
+            stand.drain();
+            if let Some(root::Event::Done { owner: ended, done }) = stand.worker.events.pop() {
+                assert_eq!(ended, owner);
+                return done;
+            }
+            assert!(stand.input(), "the workspace's file operations reach their terminal");
+        }
+        panic!("the workspace's make settles");
+    }
+
     #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture rejects operations outside prepare")]
     fn prepare_workspace(stand: &mut WorkerStand) -> (Token, [Token; 2]) {
         use git::{Commit, Done, Op};
@@ -140,10 +153,14 @@ mod confined {
         else {
             panic!("workspace assignment")
         };
-        let worker = &mut stand.worker;
         let mut out = Queue::uncapped();
         let mut starts = Vec::new();
-        root::step(&mut worker.root, &worker.env, root::Event::Assign { assignment, items: Ok(workspace()) }, &mut out);
+        root::step(
+            &mut stand.worker.root,
+            &stand.worker.env,
+            root::Event::Assign { assignment, items: Ok(workspace()) },
+            &mut out,
+        );
         while let Some(request) = out.pop() {
             if let root::Request::Io { owner, op, .. } = request {
                 let done = match op {
@@ -154,22 +171,22 @@ mod confined {
                         Done::Succeeded
                     }
                     Op::Documents { .. } => Done::DocumentFiles { files: Box::new([]) },
+                    make @ Op::Make { .. } => make_workspace(stand, owner, make),
                     Op::Reds { .. }
                     | Op::Create { .. }
                     | Op::Counts { .. }
                     | Op::Point { .. }
                     | Op::Pack { .. }
                     | Op::Store { .. }
-                    | Op::Make { .. }
                     | Op::CheckOut { .. } => Done::Succeeded,
                     other => panic!("unexpected prepare operation: {other:?}"),
                 };
-                root::step(&mut worker.root, &worker.env, root::Event::Done { owner, done }, &mut out);
+                root::step(&mut stand.worker.root, &stand.worker.env, root::Event::Done { owner, done }, &mut out);
             } else if let root::Request::Decode { agent, run, start } = request {
                 let event = crate::worker_route::decoded(agent, run, *start, &fixtures::worker_agent());
-                root::step(&mut worker.root, &worker.env, event, &mut out);
+                root::step(&mut stand.worker.root, &stand.worker.env, event, &mut out);
             } else {
-                worker.route(request);
+                stand.worker.route(request);
             }
         }
         let [(app, app_store), (reference, reference_store)] = starts.as_slice() else {
@@ -183,7 +200,7 @@ mod confined {
     }
 
     #[test]
-    fn reach_grants_only_the_prepared_workspace_and_borrowed_objects() {
+    fn reach_grants_the_prepared_workspace_borrowed_objects_and_private_caches() {
         let mut stand = fixtures::reach_stand(true);
         start(&mut stand);
         let (token, [app_store, reference_store]) = prepare_workspace(&mut stand);
@@ -198,8 +215,29 @@ mod confined {
             rule(WORKER, format!("gitdirs/{token}/reference/objects"), Rights::READ),
             rule(WORKER, format!("stores/{}/objects", app_store.raw()), Rights::READ),
             rule(WORKER, format!("stores/{}/objects", reference_store.raw()), Rights::READ),
+            rule(WORKER, format!("caches/{token}/cargo"), Rights::FULL),
+            rule(WORKER, format!("caches/{token}/npm"), Rights::FULL),
         ]);
         assert_rules(&spawn, &expected);
+        for (variable, name) in
+            [("CARGO_TARGET_DIR", "cargo"), ("CARGO_BUILD_BUILD_DIR", "cargo"), ("npm_config_cache", "npm")]
+        {
+            let binding = format!("{variable}=/worker/caches/{token}/{name}").into_bytes().into_boxed_slice();
+            assert!(spawn.env.contains(&binding), "missing absolute workstream cache binding: {binding:?}");
+        }
+        let Note::AgentReach { reach: SpawnReach::Confined { paths, shared }, .. } = reach_note(&mut stand) else {
+            panic!("the workspace spawn has a reach note");
+        };
+        assert_eq!(shared.len(), 1, "the workstream caches are not shared");
+        for name in ["cargo", "npm"] {
+            let path = format!("caches/{token}/{name}");
+            assert!(paths.iter().any(|grant| grant.path.as_ref() == path.as_bytes() && grant.rights == Rights::FULL));
+            let Some(Node::Directory) = stand.below.tree.get(path.as_bytes()) else {
+                panic!("the worker passes the configured cache name to make: {path}");
+            };
+            let nested = format!("{path}/");
+            assert!(!stand.below.tree.keys().any(|entry| entry.starts_with(nested.as_bytes())), "a new cache is empty");
+        }
     }
 
     fn program_path(spawn: &Spawn) -> Vec<u8> {
@@ -246,6 +284,7 @@ mod confined {
         stand.worker.dump_llm(b"/diagnostics");
         stand.worker.link(NOW, fixtures::chat_assignment());
         let (_, spawn) = fixtures::run_agent_spawn(&mut stand);
+        assert_rules(&spawn, &common_rules(&spawn));
         let mut observed: Vec<_> = spawn.env.iter().map(AsRef::as_ref).collect();
         let home = [b"HOME=/worker/", spawn.dir.as_ref()].concat();
         let tmp = [b"TMPDIR=/worker/", spawn.dir.as_ref()].concat();

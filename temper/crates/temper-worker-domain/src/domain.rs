@@ -286,6 +286,11 @@ impl Domain {
         self.checkout.restore_workspaces(marks);
     }
 
+    /// The checkout has a private cache tree even when it takes up existing clones.
+    pub fn use_workstream_caches(&mut self) {
+        self.checkout.use_workstream_caches();
+    }
+
     /// Keep matching clones when an idle checkout workspace is evicted.
     pub fn reuse_workspaces(&mut self) {
         self.checkout.reuse_workspaces();
