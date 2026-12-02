@@ -96,6 +96,9 @@ pub struct Chat {
     pub run: Option<Handle>,
     asking: Asking,
     current_run: Option<Box<c::RunState>>,
+    // Draft reads follow the run state's note call, not the streamed snapshot.
+    run_state_notes: bool,
+    current_call: Option<Box<c::CurrentCall>>,
     pub next: u64,
     pub thread: Thread,
     to_end: u64,
@@ -146,7 +149,7 @@ impl Chat {
     /// The supplied call under way (temper/docs/design/client/pages/README.md).
     #[must_use]
     pub fn current_call(&self) -> Option<&c::CurrentCall> {
-        self.current_run.as_ref()?.call.as_ref()
+        self.current_call.as_deref()
     }
 
     pub fn new(task: u64, mode: Mode, first: u64, limits: &Limits, out: &mut Queue<Request>) -> Self {
@@ -196,6 +199,8 @@ impl Chat {
             asking,
             run: None,
             current_run: None,
+            run_state_notes: false,
+            current_call: None,
             next: first.checked_add(4).expect("chat handles fit"),
             initial_pages: thread.limits.lines,
             opening: limits.opening,
@@ -732,13 +737,12 @@ impl Chat {
                 {
                     self.asked_at = None;
                 }
-                if match &self.current_run {
-                    Some(run) => run_notes(run),
-                    None => false,
-                } && !run_notes(run)
-                {
+                let notes = run_notes(run.call.as_ref());
+                if self.run_state_notes && !notes {
                     self.ask_draft(out);
                 }
+                self.run_state_notes = notes;
+                self.current_call = copy_call(run.call.as_ref());
                 let text = client.text(handle).or(run.writing.as_ref());
                 self.writing_tool = writing_tool(text);
                 self.run_began = run_began(text).or(self.run_began);
@@ -748,7 +752,7 @@ impl Chat {
                     attempt: run.attempt,
                     committed_turn: run.committed_turn,
                     writing: None,
-                    call: run.call.clone(),
+                    call: None,
                 }));
             }
 
@@ -764,6 +768,7 @@ impl Chat {
                 self.writing_tool = writing_tool(text);
                 self.run_began = run_began(text).or(self.run_began);
                 self.thread.run(self.current_run.as_deref().unwrap_or(&fallback), text);
+                self.current_call = copy_call(streamed_call(text));
             }
             _ => {}
         }
@@ -1336,6 +1341,8 @@ impl Chat {
         {
             if self.run.is_none() {
                 self.current_run = None;
+                self.run_state_notes = false;
+                self.current_call = None;
                 self.writing_tool = None;
                 self.run_began = None;
                 let handle = handle(self.next);
@@ -1348,6 +1355,8 @@ impl Chat {
             }
         } else if let Some(handle) = self.run.take() {
             self.current_run = None;
+            self.run_state_notes = false;
+            self.current_call = None;
             self.writing_tool = None;
             self.run_began = None;
             self.asked_at = None;
@@ -1689,8 +1698,19 @@ fn ask_activity(asking: &mut Asking, handle: Handle, read: Option<c::Read>, out:
     }
 }
 
-fn run_notes(run: &c::RunState) -> bool {
-    match &run.call {
+fn streamed_call(text: Option<&c::RunText>) -> Option<&c::CurrentCall> {
+    match text?.call.as_ref() {
+        Some(c::LiveCall::Raw(call)) => Some(call),
+        Some(c::LiveCall::Decoded(_)) | None => None,
+    }
+}
+
+fn copy_call(call: Option<&c::CurrentCall>) -> Option<Box<c::CurrentCall>> {
+    Some(Box::new(call?.clone()))
+}
+
+fn run_notes(call: Option<&c::CurrentCall>) -> bool {
+    match call {
         Some(call) => document::writes(call.tool.bytes()),
         None => false,
     }
