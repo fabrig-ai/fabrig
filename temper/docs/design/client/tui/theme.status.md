@@ -1,8 +1,10 @@
 # theme: status
 
-2026-12-01. Where the tree's code lags or departs from [theme.md](theme.md).
+2026-12-02. Where the tree's code lags or departs from [theme.md](theme.md).
 
-
+- **Not yet:** 1 and 2: the dark accent is still `#e08a68`, and the
+  palette has no alarm, so `tui-down`, `tui-refused` and
+  `tui-run-failed` take the accent [in flight: change 31127].
 - **Not yet:** *Its regions* and *Its tokens*: no `tui-header`, and no
   `tui-mark-cyan`, `tui-mark-blue` or `tui-mark-violet` [in flight:
   change 3431].
