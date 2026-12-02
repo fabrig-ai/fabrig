@@ -107,7 +107,8 @@ models and a charter name.
     the number it ran with. A run in flight keeps the model its charter
     version recorded until it ends; a task that stays on its revision
     runs at the stock model's number with its version's record of the
-    name, and one the change moves takes the stock model at its next run
+    name, at its effort by name where that record declares it, else at
+    the record's own effort, and one the change moves takes the stock model at its next run
     (`settings.md`, 4). A charter names models by name, so its resolution
     takes the stock model at once, each charter whose resolution it
     changes making its next version (below).
