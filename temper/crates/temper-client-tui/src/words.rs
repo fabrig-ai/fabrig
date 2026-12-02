@@ -112,6 +112,8 @@ pub enum Word {
     KindChat,
     KindGoal,
     ListKeys,
+    ChatRowKeys,
+    ClosableChatRowKeys,
     WalksThem,
     MoneyNeed,
     SignOffNeed,
@@ -284,7 +286,7 @@ pub enum Word {
     OfferLost,
     OfferLand,
 }
-pub(crate) const ALL: [Word; 273] = [
+pub(crate) const ALL: [Word; 275] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -389,6 +391,8 @@ pub(crate) const ALL: [Word; 273] = [
     Word::KindChat,
     Word::KindGoal,
     Word::ListKeys,
+    Word::ChatRowKeys,
+    Word::ClosableChatRowKeys,
     Word::WalksThem,
     Word::MoneyNeed,
     Word::SignOffNeed,
@@ -726,6 +730,8 @@ impl Word {
             Self::KindChat => 90,
             Self::KindGoal => 91,
             Self::ListKeys => 265,
+            Self::ChatRowKeys => 350,
+            Self::ClosableChatRowKeys => 351,
             Self::WalksThem => 266,
             Self::MoneyNeed => 94,
             Self::SignOffNeed => 95,
@@ -983,6 +989,8 @@ impl Word {
             Self::KindChat => (&[b", a chat"], &[]),
             Self::KindGoal => (&[b", a goal"], &[]),
             Self::ListKeys => (&[b"Enter opens \xc2\xb7 Tab sections \xc2\xb7 Esc back to the box"], &[]),
+            Self::ChatRowKeys => (&[b"Enter opens \xc2\xb7 /rename \xc2\xb7 Esc back to the box"], &[]),
+            Self::ClosableChatRowKeys => (&[b"Enter opens \xc2\xb7 /rename \xc2\xb7 /close \xc2\xb7 Esc back to the box"], &[]),
             Self::WalksThem => (&[b"/needs walks them"], &[]),
             Self::MoneyNeed => (&[b"$"], &[]),
             Self::SignOffNeed => (&[b"\xe2\x9c\x93"], &[]),
@@ -1349,6 +1357,9 @@ impl Words {
                     None => line,
                 }
             }
+            crate::Notice::CloseFailed { outcome } => {
+                temper_client_view_parts::common::chats::failure_notice(&self.view, outcome)
+            }
             crate::Notice::NoRole { project, words } => {
                 let bounded = skein_lib::bytes::utf8_prefix(
                     words,
@@ -1398,6 +1409,7 @@ pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
         | crate::Own::Brief
         | crate::Own::Needs
         | crate::Own::Open
+        | crate::Own::Close
         | crate::Own::Web
         | crate::Own::Theme => None,
     }

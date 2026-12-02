@@ -97,13 +97,17 @@ pub fn confirmation(root: &Domain) -> Option<Confirmation> {
     if !crate::common::terminal::commands::confirms(root) || root.pages().confirmation()?.sent.is_some() {
         return None;
     }
-    Some(if root.pages().chat()?.restarting {
-        Confirmation {
-            head: b"Start over? A new Ask temper chat starts. This one stays in Chats.",
-            take: b"Start over",
-            keep: b"Keep this one",
-        }
-    } else {
-        Confirmation { head: b"Close this chat? It stays in Chats.", take: b"Close", keep: b"Keep it open" }
-    })
+    Some(
+        if let Some(chat) = root.pages().chat()
+            && chat.restarting
+        {
+            Confirmation {
+                head: b"Start over? A new Ask temper chat starts. This one stays in Chats.",
+                take: b"Start over",
+                keep: b"Keep this one",
+            }
+        } else {
+            Confirmation { head: b"Close this chat? It stays in Chats.", take: b"Close", keep: b"Keep it open" }
+        },
+    )
 }

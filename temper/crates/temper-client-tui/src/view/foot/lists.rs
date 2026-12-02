@@ -477,7 +477,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     items.push(own_item(*command, words)).expect("web counted");
                 }
             }
-            Own::Brief | Own::Needs | Own::Open | Own::Tell | Own::Theme => {}
+            Own::Brief | Own::Needs | Own::Open | Own::Close | Own::Tell | Own::Theme => {}
         }
     }
     for command in commands {
@@ -509,7 +509,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
         if command == Command::Chats {
             for command in &own {
                 match command {
-                    Own::Brief | Own::Needs | Own::Open | Own::Web | Own::Tell => {
+                    Own::Brief | Own::Needs | Own::Open | Own::Close | Own::Web | Own::Tell => {
                         items.push(own_item(*command, words)).expect("own commands counted");
                     }
                     Own::Draft | Own::Talk | Own::Ask | Own::Theme => {}
@@ -520,20 +520,21 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
     items.into_boxed()
 }
 fn own_item(command: Own, words: &Words) -> OptionItem {
-    let word = match command {
-        Own::Draft => Word::DraftCommand,
-        Own::Talk => Word::TalkCommand,
-        Own::Ask => Word::AskTemper,
-        Own::Brief => Word::BriefCommand,
-        Own::Needs => Word::NeedsCommand,
-        Own::Open => Word::OpenCommand,
-        Own::Web => Word::WebCommand,
-        Own::Tell => Word::TellCommand,
-        Own::Theme => Word::ThemeCommand,
+    let description = match command {
+        Own::Close => copy_of(shared::description(Command::Close)),
+        Own::Draft => words.say(Word::DraftCommand, &[]),
+        Own::Talk => words.say(Word::TalkCommand, &[]),
+        Own::Ask => words.say(Word::AskTemper, &[]),
+        Own::Brief => words.say(Word::BriefCommand, &[]),
+        Own::Needs => words.say(Word::NeedsCommand, &[]),
+        Own::Open => words.say(Word::OpenCommand, &[]),
+        Own::Web => words.say(Word::WebCommand, &[]),
+        Own::Tell => words.say(Word::TellCommand, &[]),
+        Own::Theme => words.say(Word::ThemeCommand, &[]),
     };
     OptionItem {
         name: copy_of(command.name()),
-        words: words.say(word, &[]),
+        words: description,
         side: Box::default(),
         selected: false,
         disabled: false,

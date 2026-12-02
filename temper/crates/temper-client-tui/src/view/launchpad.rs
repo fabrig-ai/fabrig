@@ -59,6 +59,7 @@ pub(crate) struct LeftOff {
     pub kind: LeftKind,
     pub at: Box<[u8]>,
     pub state: Box<[u8]>,
+    pub closable: bool,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum LeftKind {
@@ -108,6 +109,19 @@ impl Launchpad {
         rows
     }
 
+    pub(crate) fn row_keys(&self, row: Row) -> Word {
+        if let Row::Chat { .. } = row {
+            for left in &self.left_off {
+                if left.row() == row && left.closable {
+                    return Word::ClosableChatRowKeys;
+                }
+            }
+            Word::ChatRowKeys
+        } else {
+            Word::ListKeys
+        }
+    }
+
     fn starts(&self, command: Own) -> bool {
         self.project.is_some()
             && match command {
@@ -115,7 +129,7 @@ impl Launchpad {
                 Own::Ask => true,
                 Own::Talk => self.talk,
                 Own::Web => self.web,
-                Own::Brief | Own::Needs | Own::Open | Own::Tell | Own::Theme => false,
+                Own::Brief | Own::Needs | Own::Open | Own::Close | Own::Tell | Own::Theme => false,
             }
     }
 
@@ -263,6 +277,10 @@ fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tic
                 kind,
                 at,
                 state: shared::chat_state(row, me, words.view()),
+                closable: match kind {
+                    LeftKind::Chat { .. } => root.pages().closable_chat(root.client(), row.chip.task).is_some(),
+                    LeftKind::Goal => false,
+                },
             })
             .expect("at most three left-off rows");
         previous = Some(row);
@@ -738,7 +756,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
                 Own::Talk => words.say(Word::TalkStart, &[]),
                 Own::Ask => words.say(Word::AskTemper, &[]),
                 Own::Web => words.say(Word::WebCommand, &[]),
-                Own::Brief | Own::Needs | Own::Open | Own::Tell | Own::Theme => continue,
+                Own::Brief | Own::Needs | Own::Open | Own::Close | Own::Tell | Own::Theme => continue,
             };
             let picked = part.picks(Row::Start { command });
             item(b, picked);

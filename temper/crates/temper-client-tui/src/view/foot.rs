@@ -52,6 +52,7 @@ pub(crate) struct Foot {
     pub pane: Option<chat::document::Mode>,
     pub goal: Option<Box<[u8]>>,
     pub list: Option<Options>,
+    pub row_close: bool,
     pub reply: Box<[Event]>,
 }
 impl Foot {
@@ -261,6 +262,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         (words.view().say(state, &[]), style)
     };
     Foot {
+        row_close: root.pages().row_close_prepared(),
         talk_name,
         talk_session: match talking {
             Some(talking) => super::talk::session(talking, words, wall),
@@ -481,7 +483,7 @@ fn right_width(right: &List<(Box<[u8]>, Style, QuietPart)>, separator: u32, keep
 }
 
 #[expect(clippy::too_many_lines, reason = "the quiet line measures its ordered parts before dropping them by priority")]
-fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
+fn quiet(b: &mut Builder, part: &Foot, words: &Words, row_keys: Option<Word>) {
     let separator = words.say(Word::Separator, &[]);
     let needing = if part.needs.count > 0 {
         words.say(
@@ -494,6 +496,8 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
     let mut right = List::with_capacity(12);
     if let Some(notice) = &part.notice {
         right.push((copy_of(notice), look::SIGNAL, QuietPart::Keep)).expect("one notice fits");
+    } else if let Some(keys) = row_keys {
+        right.push((words.say(keys, &[]), look::HINT, QuietPart::Keep)).expect("one row hint fits");
     } else {
         if let Some(change) = &part.own_change {
             right.push((copy_of(change), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
@@ -538,9 +542,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
         for word in calls {
             right.push((words.say(*word, &[]), look::HINT, QuietPart::Calls)).expect("quiet line parts fit");
         }
-        if list_focused {
-            right.push((words.say(Word::ListKeys, &[]), look::HINT, QuietPart::Keep)).expect("quiet line parts fit");
-        } else if !needing.is_empty() {
+        if !needing.is_empty() {
             right.push((needing, look::SIGNAL, QuietPart::Keep)).expect("quiet line parts fit");
         }
     }
@@ -575,7 +577,7 @@ fn quiet(b: &mut Builder, part: &Foot, words: &Words, list_focused: bool) {
     }
     let narrow_notice = part.notice.is_some() && total > room;
     let walking = part.notice.is_none()
-        && !list_focused
+        && row_keys.is_none()
         && part.launchpad
         && part.needs.count > 0
         && total.saturating_add(walk_width) <= room;
@@ -644,7 +646,7 @@ pub(crate) fn draw(
     part: &Foot,
     words: &Words,
     binds: &mut Binds,
-    list_focused: bool,
+    row_keys: Option<Word>,
 ) -> Option<Event> {
     let Some(composer) = &part.composer else {
         bottom(b, &part.state, part.style, words);
@@ -655,14 +657,14 @@ pub(crate) fn draw(
     b.region(look::BOX);
     rule(b, part, words);
     b.open(Role::TextArea);
-    if list_focused {
+    if row_keys.is_some() {
         b.style(look::HINT);
     }
     b.style(look::FIELD);
     b.name(&composer.name);
     b.state(State::SubmitsOnEnter);
     b.value(&composer.value, composer.written);
-    if !list_focused {
+    if row_keys.is_none() {
         b.focus(composer.focus);
     }
     b.bind(Binding { owner: look::OWNER, token: super::BOX });
@@ -684,7 +686,7 @@ pub(crate) fn draw(
             text(b, Role::Paragraph, line, Some(look::SIGNAL));
             b.close();
         }
-        quiet(b, part, words, list_focused);
+        quiet(b, part, words, row_keys);
         None
     };
     b.close();

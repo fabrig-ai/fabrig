@@ -134,6 +134,7 @@ pub struct Pages {
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
     left_off: Option<launchpad::LeftOff>,
+    row_close: Option<launchpad::RowClose>,
     needs_decided: Option<all_home::AllHome>,
     ask_line: Box<[u8]>,
     ask_with: Option<(u32, Box<[u8]>)>,
@@ -358,6 +359,10 @@ pub enum Act {
     Stop,
     /// Close the page's task: a chat's close, or a task page's cancel (client/pages/task.md, 4).
     Close,
+    CloseRow {
+        project: u32,
+        task: u64,
+    },
     /// Close this Ask temper chat and return to a fresh Ask temper page (client/pages/README.md).
     StartOver,
     DelegateFate {
@@ -485,6 +490,7 @@ impl Pages {
             all_home: None,
             launchpad: false,
             left_off: None,
+            row_close: None,
             needs_decided: None,
             ask_line: Box::default(),
             ask_with: None,
@@ -1246,6 +1252,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
                 page.send(env, client, kind, &mut pages.serial, out);
             }
         }
+        Event::Act { act: Act::CloseRow { project, task } } => launchpad::prepare_close(pages, client, project, task),
         Event::Act { act: Act::OpenResult { task, through } } => {
             open_result(pages, task, through, out);
         }
@@ -1742,6 +1749,9 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if delete_project::told(pages, &told, out) {
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
+    }
+    if launchpad::close_answer(pages, &told) {
+        return true;
     }
     if let Told::Answered { key, outcome } = &told
         && let Some(open) = &mut pages.confirm
@@ -2435,6 +2445,7 @@ fn went(
         }
         pages.choice = choice::Draft::default();
         pages.confirm = None;
+        pages.row_close = None;
         pages.deleting = None;
     }
     if let Some(page) = &mut pages.connect_model {
@@ -2845,6 +2856,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
                 chat.delegate_fate(task, fate);
             }
         }
+        Act::Confirm if pages.row_close_prepared() => launchpad::send_close(pages, client, out),
         Act::Confirm if closing => {
             if let Some(open) = &mut pages.confirm {
                 if open.sent.is_some() {
@@ -2861,6 +2873,9 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
             }
         }
         Act::Cancel => {
+            if pages.row_close_prepared() {
+                pages.row_close = None;
+            }
             pages.deleting = None;
             pages.confirm = None;
             if let Some(chat) = &mut pages.chat {
@@ -2890,6 +2905,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::StartCancel
         | Act::StartGoal
         | Act::LeaveTalk
+        | Act::CloseRow { .. }
         | Act::Pause
         | Act::Resume
         | Act::Amend

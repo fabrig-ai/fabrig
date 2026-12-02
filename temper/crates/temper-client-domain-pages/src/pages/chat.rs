@@ -1489,6 +1489,7 @@ impl Chat {
             | Act::Confirm
             | Act::Cancel
             | Act::Close
+            | Act::CloseRow { .. }
             | Act::DeleteProject { .. }
             | Act::StartOver
             | Act::DelegateFate { .. }

@@ -127,11 +127,32 @@ impl View {
     }
     #[must_use]
     pub const fn list_focused(&self) -> bool {
+        if !self.list_entry {
+            return false;
+        }
         match self.picked {
             Some((_, in_list)) => in_list,
             None => false,
         }
     }
+    /// The successor of a displayed row, or its predecessor if it is last.
+    #[must_use]
+    pub fn adjacent_row(&self, row: Row) -> Option<Option<Row>> {
+        for index in 0..self.rows.len() {
+            if self.rows.get(index) == Some(&row) {
+                let other = if let Some(next) = self.rows.get(index.saturating_add(1)) {
+                    Some(*next)
+                } else if index > 0 {
+                    self.rows.get(index.saturating_sub(1)).copied()
+                } else {
+                    None
+                };
+                return Some(other);
+            }
+        }
+        None
+    }
+
     /// Whether this frame settles the wanted chat row, even if it is absent.
     #[must_use]
     pub const fn chat_return_seen(&self) -> bool {
@@ -523,7 +544,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             foot::bottom(&mut b, &state, look::DOWN, words);
             None
         } else {
-            foot::draw(&mut b, &foot::read(root, tui, words, wall), words, &mut view.binds, false)
+            foot::draw(&mut b, &foot::read(root, tui, words, wall), words, &mut view.binds, None)
         };
         b.close();
         view.render.finish(b, view.shown, out);
@@ -575,7 +596,9 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
             Body::Launchpad(part) => {
                 view.work_seen = None;
                 // Words kept in the box cannot open a command list while the rows hold focus.
-                if let Some((_, true)) = part.picked {
+                if let Some((_, true)) = part.picked
+                    && !foot.row_close
+                {
                     foot.list = None;
                 }
             }
@@ -616,13 +639,17 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.row_event = None;
     view.focus = view.page.clone();
     view.list_entry = signed.foot.composer.is_some() && signed.foot.list.is_none();
+    let mut row_keys = None;
     if let Body::Launchpad(part) = &signed.body {
         view.chat_return_seen = part.left_off_ready;
         view.rows = part.rows();
         if let Some((row, in_list)) = part.picked {
             for index in 0..view.rows.len() {
                 if view.rows.get(index) == Some(&row) {
-                    view.picked = Some((index, in_list && view.list_entry));
+                    view.picked = Some((index, in_list && (view.list_entry || signed.foot.row_close)));
+                    if view.list_focused() {
+                        row_keys = Some(part.row_keys(row));
+                    }
                     view.row_event = Some(row_event(row, &part.address));
                     let page = match row {
                         Row::Chat { task } => Some(Address::Chat { task }),
@@ -652,7 +679,6 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     {
         view.show_offers = Some(*chat);
     }
-    let list_focused = view.list_focused();
     view.binds.events.clear();
     let mut b = view.render.builder();
     b.open(Role::Page);
@@ -679,7 +705,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
             }
         }
     }
-    view.escape = foot::draw(&mut b, &signed.foot, &view.words, &mut view.binds, list_focused);
+    view.escape = foot::draw(&mut b, &signed.foot, &view.words, &mut view.binds, row_keys);
     view.back = back_event(signed, view.escape.as_ref());
     if escape_pauses {
         view.escape = Some(Event::Command { command: temper_client_domain::pages::terminal::Command::Pause });
@@ -974,6 +1000,19 @@ fn web_offered(root: &Domain, tui: &Tui) -> bool {
             crate::BoxState::Running | crate::BoxState::Starting { .. } | crate::BoxState::Restarting { .. } => true,
         }
 }
+/// The picked chat's line, if it can be closed from the launchpad.
+#[must_use]
+pub fn picked_closable_chat<'a>(root: &'a Domain, tui: &Tui) -> Option<&'a jig_client::contract::TaskLine> {
+    if tui.place().is_some() || landing(root) {
+        return None;
+    }
+    let (Row::Chat { task }, _) = tui.picked()? else { return None };
+    if tui.closed_chat(task) {
+        return None;
+    }
+    root.pages().closable_chat(root.client(), task)
+}
+
 /// The TUI's own commands in their offered order (client/tui/pages/README.md).
 #[must_use]
 pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
@@ -1005,6 +1044,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
             let offered = match command {
                 Own::Draft => temper_client_domain::pages::drafts_offered(root, project),
                 Own::Ask | Own::Open | Own::Tell => true,
+                Own::Close => picked_closable_chat(root, tui).is_some(),
                 Own::Talk => talk::available(root, project),
                 Own::Theme => false,
                 Own::Web => web,

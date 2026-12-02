@@ -2983,6 +2983,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
             kind: LeftKind::Goal,
             at: b"today 07:42".as_slice().into(),
             state: b"Working".as_slice().into(),
+            closable: false,
         })
         .unwrap();
     body.needs = if size.columns == 110 {

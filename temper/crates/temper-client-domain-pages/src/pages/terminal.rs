@@ -476,6 +476,9 @@ pub(super) fn prepare(
 }
 
 fn confirmation_list(pages: &super::Pages, client: &jig_client::Client) -> bool {
+    if pages.row_close_prepared() {
+        return true;
+    }
     let Some(open) = &pages.confirm else { return false };
     let Some(chat) = &pages.chat else { return false };
     let Some(task) = chat.task(client) else { return false };

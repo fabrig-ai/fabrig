@@ -1,7 +1,8 @@
-//! The TUI's launchpad reads (temper/docs/design/client/tui/pages/launchpad.md, 2).
-use super::{Request, Root, all_home, team};
+//! The TUI's launchpad reads (temper/docs/design/client/tui/pages/launchpad.md, 2 and 7).
+use super::{Pages, Request, Root, all_home, team};
 use crate::{Address, Limits, address::Filter, owner::Owner};
-use jig_client::{Client, Handle, Latest, Told, Watchable, contract as c, shapes};
+use alloc::boxed::Box;
+use jig_client::{Client, Handle, Key, Latest, Outcome, Told, Watchable, contract as c, shapes};
 use skein_lib::Queue;
 
 /// Whether the open launchpad Home has whole answers for its start's reads.
@@ -43,6 +44,16 @@ impl LeftOff {
     #[must_use]
     pub fn chats<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
         tasks(client, self.chats)
+    }
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "the page reads a line without an iterator closure")]
+    pub fn chat<'a>(&self, client: &'a Client, task: u64) -> Option<&'a c::TaskLine> {
+        for row in &self.chats(client)?.rows {
+            if row.chip.task == task {
+                return Some(row);
+            }
+        }
+        None
     }
     #[must_use]
     pub fn goals<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
@@ -117,4 +128,100 @@ fn tasks(client: &Client, handle: Handle) -> Option<&c::Tasks> {
         Some(Latest::Jig(c::Delivery::Tasks(tasks))) => Some(tasks),
         Some(Latest::Jig(_) | Latest::Family(_)) | None => None,
     }
+}
+
+/// The launchpad's close uses the page's common confirmation but has no open Chat.
+#[derive(Debug)]
+pub(super) enum RowClose {
+    Prepared { project: u32, ask: Box<c::Ask> },
+    Sent { key: Key },
+    Answered { outcome: Outcome },
+}
+
+impl Pages {
+    #[must_use]
+    pub const fn row_close_prepared(&self) -> bool {
+        match self.row_close {
+            Some(RowClose::Prepared { .. }) => true,
+            Some(RowClose::Sent { .. } | RowClose::Answered { .. }) | None => false,
+        }
+    }
+
+    #[must_use]
+    pub const fn row_close_outcome(&self) -> Option<&Outcome> {
+        match &self.row_close {
+            Some(RowClose::Answered { outcome }) => Some(outcome),
+            Some(RowClose::Prepared { .. } | RowClose::Sent { .. }) | None => None,
+        }
+    }
+
+    #[must_use]
+    pub fn closable_chat<'a>(&self, client: &'a Client, task: u64) -> Option<&'a c::TaskLine> {
+        if let Some(RowClose::Sent { .. }) = &self.row_close {
+            return None;
+        }
+        let row = self.left_off()?.chat(client, task)?;
+        let me = self.me(client)?;
+        if row.ended_at.is_some()
+            || super::chats::ended(&row.chip)
+            || row.chip.details.details.live_delegates != 0
+            || !super::contains(me, Some(row.project))
+        {
+            return None;
+        }
+        Some(row)
+    }
+}
+
+pub(super) fn prepare_close(pages: &mut Pages, client: &Client, project: u32, task: u64) {
+    let Some(row) = pages.closable_chat(client, task) else { return };
+    if row.project != project {
+        return;
+    }
+    let Some(me) = pages.me(client) else { return };
+    let reason = c::Text::new(Box::from(*b"Chat closed"), u32::MAX).expect("bounded close reason");
+    let Ok(ask) = shapes::close_chat(me, project, task, &[], reason) else { return };
+    pages.row_close = Some(RowClose::Prepared { project, ask: Box::new(ask) });
+    pages.deleting = None;
+    pages.confirm = Some(crate::acts::Confirm {
+        object: c::ObjectKey::Task(task),
+        revision: None,
+        act: c::ActKind::Cancel,
+        again: None,
+        sent: None,
+        failed: None,
+    });
+}
+
+pub(super) fn send_close(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
+    let Some(RowClose::Prepared { project, ask }) = pages.row_close.take() else { return };
+    let Some(mut open) = pages.confirm.take() else { return };
+    let c::ObjectKey::Task(task) = open.object else { return };
+    // The row may have gained work since the question was drawn.
+    let Some(row) = pages.closable_chat(client, task) else { return };
+    if row.project != project {
+        return;
+    }
+    pages.serial = pages.serial.checked_add(1).expect("row close keys fit");
+    let key = Key { asker: Owner::Pages.asker(), number: pages.serial };
+    pages.row_close = Some(RowClose::Sent { key });
+    open.sent = Some(key);
+    pages.confirm = Some(open);
+    out.push(Request::Client(jig_client::Event::Send { key, name: None, request: jig_client::Ask::Jig(ask) }));
+}
+
+pub(super) fn close_answer(pages: &mut Pages, told: &Told) -> bool {
+    if let Told::Answered { key, outcome } = told
+        && let Some(RowClose::Sent { key: sent }) = &pages.row_close
+        && key == sent
+    {
+        if let Some(open) = &pages.confirm
+            && open.sent == Some(*key)
+        {
+            pages.confirm = None;
+        }
+        pages.row_close = Some(RowClose::Answered { outcome: outcome.clone() });
+        return true;
+    }
+    false
 }

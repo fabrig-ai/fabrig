@@ -956,7 +956,9 @@ impl Host {
     }
 
     fn own(&mut self, command: tui::Own, duties: &mut Duties) {
-        self.clear_pick();
+        if command != tui::Own::Close {
+            self.clear_pick();
+        }
         match command {
             tui::Own::Draft | tui::Own::Ask | tui::Own::Tell => {
                 self.pressed(command.name());
@@ -995,6 +997,7 @@ impl Host {
                     self.open(address, duties);
                 }
             }
+            tui::Own::Close => self.prepare_row_close(),
             tui::Own::Open => {
                 if let Some(address) = tui::focus(&self.view) {
                     let address = address.into();
@@ -1127,6 +1130,11 @@ impl Host {
     }
 
     fn change_place(&mut self, command: Option<tui::Own>) {
+        if command.is_some()
+            && self.state().closing().is_some_and(|close| matches!(close.from, tui::CloseFrom::Row { .. }))
+        {
+            self.tell(Told::Closing { chat: None });
+        }
         let left = self.leaving_box();
         self.tell(Told::Cleared);
         self.tell(Told::Place { command });
@@ -1319,7 +1327,7 @@ impl Host {
 
     fn bare_own(&self) -> Option<tui::Own> {
         tui::offered_own(&self.root, self.state()).iter().copied().find(|command| match command {
-            tui::Own::Draft | tui::Own::Ask | tui::Own::Tell => self
+            tui::Own::Draft | tui::Own::Ask | tui::Own::Tell | tui::Own::Close => self
                 .words()
                 .strip_prefix(command.name())
                 .is_some_and(|rest| core::str::from_utf8(rest).is_ok_and(|rest| rest.chars().all(char::is_whitespace))),
@@ -1390,8 +1398,45 @@ impl Host {
         self.tell(Told::Cleared);
     }
 
+    fn prepare_row_close(&mut self) {
+        let Some(row) = tui::picked_closable_chat(&self.root, self.state()) else { return };
+        let (project, task) = (row.project, row.chip.task);
+        if let Some((picked, false)) = self.state().picked() {
+            self.act(Act::Terminal(terminal::Act::Dismiss));
+            self.tell(Told::Cleared);
+            self.tell(Told::Picked { row: Some(picked), in_list: false });
+        }
+        self.act(Act::CloseRow { project, task });
+        if self.root.pages().row_close_prepared() {
+            self.tell(Told::FocusBox);
+            self.focus.active = None;
+        }
+    }
+
     fn confirm(&mut self) {
-        let closing = self.root.pages().chat().and_then(|chat| {
+        let closing =
+            if self.root.pages().row_close_prepared() { self.confirming_row() } else { self.confirming_chat() };
+        self.act(Act::Confirm);
+        if closing.is_some() && self.root.pages().confirmation().is_some_and(|open| open.sent.is_some()) {
+            self.tell(Told::Closing { chat: closing });
+        }
+    }
+
+    fn confirming_row(&self) -> Option<tui::Closing> {
+        let pages = self.root.pages();
+        let jig_client::contract::ObjectKey::Task(task) = pages.confirmation()?.object else { return None };
+        let line = pages.left_off()?.chat(self.root.client(), task)?;
+        let title = line.chip.title.bytes();
+        Some(tui::Closing {
+            task,
+            project: line.project,
+            title: (!title.is_empty()).then(|| title.into()),
+            from: tui::CloseFrom::Row { next: self.view.adjacent_row(tui::Row::Chat { task }).flatten() },
+        })
+    }
+
+    fn confirming_chat(&self) -> Option<tui::Closing> {
+        self.root.pages().chat().and_then(|chat| {
             let open = self.root.pages().confirmation()?;
             if chat.restarting
                 || chat.closing.is_none()
@@ -1407,16 +1452,17 @@ impl Host {
                 task: chat.task,
                 project: task.project,
                 title: (!title.is_empty()).then(|| title.into()),
+                from: tui::CloseFrom::Chat,
             })
-        });
-        self.act(Act::Confirm);
-        if closing.is_some() && self.root.pages().confirmation().is_some_and(|open| open.sent.is_some()) {
-            self.tell(Told::Closing { chat: closing });
-        }
+        })
     }
 
     fn closed_chat(&mut self) {
         let Some(closing) = self.state().closing() else { return };
+        if let tui::CloseFrom::Row { next } = closing.from {
+            self.closed_row(closing.clone(), next);
+            return;
+        }
         let Some(chat) = self.root.pages().chat().filter(|chat| chat.task == closing.task) else {
             self.tell(Told::Closing { chat: None });
             return;
@@ -1436,6 +1482,24 @@ impl Host {
             self.notice(tui::Notice::Closed { task: closing.task, title: closing.title });
             self.went(Address::Home { project: closing.project });
         }
+    }
+
+    fn closed_row(&mut self, closing: tui::Closing, next: Option<tui::Row>) {
+        if !matches!(self.root.pages().address(), Address::Home { .. }) {
+            self.tell(Told::Closing { chat: None });
+            return;
+        }
+        let Some(outcome) = self.root.pages().row_close_outcome() else { return };
+        let notice = if root::pages::seen_answered(outcome) {
+            let next = self.view.adjacent_row(tui::Row::Chat { task: closing.task }).unwrap_or(next);
+            self.tell(Told::Closed { task: closing.task });
+            self.tell(Told::Picked { row: next, in_list: next.is_some() });
+            tui::Notice::Closed { task: closing.task, title: closing.title }
+        } else {
+            tui::Notice::CloseFailed { outcome: outcome.clone() }
+        };
+        self.tell(Told::Closing { chat: None });
+        self.notice(notice);
     }
 
     fn leave(&mut self) {
@@ -1919,6 +1983,8 @@ impl Host {
     fn key_without_act(&self, key: &Key) -> Option<tui::Event> {
         if *key == Key::Escape {
             tui::escape(&self.view)
+        } else if deletes_chat_row(&self.view, key) {
+            tui::picked_closable_chat(&self.root, self.state()).map(|_| tui::Event::Own { command: tui::Own::Close })
         } else if self.view.list_focused() && types(key) {
             // An editing key returns to the box even when it edits no bytes.
             Some(tui::Event::Picked { row: None })
@@ -1965,6 +2031,10 @@ fn types(key: &Key) -> bool {
     )
 }
 
+fn deletes_chat_row(view: &tui::View, key: &Key) -> bool {
+    *key == Key::Delete && view.list_focused() && matches!(view.picked(), Some((tui::Row::Chat { .. }, true)))
+}
+
 fn list_command(
     view: &tui::View,
     key: &Key,
@@ -1973,6 +2043,9 @@ fn list_command(
     bounds: &skein_ui::Limits,
 ) -> Command {
     if view.list_focused() {
+        if deletes_chat_row(view, key) {
+            return Command::Nothing;
+        }
         if types(key) {
             let Some(node) = view.box_node() else { return Command::Nothing };
             focus.node = Some(node);

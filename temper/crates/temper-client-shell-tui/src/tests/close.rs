@@ -1,4 +1,4 @@
-//! Closing a chat through the shipped host (client/tui/pages/chat.md, 1).
+//! Closing a chat through the shipped host (temper/docs/design/client/tui/pages/chat.md, 1; launchpad.md, 7).
 use super::*;
 use temper_client_tui::Notice;
 
@@ -496,4 +496,243 @@ fn cancelling_starting_over_and_an_external_end_are_not_a_confirmed_close() {
     typed(&mut host, b"More words");
     give(&mut host, Event::Send);
     assert!(text(&mut host).contains("This chat is closed. /new starts another."));
+}
+
+const NEWEST_TITLE: &[u8] = b"Newest";
+const OLDER_TITLE: &[u8] = b"Older";
+const FIRST_CHAT: Row = Row::Chat { task: NEWEST };
+const SECOND_CHAT: Row = Row::Chat { task: OLDER };
+const HALF_WRITTEN: &[u8] = b"half written";
+
+fn launchpad_close_host(delegates: u32) -> Host {
+    const RAIL_PARTS: u32 = 2; // The project's Chats rail requests two row parts.
+    let mut rows = Vec::new();
+    for (task, title, activity, delegates) in [(NEWEST, NEWEST_TITLE, 2, delegates), (OLDER, OLDER_TITLE, 1, 0)] {
+        let chip = chat_chip_with_delegates(task, title, w::RunStage::Idle, Some(delegates));
+        let mut row = records::task_line_record_with_chip(chip);
+        row.project = PROJECT;
+        row.last_activity = activity;
+        rows.push(row.encode(&w::CEILINGS).expect("chat row fits"));
+    }
+    let tasks = w::Tasks { ended_mark: 0, rows: pieces(&rows), more: false };
+    home_with_brief(&tasks_with_parts(&tasks, RAIL_PARTS), false)
+}
+
+fn pick_row(host: &mut Host, row: Row) {
+    give(host, Event::Picked { row: Some(row) });
+    host.frame();
+}
+
+fn row_close_prompt(host: &mut Host, task: u64) {
+    let printed = text(host);
+    assert!(printed.contains("Close this chat? It stays in Chats."), "{printed}");
+    let choices: Vec<_> = host
+        .tree()
+        .nodes()
+        .iter()
+        .filter(|node| node.role == skein_ui::Role::MenuItem)
+        .filter_map(|node| node.name.as_deref())
+        .collect();
+    assert_eq!(choices, [b"Close".as_slice(), b"Keep it open"]);
+    assert_eq!(host.event_of(&Key::Enter), Some(Event::Act { act: Act::Confirm }));
+    assert_eq!(host.view.picked().map(|(row, _)| row), Some(Row::Chat { task }));
+    assert!(host.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&temper_client_tui::look::PICKED)));
+}
+
+fn send_row_close(host: &mut Host) -> (skein_lib::Token, w::Ask) {
+    let duties = host.report(Report::Key(Key::Enter));
+    let mut duties = stored(host, duties);
+    if sent_ask(&duties).is_empty() {
+        let due = host.env.now.saturating_add(host.env.limits.client.domain.requests.first);
+        host.clocks(due, host.env.wall);
+        duties.asked.extend(host.report(Report::Due).asked);
+    }
+    let mut asks = sent_ask(&duties);
+    assert_eq!(asks.len(), 1, "one close sent: {asks:?}");
+    asks.pop().expect("the close")
+}
+
+fn close_from_row(host: &mut Host, row: Row) -> skein_lib::Token {
+    pick_row(host, row);
+    host.report(Report::Key(Key::Delete));
+    host.frame();
+    send_row_close(host).0
+}
+
+#[test]
+fn slash_close_asks_before_closing_the_picked_chat() {
+    for (words, press) in [("/cl", true), ("/close", false)] {
+        let mut host = launchpad_close_host(0);
+        pick_row(&mut host, FIRST_CHAT);
+        key_words(&mut host, words);
+        let duties = if press { host.report(Report::Key(Key::Enter)) } else { give(&mut host, Event::Send) };
+        assert_eq!(sent_ask(&duties), []);
+        row_close_prompt(&mut host, NEWEST);
+        assert_eq!(host.words(), []);
+    }
+}
+
+#[test]
+fn delete_asks_then_enter_sends_only_the_picked_close() {
+    let mut host = launchpad_close_host(0);
+    typed(&mut host, HALF_WRITTEN);
+    pick_row(&mut host, FIRST_CHAT);
+    let duties = host.report(Report::Key(Key::Delete));
+    assert_eq!(sent_ask(&duties), []);
+    row_close_prompt(&mut host, NEWEST);
+    let (_, ask) = send_row_close(&mut host);
+    let w::Ask::Compound(close) = ask else { panic!("expected a chat close: {ask:?}") };
+    assert_eq!(close.project, PROJECT);
+    let mut operations = Reader::new(&close.operations);
+    let bytes = skein_codec::piece::split(&mut operations).expect("piece").expect("one operation");
+    let operation = w::Operation::decode(&w::CEILINGS, &mut Reader::new(&bytes)).expect("the operation");
+    assert_eq!(
+        operation,
+        w::Operation::Cancel(w::Cancel {
+            project: PROJECT,
+            task: NEWEST,
+            reason: b"Chat closed".as_slice().into(),
+            grace: None, // The chat template in launchpad_me.
+        })
+    );
+    assert!(skein_codec::piece::split(&mut operations).expect("compound ends at a piece boundary").is_none());
+    assert_eq!(host.words(), HALF_WRITTEN);
+}
+
+#[test]
+fn a_done_row_close_hides_it_and_picks_the_next_row() {
+    for (row, next, removed, notice) in [
+        (FIRST_CHAT, SECOND_CHAT, "Newest, a chat", "Closed T9 · Newest"),
+        (SECOND_CHAT, Row::Start { command: Own::Draft }, "Older, a chat", "Closed T8 · Older"),
+    ] {
+        let mut host = launchpad_close_host(0);
+        let exchange = close_from_row(&mut host, row);
+        done(&mut host, exchange);
+        let printed = text(&mut host);
+        assert!(printed.contains(notice), "{printed}");
+        assert!(!printed.contains(removed), "{printed}");
+        assert_eq!(host.root.pages().address(), &Address::Home { project: PROJECT });
+        assert_eq!(host.view.picked(), Some((next, true)));
+        assert!(host.frame().cursor().is_none());
+    }
+}
+
+#[test]
+fn a_refused_row_close_keeps_its_pick_and_says_why() {
+    let mut host = launchpad_close_host(0);
+    let exchange = close_from_row(&mut host, FIRST_CHAT);
+    let refused = w::Final::Refused(w::Refused { refusal: w::Refusal::NotOffered, at: None });
+    reply(&mut host, exchange, final_bytes(&refused));
+    assert_eq!(host.view.picked(), Some((FIRST_CHAT, true)));
+    assert!(text(&mut host).contains("This act is not offered"));
+    assert!(!host.state().closed_chat(NEWEST));
+}
+
+#[test]
+fn keeping_a_row_open_sends_nothing_and_restores_focus() {
+    for (keys, in_list) in [
+        ([Key::Delete, Key::Escape].as_slice(), true),
+        ([Key::Delete, Key::Down, Key::Enter].as_slice(), true),
+        ([Key::Paste(b"/close".as_slice().into()), Key::Enter, Key::Escape].as_slice(), false),
+    ] {
+        let mut host = launchpad_close_host(0);
+        pick_row(&mut host, FIRST_CHAT);
+        for key in keys {
+            let duties = host.report(Report::Key(key.clone()));
+            no_box_writes(&duties);
+            assert_eq!(sent_ask(&duties), []);
+            host.frame();
+        }
+        assert!(host.root.pages().confirmation().is_none());
+        assert_eq!(host.view.picked(), Some((FIRST_CHAT, in_list)));
+        assert_eq!(host.frame().cursor().is_none(), in_list);
+    }
+}
+
+#[test]
+fn editing_a_picked_chat_row_returns_to_the_box() {
+    for (key, words) in [
+        (Key::Backspace, b"half writte".as_slice()),
+        (Key::Char('d'), b"half writtend"),
+        (Key::Char(' '), b"half written "),
+    ] {
+        let mut host = launchpad_close_host(0);
+        typed(&mut host, HALF_WRITTEN);
+        pick_row(&mut host, FIRST_CHAT);
+        empty(&host.report(Report::Key(key)));
+        assert_eq!(host.view.picked(), None);
+        assert_eq!(host.words(), words);
+        assert!(host.frame().cursor().is_some());
+    }
+}
+
+fn delete_returns_to_box(host: &mut Host, row: Row) {
+    typed(host, HALF_WRITTEN);
+    pick_row(host, row);
+    empty(&host.report(Report::Key(Key::Delete)));
+    assert_eq!(host.view.picked(), None);
+    assert!(host.root.pages().confirmation().is_none());
+    assert_eq!(host.words(), HALF_WRITTEN); // Delete at the end of the box has no character to remove.
+    assert!(host.frame().cursor().is_some());
+}
+
+#[test]
+fn delete_on_non_chat_rows_returns_to_the_box() {
+    delete_returns_to_box(&mut goal_host(), Row::Goal { task: NEWEST });
+    let mut need = waiting_at(false);
+    let object = shared_question(&need);
+    delete_returns_to_box(&mut need, Row::Need { object });
+}
+
+#[test]
+fn delete_does_nothing_on_a_chat_with_work() {
+    const LIVE_DELEGATE: u32 = 1;
+    let mut host = launchpad_close_host(LIVE_DELEGATE);
+    typed(&mut host, HALF_WRITTEN);
+    pick_row(&mut host, FIRST_CHAT);
+    empty(&host.report(Report::Key(Key::Delete)));
+    assert!(host.root.pages().confirmation().is_none());
+    assert_eq!(host.view.picked(), Some((FIRST_CHAT, true)));
+    assert_eq!(host.words(), HALF_WRITTEN);
+}
+
+#[test]
+fn a_lost_row_close_keeps_its_pick_and_says_why() {
+    const COLUMNS: u16 = 120; // Room for the notice beside the model.
+    const PAST_RETENTION: Duration = Duration::from_secs(1001); // launchpad_me retains answers for 1000 seconds.
+    let mut host = launchpad_close_host(0);
+    let exchange = close_from_row(&mut host, FIRST_CHAT);
+    let duties = host.report(Report::Heard(jig_client::Event::Lost { exchange }));
+    stored(&mut host, duties);
+    host.clocks(
+        host.env.now.saturating_add(PAST_RETENTION),
+        Wall::from_nanos(host.env.wall.as_nanos().saturating_add(PAST_RETENTION.as_nanos())),
+    );
+    let duties = host.report(Report::Due);
+    stored(&mut host, duties);
+    assert_eq!(host.view.picked(), Some((FIRST_CHAT, true)));
+    host.report(Report::Resize(Size { columns: COLUMNS, rows: 24 }));
+    let printed = text(&mut host);
+    assert!(printed.contains("The engine no longer knows this request."), "{printed}\n{:?}", host.state().notice());
+    assert!(!host.state().closed_chat(NEWEST));
+}
+
+#[test]
+fn leaving_before_a_row_close_answer_does_not_move_or_notice() {
+    let enter = Event::Act { act: Act::Go { address: Address::Chat { task: OLDER } } };
+    for leave in [[enter].as_slice(), [Event::Own { command: Own::Ask }, Event::Back].as_slice()] {
+        let mut host = launchpad_close_host(0);
+        let exchange = close_from_row(&mut host, FIRST_CHAT);
+        for event in leave {
+            give(&mut host, event.clone());
+        }
+        let address = host.root.pages().address().clone();
+        let focus = host.state().focus();
+        done(&mut host, exchange);
+        assert!(host.state().notice().is_none());
+        assert!(!host.state().closed_chat(NEWEST));
+        assert_eq!(host.root.pages().address(), &address);
+        assert_eq!(host.state().focus(), focus);
+        assert_eq!(host.view.picked(), None);
+    }
 }

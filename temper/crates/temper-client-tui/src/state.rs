@@ -143,6 +143,12 @@ pub struct Closing {
     pub task: u64,
     pub project: u32,
     pub title: Option<Box<[u8]>>,
+    pub from: CloseFrom,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CloseFrom {
+    Chat,
+    Row { next: Option<Row> },
 }
 /// A one-line notice on the quiet line (temper/docs/design/client/tui/pages/README.md).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -156,6 +162,7 @@ pub enum Notice {
     Proposed,
     Left { name: Box<[u8]>, minutes: u64, cost: Option<u64> },
     Closed { task: u64, title: Option<Box<[u8]>> },
+    CloseFailed { outcome: jig_client::Outcome },
     NoRole { project: Box<[u8]>, words: Box<[u8]> },
     Filed { number: u32, project: Box<[u8]> },
     Theme { choice: ThemeChoice, terminal: Option<Scheme> },
@@ -209,6 +216,7 @@ pub enum Told {
     Starting {
         chat: Option<u64>,
     },
+    FocusBox,
     Picked {
         row: Option<Row>,
         in_list: bool,
@@ -889,7 +897,9 @@ impl Tui {
                 changed
             }
             Told::Place { command } => {
-                if let Some(Own::Talk | Own::Brief | Own::Needs | Own::Open | Own::Web | Own::Theme) = command {
+                if let Some(Own::Talk | Own::Brief | Own::Needs | Own::Open | Own::Close | Own::Web | Own::Theme) =
+                    command
+                {
                     return;
                 }
                 let changed = self.place != command;
@@ -1069,6 +1079,10 @@ impl Tui {
                 self.command_words = Box::default();
                 self.box_written = written;
                 changed || cleared
+            }
+            Told::FocusBox => {
+                self.focus = self.focus.saturating_add(1);
+                true
             }
             Told::Picked { row, in_list } => self.set_pick(row, in_list),
             Told::WantChat { task } => {

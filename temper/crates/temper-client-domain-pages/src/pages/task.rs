@@ -523,6 +523,7 @@ impl Task {
             | Act::Resume
             | Act::Stop
             | Act::Close
+            | Act::CloseRow { .. }
             | Act::DeleteProject { .. }
             | Act::StartOver
             | Act::DelegateFate { .. }
@@ -683,6 +684,7 @@ impl Task {
             | Act::Resume
             | Act::Stop
             | Act::Close
+            | Act::CloseRow { .. }
             | Act::DeleteProject { .. }
             | Act::StartOver
             | Act::DelegateFate { .. }

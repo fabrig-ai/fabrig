@@ -5,7 +5,8 @@ use jig_client::Link;
 #[test]
 fn closed_chats_are_bounded_oldest_first_and_navigation_clears_only_the_pending_close() {
     let mut tui = Tui::new(f::ADDRESS);
-    let closing = crate::Closing { task: 12, project: 3, title: Some(Box::from(*b"Away mode")) };
+    let closing =
+        crate::Closing { task: 12, project: 3, title: Some(Box::from(*b"Away mode")), from: crate::CloseFrom::Chat };
     tui.step(Told::Closing { chat: Some(closing.clone()) });
     assert_eq!(tui.closing(), Some(&closing));
     let revision = tui.revision();
@@ -25,7 +26,9 @@ fn closed_chats_are_bounded_oldest_first_and_navigation_clears_only_the_pending_
     tui.step(Told::Went);
     assert!(tui.closing().is_none());
     assert!(tui.closed_chat(newest), "navigation retains this run's closes");
-    tui.step(Told::Closing { chat: Some(crate::Closing { task: 20, project: 3, title: None }) });
+    tui.step(Told::Closing {
+        chat: Some(crate::Closing { task: 20, project: 3, title: None, from: crate::CloseFrom::Chat }),
+    });
     tui.step(Told::Closing { chat: None });
     assert!(tui.closing().is_none());
     assert!(!tui.closed_chat(20), "a failed close is not remembered as closed");
