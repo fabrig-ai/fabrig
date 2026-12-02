@@ -12,6 +12,8 @@ use temper_protocol_worker_wire::v1 as wire;
 mod attention;
 #[path = "copies/branches.rs"]
 mod branches;
+#[path = "copies/chats.rs"]
+mod chats;
 #[path = "copies/delegate.rs"]
 mod delegate;
 #[path = "copies/exits.rs"]
@@ -1022,6 +1024,15 @@ fn a_copy_survives_a_finished_turn_and_is_deleted_on_cancel() {
     assert_eq!(world.fake.branch(REPO_PATH, offer_ref.as_bytes()), None);
     assert!(!world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(task))));
     world.close();
+}
+
+#[track_caller]
+fn task_header(world: &mut World, task: u64) -> (Box<[u8]>, u64) {
+    let core::reads::Answer::Document(document) = world.party_read(core::reads::Read::Task { task }) else {
+        panic!("read task {task}")
+    };
+    let core::documents::Document::Task(row) = *document else { panic!("task page for {task}") };
+    (row.chip.title.bytes, row.last_activity.as_nanos())
 }
 
 const COPY_WATCH: Token = Token::new(0x4e33);

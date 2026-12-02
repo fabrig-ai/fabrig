@@ -248,6 +248,7 @@ fn findings_filter_keys_are_bounded_invertible_and_apart_from_other_subjects() {
             812,
             (1_u64 << 63_u32) | 0x0334,
             AWAY_SUBJECT,
+            CHATS_SUBJECT,
             DEVICES_SUBJECT,
             DISMISSED_SUBJECT,
             APPROVALS_SUBJECT,

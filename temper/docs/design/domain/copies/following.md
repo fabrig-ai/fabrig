@@ -27,9 +27,10 @@ person is attending it, and what its person reads of it. Written from
   renews, held in memory (6).
 - **What its person reads:** each work's state on the chat's copy read
   and `temper ctl task show`, its watch delivered again as the work
-  moves, and every standing offer of theirs in one document for Needs
-  you; `temper ctl inbox` and `temper ctl decided` draw Needs you and
-  Decided for you from them (7).
+  moves, every standing offer of theirs in one document for Needs
+  you, and every chat of theirs with its work in one read and watch for
+  Where you left off; `temper ctl inbox` and `temper ctl decided` draw
+  Needs you and Decided for you from them (7).
 
 Only a chat holding a copy follows work: the chats today's pages start
 hold no copy, start no work by an offer, and run as before.
@@ -178,7 +179,8 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
   - `landing`: its change into the base is live;
   - `waiting`: it waits on the chat's own change (`offers.md`, 3.2);
   - `working`.
-  Beside it: for a milestone, its goals made and landed; its open reds;
+  Beside it: its root's title, cut at a character's boundary to 240
+  bytes; for a milestone, its goals made and landed; its open reds;
   its questions waiting for the person, each with the chat's suggestion
   where one stands (5); and the count of rows answered for the person
   from the chat (4).
@@ -207,6 +209,38 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
   kept, superseded, started or retired and as attended changes. `temper
   ctl offer list [--project PROJECT]` prints it
   (`../../client/ctl/tools-reads.md`, 1).
+- **Every chat of a person's, with its work** (`../../draft/one-door.md`,
+  8.1, *Where you left off*): the read and the subject `chats`, one
+  number outside the task numbers as `offers` is, each naming a project
+  or none (`../../client/forge/records.md`, 6), so that a client holds
+  one watch for all its rows, never one per chat.
+  - *Its rows are the reader's own:* each live chat holding a copy whose
+    requester is the reader, its close not begun (`README.md`, 5), in
+    the project named, or where none is, in any project open in the
+    reader's frame, as `offers` finds them. A project named where the
+    reader has no role is refused. Another person's chats are never
+    rows, and a chat of today's pages, holding no copy, is none: those
+    stay jig's task list's (`../../client/tui/pages/launchpad.md`, 2).
+  - *Each row:* the chat, its project, its title, cut at a character's
+    boundary to 240 bytes, its last activity (jig's
+    `domain/tasks/README.md`, 3), its copy's state and its change, as
+    its copy read gives them (`README.md`, 6), and its work as the copy
+    read gives it, each root's state and what is beside it (*A work's
+    state*), read for the chat's person, who is the reader: its last
+    16 roots in that read's order, the row's `cut` saying older ones
+    were left out.
+  - *Ordered and bounded:* newest activity first, ties by the lower
+    chat number, as jig orders tasks by activity; the first 32 rows are
+    kept, and `cut` says more were left out.
+  - *Marked as they change:* wherever a chat's copy subject is marked
+    (*Marked as its work moves*; `README.md`, 6), its copy's record
+    made or saved and its close begun among them; at each save of a
+    chat's own task in the core, which moves its title, phase or last
+    activity; and where a root of its work has its words amended. Marks
+    are coalesced per decision, as every subject's are.
+  - *Nothing stored:* the rows are joined at each read and delivery
+    from the copies' records, the core's tasks and the person's inbox,
+    as the copy read joins one chat's.
 - **Decided for you:** the `decided` document's `Decision` and `Asked`
   each gain `answered` (4), and `Asked` the suggestion, `options`,
   `took` and `why` (5), options `= none` (`../../client/forge/records.md`, 6).
@@ -238,8 +272,9 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
   with its kept text and the adapter handing an older call on unchanged
   (`../agent/tools.md`, 7, *`findings` moved the host tools' contract*).
 - **A worker and a client of the build before** read the added fields
-  as absent; `Attend` and the `offers` subject are new requests a client
-  of the build before never sends.
+  as absent; `Attend`, the `offers` subject and the `chats` read and
+  subject are new requests a client of the build before never sends.
+  The `chats` rows store nothing, so they bring no store layout.
 
 ## 9. Testing
 
@@ -258,6 +293,11 @@ Focused, in the engine's world and the forge's; temper-client-tools' tests.
 - **Attended:** admitted for the person, refused for another; renewed,
   lapsed, left; none after a restart.
 - **Reads:** each work state; `offer list`; `task show`'s suggestion.
+- **A person's chats:** rows across two projects and for one, newest
+  activity first; the cut past 32 rows; each field of a row from a chat
+  with its change, a goal and a milestone; the watch delivered again as
+  a goal lands and as a question is answered; another person's chats
+  never rows, and a project the reader has no role in refused.
 - **Marked:** a `Copy` watch delivered again as its work's state moves,
   for each kind of fact 7 names, a work's task ending among them, and
   none for a closed chat; a close begun marking the copy and the

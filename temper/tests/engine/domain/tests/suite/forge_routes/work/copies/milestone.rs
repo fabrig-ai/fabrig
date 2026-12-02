@@ -395,6 +395,7 @@ fn the_copy_counts_milestone_goals_and_hears_its_goals_landing() {
     let view = world.party_copy(PROJECT, call.task).expect("chat copy");
     let [work] = view.started.as_ref() else { panic!("one accepted milestone") };
     assert_eq!(work.task, task);
+    assert_eq!(work.title, task_header(&mut world, task).0);
     assert_eq!(work.milestone, Some(forge_top::CopyWorkMilestone { goals: 3, landed: 1 }));
     world.close();
 }

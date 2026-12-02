@@ -38,6 +38,16 @@ pub(super) fn core_write(domain: &mut Domain, write: &store::Write) {
         retained_changed(domain, *task);
     } else if let store::Write::Save(super::core::Record::Tasks(tasks::Stored::Stub(row))) = write {
         retained_changed(domain, row.task);
+    } else if let store::Write::Save(super::core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row))) =
+        write
+        && domain.forge.copy(row.number).is_some()
+    {
+        forge_route::marked(domain, &[forge::CHATS_SUBJECT]);
+    } else if let store::Write::Save(super::core::Record::Tasks(tasks::Stored::History(row))) = write
+        && let Some(amended) = &row.amendment
+        && amended.before.spec.words != amended.after.spec.words
+    {
+        retained_changed(domain, row.task);
     }
 }
 

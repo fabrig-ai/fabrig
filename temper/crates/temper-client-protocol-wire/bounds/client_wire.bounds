@@ -66,6 +66,10 @@ CharterView: ceilings encoded=1293 decoded=1368; at_most(3) encoded=72 decoded=1
 CharterWords: ceilings encoded=124 decoded=120; at_most(3) encoded=7 decoded=3
 ChatExit: ceilings encoded=334 decoded=316; at_most(3) encoded=30 decoded=12
 ChatPart: ceilings encoded=519 decoded=512; at_most(3) encoded=10 decoded=3
+ChatRow: ceilings encoded=5512715 decoded=5757952; at_most(3) encoded=628 decoded=1194
+Chats: ceilings encoded=176406887 decoded=184257536; at_most(3) encoded=1891 decoded=3870
+ChatsRead: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
+ChatsSubject: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 CheckpointFailed: ceilings encoded=264 decoded=256; at_most(3) encoded=14 decoded=6
 CheckpointPath: ceilings encoded=132 decoded=128; at_most(3) encoded=7 decoded=3
 CheckpointRefused: ceilings encoded=265 decoded=256; at_most(3) encoded=15 decoded=6
@@ -84,7 +88,7 @@ ConnectStopped: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
 Connected: ceilings encoded=1036 decoded=1024; at_most(3) encoded=15 decoded=3
 Connection: ceilings encoded=1037 decoded=1024; at_most(3) encoded=22 decoded=3
 CopyAddresses: ceilings encoded=8260 decoded=8448; at_most(3) encoded=25 decoded=57
-CopyAnswer: ceilings encoded=95397415 decoded=99640488; at_most(3) encoded=1988 decoded=4027
+CopyAnswer: ceilings encoded=95463783 decoded=99710120; at_most(3) encoded=2009 decoded=4084
 CopyAsk: ceilings encoded=1044 decoded=1024; at_most(3) encoded=23 decoded=3
 CopyBusy: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyChange: ceilings encoded=28 decoded=16; at_most(3) encoded=15 decoded=3
@@ -92,7 +96,7 @@ CopyRead: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyRef: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CopySaveOutcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CopySaved: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-CopyStarted: ceilings encoded=344282 decoded=359472; at_most(3) encoded=186 decoded=249
+CopyStarted: ceilings encoded=344526 decoded=359712; at_most(3) encoded=193 decoded=252
 CopyState: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 CopySubject: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 CopyWorkMilestone: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -570,7 +574,7 @@ Stop: ceilings encoded=1417 decoded=1480; at_most(3) encoded=98 decoded=132
 Stopped: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 Suggestion: ceilings encoded=1153 decoded=1216; at_most(3) encoded=33 decoded=60
 SupersededOffer: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-TaskDetailsAnswer: ceilings encoded=95398730 decoded=99641712; at_most(3) encoded=2085 decoded=4033
+TaskDetailsAnswer: ceilings encoded=95465098 decoded=99711344; at_most(3) encoded=2106 decoded=4090
 TaskDetailsRead: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 TemplateGoal: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 TierAct: ceilings encoded=1029 decoded=1024; at_most(3) encoded=8 decoded=3

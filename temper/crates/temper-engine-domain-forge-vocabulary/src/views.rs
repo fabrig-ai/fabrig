@@ -43,6 +43,7 @@ pub enum Document {
     Drafts(crate::DraftsView),
     Copy(Option<Box<crate::CopyView>>),
     Offers(crate::Offers),
+    Chats(crate::Chats),
 }
 /// One landing, its members, gate proofs and the project's turn holder.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -209,6 +210,7 @@ impl Document {
                     size = size.saturating_add(copy.owned_bytes());
                 }
             }
+            Self::Chats(view) => size = size.saturating_add(view.owned_bytes()),
             Self::Offers(view) => {
                 size = size.saturating_add(size_of_val(view.rows.as_ref()));
                 for row in &view.rows {

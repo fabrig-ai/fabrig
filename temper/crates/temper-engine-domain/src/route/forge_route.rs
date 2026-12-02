@@ -2340,10 +2340,18 @@ pub(super) fn marked(domain: &mut Domain, tasks: &[u64]) {
     }
     assert!(tasks.len() <= skein_lib::usize_of(forge::MARKED), "bounded panel marks");
     let mut subjects = List::with_capacity(forge::MARKED);
+    let mut copy = false;
     for task in tasks {
+        copy |= forge::copy_task(*task).is_some();
         subjects.push(Token::new(*task)).expect("bounded panel marks");
     }
     super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
+    // The incoming batch may already fill the per-request bound. Both marks join the same decision.
+    if copy && !tasks.contains(&forge::CHATS_SUBJECT) {
+        let mut subjects = List::with_capacity(1);
+        subjects.push(Token::new(forge::CHATS_SUBJECT)).expect("one shared chats subject");
+        super::forge_up(domain, Up::Requests(requests::Up::Marked { subjects }));
+    }
 }
 
 struct ClaimJudgement {

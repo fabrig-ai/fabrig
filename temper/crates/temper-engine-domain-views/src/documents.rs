@@ -1,5 +1,7 @@
 //! Read a work's documents at immutable commits (temper/docs/design/domain/documents/README.md, 8).
 use alloc::boxed::Box;
+use jig_domain_core::reads::{Answer as TaskAnswer, Why};
+use jig_domain_core_vocabulary::people::ApplicationScope;
 use skein_forge::api::{Answer, Commit, CommitMessage, Entry, EntryKind, Error, Excess, Read, Repository};
 use skein_lib::{Decimal, List, Map, ReplyTo, Writer, bytes, usize_of};
 use temper_engine_domain_forge as forge;
@@ -62,6 +64,33 @@ pub struct DocumentsVersionsPage {
 pub enum Response {
     Show(Result<Box<DocumentsVersion>, Refusal>),
     Versions(Result<Box<DocumentsVersionsPage>, Refusal>),
+}
+
+/// The task's project as seen by this party, if it is in scope.
+///
+/// # Errors
+/// Keeps the task read's refusal, or returns `Unknown` if the task is outside scope.
+pub fn scoped_project(answer: &TaskAnswer, scope: ApplicationScope) -> Result<u32, Why> {
+    let Some(row) = crate::task_lineage::task_document(answer) else {
+        let why = if let TaskAnswer::None(why) = answer { *why } else { Why::Unknown };
+        return Err(why);
+    };
+    match scope {
+        ApplicationScope::Deployment => Ok(row.project),
+        ApplicationScope::Project(project) if project == row.project => Ok(project),
+        ApplicationScope::Own | ApplicationScope::Project(_) => Err(Why::Unknown),
+    }
+}
+
+/// The answer to a show or versions read for a task with no kept documents.
+#[must_use]
+pub fn no_documents(task: u64, query: &DocumentsRead) -> Response {
+    let words = bytes::concat(&[b"task ", Decimal::of(task).as_bytes(), b" has no documents"]);
+    match query {
+        DocumentsRead::Show { .. } => Response::Show(Err(words)),
+        DocumentsRead::Versions { .. } => Response::Versions(Err(words)),
+        DocumentsRead::TaskDetails => unreachable!("task details hold optional documents"),
+    }
 }
 
 #[derive(Debug, Hash)]

@@ -6,6 +6,11 @@ use skein_lib::{Decimal, Duration, Wall, bytes};
 
 /// A person's standing offers (temper/docs/design/domain/copies/following.md, 7).
 pub const OFFERS_SUBJECT: u64 = 1 << 57;
+/// A person's live chats, across projects or in one project (domain/copies/following.md, 7).
+pub const CHATS_SUBJECT: u64 = 1 << 56;
+pub const CHAT_ROWS: u32 = 32;
+pub const CHAT_ROOTS: u32 = 16;
+
 pub const STANDING_OFFERS: u32 = 64;
 pub const ATTEND_LEASE: Duration = Duration::from_secs(90);
 
@@ -35,6 +40,41 @@ pub struct StandingOffer {
 pub struct Offers {
     pub rows: Box<[StandingOffer]>,
     pub cut: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Chats {
+    pub rows: Box<[ChatRow]>,
+    pub cut: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ChatRow {
+    pub chat: u64,
+    pub project: u32,
+    pub title: Box<[u8]>,
+    pub last_activity: Wall,
+    pub state: CopyState,
+    pub change: Option<CopyChangeView>,
+    pub started: Box<[CopyStartedView]>,
+    pub cut: bool,
+}
+
+impl Chats {
+    #[must_use]
+    pub fn owned_bytes(&self) -> usize {
+        let mut size = size_of_val(self.rows.as_ref());
+        for row in &self.rows {
+            size = size.saturating_add(row.title.len()).saturating_add(size_of_val(row.started.as_ref()));
+            if let Some(change) = &row.change {
+                size = size.saturating_add(change.state.len());
+            }
+            for work in &row.started {
+                size = size.saturating_add(work.owned_bytes());
+            }
+        }
+        size
+    }
 }
 
 const COPY_SUBJECT_BIT: u64 = 1 << 63;
@@ -92,7 +132,8 @@ impl CopyView {
             .saturating_add(size_of_val(self.offers.as_ref()))
             .saturating_add(size_of_val(self.started.as_ref()));
         for work in &self.started {
-            size = size.saturating_add(work.way.len()).saturating_add(work.state.len());
+            size =
+                size.saturating_add(work.way.len()).saturating_add(work.state.len()).saturating_add(work.title.len());
         }
         for path in &self.conflicts {
             size = size.saturating_add(path.len());
@@ -209,6 +250,28 @@ pub struct CopyStartedView {
     pub questions: Box<[CopyWorkQuestion]>,
     pub answered: u32,
     pub cut: bool,
+    pub title: Box<[u8]>,
+}
+
+impl CopyStartedView {
+    fn owned_bytes(&self) -> usize {
+        let mut size = self
+            .way
+            .len()
+            .saturating_add(self.state.len())
+            .saturating_add(self.title.len())
+            .saturating_add(size_of_val(self.reds.as_ref()))
+            .saturating_add(size_of_val(self.questions.as_ref()));
+        for red in &self.reds {
+            size = size.saturating_add(red.key.len());
+        }
+        for question in &self.questions {
+            if let Some(suggestion) = &question.suggestion {
+                size = size.saturating_add(suggestion.took.len()).saturating_add(suggestion.why.len());
+            }
+        }
+        size
+    }
 }
 
 pub const COPY_WORK_REDS: u32 = 1024;
