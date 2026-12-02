@@ -8,9 +8,6 @@
     `settings/schema.rs` has no `account` key, so 1's refusal that
     names `--account` points at nothing yet.
   -  the preset account gap remains `settings.status.md`, 1.2.
-  - 4: a run takes `/usr/bin/rg` whether or not it is there, and
-    refuses no start that offers `list` or `search` without it
-    [in flight: change 30475].
 - **Departs:**
   -  the portable-config departure remains `README.status.md`, 2.5.
   - 5: `smith login` tells the sign-in deadline from other time-outs
