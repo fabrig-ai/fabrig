@@ -427,7 +427,7 @@ point of use (`../draft/archive/agent-docs.md`, section 3), and the most read.
   concept's words; the value or bound that made it so; and the act that
   mends it, as a call to copy, or the page that explains, as `temper
   help NAME`. `temper ctl: settings file item 2: charter.alternatives:
-  at most 16; remove one` is one; `invalid form` is none.
+  at most 63; remove one` is one; `invalid form` is none.
 - **Its areas,** each with its own renderer: ctl's own failures (exit
   1, `temper-client-tools` and `temper-client-shell-cli`); the
   engine's refusals as ctl renders them (exit 2, jig's and the forge's
