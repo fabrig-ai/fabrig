@@ -209,7 +209,7 @@ fn an_unread_home_has_no_offered_ways() {
     world.close();
 }
 
-fn watch_ways(world: &mut World) -> engine::ways::WaysDocument {
+pub(super) fn watch_ways(world: &mut World) -> engine::ways::WaysDocument {
     super::tiers::sign_in(world);
     world.watch_ends = Some(Vec::new());
     world.send(engine::Event::Party(engine::PartyInput::Watch {
@@ -427,7 +427,7 @@ fn revision(world: &World) -> forge_top::DotTemperRevision {
     world.root.project_temper_revision(PROJECT).expect("home revision").clone()
 }
 
-fn until<T>(world: &mut World, what: &str, observed: impl Fn(&World) -> Option<T>) -> T {
+pub(super) fn until<T>(world: &mut World, what: &str, observed: impl Fn(&World) -> Option<T>) -> T {
     for _ in 0..STEPS {
         if let Some(value) = observed(world) {
             return value;

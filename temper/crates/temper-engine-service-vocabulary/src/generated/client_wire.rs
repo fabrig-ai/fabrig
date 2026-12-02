@@ -1313,6 +1313,62 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge::LandRefusal) -
 }
 
 #[must_use]
+pub fn ways_default_to_domain(record: temper_client_protocol_wire::v1::WaysDefault) -> temper_engine_domain::WaysDefault {
+    let temper_client_protocol_wire::v1::WaysDefault { command: field_000000, way: field_000001 } = record;
+    temper_engine_domain::WaysDefault {
+        command: command_to_domain(field_000000),
+        way: field_000001
+    }
+}
+
+#[must_use]
+pub fn batch_file_to_domain(record: temper_client_protocol_wire::v1::BatchFile) -> temper_engine_domain_forge::DotTemperFile {
+    let temper_client_protocol_wire::v1::BatchFile { path: field_000000, text: field_000001 } = record;
+    temper_engine_domain_forge::DotTemperFile {
+        path: field_000000,
+        bytes: field_000001
+    }
+}
+
+#[must_use]
+pub fn ways_batch_read_to_domain(record: temper_client_protocol_wire::v1::WaysBatchRead) -> temper_engine_domain::WaysBatchRead {
+    let temper_client_protocol_wire::v1::WaysBatchRead { project: field_000000, offer: field_000001, default: field_000002, files: field_000003 } = record;
+    temper_engine_domain::WaysBatchRead {
+        project: field_000000,
+        offer: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        default: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = ways_default_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        files: {
+            let source = field_000003;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = batch_file_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
+    }
+}
+
+#[must_use]
 pub fn forge_table_to_record(value: &temper_engine_domain_forge::ForgeTable) -> temper_client_protocol_wire::v1::ForgeTable {
     match value {
         temper_engine_domain_forge::ForgeTable::Forges => temper_client_protocol_wire::v1::ForgeTable::Forges,
@@ -1971,8 +2027,17 @@ pub fn gallery_row_to_record(value: &temper_engine_domain::ways::GalleryRow) -> 
     })
 }
 
+#[must_use]
+pub fn ways_writing_to_record(value: &temper_engine_domain::ways::WaysWriting) -> temper_client_protocol_wire::v1::WaysWriting {
+    let temper_engine_domain::ways::WaysWriting { task: field_000000, title: field_000001 } = value;
+    temper_client_protocol_wire::v1::WaysWriting {
+        task: *field_000000,
+        title: field_000001.clone()
+    }
+}
+
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006, files: field_000007, offered: field_000008, gallery: field_000009 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, ways: field_000001, current: field_000002, own: field_000003, words: field_000004, rules: field_000005, may_change: field_000006, files: field_000007, offered: field_000008, gallery: field_000009, writing: field_000010, own_ways: field_000011 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         ways: {
@@ -2031,7 +2096,15 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        writing: match field_000010 {
+            Some(item) => {
+                let converted = ways_writing_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        own_ways: *field_000011
     })
 }
 
@@ -2595,62 +2668,6 @@ pub fn history_reply_to_record(value: &temper_engine_domain_forge::history::Repl
         }),
         temper_engine_domain_forge::history::Reply::Busy => temper_client_protocol_wire::v1::HistoryReply::Busy,
     })
-}
-
-#[must_use]
-pub fn ways_default_to_domain(record: temper_client_protocol_wire::v1::WaysDefault) -> temper_engine_domain::WaysDefault {
-    let temper_client_protocol_wire::v1::WaysDefault { command: field_000000, way: field_000001 } = record;
-    temper_engine_domain::WaysDefault {
-        command: command_to_domain(field_000000),
-        way: field_000001
-    }
-}
-
-#[must_use]
-pub fn batch_file_to_domain(record: temper_client_protocol_wire::v1::BatchFile) -> temper_engine_domain_forge::DotTemperFile {
-    let temper_client_protocol_wire::v1::BatchFile { path: field_000000, text: field_000001 } = record;
-    temper_engine_domain_forge::DotTemperFile {
-        path: field_000000,
-        bytes: field_000001
-    }
-}
-
-#[must_use]
-pub fn ways_batch_read_to_domain(record: temper_client_protocol_wire::v1::WaysBatchRead) -> temper_engine_domain::WaysBatchRead {
-    let temper_client_protocol_wire::v1::WaysBatchRead { project: field_000000, offer: field_000001, default: field_000002, files: field_000003 } = record;
-    temper_engine_domain::WaysBatchRead {
-        project: field_000000,
-        offer: {
-            let source = field_000001;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
-                let converted = item;
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            Box::from(translated)
-        },
-        default: {
-            let source = field_000002;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
-                let converted = ways_default_to_domain(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            Box::from(translated)
-        },
-        files: {
-            let source = field_000003;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
-                let converted = batch_file_to_domain(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            Box::from(translated)
-        }
-    }
 }
 
 #[must_use]

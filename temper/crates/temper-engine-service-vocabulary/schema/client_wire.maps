@@ -173,6 +173,9 @@ record WayNotExit { exits slice }
 record RecipeChanged
 record OfferRefusalWords
 enum LandRefusal = f::LandRefusal
+record WaysDefault = d::WaysDefault to domain
+record BatchFile = f::DotTemperFile to domain { text = bytes }
+record WaysBatchRead = d::WaysBatchRead to domain { offer slice, default slice, files slice }
 enum Request by hand
 record Requesting by hand
 
@@ -245,6 +248,7 @@ enum ExitTake = f::CopyExitTake
 record WayRow = ways::WayRow { takes slice, faults slice }
 enum GalleryKind = ways::GalleryKind
 record GalleryRow = ways::GalleryRow { files slice }
+record WaysWriting = ways::WaysWriting
 record WaysPanel = ways::WaysDocument { ways slice, files slice, offered slice, gallery slice }
 record WayView
 record ProposalView
@@ -323,9 +327,6 @@ enum HistoryReply = history::Reply
 
 record MilestoneAnswer by hand
 record LimitHold by hand
-record WaysDefault = d::WaysDefault to domain
-record BatchFile = f::DotTemperFile to domain { text = bytes }
-record WaysBatchRead = d::WaysBatchRead to domain { offer slice, default slice, files slice }
 enum Read by hand
 # A readable holder and its standing offer (domain/copies/README.md, 6).
 enum CopyState = f::CopyState

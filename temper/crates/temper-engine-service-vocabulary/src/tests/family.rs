@@ -3419,6 +3419,8 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         files: Box::default(),
         offered: Box::default(),
         gallery: Box::default(),
+        writing: None,
+        own_ways: false,
     }
 }
 
@@ -3952,21 +3954,11 @@ fn the_worst_small_ways_document_fits_its_decision() {
             })
             .unwrap();
     }
-    let row = ways::PathRule {
-        paths: repeated(b'p', w::CEILINGS.path_rule_paths),
-        review: repeated(b'r', w::CEILINGS.path_rule_review),
-        sign_off: repeated(b's', w::CEILINGS.path_rule_sign_off),
-        lands: repeated(b'l', w::CEILINGS.path_rule_lands),
-    };
-    let mut rows = List::with_capacity(w::CEILINGS.path_rules_rows);
-    for _ in 0..w::CEILINGS.path_rules_rows {
-        rows.push(row.clone()).unwrap();
-    }
     let nested = worst_nested_ways_path(&path);
     let offered = worst_offered_ways(&nested);
     let gallery = worst_gallery_rows(&nested);
     let document = ways::WaysDocument {
-        rules: ways::PathRules { rows: rows.into_boxed(), note: repeated(b'n', w::CEILINGS.path_rules_note) },
+        rules: worst_ways_rules(),
         project,
         ways: entries.into_boxed(),
         current: None,
@@ -3979,12 +3971,18 @@ fn the_worst_small_ways_document_fits_its_decision() {
         files: worst_ways_files(),
         offered,
         gallery,
+        writing: Some(ways::WaysWriting { task: u64::MAX, title: repeated(b't', w::CEILINGS.ways_writing_title) }),
+        own_ways: true,
     };
     let bytes = family::ways_panel(document.clone(), &w::CEILINGS).unwrap();
     let panel = wire::decode_ways_panel(&bytes, &w::CEILINGS).unwrap();
     assert_eq!(panel.files.len(), w::CEILINGS.ways_panel_files);
     assert_eq!(panel.offered.len(), w::CEILINGS.ways_panel_offered);
     assert_worst_gallery(&panel);
+    let writing = panel.writing.as_ref().expect("written change included");
+    let expected = document.writing.as_ref().unwrap();
+    assert_eq!((writing.task, &writing.title), (expected.task, &expected.title));
+    assert!(panel.own_ways);
     assert_eq!(panel.rules.rows.len(), w::CEILINGS.path_rules_rows);
     assert_eq!(panel.rules.note.len(), usize::try_from(w::CEILINGS.path_rules_note).unwrap());
     assert_eq!(wire::decode_ways_panel(&bytes, &w::CEILINGS), Some(panel));
@@ -3998,6 +3996,20 @@ fn the_worst_small_ways_document_fits_its_decision() {
         "WaysPanel: {} encoded bytes; decision allowance: {delivery_bytes}",
         bytes.len()
     );
+}
+
+fn worst_ways_rules() -> ways::PathRules {
+    let row = ways::PathRule {
+        paths: repeated(b'p', w::CEILINGS.path_rule_paths),
+        review: repeated(b'r', w::CEILINGS.path_rule_review),
+        sign_off: repeated(b's', w::CEILINGS.path_rule_sign_off),
+        lands: repeated(b'l', w::CEILINGS.path_rule_lands),
+    };
+    let mut rows = List::with_capacity(w::CEILINGS.path_rules_rows);
+    for _ in 0..w::CEILINGS.path_rules_rows {
+        rows.push(row.clone()).unwrap();
+    }
+    ways::PathRules { rows: rows.into_boxed(), note: repeated(b'n', w::CEILINGS.path_rules_note) }
 }
 
 fn assert_worst_gallery(panel: &w::WaysPanel) {

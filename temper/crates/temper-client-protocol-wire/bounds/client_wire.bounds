@@ -612,11 +612,12 @@ Ways: ceilings encoded=274236 decoded=284800; at_most(3) encoded=205 decoded=525
 WaysBatchAnswer: ceilings encoded=4235090 decoded=4686080; at_most(3) encoded=1287 decoded=3699
 WaysBatchRead: ceilings encoded=4213631 decoded=4215976; at_most(3) encoded=103 decoded=252
 WaysDefault: ceilings encoded=37 decoded=32; at_most(3) encoded=8 decoded=3
-WaysPanel: ceilings encoded=48058147 decoded=48760056; at_most(3) encoded=4379 decoded=11898
+WaysPanel: ceilings encoded=48058417 decoded=48760312; at_most(3) encoded=4396 decoded=11901
 WaysRead: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 WaysRefused: ceilings encoded=16456 decoded=16640; at_most(3) encoded=29 decoded=57
 WaysState: ceilings encoded=269 decoded=256; at_most(3) encoded=16 decoded=3
 WaysSubject: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
+WaysWriting: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
 Welcome: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WorkApproval: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 WorkBudget: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
@@ -630,4 +631,4 @@ WorkLlm: ceilings encoded=4175 decoded=4160; at_most(3) encoded=24 decoded=9
 WorkMoved: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 WorkRefused: ceilings encoded=4612 decoded=4608; at_most(3) encoded=7 decoded=3
 WriteWays: ceilings encoded=4213631 decoded=4215976; at_most(3) encoded=103 decoded=252
-family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=4379 decoded=11898
+family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=4396 decoded=11901

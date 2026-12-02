@@ -130,6 +130,79 @@ fn own_ways_write_only_the_changed_file() {
     world.close();
 }
 
+fn redraw(world: &mut World, after: usize) -> engine::ways::WaysDocument {
+    let watcher = world.ways_documents[0].0;
+    ways::until(world, "the ways watch redrawn", |world| {
+        assert_eq!(world.watch_ends.as_deref(), Some([].as_slice()), "watch ended");
+        let (redrawn, document) = world.ways_documents.get(after)?;
+        assert_eq!(*redrawn, watcher);
+        Some(document.clone())
+    })
+}
+
+#[test]
+fn a_written_change_marks_ways_on_admission_and_cancellation() {
+    let mut world = ways::world();
+    world.oracle_settle();
+    let initial = ways::watch_ways(&mut world);
+    assert!(!initial.own_ways);
+    assert_eq!(initial.writing, None);
+
+    let before = world.ways_documents.len();
+    let task = open(&apply(&mut world, 105, &first()));
+    let made = redraw(&mut world, before);
+    assert_eq!(made.writing, Some(engine::ways::WaysWriting { task, title: ADD.into() }));
+    assert!(!made.own_ways, "opening a change does not install its file");
+
+    world.oracle_settle();
+    let before = world.ways_documents.len();
+    cancel_task(&mut world, task);
+    let ended = redraw(&mut world, before);
+    assert_eq!(ended.writing, None);
+    assert!(!ended.own_ways);
+    world.close();
+}
+
+#[test]
+fn own_ways_name_only_the_newest_written_change() {
+    const SOURCE: &[u8] = b"docs/x";
+    let mut world = own_home();
+    world.external(2, raw::Op::Git(raw::Git::Create { branch: SOURCE.into(), commit: 1 }));
+    let ordinary = w::Requesting {
+        request: w::Request::OpenChange(w::OpenChange {
+            project: PROJECT,
+            repository: None,
+            branch: SOURCE.into(),
+            at: None,
+            into: None,
+            title: b"Ordinary change".as_slice().into(),
+            body: None,
+            budget: w::OpenBudget::Amount(w::OpenAmount { amount: 5_000 }),
+        }),
+    };
+    let ordinary = open(&apply(&mut world, 104, &ordinary));
+    let initial = ways::watch_ways(&mut world);
+    let _ordinary_live = live_task(&world, ordinary);
+    assert!(initial.own_ways);
+    assert_eq!(initial.writing, None, "an ordinary live change is not a written change");
+
+    let edited = [ways::stock_way(STOCK), b"\n# Project note\n"].concat();
+    let write = request(OWN_OFFER, OWN_DEFAULT, &[(STOCK_PATH, &edited)]);
+    let before = world.ways_documents.len();
+    let older = open(&apply(&mut world, 105, &write));
+    assert_eq!(redraw(&mut world, before).writing, Some(engine::ways::WaysWriting { task: older, title: EDIT.into() }));
+
+    let before = world.ways_documents.len();
+    let newer = open(&apply(&mut world, 106, &write));
+    assert!(newer > older);
+    let _older_live = live_task(&world, older);
+    let _newer_live = live_task(&world, newer);
+    let panel = redraw(&mut world, before);
+    assert!(panel.own_ways);
+    assert_eq!(panel.writing, Some(engine::ways::WaysWriting { task: newer, title: EDIT.into() }));
+    world.close();
+}
+
 fn fault(line: &[u8]) -> engine::ApplicationAnswer {
     engine::ApplicationAnswer::WaysRefused { faults: Box::new([line.into()]), past: 0 }
 }
