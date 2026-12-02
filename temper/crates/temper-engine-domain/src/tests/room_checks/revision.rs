@@ -168,6 +168,7 @@ fn revision_model_refusal(with_stock: bool, edit: Edit) -> Option<people::Refusa
         &[],
     );
     root.forge.give_deployment_charters(kept);
+    assert!(project_faults(&root).is_empty(), "the revision is valid before editing the model");
     let entrance = settings_entrance(&root, Box::new([holder_item(edit)]));
     crate::deployment_charters::revision_refusal(&root, &entrance, &[])
 }
