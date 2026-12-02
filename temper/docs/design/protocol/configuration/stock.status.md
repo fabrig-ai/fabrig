@@ -1,6 +1,8 @@
 # stock: status
 
-2026-11-30. Where the tree's code lags or departs from [stock.md](stock.md).
+2026-12-02. Where the tree's code lags or departs from [stock.md](stock.md).
+
+- **Not yet:** 8: the stock charters' OpenAI first choice is `gpt-6.2-sol`, in both rows; the stock still names `gpt-6.1-sol` there (`temper-engine-service-stock/src/stock.rs`, `FIRST_CHOICES` and `ASK_FIRST_CHOICES`) [in flight: change 30819].
 
 
 
