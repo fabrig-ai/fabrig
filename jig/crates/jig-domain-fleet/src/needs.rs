@@ -77,7 +77,8 @@ pub(crate) fn owned_bytes(needs: &Needs) -> Option<u64> {
 ///
 /// Checks applicable charters in their configured order, then deployment-wide
 /// bounds if any charter applies. Missing endpoints narrow placement eligibility;
-/// only models on endpoints the host declares have their window and output checked here.
+/// only models on endpoints the host declares have their window checked here.
+/// The host fits a model's output to its endpoint when it starts the run.
 /// This is the same decision used for hello admission (domain/engine/fleet.md).
 #[must_use]
 pub fn shortfall(needs: &Needs, bounds: &Bounds, kind: HostKind) -> Option<AgentShortfall> {
@@ -137,9 +138,6 @@ fn charter_shortfall(charter: &CharterNeeds, bounds: &Bounds) -> Option<AgentSho
         let Some(held) = held else { continue };
         if held.window < need.window {
             return Some(AgentShortfall::Window { charter: charter.version.charter, model: number });
-        }
-        if held.output < need.output {
-            return Some(AgentShortfall::Output { charter: charter.version.charter, model: number });
         }
     }
     charter_limits_shortfall(charter, bounds)
@@ -274,8 +272,7 @@ pub(crate) fn allows_models(endpoints: &[crate::EndpointBound], models: &[ModelN
     for model in models {
         let mut found = false;
         for endpoint in endpoints {
-            if endpoint.endpoint == model.endpoint && endpoint.window >= model.window && endpoint.output >= model.output
-            {
+            if endpoint.endpoint == model.endpoint && endpoint.window >= model.window {
                 found = true;
             }
         }
