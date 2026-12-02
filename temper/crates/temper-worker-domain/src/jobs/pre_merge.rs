@@ -2,7 +2,7 @@
 use alloc::boxed::Box;
 use jig_domain_link::JobKind;
 use skein_json::writer::{Encoder, Limits};
-use skein_lib::{Id, Queue, Token, Writer};
+use skein_lib::{Env, Id, Queue, Token, Writer};
 
 use crate::checkout::{PreMerge, PreMergeNote};
 use crate::{Domain, PreMergeJob, Request, tooling};
@@ -10,18 +10,28 @@ use crate::{Domain, PreMergeJob, Request, tooling};
 const HOOK: &[u8] = b".temper/hooks/pre-merge";
 const MEMBER: &[u8] = b"pre-merge";
 
-pub(crate) fn request(domain: &Domain, client: Token, hold: Token, op: PreMerge, out: &mut Queue<Request>) {
+pub(crate) fn request(
+    domain: &Domain,
+    env: &Env<crate::Limits>,
+    client: Token,
+    hold: Token,
+    op: PreMerge,
+    out: &mut Queue<Request>,
+) {
     let workspace = domain.workspaces.get(Id::from_token(client)).expect("a hook belongs to a preparing workspace");
     let hosting = domain.host.hosting(workspace.run).expect("a hook belongs to a hosted job");
     let job = domain.job_specs.get(&(hosting.run, hosting.attempt)).expect("merge job's staged spec");
-    let most = domain.tooling.result_bound(JobKind(3)).expect("admitted merge kind");
+    let kind = domain.job_evidence.get(&(hosting.run, hosting.attempt)).expect("job evidence").kind;
+    let most = domain.tooling.result_bound(kind).expect("admitted hook job kind");
+    let prepare = kind == JobKind(1);
     out.push(Request::PreMerge {
         job: PreMergeJob {
             hold,
             run: hosting.run,
             attempt: hosting.attempt,
             ceiling: job.ceiling,
-            deadline: job.deadline,
+            deadline: if prepare { job.attempt_deadline.saturating_since(env.now) } else { job.deadline },
+            prepare,
             most,
         },
         op,
@@ -36,8 +46,11 @@ pub(crate) fn note(domain: &mut Domain, client: Token, note: PreMergeNote, out: 
         PreMergeNote::TreesDidNotMerge { stderr } => (tooling::hook_failure(HOOK, b"its trees did not merge"), stderr),
     };
     let job = domain.job_specs.get_mut(&(hosting.run, hosting.attempt)).expect("merge job's staged spec");
-    job.pre_merge = Some(text.clone());
-    out.push(Request::PreMergeNote { run: hosting.run, attempt: hosting.attempt, text, stderr });
+    let prepare = job.own.is_some();
+    if !prepare {
+        job.pre_merge = Some(text.clone());
+    }
+    out.push(Request::PreMergeNote { run: hosting.run, attempt: hosting.attempt, prepare, text, stderr });
 }
 
 pub(super) fn with_note(domain: &Domain, owner: Token, result: Box<[u8]>) -> Box<[u8]> {

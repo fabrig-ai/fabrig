@@ -6,6 +6,7 @@ mod added;
 mod circles;
 mod close_project;
 mod closer;
+mod decision_holdings;
 mod exceeded;
 mod funding;
 mod gatherings;

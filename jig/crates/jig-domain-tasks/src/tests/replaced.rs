@@ -35,6 +35,7 @@ fn proposal(proposer: u64, number: u64, action: ProposalAction) -> Proposal {
                 ProposalHolder::Person(9)
             },
             since: Wall::EPOCH,
+            holding: None,
         },
     }
 }

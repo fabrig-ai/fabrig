@@ -93,7 +93,7 @@ fn load(domain: &mut Domain, limits: &Limits, stored: Stored) -> Result<(), crat
             let task = task_mut(domain, number).expect("indexed restored task");
             task.published = Some(Box::new(task.record.clone()));
             crate::waits::refresh(domain, number);
-            crate::escalation::restore_holder(domain, number);
+            crate::decision_holdings::restore_owner(domain, number);
         }
         Stored::Stub(stub) => {
             assert!(!domain.stubs.contains_key(&stub.task), "restore {key:?}: duplicate stub index");

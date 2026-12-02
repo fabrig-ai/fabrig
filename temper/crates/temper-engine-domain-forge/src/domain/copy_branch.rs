@@ -144,6 +144,10 @@ impl Domain {
             exits: Box::default(),
             started: Box::default(),
             attended: false,
+            repair_holding: match &row.repair_holding {
+                Some(holding) => holding.view(),
+                None => None,
+            },
         })
     }
 
@@ -269,6 +273,7 @@ pub(super) fn end_reads(d: &mut Domain, task: u64) {
 }
 
 pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+    super::copy_holdings::closing_chat(d, task, out);
     if let Some(copy) = d.copies.remove(&task) {
         for start in &copy.milestones {
             assert_eq!(
@@ -350,6 +355,17 @@ impl Domain {
         }));
         item.pin = Some(copy.base);
         Some(item)
+    }
+}
+
+impl Domain {
+    /// Number a line even if jig has no room to hold it. The count is not a copy view change.
+    pub fn number_work_line(&mut self, task: u64, out: &mut Queue<Request>) -> Option<u64> {
+        let row = self.copies.get_mut(&task)?;
+        let number = row.work_lines.checked_add(1)?;
+        row.work_lines = number;
+        emit(out, Request::Save { release: None, read_afresh: None, record: Stored::Copy(Box::new(row.clone())) });
+        Some(number)
     }
 }
 
@@ -615,6 +631,7 @@ pub(super) fn finish_change(
     out: &mut Queue<Request>,
 ) {
     let Some(holder) = holder else { return };
+    super::copy_holdings::settle(d, holder, crate::CopyHoldingKind::Repair(task), out);
     let Some(row) = d.copies.get_mut(&holder) else { return };
     let Some(mut change) = row.change else { return };
     if change.task != task || change.landed {

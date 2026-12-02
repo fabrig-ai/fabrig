@@ -1362,6 +1362,7 @@ mod tests {
                             kind: tasks::ProposalKind::Settings,
                         },
                         since: env.wall,
+                        holding: None,
                     },
                 },
             },

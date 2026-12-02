@@ -153,7 +153,7 @@ pub(crate) fn change_standing(
 pub(crate) fn change_policy(
     d: &mut Domain,
     row: &crate::ChangeRow,
-    decision: temper_engine_domain_forge_change::Decision,
+    decision: &temper_engine_domain_forge_change::Decision,
     execution: bool,
 ) {
     let mut seen = match d.wait_reports.changes.remove(&row.task) {

@@ -171,10 +171,7 @@ fn copy_replay_conflict_restores_the_copy() {
     let onto = remember_on(&mut scenario, base, landed, b"landed offer");
     check_out(&mut scenario, copy);
 
-    assert_eq!(
-        replay(&mut scenario, from, onto),
-        git::Done::Conflicted { files: Box::new([b"file".as_slice().into()]), cut: false }
-    );
+    assert_eq!(replay(&mut scenario, from, onto), git::Done::conflicted(Box::new([b"file".as_slice().into()]), false));
     assert_eq!(worktree(&scenario), tree);
     assert_eq!(
         scenario.checkout.content(&[scenario.at.as_slice(), b"/.git/temper-head"].concat()),

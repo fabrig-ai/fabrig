@@ -688,6 +688,7 @@ pub(super) fn merge_landing_row(single: bool) -> LandingRow {
         unit: 0,
         branch: Box::from(b"temper/1/l61".as_slice()),
         combined: None,
+        settled: None,
         recorded: false,
         told: false,
         judging: false,
@@ -833,6 +834,7 @@ fn turn_fixture() -> Domain {
         unit: 0,
         branch: Box::from(b"temper/1/l61".as_slice()),
         combined: None,
+        settled: None,
         recorded: false,
         told: false,
         judging: false,
@@ -1574,6 +1576,7 @@ fn member_landing_at(d: &mut Domain, clock: &Env<Limits>, gates: Box<[policy::Ga
         unit: 0,
         branch: Box::from(b"temper/1/l61".as_slice()),
         combined: None,
+        settled: None,
         recorded: false,
         told: false,
         judging: false,
@@ -2187,6 +2190,7 @@ fn departed_state(why: policy::Leave, since: Wall) -> temper_engine_domain_forge
             why: c::Repair::LandingAt {
                 gate: 0,
                 candidate: fixtures::HEAD,
+                settled: None,
                 below: Some(c::Below {
                     green: fixtures::BASE,
                     changes: [Some(c::Landed { change: OTHER_CHANGE, pull: 1 }), None, None, None],
@@ -2200,7 +2204,7 @@ fn departed_state(why: policy::Leave, since: Wall) -> temper_engine_domain_forge
         }
         policy::Leave::Failed { .. } => c::State::Repairing {
             requested: true,
-            why: c::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, below: None },
+            why: c::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, settled: None, below: None },
         },
         policy::Leave::Conflict => c::State::Resolving { requested: true, base: fixtures::BASE },
         policy::Leave::Refused { .. } => c::State::Repairing { requested: true, why: c::Repair::Gate(9) },
@@ -4235,6 +4239,7 @@ fn regate_successor(d: &mut Domain, key: &ReceiptKey, regate: Option<Regate>) {
         unit: 0,
         branch: row.landing.round.branch.clone(),
         combined: None,
+        settled: None,
         recorded: false,
         told: false,
         judging: false,

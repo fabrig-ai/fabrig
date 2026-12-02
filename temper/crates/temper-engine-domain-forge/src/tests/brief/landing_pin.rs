@@ -6,7 +6,10 @@ const CHILD: u64 = 90;
 const CANDIDATE: api::Commit = [7; 32];
 
 fn reasons() -> [change::Repair; 2] {
-    [change::Repair::LandingAt { gate: 0, candidate: CANDIDATE, below: None }, change::Repair::Landing { gate: 0 }]
+    [
+        change::Repair::LandingAt { gate: 0, candidate: CANDIDATE, settled: None, below: None },
+        change::Repair::Landing { gate: 0 },
+    ]
 }
 
 fn failed_round(why: change::Repair) -> Domain {
@@ -48,7 +51,7 @@ fn seed(saved: bool) -> items::Seed {
 #[test]
 fn landing_repair_items_pin_the_receipts_base_without_changing_the_checkout() {
     for why in reasons() {
-        let mut d = failed_round(why);
+        let mut d = failed_round(why.clone());
         delegate(&mut d, change::Delegate::Repair(why));
         let row = d.changes.get_mut(&fixtures::CHANGE).expect("change");
         row.change.last_checked_by = Some(CHILD);
@@ -93,16 +96,16 @@ fn other_delegates_never_name_a_pin_even_with_a_failed_landing() {
         change::Delegate::Merge { base: fixtures::BASE, from: Some(fixtures::HEAD) },
         change::Delegate::Gate { number: 1, head: fixtures::HEAD },
     ] {
-        let mut d = failed_round(reasons()[0]);
-        delegate(&mut d, kind);
+        let mut d = failed_round(reasons()[0].clone());
+        delegate(&mut d, kind.clone());
         assert_eq!(d.workspace_item(seed(false)).expect("delegate checkout").pin, None, "{kind:?}");
     }
 }
 
 #[test]
 fn read_only_repairs_goal_runs_and_landing_prepares_name_no_pin() {
-    let why = reasons()[0];
-    let mut d = failed_round(why);
+    let why = reasons()[0].clone();
+    let mut d = failed_round(why.clone());
     delegate(&mut d, change::Delegate::Repair(why));
     for context in [false, true] {
         let mut repository = adopted();
@@ -176,7 +179,7 @@ fn terminal(d: &mut Domain, failed: bool, no_change: bool, flake: bool, cancelle
 #[test]
 fn a_delegated_landing_repairs_base_survives_into_the_landed_result_words() {
     for why in reasons() {
-        let mut d = failed_round(why);
+        let mut d = failed_round(why.clone());
         delegate(&mut d, change::Delegate::Repair(why));
         let expected =
             skein_lib::bytes::concat(&[b"landing gate 0 failed, judged against ", &commit_text(&fixtures::BASE)]);
@@ -203,7 +206,7 @@ fn a_delegated_landing_repairs_base_survives_into_the_landed_result_words() {
 #[test]
 fn a_landing_repair_that_fails_for_good_names_its_base_in_the_hold_account() {
     for why in reasons() {
-        let mut d = failed_round(why);
+        let mut d = failed_round(why.clone());
         delegate(&mut d, change::Delegate::Repair(why));
         terminal(&mut d, true, false, false, false, b"cannot fix the gate");
         let expected = skein_lib::bytes::concat(&[
@@ -234,8 +237,8 @@ fn a_landing_repair_that_fails_for_good_names_its_base_in_the_hold_account() {
 #[test]
 fn an_unpinned_landing_repair_keeps_its_existing_account_and_result_words() {
     for keep_receipt in [false, true] {
-        let why = reasons()[0];
-        let mut d = failed_round(why);
+        let why = reasons()[0].clone();
+        let mut d = failed_round(why.clone());
         if keep_receipt {
             let key = d.landing.receipts.iter().next().expect("receipt").0.clone();
             d.landing.receipts.get_mut(&key).expect("receipt").base = None;
@@ -259,8 +262,8 @@ fn a_named_base_does_not_change_no_change_flake_or_cancellation_accounts() {
         (false, true, false, true, None),
         (false, false, true, false, Some(b"its repair, task 90, was cancelled: unchanged".as_slice())),
     ] {
-        let why = reasons()[0];
-        let mut d = failed_round(why);
+        let why = reasons()[0].clone();
+        let mut d = failed_round(why.clone());
         delegate(&mut d, change::Delegate::Repair(why));
         terminal(&mut d, false, no_change, flake, cancelled, b"unchanged");
         let row = d.change(fixtures::CHANGE).expect("repair account");

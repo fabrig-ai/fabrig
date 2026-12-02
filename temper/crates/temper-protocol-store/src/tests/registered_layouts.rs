@@ -1530,6 +1530,8 @@ fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_o
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     let (cold, _) = fixtures::change_row(c::State::Opening { requested: false }).split();
     let documents = d::Documents {
+        unsaved_holding: None,
+        ending: None,
         work: cold.task,
         repository: cold.repository,
         reference: b"refs/temper/7/d7".as_slice().into(),

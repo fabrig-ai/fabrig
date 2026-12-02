@@ -20,7 +20,8 @@ This document holds preparing landing candidates and rounds, split from [`landin
   (`forge/branches.md`), the landing's task; each held by the landing
   from its making, since its members are sealed. The round's job pushes
   each member's prefix to its branch, expecting the branch new; a member
-  that conflicted, or left, has none in that round.
+  whose conflict the stack left (1.4), or that left, has none in that
+  round.
 - **A round ends** at its turn, when a member leaves after the job
   stacked it (`landing.md`, 4.3), but for a unit a whole search blames, or when its base
   goes stale (`landing-turn.md`, section 1). Ended
@@ -119,13 +120,17 @@ The default, for a project with no prepare command:
   any result, and a result of 4,096 bytes (`worker/jobs.md`, 2) could
   not hold five members' trailers of up to 4,096 bytes each.
 - **A conflict:** a member that cannot merge cleanly onto the prefix
-  below is skipped; the job stacks the next on that prefix. In the
-  same job it merges the conflicting head onto the round's base:
-  a conflict there is with the branch, uses that merge's files, and
-  the change resolves (`landing.md`, section 3). Otherwise it conflicts only with an
-  earlier member, uses the stack's files and waits first in line:
-  once that earlier member lands, any conflict is with the branch.
-  A member stacked directly onto the base conflicts with the branch.
+  below is first told apart. In the same job it merges the
+  conflicting head onto the round's base: a conflict there is with
+  the branch and uses that merge's files. Otherwise it conflicts only
+  with an earlier member and uses the stack's files. A member stacked
+  directly onto the base conflicts with the branch. The job then runs
+  the repository's hooks on it (1.4). A member whose conflict they
+  settle stays, its prefix the settled merge. One they leave is
+  skipped, and the job stacks the next on the same prefix. A conflict
+  left with the branch makes its change resolve (`landing.md`,
+  section 3). One left with an earlier member alone waits first in
+  line: once that member lands, any conflict is with the branch.
 - **Authored and committed** by the repository's git identity
   (`../protocol/credentials-git-identities.md`, 1), both ways: the identity the
   deployment's agents' commits carry, and temper's own.
@@ -179,8 +184,9 @@ The default, for a project with no prepare command:
   forge refuses waits `read`, bounded by the stall
   (`landing-waits.md`, 3). The prefix
   below is that of the nearest member below with one in the round, or
-  the commit the round stacks from. A member the job's result names in
-  a conflict leaves (`landing.md`, 4.3), saying which.
+  the commit the round stacks from. A prefix taken this way, without
+  the report, counts as settled (1.4). A member the job's result names
+  in a conflict leaves (`landing.md`, 4.3), saying which.
 - **A job's own failure** (a preparation that fails, a push refused, a
   deadline passed) is the project's, not a member's: jig tries it
   again within the job's tries, then holds it, and the landing holds,
@@ -223,6 +229,85 @@ The default, for a project with no prepare command:
   member to a resolution as 1.2's does.
 - **Its contract** (the arguments, the files, their formats, the
   environment, the exit codes) is `../protocol/tooling.md`.
+
+### 1.4 Settling a conflict in the stack
+
+temper's own prepare (1.2) runs the repository's `pre-merge` and
+`merge` hooks on a member whose merge conflicts, as its change's merge
+job would, and a member whose conflict they settle stays in its round
+(`../draft/settle-while-stacking.md`, sections 4 to 7).
+
+- **Where:** at a member whose head does not merge cleanly onto the
+  prefix below, whether the conflict is with the branch or with an
+  earlier member, once the job has told which (1.2), and only where
+  its request asks for the hooks (`../protocol/tooling.md`, 4,
+  `hooks`), as every request this build's engine makes does. A clean
+  merge runs no hook, so a round with no conflict costs no more than
+  before. A project's prepare command (1.3) settles its own conflicts.
+  Under `queue` nothing changes: a change's own merge job runs the
+  hooks (`forge/change/repairs-resolutions.md`, 1).
+- **How, as its change's merge job would merge it**
+  (`worker/jobs.md`, 2, kind 1; `../protocol/tooling.md`, 4.1 and
+  4.3): from a clean checkout of the member's head, `pre-merge` where
+  the head holds it, then the prefix below merged in, not committed,
+  then `merge` where anything is still in conflict. This is a
+  resolution's orientation: HEAD is the member's head, stage 2, and
+  the prefix below is the commit merged in, stage 3. So each rule
+  settles a file as it does at that change's own merge: the journeys'
+  rule takes the prefix's copy, and the baseline rule declines an
+  incoming-only `# Raised:` line (fabrig's `tools/merge/README.md`).
+- **Settled:** nothing is left in conflict once `pre-merge`'s trees
+  are merged, or `merge` exits 0 with no file unmerged and none still
+  marked, as a merge job's delivery is checked
+  (`../protocol/tooling.md`, 4.1). The job commits the tree the hooks
+  staged in the index, and nothing else of the work tree, as the
+  member's prefix by its `combine` (1.2). Under `merge` the commit has
+  two parents, the prefix below first and the member's head second,
+  and the member's `message`. Under `squash` it has one parent, the
+  prefix below, and the member's squash message. A member that brings
+  its upstream's commits is merged, as ever. The next member is
+  stacked onto that prefix.
+- **Left:** otherwise the job abandons that merge, checks out the
+  prefix below again, clean, and skips the member as 1.2 says, with
+  the kind and files of the merge that told it apart and why the
+  hooks left it (`../protocol/tooling.md`, 4, `left`). The member
+  leaves as `landing.md`, 4.3 says, with its whole unit and its
+  dependents. A hook never fails the prepare job, and a job's own
+  failure keeps its meaning (1.2).
+- **One clock:** the job's deadline is the longer of 10 minutes and
+  the project's `hook_timeout_max_seconds` (`landing-settings.md`,
+  1.1), as a merge job's is that ceiling (`worker/jobs.md`, 2). The
+  job runs a hook only where what is left of its deadline covers that
+  hook's time and a margin for the stacking and the pushes still to
+  come (`worker/jobs.md`, 2, kind 1). Otherwise the member leaves,
+  its reason `deadline`, and no more hooks run in that attempt. A
+  retry starts its clock again and runs the hooks for the members
+  above the prefixes found pushed (1.2).
+- **The train waits on it:** while a hook runs, the round is held in
+  its preparation, where without the hooks the member would leave and
+  the train go on without it. One settlement costs a hook's run. It
+  saves the member's resolution, its wait for a later round and, in a
+  batch, the stack above it being made again
+  (`../draft/settle-while-stacking.md`, sections 2 and 6).
+- **A settled member is an ordinary member.** Its prefix is pushed,
+  keyed by its tree (`landing-proof.md`, 1.1), proved at the top with
+  the others, probed and blamed as any other (`landing-search.md`, 4
+  and 7). Its judgement gates' `clean` verdicts don't carry over a
+  settled conflict: they are asked again at its prefix, and the
+  landing waits for them there (`landing.md`, section 3).
+- **Kept with its prefix:** as the landing takes a settled member's
+  prefix from the job's report (1.2), the member keeps its settlement
+  beside it: how many files the hooks settled and their sample, as
+  the report gives them. So a restart keeps it too. A prefix taken
+  without the job's report (1.2, *Lost or partial*) can't show that
+  it merged clean, so it counts as settled, its files unknown. A
+  prefix rebuilt in a later round drops its settlement, and runs the
+  hooks again if it conflicts again (1.1).
+- **Seen:** a `settled` event in the landing history
+  (`landing-history.md`, 2.2), the settled member's line in `landing
+  show` (`landing.md`, section 14), and the repair brief of a member
+  settled at the prefix it is repaired at (`landing-search.md`, 7;
+  `landing-proof.md`, 2.3).
 
 ## 2. Open questions
 

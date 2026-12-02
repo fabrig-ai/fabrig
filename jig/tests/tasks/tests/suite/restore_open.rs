@@ -23,6 +23,7 @@ fn proposals() -> [(Stored, Vec<Stored>); 2] {
             state: tasks::ProposalState::Pending {
                 holder: tasks::ProposalHolder::Person(PERSON),
                 since: world.env.wall,
+                holding: None,
             },
         },
     });

@@ -99,6 +99,7 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
             holder: task::EscalationHolder::Role { project: 3, role: 7 },
             entry: 43,
             since: Wall::from_nanos(47),
+            holding: None,
         },
         proposal: Some(Box::new(task_proposal())),
         number: new.number,

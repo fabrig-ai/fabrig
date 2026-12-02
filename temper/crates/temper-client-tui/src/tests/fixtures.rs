@@ -532,6 +532,7 @@ impl GoalCase {
                         | w::Watch::Devices
                         | w::Watch::Drafts(_)
                         | w::Watch::Offers
+                        | w::Watch::Chats(_)
                         | w::Watch::Copy(_)
                         | w::Watch::Findings(_) => continue,
                     };

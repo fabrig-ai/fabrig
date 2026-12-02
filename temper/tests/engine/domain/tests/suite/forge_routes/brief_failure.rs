@@ -198,7 +198,7 @@ fn a_repair_with_neither_section_ends_held_naming_the_reason() {
     assert!(matches!(change_row.change.state, temper_engine_domain_forge_change::State::Repairing { .. }));
     let panel = world.oracle_document(world.signed_in.expect("owner"), 1, change).expect("change panel");
     let forge_top::Document::Change(panel) = panel else { panic!("change panel") };
-    assert_eq!(panel.step, forge_top::PanelStep::Repairing(temper_engine_domain_forge_change::Repair::Ci));
+    assert_eq!(panel.step, forge_top::PanelStep::Repairing(temper_client_protocol_wire::v1::Reason::Ci));
     assert_eq!(panel.hold, None, "the repair's failure hold is independent of the change's stall");
     world.fail_brief_reads = None;
     world.send(engine::Event::Party(engine::PartyInput::Act {

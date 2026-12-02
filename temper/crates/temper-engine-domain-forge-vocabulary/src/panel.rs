@@ -14,8 +14,12 @@ pub const MARKED: u32 = 32;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum PanelStep {
     Ended,
-    Ready { landing: Option<u64> },
-    Preparing { landing: Option<u64> },
+    Ready {
+        landing: Option<u64>,
+    },
+    Preparing {
+        landing: Option<u64>,
+    },
     Taking,
     Producing,
     Opening,
@@ -23,16 +27,39 @@ pub enum PanelStep {
     Reopening,
     Checking,
     Gating,
-    Queued { place: u32, ahead: Box<[u64]> },
+    Queued {
+        place: u32,
+        ahead: Box<[u64]>,
+    },
     First,
     Updating,
     Resolving,
-    Repairing(change::Repair),
+    /// The displayed reason, without the repair brief's evidence.
+    Repairing(temper_client_protocol_wire::v1::Reason),
     Landing,
-    Landed { merge: [u8; 32] },
-    Verifying { merge: [u8; 32], tiers: Box<[Box<[u8]>]> },
-    Red { merge: [u8; 32], tiers: Box<[Box<[u8]>]> },
-    Cleared { merge: [u8; 32], tiers: Box<[Box<[u8]>]>, uncleared: bool },
+    Landed {
+        merge: [u8; 32],
+    },
+    Verifying {
+        merge: [u8; 32],
+        tiers: Box<[Box<[u8]>]>,
+    },
+    Red {
+        merge: [u8; 32],
+        tiers: Box<[Box<[u8]>]>,
+    },
+    Cleared {
+        merge: [u8; 32],
+        tiers: Box<[Box<[u8]>]>,
+        uncleared: bool,
+    },
+}
+impl PanelStep {
+    /// Project the repair reason shared by the change panel and row attention.
+    #[must_use]
+    pub fn repairing(why: &change::Repair) -> Self {
+        Self::Repairing(crate::parts::reason_to_record(why))
+    }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PanelGate {

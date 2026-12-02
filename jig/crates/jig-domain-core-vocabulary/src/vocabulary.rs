@@ -219,6 +219,7 @@ pub enum ToolKind {
         question: u64,
     },
     /// A reference granted only to defer this question at its current holder.
+    DeferHolding,
     DeferQuestion {
         target: u64,
         question: u64,
@@ -263,9 +264,11 @@ impl ToolKind {
             Self::Settings => ToolFamily::Settings,
             Self::Ask => ToolFamily::Ask,
             Self::Delegate => ToolFamily::Delegate,
-            Self::Message { .. } | Self::AnswerQuestion { .. } | Self::DeferQuestion { .. } | Self::MarkRead => {
-                ToolFamily::Message
-            }
+            Self::Message { .. }
+            | Self::AnswerQuestion { .. }
+            | Self::DeferQuestion { .. }
+            | Self::DeferHolding
+            | Self::MarkRead => ToolFamily::Message,
             Self::Control => ToolFamily::Control,
             Self::Decide => ToolFamily::Decide,
             Self::Propose => ToolFamily::Propose,

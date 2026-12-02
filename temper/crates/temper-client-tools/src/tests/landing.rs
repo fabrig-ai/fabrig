@@ -19,6 +19,7 @@ fn panel(phase: w::LandingPhase) -> w::LandingPanel {
     let mut members = List::with_capacity(1);
     members
         .push(w::Member {
+            settled: None,
             head: None,
             left: None,
             judgement: None,
@@ -817,6 +818,56 @@ fn a_stack_shows_each_head_prefix_and_outcome_in_order_in_text_and_json() {
     assert!(text.contains("left: head moved to 99999999"));
     assert!(json.contains("\"landed\":\"40404040"));
     assert!(json.contains("\"head_moved\":\"99999999"));
+}
+
+#[test]
+fn a_members_settlement_shows_the_file_sample_cut_or_unknown_in_text_and_json() {
+    for (count, cut, words, expected) in [
+        (None, false, None, None),
+        (
+            Some(3),
+            false,
+            Some("  settled in the stack: 3 files: a, b, c\n"),
+            Some(br#"{"count":3,"files":["a","b","c"],"cut":false}"#.as_slice()),
+        ),
+        (
+            Some(5),
+            true,
+            Some("  settled in the stack: 5 files: a, b, c, …\n"),
+            Some(br#"{"count":5,"files":["a","b","c"],"cut":true}"#.as_slice()),
+        ),
+        (
+            Some(0),
+            false,
+            Some("  settled in the stack: files unknown\n"),
+            Some(br#"{"count":0,"files":[],"cut":false}"#.as_slice()),
+        ),
+    ] {
+        let mut panel = panel(w::LandingPhase::Proving);
+        if let Some(count) = count {
+            let files = if count == 0 {
+                List::with_capacity(0)
+            } else {
+                List::from_boxed(Box::new([
+                    Box::from(b"a".as_slice()),
+                    Box::from(b"b".as_slice()),
+                    Box::from(b"c".as_slice()),
+                ]))
+            };
+            panel.members.get_mut(0).unwrap().settled = Some(w::LandingSettlement { count, files, cut });
+        }
+        let text = read_panel(&panel, false);
+        match words {
+            Some(words) => assert!(f::has(&text, words.as_bytes())),
+            None => assert!(!f::has(&text, b"  settled in the stack:")),
+        }
+        let json: serde_json::Value = serde_json::from_slice(&read_panel(&panel, true).stdout).unwrap();
+        let expected = match expected {
+            Some(bytes) => Some(serde_json::from_slice(bytes).unwrap()),
+            None => None,
+        };
+        assert_eq!(json["members"][0].get("settled"), expected.as_ref());
+    }
 }
 
 fn wait(on: w::LandingWaitFor) -> w::LandingWait {

@@ -5,7 +5,7 @@ use super::{
 };
 use temper_fake_git::counts::Remote as _;
 use temper_worker_domain_checkout::{
-    Admission,
+    Admission, DocumentsSavePhase,
     documents::{Change, Edit, Item, Operation, Saved},
     git::Missing,
     goal_plan::Why,
@@ -337,6 +337,7 @@ pub fn interleaving(seed: u64) {
     let mut rng = skein_lib::Rng::new(seed);
     let mut ref_head = None;
     let mut ours = None;
+    let unchanged = Saved::Landing(Box::new(Landing::Unchanged));
     for _ in 0..4 {
         let workspace = ready(&prepare(world, ours, None));
         for i in 0..8 {
@@ -369,9 +370,18 @@ pub fn interleaving(seed: u64) {
                         assert_eq!(saved, Saved::Landing(Box::new(Landing::Moved)));
                     }
                     assert!(world.document_ops.iter().rev().any(|op| matches!(op, Operation::Push { expected, .. } if *expected == world.forge.parent(commit).map(translate::commit))));
+                } else if let Request::TellDocuments { hold, outcome, phase, .. } = request {
+                    assert!(!ending, "an unchanged run-end save answers directly");
+                    assert_eq!(Some(hold), world.hold);
+                    assert_eq!(phase, DocumentsSavePhase::Delivery);
+                    assert_eq!(*outcome, Landing::Unchanged);
+                    let reply = world.finish(Event::DocumentsTold { hold, answer: Ok(()) }, false);
+                    let (_, saved) = answer(reply, false);
+                    assert_eq!(saved, unchanged);
                 } else {
                     let (_, saved) = answer(request, ending);
                     assert!(matches!(saved, Saved::Invalid(_) | Saved::Landing(_)));
+                    assert!(ending || saved != unchanged, "an unchanged delivery must be told before it answers");
                 }
                 if ending {
                     break;

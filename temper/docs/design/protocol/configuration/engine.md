@@ -136,7 +136,9 @@ these names and forms instead (`../ci-file.md`;
   `tasks.result_bytes` at least 4,096. A start below either bound is
   refused, naming the limit, its configured bytes and what the prepare
   job needs. The engine and worker profiles must also hold their carriers
-  (`../../domain/worker/jobs.md`).
+  (`../../domain/worker/jobs.md`). The kind's deadline of 86,400 seconds
+  is bound by no limit of the engine's, and a worker that declares kind 1
+  with less takes no prepare until it restarts (`../wires.md`, 8).
 - **The batch,** beside `by`: `batch`, a u16 from 1 to the deployment's
   `forge.landing_members`, 1 when absent: the most changes a landing
   into a repository's main forms with (`../../domain/landing-turn.md`, section 2, and `../../domain/landing-settings.md`, section 1.1

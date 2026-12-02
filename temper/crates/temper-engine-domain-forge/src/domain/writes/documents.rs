@@ -1,9 +1,10 @@
 //! Admission and settlement of a work's full documents ref
 //! (temper/docs/design/domain/documents/README.md, 4).
+use super::super::copy_holdings;
 use super::{Domain, Limits, Name, Operation, Request, Sender, Stored, What, WriteState, Written, save};
 use crate::{
-    Class, CopyLanding, CopyPushReason, CopySave, Documents, DocumentsChange, Key, News, PendingDocumentsChange, Topic,
-    commit_text,
+    Class, CopyHoldingKind, CopyLanding, CopyPushReason, CopySave, Documents, DocumentsChange, DocumentsEnding,
+    DocumentsSavePhase, Key, News, PendingDocumentsChange, Topic, commit_text,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
@@ -39,7 +40,16 @@ pub(in crate::domain) fn start(
     out: &mut Queue<Request>,
 ) {
     let Some((repository, reference)) = d.start_documents_ref(task, source, bound) else { return };
-    let row = Documents { work: task, repository, reference, head: Some(commit), saved: None, source: Some(source) };
+    let row = Documents {
+        work: task,
+        repository,
+        reference,
+        head: Some(commit),
+        saved: None,
+        source: Some(source),
+        unsaved_holding: None,
+        ending: None,
+    };
     d.documents.insert(task, row.clone()).expect("one documents record per work");
     out.push(Request::Save { record: Stored::Documents(row), read_afresh: None, release: None });
 }
@@ -178,6 +188,11 @@ impl Domain {
         }
     }
 
+    fn ending_save(&self, task: u64, attempt: u64) -> Option<&DocumentsEnding> {
+        let ending = self.documents(task)?.ending.as_ref()?;
+        if ending.attempt == attempt { Some(ending) } else { None }
+    }
+
     fn documents_head(&self, task: u64) -> Option<Commit> {
         self.documents.get(&task)?.head
     }
@@ -188,21 +203,45 @@ impl Domain {
         if row.source.is_some() { None } else { row.head }
     }
 
-    /// Confirm a reported push or schedule its full-ref readback.
+    /// Confirm a reported push or delivery no-op, or schedule a full-ref readback.
     pub fn tell_documents_push(
         &mut self,
         at: Wall,
         name: &Name,
         sender: Sender,
         outcome: CopyLanding,
+        phase: Option<DocumentsSavePhase>,
         out: &mut Queue<Request>,
     ) -> Result<(), &'static [u8]> {
-        let Sender::Attempt { task, .. } = sender else { return Err(NO_PUSH) };
-        let Some(entry) = self.documents_write(name, sender) else { return Err(NO_PUSH) };
-        if entry.state != WriteState::Admitted {
-            return if self.documents_were_told(name, sender, &outcome, true) { Ok(()) } else { Err(NO_PUSH) };
+        let Sender::Attempt { task, attempt } = sender else { return Err(NO_PUSH) };
+        if phase == Some(DocumentsSavePhase::Delivery) && outcome == CopyLanding::Unchanged {
+            if self.documents_push_waiting(name, sender) {
+                return Err(WAITING);
+            }
+            // No ref or save row is needed when there is nothing at all to save.
+            if self.documents(task).is_some() {
+                keep_save(self, name, task, at, outcome, None, out);
+            }
+            return Ok(());
         }
+        let Some(entry) = self.documents_write(name, sender) else { return Err(NO_PUSH) };
         let Operation::Push { before, after } = entry.operation else { unreachable!("the documents entry is a push") };
+        if entry.state != WriteState::Admitted {
+            let repeated_end = phase == Some(DocumentsSavePhase::RunEnd)
+                && if let Some(ending) = self.ending_save(task, attempt) {
+                    ending.save.outcome == outcome
+                        || entry.state == WriteState::Confirmed
+                            && matches_reported_failure(&outcome)
+                            && ending.save.outcome == (CopyLanding::Landed { commit: after })
+                } else {
+                    false
+                };
+            return if repeated_end || self.documents_were_told(name, sender, &outcome, true) {
+                Ok(())
+            } else {
+                Err(NO_PUSH)
+            };
+        }
         let previous = self.documents_head(task);
         let (state, head) = match &outcome {
             CopyLanding::Landed { commit } if *commit == after && before == self.documents_lease(task) => {
@@ -214,7 +253,12 @@ impl Domain {
             CopyLanding::Unchanged | CopyLanding::Conflicted { .. } | CopyLanding::Refused => return Err(NO_PUSH),
         };
         let order = entry.order;
-        if !keep_save(self, name, task, at, outcome, head, out) {
+        let kept = if phase == Some(DocumentsSavePhase::RunEnd) {
+            keep_ending(self, name, task, DocumentsEnding { attempt, save: CopySave { at, outcome } }, head, out)
+        } else {
+            keep_save(self, name, task, at, outcome, head, out)
+        };
+        if !kept {
             return Err(b"there is no room for the work's documents record");
         }
         let row = self.writes.get_mut(name).expect("told write record");
@@ -246,16 +290,36 @@ impl Domain {
         outcome: CopyLanding,
         out: &mut Queue<Request>,
     ) {
-        let Sender::Attempt { task, .. } = sender else { return };
-        let has_own_record = match self.documents.get(&task) {
+        let Sender::Attempt { task, attempt } = sender else { return };
+        let qualifies = match self.documents(task) {
+            Some(Documents { saved: Some(save), .. }) => failure_words(&save.outcome).is_none(),
+            Some(_) | None => true,
+        };
+        let ending = self.ending_save(task, attempt).cloned();
+        let reported = match ending {
+            Some(ending) if successful(&ending.save.outcome) => ending.save.outcome,
+            Some(_) | None => outcome,
+        };
+        let has_own_record = match self.documents(task) {
             Some(row) => row.source.is_none(),
             None => false,
         };
-        let nothing_saved = outcome == CopyLanding::Unchanged && !has_own_record;
-        if !(nothing_saved || self.documents_were_told(name, sender, &outcome, false)) {
-            keep_save(self, name, task, at, outcome.clone(), None, out);
-        }
-        let Some(why) = failure_words(&outcome) else { return };
+        let nothing_saved = reported == CopyLanding::Unchanged && !has_own_record;
+        let pending = if let Some(row) = self.documents.get_mut(&task)
+            && let Some(ending) = &row.ending
+            && ending.attempt <= attempt
+        {
+            row.ending = None;
+            true
+        } else {
+            false
+        };
+        let kept = if pending || !(nothing_saved || self.documents_were_told(name, sender, &reported, false)) {
+            keep_save(self, name, task, at, reported.clone(), None, out)
+        } else {
+            self.documents(task).is_some()
+        };
+        let Some(why) = failure_words(&reported) else { return };
         let stay = match self.documents_head(task) {
             Some(commit) => {
                 let digits = commit_text(&commit);
@@ -272,6 +336,9 @@ impl Domain {
             &stay,
             b"; the edits since weren't kept.",
         ]);
+        if kept && qualifies && !self.releases.contains_key(&task) {
+            copy_holdings::start(self, task, CopyHoldingKind::Documents, at, &words, out);
+        }
         super::super::copy_repair::news(self, task, Class::Kept, &words, out);
     }
 }
@@ -304,7 +371,7 @@ pub(super) fn settle_readback(
     out: &mut Queue<Request>,
 ) -> bool {
     let Some(written) = d.write_entry(name, order) else { return false };
-    let Sender::Attempt { task, .. } = written.sender else { return false };
+    let Sender::Attempt { task, attempt } = written.sender else { return false };
     let Operation::Push { before, after } = written.operation else {
         return false;
     };
@@ -312,7 +379,23 @@ pub(super) fn settle_readback(
     // A late readback confirms this entry but cannot move the head back.
     let previous = d.documents_head(task);
     let head = if state == WriteState::Confirmed && d.documents_lease(task) == before {
-        if !keep_save(d, name, task, at, CopyLanding::Landed { commit: after }, Some(after), out) {
+        let landed = CopyLanding::Landed { commit: after };
+        let kept = if d.ending_save(task, attempt).is_some()
+            && let Some(latest) = d.documents_write(name, written.sender)
+            && latest.order == order
+        {
+            keep_ending(
+                d,
+                name,
+                task,
+                DocumentsEnding { attempt, save: CopySave { at, outcome: landed } },
+                Some(after),
+                out,
+            )
+        } else {
+            keep_save(d, name, task, at, landed, Some(after), out)
+        };
+        if !kept {
             return false;
         }
         Some(after)
@@ -344,28 +427,88 @@ fn keep_save(
     confirmed: Option<Commit>,
     out: &mut Queue<Request>,
 ) -> bool {
-    let Some((repository, reference)) = reference(name) else { return false };
+    let Some(row) = document_row(d, name, work, confirmed) else { return false };
+    row.saved = Some(CopySave { at, outcome: outcome.clone() });
+    save_documents(row, out);
+    if (successful(&outcome) || outcome == CopyLanding::Moved)
+        && let Some(record) = &row.unsaved_holding
+        && record.holding.was_heard()
+    {
+        copy_holdings::settle(d, work, CopyHoldingKind::Documents, out);
+    }
+    true
+}
+
+fn keep_ending(
+    d: &mut Domain,
+    name: &Name,
+    work: u64,
+    ending: DocumentsEnding,
+    confirmed: Option<Commit>,
+    out: &mut Queue<Request>,
+) -> bool {
+    let Some(row) = document_row(d, name, work, confirmed) else { return false };
+    row.ending = Some(ending);
+    save_documents(row, out);
+    true
+}
+
+fn document_row<'a>(d: &'a mut Domain, name: &Name, work: u64, confirmed: Option<Commit>) -> Option<&'a mut Documents> {
+    let (repository, reference) = reference(name)?;
     if !d.documents.contains_key(&work)
         && d.documents
             .insert(
                 work,
-                Documents { work, repository, reference: reference.clone(), head: None, saved: None, source: None },
+                Documents {
+                    work,
+                    repository,
+                    reference: reference.clone(),
+                    head: None,
+                    saved: None,
+                    source: None,
+                    unsaved_holding: None,
+                    ending: None,
+                },
             )
             .is_err()
     {
-        return false;
+        return None;
     }
     let row = d.documents.get_mut(&work).expect("kept documents record");
     if row.repository != repository || row.reference != reference {
-        return false;
+        return None;
     }
     if let Some(commit) = confirmed {
         row.head = Some(commit);
         row.source = None;
     }
-    row.saved = Some(CopySave { at, outcome });
+    Some(row)
+}
+
+fn save_documents(row: &Documents, out: &mut Queue<Request>) {
     out.push(Request::Save { record: Stored::Documents(row.clone()), read_afresh: None, release: None });
-    true
+}
+
+fn matches_reported_failure(outcome: &CopyLanding) -> bool {
+    match outcome {
+        CopyLanding::Failed | CopyLanding::Explained(_) => true,
+        CopyLanding::Conflicted { .. }
+        | CopyLanding::Landed { .. }
+        | CopyLanding::Moved
+        | CopyLanding::Refused
+        | CopyLanding::Unchanged => false,
+    }
+}
+
+fn successful(outcome: &CopyLanding) -> bool {
+    match outcome {
+        CopyLanding::Landed { .. } | CopyLanding::Unchanged => true,
+        CopyLanding::Conflicted { .. }
+        | CopyLanding::Moved
+        | CopyLanding::Failed
+        | CopyLanding::Explained(_)
+        | CopyLanding::Refused => false,
+    }
 }
 
 fn failure_words(outcome: &CopyLanding) -> Option<&[u8]> {
@@ -388,13 +531,13 @@ fn failure_words(outcome: &CopyLanding) -> Option<&[u8]> {
             CopyPushReason::Nothing => b"there was nothing to push",
             CopyPushReason::Unknown => b"the push failed",
         }),
-        CopyLanding::Landed { .. } | CopyLanding::Unchanged | CopyLanding::Conflicted { .. } | CopyLanding::Refused => {
-            None
-        }
+        CopyLanding::Refused => Some(b"the save was refused"),
+        CopyLanding::Landed { .. } | CopyLanding::Unchanged | CopyLanding::Conflicted { .. } => None,
     }
 }
 
 pub(in crate::domain) fn erase(d: &mut Domain, work: u64, out: &mut Queue<Request>) -> bool {
+    copy_holdings::settle(d, work, CopyHoldingKind::Documents, out);
     let Some(row) = d.documents.remove(&work) else { return false };
     super::remove(d, &crate::tiers::name(row.repository, &row.reference), out);
     out.push(Request::Erase { key: Key::Documents { work } });

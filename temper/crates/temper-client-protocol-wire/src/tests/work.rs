@@ -193,6 +193,7 @@ fn work_wire_round_trips_without_moving_existing_tags() {
 fn copy_answer() -> w::CopyAnswer {
     w::CopyAnswer {
         attended: false,
+        repair_holding: None,
         started: List::with_capacity(0),
         offers: List::with_capacity(0),
         branch: b"temper/7/p7".as_slice().into(),
@@ -275,6 +276,7 @@ fn the_previous_copy_layout_defaults_work_facts() {
         questions: List::from_boxed(Box::new([w::CopyWorkQuestion { task: 43, number: 9, suggestion: None }])),
         answered: 2,
         cut: true,
+        title: b"A work root".as_slice().into(),
     }]));
     let encoded = answer.encode(&w::CEILINGS).unwrap();
     let mut workspace = Workspace::new();
@@ -293,6 +295,7 @@ fn the_previous_copy_layout_defaults_work_facts() {
     assert!(work.questions.is_empty());
     assert_eq!(work.answered, 0);
     assert!(!work.cut);
+    assert!(work.title.is_empty());
 }
 
 #[test]
@@ -396,6 +399,7 @@ fn documents_reads_and_answers_round_trip_at_the_frozen_version() {
     let answer = w::TaskDetailsAnswer {
         copy: None,
         documents: Some(w::DocumentsSummary {
+            unsaved_holding: None,
             reference: b"refs/temper/1/d7".as_slice().into(),
             head: Some([6; 32]),
             saved: Some(w::CopySaved { at: 91, outcome: w::CopySaveOutcome::Landed }),

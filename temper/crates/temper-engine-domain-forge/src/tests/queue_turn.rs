@@ -51,7 +51,7 @@ fn changes_setup(state: change::State, second_since: Wall) -> Domain {
     }
     d
 }
-fn pending(task: u64) -> PendingStep {
+pub(super) fn pending(task: u64) -> PendingStep {
     PendingStep {
         progress: List::uncapped(),
         task,

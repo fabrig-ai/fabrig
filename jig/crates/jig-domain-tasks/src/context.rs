@@ -81,8 +81,8 @@ fn read(domain: &Domain, task: &TaskRecord, ended_work: Option<WorkFacts>) -> Op
     if crate::questions::holdings::gives_reason(domain, task) {
         reasons = reasons.union(Reasons::QUESTION);
     }
-    for word in task.unrecorded() {
-        if word.kind == crate::MessageKind::Words {
+    for message in task.unrecorded() {
+        if message.word.kind == crate::MessageKind::Words {
             reasons = reasons.union(Reasons::WORDS);
             break;
         }
@@ -359,21 +359,21 @@ fn delegates(domain: &Domain, task: &TaskRecord) -> Box<[DelegateState]> {
 
 fn inbox(domain: &Domain, task: &TaskRecord) -> Box<[Word]> {
     let number = task.number;
-    let waiting = crate::proposals::waiting_for(domain, number);
-    let escalations = crate::escalation::waiting_for(domain, number);
+    let waiting = crate::decision_holdings::project(domain, number, false);
     let questions = crate::questions::waiting_for(domain, number);
     let holdings = crate::connector_holdings::project(task);
+    let kept = crate::words::project(task);
     let capacity = task.inbox.len().checked_add(waiting.len()).expect("bounded inbox and proposals");
-    let capacity = capacity.checked_add(escalations.len()).expect("bounded inbox and decisions");
     let capacity = capacity.checked_add(questions.len()).expect("bounded inbox and questions");
     let capacity = capacity.checked_add(holdings.len()).expect("bounded inbox and holdings");
+    let capacity = capacity.checked_add(kept.len()).expect("bounded kept-message entries");
     let mut unordered = List::with_capacity(u32::try_from(capacity).expect("bounded inbox and proposals"));
     for word in &task.inbox {
         if !crate::inbox::held_words(task.executor(), task.requester, word) {
             unordered.push(word.clone()).expect("inbox counted");
         }
     }
-    for entries in [waiting, escalations, questions, holdings] {
+    for entries in [waiting, questions, holdings, kept] {
         for word in entries {
             unordered.push(word).expect("virtual entry counted");
         }

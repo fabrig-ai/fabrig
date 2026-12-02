@@ -20,12 +20,12 @@ pub enum NewsClass {
 }
 
 /// Notifications about a connector-owned holding.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum HoldingNews {
     Heard { attempt: u32, at: Wall },
     Refused,
     Ended,
-    Deferred,
+    Deferred { attempt: u32, until: DeferUntil, words: Box<[u8]> },
     DeferralEnded { met: bool },
     DeferRefused { refusal: DeferralRefusal },
 }
@@ -69,7 +69,7 @@ pub enum Up {
     /// Deliver a word already numbered by the root.
     Notice { task: u64, word: Word },
     /// Unasked: start a generation of a holding, or repeat the current generation.
-    Hold { task: u64, subject: Box<[u8]>, generation: u64, line: Box<[u8]> },
+    Hold { task: u64, subject: Box<[u8]>, generation: u64, line: Box<[u8]>, wakes: bool },
     /// Unasked: retire the holding if this generation is still current.
     Settle { task: u64, subject: Box<[u8]>, generation: u64 },
     /// Unasked: defer the named generation on behalf of its holder.

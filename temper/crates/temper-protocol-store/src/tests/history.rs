@@ -1,7 +1,9 @@
 //! History records (domain/landing-history.md, 2, 4 and 7).
 use super::fixtures;
 use crate::{keys, records, v25};
+use skein_codec::layout::{Mode, Plan};
 use skein_lib::Wall;
+use temper_engine_domain_forge_landing::HooksLeft;
 use temper_engine_domain_forge_vocabulary::{Stored, history::*};
 
 fn check(row: Stored) {
@@ -42,8 +44,8 @@ fn kinds() -> Box<[What]> {
         What::Selected,
         What::Job { job: Job::Prepare, task: 61 },
         What::Job { job: Job::Merge, task: 62 },
-        What::Conflict { with: With::Branch, files: 12 },
-        What::Conflict { with: With::Earlier, files: 3 },
+        What::Conflict { with: With::Branch, files: 12, left: None },
+        What::Settled { with: With::Earlier, files: 3 },
         What::Asked { ask: Ask::Judgement, task: 63, gate: Some(4) },
         What::Pushed,
         What::Delivered { checked: true },
@@ -187,6 +189,13 @@ fn history_records_round_trip_every_kind_and_interval() {
 }
 
 #[test]
+fn conflict_left_reasons_round_trip_as_distinct_words() {
+    for left in [HooksLeft::Left, HooksLeft::None, HooksLeft::Failed, HooksLeft::Time, HooksLeft::Deadline] {
+        check(Stored::HistoryEvent(event(What::Conflict { with: With::Earlier, files: 3, left: Some(left) })));
+    }
+}
+
+#[test]
 fn update_history_round_trips_the_forges_base_or_its_absence() {
     for forge_base in [Some([0xa3; 32]), None] {
         for style in [skein_forge::api::UpdateStyle::Merge, skein_forge::api::UpdateStyle::Rebase] {
@@ -197,7 +206,7 @@ fn update_history_round_trips_the_forges_base_or_its_absence() {
 }
 
 #[test]
-fn update_history_written_without_the_forges_base_reads_with_none() {
+fn older_history_without_the_forges_base_or_conflict_left_reads_with_none() {
     let mut family = None;
     for candidate in crate::OWNER_SET.families {
         if candidate.name == "temper-store" {
@@ -205,36 +214,29 @@ fn update_history_written_without_the_forges_base_reads_with_none() {
         }
     }
     let family = family.unwrap();
-    let before =
-        family.current.replace(" forge_base: option fixed 32 = none", "").replace(" forge_base: option fixed 32", "");
+    let before = family
+        .current
+        .replace(" forge_base: option fixed 32 = none", "")
+        .replace(" forge_base: option fixed 32", "")
+        .replace(" left: option HistoryHooksLeft = none", "")
+        .replace(", settled: HistorySettled", "");
     let old = skein_codec::schema::parse(before.as_bytes()).unwrap();
     let new = skein_codec::schema::parse(family.current.as_bytes()).unwrap();
-    let mut plans = skein_lib::List::with_capacity(2);
-    for (source, target) in [(&new, &old), (&old, &new)] {
-        plans
-            .push(
-                skein_codec::layout::Plan::derive(
-                    source,
-                    source.root(b"HistoryEvent", None).unwrap(),
-                    &[],
-                    target,
-                    target.root(b"HistoryEvent", None).unwrap(),
-                    &[],
-                )
-                .unwrap(),
-            )
-            .unwrap();
-    }
+    let old_root = old.root(b"HistoryEvent", None).unwrap();
+    let new_root = new.root(b"HistoryEvent", None).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     for what in [
         What::Update { style: skein_forge::api::UpdateStyle::Merge, forge_base: None },
         What::Updated { outcome: UpdateOutcome::Failed, forge_base: None },
+        What::Conflict { with: With::Branch, files: 0, left: None },
     ] {
         let stored = Stored::HistoryEvent(event(what));
         let bytes = records::encode(&stored);
         // Keep the row version and value tag; only the history event's layout changes.
         let mut value: Box<[u8]> = bytes[3..].into();
-        for plan in &plans {
+        for plan in [&write_old, &read_old] {
             let mut work = skein_codec::layout::Workspace::new();
             assert!(work.fit(plan));
             let mut out = skein_lib::Buffer::with_capacity(131_072);

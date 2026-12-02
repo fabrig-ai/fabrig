@@ -451,6 +451,8 @@ impl World {
     }
 
     fn holding_entries_due(&mut self, task: u64, entries: &[tasks::HoldingEntry]) {
+        // A decision's original entry can have been supplied by a scripted root route.
+        self.message = self.message.max(self.domain.run_message(task).expect("entry holder live"));
         let entries = entries
             .iter()
             .cloned()
@@ -693,6 +695,7 @@ impl World {
             | Event::Hold { .. }
             | Event::Settle { .. }
             | Event::DeferHolding { .. }
+            | Event::DeferSubject { .. }
             | Event::HoldTask { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
@@ -835,6 +838,7 @@ impl World {
             | Event::Hold { .. }
             | Event::Settle { .. }
             | Event::DeferHolding { .. }
+            | Event::DeferSubject { .. }
             | Event::HoldTask { .. }
             | Event::HoldFrom { .. }
             | Event::EffectsSettled { .. }
@@ -890,7 +894,7 @@ impl World {
         }
         self.remember_input(&event);
         self.trace.input(self.env.now, &event);
-        if let Event::DeferHolding { until, .. } = &event {
+        if let Event::DeferHolding { until, .. } | Event::DeferSubject { until, .. } = &event {
             let subscription = match until {
                 tasks::DeferUntil::Answer { .. } => None,
                 tasks::DeferUntil::Task { .. } | tasks::DeferUntil::At { .. } => {

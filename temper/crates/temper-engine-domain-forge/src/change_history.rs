@@ -118,13 +118,13 @@ pub(crate) fn delivered(
     }
 }
 
-pub(crate) fn asked(kind: change::Delegate) -> Option<(history::Ask, Option<u16>)> {
+pub(crate) fn asked(kind: &change::Delegate) -> Option<(history::Ask, Option<u16>)> {
     match kind {
         change::Delegate::Resolve { .. } => Some((history::Ask::Resolution, None)),
         change::Delegate::Repair(why) => {
             let gate = match why {
-                change::Repair::Gate(gate) => u16::try_from(gate).ok(),
-                change::Repair::Landing { gate } | change::Repair::LandingAt { gate, .. } => Some(gate),
+                change::Repair::Gate(gate) => u16::try_from(*gate).ok(),
+                change::Repair::Landing { gate } | change::Repair::LandingAt { gate, .. } => Some(*gate),
                 change::Repair::Ci
                 | change::Repair::Semantic
                 | change::Repair::Review { .. }
@@ -133,7 +133,7 @@ pub(crate) fn asked(kind: change::Delegate) -> Option<(history::Ask, Option<u16>
             };
             Some((history::Ask::Repair, gate))
         }
-        change::Delegate::Gate { number, .. } => Some((history::Ask::Judgement, u16::try_from(number).ok())),
+        change::Delegate::Gate { number, .. } => Some((history::Ask::Judgement, u16::try_from(*number).ok())),
         change::Delegate::Produce
         | change::Delegate::Close
         | change::Delegate::Head { .. }
@@ -147,16 +147,16 @@ pub(crate) fn delegated(
     wall: Wall,
     row: &mut ChangeRow,
     child: u64,
-    kind: change::Delegate,
+    kind: &change::Delegate,
     out: &mut Queue<Request>,
 ) {
     let Some((ask, gate)) = asked(kind) else { return };
     let mut event = step(d, row, history::What::Asked { ask, gate, task: child });
     event.operation = history::Operation::Of(child);
     event.head = match kind {
-        change::Delegate::Gate { head, .. } => Some(head),
+        change::Delegate::Gate { head, .. } => Some(*head),
         change::Delegate::Resolve { base } => {
-            event.base = Some(base);
+            event.base = Some(*base);
             row.change.last_head
         }
         change::Delegate::Repair(_)
@@ -174,7 +174,7 @@ pub(crate) fn answered(
     wall: Wall,
     row: &mut ChangeRow,
     child: u64,
-    kind: change::Delegate,
+    kind: &change::Delegate,
     outcome: history::Answer,
     out: &mut Queue<Request>,
 ) {
@@ -235,7 +235,7 @@ pub(crate) fn observed_pull(d: &mut Domain, wall: Wall, task: u64, pull: &Pull, 
 }
 
 pub(crate) fn conflict(d: &mut Domain, wall: Wall, row: &mut ChangeRow, out: &mut Queue<Request>) {
-    let mut event = step(d, row, history::What::Conflict { with: history::With::Branch, files: 0 });
+    let mut event = step(d, row, history::What::Conflict { with: history::With::Branch, files: 0, left: None });
     event.head = row.change.last_head;
     event.base = base(d, row);
     write(d, wall, row, event, out);

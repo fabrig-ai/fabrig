@@ -1,5 +1,8 @@
 //! Prepare stories (temper/docs/design/domain/worker/jobs.md).
-use temper_worker_domain_world::whole::prepare::{Case, run};
+use temper_worker_domain::checkout::HookKind::{Merge, PreMerge};
+use temper_worker_domain_world::whole::prepare::{
+    Case, Effect, HookCase, HookCombine, MergeHook, PreHook, run, run_hooks,
+};
 
 #[test]
 fn a_prepare_merge_pushes_the_base_then_head_with_its_message() {
@@ -89,6 +92,150 @@ fn a_branch_conflict_is_skipped_with_the_base_merges_files() {
 fn a_conflict_with_an_earlier_member_is_told_apart() {
     assert_eq!(run(10, Case::MemberConflict).expect("world checks").pushes, 2);
 }
+const BRANCH_SETTLEMENT: HookCase = HookCase {
+    layout: Case::BranchConflict,
+    ask: true,
+    also_conflicts_with_member: false,
+    merge: MergeHook::Settle,
+    pre: PreHook::Absent,
+    combine: HookCombine::Merge,
+    delay: 0,
+    retry: false,
+    effects: [Effect::Clean, Effect::Settled, Effect::Clean],
+    checks: &[PreMerge, Merge],
+    runs: &[Merge],
+};
+
+#[test]
+fn a_merge_hook_keeps_the_conflicting_member_in_the_stack() {
+    let report = run_hooks(9, BRANCH_SETTLEMENT).expect("settled stack");
+    assert_eq!(report.pushes, 3);
+}
+
+#[test]
+fn a_left_member_keeps_its_classification_and_earlier_prefix() {
+    for (layout, also_conflicts_with_member) in [(Case::BranchConflict, true), (Case::MemberConflict, false)] {
+        let report = run_hooks(
+            9,
+            HookCase {
+                layout,
+                also_conflicts_with_member,
+                merge: MergeHook::Left,
+                effects: [Effect::Clean, Effect::Left("left"), Effect::Clean],
+                ..BRANCH_SETTLEMENT
+            },
+        )
+        .expect("later member stacks on the same prefix");
+        assert_eq!(report.pushes, 2);
+    }
+}
+
+#[test]
+fn an_unsettled_hook_leaves_a_reason_without_failing_prepare() {
+    for (merge, reason, runs) in [
+        (MergeHook::Absent, "none", &[][..]),
+        (MergeHook::NoExecute, "failed", &[]),
+        (MergeHook::BadConfig, "failed", &[]),
+        (MergeHook::Unmerged, "failed", &[Merge]),
+        (MergeHook::Marked, "failed", &[Merge]),
+        (MergeHook::OtherExit, "failed", &[Merge]),
+        (MergeHook::Time, "time", &[Merge]),
+    ] {
+        let report = run_hooks(
+            9,
+            HookCase {
+                merge,
+                runs,
+                effects: [Effect::Clean, Effect::Left(reason), Effect::Clean],
+                ..BRANCH_SETTLEMENT
+            },
+        )
+        .expect("only the conflicting member was skipped");
+        assert_eq!(report.pushes, 2);
+    }
+}
+
+#[test]
+fn settled_conflicts_keep_the_kind_of_the_original_merge() {
+    for (layout, also_conflicts_with_member, effects) in [
+        (Case::MemberConflict, false, BRANCH_SETTLEMENT.effects),
+        (Case::BranchConflict, true, BRANCH_SETTLEMENT.effects),
+        (Case::FirstConflict, false, [Effect::Settled, Effect::Clean, Effect::Clean]),
+    ] {
+        let report = run_hooks(10, HookCase { layout, also_conflicts_with_member, effects, ..BRANCH_SETTLEMENT })
+            .expect("settlement uses the conflict that classified the member");
+        assert_eq!(report.pushes, 3);
+    }
+}
+
+#[test]
+fn a_settled_member_keeps_its_squash_rules_and_message() {
+    for combine in [HookCombine::SquashWithTrailers, HookCombine::SquashBringsUpstream] {
+        let report = run_hooks(10, HookCase { combine, ..BRANCH_SETTLEMENT }).expect("the member's way");
+        assert_eq!(report.pushes, 3);
+    }
+}
+
+#[test]
+fn pre_merge_trees_can_settle_without_a_merge_hook() {
+    let report =
+        run_hooks(11, HookCase { pre: PreHook::Trees, checks: &[PreMerge], runs: &[PreMerge], ..BRANCH_SETTLEMENT })
+            .expect("supplied trees settle the reverse merge");
+    assert_eq!(report.pushes, 3);
+}
+
+#[test]
+fn pre_merge_giving_nothing_still_allows_the_merge_hook() {
+    let report = run_hooks(11, HookCase { pre: PreHook::Nothing, runs: &[PreMerge, Merge], ..BRANCH_SETTLEMENT })
+        .expect("fall back to the merge hook");
+    assert_eq!(report.pushes, 3);
+}
+
+#[test]
+fn prepare_uses_the_attempt_clock_and_stops_hooks_after_deadline() {
+    // 600 s attempt, 10 s hook and 60 s × (3 remaining members + 1) margin.
+    const ONE_SECOND_MORE: u64 = 349;
+    const ONE_SECOND_LESS: u64 = 351;
+    for (delay, effects, checks, runs, pushes) in [
+        (
+            ONE_SECOND_MORE,
+            [Effect::Settled; 3],
+            &[PreMerge, Merge, PreMerge, Merge, PreMerge, Merge][..],
+            &[Merge; 3][..],
+            3,
+        ),
+        (ONE_SECOND_LESS, [Effect::Left("deadline"); 3], &[PreMerge, Merge][..], &[][..], 0),
+    ] {
+        let report =
+            run_hooks(12, HookCase { layout: Case::AllConflict, delay, effects, checks, runs, ..BRANCH_SETTLEMENT })
+                .expect("later conflicts have no hooks once the margin cannot fit");
+        assert_eq!(report.pushes, pushes);
+    }
+}
+
+#[test]
+fn an_old_prepare_request_does_not_run_installed_hooks() {
+    let report = run_hooks(
+        12,
+        HookCase {
+            ask: false,
+            pre: PreHook::Nothing,
+            checks: &[],
+            runs: &[],
+            effects: [Effect::Clean, Effect::Left(""), Effect::Clean],
+            ..BRANCH_SETTLEMENT
+        },
+    )
+    .expect("old conflict JSON has no left field");
+    assert_eq!(report.pushes, 2);
+}
+
+#[test]
+fn a_retry_reuses_a_previously_delivered_settled_prefix() {
+    let report = run_hooks(16, HookCase { retry: true, ..BRANCH_SETTLEMENT }).expect("reuse by tree and ancestry");
+    assert_eq!(report.pushes, 6);
+}
+
 #[test]
 fn the_first_conflict_on_main_needs_no_second_merge() {
     assert_eq!(run(11, Case::FirstConflict).expect("world checks").pushes, 2);

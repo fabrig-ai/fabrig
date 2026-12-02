@@ -29,27 +29,39 @@ fn generated_code_has_no_drift() {
 }
 
 #[test]
-fn kept_answers_fit_the_bound_of_one_full_inbox() {
+fn kept_answers_and_results_fit_the_bound_of_one_full_inbox() {
     use tasks_v13::{CEILINGS, Limits, TaskInterests};
 
     const COUNT: u32 = 4;
-    let limits =
-        Limits { task_interests_inbox: COUNT, task_interests_unrecorded_answers: COUNT, ..CEILINGS.at_most(16) };
-    let words = Limits { task_interests_unrecorded_answers: 0, ..limits };
+    let limits = Limits {
+        task_interests_inbox: COUNT,
+        task_interests_unrecorded_answers: COUNT,
+        task_interests_unrecorded_results: COUNT,
+        ..CEILINGS.at_most(16)
+    };
+    let words = Limits { task_interests_unrecorded_answers: 0, task_interests_unrecorded_results: 0, ..limits };
     let encoded = TaskInterests::encoded_bound(&words).unwrap();
     let decoded = TaskInterests::decoded_bound(&words).unwrap();
     let admitted = admitted_limits(&limits);
-    assert_eq!(
-        TaskInterests::encoded_bound(&admitted),
-        Some(encoded),
-        "one encoded inbox, including both list headers"
-    );
+    assert_eq!(TaskInterests::encoded_bound(&admitted), Some(encoded), "one encoded inbox including list headers");
     assert_eq!(TaskInterests::decoded_bound(&admitted), Some(decoded), "one decoded inbox");
 
-    for answers in 1..=COUNT {
-        let split =
-            Limits { task_interests_inbox: COUNT - answers, task_interests_unrecorded_answers: answers, ..limits };
-        assert!(TaskInterests::encoded_bound(&split).unwrap() <= encoded, "{answers} kept answers, encoded");
-        assert!(TaskInterests::decoded_bound(&split).unwrap() <= decoded, "{answers} kept answers, decoded");
+    for answers in 0..=COUNT {
+        for results in 0..=(COUNT - answers) {
+            let split = Limits {
+                task_interests_inbox: COUNT - answers - results,
+                task_interests_unrecorded_answers: answers,
+                task_interests_unrecorded_results: results,
+                ..limits
+            };
+            assert!(
+                TaskInterests::encoded_bound(&split).unwrap() <= encoded,
+                "{answers} answers and {results} results, encoded"
+            );
+            assert!(
+                TaskInterests::decoded_bound(&split).unwrap() <= decoded,
+                "{answers} answers and {results} results, decoded"
+            );
+        }
     }
 }

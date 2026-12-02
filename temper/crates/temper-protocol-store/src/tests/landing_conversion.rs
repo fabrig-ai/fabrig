@@ -174,6 +174,7 @@ fn row(task: u64, change: u64, phase: landing::Phase, ask: Option<Ask>) -> forge
         unit: 0,
         branch: b"temper/change".as_slice().into(),
         combined: None,
+        settled: None,
         recorded: false,
         told: false,
         judging: false,
@@ -209,7 +210,7 @@ fn resolve() -> Ask {
     Ask::Resolve { base: BASE }
 }
 fn repair(gate: u16, candidate: [u8; 32]) -> Ask {
-    Ask::Repair { gate, candidate, below: None }
+    Ask::Repair { gate, candidate, settled: None, below: None }
 }
 fn warnings(output: &[forge::Request]) -> Vec<&forge::Request> {
     let mut warnings = Vec::new();

@@ -637,6 +637,7 @@ mod tests {
             holder: tasks::EscalationHolder::Task(3),
             entry: 1,
             since: skein_lib::Wall::EPOCH,
+            holding: None,
         };
         assert!(
             in_document_room(&core, &limits, 3, &row, TaskTextField::Specification, 4, &[]).is_ok(),

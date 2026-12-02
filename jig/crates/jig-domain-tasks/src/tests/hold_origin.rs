@@ -123,6 +123,7 @@ fn hold_origin_admission_checks_semantics_and_restore_checks_bytes() {
             holder: crate::EscalationHolder::Person(9),
             entry: 1,
             since: Wall::EPOCH,
+            holding: None,
         };
         let mut cold = Harness::new();
         cold.domain = Domain::new(&LIMITS, crate::tests::KEPT, 91, 1, crate::tests::charters(), Box::new([0]));

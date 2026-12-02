@@ -6,6 +6,7 @@ use jig_tasks_world::{LIMITS, PERSON_PARTY, Reply, World, task};
 use skein_lib::{Duration, ReplyTo, Wall};
 
 mod deferrals;
+mod subjects;
 
 type Receipt = (u16, u64, Box<[u8]>, u64, HoldingNews);
 const HOLDER: u64 = 1;
@@ -18,7 +19,7 @@ const FENCE: Wall = Wall::from_nanos(5_000_000_000);
 const LATER_FENCE: Wall = Wall::from_nanos(6_000_000_000);
 
 fn hold(holder: u64, connector: u16, subject: &[u8], generation: u64, line: &[u8]) -> tasks::Event {
-    tasks::Event::Hold { connector, task: holder, subject: subject.into(), generation, line: line.into() }
+    tasks::Event::Hold { connector, task: holder, subject: subject.into(), generation, line: line.into(), wakes: true }
 }
 
 fn assign(subject: &[u8], generation: u64) -> tasks::Event {
@@ -35,7 +36,7 @@ fn news(world: &World) -> Vec<Receipt> {
         .iter()
         .filter_map(|request| {
             if let tasks::Request::HoldingNews { connector, holder, subject, generation, news } = request {
-                Some((*connector, *holder, subject.clone(), *generation, *news))
+                Some((*connector, *holder, subject.clone(), *generation, news.clone()))
             } else {
                 None
             }
@@ -401,4 +402,42 @@ fn a_heard_connector_holding_counts_as_something_to_await() {
     assert!(!world.staged_requests().iter().any(|request| matches!(request, tasks::Request::NothingAwaitedDue { .. })));
     commit(&mut world);
     assert_eq!(world.record(HOLDER).phase, tasks::Phase::Active(tasks::Active::Due));
+}
+
+#[test]
+fn a_quiet_holding_does_not_activate_when_assigned_repeated_or_restored() {
+    let mut world = agent(&LIMITS, tasks::EndedBy::Requester);
+    world.claim(HOLDER, 1);
+    world.terminal(HOLDER, tasks::End::Parked);
+    let idle = tasks::Phase::Active(tasks::Active::Idle);
+    assert_eq!(world.record(HOLDER).phase, idle);
+    let activations = world.activations(HOLDER);
+    world.send(tasks::Event::Hold {
+        connector: CONNECTOR,
+        task: HOLDER,
+        subject: SUBJECT.into(),
+        generation: 1,
+        line: LINE.into(),
+        wakes: false,
+    });
+    let offer = |world: &World| {
+        let page = page(world, tasks::Reasons::EMPTY);
+        let [entry] = page.as_ref() else { panic!("quiet holdings are still offered") };
+        assert_eq!(entry.kind, tasks::MessageKind::Holding);
+        assert_eq!(entry.words.as_ref(), b"You hold review: Read the report");
+        entry.number
+    };
+    let number = offer(&world);
+    assert_eq!(world.activations(HOLDER), activations);
+    assert_eq!(world.record(HOLDER).phase, idle);
+    world.send(assign(SUBJECT, 1)); // This repeat says wakes: true.
+    assert_eq!(world.record(HOLDER).phase, idle);
+    assert!(!world.record(HOLDER).connector_holdings()[0].wakes);
+    assert_eq!(offer(&world), number);
+
+    world.restart();
+    assert_eq!(world.record(HOLDER).phase, idle);
+    assert_eq!(world.activations(HOLDER), activations);
+    assert!(!world.record(HOLDER).connector_holdings()[0].wakes);
+    assert_eq!(offer(&world), number);
 }

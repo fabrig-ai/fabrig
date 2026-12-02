@@ -1358,6 +1358,7 @@ fn kept_landing_failure(d: &mut Domain) {
                 unit: 0,
                 branch: b"temper/1/l61".as_slice().into(),
                 combined: None,
+                settled: None,
                 recorded: false,
                 told: false,
                 judging: false,
@@ -1451,7 +1452,7 @@ fn a_landing_repair_reads_the_kept_round_failure_at_gather() {
 
 #[test]
 fn a_candidate_repair_reads_its_receipt_after_the_landing_retires() {
-    let mut d = landing_repair(change::Repair::LandingAt { gate: 0, candidate: [7; 32], below: None });
+    let mut d = landing_repair(change::Repair::LandingAt { gate: 0, candidate: [7; 32], settled: None, below: None });
     kept_candidate_failure(&mut d);
     assert!(d.landing.rows.is_empty());
     let out = gather_landing_ci(&mut d, None);
@@ -1461,8 +1462,8 @@ fn a_candidate_repair_reads_its_receipt_after_the_landing_retires() {
 #[test]
 fn rebuilding_a_repair_after_a_settings_change_keeps_the_receipts_labels() {
     use temper_engine_domain_forge_landing as policy;
-    let why = change::Repair::LandingAt { gate: 0, candidate: [7; 32], below: None };
-    let mut d = landing_repair(why);
+    let why = change::Repair::LandingAt { gate: 0, candidate: [7; 32], settled: None, below: None };
+    let mut d = landing_repair(why.clone());
     kept_candidate_failure(&mut d);
     let key = d.landing.receipts.iter().next().unwrap().0.clone();
     let report = GateReport {
@@ -1492,8 +1493,8 @@ fn rebuilding_a_repair_after_a_settings_change_keeps_the_receipts_labels() {
     });
     assert_eq!(policy::definition(gate), definition);
     for _ in 0..2_u32 {
-        let failure = d.landing_failure(fixtures::CHANGE, why).expect("pinned failure");
-        let words = change_words::repair_words(d.change(fixtures::CHANGE).unwrap(), why, Some(&failure), &[], 4096)
+        let failure = d.landing_failure(fixtures::CHANGE, &why).expect("pinned failure");
+        let words = change_words::repair_words(d.change(fixtures::CHANGE).unwrap(), &why, Some(&failure), &[], 4096)
             .expect("repair words");
         assert!(
             skein_lib::bytes::find(
@@ -1513,12 +1514,12 @@ fn landing_repairs_without_their_failure_answer_at_gather() {
     for (why, keep_receipt, remove_repository) in [
         (change::Repair::Landing { gate: 0 }, false, false),
         (change::Repair::Landing { gate: 0 }, true, false),
-        (change::Repair::LandingAt { gate: 0, candidate: [7; 32], below: None }, false, false),
-        (change::Repair::LandingAt { gate: 1, candidate: [7; 32], below: None }, true, false),
-        (change::Repair::LandingAt { gate: 0, candidate: [7; 32], below: None }, true, true),
+        (change::Repair::LandingAt { gate: 0, candidate: [7; 32], settled: None, below: None }, false, false),
+        (change::Repair::LandingAt { gate: 1, candidate: [7; 32], settled: None, below: None }, true, false),
+        (change::Repair::LandingAt { gate: 0, candidate: [7; 32], settled: None, below: None }, true, true),
     ] {
         for partner in [None, Some(PULL)] {
-            let mut d = landing_repair(why);
+            let mut d = landing_repair(why.clone());
             kept_candidate_failure(&mut d);
             if !keep_receipt {
                 d.landing.receipts = skein_lib::Map::with_capacity(LIMITS.receipts_per_gate);
@@ -2589,8 +2590,8 @@ fn a_short_reason_stands_on_a_pull_only_past_its_identity_or_ready() {
 #[test]
 fn landing_failure_pins_the_candidate_or_the_kept_rounds_run() {
     use temper_engine_domain_forge_landing::Leave;
-    let why = change::Repair::LandingAt { gate: 0, candidate: [7; 32], below: None };
-    let mut d = landing_repair(why);
+    let why = change::Repair::LandingAt { gate: 0, candidate: [7; 32], settled: None, below: None };
+    let mut d = landing_repair(why.clone());
     kept_candidate_failure(&mut d);
     let key = d.landing.receipts.iter().next().unwrap().0.clone();
     let receipt = d.landing.receipts.get_mut(&key).unwrap();
@@ -2604,19 +2605,19 @@ fn landing_failure_pins_the_candidate_or_the_kept_rounds_run() {
         base: receipt.base,
         jobs: receipt.jobs.clone(),
     };
-    assert_eq!(d.landing_failure(fixtures::CHANGE, why), Some(expected.clone()));
+    assert_eq!(d.landing_failure(fixtures::CHANGE, &why), Some(expected.clone()));
     let legacy = change::Repair::Landing { gate: 0 };
-    assert_eq!(d.landing_failure(fixtures::CHANGE, legacy), None, "no kept round names the receipt");
+    assert_eq!(d.landing_failure(fixtures::CHANGE, &legacy), None, "no kept round names the receipt");
     kept_landing_failure(&mut d);
-    assert_eq!(d.landing_failure(fixtures::CHANGE, legacy), Some(expected.clone()));
-    let blamed = change::Repair::LandingAt { gate: 0, candidate: [8; 32], below: None };
+    assert_eq!(d.landing_failure(fixtures::CHANGE, &legacy), Some(expected.clone()));
+    let blamed = change::Repair::LandingAt { gate: 0, candidate: [8; 32], settled: None, below: None };
     let mut row = d.landing(61).unwrap().clone();
     row.landing.members[0].left = Some(Leave::Blamed { gate: 0, run: 7, red: [8; 32], green: [6; 32] });
     assert!(d.landing.remember(row).is_some());
-    assert_eq!(d.landing_failure(fixtures::CHANGE, blamed), Some(expected.clone()));
+    assert_eq!(d.landing_failure(fixtures::CHANGE, &blamed), Some(expected.clone()));
     landing_routes::erase_landing(&mut d, 61);
-    assert_eq!(d.landing_failure(fixtures::CHANGE, blamed), None);
-    assert_eq!(d.landing_failure(fixtures::CHANGE, why), Some(expected));
+    assert_eq!(d.landing_failure(fixtures::CHANGE, &blamed), None);
+    assert_eq!(d.landing_failure(fixtures::CHANGE, &why), Some(expected));
     d.landing.receipts.get_mut(&key).unwrap().passed = true;
-    assert_eq!(d.landing_failure(fixtures::CHANGE, why), None, "a passed receipt is not a failure");
+    assert_eq!(d.landing_failure(fixtures::CHANGE, &why), None, "a passed receipt is not a failure");
 }

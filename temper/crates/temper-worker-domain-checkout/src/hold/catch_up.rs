@@ -338,6 +338,7 @@ fn run(
             merging,
             always: false,
             snapshot: None,
+            staged: false,
             title: push.message.title.clone(),
             body: push.message.body.clone(),
             identity: spec.identity,

@@ -191,8 +191,8 @@ impl Domain {
         }
         let inherited = match seed.parent {
             Some(parent) => match self.change(parent) {
-                Some(row) if row.repository == seed.repository => match row.delegate {
-                    Some((child, kind)) if child == seed.task => Some((row, kind)),
+                Some(row) if row.repository == seed.repository => match &row.delegate {
+                    Some((child, kind)) if *child == seed.task => Some((row, kind)),
                     Some(_) | None => None,
                 },
                 Some(_) | None => None,
@@ -238,7 +238,7 @@ impl Domain {
                     (start, Some(row.branch.clone()), Some(row.task), None, false)
                 }
                 change::Delegate::Head { before } => {
-                    (Start::Commit(before), Some(row.branch.clone()), Some(row.task), None, false)
+                    (Start::Commit(*before), Some(row.branch.clone()), Some(row.task), None, false)
                 }
                 change::Delegate::Repair(_) => (
                     match row.source {
@@ -257,7 +257,7 @@ impl Domain {
                         } else {
                             row.base.clone()
                         },
-                        base,
+                        base: *base,
                     },
                     Some(row.writing_branch().into()),
                     Some(self.change_branch_holder(row)),
@@ -267,7 +267,7 @@ impl Domain {
                 change::Delegate::Merge { base, from } => (
                     Start::Merge {
                         branch: if from.is_some() { row.writing_branch().into() } else { row.base.clone() },
-                        base,
+                        base: *base,
                     },
                     Some(row.writing_branch().into()),
                     Some(self.change_branch_holder(row)),
@@ -460,7 +460,7 @@ impl Domain {
     }
 }
 
-fn head_job(inherited: Option<(&crate::ChangeRow, change::Delegate)>) -> bool {
+fn head_job(inherited: Option<(&crate::ChangeRow, &change::Delegate)>) -> bool {
     match inherited {
         Some((_, change::Delegate::Head { .. })) => true,
         Some((

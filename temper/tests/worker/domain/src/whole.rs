@@ -256,7 +256,7 @@ impl World {
                 assert_eq!(self.documents, Some(true));
                 let bytes: &[u8] = match ask {
                     wire::Ask::Documents(outcome) => {
-                        self.document_settlements.push(outcome);
+                        self.document_settlements.push(outcome.landing);
                         b"tell documents"
                     }
                     ask @ wire::Ask::Admit { documents: Some(_), .. } => {

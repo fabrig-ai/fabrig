@@ -116,11 +116,14 @@ fn finish_turn(
     crate::inbox::keep_refusals(domain, number, &refusals);
     if let Some(read) = read {
         crate::questions::holdings::take(domain, number, read, Some(&outstanding), attempt, environment.wall);
+        crate::decision_holdings::take(domain, number, read, Some(&outstanding), attempt, environment.wall);
     }
     let task = &mut task_mut(domain, number).expect("turn admitted").record;
     crate::connector_holdings::take(task, read, &outstanding, &holding_offers, attempt, environment.wall, out);
     task.last_activity = environment.wall;
-    crate::inbox::take(task, read, Some(&outstanding), keeps_words);
+    let receipt = crate::Heard { attempt: u32::try_from(attempt).unwrap_or(0), at: environment.wall };
+    crate::words::take_entries(task, read, &outstanding, receipt.at);
+    crate::inbox::take(task, read, Some(&outstanding), if keeps_words { Some(receipt) } else { None });
     let agent = task.agent_mut().expect("turn admits an agent");
     if let Some(session) = &mut agent.session {
         session.last = environment.wall;

@@ -116,7 +116,13 @@ fn answer(world: &mut World, generation: u64, until: DeferUntil, words: &[u8], r
 }
 
 fn defer(world: &mut World, until: DeferUntil) {
-    answer(world, 1, until, WHY, HoldingNews::Deferred);
+    answer(
+        world,
+        1,
+        until,
+        WHY,
+        HoldingNews::Deferred { attempt: u32::try_from(ATTEMPT).expect("fixture attempt"), until, words: WHY.into() },
+    );
 }
 
 fn watch() -> DeferUntil {
@@ -381,4 +387,35 @@ fn the_owner_ending_a_holding_gets_no_deferral_end_notice() {
         world.stage(event);
         assert_eq!(news(&world), []);
     }
+}
+
+#[test]
+fn an_unmet_subject_deferral_dies_and_reminds_at_six_hours() {
+    let mut world = assigned(&LIMITS, tasks::EndedBy::Requester);
+    delegate(&mut world);
+    question(&mut world, HOLDER, WATCHED);
+    let reply_to = world.to();
+    let until = DeferUntil::Answer { question: QUESTION };
+    let attempt = u32::try_from(ATTEMPT).expect("fixture attempt");
+    world.stage(tasks::Event::DeferSubject {
+        reply_to,
+        task: HOLDER,
+        subject: SUBJECT.into(),
+        until,
+        attempt,
+        words: WHY.into(),
+        message: QUESTION + 1,
+    });
+    assert_eq!(
+        news(&world),
+        [(CONNECTOR, HOLDER, SUBJECT.into(), 1, HoldingNews::Deferred { attempt, until, words: WHY.into() })]
+    );
+    commit(&mut world);
+    park(&mut world);
+    world.elapse(Duration::from_nanos(HORIZON.as_nanos() - 1));
+    idle(&world);
+    world.elapse(TICK);
+    assert!(pending(&world).deferral.is_none());
+    assert_eq!(pending(&world).mark, Some(world.env.wall));
+    reminder(&world);
 }

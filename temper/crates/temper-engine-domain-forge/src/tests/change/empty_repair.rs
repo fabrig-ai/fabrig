@@ -43,7 +43,7 @@ fn checked_repair(
     row.pending = None;
     row.pull = Some(1);
     row.effect = change::EffectResult::None;
-    row.change.state = change::State::Repairing { requested: true, why };
+    row.change.state = change::State::Repairing { requested: true, why: why.clone() };
     row.change.last_head = Some(fixtures::HEAD);
     row.change.repairs = 1;
     row.repair_tasks = Box::new([REPAIR]);
@@ -214,7 +214,7 @@ fn a_repair_terminal_during_ci_gathering_reads_its_branch_after_the_end() {
 #[test]
 fn a_flake_terminal_during_gathering_uses_the_post_terminal_branch() {
     let advanced = [9; 32];
-    let why = change::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, below: None };
+    let why = change::Repair::LandingAt { gate: 0, candidate: fixtures::HEAD, settled: None, below: None };
     let (d, decision, branches) = checked_repair(Kind::Forgejo, true, false, true, why, Some(advanced), Some(ATTEMPT));
     assert_eq!(branches, 2, "flake verdicts require a branch read sent after the end");
     assert_eq!(d.change(fixtures::CHANGE).unwrap().change.last_head, Some(advanced));
@@ -226,7 +226,7 @@ fn a_review_repair_delivery_during_gathering_reads_its_branch_after_the_end() {
     for why in [change::Repair::Gate(1), change::Repair::Review { head: fixtures::HEAD }] {
         let advanced = [9; 32];
         let (d, decision, branches) =
-            checked_repair(Kind::Forgejo, true, false, false, why, Some(advanced), Some(ATTEMPT));
+            checked_repair(Kind::Forgejo, true, false, false, why.clone(), Some(advanced), Some(ATTEMPT));
         assert_eq!(branches, 2, "{why:?}: a delivery needs a branch read after its terminal");
         assert_eq!(d.change(fixtures::CHANGE).expect("delivered change").change.last_head, Some(advanced));
         assert_ne!(decision, change::Decision::Hold(change::Cause::Failed));
@@ -239,7 +239,7 @@ fn decision(d: &Domain, requests: &[Request]) -> Option<change::Decision> {
     let mut kept = None;
     for request in requests {
         if let Request::ChangeDecision { decision, .. } = request {
-            decided = Some(*decision);
+            decided = Some(decision.clone());
         } else if let Request::ReplayJudgement { replay, .. } = request {
             decided = Some(change::Decision::ReplayJudgement(*replay));
         }

@@ -64,8 +64,8 @@ pub(super) fn decode_below(below: Option<w::LandingBelow>) -> Option<d::Below> {
     Some(below)
 }
 
-fn encode_repair(value: d::Repair) -> w::Repair {
-    crate::generated::store::repair_to_record(&value)
+fn encode_repair(value: &d::Repair) -> w::Repair {
+    crate::generated::store::repair_to_record(value).expect(FITS)
 }
 fn decode_repair(value: w::Repair) -> d::Repair {
     crate::generated::store::repair_to_domain(value)
@@ -134,7 +134,7 @@ fn encode_progress(value: &d::State) -> w::ChangeLive {
             w::ChangeLive::Resolving(w::Resolving { requested: *requested, base: *base })
         }
         d::State::Repairing { requested, why } => {
-            w::ChangeLive::Repairing(w::Repairing { requested: *requested, why: encode_repair(*why) })
+            w::ChangeLive::Repairing(w::Repairing { requested: *requested, why: encode_repair(why) })
         }
         d::State::Landing { head } => w::ChangeLive::Landing(w::ChangeHead { head: *head }),
         d::State::Landed { merge, since } => {
@@ -402,7 +402,7 @@ fn encode_change(value: &d::Change, previous: Option<&top::PreviousLink>) -> w::
         Some(previous) => (
             previous.landing,
             match &previous.ask {
-                Some(ask) => Some(map::landing_ask_to_record(ask)),
+                Some(ask) => Some(map::landing_ask_to_record(ask).expect(FITS)),
                 None => None,
             },
         ),
@@ -536,7 +536,7 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
     }
     let mut asks = List::with_capacity(u32::try_from(value.asks.len()).expect(FITS));
     for ask in &value.asks {
-        asks.push(map::landing_handed_to_record(ask)).expect(FITS);
+        asks.push(map::landing_handed_to_record(ask).expect(FITS)).expect(FITS);
     }
     w::ChangeHot {
         source_head: value.source_head,
@@ -929,7 +929,7 @@ pub fn llm_choice_to_domain(value: w::LlmChoice) -> jig_domain_core_vocabulary::
 
 #[must_use]
 pub fn delegate_ref_to_record(value: &(u64, d::Delegate)) -> w::DelegateRef {
-    w::DelegateRef { task: value.0, request: crate::generated::store::delegate_to_record(&value.1) }
+    w::DelegateRef { task: value.0, request: crate::generated::store::delegate_to_record(&value.1).expect(FITS) }
 }
 
 #[must_use]

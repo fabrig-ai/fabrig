@@ -42,7 +42,7 @@ fn requests(mut out: Queue<Request>) -> Box<[Request]> {
 fn decisions(out: &[Request]) -> Vec<c::Decision> {
     out.iter()
         .filter_map(|r| match r {
-            Request::ChangeDecision { decision, .. } => Some(*decision),
+            Request::ChangeDecision { decision, .. } => Some(decision.clone()),
             _ => None,
         })
         .collect()

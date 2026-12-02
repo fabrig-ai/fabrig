@@ -1157,7 +1157,11 @@ fn an_open_question_does_not_poll_while_something_can_bring_the_answer() {
                     action: ProposalAction::Batch(Box::new([])),
                     reason: Box::new([1]),
                     as_holder: false,
-                    state: ProposalState::Pending { holder: ProposalHolder::Person(PERSON), since: world.env.wall },
+                    state: ProposalState::Pending {
+                        holder: ProposalHolder::Person(PERSON),
+                        since: world.env.wall,
+                        holding: None,
+                    },
                 };
                 assert_eq!(response(&mut world, |reply_to| Event::Propose { reply_to, proposal }), Reply::Done);
             }
@@ -1570,7 +1574,7 @@ fn a_deferred_delivery_does_not_wake_even_with_an_escalation_waiting() {
     const ESCALATION: u64 = 10;
     for holding_escalation in [false, true] {
         let mut world = asked();
-        world.claim(REQUESTER, ATTEMPT);
+        world.claim(REQUESTER, ATTEMPT + 1);
         let Some(Stored::Live(row)) = world.records.get_mut(&Key::Live(REQUESTER)) else { panic!("live requester") };
         row.wake.words = WakeRule::Never;
         row.question_lines[0].holding = Some(HoldingState {
@@ -1597,6 +1601,13 @@ fn a_deferred_delivery_does_not_wake_even_with_an_escalation_waiting() {
                 holder: EscalationHolder::Task(REQUESTER),
                 entry: ESCALATION,
                 since: Wall::EPOCH,
+                // The escalation still lets ordinary words wake its holder, but its first reminder was taken.
+                holding: Some(Box::new(HoldingState {
+                    heard: Some(Heard { attempt: 1, at: Wall::EPOCH }),
+                    mark: Some(Wall::EPOCH),
+                    reminded: true,
+                    ..HoldingState::EMPTY
+                })),
             };
         }
         world.restart();

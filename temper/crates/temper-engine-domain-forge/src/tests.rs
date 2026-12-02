@@ -306,6 +306,7 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
                         unit: 0,
                         branch: Box::from(b"temper/1/l61".as_slice()),
                         combined: None,
+                        settled: None,
                         recorded: false,
                         told: false,
                         judging: false,
@@ -771,7 +772,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
         | Request::SettleFindingHolding { .. }
-        | Request::FindingBackstop { .. }
+        | Request::HoldingBackstop { .. }
         | Request::FailRepair { .. }
         | Request::MakingCopied { .. }
         | Request::MakingAct { .. }
@@ -899,7 +900,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
         | Request::SettleFindingHolding { .. }
-        | Request::FindingBackstop { .. }
+        | Request::HoldingBackstop { .. }
         | Request::FailRepair { .. }
         | Request::MakingCopied { .. }
         | Request::MakingAct { .. }
@@ -1020,7 +1021,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FileVerdict { .. }
         | Request::ReturnFinding(_)
         | Request::SettleFindingHolding { .. }
-        | Request::FindingBackstop { .. }
+        | Request::HoldingBackstop { .. }
         | Request::FailRepair { .. }
         | Request::MakingCopied { .. }
         | Request::MakingAct { .. }
@@ -3425,7 +3426,7 @@ fn workspace_landing_is_for_every_writable_producer_start() {
                 repo.kinds.push = writable;
                 outputs(&mut d, Event::Restore { record: Stored::Repository(repo) });
                 let mut row = fixtures::opening_row();
-                row.delegate = Some((90, kind));
+                row.delegate = Some((90, kind.clone()));
                 if early {
                     row.change.early =
                         change::Early::Started(Box::new([change::StartedFrom { task: 41, head: fixtures::HEAD }]));

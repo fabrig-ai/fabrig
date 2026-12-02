@@ -17,6 +17,7 @@ fn relevant(event: &h::Event) -> bool {
             | h::What::Job { job: h::Job::Prepare, .. }
             | h::What::JobEnded { job: h::Job::Prepare, .. }
             | h::What::Conflict { .. }
+            | h::What::Settled { .. }
             | h::What::LandingEnded { .. }
             | h::What::Held { on: h::On::Landing, .. }
             | h::What::Released { on: h::On::Landing, .. }
@@ -189,9 +190,65 @@ fn prepare_conflicts_distinguish_the_branch_from_an_earlier_member() {
         landings::step_landing_heard(&mut world, LANDING, 150, heard);
         let got = events(&world, 52);
         let conflict = got.iter().position(|e| matches!(e.what, h::What::Conflict { .. })).unwrap();
-        assert_eq!(got[conflict].what, h::What::Conflict { with: expected, files: 0 });
+        assert_eq!(got[conflict].what, h::What::Conflict { with: expected, files: 0, left: None });
         assert!(matches!(got[conflict + 1].what, h::What::Departed { line: h::Line::Landing, .. }));
     }
+}
+
+#[test]
+fn a_reported_settlement_is_written_when_the_prefix_is_taken_and_not_again() {
+    for (with, expected) in [("branch", h::With::Branch), ("member", h::With::Earlier)] {
+        let mut world = batch(3);
+        prepare(&mut world);
+        job(&mut world, 701, 1);
+        let row = world.landing(LANDING);
+        let round = row.landing.preparation;
+        let member = row.landing.members[1].clone();
+        let report = format!(
+            r#"{{"combined":[{{"member":1,"by":"merge"}},{{"member":2,"by":"merge","settled":{{"with":"{with}","count":3,"files":["a","b","c"],"cut":false}}}},{{"member":3,"by":"merge"}}]}}"#
+        );
+        world.prepare_landing(LANDING, false);
+        assert!(!events(&world, 52).iter().any(|e| matches!(e.what, h::What::Settled { .. })));
+        let mut finished = landings::prepare_heard(&world, LANDING, report.as_bytes());
+        finished.job = heard(Some((701, h::JobOutcome::Done))).job;
+        landings::step_landing_heard(&mut world, LANDING, 150, finished.clone());
+        assert!(world.landing(LANDING).landing.members[1].candidate.is_some());
+        let settled: Vec<_> =
+            events(&world, 52).into_iter().filter(|e| matches!(e.what, h::What::Settled { .. })).collect();
+        let [event] = settled.as_slice() else { panic!("expected one settlement: {settled:?}") };
+        assert_eq!(event.what, h::What::Settled { with: expected, files: 3 });
+        assert_eq!(event.landing, Some(h::InLanding { task: LANDING, round, unit: member.unit }));
+        assert_eq!((event.operation, event.attempt), (LANDING, u32::from(round)));
+        assert_eq!((event.head, event.base), (member.head, member.base));
+        landings::step_landing_heard(&mut world, LANDING, 151, finished.clone());
+        world.restart();
+        landings::step_landing_heard(&mut world, LANDING, 152, finished);
+        landings::drive_landing(&mut world, LANDING);
+        for change in 51..54 {
+            let got: Vec<_> =
+                events(&world, change).into_iter().filter(|e| matches!(e.what, h::What::Settled { .. })).collect();
+            assert_eq!(got.as_slice(), if change == 52 { settled.as_slice() } else { &[] });
+        }
+    }
+}
+
+#[test]
+fn a_prepare_conflict_keeps_why_the_hooks_left_it_and_still_departs() {
+    let mut world = batch(3);
+    prepare(&mut world);
+    world.prepare_subset(LANDING, false, &[0, 2]);
+    let report = br#"{"combined":[{"member":1,"by":"merge"},{"member":3,"by":"merge"}],"conflicts":[{"member":2,"with":"branch","files":["a"],"cut":false,"left":"deadline"}]}"#;
+    landings::step_landing_report(&mut world, LANDING, 150, report);
+    let got = events(&world, 52);
+    let conflict = got.iter().position(|e| matches!(e.what, h::What::Conflict { .. })).unwrap();
+    assert_eq!(
+        got[conflict].what,
+        h::What::Conflict { with: h::With::Branch, files: 0, left: Some(landing::HooksLeft::Deadline) }
+    );
+    assert_eq!(
+        got[conflict + 1].what,
+        h::What::Departed { line: h::Line::Landing, cause: h::Departure::Landing(landing::Leave::Conflict) }
+    );
 }
 
 #[test]
@@ -368,9 +425,13 @@ fn recovery_of_partial_preparation_and_each_phase_never_repeats_history() {
     let mut heard = heard(Some((701, h::JobOutcome::Failed { class: h::JobFailure::Unknown })));
     heard.preparation = Some(landing::Preparation::Failed);
     landings::step_landing_heard(&mut world, LANDING, 150, heard);
-    assert!(world.landing(LANDING).landing.members[1].candidate.is_some());
+    let member = &world.landing(LANDING).landing.members[1];
+    assert!(member.candidate.is_some());
+    assert_eq!(member.settled.as_ref().unwrap().count, 0);
     for change in 51..54 {
-        assert_eq!(events(&world, change).iter().filter(|e| matches!(e.what, h::What::Job { .. })).count(), 1);
+        let got = events(&world, change);
+        assert_eq!(got.iter().filter(|e| matches!(e.what, h::What::Job { .. })).count(), 1);
+        assert!(!got.iter().any(|e| matches!(e.what, h::What::Settled { .. })), "no report: {got:?}");
     }
 }
 

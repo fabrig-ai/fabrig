@@ -46,7 +46,7 @@ fn frozen_history_rejects_observations_claims_and_landing_steps_without_moving_i
         let mut out = Queue::uncapped();
         for what in [
             HistoryWhat::Pushed,
-            HistoryWhat::Conflict { with: crate::history::With::Branch, files: 0 },
+            HistoryWhat::Conflict { with: crate::history::With::Branch, files: 0, left: None },
             HistoryWhat::Job { job: crate::history::Job::Merge, task: 71 },
             HistoryWhat::Held { on: crate::history::On::Landing, reason: Box::new([]), by: None },
             HistoryWhat::GateEnded { gate: 0, key: [0; 32], verdict: crate::history::GateVerdict::Passed },

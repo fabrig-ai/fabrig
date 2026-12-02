@@ -29,6 +29,10 @@ what they write, and how they end. temper runs them as jobs on a worker
   merges those trees, keeping the merge's real parents, and goes on as
   4.1 says; a hook that is absent, fails or runs out of time gives
   nothing, and the merge is made as before it (4.3).
+- **In the stack too:** temper's own prepare runs `pre-merge` and
+  `merge` on a member whose merge conflicts, as that change's merge
+  job would, and commits what they settle as the member's prefix (4;
+  `../domain/landing-prepare.md`, 1.4).
 - **A directory, not a forge.** temper fetches every repository the
   command needs into a directory it gives the command, and pushes what
   the command made. The command holds no credential, reaches no forge,
@@ -102,12 +106,19 @@ what they write, and how they end. temper runs them as jobs on a worker
 
 - **`request.json`:** `{"version": 1, "repository": NAME, "main":
   COMMIT, "from": COMMIT, "combine": "merge" | "squash",
-  "train_upstream": COMMIT, "members": [{"number": N, "branch": BRANCH,
-  "head": COMMIT, "message": TEXT, "squash": TEXT, "head_trailers":
-  true, "combine": "merge" | "squash", "prefix": BRANCH}],
-  "upstreams": [{"repository": NAME, "main": COMMIT, "candidate":
-  COMMIT}], "gates": [NAME]}`; commits as 40 or 64 hexadecimal digits,
-  names as the project's settings give them, `main` the round's base.
+  "train_upstream": COMMIT, "hooks": true, "members": [{"number": N,
+  "branch": BRANCH, "head": COMMIT, "message": TEXT, "squash": TEXT,
+  "head_trailers": true, "combine": "merge" | "squash", "prefix":
+  BRANCH}], "upstreams": [{"repository": NAME, "main": COMMIT,
+  "candidate": COMMIT}], "gates": [NAME]}`; commits as 40 or 64
+  hexadecimal digits, names as the project's settings give them, `main`
+  the round's base.
+  - **`hooks`,** present, and `true`, where the engine asks temper's own
+    prepare to run the repository's hooks on a member whose merge
+    conflicts (`../domain/landing-prepare.md`, 1.4), as every request
+    of this build's engine does, after `train_upstream` or `combine`. A
+    worker of an earlier build ignores it, and a request without it
+    reads as `false`, running no hook: `version` stays 1.
   - **`from`** is the commit the round stacks from: `main`, or the last
     prefix the round keeps (`../domain/landing-prepare.md`, 1.1).
   - **`members`** are those the job stacks, in the landing's order,
@@ -200,15 +211,29 @@ what they write, and how they end. temper runs them as jobs on a worker
     `Head: HEAD` line in the message's last paragraph
     (`../domain/landing-prepare.md`, 1.2).
 - **temper's own,** where the project names no prepare command: the
-  same request, read by the worker itself, with no command run, and the
-  results below with `{"combined": [{"member": N, "by": "merge" |
-  "squash"}]}` in place of `prefixes`, a member's way as it combined
-  it, its prefix pushed by the worker (`../domain/worker/jobs.md`).
+  same request, read by the worker itself, with no command run but the
+  repository's hooks where `hooks` asks, and the results below with
+  `{"combined": [{"member": N, "by": "merge" | "squash", "settled":
+  SETTLED}]}` in place of `prefixes`, a member's way as it combined it,
+  its prefix pushed by the worker (`../domain/worker/jobs.md`, 2).
+  - **SETTLED,** present only for a member whose conflict the hooks
+    settled, is `{"with": "branch" | "member", "count": N, "files":
+    [PATH], "cut": BOOL}`: the conflict's kind as a conflict's `with`
+    gives it, `count` the exact number of files the stack's merge
+    left in conflict, which the hooks settled, `pre-merge`'s among
+    them, and `files` those paths as the merge names them, cut to fit
+    the result's bound, `cut` true when cut.
+  - **A result without `settled`,** from a worker of an earlier build
+    or of a request without `hooks`, reads as none settled.
 - **A conflict** is `{"member": N, "with": "branch" | "member",
-  "files": [PATH], "cut": BOOL}`: the member whose change does not
+  "files": [PATH], "cut": BOOL, "left": REASON}`: the member whose change does not
   apply onto the prefix below, what it conflicts with (`branch`, the
   round's base; `member`, an earlier member alone), and the files,
-  `cut` true when the list was cut to its bound. The member is skipped
+  `cut` true when the list was cut to its bound. `left`, present only
+  where the request asked for the hooks, says why they left it:
+  `left` (`merge` exited 3), `none` (no `merge` hook), `failed`,
+  `time` (`merge` ran past its time) or `deadline` (the job's clock
+  had no room for a hook) (`../domain/worker/jobs.md`, 2). The member is skipped
   and the next stacked on the same prefix. temper resolves a conflict
   with the branch under that member in a workspace of its own, main's
   tip merged into the member's head (`../domain/landing-prepare.md`, 1.2), and
@@ -253,6 +278,14 @@ baseline recounted, a generated file made again), with no model.
   the head merged into, and the commit merged in. The conflicting files
   are the index's (`git diff --name-only --diff-filter=U`), which the
   command reads itself.
+- **In a prepare job** (`../domain/landing-prepare.md`, 1.4), at a
+  member whose merge conflicts: the same directory and request, the
+  head the member's head and the base the prefix below, the merge in
+  progress made from them. Its exit and the index it leaves decide, as
+  here: exit 0 with nothing unmerged or marked settles the member, and
+  temper commits it as the member's prefix by the member's way, its
+  first parent the prefix below; anything else leaves it, and fails no
+  job. Its `result.json` is read by no one there.
 - **What it does:** it edits the conflicting files it knows and stages
   each it settles (`git add`); it never commits, aborts the merge or
   writes another branch. temper commits the tree as the merge, with
@@ -533,8 +566,11 @@ It needs no model, as `merge`.
 - **Its command:** the repository's `.temper/hooks/pre-merge`, found in
   the merge job's checkout at the head, before anything is merged
   (`hooks.md`, 4.3). A repository without `.temper/hooks/` has none, and
-  no setting names one (`hooks.md`, 5). Only a merge job runs it: a
-  resolution's merge in progress is made without it (`hooks.md`, 7).
+  no setting names one (`hooks.md`, 5). A merge job runs it, and so
+  does a prepare job at a member whose merge conflicts, with the
+  member's head as the head and the prefix below as the commit merged
+  in, its result read as here (`../domain/worker/jobs.md`, 2, kind 1):
+  a resolution's merge in progress is made without it (`hooks.md`, 7).
 - **Its directory** is the merge job's (4.1), its repository checked out
   at the head, clean, with nothing merged. Before the hook runs, the
   worker fetches the contents of the commit merged in's tree and of each

@@ -263,14 +263,14 @@ the task's other unrecorded words and answers, until a run records it
 or stopped, without recording it leaves the next run something to go
 on, every brief shows them:
 
-- **Which.** Each answer and each words message the task keeps
-  unrecorded, oldest first. A message still in the inbox is none of
+- **Which.** Each answer, each delegate's failed result and each words
+  message the task keeps unrecorded, oldest first. A message still in the inbox is none of
   them: the run's start carries it whole, as a message.
 - **Which runs.** Every run that starts from a brief, the run after one
   that was stopped among them. A task whose runs resume keeps neither.
 - **Its form.** The waiting section holds them after the open
   questions (1.2), or alone where none is open: the kept answers first,
-  then the words. The answers open with the line
+  then the failed results, then the words. The answers open with the line
   `Answers to your questions, not yet recorded, oldest first:` and are
   each one line and then the answer's words whole, as its sender sent
   them:
@@ -292,10 +292,20 @@ on, every brief shows them:
   Also add a /ready endpoint beside /health.
   ```
 
-  In both, the sender is `Person N` or `Task N`, its number as the
+  A delegate's kept failed result (../tasks/messages.md, 2) comes after
+  the answers, under the line
+  `Results of your delegates, not yet recorded, oldest first:`, each one
+  line and then the result's words whole:
+
+  ```
+  Task 29 failed (message 90); once it is in a spec or a note, mark_read messages=[90], or name 90 in that note's records:
+  The build of the parser fails: see its report.
+  ```
+
+  In all three, the sender is `Person N` or `Task N`, its number as the
   activity names it; the number in parentheses is the message's, the one
   `mark_read` and a note's `records` take (`executors-tools.md`, 1). A
-  blank line parts the open questions, the answers and the words, each
+  blank line parts the open questions, the answers, the results and the words, each
   from the one before it.
 - **Its place.** The waiting section's, as 1.2 says: optional, kept
   before every other optional section, cut from its end past its budget,

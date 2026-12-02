@@ -61,6 +61,7 @@ pub fn commit_op(merging: Option<git::Commit>) -> git::Op {
     git::Op::Commit {
         always: false,
         snapshot: None,
+        staged: false,
         at: at(),
         parent: PARENT,
         merging,

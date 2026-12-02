@@ -239,6 +239,7 @@ fn word(number: u64, kind: wire::MessageKind) -> wire::Word {
         eligible: true,
         passed: None,
         each: false,
+        holding: None,
     }
 }
 
@@ -372,6 +373,7 @@ fn agent() -> [Field; 15] {
                 started: 12,
                 line: b"look".as_slice().into(),
                 entry: Some(7),
+                wakes: true,
                 state: wire::HoldingState {
                     seen: false,
                     reminder: None,

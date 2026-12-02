@@ -157,27 +157,22 @@ task is stuck (`stuck.md`, 4), judged in the decision that parks it:
   dies (`deferrals.md`, 4). An unheard one keeps the unread-message rules
   above.
 
-**Words left unrecorded wake it once.** After the ordinary
+**Words left unrecorded are reminded.** After the ordinary
 unread-message wake rules and the question rule above, a task that keeps
 words (`messages.md`, 2) whose run parks idle, and that those rules
-left idle, is due again at once when it keeps an unrecorded words
-message or answer (`messages.md`, 2) newer than its `words_woken` that
-its wake policy lets wake it (`messages.md`, 3: a person's words always,
-a task's by the policy's kind for words, an answer as the policy lets an
-answer wake it). `words` is among the run's reasons where a words
-message is among those kept (`messages.md`, 6); an answer gives none.
-`words_woken` is the newest unrecorded message, words or answer, that
-has woken it so, 0 for none, never lowered; the wake sets it to the
-newest such message's number, so one wake covers every message kept
-then, and a message at or below it never wakes the task again. It
-spends no run try and numbers no notice: the unrecorded messages are
-the cause, and the next run's brief shows them (../engine/briefs.md,
-1.3). A park leaving only messages at or below `words_woken` leaves the
-task idle, spending nothing, until its next event. So words or an answer
-a run read and left unrecorded cost one more run, never a poll, and a
-task that rules below would close or tell that nothing more will come
-is woken for them first: this rule comes before Nothing left to await
-and before a closer is made (11), which a later park reaches.
+left idle, gets one reminder entry for each kept message, words, answer
+or failed result, that it heard and left owed, whatever its wake policy
+says, and is reminded again every 30 minutes while one stays owed
+(`messages.md`, 2, *Kept, they are held*; `holdings.md`, 6). `words` is
+among the run's reasons where a words message is among those kept
+(`messages.md`, 6); an answer or a result gives none. It spends no run
+try: the reminder is the cause, and the next run's brief shows the kept
+messages (../engine/briefs.md, 1.3). A deferred one reminds nothing until
+its deferral is met or dies. So a task that rules below would close or
+tell that nothing more will come is reminded first: this rule comes
+before Nothing left to await and before a closer is made (11), which a
+later park reaches. `words_woken`, the wake this rule made once before,
+stays stored as it was written and wakes nothing.
 
 ## 3. Procedure tasks
 

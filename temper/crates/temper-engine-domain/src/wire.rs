@@ -13,7 +13,7 @@ pub fn answer(domain: &Domain, run: &RunContext, attempt: u64, ask: Ask) -> Answ
         Ask::Reds => Answer::Reds { reds: reds_for_run(domain, run) },
         Ask::Results(_) => Answer::Kept,
         Ask::Admit { .. } => Answer::Unadmitted { words: b"push admission requires a decision".as_slice().into() },
-        Ask::Documents(_) => Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
+        Ask::Documents(..) => Answer::Unadmitted { words: b"no documents push awaits its end".as_slice().into() },
         Ask::Landed { head } => {
             if serves_attempt(run, attempt) && landed_for_run(domain, run, &head) {
                 Answer::Landed

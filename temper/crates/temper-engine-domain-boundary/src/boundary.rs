@@ -544,6 +544,9 @@ pub const TRIALS_SUBJECT: u64 = temper_engine_domain_trials::TRIALS_SUBJECT;
 /// Forge reads through party authorization (temper/docs/design/client/forge/records.md).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeRead {
+    Chats {
+        project: Option<u32>,
+    },
     Copy {
         task: u64,
     },
@@ -634,6 +637,7 @@ pub struct HeldAreas {
 /// Typed forge read answers, encoded at the clients' boundary.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ForgeReadAnswer {
+    Chats(forge::Chats),
     Copy(Option<Box<forge::CopyView>>),
     TaskDetails(Box<TaskDetails>),
     DocumentsShow(Result<Box<DocumentsVersion>, Box<[u8]>>),

@@ -41,6 +41,21 @@ pub(crate) fn document(
     {
         return super::copy_read::offers(domain, env, decision, party, watcher, connector, subject);
     }
+    if connector == domain.config.forge_connector && subject == Token::new(forge::CHATS_SUBJECT) {
+        use super::copy_read::chats;
+        let to = chats::To::Watch { watcher, connector, subject };
+        let project = match scope {
+            ApplicationScope::Own => None,
+            ApplicationScope::Project(project) => Some(project),
+            ApplicationScope::Deployment => {
+                return completed(domain, env, decision, watcher, connector, subject, Err(views::End::NotAllowed));
+            }
+        };
+        let Some(frame) = super::page_reads::frame_for(domain, env, decision, party) else {
+            return completed(domain, env, decision, watcher, connector, subject, Err(views::End::NotAllowed));
+        };
+        return chats::start(domain, env, decision, frame, project, to);
+    }
     let mut ways = match scope {
         ApplicationScope::Project(project)
             if connector == domain.config.forge_connector && subject == Token::new(crate::ways::subject(project)) =>
@@ -123,6 +138,7 @@ pub(crate) fn document(
                                 | Document::Landings(_)
                                 | Document::Devices(_)
                                 | Document::Offers(_)
+                                | Document::Chats(_)
                                 | Document::Follows(_)
                                 | Document::Aways(_)
                                 | Document::Decisions(_)

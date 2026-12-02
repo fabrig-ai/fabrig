@@ -74,7 +74,7 @@ pub(crate) fn defer(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, act: Ac
     });
     crate::questions::changed(domain, if first { act.task } else { act.asker });
     crate::questions::holdings::pace::changed(domain, act.task);
-    out.push(Request::Deferred { reply_to: to, question: act.question });
+    out.push(Request::Deferred { reply_to: to, message: act.question, subject: None });
 }
 
 fn condition_number(domain: &Domain, asker: u64, credit: &QuestionCredit) -> Option<u64> {
@@ -115,25 +115,39 @@ fn check(domain: &Domain, limits: &Limits, act: &Act) -> Result<Option<Subscript
         UntilCheck {
             until: act.until,
             at: act.at,
-            bound: Some((act.question, bound)),
+            bound: Some(UntilBound::Question { question: act.question, at: bound }),
             subscription: act.subscription,
             reads_project: act.reads_project,
             replacing: condition_number(domain, act.asker, open),
         },
     )?;
     if closes_circle(domain, limits, act.question, act.until) {
-        return Err(Box::new(Problem {
-            deferral: Some(DeferralRefusal::Circle { question: act.question }),
-            ..Problem::new(Some(act.task), Refusal::Circle { cut: false })
-        }));
+        let mut problem = Problem::new(Some(act.task), Refusal::Circle { cut: false });
+        problem.set_deferral(Some(DeferralRefusal::Circle { question: act.question }), None);
+        return Err(Box::new(problem));
     }
     Ok(subscription)
+}
+
+pub(crate) enum UntilBound {
+    Question { question: u64, at: Wall },
+    Stall { at: Wall },
+}
+
+impl UntilBound {
+    fn refuse_at(self, at: Wall) -> Option<DeferralRefusal> {
+        match self {
+            Self::Question { question, at: bound } if at >= bound => Some(DeferralRefusal::AtBound { question, bound }),
+            Self::Stall { at: stall } if at >= stall => Some(DeferralRefusal::AtStall { stall }),
+            Self::Question { .. } | Self::Stall { .. } => None,
+        }
+    }
 }
 
 pub(crate) struct UntilCheck {
     pub until: DeferUntil,
     pub at: Wall,
-    pub bound: Option<(u64, Wall)>,
+    pub bound: Option<UntilBound>,
     pub subscription: Option<u64>,
     pub reads_project: bool,
     pub replacing: Option<u64>,
@@ -158,10 +172,10 @@ pub(crate) fn check_until(
             if at <= check.at {
                 return Err(refusal(number, DeferralRefusal::AtPast));
             }
-            if let Some((question, bound)) = check.bound
-                && at >= bound
+            if let Some(bound) = check.bound
+                && let Some(why) = bound.refuse_at(at)
             {
-                return Err(refusal(number, DeferralRefusal::AtBound { question, bound }));
+                return Err(refusal(number, why));
             }
             let horizon = horizon(check.at);
             if at > horizon {
@@ -180,7 +194,7 @@ pub(crate) fn check_until(
         check.replacing,
     ) {
         if let DeferUntil::Task { task } = check.until {
-            problem.deferral = Some(DeferralRefusal::Task { task });
+            problem.set_deferral(Some(DeferralRefusal::Task { task }), None);
         }
         return Err(problem);
     }
@@ -206,8 +220,10 @@ pub(crate) fn replace_condition(
     None
 }
 
-fn refusal(task: u64, why: DeferralRefusal) -> Box<Problem> {
-    Box::new(Problem { deferral: Some(why), ..Problem::new(Some(task), Refusal::State) })
+pub(crate) fn refusal(task: u64, why: DeferralRefusal) -> Box<Problem> {
+    let mut problem = Problem::new(Some(task), Refusal::State);
+    problem.set_deferral(Some(why), None);
+    Box::new(problem)
 }
 
 pub(crate) fn valid_words(words: &[u8]) -> bool {

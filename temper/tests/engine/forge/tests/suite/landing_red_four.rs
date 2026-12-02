@@ -154,6 +154,7 @@ fn a_red_third_of_four_is_narrowed_across_restart_and_its_repair_lands_later() {
             why: change::Repair::LandingAt {
                 gate,
                 candidate: red,
+                settled: Some(landings::unreported_settlement()),
                 below: Some(change::Below {
                     by_test: false,
                     top: false,
