@@ -19,7 +19,10 @@ use skein_lib::{Duration, List, Reader, ReplyTo, Token, Writer};
 use temper_engine_domain::{self as engine, Delivery, Event, PartyInput};
 use temper_engine_domain_world::{direct::Driver, protocol, store::Store};
 
+/// Model 4, an OpenAI model a test names on purpose.
 const OPENAI: &[u8] = b"gpt-6.1-sol";
+/// The stock's first OpenAI choice (temper/docs/design/protocol/configuration/stock.md, 8).
+const SOL: &[u8] = b"gpt-6.2-sol";
 const ASTRA: &[u8] = b"gpt-6-astra";
 const CLAUDE: &[u8] = b"claude-opus-5-5";
 const CHANNEL: Token = Token::new(7);
@@ -657,13 +660,13 @@ fn chatgpt_alone_runs_the_stock_chat() {
         (ASTRA, b"high"),
         (b"gpt-6.1-terra", b"medium"),
         (b"gpt-6-luna", b"medium"),
-        (b"gpt-6.2-sol", b"high"),
+        (SOL, b"high"),
     ]);
-    world.assert_previews(Some(OPENAI), Some(ASTRA));
+    world.assert_previews(Some(SOL), Some(ASTRA));
     let task = world.create(1, None);
     let document = world.document(task);
-    assert_eq!(world.main(&document), OPENAI, "Task before claim");
-    world.assert_claim(task, OPENAI);
+    assert_eq!(world.main(&document), SOL, "Task before claim");
+    world.assert_claim(task, SOL);
 }
 
 #[test]
@@ -671,10 +674,10 @@ fn chatgpt_alone_runs_the_goals_coding_task() {
     let mut world = stock_box(OneAccount::ChatGpt);
     let task = world.create(2, None);
     let document = world.document(task);
-    assert_eq!(world.main(&document), OPENAI, "goal Task before claim");
+    assert_eq!(world.main(&document), SOL, "goal Task before claim");
     assert_eq!(document.goal, Some(task));
     world.worker();
-    world.assert_claim(task, OPENAI);
+    world.assert_claim(task, SOL);
 }
 
 #[test]
@@ -778,7 +781,7 @@ fn both_accounts_offer_every_model_and_preview_the_users_first_choice() {
         (ASTRA, b"high"),
         (b"gpt-6.1-terra", b"medium"),
         (b"gpt-6-luna", b"medium"),
-        (b"gpt-6.2-sol", b"high"),
+        (SOL, b"high"),
     ]);
     world.assert_previews(Some(CLAUDE), Some(CLAUDE));
 }
@@ -924,7 +927,7 @@ fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
     let own = Setting::Model(64);
     assert!(test_access::core(world.driver.root.test_engine()).settings.current().value(stock).is_none());
     let mut model = world.config.core.defaults.models.iter().find(|model| model.number == 9).unwrap().clone();
-    assert_eq!(model.model.name.as_ref(), b"gpt-6.2-sol");
+    assert_eq!(model.model.name.as_ref(), SOL);
     model.number = 64;
     model.source = ModelSource::Person;
     model.model.speeds = Box::default();
@@ -943,6 +946,14 @@ fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
     let current = test_access::core(world.driver.root.test_engine()).settings.current();
     assert_eq!(current.value(own), Some(&value));
     assert_eq!(current.value(stock), None);
+    let domain = test_access::core(world.driver.root.test_engine());
+    let charter = domain.tasks.charter_models(1, domain.tasks.newest()).expect("charter 1's models");
+    // A charter's models are positions in the catalogue's rows, model 1 at position 0.
+    assert_eq!(
+        charter.get(..2),
+        Some([0, 63].as_slice()),
+        "charter 1 takes Claude, then gpt-6.2-sol at the deployment's own number 64"
+    );
 }
 
 #[test]
