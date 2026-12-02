@@ -66,9 +66,11 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     let offer_text = offers.checked_mul(offer_name.checked_add(offer_side)?.checked_add(prompt)?)?;
     line = line.max(offer_name);
     let named = domain.client.domain.text.checked_add(2)?;
-    let brief = named.checked_add(forge.status_brief_sentence)?.checked_add(1)?.checked_add(forge.status_brief_lede)?;
-    // Four named sentences, separated by spaces. The open header replaces them with four whole briefs.
-    let joined = named.checked_add(forge.status_brief_sentence)?.checked_mul(4)?.checked_add(3)?;
+    let point = forge.status_brief_points_item;
+    let rest = forge.status_brief_points.saturating_sub(1);
+    let brief = named.checked_add(point)?.checked_add(rest.checked_mul(point.checked_add(1)?)?)?;
+    // Four named first points, separated by spaces. The open header shows four whole briefs.
+    let joined = named.checked_add(point)?.checked_mul(4)?.checked_add(3)?;
     let byline = Word::Byline.capacity(domain)?;
     let closed_byline = byline.checked_add(Word::BriefMore.capacity(domain)?)?;
     let brief_header = joined.checked_add(closed_byline)?.max(brief.checked_mul(4)?.checked_add(byline)?);

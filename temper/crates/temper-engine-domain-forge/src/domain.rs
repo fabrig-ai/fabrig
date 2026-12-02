@@ -2584,7 +2584,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::Decided { to, key, party, project, task, always, work_classes, answered, call } => {
             crate::away::decided(d, env, to, key, party, project, task, always, work_classes, answered, call, out);
         }
-        Event::Looked { request, token, party, project } => {
+        Event::Looked { request, token, party, project, act: _ } => {
+            // All three acts record the look.
             crate::status::looked(d, env, request, token, party, project, out);
         }
         Event::Attend { request, token, party, call, authorized } => {

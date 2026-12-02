@@ -280,7 +280,8 @@ fn launchpad_looks_once_per_project_and_joins_home_and_across_statuses() {
         } else if let Some(brief) = document.brief.take() {
             let mut brief = brief;
             brief.at = at;
-            brief.lede = b"Ready! More follows.".as_slice().into();
+            brief.points =
+                List::from_boxed(Box::new([b"Ready!".as_slice().into(), b"More follows.".as_slice().into()]));
             document.brief = Some(brief);
         }
         fixture.family(fixture.status_watch(project), wire::project_status(&document));

@@ -315,8 +315,10 @@ fn the_trees_fit_their_limits() {
     }
     // Either brief header fits at its bound alongside three left-off rows, five needs and Start.
     let forge = temper_client_domain::forge::wire_limits(&domain.forge).unwrap();
-    let named_sentence = usize::try_from(domain.client.domain.text + 2 + forge.status_brief_sentence).unwrap();
-    let lede = usize::try_from(forge.status_brief_lede).unwrap();
+    let point = forge.status_brief_points_item;
+    let named_point = usize::try_from(domain.client.domain.text + 2 + point).unwrap();
+    let rest = forge.status_brief_points - 1;
+    let others = usize::try_from(rest * point + rest - 1).unwrap();
     for opened in [false, true] {
         use crate::view::{self, launchpad};
         let root = super::launchpad::home(None, &[]);
@@ -333,7 +335,7 @@ fn the_trees_fit_their_limits() {
             .unwrap();
         if opened {
             for _project in 0..BRIEFS {
-                for length in [named_sentence, lede] {
+                for length in [named_point, others] {
                     part.lines
                         .push(launchpad::Line {
                             role: Role::Paragraph,
@@ -347,7 +349,7 @@ fn the_trees_fit_their_limits() {
             part.lines
                 .push(launchpad::Line {
                     role: Role::Paragraph,
-                    words: "s".repeat(named_sentence * BRIEFS + GAPS).as_bytes().into(),
+                    words: "s".repeat(named_point * BRIEFS + GAPS).as_bytes().into(),
                     style: None,
                 })
                 .unwrap();

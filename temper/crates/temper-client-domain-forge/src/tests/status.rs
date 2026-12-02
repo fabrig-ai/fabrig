@@ -11,10 +11,18 @@ pub(super) fn document(landed: u64, seen: u64, brief: Option<u64>) -> w::Project
         main: landed,
         last_landed: Some(100),
         last_main: Some(100),
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: skein_lib::List::with_capacity(0),
         brief: match brief {
             Some(landed) => Some(w::StatusBrief {
-                sentence: b"A change landed.".as_slice().into(),
-                lede: b"The change is ready.".as_slice().into(),
+                points: skein_lib::List::from_boxed(Box::new([
+                    b"A change landed.".as_slice().into(),
+                    b"The change is ready.".as_slice().into(),
+                ])),
+
+                purposes: skein_lib::List::with_capacity(0),
                 at: 100,
                 landed,
                 main: landed,

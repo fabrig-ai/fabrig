@@ -546,11 +546,12 @@ enum MilestoneOutcome = d::MilestoneOutcome
 record MilestoneEnd = d::MilestoneEnd { at via s::wall }
 record MilestoneRow = d::MilestoneRow
 record LandingLog = d::LandingLog { landings slice }
-record StatusBrief = d::Brief { at via s::wall }
+record StatusPurpose = d::Purpose { pieces slice }
+record StatusBrief by hand
 record StatusRunning = d::StatusRunning { since via s::wall }
-record ProjectFacts = d::ProjectFacts { last_landed via s::wall, last_main via s::wall }
+record ProjectFacts = d::ProjectFacts { last_landed via s::wall, last_main via s::wall, recent_main via s::wall slice }
 record PersonBrief = d::PersonBrief { unpaid via s::wall }
-record Looked = d::Looked { previous via s::wall, latest via s::wall }
+record Looked = d::Looked { previous via s::wall, latest via s::wall, read via s::wall }
 record Away = d::Away { since via s::wall, until via s::wall, off via s::wall }
 record DecidedAnswer = d::DecisionAnswer
 record Suggestion = d::Suggestion { options slice }

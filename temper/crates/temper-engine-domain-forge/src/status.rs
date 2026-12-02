@@ -16,7 +16,7 @@ pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_m
     }
     let mut row = match d.project_facts.remove(&project) {
         Some(row) => row,
-        None => ProjectFacts { project, landed: 0, last_landed: now, main: 0, last_main: Wall::EPOCH },
+        None => empty_facts(project, now),
     };
     row.landed = row.landed.checked_add(1).expect("project landing count fits u64");
     row.last_landed = now;
@@ -27,6 +27,17 @@ pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_m
     out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
     out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
     d.project_facts.insert(project, row).expect("project facts room checked");
+}
+
+fn empty_facts(project: u32, now: Wall) -> ProjectFacts {
+    ProjectFacts { project, landed: 0, last_landed: now, main: 0, last_main: Wall::EPOCH, recent_main: Box::default() }
+}
+
+fn at_least(now: Wall, then: Wall, span: Duration) -> bool {
+    match now.as_nanos().checked_sub(then.as_nanos()) {
+        Some(age) => age >= span.as_nanos(),
+        None => false,
+    }
 }
 
 pub(crate) fn looked(
@@ -51,9 +62,7 @@ pub(crate) fn looked(
     let mut sitting = false;
     let mut row = match d.looked.remove(&key) {
         Some(mut row) => {
-            if let Some(age) = now.as_nanos().checked_sub(row.latest.as_nanos())
-                && age >= env.limits.sitting.as_nanos()
-            {
+            if at_least(now, row.latest, env.limits.sitting) {
                 sitting = true;
                 row.previous = Some(row.latest);
                 row.seen = row.next_seen;
@@ -70,6 +79,8 @@ pub(crate) fn looked(
             next_seen: landed,
             seen_main: main,
             next_seen_main: main,
+            read: None,
+            read_main: 0,
         },
     };
     row.latest = now;
@@ -173,7 +184,7 @@ pub(crate) fn refresh_queue(d: &mut Domain, project: u32, limits: &Limits) -> bo
 }
 
 impl Domain {
-    pub(crate) fn status_view(&self, project: u32, party: u64) -> StatusView {
+    pub(crate) fn status_view(&self, project: u32, party: u64, now: Wall, limits: &Limits) -> StatusView {
         let mut view = StatusView {
             project,
             landed: 0,
@@ -191,23 +202,45 @@ impl Domain {
             main: 0,
             last_main: None,
             seen_main: 0,
+            read: None,
+            read_main: 0,
+            writing: false,
+            recent_main: Box::default(),
         };
         if let Some(row) = self.project_facts.get(&project) {
             view.landed = row.landed;
             view.last_landed = if row.landed == 0 { None } else { Some(row.last_landed) };
             view.main = row.main;
             view.last_main = if row.main == 0 { None } else { Some(row.last_main) };
+            let mut recent = List::with_capacity(u32::try_from(row.recent_main.len()).expect("bounded landing walls"));
+            for wall in &row.recent_main {
+                if !at_least(now, *wall, RECENT_SPAN) {
+                    recent.push(*wall).expect("landing wall fits");
+                }
+            }
+            view.recent_main = recent.into_boxed();
         }
         if let Some(row) = self.person_briefs.get(&(party, project)) {
             view.brief.clone_from(&row.brief);
             view.unpaid = row.unpaid.is_some();
+            if let Some(run) = &row.running {
+                view.writing = !at_least(now, run.since, HOUR);
+            }
         }
         view.seen = view.landed;
         view.seen_main = view.main;
         if let Some(row) = self.looked.get(&(party, project)) {
-            view.previous = row.previous;
-            view.seen = row.seen;
-            view.seen_main = row.seen_main;
+            if at_least(now, row.latest, limits.sitting) {
+                view.previous = Some(row.latest);
+                view.seen = row.next_seen;
+                view.seen_main = row.next_seen_main;
+            } else {
+                view.previous = row.previous;
+                view.seen = row.seen;
+                view.seen_main = row.seen_main;
+            }
+            view.read = row.read;
+            view.read_main = row.read_main;
         }
         if let Some(home) = status_home(self, project) {
             view.branch.clone_from(&home.landing);
@@ -245,7 +278,7 @@ fn ask_run(d: &mut Domain, env: &Env<Limits>, party: u64, project: u32, out: &mu
         if mark.is_none() || d.project_facts.len() == d.project_facts.capacity() {
             return;
         }
-        let row = ProjectFacts { project, landed: 0, last_landed: env.wall, main: 0, last_main: Wall::EPOCH };
+        let row = empty_facts(project, env.wall);
         out.push(Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None });
         out.push(Request::Marked { tasks: Box::new([status_subject(project)]) });
         d.project_facts.insert(project, row).expect("project facts room checked");
@@ -319,11 +352,11 @@ pub(crate) fn heard(d: &mut Domain, now: Wall, task: u64, report: Option<Box<[u8
         if !old(now, running.since)
             && let Some(report) = &report
         {
-            let (sentence, lede) = status_paragraphs(report);
-            if !sentence.is_empty() {
+            let (first, _) = status_paragraphs(report);
+            if !first.is_empty() {
                 row.brief = Some(Brief {
-                    sentence: crate::text::fit(sentence, BRIEF_SENTENCE_BYTES, b"..."),
-                    lede: crate::text::fit(lede, BRIEF_LEDE_BYTES, b"..."),
+                    points: Box::new([crate::text::fit(first, BRIEF_POINT_BYTES, b"...")]),
+                    purposes: Box::default(),
                     at: now,
                     landed: running.landed,
                     findings: running.findings,

@@ -278,8 +278,8 @@ const OTHER_SEEN: u64 = 4;
 
 fn status_brief(sentence: &[u8]) -> forge::Brief {
     forge::Brief {
-        sentence: sentence.into(),
-        lede: Box::new([]),
+        points: Box::new([sentence.into()]),
+        purposes: Box::default(),
         at: OWN_LATEST,
         landed: LANDED,
         findings: None,
@@ -307,6 +307,7 @@ fn status_driver() -> Driver {
             landed: LANDED,
             last_landed: OWN_LATEST,
             last_main: OWN_LATEST,
+            recent_main: Box::default(),
             main: LANDED,
         }),
         forge::Stored::PersonBrief(forge::PersonBrief {
@@ -332,6 +333,8 @@ fn status_driver() -> Driver {
             seen_main: OWN_SEEN,
             next_seen: OWN_NEXT_SEEN,
             next_seen_main: OWN_NEXT_SEEN,
+            read: None,
+            read_main: 0,
         }),
         forge::Stored::Looked(forge::Looked {
             party: other_party,
@@ -342,6 +345,8 @@ fn status_driver() -> Driver {
             seen_main: OTHER_SEEN,
             next_seen: OTHER_SEEN,
             next_seen_main: OTHER_SEEN,
+            read: None,
+            read_main: 0,
         }),
     ];
     driver.store.seed(rows.map(|row| root::Record::Forge { row: Box::new(row) }).into(), Box::new([]));
@@ -389,11 +394,15 @@ fn a_status_document_is_the_watchers_own() {
             main: LANDED,
             last_landed: Some(OWN_LATEST),
             last_main: Some(OWN_LATEST),
+            recent_main: Box::default(),
             brief: Some(status_brief(b"Your brief")),
             unpaid: true,
-            previous: Some(OWN_PREVIOUS),
-            seen: OWN_SEEN,
-            seen_main: OWN_SEEN,
+            previous: Some(OWN_LATEST),
+            seen: OWN_NEXT_SEEN,
+            seen_main: OWN_NEXT_SEEN,
+            read: None,
+            read_main: 0,
+            writing: false,
             queued: 0,
             red: false,
             branch: b"main".as_slice().into(),
@@ -434,7 +443,7 @@ fn a_look_remakes_the_document() {
         key: [96; 16],
         digest: [6; 32],
         carried: None,
-        request: root::Application::Looked { project: 1 },
+        request: root::Application::Looked { project: 1, act: forge::LookAct::Look },
     }));
     // The look's answer and remade document both wait for its saved row.
     for _ in 0..8 {

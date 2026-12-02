@@ -39,7 +39,7 @@ fn looked(sent: &[WireRequest]) -> (Vec<ClientEvent>, Vec<[u8; 16]>) {
                 assert_eq!(family.number, wire::FORGE);
                 let envelope = w::FamilyRequest::decode(&w::CEILINGS, &mut Reader::new(&request.request)).unwrap();
                 let asking = wire::decode_requesting(&envelope.record, &f::CEILINGS).unwrap();
-                assert_eq!(asking.request, f::Request::Looked(f::Looked { project: PROJECT }));
+                assert_eq!(asking.request, f::Request::Looked(f::Looked { project: PROJECT, act: f::LookAct::Look }));
                 let answer = owned(wire::answer(&f::Answer { outcome: f::Outcome::Looked }), Some(wire::FORGE));
                 let message = w::KeyedAnswer::FinalAnswer(answer).encode(&w::CEILINGS).unwrap();
                 answers.push(ClientEvent::Reply { exchange: *exchange, message });

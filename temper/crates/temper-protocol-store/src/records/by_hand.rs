@@ -38,6 +38,7 @@ pub use super::settings::{rule_approval_to_domain, rule_approval_to_record};
 pub use super::settings::{rule_gate_to_domain, rule_gate_to_record};
 pub use super::settings::{rule_pattern_to_domain, rule_pattern_to_record};
 pub use super::settings::{setting_value_to_domain, setting_value_to_record};
+pub use super::status::{status_brief_to_domain, status_brief_to_record};
 pub use super::tiers::post::{tier_posted_blame_to_domain, tier_posted_blame_to_record};
 pub use super::tiers::{failures_to_domain, failures_to_record};
 pub use super::topics::{pending_release_to_domain, pending_release_to_record};

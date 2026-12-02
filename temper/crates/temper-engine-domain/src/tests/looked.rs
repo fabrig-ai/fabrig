@@ -3,9 +3,10 @@ use super::attention_fixture::{REPLY, act, assert_role_refused, settle, signed_i
 use crate::{Application, Delivery, Domain, Event, Limits, PartyRequest, Request};
 use jig_domain_people as people;
 use skein_lib::{Env, ReplyTo};
+use temper_engine_domain_forge as forge;
 
 fn looked(scope: people::ApplicationScope, project: u32) -> Event {
-    act(scope, Application::Looked { project })
+    act(scope, Application::Looked { project, act: forge::LookAct::Look })
 }
 
 fn refused(domain: &mut Domain, env: &Env<Limits>, project: u32) {

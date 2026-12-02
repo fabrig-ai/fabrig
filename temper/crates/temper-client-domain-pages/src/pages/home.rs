@@ -477,7 +477,7 @@ pub(super) fn fresh_brief(document: &w::ProjectStatus) -> Option<&w::StatusBrief
         Some(previous) => brief.at > previous,
         None => false,
     };
-    if brief.main > document.seen_main || written_since { Some(brief) } else { None }
+    if !brief.points.is_empty() && (brief.main > document.seen_main || written_since) { Some(brief) } else { None }
 }
 
 impl Facts {

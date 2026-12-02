@@ -3388,8 +3388,9 @@ fn brief_words() -> Box<[u8]> {
 fn brief_parts(landed: u64, lede: &str, at: u64) -> w::ProjectStatus {
     let mut parts = status_parts();
     parts.brief = Some(w::StatusBrief {
-        sentence: BRIEF_SENTENCE.as_bytes().into(),
-        lede: lede.as_bytes().into(),
+        points: List::from_boxed(Box::new([BRIEF_SENTENCE.as_bytes().into(), lede.as_bytes().into()])),
+
+        purposes: List::with_capacity(0),
         at,
         landed,
         main: landed,
@@ -3413,7 +3414,7 @@ fn no_brief_prose(view: &crate::View) {
 fn a_brief_above_seen_says_its_words_before_the_look_answers() {
     let mut parts = brief_parts(6, "L.", STATUS_NOW + (17 * 60 + 31) * STATUS_MINUTE);
     parts.main = 6;
-    parts.brief.as_mut().unwrap().sentence = b"S.".as_slice().into();
+    *parts.brief.as_mut().unwrap().points.get_mut(0).unwrap() = b"S.".as_slice().into();
     parts.unpaid = true;
     let now = parts.brief.as_ref().unwrap().at;
     let mut drawings = None;

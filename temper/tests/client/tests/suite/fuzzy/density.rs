@@ -428,8 +428,12 @@ impl World {
         let seen = self.rng.below(4);
         let previous = (self.rng.below(3) != 0).then_some(2 * SECOND);
         let brief = (self.rng.below(3) != 0).then(|| w::StatusBrief {
-            sentence: b"A change landed.".as_slice().into(),
-            lede: b"The change is ready. More follows.".as_slice().into(),
+            points: List::from_boxed(Box::new([
+                b"A change landed.".as_slice().into(),
+                b"The change is ready. More follows.".as_slice().into(),
+            ])),
+
+            purposes: List::with_capacity(0),
             at: self.rng.below(5) * SECOND,
             landed,
             main: landed,
@@ -443,6 +447,10 @@ impl World {
             previous,
             last_landed: (landed > 0).then_some(SECOND),
             last_main: (landed > 0).then_some(SECOND),
+            read: None,
+            read_main: 0,
+            writing: false,
+            recent_main: List::with_capacity(0),
             brief,
             queued: 0,
             red: false,
@@ -666,7 +674,7 @@ impl World {
                     "project decisions within their day"
                 );
                 let brief_lines = page.brief().map_or(0, |brief| {
-                    assert!(!brief.lede.is_empty(), "the brief has words");
+                    assert!(!brief.points.is_empty(), "the brief has words");
                     1
                 });
                 assert_eq!(brief_lines, usize::from(fresh(&page.status)), "only a new brief shows");
