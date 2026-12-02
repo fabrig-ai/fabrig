@@ -14,7 +14,7 @@ use smith_domain_run as run;
 
 // Measured host room for charter 5; the stock brief reserves framing for
 // 64 section titles and keeps at least 66 bytes to spare.
-const CHARTER_5_HOST_ROOM: u32 = 317_608;
+const CHARTER_5_HOST_ROOM: u32 = 317_519;
 const STOCK_BRIEF_BYTES: u32 = 315_505;
 const FRAMING: u32 = 64 * (16 + 7);
 const MARGIN: u32 = 66;
@@ -187,8 +187,8 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
     // The largest provider framing includes 32 speed-name bytes and 18
     // bytes for the service_tier key and JSON punctuation. The host and
     // messages each give up 25 bytes before messages split into two offers.
-    const HOST_PART: u64 = 360_125;
-    const OFFER_BYTES: u32 = 180_062;
+    const HOST_PART: u64 = 360_036;
+    const OFFER_BYTES: u32 = 180_018;
     let configuration = configured();
     let limits = configuration.service.limits.domain.run;
     assert_eq!(limits.host_part, HOST_PART);

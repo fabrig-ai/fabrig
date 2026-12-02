@@ -150,6 +150,7 @@ impl Kernel {
                     service.submissions().push(submit);
                     continue;
                 }
+                Op::Open { path, .. } if path.as_ref() == b"caches" => Err(Error::NotFound),
                 Op::Open { path, .. } => {
                     assert!(
                         path.as_ref() == b"trash"
