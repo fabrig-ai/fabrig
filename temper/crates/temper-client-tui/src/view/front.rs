@@ -139,6 +139,7 @@ pub(crate) fn quit(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
             OptionItem {
                 name: concat(&[&words.say(Word::Numbered, &[Hole::Number(1)]), &words.say(Word::StopBox, &[])]),
                 words: Box::default(),
+                side: Box::default(),
                 selected: false,
                 disabled: false,
                 event: Event::Stop,
@@ -146,6 +147,7 @@ pub(crate) fn quit(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
             OptionItem {
                 name: concat(&[&words.say(Word::Numbered, &[Hole::Number(2)]), &words.say(Word::DontQuit, &[])]),
                 words: Box::default(),
+                side: Box::default(),
                 selected: false,
                 disabled: false,
                 event: Event::Stay,

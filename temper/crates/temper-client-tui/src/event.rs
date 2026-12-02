@@ -14,6 +14,8 @@ pub enum Event {
     Leave,
     Back,
     Aside { object: jig_client::contract::ObjectKey },
+    OffersAside { chat: u64, through: u32, refusal: Option<usize> },
+    ShowOffers { chat: u64 },
     Answer { words: Box<[u8]> },
     ReplyAside { turn: jig_client::contract::TurnName },
     Dismiss,

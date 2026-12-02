@@ -16,6 +16,7 @@ pub(crate) mod foot;
 pub(crate) mod pane;
 pub(crate) mod talk;
 pub use pane::HALVES;
+pub(crate) mod copy;
 mod download;
 pub(crate) mod front;
 pub(crate) mod header;
@@ -75,6 +76,7 @@ pub struct View {
     escape: Option<Event>,
     back: Option<Event>,
     reply: Box<[Event]>,
+    show_offers: Option<u64>,
     rows: List<Row>,
     picked: Option<(u32, bool)>,
     row_event: Option<Event>,
@@ -99,6 +101,7 @@ impl View {
             escape: None,
             back: None,
             reply: Box::default(),
+            show_offers: None,
             rows: List::with_capacity(0),
             picked: None,
             row_event: None,
@@ -469,6 +472,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.work_seen = None;
         view.back = None;
         view.reply = Box::default();
+        view.show_offers = None;
         view.row_event = None;
         view.pane = None;
         view.conversation = false;
@@ -610,6 +614,13 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
         Some(composer) => composer.value.is_empty(),
         None => false,
     };
+    view.show_offers = None;
+    if view.list_entry
+        && view.box_empty
+        && let Some((chat, _)) = &signed.foot.offer_hint
+    {
+        view.show_offers = Some(*chat);
+    }
     let list_focused = view.list_focused();
     view.binds.events.clear();
     let mut b = view.render.builder();
@@ -649,9 +660,9 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.render.finish(b, view.shown, out);
 }
 fn back_event(signed: &Signed, list_escape: Option<&Event>) -> Option<Event> {
-    // Questions, proposals and replies stand on their own; other lists must be closed first.
+    // Questions, offers, proposals and replies stand on their own; other lists must be closed first.
     if let Some(event) = list_escape {
-        let (Event::Aside { .. } | Event::ReplyAside { .. }) = event else { return None };
+        let (Event::Aside { .. } | Event::OffersAside { .. } | Event::ReplyAside { .. }) = event else { return None };
     }
     match &signed.body {
         Body::Place(_) => Some(Event::Back),
@@ -831,9 +842,14 @@ fn section(row: Row) -> u8 {
     }
 }
 
-/// The event made on the launchpad list last built, or None for the key reader.
+/// The event made on the launchpad or to bring back offers, or None for the key reader.
 #[must_use]
 pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
+    if arrow == Arrow::Down
+        && let Some(chat) = view.show_offers
+    {
+        return Some(Event::ShowOffers { chat });
+    }
     if !view.list_entry {
         return None;
     }

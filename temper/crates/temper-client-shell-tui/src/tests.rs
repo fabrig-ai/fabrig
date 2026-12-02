@@ -1,6 +1,8 @@
 use jig_client_protocol_wire::Record as _;
 #[path = "tests/close.rs"]
 mod close;
+#[path = "tests/copy.rs"]
+mod copy;
 #[path = "tests/copy_start.rs"]
 mod copy_start;
 

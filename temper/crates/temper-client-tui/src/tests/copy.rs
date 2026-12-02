@@ -1,0 +1,426 @@
+//! Copy offers at the view boundary (temper/docs/design/client/tui/pages/copy.md, 4–7).
+#![expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the fixture matches watch and request events; assertions compare and assemble terminal rows"
+)]
+use super::fixtures::{self as f, conversation as c};
+use crate::{Event, Told, Tui, look};
+use jig_client::{Answered, Down, Family, UnlinkedRequest, Up, Watchable, contract as j};
+use skein_lib::{Env, List, Queue, RequestEnvelope, Time, Token};
+use skein_ui_screen::{Focus, Frame, Size};
+use temper_client_domain::{self as d, Domain, pages::Act};
+use temper_client_protocol_wire::{
+    self as wire,
+    v1::{self as w, Record},
+};
+
+const LAND: &[u8] = b"Land what you and the agent made";
+const WRITE: &[u8] = b"Retry a short io_uring write once";
+const READ: &[u8] = b"Retry a short io_uring read once";
+const PROMPT: &[u8] = b"Land this? It lands after CI, once up to date.";
+const ONE: &str = "An offer · Enter accepts it";
+const TWO: &str = "Two offers · Enter accepts the one picked";
+const WORK: u64 = 16;
+
+struct CopyChat {
+    root: Domain,
+    watch: Token,
+    tui: Tui,
+    limits: d::Limits,
+}
+
+fn family(bytes: Box<[u8]>) -> Family {
+    Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes }
+}
+
+impl CopyChat {
+    fn new(input: &c::Input) -> Self {
+        let mut limits = c::chat_limits();
+        // These cases retain the outcomes of a series of accepts on the page.
+        limits.client.domain.requests.requests = 20;
+        limits.client.domain.requests.bytes = limits.client.domain.ask_bytes.saturating_mul(20);
+        let mut root = c::root_under(input, limits);
+        c::chat_event_under(
+            &mut root,
+            d::Event::Client {
+                event: jig_client::Event::Up { up: Up::FamilyServed { family: wire::FORGE, served: true } },
+            },
+            limits,
+        );
+        c::chat_event_under(
+            &mut root,
+            d::Event::Client {
+                event: jig_client::Event::Up {
+                    up: Up::Watched {
+                        watch: Token::new(0),
+                        event: j::WatchEvent::Delivered(j::Delivery::Me(Box::new(f::me(&[b"cowsql"])))),
+                    },
+                },
+            },
+            limits,
+        );
+        let requests = c::chat_event_under(&mut root, d::Event::Launchpad, limits);
+        let watch =
+            requests
+                .into_boxed()
+                .into_iter()
+                .find_map(|request| {
+                    if let d::Request::Unlinked {
+                        request:
+                            UnlinkedRequest::Down {
+                                down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. },
+                            },
+                    } = request
+                        && wire::decode_watching(&record.bytes, &w::CEILINGS).unwrap().watch
+                            == w::Watch::Copy(w::CopySubject { task: c::TASK })
+                    {
+                        return Some(watch);
+                    }
+                    None
+                })
+                .expect("opened the chat's copy watch");
+        Self { root, watch, tui: Tui::new(f::ADDRESS), limits }
+    }
+
+    fn up(&mut self, up: Up) {
+        c::chat_event_under(&mut self.root, d::Event::Client { event: jig_client::Event::Up { up } }, self.limits);
+    }
+
+    fn deliver(&mut self, copy: &w::CopyAnswer) {
+        self.up(Up::FamilyDelivered {
+            watch: self.watch,
+            record: family(copy.encode(&w::CEILINGS).unwrap()),
+            digest: [0; 32],
+        });
+    }
+
+    fn act(&mut self, act: Act) -> Queue<d::Request> {
+        c::chat_event_under(&mut self.root, d::Event::Act { action: d::Action::Pages(act) }, self.limits)
+    }
+
+    fn accept(&mut self, offer: u32) -> Token {
+        self.act(Act::AcceptOffer { offer })
+            .into_boxed()
+            .into_iter()
+            .find_map(|request| {
+                if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Send { attempt, .. } } } =
+                    request
+                {
+                    return Some(attempt);
+                }
+                None
+            })
+            .unwrap_or_else(|| {
+                panic!(
+                    "sent accept for offer {offer} ({} accepts kept)",
+                    self.root.pages().chat().unwrap().accepts().len()
+                )
+            })
+    }
+
+    fn reply(&mut self, attempt: Token, outcome: w::Outcome) {
+        self.up(Up::Answer {
+            attempt,
+            envelope: RequestEnvelope::Final,
+            why: None,
+            answer: Some(Answered::Family(family(wire::answer(&w::Answer { outcome })))),
+        });
+    }
+
+    fn frame(&mut self, columns: u16) -> Frame {
+        self.tui.step(Told::Size { columns });
+        crate::sync_offers(&mut self.tui, &self.root);
+        let mut view = super::chat::view();
+        crate::build(&mut view, &self.tui, &self.root, f::NOW, &mut Queue::uncapped());
+        let size = Size { columns, rows: 35 };
+        let mut frame = Frame::new(size);
+        skein_ui_screen::render(
+            view.tree(),
+            &crate::theme(crate::Scheme::Dark, None),
+            size,
+            &mut Focus::default(),
+            &mut frame,
+        );
+        frame
+    }
+}
+
+fn offer(number: u32, title: &[u8], way: Option<&[u8]>, prompt: Option<&[u8]>) -> w::StandingOffer {
+    w::StandingOffer {
+        number,
+        title: title.into(),
+        commit: [1; 32],
+        saves_after: 0,
+        prompt: prompt.map(Into::into),
+        way: way.map(Into::into),
+        documents: None,
+        goals: List::with_capacity(0),
+    }
+}
+
+fn exit(name: &[u8], headline: &[u8], kind: w::ExitKind) -> w::ChatExit {
+    w::ChatExit { name: name.into(), headline: headline.into(), kind, line: None, takes: List::with_capacity(0) }
+}
+
+fn copy() -> w::CopyAnswer {
+    w::CopyAnswer {
+        branch: b"copy".as_slice().into(),
+        head: [1; 32],
+        base: [0; 32],
+        saved: None,
+        conflicts: List::with_capacity(0),
+        offer: Some(offer(2, WRITE, None, Some(PROMPT))),
+        change: None,
+        asks: List::with_capacity(0),
+        state: w::CopyState::Pairing,
+        exits: List::from_boxed(Box::new([
+            exit(b"handoff", b"Hand it over", w::ExitKind::Delegate),
+            exit(b"land-it", LAND, w::ExitKind::Landing),
+            exit(b"ship-it", b"Ship it", w::ExitKind::Landing),
+            exit(b"milestone", b"Milestone", w::ExitKind::Delegate),
+        ])),
+        offers: List::with_capacity(0),
+        started: List::with_capacity(0),
+        attended: false,
+    }
+}
+
+fn shown(frame: &Frame) -> String {
+    String::from_utf8(frame.text().into_vec()).unwrap()
+}
+
+fn in_order(printed: &str, lines: &[&str]) {
+    let mut remaining = printed;
+    for line in lines {
+        let Some((_, after)) = remaining.split_once(line) else { panic!("missing {line:?} in order in {printed}") };
+        remaining = after;
+    }
+}
+
+#[test]
+fn offers_draw_in_one_numbered_list() {
+    let mut h = CopyChat::new(&c::Input::empty());
+    let mut copy = copy();
+    h.deliver(&copy);
+    let frame = h.frame(100);
+    let printed = shown(&frame);
+    in_order(
+        &printed,
+        &[
+            ONE,
+            "❯ 1. Land what you and the agent made · Retry a short io_uring write once",
+            "opens its change\n     Land this? It lands after CI, once up to date.\n",
+            "  2. Tell it something else",
+        ],
+    );
+    let row = u16::try_from(printed.lines().position(|row| row.ends_with("opens its change")).unwrap()).unwrap();
+    let dim = crate::theme(crate::Scheme::Dark, None)
+        .styles
+        .iter()
+        .find(|style| style.style == look::BYLINE)
+        .unwrap()
+        .paint
+        .fore;
+    assert_eq!(frame.row(row).unwrap()[84].glyph, 'o');
+    assert_eq!(frame.row(row).unwrap()[84].paint.fore, dim);
+    assert_eq!(frame.row(row + 1).unwrap()[5].paint.fore, dim);
+
+    let narrow = shown(&h.frame(36));
+    assert!(!narrow.contains("opens its change"));
+    in_order(&narrow, &["     Land this? It lands after CI,\n     once up to date.", "2. Tell it something else"]);
+
+    for (way, headline, side) in [
+        (b"handoff".as_slice(), "Hand it over", "starts it as this chat's work"),
+        (b"gone", "gone", "starts it as this chat's work"),
+        (b"ship-it", "Ship it", "opens its change"),
+    ] {
+        copy.offers = List::from_boxed(Box::new([offer(3, READ, Some(way), None)]));
+        h.deliver(&copy);
+        let printed = shown(&h.frame(100));
+        in_order(
+            &printed,
+            &[
+                TWO,
+                &format!("❯ 1. {headline} · Retry a short io_uring read once"),
+                &format!("{side}\n  2. Land what you and the agent made"),
+                "3. Tell it something else",
+            ],
+        );
+    }
+}
+
+#[test]
+fn offers_yield_to_a_question_or_typed_words() {
+    let copy = copy();
+    let mut question = CopyChat::new(&c::Input { question: true, ..c::Input::empty() });
+    question.deliver(&copy);
+    let printed = shown(&question.frame(100));
+    in_order(&printed, &["Which separator?", "❯ 1. Comma"]);
+    assert!(!printed.contains(ONE));
+    let mut typed = CopyChat::new(&c::Input::empty());
+    typed.deliver(&copy);
+    typed.act(Act::MessageWords { words: b"Keep looking".as_slice().into() });
+    let printed = shown(&typed.frame(100));
+    assert!(printed.contains("Keep looking"));
+    assert!(!printed.contains(ONE));
+}
+
+#[test]
+fn accepted_offers_follow_entries_and_delegate_cards() {
+    let mut task = c::task();
+    let mut chip = task.chip.clone();
+    chip.task = WORK;
+    chip.title = j::DocumentText::complete(c::text(READ));
+    task.delegates = List::from_boxed(Box::new([j::LiveDelegate { chip, takeover_budget: 0 }]));
+    let mut h = CopyChat::new(&c::Input {
+        task: Some(Box::new(task)),
+        rows: Box::new([c::words(j::Requester::Person(73), b"Try both changes")]),
+        ..c::Input::empty()
+    });
+    let mut copy = copy();
+    let mut expected = Vec::new();
+    for (prompt, tail) in [
+        (PROMPT, ", lands after CI, once up to date."),
+        (b"It lands after CI.", ", lands after CI."),
+        (b"Land this? CI must pass.", "."),
+    ] {
+        copy.offer = Some(offer(2, WRITE, None, Some(prompt)));
+        h.deliver(&copy);
+        let pending = h.accept(2);
+        let printed = shown(&h.frame(120));
+        assert_eq!(printed.matches("● You accepted it:").count(), expected.len());
+        h.reply(pending, w::Outcome::OfferLanding(w::OfferLanding { task: 15 }));
+        expected.push(format!("● You accepted it: change T15, Retry a short io_uring write once{tail}"));
+    }
+    for (after, tail) in [(None, "."), (Some(15), " once change T15 lands.")] {
+        copy.offers = List::from_boxed(Box::new([offer(3, READ, Some(b"handoff"), None)]));
+        h.deliver(&copy);
+        let pending = h.accept(3);
+        h.reply(
+            pending,
+            w::Outcome::OfferStarted(w::OfferStarted { task: WORK, after, goals: List::with_capacity(0) }),
+        );
+        expected.push(format!(
+            "● You accepted Hand it over: T16, Retry a short io_uring read once, is this chat's work{tail}"
+        ));
+    }
+    let printed = shown(&h.frame(120));
+    let card = printed
+        .lines()
+        .find(|line| line.starts_with('✦') && line.contains("Retry a short io_uring read once · "))
+        .unwrap();
+    let mut lines = vec!["Try both changes", card];
+    lines.extend(expected.iter().map(String::as_str));
+    in_order(&printed, &lines);
+}
+
+#[test]
+fn copy_refusals_show_before_the_list_head_or_alone() {
+    let mut h = CopyChat::new(&c::Input::empty());
+    let mut copy = copy();
+    copy.offer = Some(offer(3, READ, Some(b"milestone"), None));
+    for (reason, words) in [
+        (w::LandRefusal::NoCopy, "this chat holds no copy."),
+        (w::LandRefusal::Ended, "this chat has ended."),
+        (
+            w::LandRefusal::NotRequester(w::OfferRequester { person: 73 }),
+            "only the person who started this chat accepts its offers.",
+        ),
+        (w::LandRefusal::NoOffer, "this chat made no such offer."),
+        (w::LandRefusal::Superseded(w::SupersededOffer { newest: 4 }), "a newer offer replaced it."),
+        (w::LandRefusal::Retired, "the copy moved on since it was offered."),
+        (w::LandRefusal::Landed, "it has landed."),
+        (w::LandRefusal::Busy(w::CopyBusy { change: 15 }), "this chat's change T15 is still landing."),
+        (w::LandRefusal::HeadMoved(w::CopyBusy { change: 15 }), "change T15 moved since it was offered."),
+        (
+            w::LandRefusal::WayNotExit(w::WayNotExit {
+                way: b"milestone".as_slice().into(),
+                exits: List::with_capacity(0),
+                again: None,
+            }),
+            "cowsql no longer offers Milestone.",
+        ),
+        (recipe_changed(None), "cowsql's Milestone changed since it was offered."),
+        (w::LandRefusal::DelegateNotAccepted, "this temper doesn't accept Milestone's offers yet."),
+        (w::LandRefusal::Started(w::OfferWork { task: WORK }), "it already started T16."),
+        (
+            w::LandRefusal::Words(w::OfferRefusalWords { words: b"That check is still red.".as_slice().into() }),
+            "That check is still red.",
+        ),
+    ] {
+        h.deliver(&copy);
+        let attempt = h.accept(3);
+        h.reply(attempt, refused(3, reason));
+        in_order(&shown(&h.frame(120)), &[&format!("Not accepted: {words}\n"), ONE]);
+    }
+    let attempt = h.accept(3);
+    copy.offer = None;
+    h.deliver(&copy);
+    let refusal = jig_client_protocol_wire::Refusal::Recipe(jig_client_protocol_wire::RefusalRecipe {
+        words: b"No account can run that recipe.".as_slice().into(),
+    });
+    h.reply(
+        attempt,
+        w::Outcome::CoreRefused(w::CoreRefused {
+            refusal: refusal.encode(&jig_client_protocol_wire::CEILINGS).unwrap(),
+        }),
+    );
+    let printed = shown(&h.frame(120));
+    assert!(printed.contains("No account can run that recipe."), "{printed}");
+    assert!(!printed.contains(ONE));
+    copy.offer = Some(offer(3, READ, Some(b"milestone"), None));
+    h.deliver(&copy);
+    let attempt = h.accept(3);
+    h.up(Up::Answer { attempt, envelope: RequestEnvelope::Lost, why: None, answer: None });
+    d::fire(
+        &mut h.root,
+        &Env { now: Time::from_nanos(f::me(&[b"cowsql"]).retention.as_nanos()), wall: f::NOW, limits: h.limits },
+        &mut Queue::uncapped(),
+    );
+    in_order(&shown(&h.frame(120)), &["Not accepted: no answer came.", ONE]);
+}
+
+fn refused(number: u32, reason: w::LandRefusal) -> w::Outcome {
+    w::Outcome::LandRefused(w::LandRefused { task: c::TASK, offer: number, reason })
+}
+
+fn recipe_changed(again: Option<u32>) -> w::LandRefusal {
+    w::LandRefusal::RecipeChanged(w::RecipeChanged {
+        way: b"milestone".as_slice().into(),
+        offered_revision: 10,
+        current_revision: 11,
+        again,
+    })
+}
+
+#[test]
+fn a_reoffered_choice_brings_back_a_list_set_aside() {
+    let mut h = CopyChat::new(&c::Input::empty());
+    let mut copy = copy();
+    copy.offer = Some(offer(3, READ, Some(b"milestone"), None));
+    h.deliver(&copy);
+    let attempt = h.accept(3);
+    // The replacement watch arrives before the refusal. Setting it aside
+    // now means its number alone cannot bring it back.
+    copy.offer = Some(offer(4, READ, Some(b"milestone"), None));
+    h.deliver(&copy);
+    h.tui.step(Told::OffersAside { chat: c::TASK, through: 4, refusal: None });
+    assert!(!shown(&h.frame(120)).contains(ONE));
+    h.reply(attempt, refused(3, recipe_changed(Some(4))));
+    in_order(
+        &shown(&h.frame(120)),
+        &["Not accepted: cowsql's Milestone changed since it was offered. Here it is again, as it is now.", ONE],
+    );
+    let mut view = f::view();
+    f::build(&mut view, &h.tui, &h.root);
+    let Some(Event::OffersAside { chat, through, refusal }) = crate::escape(&view) else { panic!("the list stands") };
+    assert_eq!(refusal, Some(1));
+    h.tui.step(Told::OffersAside { chat, through, refusal });
+    assert!(!shown(&h.frame(120)).contains("Not accepted:"));
+    h.tui.step(Told::ShowOffers { chat });
+    let shown = shown(&h.frame(120));
+    assert!(shown.contains(ONE));
+    assert!(!shown.contains("Not accepted:"));
+}

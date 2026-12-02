@@ -40,6 +40,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
                 OptionItem {
                     name: copy_of(confirmation.take),
                     words: Box::default(),
+                    side: Box::default(),
                     selected: false,
                     disabled: false,
                     event: Event::Act { act: Act::Confirm },
@@ -47,6 +48,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
                 OptionItem {
                     name: copy_of(confirmation.keep),
                     words: Box::default(),
+                    side: Box::default(),
                     selected: false,
                     disabled: false,
                     event: Event::Act { act: Act::Cancel },
@@ -71,6 +73,7 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Opt
                 .push(OptionItem {
                     name: choice.name,
                     words: choice.words,
+                    side: Box::default(),
                     selected: choice.selected,
                     disabled: false,
                     event: Event::Act { act: choice.act },
@@ -116,6 +119,7 @@ pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> 
             .push(OptionItem {
                 name: numbered(&choice.words, number, words),
                 words: choice.reason.unwrap_or_default(),
+                side: Box::default(),
                 selected: items.is_empty(),
                 disabled: false,
                 event: Event::Answer { words: choice.words },
@@ -127,6 +131,7 @@ pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> 
         .push(OptionItem {
             name: numbered(&words.say(Word::Else, &[]), number, words),
             words: Box::default(),
+            side: Box::default(),
             selected: false,
             disabled: false,
             event: Event::ReplyAside { turn },
@@ -159,6 +164,7 @@ fn goal(root: &Domain, start: &temper_client_domain::pages::start_goal::StartGoa
                     .push(OptionItem {
                         name: numbered(&way.name, number, words),
                         words: way.line.clone().unwrap_or_default(),
+                        side: Box::default(),
                         selected,
                         disabled: false,
                         event: Event::Way { template: way.number },
@@ -171,6 +177,7 @@ fn goal(root: &Domain, start: &temper_client_domain::pages::start_goal::StartGoa
         .push(OptionItem {
             name: words.view().say(temper_client_view_words::words::Word::Cancel, &[]),
             words: Box::default(),
+            side: Box::default(),
             selected: false,
             disabled: false,
             event: Event::Act { act: Act::StartCancel },
@@ -201,6 +208,7 @@ fn talk(root: &Domain, words: &Words) -> Options {
                     .push(OptionItem {
                         name: role.name.clone(),
                         words: if held.is_empty() { role.now.clone().unwrap_or_default() } else { held },
+                        side: Box::default(),
                         selected: items.is_empty(),
                         disabled: false,
                         event: Event::Act { act: Act::Go { address: Address::Talk { project, task: role.task } } },
@@ -243,6 +251,7 @@ pub(crate) fn proposal(root: &Domain, tui: &Tui, words: &Words) -> Option<Option
                 OptionItem {
                     name: numbered(&words.say(Word::AcceptIt, &[]), 1, words),
                     words: Box::default(),
+                    side: Box::default(),
                     selected: true,
                     disabled: false,
                     event: Event::Accept { object, revision: None },
@@ -250,6 +259,7 @@ pub(crate) fn proposal(root: &Domain, tui: &Tui, words: &Words) -> Option<Option
                 OptionItem {
                     name: numbered(&words.say(Word::NotNow, &[]), 2, words),
                     words: Box::default(),
+                    side: Box::default(),
                     selected: false,
                     disabled: false,
                     event: Event::Aside { object },
@@ -285,6 +295,7 @@ fn theme(tui: &Tui, words: &Words) -> Options {
             .push(OptionItem {
                 name: words.say(name, &[]),
                 words: description,
+                side: Box::default(),
                 selected: choice == tui.theme_choice(),
                 disabled: false,
                 event: Event::Theme { choice: Some(choice) },
@@ -383,6 +394,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                 .push(OptionItem {
                     name: copy_of(crate::LOG_COMMAND),
                     words: words.say(Word::LogCommand, &[]),
+                    side: Box::default(),
                     selected: false,
                     disabled: false,
                     event: Event::Log,
@@ -393,6 +405,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
             .push(OptionItem {
                 name: copy_of(crate::command_name(command)),
                 words: description(command, words, tui.front()),
+                side: Box::default(),
                 selected: false,
                 disabled: false,
                 event: Event::Command { command },
@@ -426,6 +439,7 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
     OptionItem {
         name: copy_of(command.name()),
         words: words.say(word, &[]),
+        side: Box::default(),
         selected: false,
         disabled: false,
         event: Event::Own { command },
@@ -460,6 +474,7 @@ pub(crate) fn walk(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
         .push(OptionItem {
             name: numbered(&name, 1, words),
             words: Box::default(),
+            side: Box::default(),
             selected: false,
             disabled: false,
             event: Event::Walk { object: prompt.object, step: WalkStep::Open { address } },
@@ -475,7 +490,7 @@ pub(crate) fn walk(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> {
         escape: Event::EndWalk,
     })
 }
-fn numbered(name: &[u8], number: u64, words: &Words) -> Box<[u8]> {
+pub(crate) fn numbered(name: &[u8], number: u64, words: &Words) -> Box<[u8]> {
     super::notes::join(&[&words.say(Word::Numbered, &[Hole::Number(number)]), name])
 }
 fn next(items: &mut List<OptionItem>, object: jig_client::contract::ObjectKey, words: &Words) {
@@ -487,6 +502,7 @@ fn next(items: &mut List<OptionItem>, object: jig_client::contract::ObjectKey, w
                 words,
             ),
             words: Box::default(),
+            side: Box::default(),
             selected: false,
             disabled: false,
             event: Event::Walk { object, step: WalkStep::Next },
@@ -528,6 +544,7 @@ fn question_options(question: shared::Question, words: &Words, walking: bool, wh
                 .push(OptionItem {
                     name: super::notes::join(&[&numbered, &choice.words]),
                     words: Box::default(),
+                    side: Box::default(),
                     selected,
                     disabled: false,
                     event: if walking {
@@ -550,6 +567,7 @@ fn question_options(question: shared::Question, words: &Words, walking: bool, wh
         .push(OptionItem {
             name: super::notes::join(&[&numbered, &words.say(Word::Else, &[])]),
             words: Box::default(),
+            side: Box::default(),
             selected: false,
             disabled: false,
             event: Event::Aside { object: question.object },
@@ -567,9 +585,12 @@ fn question_options(question: shared::Question, words: &Words, walking: bool, wh
         escape: if walking { Event::EndWalk } else { Event::Aside { object: question.object } },
     }
 }
-pub(super) fn draw(b: &mut Builder, list: &Options, binds: &mut Binds) {
+pub(super) fn draw(b: &mut Builder, list: &Options, binds: &mut Binds, offer_refusal: Option<&[u8]>) {
     b.open(Role::Region);
     b.region(look::LIST);
+    if let Some(line) = offer_refusal {
+        text(b, Role::Paragraph, line, Some(look::SIGNAL));
+    }
     if let Some(head) = &list.head {
         text(b, Role::Text, head, Some(look::LIST_HEAD));
     }
@@ -593,6 +614,12 @@ pub(super) fn draw(b: &mut Builder, list: &Options, binds: &mut Binds) {
             b.state(State::Selected);
         }
         b.bind(binds.bind(item.event.clone()));
+        if !item.side.is_empty() {
+            b.open(Role::Text);
+            b.style(look::BYLINE);
+            b.name(&item.side);
+            b.close();
+        }
         b.close();
     }
     b.close();

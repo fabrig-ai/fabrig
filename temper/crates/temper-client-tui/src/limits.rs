@@ -49,6 +49,18 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(Word::QuitKeys.capacity(domain)?)?
         .checked_add(Word::State.capacity(domain)?)?;
     let forge = temper_client_domain::forge::wire_limits(&domain.forge)?;
+    let offers = forge.copy_answer_offers.checked_add(1)?; // Includes the landing offer.
+    let choices = offers.checked_add(1)?; // Includes Tell it something else.
+    let offer_name = Word::Numbered
+        .capacity(domain)?
+        .checked_add(forge.chat_exit_headline.max(forge.chat_exit_name).checked_mul(3)?)?
+        .checked_add(Word::Separator.capacity(domain)?)?
+        .checked_add(forge.standing_offer_title.checked_mul(3)?)?;
+    let offer_side = Word::OfferOpens.capacity(domain)?.max(Word::OfferStarts.capacity(domain)?);
+    let prompt = forge.standing_offer_prompt_some.checked_mul(3)?;
+    let offer_text = offers.checked_mul(offer_name.checked_add(offer_side)?.checked_add(prompt)?)?;
+    let accept = Word::OfferLanded.capacity(domain)?.checked_add(Word::OfferWaits.capacity(domain)?)?;
+    line = line.max(offer_name).max(accept);
     let named = domain.client.domain.text.checked_add(2)?;
     let brief = named.checked_add(forge.status_brief_sentence)?.checked_add(1)?.checked_add(forge.status_brief_lede)?;
     // Four named sentences, separated by spaces. The open header replaces them with four whole briefs.
@@ -78,7 +90,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         .checked_add(need.checked_mul(5)?)?;
     // The TUI owns its form and command menu even with no supplied page bound.
     // The browser page bound covers model, effort, chat and question lists.
-    let foot_nodes = 68_u32;
+    let foot_nodes = 68_u32.checked_add(choices)?.checked_add(offers)?;
     // Up to eight help notes, and the TUI's unknown-command note.
     let note_lines = 8_u32.checked_mul(HELP_LINES)?.checked_add(1)?;
     let nodes = foot_nodes.checked_add(64)?.checked_add(note_lines.checked_mul(2)?)?;
@@ -86,7 +98,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
     // /log and the stopping note can each draw the retained log.
     let front_text = BOX_LOG.checked_mul(2)?.checked_mul(LOG_LINE)?.checked_add(most)?.checked_add(4096)?;
     let front_nodes = 192_u32.checked_add(BOX_LOG.checked_mul(2)?)?;
-    let foot_text = field.checked_add(line.checked_mul(16)?)?;
+    let foot_text = field.checked_add(line.checked_mul(16)?)?.checked_add(offer_text)?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
         // the field, ContentInfo and its paragraph and status text pairs.
@@ -97,7 +109,7 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
             .max(launchpad.checked_add(own)?.checked_add(foot_text)?.checked_add(line.checked_mul(note_lines)?)?),
         styles_per_node: 2,
         patches: nodes.checked_mul(4)?,
-        bindings: 14,
+        bindings: 14_u32.max(choices),
         ..skein_ui::Limits::EMPTY
     };
     let limits = skein_ui::Limits {

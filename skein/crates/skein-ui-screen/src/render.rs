@@ -22,6 +22,7 @@ struct Info {
     label: bool,
     mark: Option<Mark>,
     described: Option<Paint>,
+    option_description_indent: Option<u16>,
     region_paint: Paint,
     spaced: bool,
 }
@@ -80,12 +81,14 @@ fn information(tree: &Tree, theme: &crate::Theme) -> List<Info> {
             None => (Align::Start, None, true, None, None),
         };
         let mut spaced = false;
+        let mut option_description_indent = None;
         for token in &node.styles {
             for look in &theme.styles {
                 if *token == look.style {
                     label = look.label;
                     mark = look.mark.or(mark);
                     described = look.described.or(described);
+                    option_description_indent = look.option_description_indent.or(option_description_indent);
                     spaced = spaced || look.spaced;
                     if look.align == Align::End {
                         align = Align::End;
@@ -106,6 +109,7 @@ fn information(tree: &Tree, theme: &crate::Theme) -> List<Info> {
             label,
             mark,
             described,
+            option_description_indent,
             region_paint: region,
             spaced,
         })
@@ -981,6 +985,33 @@ fn option_description(
     }
 }
 
+/// A named text child aligned End uses the name's row, only if both fit.
+fn option_side(tree: &Tree, item: u32, info: &List<Info>, indent: u16, out: &mut Canvas, frame: &mut Frame) {
+    let node = tree.get(item).expect("option exists");
+    for child in item.saturating_add(1)..item.saturating_add(node.size) {
+        let side = tree.get(child).expect("option descendant exists");
+        let data = info.get(child).expect("option descendant information exists");
+        if data.parent == Some(item)
+            && side.role == Role::Text
+            && data.align == Align::End
+            && let Some(name) = &side.name
+        {
+            let line = first_line(name);
+            let length = canvas::text_width(line);
+            let used = indent.saturating_add(2).saturating_add(option_name_width(node));
+            if let Some(start) = out.room().checked_sub(length)
+                && start.saturating_sub(used) >= 2
+            {
+                for _space in used..start {
+                    out.safe(b" ", data.paint, false, frame);
+                }
+                out.safe(line, data.paint, false, frame);
+            }
+            break;
+        }
+    }
+}
+
 fn options_menu(
     tree: &Tree,
     at: u32,
@@ -1024,10 +1055,24 @@ fn options_menu(
             let name_paint = if active { active_name_paint(node, theme, data.region_paint, paint) } else { paint };
             out.safe(first_line(name), name_paint, false, frame);
         }
-        option_description(node, data, active, longest, theme, out, frame);
+        if data.option_description_indent.is_some() {
+            option_side(tree, item, info, indent, out, frame);
+        } else {
+            option_description(node, data, active, longest, theme, out, frame);
+        }
         words::option_states(node, paint, out, frame);
         out.finish(frame);
         out.clip_line(false);
+        if let Some(hanging) = data.option_description_indent
+            && hanging < out.room().saturating_sub(indent)
+            && let Some(description) = &node.description
+            && !description.is_empty()
+        {
+            out.start(indent.saturating_add(hanging));
+            out.looks(Align::Start, None);
+            out.safe(description, data.description_paint(), false, frame);
+            out.finish(frame);
+        }
     }
     out.cancel_gap(end);
     out.looks(Align::Start, None);

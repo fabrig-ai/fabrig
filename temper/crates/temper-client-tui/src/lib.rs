@@ -32,6 +32,7 @@ pub use state::{
     BoxKey, BoxState, Browser, Closing, Handshake, Lending, Local, Notice, Refusal, Signing, Told, Tui, Walk,
 };
 pub use theme::{Scheme, theme};
+pub use view::copy::sync_offers;
 pub use view::foot::lists::landing_command;
 pub use view::{
     Arrow, HALVES, View, arrow, back, build, calls_key, escape, event, focus, goal_offered, landing, offered,

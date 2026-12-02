@@ -124,6 +124,7 @@ fn data(entries: Box<[Entry]>) -> Chat {
         head: None,
         to_end: 1,
         entries,
+        accepted: Box::default(),
         pane: None,
         wall: f::NOW,
         notes: foot::Notes { lines: Box::default(), gave_up: None, log: None, stopping: None, link: None },

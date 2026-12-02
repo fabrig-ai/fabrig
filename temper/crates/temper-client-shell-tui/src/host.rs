@@ -482,6 +482,7 @@ impl Host {
     }
 
     fn build_view(&mut self) {
+        tui::sync_offers(self.state.as_mut().expect("started TUI"), &self.root);
         if tui::build(
             &mut self.view,
             self.state.as_ref().expect("started TUI"),
@@ -771,9 +772,10 @@ impl Host {
             tui::Event::Typed { value } => {
                 self.tell(Told::TalkList { open: false });
                 if !value.is_empty()
-                    && let Some(tui::Event::Aside { object }) = tui::escape(&self.view)
+                    && let Some(event @ (tui::Event::Aside { .. } | tui::Event::OffersAside { .. })) =
+                        tui::escape(&self.view)
                 {
-                    self.event(tui::Event::Aside { object }, duties);
+                    self.event(event, duties);
                 }
                 self.tell(Told::ThemeList { open: false });
                 self.typed(value);
@@ -878,6 +880,10 @@ impl Host {
                     self.tell(Told::Aside { object: Some(object) });
                 }
             }
+            tui::Event::OffersAside { chat, through, refusal } => {
+                self.tell(Told::OffersAside { chat, through, refusal });
+            }
+            tui::Event::ShowOffers { chat } => self.tell(Told::ShowOffers { chat }),
             tui::Event::Accept { object, revision } => {
                 self.act(Act::Decide { object, revision, act: jig_client::contract::ActKind::Accept });
                 self.act(Act::Confirm);

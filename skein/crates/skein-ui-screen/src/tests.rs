@@ -33,6 +33,7 @@ const STYLE: StyleLook = StyleLook {
     label: true,
     mark: None,
     described: None,
+    option_description_indent: None,
     active_name: None,
     focused_value: None,
     spaced: false,

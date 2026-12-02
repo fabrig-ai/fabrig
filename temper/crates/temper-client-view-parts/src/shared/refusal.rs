@@ -165,6 +165,14 @@ pub fn live_tasks_words(mut head: Box<[u8]>, value: &c::Refusal) -> Box<[u8]> {
     head
 }
 
+/// A jig refusal carried in a forge answer, worded as a refused start.
+#[must_use]
+pub fn core_refusal_words(bytes: &[u8], client: &jig_client::DomainLimits, words: &Words) -> Option<Box<[u8]>> {
+    let limits = jig_client_protocol_link::Limits::new(*client, 1).ok()?;
+    let refusal = temper_client_domain::forge::family::core_refusal(bytes, &limits)?;
+    Some(refused(&refusal, words, false).words())
+}
+
 /// A failed send in jig's words (temper/docs/design/client/pages/README.md).
 #[must_use]
 pub fn outcome_feedback(outcome: &Outcome, words: &Words, answer: bool) -> Option<Feedback> {
