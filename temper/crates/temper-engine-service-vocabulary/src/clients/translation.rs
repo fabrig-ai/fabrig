@@ -150,6 +150,7 @@ fn delivered(delivery: root::Delivery) -> Option<kit::Event> {
         | root::Delivery::Result { .. }
         | root::Delivery::Host(_)
         | root::Delivery::Link { .. }
+        | root::Delivery::ModelGiven { .. }
         | root::Delivery::ProjectMade { .. }
         | root::Delivery::ProjectReleased { .. }
         | root::Delivery::FindingsOwned { .. }

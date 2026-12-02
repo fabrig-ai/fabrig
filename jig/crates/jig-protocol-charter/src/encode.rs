@@ -31,6 +31,12 @@ fn endpoint(value: &run::charter::Llm, names: &[EndpointName]) -> Option<Box<[u8
     None
 }
 
+/// Encode a standalone model with the same endpoint names as an assignment.
+#[must_use]
+pub fn encode_llm(value: run::charter::Llm, names: &[EndpointName]) -> Option<Box<[u8]>> {
+    llm(value, names)?.encode(&wire::CEILINGS).ok()
+}
+
 fn llm(value: run::charter::Llm, names: &[EndpointName]) -> Option<wire::Llm> {
     let name = endpoint(&value, names)?;
     Some(wire::Llm {

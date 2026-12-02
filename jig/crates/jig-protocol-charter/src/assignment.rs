@@ -67,7 +67,7 @@ pub fn assignment(run: core::RunCharter, brief: Box<[Section]>, tools: Box<[Tool
     })
 }
 
-fn model(value: core::Model, grant: Option<u32>) -> Llm {
+pub(super) fn model(value: core::Model, grant: Option<u32>) -> Llm {
     let prices = Prices {
         input: value.input_price,
         cached: value.cached_price,

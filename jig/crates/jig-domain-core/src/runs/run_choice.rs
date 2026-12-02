@@ -220,6 +220,16 @@ impl Core {
             && (kind != accounts::Kind::Program || model.program == main.program)
     }
 
+    /// Use the backend of the selected source, just as at assignment.
+    pub(crate) fn model_on_source(&self, model: &mut crate::Model, source: u32) -> Option<accounts::Kind> {
+        let kind = self.accounts.source(source)?.kind;
+        model.endpoint = self.settings.configured().model_endpoint(model, kind)?;
+        if kind != accounts::Kind::Program {
+            model.program = None;
+        }
+        Some(kind)
+    }
+
     pub(crate) fn provider(&self, model: &crate::Model) -> Option<u32> {
         self.settings.configured().llm_providers.get(model.provider)?;
         Some(model.provider)

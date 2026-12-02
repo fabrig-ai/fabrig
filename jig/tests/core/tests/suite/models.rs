@@ -174,6 +174,134 @@ fn beyond(world: &World, task: u64) -> Vec<(u32, Box<[u8]>, bool)> {
         .collect()
 }
 
+const MODEL_CALL: &[u8] = b"model-call";
+const MODEL_WORKER: Token = Token::new(7);
+const BEYOND_NAME: &[u8] = b"stock-3";
+
+pub(super) fn model_read(world: &mut World, name: &[u8]) {
+    world.send(root::Event::Link {
+        channel: MODEL_WORKER,
+        link: root::link::Event::Model {
+            run: Token::new(world.task()),
+            attempt: Token::new(world.attempt()),
+            call: MODEL_CALL.into(),
+            model: name.into(),
+        },
+    });
+}
+
+pub(super) fn offered_run() -> World {
+    let (config, mut limits) = with_two_named(3);
+    limits.engine.fleet.calls = 1;
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    make(&mut world, signed, None);
+    world
+}
+
+fn assert_model_refusal(world: &World, words: &[u8]) {
+    assert_eq!(
+        world.model_answers.last(),
+        Some(&(
+            MODEL_WORKER,
+            jig_domain_link::LinkDown::ModelGiven {
+                run: Token::new(world.task()),
+                attempt: Token::new(world.attempt()),
+                call: MODEL_CALL.into(),
+                answer: jig_domain_link::ModelAnswer::Refused(words.into()),
+            }
+        ))
+    );
+    assert_eq!(world.given_models, []);
+}
+
+#[test]
+fn a_model_read_gives_the_attempts_model_and_grant_source() {
+    use jig_domain_core::engine::host::GivenModel;
+
+    const SOURCE: u32 = 1; // The fixture lends source 1 of account 0.
+    let (mut config, limits) = with_two_named(3);
+    let model = &mut config.core.defaults.models[2].model;
+    model.efforts = Box::new([b"low".as_slice().into(), b"high".as_slice().into()]);
+    model.speeds = Box::new([catalogue_fast(model)]);
+    config.core.settings.models[2] = model.clone();
+    let mut choice = model_choice(0, &[1, 2]);
+    choice.subagents[1].effort = Some(1);
+    choice.subagents[1].speed = Some(skein_lib::Name::from_checked(b"fast").expect("fixture speed"));
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    make_choice(&mut world, signed, 90, Some(choice));
+    let assigned = world.assigned.as_ref().expect("model-bearing assignment");
+    assert_eq!(assigned.run.sources[2], Some(SOURCE));
+    assert!(assigned.grants.iter().any(|grant| grant.account == SOURCE));
+    let model = assigned.run.policy.alternatives[1].clone();
+    assert_eq!(model.name.as_ref(), BEYOND_NAME);
+    assert_eq!(model.effort.as_deref(), Some(b"high".as_slice()));
+    assert_eq!(model.speed.as_deref(), Some(b"fast".as_slice()));
+    let mut repriced = entry(&world, 3);
+    repriced.model.output_price = model.output_price + 1;
+    repriced.model.speeds[0].output_price = repriced.model.output_price;
+    apply(&mut world, signed, set(repriced));
+    model_read(&mut world, BEYOND_NAME);
+    assert_eq!(
+        world.given_models,
+        [(
+            MODEL_WORKER,
+            GivenModel {
+                run: Token::new(world.task()),
+                attempt: Token::new(world.attempt()),
+                call: MODEL_CALL.into(),
+                model,
+                account: SOURCE,
+            }
+        )]
+    );
+    assert_eq!(world.model_answers, []);
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_model_read_refuses_unknown_and_carried_names() {
+    let mut world = offered_run();
+    for (name, words) in [
+        (b"not-offered".as_slice(), b"model not-offered is not one this run may give a sub-agent".as_slice()),
+        (b"stock-2".as_slice(), b"model stock-2 is not one this run may give a sub-agent".as_slice()),
+    ] {
+        model_read(&mut world, name);
+        assert_model_refusal(&world, words);
+    }
+    assert_eq!(world.model_answers.len(), 2);
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_model_read_refuses_a_withdrawn_model() {
+    let (config, limits) = with_two_named(3);
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    make(&mut world, signed, None);
+    apply(&mut world, signed, s::Item { setting: s::Setting::Model(3), edit: s::Edit::Removed });
+    model_read(&mut world, BEYOND_NAME);
+    assert_model_refusal(&world, b"model stock-3 is no longer offered");
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_model_read_refuses_a_model_without_a_grant() {
+    let (mut config, limits) = with_two_named(3);
+    // This provider serves calls without credentials. A start needs no grant
+    // for it; a model read must not invent an account for the provider.
+    config.core.settings.llm_providers.providers[0].offers.key = false;
+    config.core.defaults.providers[0].provider.keys = false;
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    make(&mut world, signed, None);
+    assert_eq!(world.assigned.as_ref().expect("credentialless assignment").grants.as_ref(), &[]);
+    model_read(&mut world, BEYOND_NAME);
+    assert_model_refusal(&world, b"model stock-3 has no account this run may use");
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
 #[test]
 fn beyond_lists_only_unnamed_subagent_choices_in_number_order() {
     let (config, limits) = with_two_named(FIVE_MODELS);

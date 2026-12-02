@@ -36,8 +36,8 @@ pub use boundary::{
     Section, Speed, TextRule, Tool, ToolEffect, VerdictRule, WorkspaceTools,
 };
 pub use call::{CallKey, call_key, call_name};
-pub use charter::charter;
-pub use encode::{EndpointName, encode};
+pub use charter::{charter, given_model};
+pub use encode::{EndpointName, encode, encode_llm};
 pub use hosted::{RootParts, hosted, message, now_title};
 pub use identity::run_identity;
 pub use result::{Field, RunResult, Unreadable, result};

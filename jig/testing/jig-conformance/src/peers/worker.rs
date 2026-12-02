@@ -257,6 +257,7 @@ impl Peers {
                 }
             }
             host::Down::AssignJob(_)
+            | host::Down::ModelGiven(_)
             | host::Down::TurnBusy { .. }
             | host::Down::PartBusy { .. }
             | host::Down::Refuse { .. } => {}

@@ -471,13 +471,6 @@ impl Workers {
 
     /// Decode application records in this step, discarding and counting a bad set.
     pub fn received(&mut self, channel: Token, up: host::LinkUp, records: &[Part], events: &mut Queue<root::Event>) {
-        if let host::LinkUp::Model { run, attempt, call, model } = up {
-            events.push(root::Event::Worker(root::WorkerInput::Link {
-                channel,
-                link: root::Link::Decoded(jig_domain_core::engine::host::In::Model { run, attempt, call, model }),
-            }));
-            return;
-        }
         let parts = match parts(&up, records, &self.encoding.limits) {
             Some(parts) => parts,
             None => {

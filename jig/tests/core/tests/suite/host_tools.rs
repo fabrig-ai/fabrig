@@ -44,6 +44,20 @@ fn a_call_whose_input_does_not_decode_is_answered_an_error_and_commits_nothing()
 }
 
 #[test]
+fn a_model_call_commits_nothing() {
+    let mut world = super::models::offered_run();
+    let commits = world.store.applied;
+    // A repeat of the same call crosses again; it is not replayed or left busy.
+    for _ in 0..2 {
+        super::models::model_read(&mut world, b"stock-3");
+        assert_eq!(world.store.applied, commits);
+    }
+    assert_eq!(world.given_models.len(), 2);
+    assert_eq!(world.model_answers, []);
+    jig_core_world::fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
 fn a_call_asked_again_after_an_error_is_decoded_again() {
     let mut world = World::new(Setup { seed: 172, ..Setup::default() });
     world.hold_procedures = true;

@@ -197,11 +197,7 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
         let mut grant = None;
         for binding in &allowance.choice.accounts {
             if binding.provider == provider {
-                let kind = core.accounts.source(binding.source).expect("selected source").kind;
-                model.endpoint = core.settings.configured().model_endpoint(model, kind).expect("checked model way");
-                if kind != jig_domain_accounts::Kind::Program {
-                    model.program = None;
-                }
+                let kind = core.model_on_source(model, binding.source).expect("checked model way");
                 if kind != jig_domain_accounts::Kind::None {
                     grant = Some(binding.source);
                 }

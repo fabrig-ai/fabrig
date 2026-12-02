@@ -2,7 +2,7 @@
 
 use super::Class;
 use crate::vocabulary::Claimed;
-use crate::{Assignment, CallKey, CallPart, Carrying, Guide, SettledAnswer, SettledCall};
+use crate::{Assignment, CallKey, CallPart, Carrying, Guide, Model, SettledAnswer, SettledCall};
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract::{Connector, ops};
@@ -423,6 +423,16 @@ pub struct Job {
     pub workspace: Option<Box<[u8]>>,
 }
 
+/// A resolved model read, before the service encodes it for the worker.
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct GivenModel {
+    pub run: Token,
+    pub attempt: Token,
+    pub call: Box<[u8]>,
+    pub model: Model,
+    pub account: u32,
+}
+
 #[derive(Hash, Debug)]
 pub enum Down {
     /// The initial sources record carries the worker's admission; later messages do not.
@@ -441,6 +451,7 @@ pub enum Down {
         answer: Option<SettledCall>,
         source: RelaySource,
     },
+    ModelGiven(Box<GivenModel>),
     TurnBusy {
         run: Token,
         attempt: Token,

@@ -163,6 +163,19 @@ pub fn down(
         values: filled,
     })
 }
+/// Encode a model read with the same endpoint bindings as a charter.
+#[must_use]
+pub fn model_given(given: core::engine::host::GivenModel, encoding: &Encoding) -> host::LinkDown {
+    let core::engine::host::GivenModel { run, attempt, call, model, account } = given;
+    let llm = jig_protocol_charter::given_model(model, account);
+    let answer = if let Ok(bytes) = smith_protocol_translate::encode_llm(&llm, &encoding.endpoints) {
+        host::ModelAnswer::Llm(bytes)
+    } else {
+        host::ModelAnswer::Refused(b"model record could not be encoded".as_slice().into())
+    };
+    host::LinkDown::ModelGiven { run, attempt, call, answer }
+}
+
 /// A job's assignment and its forge workspace as the worker link carries them
 /// (temper/docs/design/domain/worker/jobs.md).
 #[must_use]
@@ -527,6 +540,42 @@ mod tests {
         .expect("encoded assignment");
         let kit::Event::Down { down: host::LinkDown::Assign { assignment }, .. } = event else { panic!("start") };
         (assignment.assignment, encoding)
+    }
+
+    #[test]
+    fn a_model_given_decodes_like_the_same_model_in_an_assignment() {
+        let (start, encoding) = model_start(&[(UNNAMED, UNNAMED_SOURCE)], core::CarriedModels::All);
+        let charter =
+            smith_protocol_translate::decode_charter(&start.charter, &smith_charter::CEILINGS, &encoding.endpoints)
+                .unwrap();
+        let mut model = crate::tests::fixtures::assignment_with_settings(
+            crate::tests::fixtures::repository(7, b"acme", b"shop"),
+            &crate::tests::fixtures::engine(),
+        )
+        .run
+        .policy
+        .model;
+        model.name = UNNAMED.into();
+        let call = b"model-call".as_slice();
+        let reply = model_given(
+            core::engine::host::GivenModel {
+                run: start.run,
+                attempt: start.attempt,
+                call: call.into(),
+                model,
+                account: UNNAMED_SOURCE,
+            },
+            &encoding,
+        );
+        let host::LinkDown::ModelGiven { run, attempt, call: name, answer: host::ModelAnswer::Llm(bytes) } = reply
+        else {
+            panic!("a model given: {reply:?}");
+        };
+        assert_eq!((run, attempt, name.as_ref()), (start.run, start.attempt, call));
+        assert_eq!(
+            &smith_protocol_translate::decode_llm(&bytes, &encoding.endpoints).unwrap(),
+            charter.models.first().expect("the same model carried in the charter"),
+        );
     }
 
     fn assert_model_charter(

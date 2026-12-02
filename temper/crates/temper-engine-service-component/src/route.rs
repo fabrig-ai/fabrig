@@ -380,6 +380,10 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
             engine.workers.encoding.deployment = engine.domain.deployment().id;
             engine.workers.assignment(engine.env.now, channel, assignment, &engine.values, &mut engine.worker_inputs);
         }
+        root::Delivery::ModelGiven { channel, given } => {
+            let down = crate::assignment::model_given(*given, &engine.workers.encoding);
+            engine.workers.send(engine.env.now, channel, down, &engine.values, &mut engine.worker_inputs);
+        }
         root::Delivery::Link { channel, down } => {
             // Includes addressed retryable capacity refusals, without a retained call flight.
             engine.workers.send(engine.env.now, channel, down, &engine.values, &mut engine.worker_inputs);

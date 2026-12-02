@@ -163,6 +163,7 @@ pub struct World {
     pub host_calls: Vec<(Token, u64, u64, crate::protocol::ObservedCall)>,
     pub host_answers: Vec<(Box<[u8]>, core::SettledCall)>,
     pub model_answers: Vec<(Token, jig_domain_link::LinkDown)>,
+    pub given_models: Vec<(Token, core::engine::host::GivenModel)>,
     pub inbound: Vec<tasks::Word>,
     /// (Task, attempt, message) for live relays, to distinguish a resumed recipient.
     pub inbound_runs: Vec<(u64, u64, u64)>,

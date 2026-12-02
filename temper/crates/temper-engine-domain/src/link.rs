@@ -103,6 +103,9 @@ pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> core::
             let _retired = domain.worker_admissions.remove(&channel);
             port::In::Lost
         }
+        Link::Up { up: host::LinkUp::Model { run, attempt, call, model }, .. } => {
+            port::In::Model { run, attempt, call, model }
+        }
         Link::Up { up, .. } => port::In::Up(up),
         Link::Decoded(input) => input,
         Link::Ended { mut ended, parts } => {
@@ -132,6 +135,7 @@ pub(crate) fn now(domain: &mut Domain, env: &skein_lib::Env<crate::Limits>, chan
         | port::Down::AssignJob(_)
         | port::Down::Message { .. }
         | port::Down::Relayed { .. }
+        | port::Down::ModelGiven(_)
         | port::Down::TurnBusy { .. }
         | port::Down::PartBusy { .. }
         | port::Down::Refuse { .. }) => {
@@ -295,6 +299,7 @@ pub(crate) fn delivery(
             crate::Delivery::Host(Box::new(crate::HostDelivery::Message { channel, run, attempt, word }))
         }
         port::Down::Relayed { run, attempt, call, answer, .. } => relayed(domain, channel, run, attempt, call, answer),
+        port::Down::ModelGiven(given) => crate::Delivery::ModelGiven { channel, given },
         port::Down::Link(down, admission) => {
             if let Some(admission) = admission {
                 let worker = Worker { position: admission.worker, reply_bound: admission.reply_bound };

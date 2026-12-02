@@ -126,6 +126,11 @@ pub enum Delivery {
     },
     /// Host protocol handoffs follow their prerequisite commits.
     Host(Box<crate::HostDelivery>),
+    /// One model read, to encode as a record of the hub's link.
+    ModelGiven {
+        channel: Token,
+        given: Box<jig_domain_core::engine::host::GivenModel>,
+    },
     /// One record of the hub's link to a worker channel (jig's `domain/hosts/README.md`, 2).
     Link {
         channel: Token,
@@ -596,6 +601,7 @@ impl Decision {
             | Delivery::Ways { .. }
             | Delivery::AssignedJob { .. }
             | Delivery::Link { .. }
+            | Delivery::ModelGiven { .. }
             | Delivery::ProjectMade { .. }
             | Delivery::ProjectReleased { .. }
             | Delivery::ForgeCommitted { .. }

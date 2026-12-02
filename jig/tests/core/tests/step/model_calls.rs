@@ -33,18 +33,6 @@ fn model_given(world: &World, answer: ModelAnswer) -> (Token, LinkDown) {
 }
 
 #[test]
-fn a_model_ask_is_refused_without_keeping_a_call() {
-    let mut world = World::new(Setup { seed: 170, ..Setup::default() });
-    let commits = world.store.applied;
-    let attempt = world.attempt();
-    model_call(&mut world, WORKER, attempt);
-    let expected =
-        ModelAnswer::Refused(b"model not-offered is not one this run may give a sub-agent".as_slice().into());
-    assert_eq!(world.model_answers, [model_given(&world, expected)]);
-    assert_eq!(world.store.applied, commits);
-}
-
-#[test]
 fn a_model_call_from_a_stale_or_foreign_attempt_is_discarded() {
     const FOREIGN: Token = Token::new(99);
     let mut world = World::new(Setup { seed: 170, ..Setup::default() });

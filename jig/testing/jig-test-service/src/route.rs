@@ -326,6 +326,13 @@ fn host_notice(engine: &mut Engine, channel: core::engine::host::Channel, down: 
     use jig_protocol_engine_workers::Event as Worker;
     let channel = channel.0;
     let input = match down {
+        Down::ModelGiven(given) => {
+            if let Some(workers) = &mut engine.workers {
+                let down = workers.model_given(*given);
+                workers.send(engine.env.now, channel, down, &engine.values, &mut engine.tools, &mut engine.events);
+            }
+            return;
+        }
         Down::PartBusy { run, attempt, part } => Worker::PartBusy { channel, run, attempt, part },
         Down::TurnBusy { run, attempt, turn } => Worker::TurnBusy { channel, run, attempt, turn },
         Down::Refuse { .. } => Worker::NotAdmitted { channel, text: b"not admitted".as_slice().into() },

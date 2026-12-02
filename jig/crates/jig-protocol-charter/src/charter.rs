@@ -25,6 +25,12 @@ fn prices(value: boundary::Prices) -> run::Prices {
     }
 }
 
+/// A model read has the same record as a model carried in the charter.
+#[must_use]
+pub fn given_model(value: jig_domain_core_vocabulary::Model, account: u32) -> run::charter::Llm {
+    model(crate::assignment::model(value, Some(account)))
+}
+
 fn model(llm: boundary::Llm) -> run::charter::Llm {
     let model = llm.model;
     run::charter::Llm {

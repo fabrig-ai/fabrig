@@ -1205,6 +1205,7 @@ impl World {
             Delivery::PlaygroundNote { .. }
             | Delivery::Host(_)
             | Delivery::AssignedJob { .. }
+            | Delivery::ModelGiven { .. }
             | Delivery::Link { .. }
             | Delivery::ForgeCall { .. }
             | Delivery::Bound { .. }

@@ -58,6 +58,7 @@ fn host_output(delivery: Delivery) -> Played<Temper> {
             down: jig_domain_link::LinkDown::Relayed { run, attempt, call, answer: jig_domain_link::Relayed::Busy },
         } => (channel, host::Down::Relayed { run, attempt, call, answer: None, source: host::RelaySource::Unowned }),
         // Temper's root has already consumed the worker admission.
+        Delivery::ModelGiven { channel, given } => (channel, host::Down::ModelGiven(given)),
         Delivery::Link { channel, down } => (channel, host::Down::Link(down, None)),
         Delivery::PartBusy { channel, task, attempt, part } => {
             (channel, host::Down::PartBusy { run: Token::new(task), attempt: Token::new(attempt), part })
