@@ -239,7 +239,7 @@ mod confined {
         ] {
             let mut stand = fixtures::reach_stand(confined);
             if failure {
-                stand.worker.restrict_failed(Unenforced::Absent);
+                stand.worker.restrict_failed(Unenforced::Absent, temper_config_shell::FILE);
                 stand.require_reach = false;
             }
             start(&mut stand);

@@ -10,7 +10,7 @@ pub const SERVED: Served<Service> = Served {
         if service.worker_domain().is_some()
             && let Some(reason) = temper_worker_shell::worker::check_reach(kernel, file)
         {
-            service.restrict_failed(reason);
+            service.restrict_failed(reason, temper_config_shell::FILE);
         }
     }),
     stages: &service::STAGES,

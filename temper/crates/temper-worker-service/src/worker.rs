@@ -260,11 +260,10 @@ impl Worker {
     }
     /// Install the startup probe's failure before the service receives assignments.
     #[expect(clippy::disallowed_macros, reason = "the refusal carries the kernel's diagnostic words")]
-    pub fn restrict_failed(&mut self, why: io::kernel::Unenforced) {
+    pub fn restrict_failed(&mut self, why: io::kernel::Unenforced, config_file: &str) {
         assert!(!self.started && self.reach.is_some(), "only a confined worker probes at startup");
         let words = alloc::format!(
-            "this worker cannot confine its runs: {why}; fix that, or set reach.unconfined = true in its {}",
-            temper_config_shell::FILE
+            "this worker cannot confine its runs: {why}; fix that, or set reach.unconfined = true in its {config_file}"
         );
         self.root.refuse_without_fence(words.into_bytes().into_boxed_slice());
         self.spawn_mode = SpawnReach::FenceUnavailable;
