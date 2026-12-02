@@ -1408,11 +1408,12 @@ fn stock_budgets_follow_the_costliest_completion_and_run_turn_floor() {
     let init = engine.llm.models.clone();
     let fable = &init[2].model;
     let c = (u64::from(fable.window) * 12_500 + u64::from(fable.output) * 50_000).div_ceil(1_000_000);
-    assert_eq!(c, 13_517, "Fable's window at its cache-write rate plus output, rounded once");
+    assert_eq!(c, 15_508, "Fable's window at its cache-write rate plus output, rounded once");
     assert_eq!(jig_domain_core::most_costly(fable), Some(c));
+    assert_eq!((4 * c, 24 * 4 * c), (62_032, 1_488_768), "K and a chat's 24K at init's models");
     let astra = init[4].clone();
     let astra_c = jig_domain_core::most_costly(&astra.model).unwrap();
-    assert_eq!(astra_c, 10_896, "without Claude the costliest completion is unchanged");
+    assert_eq!(astra_c, 12_886, "without Claude the costliest completion is unchanged");
     let mut cheap = init[0].clone();
     cheap.model.window = 1501;
     cheap.model.output = 503;
@@ -2575,7 +2576,7 @@ fn stock_numbers_each_model_for_good() {
         assert!(!entry.withdrawn);
         assert!(!entry.estimated);
         assert_eq!(entry.model.window, 1_048_576);
-        assert_eq!(entry.model.output, 8192);
+        assert_eq!(entry.model.output, if number == 8 { 8192 } else { 48_000 }, "{name}");
         assert_eq!(entry.model.cached_price, cached, "{name}");
         assert_eq!(entry.model.cache_write_price, cache_write, "{name}");
         assert!(entry.description.is_none());

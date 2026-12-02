@@ -331,13 +331,13 @@ fn a_model_added_by_rest_is_checked_against_the_agents_bounds() {
     assert!(problems.is_empty());
     assert!(warnings.is_empty());
     let rest = agent.bounds.endpoints.iter_mut().find(|endpoint| endpoint.endpoint == 1).unwrap();
-    rest.output = 8191;
+    rest.output = 47_999;
     let warnings = crate::startup::checks::admission(&core, &engine, &agent.declaration(), &mut problems);
     assert!(problems.is_empty());
     assert_eq!(warnings.problems.len(), 1);
     assert_eq!(
         crate::startup::lines(&warnings).as_ref(),
-        b"engine.charters[0].alternatives[2]: needs 8192 output tokens; the agent offers 8191 tokens\n"
+        b"engine.charters[0].alternatives[2]: needs 48000 output tokens; the agent offers 47999 tokens\n"
     );
 }
 

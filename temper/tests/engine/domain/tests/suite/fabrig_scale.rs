@@ -18,7 +18,7 @@ const CHAT: u32 = 1;
 const GOAL: u32 = 2;
 const STEPS: u32 = 200; // The forge world's durable round-trip bound.
 const CHATS: u8 = 80; // protocol/configuration/stock.md: eighty simultaneous 24K allotments.
-const K: u64 = 8_720; // Sol: C = ceil((1,048,576 × 2,000 + 8,192 × 10,000) / 1,000,000), K = 4C.
+const K: u64 = 10_312; // Sol: C = ceil((1,048,576 × 2,000 + 48,000 × 10,000) / 1,000,000), K = 4C.
 const CHAT_SPEND: u64 = 24 * K;
 const POOL_SPEND: u64 = CHATS as u64 * CHAT_SPEND;
 const WORKER: Token = Token::new(7);
