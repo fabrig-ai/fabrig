@@ -20,9 +20,6 @@
   a space in the box, the caret after it, where it goes to its place
   not yet started; no such place is drawn or kept [in flight: change
   4200].
-- **Not yet:** 1, *The quiet line*: its closed line names no speed;
-  2, *Offered* and *A command's list*: no `/speed` [in flight: change
-  30815].
 
 The document's shared words and lists, Home's template-5 composer,
 launchpad and chat, question choices and command handling have no known

@@ -8,5 +8,3 @@
   lease ends attendance within 90 seconds. Every other way of leaving
   sends the leave, including a staged box stop, `/new`, Left at the
   box's start and leaving for another screen.
-- **Not yet:** 1, *The launchpad's box*: `llm` carries no speed the
-  launchpad's picker holds [in flight: change 30815].
