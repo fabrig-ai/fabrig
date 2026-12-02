@@ -88,8 +88,8 @@ fn chat_scope() -> rules::Scope {
         ..rules::Scope::default()
     };
     if crate::stories::uses_stock() {
-        // Start widens the seed's ceiling and delegating roles with the copy-chat executors.
-        scope.executors.extend([(0, 17), (3, 5), (3, 6)]);
+        // Startup brings the copy-chat and written-change executors to the seed's delegating authorities.
+        scope.executors.extend([(0, 17), (3, 5), (3, 6), (3, 7)]);
     }
     scope
 }

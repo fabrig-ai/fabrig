@@ -213,8 +213,10 @@ pub fn staging_limits(value: &mut temper_playground::documents::Configuration) {
     value.temper_over("forge.client.op_bytes", 63_738);
     value.temper_over("forge_component.body_bytes", 127_497);
     value.temper_over("forge.client.answer_bytes", 1_048_576);
+    // The staging fixture must admit the stock delegation ceiling as well.
+    let (_, stock_executors) = temper_service::stock::counts();
     for limits in ["authority.executors", "tasks.executor_kinds"] {
-        value.jig_over(limits, 24);
+        value.jig_over(limits, 24_u64.max(stock_executors));
     }
     value.jig_over("tasks.result_bytes", 63_738);
     value.jig_over("tasks.message_bytes", 63_738);
