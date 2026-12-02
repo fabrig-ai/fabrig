@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xa3, 0xd6, 0xaa, 0xce, 0xa3, 0xe9, 0xd1, 0xa0, 0x2e, 0xe1, 0x27, 0x24, 0x94, 0x97, 0xb3, 0x8c, 0x59, 0xf3, 0x43,
-    0xa7, 0xd2, 0x19, 0x8a, 0xcc, 0x6c, 0xb7, 0xbd, 0x0e, 0x95, 0x43, 0xd0, 0x9b,
+    0x52, 0x78, 0xdc, 0x39, 0xeb, 0x92, 0x06, 0xab, 0x41, 0xaf, 0xc3, 0x9b, 0x2e, 0xe4, 0xf7, 0xc6, 0xdc, 0x78, 0x82,
+    0x23, 0x29, 0xb5, 0xcf, 0x2f, 0x71, 0xac, 0xa5, 0x53, 0xb0, 0x3b, 0x76, 0xe8,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -261,6 +261,7 @@ pub struct Limits {
     pub ways_ignored: u32,
     pub ways_ignored_item: u32,
     pub documents_show_read_at_some: u32,
+    pub copy_changes_read_path_some: u32,
     pub ways_default_way: u32,
     pub batch_file_path: u32,
     pub batch_file_text: u32,
@@ -317,6 +318,13 @@ pub struct Limits {
     pub documents_commit_subject: u32,
     pub documents_versions_page_commits: u32,
     pub documents_refusal_words: u32,
+    pub copy_renamed_from: u32,
+    pub copy_changed_file_path: u32,
+    pub copy_changes_files: u32,
+    pub copy_changes_cut_some: u32,
+    pub copy_changes_diff: u32,
+    pub copy_changes_diff_cut_some: u32,
+    pub copy_changes_refusal_words: u32,
     pub playground_answer_owner: u32,
     pub playground_answer_name: u32,
     pub playground_answer_cues: u32,
@@ -734,6 +742,7 @@ pub const CEILINGS: Limits = Limits {
     ways_ignored: 8,
     ways_ignored_item: 480,
     documents_show_read_at_some: 64,
+    copy_changes_read_path_some: 4_096,
     ways_default_way: 32,
     batch_file_path: 256,
     batch_file_text: 65_536,
@@ -790,6 +799,13 @@ pub const CEILINGS: Limits = Limits {
     documents_commit_subject: 16_384,
     documents_versions_page_commits: 50,
     documents_refusal_words: 1_024,
+    copy_renamed_from: 4_096,
+    copy_changed_file_path: 4_096,
+    copy_changes_files: 64,
+    copy_changes_cut_some: 4_096,
+    copy_changes_diff: 262_144,
+    copy_changes_diff_cut_some: 4_096,
+    copy_changes_refusal_words: 1_024,
     playground_answer_owner: 1_024,
     playground_answer_name: 1_024,
     playground_answer_cues: 8,
@@ -1207,6 +1223,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "ways_ignored",
     "ways_ignored_item",
     "documents_show_read_at_some",
+    "copy_changes_read_path_some",
     "ways_default_way",
     "batch_file_path",
     "batch_file_text",
@@ -1263,6 +1280,13 @@ pub const LIMIT_NAMES: &[&str] = &[
     "documents_commit_subject",
     "documents_versions_page_commits",
     "documents_refusal_words",
+    "copy_renamed_from",
+    "copy_changed_file_path",
+    "copy_changes_files",
+    "copy_changes_cut_some",
+    "copy_changes_diff",
+    "copy_changes_diff_cut_some",
+    "copy_changes_refusal_words",
     "playground_answer_owner",
     "playground_answer_name",
     "playground_answer_cues",
@@ -1684,6 +1708,7 @@ impl Limits {
             self.ways_ignored,
             self.ways_ignored_item,
             self.documents_show_read_at_some,
+            self.copy_changes_read_path_some,
             self.ways_default_way,
             self.batch_file_path,
             self.batch_file_text,
@@ -1740,6 +1765,13 @@ impl Limits {
             self.documents_commit_subject,
             self.documents_versions_page_commits,
             self.documents_refusal_words,
+            self.copy_renamed_from,
+            self.copy_changed_file_path,
+            self.copy_changes_files,
+            self.copy_changes_cut_some,
+            self.copy_changes_diff,
+            self.copy_changes_diff_cut_some,
+            self.copy_changes_refusal_words,
             self.playground_answer_owner,
             self.playground_answer_name,
             self.playground_answer_cues,
@@ -2162,6 +2194,7 @@ impl Limits {
             ways_ignored: self.ways_ignored.min(most),
             ways_ignored_item: self.ways_ignored_item.min(most),
             documents_show_read_at_some: self.documents_show_read_at_some.min(most),
+            copy_changes_read_path_some: self.copy_changes_read_path_some.min(most),
             ways_default_way: self.ways_default_way.min(most),
             batch_file_path: self.batch_file_path.min(most),
             batch_file_text: self.batch_file_text.min(most),
@@ -2218,6 +2251,13 @@ impl Limits {
             documents_commit_subject: self.documents_commit_subject.min(most),
             documents_versions_page_commits: self.documents_versions_page_commits.min(most),
             documents_refusal_words: self.documents_refusal_words.min(most),
+            copy_renamed_from: self.copy_renamed_from.min(most),
+            copy_changed_file_path: self.copy_changed_file_path.min(most),
+            copy_changes_files: self.copy_changes_files.min(most),
+            copy_changes_cut_some: self.copy_changes_cut_some.min(most),
+            copy_changes_diff: self.copy_changes_diff.min(most),
+            copy_changes_diff_cut_some: self.copy_changes_diff_cut_some.min(most),
+            copy_changes_refusal_words: self.copy_changes_refusal_words.min(most),
             playground_answer_owner: self.playground_answer_owner.min(most),
             playground_answer_name: self.playground_answer_name.min(most),
             playground_answer_cues: self.playground_answer_cues.min(most),
@@ -2637,6 +2677,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAYS_IGNORED,
     paths::WAYS_IGNORED,
     paths::DOCUMENTS_SHOW_READ_AT,
+    paths::COPY_CHANGES_READ_PATH,
     paths::WAYS_DEFAULT_WAY,
     paths::BATCH_FILE_PATH,
     paths::BATCH_FILE_TEXT,
@@ -2693,6 +2734,13 @@ const LIMIT_PATHS: &[Path] = &[
     paths::DOCUMENTS_COMMIT_SUBJECT,
     paths::DOCUMENTS_VERSIONS_PAGE_COMMITS,
     paths::DOCUMENTS_REFUSAL_WORDS,
+    paths::COPY_RENAMED_FROM,
+    paths::COPY_CHANGED_FILE_PATH,
+    paths::COPY_CHANGES_FILES,
+    paths::COPY_CHANGES_CUT,
+    paths::COPY_CHANGES_DIFF,
+    paths::COPY_CHANGES_DIFF_CUT,
+    paths::COPY_CHANGES_REFUSAL_WORDS,
     paths::PLAYGROUND_ANSWER_OWNER,
     paths::PLAYGROUND_ANSWER_NAME,
     paths::PLAYGROUND_ANSWER_CUES,
@@ -4038,6 +4086,12 @@ pub mod paths {
     pub const DOCUMENTS_VERSIONS_READ_TASK: Path = Path::new("DocumentsVersionsRead.task");
     pub const DOCUMENTS_VERSIONS_READ_PAGE: Path = Path::new("DocumentsVersionsRead.page");
     pub const DOCUMENTS_VERSIONS_READ_TAIL: Path = Path::new("DocumentsVersionsRead (tail)");
+    pub const COPY_SINCE_TAG: Path = Path::new("CopySince (tag)");
+    pub const COPY_CHANGES_READ_TASK: Path = Path::new("CopyChangesRead.task");
+    pub const COPY_CHANGES_READ_SINCE: Path = Path::new("CopyChangesRead.since");
+    pub const COPY_CHANGES_READ_PATH: Path = Path::new("CopyChangesRead.path");
+    pub const COPY_CHANGES_READ_DIFF: Path = Path::new("CopyChangesRead.diff");
+    pub const COPY_CHANGES_READ_TAIL: Path = Path::new("CopyChangesRead (tail)");
     pub const WAYS_DEFAULT_COMMAND: Path = Path::new("WaysDefault.command");
     pub const WAYS_DEFAULT_WAY: Path = Path::new("WaysDefault.way");
     pub const WAYS_DEFAULT_TAIL: Path = Path::new("WaysDefault (tail)");
@@ -4193,6 +4247,30 @@ pub mod paths {
     pub const DOCUMENTS_VERSIONS_ANSWER_RESULT: Path = Path::new("DocumentsVersionsAnswer.result");
     pub const DOCUMENTS_VERSIONS_ANSWER_VERSION: Path = Path::new("DocumentsVersionsAnswer (version)");
     pub const DOCUMENTS_VERSIONS_ANSWER_TAIL: Path = Path::new("DocumentsVersionsAnswer (tail)");
+    pub const COPY_LINE_COUNTS_ADDED: Path = Path::new("CopyLineCounts.added");
+    pub const COPY_LINE_COUNTS_REMOVED: Path = Path::new("CopyLineCounts.removed");
+    pub const COPY_LINE_COUNTS_TAIL: Path = Path::new("CopyLineCounts (tail)");
+    pub const COPY_LINES_TAG: Path = Path::new("CopyLines (tag)");
+    pub const COPY_RENAMED_FROM: Path = Path::new("CopyRenamed.from");
+    pub const COPY_RENAMED_TAIL: Path = Path::new("CopyRenamed (tail)");
+    pub const COPY_FILE_CHANGE_TAG: Path = Path::new("CopyFileChange (tag)");
+    pub const COPY_CHANGED_FILE_PATH: Path = Path::new("CopyChangedFile.path");
+    pub const COPY_CHANGED_FILE_CHANGE: Path = Path::new("CopyChangedFile.change");
+    pub const COPY_CHANGED_FILE_LINES: Path = Path::new("CopyChangedFile.lines");
+    pub const COPY_CHANGED_FILE_TAIL: Path = Path::new("CopyChangedFile (tail)");
+    pub const COPY_CHANGES_FROM: Path = Path::new("CopyChanges.from");
+    pub const COPY_CHANGES_TO: Path = Path::new("CopyChanges.to");
+    pub const COPY_CHANGES_FILES: Path = Path::new("CopyChanges.files");
+    pub const COPY_CHANGES_CUT: Path = Path::new("CopyChanges.cut");
+    pub const COPY_CHANGES_DIFF: Path = Path::new("CopyChanges.diff");
+    pub const COPY_CHANGES_DIFF_CUT: Path = Path::new("CopyChanges.diff_cut");
+    pub const COPY_CHANGES_TAIL: Path = Path::new("CopyChanges (tail)");
+    pub const COPY_CHANGES_REFUSAL_WORDS: Path = Path::new("CopyChangesRefusal.words");
+    pub const COPY_CHANGES_REFUSAL_TAIL: Path = Path::new("CopyChangesRefusal (tail)");
+    pub const COPY_CHANGES_SHOWN_TAG: Path = Path::new("CopyChangesShown (tag)");
+    pub const COPY_CHANGES_ANSWER_RESULT: Path = Path::new("CopyChangesAnswer.result");
+    pub const COPY_CHANGES_ANSWER_VERSION: Path = Path::new("CopyChangesAnswer (version)");
+    pub const COPY_CHANGES_ANSWER_TAIL: Path = Path::new("CopyChangesAnswer (tail)");
     pub const PLAYGROUND_STATE_TAG: Path = Path::new("PlaygroundState (tag)");
     pub const PLAYGROUND_ANSWER_FORGE: Path = Path::new("PlaygroundAnswer.forge");
     pub const PLAYGROUND_ANSWER_PROJECT: Path = Path::new("PlaygroundAnswer.project");
@@ -28196,6 +28274,126 @@ impl Record for DocumentsVersionsRead {
     }
 }
 
+// Type: CopySince.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CopySince {
+    Base,
+    Turn,
+}
+
+// Record: CopySince.
+impl CopySince {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for CopySince {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_SINCE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopySince")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopySince")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Base => field::put(out, &[0], paths::COPY_SINCE_TAG),
+            Self::Turn => field::put(out, &[1], paths::COPY_SINCE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::COPY_SINCE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Base),
+            1 => Ok(Self::Turn),
+            2..=u8::MAX => Err(Problem { path: paths::COPY_SINCE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: CopyChangesRead.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyChangesRead {
+    pub task: u64,
+    pub since: CopySince,
+    pub path: Option<Box<[u8]>>,
+    pub diff: bool,
+}
+
+// Record: CopyChangesRead.
+impl CopyChangesRead {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Named("CopySince"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_changes_read_path_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 15;
+}
+
+impl Record for CopyChangesRead {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_CHANGES_READ_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChangesRead")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChangesRead")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.task, limits, out, paths::COPY_CHANGES_READ_TASK)?;
+        field::write(field::Nested, &self.since, limits, out, paths::COPY_CHANGES_READ_SINCE)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.copy_changes_read_path_some.min(CEILINGS.copy_changes_read_path_some) } }, &self.path, limits, out, paths::COPY_CHANGES_READ_PATH)?;
+        field::write(field::Boolean, &self.diff, limits, out, paths::COPY_CHANGES_READ_DIFF)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            task: field::read(field::U64, limits, reader, paths::COPY_CHANGES_READ_TASK)?,
+            since: field::read(field::Nested, limits, reader, paths::COPY_CHANGES_READ_SINCE)?,
+            path: field::read(field::Optional { item: field::Bytes { limit: limits.copy_changes_read_path_some.min(CEILINGS.copy_changes_read_path_some) } }, limits, reader, paths::COPY_CHANGES_READ_PATH)?,
+            diff: field::read(field::Boolean, limits, reader, paths::COPY_CHANGES_READ_DIFF)?,
+        })
+    }
+}
+
 // Type: WaysDefault.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WaysDefault {
@@ -28442,6 +28640,7 @@ pub enum Read {
     DocumentsVersions(DocumentsVersionsRead),
     WaysBatch(WaysBatchRead),
     Chats(ChatsRead),
+    CopyChanges(CopyChangesRead),
 }
 
 // Record: Read.
@@ -28466,7 +28665,8 @@ impl Read {
         skein_codec::bounds::Node::Named("DocumentsVersionsRead"),
         skein_codec::bounds::Node::Named("WaysBatchRead"),
         skein_codec::bounds::Node::Named("ChatsRead"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
+        skein_codec::bounds::Node::Named("CopyChangesRead"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -28515,6 +28715,7 @@ impl Record for Read {
             Self::DocumentsVersions(value) => { field::put(out, &[16], paths::READ_TAG)?; value.write(limits, out) },
             Self::WaysBatch(value) => { field::put(out, &[17], paths::READ_TAG)?; value.write(limits, out) },
             Self::Chats(value) => { field::put(out, &[18], paths::READ_TAG)?; value.write(limits, out) },
+            Self::CopyChanges(value) => { field::put(out, &[19], paths::READ_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -28540,7 +28741,8 @@ impl Record for Read {
             16 => Ok(Self::DocumentsVersions(DocumentsVersionsRead::read(limits, reader)?)),
             17 => Ok(Self::WaysBatch(WaysBatchRead::read(limits, reader)?)),
             18 => Ok(Self::Chats(ChatsRead::read(limits, reader)?)),
-            19..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
+            19 => Ok(Self::CopyChanges(CopyChangesRead::read(limits, reader)?)),
+            20..=u8::MAX => Err(Problem { path: paths::READ_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -30508,6 +30710,526 @@ impl Record for DocumentsVersionsAnswer {
         field::version(reader, VERSION, paths::DOCUMENTS_VERSIONS_ANSWER_VERSION)?;
         Ok(Self {
             result: field::read(field::Nested, limits, reader, paths::DOCUMENTS_VERSIONS_ANSWER_RESULT)?,
+        })
+    }
+}
+
+// Type: CopyLineCounts.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyLineCounts {
+    pub added: u32,
+    pub removed: u32,
+}
+
+// Record: CopyLineCounts.
+impl CopyLineCounts {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for CopyLineCounts {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_LINE_COUNTS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyLineCounts")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyLineCounts")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.added, limits, out, paths::COPY_LINE_COUNTS_ADDED)?;
+        field::write(field::U32, &self.removed, limits, out, paths::COPY_LINE_COUNTS_REMOVED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            added: field::read(field::U32, limits, reader, paths::COPY_LINE_COUNTS_ADDED)?,
+            removed: field::read(field::U32, limits, reader, paths::COPY_LINE_COUNTS_REMOVED)?,
+        })
+    }
+}
+
+// Type: CopyLines.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CopyLines {
+    Counted(CopyLineCounts),
+    Binary,
+    Cut,
+}
+
+// Record: CopyLines.
+impl CopyLines {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("CopyLineCounts"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 9;
+}
+
+impl Record for CopyLines {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_LINES_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyLines")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyLines")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Counted(value) => { field::put(out, &[0], paths::COPY_LINES_TAG)?; value.write(limits, out) },
+            Self::Binary => field::put(out, &[1], paths::COPY_LINES_TAG),
+            Self::Cut => field::put(out, &[2], paths::COPY_LINES_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::COPY_LINES_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Counted(CopyLineCounts::read(limits, reader)?)),
+            1 => Ok(Self::Binary),
+            2 => Ok(Self::Cut),
+            3..=u8::MAX => Err(Problem { path: paths::COPY_LINES_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: CopyRenamed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyRenamed {
+    pub from: Box<[u8]>,
+}
+
+// Record: CopyRenamed.
+impl CopyRenamed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_renamed_from) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for CopyRenamed {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_RENAMED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyRenamed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyRenamed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.copy_renamed_from.min(CEILINGS.copy_renamed_from) }, &self.from, limits, out, paths::COPY_RENAMED_FROM)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            from: field::read(field::Bytes { limit: limits.copy_renamed_from.min(CEILINGS.copy_renamed_from) }, limits, reader, paths::COPY_RENAMED_FROM)?,
+        })
+    }
+}
+
+// Type: CopyFileChange.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CopyFileChange {
+    Added,
+    Removed,
+    Modified,
+    Renamed(CopyRenamed),
+}
+
+// Record: CopyFileChange.
+impl CopyFileChange {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("CopyRenamed"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for CopyFileChange {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_FILE_CHANGE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyFileChange")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyFileChange")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Added => field::put(out, &[0], paths::COPY_FILE_CHANGE_TAG),
+            Self::Removed => field::put(out, &[1], paths::COPY_FILE_CHANGE_TAG),
+            Self::Modified => field::put(out, &[2], paths::COPY_FILE_CHANGE_TAG),
+            Self::Renamed(value) => { field::put(out, &[3], paths::COPY_FILE_CHANGE_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::COPY_FILE_CHANGE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Added),
+            1 => Ok(Self::Removed),
+            2 => Ok(Self::Modified),
+            3 => Ok(Self::Renamed(CopyRenamed::read(limits, reader)?)),
+            4..=u8::MAX => Err(Problem { path: paths::COPY_FILE_CHANGE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: CopyChangedFile.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyChangedFile {
+    pub path: Box<[u8]>,
+    pub change: CopyFileChange,
+    pub lines: CopyLines,
+}
+
+// Record: CopyChangedFile.
+impl CopyChangedFile {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_changed_file_path) },
+        skein_codec::bounds::Node::Named("CopyFileChange"),
+        skein_codec::bounds::Node::Named("CopyLines"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 18;
+}
+
+impl Record for CopyChangedFile {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_CHANGED_FILE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChangedFile")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChangedFile")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.copy_changed_file_path.min(CEILINGS.copy_changed_file_path) }, &self.path, limits, out, paths::COPY_CHANGED_FILE_PATH)?;
+        field::write(field::Nested, &self.change, limits, out, paths::COPY_CHANGED_FILE_CHANGE)?;
+        field::write(field::Nested, &self.lines, limits, out, paths::COPY_CHANGED_FILE_LINES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            path: field::read(field::Bytes { limit: limits.copy_changed_file_path.min(CEILINGS.copy_changed_file_path) }, limits, reader, paths::COPY_CHANGED_FILE_PATH)?,
+            change: field::read(field::Nested, limits, reader, paths::COPY_CHANGED_FILE_CHANGE)?,
+            lines: field::read(field::Nested, limits, reader, paths::COPY_CHANGED_FILE_LINES)?,
+        })
+    }
+}
+
+// Type: CopyChanges.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyChanges {
+    pub from: [u8; 32],
+    pub to: [u8; 32],
+    pub files: List<CopyChangedFile>,
+    pub cut: Option<Box<[u8]>>,
+    pub diff: Box<[u8]>,
+    pub diff_cut: Option<Box<[u8]>>,
+}
+
+// Record: CopyChanges.
+impl CopyChanges {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Named("CopyChangedFile"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, copy_changes_files), item: 2, size: size_of::<CopyChangedFile>() },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_changes_cut_some) },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_changes_diff) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_changes_diff_cut_some) },
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 6, 8] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 82;
+}
+
+impl Record for CopyChanges {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_CHANGES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChanges")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChanges")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.from, limits, out, paths::COPY_CHANGES_FROM)?;
+        field::write(field::Fixed::<32>, &self.to, limits, out, paths::COPY_CHANGES_TO)?;
+        field::write(field::Sequence { limit: limits.copy_changes_files.min(CEILINGS.copy_changes_files), minimum: 6, item: field::Nested }, &self.files, limits, out, paths::COPY_CHANGES_FILES)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.copy_changes_cut_some.min(CEILINGS.copy_changes_cut_some) } }, &self.cut, limits, out, paths::COPY_CHANGES_CUT)?;
+        field::write(field::Bytes { limit: limits.copy_changes_diff.min(CEILINGS.copy_changes_diff) }, &self.diff, limits, out, paths::COPY_CHANGES_DIFF)?;
+        field::write(field::Optional { item: field::Bytes { limit: limits.copy_changes_diff_cut_some.min(CEILINGS.copy_changes_diff_cut_some) } }, &self.diff_cut, limits, out, paths::COPY_CHANGES_DIFF_CUT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            from: field::read(field::Fixed::<32>, limits, reader, paths::COPY_CHANGES_FROM)?,
+            to: field::read(field::Fixed::<32>, limits, reader, paths::COPY_CHANGES_TO)?,
+            files: field::read(field::Sequence { limit: limits.copy_changes_files.min(CEILINGS.copy_changes_files), minimum: 6, item: field::Nested }, limits, reader, paths::COPY_CHANGES_FILES)?,
+            cut: field::read(field::Optional { item: field::Bytes { limit: limits.copy_changes_cut_some.min(CEILINGS.copy_changes_cut_some) } }, limits, reader, paths::COPY_CHANGES_CUT)?,
+            diff: field::read(field::Bytes { limit: limits.copy_changes_diff.min(CEILINGS.copy_changes_diff) }, limits, reader, paths::COPY_CHANGES_DIFF)?,
+            diff_cut: field::read(field::Optional { item: field::Bytes { limit: limits.copy_changes_diff_cut_some.min(CEILINGS.copy_changes_diff_cut_some) } }, limits, reader, paths::COPY_CHANGES_DIFF_CUT)?,
+        })
+    }
+}
+
+// Type: CopyChangesRefusal.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyChangesRefusal {
+    pub words: Box<[u8]>,
+}
+
+// Record: CopyChangesRefusal.
+impl CopyChangesRefusal {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, copy_changes_refusal_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for CopyChangesRefusal {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_CHANGES_REFUSAL_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChangesRefusal")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChangesRefusal")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.copy_changes_refusal_words.min(CEILINGS.copy_changes_refusal_words) }, &self.words, limits, out, paths::COPY_CHANGES_REFUSAL_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Bytes { limit: limits.copy_changes_refusal_words.min(CEILINGS.copy_changes_refusal_words) }, limits, reader, paths::COPY_CHANGES_REFUSAL_WORDS)?,
+        })
+    }
+}
+
+// Type: CopyChangesShown.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum CopyChangesShown {
+    Changes(CopyChanges),
+    Refused(CopyChangesRefusal),
+}
+
+// Record: CopyChangesShown.
+impl CopyChangesShown {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("CopyChanges"),
+        skein_codec::bounds::Node::Named("CopyChangesRefusal"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 83;
+}
+
+impl Record for CopyChangesShown {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_CHANGES_SHOWN_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChangesShown")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChangesShown")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Changes(value) => { field::put(out, &[0], paths::COPY_CHANGES_SHOWN_TAG)?; value.write(limits, out) },
+            Self::Refused(value) => { field::put(out, &[1], paths::COPY_CHANGES_SHOWN_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::COPY_CHANGES_SHOWN_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Changes(CopyChanges::read(limits, reader)?)),
+            1 => Ok(Self::Refused(CopyChangesRefusal::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::COPY_CHANGES_SHOWN_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: CopyChangesAnswer.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CopyChangesAnswer {
+    pub result: CopyChangesShown,
+}
+
+// Record: CopyChangesAnswer.
+impl CopyChangesAnswer {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("CopyChangesShown"),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 85;
+}
+
+impl Record for CopyChangesAnswer {
+    type Limits = Limits;
+    const TAIL: Path = paths::COPY_CHANGES_ANSWER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChangesAnswer")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CopyChangesAnswer")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::COPY_CHANGES_ANSWER_VERSION)?;
+        field::write(field::Nested, &self.result, limits, out, paths::COPY_CHANGES_ANSWER_RESULT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::COPY_CHANGES_ANSWER_VERSION)?;
+        Ok(Self {
+            result: field::read(field::Nested, limits, reader, paths::COPY_CHANGES_ANSWER_RESULT)?,
         })
     }
 }
@@ -44396,10 +45118,21 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "CopyAsk", nodes: CopyAsk::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyBusy", nodes: CopyBusy::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyChange", nodes: CopyChange::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyChangedFile", nodes: CopyChangedFile::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyChanges", nodes: CopyChanges::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyChangesAnswer", nodes: CopyChangesAnswer::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyChangesRead", nodes: CopyChangesRead::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyChangesRefusal", nodes: CopyChangesRefusal::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyChangesShown", nodes: CopyChangesShown::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyFileChange", nodes: CopyFileChange::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyLineCounts", nodes: CopyLineCounts::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyLines", nodes: CopyLines::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyRead", nodes: CopyRead::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyRef", nodes: CopyRef::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopyRenamed", nodes: CopyRenamed::SHAPE },
     skein_codec::bounds::Declaration { name: "CopySaveOutcome", nodes: CopySaveOutcome::SHAPE },
     skein_codec::bounds::Declaration { name: "CopySaved", nodes: CopySaved::SHAPE },
+    skein_codec::bounds::Declaration { name: "CopySince", nodes: CopySince::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyStarted", nodes: CopyStarted::SHAPE },
     skein_codec::bounds::Declaration { name: "CopyState", nodes: CopyState::SHAPE },
     skein_codec::bounds::Declaration { name: "CopySubject", nodes: CopySubject::SHAPE },
@@ -45186,6 +45919,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.ways_ignored,
     CEILINGS.ways_ignored_item,
     CEILINGS.documents_show_read_at_some,
+    CEILINGS.copy_changes_read_path_some,
     CEILINGS.ways_default_way,
     CEILINGS.batch_file_path,
     CEILINGS.batch_file_text,
@@ -45242,6 +45976,13 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.documents_commit_subject,
     CEILINGS.documents_versions_page_commits,
     CEILINGS.documents_refusal_words,
+    CEILINGS.copy_renamed_from,
+    CEILINGS.copy_changed_file_path,
+    CEILINGS.copy_changes_files,
+    CEILINGS.copy_changes_cut_some,
+    CEILINGS.copy_changes_diff,
+    CEILINGS.copy_changes_diff_cut_some,
+    CEILINGS.copy_changes_refusal_words,
     CEILINGS.playground_answer_owner,
     CEILINGS.playground_answer_name,
     CEILINGS.playground_answer_cues,

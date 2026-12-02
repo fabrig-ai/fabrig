@@ -138,7 +138,9 @@ all. Then temper's:
     - `following.md`: what a chat hears of the work its offers started,
       what it answers for its person, and what its person reads;
     - `holdings.md`: a repair's yes, unsaved documents and a chat's work
-      lines as jig's holdings, and their backstop.
+      lines as jig's holdings, and their backstop;
+    - `changes.md`: the files a chat changed in its copy and their diff,
+      from its base or its last turn, read for the pane.
 
 ## 2. Structure
 

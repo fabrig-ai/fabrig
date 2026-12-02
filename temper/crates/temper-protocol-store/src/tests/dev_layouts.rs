@@ -296,6 +296,23 @@ fn a_change_hot_keeps_its_read_behind_wait_and_defaults_it_for_dev() {
 }
 
 #[test]
+fn a_copy_keeps_its_turn_start_and_defaults_it_for_an_older_layout() {
+    let repository = d::tag(fixtures::REPO.forge, fixtures::REPO.repository);
+    let mut copy = d::CopyRecord::new(8, repository, [1; 32]);
+    copy.copy_head = [3; 32];
+    copy.turn_from = Some([2; 32]);
+    let stored = d::Stored::Copy(Box::new(copy.clone()));
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(records::decode(&records::encode(&stored), &bounds).unwrap(), stored);
+    // DEV predates the copy family. Derive the previous copy layout without the new member.
+    let previous = fixtures::layouts::BINARY.replace(" turn_from: option fixed 32 = none", "");
+    let mut before = Dev::with_layout(&previous);
+    let row = before.row(&stored, "copy");
+    copy.turn_from = None;
+    assert_eq!(before.read(&row, "copy"), d::Stored::Copy(Box::new(copy)));
+}
+
+#[test]
 fn dev_findings_default_blame_clearing_and_many() {
     converts("finding", finding());
 }

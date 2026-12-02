@@ -18,6 +18,7 @@ use temper_engine_domain_procedures::change::ChangeHead;
 pub(crate) use temper_engine_domain_procedures::change::ChangeRefused;
 pub use temper_engine_domain_procedures::change::{ChangeBuildRefused, ChangeOrigin};
 pub(super) use temper_engine_domain_procedures::change::{HandedSource, OpenedSource};
+use temper_engine_domain_procedures::change_holds;
 use temper_engine_domain_procedures::delegates as procedure_delegates;
 use temper_engine_domain_procedures::effects as effect_routes;
 use temper_engine_domain_procedures::projection;
@@ -48,7 +49,6 @@ pub(crate) use forge::routing::{
 use temper_engine_domain_translate::Holdings;
 #[cfg(test)]
 use temper_engine_domain_translate::change_llm;
-use temper_engine_domain_translate::change_plan::prepared_parameter_conflict;
 pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
@@ -1250,7 +1250,7 @@ pub(super) fn procedure_changed(domain: &mut Domain, env: &Env<Limits>, decision
     let releasing = context.phase == tasks::Phase::Active(tasks::Active::Due)
         && context.executor
             == (tasks::Executor::Procedure { connector: domain.config.forge_connector, code: CHANGE_CODE })
-        && delegate_record::release_reason(context.due_reason);
+        && change_holds::release_reason(context.due_reason);
     let mut out = Queue::uncapped();
     domain.forge.refresh_task_hold(task, hold);
     domain.forge.refresh_spec_revision(task, revision, &mut out);
@@ -1345,7 +1345,7 @@ fn retry_change_names(domain: &mut Domain, env: &Env<Limits>, task: u64) {
         return;
     }
     let Some(owner) = domain.forge.task_context(task) else { return };
-    if !delegate_record::release_reason(owner.due_reason) {
+    if !change_holds::release_reason(owner.due_reason) {
         return;
     }
     let Some(row) = domain.forge.change(task) else { return };
@@ -1492,7 +1492,7 @@ fn change_step(
     base: &[u8],
     held_read: bool,
 ) -> forge::Event {
-    let released = !held_read && delegate_record::is_release(domain, task);
+    let released = !held_read && change_holds::is_release(&domain.forge, task);
     forge::Event::StepChange {
         merge_job: match domain.forge.task_context(task) {
             Some(context) => {
@@ -1791,122 +1791,6 @@ fn change_verification_words(domain: &Domain, task: u64, merge: &skein_forge::ap
     )
 }
 
-// Recovery commands name the task's live hold revision, not the revision
-// current when the change's account was saved.
-fn hold_change_decision(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    cause: forge_change::Cause,
-    evidence: Option<&forge::ChangeEvidence>,
-) -> ProcedureStep {
-    let mut decision = procedure_delegates::compose_hold_account(
-        &domain.forge,
-        domain.config.forge_connector,
-        env,
-        task,
-        cause,
-        evidence,
-        None,
-        false,
-    );
-    let words = procedure_delegates::hold_account_words(&mut decision);
-    *words = procedure_delegates::change_hold_recovery(&domain.forge, task, cause, words);
-    decision
-}
-
-// Choose and bound the account once at the root, including on the first
-// save of a replay. A retained account no longer depends on current facts.
-// A hold's save comes before its procedure decision; both reach the same root
-// decision. Borrow that decision's ephemeral read evidence before saving.
-fn fill_hold_account(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    hot: &mut forge::ChangeHot,
-    pending: &Queue<forge::Request>,
-) {
-    let forge_change::State::Held { hold, .. } = &mut hot.change.state else { return };
-    if !hold.words.is_empty() {
-        return;
-    }
-    let task = hot.task;
-    if let Some(row) = domain.forge.change(task)
-        && let forge_change::State::Held { hold: current, .. } = &row.change.state
-        && current.cause == hold.cause
-        && current.since == hold.since
-        && current.judged == hold.judged
-        && !current.words.is_empty()
-    {
-        hold.words.clone_from(&current.words);
-        return;
-    }
-    let mut read = None;
-    let mut replaying = None;
-    let mut relay_refused = false;
-    for request in pending {
-        if let forge::Request::ChangeDecision {
-            task: owner,
-            decision: forge_change::Decision::Hold(cause),
-            evidence,
-            ..
-        } = request
-            && *owner == task
-            && *cause == hold.cause
-        {
-            read = evidence.as_ref();
-            break;
-        }
-        if let forge::Request::ReplayJudgement { task: owner, replay, prior_rejection } = request
-            && *owner == task
-            && hold.cause == replay.cause()
-        {
-            replaying = Some((*replay, prior_rejection.as_ref()));
-            break;
-        }
-        if let forge::Request::RelayRefusal { task: owner } = request
-            && *owner == task
-            && hold.cause == forge_change::Cause::Failed
-        {
-            relay_refused = true;
-            break;
-        }
-    }
-    let step = procedure_delegates::compose_hold_account(
-        &domain.forge,
-        domain.config.forge_connector,
-        env,
-        task,
-        hold.cause,
-        read,
-        replaying,
-        relay_refused,
-    );
-    hold.words = procedure_delegates::into_hold_account_words(step);
-    domain.forge.keep_accounted_hold(task, hold);
-}
-
-fn save_restored_hold(domain: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<forge::Request>) {
-    let Some(cause) = change_rehold(domain, task) else { return };
-    let Some(row) = domain.forge.change(task) else { return };
-    let forge_change::State::Held { hold, .. } = &row.change.state else { return };
-    if hold.words.is_empty() {
-        let mut hold = hold.clone();
-        let step = procedure_delegates::compose_hold_account(
-            &domain.forge,
-            domain.config.forge_connector,
-            env,
-            task,
-            cause,
-            None,
-            None,
-            false,
-        );
-        hold.words = procedure_delegates::into_hold_account_words(step);
-        domain.forge.keep_accounted_hold(task, &hold);
-        domain.forge.save_hold_words(task, out);
-    }
-}
-
 fn ready_change(domain: &mut Domain, _env: &Env<Limits>, task: u64) -> bool {
     let row = domain.forge.change(task).expect("ready change");
     let again = row.change.way == forge_change::Way::Queue;
@@ -2163,25 +2047,6 @@ fn step_dependents(domain: &mut Domain, env: &Env<Limits>, dependency: u64) {
 }
 
 // Every hold reaches its task, including a later wake or restore (change/repairs.md).
-fn change_rehold(domain: &Domain, task: u64) -> Option<forge_change::Cause> {
-    let task_row = domain.forge.task_context(task)?;
-    if delegate_record::is_release(domain, task) {
-        return None;
-    }
-    match task_row.phase {
-        tasks::Phase::Held { .. } | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => return None,
-        tasks::Phase::Waiting | tasks::Phase::Active(_) => {}
-    }
-    let row = domain.forge.change(task)?;
-    if row.change.released.is_some() {
-        return None;
-    }
-    let forge_change::State::Held { hold: forge_change::Hold { cause: why, .. }, .. } = row.change.state else {
-        return None;
-    };
-    Some(why)
-}
-
 fn change_decision(domain: &mut Domain, env: &Env<Limits>, task: u64, choice: forge_change::Decision) {
     change_decision_from_read(domain, env, task, choice, None, None, None);
 }
@@ -2200,7 +2065,7 @@ fn change_decision_from_read(
     close_refusal: Option<&[u8]>,
 ) {
     if choice == forge_change::Decision::None
-        && let Some(why) = change_rehold(domain, task)
+        && let Some(why) = change_holds::rehold(&domain.forge, task)
     {
         choice = forge_change::Decision::Hold(why);
     }
@@ -2215,8 +2080,9 @@ fn change_decision_from_read(
         Some(_) | None => {
             if let forge_change::Decision::Hold(why) = choice {
                 // The row's hold reaches its task even after another step has parked it.
-                let end = hold_change_decision(domain, env, task, why, evidence).end;
-                super::forge_up(domain, Up::Resources(change_hold(task, &end)));
+                let end =
+                    change_holds::decision(&domain.forge, domain.config.forge_connector, env, task, why, evidence).end;
+                super::forge_up(domain, Up::Resources(change_holds::task_hold(task, &end)));
                 if let Some(cancel) = cancel_close {
                     close::cancel(domain, task, cancel);
                 }
@@ -2252,7 +2118,9 @@ fn change_decision_from_read(
             };
             ProcedureStep::new(StepEnd::Result(tasks::TaskResult::NoChange { words: words.clone() }))
         }
-        forge_change::Decision::Hold(why) => hold_change_decision(domain, env, task, why, evidence),
+        forge_change::Decision::Hold(why) => {
+            change_holds::decision(&domain.forge, domain.config.forge_connector, env, task, why, evidence)
+        }
         forge_change::Decision::ReplayJudgement(_) => unreachable!("the forge carries the account evidence separately"),
         forge_change::Decision::CancelGates { head } => {
             procedure_delegates::cancel_change_gates(&domain.forge, task, head)
@@ -2291,7 +2159,11 @@ fn change_decision_from_read(
             return;
         }
     };
-    let hold = if let forge_change::Decision::Hold(_) = choice { Some(change_hold(task, &decision.end)) } else { None };
+    let hold = if let forge_change::Decision::Hold(_) = choice {
+        Some(change_holds::task_hold(task, &decision.end))
+    } else {
+        None
+    };
     if let Some(words) = close_refusal
         && let Some(Op::Message { words: message, .. }) = decision.ops.first_mut()
     {
@@ -2314,15 +2186,6 @@ fn change_decision_from_read(
     } else if domain.forge.landing_step_due(task) {
         domain.forge.wait_change(&super::environment_forge(env), task, None);
     }
-}
-
-fn change_hold(task: u64, end: &StepEnd) -> resources::Up {
-    let (why, source) = match end {
-        StepEnd::Hold(why) => (*why, None),
-        StepEnd::HoldFrom { why, source } => (*why, Some(source.clone())),
-        StepEnd::Result(_) | StepEnd::Wait => unreachable!("a change hold decides a task hold"),
-    };
-    resources::Up::Hold { fence: None, task, why, source }
 }
 
 pub(crate) fn outputs(
@@ -2699,7 +2562,7 @@ fn outputs_judging(
                     ) {
                         super::parts::marked_tasks(domain, tasks);
                     }
-                    fill_hold_account(domain, env, hot, out);
+                    change_holds::fill(&mut domain.forge, domain.config.forge_connector, env, hot, out);
                 }
                 if let forge::Stored::Copy(row) = &record {
                     subscribe_copy(domain, env, row.task);
@@ -2768,7 +2631,7 @@ fn outputs_judging(
             forge::Request::Read { owner, result } => {
                 if let Some(reading) = domain.catch_up.read(&owner) {
                     way_catch_up::answered(domain, env, reading, result);
-                } else if let Some(reading) = domain.documents_reading.remove(&owner) {
+                } else if let Some(reading) = domain.task_forge_reading.remove(&owner) {
                     super::documents_read::answered(domain, env, decision, reading, result);
                 } else {
                     read_answer(domain, owner, result);
@@ -3281,8 +3144,16 @@ fn outputs_judging(
             forge::Request::RelayRefusal { .. } => {}
             forge::Request::ChangeRelayStalled { task } => {
                 // This is a timer hold, not another chance to relay or take inbox words.
-                let end = hold_change_decision(domain, env, task, forge_change::Cause::Stalled, None).end;
-                super::forge_up(domain, Up::Resources(change_hold(task, &end)));
+                let end = change_holds::decision(
+                    &domain.forge,
+                    domain.config.forge_connector,
+                    env,
+                    task,
+                    forge_change::Cause::Stalled,
+                    None,
+                )
+                .end;
+                super::forge_up(domain, Up::Resources(change_holds::task_hold(task, &end)));
             }
             forge::Request::ChangeDecision { task, decision: choice, entry, evidence, close_at, close_refusal } => {
                 match choice {
@@ -3357,7 +3228,13 @@ fn outputs_judging(
                     | forge_change::Decision::Finish { .. }
                     | forge_change::Decision::Hold(_) => {
                         if choice == forge_change::Decision::None {
-                            save_restored_hold(domain, env, task, out);
+                            change_holds::save_restored(
+                                &mut domain.forge,
+                                domain.config.forge_connector,
+                                env,
+                                task,
+                                out,
+                            );
                         }
                         change_decision_from_read(
                             domain,

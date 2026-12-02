@@ -15,10 +15,11 @@ for its person to accept, by code. Its recipe is `[chat]` in
 `ways.toml`, or the stock's (`../../protocol/way-file.md`, 6.1). This
 document is the chat, its copy, its run, what it holds and its bounds;
 its exits, offers, accepts, its change's repairs and its move after
-landing are `offers.md`; following its work is `following.md`; and the
-work its copy hands it as jig's holdings is `holdings.md`. The forge child keeps a copy's records, as it
-keeps a change's. The chats today's pages start, from templates, hold no
-copy and run as before (`../agent/agents.md`).
+landing are `offers.md`; following its work is `following.md`; the work its
+copy hands it as jig's holdings is `holdings.md`; and the files it changed
+and their diff, read for the pane, are `changes.md`. The forge child keeps
+a copy's records, as it keeps a change's. The chats today's pages start,
+from templates, hold no copy and run as before (`../agent/agents.md`).
 
 ## 1. In one page
 
@@ -69,8 +70,9 @@ copy and run as before (`../agent/agents.md`).
   assigned until both are made.
 - **Its record,** the forge's, keyed by the chat's task: the
   repository; the base; the copy's head and the offer's, as their
-  settled writes leave them; the last save, its outcome and when; its
-  offers (`offers.md`, 2); its change and the offer that change landed
+  settled writes leave them; `turn_from`, the head its latest turn
+  started from (`changes.md`, 2); the last save, its outcome and when;
+  its offers (`offers.md`, 2); its change and the offer that change landed
   (`offers.md`, 3); a repair's or a replay's due start (`offers.md`, 5
   and 6); and its asks.
 - **Written by its chat's runs alone,** one at a time, through the
@@ -298,6 +300,10 @@ copy and run as before (`../agent/agents.md`).
   `  1212121, 0 saves after it; documents: none` and `  It lands after
   CI, once up to date, after its review.` With `--json`, each offer's
   object gains `headline`, that headline or `null`.
+- **What it changed:** the copy's files changed from its base, or in
+  its last turn, with their lines and their diff, a read of the client's
+  wire under the chat's visibility (`changes.md`), which the pane is to
+  draw.
 - **Talking and closing** are `task message`, `task answer` for the
   agent's own questions, `task release` for its asks, and `task cancel`
   or `chat close`, which move its live work to its person (5).

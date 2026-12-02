@@ -668,6 +668,8 @@ pub(super) fn assigned(d: &mut Domain, task: u64, turn: CopyTurn, out: &mut Queu
     {
         return;
     }
+    // A turn can park without a save or replay report clearing its assignment.
+    row.turn_from = Some(row.copy_head);
     row.turn = Some(turn);
     save(row, out);
 }

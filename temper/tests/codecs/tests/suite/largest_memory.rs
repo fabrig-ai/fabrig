@@ -40,6 +40,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             TaskDetailsAnswer,
             DocumentsShowAnswer,
             DocumentsVersionsAnswer,
+            CopyChangesAnswer,
             PlaygroundAnswer,
             DeploymentAnswer,
             ProgramEnvironmentAnswer,

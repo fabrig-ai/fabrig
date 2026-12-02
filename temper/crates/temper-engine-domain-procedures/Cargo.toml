@@ -32,5 +32,8 @@ temper-engine-domain-translate.workspace = true
 temper-engine-domain-ways.workspace = true
 temper-engine-domain-views.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
+[dev-dependencies]
+temper-engine-step-kit.workspace = true
+
 [lints]
 workspace = true
