@@ -1,7 +1,7 @@
 //! Request shape and payload validation (domain/people/acts.md, 1).
-use crate::{ApplicationScope, LimitKind, Limits, PartyIntent, Refusal, Seen};
+use crate::{ApplicationScope, LimitKind, Limits, Malformed, NameRule, PartyIntent, Refusal, Seen};
 use alloc::boxed::Box;
-use jig_domain_contract::ops::{Amending, Batch, MessageKind, NotePlace, Op, Proposed};
+use jig_domain_contract::ops::{Amending, Batch, MessageKind, NotePlace, Op, Proposed, TASK_NAME_BYTES};
 
 /// Shape refusals precede lookup; the operation's actor/form was checked at the core entrance.
 pub(super) fn shape(limits: &Limits, intent: &PartyIntent) -> Option<Refusal> {
@@ -15,6 +15,9 @@ pub(super) fn shape(limits: &Limits, intent: &PartyIntent) -> Option<Refusal> {
             }
         }
         for op in &intent.ops {
+            if let Some(why) = oversized_name(op) {
+                return Some(why);
+            }
             if let Some(why) = crate::compound::oversized(limits, op) {
                 return Some(why);
             }
@@ -28,8 +31,29 @@ pub(super) fn shape(limits: &Limits, intent: &PartyIntent) -> Option<Refusal> {
     if !valid_scope(intent.scope, op) {
         return Some(Refusal::Unknown);
     }
+    if let Some(why) = oversized_name(op) {
+        return Some(why);
+    }
     if !valid_op(limits, intent.scope, op) {
         return Some(invalid_op(limits, op));
+    }
+    None
+}
+
+// A receipt keeps the original request, so no oversized name enters a keyed flight.
+// The core checks the requester's standing and the shape of names that fit.
+fn oversized_name(op: &Op) -> Option<Refusal> {
+    if let Op::Amend { change: Amending::People { amendment, .. }, .. } = op
+        && let Some(name) = &amendment.name
+        && name.len() > TASK_NAME_BYTES
+    {
+        return Some(Refusal::NotWellFormed { at: 0, why: Malformed::Name(NameRule::Long) });
+    }
+    if let Op::Propose { proposed: Proposed::Amend { amendment, .. }, .. } = op
+        && let Some(name) = &amendment.name
+        && name.len() > TASK_NAME_BYTES
+    {
+        return Some(Refusal::NotOffered);
     }
     None
 }
@@ -405,7 +429,7 @@ fn invalid_op(limits: &Limits, op: &Op) -> Refusal {
         }
         Op::DecideProposal { proposer, proposal, decision, running, .. } => {
             if running.is_some() && *decision != crate::ProposalDecision::Accept {
-                return Refusal::NotWellFormed { at: 0, why: crate::Malformed::Running };
+                return Refusal::NotWellFormed { at: 0, why: Malformed::Running };
             }
             if proposer.number() == 0 || *proposal == 0 {
                 return Refusal::Unknown;
