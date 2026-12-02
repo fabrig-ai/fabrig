@@ -1,8 +1,9 @@
 //! Repair verdicts during a pending step and recovery on release read the
 //! delegate's durable terminal (temper/docs/design/domain/forge/change/repairs.md, 1).
 use super::{
-    Decision, Delivery, Domain, Env, Limits, ProcedureStep, Record, StepEnd, Token, emit, entry_numbers, forge,
-    forge_change, tasks,
+    Decision, Delivery, Domain, Env, Limits, ProcedureStep, Record, StepEnd, Token,
+    change_holds::{is_release, release_reason},
+    emit, entry_numbers, forge, forge_change, tasks,
 };
 use crate::boundary::Read;
 use alloc::boxed::Box;
@@ -41,27 +42,10 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     }
 }
 
-pub(super) fn release_reason(why: DueReason) -> bool {
-    why == DueReason::Released || why == DueReason::Measured
-}
-
-pub(super) fn is_release(domain: &Domain, task: u64) -> bool {
-    let Some(record) = domain.forge.procedure_context(task) else { return false };
-    let Some(row) = domain.forge.change(task) else { return false };
-    if !release_reason(record.due_reason) {
-        return false;
-    }
-    let revision = record.revisions.hold;
-    match &row.task_release {
-        Some(release) => revision > release.revision,
-        None => true,
-    }
-}
-
 /// Save the connector's release in the task release decision, before any activation
 /// (temper/docs/design/domain/root.md, 4.1).
 pub(in crate::route) fn release(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, task: u64) -> bool {
-    if !is_release(domain, task) {
+    if !is_release(&domain.forge, task) {
         return false;
     }
     let record = domain.forge.procedure_context(task).expect("released task");

@@ -432,11 +432,14 @@ record CopyRead { task: u64 }
 record TaskDetailsRead { task: u64 }
 record DocumentsShowRead { task: u64 at: option bytes 64 = none }
 record DocumentsVersionsRead { task: u64 page: u32 = 1 }
+# A chat's copy, between two pinned commits (domain/copies/changes.md, 7).
+enum CopySince { base, turn }
+record CopyChangesRead { task: u64 since: CopySince path: option bytes 4096 = none diff: bool = false }
 record WaysDefault { command: Command way: text 32 }
 record BatchFile { path: text 256 text: bytes 65536 }
 record WaysBatchRead { project: u32 offer: list 64 text 32 default: list 3 WaysDefault files: list 64 BatchFile }
 record ChatsRead { project: option u32 }
-enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead }
+enum Read { playground, setting: SettingRead, proposal_items: ProposalItemsRead, deployment, revision_setting: RevisionSettingRead, program_environment, view: ViewRead, finding: FindingRead, history: HistoryRead, milestone: MilestoneRead, limits: LimitsRead, limit_holds: LimitHoldsRead, ways: WaysRead, copy: CopyRead, task_details: TaskDetailsRead, documents_show: DocumentsShowRead, documents_versions: DocumentsVersionsRead, ways_batch: WaysBatchRead, chats: ChatsRead, copy_changes: CopyChangesRead }
 versioned record Reading { read: Read }
 
 # temper/docs/design/domain/copies/README.md, 6: no readable copy is no record.
@@ -472,6 +475,16 @@ enum DocumentsShown { version: DocumentsVersion, refused: DocumentsRefusal }
 enum DocumentsListed { page: DocumentsVersionsPage, refused: DocumentsRefusal }
 versioned record DocumentsShowAnswer { result: DocumentsShown }
 versioned record DocumentsVersionsAnswer { result: DocumentsListed }
+
+record CopyLineCounts { added: u32 removed: u32 }
+enum CopyLines { counted: CopyLineCounts, binary, cut }
+record CopyRenamed { from: bytes 4096 }
+enum CopyFileChange { added, removed, modified, renamed: CopyRenamed }
+record CopyChangedFile { path: bytes 4096 change: CopyFileChange lines: CopyLines }
+record CopyChanges { from: fixed 32 to: fixed 32 files: list 64 CopyChangedFile cut: option bytes 4096 = none diff: bytes 262144 diff_cut: option bytes 4096 = none }
+record CopyChangesRefusal { words: bytes 1024 }
+enum CopyChangesShown { changes: CopyChanges, refused: CopyChangesRefusal }
+versioned record CopyChangesAnswer { result: CopyChangesShown }
 
 # temper/docs/design/client/forge/records.md: no playground is no record.
 enum PlaygroundState { starting, running, resetting }

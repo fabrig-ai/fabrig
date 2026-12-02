@@ -315,6 +315,44 @@ fn the_copy_accepts_its_live_holder_and_settles_only_its_own_head() {
 }
 
 #[test]
+fn a_copy_keeps_its_turn_start_until_the_next_assignment() {
+    for home_reported in [true, false] {
+        let mut d = ready_copy(None);
+        assert_eq!(d.copy(HOLDER).unwrap().last_turn_start(), None);
+        claim_copy(&mut d, ATTEMPT, None);
+        assert_eq!(d.copy(HOLDER).unwrap().last_turn_start(), Some(TIP));
+
+        admit_copy(&mut d, COPY, HOLDER, ATTEMPT, CopyPush::default()).unwrap();
+        d.observe(&name(COPY), Some(AFTER), Actor::Writer, env().wall, &mut Queue::uncapped());
+        let copy = d.copy(HOLDER).unwrap();
+        assert_eq!((copy.last_turn_start(), copy.copy_head), (Some(TIP), AFTER));
+        let repository = copy.repository;
+
+        // The turn may end without a matching report even after its push settled.
+        let saved = if home_reported {
+            CopySaved { tag: repository, outcome: CopyLanding::Landed { commit: AFTER } }
+        } else {
+            CopySaved { tag: repository + 1, outcome: CopyLanding::Unchanged }
+        };
+        outputs(
+            &mut d,
+            Event::CopyAnswered {
+                task: HOLDER,
+                attempt: ATTEMPT,
+                work: Box::new(CopyWork { saved: Box::new([saved]), replayed: Box::new([]) }),
+            },
+        );
+        outputs(&mut d, Event::Finished { task: HOLDER, attempt: ATTEMPT, lost: false });
+        let copy = d.copy(HOLDER).unwrap();
+        assert_eq!(copy.turn.is_none(), home_reported);
+        assert_eq!((copy.last_turn_start(), copy.copy_head), (Some(TIP), AFTER));
+
+        claim_copy(&mut d, ATTEMPT + 1, None);
+        assert_eq!(d.copy(HOLDER).unwrap().last_turn_start(), Some(AFTER));
+    }
+}
+
+#[test]
 fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     let mut d = ready_copy(None);
     claim_copy(&mut d, ATTEMPT, None);

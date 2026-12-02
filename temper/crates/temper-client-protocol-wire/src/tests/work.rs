@@ -410,3 +410,45 @@ fn documents_reads_and_answers_round_trip_at_the_frozen_version() {
     assert_eq!(w::TaskDetailsAnswer::decode(limits, &mut reader).unwrap(), answer);
     assert!(reader.is_empty());
 }
+
+#[test]
+fn copy_changes_reads_and_answers_round_trip_at_the_frozen_version() {
+    let limits = &w::CEILINGS;
+    for (since, path, diff) in
+        [(w::CopySince::Base, None, false), (w::CopySince::Turn, Some(b"src/\xff.rs".as_slice().into()), true)]
+    {
+        let request = w::Reading { read: w::Read::CopyChanges(w::CopyChangesRead { task: 71, since, path, diff }) };
+        let encoded = crate::reading(&request);
+        assert_eq!(crate::decode_reading(&encoded, limits), Some(request));
+    }
+    // The largest shape stays within one client document, including the former path of each rename.
+    let path = skein_lib::bytes::zeroed(4096);
+    let mut files = List::with_capacity(64);
+    for _ in 0_u32..64 {
+        files
+            .push(w::CopyChangedFile {
+                path: path.clone(),
+                change: w::CopyFileChange::Renamed(w::CopyRenamed { from: path.clone() }),
+                lines: w::CopyLines::Counted(w::CopyLineCounts { added: 0, removed: 0 }),
+            })
+            .unwrap();
+    }
+    for result in [
+        w::CopyChangesShown::Changes(w::CopyChanges {
+            from: [2; 32],
+            to: [3; 32],
+            files,
+            cut: Some(path.clone()),
+            diff: skein_lib::bytes::zeroed(262_144),
+            diff_cut: Some(path),
+        }),
+        w::CopyChangesShown::Refused(w::CopyChangesRefusal { words: b"forge timed out".as_slice().into() }),
+    ] {
+        let answer = w::CopyChangesAnswer { result };
+        let bytes = answer.encode(limits).unwrap();
+        assert!(bytes.len() < 1_048_576);
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(w::CopyChangesAnswer::decode(limits, &mut reader).unwrap(), answer);
+        assert!(reader.is_empty());
+    }
+}

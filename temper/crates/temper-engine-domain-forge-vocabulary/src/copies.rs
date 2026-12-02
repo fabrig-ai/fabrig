@@ -331,6 +331,7 @@ pub struct CopyRecord {
     pub asks: Box<[u64]>,
     pub saves_after: u32,
     pub turn: Option<CopyTurn>,
+    pub turn_from: Option<Commit>,
     pub milestones: Box<[MilestoneStart]>,
     /// Number of work lines sent, including those jig refused to hold.
     pub work_lines: u64,
@@ -407,6 +408,12 @@ pub struct OlderOffer {
 }
 
 impl CopyRecord {
+    /// The pinned start of the latest turn, when known (domain/copies/changes.md, 2).
+    #[must_use]
+    pub const fn last_turn_start(&self) -> Option<Commit> {
+        self.turn_from
+    }
+
     /// An offer's started task is a root of this chat's work (temper/docs/design/domain/copies/following.md, 2).
     #[must_use]
     pub fn started(&self, task: u64) -> bool {
@@ -504,6 +511,7 @@ impl CopyRecord {
             asks: Box::new([]),
             saves_after: 0,
             turn: None,
+            turn_from: None,
             milestones: Box::default(),
             work_lines: 0,
             repair_holding: None,

@@ -2626,6 +2626,14 @@ pub fn history_reply_to_record(value: &temper_engine_domain_forge::history::Repl
 }
 
 #[must_use]
+pub fn copy_since_to_domain(record: temper_client_protocol_wire::v1::CopySince) -> temper_engine_domain::CopySince {
+    match record {
+        temper_client_protocol_wire::v1::CopySince::Base => temper_engine_domain::CopySince::Base,
+        temper_client_protocol_wire::v1::CopySince::Turn => temper_engine_domain::CopySince::Turn,
+    }
+}
+
+#[must_use]
 pub fn ways_default_to_domain(record: temper_client_protocol_wire::v1::WaysDefault) -> temper_engine_domain::WaysDefault {
     let temper_client_protocol_wire::v1::WaysDefault { command: field_000000, way: field_000001 } = record;
     temper_engine_domain::WaysDefault {
@@ -3206,6 +3214,85 @@ pub fn documents_versions_page_to_record(value: &temper_engine_domain::Documents
             translated
         },
         more: *field_000001
+    })
+}
+
+#[must_use]
+pub fn copy_line_counts_to_record(value: &temper_engine_domain::CopyLineCounts) -> temper_client_protocol_wire::v1::CopyLineCounts {
+    let temper_engine_domain::CopyLineCounts { added: field_000000, removed: field_000001 } = value;
+    temper_client_protocol_wire::v1::CopyLineCounts {
+        added: *field_000000,
+        removed: *field_000001
+    }
+}
+
+#[must_use]
+pub fn copy_lines_to_record(value: &temper_engine_domain::CopyLines) -> temper_client_protocol_wire::v1::CopyLines {
+    match value {
+        temper_engine_domain::CopyLines::Counted(held) => temper_client_protocol_wire::v1::CopyLines::Counted(copy_line_counts_to_record(held)),
+        temper_engine_domain::CopyLines::Binary => temper_client_protocol_wire::v1::CopyLines::Binary,
+        temper_engine_domain::CopyLines::Cut => temper_client_protocol_wire::v1::CopyLines::Cut,
+    }
+}
+
+#[must_use]
+pub fn copy_renamed_to_record(value: &temper_engine_domain::CopyFileRename) -> temper_client_protocol_wire::v1::CopyRenamed {
+    let temper_engine_domain::CopyFileRename { from: field_000000 } = value;
+    temper_client_protocol_wire::v1::CopyRenamed {
+        from: field_000000.clone()
+    }
+}
+
+#[must_use]
+pub fn copy_file_change_to_record(value: &temper_engine_domain::CopyFileChange) -> temper_client_protocol_wire::v1::CopyFileChange {
+    match value {
+        temper_engine_domain::CopyFileChange::Added => temper_client_protocol_wire::v1::CopyFileChange::Added,
+        temper_engine_domain::CopyFileChange::Removed => temper_client_protocol_wire::v1::CopyFileChange::Removed,
+        temper_engine_domain::CopyFileChange::Modified => temper_client_protocol_wire::v1::CopyFileChange::Modified,
+        temper_engine_domain::CopyFileChange::Renamed(held) => temper_client_protocol_wire::v1::CopyFileChange::Renamed(copy_renamed_to_record(held)),
+    }
+}
+
+#[must_use]
+pub fn copy_changed_file_to_record(value: &temper_engine_domain::CopyChangedFile) -> temper_client_protocol_wire::v1::CopyChangedFile {
+    let temper_engine_domain::CopyChangedFile { path: field_000000, change: field_000001, lines: field_000002 } = value;
+    temper_client_protocol_wire::v1::CopyChangedFile {
+        path: field_000000.clone(),
+        change: copy_file_change_to_record(field_000001),
+        lines: copy_lines_to_record(field_000002)
+    }
+}
+
+pub fn copy_changes_to_record(value: &temper_engine_domain::CopyChanges) -> Result<temper_client_protocol_wire::v1::CopyChanges, temper_client_protocol_wire::v1::Problem> {
+    let temper_engine_domain::CopyChanges { from: field_000000, to: field_000001, files: field_000002, cut: field_000003, diff: field_000004, diff_cut: field_000005 } = value;
+    Ok(temper_client_protocol_wire::v1::CopyChanges {
+        from: *field_000000,
+        to: *field_000001,
+        files: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::COPY_CHANGES_FILES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = copy_changed_file_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        cut: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        },
+        diff: field_000004.clone(),
+        diff_cut: match field_000005 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 

@@ -6,15 +6,6 @@ use alloc::boxed::Box;
 use jig_domain_contract::ops::Op;
 use jig_domain_contract::procedures;
 
-pub(super) fn refusal(domain: &Domain, context: &tasks::RunContext) -> Option<&'static [u8]> {
-    temper_engine_domain_procedures::registration::close_refusal(
-        &domain.forge,
-        domain.config.forge_connector,
-        domain.config.close_kind,
-        context,
-    )
-}
-
 // The change, not the failed job, owns the hold.
 fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     let row = domain.forge.change(task)?;

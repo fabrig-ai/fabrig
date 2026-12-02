@@ -326,6 +326,7 @@ enum HistoryReply = history::Reply
 
 record MilestoneAnswer by hand
 record LimitHold by hand
+enum CopySince = d::CopySince to domain
 record WaysDefault = d::WaysDefault to domain
 record BatchFile = f::DotTemperFile to domain { text = bytes }
 record WaysBatchRead = d::WaysBatchRead to domain { offer slice, default slice, files slice }
@@ -355,6 +356,12 @@ record LinkedDocument = d::LinkedDocument
 record DocumentsVersion = d::DocumentsVersion { files slice }
 record DocumentsCommit = d::DocumentsCommit
 record DocumentsVersionsPage = d::DocumentsVersionsPage { commits slice }
+record CopyLineCounts = d::CopyLineCounts
+enum CopyLines = d::CopyLines { counted tuple }
+record CopyRenamed = d::CopyFileRename
+enum CopyFileChange = d::CopyFileChange { renamed tuple }
+record CopyChangedFile = d::CopyChangedFile
+record CopyChanges = d::CopyChanges { files slice }
 
 enum PlaygroundState by hand
 record PlaygroundAnswer by hand

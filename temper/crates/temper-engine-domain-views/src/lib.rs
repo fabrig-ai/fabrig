@@ -9,6 +9,7 @@ pub mod approvals;
 pub mod changes_from;
 pub mod closer;
 pub mod copy;
+pub mod copy_changes;
 pub mod decided;
 pub mod documents;
 pub mod milestones;
