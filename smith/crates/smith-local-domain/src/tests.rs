@@ -17,7 +17,7 @@ fn idle_chat(seed: u64) -> (Domain, Env<Limits>, Queue<Request>) {
 fn idle_config(config: Config, seed: u64) -> (Domain, Env<Limits>, Queue<Request>) {
     let limits = limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.clone() };
-    let mut domain = Domain::new(config, &limits, seed).unwrap();
+    let mut domain = Domain::new(config, &limits, true, seed).unwrap();
     let mut out = Queue::uncapped();
     crate::resume(&mut domain, &env, &mut out);
     drop(drain_requests(&mut out));
@@ -84,7 +84,7 @@ fn a_refused_selection_keeps_the_current_chat_identity() {
 fn chat_with_loaded_history() -> (Domain, Env<Limits>, Queue<Request>) {
     let limits = limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.clone() };
-    let mut domain = Domain::new(config(), &limits, 11).unwrap();
+    let mut domain = Domain::new(config(), &limits, true, 11).unwrap();
     let mut out = Queue::uncapped();
     crate::resume(&mut domain, &env, &mut out);
     let Some(Request::Load) = out.pop() else { panic!("initial load") };
@@ -171,7 +171,7 @@ fn selection_refuses_while_loading() {
     let limits = limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.clone() };
     let mut out = Queue::uncapped();
-    let mut domain = Domain::new(config(), &limits, 11).unwrap();
+    let mut domain = Domain::new(config(), &limits, true, 11).unwrap();
     crate::step(&mut domain, &env, Event::SelectChat { name: b"new".as_slice().into(), create: true }, &mut out);
     let Some(Request::Notice { notice: crate::Notice::ChatRefused { reason: crate::ChatRefusal::Busy, .. } }) =
         out.pop()
@@ -242,7 +242,7 @@ fn the_local_inline_child_must_have_one_slot_and_matching_native_receiving_bound
         } else {
             child.smith.accounts = child.smith.accounts.checked_add(1).expect("small receiving profile");
         }
-        let Err(Invalid::Limits) = Domain::new(config(), &limits, 97) else {
+        let Err(Invalid::Limits) = Domain::new(config(), &limits, true, 97) else {
             panic!("incompatible inline child refuses startup")
         };
     }
@@ -268,7 +268,7 @@ fn report_charter_copies_every_local_choice_without_workspace_tools() {
     assert!(!charter.grants.tools.inspect && !charter.grants.tools.modify && !charter.grants.tools.shell);
     assert!(!charter.grants.agents, "sub-agent authority is not configured");
     assert!(charter.grants.host_tools.is_empty(), "local host has no tools");
-    assert!(Domain::new(config, &limits, 11).is_ok(), "validated local domain builds its agent");
+    assert!(Domain::new(config, &limits, true, 11).is_ok(), "validated local domain builds its agent");
 }
 
 #[test]
@@ -297,7 +297,7 @@ fn invalid_local_configuration_is_refused_before_agent_construction() {
     let mut invalid = config();
     invalid.chat = Box::new([]);
     assert_eq!(invalid.validate(&limits), Err(Invalid::Chat));
-    assert_eq!(Domain::new(invalid, &limits, 1).err(), Some(Invalid::Chat));
+    assert_eq!(Domain::new(invalid, &limits, true, 1).err(), Some(Invalid::Chat));
 
     let mut invalid = config();
     invalid.instructions = Box::from([b'x'; 1025]);
@@ -333,7 +333,10 @@ fn budget_and_rate_refusals_precede_agent_construction() {
     ] {
         let mut invalid = config();
         invalid.budget = budget;
-        assert_eq!(Domain::new(invalid, &limits, 1).err(), Some(Invalid::Budget(run::BudgetRefusal::Ceiling(reason))));
+        assert_eq!(
+            Domain::new(invalid, &limits, true, 1).err(),
+            Some(Invalid::Budget(run::BudgetRefusal::Ceiling(reason)))
+        );
     }
     for rate in [run::Rate::Input, run::Rate::Cached, run::Rate::CacheWrite, run::Rate::Output] {
         let mut invalid = config();
@@ -343,7 +346,7 @@ fn budget_and_rate_refusals_precede_agent_construction() {
             run::Rate::Output => invalid.models[0].prices.output = 0,
             run::Rate::CacheWrite => invalid.models[0].prices.cache_write = Some(0),
         }
-        assert_eq!(Domain::new(invalid, &limits, 1).err(), Some(Invalid::Price(rate)));
+        assert_eq!(Domain::new(invalid, &limits, true, 1).err(), Some(Invalid::Price(rate)));
     }
 }
 
@@ -441,7 +444,7 @@ fn starting_spawned_chat(config: Config) -> (Domain, Env<Limits>, Queue<Request>
     child_limits.turns = 9;
     limits.agent = crate::AgentLimits::Spawned(child_limits);
     let env = Env { now: Time::ZERO, wall: Wall::from_nanos(0), limits: limits.clone() };
-    let mut domain = Domain::new(config, &limits, 11).expect("spawned local domain");
+    let mut domain = Domain::new(config, &limits, true, 11).expect("spawned local domain");
     let mut out = Queue::uncapped();
     crate::resume(&mut domain, &env, &mut out);
     let Some(Request::Load) = out.pop() else { panic!("initial load") };
@@ -666,7 +669,7 @@ fn impossible_completion_or_reserve_spend_refuses_before_local_agent_constructio
         impossible.models[0].window = 4000;
         impossible.budget.spend = spend;
         impossible.reserve = run::charter::Reserve { turns: 2, time: Duration::from_secs(1) };
-        assert_eq!(Domain::new(impossible, &limits, 71).err(), Some(Invalid::Budget(reason)));
+        assert_eq!(Domain::new(impossible, &limits, true, 71).err(), Some(Invalid::Budget(reason)));
     }
 }
 
@@ -729,7 +732,7 @@ fn a_told_turns_window_flag_reaches_its_save() {
 fn an_inline_runs_facts_wait_for_the_service() {
     let limits = limits();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.clone() };
-    let mut domain = Domain::new(config(), &limits, 11).expect("inline chat");
+    let mut domain = Domain::new(config(), &limits, true, 11).expect("inline chat");
     let mut out = Queue::uncapped();
     crate::resume(&mut domain, &env, &mut out);
     drop(drain_requests(&mut out));
@@ -911,7 +914,7 @@ fn a_headless_start_reading_its_repository_head() -> (Domain, Env<Limits>, Queue
             conflicts: Box::new([]),
         }]),
     });
-    let mut domain = Domain::new(config, &limits, 11).expect("headless domain");
+    let mut domain = Domain::new(config, &limits, true, 11).expect("headless domain");
     let mut out = Queue::uncapped();
     crate::resume(&mut domain, &env, &mut out);
     drop(drain_requests(&mut out));

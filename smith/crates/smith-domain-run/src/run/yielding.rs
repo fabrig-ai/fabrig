@@ -21,7 +21,7 @@ pub(crate) fn yielded(
     text: &[u8],
     out: &mut Queue<Request>,
 ) {
-    let Domain { rng: _, runs, conversations, calls, alarms, facts, ready } = domain;
+    let Domain { rg_available: _, rng: _, runs, conversations, calls, alarms, facts, ready } = domain;
     let id = Id::<Conversation>::from_token(conversation);
     let conversation = conversations.get(id).expect("a conversation lives until it has ended");
     facts.about(conversation.run.token());

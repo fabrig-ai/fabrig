@@ -38,9 +38,17 @@ impl Harness {
         reason = "programming-model.md, section 10.2: the harness receives a copied immutable profile"
     )]
     pub(super) fn new(limits: Limits) -> Harness {
+        Self::with_rg(limits, true)
+    }
+
+    #[expect(
+        clippy::large_types_passed_by_value,
+        reason = "programming-model.md, section 10.2: the harness receives a copied immutable profile"
+    )]
+    pub(super) fn with_rg(limits: Limits, rg_available: bool) -> Harness {
         Harness {
             observed: Queue::with_capacity(4096),
-            domain: Domain::new(&limits, 0),
+            domain: Domain::new(&limits, rg_available, 0),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             out: Queue::uncapped(),
             prices: alloc::collections::BTreeMap::new(),

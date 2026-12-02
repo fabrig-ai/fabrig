@@ -26,7 +26,7 @@ pub(super) fn fill() -> Jobs {
         component: Component::new(
             &limits.machine,
             Environment::encode(&[], &limits.machine).expect("environment"),
-            Box::from(b"/usr/bin/rg".as_slice()),
+            Some(Box::from(b"/usr/bin/rg".as_slice())),
         ),
         env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.machine },
         up: Queue::with_capacity(QUEUE_SLOTS),

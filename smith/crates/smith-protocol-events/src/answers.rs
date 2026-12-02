@@ -133,7 +133,13 @@ pub fn refusal_record(refusal: &run::Refusal) -> AnswerFailure {
             detail: Some(skein_lib::bytes::concat(&[b"program cannot request speed ", speed])),
             ..failure(AnswerClass::Invalid, Some(b"llm"))
         },
-        run::Refusal::Invalid(invalid) => failure(AnswerClass::Invalid, Some(invalid_name(invalid))),
+        run::Refusal::Invalid(invalid) => {
+            let mut record = failure(AnswerClass::Invalid, Some(invalid_name(invalid)));
+            if *invalid == run::Invalid::Ripgrep {
+                record.reason = Some(run::Invalid::RIPGREP_WORDS.into());
+            }
+            record
+        }
     }
 }
 
@@ -166,6 +172,7 @@ fn invalid_name(invalid: &run::Invalid) -> &'static [u8] {
         run::Invalid::Price(_) => b"price",
         run::Invalid::Llm | run::Invalid::ProgramSpeed { .. } => b"llm",
         run::Invalid::Effort => b"effort",
+        run::Invalid::Ripgrep => b"ripgrep",
         run::Invalid::Conversation => b"conversation",
     }
 }

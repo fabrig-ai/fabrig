@@ -515,7 +515,7 @@ fn opening(words: &str, mode: run::Mode) -> run::Opening {
         },
         models: Box::new([]),
     };
-    let mut domain = run::Domain::new(&limits, 7);
+    let mut domain = run::Domain::new(&limits, true, 7);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     run::step(

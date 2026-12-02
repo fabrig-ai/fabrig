@@ -23,7 +23,7 @@ fn limits(selected: &run::Charter, room: u32) -> run::Limits {
 
 fn admitted(selected: run::Charter, limits: &run::Limits) {
     assert!(run::brief_bytes(&selected.brief).unwrap() <= u64::from(run::brief_room(&selected, None, limits).unwrap()));
-    let mut domain = run::Domain::new(limits, 1);
+    let mut domain = run::Domain::new(limits, true, 1);
     let mut out = Queue::uncapped();
     run::step(
         &mut domain,

@@ -545,6 +545,14 @@ fn refused_start_retains_cleanup_diagnostic() {
                     why: b"invalid start\nup diagnostic tail".as_slice().into(),
                 }),
             ),
+            (
+                agent::Refusal::Invalid(agent::RunInvalid::Ripgrep),
+                128,
+                host::Refusal::Invalid(host::Invalid::Start {
+                    cause: host::StartCause::Other,
+                    why: skein_lib::bytes::concat(&[agent::RunInvalid::RIPGREP_WORDS, b"\nsetup diagnostic tail"]),
+                }),
+            ),
             (agent::Refusal::Busy, 32, host::Refusal::Busy),
         ] {
             let mut h = Harness::new();
@@ -572,6 +580,11 @@ fn refused_start_retains_cleanup_diagnostic() {
             assert!(h.domain.gone.is_empty());
         }
     }
+}
+
+#[test]
+fn ripgrep_refusal_has_the_other_start_cause() {
+    assert_eq!(crate::translate::start_cause(&agent::RunInvalid::Ripgrep), host::StartCause::Other);
 }
 
 #[test]

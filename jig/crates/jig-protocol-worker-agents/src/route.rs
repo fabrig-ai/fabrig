@@ -125,6 +125,7 @@ fn refused(refusal: smith::Refusal) -> &'static [u8] {
             smith::RunInvalid::Conversation => b"agent conversation invalid",
             smith::RunInvalid::Endpoint => b"agent endpoint invalid",
             smith::RunInvalid::Effort => b"agent effort invalid",
+            smith::RunInvalid::Ripgrep => smith::RunInvalid::RIPGREP_WORDS,
         },
     }
 }

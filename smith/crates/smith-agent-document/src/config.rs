@@ -268,7 +268,7 @@ impl Decoded {
     /// Trust diagnostics go only to the supplied operator writer.
     pub fn resolve(self, errors: &mut dyn std::io::Write) -> Result<Configuration, ConfigurationRefusal> {
         #[cfg(unix)]
-        let lookup = find_rg;
+        let lookup = find_agent_rg;
         #[cfg(not(unix))]
         let lookup = |_: Option<&[u8]>| None;
         self.resolve_native(
@@ -291,7 +291,7 @@ impl Decoded {
             &skein_shell::RootBounds,
         ) -> Result<skein_shell::Roots, skein_shell::RootsRefusal>,
     ) -> Result<Configuration, ConfigurationRefusal> {
-        self.resolve_native(errors, find_rg, native::RootReader::Given(&mut read_roots))
+        self.resolve_native(errors, find_agent_rg, native::RootReader::Given(&mut read_roots))
     }
 
     fn resolve_native(
@@ -317,6 +317,7 @@ impl Decoded {
 
     /// Resolve without native lookups, using the supplied TLS configuration for every TLS endpoint.
     /// Without a TLS configuration, only plaintext endpoints can resolve.
+    /// The injected lookup supplies the complete startup `rg` finding.
     pub fn resolve_with(
         self,
         address: impl Fn(&str) -> Result<std::net::SocketAddr, ConfigurationRefusal>,
@@ -348,10 +349,7 @@ impl Decoded {
             trace,
             endpoints,
         } = self;
-        let rg = lookup(path.as_deref()).map_or_else(
-            || Box::from(b"/usr/bin/rg".as_slice()),
-            |path| path.into_os_string().into_encoded_bytes().into(),
-        );
+        let rg = lookup(path.as_deref()).map(|path| path.into_os_string().into_encoded_bytes().into());
         let llm_endpoints = llm::Endpoints::new(
             native::endpoints_with(endpoints.llm, &limits.llm.connection, address, trust)?,
             ENDPOINTS,
