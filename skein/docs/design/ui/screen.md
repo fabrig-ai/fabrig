@@ -147,7 +147,7 @@ host chose (its own design says how).
   active item, under the focus's paint (5.3).
 - **The headings' paint** (`heading`), one for every level, laid on a
   heading and the nodes under it over their region's paint, under their
-  tokens' looks, but on a border's title (5.3, *a heading*).
+  tokens' looks; a border's title takes none (5.3, *a heading*).
 - **Its glyphs,** `Glyphs`: the focus mark drawn before the focused
   node, and the mask drawn for each character of a secret's value.
 - **Checked:** `Theme::valid` refuses two looks for one region or one

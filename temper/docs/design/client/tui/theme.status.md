@@ -10,6 +10,8 @@
   screen tells a heading by its role, as it does a placeholder. It is
   still the TUI's own paint, apart from `tui-name`'s, as the request
   wants; the goal's designer's choice, 2026-12-02.
+- **Not yet:** 2, *Its headings*: the theme gives no heading paint,
+  and a heading is drawn with its `#`s [in flight: change 31129].
 
 - **Not yet:** *Its regions* and *Its tokens*: no `tui-header`, and no
   `tui-mark-cyan`, `tui-mark-blue` or `tui-mark-violet` [in flight:
