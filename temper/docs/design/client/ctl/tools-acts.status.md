@@ -10,6 +10,9 @@
   set one that leaves out every owner, so ctl refuses it itself, from
   the same read, before anything is sent, naming why. jig's rules are
   unchanged; giving the only owner another role is still sent as today.
+- **Not yet:** 1: `project role PROJECT PARTY none`, absent from the
+  role's word set, with its two refusals and its printed line
+  [in flight: change 30381].
 
 - **Departs:** 1, the `task cancel` row: on a chat holding a copy, a
   same-key retry is replayed only from the kept request. A fresh rebuild
