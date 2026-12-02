@@ -119,7 +119,7 @@ a change is taken at the engine's next start.
 **Writing larger pieces:** the `agents` setting’s
 `declared.tool_payload` bounds bytes per piece: a write's
 content, or an edit's combined old snippets and combined new snippets,
-each separately. A 4,487-byte design edit fits the shipped 10,662-byte
+each separately. A 4,487-byte design edit fits the shipped 63,740-byte
 profile. This is a deployment setting; changing a charter cannot raise it.
 
 Keep these coupled values in the `temper-limits` and `limits` settings aligned

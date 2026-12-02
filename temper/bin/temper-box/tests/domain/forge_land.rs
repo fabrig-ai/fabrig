@@ -627,7 +627,8 @@ fn an_anthropic_list_can_make_haiku_the_duplicate_at_model_63() {
     engine.send(protocol::lost(channel));
     engine.settle();
     let bounds = jig_domain_link::Bounds {
-        endpoints: Box::new([EndpointBound { endpoint: 4, window: 1_048_576, output: 8192 }]),
+        // The stock agent's endpoint output (temper/docs/design/protocol/configuration/derived.md, 3).
+        endpoints: Box::new([EndpointBound { endpoint: 4, window: 1_048_576, output: 48_000 }]),
         turns: 1024,
         spend: 1_000_000_000,
         time: skein_lib::Duration::from_secs(86_400),

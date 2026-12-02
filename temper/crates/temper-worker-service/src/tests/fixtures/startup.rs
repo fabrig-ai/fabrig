@@ -264,8 +264,10 @@ pub fn startup_agent() -> settings::Agent {
     agent.host_limits.call_bytes = 256;
     agent.host_limits.message_bytes = hub.event_bytes.checked_add(temper_worker_domain::SEPARATOR).unwrap();
     agent.bounds.message_bytes = 512;
-    agent.bounds.spend = 43_584;
-    agent.bounds.endpoints = Box::new([EndpointBound { endpoint: 1, window: 1_048_576, output: 8192 }]);
+    // K = 4C at Astra 6's completion of 12,886, and the stock agent's endpoint output
+    // (temper/docs/design/protocol/configuration/stock.md, 5; derived.md, 3).
+    agent.bounds.spend = 51_544;
+    agent.bounds.endpoints = Box::new([EndpointBound { endpoint: 1, window: 1_048_576, output: 48_000 }]);
     agent
 }
 
