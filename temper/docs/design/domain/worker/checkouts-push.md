@@ -146,7 +146,14 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
   repository already landed keeps its landing; nothing more is
   committed or pushed. A step in flight runs to its end (section 7),
   so a save ends within one operation's bound, or the engine read's,
-  past its deadline. A delivery, and the hub's own save of unfinished
+  past its deadline. A writable documents' write is one such step
+  from its admission's ask on: its commit, push and the engine's
+  record of what it came to (`TellDocuments`, answered `DocumentsTold`)
+  run to their end, since the engine settles an admitted write before
+  any other, and the deadline is compared again once that record is
+  answered. Why: a write cut between its admission and its record
+  would leave the engine an admitted write it never hears of. A
+  delivery, and the hub's own save of unfinished
   work (`hosted-runs.md`, 1.2, step 7), carry none: a delivery's
   checks have their own budgets, and the hub's save makes no catch-up.
   Why: on 2026-12-01 an agent's save went on past its call's deadline;
