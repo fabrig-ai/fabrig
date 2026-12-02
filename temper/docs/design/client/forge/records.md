@@ -128,7 +128,7 @@
   1): the kind, the class, the reason, the item used, the sets touched, the
   patterns matched and whether Away was on. *The client watches it* per
   project while a page that shows it is open, at most `DECIDED_PROJECTS`, 4,
-  at once (`../pages/home.md`, 1, *Decided for you*), and decodes each reach by the kit's
+  at once (`../pages/home-decisions.md`, 1), and decodes each reach by the kit's
   `reach_from`.
 
   *Each row's task* (`../../draft/steady-pages.md`, section 5): `Decision`

@@ -20,7 +20,7 @@ The gallery's journey and interaction states are split from [the gallery](galler
 | `needs-funds` | a held task out of budget: "S of L used." |
 | `needs-plain-words` | a question in no line form: "Reply…" alone |
 | `needs-decided` | the unfiltered *Needs you*: a question, then the region "Decided for you · 2", "for 24 hours, then in each task's history" at its head's right, with rows of two projects, each "PROJECT · TITLE · 01:05" |
-| `needs-decided-project` | *Needs you* filtered by one project: a question, then the region "Decided for you · N" with "Limits" at its head's right, each row "TITLE · 01:05" (`../pages/home.md`, 1, *Decided for you*) |
+| `needs-decided-project` | *Needs you* filtered by one project: a question, then the region "Decided for you · N" with "Limits" at its head's right, each row "TITLE · 01:05" (`../pages/home-decisions.md`, 1) |
 | `needs-why` | a question whose asked row says why: "Reached you because it is an implementation choice, which asks you unless you’re away." then "Keep asking" and "Stop asking: let agents decide implementation choices" on the line |
 | `needs-stop-asking` | `needs-why` with its rule open for an owner: "Let agents decide implementation choices, then tell you." with "Apply"; "Keep asking" on the line, none under the offers |
 | `needs-stop-asking-set` | a question that changes a path set, its rule "Stop asking: let agents decide some changes to protocol core" open for a member: the words offer's sentence over its field, the split, each with "Propose" |

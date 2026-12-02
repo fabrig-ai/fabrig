@@ -286,7 +286,7 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
     whether every one is a question, and the oldest one's `at`;
   - *a part not made:* the card's part last decoded (*A part not made*).
 
-  Work's In flight and Home's Where things stand order by it
+  Work's In flight orders by it
   (`../pages/work.md`, 1, *What goes where*).
 - **What needs attention, in words:** one function,
   `temper_client_view_parts::shared::attention::reason`, Home's and
@@ -308,7 +308,7 @@ under `FORGE` at `CLIENT_VERSION` that decodes, `None` for anything else.
   byline take its part's report, a goal's milestone (`Milestones::of`,
   `../pages/milestone.md`, 1) its part's `milestone`. The report reads,
   one per row, go, and so do the reads of a goal's requester to learn
-  whether it is a milestone. Home's Where things stand reads the same rows.
+  whether it is a milestone. Home's Progress reads the same rows (`../pages/home.md`, 1, *Progress*).
 - **The chats' query** (`../pages/chats.md`, 1) names `CHAT_PART` and
   `CHANGE_PART`, its change part saying what needs attention in a chat
   holding changes (*What needs attention, joined*); a row's
