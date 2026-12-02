@@ -191,6 +191,7 @@ fn assignment() -> wire::Assignment {
     let workspace = wire::Workspace {
         workstream: 1,
         items: items(&v1::Items {
+            offer_answers: false,
             read_goals: false,
             documents: None,
             repositories,
