@@ -14,7 +14,8 @@ for its person to accept, by code. Its recipe is `[chat]` in
 `ways.toml`, or the stock's (`../../protocol/way-file.md`, 6.1). This
 document is the chat, its copy, its run, what it holds and its bounds;
 its exits, offers, accepts, its change's repairs and its move after
-landing are `offers.md`. The forge child keeps a copy's records, as it
+landing are `offers.md`; the files it changed and their diff, read for
+the pane, are `changes.md`. The forge child keeps a copy's records, as it
 keeps a change's. The chats today's pages start, from templates, hold no
 copy and run as before (`../agent/agents.md`).
 
@@ -284,6 +285,10 @@ copy and run as before (`../agent/agents.md`).
   (`following.md`, 7, *Marked as its work moves*), which
   `task show --until offered` waits on (`../../client/ctl/tools-waiting.md`),
   and which the terminal's `/ways` and its prompts are to draw later.
+- **What it changed:** the copy's files changed from its base, or in
+  its last turn, with their lines and their diff, a read of the client's
+  wire under the chat's visibility (`changes.md`), which the pane is to
+  draw.
 - **Talking and closing** are `task message`, `task answer` for the
   agent's own questions, `task release` for its asks, and `task cancel`
   or `chat close`, which move its live work to its person (5).

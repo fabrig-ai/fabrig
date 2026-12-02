@@ -187,15 +187,23 @@ nothing and parses nothing.
   six unchanged lines between them are in one hunk, so contexts that
   touch join as well as those that overlap.
 - **An edit script of least length,** so the diff is the shortest one;
-  applying its hunks to the text before gives the text after. Texts of
-  65,536 bytes each are diffed within a bound on steps the module states,
-  `SEARCH_BUDGET`, past which, and for a longer text, it writes the
-  change as the whole of one side removed and the whole of the other
-  added.
+  applying its hunks to the text before gives the text after. The lines
+  both texts begin with, and then the lines both end with, are matched
+  first, with no search, so a long text changed in one place diffs as
+  closely as a short one. What lies between them, at most 65,536 bytes
+  on each side, is diffed within a bound on steps the module states,
+  `SEARCH_BUDGET`, past which, and for a longer middle, it writes the
+  middle as removed whole and added whole, with the context around it.
+- **`diff::counts(before: Option<&[u8]>, after: Option<&[u8]>) ->
+  Counts`** counts the same edit script's lines, `Counts { added: u32,
+  removed: u32 }`: the `+` and `-` lines `unified` writes for the same
+  texts with room for them all, so a file's counts and its diff agree.
+  Two equal texts count none, and an absent side counts no lines.
 - **Cut at a whole line:** a line that doesn't fit the buffer is left
   out, with every line after it, and their bytes counted, so a reader
   sees a diff that stops at a line, never one that stops inside it. The
   two file headers fit together or neither is written.
 - **Its users.** temper's worker, writing the change a work's documents'
   save makes, and its client's `documents change` (temper's
-  `domain/documents/README.md`, 4 and 8).
+  `domain/documents/README.md`, 4 and 8); temper's engine, counting and
+  writing a chat's copy's changes (temper's `domain/copies/changes.md`).

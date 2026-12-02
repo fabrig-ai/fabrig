@@ -1,0 +1,193 @@
+# A copy's changes
+
+Provisional, 2026-12-02, for the pane of `../../draft/one-door.md`, 8.1,
+which holds the copy's files and its diff. A **copy's changes** are what
+its chat changed in its copy (`README.md`, 2): each file changed between
+two of the copy's commits, with its lines added and removed, and their
+unified diff, whole or for one file, read on the client's wire under the
+chat's visibility. This document is the read; the terminal's pane draws
+it later (`../../draft/one-door.execution.md`, C5).
+
+## 1. In one page
+
+- **Two spans** (2): `base`, from the copy's base to its head, all its
+  chat changed; and `turn`, its last turn, from the copy's head at the
+  previous turn's end to its head now.
+- **The files** (3), found by comparing the two commits' trees: each
+  added, removed, modified or renamed, with its lines added and removed,
+  or named binary, or cut where a side is too long to read whole.
+- **The diff** (4): the files' unified diff in git's form, by skein's
+  line diff, whole or for one file.
+- **Bounded** (5): at most 64 files, 262,144 bytes read of each side,
+  262,144 bytes of diff, each with a cut naming where it stops.
+- **Who reads it** (6): whoever may read the chat; anyone else is
+  refused as `task show` refuses, with no forge read made.
+- **On the client's wire** (7), a read of its own, with nothing stored
+  and no version moving (8).
+
+## 2. Its two commits
+
+- **`to`** is the copy's head as its record keeps it when the read
+  begins (`README.md`, 2, *Its record*): where its settled saves and
+  deliveries left it.
+- **`from`** is, for `base`, the copy's base as its record keeps it: the
+  landing branch's tip the copy was made at, or the one a replay moved it
+  onto (`offers.md`, 6). For `turn`, it is the copy's head at the end of
+  the turn before its last one, the head its last turn started from:
+  while a turn runs, the read holds its changes so far, and once it
+  parks, all it changed. Where that head is kept is 11's first question;
+  while none is known, the span is refused (6).
+- **Pinned:** every forge read is pinned to the two commits, so a copy
+  that moves while the read runs changes nothing it answers. The answer
+  names both, for a client to match against the copy it draws.
+- **Two trees, not a history:** the change is between the two commits'
+  trees, whatever commits lie between them. A turn that replayed the copy
+  onto a newer landing (`offers.md`, 6) holds what the replay brought
+  too.
+
+## 3. The files
+
+- **Found by comparing trees:** the two commits' root trees are read by
+  skein's `Tree` (skein's `forge/vocabulary.md`, 1.2), and each pair of
+  entries of one name compared by object id and mode. Equal, the entry is
+  unchanged and a tree is not entered; two trees that differ are entered
+  and compared alike; an entry on one side alone is added or removed, a
+  tree with every blob beneath it. A blob that became a tree, or a tree
+  that became a blob, is the one side's blob and the other's blobs, each
+  added or removed. The walk goes in path order, bytewise, and stops at
+  its 129th changed path, twice the files' bound and one more, so that
+  renames pair within what it reached (5).
+- **Each file's change:** `added`; `removed`; `modified`, its blob or its
+  mode changed; or `renamed`, a removed blob and an added blob of one
+  object id, each paired with the first such other in path order, listed
+  once at its new path with its former one. A rename is an exact one: a
+  file renamed and edited in the span is listed removed and added.
+- **Its lines:** `counted`, the lines added and removed by skein's line
+  diff (skein's `runtime/lib-bytes.md`, 1.4, `diff::counts`), from each
+  side the file has, read at its commit by its path (`File`); `binary`,
+  where either side holds a zero byte in its first 8,000 bytes, as git
+  judges a file binary, or the entry is a submodule, whose text is no
+  file's; or `cut`, where a side is longer than 5 lets the read take
+  whole. A rename, and a file whose mode alone changed, read no side and
+  count none. A symbolic link counts as the text of its target, as git
+  diffs it.
+- **In path order,** a rename at its new path.
+
+## 4. The diff
+
+- **Asked for,** the read adds the unified diff of the files it lists
+  whose lines are counted and whose text changed, in the list's order,
+  each by skein's `diff::unified` under its path
+  (`runtime/lib-bytes.md`, 1.4). A binary file, a cut one, a rename and a
+  mode's change write no text: the list names each.
+- **One file:** asked with a path, the read answers the whole list's
+  file whose path, or whose former path where it was renamed, is that
+  path, and the diff is that file's alone. Its forge reads are the
+  walk's and that file's sides. A path no listed file has answers no
+  file and is not refused. The path asked is matched against the walk's
+  paths: no forge read is made by it.
+
+## 5. Bounds and the cut
+
+- **Files:** at most 64 listed. `cut` names the first file past them,
+  none when every changed file is listed. A path asked alone (4) answers
+  only a file among the 64, and the whole list's `cut`, so a file past
+  the list isn't read alone.
+- **Sides:** each read whole up to 262,144 bytes, and within one forge
+  answer (skein's `forge/client.md`, 2.2); a longer side makes the file's
+  lines `cut`, and the file is still listed.
+- **The diff:** at most 262,144 bytes. Where a file's text doesn't fit
+  whole, it is cut at a whole line (`runtime/lib-bytes.md`, 1.4), the
+  diff stops there and `diff_cut` names that file: the files after it
+  write no text. None when the diff holds every listed file's text.
+- **Forge reads:** the walk's, one per tree that differs and per page,
+  and at most two per listed file. The read answers once they are in,
+  as the documents' reads do (`../documents/README.md`, 8), and nothing
+  is cached.
+
+## 6. Who reads it, and refusals
+
+In this order, the first that holds answering:
+
+1. **A reader who may not read the chat** is refused as `documents show`
+   refuses one (`../documents/README.md`, 8): as `task show` would, with
+   no forge read made.
+2. **A task with no live copy,** one that never held a copy or whose
+   chat has ended: `task T holds no copy`.
+3. **A last turn not known** (2): `task T's last turn is not known yet`.
+4. **A forge read that fails:** refused naming the forge's error, as the
+   documents' reads name it.
+
+A span with no change answers no file and an empty diff, and a path that
+no file changed answers no file: neither is refused.
+
+## 7. On the client's wire
+
+A read of its own on the client's wire, its version frozen, so a client
+of another layout is refused at the hello (`../../protocol/wires.md`,
+9). Its names are `client-wire-v1.schema`'s:
+
+- **`Read`'s `copy_changes`,** a `CopyChangesRead`: the chat's `task`;
+  `since`, a `CopySince`, `base` or `turn` (2); `path`, none for every
+  file (4); and `diff`, whether the diff is added.
+- **`CopyChangesAnswer`,** its `result` a `CopyChangesShown`: `changes`, a
+  `CopyChanges`, or `refused`, a `CopyChangesRefusal` holding its
+  `words` (6).
+- **`CopyChanges`:** `from` and `to` (2); `files`, each a
+  `CopyChangedFile` of its `path`, its `change`, a `CopyFileChange`
+  (`added`, `removed`, `modified`, or `renamed`, a `CopyRenamed` holding
+  its former path, `from`), and its `lines`, a `CopyLines` (`counted`, a
+  `CopyLineCounts` of lines `added` and `removed`, or `binary`, or `cut`);
+  `cut`, where the list stops; `diff`, the unified text, empty unless
+  asked; and `diff_cut`, the file the diff stops at (5).
+
+## 8. Upgrades
+
+- **Nothing stored and no version moving:** the read and its answer are
+  added to the client's wire under its fingerprint. The terminal and the
+  web are built with them and draw nothing new.
+- **skein's line diff** diffs a long text changed in one place closely
+  (`runtime/lib-bytes.md`, 1.4), so a work's documents' saves and
+  `documents change` show such a change so too. Nothing reads back the
+  text it wrote.
+
+## 9. Testing
+
+Focused, in the crates' own tests:
+
+- **The files** from base to head: added, removed, modified and a mode's
+  change, with their lines, in path order.
+- **The diff,** whole, and for one file by its path and by a rename's
+  former path.
+- **The last turn,** from its start to the head; refused while not
+  known.
+- **Bounds:** 65 files listing 64 with `cut` naming the 65th; a side
+  past its bound counted `cut`; a diff past its bound stopping at a whole
+  line, `diff_cut` naming its file and the files after it writing none.
+- **Named as such:** a binary file and a submodule `binary`; a rename
+  with its former path, counting none; a file renamed and edited listed
+  removed and added.
+- **Who reads it:** a reader who may not read the chat refused with no
+  forge read made; a task with no copy; a forge read's error named.
+- **skein's line diff:** counts agreeing with `unified`'s lines; a long
+  text with one change diffed as a short one.
+- **The wire:** the read and its answer round trip.
+
+## 10. Later
+
+- **The pane** draws it (`../../draft/one-door.execution.md`, C5).
+- **A `temper ctl` command** printing it, once a person or an agent
+  needs it outside the pane.
+- **Renames by likeness,** as git finds a file renamed and edited, once
+  reading every removed and added file's sides pays for it.
+- **Reads together:** several forge reads in flight at once, where one
+  at a time makes a large change slow.
+
+## 11. Open questions
+
+1. **Where the last turn starts** (2): nothing the copy keeps records its
+   head as a turn starts, and its history can't show where a turn began,
+   a turn ending on a delivery or changing nothing leaving no save
+   commit. Whether the copy's record keeps that head, one member with a
+   default, is the user's to decide, the request having asked for
+   nothing stored; until then `turn` is refused as not known (6).

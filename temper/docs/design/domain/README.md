@@ -134,7 +134,9 @@ all. Then temper's:
     - `README.md`: the copy and its offer refs, its run, what it holds
       and starts, its bounds, and what a person reads;
     - `offers.md`: a passing delivery as an offer, "Land this", the
-      open change's repairs, and the copy's move after landing.
+      open change's repairs, and the copy's move after landing;
+    - `changes.md`: the files a chat changed in its copy and their diff,
+      from its base or its last turn, read for the pane.
 
 ## 2. Structure
 
