@@ -151,6 +151,7 @@ pub(crate) fn run_configuration(
             word: crate::printed::running_word(environment),
             link_form: link_form(&std::io::stdout(), environment),
             first_link,
+            ripgrep: None,
             front,
             after_block: opening.after_block,
             log_lines: opening.log_lines,
