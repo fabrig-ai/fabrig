@@ -1530,7 +1530,9 @@ pub(crate) fn taskless_sent_merge(made: bool) {
 
 #[test]
 fn an_engine_restarts_in_each_turn_landing_phase() {
-    let mut world = turn_world();
+    // Committing the dispatch cut takes simulated time; the proof must outlast it.
+    const PROOF_TIME: Duration = Duration::from_secs(10);
+    let mut world = turn_world_with_gate_latency(Some(PROOF_TIME));
     let intent = adoption_chat(&world);
     let project = intent.project();
     let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(mut batch) }) =
