@@ -807,7 +807,7 @@ fn three_dirs_start_beside_the_working_directory() {
     assert_eq!(native.session.tools.repos, 4);
     resolved.local.mode = smith_local_domain::Mode::Headless { prompt: b"Do the work".as_slice().into() };
     let charter = smith_local_domain::charter(&resolved.local);
-    let mut domain = run::Domain::new(&native.run, 0);
+    let mut domain = run::Domain::new(&native.run, true, 0);
     let mut out = Queue::uncapped();
     run::step(
         &mut domain,

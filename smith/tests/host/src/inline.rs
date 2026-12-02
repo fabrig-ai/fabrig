@@ -164,7 +164,7 @@ impl World {
         let mut trace = Trace::default();
         trace.log(Time::ZERO, format!("seed {seed}"));
         Self {
-            agent: inline::Domain::new(&bounds, self::configuration(), seed),
+            agent: inline::Domain::new(&bounds, self::configuration(), true, seed),
             stage: Stage::uncapped(bounds),
             schedule: Schedule::new(),
             seen: BTreeMap::new(),

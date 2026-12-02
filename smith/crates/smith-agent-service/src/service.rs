@@ -210,6 +210,7 @@ impl Service {
         if !valid(&limits, &config.llm_endpoints) || !program_valid(&config) {
             return Err(ConfigError::Limits);
         }
+        let rg_available = config.rg.is_some();
         let Parts { stages, domain, channel_endpoints, stream_mode } = Stages::parts(config)?;
         let limits = stages.limits;
         let channel = match channel::Component::new(&limits.channel, stream_mode, channel_endpoints) {
@@ -217,7 +218,7 @@ impl Service {
             Err(error) => return Err(ConfigError::Channel(error)),
         };
         let frame = Frame {
-            domain: domain::Domain::new(&limits.domain, domain, seed),
+            domain: domain::Domain::new(&limits.domain, domain, rg_available, seed),
             channel,
             io: io::Io::new(&limits.io),
             program_diagnostics: Queue::with_capacity(limits.queue),

@@ -44,7 +44,7 @@ impl PendingCheck {
         host.fire(Time::ZERO, &mut starts);
         assert_eq!(starts.len(), 1);
         let mut check = Self {
-            domain: run::Domain::new(&settings.run, settings.seed),
+            domain: run::Domain::new(&settings.run, true, settings.seed),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: settings.run },
             facts: Vec::new(),
             checks_ended: 0,

@@ -23,7 +23,7 @@ fn configured_component(variables: &[smith_protocol_machine::Variable], rg: &[u8
     let mut component = Component::new(
         &limits(),
         smith_protocol_machine::Environment::encode(variables, &limits()).expect("configured environment fits"),
-        Box::from(rg),
+        Some(Box::from(rg)),
     );
     component.workspace(&run::Workspace {
         directories: Box::new([run::Directory {

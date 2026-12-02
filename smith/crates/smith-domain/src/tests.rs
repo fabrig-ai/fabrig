@@ -188,6 +188,7 @@ impl Harness {
                         },
                     ]),
                 },
+                true,
                 1,
             ),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: *limits },

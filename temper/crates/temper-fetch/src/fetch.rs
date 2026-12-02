@@ -9,6 +9,7 @@ use skein_lib::{Decimal, Queue, Writer, bytes::copy_of, sha256::Sha256};
 pub enum Named {
     Forge(Binary),
     ClaudeCode,
+    Ripgrep,
 }
 /// The fetch's progress on stdout (protocol/setup/owned.md, 6).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -42,6 +43,7 @@ impl Fetched {
             Named::Forge(Binary::Forgejo) => b"forgejo",
             Named::Forge(Binary::Runner) => b"runner",
             Named::ClaudeCode => b"claude-code",
+            Named::Ripgrep => b"ripgrep",
         }
     }
     /// Reads a progress line with an optional line feed, refusing invalid totals.
@@ -73,6 +75,14 @@ impl Fetched {
     }
 }
 
+/// A platform's release digest and exact file size.
+#[derive(Debug)]
+pub struct Build {
+    pub platform: &'static str,
+    pub digest: [u8; 32],
+    pub bytes: u64,
+}
+
 /// One pinned release at its resolved cache path.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Pin {
@@ -94,7 +104,8 @@ pub enum Failure {
     UnpackedBytes { url: Box<[u8]> },
     Trailing { url: Box<[u8]> },
     Bytes { url: Box<[u8]> },
-    ClaudeBytes { url: Box<[u8]> },
+    PinnedBytes { url: Box<[u8]> },
+    UnpackedPinnedBytes { url: Box<[u8]> },
     Size { url: Box<[u8]> },
     Digest { url: Box<[u8]>, pinned: [u8; 32], got: [u8; 32] },
 }
@@ -113,7 +124,8 @@ impl Failure {
             Self::UnpackedBytes { url } => joined(&[url, b": unpacked file past setup.fetch_bytes"]),
             Self::Trailing { url } => joined(&[url, b": zstd frame followed by other bytes"]),
             Self::Size { url } => joined(&[url, b": body past its Content-Length"]),
-            Self::ClaudeBytes { url } => joined(&[url, b": body past the pinned size"]),
+            Self::PinnedBytes { url } => joined(&[url, b": body past the pinned size"]),
+            Self::UnpackedPinnedBytes { url } => joined(&[url, b": unpacked file past the pinned size"]),
             Self::Bytes { url } => joined(&[url, b": body past setup.fetch_bytes"]),
             Self::Digest { url, pinned, got } => {
                 joined(&[url, b": digest differs: pinned ", &hex(pinned), b", got ", &hex(got)])
@@ -263,8 +275,19 @@ impl Fetch {
     fn bytes_failure(&self) -> Failure {
         match self.pin().binary {
             Named::Forge(Binary::Forgejo | Binary::Runner) => Failure::Bytes { url: self.url() },
-            Named::ClaudeCode => Failure::ClaudeBytes { url: self.url() },
+            Named::ClaudeCode | Named::Ripgrep => Failure::PinnedBytes { url: self.url() },
         }
+    }
+    fn unpacked_bytes_failure(&self) -> Failure {
+        match self.pin().binary {
+            Named::Forge(Binary::Forgejo | Binary::Runner) | Named::ClaudeCode => {
+                Failure::UnpackedBytes { url: self.url() }
+            }
+            Named::Ripgrep => Failure::UnpackedPinnedBytes { url: self.url() },
+        }
+    }
+    fn reports_progress(&self) -> bool {
+        self.pin().binary != Named::Ripgrep
     }
     fn head(&mut self, status: u16, length: Option<u64>) -> Request {
         if status != 200 {
@@ -305,7 +328,7 @@ impl Fetch {
                 }
             }
             Event::Ended => {
-                if self.total == self.said {
+                if !self.reports_progress() || self.total == self.said {
                     self.verdict()
                 } else {
                     self.say(Phase::SayEnd)
@@ -357,7 +380,7 @@ impl Fetch {
                 }
                 Failure::Digest { url: self.url(), pinned, got: digest }
             }
-            Unpacked::File { .. } | Unpacked::TooLong => Failure::UnpackedBytes { url: self.url() },
+            Unpacked::File { .. } | Unpacked::TooLong => self.unpacked_bytes_failure(),
             Unpacked::Truncated => Failure::Truncated { url: self.url() },
             Unpacked::Damaged => Failure::Damaged { url: self.url() },
             Unpacked::Trailing => Failure::Trailing { url: self.url() },
@@ -406,10 +429,10 @@ pub fn step(machine: &mut Fetch, event: Event, out: &mut Queue<Request>) {
                 Phase::Open => {
                     machine.total = 0;
                     machine.hash = Sha256::new();
-                    machine.say(Phase::SayRead)
+                    if machine.reports_progress() { machine.say(Phase::SayRead) } else { machine.read() }
                 }
                 Phase::Write => {
-                    if machine.figure(machine.total) > machine.figure(machine.said) {
+                    if machine.reports_progress() && machine.figure(machine.total) > machine.figure(machine.said) {
                         machine.say(Phase::SayRead)
                     } else {
                         machine.read()

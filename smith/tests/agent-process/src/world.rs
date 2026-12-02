@@ -68,7 +68,7 @@ pub(crate) struct Parent {
 impl Parent {
     pub(crate) fn new(root: Fd, charter: &[u8], value: &smith_channel::GrantValue, options: ParentOptions<'_>) -> Self {
         let ParentOptions { hang_up, window, message, live, setup, parts_after } = options;
-        let Setup { tracing, capture: _, provider, output, mode, order_requests: _, watch_channel: _ } = setup;
+        let Setup { tracing, provider, output, mode, .. } = setup;
         let environment = matches!(mode, Mode::Environment);
         let mut peer = if matches!(tracing, Some((TraceCase::StoppedReasoning, _))) {
             crate::host_with_limits(crate::reasoning_configuration().limits.channel)
@@ -560,6 +560,9 @@ fn agent_configuration(setup: Setup) -> smith_agent_service::Config {
             configuration.limits.llm.connection.io.sends = orders::OUTPUT_SENDS;
         }
     }
+    if setup.without_rg {
+        configuration.rg = None;
+    }
     configuration
 }
 
@@ -755,7 +758,7 @@ struct Referee {
     tracing: Option<(TraceCase, u32)>,
     maximum_queries: usize,
     credential_story: CredentialStory,
-    workspace_refusal: Option<smith_channel::InvalidStart>,
+    start_refusal: Option<smith_channel::InvalidStart>,
     orders: Option<orders::Referee>,
     expected: skein_world::Expectations<Proc, Terminal>,
 }
@@ -860,7 +863,7 @@ impl skein_world::Referee<Proc> for Referee {
         if fake::queries(peer).count() > self.maximum_queries {
             return Err(String::from("bounded completion scenario"));
         }
-        let entrance_refused = self.workspace_refusal.is_some()
+        let entrance_refused = self.start_refusal.is_some()
             || (matches!(self.credential_story, CredentialStory::Supplied) && !parent.admitted())
             || matches!(self.tracing, Some((TraceCase::Refused, _)));
         if matches!(self.hang_up, HangUp::Never)
@@ -1010,6 +1013,7 @@ pub struct World {
     release: Option<Release>,
     saved_window: Option<Vec<Box<[u8]>>>,
     root_path: Option<Box<[u8]>>,
+    start_refusal: Option<smith_channel::InvalidStart>,
     order: Option<Order>,
     coding: bool,
     dumps: Option<DumpSettings>,
@@ -1071,6 +1075,7 @@ impl World {
             release: None,
             saved_window: None,
             root_path: None,
+            start_refusal: None,
             order: None,
             coding: false,
             dumps: None,
@@ -1090,6 +1095,12 @@ impl World {
     /// Send this root path in Start while adopting the fixture's supplied descriptors.
     pub fn root_path(&mut self, path: &[u8]) {
         self.root_path = Some(path.into());
+    }
+
+    /// Start with no rg finding; `expect_refusal` is the referee's expected entrance disposition.
+    pub fn without_rg(&mut self, expect_refusal: bool) {
+        self.setup.without_rg = true;
+        self.start_refusal = expect_refusal.then_some(smith_channel::InvalidStart::Ripgrep);
     }
 
     /// Supply the provider's turns in place of the scenario's default script.
@@ -1413,11 +1424,12 @@ impl World {
             full_completion: self.full_completion,
             tracing: self.setup.tracing,
             maximum_queries: self.maximum_queries(),
-            workspace_refusal: self
-                .root_path
-                .as_ref()
-                .filter(|path| path.first() != Some(&b'/'))
-                .map(|_| smith_channel::InvalidStart::Workspace),
+            start_refusal: self.start_refusal.clone().or_else(|| {
+                self.root_path
+                    .as_ref()
+                    .filter(|path| path.first() != Some(&b'/'))
+                    .map(|_| smith_channel::InvalidStart::Workspace)
+            }),
             credential_story: if self.refreshing.is_some() {
                 CredentialStory::Refresh
             } else if self.grant.is_some() {

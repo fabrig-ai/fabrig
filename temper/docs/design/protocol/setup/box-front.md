@@ -64,7 +64,7 @@ in a terminal or not, as `box.md`, 1, `box-supervision.md`, 1, `box.md`, 3 to 4,
   | Line | Field | When |
   |---|---|---|
   | `link URL` | the printed link's URL, bare, never in OSC 8 | first, the first block's link; then each fresh link serve prints (`box-supervision.md`, 1) |
-  | `log TEXT` | one line as `box.log` holds it, its time first, without its line feed | each line `box.log` gets, in its order, those it gets in the terminal's stead among them |
+  | `log TEXT` | one line as `box.log` holds it, its time first, without its line feed | each line `box.log` gets, in its order, those it gets in the terminal's stead among them, but ripgrep's tries' lines, which no client shows (`box-supervision.md`, 1, *Its own log*) |
   | `restarting STEP` | the step's name, as the terminal's lines name it (`forgejo-3`) | a long step exited and is to be restarted (`box-supervision.md`, 1, *Restarts*) |
   | `running STEP` | the same | that step spawned again |
   | `gave-up STEP` | the same | the box gives up on that step (`box-supervision.md`, 1, *Gives up*) |

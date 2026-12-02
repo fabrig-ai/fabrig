@@ -338,6 +338,20 @@ written as JSON by the worker's start:
     worker part's `environment` that this configuration is written from.
     The process's environment reaches that rule as its shell captured
     it, as the shell's `git` does; the rule reads nothing else of it.
+  - **In a box that fetches ripgrep,** the one addition to the rule
+    (`../setup/box.md`, 1; `../../draft/box-ripgrep.md`, 5): where the
+    composed `PATH` holds no executable `rg` by smith's finding (smith's
+    `smith/docs/design/protocol/agent.md`, section 2) and `/usr/bin/rg`
+    is no executable file, serve appends `<cache>/ripgrep/VERSION`
+    (`../setup/owned.md`, 6) to that `PATH`, after a `:`, at its start,
+    whether or not the file is there yet. Each run is an agent process
+    of its own, which finds `rg` at its start, so every run started once
+    the file is in place finds it, with no restart; and the agents'
+    commands find it too, a model's `rg` in `shell` the same build.
+    Appended, never first, it shadows nothing a machine gives. A
+    composed environment with no `PATH` gains none: a `PATH` of that
+    one directory would hide every other program from the agents'
+    commands. A worker alone appends nothing.
 
 - **Pinned as today's file is:** `agent/agent.json` under the worker's
   root, private, with the agent program copied beside it, both afresh at

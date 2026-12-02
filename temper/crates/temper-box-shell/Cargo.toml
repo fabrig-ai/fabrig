@@ -35,6 +35,8 @@ temper-client-protocol-wire.workspace = true
 temper-box-machine.workspace = true
 temper-forge-setup.workspace = true
 temper-forge-setup-shell.workspace = true
+temper-fetch.workspace = true
+temper-fetch-shell.workspace = true
 temper-client-shell-terminal.workspace = true
 temper-worker-domain.workspace = true
 skein-forge-connection.workspace = true
@@ -48,6 +50,7 @@ skein-shell.workspace = true
 skein-tls.workspace = true
 skein-oauth-accounts.workspace = true
 skein-oauth.workspace = true
+smith-agent-document.workspace = true
 smith-agent-service.workspace = true
 smith-local-domain.workspace = true
 smith-agent-shell.workspace = true
@@ -62,7 +65,6 @@ serde_json.workspace = true
 
 [dev-dependencies]
 jig-domain-people.workspace = true
-smith-agent-document.workspace = true
 temper-box-kit.workspace = true
 temper-service-core.workspace = true
 temper-limits-fixtures.workspace = true

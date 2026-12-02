@@ -27,7 +27,7 @@ fn start_without_workspace(domain: &Domain) -> host::Start {
 fn one_pass_drains_every_inline_lifecycle_fact() {
     const ATTEMPTS: u32 = 40;
     let limits = crate::tests::limits();
-    let mut domain = Domain::new(crate::tests::config(), &limits, 11).expect("inline parent");
+    let mut domain = Domain::new(crate::tests::config(), &limits, true, 11).expect("inline parent");
     for _ in 0..ATTEMPTS {
         let start = start_without_workspace(&domain);
         command(&mut domain.agent, Time::ZERO, Wall::EPOCH, parent::Event::Spawn { client: Token::new(1), start });
@@ -46,7 +46,7 @@ fn one_pass_drains_spawned_facts_beyond_the_allowance() {
     let mut limits = crate::tests::limits();
     let child_limits = host::Limits { facts: 1, ..host_limits() };
     limits.agent = AgentLimits::Spawned(child_limits);
-    let mut domain = Domain::new(crate::tests::config(), &limits, 11).expect("spawned parent");
+    let mut domain = Domain::new(crate::tests::config(), &limits, true, 11).expect("spawned parent");
     for _ in 0_u32..4 {
         let start = start_without_workspace(&domain);
         command(&mut domain.agent, Time::ZERO, Wall::EPOCH, parent::Event::Spawn { client: Token::new(1), start });
@@ -63,7 +63,7 @@ fn one_content_drain_reclaims_an_ended_inline_slot_with_zero_or_several_records(
     use smith_inline_agent::{Below, Lower};
     for records in [0, 3] {
         let limits = crate::tests::limits();
-        let mut domain = Domain::new(crate::tests::config(), &limits, 11).expect("inline parent");
+        let mut domain = Domain::new(crate::tests::config(), &limits, true, 11).expect("inline parent");
         let start = start_without_workspace(&domain);
         command(&mut domain.agent, Time::ZERO, Wall::EPOCH, parent::Event::Spawn { client: Token::new(1), start });
         let mut completion = None;

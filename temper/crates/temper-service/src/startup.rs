@@ -113,6 +113,23 @@ fn named_worker(directories: &config::Directories, own: &application::Worker) ->
     }
 }
 
+/// Compose just the box worker's agents' environment, without its engine figures
+/// (temper/docs/design/protocol/configuration/figures.md, 6).
+pub fn box_worker_environment(
+    document: &[u8],
+    directories: &config::Directories,
+    given: &crate::stock::Given,
+    own: &[worker::application::EnvironmentEntry],
+) -> Result<Option<Box<[worker::application::EnvironmentEntry]>>, Problems> {
+    let parsed = load_with_limits(document, directories, true, given, temper_service_core::derived::STOCK, None)?
+        .1
+        .ok_or(problem(Path::root().member(b"engine"), What::Standalone))?;
+    match parsed.application.workers.first() {
+        Some(configured) => Ok(Some(worker::application::agents_environment(Some(&configured.environment), own))),
+        None => Ok(None),
+    }
+}
+
 /// The box composes before opening its store (protocol/configuration/figures.md, 4).
 pub fn box_worker(
     document: &[u8],

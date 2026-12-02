@@ -1,5 +1,5 @@
 //! The parent's pipes beside the steps (temper/docs/design/protocol/setup/box-front.md, 1).
-use super::{Front, Input, Io, Read, Request, Service, Sink, Token, Up};
+use super::{Front, Io, Read, Request, Service, Sink, Token, Up};
 use skein_lib::{Queue, stream::Down};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -123,9 +123,6 @@ impl Service {
     }
     pub(super) fn box_log_ready(&self) -> bool {
         self.logs.takes() && (self.front.is_none() || self.phase != super::Phase::New)
-    }
-    pub(super) fn terminate(&mut self) {
-        self.input(Input::Terminate);
     }
     pub(super) fn front_work(&mut self) {
         if self.requests.room() >= 8

@@ -22,9 +22,9 @@ file the site serves beside it (5.1). The site that links them is
   both run it (section 2).
 - **What the machine must have** is a short list the help gives and
   `temper box` checks at its start, naming what is missing: git 2.41 or
-  later, `/usr/bin/rg`, `/bin/sh` and the system's CA certificates;
-  Forgejo and its runner are fetched by the box, pinned; Claude Code
-  only for Claude (section 4).
+  later, `/bin/sh` and the system's CA certificates; Forgejo and its
+  runner are fetched by the box, pinned, and so is ripgrep where the
+  machine has none; Claude Code only for Claude (section 4).
 - **A release is made by a script:** `scripts/release.sh VERSION`
   builds the file at the tag, in a root of the glibc floor's
   distribution entered with bubblewrap, checks its symbols, and writes
@@ -99,9 +99,15 @@ file the site serves beside it (5.1). The site that links them is
 ## 4. What the machine must have
 
 - **Programs:** git 2.41 or later (`protocol/configuration/worker.md`, 1, and `protocol/configuration/startup.md`, 1
-  ; `protocol/git.md`, 3); `/usr/bin/rg` and `/bin/sh`, at those paths,
-  which the agents' machine tools run; `claude`, Claude Code, only for
-  Claude (`protocol/credentials-llm-accounts.md`, 1).
+  ; `protocol/git.md`, 3); `/bin/sh`, at that path, which the agents'
+  machine tools run; `claude`, Claude Code, only for
+  Claude (`protocol/credentials-llm-accounts.md`, 1). ripgrep, the `rg`
+  smith's `list` and `search` run, is no longer asked of a box's
+  machine: the box fetches it where its agents would find none (below).
+  A worker alone still needs it, on its agents' `PATH` or at
+  `/usr/bin/rg`; without it, each run offered `list` or `search` is
+  refused at its start, naming ripgrep, and its task held with those
+  words (smith's `smith/docs/design/protocol/agent.md`, section 2).
 - **CA certificates:** the system's, or the file `SSL_CERT_FILE` names,
   for every HTTPS client of temper's alike, the fetch's and the
   providers' and the forges', since no roots are embedded
@@ -109,11 +115,13 @@ file the site serves beside it (5.1). The site that links them is
 - **Fetched by the box:** Forgejo and its runner, at the versions and
   digests skein pins, as `protocol/setup/owned.md` 6 fetches them
   (packed, from fabrig.ai or a mirror's address given, and unpacked by
-  temper), or given by absolute path.
+  temper), or given by absolute path; and ripgrep, at temper's pin,
+  from fabrig.ai alone, in the background, where the box's agents would
+  find no `rg` (`protocol/setup/box.md`, 1).
 - **Checked at the start, as the configuration needs them:** `temper
   box` checks what the configuration it runs needs now, before it
-  starts anything: git, `/usr/bin/rg` and `/bin/sh` where a worker runs
-  agents. A missing or too old one stops it with one line naming the
+  starts anything: git and `/bin/sh` where a worker runs agents; no
+  `rg`, whose want a run's refusal says in its place. A missing or too old one stops it with one line naming the
   program, the version found and the one needed; where
   `protocol/configuration/worker.md`, 1, and `protocol/configuration/startup.md`, 1 let a deployment run with a
   warning, the warning stands. Forgejo's binaries are checked when a
@@ -232,6 +240,21 @@ release's: no tag names it, and the workflow writes no checksum.
   before they are published, and a pin moves only once its version's
   six files are there. Like the rest of the site, they are put there
   outside the repository.
+- **ripgrep's files beside them:** the pinned `rg`
+  (`protocol/setup/owned.md`, 6) at
+  `/temper/ripgrep/VERSION/rg-VERSION-<os>-<arch>.zst`, for
+  `linux-amd64`, `linux-arm64` and `darwin-arm64`: the project's own
+  release builds, taken whole from its `x86_64-unknown-linux-musl`,
+  `aarch64-unknown-linux-musl` and `aarch64-apple-darwin` archives, each
+  archive checked against the `.sha256` its release publishes. Linux's
+  are static, so no glibc floor applies; Apple Silicon's is signed ad
+  hoc by its linker, as Apple Silicon needs, so no Homebrew build is
+  needed. Each is packed by `zstd -19` and otherwise unchanged, with a
+  `SHA256SUMS` of the unpacked binaries and the project's licence
+  files, `COPYING`, `LICENSE-MIT` and `UNLICENSE`, in the version's
+  directory. They are checked against the pins before they are
+  published, and the pin moves only once its version's three files are
+  there; 16.0.0's have been since 2026-12-02.
 
 ## 6. Proved on a fresh machine
 

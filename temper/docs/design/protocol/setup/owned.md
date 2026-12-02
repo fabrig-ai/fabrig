@@ -587,6 +587,57 @@ its own for any other host.
     second every way it updates itself, `claude update` among them
     (`../../draft/archive/claude-sign-in.md`, 8). A `claude`
     found on `PATH` is the person's, and keeps its own.
+- **ripgrep,** the `rg` smith's `list` and `search` run (smith's
+  `smith/docs/design/protocol/agent.md`, section 2), where the box's
+  agents would find none (`box.md`, 1): temper's pinned build, by this
+  section's machine and host, in what follows only where it differs from
+  Forgejo's binaries (`../../draft/box-ripgrep.md`, 3 and 4). No forge
+  and no setup file name it: the box's own try runs it, `temper-box
+  internal fetch-ripgrep DIRS`, in the background (`box.md`, 1), and no
+  `temper-box forge fetch` does. A worker alone fetches nothing: its
+  machine gives `rg` (`../../release.md`, 4).
+
+  | Binary | From | Into |
+  |---|---|---|
+  | ripgrep | `https://fabrig.ai/temper/ripgrep/VERSION/rg-VERSION-OS-ARCH.zst` | `<cache>/ripgrep/VERSION/rg` |
+
+  - **The pin:** ripgrep `16.0.0`, the project's release of 2026-11-22,
+    and for each `OS-ARCH` the unpacked `rg`'s SHA-256 and size, in
+    `temper-fetch`'s `ripgrep` module; a new pin is temper's release,
+    and moves only once its version's three files are on fabrig.ai
+    (`../../release.md`, 5.1):
+
+    | `OS-ARCH` | SHA-256 of `rg` | Bytes |
+    |---|---|---|
+    | `linux-amd64` | `a60f4ad2206cb0234c077d9789231fd8a0f9895ff2e2dbbb3d2c944dc14b2613` | 5,220,648 |
+    | `linux-arm64` | `f2d163ba909715818890c754b4faef6cff0d67025b503577a4700f8177b8dc12` | 4,371,944 |
+    | `darwin-arm64` | `de3a7aa933fb5f2ddfcbf6043b4276fe59d0df08bc91d9003e64050e834e4b24` | 3,833,536 |
+
+    `OS-ARCH` is said as Forgejo's is, and another machine, an Intel
+    Mac among them, refuses, naming its architecture.
+  - **Packed as Forgejo's,** one `zstd -19` frame, streamed to
+    `<file>.zst.part`, unpacked by the one decoder into `<file>.part`
+    and held to the pin's digest, as above.
+  - **Its bound is the pin's size,** as Claude Code's is, not
+    `setup.fetch_bytes`: the packed body and the unpacked file alike.
+    Past it is refused, naming the URL, `unpacked file past the pinned
+    size` for the unpacked file.
+  - **fabrig.ai alone,** with the machine's roots: no mirror. A machine
+    that cannot reach it installs ripgrep itself.
+  - **A file already there is hashed,** as Forgejo's is, never fetched
+    again: its pin's digest is nothing to do; another is refused, naming
+    its path, and never overwritten.
+  - **At most once at a time,** under `<cache>/ripgrep/VERSION/rg.lock`,
+    as Claude Code's launcher takes its lock: the try waits for the
+    holder to release it or exit, takes it, and hashes the cache again,
+    so two boxes sharing a cache fetch once.
+  - **It says nothing as it goes:** no progress line on stdout or
+    anywhere; a refusal is one line on its stderr, naming the URL and
+    the cause as each refusal above does, and the try exits 1. The box
+    puts its words in its own log alone (`box-supervision.md`, 1).
+  - **Its code:** the pin in `temper-fetch`'s `ripgrep` module, beside
+    `claude_code`, and its fetch under the lock in `temper-fetch-shell`
+    (`crate-layout.md`, section 1).
 
 ## 10. Open questions
 

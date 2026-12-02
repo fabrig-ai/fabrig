@@ -33,6 +33,7 @@ fn open(mut disk: Machine) -> Harness {
         &limits::stock(),
         Echo::None,
         Opening {
+            ripgrep: None,
             parent: None,
             link_form: crate::terminal::LinkForm::Bare,
             log_lines: Box::new([]),

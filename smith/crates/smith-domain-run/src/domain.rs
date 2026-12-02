@@ -19,6 +19,7 @@ use crate::run::{self, Alarm, Conversation, Run};
 /// The run child domain's state.
 #[derive(Debug)]
 pub struct Domain {
+    pub(crate) rg_available: bool,
     pub(crate) rng: Rng,
     pub(crate) runs: Slab<Run>,
     pub(crate) conversations: Slab<Conversation>,
@@ -42,10 +43,11 @@ impl Domain {
         self.calls.inspection_slab()
     }
 
-    /// A domain with room for `limits`, drawing absent identities from `seed`.
+    /// A domain with room for `limits` and the machine’s startup `rg` availability, drawing absent identities from `seed`.
     #[must_use]
-    pub fn new(limits: &Limits, seed: u64) -> Domain {
+    pub fn new(limits: &Limits, rg_available: bool, seed: u64) -> Domain {
         Domain {
+            rg_available,
             rng: Rng::new(seed),
             runs: Slab::with_capacity(limits.runs),
             conversations: Slab::with_capacity(limits.conversations),

@@ -14,8 +14,9 @@ skein-forge-setup            the setup's plans, their types and checks, the acce
 ├── skein-forge
 └── skein-lib, skein-json
 temper-fetch                 step code: a pinned binary's fetch: its machine, its pins' fields and
-│                              their origin, Forgejo's and Claude Code's alike; Claude Code's pin and
-│                              the word "fetched" (6.6). Names no host
+│                              their origin, Forgejo's, Claude Code's and ripgrep's alike; Claude Code's
+│                              pin and the word "fetched" (6.6); ripgrep's pin, its `ripgrep` module
+│                              (owned.md, 6). Names no host
 ├── skein-forge
 └── skein-lib
 temper-forge-setup           step code: the setup's types and checks; the machine's part, read from the
@@ -28,7 +29,8 @@ temper-forge-setup           step code: the setup's types and checks; the machin
 └── jig-protocol-config, skein-lib, skein-json
 temper-fetch-shell           ordinary Rust: the fetch's host, its requests over TLS, on skein-io;
 │                              a packed file's unpacking, the forge's and the box's, on ruzstd;
-│                              Claude Code's fetch, under its lock (6.6); no smith crate
+│                              Claude Code's fetch and ripgrep's, each under its lock (6.6;
+│                              owned.md, 6); no smith crate
 ├── temper-fetch
 └── skein-io, skein-http, skein-tls, skein-lib, skein-shell, ruzstd
 temper-launcher              ordinary Rust: Claude Code's launcher, the placing of its links in a

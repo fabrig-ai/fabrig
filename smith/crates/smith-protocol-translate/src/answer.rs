@@ -185,4 +185,15 @@ mod tests {
         assert_eq!(program.exit, None);
         assert_eq!(program.detail.as_ref(), detail);
     }
+
+    #[test]
+    fn ripgrep_invalid_start_round_trips_as_its_own_record() {
+        let limits = &channel::CEILINGS;
+        let record = invalid_start(run::Invalid::Ripgrep, limits).expect("bounded invalid start");
+        let bytes = record.encode(limits).expect("encode invalid start");
+        let mut reader = skein_lib::Reader::new(&bytes);
+        let decoded = channel::InvalidStart::decode(limits, &mut reader).expect("decode invalid start");
+        assert_eq!(decoded, channel::InvalidStart::Ripgrep);
+        assert!(reader.is_empty());
+    }
 }
