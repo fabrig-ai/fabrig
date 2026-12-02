@@ -1,7 +1,9 @@
 //! Home's cold-open budget (temper/docs/design/client/pages/home.md, 1.1).
 use super::*;
 use jig_client::{Event as ClientEvent, Message, Request as WireRequest, Streamed};
+use skein_ui::{Node, Role, Style, Tree};
 use temper_client_protocol_wire::{self as wire, v1 as f};
+use temper_client_view::look;
 use temper_client_view_kit::engine::owned;
 
 pub(super) fn address() -> Address {
@@ -15,7 +17,35 @@ pub(super) fn project(bounded: bool) -> Project {
     project.needs = (1..=u64::from(rows)).map(|n| (n, 100)).collect();
     project.extra_needs = if bounded { 3 } else { 0 };
     project.decisions = if bounded { 7 } else { 2 };
+    project.status.brief.as_mut().expect("Home fixture has a brief").purposes =
+        List::from_boxed(Box::new([f::StatusPurpose {
+            name: b"Finish the shop".as_slice().into(),
+            pieces: List::from_boxed(Box::new([project.goals[0].chip.task])),
+        }]));
     project
+}
+
+fn assert_styled_text(nodes: &[Node], style: Style, expected: &[u8]) {
+    let index = nodes.iter().position(|node| node.styles.as_slice().contains(&style)).expect("styled text is drawn");
+    let end = index.checked_add(usize::try_from(nodes[index].size).unwrap()).unwrap();
+    let text = kit::nodes_text(&nodes[index..end]);
+    assert_eq!(core::str::from_utf8(&text).unwrap(), core::str::from_utf8(expected).unwrap());
+}
+
+pub(super) fn assert_progress_piece(tree: &Tree, title: &[u8]) {
+    assert_styled_text(tree.nodes(), look::HOME_PROGRESS_PIECES, title);
+}
+
+pub(super) fn assert_blocked_count(tree: &Tree, count: usize, cut: bool) {
+    let nodes = tree.nodes();
+    let (index, tile) = nodes
+        .iter()
+        .enumerate()
+        .find(|(_, node)| node.role == Role::Link && node.name.as_deref() == Some(b"Blocked"))
+        .expect("Blocked tile");
+    let end = index.checked_add(usize::try_from(tile.size).unwrap()).unwrap();
+    let expected = format!("{count}{}", if cut { "+" } else { "" });
+    assert_styled_text(&nodes[index..end], look::HOME_TILE_NUMBER, expected.as_bytes());
 }
 
 fn delivery(event: &ClientEvent) -> Option<w::Delivery> {
@@ -151,7 +181,7 @@ fn intro(main: &[u8], project: &Project) {
     contains(main, "3 queued");
 }
 
-fn drawn(tree: &skein_ui::Tree, project: &Project) {
+fn drawn(tree: &Tree, project: &Project) {
     let main = kit::main_text(tree);
     for removed in ["Decided for you", "Where things stand", "you last looked", "Need question 1?"] {
         assert!(!has(&main, removed), "removed part: {removed}");
@@ -220,7 +250,7 @@ fn home_opens_whole_with_the_look_on_either_side_of_status() {
                 .tree()
                 .nodes()
                 .iter()
-                .find(|node| node.role == skein_ui::Role::Button && node.name.as_deref() == Some(mode.as_bytes()))
+                .find(|node| node.role == Role::Button && node.name.as_deref() == Some(mode.as_bytes()))
                 .expect("Home switch");
             assert!(switch.states.as_slice().contains(&skein_ui::State::Pressed));
             if read && brief {
@@ -239,7 +269,7 @@ fn home_opens_whole_with_the_look_on_either_side_of_status() {
                     .tree()
                     .nodes()
                     .iter()
-                    .any(|node| node.role == skein_ui::Role::Button && node.name.as_deref() == Some(b"Refresh"));
+                    .any(|node| node.role == Role::Button && node.name.as_deref() == Some(b"Refresh"));
                 assert_eq!(refresh, later);
             }
             cost
