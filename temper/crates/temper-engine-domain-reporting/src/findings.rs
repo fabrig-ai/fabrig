@@ -1,4 +1,5 @@
 //! Finding and area views from standing owners and the current connector records (temper/docs/design/client/forge/records.md, 7).
+pub mod deferral;
 #[cfg(test)]
 mod tests;
 use alloc::boxed::Box;
