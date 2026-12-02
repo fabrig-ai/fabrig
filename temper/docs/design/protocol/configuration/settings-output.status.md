@@ -2,17 +2,6 @@
 
 2026-12-02. Where the tree's code lags or departs from [settings-output.md](settings-output.md).
 
-- **Not yet:** 1: the stock agent's endpoints take an output of 48,000
-  and a payload of 63,740, so its T is 18,431,842, its carriers follow
-  those, and the brief's bound is 315,505 (`derived.md`, 3; `stock.md`,
-  3) [in flight: change 30945]
-- **Not yet:** 1: smith's host answer stops at 65,536 bytes
-  (`smith-domain-run/src/host.rs`, `HostAnswer::CAPACITY`), below a
-  payload past it (smith's `protocol/limits.status.md`, 2.4) [in flight:
-  change 30943]
-- **Not yet:** 1: a model whose output passes its endpoint's keeps its
-  host out at the hello, where it should run at its endpoint's output
-  (`../../domain/agent/charter.md`, 5) [in flight: change 30944]
 - **Not yet:** 1: no outcome is supplied for the stock's largest-turn
   remeasurement in its process and live stories. Init's agent is the
   stock agent (`derived.md`, 3), and

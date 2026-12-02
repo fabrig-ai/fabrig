@@ -2,10 +2,6 @@
 
 2026-12-02. Where the tree's code lags or departs from [fleet.md](fleet.md).
 
-- **Not yet:** 5: the hello, placement and `bounds_refusal` refuse an
-  endpoint whose output is smaller than a charter's model's
-  (`jig-domain-fleet/src/needs.rs`, `charter_shortfall`, `allows_models`;
-  `domain.rs`, `bounds_refusal`) [in flight: change 30944]
 
 
 

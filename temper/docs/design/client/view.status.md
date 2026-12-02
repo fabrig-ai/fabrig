@@ -2,9 +2,6 @@
 
 2026-12-02. Where the tree's code lags or departs from [view.md](view.md).
 
-- **Not yet:** 4: `tasks.message_bytes` and `tasks.result_bytes` are
-  63,738 on `temper-box init`'s box, its agent's payload at 48,000 less
-  two [in flight: change 30945]
 
 
 - **Not yet:** 6: the *dated* form, `TimeForm::Dated` [in flight: change 784].

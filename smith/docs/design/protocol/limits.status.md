@@ -42,9 +42,6 @@ case. Its declared payload stays below the transcript feedback ceiling.
 The live story for 65,536 and 131,072 is written for after landing; no
 runtime outcome is supplied here.
 
-- **Not yet:** 2.4: a host's answer stops at 65,536 rather than 262,144
-  bytes (`smith-domain-run/src/host.rs`, `HostAnswer::CAPACITY`) [in
-  flight: change 30943]
 - **Departs:** 2.4: a host's input admits up to 1,048,576 rather than
   262,144 bytes (`smith-domain-run/src/host.rs`, `HostInput::CAPACITY`),
   matching the channel's `host_ask_input` and transcript's `call_input`
