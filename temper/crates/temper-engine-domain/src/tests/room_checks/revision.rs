@@ -1,5 +1,6 @@
 //! Settings entrances preserve the project's retained `.temper/` (temper/docs/design/protocol/temper-dir.md, 8.1).
 use super::*;
+use jig_domain_core_vocabulary::{engine::application::SettingsEntrance, settings::preview::PreviewValues};
 use temper_engine_domain_forge as forge;
 use temper_engine_step_kit::project_charters;
 
@@ -97,6 +98,124 @@ fn settings_cannot_take_a_charter_name_a_project_still_uses() {
         0,
         REMOVED,
         b"project Project 1's .temper/ at 1a2b3c4d5e6f would fail: .temper/charters/goal.md:2: `settings` names `goal`, which this deployment's settings don't offer",
+    );
+}
+
+const OWN_MODEL: u32 = 39;
+const STOCK_MODEL: u32 = 9;
+const SOL: &[u8] = b"gpt-6.2-sol";
+const STOCK_EFFORT: &[u8] = b"high";
+// With no instructions or parts, the stock model's name (11) and default effort (4) fill this room.
+const STOCK_ROOM: u64 = 15;
+const SHORT_STOCK_ROOM: u64 = 14; // One byte short.
+
+fn held_model(with_stock: bool) -> (crate::Config, crate::Record) {
+    let mut config = resume_fixture::config(7);
+    let mut own = settings::CatalogueModel { number: OWN_MODEL, ..added_model() };
+    own.model.name = SOL.into();
+    let mut charter = deployment_charter(b"implementer");
+    charter.policy.model = own.model.clone();
+    charter.policy.instructions = Box::new([]);
+    config.core.defaults.charters = Box::new([charter]);
+    if with_stock {
+        let mut stock = settings::CatalogueModel {
+            number: STOCK_MODEL,
+            source: settings::ModelSource::Stock,
+            estimated: false,
+            ..own.clone()
+        };
+        stock.model.effort = Some(STOCK_EFFORT.into());
+        stock.model.efforts = Box::new([STOCK_EFFORT.into()]);
+        config.core.defaults.models = Box::new([stock]);
+        config.core.settings.models = settings::catalogue::rows(&config.core.defaults.models);
+    }
+    let changed = settings::Record::Changed {
+        setting: Setting::Model(OWN_MODEL),
+        changed: settings::Changed { revision: 1, value: Some(Value::Model(Box::new(own))) },
+    };
+    (config, crate::Record::Core(core::Record::Core(core::CoreRecord::Settings(changed))))
+}
+
+fn holder_item(edit: Edit) -> Item {
+    Item { setting: Setting::Model(OWN_MODEL), edit }
+}
+
+fn settings_entrance(root: &Domain, items: Box<[Item]>) -> SettingsEntrance {
+    let core = core::test_access::core(&root.engine);
+    let current = core.settings.current();
+    let project = project_charters::PROJECT;
+    SettingsEntrance {
+        items: settings::returns::complete(current, items),
+        values: PreviewValues::from_current(current),
+        names: Box::new([(project, core.project_name(project).expect("fixture project").into())]),
+    }
+}
+
+fn revision_model_refusal(with_stock: bool, edit: Edit) -> Option<people::Refusal> {
+    let (config, holder) = held_model(with_stock);
+    let project = project_charters::revision(&[(project_charters::IMPLEMENTER, project_charters::WORDS)]);
+    let (mut root, env) = owner_root_with_records(config, &resume_fixture::limits(), &[holder, project]);
+    // The kept project was judged against the restored deployment, not the binary's defaults.
+    let current = core::test_access::core(&root.engine).settings.current();
+    let kept = crate::deployment_charters::snapshot_after(
+        current,
+        root.forge.charters().review,
+        &crate::limits::core_limits(&env.limits),
+        &root.host_part,
+        &[],
+    );
+    root.forge.give_deployment_charters(kept);
+    let entrance = settings_entrance(&root, Box::new([holder_item(edit)]));
+    crate::deployment_charters::revision_refusal(&root, &entrance, &[])
+}
+
+#[test]
+fn a_stock_return_preserves_the_projects_implicit_charter() {
+    for edit in [Edit::Removed, Edit::Reset] {
+        assert_eq!(revision_model_refusal(true, edit), None);
+    }
+}
+
+#[test]
+fn removing_the_holder_without_stock_breaks_the_projects_charter() {
+    assert_eq!(
+        revision_model_refusal(false, Edit::Removed),
+        Some(people::Refusal::Judged {
+            at: 0,
+            setting: Setting::Model(OWN_MODEL),
+            why: b"project Project 1's .temper/ at 1a2b3c4d5e6f would fail: .temper/charters/implementer.md: no `settings`, and this deployment offers no charter `implementer`".as_slice().into(),
+        }),
+    );
+}
+
+fn next_start_room_on_stock_return(allowance: u64) -> Option<people::Refusal> {
+    let (config, holder) = held_model(true);
+    let (mut root, _) = owner_root_with_records(config, &no_alternatives(), &[holder]);
+    *root.host_part = HostPart { allowance, ..HostPart::EMPTY };
+    // Temper checks room at this entrance when the change sets a next-start limit.
+    let mut items = List::uncapped();
+    items.push(holder_item(Edit::Removed)).expect("uncapped items");
+    for item in limits_items() {
+        items.push(item).expect("uncapped items");
+    }
+    let entrance = settings_entrance(&root, items.into_boxed());
+    crate::route::room_refusal(&root, entrance.values.preview(), &entrance.items, &[])
+}
+
+#[test]
+fn the_returned_model_fits_at_its_next_start_bound() {
+    assert_eq!(next_start_room_on_stock_return(STOCK_ROOM), None);
+}
+
+#[test]
+fn next_start_room_counts_the_stock_models_default_effort() {
+    assert_eq!(
+        next_start_room_on_stock_return(SHORT_STOCK_ROOM),
+        Some(people::Refusal::Judged {
+            at: 0,
+            setting: Setting::Model(OWN_MODEL),
+            why: b"charter 1 on a first wake is 15 bytes owned before its brief, past its allowance of 14; trim its text, parts or tool families".as_slice().into(),
+        }),
     );
 }
 
