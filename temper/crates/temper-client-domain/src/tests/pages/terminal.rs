@@ -274,6 +274,7 @@ fn a_command_runs_the_pages_own_act() {
         let listing = match command {
             Command::Model => Some(Listing::Model),
             Command::Effort => Some(Listing::Effort),
+            Command::Speed => Some(Listing::Speed),
             Command::Chats => Some(Listing::Chats),
             Command::Draft
             | Command::Pause
@@ -301,6 +302,7 @@ fn a_command_runs_the_pages_own_act() {
             }),
             Command::Model
             | Command::Effort
+            | Command::Speed
             | Command::Draft
             | Command::Pause
             | Command::Close
@@ -430,6 +432,7 @@ fn a_command_runs_the_pages_own_act() {
             Command::Pause => assert!(!commanded.chat().unwrap().pending.is_empty()),
             Command::Model
             | Command::Effort
+            | Command::Speed
             | Command::Draft
             | Command::New
             | Command::Chats
