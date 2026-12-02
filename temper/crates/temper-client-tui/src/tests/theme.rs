@@ -18,13 +18,14 @@ fn the_themes_are_valid_and_name_every_look() {
     assert_eq!(look::LINK, skein_lib::Token::new(1));
     assert_eq!(look::NAMES.prefix, b"tui");
     let mut failures = skein_lib::List::with_capacity(80);
-    for (scheme, dim, faint, accent, good, background) in [
+    for (scheme, dim, faint, accent, good, alarm, background) in [
         (
             Scheme::Dark,
             rgb(0x9a, 0x93, 0x88),
             rgb(0x6a, 0x65, 0x5c),
-            rgb(0xe0, 0x8a, 0x68),
+            rgb(0xb1, 0xb9, 0xf9),
             rgb(0x8f, 0xc2, 0x8f),
+            rgb(0xf2, 0x8b, 0x82),
             rgb(0x19, 0x18, 0x16),
         ),
         (
@@ -33,6 +34,7 @@ fn the_themes_are_valid_and_name_every_look() {
             rgb(0xb5, 0xae, 0xa3),
             rgb(0xb8, 0x66, 0x4e),
             rgb(0x3f, 0x7d, 0x4e),
+            rgb(0xb8, 0x66, 0x4e),
             rgb(0xff, 0xfe, 0xfd),
         ),
     ] {
@@ -100,14 +102,15 @@ fn the_themes_are_valid_and_name_every_look() {
                 (1, "tui-hint", fore(dim), Align::Start, false, None, None, false, true),
                 (2, "tui-live", fore(good), Align::Start, false, None, None, false, true),
                 (3, "tui-waiting", fore(dim), Align::Start, false, None, None, false, true),
-                (4, "tui-down", fore(accent), Align::Start, false, None, None, false, true),
-                (5, "tui-refused", fore(accent), Align::Start, false, None, None, false, true),
+                (4, "tui-down", fore(alarm), Align::Start, false, None, None, false, true),
+                (5, "tui-refused", fore(alarm), Align::Start, false, None, None, false, true),
                 (6, "tui-name", Paint { bold: true, ..Paint::NONE }, Align::Start, false, None, None, false, true),
                 (7, "tui-faint", fore(faint), Align::Start, false, None, None, false, true),
                 (8, "tui-address", fore(dim), Align::End, false, None, None, false, true),
                 (9, "tui-byline", fore(dim), Align::End, false, None, None, false, true),
                 (10, "tui-head", Paint { bold: true, ..Paint::NONE }, Align::Start, false, None, None, false, true),
                 (11, "tui-signal", fore(accent), Align::Start, false, None, None, false, true),
+                (look::WHY.token, "tui-why", fore(accent), Align::Start, false, None, None, false, true),
                 (
                     12,
                     "tui-said",
@@ -132,7 +135,7 @@ fn the_themes_are_valid_and_name_every_look() {
                     false,
                     true,
                 ),
-                (15, "tui-run-failed", fore(accent), Align::Start, false, None, None, false, true),
+                (15, "tui-run-failed", fore(alarm), Align::Start, false, None, None, false, true),
                 (
                     look::RESULT.token,
                     "tui-result",
@@ -239,6 +242,17 @@ fn the_themes_are_valid_and_name_every_look() {
                     true,
                 ),
                 (
+                    look::BOX_STEP.token,
+                    "tui-box-step",
+                    Paint::NONE,
+                    Align::Start,
+                    false,
+                    Some(Mark { glyph: '▸', paint: fore(accent), gap: 1 }),
+                    None,
+                    false,
+                    true,
+                ),
+                (
                     look::STEP_AHEAD.token,
                     "tui-step-ahead",
                     fore(dim),
@@ -324,7 +338,7 @@ fn the_themes_are_valid_and_name_every_look() {
 }
 
 #[test]
-fn the_palette_names_six_colours_in_order() {
+fn the_palette_names_seven_colours_in_order() {
     let mut failures = skein_lib::List::with_capacity(2);
     for (scheme, colours) in [
         (
@@ -334,8 +348,9 @@ fn the_palette_names_six_colours_in_order() {
                 rgb(0xe8, 0xe3, 0xda),
                 rgb(0x9a, 0x93, 0x88),
                 rgb(0x6a, 0x65, 0x5c),
-                rgb(0xe0, 0x8a, 0x68),
+                rgb(0xb1, 0xb9, 0xf9),
                 rgb(0x8f, 0xc2, 0x8f),
+                rgb(0xf2, 0x8b, 0x82),
             ],
         ),
         (
@@ -347,11 +362,20 @@ fn the_palette_names_six_colours_in_order() {
                 rgb(0xb5, 0xae, 0xa3),
                 rgb(0xb8, 0x66, 0x4e),
                 rgb(0x3f, 0x7d, 0x4e),
+                rgb(0xb8, 0x66, 0x4e),
             ],
         ),
     ] {
-        let [bg, ink, dim, faint, accent, good] = colours;
-        let want = [("bg", bg), ("ink", ink), ("dim", dim), ("faint", faint), ("accent", accent), ("good", good)];
+        let [bg, ink, dim, faint, accent, good, alarm] = colours;
+        let want = [
+            ("bg", bg),
+            ("ink", ink),
+            ("dim", dim),
+            ("faint", faint),
+            ("accent", accent),
+            ("good", good),
+            ("alarm", alarm),
+        ];
         if theme::palette(scheme).as_slice() != want {
             failures.push(scheme).unwrap();
         }
@@ -366,9 +390,41 @@ fn the_base_leaves_the_terminals_colours_alone() {
 
 #[test]
 fn the_focus_names_only_the_accent_foreground() {
-    for (scheme, accent) in [(Scheme::Dark, rgb(0xe0, 0x8a, 0x68)), (Scheme::Light, rgb(0xb8, 0x66, 0x4e))] {
-        assert_eq!(theme(scheme, None).focus, fore(accent), "{scheme:?}");
+    for (scheme, accent) in [(Scheme::Dark, rgb(0xb1, 0xb9, 0xf9)), (Scheme::Light, rgb(0xb8, 0x66, 0x4e))] {
+        let [("bg", bg), ..] = theme::palette(scheme) else { unreachable!("the first colour is the background") };
+        for background in [Some(bg), None] {
+            assert_eq!(theme(scheme, background).focus, fore(accent), "{scheme:?}, {background:?}");
+        }
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_types, reason = "the test computes WCAG 2's fractional sRGB luminance and contrast")]
+fn the_dark_accent_and_alarm_contrast_with_the_ground_and_band() {
+    // The minimum in temper/docs/design/client/tui/theme.md, section 1.
+    const MIN_CONTRAST: f64 = 4.5;
+
+    fn relative_luminance(colour: Rgb) -> f64 {
+        fn linear(channel: u8) -> f64 {
+            let srgb = f64::from(channel) / f64::from(u8::MAX);
+            if srgb <= 0.04045 { srgb / 12.92 } else { ((srgb + 0.055) / 1.055).powf(2.4) }
+        }
+        0.2126 * linear(colour.red) + 0.7152 * linear(colour.green) + 0.0722 * linear(colour.blue)
+    }
+
+    let [(_, bg), _, _, _, accent, _, alarm] = theme::palette(Scheme::Dark);
+    for (name, colour) in [accent, alarm] {
+        let ink = relative_luminance(colour);
+        for (ground, colour) in [("bg", bg), ("band", theme::band(bg))] {
+            let paper = relative_luminance(colour);
+            let contrast = (ink.max(paper) + 0.05_f64) / (ink.min(paper) + 0.05_f64);
+            assert!(contrast >= MIN_CONTRAST, "{name} against {ground}: {contrast:.2}:1");
+        }
+    }
+    assert!(
+        relative_luminance(alarm.1) > relative_luminance(rgb(0xe0, 0x8a, 0x68)),
+        "alarm must read lighter than #e08a68"
+    );
 }
 
 #[test]

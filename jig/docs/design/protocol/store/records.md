@@ -39,7 +39,12 @@ a withdrawn one's too: the start leaves that model out
 (`../../domain/engine/settings-store.md`, 1), so every row's choice of the
 name goes on naming the deployment's own model; and it
 takes each later catalogue from the root, before the commit that makes it
-(`../../domain/engine/settings-catalogue.md`, 1).
+(`../../domain/engine/settings-catalogue.md`, 1). A task's LLM choice, its
+`later` and its proposals' members' included, is kept by its number, not
+its name, and read as it is: a decision that moves a model's number, a
+stock model's return, saves each live row whose choice it moves in its
+own commit (`../../domain/engine/settings-catalogue.md`, 1), and an ended
+row keeps the number it ran with.
 
 Settings (`../../domain/engine/settings.md`) are the core's two
 settings families (`keys.md`, 1.4), under a schema of their own, `settings`, whose

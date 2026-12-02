@@ -53,7 +53,7 @@ b: fore #00C4FE
 c: bold
 d: fore #8E2CF8
 e: fore #9A9388
-f: fore #E08A68
+f: fore #B1B9F9
 g: fore #6A655C
 h: fore #8FC28F
 cursor 21 2

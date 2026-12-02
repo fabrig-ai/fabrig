@@ -124,6 +124,43 @@ fn a_party_settings_change_and_proposal_are_judged_with_their_base_values() {
 }
 
 #[test]
+fn settings_entrances_disclose_the_completed_stock_return() {
+    use fixtures::{RETURN_OWN, RETURN_STOCK, omitted_stock};
+    let (mut engine, env) = engine();
+    let model = engine.core.settings.configured().models[0].clone();
+    let current = engine.core.settings.current_mut();
+    let stock = omitted_stock(current, model, RETURN_OWN);
+    let charter = current.defaults.get_mut(&Setting::Charter(1)).unwrap();
+    let Value::Charter(charter) = &mut charter.value else { panic!("default charter") };
+    charter.policy.model = stock.model.clone();
+    charter.rest = false;
+    let own = Setting::Model(RETURN_OWN);
+    let stock_setting = Setting::Model(RETURN_STOCK);
+    let removal = Item { setting: own, edit: Edit::Removed };
+    let direct = act(
+        Op::ChangeSettings { against: 1, digest: [0; 32], projects: Box::default() },
+        crate::Carrying::Settings(Box::new(s::Change {
+            against: 1,
+            items: Box::new([removal.clone()]),
+            running: s::Running::Stays,
+        })),
+    );
+    let (op, carrying) =
+        s::Proposed { against: 1, items: Box::new([removal.clone()]), reason: Box::default() }.into_act_parts();
+    for input in [direct, act(op, carrying)] {
+        let requested = asked(&mut engine, &env, input);
+        let facts = requested.settings.unwrap();
+        assert_eq!(facts.items.as_ref(), &[removal.clone(), Item { setting: stock_setting, edit: Edit::Reset }]);
+        let preview = facts.values.preview();
+        let after = preview.offered(&facts.items);
+        assert!(after.as_slice().contains(&stock_setting));
+        assert!(!after.as_slice().contains(&own));
+        assert_eq!(preview.charter(1, &facts.items, &env.limits).unwrap().policy.model, stock.model);
+        refused(&mut engine, &env, requested.reply, own, 0);
+    }
+}
+
+#[test]
 fn a_model_add_is_judged_as_the_numbered_model_jig_would_install() {
     const NAME: &[u8] = b"a-fresh-test-model";
     let (mut engine, env) = engine();

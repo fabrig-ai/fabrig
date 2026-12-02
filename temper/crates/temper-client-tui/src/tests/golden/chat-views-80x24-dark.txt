@@ -50,7 +50,7 @@ ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
 --
 a: fore #9A9388 back #2D2C2A
 b: back #2D2C2A
-c: fore #E08A68
+c: fore #B1B9F9
 d: bold
 e: fore #9A9388
 f: fore #6A655C

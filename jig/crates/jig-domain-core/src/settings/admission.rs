@@ -1,5 +1,5 @@
 //! Settings entrances for measured charter room (jig/docs/design/domain/engine/peers.md, 5.1).
-use super::{Edit, Item, Setting, catalogue, charter_room::Refusal, charters, check};
+use super::{Edit, Item, Setting, catalogue, charter_room::Refusal, charters, check, returns};
 use crate::{Core, Limits};
 use skein_lib::List;
 
@@ -9,6 +9,25 @@ impl Core {
         let room = self.config.charter_admission()?;
         let models = catalogue::overlay(&self.settings.current, false, items);
         let preview = super::preview::Preview::new(&self.settings.current);
+        // A return's two items affect a charter together. Attribute a room failure
+        // to the holder's edit, even when the stock reset precedes it.
+        for (index, item) in items.iter().enumerate() {
+            if let Some(ret) = returns::for_holder(preview, items, item.setting) {
+                let without = returns::without(items, ret);
+                for &setting in &check::offered(&self.settings.current, false, items) {
+                    let Setting::Charter(number) = setting else { continue };
+                    if let Some(charter) = preview.charter(number, items, limits)
+                        && let Err(failure) = room.check(&charter)
+                        && match preview.charter(number, &without, limits) {
+                            Some(before) => room.check(&before).is_ok(),
+                            None => true,
+                        }
+                    {
+                        return Some((u32::try_from(index).expect("bounded settings items"), item.setting, failure));
+                    }
+                }
+            }
+        }
         for (index, item) in items.iter().enumerate() {
             let at = u32::try_from(index).expect("bounded settings items");
             if let Setting::Charter(number) = item.setting {
@@ -26,6 +45,11 @@ impl Core {
                     return Some((at, item.setting, failure));
                 }
             } else if let Setting::Model(_) = item.setting {
+                if returns::for_stock(preview, items, item.setting).is_some()
+                    || returns::for_holder(preview, items, item.setting).is_some()
+                {
+                    continue;
+                }
                 // Compare without this edit, retaining the rest of the settings act.
                 let mut without = List::with_capacity(u32::try_from(items.len()).expect("bounded settings items"));
                 for (other, item) in items.iter().enumerate() {

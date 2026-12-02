@@ -49,8 +49,8 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 .eeeeeeeeeeee....................................................dddddddddddddd.
 --
 a: fore #6A655C
-b: fore #E08A68 bold
+b: fore #B1B9F9 bold
 c: bold
 d: fore #9A9388
-e: fore #E08A68
+e: fore #F28B82
 no cursor

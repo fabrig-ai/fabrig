@@ -65,8 +65,11 @@
     before every check below. The deployment's model keeps its number
     and its value, the tasks, templates and charters that name it go on
     naming it, and the default's number stays unused there while the
-    name is held, since a catalogue holds a name once. A later start
-    leaves it out the same way, so nothing of it is stored;
+    name is held, since a catalogue holds a name once. The core keeps
+    what it left out, in memory alone, so that a change removing or
+    resetting the deployment's model returns it and stores it then
+    (`settings-catalogue.md`, 1). Until then a later start leaves it out
+    the same way, so nothing of it is stored;
   - *the numbers first* (1): every default of a charter, template,
     policy or model out of its range, and every stored change of one
     past 64, refuses the

@@ -14,6 +14,7 @@ mod overrides;
 pub use overrides::{OVERRIDE_NAME_BYTES, OVERRIDE_REASON_BYTES, OVERRIDES, Override, OverrideFault, check_overrides};
 pub mod preview;
 pub mod project_charters;
+pub mod returns;
 pub use project_charters::{ComposedCharter, ProjectCharter, ProjectCharters, ProjectChartersFault};
 pub mod providers;
 pub mod revisions;
@@ -518,6 +519,8 @@ pub struct Current {
     pub resolved: Map<u32, Charter>,
     pub charter_capabilities: Option<CharterCapabilities>,
     pub defaults: Map<Setting, Default>,
+    /// Supplied models whose names are held by deployment changes; never stored.
+    pub left_out: Map<Setting, Default>,
     pub changes: Map<Setting, Changed>,
     pub applications: Map<Setting, application::State>,
     pub head: Head,
@@ -580,6 +583,7 @@ impl Current {
             .expect("limits slot");
         Self {
             defaults: values,
+            left_out: Map::with_capacity(STOCK_NUMBERS),
             fixed_providers: Box::new([]),
             resolved: Map::with_capacity(limits.tasks.charters),
             charter_capabilities: None,
@@ -995,7 +999,8 @@ pub fn release_writes(limits: &crate::Limits) -> Option<u32> {
         .checked_add(limits.tasks.tasks)
 }
 
-/// Each moved live record and at most two projection rows, plus release cleanup.
+/// One live record per task, one possible session-end line per moved task,
+/// and one record per pending person proposal (bounded by live-task room), plus release cleanup.
 #[must_use]
 pub fn move_writes(limits: &crate::Limits) -> Option<u32> {
     limits.tasks.tasks.checked_mul(3)?.checked_add(release_writes(limits)?)

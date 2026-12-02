@@ -1090,6 +1090,12 @@ pub enum Event {
     MoveToNewest {
         from: Option<u32>,
     },
+    /// Remap the live rows after a stock return. If `moving`, the ensuing whole-deployment
+    /// `MoveToNewest` saves the eligible live rows instead (domain/engine/settings-catalogue.md, 1).
+    ModelsMoved {
+        moves: Box<jig_domain_contract::ModelMoves>,
+        moving: bool,
+    },
     /// Replace held charter versions and name the newest settings after a commit or start
     /// (domain/engine/settings.md, 2 and 3).
     Charters {

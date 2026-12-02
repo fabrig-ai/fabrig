@@ -1160,7 +1160,7 @@ fn pane_headings_keep_their_bold_paint_under_the_new_mark() {
         let view = pane_golden(mode, size.columns, false);
         for scheme in [Scheme::Dark, Scheme::Light] {
             let theme = crate::theme(scheme, None);
-            let [_, _, _, _, (_, accent), _] = crate::theme::palette(scheme);
+            let [_, _, _, _, (_, accent), ..] = crate::theme::palette(scheme);
             let signal = Paint { fore: Some(accent), ..bold };
             let mut frame = Frame::new(size);
             render(view.tree(), &theme, size, &mut Focus::default(), &mut frame);
@@ -1745,7 +1745,7 @@ fn the_ended_run_bolds_only_the_count_digits() {
 }
 
 #[test]
-fn the_failed_runs_description_keeps_its_signal_paint() {
+fn the_failed_runs_description_takes_the_alarm_paint() {
     let root = ended_run(&[call(1, b"settings", b"{}", true)]);
     let frame = run_frame(&mut view(), &run_tui(), &root, RUN_BEGAN);
     let printed = frame.text();
@@ -1755,10 +1755,10 @@ fn the_failed_runs_description_keeps_its_signal_paint() {
     let start = prefix.chars().count();
     let end = start + expected.chars().count();
     let cells = frame.row(row).unwrap();
-    let palette = crate::theme::palette(Scheme::Dark);
+    let alarm = skein_ui_screen::Rgb { red: 0xf2, green: 0x8b, blue: 0x82 };
     assert_eq!(words.strip_prefix(prefix), Some(expected));
     for cell in &cells[start..end] {
-        assert_eq!(cell.paint.fore, Some(palette[4].1));
+        assert_eq!(cell.paint.fore, Some(alarm));
     }
 }
 

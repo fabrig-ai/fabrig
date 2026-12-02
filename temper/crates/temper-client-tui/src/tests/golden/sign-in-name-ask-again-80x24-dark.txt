@@ -26,7 +26,7 @@
 aaabbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 a.cccccccccccccccccccccccccccccccccccccc.......................................a
 a.dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd...........a
-a.ddddddddddd..................................................................a
+a.eeeeeeeeeee..................................................................a
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
 ................................................................................
@@ -46,11 +46,12 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ................................................................................
 ................................................................................
 ................................................................................
-.dddddddddddd....................................................eeeeeeeeeeeeee.
+.dddddddddddd....................................................ffffffffffffff.
 --
 a: fore #6A655C
-b: fore #E08A68 bold
+b: fore #B1B9F9 bold
 c: bold
-d: fore #E08A68
-e: fore #9A9388
+d: fore #F28B82
+e: fore #B1B9F9
+f: fore #9A9388
 no cursor

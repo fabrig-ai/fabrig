@@ -52,6 +52,8 @@ pub struct Transcript {
 #[derive(Hash, Debug)]
 pub struct Runs {
     proofs: Map<u64, RunProof>,
+    /// A live claim's selections within its held charter version, until the run ends.
+    prepared_models: Map<u64, super::llm::PreparedModels>,
     /// Durable proof kept aside until a replacement claim commits.
     replaced: Map<u64, RunProof>,
     /// Correlation while current proofs are restored.
@@ -69,6 +71,7 @@ impl Runs {
     pub(crate) fn new(tasks: u32) -> Self {
         Self {
             proofs: Map::with_capacity(tasks),
+            prepared_models: Map::with_capacity(tasks),
             replaced: Map::with_capacity(tasks),
             restoring_proofs: Map::with_capacity(tasks),
             unreported_restored: Map::with_capacity(tasks),
@@ -267,6 +270,18 @@ impl Runs {
         if let Some(previous) = self.proofs.insert(task, proof).expect("claim proof room reserved") {
             assert!(self.replaced.insert(task, previous) == Ok(None), "one pending replacement per task");
         }
+    }
+
+    pub(super) fn keep_prepared_models(&mut self, task: u64, models: super::llm::PreparedModels) {
+        assert!(self.prepared_models.insert(task, models).is_ok(), "one prepared selection per live task");
+    }
+
+    pub(super) fn prepared_models(&self, task: u64) -> Option<&super::llm::PreparedModels> {
+        self.prepared_models.get(&task)
+    }
+
+    pub(crate) fn forget_prepared_models(&mut self, task: u64) {
+        drop(self.prepared_models.remove(&task));
     }
 
     pub(crate) fn take_proof(&mut self, task: u64) -> Option<RunProof> {

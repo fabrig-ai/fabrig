@@ -71,9 +71,12 @@ pub fn snapshot_preview(
     let mut offered = List::with_capacity(settings.len());
     for &setting in &settings {
         let Setting::Charter(number) = setting else { continue };
-        if let Some(base) = current.charter_for_room(number, items, bounds)
-            && let Some(room) = charter_room(base, current.value(items, setting), bounds, host)
-        {
+        let Some(base) = current.charter_for_room(number, items, bounds) else { continue };
+        // A hole prices the room without unnamed models, but the charter must still be offered.
+        if base.policy.model.is_hole() && current.charter(number, items, bounds).is_none() {
+            continue;
+        }
+        if let Some(room) = charter_room(base, current.value(items, setting), bounds, host) {
             offered.push(room).expect("bounded offered charters");
         }
     }

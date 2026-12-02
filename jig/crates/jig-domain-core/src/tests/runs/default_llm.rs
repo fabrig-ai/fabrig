@@ -203,3 +203,24 @@ fn a_member_whose_authority_allows_none_of_its_charter_s_models_is_refused() {
         Err(tasks::Problem::new(Some(2), tasks::Refusal::Llm { model: 0, why: tasks::LlmFault::Authority }))
     );
 }
+
+#[test]
+fn a_chosen_effort_reads_its_name_in_the_held_record() {
+    const HELD_ALTERNATIVE: usize = 0;
+    const STOCK_MODEL: u8 = 1;
+    const STOCK_LOW: u8 = 2;
+    const STOCK_MEDIUM: u8 = 0;
+    for (stock_effort, expected) in [(STOCK_LOW, "low"), (STOCK_MEDIUM, "high")] {
+        let mut choice = chosen(stock_effort);
+        choice.main.model = STOCK_MODEL;
+        let mut core = task_with_default(Some(choice), None, Some("high"));
+        core.settings.configured_mut().models[usize::from(STOCK_MODEL)].efforts =
+            Box::new([b"medium".as_slice().into(), b"high".as_slice().into(), b"low".as_slice().into()]);
+        core.settings.current_mut().test_charter_mut(1).policy.alternatives[HELD_ALTERNATIVE].efforts =
+            Box::new([b"low".as_slice().into(), b"high".as_slice().into()]);
+        let chosen = core.chosen_policy(TASK);
+        assert_eq!(chosen.model.name.as_ref(), b"subagent", "an effort never falls back to the charter's main");
+        assert_eq!(chosen.model.effort.as_deref(), Some(expected.as_bytes()));
+        assert_eq!(chosen.model.efforts.as_ref(), [Box::from(b"low".as_slice()), Box::from(b"high".as_slice())]);
+    }
+}

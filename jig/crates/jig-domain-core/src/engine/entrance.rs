@@ -69,9 +69,10 @@ pub(super) fn run(
 }
 
 fn settings_facts(core: &Core, items: Box<[settings::Item]>) -> application::SettingsEntrance {
+    let current = core.settings.current();
     application::SettingsEntrance {
-        items,
-        values: settings::preview::PreviewValues::from_current(core.settings.current()),
+        items: settings::returns::complete(current, items),
+        values: settings::preview::PreviewValues::from_current(current),
         names: core.projects.named_projects(),
     }
 }
@@ -114,11 +115,20 @@ pub(super) fn answered(
     assert!(reply.into_token() == REPLY, "the answer names the judged act");
     match (input, verdict) {
         (input, application::ActVerdict::Accept) => Some(input),
-        (Event::Party(party::In::Act { act, .. }), verdict) => {
+        (Event::Party(party::In::Act { act, carrying, .. }), verdict) => {
             let Actor::Party { reply: to, .. } = act.by else { unreachable!("a party's act") };
             let why = match verdict {
                 application::ActVerdict::NotAPerson { party } => Refusal::NotAPerson { party },
-                application::ActVerdict::Refused { at, setting, words } => Refusal::Judged { at, setting, why: words },
+                application::ActVerdict::Refused { at, setting, words } => {
+                    let items: &[settings::Item] = match &carrying {
+                        Some(Carrying::Settings(change)) => &change.items,
+                        Some(Carrying::Proposed(change)) => &change.items,
+                        Some(Carrying::Model(_) | Carrying::Key(_) | Carrying::Application { .. }) | None => &[],
+                    };
+                    let preview = settings::preview::Preview::new(core.settings.current());
+                    let at = settings::returns::stock_position(preview, items, setting).unwrap_or(at);
+                    Refusal::Judged { at, setting, why: words }
+                }
                 application::ActVerdict::Accept => unreachable!("accepted above"),
             };
             out.push(Request::Now(Peer::Party(party::Out::Reply { to, reply: Reply::Refused(why) })));

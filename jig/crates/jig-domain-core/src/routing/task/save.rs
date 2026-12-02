@@ -24,6 +24,13 @@ pub(crate) fn save(
         let _retained = core.remember_question(line);
     }
     if let tasks::Stored::Live(task) | tasks::Stored::Ended(task) = &record {
+        let has_run = match core.tasks.task(task.number) {
+            Some(row) => row.settings.run.is_some(),
+            None => false,
+        };
+        if !has_run {
+            core.runs.forget_prepared_models(task.number);
+        }
         crate::effects::charter_holders::saved(core, task, false);
         if let tasks::Phase::Ended(_) = task.phase {
             core.waits.alarms_mut().forget(task.number);

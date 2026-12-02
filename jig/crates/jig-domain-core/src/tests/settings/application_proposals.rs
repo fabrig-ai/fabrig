@@ -628,6 +628,37 @@ fn proposal_judge_carries_a_made_charter_and_its_overlay() {
 }
 
 #[test]
+fn accepting_a_stock_return_proposal_judges_the_completed_catalogue() {
+    use crate::tests::fixtures::{RETURN_OWN, RETURN_STOCK, omitted_stock};
+    let (mut core, limits) = application_core();
+    let model = core.settings.configured().models[0].clone();
+    let stock = omitted_stock(core.settings.current_mut(), model, RETURN_OWN);
+    let items = Box::new([s::Item { setting: s::Setting::Model(RETURN_OWN), edit: s::Edit::Removed }, set(1, 1)]);
+    let proposal = proposed(&propose(&mut core, &limits, items));
+    let output = ask(
+        &mut core,
+        &limits,
+        decision(proposal, people::ProposalDecision::Accept),
+        Box::new([Box::new([connector::Judged::Accept { size: 7, charters: Box::default() }])]),
+    );
+    let facts = judge_facts(&output);
+    assert!(catalogue_row(&facts.current.catalogue, RETURN_OWN).is_some());
+    let staged = &facts.staged.as_ref().unwrap().catalogue;
+    assert_eq!(catalogue_row(staged, RETURN_OWN), None);
+    assert_eq!(catalogue_row(staged, RETURN_STOCK), Some(&stock));
+}
+
+#[expect(clippy::manual_find, reason = "step tests use the same search without a closure")]
+fn catalogue_row(catalogue: &[s::CatalogueModel], number: u32) -> Option<&s::CatalogueModel> {
+    for row in catalogue {
+        if row.number == number {
+            return Some(row);
+        }
+    }
+    None
+}
+
+#[test]
 fn application_proposal_accepted_judges_and_keeps_the_connectors_values() {
     let (mut core, limits) = application_core();
     let proposal = proposed(&propose(&mut core, &limits, Box::new([set(1, 1)])));

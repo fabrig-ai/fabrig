@@ -65,9 +65,9 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 .ffffffcccddddddcccdddddddcccdddddddddddddddd...ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.
 --
 a: bold
-b: fore #E08A68 bold
+b: fore #B1B9F9 bold
 c: fore #6A655C
 d: fore #9A9388
-e: fore #E08A68
+e: fore #B1B9F9
 f: fore #8FC28F
 cursor 29 3

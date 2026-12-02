@@ -60,6 +60,28 @@ fn palette_colours_and_each_attribute_have_classes() {
 }
 
 #[test]
+fn alarm_paint_takes_the_first_matching_palette_name() {
+    for (scheme, colour, expected) in [
+        (Scheme::Dark, Rgb { red: 0xf2, green: 0x8b, blue: 0x82 }, "<span class=\"f-alarm\">"),
+        (Scheme::Light, Rgb { red: 0xb8, green: 0x66, blue: 0x4e }, "<span class=\"f-accent\">"),
+    ] {
+        assert_eq!(paint_span(Paint { fore: Some(colour), ..Paint::NONE }, scheme), expected, "{scheme:?}");
+    }
+}
+
+#[test]
+fn the_stylesheet_names_the_alarm_in_each_scheme() {
+    let css = stylesheet();
+    for (scheme, alarm) in [("dark", "#F28B82"), ("light", "#B8664E")] {
+        let (_, block) = css.split_once(&format!(".tui-{scheme} {{\n")).expect("scheme selector");
+        let (properties, _) = block.split_once('}').expect("end of the scheme's properties");
+        assert!(properties.contains(&format!("  --alarm: {alarm};\n")), "{scheme}: {properties}");
+    }
+    assert!(css.contains(".f-alarm { --tui-f: var(--alarm); color: var(--tui-f); }"));
+    assert!(css.contains(".b-alarm { --tui-b: var(--alarm); background: var(--tui-b); }"));
+}
+
+#[test]
 fn a_keys_page_links_and_a_mark_keys_has_neighbours_alone() {
     for (key, name) in
         [(Key::Enter, "enter"), (Key::Char('n'), "n"), (Key::Char('"'), "&quot;"), (Key::Control(b'c'), "control c")]
