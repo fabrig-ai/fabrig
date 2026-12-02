@@ -36,7 +36,8 @@ pub use view::copy::sync_offers;
 pub use view::foot::lists::landing_command;
 pub use view::{
     Arrow, HALVES, View, arrow, attended_chat, back, build, calls_key, escape, event, focus, goal_offered, landing,
-    offered, offered_own, pane_key, picked_closable_chat, refused, reply_number, sign_in_drawn, work_runs,
+    offered, offered_own, pane_key, picked_closable_chat, refused, rename_target, reply_number, sign_in_drawn,
+    work_runs,
 };
 
 #[cfg(test)]

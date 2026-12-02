@@ -1794,6 +1794,42 @@ fn close_is_offered_only_for_a_picked_chat_without_work() {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the test looks for a command among the rendered help lines")]
+fn rename_and_its_help_are_offered_only_on_picked_chat_rows() {
+    use crate::{Own, Row};
+    let mut root = close_rows(1); // The design session has work; it can still be renamed.
+    let mut tui = Tui::new(f::ADDRESS);
+    f::event(
+        &mut root,
+        Event::Act {
+            action: d::Action::Pages(d::pages::Act::Terminal(d::pages::terminal::Act::Run {
+                command: d::pages::terminal::Command::Help,
+            })),
+        },
+    );
+    for in_list in [true, false] {
+        if !in_list {
+            slash_words(&mut root);
+        }
+        for (row, offered) in [
+            (Some(Row::Chat { task: CHAT }), true),
+            (Some(Row::Chat { task: OLDER_CHAT }), true),
+            (Some(Row::Goal { task: LIST_GOAL }), false),
+            (Some(Row::Need { object: c::ObjectKey::Question { task: CHAT, message: 1 } }), false),
+            (Some(Row::Role { project: PROJECT, task: 40 }), false),
+            (Some(Row::Start { command: Own::Ask }), false),
+            (None, false),
+        ] {
+            pick(&mut tui, row, in_list);
+            let commands = crate::offered_own(&root, &tui);
+            let notes = foot::read_notes(&root, &tui, &f::words());
+            assert_eq!(commands.contains(&Own::Rename), offered, "{row:?}");
+            assert_eq!(notes.lines.iter().any(|line| line.starts_with(b"/rename")), offered, "{row:?}");
+        }
+    }
+}
+
+#[test]
 fn close_follows_open_before_web_and_tell() {
     use crate::{Own, Row};
     let mut root = close_rows(0);
@@ -1803,7 +1839,7 @@ fn close_follows_open_before_web_and_tell() {
     pick(&mut tui, Some(Row::Chat { task: CHAT }), false);
     slash_words(&mut root);
     let view = build(&root, &tui);
-    let expected = [b"/open".as_slice(), b"/close", b"/web", b"/tell"];
+    let expected = [b"/open".as_slice(), b"/rename", b"/close", b"/web", b"/tell"];
     let mut own = List::with_capacity(u32::try_from(expected.len()).unwrap());
     for node in view.tree().nodes() {
         if node.role == Role::MenuItem
@@ -1817,6 +1853,9 @@ fn close_follows_open_before_web_and_tell() {
         }
     }
     assert_eq!(own.as_slice(), expected);
+    let rename = f::find(view.tree(), Role::MenuItem, b"/rename");
+    assert_eq!(rename.description.as_deref(), Some(b"Rename this chat".as_slice()));
+    assert_eq!(crate::event(&view, rename.id, skein_ui::Act::Press), Some(crate::Event::Own { command: Own::Rename }));
     let close = f::find(view.tree(), Role::MenuItem, b"/close");
     assert_eq!(close.description.as_deref(), Some(b"Close this chat; it stays in Chats".as_slice()));
     assert_eq!(crate::event(&view, close.id, skein_ui::Act::Press), Some(crate::Event::Own { command: Own::Close }));

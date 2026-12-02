@@ -19,7 +19,13 @@ fn task_facts(title: &[u8], ended: bool, hold: Option<w::ChipHold>) -> w::Task {
     task_with_name(CHAT, title, ended, hold, None)
 }
 
-fn task_with_name(number: u64, title: &[u8], ended: bool, hold: Option<w::ChipHold>, name: Option<&[u8]>) -> w::Task {
+pub(super) fn task_with_name(
+    number: u64,
+    title: &[u8],
+    ended: bool,
+    hold: Option<w::ChipHold>,
+    name: Option<&[u8]>,
+) -> w::Task {
     let chip = if ended {
         records::owner_chip_record(w::ChipPhase::Ended, w::Phase::Ended)
     } else if let Some(hold) = &hold {
@@ -71,7 +77,7 @@ fn task_with_name(number: u64, title: &[u8], ended: bool, hold: Option<w::ChipHo
     task
 }
 
-fn offers(acts: &[w::ActKind]) -> Box<[u8]> {
+pub(super) fn offers(acts: &[w::ActKind]) -> Box<[u8]> {
     let mut offers = Vec::new();
     for act in acts {
         let offer = w::Offered { act: act.clone(), admission: w::Admission::Allowed, effect: None };

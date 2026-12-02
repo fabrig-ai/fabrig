@@ -129,7 +129,7 @@ impl Launchpad {
                 Own::Ask => true,
                 Own::Talk => self.talk,
                 Own::Web => self.web,
-                Own::Brief | Own::Needs | Own::Open | Own::Close | Own::Tell | Own::Theme => false,
+                Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Tell | Own::Theme => false,
             }
     }
 
@@ -759,7 +759,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
                 Own::Talk => words.say(Word::TalkStart, &[]),
                 Own::Ask => words.say(Word::AskTemper, &[]),
                 Own::Web => words.say(Word::WebCommand, &[]),
-                Own::Brief | Own::Needs | Own::Open | Own::Close | Own::Tell | Own::Theme => continue,
+                Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Tell | Own::Theme => continue,
             };
             let picked = part.picks(Row::Start { command });
             item(b, picked);

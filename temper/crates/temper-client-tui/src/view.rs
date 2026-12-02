@@ -638,7 +638,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.picked = None;
     view.row_event = None;
     view.focus = view.page.clone();
-    view.list_entry = signed.foot.composer.is_some() && signed.foot.list.is_none();
+    view.list_entry = signed.foot.composer.is_some() && signed.foot.list.is_none() && !signed.foot.renaming;
     let mut row_keys = None;
     if let Body::Launchpad(part) = &signed.body {
         view.chat_return_seen = part.left_off_ready;
@@ -706,20 +706,22 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
         }
     }
     view.escape = foot::draw(&mut b, &signed.foot, &view.words, &mut view.binds, row_keys);
-    view.back = back_event(signed, view.escape.as_ref());
+    view.back = back_event(signed);
     if escape_pauses {
         view.escape = Some(Event::Command { command: temper_client_domain::pages::terminal::Command::Pause });
     }
-    if signed.foot.list.is_none() && view.picked.is_some() {
+    if signed.foot.list.is_none() && view.escape.is_none() && view.picked.is_some() {
         view.escape = Some(Event::Picked { row: None });
     }
     b.close();
     view.render.finish(b, view.shown, out);
 }
-fn back_event(signed: &Signed, list_escape: Option<&Event>) -> Option<Event> {
+fn back_event(signed: &Signed) -> Option<Event> {
     // Questions, offers, proposals and replies stand on their own; other lists must be closed first.
-    if let Some(event) = list_escape {
-        let (Event::Aside { .. } | Event::OffersAside { .. } | Event::ReplyAside { .. }) = event else { return None };
+    if let Some(list) = &signed.foot.list {
+        let (Event::Aside { .. } | Event::OffersAside { .. } | Event::ReplyAside { .. }) = &list.escape else {
+            return None;
+        };
     }
     match &signed.body {
         Body::Chat(_) if signed.foot.talk_name.is_some() => Some(Event::Leave),
@@ -1013,6 +1015,29 @@ pub fn picked_closable_chat<'a>(root: &'a Domain, tui: &Tui) -> Option<&'a jig_c
     root.pages().closable_chat(root.client(), task)
 }
 
+/// The chat whose name the TUI can edit (in the chat or on its picked launchpad row).
+#[must_use]
+pub fn rename_target<'a>(root: &'a Domain, tui: &Tui) -> Option<(u32, &'a jig_client::contract::Chip)> {
+    let pages = root.pages();
+    let client = root.client();
+    if tui.place().is_some() || landing(root) {
+        return None;
+    }
+    if let Some(chat) = pages.chat() {
+        if !chat.renamable(client) {
+            return None;
+        }
+        let task = chat.task(client)?;
+        return Some((task.project, &task.chip));
+    }
+    let (Row::Chat { task }, _) = tui.picked()? else { return None };
+    let row = pages.left_off()?.chat(client, task)?;
+    if row.ended_at.is_some() || temper_client_domain::pages::chats::ended(&row.chip) || tui.closed_chat(task) {
+        return None;
+    }
+    Some((row.project, &row.chip))
+}
+
 /// The TUI's own commands in their offered order (client/tui/pages/README.md).
 #[must_use]
 pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
@@ -1030,6 +1055,9 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
     }
     if root.pages().chat().is_some() {
         commands.push(Own::Open).expect("chat commands counted");
+        if rename_target(root, tui).is_some() {
+            commands.push(Own::Rename).expect("chat commands counted");
+        }
         if web {
             commands.push(Own::Web).expect("web counted");
         }
@@ -1044,6 +1072,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
             let offered = match command {
                 Own::Draft => temper_client_domain::pages::drafts_offered(root, project),
                 Own::Ask | Own::Open | Own::Tell => true,
+                Own::Rename => rename_target(root, tui).is_some(),
                 Own::Close => picked_closable_chat(root, tui).is_some(),
                 Own::Talk => talk::available(root, project),
                 Own::Theme => false,

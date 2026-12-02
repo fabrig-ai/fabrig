@@ -477,7 +477,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     items.push(own_item(*command, words)).expect("web counted");
                 }
             }
-            Own::Brief | Own::Needs | Own::Open | Own::Close | Own::Tell | Own::Theme => {}
+            Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Tell | Own::Theme => {}
         }
     }
     for command in commands {
@@ -509,7 +509,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
         if command == Command::Chats {
             for command in &own {
                 match command {
-                    Own::Brief | Own::Needs | Own::Open | Own::Close | Own::Web | Own::Tell => {
+                    Own::Brief | Own::Needs | Own::Open | Own::Rename | Own::Close | Own::Web | Own::Tell => {
                         items.push(own_item(*command, words)).expect("own commands counted");
                     }
                     Own::Draft | Own::Talk | Own::Ask | Own::Theme => {}
@@ -528,6 +528,7 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         Own::Brief => words.say(Word::BriefCommand, &[]),
         Own::Needs => words.say(Word::NeedsCommand, &[]),
         Own::Open => words.say(Word::OpenCommand, &[]),
+        Own::Rename => words.say(Word::RenameCommand, &[]),
         Own::Web => words.say(Word::WebCommand, &[]),
         Own::Tell => words.say(Word::TellCommand, &[]),
         Own::Theme => words.say(Word::ThemeCommand, &[]),

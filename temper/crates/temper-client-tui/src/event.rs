@@ -60,19 +60,21 @@ pub enum Own {
     Brief,
     Needs,
     Open,
+    Rename,
     Close,
     Web,
     Tell,
     Theme,
 }
 impl Own {
-    pub const ALL: [Own; 10] = [
+    pub const ALL: [Own; 11] = [
         Own::Draft,
         Own::Talk,
         Own::Ask,
         Own::Brief,
         Own::Needs,
         Own::Open,
+        Own::Rename,
         Own::Close,
         Own::Web,
         Own::Tell,
@@ -87,6 +89,7 @@ impl Own {
             Self::Brief => b"/brief",
             Self::Needs => b"/needs",
             Self::Open => b"/open",
+            Self::Rename => b"/rename",
             Self::Close => b"/close",
             Self::Web => b"/web",
             Self::Tell => b"/tell",
