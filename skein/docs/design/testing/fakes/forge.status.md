@@ -13,4 +13,4 @@ cache and the claims checked on every request are present.
   [in flight: change 813].
 - **Not yet:** 2.2: a pull request's size, counted by the fake and written by both protocol layers [in flight: change 532].
 - **Not yet:** 2.3: a held read (`Config.held_reads`): the domain
-  answers every read at its drawn latency.
+  answers every read at its drawn latency [in flight: change 30407].
