@@ -167,6 +167,7 @@ fn child_opening(run: &Run, brief: &[u8], plan: agent::Plan, ordinal: u32, limit
             plan.families,
             plan.granted,
             limits.answer_bytes,
+            run.host_reach,
         ),
         prompt: prompt::child_begin(run.activation),
         summary: copy_of(prompt::SUMMARY),

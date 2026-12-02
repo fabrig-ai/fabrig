@@ -20,7 +20,9 @@ const CONFIG_BYTES: u64 = 1 << 20;
 
 mod document;
 mod endpoints;
+mod host;
 use endpoints::{PreparedEndpoints, build_endpoints, build_limits};
+pub use host::HostPlaces;
 mod native;
 #[cfg(test)]
 use document::Variable;
@@ -116,6 +118,18 @@ fn environment_size_refusal() -> ConfigurationRefusal {
     ConfigurationRefusal::Profile(Refusal::Derived { limit: LimitName::deployment(Layer::Machine, "env_bytes") })
 }
 
+fn environment_bytes(variables: &[machine::Variable]) -> Result<u32, ConfigurationRefusal> {
+    variables
+        .iter()
+        .try_fold(0_u32, |total, entry| {
+            total
+                .checked_add(u32::try_from(entry.name.len()).ok()?)?
+                .checked_add(u32::try_from(entry.value.len()).ok()?)?
+                .checked_add(1)
+        })
+        .ok_or_else(environment_size_refusal)
+}
+
 fn environment_refusal(error: machine::Unencodable) -> ConfigurationRefusal {
     match error {
         machine::Unencodable::Variable { index } | machine::Unencodable::Repeated { index } => {
@@ -194,21 +208,11 @@ fn decode_document(document: Document) -> Result<Decoded, ConfigurationRefusal> 
     }
     let trace = trace::build(document.trace)?;
     let mut environment = Vec::with_capacity(document.environment.len());
-    let mut environment_bytes = 0_u64;
     let mut path = None;
     for variable in document.environment {
         if variable.name == "PATH" {
             path = Some(Box::from(variable.value.as_bytes()));
         }
-        let entry_bytes = variable
-            .name
-            .len()
-            .checked_add(variable.value.len())
-            .and_then(|bytes| bytes.checked_add(1))
-            .ok_or_else(environment_size_refusal)?;
-        environment_bytes = environment_bytes
-            .checked_add(u64::try_from(entry_bytes).map_err(|_| environment_size_refusal())?)
-            .ok_or_else(environment_size_refusal)?;
         environment.push(machine::Variable {
             name: variable.name.into_bytes().into(),
             value: variable.value.into_bytes().into(),
@@ -220,7 +224,7 @@ fn decode_document(document: Document) -> Result<Decoded, ConfigurationRefusal> 
     }
     let declarations = service::profile::Configuration {
         role_bound: None,
-        environment_bytes: u32::try_from(environment_bytes).map_err(|_| environment_size_refusal())?,
+        environment_bytes: environment_bytes(&environment)?,
         endpoints: declarations.into_boxed_slice(),
     };
     let mut limits = service::profile::derive(&profile, &declarations).map_err(ConfigurationRefusal::Profile)?;

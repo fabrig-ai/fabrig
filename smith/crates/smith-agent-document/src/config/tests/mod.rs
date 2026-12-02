@@ -530,3 +530,33 @@ fn invalid_limits_are_refused() {
             if limit == LimitName::deployment(Layer::Service, "limits")));
     }
 }
+
+#[test]
+fn host_environment_overlays_config_and_keeps_agent_controls_private() {
+    let mut document = document();
+    document.environment = [("HOME", "/h"), ("PATH", "/usr/bin"), ("SMITH_PRIVATE", "configured")]
+        .map(|(name, value)| Variable { name: name.into(), value: value.into() })
+        .into();
+    let mut configuration = build(document).expect("configured environment");
+    let own = [
+        ("HOME", "/earlier"),
+        ("HOME", "/s"),
+        ("CARGO_HOME", "/c"),
+        ("SMITH_REACH", "1"),
+        ("SMITH_PROGRAM_FILES", "/p"),
+        ("SMITH_PRIVATE", "inherited"),
+        ("TEMPER_INTERNAL_DUMP_LLM", "/dump"),
+    ]
+    .map(|(name, value)| machine::Variable { name: name.as_bytes().into(), value: value.as_bytes().into() });
+    let places = configuration.apply_host_environment(own).expect("host environment");
+    assert_eq!(places.program_files.as_deref(), Some(b"/p".as_slice()));
+    assert!(places.reach);
+    let entries = configuration.service.environment.command_entries();
+    assert_eq!(
+        entries.iter().map(AsRef::as_ref).collect::<Vec<_>>(),
+        [b"HOME=/s".as_slice(), b"PATH=/usr/bin", b"CARGO_HOME=/c"]
+    );
+    let bytes = u32::try_from(entries.iter().map(|entry| entry.len()).sum::<usize>()).expect("fixture bytes");
+    assert_eq!(configuration.service.limits.machine.env_bytes, bytes);
+    assert_eq!(configuration.declarations.environment_bytes, bytes);
+}

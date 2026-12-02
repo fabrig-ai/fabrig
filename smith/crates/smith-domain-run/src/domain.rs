@@ -20,6 +20,7 @@ use crate::run::{self, Alarm, Conversation, Run};
 #[derive(Debug)]
 pub struct Domain {
     pub(crate) rg_available: bool,
+    pub(crate) host_reach: bool,
     pub(crate) rng: Rng,
     pub(crate) runs: Slab<Run>,
     pub(crate) conversations: Slab<Conversation>,
@@ -48,6 +49,7 @@ impl Domain {
     pub fn new(limits: &Limits, rg_available: bool, seed: u64) -> Domain {
         Domain {
             rg_available,
+            host_reach: false,
             rng: Rng::new(seed),
             runs: Slab::with_capacity(limits.runs),
             conversations: Slab::with_capacity(limits.conversations),
@@ -56,6 +58,13 @@ impl Domain {
             facts: Facts::new(),
             ready: crate::wind_down::Ready::with_capacity(limits.runs),
         }
+    }
+
+    /// Set the startup confinement fact for the runs started by this domain.
+    #[must_use]
+    pub fn with_host_reach(mut self, host_reach: bool) -> Self {
+        self.host_reach = host_reach;
+        self
     }
 
     /// Child closures that may go on after a reclaim point.

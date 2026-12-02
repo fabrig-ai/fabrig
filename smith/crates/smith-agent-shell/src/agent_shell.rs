@@ -9,7 +9,7 @@
 
 use std::io::Write;
 #[cfg(unix)]
-use std::path::Path;
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
 
 use service::profile::{Layer, LimitName, Refusal};
 use skein_io::kernel::{Complete, Exit, Fd, Op, Submit};
@@ -18,6 +18,7 @@ use skein_shell::Host;
 #[cfg(unix)]
 use skein_shell::{Clock, Config as KernelConfig, Kernel, drive};
 use smith_agent_service as service;
+use smith_protocol_program::backend::RunFiles;
 
 use crate::config;
 
@@ -55,6 +56,7 @@ pub struct Agent {
     service: service::Service,
     header: Option<smith_events::SessionStarted>,
     trace_root: Option<Fd>,
+    run_files_root: Option<Fd>,
     roots: Option<std::vec::IntoIter<Fd>>,
     errors: Box<dyn Write>,
     error: Option<Fd>,
@@ -97,9 +99,25 @@ impl Agent {
     pub fn new(
         configuration: config::Configuration,
         resources: Resources,
+        errors: Box<dyn Write>,
+    ) -> Result<Self, String> {
+        Self::with_host_places(configuration, resources, false, RunFiles::Programs, errors)
+    }
+
+    /// Build the invocation with the host's reach and private program-files parent.
+    /// The invocation closes the host's files descriptor after all backends settle.
+    pub fn with_host_places(
+        configuration: config::Configuration,
+        resources: Resources,
+        host_reach: bool,
+        run_files: RunFiles,
         mut errors: Box<dyn Write>,
     ) -> Result<Self, String> {
-        let prepared = match prepare(configuration, &resources) {
+        let run_files_root = match &run_files {
+            RunFiles::Host { root, .. } => Some(*root),
+            RunFiles::Programs | RunFiles::Unavailable => None,
+        };
+        let prepared = match prepare(configuration, &resources, host_reach, run_files, run_files_root.is_some()) {
             Ok(prepared) => prepared,
             Err(why) => {
                 diagnostic(errors.as_mut(), &why);
@@ -112,6 +130,7 @@ impl Agent {
             service: prepared.service,
             header: prepared.header,
             trace_root: prepared.trace_root,
+            run_files_root,
             roots: resources.roots.map(|roots| roots.into_vec().into_iter()),
             errors,
             error: resources.error,
@@ -279,10 +298,16 @@ fn open_root(_path: &[u8], _maximum: u32) -> (Result<Fd, ()>, Box<[u8]>) {
     (Err(()), Box::new([]))
 }
 
-fn extra_operations(configuration: &config::Configuration, resources: &Resources, root_count: usize) -> Option<u32> {
+fn extra_operations(
+    configuration: &config::Configuration,
+    resources: &Resources,
+    root_count: usize,
+    has_run_files: bool,
+) -> Option<u32> {
     u32::try_from(root_count)
         .ok()?
         .checked_add(u32::from(resources.error.is_some()))
+        .and_then(|count| count.checked_add(u32::from(has_run_files)))
         .and_then(|count| count.checked_add(u32::from(configuration.trace.is_some() && resources.trace.is_none())))
         .and_then(|count| {
             // An unbound program leaves one inherited root for the shell to close.
@@ -293,7 +318,13 @@ fn extra_operations(configuration: &config::Configuration, resources: &Resources
         })
 }
 
-fn prepare(mut configuration: config::Configuration, resources: &Resources) -> Result<PreparedAgent, String> {
+fn prepare(
+    mut configuration: config::Configuration,
+    resources: &Resources,
+    host_reach: bool,
+    run_files: RunFiles,
+    has_run_files: bool,
+) -> Result<PreparedAgent, String> {
     #[cfg(not(unix))]
     validate_hosted(&configuration, resources)?;
     configuration
@@ -306,8 +337,8 @@ fn prepare(mut configuration: config::Configuration, resources: &Resources) -> R
     if root_count > usize::try_from(configuration.service.limits.domain.run.directories).expect("directory bound") {
         return Err("inherited agent roots exceed the directory limit".into());
     }
-    let extra_operations =
-        extra_operations(&configuration, resources, root_count).ok_or_else(|| derivation_refusal("routes"))?;
+    let extra_operations = extra_operations(&configuration, resources, root_count, has_run_files)
+        .ok_or_else(|| derivation_refusal("routes"))?;
     let queue =
         configuration.service.limits.queue.checked_add(extra_operations).ok_or_else(|| derivation_refusal("queue"))?;
     let operations = service::program_operations(&configuration.service)
@@ -337,7 +368,7 @@ fn prepare(mut configuration: config::Configuration, resources: &Resources) -> R
         },
         limits: header_limits,
     });
-    let mut service = service::Service::new(configuration.service, resources.seed)
+    let mut service = service::Service::with_host_places(configuration.service, resources.seed, host_reach, run_files)
         .map_err(|error| format!("agent configuration cannot start: {error:?}"))?;
     #[cfg(unix)]
     let unused_program_root = adopt_program_root(&mut service, resources)?;
@@ -445,6 +476,9 @@ impl Host for Agent {
         if let Some(answered) = service::done(&self.service) {
             self.finish(answered);
             while let Some(fd) = self.roots.as_mut().and_then(Iterator::next) {
+                self.close(fd);
+            }
+            if let Some(fd) = self.run_files_root.take() {
                 self.close(fd);
             }
             if let Some(fd) = self.error.take() {
@@ -608,6 +642,13 @@ fn run_configured(
         .resolve(errors.as_mut())
         .map_err(config::ConfigurationRefusal::detail)
         .inspect_err(|why| diagnostic(errors.as_mut(), why))?;
+    let places = configuration
+        .apply_host_environment(std::env::vars_os().map(|(name, value)| smith_protocol_machine::Variable {
+            name: name.into_encoded_bytes().into(),
+            value: value.into_encoded_bytes().into(),
+        }))
+        .map_err(config::ConfigurationRefusal::detail)
+        .inspect_err(|why| diagnostic(errors.as_mut(), why))?;
     let seed = skein_shell::seed()
         .map_err(|errno| format!("kernel seed failed (errno {errno})"))
         .inspect_err(|why| diagnostic(errors.as_mut(), why))?;
@@ -625,7 +666,12 @@ fn run_configured(
             program.parent = None;
         }
     }
-    let mut agent = Agent::new(
+    let run_files = if programs.is_some() {
+        places.program_files.map_or(RunFiles::Programs, open_run_files)
+    } else {
+        RunFiles::Programs
+    };
+    let mut agent = Agent::with_host_places(
         configuration,
         Resources {
             input: Fd::new(0),
@@ -638,6 +684,8 @@ fn run_configured(
             roots: None,
             programs,
         },
+        places.reach,
+        run_files,
         errors,
     )?;
     if let Some(dumps) = dumps {
@@ -647,6 +695,18 @@ fn run_configured(
         .map_err(|error| format!("agent kernel cannot open: {error}"))
         .inspect_err(|why| diagnostic(agent.errors.as_mut(), why))?;
     Ok(drive(&mut kernel, &Clock::new(), &mut agent))
+}
+
+#[cfg(unix)]
+fn open_run_files(path: Box<[u8]>) -> RunFiles {
+    let directory = Path::new(OsStr::from_bytes(&path));
+    if directory.is_absolute()
+        && crate::program::private_directory(directory).ok() == Some(true)
+        && let Ok(root) = skein_shell::open_root(directory)
+    {
+        return RunFiles::Host { path, root };
+    }
+    RunFiles::Unavailable
 }
 
 #[cfg(unix)]
