@@ -17,8 +17,18 @@ pub fn without_overlay<'a>(
     added: &[u8],
     added_parts: &[c::CharterPart],
 ) -> Option<(&'a [u8], &'a [c::CharterPart])> {
-    let instructions = temper_charter_set::without_overlay(instructions, added)?;
-    Some((instructions, parts.strip_suffix(added_parts)?))
+    let base = if added.is_empty() {
+        instructions
+    } else if added == instructions {
+        b""
+    } else {
+        let base = instructions.strip_suffix(added)?.strip_suffix(b"\n\n")?;
+        if base.is_empty() {
+            return None;
+        }
+        base
+    };
+    Some((base, parts.strip_suffix(added_parts)?))
 }
 
 /// Input files stacked by one apply call, separate from delegate counts.
