@@ -1,4 +1,6 @@
 use jig_client_protocol_wire::Record as _;
+#[path = "tests/back.rs"]
+mod back;
 #[path = "tests/close.rs"]
 mod close;
 #[path = "tests/copy.rs"]
@@ -2111,27 +2113,7 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     let activity = read_exchange(&duties, "activity");
     let mut task = records::task_record();
     task.project = 3;
-    let chip = chat_chip(7, b"Choices");
-    let mut reader = Reader::new(chip.rows.as_ref());
-    let mut rows = Vec::new();
-    while let Some(bytes) = skein_codec::piece::split(&mut reader).unwrap() {
-        let mut fact = w::Fact::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
-        if let w::Fact::Chip(row) = fact {
-            let mut row = row;
-            let mut fields = row.value;
-            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5 });
-            row.value = fields;
-            fact = w::Fact::Chip(row);
-        } else if let w::Fact::ChipDetails(row) = fact {
-            let mut row = row;
-            let mut fields = row.value;
-            fields.live_delegates = 0;
-            row.value = fields;
-            fact = w::Fact::ChipDetails(row);
-        }
-        rows.push(fact);
-    }
-    task.chip = records::chip_from_rows(&rows);
+    task.chip = reply_chip();
     task.activity = 1;
     task.result = None;
     task.waits_on = w::WaitsOn::News;
@@ -2163,6 +2145,30 @@ fn reply_host_with_draft(draft: Option<w::NotePage>) -> Host {
     host.frame();
     assert_eq!(temper_client_tui::reply_number(&host.view, b"3"), Some(Event::ReplyAside { turn: REPLY_TURN }));
     host
+}
+
+fn reply_chip() -> w::Chip {
+    let chip = chat_chip(7, b"Choices");
+    let mut reader = Reader::new(chip.rows.as_ref());
+    let mut rows = Vec::new();
+    while let Some(bytes) = skein_codec::piece::split(&mut reader).unwrap() {
+        let mut fact = w::Fact::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
+        if let w::Fact::Chip(row) = fact {
+            let mut row = row;
+            let mut fields = row.value;
+            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5 });
+            row.value = fields;
+            fact = w::Fact::Chip(row);
+        } else if let w::Fact::ChipDetails(row) = fact {
+            let mut row = row;
+            let mut fields = row.value;
+            fields.live_delegates = 0;
+            row.value = fields;
+            fact = w::Fact::ChipDetails(row);
+        }
+        rows.push(fact);
+    }
+    records::chip_from_rows(&rows)
 }
 
 fn message_offer() -> Box<[u8]> {

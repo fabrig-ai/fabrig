@@ -304,6 +304,10 @@ impl Host {
         }
         let project = self.root.pages().project();
         let due = matches!(report, Report::Due);
+        if matches!(&report, Report::Key(_)) && self.state().wanted_chat().is_some() {
+            // Even a key with no event keeps the focus where it was drawn.
+            self.tell(Told::WantChat { task: None });
+        }
         match report {
             Report::Listening { port } => self.listening(port, &mut duties),
             Report::Returned(returned) => duties.answer = Some(self.returned(&returned)),
@@ -500,6 +504,9 @@ impl Host {
         };
         self.theme = tui::theme(scheme, self.background);
         self.build_view();
+        if self.state().wanted_chat().is_some() && self.view.chat_return_seen() {
+            self.tell(Told::WantChat { task: None });
+        }
         if self.state().picked() != self.view.picked() {
             match self.view.picked() {
                 Some((row, in_list)) => self.tell(Told::Picked { row: Some(row), in_list }),
@@ -854,14 +861,7 @@ impl Host {
                 self.tell(Told::Cleared);
                 self.quit(duties);
             }
-            tui::Event::Command { command: TuiCommand::New } => {
-                self.pressed(TuiCommand::New.name());
-                if let Some(project) = self.root.pages().project() {
-                    self.went(Address::Home { project });
-                } else {
-                    self.tell(Told::Cleared);
-                }
-            }
+            tui::Event::Command { command: TuiCommand::New } => self.new_chat(None),
             tui::Event::Command { command: TuiCommand::Goal } => {
                 if tui::goal_offered(&self.root)
                     && let Some(chat) = self.root.pages().chat()
@@ -927,6 +927,8 @@ impl Host {
                     self.went(Address::Home { project });
                 } else if self.state().place().is_some() {
                     self.change_place(None);
+                } else if let Address::Chat { task } = *self.root.pages().address() {
+                    self.new_chat(Some(task));
                 } else {
                     self.tell(Told::Cleared);
                 }
@@ -1035,6 +1037,18 @@ impl Host {
             self.act(Act::ChatWords { words });
         } else {
             self.tell(Told::CommandWords { value: words });
+        }
+    }
+
+    fn new_chat(&mut self, wanted: Option<u64>) {
+        self.pressed(TuiCommand::New.name());
+        if let Some(project) = self.root.pages().project() {
+            self.went(Address::Home { project });
+            if wanted.is_some() {
+                self.tell(Told::WantChat { task: wanted });
+            }
+        } else {
+            self.tell(Told::Cleared);
         }
     }
 

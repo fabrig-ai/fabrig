@@ -36,6 +36,7 @@ pub(crate) struct Launchpad {
     pub lines: List<Line>,
     pub start: Start,
     pub left_off: List<LeftOff>,
+    pub left_off_ready: bool,
     pub picked: Option<(Row, bool)>,
     pub needs: Box<[NeedRow]>,
     pub team: List<TeamRow>,
@@ -285,6 +286,22 @@ fn home(part: &mut Launchpad, root: &Domain, project: u32, me: &c::Me, words: &W
     }
     part.team = team_rows(root, project, me, words, wall);
     part.left_off = left_off(root, tui, me, words, wall, &mut part.tick);
+    if let Some(task) = tui.wanted_chat() {
+        // Settle on the first frame with the section, or when the chat read shows no row.
+        part.left_off_ready = !part.left_off.is_empty()
+            || jig_client::shapes::template(me, project, jig_client::shapes::CHAT).is_none()
+            || match root.pages().left_off() {
+                Some(reads) => reads.chats(root.client()).is_some(),
+                None => false,
+            };
+        let wanted = Row::Chat { task };
+        for left in &part.left_off {
+            if left.row() == wanted {
+                part.picked = Some((wanted, true));
+                break;
+            }
+        }
+    }
     let mut needs = List::with_capacity(5);
     for prompt in shared::need_prompts(root, words.view()).into_iter().take(5) {
         let project = match prompt.project {
@@ -420,6 +437,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
         lines: List::with_capacity(11),
         start: Start::Ordinary,
         left_off: List::with_capacity(3),
+        left_off_ready: true,
         picked: tui.picked(),
         needs: Box::default(),
         team: List::with_capacity(4),
@@ -438,6 +456,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
                 {
                     if wall < until && !answered(root, number) {
                         part.start = Start::Reading;
+                        part.left_off_ready = false;
                         part.tick = Some(until);
                         let reading = words.say(Word::ReadingProject, &[Hole::Name(project.clone())]);
                         push(&mut part.lines, Role::Paragraph, &reading, Some(look::HINT));

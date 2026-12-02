@@ -65,6 +65,10 @@ pub(crate) struct Signed {
 }
 
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the frame's conversation, box, list and return facts are independent"
+)]
 pub struct View {
     render: skein_ui::View,
     words: Words,
@@ -86,6 +90,7 @@ pub struct View {
     conversation: bool,
     box_empty: bool,
     list_entry: bool,
+    chat_return_seen: bool,
 }
 impl View {
     #[must_use]
@@ -111,6 +116,7 @@ impl View {
             conversation: false,
             box_empty: false,
             list_entry: false,
+            chat_return_seen: false,
         }
     }
     /// The pick on the displayed launchpad, absent if the row is no longer drawn.
@@ -125,6 +131,11 @@ impl View {
             Some((_, in_list)) => in_list,
             None => false,
         }
+    }
+    /// Whether this frame settles the wanted chat row, even if it is absent.
+    #[must_use]
+    pub const fn chat_return_seen(&self) -> bool {
+        self.chat_return_seen
     }
     /// The box's node for a key that returns from the list to edit it.
     #[must_use]
@@ -491,6 +502,7 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         view.picked = None;
         view.box_empty = false;
         view.list_entry = false;
+        view.chat_return_seen = true;
         view.shown = view.shown.wrapping_add(1);
         view.binds.events.clear();
         let words = &view.words;
@@ -559,10 +571,16 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
         };
         let start_ended = if let Body::Launchpad(part) = &body { part.start == launchpad::Start::Ended } else { false };
         let mut foot = foot::read(root, tui, &view.words, wall);
-        if let Body::Chat(_) = &body {
-            foot.working = working::read(&mut view.work_seen, root, &view.words, wall);
-        } else {
-            view.work_seen = None;
+        match &body {
+            Body::Launchpad(part) => {
+                view.work_seen = None;
+                // Words kept in the box cannot open a command list while the rows hold focus.
+                if let Some((_, true)) = part.picked {
+                    foot.list = None;
+                }
+            }
+            Body::Chat(_) => foot.working = working::read(&mut view.work_seen, root, &view.words, wall),
+            Body::Place(_) | Body::Starting(_) | Body::Welcome(_) => view.work_seen = None,
         }
         if !tui.calls_shown() && body.has_run() {
             foot.calls = foot::Calls::Folded;
@@ -599,6 +617,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
     view.focus = view.page.clone();
     view.list_entry = signed.foot.composer.is_some() && signed.foot.list.is_none();
     if let Body::Launchpad(part) = &signed.body {
+        view.chat_return_seen = part.left_off_ready;
         view.rows = part.rows();
         if let Some((row, in_list)) = part.picked {
             for index in 0..view.rows.len() {
@@ -618,6 +637,7 @@ pub(crate) fn signed(view: &mut View, signed: &Signed, out: &mut Queue<Patch>) {
             }
         }
     } else {
+        view.chat_return_seen = true;
         view.rows.clear();
     }
     view.reply.clone_from(&signed.foot.reply);
@@ -676,9 +696,8 @@ fn back_event(signed: &Signed, list_escape: Option<&Event>) -> Option<Event> {
         let (Event::Aside { .. } | Event::OffersAside { .. } | Event::ReplyAside { .. }) = event else { return None };
     }
     match &signed.body {
-        Body::Place(_) => Some(Event::Back),
         Body::Chat(_) if signed.foot.talk_name.is_some() => Some(Event::Leave),
-        Body::Chat(_) => Some(Event::Command { command: temper_client_domain::pages::terminal::Command::New }),
+        Body::Place(_) | Body::Chat(_) => Some(Event::Back),
         Body::Starting(_) | Body::Welcome(_) | Body::Launchpad(_) => None,
     }
 }
@@ -874,10 +893,14 @@ pub fn arrow(view: &View, arrow: Arrow) -> Option<Event> {
         return None;
     }
     let Some((index, true)) = view.picked else {
-        return if arrow == Arrow::Up { Some(Event::Picked { row: Some(*view.rows.get(0)?) }) } else { None };
+        return match arrow {
+            Arrow::Up | Arrow::Down => Some(Event::Picked { row: Some(*view.rows.get(0)?) }),
+            Arrow::Tab | Arrow::BackTab | Arrow::Open => None,
+        };
     };
     let current = section(*view.rows.get(index)?);
     let next = match arrow {
+        Arrow::Up if index == 0 => return Some(Event::Picked { row: None }),
         Arrow::Up => index.saturating_sub(1),
         Arrow::Down => index.saturating_add(1),
         Arrow::Tab => {
