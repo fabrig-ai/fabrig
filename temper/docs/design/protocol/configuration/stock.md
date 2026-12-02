@@ -110,8 +110,10 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   `delegate`.
   smith's host part counts a run's brief beside its tools, so a brief
   is rendered within the room its charter leaves. At `temper-box init`'s
-  models the host part's bound is that of their smallest window, which
-  init's scripted model sets at `gpt-6-luna`'s (`../setup/init.md`, 6): it
+  agent the host part's bound is the room its endpoints leave, each a
+  window of 1,048,576 and an output of 48,000, the window and output of
+  every stock model but the scripted one, whose window is `gpt-6-luna`'s
+  (`../setup/init.md`, 6; section 6): it
   holds the largest stock charter's non-brief host part, charter 5
   with its Report contract, instructions and all four parts,
   and the control family's plan form of `change`
@@ -216,8 +218,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   prices), since a person may pick any of them and a charter's order
   falls to any of them: sized by the first alone, K would admit no run on
   Astra 6 where Opus 5.5 comes first. At `temper-box init`'s models that is
-  Fable 5.1's, its window at its cache write's price, 13,517 (Astra 6's is
-  10,896), so K is 54,068 and a chat's 24K 1,297,632. A run is admitted only with two of them free (its reserve,
+  Fable 5.1's, its window at its cache write's price and its output of
+  48,000 at its output's, 15,508 (Astra 6's is 12,886), so K is 62,032
+  and a chat's 24K 1,488,768. A run is admitted only with two of them free (its reserve,
   reserve turns 1 + 1), so its allowance is K = 4C: its admission and
   room for its working turns; and at least four units for each of a
   charter's run turns (256 for the chat's 64), so that where C is small
@@ -253,7 +256,8 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   are every deployment's defaults, the stock's providers being every
   deployment's, and the scripted model is the box's, beside its scripted
   provider (`providers.md`, 2 and 4). Each has a window of 1,048,576 and an
-  output of 8,192, whatever a provider allows; takes the efforts `low`,
+  output of 48,000, the scripted model its own 8,192 ("The stock's output
+  is temper's 48,000", below); takes the efforts `low`,
   `medium`, `high`, `xhigh` and `max`, low to high, so that a picker has
   one scale, where Terra and Luna also take OpenAI's `none`; is
   priced for cached input as for input, with no cache write of its own,
@@ -307,14 +311,27 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   (`../../draft/claude-api.md`, section 5). jig prices a completion's
   worst case at the dearest of its input kinds' prices, so Claude's cache
   write raises C (Budgets in runs of the costliest model, above).
-- **Claude's output stays 8,192.** On the direct route it bounds thinking
-  and the answer together, since `max_tokens` is the declared output
-  (skein's `llm/wire.md`, 1.7), as OpenAI's reasoning models' output
-  already does. Up to Anthropic's 128,000 would raise every Claude run's
-  worst-case completion, and so C and every budget below, and the
-  agent's largest turn (`settings-output.md`, 1), for a cut no run has shown; the
-  walk on a real key after `claude-api.md`'s step 1 shows whether a
-  delegated change at the stock's efforts is cut (`stock.md`, section 9).
+- **The stock's output is temper's 48,000.** Every stock model declares
+  the largest reply its model allows, unless temper needs less, and then
+  the largest temper allows (the user, 2026-12-02). Each of the eight
+  allows 128,000: OpenAI's model pages for GPT-6.2 Sol, GPT-6.1 Sol, GPT-6
+  Astra, GPT-6.1 Terra and GPT-6 Luna, read on 2026-12-02 ("128,000 max
+  output tokens"), and Anthropic's for Opus 5.5, Sonnet 5.5 and Fable 5.1
+  (smith's `shell/settings.md`). temper allows 48,000, its stock agent's
+  endpoints' output (`derived.md`, section 3; `settings-output.md`, 1),
+  so each of the eight declares 48,000, and the scripted model keeps its
+  own. On the direct route Claude's output bounds thinking and the answer
+  together, since `max_tokens` is the declared output (skein's
+  `llm/wire.md`, 1.7), as OpenAI's reasoning models' output already does.
+  It raises every run's worst-case completion, and so C and every budget
+  that follows it (Budgets in runs of the costliest model, above). The
+  host part and the agent's largest turn don't move: smith derives both
+  from the agent's endpoints (smith's `protocol/limits-derivation.md`, 1.6
+  and 1.9), whose output each stock model now declares, so a stock
+  model's room is the agent's room exactly, which smith's admission of a
+  charter's models takes (`../../domain/agent/charter.md`, 5). Lifting
+  temper's own limit toward the models' 128,000 is separate work
+  (section 9).
 
 ## 7. Limits and floors
 
@@ -445,7 +462,12 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   `domain/engine/settings.md`, 3), and the release's notes name each default
   it changed. A setting a deployment changed keeps its change; a reset
   removes the stored change, as a change of its own, and the setting
-  follows the default again.
+  follows the default again. The stock models' output of 48,000 is such a
+  default (section 6): a stock model a deployment kept takes it at the
+  next start; one whose output it changed keeps its change, a whole
+  model's (jig's `domain/engine/settings-store.md`, 1), so dev.fabrig.ai's
+  models 1 and 4, changed to 48,000, then equal the stock; and a task's
+  stored choice keeps its model, which it names by number.
 
 ## 9. Open questions
 
@@ -464,7 +486,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   landing; the request bound covers
   temper's parts, not Claude Code's own MCP-attached overhead.
 
-- **Claude's output on a key** ("Claude's output stays 8,192"): whether
-  Claude's models declare more, up to Anthropic's 128,000, against the
-  budgets and the largest turn a larger output raises. Default: 8,192,
-  until the walk on a real key shows a delegated change cut.
+- **A stock output past temper's 48,000** ("The stock's output is
+  temper's 48,000"): each stock model allows 128,000, and temper's stock
+  agent's endpoints take 48,000. Lifting that limit raises the agent's
+  largest turn, its payload and the carriers that follow them
+  (`derived.md`), with the budgets' C. Default: 48,000, until that work
+  lifts temper's limit.
