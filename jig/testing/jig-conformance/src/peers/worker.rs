@@ -40,6 +40,7 @@ impl Peers {
                         hello: link::Hello {
                             fresh: false,
                             reads_usage: true,
+                            models: false,
                             jobs: Box::default(),
                             bounds: spec.bounds.clone(),
                             slots,
@@ -256,6 +257,7 @@ impl Peers {
                 }
             }
             host::Down::AssignJob(_)
+            | host::Down::ModelGiven(_)
             | host::Down::TurnBusy { .. }
             | host::Down::PartBusy { .. }
             | host::Down::Refuse { .. } => {}

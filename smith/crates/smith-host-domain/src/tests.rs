@@ -361,6 +361,7 @@ fn empty_charter() -> crate::Charter {
     let bytes = 0_u64;
     let value = run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: Duration::ZERO },

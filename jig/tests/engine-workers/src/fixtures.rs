@@ -48,6 +48,8 @@ pub const SIZES: jig_protocol_worker_wire::sizes::Sizes = jig_protocol_worker_wi
     call_name: 16,
     tool_name: 16,
     call_input: 16,
+    model_record: 437,
+    model_refusal: 256,
     answer: 16,
     result: 16,
     detail: 16,
@@ -460,6 +462,7 @@ pub fn worker_without(kind: jig_protocol_worker_wire::Kind) -> skein_fake_channe
         Kind::PartKept => ", part_kept: PartKept",
         Kind::PartBusy => ", part_busy: PartBusy",
         Kind::ReadUsage => ", read_usage: ReadUsage",
+        Kind::ModelGiven => ", model_given: ModelGiven",
         _ => panic!("an optional responder kind"),
     };
     assert_eq!(wire::SCHEMA.matches(phrase).count(), 1);

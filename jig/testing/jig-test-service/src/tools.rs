@@ -42,6 +42,7 @@ impl Tools {
                 let decoded = self.decode(channel, (run, attempt), &name, &tool, &input);
                 host::In::Call(Box::new(host::Call { run, attempt, name, tool, input, writes, deadline, decoded }))
             }
+            LinkUp::Model { run, attempt, call, model } => host::In::Model { run, attempt, call, model },
             LinkUp::Answer { run, attempt, answer } => {
                 let end = if let jig_domain_link::Ending::Ended { outcome, .. } = &answer.ending {
                     Some(result(outcome))

@@ -1785,6 +1785,7 @@ fn released_into(
         | Delivery::Host(_)
         | Delivery::AssignedJob { .. }
         | Delivery::Link { .. }
+        | Delivery::ModelGiven { .. }
         | Delivery::ForgeCall { .. }
         | Delivery::Bound { .. }
         | Delivery::Procedure { .. }

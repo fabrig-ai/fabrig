@@ -84,6 +84,7 @@ pub(super) fn place_claim(
             hello: link::Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::new([]),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::ZERO,

@@ -11,6 +11,7 @@ fn assignment(charter: &engine::Charter, ended_by: tasks::EndedBy) -> engine::As
         live: jig_domain_host::LiveAsk::NONE,
         charter: charter.number,
         run: Box::new(engine::RunCharter {
+            carried_models: engine::CarriedModels::All,
             revision: 1,
             ended_by,
             conversation: false,

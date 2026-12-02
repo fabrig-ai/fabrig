@@ -77,6 +77,7 @@ fn hosted_calling(requester: tasks::Party, flags: tasks::Flags) -> (Engine, Env<
                 hello: link::Hello {
                     fresh: false,
                     reads_usage: true,
+                    models: false,
                     jobs: Box::new([]),
                     bounds: fixtures::bounds(),
                     slots: 1,

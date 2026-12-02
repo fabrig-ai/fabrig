@@ -577,7 +577,11 @@ fn deployment_charter_room_is_exact_for_whole_and_overlaid_settings() {
                 offered: Some(Box::new(fields.clone())),
                 overlay: if overlaid { Some(Box::new(words.clone())) } else { None },
             };
-            let deployment = temper_engine_domain_settings::charter_room::snapshot(&[facts], CHARTER, &limits, &host);
+            let mut model = temper_engine_step_kit::room::added_model();
+            model.number = 1;
+            model.model = fields.policy.model.clone();
+            let deployment =
+                temper_engine_domain_settings::charter_room::snapshot(&[facts], &[model], CHARTER, &limits, &host);
             let offered = &deployment.offered[0];
             assert_eq!(
                 (offered.bytes.min(offered.wakes[0].bytes).min(offered.wakes[1].bytes), offered.parts),
@@ -949,7 +953,8 @@ pub(crate) fn settled(root: &mut Domain, env: &Env<Limits>, input: PartyInput) -
                     crate::try_step(root, env, Event::Store(crate::StoreInput::Committed { number, fill: 0 })).unwrap();
                 }
                 Request::Store(crate::StoreRequest::Catalogue { .. })
-                | Request::Party(PartyRequest::Catalogue { .. }) => {}
+                | Request::Party(PartyRequest::Catalogue { .. })
+                | Request::LimitSettingsCommitted { .. } => {}
                 Request::Party(PartyRequest::Deliver(Delivery::WebReply { reply, .. })) => return reply,
                 other => panic!("unexpected settings output: {other:?}"),
             }

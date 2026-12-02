@@ -70,6 +70,7 @@ pub(crate) fn connected_own_worker(limits: &Limits) -> jig_domain_fleet::Domain 
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 slots: limits.fleet.engine_slots,
                 stop_bound: Duration::ZERO,
                 bounds: bounds(),

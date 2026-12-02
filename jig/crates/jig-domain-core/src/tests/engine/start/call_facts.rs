@@ -111,6 +111,7 @@ fn workers(world: &mut World) {
                 hello: link::Hello {
                     fresh: false,
                     reads_usage: true,
+                    models: false,
                     slots: 1,
                     stop_bound: Duration::ZERO,
                     bounds: super::fixtures::bounds(),

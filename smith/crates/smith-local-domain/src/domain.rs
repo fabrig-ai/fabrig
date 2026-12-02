@@ -531,6 +531,16 @@ fn parent_request(domain: &mut Domain, env: &Env<Limits>, event: parent::Request
                 deadline,
                 out,
             ),
+            host::Ask::Model { .. } => command(
+                &mut domain.agent,
+                env.now,
+                env.wall,
+                parent::Event::Answer {
+                    agent: domain.child.run().expect("call belongs to started spawned run"),
+                    call,
+                    reply: host::Reply::Model(host::ModelReply::Refused(Box::from(&b"this host gives no model"[..]))),
+                },
+            ),
             host::Ask::Host { .. } => command(
                 &mut domain.agent,
                 env.now,

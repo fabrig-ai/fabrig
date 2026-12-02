@@ -51,6 +51,7 @@ pub(crate) fn main(
             .expect("admitted schema text aggregate");
     }
     Opening {
+        given: false,
         tell_parts: false,
         conversation: charter.conversation,
         final_turn: None,

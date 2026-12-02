@@ -115,6 +115,15 @@ impl Workers {
         }
         Some(delivery(now, channel, host::LinkDown::Assign { assignment }, values))
     }
+    pub fn model_given(&self, given: jig_domain_core::engine::host::GivenModel) -> host::LinkDown {
+        let jig_domain_core::engine::host::GivenModel { run, attempt, call, model, account } = given;
+        let llm = jig_protocol_charter::given_model(model, account);
+        let answer = match jig_protocol_charter::encode_llm(llm, self.endpoints.as_slice()) {
+            Some(bytes) => host::ModelAnswer::Llm(bytes),
+            None => host::ModelAnswer::Refused(b"model record could not be encoded".as_slice().into()),
+        };
+        host::LinkDown::ModelGiven { run, attempt, call, answer }
+    }
     pub fn send(
         &mut self,
         now: Time,

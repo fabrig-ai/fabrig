@@ -91,7 +91,8 @@ fn limits(context: &Context<'_>, out: &mut String) {
         line(out, &format!("    \"{name}\","));
     }
     line(out, "];\n\nimpl Limits {");
-    expectation(out, bounds.len().checked_add(4).expect("source length"));
+    // The array expression takes two lines beside its fields; Clippy omits the function braces.
+    expectation(out, bounds.len().checked_add(2).expect("source length"));
     line(out, "    #[must_use]\n    pub fn values(&self) -> List<u32> {\n        List::from_boxed([");
     for (name, _, _) in bounds {
         line(out, &format!("            self.{name},"));

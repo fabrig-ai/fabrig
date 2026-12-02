@@ -219,30 +219,39 @@ fn render(text: &mut Text, returned: &Returned) {
             };
             render_usage(text, *used, *left, budget);
         }
-        Returned::Refused { refusal } => {
-            text.put(b"refused reason=");
-            text.put(match refusal {
-                run::AskRefusal::TooLarge { bound: _ } => b"too-large",
-                run::AskRefusal::Name => b"name",
-                run::AskRefusal::NotGranted => b"not-granted",
-                run::AskRefusal::TooMany => b"too-many",
-                run::AskRefusal::UnknownLlm => b"unknown-llm",
-                run::AskRefusal::Unworkable => b"unworkable",
-                run::AskRefusal::Over => b"over",
-            });
-            match refusal {
-                run::AskRefusal::TooLarge { bound } => {
-                    text.put(b" bound=");
-                    text.number(*bound);
-                }
-                run::AskRefusal::Name
-                | run::AskRefusal::NotGranted
-                | run::AskRefusal::TooMany
-                | run::AskRefusal::UnknownLlm
-                | run::AskRefusal::Unworkable
-                | run::AskRefusal::Over => {}
-            }
+        Returned::Refused { refusal } => render_ask_refusal(text, refusal),
+    }
+}
+
+fn render_ask_refusal(text: &mut Text, refusal: &run::AskRefusal) {
+    text.put(b"refused reason=");
+    text.put(match refusal {
+        run::AskRefusal::TooLarge { bound: _ } => b"too-large",
+        run::AskRefusal::Name => b"name",
+        run::AskRefusal::NotGranted => b"not-granted",
+        run::AskRefusal::TooMany => b"too-many",
+        run::AskRefusal::UnknownLlm => b"unknown-llm",
+        run::AskRefusal::Model { .. } => b"model",
+        run::AskRefusal::Unworkable => b"unworkable",
+        run::AskRefusal::Over => b"over",
+    });
+    match refusal {
+        run::AskRefusal::TooLarge { bound } => {
+            text.put(b" bound=");
+            text.number(*bound);
         }
+        run::AskRefusal::Model { name, why } => {
+            text.put(b"\nmodel ");
+            text.put(name);
+            text.put(b": ");
+            text.put(why);
+        }
+        run::AskRefusal::Name
+        | run::AskRefusal::NotGranted
+        | run::AskRefusal::TooMany
+        | run::AskRefusal::UnknownLlm
+        | run::AskRefusal::Unworkable
+        | run::AskRefusal::Over => {}
     }
 }
 

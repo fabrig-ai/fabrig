@@ -148,6 +148,35 @@
   Task reads decide nothing and keep no named-call record. Escalations name
   their task and hold revision and give this recovery call. Read access does
   not grant messages or amendments to ended tasks, or the subscribe family.
+- **A run's models beyond its named ones.** `read_models {from?}` lists
+  the models a run may give a sub-agent beyond those its charter names
+  (jig's `domain/hosts/charters.md`, 3, *What a run carries of its
+  models*), answered by the engine from the run's task as a sub-agent's
+  call resolves one (*A model at a sub-agent's call*), so the read lists
+  exactly what a call would give: in number order, those the catalogue
+  has withdrawn since left out, a line each,
+  `` `NAME`: efforts E1, E2, at E; speeds S1, S2, at S; per U tokens: input I, cached C, output O, cache writes W; S1: input I, cached C, output O ``,
+  its efforts and the one a call takes where it declares any, its
+  speeds and the one a call takes (`standard` for its provider's) where
+  it declares any, its prices in the deployment's unit, cache writes
+  where priced apart, then each speed's, figures with thousands' commas:
+  `` `gpt-6.2-sol`: efforts low, medium, high, at high; per 1,000,000 tokens: input 125, cached 12, output 1,000 ``.
+  A page holds as many whole lines as `read_task`'s room does, from the
+  model numbered `from`, the first where it is left out, then `next: N`,
+  N the next model's number, where any are left; with none at all,
+  `No model beyond the run's named ones is offered.` It decides
+  nothing and keeps no named-call record.
+  - **Declared** where the run's charter carries `more` and to no other
+    run, its offer line `Offered where a run may give a sub-agent a
+    model beyond its charter's named ones.`, its description `Models a
+    sub-agent may run on beyond the offer's named ones; from=next.`
+    Declaring it moves the contract's version by one, as `measure` did
+    (`declarations.md`, 4).
+  - **The offer's fixed line,** smith's `more` (smith's
+    `domain/run.md`, 5.3), set where the run has a model beyond the
+    named: `It may also run on any other model the deployment offers;
+    read_models lists them.`, the same bytes whatever the catalogue
+    holds (`room.md`, 4.3).
 - **A run's subscriptions take its task's room.** `subscribe`, to a task
   or a timer, and `subscribe_forge` each take one of the task's
   subscriptions, in its one room of `tasks.subscriptions` and one more

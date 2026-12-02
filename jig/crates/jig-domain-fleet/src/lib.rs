@@ -82,7 +82,7 @@ pub use boundary::{
     Answer, Assignment, AttemptState, AttemptView, Event, GrantName, HostKind, HostView, Kinds, Message, Outcome,
     Placement, PlacementConstraint, Refusal, Request, Terminal, Turned, Undelivered, Withdrawal, WorkerAdmission,
 };
-pub use call::{CallRefused, CallRoute, admit_call, answer_call, mark_call_begun, pending_call_name};
+pub use call::{CallRefused, CallRoute, admit_call, answer_call, check_model_call, mark_call_begun, pending_call_name};
 pub use channel::{JobRefusal, JobShort, JobShortfall, job_short};
 pub use domain::{Domain, fire, resume, step};
 pub use facts::Fact;

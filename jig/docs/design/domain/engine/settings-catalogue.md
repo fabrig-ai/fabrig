@@ -124,10 +124,17 @@ models and a charter name.
   provider's standard speed, else at the model's default speed, withdrawn ones dropped, the main the
   first left; then, with the rest, every other model in number order,
   while it stays within `settings.alternatives` and `run_bytes`. A
-  resolution with no model is a *reference* fault. What a run reads, what
-  the fleet needs and what the tasks child checks a choice against is the
-  resolution; a setting's value, a read and a proposal keep the charter as
-  set, so that a new model needs no charter's change. Each record holds
+  resolution with no model is a *reference* fault. What the fleet needs,
+  what the tasks child checks a choice against and the models a run may
+  use, its task's choice over it, is the resolution; a setting's value, a
+  read and a proposal keep the charter as set, so that a new model needs
+  no charter's change. Its **named part**, the same resolution with
+  nothing added for the rest, is what a run's charter carries of it and
+  what a charter's room is judged on (temper's
+  `temper/docs/design/domain/agent/room.md`, 4.1): a model of the rest
+  reaches a run only when one of its sub-agents is given it, listed by
+  the run's read and resolved at that call (`../hosts/charters.md`, 3),
+  so the catalogue's size never meets a run's first message. Each record holds
   the model's speeds with its other members, and as its speed the one
   just given, none for standard. A charter's speed for a model is one
   the model declares, by its own name, or `standard`, or none: a

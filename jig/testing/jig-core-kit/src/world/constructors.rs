@@ -152,6 +152,7 @@ impl World {
                         hello: Hello {
                             fresh: false,
                             reads_usage: true,
+                            models: false,
                             jobs: Box::default(),
                             bounds: jig_test_profile::fixtures::bounds(),
                             stop_bound: Duration::from_millis(100),
@@ -201,6 +202,7 @@ impl World {
                     hello: Hello {
                         fresh: false,
                         reads_usage: true,
+                        models: false,
                         jobs: Box::default(),
                         bounds: jig_test_profile::fixtures::bounds(),
                         stop_bound: Duration::ZERO,
@@ -270,6 +272,8 @@ impl World {
             protocol,
             host_calls: Vec::new(),
             host_answers: Vec::new(),
+            model_answers: Vec::new(),
+            given_models: Vec::new(),
             inbound: Vec::new(),
             inbound_runs: Vec::new(),
             answers: Vec::new(),

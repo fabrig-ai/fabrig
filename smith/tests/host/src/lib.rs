@@ -457,6 +457,7 @@ pub fn charter_value(bytes: u64) -> host::Charter {
     use smith_domain::run;
     let value = run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: skein_lib::Duration::ZERO },

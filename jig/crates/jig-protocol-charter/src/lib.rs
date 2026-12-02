@@ -7,6 +7,8 @@
 #![forbid(unsafe_code)]
 extern crate alloc;
 
+use smith_charter::Record;
+
 #[rustfmt::skip]
 mod generated {
     pub mod channel {
@@ -36,8 +38,8 @@ pub use boundary::{
     Section, Speed, TextRule, Tool, ToolEffect, VerdictRule, WorkspaceTools,
 };
 pub use call::{CallKey, call_key, call_name};
-pub use charter::charter;
-pub use encode::{EndpointName, encode};
+pub use charter::{charter, given_model};
+pub use encode::{EndpointName, encode, encode_llm};
 pub use hosted::{RootParts, hosted, message, now_title};
 pub use identity::run_identity;
 pub use result::{Field, RunResult, Unreadable, result};
@@ -48,4 +50,10 @@ pub use smith_domain_run::Mode;
 #[must_use]
 pub const fn limits() -> smith_charter::v5::Limits {
     smith_charter::v5::CEILINGS
+}
+
+/// The encoded bound of one standalone `Llm` at the charter ceilings (jig/docs/design/protocol/channel/README.md, 10).
+#[must_use]
+pub fn model_record_bound() -> Option<u64> {
+    smith_charter::Llm::encoded_bound(&limits())
 }

@@ -187,6 +187,8 @@ fn domain(inventory: &mut Inventory, limits: &smith_domain::Limits) -> Option<()
         accounts,
         endpoints,
         configured_endpoint_bytes,
+        // The per-record codec bound is already shown at channel.model_llm_llm.
+        child_model_bytes: _,
         decoded_call_bytes,
         content_edge_records,
         skew,

@@ -46,7 +46,7 @@ mod records {
                 LinkUp::Logins { .. } => Record::Logins,
                 LinkUp::SignedOut { .. } => Record::SignedOut,
                 LinkUp::Turn { .. } => Record::Turn,
-                LinkUp::Call { .. } => Record::Call,
+                LinkUp::Call { .. } | LinkUp::Model { .. } => Record::Call,
                 LinkUp::JobAnswer { .. } | LinkUp::Answer { .. } => Record::Answer,
                 LinkUp::Piece { .. } => Record::Piece,
                 LinkUp::Activity { .. } => Record::Activity,

@@ -152,6 +152,39 @@ pub fn admit_call(
     writes: bool,
     open: bool,
 ) -> Result<ReplyTo, CallRefused> {
+    let id = call_owner(domain, limits, channel, (run, attempt), name, open)?;
+    let id = domain
+        .calls
+        .insert(PendingCall { attempt: id, name: copy_of(name), writes, begun: None })
+        .expect("room for a call was checked");
+    Ok(ReplyTo::new(id.token()))
+}
+
+/// Apply the same attempt, name and room fence to an immediately answered
+/// model read, without taking a named-call slot.
+///
+/// # Errors
+/// As for `admit_call`.
+pub fn check_model_call(
+    domain: &mut Domain,
+    limits: &crate::Limits,
+    channel: Token,
+    address: (Token, Token),
+    name: &[u8],
+    open: bool,
+) -> Result<(), CallRefused> {
+    call_owner(domain, limits, channel, address, name, open)?;
+    Ok(())
+}
+
+fn call_owner(
+    domain: &mut Domain,
+    limits: &crate::Limits,
+    channel: Token,
+    (run, attempt): (Token, Token),
+    name: &[u8],
+    open: bool,
+) -> Result<Id<Attempt>, CallRefused> {
     let Some(id) = owned(domain, channel, run, attempt) else {
         domain.facts.push(Fact::Dropped);
         return Err(CallRefused::Unavailable);
@@ -163,11 +196,7 @@ pub fn admit_call(
     if !open || domain.calls.is_full() {
         return Err(CallRefused::Busy);
     }
-    let id = domain
-        .calls
-        .insert(PendingCall { attempt: id, name: copy_of(name), writes, begun: None })
-        .expect("room for a call was checked");
-    Ok(ReplyTo::new(id.token()))
+    Ok(id)
 }
 
 /// The worker's name for a pending call, for a refusal that leaves its reply with the parent.

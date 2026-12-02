@@ -100,6 +100,40 @@ Its `hosted` puts a run's whole hand-over together from the assignment the engin
   endpoint names no account (../accounts-sources.md, 1; smith's
   `protocol/programs.md`, section 3); the charter's waiting time, and
   whether a run resumes its transcript or starts fresh.
+- **What a run carries of its models:** its main model and, of the
+  models its sub-agents may use, those its charter's named part holds
+  (`../engine/settings-catalogue.md`, 1), by name, in its choice's
+  order; the others are its **models beyond the named**, in number
+  order, each as its choice gives it. Where it has one, its charter
+  carries the application's words for them in smith's `more`, and the
+  application offers its read of them (temper's
+  `temper/docs/design/domain/agent/tools.md`, 5); a run of a charter
+  without the rest never has one. So a run's charter names the models
+  its charter names, whatever the catalogue holds.
+- **A model at a sub-agent's call** (`../../protocol/channel/records.md`,
+  `model`): the core answers by the run's task, its LLM choice at its
+  run's revision as its run takes it. A name among its models beyond the
+  named is given its record as the run's start gives one (above): its
+  effort and speed as the choice has them, its endpoint, window, output
+  and prices, and the account the run's grants hold for its provider.
+  Refused, each with its words: a name not among them, `model NAME is
+  not one this run may give a sub-agent`; one the catalogue has
+  withdrawn since, `model NAME is no longer offered`; one whose provider
+  the run's grants hold no account for, `model NAME has no account this
+  run may use`. It is a read: decided at once, kept in no named-call
+  record, answered busy where the fleet's live calls are full, as a
+  call is (`../../protocol/channel/records.md`, 1). The run's own
+  checks of a record, its budget and its agent's limits, are smith's
+  (smith's `domain/run.md`, 5.3).
+- **A worker of a build without models given** (`model given` absent
+  from its layout, `../../protocol/channel/layouts.md`, 4.1) is sent its
+  run's charter as before: every model its sub-agents may use, carried,
+  and no `more`, so a run it hosts offers what it offered. Such a
+  charter is not what the room judged
+  (`temper/docs/design/domain/agent/room.md`, 4.3): one that no longer
+  fits that worker's allowance is refused as any charter that doesn't
+  fit is (`temper/docs/design/domain/agent/room.md`, 3), for as long as
+  a redeploy leaves such a worker connected.
 - **What jig asks of smith's budget** (smith's `domain/budget.md`
   ): before each completion, its sub-agents' included, smith reserves
   that completion's most (its input at the highest input rate, its

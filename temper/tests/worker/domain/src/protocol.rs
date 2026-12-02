@@ -25,6 +25,19 @@ pub fn endpoints_with_dialect(dialect: u32) -> Endpoints {
     Endpoints::new(entries)
 }
 
+/// Take the same model decode hand-out as in the worker service.
+#[must_use]
+pub fn model_decoded(
+    agent: Token,
+    call: Token,
+    model: &[u8],
+    bytes: &[u8],
+    dialect: u32,
+) -> temper_worker_domain::Event {
+    let reply = jig_protocol_worker_agents::route::decode_model(model, bytes, &endpoints_with_dialect(dialect));
+    temper_worker_domain::Event::ModelDecoded { agent, call, reply }
+}
+
 /// A finite charter as the engine writes it, with a budget, a report
 /// contract and a model.
 #[must_use]
@@ -49,6 +62,7 @@ pub fn charter() -> Box<[u8]> {
     let tools = Tools { contract: 1, families, wait: false, deliver: None, save: false, host: List::with_capacity(0) };
     let record = Charter {
         check_timeout: None,
+        more: None,
         instructions: Box::new([]),
         brief: List::with_capacity(0),
         tools,

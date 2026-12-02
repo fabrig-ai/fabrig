@@ -1258,7 +1258,8 @@ fn cut_saved(hub: &host::Hub, items: Token) -> bool {
             | host::LinkUp::Part { .. }
             | host::LinkUp::Turn { .. }
             | host::LinkUp::Guides { .. }
-            | host::LinkUp::Call { .. } => continue,
+            | host::LinkUp::Call { .. }
+            | host::LinkUp::Model { .. } => continue,
         };
         match answer.ending {
             host::Ending::Failed { failure: host::Failure::Cancelled(host::Reason::Shutdown), work, .. }

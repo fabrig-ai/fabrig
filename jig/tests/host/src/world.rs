@@ -659,7 +659,7 @@ impl World {
             Event::Agent(FromAgent::Called { owner, call, ask }) => {
                 let delivery = match ask {
                     host::Ask::Save { .. } | host::Ask::Deliver { .. } => true,
-                    host::Ask::Relay { .. } => false,
+                    host::Ask::Relay { .. } | host::Ask::Model { .. } => false,
                 };
                 Taken::Called { owner: *owner, call: crate::fixtures::callback(call), delivery }
             }
@@ -713,6 +713,7 @@ impl World {
                 | LinkDown::Cancel { .. }
                 | LinkDown::Asked { .. }
                 | LinkDown::Relayed { .. }
+                | LinkDown::ModelGiven { .. }
                 | LinkDown::PartKept { .. }
                 | LinkDown::TurnKept { .. },
             )
@@ -855,6 +856,7 @@ impl World {
                 | LinkUp::AccountRefused { .. }
                 | LinkUp::Ask { .. }
                 | LinkUp::Call { .. }
+                | LinkUp::Model { .. }
                 | LinkUp::Turn { .. }
                 | LinkUp::JobAnswer { .. },
             )
@@ -955,7 +957,9 @@ impl World {
                 }
                 self.send_engine(Request::Up(LinkUp::Answer { run, attempt, answer }));
             }
-            Request::Up(LinkUp::Call { run, attempt, ref call, .. }) => {
+            Request::Up(
+                LinkUp::Call { run, attempt, ref call, .. } | LinkUp::Model { run, attempt, ref call, .. },
+            ) => {
                 assert!(self.relays.insert((run, attempt, call.clone())), "a relay starts once");
                 self.send_engine(request);
             }
@@ -988,6 +992,7 @@ impl World {
                     match reply {
                         CallAnswer::Delivered(_) => {}
                         CallAnswer::Relayed { .. }
+                        | CallAnswer::Model(_)
                         | CallAnswer::Unavailable
                         | CallAnswer::Busy
                         | CallAnswer::Withdrawn
@@ -1002,6 +1007,7 @@ impl World {
                     CallAnswer::Unavailable => self.stats.unavailable += 1,
                     CallAnswer::Busy => self.stats.busy += 1,
                     CallAnswer::Relayed { .. }
+                    | CallAnswer::Model(_)
                     | CallAnswer::Delivered(_)
                     | CallAnswer::Withdrawn
                     | CallAnswer::Unsent => {}
@@ -1086,7 +1092,10 @@ impl World {
         while let Some(delivery) = self.wire.next(self.now) {
             match delivery {
                 Delivery::Host { event, stale } => {
-                    if let Event::Down(LinkDown::Relayed { run, attempt, call, .. }) = &event {
+                    if let Event::Down(
+                        LinkDown::Relayed { run, attempt, call, .. } | LinkDown::ModelGiven { run, attempt, call, .. },
+                    ) = &event
+                    {
                         if stale || !self.relays.contains(&(*run, *attempt, call.clone())) {
                             continue;
                         }
@@ -1096,7 +1105,9 @@ impl World {
                 }
                 Delivery::Engine(request) => {
                     self.trace.log(self.now, format_args!("engine <- {request:?}"));
-                    if let Request::Up(LinkUp::Call { run, attempt, call, .. }) = &request
+                    if let Request::Up(
+                        LinkUp::Call { run, attempt, call, .. } | LinkUp::Model { run, attempt, call, .. },
+                    ) = &request
                         && !self.relays.contains(&(*run, *attempt, call.clone()))
                     {
                         continue;

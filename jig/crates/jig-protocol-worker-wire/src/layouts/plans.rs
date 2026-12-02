@@ -101,6 +101,7 @@ impl Plans {
             }
             for (nested, mode) in [
                 (Nested::Charter, Mode::Keep),
+                (Nested::Llm, Mode::Keep),
                 (Nested::Result, Mode::Read),
                 (Nested::Turn, Mode::Read),
                 (Nested::Turn, Mode::Keep),

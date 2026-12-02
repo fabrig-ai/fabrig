@@ -3,14 +3,14 @@
 use crate::room::limit_change;
 use crate::{Domain, KindValue};
 use alloc::boxed::Box;
-use jig_domain_contract::settings::CharterFacts;
+use jig_domain_contract::settings::{CatalogueModel, CharterFacts};
 use jig_domain_core_vocabulary::engine::application::SettingsEntrance;
 use jig_domain_core_vocabulary::people::Refusal;
 
 impl Domain {
-    pub(crate) fn give_deployment_charters(&mut self, charters: &[CharterFacts]) {
+    pub(crate) fn give_deployment_charters(&mut self, charters: &[CharterFacts], catalogue: &[CatalogueModel]) {
         let reviewer = self.forge.charters().review;
-        self.forge.give_deployment_charters(snapshot(charters, reviewer, &self.limits, &self.host_part));
+        self.forge.give_deployment_charters(snapshot(charters, catalogue, reviewer, &self.limits, &self.host_part));
     }
 }
 

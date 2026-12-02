@@ -42,13 +42,23 @@ impl Relays {
         self.order.truncate(to);
         true
     }
-    pub(crate) fn replay(&self, index: u32) -> Option<Frame> {
+    pub(crate) fn end_kind(&mut self, run: Token, attempt: Token, call: &[u8], kind: u16) -> bool {
+        let key = (run, attempt, bytes::copy_of(call));
+        if let Some(record) = self.records.get(&key)
+            && record.kind() == kind
+        {
+            return self.end(run, attempt, call);
+        }
+        false
+    }
+
+    pub(crate) fn replay(&self, index: u32) -> Option<(&Key, &Frame)> {
         let key = self.order.get(index)?;
         let record = self.records.get(key)?;
-        Some(copy(record))
+        Some((key, record))
     }
 }
-fn copy(record: &Frame) -> Frame {
+pub(crate) fn copy(record: &Frame) -> Frame {
     let mut copy = frame_writer(record.kind(), record.body_len()).expect("retained frame bounds");
     copy.put(record.bytes().get(8..).expect("retained header")).expect("retained body");
     copy.finish().expect("retained frame")

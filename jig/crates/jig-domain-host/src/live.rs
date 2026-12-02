@@ -44,6 +44,7 @@ pub(crate) fn pop_activity(domain: &mut Hub) -> Option<LinkUp> {
             | LinkUp::Limited { .. }
             | LinkUp::AccountRefused { .. }
             | LinkUp::Call { .. }
+            | LinkUp::Model { .. }
             | LinkUp::Part { .. }
             | LinkUp::Turn { .. }
             | LinkUp::JobAnswer { .. }

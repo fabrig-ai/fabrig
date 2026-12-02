@@ -665,6 +665,12 @@ continue to reflect the owner's own pause and drain.
     which resolve those the charter names, and smith's start goes to the
     agent typed. One that does not decode fails the start as invalid
     (3).
+  - **A model given** (`../../protocol/channel/records.md`, 2), its
+    record decoded with the same endpoints as a charter's LLMs, goes to
+    the agent typed as its call's answer; one that does not decode is
+    answered refused, naming the model and why, so the run goes on
+    (smith's `domain/run.md`, 5.3). The hub carries the call up by its
+    name as it carries a host tool's, and its answer down as bytes.
   - **Up,** each turn, call name and result is encoded for the hub, and
     each of smith's channel facts is decoded into jig's typed activity
     (5), so the hub and jig's channel carry jig's activity, never

@@ -142,6 +142,7 @@ fn live_work(world: &mut jig_core_world::world::World, signed: u64) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::from_millis(1),

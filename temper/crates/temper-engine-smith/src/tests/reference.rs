@@ -116,13 +116,19 @@ fn each_offered_line_agrees_with_the_runs_declarations() {
         families.ask.0 | families.delegate.0 | families.settings,
         u64::MAX,
     ] {
-        for bits in 0_u64..16 {
+        for bits in 0_u64..32 {
             let authority = if bits & 1 != 0 { families.read.0 } else { 0 }
                 | if bits & 2 != 0 { families.message.0 } else { 0 }
                 | if bits & 4 != 0 { families.settings } else { 0 }
                 | if bits & 8 != 0 { families.ask.0 } else { 0 };
-            let offered =
-                crate::calls::tools_for(skein_lib::Duration::from_secs(1), Tools(charter), Tools(authority), false);
+            let more = bits & 16 != 0;
+            let offered = crate::calls::tools_for(
+                skein_lib::Duration::from_secs(1),
+                Tools(charter),
+                Tools(authority),
+                false,
+                more,
+            );
             let asking = temper_engine_domain::asking(Tools(charter));
             for spec in &SPECS {
                 let name = core::str::from_utf8(spec.name).expect("tool UTF-8");
@@ -131,6 +137,9 @@ fn each_offered_line_agrees_with_the_runs_declarations() {
                 let line = entry.lines().find(|line| line.starts_with("Offered ")).expect("offering line");
                 let expected = match line {
                     "Offered to every run but an asking one." => !asking,
+                    "Offered where a run may give a sub-agent a model beyond its charter's named ones." => {
+                        !asking && more
+                    }
                     "Offered where the run's charter names the settings family and its authority holds it." => {
                         charter & authority & families.settings != 0 && (!asking || name == "propose_settings")
                     }

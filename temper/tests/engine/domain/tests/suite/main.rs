@@ -34,6 +34,7 @@ mod issue_projection;
 mod loads;
 mod mark;
 mod memory;
+mod model_calls;
 mod notes_load;
 mod open;
 mod opened;

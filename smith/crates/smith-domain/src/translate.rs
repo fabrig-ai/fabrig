@@ -69,6 +69,7 @@ pub(crate) fn spec(
     program: Option<&crate::Program>,
 ) -> Option<(Spec, Offered)> {
     let Opening {
+        given: _,
         tell_parts,
         final_turn,
         host_tools,

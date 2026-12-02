@@ -198,6 +198,7 @@ fn project_world() -> (World, u64) {
             hello: jig_domain_link::Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::from_millis(1),

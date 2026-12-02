@@ -91,9 +91,9 @@ pub use crate::{
         live::LiveAsk,
         run_choice::{RunAllowance, RunChoice, RunWait},
         state::{
-            EFFORT_BYTES, EFFORTS, GoalRoute, MODEL_DESCRIPTION_BYTES, MODEL_NAME_BYTES, Model, PendingRelay,
-            PersonProposalRoute, PersonTaskRoute, RestoringProof, RoutedCall, RunAdmission, RunCharter, RunPolicy,
-            Speed, Transcript, most_costly, reserve_floor,
+            CarriedModels, EFFORT_BYTES, EFFORTS, GoalRoute, MODEL_DESCRIPTION_BYTES, MODEL_NAME_BYTES, Model,
+            PendingRelay, PersonProposalRoute, PersonTaskRoute, RestoringProof, RoutedCall, RunAdmission, RunCharter,
+            RunPolicy, Speed, Transcript, most_costly, reserve_floor,
         },
         transcript_text::{CUT_TURN_TEXT, TranscriptRow, TranscriptText},
         waits::reports::{check_report, reported_wait},

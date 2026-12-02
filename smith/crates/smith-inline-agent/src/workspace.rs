@@ -91,6 +91,7 @@ pub(crate) fn parent_answer(call: Call, reply: host::Reply) -> Option<smith::Eve
         Call::Delivery(owner) => match reply {
             host::Reply::Delivery(delivery) => Some(smith::Event::Delivered { owner, delivery }),
             host::Reply::Host { .. }
+            | host::Reply::Model(_)
             | host::Reply::Busy
             | host::Reply::Unavailable
             | host::Reply::Withdrawn

@@ -66,8 +66,14 @@ pub(super) fn bodies(inventory: &mut Inventory, limits: &smith_channel::Limits) 
         list_row_efforts: _,
         list_row_efforts_item: _,
         list_rows_rows: _,
+        model_llm_llm,
+        model_words_words,
+        model_ask_model,
     } = *limits;
     inventory.layer = Layer::Channel;
+    inventory.value("model_llm_llm", Value::Bytes(u64::from(model_llm_llm)))?;
+    inventory.value("model_words_words", Value::Bytes(u64::from(model_words_words)))?;
+    inventory.value("model_ask_model", Value::Bytes(u64::from(model_ask_model)))?;
     inventory.value("directory_name", Value::Bytes(u64::from(directory_name)))?;
     inventory.value("directory_path", Value::Bytes(u64::from(directory_path)))?;
     inventory.value("directory_results_some", Value::Bytes(u64::from(directory_results_some)))?;

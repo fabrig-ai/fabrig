@@ -1006,6 +1006,7 @@ impl World {
                     hello: Hello {
                         fresh: false,
                         reads_usage: true,
+                        models: false,
                         jobs: self.settings.job.into_iter().collect(),
                         bounds: crate::fixtures::bounds(),
                         slots,

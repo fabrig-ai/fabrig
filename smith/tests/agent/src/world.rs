@@ -355,6 +355,7 @@ pub struct World<B: Backend = Typed> {
     pushes: Vec<run::Delivery>,
     delivery_names: Vec<(run::CallName, Time)>,
     host_history: crate::host_referee::History,
+    model_calls: Vec<ModelLookup>,
     resumed_host: Option<Box<[u8]>>,
     host_pending: BTreeMap<(u64, u32), Option<Key>>,
     host_decision: Option<run::HostAnswer>,
@@ -599,6 +600,7 @@ impl<B: Backend> World<B> {
             pushes: Vec::new(),
             delivery_names: Vec::new(),
             host_history: crate::host_referee::History::with_reply_cap(settings.limits.run.host_reply_bytes),
+            model_calls: Vec::new(),
             resumed_host: None,
             host_pending: BTreeMap::new(),
             host_decision: None,
@@ -700,6 +702,15 @@ impl<B: Backend> World<B> {
     pub fn pending_host_calls(&self) -> Vec<&crate::host_referee::Submission> {
         self.host_history
             .submissions()
+            .iter()
+            .filter(|call| self.host_pending.get(&(call.relay.owner.raw(), call.relay.attempt)) == Some(&None))
+            .collect()
+    }
+
+    /// Model lookups waiting on the same parent terminal bridge as host tools.
+    #[must_use]
+    pub fn pending_model_calls(&self) -> Vec<&ModelLookup> {
+        self.model_calls
             .iter()
             .filter(|call| self.host_pending.get(&(call.relay.owner.raw(), call.relay.attempt)) == Some(&None))
             .collect()
@@ -1621,7 +1632,14 @@ impl<B: Backend> World<B> {
                 );
                 self.flights.get_mut((Family::Delivery, owner)).expect("submitted delivery").key = Some(key);
             }
-            Request::HostCall { host_run, relay, name, tool, effect, input, deadline } => {
+            Request::HostCall { host_run, relay, name, ask: run::HostAsk::Model { model }, deadline } => {
+                assert_eq!(host_run, self.host_run, "lookup keeps its logical run scope");
+                assert!(self.now < deadline);
+                assert!(self.parent_host_calls, "model story must supply its own host decision");
+                self.model_calls.push(ModelLookup { relay, name, model, at: self.now, deadline });
+                assert!(self.host_pending.insert((relay.owner.raw(), relay.attempt), None).is_none());
+            }
+            Request::HostCall { host_run, relay, name, ask: run::HostAsk::Tool { tool, effect, input }, deadline } => {
                 assert_eq!(host_run, self.host_run, "the host call keeps the caller's logical run scope");
                 self.host_history
                     .submit(crate::host_referee::Submission {
@@ -1693,6 +1711,7 @@ impl<B: Backend> World<B> {
                         run::HostReply::Unanswered(run::Unanswered::Lost)
                     }
                     run::HostReply::Busy => run::HostReply::Busy,
+                    run::HostReply::Model(_) => unreachable!("canned replies answer host tools only"),
                     run::HostReply::Withdrawn => run::HostReply::Withdrawn,
                     run::HostReply::Unsent => run::HostReply::Unsent,
                     run::HostReply::TooLarge => run::HostReply::TooLarge,
@@ -1715,7 +1734,9 @@ impl<B: Backend> World<B> {
             }
             Request::WithdrawHost { relay } => {
                 self.host_withdrawals.push((self.now, relay));
-                self.host_history.withdraw(relay).expect("withdraw retains terminal");
+                if !self.model_calls.iter().any(|call| call.relay == relay) {
+                    self.host_history.withdraw(relay).expect("withdraw retains terminal");
+                }
                 assert!(self.host_pending.contains_key(&(relay.owner.raw(), relay.attempt)));
             }
             Request::Unauthorized { grant } => self.unauthorized.push((self.now, grant)),
@@ -1782,7 +1803,15 @@ impl<B: Backend> World<B> {
             }
             Delivery::Host { relay, reply } => {
                 self.host_terminals.push((relay, self.now, reply.clone()));
-                self.host_history.terminal(self.now, relay, &reply).expect("one host terminal");
+                if let Some(call) = self.model_calls.iter().find(|call| call.relay == relay) {
+                    if let run::HostReply::Model(run::ModelReply::Llm(llm)) = &reply
+                        && llm.model == call.model
+                    {
+                        self.model_prices.insert(llm.model.clone(), ModelPrices::of(llm));
+                    }
+                } else {
+                    self.host_history.terminal(self.now, relay, &reply).expect("one host terminal");
+                }
                 self.host_pending.remove(&(relay.owner.raw(), relay.attempt)).expect("host relay pending");
                 self.stage.push(Event::HostReturned { relay, reply });
                 self.terminals += 1;
@@ -2273,6 +2302,7 @@ pub fn charter(settings: &Settings) -> run::Charter {
     let llm = main_model(settings.endpoint, settings.window);
     run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: finishing_reserve(settings, change),
@@ -2687,6 +2717,16 @@ impl World<Typed> {
         world.parent_deliveries = true;
         world
     }
+}
+
+/// A model lookup as observed at the parent boundary.
+#[derive(Debug)]
+pub struct ModelLookup {
+    pub relay: run::RelayName,
+    pub name: run::CallName,
+    pub model: Box<[u8]>,
+    pub at: Time,
+    pub deadline: Time,
 }
 
 #[cfg(test)]

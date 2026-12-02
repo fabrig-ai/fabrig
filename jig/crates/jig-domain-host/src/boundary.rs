@@ -387,9 +387,19 @@ pub enum Finish {
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Ask {
     /// Keep the workspace unchecked, with a delivery terminal and the time left.
-    Save { deadline: Duration },
+    Save {
+        deadline: Duration,
+    },
     /// A host tool call, carrying its charter name, write flag, input and time left.
-    Relay { tool: Box<[u8]>, writes: bool, input: Box<[u8]>, deadline: Duration },
+    Relay {
+        tool: Box<[u8]>,
+        writes: bool,
+        input: Box<[u8]>,
+        deadline: Duration,
+    },
+    Model {
+        model: Box<[u8]>,
+    },
     Deliver {
         title: Box<[u8]>,
         body: Box<[u8]>,
@@ -402,7 +412,11 @@ pub enum Ask {
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum CallAnswer {
     /// The engine's answer to a relayed call, as it is.
-    Relayed { error: bool, text: Box<[u8]> },
+    Relayed {
+        error: bool,
+        text: Box<[u8]>,
+    },
+    Model(crate::ModelAnswer),
     /// How the delivery went.
     Delivered(Delivery),
     /// The run is cancelled or ending: nothing was done. A delivery in flight as
@@ -447,6 +461,7 @@ impl Event {
                 | crate::LinkDown::Message { .. } => true,
                 crate::LinkDown::Asked { .. }
                 | crate::LinkDown::Relayed { .. }
+                | crate::LinkDown::ModelGiven { .. }
                 | crate::LinkDown::TurnKept { .. }
                 | crate::LinkDown::PartKept { .. }
                 | crate::LinkDown::Acknowledge { .. }

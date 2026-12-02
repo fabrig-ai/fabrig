@@ -91,6 +91,7 @@ fn goal_rows(mut part: Part) -> Part {
         Part::Jig(
             Answer::RunText(_)
             | Answer::RelatedTaskText(_)
+            | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Waits(_)
@@ -253,6 +254,7 @@ fn question(address: &Address, gathered: &Gathered) -> Option<(u64, u64)> {
         Part::Jig(
             Answer::RunText(_)
             | Answer::RelatedTaskText(_)
+            | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)
@@ -308,6 +310,7 @@ fn refused(part: &Part) -> Option<SeeNotRead> {
             Answer::None(Why::Gone | Why::TooLarge { .. } | Why::TooLinked { .. } | Why::Malformed | Why::SignedOut)
             | Answer::RunText(_)
             | Answer::RelatedTaskText(_)
+            | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)
@@ -361,6 +364,7 @@ fn tracked(part: &Part) -> bool {
         Part::Jig(
             Answer::RunText(_)
             | Answer::RelatedTaskText(_)
+            | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)
@@ -434,6 +438,7 @@ fn forge(part: Option<Part>) -> Option<Box<forge::Document>> {
         Part::Jig(
             Answer::RunText(_)
             | Answer::RelatedTaskText(_)
+            | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)

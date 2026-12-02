@@ -1,6 +1,6 @@
 //! Sub-agents (smith/docs/design/domain/run.md, section 5.3): a delegated call the run serves by
 //! opening another conversation, on the same workspace, with families of tools
-//! no wider than its asker's and never `finish`, on an LLM the charter lists,
+//! no wider than its asker's and never `finish`, on a listed or host-provided LLM,
 //! with a share of what the run has left above its finishing reserve (section 9.1).
 //!
 //! The child lives as long as the call. A child that yields is done: its last
@@ -70,7 +70,6 @@ pub(crate) enum Child {
 /// What a sub-agent is opened with, once its ask is granted.
 #[derive(Debug)]
 pub(crate) struct Plan {
-    pub(crate) llm: Llm,
     pub(crate) families: Families,
     pub(crate) budget: Budget,
     pub(crate) granted: Granted,
@@ -86,23 +85,18 @@ pub(crate) fn final_allowance(time: Duration, wrap_up: Duration) -> Duration {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Means {
     pub(crate) spent: Spend,
-    pub(crate) conversations: u32,
     pub(crate) left: Duration,
     pub(crate) call_left: Duration,
 }
 
-/// What a conversation with `families` may be given when it asks
-/// for a sub-agent with `wanted` families, on the LLM named `llm`, with a
-/// share of at most `share`; or why not.
-pub(crate) fn plan(
+/// Check the requested families and the room before choosing a model.
+pub(crate) fn check(
     charter: &Charter,
-    means: Means,
+    conversations: u32,
     families: Families,
     wanted: Families,
-    llm: Option<&[u8]>,
-    share: Share,
     limits: &Limits,
-) -> Result<Plan, AskRefusal> {
+) -> Result<(), AskRefusal> {
     if !families.agents
         || wanted.agents
         || !wanted.within(families)
@@ -110,13 +104,14 @@ pub(crate) fn plan(
     {
         return Err(AskRefusal::NotGranted);
     }
-    if means.conversations >= limits.run_conversations {
+    if conversations >= limits.run_conversations {
         return Err(AskRefusal::TooMany);
     }
-    let llm = match llm {
-        None => charter.llm.clone(),
-        Some(name) => model(&charter.models, name).ok_or(AskRefusal::UnknownLlm)?,
-    };
+    Ok(())
+}
+
+/// The child's effective grant at the time it opens.
+pub(crate) fn plan(charter: &Charter, means: Means, wanted: Families, share: Share) -> Result<Plan, AskRefusal> {
     let reserve_spend =
         crate::budget::reserve_spend(charter.reserve, &charter.llm).expect("admission checked reserve spend");
     let left = crate::budget::ordinary(&charter.budget, charter.reserve, reserve_spend, means.spent, means.left);
@@ -139,7 +134,7 @@ pub(crate) fn plan(
     if !budget.is_workable() {
         return Err(AskRefusal::Unworkable);
     }
-    Ok(Plan { llm, families: wanted, budget, granted })
+    Ok(Plan { families: wanted, budget, granted })
 }
 
 /// The child `child` of a call that just began.
@@ -217,12 +212,13 @@ pub(crate) fn ended(call: &mut Child, end: End, used: crate::facts::Used, left: 
 }
 
 /// The LLM among `models` named `name`, if one is.
-fn model(models: &[Llm], name: &[u8]) -> Option<Llm> {
-    let mut found = None;
-    for (index, llm) in models.iter().enumerate() {
-        if *llm.model == *name && found.is_none() {
-            found = Some(index);
+#[expect(clippy::manual_find, reason = "step code looks up the charter's named model without a closure")]
+pub(crate) fn model<'a>(charter: &'a Charter, name: Option<&[u8]>) -> Option<&'a Llm> {
+    let Some(name) = name else { return Some(&charter.llm) };
+    for llm in &charter.models {
+        if llm.model.as_ref() == name {
+            return Some(llm);
         }
     }
-    models.get(found?).cloned()
+    None
 }

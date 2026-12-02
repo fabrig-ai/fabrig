@@ -167,4 +167,5 @@ pub use v22::{Ask, AskAnswer, AskBytes, Asked};
 
 pub use v22::{AgentEndpoint, Agents, EndpointLimits, Figures, Header, Limit, Opening, Oversized, Tls, Transport};
 
+pub use v22::{Model, ModelAnswer, ModelGiven, ModelLlm, ModelWords};
 pub use v22::{ReadUsage, Usage, UsageOutcome, UsageRead, UsageWindow, UsageWindows};

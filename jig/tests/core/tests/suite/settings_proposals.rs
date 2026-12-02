@@ -220,6 +220,7 @@ fn a_runs_proposal_belongs_as_a_partys_does() {
                 hello: Hello {
                     fresh: false,
                     reads_usage: true,
+                    models: false,
                     jobs: Box::default(),
                     bounds: jig_test_profile::fixtures::bounds(),
                     stop_bound: skein_lib::Duration::from_millis(1),
@@ -1740,6 +1741,7 @@ fn release_host(world: &mut World, hosting: Box<[Hosting]>) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: skein_lib::Duration::from_millis(1),

@@ -16,6 +16,7 @@ pub(super) enum Body {
     Grant(wire::Granted),
     ReadList(wire::ReadList),
     Asked(wire::Asked),
+    ModelGiven(wire::ModelGiven),
 }
 
 impl Body {
@@ -51,6 +52,11 @@ impl Body {
                 Ok(record) => Ok(Self::Asked(record)),
                 Err(problem) => Err(problem),
             }
+        } else if kind == Kind::ModelGiven {
+            match wire::ModelGiven::decode(limits, &mut reader) {
+                Ok(record) => Ok(Self::ModelGiven(record)),
+                Err(problem) => Err(problem),
+            }
         } else {
             return Ok(None);
         };
@@ -67,6 +73,7 @@ impl Body {
             Self::Grant(record) => record.encode(limits),
             Self::ReadList(record) => record.encode(limits),
             Self::Asked(record) => record.encode(limits),
+            Self::ModelGiven(record) => record.encode(limits),
         }
     }
 
@@ -98,6 +105,19 @@ impl Body {
             }
             Self::Grant(record) => walk.grant(&mut record.grant, grant_bound)?,
             Self::ReadList(record) => walk.grant(&mut record.grant, grant_bound)?,
+            Self::ModelGiven(record) => match &mut record.answer {
+                wire::ModelAnswer::Llm(value) => {
+                    let bound = limits.model_llm_llm.min(wire::CEILINGS.model_llm_llm);
+                    match walk.part(Nested::Llm, &mut value.llm, bound) {
+                        Ok(()) => {}
+                        Err(Halt::Bad(problem)) => {
+                            record.answer = wire::ModelAnswer::Refused(wire::ModelWords { words: problem.kept() });
+                        }
+                        Err(Halt::Ask(need)) => return Err(Halt::Ask(need)),
+                    }
+                }
+                wire::ModelAnswer::Refused(_) | wire::ModelAnswer::Busy => {}
+            },
             Self::Asked(record) => match &mut record.answer {
                 wire::AskAnswer::Bytes(value) => walk.part(
                     Nested::Carried(Carried::Answer),

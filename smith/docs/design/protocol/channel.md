@@ -229,6 +229,13 @@ of domain/host.md, section 2.
 
 - **for a host tool,** its text as a result or as an error (domain/run.md,
   5.2);
+- **for a model,** the model's record, an `Llm` of smith's charter as
+  bytes (charter.md, section 2), which the agent decodes with its
+  configuration's endpoints as it decodes a charter's LLMs; or refused,
+  with the host's words, at most 1,024 bytes (domain/run.md, 5.3). A
+  record that does not decode is the run's refusal, naming the model.
+  A host and its agents are one build (section 2), so it moves no
+  version;
 - **for a delivery or a save,** delivered, nothing, refused, failed or
   stale, with what each carries (../domain/run-delivery.md, 1.2 and 1.5), in the one
   delivery record, so a host that keeps a delivery's answer keeps a
@@ -344,6 +351,11 @@ last one with `opens_window` (domain/host.md, section 6).
 **What a call asks:**
 
 - **a host tool:** its name, and the input the LLM wrote, as bytes;
+- **a model:** the name a `sub_agent` call's `llm` gave, at most 128
+  bytes, as an LLM's `model` is (charter.md, section 2), asked only
+  under a charter with `more` (domain/run.md, 5.3). Its effect is a
+  read, and its deadline the longest of the charter's host tools', or
+  one minute where it declares none;
 - **a delivery:** the result's fields, each a name and text, which the host
   reads to do what delivering means to it;
 - **a save:** nothing more: the host makes the tree durable as it would

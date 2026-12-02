@@ -98,11 +98,13 @@ impl Core {
                 self.runs.finish_restoring();
                 let added = out.len().checked_sub(before).expect("link only appends requests");
                 let catalogue = u32::from(!catalogue_before && self.catalogue_told());
+                let (charters, models) = crate::settings::facts::preview_charters(self, &env.limits);
                 out.push(Output::Port(Request::Now(Peer::Application(application::Out::SettingsRestored {
                     revision: self.settings.current().newest(),
                     kept: self.settings_kept(),
                     unnamed: Box::from(self.settings_unnamed()),
-                    charters: crate::settings::facts::preview_charters(self, &env.limits),
+                    charters,
+                    catalogue: models,
                 }))));
                 if added != catalogue {
                     return self.start_commit(AfterCommit::BeginSweep);

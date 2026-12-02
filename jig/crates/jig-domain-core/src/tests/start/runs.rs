@@ -195,6 +195,7 @@ fn a_worker_claim_commit_fits_the_next_start_before_its_fleet_handoff() {
         let context = core.tasks.run_context(DUE).expect("prepared task context");
         let version = core.charter_version(DUE).unwrap();
         let run = crate::RunCharter {
+            carried_models: crate::CarriedModels::All,
             conversation: false,
             revision: version.revision,
             ended_by: context.ended_by,

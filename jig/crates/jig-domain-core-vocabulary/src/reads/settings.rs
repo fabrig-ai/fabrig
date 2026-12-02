@@ -46,6 +46,7 @@ impl SettingsAnswer {
             Answer::None(_) => Self::Unknown,
             Answer::RunText(_)
             | Answer::RelatedTaskText(_)
+            | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Tasks(_)
@@ -82,6 +83,7 @@ impl ProposalRead {
             Answer::None(_) => Self::Unknown,
             Answer::RunText(_)
             | Answer::RelatedTaskText(_)
+            | Answer::Models(_)
             | Answer::Recalled { .. }
             | Answer::TaskText(_)
             | Answer::Setting(_)

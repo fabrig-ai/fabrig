@@ -497,6 +497,9 @@ pub fn step(domain: &mut Hub, env: &Env<Limits>, event: Event, out: &mut Queue<R
             LinkDown::Relayed { run, attempt, call, answer } => {
                 hosted::relayed(domain, run, attempt, &call, answer, out);
             }
+            LinkDown::ModelGiven { run, attempt, call, answer } => {
+                hosted::relay_answer(domain, run, attempt, &call, crate::CallAnswer::Model(answer), out);
+            }
             LinkDown::Acknowledge { run, attempt } => crate::answers::acknowledge(domain, run, attempt),
         },
     }

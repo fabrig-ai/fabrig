@@ -455,6 +455,7 @@ fn from_store(
         }
         Answer::RunText(_)
         | Answer::RelatedTaskText(_)
+        | Answer::Models(_)
         | Answer::Recalled { .. }
         | Answer::Setting(_)
         | Answer::Revision(_)

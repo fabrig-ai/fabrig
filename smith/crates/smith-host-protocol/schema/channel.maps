@@ -33,7 +33,7 @@ record NothingWhy by hand
 enum Delivery by hand
 record HostReply { text = body }
 record DeliveryReply stands for value
-enum Reply = c::Reply to record { delivery tuple }
+enum Reply by hand
 enum SavedReply = c::SavedReply to record { delivery tuple boxed }
 record AnsweredCall = c::AnsweredCall to record
 record Message = c::Message to record { name via s::token }

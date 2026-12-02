@@ -126,7 +126,9 @@ pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In) -> Op
             fleet::Event::Lost { channel }
         }
         In::Mismatch => fleet::Event::Mismatch { channel },
-        In::Call(_) | In::Ask(_) | In::Guides { .. } => unreachable!("decoded inputs use their own ports"),
+        In::Call(_) | In::Model { .. } | In::Ask(_) | In::Guides { .. } => {
+            unreachable!("decoded inputs use their own ports")
+        }
         In::Up(up) => return incoming::up(link, channel, up),
         In::Ended(ended) => incoming::ended(channel, *ended),
     };

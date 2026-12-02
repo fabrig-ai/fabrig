@@ -96,6 +96,7 @@ fn follow_calls_validate_members_before_deciding() {
             jig_domain_tasks::Tools(charter),
             jig_domain_tasks::Tools(authority),
             false,
+            false,
         );
         let mut found = false;
         for tool in tools {

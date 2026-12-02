@@ -75,6 +75,7 @@ impl Sample {
             mode: c::Mode::Finite,
             conversation: false,
             check_timeout: None,
+            more: None,
         };
         charter.encode(&c::CEILINGS).expect("fixture charter")
     }
@@ -216,6 +217,12 @@ fn handed(world: &Joined) -> Vec<(&host::LinkDown, &[Part])> {
         .collect()
 }
 
+const MODEL_CALL: &[u8] = b"model-call";
+
+fn model_call() -> host::LinkUp {
+    host::LinkUp::Model { run: RUN, attempt: ATTEMPT, call: MODEL_CALL.into(), model: b"fast".as_slice().into() }
+}
+
 #[expect(clippy::too_many_lines, reason = "the fixture lists one case per worker kind together")]
 fn up_samples(world: &mut Joined, rng: &mut Rng) {
     let source = link::SourceName::new(b"source").expect("source");
@@ -333,6 +340,7 @@ fn up_samples(world: &mut Joined, rng: &mut Rng) {
             Box::default(),
         ),
         (sample(rng).part_notice(), Box::default()),
+        (model_call(), Box::default()),
     ];
     for (up, parts) in up {
         world.worker_up(up, parts);
@@ -351,7 +359,7 @@ fn down_samples(world: &mut Joined, rng: &mut Rng, call: &[u8], bad_message: boo
     world.run();
     world.engine_event(engine::Event::TurnBusy { channel, run: RUN, attempt: ATTEMPT, turn: 1 });
     world.run();
-    let samples: [Down; 16] = [
+    let samples: [Down; 17] = [
         (
             sample(rng).assignment(),
             sample(rng).workspace(0),
@@ -359,6 +367,16 @@ fn down_samples(world: &mut Joined, rng: &mut Rng, call: &[u8], bad_message: boo
         ),
         (sample(rng).message(bad_message), Box::default(), Box::default()),
         (fixtures::relay_answer(call), Box::default(), Box::default()),
+        (
+            host::LinkDown::ModelGiven {
+                run: RUN,
+                attempt: ATTEMPT,
+                call: MODEL_CALL.into(),
+                answer: host::ModelAnswer::Busy,
+            },
+            Box::default(),
+            Box::default(),
+        ),
         (host::LinkDown::TurnKept { run: RUN, attempt: ATTEMPT, turn: 1 }, Box::default(), Box::default()),
         (host::LinkDown::PartKept { run: RUN, attempt: ATTEMPT, part: 1 }, Box::default(), Box::default()),
         (host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT }, Box::default(), Box::default()),
@@ -429,7 +447,10 @@ fn run_samples(world: &mut Joined, seed: u64, bad_message: bool) {
 /// Compare owner-visible data against the same records crossing unchanged.
 /// The wire observations also cover frames consumed by the components.
 pub(super) fn exchange(seed: u64, bad_message: bool) {
-    let limits = limits();
+    // The sample leaves one tool call and one model call in flight together.
+    const CONCURRENT_CALLS: u32 = 2;
+    let mut limits = limits();
+    limits.sizes.calls = CONCURRENT_CALLS;
     let mut current = Joined::new(&limits, seed);
     let mut derived = Joined::with_layouts(&limits, seed, Profile::Derived);
     run_samples(&mut current, seed, bad_message);
@@ -636,6 +657,33 @@ fn optional_kinds_absent_from_the_worker_layout_are_not_sent() {
     world.finish();
 }
 
+#[test]
+fn a_model_call_requires_the_engines_term() {
+    use jig_protocol_worker_link::Event;
+    use jig_worker_link_world::World;
+
+    let mut world = World::new(&fixtures::limits(), 1);
+    world.engine(fixtures::engine_without_term(Kind::Model));
+    world.run();
+    world.down(Event::Hello { hello: fixtures::hello() });
+    world.down(Event::Up { up: model_call(), parts: Box::new([]) });
+    let kinds: Vec<_> = world.records()[0].iter().map(|record| record.kind).collect();
+    assert_eq!(kinds, [Kind::Hello.number()]);
+    let [Request::Ready, Request::Down { down, parts }] = world.root() else {
+        panic!("the absent term refuses just the model call: {:?}", world.root());
+    };
+    assert_eq!(parts.as_ref(), []);
+    assert_eq!(
+        *down,
+        host::LinkDown::ModelGiven {
+            run: RUN,
+            attempt: ATTEMPT,
+            call: MODEL_CALL.into(),
+            answer: host::ModelAnswer::Refused(b"the engine does not accept model calls".as_slice().into()),
+        }
+    );
+}
+
 fn retyped_text(n: &[u8]) -> Box<[u8]> {
     let mut bytes = vec![0, 1]; // frozen record version
     bytes.extend(u32::try_from(n.len()).expect("fixture text length").to_be_bytes());
@@ -739,6 +787,7 @@ fn retry_on_another_channel(channel: Token, up: &host::LinkUp, hello: &link::Hel
         hosting: Box::new([]),
         workstreams: Box::new([]),
         reads_usage: hello.reads_usage,
+        models: hello.models,
         bounds: hello.bounds.clone(),
         stop_bound: Duration::ZERO,
         slots: 1,

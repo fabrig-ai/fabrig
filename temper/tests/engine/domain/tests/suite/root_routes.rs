@@ -86,6 +86,7 @@ fn hello_with(channel: Token, slots: u32, stop_bound: Duration, hosting: Box<[Ho
     let hello = jig_domain_link::Hello {
         fresh: false,
         reads_usage: true,
+        models: false,
         jobs: Box::default(),
         slots,
         stop_bound,
@@ -143,6 +144,7 @@ fn messages_to(driver: &Driver, run: &engine::Assignment) -> Vec<(u64, Box<[u8]>
             | host::LinkDown::Message { .. }
             | host::LinkDown::Assign { .. }
             | host::LinkDown::Relayed { .. }
+            | host::LinkDown::ModelGiven { .. }
             | host::LinkDown::TurnKept { .. }
             | host::LinkDown::Acknowledge { .. }
             // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.

@@ -384,7 +384,7 @@ impl Component {
     fn hello(&mut self, now: Time, value: Hello, out: &mut Queue<Request>) {
         let value = self.hello_record(value);
         match &mut self.phase {
-            Phase::Open { hello, .. } => {
+            Phase::Open { connection, hello, .. } => {
                 if *hello {
                     return;
                 }
@@ -393,12 +393,20 @@ impl Component {
                     self.dropped = self.dropped.saturating_add(1);
                     return;
                 };
+                let models = connection.accepts(wire::Kind::Model.number());
                 *hello = true;
                 self.command(channel::Request::Send { token: Token::new(0), frame });
                 // Queue replay without polling lower demands: one hello step stays bounded.
                 let mut index = 0_u32;
                 for _ in 0..self.limits.sizes.slots.saturating_mul(self.limits.sizes.calls) {
-                    let Some(replay) = self.relays.replay(index) else { break };
+                    let Some((key, replay)) = self.relays.replay(index) else { break };
+                    if !models && replay.kind() == wire::Kind::Model.number() {
+                        let (run, attempt, call) = key.clone();
+                        assert!(self.relays.end(run, attempt, &call), "found a retained model call");
+                        model_answer(run, attempt, call, models_unavailable(), out);
+                        continue;
+                    }
+                    let replay = crate::relays::copy(replay);
                     match self.phase {
                         Phase::Open { .. } => {}
                         Phase::Idle { .. } | Phase::Connecting | Phase::Opening { .. } | Phase::Closing { .. } => break,
@@ -457,6 +465,10 @@ impl Component {
                 }
                 return;
             }
+            host::LinkUp::Model { run, attempt, call, model } => {
+                self.model(run, attempt, call, model, &limits, out);
+                return;
+            }
             up @ (host::LinkUp::Guides { .. }
             | host::LinkUp::Ask { .. }
             | host::LinkUp::UsageRead { .. }
@@ -498,6 +510,36 @@ impl Component {
             | Phase::Opening { .. }
             | Phase::Open { hello: false, .. }
             | Phase::Closing { .. } => {}
+        }
+    }
+    fn model(
+        &mut self,
+        run: Token,
+        attempt: Token,
+        call: Box<[u8]>,
+        model: Box<[u8]>,
+        limits: &wire::v22::Limits,
+        out: &mut Queue<Request>,
+    ) {
+        if let Phase::Open { connection, .. } = &self.phase
+            && !connection.accepts(wire::Kind::Model.number())
+        {
+            model_answer(run, attempt, call, models_unavailable(), out);
+            return;
+        }
+        let up = host::LinkUp::Model { run, attempt, call: bytes::copy_of(&call), model };
+        let Some(frame) = translate::up(up, &[], limits) else {
+            self.dropped = self.dropped.saturating_add(1);
+            let answer = host::ModelAnswer::Refused(bytes::copy_of(b"model call refused"));
+            model_answer(run, attempt, call, answer, out);
+            return;
+        };
+        if let Err(call) = self.relays.add(run, attempt, call, &frame) {
+            model_answer(run, attempt, call, host::ModelAnswer::Busy, out);
+            return;
+        }
+        if let Phase::Open { hello: true, .. } = self.phase {
+            self.command(channel::Request::Send { token: Token::new(1), frame });
         }
     }
     fn refuse_call(&self, run: Token, attempt: Token, call: Box<[u8]>, reason: &[u8], out: &mut Queue<Request>) {
@@ -748,7 +790,12 @@ impl Component {
                         assignment.tell_parts = connection.accepts(wire::Kind::Part.number());
                         true
                     }
-                    host::LinkDown::Relayed { run, attempt, call, .. } => self.relays.end(*run, *attempt, call),
+                    host::LinkDown::Relayed { run, attempt, call, .. } => {
+                        self.relays.end_kind(*run, *attempt, call, wire::Kind::Call.number())
+                    }
+                    host::LinkDown::ModelGiven { run, attempt, call, .. } => {
+                        self.relays.end_kind(*run, *attempt, call, wire::Kind::Model.number())
+                    }
                     host::LinkDown::PartKept { run, attempt, part } => {
                         self.part_busy.kept_through(*run, *attempt, *part);
                         true
@@ -925,6 +972,14 @@ fn expired(at: Option<Time>, now: Time) -> bool {
         Some(at) => now >= at,
         None => false,
     }
+}
+
+fn models_unavailable() -> host::ModelAnswer {
+    host::ModelAnswer::Refused(bytes::copy_of(b"the engine does not accept model calls"))
+}
+
+fn model_answer(run: Token, attempt: Token, call: Box<[u8]>, answer: host::ModelAnswer, out: &mut Queue<Request>) {
+    out.push(Request::Down { down: host::LinkDown::ModelGiven { run, attempt, call, answer }, parts: Box::new([]) });
 }
 
 #[cfg(test)]

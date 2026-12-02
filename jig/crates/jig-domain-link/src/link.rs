@@ -56,6 +56,12 @@ pub enum LinkDown {
         call: Box<[u8]>,
         answer: Relayed,
     },
+    ModelGiven {
+        run: Token,
+        attempt: Token,
+        call: Box<[u8]>,
+        answer: ModelAnswer,
+    },
     PartKept {
         run: Token,
         attempt: Token,
@@ -177,6 +183,12 @@ pub enum LinkUp {
         input: Box<[u8]>,
         deadline: Duration,
     },
+    Model {
+        run: Token,
+        attempt: Token,
+        call: Box<[u8]>,
+        model: Box<[u8]>,
+    },
     Answer {
         run: Token,
         attempt: Token,
@@ -189,7 +201,7 @@ impl LinkUp {
     #[must_use]
     pub const fn new_work(&self) -> bool {
         match self {
-            Self::Call { .. } | Self::Ask { .. } => true,
+            Self::Call { .. } | Self::Model { .. } | Self::Ask { .. } => true,
             Self::Paused { .. }
             | Self::Draining
             | Self::Usage { .. }
@@ -214,6 +226,14 @@ impl LinkUp {
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Relayed {
     Answer { error: bool, text: Box<[u8]> },
+    Busy,
+}
+
+/// A model read (jig/docs/design/protocol/channel/records.md, 2).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub enum ModelAnswer {
+    Llm(Box<[u8]>),
+    Refused(Box<[u8]>),
     Busy,
 }
 

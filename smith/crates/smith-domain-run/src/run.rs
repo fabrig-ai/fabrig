@@ -83,6 +83,8 @@ mod child;
 mod gate;
 mod jobs;
 pub(crate) mod relay;
+
+pub use relay::model_relay_run;
 mod yielding;
 pub(crate) use yielding::yielded;
 
@@ -159,6 +161,8 @@ pub struct Run {
     rejected: u32,
     /// Its conversations, main included, opened and not ended.
     conversations: u32,
+    /// Child slots claimed by pending model relays.
+    model_calls: u32,
     /// When its budget's time runs out.
     pub(crate) deadline: Time,
     state: State,
@@ -411,6 +415,7 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Limits>, start: Start, out: &
         nudges: 0,
         rejected: 0,
         conversations: 1,
+        model_calls: 0,
         deadline,
         state: State::Closed,
         main_turn_pending: false,

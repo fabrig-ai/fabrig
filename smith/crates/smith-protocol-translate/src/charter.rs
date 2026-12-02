@@ -52,7 +52,7 @@ pub fn encode_charter(
     };
     let mut models = List::with_capacity(count(source.models.len())?);
     for model in &source.models {
-        if models.push(llm(model, endpoints)?).is_err() {
+        if models.push(llm_to_record(model, endpoints)?).is_err() {
             return Err(Error::Capacity);
         }
     }
@@ -71,12 +71,21 @@ pub fn encode_charter(
             time: source.budget.time,
             reserve: mapped::reserve_to_record(&source.reserve),
         },
-        main: llm(&source.llm, endpoints)?,
+        main: llm_to_record(&source.llm, endpoints)?,
         models,
         waiting: source.waiting,
         resume: source.resume,
+        more: source.more.clone(),
     };
     match record.encode(limits) {
+        Ok(bytes) => Ok(bytes),
+        Err(problem) => Err(Error::CharterBody(problem)),
+    }
+}
+
+/// Encode one LLM using the charter's current layout and configured endpoint names.
+pub fn encode_llm(llm: &run::charter::Llm, endpoints: &Endpoints) -> Result<Box<[u8]>, Error> {
+    match llm_to_record(llm, endpoints)?.encode(&wire::CEILINGS) {
         Ok(bytes) => Ok(bytes),
         Err(problem) => Err(Error::CharterBody(problem)),
     }
@@ -131,7 +140,7 @@ pub(super) fn verdict_rule_to_domain(source: wire::VerdictRule) -> run::outcome:
     }
 }
 
-fn llm(source: &run::charter::Llm, endpoints: &Endpoints) -> Result<wire::Llm, Error> {
+fn llm_to_record(source: &run::charter::Llm, endpoints: &Endpoints) -> Result<wire::Llm, Error> {
     let endpoint = match endpoints.name_of(source.endpoint.0, source.dialect) {
         Some(name) => Box::from(name),
         None => return Err(Error::Endpoints),
@@ -154,7 +163,7 @@ fn llm(source: &run::charter::Llm, endpoints: &Endpoints) -> Result<wire::Llm, E
 #[cfg(test)]
 mod tests {
     use super::*;
-    use skein_lib::{Duration, Reader};
+    use skein_lib::{Buffer, Duration, Reader};
 
     #[test]
     fn optional_check_bounds_cross_the_charter_boundary() {
@@ -229,11 +238,107 @@ mod tests {
         assert_eq!(crate::decode_charter(&encoded, &wire::CEILINGS, &endpoints), Ok(charter));
     }
 
+    #[test]
+    fn previous_charter_layout_defaults_more_to_none() {
+        use skein_codec::layout::{Mode, Plan, Workspace};
+        use skein_codec::schema;
+
+        let before = wire::SCHEMA.replace("    more: option text 1024 = none\n", "");
+        let source = skein_codegen::parse(&before).expect("preceding charter layout");
+        let bytes = smallest_charter(&skein_codegen::fixed_values(&source));
+        let old = schema::parse(before.as_bytes()).expect("preceding layout's text");
+        let current = schema::parse(wire::SCHEMA.as_bytes()).expect("current layout's text");
+        let plan = Plan::between(
+            Mode::Read,
+            &old,
+            old.root(b"Charter", None).unwrap(),
+            &[],
+            &current,
+            current.root(b"Charter", None).unwrap(),
+            &[],
+        )
+        .expect("appended field derives a default");
+        let mut work = Workspace::new();
+        assert!(work.fit(&plan));
+        let mut upgraded = Buffer::with_capacity(u32::try_from(bytes.len() + 1).unwrap());
+        plan.convert(&bytes, &mut upgraded, &mut work).expect("converted charter");
+        assert_eq!(upgraded.as_slice(), charter_fixture().as_ref());
+        let charter = crate::decode_charter(upgraded.as_slice(), &wire::CEILINGS, &test_endpoints()).unwrap();
+        assert_eq!(charter.more, None);
+    }
+
+    #[test]
+    fn more_round_trips_at_its_text_bound_and_refuses_one_byte_past() {
+        let endpoints = test_endpoints();
+        let mut charter = crate::decode_charter(&charter_fixture(), &wire::CEILINGS, &endpoints).unwrap();
+        let text = "é".repeat(512);
+        assert_eq!(text.len(), 1024);
+        charter.more = Some(text.as_bytes().into());
+        let bytes = encode_charter(&charter, &wire::CEILINGS, &endpoints).expect("exact text bound");
+        assert_eq!(crate::decode_charter(&bytes, &wire::CEILINGS, &endpoints), Ok(charter));
+        let mut charter = crate::decode_charter(&bytes, &wire::CEILINGS, &endpoints).unwrap();
+        charter.more = Some((text + "!").into_bytes().into_boxed_slice());
+        assert_eq!(
+            encode_charter(&charter, &wire::CEILINGS, &endpoints),
+            Err(Error::CharterBody(wire::v5::paths::CHARTER_MORE.problem(Reason::Bound)))
+        );
+    }
+
+    #[test]
+    fn standalone_llm_decodes_like_the_second_model_of_a_charter() {
+        let endpoints = test_endpoints();
+        let mut charter = crate::decode_charter(&charter_fixture(), &wire::CEILINGS, &endpoints).unwrap();
+        let first = run::charter::Llm { model: b"first".as_slice().into(), ..charter.llm.clone() };
+        let second = run::charter::Llm {
+            endpoint: run::charter::Endpoint(31),
+            dialect: 47,
+            account: Some(19),
+            model: b"second".as_slice().into(),
+            effort: Some(b"high".as_slice().into()),
+            speed: Some(run::charter::Speed {
+                name: b"fast".as_slice().into(),
+                also: Box::new([b"priority".as_slice().into()]),
+                prices: run::Prices { input: 3, cached: 2, cache_write: Some(4), output: 9, unit: 100 },
+            }),
+            ..charter.llm.clone()
+        };
+        charter.models = Box::new([first, second]);
+        let bytes = encode_charter(&charter, &wire::CEILINGS, &endpoints).unwrap();
+        let decoded = crate::decode_charter(&bytes, &wire::CEILINGS, &endpoints).unwrap();
+        let standalone = encode_llm(&charter.models[1], &endpoints).unwrap();
+        assert_eq!(crate::decode_llm(&standalone, &endpoints), Ok(decoded.models[1].clone()));
+    }
+
+    #[test]
+    fn standalone_llm_rejects_an_unknown_endpoint_and_malformed_bytes() {
+        let endpoints = test_endpoints();
+        let missing = Endpoints::new(List::uncapped());
+        let charter = crate::decode_charter(&charter_fixture(), &wire::CEILINGS, &endpoints).unwrap();
+        assert_eq!(encode_llm(&charter.llm, &missing), Err(Error::Endpoints));
+        let bytes = encode_llm(&charter.llm, &endpoints).unwrap();
+        assert_eq!(crate::decode_llm(&bytes, &missing), Err(run::Invalid::Endpoint));
+        assert_eq!(crate::decode_llm(&bytes[..bytes.len() - 1], &endpoints), Err(run::Invalid::MalformedCharter));
+        let mut trailing = Buffer::with_capacity(u32::try_from(bytes.len() + 1).unwrap());
+        trailing.put(&bytes).unwrap();
+        trailing.put(&[0]).unwrap();
+        assert_eq!(crate::decode_llm(trailing.as_slice(), &endpoints), Err(run::Invalid::MalformedCharter));
+    }
+
+    fn test_endpoints() -> Endpoints {
+        Endpoints::new(List::from_boxed(Box::new([
+            crate::Endpoint { name: Box::default(), number: 17, dialect: 23 },
+            crate::Endpoint { name: b"alternate".as_slice().into(), number: 31, dialect: 47 },
+        ])))
+    }
+
     fn charter_fixture() -> Box<[u8]> {
-        let values = skein_codegen::values(smith_charter::SCHEMA);
-        for value in values.fixed.clone() {
+        smallest_charter(&skein_codegen::values(wire::SCHEMA).fixed)
+    }
+
+    fn smallest_charter(values: &[skein_codegen::FixedValue]) -> Box<[u8]> {
+        for value in values {
             if value.name == "record_charter_smallest.bin" {
-                return value.bytes.into_boxed_slice();
+                return Box::from(value.bytes.as_slice());
             }
         }
         panic!("smallest charter")

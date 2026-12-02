@@ -1773,6 +1773,7 @@ fn workers_restore_replace_and_refuse_removing_a_linked_channel() {
             hello: jig_domain_link::Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::new([]),
                 bounds: crate::tests::fixtures::bounds(),
                 stop_bound: Duration::ZERO,

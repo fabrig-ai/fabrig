@@ -675,6 +675,12 @@ impl World {
                 assert_eq!((run, attempt), (RUN, ATTEMPT));
                 self.answer_relay(RelayedCall { name: call, tool, writes, input, deadline });
             }
+            Request::Up(LinkUp::Model { run, attempt, call, .. }) => {
+                assert_eq!((run, attempt), (RUN, ATTEMPT));
+                if self.connected && !self.hold_relays {
+                    self.events.push_back(crate::fixtures::model_refusal(run, attempt, call));
+                }
+            }
             Request::Agent(ToAgent::Answer { agent, call, answer: reply }) => {
                 assert_eq!(agent, AGENT);
 

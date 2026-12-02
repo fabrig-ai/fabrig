@@ -116,6 +116,10 @@ fn make_choice(world: &mut World, signed: u64, key: u8, llm: Option<people::LlmC
     first
 }
 pub(super) fn host(world: &mut World) {
+    host_models(world, false);
+}
+
+fn host_models(world: &mut World, models: bool) {
     world.send(root::Event::Engine(jig_domain_core::Event::Host(
         jig_domain_core::engine::host::Channel(Token::new(7)),
         jig_domain_core::engine::host::In::Hello {
@@ -123,6 +127,7 @@ pub(super) fn host(world: &mut World) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models,
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: Duration::from_millis(1),
@@ -140,6 +145,351 @@ fn versions(world: &World) -> usize {
         .keys()
         .filter(|key| matches!(key, root::Key::Core(core::Key::Core(core::CoreKey::Settings(s::Key::Charter { .. })))))
         .count()
+}
+
+const FIVE_MODELS: u32 = 5;
+const LAST_UNNAMED: u32 = 5;
+
+fn with_two_named(count: u32) -> (root::Config, root::Limits) {
+    let (mut config, limits) = configured(count);
+    config.core.defaults.charters[0].policy.alternatives = Box::new([config.core.defaults.models[1].model.clone()]);
+    (config, limits)
+}
+
+fn model_choice(main: u8, subagents: &[u8]) -> people::LlmChoice {
+    let plain = |model| people::ModelEffort { model, effort: None, speed: None };
+    people::LlmChoice {
+        later: None,
+        account: None,
+        main: plain(main),
+        subagents: subagents.iter().copied().map(plain).collect(),
+    }
+}
+
+fn beyond(world: &World, task: u64) -> Vec<(u32, Box<[u8]>, bool)> {
+    test_access::beyond(world.domain.core(), task)
+        .into_boxed()
+        .into_iter()
+        .map(|(number, model, withdrawn)| (number, model.name, withdrawn))
+        .collect()
+}
+
+const MODEL_CALL: &[u8] = b"model-call";
+const MODEL_WORKER: Token = Token::new(7);
+const BEYOND_NAME: &[u8] = b"stock-3";
+
+pub(super) fn model_read(world: &mut World, name: &[u8]) {
+    world.send(root::Event::Link {
+        channel: MODEL_WORKER,
+        link: root::link::Event::Model {
+            run: Token::new(world.task()),
+            attempt: Token::new(world.attempt()),
+            call: MODEL_CALL.into(),
+            model: name.into(),
+        },
+    });
+}
+
+pub(super) fn offered_run() -> World {
+    let (config, mut limits) = with_two_named(3);
+    limits.engine.fleet.calls = 1;
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    make(&mut world, signed, None);
+    world
+}
+
+fn assert_model_refusal(world: &World, words: &[u8]) {
+    assert_eq!(
+        world.model_answers.last(),
+        Some(&(
+            MODEL_WORKER,
+            jig_domain_link::LinkDown::ModelGiven {
+                run: Token::new(world.task()),
+                attempt: Token::new(world.attempt()),
+                call: MODEL_CALL.into(),
+                answer: jig_domain_link::ModelAnswer::Refused(words.into()),
+            }
+        ))
+    );
+    assert_eq!(world.given_models, []);
+}
+
+#[test]
+fn a_model_read_gives_the_attempts_model_and_grant_source() {
+    use jig_domain_core::engine::host::GivenModel;
+
+    const SOURCE: u32 = 1; // The fixture lends source 1 of account 0.
+    let (mut config, limits) = with_two_named(3);
+    let model = &mut config.core.defaults.models[2].model;
+    model.efforts = Box::new([b"low".as_slice().into(), b"high".as_slice().into()]);
+    model.speeds = Box::new([catalogue_fast(model)]);
+    config.core.settings.models[2] = model.clone();
+    let mut choice = model_choice(0, &[1, 2]);
+    choice.subagents[1].effort = Some(1);
+    choice.subagents[1].speed = Some(skein_lib::Name::from_checked(b"fast").expect("fixture speed"));
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    make_choice(&mut world, signed, 90, Some(choice));
+    let assigned = world.assigned.as_ref().expect("model-bearing assignment");
+    assert_eq!(assigned.run.sources[2], Some(SOURCE));
+    assert!(assigned.grants.iter().any(|grant| grant.account == SOURCE));
+    let model = assigned.run.policy.alternatives[1].clone();
+    assert_eq!(model.name.as_ref(), BEYOND_NAME);
+    assert_eq!(model.effort.as_deref(), Some(b"high".as_slice()));
+    assert_eq!(model.speed.as_deref(), Some(b"fast".as_slice()));
+    let mut repriced = entry(&world, 3);
+    repriced.model.output_price = model.output_price + 1;
+    repriced.model.speeds[0].output_price = repriced.model.output_price;
+    apply(&mut world, signed, set(repriced));
+    model_read(&mut world, BEYOND_NAME);
+    assert_eq!(
+        world.given_models,
+        [(
+            MODEL_WORKER,
+            GivenModel {
+                run: Token::new(world.task()),
+                attempt: Token::new(world.attempt()),
+                call: MODEL_CALL.into(),
+                model,
+                account: SOURCE,
+            }
+        )]
+    );
+    assert_eq!(world.model_answers, []);
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_model_read_refuses_unknown_and_carried_names() {
+    let mut world = offered_run();
+    for (name, words) in [
+        (b"not-offered".as_slice(), b"model not-offered is not one this run may give a sub-agent".as_slice()),
+        (b"stock-2".as_slice(), b"model stock-2 is not one this run may give a sub-agent".as_slice()),
+    ] {
+        model_read(&mut world, name);
+        assert_model_refusal(&world, words);
+    }
+    assert_eq!(world.model_answers.len(), 2);
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_model_read_refuses_a_withdrawn_model() {
+    let (config, limits) = with_two_named(3);
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    make(&mut world, signed, None);
+    apply(&mut world, signed, s::Item { setting: s::Setting::Model(3), edit: s::Edit::Removed });
+    model_read(&mut world, BEYOND_NAME);
+    assert_model_refusal(&world, b"model stock-3 is no longer offered");
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_model_read_refuses_a_model_without_a_grant() {
+    let (mut config, limits) = with_two_named(3);
+    // This provider serves calls without credentials. A start needs no grant
+    // for it; a model read must not invent an account for the provider.
+    config.core.settings.llm_providers.providers[0].offers.key = false;
+    config.core.defaults.providers[0].provider.keys = false;
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    make(&mut world, signed, None);
+    assert_eq!(world.assigned.as_ref().expect("credentialless assignment").grants.as_ref(), &[]);
+    model_read(&mut world, BEYOND_NAME);
+    assert_model_refusal(&world, b"model stock-3 has no account this run may use");
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn beyond_lists_only_unnamed_subagent_choices_in_number_order() {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    let third = (3, b"stock-3".as_slice(), false);
+    let fourth = (4, b"stock-4".as_slice(), false);
+    let fifth = (5, b"stock-5".as_slice(), false);
+    for (key, choice, expected) in [
+        (90, None, &[third, fourth, fifth][..]),
+        (91, Some(model_choice(0, &[1, 4])), &[fifth][..]),
+        (92, Some(model_choice(0, &[4, 1, 2])), &[third, fifth][..]),
+        (93, Some(model_choice(2, &[0, 2, 3])), &[fourth][..]),
+    ] {
+        let task = make_choice(&mut world, signed, key, choice);
+        let actual = beyond(&world, task);
+        let rows: Vec<_> = actual.iter().map(|(n, name, withdrawn)| (*n, name.as_ref(), *withdrawn)).collect();
+        assert_eq!(rows, expected);
+    }
+}
+
+#[test]
+fn beyond_uses_the_current_overlay_for_its_named_part() {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    let task = make(&mut world, signed, None);
+    let third = entry(&world, 3).model;
+    let overlay = s::Overlay { alternatives: Some(Box::new([third])), ..s::Overlay::empty() };
+    apply(
+        &mut world,
+        signed,
+        s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(s::Value::Overlay(Box::new(overlay))) },
+    );
+    assert_eq!(
+        beyond(&world, task),
+        vec![
+            (2, Box::from(b"stock-2".as_slice()), false),
+            (4, Box::from(b"stock-4".as_slice()), false),
+            (5, Box::from(b"stock-5".as_slice()), false),
+        ]
+    );
+}
+
+#[test]
+fn beyond_lists_nothing_when_the_charter_has_no_rest() {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    let task = make(&mut world, signed, None);
+    let overlay = s::Overlay { rest: Some(false), ..s::Overlay::empty() };
+    apply(
+        &mut world,
+        signed,
+        s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(s::Value::Overlay(Box::new(overlay))) },
+    );
+    assert_eq!(beyond(&world, task), []);
+}
+
+#[test]
+fn beyond_marks_a_models_withdrawal_after_the_runs_revision() {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    let task = make_choice(&mut world, signed, 90, Some(model_choice(0, &[1, 4])));
+    apply(&mut world, signed, s::Item { setting: s::Setting::Model(LAST_UNNAMED), edit: s::Edit::Removed });
+    assert_eq!(beyond(&world, task), vec![(LAST_UNNAMED, Box::from(b"stock-5".as_slice()), true)]);
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+const MODELS_REPLY: Token = Token::new(800);
+const MODELS_COMPLETION: u32 = 20;
+const ALL_MODEL_LINES: u32 = 1024;
+// Fixture models share the scripted prices and no effort or speed declarations.
+const MODEL_LINE: &[u8] = b"`stock-3`: per 1,000 tokens: input 1, cached 1, output 1\n";
+const MODEL_CURSOR: &[u8] = b"next: 4";
+
+fn reading_run() -> (World, u64) {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    make(&mut world, signed, None);
+    (world, signed)
+}
+
+fn read_models(world: &mut World, from: u32, room: u32, cap: u32) -> core::reads::model_read::Page {
+    use core::engine::host::{Assemble, Hosting};
+    use core::reads::{Answer, Read, Reader, RunReadKind, Standing};
+    let key = world.call_key(MODELS_COMPLETION);
+    let input = core::Event::Hosting(Hosting::Read {
+        reader: Reader::Run { to: ReplyTo::new(MODELS_REPLY), key, standing: Standing::Itself },
+        read: Read::Models { from, room },
+    });
+    let env = world.env();
+    let limits = core::Limits { call_answer_bytes: cap, ..env.limits.engine };
+    let mut out = Queue::uncapped();
+    core::engine::step(world.domain.engine_mut(), &env.with(limits), input, &mut out);
+    let Some(core::Request::Now(Peer::Hosting(Assemble::Read {
+        to,
+        key: answered,
+        kind: RunReadKind::Models,
+        answer,
+        ..
+    }))) = out.pop()
+    else {
+        panic!("immediate models page: {out:?}");
+    };
+    assert_eq!((to.into_token(), answered), (MODELS_REPLY, key));
+    assert!(out.is_empty(), "the read makes no write or load");
+    let Answer::Models(page) = *answer else { panic!("models page: {answer:?}") };
+    *page
+}
+
+fn numbers(page: &core::reads::model_read::Page) -> Vec<u32> {
+    page.rows.iter().map(|row| row.number).collect()
+}
+
+#[test]
+fn a_run_reads_its_three_unnamed_models_in_order() {
+    let (mut world, _) = reading_run();
+    let page = read_models(&mut world, 0, ALL_MODEL_LINES, ALL_MODEL_LINES);
+    let rows: Vec<_> = page.rows.iter().map(|row| (row.number, row.model.name.as_ref())).collect();
+    assert_eq!(
+        (rows.as_slice(), page.next),
+        (&[(3, b"stock-3".as_slice()), (4, b"stock-4"), (5, b"stock-5")][..], None)
+    );
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_model_read_skips_withdrawals_at_and_after_from() {
+    const WITHDRAWN: u32 = 4;
+    let (mut world, signed) = reading_run();
+    apply(&mut world, signed, s::Item { setting: s::Setting::Model(WITHDRAWN), edit: s::Edit::Removed });
+    for (from, expected) in [(0, &[3, 5][..]), (3, &[3, 5][..]), (WITHDRAWN, &[5][..]), (LAST_UNNAMED, &[5][..])] {
+        let page = read_models(&mut world, from, ALL_MODEL_LINES, ALL_MODEL_LINES);
+        assert_eq!((numbers(&page).as_slice(), page.next), (expected, None), "from {from}");
+    }
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_model_page_reserves_the_next_catalogue_number() {
+    let (mut world, _) = reading_run();
+    let line = u32::try_from(MODEL_LINE.len()).expect("model line fixture");
+    let with_cursor = line + u32::try_from(MODEL_CURSOR.len()).expect("model continuation fixture");
+    for (from, room, cap, expected, next) in [
+        (0, ALL_MODEL_LINES, with_cursor, &[3][..], Some(4)),
+        (0, with_cursor, ALL_MODEL_LINES, &[3][..], Some(4)),
+        (0, with_cursor - 1, ALL_MODEL_LINES, &[][..], Some(3)),
+        (4, with_cursor, ALL_MODEL_LINES, &[4][..], Some(5)),
+        (5, line, ALL_MODEL_LINES, &[5][..], None),
+    ] {
+        let page = read_models(&mut world, from, room, cap);
+        assert_eq!((numbers(&page).as_slice(), page.next), (expected, next), "room {room}, cap {cap}, from {from}");
+    }
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+fn assert_modern_projection(world: &mut World, signed: u64, key: u8, omitted: u64, count: u32) {
+    make_choice(world, signed, key, None);
+    let run = &world.assigned.as_ref().expect("modern assignment").run;
+    // Alternatives in number order, position 0 names stock-2.
+    // Grant slots account for the whole choice, including main.
+    assert_eq!(run.carried_models, core::CarriedModels::Named { omitted, more: true });
+    assert_eq!(run.sources.len(), skein_lib::length::usize_of(count));
+    fixtures::finish_chat(world, 0, b"Done");
+}
+
+#[test]
+fn a_modern_worker_omits_the_rest_but_keeps_its_bindings() {
+    let (config, limits) = with_two_named(FIVE_MODELS);
+    let (mut world, signed) = start_with(config, &limits);
+    host_models(&mut world, true);
+    assert_modern_projection(&mut world, signed, 90, 0b01110, FIVE_MODELS);
+    let added_model = added(&world, 33);
+    apply(&mut world, signed, set(added_model));
+    assert_modern_projection(&mut world, signed, 91, 0b11110, FIVE_MODELS + 1);
+}
+
+#[test]
+fn a_modern_worker_omits_withdrawn_ones_without_an_offer() {
+    const ONLY_UNNAMED: u32 = 3;
+    let (config, limits) = with_two_named(ONLY_UNNAMED);
+    let (mut world, signed) = start_with(config, &limits);
+    make(&mut world, signed, None);
+    apply(&mut world, signed, s::Item { setting: s::Setting::Model(ONLY_UNNAMED), edit: s::Edit::Removed });
+    host_models(&mut world, true);
+    let run = &world.assigned.as_ref().expect("held task's assignment").run;
+    assert_eq!(run.carried_models, core::CarriedModels::Named { omitted: 0b10, more: false });
+    fixtures::finish_chat(&mut world, 0, b"Done");
 }
 
 #[test]

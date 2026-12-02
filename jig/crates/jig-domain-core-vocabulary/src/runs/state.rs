@@ -16,6 +16,32 @@ pub use jig_domain_people::{MODEL_DESCRIPTION_BYTES, MODEL_NAME_BYTES};
 
 pub use jig_domain_contract::settings::RunPolicy;
 
+/// Which alternatives enter the start charter (domain/hosts/charters.md, 3).
+/// Neither form changes the policy used for placement or account grants.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum CarriedModels {
+    All,
+    Named {
+        /// A bit for each omitted position in `RunPolicy::alternatives`, not a catalogue number.
+        omitted: u64,
+        /// At least one omitted model has not been withdrawn.
+        more: bool,
+    },
+}
+
+impl CarriedModels {
+    #[must_use]
+    pub fn carries(self, alternative: usize) -> bool {
+        match self {
+            Self::All => true,
+            Self::Named { omitted, .. } => {
+                let bit = u32::try_from(alternative).expect("bounded alternative position");
+                omitted.checked_shr(bit).expect("at most 64 alternatives") & 1 == 0
+            }
+        }
+    }
+}
+
 /// The root's complete task-specific charter, kept behind one bounded
 /// assignment cell so delivery queues carry a small fixed-size value. Its settings
 /// revision is fixed when preparation begins (domain/engine/settings.md, 3).
@@ -31,6 +57,7 @@ pub struct RunCharter {
     pub accounts: Box<[authority::AccountBinding]>,
     pub placement: jig_domain_fleet::PlacementConstraint,
     pub policy: RunPolicy,
+    pub carried_models: CarriedModels,
     pub contract: tasks::Contract,
     pub authority: tasks::Authority,
     pub budget: u64,

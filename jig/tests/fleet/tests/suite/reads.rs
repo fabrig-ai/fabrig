@@ -22,6 +22,7 @@ fn hello_endpoints(channel: Token, slots: u32, endpoints: &[u32]) -> Event {
         hello: Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             slots,
             bounds: jig_domain_link::Bounds {
                 endpoints: endpoints.iter().map(|&endpoint| EndpointBound { endpoint, window: 0, output: 0 }).collect(),

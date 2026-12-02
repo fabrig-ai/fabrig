@@ -73,6 +73,7 @@ pub fn hello_with(channel: Token, worker: u32, slots: u32, bounds: Bounds, hosti
             hello: jig_domain_link::Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::new([prepare_bound(), merge_bound()]),
                 slots,
                 stop_bound: Duration::from_millis(100),

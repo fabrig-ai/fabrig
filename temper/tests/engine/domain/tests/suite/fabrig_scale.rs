@@ -212,6 +212,7 @@ fn worker(world: &mut World, stock: &core::settings::Defaults) {
             hello: jig_domain_link::Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::new([]),
                 slots: world.env.limits.fleet.slots,
                 stop_bound: Duration::from_millis(100),

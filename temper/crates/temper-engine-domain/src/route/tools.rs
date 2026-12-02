@@ -325,6 +325,7 @@ pub(crate) fn relay_payload(
             );
         }
         Tool::ReadTask { .. }
+        | Tool::ReadModels { .. }
         | Tool::Settings { .. }
         | Tool::Recall { .. }
         | Tool::Introduce { .. }

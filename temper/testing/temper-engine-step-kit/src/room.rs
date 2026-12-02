@@ -13,7 +13,7 @@ use jig_domain_tasks::Reasons;
 use skein_lib::{List, ReplyTo, Token, Wall};
 use temper_engine_domain_boundary::{PartyInput, Record};
 use temper_engine_domain_limits::Limits;
-use temper_engine_domain_room::{Cost, HostPart, Measure, Unfit, Wake};
+use temper_engine_domain_room::{Cost, HostPart};
 
 // A synthetic host part isolates the admission boundary from smith's measured table.
 pub const ZERO: Cost = Cost { rendered: 0, owned: 0, encoded: 0 };
@@ -129,17 +129,16 @@ pub fn proposal() -> PartyInput {
 
 pub const NEW_MODEL: u32 = settings::NUMBERS;
 pub const EXTRA_NAME: &[u8] = b"scripted-next";
-// 39 instruction bytes and 8 model name bytes leave the 53-byte floor.
-// The 13-byte alternative name leaves only 40 bytes for the brief.
-pub const REST_UNFIT: Unfit =
-    Unfit { charter: CHARTER, wake: Wake::First, measure: Measure::Owned, bytes: 60, allowance: 100, floor: 53 };
+// Instructions (39), main name (8) and the offer (5) leave the 53-byte floor.
 pub const REST_HOST: HostPart =
-    HostPart { allowance: REST_UNFIT.allowance, floor: Cost { owned: REST_UNFIT.floor, ..ZERO }, ..HOST };
-pub const REST_WORDS: &[u8] = b"charter 1 on a first wake is 60 bytes owned before its brief, leaving its brief 40 of the 53 its floor needs; trim its text, parts or tool families";
+    HostPart { allowance: 105, floor: Cost { owned: 53, ..ZERO }, more: Cost { owned: 5, ..ZERO }, ..HOST };
 
 #[must_use]
 pub fn rest_charter() -> core::Charter {
-    core::Charter { rest: true, ..charter() }
+    let mut charter = charter();
+    charter.rest = true;
+    charter.policy.agents = true;
+    charter
 }
 
 fn extra_model() -> core::Model {
@@ -193,6 +192,7 @@ pub fn limits_items() -> Box<[Item]> {
 
 pub fn rest_models(config: &mut core::Config, rest: bool, extra: bool) {
     config.defaults.charters[0].rest = rest;
+    config.defaults.charters[0].policy.agents = true;
     if extra {
         config.settings.models = Box::new([charter().policy.model, extra_model()]);
     }
@@ -203,11 +203,6 @@ pub fn no_alternatives() -> Limits {
     let mut limits = limits();
     limits.settings.alternatives = 0;
     limits
-}
-
-#[must_use]
-pub fn rest_refusal(at: u32, setting: Setting) -> people::Reply {
-    people::Reply::Refused(people::Refusal::Judged { at, setting, why: REST_WORDS.into() })
 }
 
 pub const FIXED_WORDS: &[u8] = b"charter 1 on a first wake is 66,012 bytes owned before its brief, past its allowance of 65,536; trim its text, parts or tool families";

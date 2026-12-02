@@ -346,7 +346,8 @@ impl Parent {
                 | LinkUp::Turn { .. }
                 | LinkUp::JobAnswer { .. }
                 | LinkUp::Answer { .. }
-                | LinkUp::Call { .. },
+                | LinkUp::Call { .. }
+                | LinkUp::Model { .. },
             )
             | Request::Agent(ToAgent::Acknowledge { .. })
             | Request::CancelRelay { .. }
@@ -522,7 +523,7 @@ impl Parent {
 
     fn call(&mut self, agent: Token, ask: Ask) -> Out {
         match ask {
-            Ask::Relay { .. } => self.tally.relays += 1,
+            Ask::Relay { .. } | Ask::Model { .. } => self.tally.relays += 1,
             Ask::Save { .. } | Ask::Deliver { .. } => self.tally.deliveries += 1,
         }
         let entry = self.agents.get_mut(&agent).expect("an agent is kept once made");

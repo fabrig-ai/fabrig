@@ -263,6 +263,7 @@ fn a_delegate_waits_for_a_host_declaring_its_charters_model() {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds,
                 stop_bound: skein_lib::Duration::from_millis(100),
@@ -313,6 +314,7 @@ fn rejoin(world: &mut World) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: skein_lib::Duration::from_millis(100),
@@ -473,6 +475,7 @@ fn worker_with_affinity(world: &mut World, task: u64) {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: jig_test_profile::fixtures::bounds(),
                 stop_bound: skein_lib::Duration::from_millis(100),

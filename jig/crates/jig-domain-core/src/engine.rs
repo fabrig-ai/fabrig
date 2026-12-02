@@ -190,6 +190,9 @@ fn step_inner(engine: &mut Engine, env: &Env<Limits>, input: Event, out: &mut Qu
             }
         }
         Event::Host(channel, host::In::Call(call)) => hosts::calls::call(engine, env, channel, *call, out),
+        Event::Host(channel, host::In::Model { run, attempt, call, model }) => {
+            hosts::calls::model(&mut engine.core, env, channel, (run, attempt), call, &model, out);
+        }
         Event::Host(channel, host::In::Ask(ask)) => hosts::ask(&mut engine.core, env, channel, *ask, out),
         Event::Host(channel, host::In::Guides { run, attempt, guides }) => {
             if engine.core.fleet.owns_attempt(channel.0, run, attempt) {

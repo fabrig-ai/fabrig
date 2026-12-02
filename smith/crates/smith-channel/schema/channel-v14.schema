@@ -62,7 +62,11 @@ enum Delivery {
 }
 record HostReply { error: bool text: text 1048576 }
 record DeliveryReply { value: Delivery }
-enum Reply { host: HostReply, delivery: DeliveryReply, busy, unavailable, withdrawn, too_large, unsent }
+record ModelLlm { llm: bytes 4096 }
+record ModelWords { words: text 1024 }
+enum ModelReply { llm: ModelLlm, refused: ModelWords }
+record ModelResult { answer: ModelReply }
+enum Reply { host: HostReply, delivery: DeliveryReply, busy, unavailable, withdrawn, too_large, unsent, model: ModelResult }
 enum SavedReply { host: HostReply, delivery: DeliveryReply, too_large }
 record AnsweredCall { name: CallName tool: text 64 reply: SavedReply }
 
@@ -98,7 +102,8 @@ enum Effect { read, write }
 record HostAsk { tool: text 64 input: bytes 1048576 }
 record Field { name: text 64 text: text 262144 }
 record DeliverAsk { fields: list 32 Field }
-enum Ask { host: HostAsk, deliver: DeliverAsk, save }
+record ModelAsk { model: text 128 }
+enum Ask { host: HostAsk, deliver: DeliverAsk, save, model: ModelAsk }
 record Call { name: CallName effect: Effect deadline: duration ask: Ask }
 record Withdraw { name: CallName }
 record Turn {

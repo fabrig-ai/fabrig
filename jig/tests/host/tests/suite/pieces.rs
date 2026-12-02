@@ -40,6 +40,7 @@ fn pieces(world: &World) -> Vec<(Token, Token, Piece)> {
             | LinkUp::Part { .. }
              | LinkUp::Turn { .. }
             | LinkUp::Call { .. }
+            | LinkUp::Model { .. }
             | LinkUp::JobAnswer { .. }
             | LinkUp::Ask { .. }
             | LinkUp::Answer { .. } => None,

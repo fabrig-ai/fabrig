@@ -363,9 +363,13 @@ worker, `Accept` or `Refuse` from the engine, then each side's `Terms`.
   each taken from the domains' limits by the components that use them: the
   largest charter, transcript (the resume limit, which bounds a current
   window), turn, message, call input, answer, result, fact, piece,
-  detail and grant; the application's largest items, left work, saved work,
-  evidence, ask and answer (`../../domain/hosts/hub.md`, 10), which the
-  application's limits give; slots, calls per run,
+  detail and grant; one model record at smith's charter `Llm` codec bound
+  (`model_record`; `records.md`, 2), and the engine's refusal words in
+  `model given`, at most 1,024 bytes (`model_refusal`;
+  `../../domain/hosts/charters.md`, 3); the application's largest items,
+  left work, saved work, evidence, ask and answer
+  (`../../domain/hosts/hub.md`, 10), which the application's limits give;
+  slots, calls per run,
   turns kept per run, the messages a run's inbox takes (a start's, and a
   record's refusals), the endpoints a hello may declare, LLM accounts'
   sources, the program sources a worker may be given (which bound

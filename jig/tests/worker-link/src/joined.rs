@@ -357,6 +357,9 @@ impl Joined {
         }
         self.worker_event(Event::Up { up, parts });
     }
+    pub fn cancel_relay(&mut self, run: Token, attempt: Token, call: Box<[u8]>) {
+        self.worker_event(Event::CancelRelay { run, attempt, call });
+    }
     pub fn engine_down(&mut self, down: host::LinkDown, parts: Box<[Part]>, values: Box<[Option<engine::GrantValue>]>) {
         self.engine_event(engine::Event::Down { channel: self.channel.expect("admitted hello"), down, parts, values });
     }
@@ -479,6 +482,7 @@ impl Joined {
                     | host::LinkUp::SignedOut { .. }
                     | host::LinkUp::JobAnswer { .. }
                     | host::LinkUp::Guides { .. }
+                    | host::LinkUp::Model { .. }
                     | host::LinkUp::AccountRefused { .. } => None,
                 };
                 self.engine_root.push(request);

@@ -711,6 +711,7 @@ fn assert_releases_durable(driver: &Driver, assignment: &engine::Assignment) {
             | host::LinkDown::Assign { .. }
             | host::LinkDown::Message { .. }
             | host::LinkDown::Relayed { .. }
+            | host::LinkDown::ModelGiven { .. }
             // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
             | host::LinkDown::Pause { .. }
             | host::LinkDown::Cancel { .. }

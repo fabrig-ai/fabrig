@@ -49,6 +49,7 @@ pub(crate) fn admitted(read: &Read, project: u32) -> Admission {
         | Read::Proposal { proposer: Proposer::Task(task), .. } => return Admission::Task(*task),
         Read::RunText { .. }
         | Read::RelatedTaskText { .. }
+        | Read::Models { .. }
         | Read::Recall { .. }
         | Read::Frame
         | Read::Waits { .. }

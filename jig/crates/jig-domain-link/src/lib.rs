@@ -13,7 +13,7 @@ mod model;
 mod run;
 
 pub use job::{JobAssignment, JobEnding, JobFailure, JobInvalid, JobRefusal};
-pub use link::{AgentActivity, LinkDown, LinkUp, LiveKind, Piece, Relayed};
+pub use link::{AgentActivity, LinkDown, LinkUp, LiveKind, ModelAnswer, Piece, Relayed};
 pub use model::{ModelEvidence, ModelFailure, ModelFailureKind};
 pub use run::{
     AgentFailure, AnsweredCall, Assignment, Bound, DeliveryOutcome, Ending, Exceeded, Failure, Invalid, LiveAsk,
@@ -337,6 +337,8 @@ pub struct Hello {
     pub jobs: Box<[JobBound]>,
     /// Whether the agreed channel carries usage reads (protocol/channel/records.md, 1).
     pub reads_usage: bool,
+    /// Whether this worker can receive a model answer.
+    pub models: bool,
     pub bounds: Bounds,
     /// The worker's longest stop time after losing contact. It must be
     /// strictly below the engine's grace.

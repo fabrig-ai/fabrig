@@ -152,6 +152,7 @@ fn charter(settings: &Settings, cue: &[u8], rates: &[Rate]) -> run::Charter {
     };
     run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: skein_lib::Duration::ZERO },
@@ -340,6 +341,137 @@ fn budget_prose(world: &World, settings: &Settings, child_bill: u64) {
     );
     let result = [CHILD, suffix.as_bytes()].concat();
     assert!(query_result(main_queries[1], b"sub_agent", CHILD_INPUT, &result));
+}
+
+const LOOKUP_INPUT: &[u8] = br#"{"brief":"@budget-child own task","tools":["inspect"],"llm":"fake-3"}"#;
+const OFFER: &[u8] = b"Ask for more sub-agent models.";
+
+fn lookup_world(longest: Option<Duration>) -> (World, run::charter::Llm) {
+    let mut settings = settings(803, false, false);
+    let allowance = Duration::from_secs(180);
+    settings.budget.time = allowance;
+    settings.limits.run.budget.time = allowance;
+    settings.limits.session.budget.time = allowance;
+    settings.limits.session.tools.tool_deadline = allowance;
+    let scripts = Box::new([
+        script(
+            b"@budget-main",
+            vec![calls(vec![call(b"sub_agent", LOOKUP_INPUT)], 3), calls(vec![call(b"finish", REPORT)], 7)],
+        ),
+        script(b"@budget-child", vec![says(CHILD, 11)]),
+    ]);
+    let (disk, workspace) = workspace(false);
+    let mut charter = charter(&settings, b"@budget-main MAIN-INSTRUCTIONS", &MODEL_RATES[..2]);
+    charter.more = Some(OFFER.into());
+    if let Some(longest) = longest {
+        let tool = |name: &[u8], timeout| run::HostTool {
+            name: name.into(),
+            description: b"Host fixture.".as_slice().into(),
+            schema: br#"{"type":"object"}"#.as_slice().into(),
+            effect: run::HostEffect::Read,
+            timeout,
+            reserve: false,
+        };
+        charter.grants.host_tools = Box::new([tool(b"slow", longest), tool(b"quick", Duration::from_secs(2))]);
+    }
+    let mut llm = charter.models[0].clone();
+    llm.model = b"fake-3".as_slice().into();
+    let mut world = World::with_workspace_scripts_charter(settings, None, Some(workspace), disk, scripts, charter);
+    world.enable_parent_host_calls();
+    (world, llm)
+}
+
+fn lookup(world: &mut World, allowance: Duration) -> (run::RelayName, run::CallName) {
+    assert!(!world.drive(20_000), "main waits for the host's decision");
+    let pending = world.pending_model_calls();
+    let [lookup] = pending.as_slice() else { panic!("one model lookup: {pending:?}") };
+    assert_eq!(lookup.model.as_ref(), b"fake-3");
+    assert_eq!(lookup.deadline.saturating_since(lookup.at), allowance);
+    assert!(model_calls(world, b"fake-3").is_empty(), "the child cannot precede the answer");
+    (lookup.relay, lookup.name)
+}
+
+fn child_feedback(world: &World, prefix: &[u8], error: bool) {
+    assert!(matches!(world.answer(), run::Answer::Accepted { .. }));
+    let main: Vec<_> = world
+        .prompts()
+        .iter()
+        .filter(|query| skein_lib::bytes::find(&query.system, b"@budget-main").is_some())
+        .collect();
+    let [first, next] = main.as_slice() else { panic!("two main prompts: {main:?}") };
+    assert!(skein_lib::bytes::find(&first.system, OFFER).is_some());
+    assert!(
+        next.messages.iter().flat_map(|message| &message.parts).any(|part| matches!(part,
+            Part::ToolOutput { output, is_error, .. } if *is_error == error && output.starts_with(prefix)
+        )),
+        "main observes its child's exact feedback: {next:?}"
+    );
+}
+
+#[test]
+fn the_host_gives_a_child_its_model() {
+    let (mut world, llm) = lookup_world(None);
+    let (relay, _) = lookup(&mut world, Duration::from_secs(60));
+    assert_eq!(relay.attempt, 1);
+    world.return_host_reply(relay, run::HostReply::Model(run::ModelReply::Llm(llm))).expect("awaiting model");
+    world.run(20_000);
+    assert_eq!(model_calls(&world, b"fake-3").len(), 1);
+    assert!(model_calls(&world, b"fake-2").is_empty(), "never substitutes a listed child model");
+    child_feedback(&world, CHILD, false);
+}
+
+#[test]
+fn a_busy_then_unsent_lookup_retries_the_same_model_call() {
+    let longest = Duration::from_secs(42);
+    let (mut world, llm) = lookup_world(Some(longest));
+    let (first, name) = lookup(&mut world, longest);
+    world.return_host_reply(first, run::HostReply::Busy).expect("first attempt");
+    let (second, after_busy) = lookup(&mut world, longest);
+    assert_eq!((second.owner, second.attempt, after_busy), (first.owner, 2, name));
+    world.return_host_reply(second, run::HostReply::Unsent).expect("second attempt");
+    let (third, after_unsent) = lookup(&mut world, longest);
+    assert_eq!((third.owner, third.attempt, after_unsent), (first.owner, 3, name));
+    world.return_host_reply(third, run::HostReply::Model(run::ModelReply::Llm(llm))).expect("third attempt");
+    world.run(20_000);
+    assert_eq!(model_calls(&world, b"fake-3").len(), 1);
+    child_feedback(&world, CHILD, false);
+}
+
+#[test]
+fn the_hosts_model_refusal_is_the_parents_tool_error() {
+    let (mut world, _) = lookup_world(None);
+    let (relay, _) = lookup(&mut world, Duration::from_secs(60));
+    world
+        .return_host_reply(
+            relay,
+            run::HostReply::Model(run::ModelReply::Refused(b"not offered here".as_slice().into())),
+        )
+        .expect("awaiting model");
+    world.run(20_000);
+    assert_eq!(world.completions().len(), 2, "only main completes");
+    child_feedback(&world, b"refused reason=model\nmodel fake-3: not offered here", true);
+}
+
+#[test]
+fn a_reply_cannot_give_a_child_an_undeclared_endpoint_bound_or_account() {
+    use run::charter::Endpoint;
+    use run::{HostReply, ModelReply};
+    type Change = fn(&mut run::charter::Llm);
+    let candidates: [(Change, &[u8]); 4] = [
+        (|llm| llm.endpoint = Endpoint(92), b"its endpoint is not configured here"),
+        (|llm| llm.window = 65_537, b"its window or output is outside the configured bounds"),
+        (|llm| llm.output = 4097, b"its window or output is outside the configured bounds"),
+        (|llm| llm.account = Some(99), b"its account is not among the run's grants"),
+    ];
+    for (change, why) in candidates {
+        let (mut world, mut llm) = lookup_world(None);
+        change(&mut llm);
+        let (relay, _) = lookup(&mut world, Duration::from_secs(60));
+        world.return_host_reply(relay, HostReply::Model(ModelReply::Llm(llm))).expect("awaiting model");
+        world.run(20_000);
+        assert_eq!(world.completions().len(), 2, "only the parent completes");
+        child_feedback(&world, &[b"refused reason=model\nmodel fake-3: ".as_slice(), why].concat(), true);
+    }
 }
 
 #[test]

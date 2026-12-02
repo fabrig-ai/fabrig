@@ -17,6 +17,8 @@ pub struct Limits {
     pub endpoints: u32,
     /// Owned endpoint limits and program declarations, derived from startup declarations.
     pub configured_endpoint_bytes: u64,
+    /// Codec bound of one host-given model record, supplied by startup.
+    pub child_model_bytes: u64,
 
     /// Aggregate decoded application-call bytes admitted from one completion.
     /// The adapter includes these owning call fields in its translated completion
@@ -34,6 +36,15 @@ pub struct Limits {
     pub run: run::Limits,
     /// Immutable session-child ownership and admission limits.
     pub session: session::Limits,
+}
+
+impl Limits {
+    /// Allowance for host-given model records in the conversation table, not in history.
+    #[must_use]
+    pub fn child_models_bytes(&self) -> Option<u64> {
+        // The peer slab has one slot per run conversation, including main.
+        u64::from(self.run.conversations.saturating_sub(1)).checked_mul(self.child_model_bytes)
+    }
 }
 
 /// Whether a domain can be built under `limits`: compatible limits and
@@ -69,7 +80,8 @@ pub fn valid(limits: &Limits) -> bool {
     if decoded_cells > limits.decoded_call_bytes.min(session_limits.history_bytes) {
         return false;
     }
-    flights(limits).is_some()
+    limits.child_models_bytes().is_some()
+        && flights(limits).is_some()
         && handoffs(limits).is_some()
         && commands(limits).is_some()
         && run::valid(run_limits)

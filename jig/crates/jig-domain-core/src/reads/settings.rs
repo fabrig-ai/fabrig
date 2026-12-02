@@ -101,6 +101,7 @@ fn proposal_answer(to: ReplyTo, key: crate::CallKey, value: Answer) -> Queue<Out
         | Answer::TaskText(_)
         | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
+        | Answer::Models(_)
         | Answer::Recalled { .. }
         | Answer::Tasks(_)
         | Answer::Waits(_)
@@ -187,6 +188,7 @@ pub(super) fn run(
         | Read::ProjectProposal { .. }
         | Read::RunText { .. }
         | Read::RelatedTaskText { .. }
+        | Read::Models { .. }
         | Read::Recall { .. }
         | Read::Tasks { .. }
         | Read::Waits { .. }
@@ -340,6 +342,7 @@ pub(super) fn answer(core: &Core, destination: super::Destination, value: Answer
         Answer::TaskText(_)
         | Answer::RunText(_)
         | Answer::RelatedTaskText(_)
+        | Answer::Models(_)
         | Answer::Recalled { .. }
         | Answer::Tasks(_)
         | Answer::Waits(_)
@@ -1496,6 +1499,7 @@ mod tests {
                 | Answer::Revisions(_)
                 | Answer::RunText(_)
                 | Answer::RelatedTaskText(_)
+                | Answer::Models(_)
                 | Answer::Recalled { .. }
                 | Answer::TaskText(_)
                 | Answer::Tasks(_)

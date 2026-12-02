@@ -149,6 +149,7 @@ pub(super) fn needs_store(read: &Read, document: &Document) -> bool {
             | Read::Frame
             | Read::RunText { .. }
             | Read::RelatedTaskText { .. }
+            | Read::Models { .. }
             | Read::Recall { .. }
             | Read::TaskText { .. }
             | Read::Task { .. }
@@ -210,6 +211,7 @@ pub(super) fn live_page(core: &Core, limits: &Limits, party: u64, read: &Read, d
                 Read::Frame
                 | Read::RunText { .. }
                 | Read::RelatedTaskText { .. }
+                | Read::Models { .. }
                 | Read::Recall { .. }
                 | Read::TaskText { .. }
                 | Read::Task { .. }

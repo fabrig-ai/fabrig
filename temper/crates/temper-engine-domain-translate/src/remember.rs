@@ -66,6 +66,7 @@ impl RememberFlight {
             | CallAnswer::Red(_)
             | CallAnswer::Decided { .. }
             | CallAnswer::TaskRead(_)
+            | CallAnswer::ModelRead(_)
             | CallAnswer::SettingsRefused(_)
             | CallAnswer::HoldOwner { .. }
             | CallAnswer::Again { .. }

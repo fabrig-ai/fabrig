@@ -533,7 +533,8 @@ pub fn parts(up: &host::LinkUp, parts: &[Part], limits: &wire::Limits) -> Option
         | host::LinkUp::Part { .. }
         | host::LinkUp::Turn { .. }
         | host::LinkUp::Ask { .. }
-        | host::LinkUp::Call { .. } => (None, None),
+        | host::LinkUp::Call { .. }
+        | host::LinkUp::Model { .. } => (None, None),
     };
     let left = match work {
         Some(work) => left(work.left, parts, limits).ok()?,
@@ -622,6 +623,8 @@ fn derived_limits(settings: &crate::settings::Engine) -> Option<kit::Limits> {
         call_name: u32::try_from(core.fleet.call_name_bytes).ok()?,
         tool_name: ceilings.call_tool,
         call_input: core.call_answer_bytes,
+        model_record: temper_service_core::derived::model_record_bytes()?,
+        model_refusal: ceilings.model_words_words,
         answer: core.call_answer_bytes,
         result: u32::try_from(hub.outcome_bytes).ok()?,
         detail: hub.detail_bytes,
@@ -738,6 +741,7 @@ mod tests {
         let hello = jig_domain_link::Hello {
             fresh: false,
             reads_usage: true,
+            models: false,
             jobs: Box::default(),
             slots: 1,
             stop_bound: skein_lib::Duration::from_millis(100),

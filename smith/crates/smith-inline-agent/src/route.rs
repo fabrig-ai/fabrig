@@ -80,28 +80,14 @@ pub(crate) fn route(agent: &mut Domain, env: &Env<Limits>, id: Id<Slot>, out: &m
                 }
                 None => unreachable!("cancel retains a live provider right"),
             },
-            smith::Request::HostCall { host_run, relay, name, tool, effect, input, deadline } => {
-                assert_eq!(slot.logical_run, host_run, "root output preserves its scoped identity and single right");
-                let call = crate::workspace::call(slot);
-                assert!(
-                    slot.relays
-                        .insert(call, Relay { name: crate::workspace::Call::Host(relay), withdrawn: false })
-                        .expect("root bounds its host rights")
-                        .is_none(),
-                    "root output preserves its scoped identity and single right"
-                );
-                out.push(Output::Parent(parent::Request::Called {
-                    client,
-                    logical_run: host_run,
-                    call,
-                    name: host::CallName {
-                        activation: name.activation,
-                        completion: name.completion,
-                        position: name.position,
-                    },
-                    deadline,
-                    ask: host::Ask::Host { tool, effect, body: Box::from(input.bytes()) },
-                }));
+            smith::Request::HostCall { host_run, relay, name, ask, deadline } => {
+                let ask = match ask {
+                    smith::run::HostAsk::Tool { tool, effect, input } => {
+                        host::Ask::Host { tool, effect, body: Box::from(input.bytes()) }
+                    }
+                    smith::run::HostAsk::Model { model } => host::Ask::Model { model },
+                };
+                relay_host(slot, host_run, relay, name, deadline, ask, out);
             }
             smith::Request::WithdrawHost { relay } => {
                 let mut found = None;
@@ -229,6 +215,34 @@ fn delivery(
         logical_run: host_run,
         call,
         name: host::CallName { activation: name.activation, completion: name.completion, position: name.position },
+        deadline,
+        ask,
+    }));
+}
+
+fn relay_host(
+    slot: &mut Slot,
+    host_run: skein_lib::Token,
+    relay: smith::run::RelayName,
+    name: smith::run::CallName,
+    deadline: skein_lib::Time,
+    ask: host::Ask,
+    out: &mut Queue<Output>,
+) {
+    assert_eq!(slot.logical_run, host_run, "root output preserves its scoped identity and single right");
+    let call = crate::workspace::call(slot);
+    assert!(
+        slot.relays
+            .insert(call, Relay { name: crate::workspace::Call::Host(relay), withdrawn: false })
+            .expect("root bounds its host rights")
+            .is_none(),
+        "one fresh parent right per call"
+    );
+    out.push(Output::Parent(parent::Request::Called {
+        client: slot.client,
+        logical_run: host_run,
+        call,
+        name,
         deadline,
         ask,
     }));

@@ -497,6 +497,7 @@ pub fn grants(down: &hub::LinkDown) -> &[Grant] {
         | hub::LinkDown::Message { .. }
         | hub::LinkDown::Asked { .. }
         | hub::LinkDown::Relayed { .. }
+        | hub::LinkDown::ModelGiven { .. }
         | hub::LinkDown::PartKept { .. }
         | hub::LinkDown::TurnKept { .. }
         | hub::LinkDown::Acknowledge { .. }

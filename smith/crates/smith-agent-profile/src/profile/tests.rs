@@ -666,6 +666,23 @@ fn zero_child_wrap_up_is_a_named_deadline_refusal() {
 }
 
 #[test]
+fn child_slots_add_model_records_without_growing_history() {
+    let mut selected = profile();
+    let configuration = declarations();
+    selected.declared.conversations = 1;
+    let main = super::derive(&selected, &configuration).expect("main alone").domain;
+    let record = smith_charter::Llm::encoded_bound(&smith_charter::CEILINGS).expect("one charter LLM record");
+    for (conversations, children) in [(1, 0), (2, 1), (4, 3)] {
+        selected.declared.conversations = conversations;
+        let derived = super::derive(&selected, &configuration).expect("conversation slots fit").domain;
+        assert_eq!(derived.child_models_bytes(), Some(children * record));
+        assert_eq!(derived.session.history_bytes, main.session.history_bytes);
+        assert_eq!(derived.session.history_messages, main.session.history_messages);
+        assert_eq!(derived.session.history_blocks, main.session.history_blocks);
+    }
+}
+
+#[test]
 fn window_first_refuses_each_history_dimension_by_its_name() {
     let profile = profile();
     let configuration = declarations();

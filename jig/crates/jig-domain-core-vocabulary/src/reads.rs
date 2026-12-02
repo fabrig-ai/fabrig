@@ -1,6 +1,7 @@
 //! Read admission and retained answer bounds (jig/docs/design/domain/engine/README.md, 3).
 pub mod ended;
 pub mod indexed;
+pub mod model_read;
 pub mod rows;
 pub mod run_task;
 pub mod settings;

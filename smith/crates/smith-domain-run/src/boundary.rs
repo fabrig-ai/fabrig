@@ -293,7 +293,7 @@ pub enum Request {
         spent: Spend,
     },
 
-    /// Relay an admitted main host-tool call without interpreting its bytes. Each
+    /// Relay a host tool or model read without interpreting its bytes. Each
     /// attempt gets exactly one terminal; a durable name is decided once.
     HostCall {
         /// Host logical run identity, preserved across restart.
@@ -302,11 +302,7 @@ pub enum Request {
         relay: crate::RelayName,
         /// Immutable transcript-derived name, identical on every recovery attempt.
         name: CallName,
-        tool: Box<[u8]>,
-        /// Declared scheduling effect, identical across attempts.
-        effect: crate::HostEffect,
-        /// Complete immutable protocol-attested JSON object, including whitespace.
-        input: crate::HostInput,
+        ask: crate::HostAsk,
         /// This relay's bounded deadline; a timeout requests withdrawal and waits for the terminal.
         deadline: Time,
     },
@@ -571,7 +567,7 @@ pub enum Returned {
 }
 
 /// Why a delegated run ask is refused before an effect.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum AskRefusal {
     /// A sub-agent brief exceeds the host's window part before effects.
     TooLarge { bound: u64 },
@@ -585,6 +581,8 @@ pub enum AskRefusal {
     TooMany,
     /// The charter has no LLM of that name for sub-agents.
     UnknownLlm,
+    /// The host or the run refused to give the child its requested model.
+    Model { name: Box<[u8]>, why: Box<[u8]> },
     /// The share asked for, or what the run has left, leaves no room for a
     /// turn.
     Unworkable,
@@ -695,6 +693,8 @@ pub enum Read {
     reason = "independent immutable tool descriptors and finish policy, not lifecycle states"
 )]
 pub struct Opening {
+    /// Whether this LLM is local to the child rather than a charter entry.
+    pub given: bool,
     /// Tell each answer and result before its whole turn.
     pub tell_parts: bool,
     /// Session-owned final answer for a child; main follows its charter lifecycle in the run.

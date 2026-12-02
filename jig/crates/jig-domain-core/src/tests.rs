@@ -2642,6 +2642,7 @@ fn documents_deployment_keeps_lost_worker_attempts_and_translates_the_grace_cloc
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: fixtures::bounds(),
                 stop_bound: Duration::from_secs(1),
@@ -2672,6 +2673,7 @@ fn documents_deployment_keeps_lost_worker_attempts_and_translates_the_grace_cloc
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::default(),
                 bounds: fixtures::bounds(),
                 stop_bound: Duration::ZERO,
@@ -5049,6 +5051,7 @@ fn deployment_worker_settings_join_names_and_keep_admission_and_loss_times() {
             hello: Hello {
                 fresh: false,
                 reads_usage: true,
+                models: false,
                 jobs: Box::new([]),
                 bounds: fixtures::bounds(),
                 stop_bound: Duration::ZERO,

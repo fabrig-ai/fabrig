@@ -85,9 +85,14 @@ Long: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 Message: ceilings encoded=1049617 decoded=1049600; at_most(3) encoded=23 decoded=6
 MessageRefusal: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Mismatch: ceilings encoded=42 decoded=32; at_most(3) encoded=13 decoded=3
+Model: ceilings encoded=216 decoded=192; at_most(3) encoded=30 decoded=6
+ModelAnswer: ceilings encoded=4101 decoded=4096; at_most(3) encoded=8 decoded=3
 ModelEvidence: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ModelFailure: ceilings encoded=122 decoded=104; at_most(3) encoded=27 decoded=9
 ModelFailureKind: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+ModelGiven: ceilings encoded=4185 decoded=4160; at_most(3) encoded=31 decoded=6
+ModelLlm: ceilings encoded=4100 decoded=4096; at_most(3) encoded=7 decoded=3
+ModelWords: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 Opening: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Operation: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Oversized: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

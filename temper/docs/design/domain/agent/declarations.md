@@ -48,7 +48,13 @@ engine already decides each call by (`temper/crates/temper-engine-domain-transla
   to a charter that isn't asking.
 - **`read_docs` is declared to every run but an asking one,** whatever its
   families: it is how a run reads the whole form of a tool (2), and it
-  costs 465 bytes. It is the only such tool.
+  costs 465 bytes. It is the only tool declared to every run.
+- **`read_models` is declared where the run's charter carries `more`,**
+  whatever its families, and to no other run (`tools.md`, 5): a run that
+  may give a sub-agent a model beyond its charter's named ones. Its
+  offer is the declaration's own (`calls.rs`, `Offer`), and its cost the
+  room's `more`, paid where a charter takes the rest and grants
+  sub-agents (`room.md`, 4.4).
 - **`change` in its plan form** is declared where the run's authority
   also holds the control family (`tools-change.md`, 1); otherwise its short form.
 - **One rule, in one place:** each declaration in `temper-engine-smith`
@@ -185,6 +191,10 @@ smith's `Grants.contract` (smith's `protocol/charter.md`, 2).
   when it is declared (smith's `domain/run.md`, 5.1); so a charter's text names
   the reads as `tools.md` does, and the inventory (5) names the texts that
   don't.
+- **Version 21 declares `read_models`** (`tools.md`, 5), from 20: a tool
+  no earlier version declares, so no kept declaration differs and none
+  needs an adapter; a run under 20 or earlier is never declared it, and
+  its charter carries no `more`.
 - **A run keeps its contract across a redeploy:** a run started under 1 to
   5 is answered under it. A new attempt, resumed or fresh, is started
   under 6 (`temper/crates/temper-engine-smith/src/start.rs`), and its

@@ -501,6 +501,7 @@ fn an_open_chat_on_a_program_endpoint_starts() {
     let program_hello = jig_domain_link::Hello {
         fresh: false,
         reads_usage: true,
+        models: false,
         jobs: Box::default(),
         slots: 1,
         stop_bound: Duration::from_millis(100),

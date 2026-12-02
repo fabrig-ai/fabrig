@@ -61,6 +61,19 @@ fn fit_output(model: &mut smith_domain_run::charter::Llm, endpoints: &[jig_domai
     }
 }
 
+/// Translate a model record with the very same endpoints as `decode`.
+#[must_use]
+pub(crate) fn model_decoded(
+    agent: Token,
+    call: Token,
+    model: &[u8],
+    bytes: &[u8],
+    settings: &crate::settings::Agent,
+) -> temper_worker_domain::Event {
+    let reply = route::decode_model(model, bytes, &settings.endpoints);
+    temper_worker_domain::Event::ModelDecoded { agent, call, reply }
+}
+
 /// Resolve call names beside a decoded start; the worker domain keeps only bounded names.
 #[must_use]
 pub fn decoded(

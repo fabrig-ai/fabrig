@@ -8,9 +8,9 @@ pub enum Error {
     Codec(smith_channel::Overflow),
     /// Skein rejected the schema or framing limits.
     Channel(SchemaError),
-    /// Configured endpoint names exceed their count or byte allowance.
+    /// Configured endpoint names exceed their allowance or cannot name a domain endpoint.
     Endpoints,
-    /// The accepted result is outside the configured charter codec limits.
+    /// A charter-family record could not be encoded within its codec limits.
     CharterBody(smith_charter::v5::Problem),
     /// A bounded result list had no room for a field or item.
     Capacity,
