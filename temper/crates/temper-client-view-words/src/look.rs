@@ -298,6 +298,8 @@ pub const CHATS_LINE: Style = Style { owner: owner(), token: 268 };
 pub const STATE_NEEDS: Style = Style { owner: owner(), token: 269 };
 /// A session's byline, status, spend and controls (client/pages/README.md).
 pub const SESSION_RIGHT: Style = Style { owner: owner(), token: 246 };
+/// The rename form in the chat's bar (client/pages/chat/README.md, 1).
+pub const CHAT_RENAME: Style = Style { owner: owner(), token: 247 };
 /// A chat's scrolling column and working indicator (client/pages/README.md).
 pub const THREAD_INNER: Style = Style { owner: owner(), token: 321 };
 pub const TYPING: Style = Style { owner: owner(), token: 322 };
@@ -1061,7 +1063,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-starter",
         b"temper-starters",
         b"temper-session-right",
-        b"temper-reserved-247",
+        b"temper-chat-rename",
         b"temper-starter-lede",
         b"temper-reserved-249",
         b"temper-reserved-250",

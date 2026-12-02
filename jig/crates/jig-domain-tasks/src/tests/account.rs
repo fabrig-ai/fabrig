@@ -107,6 +107,7 @@ fn amend_choice(h: &mut Harness, account: Option<u32>) {
             message,
             stop_run: false,
             amendment: Box::new(crate::Amendment {
+                name: None,
                 tracked: None,
                 addressed: None,
                 instructions: None,

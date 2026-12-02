@@ -63,6 +63,7 @@ pub(super) fn party_amend(world: &mut World) -> Result<(), Violation> {
                 revision: 0,
                 change: jig_domain_contract::ops::Amending::People {
                     amendment: Box::new(people::Amendment {
+                        name: None,
                         tracked: None,
                         addressed: None,
                         instructions: None,
@@ -95,6 +96,7 @@ pub(super) fn run_amend(world: &mut World) {
             target: target(world),
             revision: 0,
             amendment: tasks::Amendment {
+                name: None,
                 tracked: None,
                 addressed: None,
                 instructions: None,

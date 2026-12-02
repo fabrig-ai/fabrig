@@ -9,6 +9,7 @@ pub fn document_text(value: &[u8]) -> c::DocumentText {
 
 pub fn chip() -> c::Chip {
     c::Chip {
+        name: None,
         task: 7,
         title: document_text(b""),
         executor: c::ChipExecutor::Agent { charter: 7 },

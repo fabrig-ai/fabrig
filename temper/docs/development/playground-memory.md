@@ -1,10 +1,10 @@
 # The playground world's native heap
 
 These are native counting-allocator bytes, not browser memory or resident size.
-The playground binary's test holds the service's first-step held bytes from
-the 2026-11-14 worker-wire v8 table below, and its first-step peak and start
-held and peak from the 2026-11-29 startup store commits table, each with a
-quarter's margin rounded up to two significant digits.
+The playground binary's test pins the service's first-step held bytes to
+the exact 2026-12-02 task names measurement below. Its first-step peak and
+start held and peak use the 2026-11-29 startup store commits table, each
+with a quarter's margin rounded up to two significant digits.
 The fake disk's start bound uses the 2026-11-25 "Stored stock charters at
 start" table below; the separate bounded-waits run is also recorded there.
 The prepared schemas' bound uses the 2026-11-23 "Prepared schemas before
@@ -510,6 +510,15 @@ Only three service ceilings move. First-step peak 666,464 plus a quarter is
 1,194,802.5, rounded up to 1,200,000. Start peak 1,295,376 plus a quarter is
 1,619,220, rounded up to 1,700,000. First-step held stays at 470,000. No other
 ceiling or runtime limit moves.
+
+### Task names
+
+Measured 2026-12-02 UTC at `31d8956e44169d336e613f7c03cacc559dd69346`
+with the new test pin. The service held 470,504 bytes at the first step,
+48 above the previous exact pin of 470,456. First-step peak was 794,111
+bytes; at start idle (179 world steps), it held 995,014 bytes with a peak
+of 1,382,269. Only `SERVICE_FIRST_STEP_HELD` moves, to the measured
+470,504 bytes. The other heap bounds and runtime limits are unchanged.
 
 ## Halving the knobs
 

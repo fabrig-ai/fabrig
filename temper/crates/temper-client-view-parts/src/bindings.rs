@@ -4,7 +4,7 @@ use skein_lib::{List, Token};
 use skein_ui::{Binding, Builder, Role, Run};
 use temper_client_domain::{
     Address, Domain,
-    pages::{Act as PageAct, switcher},
+    pages::{Act as PageAct, chat_name, switcher},
 };
 
 /// A page act carried by the browser shell rather than the domain (client/view.md, 1).
@@ -217,6 +217,12 @@ impl Bindings {
                     ) => PageAct::StopAsking(temper_client_domain::pages::stop_asking::Act::Words { words: value }),
                     (PageAct::CardWords { object, .. }, skein_ui::Act::Input { value }) => {
                         PageAct::CardWords { object: *object, words: value }
+                    }
+                    (PageAct::ChatName(chat_name::Act::Words { .. }), skein_ui::Act::Input { value }) => {
+                        PageAct::ChatName(chat_name::Act::Words { words: value })
+                    }
+                    (PageAct::ChatName(chat_name::Act::Words { .. }), skein_ui::Act::Submit) => {
+                        PageAct::ChatName(chat_name::Act::Save)
                     }
                     (PageAct::Switcher(switcher::Act::RenameWords { .. }), skein_ui::Act::Input { value }) => {
                         PageAct::Switcher(switcher::Act::RenameWords { words: value })

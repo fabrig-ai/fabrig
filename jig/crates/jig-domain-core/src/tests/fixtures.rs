@@ -273,6 +273,7 @@ pub(crate) fn ended_report(number: u64, requester: tasks::Party) -> tasks::TaskR
 
 pub(crate) fn unchanged(reason: &[u8]) -> tasks::Amendment {
     tasks::Amendment {
+        name: None,
         tracked: None,
         addressed: None,
         instructions: None,
@@ -290,6 +291,7 @@ pub(crate) fn unchanged(reason: &[u8]) -> tasks::Amendment {
 #[must_use]
 pub(crate) fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
     jig_domain_people::Amendment {
+        name: None,
         llm: None,
         tracked: None,
         addressed: None,

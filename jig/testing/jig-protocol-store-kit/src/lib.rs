@@ -286,6 +286,7 @@ pub fn task_phase() -> jig_domain_tasks::Phase {
 #[must_use]
 pub fn task_settings() -> jig_domain_tasks::Settings {
     jig_domain_tasks::Settings {
+        name: None,
         tracked: Some(7),
         addressed: Some(jig_domain_tasks::PersonAddress::Role(19)),
         taken_by: Some(31),
@@ -300,6 +301,7 @@ pub fn task_settings() -> jig_domain_tasks::Settings {
 #[must_use]
 pub fn task_amendment() -> jig_domain_tasks::Amendment {
     jig_domain_tasks::Amendment {
+        name: None,
         tracked: Some(jig_domain_tasks::Tracking::Tracked { priority: 7 }),
         addressed: Some(jig_domain_tasks::AddressChange {
             revision: 7,
@@ -907,6 +909,7 @@ pub use reads::{
 #[must_use]
 pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
     jig_domain_people::Amendment {
+        name: None,
         llm: None,
         tracked: None,
         addressed: None,

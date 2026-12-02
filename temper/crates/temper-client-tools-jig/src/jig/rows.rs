@@ -885,6 +885,8 @@ pub(crate) const GOAL_CHOICE: ChoiceFlags =
     ChoiceFlags { model: 8, effort: 9, speed: 14, subagent: Some(10), subagent_speed: 15 };
 pub(crate) const AMEND_CHOICE: ChoiceFlags =
     ChoiceFlags { model: 10, effort: 11, speed: 17, subagent: None, subagent_speed: 18 };
+/// The amendment's title follows the two speed flags.
+pub const AMEND_TITLE: usize = 19;
 
 /// The published whole dependency list fits one client document window.
 pub const DEPENDENCIES: u32 = 32;
@@ -897,7 +899,7 @@ pub const AMEND: Tool = Tool {
     result: b"amend",
     forms: &[&[
         positional(b"task", b"TASK", Kind::Number, Required, b"The task's number"),
-        flag(b"rev", b"REV", Kind::Number, Optional, b"The spec revision the task prints; not needed for its priority or its address alone"),
+        flag(b"rev", b"REV", Kind::Number, Optional, b"The spec revision the task prints; not needed for a priority, a title or an address alone"),
         flag(b"priority", b"PRIORITY", Kind::Number, Optional, b"Track it at this priority"),
         switch(b"untracked", b"Stop tracking it"),
         flag(b"deadline", b"TIME", Kind::Literal, Optional, b"Its new deadline, as 2026-10-24T17:00Z"),
@@ -921,6 +923,7 @@ pub const AMEND: Tool = Tool {
         flag(b"budget", b"AMOUNT", Kind::Amount, Optional, b"Its budget, as task show prints it; the rest of its authority kept"),
         SPEED,
         SUBAGENT_SPEED,
+        flag(b"title", b"WORDS", Kind::Literal, Optional, b"Its requester's alone"),
     ]],
     keyed: Keyed::Optional,
     area: 2,

@@ -465,6 +465,7 @@ fn a_smith_coordinator_is_woken_once_by_a_burst() {
                 revision: driver.task(coordinator).expect("live coordinator").revisions.spec,
                 change: jig_domain_contract::ops::Amending::People {
                     amendment: Box::new(people::Amendment {
+                        name: None,
                         tracked: None,
                         addressed: None,
                         instructions: None,

@@ -102,6 +102,7 @@ mod proposal_tests {
             task: 1,
             revision: 0,
             amendment: tasks::Amendment {
+                name: None,
                 tracked: None,
                 addressed: None,
                 instructions: Some(b"revised instructions".as_slice().into()),

@@ -208,6 +208,7 @@ pub(super) fn amend_in_decision(
             message,
             stop_run: false,
             amendment: Box::new(tasks::Amendment {
+                name: None,
                 tracked: tracking,
                 spec,
                 addressed: None,

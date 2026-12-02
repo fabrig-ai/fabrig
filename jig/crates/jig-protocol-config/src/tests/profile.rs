@@ -25,8 +25,8 @@ fn supplied_profiles_have_valid_domain_limits() {
         limits.store.orphan_erases,
     )
     .expect("profile store bounds");
-    assert_eq!(sizes.value, 101_271_106, "stock's derived value requirement");
-    assert_eq!(limits.store.store.value - sizes.value, 2_378_434, "room in the unchanged shipped envelope");
+    assert_eq!(sizes.value, 101_292_247, "stock's derived value requirement");
+    assert_eq!(limits.store.store.value - sizes.value, 2_357_293, "room in the unchanged shipped envelope");
     let writes = jig_domain_core_vocabulary::settings::writes_bound(&limits.core).expect("profile settings writes");
     assert!(writes <= limits.journal.writes, "stock journal");
     let mut problems = crate::Problems::empty();

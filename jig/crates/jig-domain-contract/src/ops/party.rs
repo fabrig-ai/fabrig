@@ -542,7 +542,7 @@ pub enum QuestionAnswerer {
 /// A final reason a keyed request was refused.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Refusal {
-    /// Only the requester may send party words to this result-ended conversation.
+    /// Only the requester may name this task or send party words to this result-ended conversation.
     NotRequester {
         person: u64,
     },

@@ -65,10 +65,6 @@ pub(super) fn template(number: u32) -> c::Template {
     clippy::fn_params_excessive_bools,
     reason = "a row supplies the project, picker, chat, delegate and draft facts"
 )]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one fixture supplies the chat owner and its draft through their public events"
-)]
 pub(super) fn root_state(
     project: bool,
     picker: bool,
@@ -76,6 +72,25 @@ pub(super) fn root_state(
     delegate: bool,
     draft: bool,
     state: TaskState,
+) -> Domain {
+    root_state_with_name(project, picker, chat, delegate, draft, state, None)
+}
+#[expect(
+    clippy::fn_params_excessive_bools,
+    reason = "a row supplies the project, picker, chat, delegate and draft facts"
+)]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one fixture supplies the chat owner and its draft through their public events"
+)]
+fn root_state_with_name(
+    project: bool,
+    picker: bool,
+    chat: bool,
+    delegate: bool,
+    draft: bool,
+    state: TaskState,
+    name: Option<c::Text>,
 ) -> Domain {
     let mut me = f::me(if project { &[b"Demo"] } else { &[] });
     if let Some(project) = me.projects.get_mut(0) {
@@ -171,6 +186,7 @@ pub(super) fn root_state(
             jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link)
                 .unwrap();
         task.chip.task = 9;
+        task.chip.name = name;
         task.project = 1;
         task.label = 7;
         task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
@@ -2983,6 +2999,7 @@ fn walk_golden(size: skein_ui_screen::Size) -> crate::View {
             kind: LeftKind::Goal,
             at: b"today 07:42".as_slice().into(),
             state: b"Working".as_slice().into(),
+            closable: false,
         })
         .unwrap();
     body.needs = if size.columns == 110 {
@@ -3269,6 +3286,15 @@ fn the_places_before_their_first_words_are_empty_chats() {
             want,
         }]);
     }
+}
+
+#[test]
+fn the_box_rule_cuts_the_chat_name_at_twenty() {
+    let name = text(b"Away mode. Part two runs later");
+    let root = root_state_with_name(true, true, true, false, false, TaskState::Idle, Some(name));
+    let part = foot::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW);
+    let view = draw(part);
+    assert!(has(view.tree(), look::RULE_TITLE, "Away mode. Part two…".as_bytes()));
 }
 
 #[test]

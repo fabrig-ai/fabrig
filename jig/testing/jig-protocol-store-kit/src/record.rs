@@ -63,6 +63,7 @@ fn assemble(new: jig_domain_tasks::New, mut part: jig_domain_tasks::ExecutorPart
         agent.ever_turned = true;
     }
     task::TaskRecord {
+        name: None,
         work: 0,
         recipe: None,
         recipe_counts: Box::new([]),

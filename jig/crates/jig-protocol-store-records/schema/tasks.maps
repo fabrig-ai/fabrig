@@ -220,7 +220,7 @@ enum ProposalState = d::ProposalState
 record AddressChange = d::AddressChange
 record Tracked
 enum Tracking = d::Tracking
-record Amendment = d::Amendment { dependencies slice }
+record Amendment by hand # a proposal never holds a name
 record ProposedBatch by hand # framed creations under the batch byte budget
 record ProposedEffect
 record ProposedProcedureEffect

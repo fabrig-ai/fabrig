@@ -437,7 +437,10 @@ letter starts the walk. On a chat a chat's question is its own.
     (`../theme.md`). The box keeps its words, never cleared, drawn
     without the focus: no caret, its words dim (`tui-hint`). The quiet
     line's right half says "Enter opens · Tab sections · Esc back to the
-    box" (`README.md`, 1, *The quiet line*).
+    box" (`README.md`, 1, *The quiet line*); on a chat's row, "Enter
+    opens · /rename · /close · Esc back to the box", the commands that
+    act on it (*On a chat's row*, below), "/close · " left out where
+    `/close` isn't offered for it.
   - *Moving:* Up and Down move a row at a time, falling through from
     one section to the next; Up at the first row and Down past the last
     row go back to the box, so that the list goes round through the box
@@ -455,17 +458,64 @@ letter starts the walk. On a chat a chat's question is its own.
     command pressed does: `/draft` and `/ask` go to their
     place not yet started, `/talk` opens its list, `/web` the browser.
   - *Out of it:* Esc goes back to the box and its words; so does a key
-    that types (a character, a paste, Backspace or Delete, or a shell's
+    that types (a character, a paste, Backspace, Delete but on a chat's
+    row (*On a chat's row*), or a shell's
     key that deletes or puts back: Alt-Backspace, Alt-d, Ctrl-w, Ctrl-k,
     Ctrl-u, Ctrl-d or Ctrl-y, `README.md`, 1, *The focus*), which then
     acts in the box, the caret at its words' end first.
     Words that begin with "/", typed so, keep the row picked as the
     object in focus, `tui-picked` still drawn, so that `/open` opens its
-    page (`README.md`, section 2, *`/open`*); other words, Esc on a
+    page (`README.md`, section 2, *`/open`*), and `/rename` and `/close`
+    act on a chat's; other words, Esc on a
     command's list and leaving the launchpad clear it. A row no longer
     drawn, a chat ended or a need answered, returns the focus to the
     box. Left and any other key do nothing in the list, the keys that
     move the caret by a character or a word among them.
+  - *On a chat's row* (the user's request of 2026-12-02, "basic editing
+    in the launchpad, e.g. renaming a chat and deleting it (closing)",
+    after `d`, a space and Backspace on a chat's row each went back to
+    the box): a chat's or a design session's row of Where you left off
+    (4), picked, in the list or kept by words that begin with "/", is
+    the object `/rename` and `/close` act on, the TUI's own, each
+    offered only then, after `/open` (`README.md`, 2, *Offered*), their
+    words "Rename this chat" and the chat's own close's, "Close this
+    chat; it stays in Chats" (`shared::description`). `/close` is
+    offered while the chat has no delegate, as a chat offers it, read
+    from its row's line: no live task below it; one with work under it
+    is closed from the chat, whose close asks what that work needs
+    (`copy.md`, 9).
+    - *`/close`,* pressed or sent whole, and Delete on the row while
+      the list holds the focus, ask the chat's own confirmation: the
+      root prepares the chat's close as a chat's `/close` does
+      (`jig_client::shapes::close_chat`, the chat alone, no delegate
+      named, the reason "Chat closed"), and its confirmation stands
+      under the box as on a chat (`README.md`, 2, *A command's list*):
+      "Close this chat? It stays in Chats.", then "Close", active, so
+      that Enter confirms, and "Keep it open". The row stays picked
+      under it. Delete on a chat's row where `/close` isn't offered does
+      nothing; Backspace and every other key that types go back to the
+      box on every row, a chat's too.
+    - *"Close"* sends the close, and the TUI keeps the chat as closed
+      by the person until the root's answer, as on a chat (`chat.md`, 1,
+      *Closing*). Answered done, the notice "Closed TN · TITLE" (TITLE
+      as `/chats` lists the chat), Where you left off leaves it out from
+      that frame, and the pick moves on: to the row that followed it in
+      the list, else the one before it, the list holding the focus, so
+      that Delete again closes the next; with no row left, the focus is
+      in the box. Answered otherwise, refused or lost, the row stays
+      picked and the notice says why, the refusal in the view's words
+      (`chats::outcome_text`). Leaving the launchpad before the answer
+      clears it, and the answer then gives no notice, as on a chat.
+    - *"Keep it open",* or Esc on the confirmation, closes it and sends
+      nothing; the row stays picked and the focus where it was.
+    - *`/rename`,* pressed or sent whole, renames the chat as a chat's
+      `/rename` does (`chat.md`, 1, *Renaming*): the box holds the
+      chat's name to edit, the caret at its end, and its placeholder
+      says "New name for TN · Enter renames · Esc keeps it", the row
+      still picked; Enter renames it and Esc keeps the name. Either
+      way, and once a rename is answered, the list holds the focus
+      again on the row, its new name drawn once it comes, and the box
+      has its words back.
   - *Back from a chat* (the user's word of 2026-12-02): Left at a
     chat's or a design session's box's start (`README.md`, 1, *← at its
     start*) comes to the launchpad wanting that chat's row in Where you
@@ -478,7 +528,9 @@ letter starts the walk. On a chat a chat's question is its own.
   - *Its state,* `Tui`'s: the row picked, by what it is (a chat's, the
     goal's or a role's task, a need's object, a Start row's command),
     and whether the list holds the focus; the chat whose row is wanted;
-    the view's event `Picked { row }` (`../host.md`, 1).
+    the chat being closed from its row, until its answer; the view's
+    event `Picked { row }` (`../host.md`, 1). The close's confirmation
+    and the rename are the root's (`chat.md`, 1, *Renaming*).
 - **The terminal's notes** (`../../pages/chat/terminal.md`, 1, *The terminal's
   notes*) follow the sections, each in `tui-note`.
 
@@ -500,3 +552,9 @@ letter starts the walk. On a chat a chat's question is its own.
 - **One brief across projects, written per person**
   (`../../../draft/surfaces.md`, 15): default one a project, joined, as Home on
   All projects takes it (3).
+- **Closing a chat with work from its row** (7, *On a chat's row*): a
+  chat with a live delegate is offered no `/close` on its row, and Delete
+  there does nothing, since the TUI asks no delegate's fate and a chat in
+  a copy asks what its work needs on the chat (`copy.md`, 9). Default:
+  close it from the chat, or on the web, until the launchpad can ask
+  what the chat's own close asks.

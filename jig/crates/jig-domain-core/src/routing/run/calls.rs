@@ -257,6 +257,7 @@ pub(crate) fn named_proposal_accept(
                     message,
                     stop_run: false,
                     amendment: Box::new(tasks::Amendment {
+                        name: None,
                         tracked: None,
                         addressed: None,
                         release: None,

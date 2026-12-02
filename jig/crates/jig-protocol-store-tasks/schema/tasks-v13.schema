@@ -198,7 +198,7 @@ record ProposedSettings { against: u32 items: list 128 SettingHead projects: lis
 enum ProposalAction { batch: ProposedBatch, effect: ProposedEffect, procedure_effect: ProposedProcedureEffect, amend: boxed ProposedAmendment, widen: ProposedWidening, release: Task, release_placed: ReleasePlaced, settings: ProposedSettings }
 record Proposal { number: u64 proposer: u64 project: u32 action: ProposalAction reason: bytes 524288 as_holder: bool state: ProposalState }
 enum Change { cancelled, released, amended, moved, proposed, proposal_passed, proposal_accepted, proposal_rejected, proposal_withdrawn, concluded, made }
-record Settings { tracked: option u32 addressed: option PersonAddress taken_by: option u64 instructions: option bytes 524288 spec: Spec wake: WakePolicy dependencies: list 64 Number authority: Authority llm: option LlmChoice }
+record Settings { tracked: option u32 addressed: option PersonAddress taken_by: option u64 instructions: option bytes 524288 spec: Spec wake: WakePolicy dependencies: list 64 Number authority: Authority llm: option LlmChoice name: option text 256 = none }
 record AmendmentHistory { before: Settings after: Settings }
 record History { task: u64 revision: u64 by: Party change: Change reason: bytes 524288 proposal: option Proposal at: u64 amendment: option AmendmentHistory }
 record PendingPersonProposal { since: u64 }
@@ -385,6 +385,7 @@ record TaskDefinition {
     dependencies: list 64 Number
     waiting_on: list 64 Number
     added: list 64 Added
+    name: option text 256 = none
 }
 enum InboxItem { word: Word, credit: boxed QuestionCredit, unrecorded: Word }
 record TaskInterests {
@@ -464,6 +465,7 @@ record HotDefinition {
     dependencies: list 64 Number
     waiting_on: list 64 Number
     added: list 64 Added
+    name: option text 256 = none
 }
 record LiveHot { activation_open: bool session: option Session closer: option u64 history: HotHistory run: TaskRun definition: HotDefinition started_from: list 64 Number interests: TaskInterests outcome: TaskOutcome asked_requester: bool dropped question_woken: u64 = 0 talk: option Talk concluded: option Concluded = none words_woken: u64 = 0 held_since: option u64 = none parked_result: option TaskResult = none work: option WorkStamp = none application_delegate: bool = false droppable connector_holdings: list 128 ConnectorHolding = [] }
 record LiveCold { spec: Spec contract: Contract authority: Authority instructions: option bytes 524288 }
@@ -489,6 +491,7 @@ record TaskSummary {
     created_at: u64 changed: u64 last_activity: u64 ended_at: u64
     numbers: Numbers deadline: option u64 funder: Funder ended_delegates: SummaryEndings
     attempt: u64 activity: u64 result_position: u64 last_reply: u64
+    name: option text 256 = none
 }
 enum RetentionStage { turns, record, summary, forgotten, proposal }
 record RetentionRow { stage: RetentionStage since: u64 number: u64 }

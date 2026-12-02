@@ -130,6 +130,8 @@ pub fn derived_limits(domain: &core::Limits) -> Option<wire::Limits> {
         amendment_instructions_some: people.amendment_bytes,
         amendment_dependencies_some: 0,
         amendment_reason: people.words,
+        // Request shape rejects names over the task-name bound before retention.
+        amendment_name_some: people.amendment_bytes.min(u32::try_from(jig_domain_contract::ops::TASK_NAME_BYTES).ok()?),
         ask_make_service_name: people.words,
         ask_stop_reason: people.words,
         ask_cancel_reason: people.words,

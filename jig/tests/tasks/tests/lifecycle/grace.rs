@@ -44,6 +44,7 @@ fn amend(world: &mut World) {
             message,
             stop_run: false,
             amendment: Box::new(Amendment {
+                name: None,
                 tracked: None,
                 addressed: None,
                 instructions: None,

@@ -286,6 +286,7 @@ fn spec(words: &[u8]) -> Spec {
 
 pub(super) fn amendment() -> Amendment {
     Amendment {
+        name: None,
         tracked: None,
         addressed: None,
         release: None,

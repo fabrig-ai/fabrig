@@ -28,6 +28,7 @@ fn doc(bytes: &[u8]) -> DocumentText {
 }
 fn chip(task: u64) -> Chip {
     Chip {
+        name: None,
         task,
         title: doc(b"source title"),
         executor: ChipExecutor::Role { project: u32::MAX, role: u32::MAX },

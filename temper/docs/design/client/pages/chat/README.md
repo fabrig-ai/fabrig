@@ -30,8 +30,9 @@
   2. *Its document's act:* "Start goal…" or its goal's link, once it has a
      document; on an Ask temper chat "Start over" in their place, with or
      without one (`document.md`, 1, *The bar*).
-  3. *Pause or Resume, and Close,* while allowed, each quiet and small. The
-     mock has neither; they are the only way to pause or end a chat.
+  3. *Rename, Pause or Resume, and Close,* while allowed, each quiet and
+     small. The mock has none of them; they are the only way to name, pause
+     or end a chat on the web (*Renaming a chat*, below).
   4. *The view group,* "The draft": Chat, Split and Draft, at the bar's far
      right, on every chat that has a document or offers one
      (`document.md`, 1, *The bar*), so that it stands in one place through
@@ -93,6 +94,49 @@
   1440 px, the rail open, the bar is one line (the look request
   `chat-path`). Below about 1100 px the row wraps, and a
   phone keeps the heading above the controls.
+- **A chat's name** (the user's request of 2026-12-02): a chat its person
+  has named, jig's task name on its chip
+  (`jig/docs/design/domain/tasks/README.md`, 3, *Its name*), shows the
+  name in place of its title's short form. The heading's words are the
+  name, cut by *its length* alone, never at a sentence's end; its name is
+  "TN · NAME", and its hint the name whole where it is cut. Wherever a
+  chat is named on a line as a chat, its name stands in place of its
+  title, cut as that line cuts a title: Home's Chats rows (`../home.md`),
+  the Chats page's rows (`../chats.md`), and in the TUI Where you left
+  off, `/chats`, the rule above a chat's box and the notice "Closed TN ·
+  TITLE" (`../../tui/pages/launchpad.md`, 4; `../../tui/pages/chat.md`,
+  1). The view words it in one place (`shared`). A task's page, its
+  lineage, the inbox, a card and `temper ctl` keep the title, the spec's
+  first line (3, *A chat's name elsewhere*).
+- **Renaming a chat** (the request: "The web's chat heading offers
+  Rename, as the rail does for a project"; `../../view-navigation.md`, 1,
+  *Rename*): "Rename" on the chat's bar, before Pause or Resume, offered
+  while the chat is live, the person signed in is its requester and its
+  document allows them `Amend`, since jig gives a name to its requester
+  alone (`jig/docs/design/domain/tasks/changes.md`, 1, *A name*); never on a
+  talk.
+  - *Pressed,* the heading is the form, and "Rename" leaves the bar while
+    it is open: the name's field, filling the heading's place, its value
+    the chat's name where it has one, else its heading's short form, the
+    focus on it, then "Save", primary and small. The field's Enter or
+    "Save" sends jig's `Amend` of the chat with its name alone and no
+    revision, the words without the spaces at their ends, the reason
+    "Chat renamed", the form's acts disabled while it is out. Escape
+    closes the form and sends nothing: the form's "Cancel" names it
+    (skein's `ui/README.md`, 6.1), which the terminal shows and the
+    browser's sheet hides. An empty name, or one unchanged, sends nothing
+    and closes the form. Its words are kept within the name's bound, 256
+    bytes.
+  - *Answered* amended, the form closes and the chat's chip brings the
+    name wherever it shows; refused, the form stays and says why under
+    its field, the refusal in the view's words (`chats::outcome_text`). A
+    closed form leaves the focus on the composer.
+  - *Its state,* the root's, one for both shells: the rename, at most
+    one, with its project, its chat, its words and the words it opened
+    with; its request, with its key; its refusal. A move to another
+    address closes it, and its answer then changes nothing. The TUI's
+    `/rename` opens the same rename, the box holding its words
+    (`../../tui/pages/chat.md`, 1, *Renaming*).
 - **A person's pause** is a chat held by a placed hold of that person's own,
   mode Stop, over the chat's own subtree: the chip's hold names it, not lifted,
   its owner the party reading (jig's `client/domain/contract/documents.md`, 6),
@@ -201,6 +245,14 @@
 - **A model-written chat title** (`../README.md`): a later request may replace the
   first-sentence short form. Default: derive the heading in the view and
   keep the stored title whole, as the `chat-title` request asks for now.
+- **A chat's name elsewhere** (1, *A chat's name*): a task's page, its
+  lineage, the inbox's cards, a tree and `temper ctl task show` keep the
+  title, and a chat's agent reads it by its title too. Default: the name
+  only where a chat is named as a chat, as the request of 2026-12-02
+  lists; the rest is a later request's.
+- **Taking a name away** (1, *Renaming a chat*): jig offers none, so a
+  named chat never shows its first words' short form again. Default:
+  none; a later request may add one.
 
 ## 4. Open questions on a new chat
 

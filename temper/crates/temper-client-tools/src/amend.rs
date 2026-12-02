@@ -1,7 +1,8 @@
-//! Draft task controls through the client domain's amendment editor (client/ctl/areas.md).
+//! Draft task controls through the amendment editor (temper/docs/design/client/ctl/areas-goals.md, 1).
 use crate::jig::{
     Limits,
     call::{Call, Value, number, value},
+    rows::AMEND_TITLE,
     runner::acts::{Failed, Prepared, Request, choice, words},
 };
 use alloc::boxed::Box;
@@ -51,8 +52,16 @@ pub(crate) fn prepare(call: &Call, task: &c::Task, me: &c::Me, limits: &Limits) 
         ));
     }
     controls(&mut draft, call, task, me, limits)?;
-    let drafted =
-        if call.key.is_some() { Some(named_draft(call, task, me, limits, addressed)?) } else { draft.amendment() };
+    let name = title(call)?;
+    let drafted = if call.key.is_some() {
+        let change = named_draft(call, task, me, limits, addressed, name)?;
+        Some(temper_client_domain_forge::amend::Drafted { revision: draft.revision_for(&change), change })
+    } else {
+        if let Some(name) = name {
+            draft.name(name);
+        }
+        draft.amendment()
+    };
     let Some(drafted) = drafted else {
         return Err(amend_error(task, b"", None, b"amend changes nothing on task "));
     };
@@ -126,6 +135,15 @@ fn alternate(ask: &c::Ask, direct_revision: Option<c::Revision>, shown: c::Revis
     unreachable!("amendment request")
 }
 
+fn title(call: &Call) -> Result<Option<c::Text>, Failed> {
+    let Some(Value::Text(text)) = value(call, AMEND_TITLE) else { return Ok(None) };
+    // Already bounded as a literal argument. Jig judges the name's shape.
+    match c::Text::new(text.clone(), u32::MAX) {
+        Ok(text) => Ok(Some(text)),
+        Err(_) => Err(Failed::Fixed(b"title is not UTF-8")),
+    }
+}
+
 // A named replacement is written even when it already equals today's value.
 // Comparing it away (or rejecting yesterday's revision locally) prevents the
 // engine from recognizing its retained key after the amendment has taken effect.
@@ -135,8 +153,10 @@ fn named_draft(
     me: &c::Me,
     limits: &Limits,
     addressed: Option<c::AddressChange>,
-) -> Result<temper_client_domain_forge::amend::Drafted, Failed> {
+    name: Option<c::Text>,
+) -> Result<c::Amendment, Failed> {
     let mut change = c::Amendment {
+        name,
         addressed,
         spec: None,
         wake: None,
@@ -171,20 +191,7 @@ fn named_draft(
         change.dependencies = Some(List::with_capacity(0));
     }
     change.llm = choice::amendment(call, task, me)?;
-    let other = change.addressed.is_some()
-        || change.spec.is_some()
-        || change.authority.is_some()
-        || change.instructions.is_some()
-        || change.dependencies.is_some()
-        || change.llm.is_some();
-    let priority_alone = !other
-        && task.priority.is_some()
-        && match change.tracked {
-            Some(c::Tracking::Tracked { .. }) => true,
-            Some(c::Tracking::Untracked) | None => false,
-        };
-    let revision = if priority_alone { None } else { Some(task.spec_revision) };
-    Ok(temper_client_domain_forge::amend::Drafted { revision, change })
+    Ok(change)
 }
 
 fn named_authority(call: &Call, task: &c::Task) -> Result<Option<c::Authority>, Failed> {

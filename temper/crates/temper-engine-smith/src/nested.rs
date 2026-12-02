@@ -112,6 +112,7 @@ pub(crate) fn amendment(value: &Value) -> Result<tasks::Amendment, Problem> {
         None => None,
     };
     Ok(tasks::Amendment {
+        name: None,
         tracked: match value.field(b"tracked")? {
             Some(Value::String(value)) => match value.as_ref() {
                 b"untracked" => Some(tasks::Tracking::Untracked),

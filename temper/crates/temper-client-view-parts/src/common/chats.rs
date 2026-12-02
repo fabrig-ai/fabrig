@@ -7,20 +7,42 @@ use skein_ui::{Builder, phrases::Hole};
 use temper_client_domain::{Domain, pages::chats::ended};
 
 pub fn outcome_text(b: &mut Builder, words: &Words, outcome: &jig_client::Outcome, text_limit: u32) {
-    use crate::cards::P;
     use jig_client::{Answered, Outcome};
     match outcome {
         Outcome::Answered(Answered::Jig(jig_client::contract::Answer::Done(value))) => words.outcome(b, value),
         Outcome::Answered(Answered::Jig(jig_client::contract::Answer::Refused { refusal, .. })) => {
             words.refusal(b, refusal, text_limit);
         }
-        Outcome::Full { held, room_at } => crate::cards::answers_full(b, words, *held, *room_at),
-        Outcome::NotKept | Outcome::Held => words.status(b, P::RequestNotKept, &[]),
-        Outcome::Unknown => words.status(b, P::Unknown, &[]),
-        Outcome::Limit => words.status(b, P::RequestsInFlight, &[]),
-        Outcome::Unconfirmed => words.status(b, P::RequestUnconfirmed, &[]),
+        Outcome::Full { .. }
+        | Outcome::NotKept
+        | Outcome::Held
+        | Outcome::Unknown
+        | Outcome::Limit
+        | Outcome::Unconfirmed => {
+            crate::cards::text(b, skein_ui::Role::Status, &failure_notice(words, outcome));
+        }
         Outcome::Answered(Answered::Family(_)) => {}
         Outcome::Unsent | Outcome::Lost => unreachable!("temper's requests carry no value"),
+    }
+}
+
+/// The view's wording for a failed request, as one line for the TUI notice.
+#[must_use]
+pub fn failure_notice(words: &Words, outcome: &jig_client::Outcome) -> Box<[u8]> {
+    use crate::cards::{P, words::say};
+    use jig_client::{Answered, Outcome};
+    match outcome {
+        Outcome::Answered(Answered::Jig(jig_client::contract::Answer::Refused { refusal, .. })) => {
+            crate::cards::refusal_words(words, refusal)
+        }
+        Outcome::Full { held, room_at } => {
+            say(words, P::AnswersFull, &[Hole::Number(u64::from(*held)), Hole::Wall(*room_at)])
+        }
+        Outcome::NotKept | Outcome::Held | Outcome::Unsent => say(words, P::RequestNotKept, &[]),
+        Outcome::Unknown | Outcome::Lost => say(words, P::Unknown, &[]),
+        Outcome::Limit => say(words, P::RequestsInFlight, &[]),
+        Outcome::Unconfirmed => say(words, P::RequestUnconfirmed, &[]),
+        Outcome::Answered(Answered::Jig(jig_client::contract::Answer::Done(_)) | Answered::Family(_)) => Box::default(),
     }
 }
 

@@ -830,6 +830,7 @@ fn resize(world: &mut World, task: u64, spend: u64, message: u64) {
                 message,
                 stop_run: false,
                 amendment: Box::new(tasks::Amendment {
+                    name: None,
                     tracked: None,
                     addressed: None,
                     instructions: None,

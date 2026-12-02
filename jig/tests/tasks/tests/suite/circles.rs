@@ -260,6 +260,7 @@ fn amendment(world: &World, number: u64, dependencies: &[u64]) -> Operation {
         message: world.record(number).last_message + 1,
         stop_run: false,
         amendment: Box::new(Amendment {
+            name: None,
             tracked: None,
             addressed: None,
             instructions: None,
@@ -697,6 +698,7 @@ fn a_circle_held_agent_given_a_dependency_lifts_idle_and_is_not_due() {
             message,
             stop_run: false,
             amendment: Box::new(Amendment {
+                name: None,
                 tracked: None,
                 addressed: None,
                 instructions: None,

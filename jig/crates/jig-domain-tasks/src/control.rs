@@ -92,6 +92,7 @@ pub struct Settings {
     pub authority: Authority,
     /// The agent task's LLM choice before or after the amendment.
     pub llm: Option<crate::LlmChoice>,
+    pub name: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -117,6 +118,7 @@ fn settings(task: &crate::TaskRecord) -> Settings {
         dependencies: task.dependencies.clone(),
         authority: task.authority.clone(),
         llm: task.llm().cloned(),
+        name: task.name.clone(),
     }
 }
 
@@ -456,6 +458,14 @@ fn check_amend_fields(
         return Err(Refusal::Reference);
     }
     let old = staged.record(domain, number).ok_or(Refusal::Unknown)?;
+    if let Some(name) = &amendment.name {
+        if !matches_person_requester(by, old.requester) {
+            return Err(Refusal::NotStanding);
+        }
+        if jig_domain_contract::ops::task_name_rule(name) != Ok(None) {
+            return Err(Refusal::Spec);
+        }
+    }
     if crate::batch::matches_job(old.executor) {
         return Err(Refusal::Executor);
     }
@@ -602,7 +612,11 @@ fn check_amend_fields(
             Some(llm) => old.llm != Some(llm),
             None => false,
         };
-    let wordless = old.flags.ended_by == crate::EndedBy::Requester
+    let name_only = amendment.name.is_some()
+        && amendment.spec_fields_omitted()
+        && amendment.tracked.is_none()
+        && amendment.release.is_none();
+    let llm_only = old.flags.ended_by == crate::EndedBy::Requester
         && amendment.llm.is_some()
         && amendment.tracked.is_none()
         && amendment.addressed.is_none()
@@ -640,7 +654,7 @@ fn check_amend_fields(
     } else {
         None
     };
-    let prepared = if wordless {
+    let prepared = if name_only || llm_only {
         None
     } else {
         Some(
@@ -672,6 +686,13 @@ fn check_amend_fields(
     })
 }
 
+fn matches_person_requester(by: Party, requester: Party) -> bool {
+    match by {
+        Party::Person(_) => by == requester,
+        Party::Task(_) | Party::Deployment { .. } => false,
+    }
+}
+
 /// A held success can drop its failed prerequisites without changing the saved closing.
 fn drops_failed_dependencies(domain: &Domain, before: &[u64], amendment: &Amendment) -> bool {
     let Some(mut remaining) = amendment.dependencies.as_deref() else { return false };
@@ -683,6 +704,7 @@ fn drops_failed_dependencies(domain: &Domain, before: &[u64], amendment: &Amendm
         || amendment.wake.is_some()
         || amendment.authority.is_some()
         || amendment.llm.is_some()
+        || amendment.name.is_some()
     {
         return false;
     }
@@ -786,6 +808,9 @@ pub(crate) fn apply_amend(
         }
         agent.llm = Some(llm);
         agent.llm_changed |= llm_changed;
+    }
+    if let Some(name) = amendment.name {
+        task.record.name = Some(name);
     }
     if let Some(spec) = amendment.spec {
         task.record.spec = spec;

@@ -94,6 +94,7 @@ fn amend(story: &mut Story, number: u64, account: u32) {
             task: number,
             revision: Some(revision),
             change: Box::new(c::Amendment {
+                name: None,
                 addressed: None,
                 spec: None,
                 wake: None,

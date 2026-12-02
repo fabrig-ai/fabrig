@@ -307,7 +307,7 @@ pub fn row(b: &mut Builder, root: &Domain, line: &TaskLine, words: &Words, bindi
     b.close();
     b.open(Role::Paragraph);
     b.style(crate::look::CHATS_LINE);
-    let title = crate::common::chat::row_title(line.chip.title.bytes());
+    let title = crate::shared::chat_row_title(&line.chip);
     b.name(&title);
     b.text(Run::Plain, &title);
     b.close();

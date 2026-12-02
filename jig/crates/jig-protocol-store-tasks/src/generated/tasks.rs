@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x33, 0x6d, 0x05, 0x95, 0x7c, 0xc0, 0xae, 0xed, 0xc4, 0xb0, 0x33, 0xad, 0xe5, 0x5d, 0x7f, 0x7a, 0xf5, 0x88, 0x35,
-    0xcf, 0x2f, 0x4a, 0xa2, 0xce, 0xc0, 0xca, 0x16, 0x3c, 0x23, 0x67, 0x37, 0x46,
+    0x3a, 0xac, 0x9e, 0x0e, 0xb9, 0xef, 0xbc, 0x7e, 0x99, 0x22, 0xef, 0xeb, 0x2a, 0x99, 0x2b, 0xca, 0xab, 0xe9, 0x62,
+    0x43, 0x0f, 0xac, 0x94, 0x45, 0x0c, 0x9d, 0xb5, 0x51, 0xf1, 0xa1, 0xab, 0x1e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -90,6 +90,7 @@ pub struct Limits {
     pub proposal_reason: u32,
     pub settings_instructions_some: u32,
     pub settings_dependencies: u32,
+    pub settings_name_some: u32,
     pub history_reason: u32,
     pub rejected_person_proposal_reason: u32,
     pub person_proposal_reason: u32,
@@ -126,6 +127,7 @@ pub struct Limits {
     pub task_definition_dependencies: u32,
     pub task_definition_waiting_on: u32,
     pub task_definition_added: u32,
+    pub task_definition_name_some: u32,
     pub task_interests_holdings: u32,
     pub task_interests_delegates: u32,
     pub task_interests_result_followups: u32,
@@ -145,6 +147,7 @@ pub struct Limits {
     pub hot_definition_dependencies: u32,
     pub hot_definition_waiting_on: u32,
     pub hot_definition_added: u32,
+    pub hot_definition_name_some: u32,
     pub live_hot_started_from: u32,
     pub live_hot_connector_holdings: u32,
     pub live_cold_instructions_some: u32,
@@ -153,6 +156,7 @@ pub struct Limits {
     pub summary_result_words: u32,
     pub task_summary_title: u32,
     pub task_summary_reason: u32,
+    pub task_summary_name_some: u32,
     pub model_name_value: u32,
     pub row_models: u32,
     pub task_problem_blocked_by_some: u32,
@@ -237,6 +241,7 @@ pub const CEILINGS: Limits = Limits {
     proposal_reason: 524_288,
     settings_instructions_some: 524_288,
     settings_dependencies: 64,
+    settings_name_some: 256,
     history_reason: 524_288,
     rejected_person_proposal_reason: 524_288,
     person_proposal_reason: 524_288,
@@ -273,6 +278,7 @@ pub const CEILINGS: Limits = Limits {
     task_definition_dependencies: 64,
     task_definition_waiting_on: 64,
     task_definition_added: 64,
+    task_definition_name_some: 256,
     task_interests_holdings: 64,
     task_interests_delegates: 256,
     task_interests_result_followups: 1_024,
@@ -292,6 +298,7 @@ pub const CEILINGS: Limits = Limits {
     hot_definition_dependencies: 64,
     hot_definition_waiting_on: 64,
     hot_definition_added: 64,
+    hot_definition_name_some: 256,
     live_hot_started_from: 64,
     live_hot_connector_holdings: 128,
     live_cold_instructions_some: 524_288,
@@ -300,6 +307,7 @@ pub const CEILINGS: Limits = Limits {
     summary_result_words: 256,
     task_summary_title: 256,
     task_summary_reason: 256,
+    task_summary_name_some: 256,
     model_name_value: 4_096,
     row_models: 64,
     task_problem_blocked_by_some: 8_192,
@@ -384,6 +392,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "proposal_reason",
     "settings_instructions_some",
     "settings_dependencies",
+    "settings_name_some",
     "history_reason",
     "rejected_person_proposal_reason",
     "person_proposal_reason",
@@ -420,6 +429,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "task_definition_dependencies",
     "task_definition_waiting_on",
     "task_definition_added",
+    "task_definition_name_some",
     "task_interests_holdings",
     "task_interests_delegates",
     "task_interests_result_followups",
@@ -439,6 +449,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "hot_definition_dependencies",
     "hot_definition_waiting_on",
     "hot_definition_added",
+    "hot_definition_name_some",
     "live_hot_started_from",
     "live_hot_connector_holdings",
     "live_cold_instructions_some",
@@ -447,6 +458,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "summary_result_words",
     "task_summary_title",
     "task_summary_reason",
+    "task_summary_name_some",
     "model_name_value",
     "row_models",
     "task_problem_blocked_by_some",
@@ -535,6 +547,7 @@ impl Limits {
             self.proposal_reason,
             self.settings_instructions_some,
             self.settings_dependencies,
+            self.settings_name_some,
             self.history_reason,
             self.rejected_person_proposal_reason,
             self.person_proposal_reason,
@@ -571,6 +584,7 @@ impl Limits {
             self.task_definition_dependencies,
             self.task_definition_waiting_on,
             self.task_definition_added,
+            self.task_definition_name_some,
             self.task_interests_holdings,
             self.task_interests_delegates,
             self.task_interests_result_followups,
@@ -590,6 +604,7 @@ impl Limits {
             self.hot_definition_dependencies,
             self.hot_definition_waiting_on,
             self.hot_definition_added,
+            self.hot_definition_name_some,
             self.live_hot_started_from,
             self.live_hot_connector_holdings,
             self.live_cold_instructions_some,
@@ -598,6 +613,7 @@ impl Limits {
             self.summary_result_words,
             self.task_summary_title,
             self.task_summary_reason,
+            self.task_summary_name_some,
             self.model_name_value,
             self.row_models,
             self.task_problem_blocked_by_some,
@@ -687,6 +703,7 @@ impl Limits {
             proposal_reason: self.proposal_reason.min(most),
             settings_instructions_some: self.settings_instructions_some.min(most),
             settings_dependencies: self.settings_dependencies.min(most),
+            settings_name_some: self.settings_name_some.min(most),
             history_reason: self.history_reason.min(most),
             rejected_person_proposal_reason: self.rejected_person_proposal_reason.min(most),
             person_proposal_reason: self.person_proposal_reason.min(most),
@@ -723,6 +740,7 @@ impl Limits {
             task_definition_dependencies: self.task_definition_dependencies.min(most),
             task_definition_waiting_on: self.task_definition_waiting_on.min(most),
             task_definition_added: self.task_definition_added.min(most),
+            task_definition_name_some: self.task_definition_name_some.min(most),
             task_interests_holdings: self.task_interests_holdings.min(most),
             task_interests_delegates: self.task_interests_delegates.min(most),
             task_interests_result_followups: self.task_interests_result_followups.min(most),
@@ -742,6 +760,7 @@ impl Limits {
             hot_definition_dependencies: self.hot_definition_dependencies.min(most),
             hot_definition_waiting_on: self.hot_definition_waiting_on.min(most),
             hot_definition_added: self.hot_definition_added.min(most),
+            hot_definition_name_some: self.hot_definition_name_some.min(most),
             live_hot_started_from: self.live_hot_started_from.min(most),
             live_hot_connector_holdings: self.live_hot_connector_holdings.min(most),
             live_cold_instructions_some: self.live_cold_instructions_some.min(most),
@@ -750,6 +769,7 @@ impl Limits {
             summary_result_words: self.summary_result_words.min(most),
             task_summary_title: self.task_summary_title.min(most),
             task_summary_reason: self.task_summary_reason.min(most),
+            task_summary_name_some: self.task_summary_name_some.min(most),
             model_name_value: self.model_name_value.min(most),
             row_models: self.row_models.min(most),
             task_problem_blocked_by_some: self.task_problem_blocked_by_some.min(most),
@@ -836,6 +856,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PROPOSAL_REASON,
     paths::SETTINGS_INSTRUCTIONS,
     paths::SETTINGS_DEPENDENCIES,
+    paths::SETTINGS_NAME,
     paths::HISTORY_REASON,
     paths::REJECTED_PERSON_PROPOSAL_REASON,
     paths::PERSON_PROPOSAL_REASON,
@@ -872,6 +893,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TASK_DEFINITION_DEPENDENCIES,
     paths::TASK_DEFINITION_WAITING_ON,
     paths::TASK_DEFINITION_ADDED,
+    paths::TASK_DEFINITION_NAME,
     paths::TASK_INTERESTS_HOLDINGS,
     paths::TASK_INTERESTS_DELEGATES,
     paths::TASK_INTERESTS_RESULT_FOLLOWUPS,
@@ -891,6 +913,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::HOT_DEFINITION_DEPENDENCIES,
     paths::HOT_DEFINITION_WAITING_ON,
     paths::HOT_DEFINITION_ADDED,
+    paths::HOT_DEFINITION_NAME,
     paths::LIVE_HOT_STARTED_FROM,
     paths::LIVE_HOT_CONNECTOR_HOLDINGS,
     paths::LIVE_COLD_INSTRUCTIONS,
@@ -899,6 +922,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::SUMMARY_RESULT_WORDS,
     paths::TASK_SUMMARY_TITLE,
     paths::TASK_SUMMARY_REASON,
+    paths::TASK_SUMMARY_NAME,
     paths::MODEL_NAME_VALUE,
     paths::ROW_MODELS,
     paths::TASK_PROBLEM_BLOCKED_BY,
@@ -1421,6 +1445,7 @@ pub mod paths {
     pub const SETTINGS_DEPENDENCIES: Path = Path::new("Settings.dependencies");
     pub const SETTINGS_AUTHORITY: Path = Path::new("Settings.authority");
     pub const SETTINGS_LLM: Path = Path::new("Settings.llm");
+    pub const SETTINGS_NAME: Path = Path::new("Settings.name");
     pub const SETTINGS_TAIL: Path = Path::new("Settings (tail)");
     pub const AMENDMENT_HISTORY_BEFORE: Path = Path::new("AmendmentHistory.before");
     pub const AMENDMENT_HISTORY_AFTER: Path = Path::new("AmendmentHistory.after");
@@ -1873,6 +1898,7 @@ pub mod paths {
     pub const TASK_DEFINITION_DEPENDENCIES: Path = Path::new("TaskDefinition.dependencies");
     pub const TASK_DEFINITION_WAITING_ON: Path = Path::new("TaskDefinition.waiting_on");
     pub const TASK_DEFINITION_ADDED: Path = Path::new("TaskDefinition.added");
+    pub const TASK_DEFINITION_NAME: Path = Path::new("TaskDefinition.name");
     pub const TASK_DEFINITION_TAIL: Path = Path::new("TaskDefinition (tail)");
     pub const INBOX_ITEM_TAG: Path = Path::new("InboxItem (tag)");
     pub const TASK_INTERESTS_HOLDINGS: Path = Path::new("TaskInterests.holdings");
@@ -1978,6 +2004,7 @@ pub mod paths {
     pub const HOT_DEFINITION_DEPENDENCIES: Path = Path::new("HotDefinition.dependencies");
     pub const HOT_DEFINITION_WAITING_ON: Path = Path::new("HotDefinition.waiting_on");
     pub const HOT_DEFINITION_ADDED: Path = Path::new("HotDefinition.added");
+    pub const HOT_DEFINITION_NAME: Path = Path::new("HotDefinition.name");
     pub const HOT_DEFINITION_TAIL: Path = Path::new("HotDefinition (tail)");
     pub const LIVE_HOT_ACTIVATION_OPEN: Path = Path::new("LiveHot.activation_open");
     pub const LIVE_HOT_SESSION: Path = Path::new("LiveHot.session");
@@ -2072,6 +2099,7 @@ pub mod paths {
     pub const TASK_SUMMARY_ACTIVITY: Path = Path::new("TaskSummary.activity");
     pub const TASK_SUMMARY_RESULT_POSITION: Path = Path::new("TaskSummary.result_position");
     pub const TASK_SUMMARY_LAST_REPLY: Path = Path::new("TaskSummary.last_reply");
+    pub const TASK_SUMMARY_NAME: Path = Path::new("TaskSummary.name");
     pub const TASK_SUMMARY_TAIL: Path = Path::new("TaskSummary (tail)");
     pub const RETENTION_STAGE_TAG: Path = Path::new("RetentionStage (tag)");
     pub const RETENTION_ROW_STAGE: Path = Path::new("RetentionRow.stage");
@@ -12220,6 +12248,7 @@ pub struct Settings {
     pub dependencies: List<Number>,
     pub authority: Authority,
     pub llm: Option<LlmChoice>,
+    pub name: Option<Box<[u8]>>,
 }
 
 // Record: Settings.
@@ -12240,11 +12269,13 @@ impl Settings {
         skein_codec::bounds::Node::Named("Authority"),
         skein_codec::bounds::Node::Named("LlmChoice"),
         skein_codec::bounds::Node::Option { item: 13 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 11, 12, 14] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, settings_name_some) },
+        skein_codec::bounds::Node::Option { item: 15 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 11, 12, 14, 16] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 191;
+    pub const ENCODED_AT_ZERO: u64 = 196;
 }
 
 impl Record for Settings {
@@ -12278,6 +12309,7 @@ impl Record for Settings {
         field::write(field::Sequence { limit: limits.settings_dependencies.min(CEILINGS.settings_dependencies), minimum: 8, item: field::Nested }, &self.dependencies, limits, out, paths::SETTINGS_DEPENDENCIES)?;
         field::write(field::Nested, &self.authority, limits, out, paths::SETTINGS_AUTHORITY)?;
         field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::SETTINGS_LLM)?;
+        field::write(field::Optional { item: field::Text { limit: limits.settings_name_some.min(CEILINGS.settings_name_some) } }, &self.name, limits, out, paths::SETTINGS_NAME)?;
         Ok(())
     }
 
@@ -12292,6 +12324,7 @@ impl Record for Settings {
             dependencies: field::read(field::Sequence { limit: limits.settings_dependencies.min(CEILINGS.settings_dependencies), minimum: 8, item: field::Nested }, limits, reader, paths::SETTINGS_DEPENDENCIES)?,
             authority: field::read(field::Nested, limits, reader, paths::SETTINGS_AUTHORITY)?,
             llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::SETTINGS_LLM)?,
+            name: field::read(field::Optional { item: field::Text { limit: limits.settings_name_some.min(CEILINGS.settings_name_some) } }, limits, reader, paths::SETTINGS_NAME)?,
         })
     }
 }
@@ -12312,7 +12345,7 @@ impl AmendmentHistory {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 382;
+    pub const ENCODED_AT_ZERO: u64 = 392;
 }
 
 impl Record for AmendmentHistory {
@@ -12380,7 +12413,7 @@ impl History {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 768;
+    pub const ENCODED_AT_ZERO: u64 = 778;
 }
 
 impl Record for History {
@@ -19533,6 +19566,7 @@ pub struct TaskDefinition {
     pub dependencies: List<Number>,
     pub waiting_on: List<Number>,
     pub added: List<Added>,
+    pub name: Option<Box<[u8]>>,
 }
 
 // Record: TaskDefinition.
@@ -19568,11 +19602,13 @@ impl TaskDefinition {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_definition_waiting_on), item: 26, size: size_of::<Number>() },
         skein_codec::bounds::Node::Named("Added"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, task_definition_added), item: 28, size: size_of::<Added>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 21, 22, 23, 25, 27, 29] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, task_definition_name_some) },
+        skein_codec::bounds::Node::Option { item: 30 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 21, 22, 23, 25, 27, 29, 31] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 368;
+    pub const ENCODED_AT_ZERO: u64 = 373;
 }
 
 impl Record for TaskDefinition {
@@ -19617,6 +19653,7 @@ impl Record for TaskDefinition {
         field::write(field::Sequence { limit: limits.task_definition_dependencies.min(CEILINGS.task_definition_dependencies), minimum: 8, item: field::Nested }, &self.dependencies, limits, out, paths::TASK_DEFINITION_DEPENDENCIES)?;
         field::write(field::Sequence { limit: limits.task_definition_waiting_on.min(CEILINGS.task_definition_waiting_on), minimum: 8, item: field::Nested }, &self.waiting_on, limits, out, paths::TASK_DEFINITION_WAITING_ON)?;
         field::write(field::Sequence { limit: limits.task_definition_added.min(CEILINGS.task_definition_added), minimum: 21, item: field::Nested }, &self.added, limits, out, paths::TASK_DEFINITION_ADDED)?;
+        field::write(field::Optional { item: field::Text { limit: limits.task_definition_name_some.min(CEILINGS.task_definition_name_some) } }, &self.name, limits, out, paths::TASK_DEFINITION_NAME)?;
         Ok(())
     }
 
@@ -19642,6 +19679,7 @@ impl Record for TaskDefinition {
             dependencies: field::read(field::Sequence { limit: limits.task_definition_dependencies.min(CEILINGS.task_definition_dependencies), minimum: 8, item: field::Nested }, limits, reader, paths::TASK_DEFINITION_DEPENDENCIES)?,
             waiting_on: field::read(field::Sequence { limit: limits.task_definition_waiting_on.min(CEILINGS.task_definition_waiting_on), minimum: 8, item: field::Nested }, limits, reader, paths::TASK_DEFINITION_WAITING_ON)?,
             added: field::read(field::Sequence { limit: limits.task_definition_added.min(CEILINGS.task_definition_added), minimum: 21, item: field::Nested }, limits, reader, paths::TASK_DEFINITION_ADDED)?,
+            name: field::read(field::Optional { item: field::Text { limit: limits.task_definition_name_some.min(CEILINGS.task_definition_name_some) } }, limits, reader, paths::TASK_DEFINITION_NAME)?,
         })
     }
 }
@@ -20232,7 +20270,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1594;
+    pub const ENCODED_AT_ZERO: u64 = 1599;
 }
 
 impl Record for BeforeTalk {
@@ -20372,7 +20410,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1659;
+    pub const ENCODED_AT_ZERO: u64 = 1664;
 }
 
 impl Record for TaskRecord {
@@ -20578,6 +20616,7 @@ pub struct HotDefinition {
     pub dependencies: List<Number>,
     pub waiting_on: List<Number>,
     pub added: List<Added>,
+    pub name: Option<Box<[u8]>>,
 }
 
 // Record: HotDefinition.
@@ -20610,11 +20649,13 @@ impl HotDefinition {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, hot_definition_waiting_on), item: 23, size: size_of::<Number>() },
         skein_codec::bounds::Node::Named("Added"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, hot_definition_added), item: 25, size: size_of::<Added>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 22, 24, 26] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, hot_definition_name_some) },
+        skein_codec::bounds::Node::Option { item: 27 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20, 22, 24, 26, 28] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 267;
+    pub const ENCODED_AT_ZERO: u64 = 272;
 }
 
 impl Record for HotDefinition {
@@ -20656,6 +20697,7 @@ impl Record for HotDefinition {
         field::write(field::Sequence { limit: limits.hot_definition_dependencies.min(CEILINGS.hot_definition_dependencies), minimum: 8, item: field::Nested }, &self.dependencies, limits, out, paths::HOT_DEFINITION_DEPENDENCIES)?;
         field::write(field::Sequence { limit: limits.hot_definition_waiting_on.min(CEILINGS.hot_definition_waiting_on), minimum: 8, item: field::Nested }, &self.waiting_on, limits, out, paths::HOT_DEFINITION_WAITING_ON)?;
         field::write(field::Sequence { limit: limits.hot_definition_added.min(CEILINGS.hot_definition_added), minimum: 21, item: field::Nested }, &self.added, limits, out, paths::HOT_DEFINITION_ADDED)?;
+        field::write(field::Optional { item: field::Text { limit: limits.hot_definition_name_some.min(CEILINGS.hot_definition_name_some) } }, &self.name, limits, out, paths::HOT_DEFINITION_NAME)?;
         Ok(())
     }
 
@@ -20678,6 +20720,7 @@ impl Record for HotDefinition {
             dependencies: field::read(field::Sequence { limit: limits.hot_definition_dependencies.min(CEILINGS.hot_definition_dependencies), minimum: 8, item: field::Nested }, limits, reader, paths::HOT_DEFINITION_DEPENDENCIES)?,
             waiting_on: field::read(field::Sequence { limit: limits.hot_definition_waiting_on.min(CEILINGS.hot_definition_waiting_on), minimum: 8, item: field::Nested }, limits, reader, paths::HOT_DEFINITION_WAITING_ON)?,
             added: field::read(field::Sequence { limit: limits.hot_definition_added.min(CEILINGS.hot_definition_added), minimum: 21, item: field::Nested }, limits, reader, paths::HOT_DEFINITION_ADDED)?,
+            name: field::read(field::Optional { item: field::Text { limit: limits.hot_definition_name_some.min(CEILINGS.hot_definition_name_some) } }, limits, reader, paths::HOT_DEFINITION_NAME)?,
         })
     }
 }
@@ -20739,7 +20782,7 @@ impl LiveHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1575;
+    pub const ENCODED_AT_ZERO: u64 = 1580;
 }
 
 impl Record for LiveHot {
@@ -21741,6 +21784,7 @@ pub struct TaskSummary {
     pub activity: u64,
     pub result_position: u64,
     pub last_reply: u64,
+    pub name: Option<Box<[u8]>>,
 }
 
 // Record: TaskSummary.
@@ -21775,11 +21819,13 @@ impl TaskSummary {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, task_summary_name_some) },
+        skein_codec::bounds::Node::Option { item: 29 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 30] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 241;
+    pub const ENCODED_AT_ZERO: u64 = 246;
 }
 
 impl Record for TaskSummary {
@@ -21830,6 +21876,7 @@ impl Record for TaskSummary {
         field::write(field::U64, &self.activity, limits, out, paths::TASK_SUMMARY_ACTIVITY)?;
         field::write(field::U64, &self.result_position, limits, out, paths::TASK_SUMMARY_RESULT_POSITION)?;
         field::write(field::U64, &self.last_reply, limits, out, paths::TASK_SUMMARY_LAST_REPLY)?;
+        field::write(field::Optional { item: field::Text { limit: limits.task_summary_name_some.min(CEILINGS.task_summary_name_some) } }, &self.name, limits, out, paths::TASK_SUMMARY_NAME)?;
         Ok(())
     }
 
@@ -21861,6 +21908,7 @@ impl Record for TaskSummary {
             activity: field::read(field::U64, limits, reader, paths::TASK_SUMMARY_ACTIVITY)?,
             result_position: field::read(field::U64, limits, reader, paths::TASK_SUMMARY_RESULT_POSITION)?,
             last_reply: field::read(field::U64, limits, reader, paths::TASK_SUMMARY_LAST_REPLY)?,
+            name: field::read(field::Optional { item: field::Text { limit: limits.task_summary_name_some.min(CEILINGS.task_summary_name_some) } }, limits, reader, paths::TASK_SUMMARY_NAME)?,
         })
     }
 }
@@ -22057,7 +22105,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1660;
+    pub const ENCODED_AT_ZERO: u64 = 1665;
 }
 
 impl Record for Value {
@@ -22211,7 +22259,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1666;
+    pub const ENCODED_AT_ZERO: u64 = 1671;
 }
 
 impl Record for Row {
@@ -26479,6 +26527,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.proposal_reason,
     CEILINGS.settings_instructions_some,
     CEILINGS.settings_dependencies,
+    CEILINGS.settings_name_some,
     CEILINGS.history_reason,
     CEILINGS.rejected_person_proposal_reason,
     CEILINGS.person_proposal_reason,
@@ -26515,6 +26564,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.task_definition_dependencies,
     CEILINGS.task_definition_waiting_on,
     CEILINGS.task_definition_added,
+    CEILINGS.task_definition_name_some,
     CEILINGS.task_interests_holdings,
     CEILINGS.task_interests_delegates,
     CEILINGS.task_interests_result_followups,
@@ -26534,6 +26584,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.hot_definition_dependencies,
     CEILINGS.hot_definition_waiting_on,
     CEILINGS.hot_definition_added,
+    CEILINGS.hot_definition_name_some,
     CEILINGS.live_hot_started_from,
     CEILINGS.live_hot_connector_holdings,
     CEILINGS.live_cold_instructions_some,
@@ -26542,6 +26593,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.summary_result_words,
     CEILINGS.task_summary_title,
     CEILINGS.task_summary_reason,
+    CEILINGS.task_summary_name_some,
     CEILINGS.model_name_value,
     CEILINGS.row_models,
     CEILINGS.task_problem_blocked_by_some,

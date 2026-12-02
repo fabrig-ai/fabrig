@@ -111,10 +111,12 @@ This document holds goals and plans through ctl, split from [`areas.md`](areas.m
      | `--budget AMOUNT` | its authority's spend, AMOUNT in ctl's amount (`results.md`, 1), the rest of its authority restated as shown |
      | `--tasks N` | the tasks its subtree may make over its life, the rest of its authority restated as shown |
      | `--to-party PARTY` \| `--to-role ROLE` | a person task's address: party PARTY, or the project's role ROLE, at the person revision the tool's read shows |
+     | `--title WORDS` | its name, WORDS as given, shown in place of its title (*`--title WORDS` names it*, below) |
 
      FILE is a path, or `-` for stdin, used once, as TEXT is. The form's
      positions keep their numbers: `--to-party` and `--to-role` follow
-     `--tasks`, and `--budget` is its last, after `--to-role`; the help's
+     `--tasks`, `--budget` after `--to-role`, and `--title` is its last,
+     after `--budget`, as the synopsis names it last of the changes; the help's
      synopsis names `[--budget AMOUNT]` before `[--tasks N]`, as the
      table does. Its line in `help`: `--budget AMOUNT: an amount with at
      most two decimals, as 130 or 1.25; optional. Its budget, as task
@@ -139,7 +141,8 @@ This document holds goals and plans through ctl, split from [`areas.md`](areas.m
    - **`--rev REV` is the spec's revision** that `task show TASK`
      prints, as the task's offered `amend` act carries it: `task show
      TASK`'s acts print it as `task amend 41 --rev 8 CHANGE... REASON
-     --key NAME`. A change of a tracked task's priority alone names none
+     --key NAME`. A change of a tracked task's priority alone names none,
+     nor does a title alone or beside a priority
      (jig's `domain/tasks/changes.md`; `../../domain/agent/tools.md`);
      every other amendment does, and one without it exits 1, `temper
      ctl: task amend needs --rev REV`, nothing sent. The tool reads the
@@ -165,7 +168,7 @@ This document holds goals and plans through ctl, split from [`areas.md`](areas.m
        either, the read's spec revision named for both; the call's
        other changes need it, as the bullet above says, refused as
        usage without it. `--rev REV`'s line says it is not needed for
-       a priority or an address alone.
+       a priority, a title or an address alone.
      - **It is a change,** even naming the address the task has now: jig
        then lets go of a party who took it. An amendment naming an
        address alone is sent, never `amend changes nothing`, and the
@@ -187,6 +190,15 @@ This document holds goals and plans through ctl, split from [`areas.md`](areas.m
        party a person task waits on holds no `amend` act for that alone,
        and the tool says `amendment not offered`, as for any act it is
        not offered.
+   - **`--title WORDS` names it** (the user's request of 2026-12-02): jig's
+     `Amendment.name`, WORDS as given, which a chat shows in place of its
+     title (`../pages/chat/README.md`, 1, *A chat's name*): `task amend 41
+     --title "Away mode" "a shorter name"`, `done: task 41, amend`. It needs
+     no `--rev`, as a priority alone doesn't, and the tool checks nothing
+     of it: a name out of shape, and a title from anyone but the task's
+     requester, are jig's refusals (jig's `domain/tasks/changes.md`, 1,
+     *A name*), printed as any engine refusal is, exit 2 (`results.md`,
+     3). Both paths send it, the drafted and the keyed.
    - **What the document must hold whole:** a deadline, a budget or
      tasks restates the task's authority, a spec's words its spec. Where the document cut
      it to the client's bounds, the tool sends nothing and exits 1,

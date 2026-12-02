@@ -33,6 +33,8 @@ mod named;
 mod playground;
 #[path = "tests/refused.rs"]
 mod refused;
+#[path = "tests/rename.rs"]
+mod rename;
 
 use crate::{
     host::{Duties, Host, Report, Settings, Start},
@@ -3683,6 +3685,10 @@ fn one_chat_host(brief: bool) -> Host {
 }
 
 fn home_with_brief(tasks: &w::Tasks, brief: bool) -> Host {
+    watched_home(tasks, brief).0
+}
+
+fn watched_home(tasks: &w::Tasks, brief: bool) -> (Host, u64) {
     let (mut host, _, mut duties) = signed_host(true);
     // The first wave can fill the exchange slots; give its watch retry a turn.
     host.clocks(Time::from_nanos(host.env.limits.client.domain.backoff.first.as_nanos()), Wall::EPOCH);
@@ -3738,7 +3744,7 @@ fn home_with_brief(tasks: &w::Tasks, brief: bool) -> Host {
     host.clocks(host.env.now, Wall::from_nanos(START_WAIT.as_nanos()));
     host.draw();
     host.frame();
-    host
+    (host, across)
 }
 
 fn deliver_brief(host: &mut Host, duties: &mut Duties) {

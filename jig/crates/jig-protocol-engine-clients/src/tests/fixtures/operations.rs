@@ -8,6 +8,7 @@ pub fn decide(on: w::DecideOn) -> w::Ask {
 }
 pub fn empty_amendment(tracked: Option<w::Tracking>) -> w::Amendment {
     w::Amendment {
+        name: None,
         llm: None,
         addressed: None,
         spec: None,
@@ -46,6 +47,7 @@ pub fn template_change() -> w::Ask {
 #[must_use]
 pub fn person_unchanged(reason: &[u8]) -> jig_domain_people::Amendment {
     jig_domain_people::Amendment {
+        name: None,
         tracked: None,
         addressed: None,
         instructions: None,

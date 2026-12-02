@@ -67,6 +67,7 @@ pub fn line() -> TaskLine {
     TaskLine {
         parts: List::with_capacity(0),
         chip: Chip {
+            name: None,
             task: TASK,
             title: DocumentText::complete(Text::new(Box::from(*b"Hello"), TEXT).expect("title")),
             executor: ChipExecutor::Party { party: 73 },

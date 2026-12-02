@@ -1219,3 +1219,48 @@ fn a_partys_gathering_is_created_and_concluded_with_cancel_tree_reach() {
 pub(super) mod delegation;
 
 pub(crate) mod words;
+
+#[test]
+fn a_widening_cannot_take_a_task_name_to_a_proposal() {
+    use jig_domain_contract::ops::{Amending, Op, Proposed};
+    use jig_domain_core as core;
+    use jig_test_domain as root;
+
+    let mut world = batch_world(1125);
+    create(&mut world, Box::new([people_member(b"work", 20)]));
+    let sign_in = world.sign_in.expect("member signed in");
+    let before = live_row(&world, FIRST).clone();
+    let revision = before.revisions.spec;
+    let mut amendment = widening();
+    amendment.name = Some(b"Away mode".as_slice().into());
+
+    for (key, op) in [
+        (
+            AMEND_REQUEST,
+            Op::Amend {
+                task: FIRST,
+                revision,
+                change: Amending::People { amendment: Box::new(amendment.clone()), release: None },
+            },
+        ),
+        (
+            PROPOSE_REQUEST,
+            Op::Propose {
+                proposed: Proposed::Amend { task: FIRST, revision, amendment: Box::new(amendment) },
+                reason: b"please widen".as_slice().into(),
+                as_holder: false,
+            },
+        ),
+    ] {
+        ask_as(&mut world, sign_in, key, crate::operations::task_op(op));
+        refusal(&world, people::Refusal::NotOffered);
+        assert_eq!(live_row(&world, FIRST), &before);
+        assert!(
+            !world
+                .store
+                .rows
+                .keys()
+                .any(|key| matches!(key, root::Key::Core(core::Key::Tasks(tasks::Key::PersonProposal(_)))))
+        );
+    }
+}

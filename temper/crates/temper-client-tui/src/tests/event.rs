@@ -107,21 +107,21 @@ fn left_at_the_box_start_names_back_for_each_kind_of_chat() {
 
 #[test]
 fn the_own_commands_have_their_names() {
-    let mut failures = skein_lib::List::with_capacity(u32::try_from(crate::Own::ALL.len()).unwrap());
-    for (command, name) in crate::Own::ALL.into_iter().zip([
+    let names = [
         b"/draft".as_slice(),
         b"/talk",
         b"/ask",
         b"/brief",
         b"/needs",
         b"/open",
+        b"/rename",
+        b"/close",
         b"/web",
         b"/tell",
         b"/theme",
-    ]) {
-        if command.name() != name {
-            failures.push(command).unwrap();
-        }
+    ];
+    assert_eq!(names.len(), crate::Own::ALL.len());
+    for (command, name) in crate::Own::ALL.into_iter().zip(names) {
+        assert_eq!(command.name(), name, "{command:?}");
     }
-    assert!(failures.is_empty(), "own command names: {failures:?}");
 }

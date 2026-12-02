@@ -46,6 +46,41 @@ fn a_compound_sent_twice_under_one_key_is_routed_once() {
     assert_eq!(reply(&test.request(10, 1, compound(2))), Reply::Outcome(outcome));
 }
 
+#[test]
+fn a_name_past_the_task_name_bound_is_refused_before_it_can_be_kept() {
+    use jig_domain_contract::ops::{Amending, Op, Proposed, TASK_NAME_BYTES};
+
+    let scope = ApplicationScope::Project(1);
+    let mut test = Test::new(Limits { requests: 1, amendment_bytes: 512, ..LIMITS });
+    test.member();
+    let amendment = Amendment { name: Some(Box::new([b'n'; TASK_NAME_BYTES + 1])), ..fixtures::unchanged(b"Rename") };
+    let amend = Op::Amend {
+        task: 1,
+        revision: 0,
+        change: Amending::People { amendment: Box::new(amendment.clone()), release: None },
+    };
+    let propose = Op::Propose {
+        proposed: Proposed::Amend { task: 1, revision: 1, amendment: Box::new(amendment) },
+        reason: b"Rename".as_slice().into(),
+        as_holder: false,
+    };
+    let single = PartyIntent::one(scope, amend);
+    let compound = PartyIntent { compound: true, ..single.clone() };
+    let long = Refusal::NotWellFormed { at: 0, why: Malformed::Name(NameRule::Long) };
+    for (ask, why) in
+        [(single, long.clone()), (compound, long), (PartyIntent::one(scope, propose), Refusal::NotOffered)]
+    {
+        let rows = test.request(10, 1, ask);
+        assert_eq!(reply(&rows), Reply::Refused(why));
+        assert_eq!(rows.len(), 1, "nothing was routed or kept");
+    }
+
+    let amendment = Amendment { name: Some(Box::new([b'n'; TASK_NAME_BYTES])), ..fixtures::unchanged(b"Rename") };
+    let amend =
+        Op::Amend { task: 1, revision: 0, change: Amending::People { amendment: Box::new(amendment), release: None } };
+    route(&test.request(10, 1, PartyIntent::one(scope, amend)));
+}
+
 const INVALID: &[(u64, &[u8], Refusal)] = &[
     (0, b"words", Refusal::Unknown),
     (1, b"", Refusal::Limit { which: LimitKind::Empty }),

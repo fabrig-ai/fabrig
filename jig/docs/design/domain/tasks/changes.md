@@ -29,7 +29,8 @@
   task's revision as an amendment names the spec's, a party who took it
   holding it no more; whether it is tracked, within goals per project
   (`README.md`, section 6), and its priority; an agent task's LLM choice, within the
-  amender's authority as a batch's is (`README.md`, section 4). An amendment is
+  amender's authority as a batch's is (`README.md`, section 4); its name, by
+  its requester alone (*A name*, below). An amendment is
   refused once a task is closing, but for one held from a closing that
   ends it done, which may drop its dependencies ended failed or
   cancelled (section 2). Its label and its flags are never
@@ -87,6 +88,26 @@
   next run would take, a revision of settings or an account's state, stops a
   run. A task its result ends hears an LLM amendment as any amendment, and
   its next run takes the choice.
+- **A name** (`README.md`, section 3, *Its name*; the user's request of
+  2026-12-02, a chat renamed by its owner): its requester alone amends it,
+  where that requester is a party. Any other party's amendment naming one,
+  its project's owner's or maintainer's among them, is refused naming the
+  requester (`NotRequester`), as words to a conversation its result ended
+  are (`messages.md`, 5); where the requester is a task or the deployment,
+  every party's is refused as not offered. A task's amendment names none:
+  smith's tools carry no name. A name out of shape is refused as not well
+  formed, its rule named (`Malformed::Name`: empty, long, a control
+  character, white space at an end), as a project's is (../people/acts.md,
+  1). A name is never proposed: an amendment naming one that would be
+  proposed is refused as not offered, and nothing is proposed. A name
+  given replaces the one before whole; no amendment takes a name away.
+  - *It says nothing.* An amendment of the name alone moves no revision
+    and needs none, the first commit deciding, as a priority's alone
+    (section 4); it puts no word in the inbox, wakes nothing and reaches
+    no run, as an LLM choice's alone (*Says nothing*, above), so a chat's
+    agent never hears it was renamed. Its history records it as any
+    amendment's, with the name before and after. One that changes more is
+    the message the rest makes.
 
 ## 2. Adding and removing dependencies
 
@@ -165,9 +186,10 @@
   beside words or an amendment. One whose revision has moved is refused
   as moved, saying what it is. No message releases a task: words to a
   task its party stopped come with a release, which names the hold's
-  revision as any release does (../people/acts.md, 1). A priority moves no
-  revision, and an amendment of the priority alone names none: the
-  first commit decides (../people/acts.md, 1). A cancel, a move and a stop
+  revision as any release does (../people/acts.md, 1). A priority or a
+  name moves no revision, and an amendment of either alone, or of both,
+  names none: the first commit decides (../people/acts.md, 1; 1, *A
+  name*). A cancel, a move and a stop
   name none.
 - **Instructions are replaced whole.** An agent task runs with its
   charter's instructions until an amendment gives it its own. An

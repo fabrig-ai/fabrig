@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x56, 0x13, 0xdd, 0x35, 0x8a, 0x32, 0x09, 0x5f, 0x04, 0x77, 0xa7, 0x27, 0xf9, 0x5c, 0xa4, 0x6e, 0xab, 0x7d, 0x6a,
-    0xbd, 0xff, 0x64, 0xe5, 0x07, 0xcd, 0x32, 0xa9, 0xcd, 0xc5, 0x17, 0xd6, 0xe1,
+    0xde, 0xce, 0xd9, 0xe8, 0x30, 0x0f, 0x46, 0x30, 0xd5, 0x8d, 0x7e, 0xd2, 0xe1, 0xdb, 0x5f, 0x74, 0xc8, 0x62, 0xc3,
+    0xb5, 0x5c, 0x6b, 0xd4, 0x73, 0x1d, 0xb6, 0x5e, 0xdf, 0x1d, 0x9d, 0x3f, 0xbc,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -49,6 +49,7 @@ pub struct Limits {
     pub chip_work_tool_tool: u32,
     pub result_field_name: u32,
     pub result_field_value: u32,
+    pub chip_fields_name_some: u32,
     pub closing_fields_connectors_some: u32,
     pub ending_failed_fields_reason_some: u32,
     pub ending_cancelled_fields_reason_some: u32,
@@ -96,6 +97,7 @@ pub struct Limits {
     pub authority_note_resources: u32,
     pub amendment_dependencies_some: u32,
     pub amendment_instructions_some: u32,
+    pub amendment_name_some: u32,
     pub policy_edit_requirements_requirements: u32,
     pub policy_edit_projections_grants: u32,
     pub policy_edit_permissions_mappings: u32,
@@ -477,6 +479,7 @@ pub const CEILINGS: Limits = Limits {
     chip_work_tool_tool: 65_536,
     result_field_name: 65_536,
     result_field_value: 65_536,
+    chip_fields_name_some: 256,
     closing_fields_connectors_some: 32,
     ending_failed_fields_reason_some: 65_536,
     ending_cancelled_fields_reason_some: 65_536,
@@ -524,6 +527,7 @@ pub const CEILINGS: Limits = Limits {
     authority_note_resources: 16_777_216,
     amendment_dependencies_some: 32,
     amendment_instructions_some: 65_536,
+    amendment_name_some: 256,
     policy_edit_requirements_requirements: 16_777_216,
     policy_edit_projections_grants: 16_777_216,
     policy_edit_permissions_mappings: 32,
@@ -905,6 +909,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "chip_work_tool_tool",
     "result_field_name",
     "result_field_value",
+    "chip_fields_name_some",
     "closing_fields_connectors_some",
     "ending_failed_fields_reason_some",
     "ending_cancelled_fields_reason_some",
@@ -952,6 +957,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "authority_note_resources",
     "amendment_dependencies_some",
     "amendment_instructions_some",
+    "amendment_name_some",
     "policy_edit_requirements_requirements",
     "policy_edit_projections_grants",
     "policy_edit_permissions_mappings",
@@ -1337,6 +1343,7 @@ impl Limits {
             self.chip_work_tool_tool,
             self.result_field_name,
             self.result_field_value,
+            self.chip_fields_name_some,
             self.closing_fields_connectors_some,
             self.ending_failed_fields_reason_some,
             self.ending_cancelled_fields_reason_some,
@@ -1384,6 +1391,7 @@ impl Limits {
             self.authority_note_resources,
             self.amendment_dependencies_some,
             self.amendment_instructions_some,
+            self.amendment_name_some,
             self.policy_edit_requirements_requirements,
             self.policy_edit_projections_grants,
             self.policy_edit_permissions_mappings,
@@ -1770,6 +1778,7 @@ impl Limits {
             chip_work_tool_tool: self.chip_work_tool_tool.min(most),
             result_field_name: self.result_field_name.min(most),
             result_field_value: self.result_field_value.min(most),
+            chip_fields_name_some: self.chip_fields_name_some.min(most),
             closing_fields_connectors_some: self.closing_fields_connectors_some.min(most),
             ending_failed_fields_reason_some: self.ending_failed_fields_reason_some.min(most),
             ending_cancelled_fields_reason_some: self.ending_cancelled_fields_reason_some.min(most),
@@ -1817,6 +1826,7 @@ impl Limits {
             authority_note_resources: self.authority_note_resources.min(most),
             amendment_dependencies_some: self.amendment_dependencies_some.min(most),
             amendment_instructions_some: self.amendment_instructions_some.min(most),
+            amendment_name_some: self.amendment_name_some.min(most),
             policy_edit_requirements_requirements: self.policy_edit_requirements_requirements.min(most),
             policy_edit_projections_grants: self.policy_edit_projections_grants.min(most),
             policy_edit_permissions_mappings: self.policy_edit_permissions_mappings.min(most),
@@ -2200,6 +2210,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHIP_WORK_TOOL_TOOL,
     paths::RESULT_FIELD_NAME,
     paths::RESULT_FIELD_VALUE,
+    paths::CHIP_FIELDS_NAME,
     paths::CLOSING_FIELDS_CONNECTORS,
     paths::ENDING_FAILED_FIELDS_REASON,
     paths::ENDING_CANCELLED_FIELDS_REASON,
@@ -2247,6 +2258,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::AUTHORITY_NOTE_RESOURCES,
     paths::AMENDMENT_DEPENDENCIES,
     paths::AMENDMENT_INSTRUCTIONS,
+    paths::AMENDMENT_NAME,
     paths::POLICY_EDIT_REQUIREMENTS_REQUIREMENTS,
     paths::POLICY_EDIT_PROJECTIONS_GRANTS,
     paths::POLICY_EDIT_PERMISSIONS_MAPPINGS,
@@ -3014,6 +3026,7 @@ pub mod paths {
     pub const CHIP_FIELDS_EXECUTOR: Path = Path::new("ChipFields.executor");
     pub const CHIP_FIELDS_PHASE: Path = Path::new("ChipFields.phase");
     pub const CHIP_FIELDS_DETAILS: Path = Path::new("ChipFields.details");
+    pub const CHIP_FIELDS_NAME: Path = Path::new("ChipFields.name");
     pub const CHIP_FIELDS_TAIL: Path = Path::new("ChipFields (tail)");
     pub const CHIP_ROW_PARENT: Path = Path::new("ChipRow.parent");
     pub const CHIP_ROW_VALUE: Path = Path::new("ChipRow.value");
@@ -3260,6 +3273,7 @@ pub mod paths {
     pub const AMENDMENT_INSTRUCTIONS: Path = Path::new("Amendment.instructions");
     pub const AMENDMENT_TRACKED: Path = Path::new("Amendment.tracked");
     pub const AMENDMENT_LLM: Path = Path::new("Amendment.llm");
+    pub const AMENDMENT_NAME: Path = Path::new("Amendment.name");
     pub const AMENDMENT_TAIL: Path = Path::new("Amendment (tail)");
     pub const SEEN_RESULTS_THROUGH: Path = Path::new("SeenResults.through");
     pub const SEEN_RESULTS_TAIL: Path = Path::new("SeenResults (tail)");
@@ -15468,6 +15482,7 @@ pub struct ChipFields {
     pub executor: ChipExecutor,
     pub phase: Phase,
     pub details: u32,
+    pub name: Option<Box<[u8]>>,
 }
 
 // Record: ChipFields.
@@ -15478,11 +15493,13 @@ impl ChipFields {
         skein_codec::bounds::Node::Named("ChipExecutor"),
         skein_codec::bounds::Node::Named("Phase"),
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, chip_fields_name_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 27;
+    pub const ENCODED_AT_ZERO: u64 = 32;
 }
 
 impl Record for ChipFields {
@@ -15512,6 +15529,7 @@ impl Record for ChipFields {
         field::write(field::Nested, &self.executor, limits, out, paths::CHIP_FIELDS_EXECUTOR)?;
         field::write(field::Nested, &self.phase, limits, out, paths::CHIP_FIELDS_PHASE)?;
         field::write(field::U32, &self.details, limits, out, paths::CHIP_FIELDS_DETAILS)?;
+        field::write(field::Optional { item: field::Text { limit: limits.chip_fields_name_some.min(CEILINGS.chip_fields_name_some) } }, &self.name, limits, out, paths::CHIP_FIELDS_NAME)?;
         Ok(())
     }
 
@@ -15522,6 +15540,7 @@ impl Record for ChipFields {
             executor: field::read(field::Nested, limits, reader, paths::CHIP_FIELDS_EXECUTOR)?,
             phase: field::read(field::Nested, limits, reader, paths::CHIP_FIELDS_PHASE)?,
             details: field::read(field::U32, limits, reader, paths::CHIP_FIELDS_DETAILS)?,
+            name: field::read(field::Optional { item: field::Text { limit: limits.chip_fields_name_some.min(CEILINGS.chip_fields_name_some) } }, limits, reader, paths::CHIP_FIELDS_NAME)?,
         })
     }
 }
@@ -15543,7 +15562,7 @@ impl ChipRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 32;
+    pub const ENCODED_AT_ZERO: u64 = 37;
 }
 
 impl Record for ChipRow {
@@ -20229,6 +20248,7 @@ pub struct Amendment {
     pub instructions: Option<Box<[u8]>>,
     pub tracked: Option<Tracking>,
     pub llm: Option<LlmChoice>,
+    pub name: Option<Box<[u8]>>,
 }
 
 // Record: Amendment.
@@ -20251,11 +20271,13 @@ impl Amendment {
         skein_codec::bounds::Node::Option { item: 13 },
         skein_codec::bounds::Node::Named("LlmChoice"),
         skein_codec::bounds::Node::Option { item: 15 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 8, 10, 12, 14, 16] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, amendment_name_some) },
+        skein_codec::bounds::Node::Option { item: 17 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 8, 10, 12, 14, 16, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 188;
+    pub const ENCODED_AT_ZERO: u64 = 193;
 }
 
 impl Record for Amendment {
@@ -20288,6 +20310,7 @@ impl Record for Amendment {
         field::write(field::Optional { item: field::Text { limit: limits.amendment_instructions_some.min(CEILINGS.amendment_instructions_some) } }, &self.instructions, limits, out, paths::AMENDMENT_INSTRUCTIONS)?;
         field::write(field::Optional { item: field::Nested }, &self.tracked, limits, out, paths::AMENDMENT_TRACKED)?;
         field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::AMENDMENT_LLM)?;
+        field::write(field::Optional { item: field::Text { limit: limits.amendment_name_some.min(CEILINGS.amendment_name_some) } }, &self.name, limits, out, paths::AMENDMENT_NAME)?;
         Ok(())
     }
 
@@ -20301,6 +20324,7 @@ impl Record for Amendment {
             instructions: field::read(field::Optional { item: field::Text { limit: limits.amendment_instructions_some.min(CEILINGS.amendment_instructions_some) } }, limits, reader, paths::AMENDMENT_INSTRUCTIONS)?,
             tracked: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AMENDMENT_TRACKED)?,
             llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::AMENDMENT_LLM)?,
+            name: field::read(field::Optional { item: field::Text { limit: limits.amendment_name_some.min(CEILINGS.amendment_name_some) } }, limits, reader, paths::AMENDMENT_NAME)?,
         })
     }
 }
@@ -23096,7 +23120,7 @@ impl Amend {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 213;
+    pub const ENCODED_AT_ZERO: u64 = 218;
 }
 
 impl Record for Amend {
@@ -23968,7 +23992,7 @@ impl Operation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 214;
+    pub const ENCODED_AT_ZERO: u64 = 219;
 }
 
 impl Record for Operation {
@@ -25359,7 +25383,7 @@ impl ProposeAmendment {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 204;
+    pub const ENCODED_AT_ZERO: u64 = 209;
 }
 
 impl Record for ProposeAmendment {
@@ -25472,7 +25496,7 @@ impl ProposeAction {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 205;
+    pub const ENCODED_AT_ZERO: u64 = 210;
 }
 
 impl Record for ProposeAction {
@@ -25533,7 +25557,7 @@ impl Propose {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 213;
+    pub const ENCODED_AT_ZERO: u64 = 218;
 }
 
 impl Record for Propose {
@@ -75079,7 +75103,7 @@ impl Ask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 214;
+    pub const ENCODED_AT_ZERO: u64 = 219;
 }
 
 impl Record for Ask {
@@ -76929,6 +76953,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.chip_work_tool_tool,
     CEILINGS.result_field_name,
     CEILINGS.result_field_value,
+    CEILINGS.chip_fields_name_some,
     CEILINGS.closing_fields_connectors_some,
     CEILINGS.ending_failed_fields_reason_some,
     CEILINGS.ending_cancelled_fields_reason_some,
@@ -76976,6 +77001,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.authority_note_resources,
     CEILINGS.amendment_dependencies_some,
     CEILINGS.amendment_instructions_some,
+    CEILINGS.amendment_name_some,
     CEILINGS.policy_edit_requirements_requirements,
     CEILINGS.policy_edit_projections_grants,
     CEILINGS.policy_edit_permissions_mappings,

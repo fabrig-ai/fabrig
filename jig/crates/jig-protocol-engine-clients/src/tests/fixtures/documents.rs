@@ -72,6 +72,7 @@ pub fn budget() -> d::BudgetLine {
 }
 pub fn chip() -> d::Chip {
     d::Chip {
+        name: None,
         number: 7,
         title: text(),
         executor: d::ExecutorKind::Agent,

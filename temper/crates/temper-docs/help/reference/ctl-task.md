@@ -248,9 +248,9 @@ A large tree folds what does not fit: read the rest with task list
 ## task amend
 
 ```
-task amend TASK [--rev REV] [--priority PRIORITY | --untracked] [--deadline TIME | --no-deadline] [--instructions FILE] [--spec FILE] [--dependency TASK]... [--no-dependencies] [--model MODEL [--effort EFFORT]] [--budget AMOUNT] [--tasks N] [--to-party PARTY | --to-role ROLE] REASON [--key KEY]
+task amend TASK [--rev REV] [--priority PRIORITY | --untracked] [--deadline TIME | --no-deadline] [--instructions FILE] [--spec FILE] [--dependency TASK]... [--no-dependencies] [--model MODEL [--effort EFFORT]] [--budget AMOUNT] [--tasks N] [--to-party PARTY | --to-role ROLE] [--title WORDS] REASON [--key KEY]
   TASK (task): a number; required. The task's number
-  --rev REV: a number; optional. The spec revision the task prints; not needed for its priority or its address alone
+  --rev REV: a number; optional. The spec revision the task prints; not needed for a priority, a title or an address alone
   --priority PRIORITY: a number; optional. Track it at this priority
   --untracked: a switch. Stop tracking it
   --deadline TIME: text, at most 1048576 bytes; optional. Its new deadline, as 2026-10-24T17:00Z
@@ -268,6 +268,7 @@ task amend TASK [--rev REV] [--priority PRIORITY | --untracked] [--deadline TIME
   --budget AMOUNT: an amount with at most two decimals, as 130 or 1.25; optional. Its budget, as task show prints it; the rest of its authority kept
   --speed SPEED: text, at most 1048576 bytes, or - to read stdin; optional. The main model's speed; needs --model
   --sub-agent-speed MODEL:SPEED: text, at most 1048576 bytes, or - to read stdin; repeated, at most 64. A sub-agent's speed; repeatable, each model once
+  --title WORDS: a name shown in place of its title; optional. Its requester's alone
 Amend a task: each control you name is replaced, the rest kept
 Prints: `done: task N, amend`, or `proposed: PROPOSAL, to RECIPIENT` when another party must agree
 --json: the record amend.

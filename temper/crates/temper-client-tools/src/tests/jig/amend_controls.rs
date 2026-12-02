@@ -11,6 +11,9 @@ use skein_lib::{List, Wall};
 const REVISION: Option<c::Revision> = Some(c::Revision { value: 7 });
 const DEADLINE: Wall = Wall::from_nanos(1_893_553_440_000_000_000); // 2030-01-02T03:04Z.
 const DEADLINE_CALL: &[&str] = &["task", "amend", "41", "--rev", "7", "--deadline", "2030-01-02T03:04Z", "because"];
+const TITLE: &str = "Away mode";
+const TITLE_REASON: &str = "a shorter name";
+const TITLE_CALL: &[&str] = &["task", "amend", "41", "--title", TITLE, TITLE_REASON];
 fn task() -> c::Task {
     let mut task = f::choice_task(c::Admission::Allowed);
     task.authority.cut = false;
@@ -29,6 +32,7 @@ fn person() -> c::Task {
 }
 fn no_change() -> c::Amendment {
     c::Amendment {
+        name: None,
         addressed: None,
         spec: None,
         wake: None,
@@ -62,6 +66,55 @@ fn deadline_change(task: &c::Task, deadline: Option<Wall>) -> c::Amendment {
     let mut authority = task.authority.whole().expect("whole authority");
     authority.deadline = deadline;
     c::Amendment { authority: Some(authority), ..no_change() }
+}
+#[test]
+fn amend_sends_and_answers_a_title_without_a_revision() {
+    let priority = Some(c::Tracking::Tracked { priority: 3 });
+    for (flags, tracked) in [
+        ([].as_slice(), None),
+        (&["--priority", "3"], priority),
+        (&["--key", "away-mode"], None),
+        (&["--key", "away-mode", "--priority", "3"], priority),
+    ] {
+        let argv = f::extended(TITLE_CALL, flags);
+        let (mut root, call) = f::send_choice_amend(argv.as_slice(), task());
+        assert_eq!(
+            f::act_ask(&root, call),
+            &c::Ask::Amend {
+                project: f::PROJECT,
+                task: f::TASK,
+                revision: None,
+                change: Box::new(c::Amendment { name: Some(f::act_text(TITLE.as_bytes())), tracked, ..no_change() }),
+                reason: f::act_text(TITLE_REASON.as_bytes()),
+            },
+            "{flags:?}"
+        );
+        root.done(call, c::Outcome::Document(c::DocumentOutcome::Amended { task: f::TASK }));
+        let answer = root.answer(call).expect("engine answered the title amendment");
+        assert_eq!((answer.status, answer.stdout.as_ref()), (0, b"done: task 41, amend\n".as_slice()), "{flags:?}");
+    }
+}
+#[test]
+fn amend_renders_the_engines_title_requester_refusal() {
+    let mut task = task();
+    task.requester = c::Requester::Person(f::OTHER_PARTY);
+    let (mut root, call) = f::send_choice_amend(TITLE_CALL, task);
+    root.answered(call, c::Answer::Refused { refusal: c::Refusal::NotRequester { person: f::OTHER_PARTY }, at: None });
+    let answer = root.answer(call).expect("engine refused the title amendment");
+    assert_eq!(
+        (answer.status, answer.stderr.as_ref()),
+        (2, b"task amend: Only person 74 talks with this task.\n".as_slice())
+    );
+}
+#[test]
+fn amend_sends_a_literal_title_as_given() {
+    for title in ["-", "", "  Away mode\n"] {
+        sends(
+            &["task", "amend", "41", "--title", title, "because"],
+            task(),
+            expected(c::Amendment { name: Some(f::act_text(title.as_bytes())), ..no_change() }, None),
+        );
+    }
 }
 #[test]
 fn amend_sends_a_person_address_even_where_it_waits() {
@@ -453,6 +506,7 @@ fn amend_refuses_a_repeated_flag() {
         (["--model", "chosen-model", "--model", "plain-model"].as_slice(), 10),
         (["--to-party", "1", "--to-party", "2"].as_slice(), 14),
         (["--to-role", "1", "--to-role", "2"].as_slice(), 15),
+        (["--title", TITLE, "--title", "another name"].as_slice(), 19),
     ] {
         let argv = f::extended(&["task", "amend", "41", "--rev", "7", "because"], flags);
         assert_eq!(f::parse(argv.as_slice()), Err(Usage::Twice { tool: 31, form: 0, argument }), "{flags:?}");
@@ -516,6 +570,8 @@ fn amend_needs_a_revision_for_any_other_change() {
         &["--no-deadline"],
         &["--instructions", "missing-file"],
         &["--spec", "8"],
+        &["--title", TITLE, "--spec", "replacement.txt"],
+        &["--title", TITLE, "--to-party", "1"],
         &["--dependency", "43"],
         &["--no-dependencies"],
         &["--model", "chosen-model"],

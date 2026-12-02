@@ -112,6 +112,8 @@ pub enum Word {
     KindChat,
     KindGoal,
     ListKeys,
+    ChatRowKeys,
+    ClosableChatRowKeys,
     WalksThem,
     MoneyNeed,
     SignOffNeed,
@@ -119,6 +121,8 @@ pub enum Word {
     BriefCommand,
     NeedsCommand,
     OpenCommand,
+    RenameCommand,
+    RenamePlaceholder,
     WebCommand,
     WebOpen,
     WebFresh,
@@ -284,7 +288,7 @@ pub enum Word {
     OfferLost,
     OfferLand,
 }
-pub(crate) const ALL: [Word; 273] = [
+pub(crate) const ALL: [Word; 277] = [
     Word::Title,
     Word::State,
     Word::QuitKeys,
@@ -389,6 +393,8 @@ pub(crate) const ALL: [Word; 273] = [
     Word::KindChat,
     Word::KindGoal,
     Word::ListKeys,
+    Word::ChatRowKeys,
+    Word::ClosableChatRowKeys,
     Word::WalksThem,
     Word::MoneyNeed,
     Word::SignOffNeed,
@@ -396,6 +402,8 @@ pub(crate) const ALL: [Word; 273] = [
     Word::BriefCommand,
     Word::NeedsCommand,
     Word::OpenCommand,
+    Word::RenameCommand,
+    Word::RenamePlaceholder,
     Word::WebCommand,
     Word::WebOpen,
     Word::WebFresh,
@@ -726,6 +734,8 @@ impl Word {
             Self::KindChat => 90,
             Self::KindGoal => 91,
             Self::ListKeys => 265,
+            Self::ChatRowKeys => 350,
+            Self::ClosableChatRowKeys => 351,
             Self::WalksThem => 266,
             Self::MoneyNeed => 94,
             Self::SignOffNeed => 95,
@@ -733,6 +743,8 @@ impl Word {
             Self::BriefCommand => 99,
             Self::NeedsCommand => 100,
             Self::OpenCommand => 101,
+            Self::RenameCommand => 352,
+            Self::RenamePlaceholder => 353,
             Self::WebCommand => 210,
             Self::WebOpen => 211,
             Self::WebFresh => 212,
@@ -983,6 +995,8 @@ impl Word {
             Self::KindChat => (&[b", a chat"], &[]),
             Self::KindGoal => (&[b", a goal"], &[]),
             Self::ListKeys => (&[b"Enter opens \xc2\xb7 Tab sections \xc2\xb7 Esc back to the box"], &[]),
+            Self::ChatRowKeys => (&[b"Enter opens \xc2\xb7 /rename \xc2\xb7 Esc back to the box"], &[]),
+            Self::ClosableChatRowKeys => (&[b"Enter opens \xc2\xb7 /rename \xc2\xb7 /close \xc2\xb7 Esc back to the box"], &[]),
             Self::WalksThem => (&[b"/needs walks them"], &[]),
             Self::MoneyNeed => (&[b"$"], &[]),
             Self::SignOffNeed => (&[b"\xe2\x9c\x93"], &[]),
@@ -990,6 +1004,8 @@ impl Word {
             Self::BriefCommand => (&[b"The brief, whole"], &[]),
             Self::NeedsCommand => (&[b"Walk what needs you"], &[]),
             Self::OpenCommand => (&[b"Open this on the web"], &[]),
+            Self::RenameCommand => (&[b"Rename this chat"], &[]),
+            Self::RenamePlaceholder => (&[b"New name for T", b" \xc2\xb7 Enter renames \xc2\xb7 Esc keeps it"], &[Slot::Number]),
             Self::BriefMore => (&[b" \xc2\xb7 /brief"], &[]),
             Self::BoxStart => (&[b"What do you want to do in ", b"?  / for commands"], &[Slot::Title]),
             Self::NewChat => (&[b"New chat"], &[]),
@@ -1349,6 +1365,9 @@ impl Words {
                     None => line,
                 }
             }
+            crate::Notice::CloseFailed { outcome } | crate::Notice::RenameFailed { outcome } => {
+                temper_client_view_parts::common::chats::failure_notice(&self.view, outcome)
+            }
             crate::Notice::NoRole { project, words } => {
                 let bounded = skein_lib::bytes::utf8_prefix(
                     words,
@@ -1398,6 +1417,8 @@ pub(crate) const fn place(command: crate::Own) -> Option<(Word, Word)> {
         | crate::Own::Brief
         | crate::Own::Needs
         | crate::Own::Open
+        | crate::Own::Rename
+        | crate::Own::Close
         | crate::Own::Web
         | crate::Own::Theme => None,
     }

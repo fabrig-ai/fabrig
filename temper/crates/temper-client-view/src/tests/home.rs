@@ -1395,6 +1395,16 @@ fn chats_keep_live_then_ended_status_age_names_and_events() {
     }
 }
 #[test]
+fn home_shows_a_named_chat_by_its_name() {
+    let mut chats = chat_fixture(1, 0, false, false);
+    chats.live.rows.get_mut(0).unwrap().chip.name = Some(f::delegation::text(b"Away mode"));
+    let root = home_chats(chats);
+    let view = timed_view(&root, true);
+    let link = main_find(view.tree(), Role::Link, b"Away mode, waiting on you, 4 min");
+    assert!(f::nodes_text(subtree(view.tree(), link)).starts_with(b"Away mode"));
+}
+
+#[test]
 fn chat_rows_stop_at_five_without_changing_the_total() {
     for (live, ended, label) in [(5, 0, "All 5 chats"), (6, 0, "All 6 chats"), (2, 4, "All 6 chats")] {
         let root = home_chats(chat_fixture(live, ended, false, false));

@@ -16,6 +16,7 @@ pub struct CompoundTask<'a> {
     pub revision: u64,
     pub revisions: Revisions,
     pub tracked: Option<u32>,
+    pub name: Option<&'a [u8]>,
     pub executor: Executor,
     pub taken_by: Option<u64>,
     pub person_offered: bool,
@@ -81,6 +82,10 @@ impl CompoundTask<'_> {
             dependencies: self.dependencies.into(),
             authority: self.authority.clone(),
             llm: self.llm.cloned(),
+            name: match self.name {
+                Some(name) => Some(Box::from(name)),
+                None => None,
+            },
         }
     }
     fn wake(&mut self, word: &crate::Word) {
@@ -547,6 +552,9 @@ fn project_cancel<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::Canc
 
 fn project_amend<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::AmendPlan) {
     let amendment = &plan.amendment;
+    if let Some(name) = &amendment.name {
+        row.name = Some(name);
+    }
     if let Some(tracked) = amendment.tracked {
         row.tracked = match tracked {
             Tracking::Tracked { priority } => Some(priority),
@@ -639,6 +647,7 @@ fn borrowed(base: &TaskRecord, question: Option<u64>) -> CompoundTask<'_> {
         revision: base.revision,
         revisions: base.revisions,
         tracked: base.tracked,
+        name: base.name.as_deref(),
         executor: base.executor(),
         taken_by: base.taken_by(),
         person_offered: match base.person_wait() {

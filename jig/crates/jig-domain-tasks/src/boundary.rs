@@ -519,6 +519,8 @@ pub struct TaskRecord {
     pub part: ExecutorPart,
     /// Goal priority retained with the task for project ordering.
     pub tracked: Option<u32>,
+    /// The requester-given name, distinct from the spec title.
+    pub name: Option<Box<[u8]>>,
     /// Owned bounded specification; live state has empty retained inputs.
     pub spec: Spec,
     pub contract: Contract,
