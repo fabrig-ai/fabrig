@@ -4,7 +4,6 @@
 
 - **Not yet:** 1: `bytes::utf8_replaced`.
 - **Not yet:** 1.3: `lib::sha1`.
-- **Not yet:** 1.4: the lines both texts begin and end with matched before the search, and `diff::counts`. [in flight: change 30205]
 - **Not yet:** 1: a carrier's lengths, beyond
   skein-http's heads, skein-channel's frames and the oauth crates' bodies
   and URLs (http.md, 2; ../net/channel.md, 3; ../oauth/README.md, 4). These still derive `Debug` over what they carry, as the request of
