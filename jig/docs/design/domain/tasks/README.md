@@ -284,6 +284,19 @@ its executor (`record.md`):
 
   The label and the flags are what a task is made as: no amendment
   changes them (`changes.md`).
+- **Its name,** where its requester gave one: words its people show it
+  by in place of its title, the spec's first line, which stays as it
+  is. None when made; given, and given anew, by its requester's
+  amendment alone (`changes.md`, 1, *A name*). Its shape: UTF-8 text of
+  1 to 256 bytes, the title's bound wherever a title is kept, with no
+  control character and no white space at either end, as a project's
+  name has (../model.md, 6.1), but neither unique nor ever digits
+  checked. The store keeps it with the task's definition, live and
+  ended, and with its summary: a field added at no version, so a row
+  written before it is read with no name (`skein/docs/design/data/codec/layouts.md`,
+  1 and 2). A task's chip carries it beside its title
+  (`../../client/domain/contract/documents.md`, 1); its public line keeps the
+  title alone.
 - **Its times:** when it is made, when it last changed, when it ended,
   and its **last activity**: when it last heard words, its run last
   committed a turn, or one of its delegates last ended, and until then
