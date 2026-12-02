@@ -682,7 +682,9 @@ pub fn tell(
     step: forge::LandingNews,
 ) {
     let Some((change, words)) = forge.landing_news_words(task, member, step) else { return };
-    tell_change(forge, connector_number, work, env, change, &words);
+    // Each member hears the same hold, even when they share a goal.
+    let each = step == forge::LandingNews::Held;
+    tell_member(forge, connector_number, work, env, change, &words, each);
 }
 
 pub fn tell_change(
@@ -692,6 +694,18 @@ pub fn tell_change(
     env: &Env<Limits>,
     change: u64,
     words: &[u8],
+) {
+    tell_member(forge, connector_number, work, env, change, words, false);
+}
+
+fn tell_member(
+    forge: &forge::Domain,
+    connector_number: u16,
+    work: &mut Queue<Work>,
+    env: &Env<Limits>,
+    change: u64,
+    words: &[u8],
+    each: bool,
 ) {
     let Some(row) = forge.change(change) else { return };
     let Some(goal) = row.goal else { return };
@@ -703,7 +717,7 @@ pub fn tell_change(
             subscription: 0,
             topic: 0,
             class: tasks::NewsClass::Kept,
-            each: false,
+            each,
             words,
         }),
     ));
