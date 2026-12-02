@@ -1327,6 +1327,70 @@ fn past_an_hour_it_counts_as_none() {
     assert!(asks_run(look(&mut d, PARTY, after(3601))).is_some());
     assert_eq!(d.person_briefs.get(&(PARTY, PROJECT)).unwrap().running.as_ref().unwrap().task, None);
 }
+fn parsed(report: &[u8]) -> Brief {
+    let mut d = restored();
+    running(&mut d, TIER_TASK, BEFORE);
+    status_heard(&mut d, TIER_TASK, Some(report));
+    d.person_briefs.get(&(PARTY, PROJECT)).unwrap().brief.clone().expect("report saved")
+}
+
+#[test]
+fn a_report_keeps_points_and_the_pieces_each_purpose_groups() {
+    let brief = parsed(b"- A\n- B\n\nProgress:\nSettings page: 812, 845\n- Sign-in: #900");
+    assert_eq!(brief.points.as_ref(), [Box::from(b"A".as_slice()), Box::from(b"B".as_slice())]);
+    assert_eq!(
+        brief.purposes.as_ref(),
+        [
+            Purpose { name: b"Settings page".as_slice().into(), pieces: Box::new([812, 845]) },
+            Purpose { name: b"Sign-in".as_slice().into(), pieces: Box::new([900]) },
+        ]
+    );
+}
+
+#[test]
+fn points_stop_at_four_and_fit_with_a_mark() {
+    // 61 two-byte characters exceed 120 bytes; only 58 fit beside the three-byte mark.
+    let long = "é".repeat(61);
+    let report = alloc::format!(" - First \r\n- {long}\r\n- Third\r\n- Fourth\r\n- Fifth");
+    let fitted = alloc::format!("{}...", "é".repeat(58));
+    assert_eq!(
+        parsed(report.as_bytes()).points.as_ref(),
+        [b"First".as_slice().into(), fitted.as_bytes().into(), b"Third".as_slice().into(), b"Fourth".as_slice().into()]
+    );
+}
+
+#[test]
+fn purposes_need_a_name_and_numbers_after_the_last_colon() {
+    let report = b"- A\n Progress: \n- : 7\nNo pieces: none\nNo colon 8\n- Account: Sign-in: #845 and 900";
+    assert_eq!(
+        parsed(report).purposes.as_ref(),
+        [Purpose { name: b"Account: Sign-in".as_slice().into(), pieces: Box::new([845, 900]) }]
+    );
+}
+
+#[test]
+fn purposes_keep_at_most_four_and_fit_their_names() {
+    // 79 bytes are kept, but the next character would take 81.
+    let fitted = alloc::format!("a{}", "é".repeat(39));
+    let report = alloc::format!("- A\nProgress:\n{fitted}é: 1\nB: 2\nC: 3\nD: 4\nE: 5");
+    assert_eq!(
+        parsed(report.as_bytes()).purposes.as_ref(),
+        [
+            Purpose { name: fitted.as_bytes().into(), pieces: Box::new([1]) },
+            Purpose { name: b"B".as_slice().into(), pieces: Box::new([2]) },
+            Purpose { name: b"C".as_slice().into(), pieces: Box::new([3]) },
+            Purpose { name: b"D".as_slice().into(), pieces: Box::new([4]) },
+        ]
+    );
+}
+
+#[test]
+fn a_purpose_keeps_the_first_sixteen_distinct_task_numbers() {
+    let report =
+        b"- A\nProgress:\nWork: 1, 2, #02, 3, 18446744073709551616, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17";
+    assert_eq!(parsed(report).purposes[0].pieces.as_ref(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+}
+
 #[test]
 #[expect(clippy::disallowed_methods, reason = "this boundary test validates the fitted report as UTF-8")]
 fn a_report_keeps_just_its_first_paragraph_as_one_point() {
@@ -1336,6 +1400,7 @@ fn a_report_keeps_just_its_first_paragraph_as_one_point() {
             b"A paragraph.\nStill the first.".as_slice(),
         ),
         (b"Sentence only".as_slice(), b"Sentence only".as_slice()),
+        (b"Sentence.\nProgress:".as_slice(), b"Sentence.".as_slice()),
         (b"Sentence.\r\n\r\n LeDe. \r\n".as_slice(), b"Sentence.".as_slice()),
         (b"Sentence.\n \t\n LeDe. ".as_slice(), b"Sentence.".as_slice()),
     ] {
@@ -1366,24 +1431,23 @@ fn a_report_keeps_just_its_first_paragraph_as_one_point() {
             read_afresh: None
         }));
     }
-    let mut d = restored();
-    running(&mut d, TIER_TASK, BEFORE);
     let first = "é".repeat(BRIEF_POINT_BYTES);
     let report = skein_lib::bytes::concat(&[first.as_bytes(), b"\n\nNot kept"]);
-    status_heard(&mut d, TIER_TASK, Some(&report));
-    let saved = d.person_briefs.get(&(PARTY, PROJECT)).unwrap().brief.as_ref().unwrap();
-    assert_eq!(saved.points.as_ref(), [text::fit(first.as_bytes(), 120, b"...")]);
+    let saved = parsed(&report);
+    let fitted = alloc::format!("{}...", "é".repeat(58));
+    assert_eq!(saved.points.as_ref(), [Box::from(fitted.as_bytes())]);
     assert!(saved.purposes.is_empty());
     core::str::from_utf8(&saved.points[0]).expect("point is UTF-8");
 }
 #[test]
-fn an_empty_report_saves_nothing() {
-    for report in [b"".as_slice(), b" \n\t\n ".as_slice(), b" \n\nNo first paragraph".as_slice()] {
+fn a_report_without_a_point_saves_no_brief() {
+    for report in [b"".as_slice(), b" \n\t\n ", b" \n\nNo first paragraph", b"  Progress: \n- Sign-in: #900"] {
         let mut d = restored();
         running(&mut d, TIER_TASK, BEFORE);
+        d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().unpaid = Some(BEFORE);
         let out = status_heard(&mut d, TIER_TASK, Some(report));
-        assert_eq!(d.person_briefs.get(&(PARTY, PROJECT)).unwrap().brief, None);
-        assert_eq!(d.person_briefs.get(&(PARTY, PROJECT)).unwrap().running, None);
+        let row = d.person_briefs.get(&(PARTY, PROJECT)).unwrap();
+        assert_eq!((row.brief.as_ref(), row.running.as_ref(), row.unpaid), (None, None, None));
         assert_eq!(out.len(), 2, "save the cleared run and mark status");
     }
 }
@@ -1445,7 +1509,7 @@ fn signed_landing(task: u64, at: Wall, people: &[u64]) -> LoggedLanding {
             draft: None,
             task,
             pull: None,
-            title: b"Small fix".as_slice().into(),
+            title: b"Refund amounts round half to even.".as_slice().into(),
             signed: signers.into_boxed(),
         }]),
     }
@@ -1473,12 +1537,12 @@ fn its_words_say_who_signed_each_landing() {
             &env(),
             Stored::LandingLog(LandingLog {
                 repository: REPO,
-                landings: Box::new([signed_landing(1, after(1), people)]),
+                landings: Box::new([signed_landing(812, after(1), people)]),
             }),
         );
         let (words, signers) = run_words_and_signers(&mut d);
         let words = core::str::from_utf8(&words).unwrap();
-        assert_eq!(words.lines().last().unwrap(), alloc::format!("- Small fix{suffix}"));
+        assert_eq!(words.lines().last().unwrap(), alloc::format!("- 812: Refund amounts round half to even.{suffix}"));
         assert_eq!(signers.as_ref(), people);
     }
 }
@@ -1539,7 +1603,7 @@ fn its_words_say_what_landed_since_the_brief() {
                 at: after(u64::from(n)),
                 changes: Box::new([LoggedChange {
                     fixes: Box::new([]),
-                    goal: None,
+                    goal: if n == 23 { Some(812) } else { None },
                     milestone: None,
                     person: None,
                     goal_title: None,
@@ -1579,8 +1643,8 @@ fn its_words_say_what_landed_since_the_brief() {
     }
     let titles = titles.as_slice();
     assert_eq!(titles.len(), 20);
-    assert_eq!(titles.first().copied(), Some("- Title 23"));
-    assert_eq!(titles.last().copied(), Some("- Title 03"));
+    assert_eq!(titles.first().copied(), Some("- 812: Title 23"));
+    assert_eq!(titles.last().copied(), Some("- 3: Title 03"));
     assert!(!words.contains("Title 22"), "goal-branch landings are not listed");
     assert!(!words.contains("Title 00"));
     assert!(words.contains("Tier browser: 7 failing tests; failing-0; failing-1; failing-2; failing-3; failing-4"));

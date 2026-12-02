@@ -6,6 +6,7 @@ use skein_forge::api::Repository;
 use skein_lib::{Duration, Env, List, Queue, Set, Token, Wall};
 pub use temper_engine_domain_forge_vocabulary::status::*;
 
+mod report;
 mod words;
 
 pub(crate) fn landed(d: &mut Domain, now: Wall, repository: Repository, counts_main: bool, out: &mut Queue<Request>) {
@@ -386,19 +387,10 @@ pub(crate) fn heard(d: &mut Domain, now: Wall, task: u64, report: Option<Box<[u8
         let row = d.person_briefs.get_mut(&owner).expect("named status owner");
         let running = row.running.as_ref().expect("named run");
         if !old(now, running.since)
-            && let Some(report) = &report
+            && let Some(report) = report
+            && let Some(brief) = report::brief(&report, now, running)
         {
-            let (first, _) = status_paragraphs(report);
-            if !first.is_empty() {
-                row.brief = Some(Brief {
-                    points: Box::new([crate::text::fit(first, BRIEF_POINT_BYTES, b"...")]),
-                    purposes: Box::default(),
-                    at: now,
-                    landed: running.landed,
-                    findings: running.findings,
-                    main: running.main,
-                });
-            }
+            row.brief = Some(brief);
         }
         row.running = None;
         row.unpaid = None;

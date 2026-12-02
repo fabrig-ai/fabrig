@@ -84,7 +84,7 @@ mod status;
 pub use status::{
     BRIEF_POINT_BOUND, BRIEF_POINT_BYTES, BRIEF_POINTS, Brief, LookAct, Looked, LookedAnswer, PURPOSE_NAME_BYTES,
     PURPOSE_PIECES, PURPOSES, PersonBrief, ProjectFacts, Purpose, RECENT_MAIN, RECENT_SPAN, SITTING, StatusRunning,
-    StatusView, status_paragraphs, status_subject,
+    StatusView, status_subject,
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod drafts;

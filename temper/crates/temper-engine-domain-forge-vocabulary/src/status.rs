@@ -116,22 +116,3 @@ pub struct StatusView {
 pub fn status_subject(project: u32) -> u64 {
     (1 << 62) | (1 << 34) | u64::from(project)
 }
-/// The first paragraph and remaining words of a status report (temper/docs/design/domain/forge/attention.md, 3).
-#[must_use]
-pub fn status_paragraphs(words: &[u8]) -> (&[u8], &[u8]) {
-    let mut from = 0;
-    for (at, byte) in words.iter().enumerate() {
-        if *byte != b'\n' {
-            continue;
-        }
-        let after = at.checked_add(1).expect("bounded paragraph cursor");
-        if words.get(from..at).expect("report line").trim_ascii().is_empty() {
-            return (
-                words.get(..from).expect("first paragraph").trim_ascii(),
-                words.get(after..).expect("remaining paragraphs").trim_ascii(),
-            );
-        }
-        from = after;
-    }
-    (words.trim_ascii(), b"")
-}

@@ -7,8 +7,8 @@ use skein_lib::{List, Wall};
 
 const CHANNEL: Token = Token::new(7);
 const PROJECT: u32 = 1;
-const SENTENCE: &[u8] = b"The widget fix has landed.";
-const REPORT: &[u8] = b"The widget fix has landed.\n\nThe review passed and the branch is ready.";
+const REPORT: &[u8] =
+    b"- The widget fix has landed.\n- The review passed and the branch is ready.\n\nProgress:\nWidgets: 812";
 
 #[path = "status/shared.rs"]
 pub(crate) mod shared;
@@ -209,15 +209,16 @@ fn opened_requester(world: World, track_goal: bool) -> (World, engine::Assignmen
     );
     (world, requester)
 }
-fn land_and_look(world: &mut World, requester: &engine::Assignment) {
-    land(world, requester);
+fn land_and_look(world: &mut World, requester: &engine::Assignment) -> u64 {
+    let change = land(world, requester);
     next_sitting(world, 171);
+    change
 }
-fn land(world: &mut World, requester: &engine::Assignment) {
+fn land(world: &mut World, requester: &engine::Assignment) -> u64 {
     assert!(world.assigned.iter().all(|run| run.charter != 9), "the first look never spends");
-    land_numbered(world, requester, 93, 1);
+    land_numbered(world, requester, 93, 1)
 }
-fn land_numbered(world: &mut World, requester: &engine::Assignment, number: u64, landed: u64) {
+fn land_numbered(world: &mut World, requester: &engine::Assignment, number: u64, landed: u64) -> u64 {
     let change = super::questions::make_change(world, requester, number, engine::ChangeQuestions::None);
     let producer = super::questions::next_producer(world, change);
     let branch = super::questions::row(world, change).branch.clone();
@@ -278,6 +279,7 @@ fn land_numbered(world: &mut World, requester: &engine::Assignment, number: u64,
         super::questions::row(world, change),
         world.call_errors
     );
+    change
 }
 fn run(world: &World) -> engine::Assignment {
     world
@@ -339,11 +341,22 @@ fn finish(world: &mut World, run: &engine::Assignment) {
     }
     panic!("status report heard; facts={:?}; task={:?}", facts(world), live_task(world, run.task).phase);
 }
+fn assert_report(brief: &forge_top::Brief) {
+    assert_eq!(
+        brief.points.as_ref(),
+        [
+            b"The widget fix has landed.".as_slice().into(),
+            b"The review passed and the branch is ready.".as_slice().into()
+        ]
+    );
+    assert_eq!(
+        brief.purposes.as_ref(),
+        [forge_top::Purpose { name: b"Widgets".as_slice().into(), pieces: Box::new([812]) }]
+    );
+}
 fn assert_brief(world: &mut World) {
     let brief = own_brief(world).brief.as_ref().expect("saved status brief");
-    assert_eq!(brief.points[0].as_ref(), SENTENCE);
-    assert_eq!(brief.points.len(), 1);
-    assert!(brief.purposes.is_empty());
+    assert_report(brief);
     assert_eq!(brief.landed, 1);
     assert_eq!(own_brief(world).running, None);
     let expected = brief.clone();
@@ -382,13 +395,14 @@ fn a_stock_project_with_its_owners_pool_open_writes_its_brief() {
 }
 #[test]
 fn a_look_after_a_landing_runs_the_agent_and_saves_its_brief() {
-    let mut world = ready(true);
+    let (mut world, requester) = opened_chat(true, true);
+    let change = land_and_look(&mut world, &requester);
     let agent = run(&world);
     let parent = live_task(&world, agent.task).requester;
     let tasks::Party::Task(parent) = parent else { panic!("procedure parent") };
     assert_eq!(live_task(&world, parent).executor(), tasks::Executor::Procedure { connector: 1, code: 5 });
     let words = core::str::from_utf8(&live_task(&world, agent.task).spec.words).expect("status words are UTF-8");
-    assert!(words.contains("Small fix"));
+    assert!(words.contains(&format!("\n- {change}: Small fix\n")), "{words}");
     assert!(!words.contains("Make the widget fix"), "{words}");
     assert!(!words.contains("Milestones:"));
     assert!(!words.contains("Standing roles:"));
@@ -521,7 +535,7 @@ fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_th
     let title = core::str::from_utf8(&row.title).unwrap();
     assert_ne!(title, "");
     assert_eq!(goal_landing::row(&world, child).title.as_ref(), CHILD_TITLE);
-    assert!(words.contains(&format!("\n- {title}\n")), "{words}");
+    assert!(words.contains(&format!("\n- {}: {title}\n", goal.task)), "{words}");
     assert!(!words.contains(core::str::from_utf8(CHILD_TITLE).unwrap()), "{words}");
     let agent = run(&world);
     finish(&mut world, &agent);
@@ -930,11 +944,11 @@ fn status_words_trim_roles_from_the_end() {
     seed_note(&mut world, 1, 41, b"now", &vec![b'a'; 1024]);
     seed_note(&mut world, 2, 42, b"now", &vec![b'b'; 1024]);
     restart_status_world(&mut world);
-    land(&mut world, &requester);
+    let change = land(&mut world, &requester);
     next_sitting(&mut world, 171);
     let words = status_words(&world);
     assert_eq!(words.len(), usize::try_from(BOUND).expect("spec bound"));
-    assert!(words.contains("Small fix"), "{words}");
+    assert!(words.contains(&format!("\n- {change}: Small fix\n")), "{words}");
     assert!(words.contains("Open findings: none\nStanding roles:\nRole 41:\n"), "{words}");
     assert!(!words.contains("Role 42:"));
     assert!(words.ends_with("aaa..."));
@@ -947,7 +961,7 @@ fn status_words_trim_roles_from_the_end() {
 fn its_words_name_the_people_who_signed() {
     for has_signers in [false, true] {
         let (mut world, requester) = opened_chat(true, true);
-        land(&mut world, &requester);
+        let change = land(&mut world, &requester);
         let mut saves = Vec::new();
         for (person, login, name) in [
             (4, b"sam".as_slice(), b"Sam".as_slice()),
@@ -1016,6 +1030,10 @@ fn its_words_name_the_people_who_signed() {
         let agent = run(&world);
         let words = core::str::from_utf8(&live_task(&world, agent.task).spec.words).expect("status words are UTF-8");
         if has_signers {
+            assert!(
+                words.contains(&format!("\n- {change}: Small fix (signed by person 4, person 7 and person 9)\n")),
+                "{words}"
+            );
             assert!(
                 words.ends_with(
                     "People who signed:\n- person 4: Sam\n- person 7: seven\n- person 9: no longer a member\nOpen findings: none\n"
