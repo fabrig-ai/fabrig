@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 5;
 pub const LAYOUT: [u8; 32] = [
-    0xe0, 0xcf, 0x83, 0xf1, 0xf7, 0xb3, 0x69, 0xb6, 0x6d, 0x95, 0xac, 0x5a, 0xba, 0xdb, 0x4a, 0xdd, 0xca, 0xca, 0x88,
-    0x4c, 0x97, 0x18, 0x96, 0xe7, 0x30, 0xb2, 0xfa, 0xaa, 0x7f, 0xc7, 0x73, 0xcb,
+    0x51, 0xca, 0xd2, 0xd7, 0x3e, 0xc8, 0x31, 0x4d, 0x3a, 0x35, 0x0d, 0x2b, 0x2f, 0xc7, 0xe5, 0x97, 0x6d, 0xe3, 0x4a,
+    0x90, 0x18, 0xb8, 0xa9, 0x1e, 0x19, 0xd6, 0x7a, 0x30, 0x63, 0x58, 0xd4, 0x7d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -43,6 +43,7 @@ pub struct Limits {
     pub charter_instructions: u32,
     pub charter_brief: u32,
     pub charter_models: u32,
+    pub charter_more_some: u32,
     pub field_name: u32,
     pub field_text: u32,
     pub item_kind: u32,
@@ -80,6 +81,7 @@ pub const CEILINGS: Limits = Limits {
     charter_instructions: 262_144,
     charter_brief: 64,
     charter_models: 63,
+    charter_more_some: 1_024,
     field_name: 64,
     field_text: 262_144,
     item_kind: 64,
@@ -117,6 +119,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "charter_instructions",
     "charter_brief",
     "charter_models",
+    "charter_more_some",
     "field_name",
     "field_text",
     "item_kind",
@@ -157,6 +160,7 @@ impl Limits {
             self.charter_instructions,
             self.charter_brief,
             self.charter_models,
+            self.charter_more_some,
             self.field_name,
             self.field_text,
             self.item_kind,
@@ -198,6 +202,7 @@ impl Limits {
             charter_instructions: self.charter_instructions.min(most),
             charter_brief: self.charter_brief.min(most),
             charter_models: self.charter_models.min(most),
+            charter_more_some: self.charter_more_some.min(most),
             field_name: self.field_name.min(most),
             field_text: self.field_text.min(most),
             item_kind: self.item_kind.min(most),
@@ -237,6 +242,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHARTER_INSTRUCTIONS,
     paths::CHARTER_BRIEF,
     paths::CHARTER_MODELS,
+    paths::CHARTER_MORE,
     paths::FIELD_NAME,
     paths::FIELD_TEXT,
     paths::ITEM_KIND,
@@ -351,6 +357,7 @@ pub mod paths {
     pub const CHARTER_MODE: Path = Path::new("Charter.mode");
     pub const CHARTER_CONVERSATION: Path = Path::new("Charter.conversation");
     pub const CHARTER_CHECK_TIMEOUT: Path = Path::new("Charter.check_timeout");
+    pub const CHARTER_MORE: Path = Path::new("Charter.more");
     pub const CHARTER_VERSION: Path = Path::new("Charter (version)");
     pub const CHARTER_TAIL: Path = Path::new("Charter (tail)");
     pub const FIELD_NAME: Path = Path::new("Field.name");
@@ -1497,6 +1504,7 @@ pub struct Charter {
     pub mode: Mode,
     pub conversation: bool,
     pub check_timeout: Option<skein_lib::Duration>,
+    pub more: Option<Box<[u8]>>,
 }
 
 // Record: Charter.
@@ -1519,11 +1527,13 @@ impl Charter {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 15 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 13, 14, 16] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, charter_more_some) },
+        skein_codec::bounds::Node::Option { item: 17 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 13, 14, 16, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 231;
+    pub const ENCODED_AT_ZERO: u64 = 236;
 }
 
 impl Record for Charter {
@@ -1562,6 +1572,7 @@ impl Record for Charter {
         field::write(field::Nested, &self.mode, limits, out, paths::CHARTER_MODE)?;
         field::write(field::Boolean, &self.conversation, limits, out, paths::CHARTER_CONVERSATION)?;
         field::write(field::Optional { item: field::Span }, &self.check_timeout, limits, out, paths::CHARTER_CHECK_TIMEOUT)?;
+        field::write(field::Optional { item: field::Text { limit: limits.charter_more_some.min(CEILINGS.charter_more_some) } }, &self.more, limits, out, paths::CHARTER_MORE)?;
         Ok(())
     }
 
@@ -1581,6 +1592,7 @@ impl Record for Charter {
             mode: field::read(field::Nested, limits, reader, paths::CHARTER_MODE)?,
             conversation: field::read(field::Boolean, limits, reader, paths::CHARTER_CONVERSATION)?,
             check_timeout: field::read(field::Optional { item: field::Span }, limits, reader, paths::CHARTER_CHECK_TIMEOUT)?,
+            more: field::read(field::Optional { item: field::Text { limit: limits.charter_more_some.min(CEILINGS.charter_more_some) } }, limits, reader, paths::CHARTER_MORE)?,
         })
     }
 }
@@ -1884,6 +1896,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.charter_instructions,
     CEILINGS.charter_brief,
     CEILINGS.charter_models,
+    CEILINGS.charter_more_some,
     CEILINGS.field_name,
     CEILINGS.field_text,
     CEILINGS.item_kind,

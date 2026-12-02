@@ -220,6 +220,7 @@ pub fn charter() -> agent::Charter {
     use smith_domain_run::charter::{Endpoint, Grants, Llm, Reserve, Tools};
     let value = smith_domain_run::Charter {
         check_timeout: None,
+        more: None,
         mode: smith_domain_run::Mode::Finite,
         conversation: false,
         resume: false,

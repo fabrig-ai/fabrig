@@ -48,10 +48,10 @@ mod transcript;
 mod turn;
 
 pub use answer::{answer_record, invalid_start};
-pub use charter::encode_charter;
+pub use charter::{encode_charter, encode_llm};
 pub use credentials::refreshed_grant;
 pub use credentials::{GrantValue, program_name};
-pub use decode_charter::decode_charter;
+pub use decode_charter::{decode_charter, decode_llm};
 pub use delivery::saved_delivery;
 pub use endpoints::{Endpoint, Endpoints};
 pub use error::{DecodeResultError, Error, ResultPart};

@@ -400,6 +400,7 @@ fn account_grants() -> Box<[crate::Grant]> {
 fn charter() -> Charter {
     Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: Duration::ZERO },

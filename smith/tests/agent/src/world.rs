@@ -2268,6 +2268,7 @@ pub fn charter(settings: &Settings) -> run::Charter {
     let llm = main_model(settings.endpoint, settings.window);
     run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: finishing_reserve(settings, change),

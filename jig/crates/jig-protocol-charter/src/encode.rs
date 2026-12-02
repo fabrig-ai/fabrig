@@ -126,6 +126,7 @@ pub fn encode(source: run::Charter, names: &[EndpointName], limits: &wire::Limit
         wire::Budget { turns: source.budget.turns, spend: source.budget.spend, time: source.budget.time, reserve };
     let charter = wire::Charter {
         check_timeout: None,
+        more: None,
         mode: mapped::mode_to_record(&source.mode),
         conversation: source.conversation,
         instructions: source.instructions,

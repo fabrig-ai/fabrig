@@ -134,6 +134,7 @@ fn workspace() -> run::Workspace {
 fn charter(restoring: bool) -> run::Charter {
     run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: skein_lib::Duration::ZERO },
@@ -1340,6 +1341,7 @@ fn a_restored_run_keeps_full_brief_and_custom_paths_with_caller_copies() {
 fn maximum_caller_start(caller: &run::Charter) -> run::Charter {
     run::Charter {
         check_timeout: None,
+        more: None,
         instructions: caller.instructions.clone(),
         brief: run::Brief {
             sections: caller

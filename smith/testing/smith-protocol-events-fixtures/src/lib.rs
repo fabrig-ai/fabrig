@@ -47,6 +47,7 @@ pub fn priced_charter() -> smith_domain::run::Charter {
     use smith_domain::run;
     run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: Duration::ZERO },

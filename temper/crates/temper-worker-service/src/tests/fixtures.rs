@@ -34,6 +34,7 @@ pub(crate) fn charter() -> smith_domain_run::Charter {
     use smith_domain_run::{self as run, charter, outcome};
     run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         resume: false,

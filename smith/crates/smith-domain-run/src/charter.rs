@@ -83,6 +83,8 @@ pub struct Charter {
     pub models: Box<[Llm]>,
     /// Delivery checks' wall bound, from one second to one day; None uses the run's limit.
     pub check_timeout: Option<Duration>,
+    /// Host words appended verbatim to main's sub-agent offer, if granted.
+    pub more: Option<Box<[u8]>>,
 }
 
 impl Charter {
@@ -277,6 +279,7 @@ pub(crate) fn check(charter: &Charter, workspace: Option<&crate::Workspace>, lim
         waiting,
         conventions,
         check_timeout,
+        more: _,
     } = charter;
     if let Some(bound) = check_timeout
         && (*bound < Duration::from_secs(1) || *bound > Duration::from_secs(86_400))
@@ -452,6 +455,9 @@ fn has_writable(workspace: Option<&crate::Workspace>) -> bool {
 /// at its fixed size, plus its payload. `None` past a `u64`.
 pub(crate) fn cost(charter: &Charter) -> Option<u64> {
     let mut cost = len(&charter.instructions)?.checked_add(llm_cost(&charter.llm)?)?;
+    if let Some(more) = &charter.more {
+        cost = cost.checked_add(len(more)?)?;
+    }
     let section_bytes = u64::try_from(size_of::<Section>()).ok()?;
     let sections = skein_lib::len_u64(charter.brief.sections.len());
     cost = cost.checked_add(sections.checked_mul(section_bytes)?)?;

@@ -88,7 +88,7 @@ fn render_fixed(text: &mut Text) {
     text.put(b"\n");
     render_checkout(text, &[], &[], b"");
     text.put(b"\n");
-    render_agents(text, &[], false);
+    render_agents(text, &[], false, None);
     text.put(b"\n");
     text.put(WAIT);
     text.put(SAVE);
@@ -562,7 +562,7 @@ fn render_system(
         text.put(b"\n");
     }
     if families.agents {
-        render_agents(text, &charter.models, charter.conversation);
+        render_agents(text, &charter.models, charter.conversation, charter.more.as_deref());
         text.put(b"\n");
     }
     if main {
@@ -608,7 +608,7 @@ fn render_system(
     }
 }
 
-fn render_agents(text: &mut Text, models: &[Llm], conversation: bool) {
+fn render_agents(text: &mut Text, models: &[Llm], conversation: bool, more: Option<&[u8]>) {
     text.put(b"## Sub-agents\n\n");
     text.put(
         b"You can ask for a sub-agent: an LLM of its own, working on a brief you write, with tools no wider than ",
@@ -627,24 +627,32 @@ fn render_agents(text: &mut Text, models: &[Llm], conversation: bool) {
     text.put(b"It runs on the ");
     if models.is_empty() {
         text.put(b"run's main LLM.\n");
-        return;
-    }
-    text.host = true;
-    text.put(b"run's main LLM, or pick from: ");
-    let mut rest = models.len();
-    for llm in models {
-        text.put(b"`");
-        text.put(&llm.model);
-        text.put(b"`");
-        rest = rest.saturating_sub(1);
-        match rest {
-            0 => {}
-            1 => text.put(b" or "),
-            _ => text.put(b", "),
+    } else {
+        text.host = true;
+        text.put(b"run's main LLM, or pick from: ");
+        let mut rest = models.len();
+        for llm in models {
+            text.put(b"`");
+            text.put(&llm.model);
+            text.put(b"`");
+            rest = rest.saturating_sub(1);
+            match rest {
+                0 => {}
+                1 => text.put(b" or "),
+                _ => text.put(b", "),
+            }
         }
+        text.put(b".\n");
+        text.host = false;
     }
-    text.put(b".\n");
-    text.host = false;
+    if let Some(more) = more {
+        text.host = true;
+        text.put(more);
+        if !more.ends_with(b"\n") {
+            text.put(b"\n");
+        }
+        text.host = false;
+    }
 }
 
 /// One blank line after a text that came as it is, whether or not it ends

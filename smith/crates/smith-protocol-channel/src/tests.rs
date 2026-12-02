@@ -636,6 +636,7 @@ fn grant_charter() -> smith_domain::run::Charter {
     use smith_domain::run::{self, charter, outcome};
     run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         resume: false,

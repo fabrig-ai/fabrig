@@ -116,6 +116,7 @@ fn charter(held: u64) -> Charter {
     let (instructions, brief) = context(held - parts - rule - change_rules - convention_paths);
     Charter {
         check_timeout: None,
+        more: None,
         mode: smith_domain_run::Mode::Finite,
         conversation: false,
         reserve: smith_domain_run::charter::Reserve { turns: 0, time: LIMITS.check_timeout },
@@ -730,6 +731,7 @@ fn full_delivery_charter(limits: &Limits) -> Charter {
     let (instructions, brief) = context(limits.run_bytes - parts);
     Charter {
         check_timeout: None,
+        more: None,
         mode: smith_domain_run::Mode::Finite,
         conversation: false,
         reserve: smith_domain_run::charter::Reserve { turns: 0, time: limits.check_timeout },

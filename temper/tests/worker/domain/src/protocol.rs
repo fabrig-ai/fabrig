@@ -49,6 +49,7 @@ pub fn charter() -> Box<[u8]> {
     let tools = Tools { contract: 1, families, wait: false, deliver: None, save: false, host: List::with_capacity(0) };
     let record = Charter {
         check_timeout: None,
+        more: None,
         instructions: Box::new([]),
         brief: List::with_capacity(0),
         tools,

@@ -43,6 +43,7 @@ typed feedback; fix it and call `finish` again. Stopping without `finish` does n
 Report: text up to 1024 bytes, with these host-required fields:\n\
 - `source`: nonempty, at most 128 bytes\n\
 Extra fields are allowed within the aggregate result byte limit; no field name may repeat.\n";
+const MORE_OFFER: &[u8] = b"It may also run on any other model the deployment offers; read_models lists them.";
 const MAIN_BUDGET: &str = "\n## Budget\n\nAt open, you have 64 turns and 3599 seconds of wall time. Spend is bounded too.\nKeep 0 turns and 0 seconds to finish. When the ordinary budget is spent, live children close and you finish on that reserve.\nSub-agents share only what is above the reserve. Ask for focused turn or time shares; leaving a part unasked gives the child all of that part left.\n";
 const CHILD_MECHANICS: &str = "## Tools\n\n\
 You can read, list and search the files in the checkout.\n\n\
@@ -71,6 +72,7 @@ fn charter(settings: &Settings, instructions: &str) -> run::Charter {
     };
     run::Charter {
         check_timeout: None,
+        more: None,
         mode: run::Mode::Finite,
         conversation: false,
         reserve: run::charter::Reserve { turns: 0, time: skein_lib::Duration::ZERO },
@@ -256,6 +258,39 @@ fn typed_openings(world: &World) {
     assert!(main[4].messages.iter().flat_map(|message| &message.parts).any(|part| {
         matches!(part, Part::ToolOutput { output, is_error: false, .. } if output.starts_with(CHILD_RESULT) && contains(output, b"\n\nChild usage: used 3 turns"))
     }));
+}
+
+#[test]
+fn more_follows_main_sub_agent_offer_with_or_without_listed_models() {
+    for (listed, expected) in [
+        (
+            true,
+            b"It runs on the run's main LLM, or pick from: `fake-2`.\n\
+It may also run on any other model the deployment offers; read_models lists them.\n\nCall `wait`"
+                .as_slice(),
+        ),
+        (
+            false,
+            b"It runs on the run's main LLM.\n\
+It may also run on any other model the deployment offers; read_models lists them.\n\nCall `wait`",
+        ),
+    ] {
+        let settings = Settings { job: Job::Reporting, network: Span::millis(1, 1), ..Settings::calm(1101) };
+        let (disk, mounted) = workspace();
+        let mut policy = charter(&settings, MAIN_INSTRUCTIONS);
+        if !listed {
+            policy.models = Box::new([]);
+        }
+        policy.more = Some(MORE_OFFER.into());
+        let scripts = Box::new([Script {
+            cue: b"@brief-main".as_slice().into(),
+            turns: Box::new([calls(vec![call(b"finish", FINISH_INPUT)], 2)]),
+        }]);
+        let mut world = World::with_workspace_scripts_charter(settings, None, Some(mounted), disk, scripts, policy);
+        world.run(10_000);
+        let [main] = world.prompts() else { panic!("expected one main prompt: {:?}", world.trace()) };
+        assert!(contains(&main.system, expected), "{}", String::from_utf8_lossy(&main.system));
+    }
 }
 
 #[test]

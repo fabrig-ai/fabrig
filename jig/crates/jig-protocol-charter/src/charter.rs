@@ -154,6 +154,7 @@ pub fn charter(charter: Charter) -> Option<run::Charter> {
     };
     Some(run::Charter {
         check_timeout: None,
+        more: None,
         mode: charter.mode,
         conversation: charter.conversation,
         resume: charter.resumes,
