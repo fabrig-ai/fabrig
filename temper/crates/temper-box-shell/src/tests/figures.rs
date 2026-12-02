@@ -102,6 +102,47 @@ fn configured_agent_refuses_a_nonprivate_programs_override() {
 }
 
 #[test]
+fn boxed_serve_extends_only_the_composed_path_when_rg_is_missing() {
+    let scratch = skein_scratch::Scratch::new("box-agents-ripgrep");
+    let (dirs, mut input) = document(scratch.path());
+    input["application"]["environment"] = serde_json::json!([{"name":"CARGO_TARGET_DIR", "value":"/srv/target"}]);
+    let bytes = serde_json::to_vec(&input).expect("JSON");
+    let given = stock_defaults(&bytes, &dirs);
+    let own = [
+        (b"PATH".as_slice().into(), b"/usr/bin:/bin".as_slice().into()),
+        (b"HOME".as_slice().into(), b"/home/w".as_slice().into()),
+    ];
+    let dirs = temper_service_shell::jig_directories(&dirs);
+    let mut serve =
+        temper_service::startup::box_worker(&bytes, &dirs, &given, &temper_service::stock::agents(), 4, &own)
+            .expect("box document")
+            .expect("box worker")
+            .environment;
+    let supervisor = temper_service::startup::box_worker_environment(&bytes, &dirs, &given, &own)
+        .expect("same box document")
+        .expect("box worker environment");
+    assert_eq!(supervisor, serve);
+
+    crate::ripgrep::agents_path(&mut serve, false, b"/c", |_| panic!("serve without the supervisor"));
+    assert_eq!(supervisor, serve);
+    crate::ripgrep::agents_path(&mut serve, true, b"/c", |_| Some("/usr/bin/rg".into()));
+    assert_eq!(supervisor, serve);
+    let mut without_path = serve[..2].to_vec();
+    crate::ripgrep::agents_path(&mut without_path, true, b"/c", |_| panic!("no PATH to extend"));
+    assert_eq!(without_path.as_slice(), &serve[..2]);
+
+    crate::ripgrep::agents_path(&mut serve, true, b"/c", |path| {
+        assert_eq!(path, Some(b"/usr/bin:/bin".as_slice()));
+        None
+    });
+    assert_eq!(
+        serve.as_ref(),
+        [("CARGO_TARGET_DIR", "/srv/target"), ("HOME", "/home/w"), ("PATH", "/usr/bin:/bin:/c/ripgrep/16.0.0")]
+            .map(|(name, value)| (Box::from(name.as_bytes()), Box::from(value.as_bytes())))
+    );
+}
+
+#[test]
 fn startup_pins_composed_default_file_and_fallback_figures() {
     const PROGRAM: &[u8] = b"box startup agent program fixture\n";
     let scratch = skein_scratch::Scratch::new("startup-figures");

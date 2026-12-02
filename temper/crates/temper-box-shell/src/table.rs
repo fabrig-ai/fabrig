@@ -109,7 +109,7 @@ pub(crate) const BOX: Command = Command {
     notes: "Without --front, the box runs with no TUI, in a terminal or not. With --front, its local link goes to fd 3, its lines to fd 4 and stdin's end stops it; it writes nothing on its terminal. Steps run in order, each restarted when it exits until it has exited too often within its window, when the box gives up, stops the others and exits 1; they stop in reverse order. Its stdout is its sign-in links, each line whole; its stderr, the block's other lines and errors, and what --echo chooses; the box and each step log under the data directory.",
 };
 
-const COMMANDS: [Command; 34] = [
+const COMMANDS: [Command; 35] = [
     BOX,
     Command {
         reach: Reach::Words(&["init"]),
@@ -230,6 +230,15 @@ Refused unchanged if the configuration directory holds a current or former confi
         notes: "",
     },
     FORGE_CHILD,
+    Command {
+        reach: Reach::Words(&["internal", "fetch-ripgrep"]),
+        forms: &["[DIRECTORIES]"],
+        line: "Fetch the box's pinned ripgrep into its cache.",
+        arguments: &[DIRECTORIES],
+        settings: &[&directories::SETTINGS],
+        variables: &[&environment::SSL_CERT_FILE],
+        ..INTERNAL
+    },
     Command {
         reach: Reach::Words(&["fake", "llm"]),
         set: Set::Internal,

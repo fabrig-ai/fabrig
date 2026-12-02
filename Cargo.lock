@@ -6148,6 +6148,8 @@ dependencies = [
  "temper-engine-smith",
  "temper-fake",
  "temper-fake-git",
+ "temper-fetch",
+ "temper-fetch-shell",
  "temper-fixtures",
  "temper-forge-setup",
  "temper-forge-setup-shell",
