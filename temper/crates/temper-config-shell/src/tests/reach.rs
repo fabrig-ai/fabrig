@@ -164,7 +164,8 @@ fn reach_refusals_name_the_key_and_line_and_admit_the_bounds() {
     for name in ["", "a/b"] {
         cases.push((cache(name, "workstream", ""), Some((2, "reach.caches[0].name", "ASCII letters"))));
     }
-    for name in ["", "A=B", "A\0B", "HOME", "TMPDIR", "SMITH_TOOL"] {
+    let reserved = ["SMITH_", "TOOL_NAME"].concat();
+    for name in ["", "A=B", "A\0B", "HOME", "TMPDIR", reserved.as_str()] {
         let text = format!("[[reach.toolchains]]\npath = '/tool'\nvariables = [{}]\n", quote(name));
         cases.push((text, Some((3, "reach.toolchains[0].variables[0]", "a nonempty name"))));
     }

@@ -89,7 +89,8 @@ fn a_worker_without_landlock_refuses_a_workspace_and_journals_why() {
         panic!("expected a permanent invalid start: {:?}; journal: {}", answer.ending, seen());
     };
     let words = format!(
-        "this worker cannot confine its runs: {ABSENT}; fix that, or set reach.unconfined = true in its temper.toml"
+        "this worker cannot confine its runs: {ABSENT}; fix that, or set reach.unconfined = true in its {}",
+        temper_config_shell::FILE
     );
     assert_eq!(start.cause, wire::StartCause::Other);
     assert_eq!(start.why.as_ref(), words.as_bytes());

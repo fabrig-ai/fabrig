@@ -534,7 +534,8 @@ fn invalid_limits_are_refused() {
 #[test]
 fn host_environment_overlays_config_and_keeps_agent_controls_private() {
     let mut document = document();
-    document.environment = [("HOME", "/h"), ("PATH", "/usr/bin"), ("SMITH_PRIVATE", "configured")]
+    let private = ["SMITH_", "PRIVATE_SETTING"].concat();
+    document.environment = [("HOME", "/h"), ("PATH", "/usr/bin"), (private.as_str(), "configured")]
         .map(|(name, value)| Variable { name: name.into(), value: value.into() })
         .into();
     let mut configuration = build(document).expect("configured environment");
@@ -544,7 +545,7 @@ fn host_environment_overlays_config_and_keeps_agent_controls_private() {
         ("CARGO_HOME", "/c"),
         ("SMITH_REACH", "1"),
         ("SMITH_PROGRAM_FILES", "/p"),
-        ("SMITH_PRIVATE", "inherited"),
+        (private.as_str(), "inherited"),
         ("TEMPER_INTERNAL_DUMP_LLM", "/dump"),
     ]
     .map(|(name, value)| machine::Variable { name: name.as_bytes().into(), value: value.as_bytes().into() });

@@ -379,7 +379,7 @@ mod tests {
         toolchain.variables = Box::new([vec![b'X'; Reach::COMMAND].into_boxed_slice()]);
         settings.toolchains = Box::new([toolchain]);
         let problem = estimate(&settings).expect_err("oversized command");
-        assert!(problem.starts_with("temper.toml: reach: a run may need "), "{problem}");
+        assert!(problem.starts_with(&format!("{}: reach: a run may need ", file::FILE)), "{problem}");
         assert!(problem.ends_with(" command bytes, past skein's 61440; name fewer paths or variables"), "{problem}");
     }
 }

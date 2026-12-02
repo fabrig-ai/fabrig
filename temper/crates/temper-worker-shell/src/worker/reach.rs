@@ -91,7 +91,7 @@ fn external(parent: &Path, worker: &[u8], owned: &mut Vec<Fd>) -> Result<Scratch
         write!(name, "{byte:02x}").expect("scratch directory name");
     }
     let directory = parent.join(name);
-    let named = |why| format!("temper.toml: reach.scratch: {why}");
+    let named = |why| format!("{}: reach.scratch: {why}", temper_config_shell::FILE);
     make_private(&directory, user).map_err(named)?;
     make_private(&directory.join("trash"), user).map_err(named)?;
     let root =

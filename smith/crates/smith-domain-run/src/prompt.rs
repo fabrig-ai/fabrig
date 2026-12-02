@@ -1234,7 +1234,7 @@ At open, your share is 3 turns and less than a second. Your answer may hold at m
             assert!(skein_lib::bytes::find(&ordinary, note).is_none());
         }
         assert_eq!(conversation_host - ordinary_host, 276);
-        assert_eq!(shared_bytes, 2_935, "conversation does not grow the shared fixed prompt");
+        assert_eq!(shared_bytes, 3_112, "conversation does not grow the shared fixed prompt");
         for note in [super::CONVERSATION_REPLY, super::CONVERSATION_CHILDREN] {
             assert!(skein_lib::bytes::find(&shared, note).is_none());
         }

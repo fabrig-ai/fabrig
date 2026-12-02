@@ -1,6 +1,6 @@
 //! The startup probe and its journal line (temper/docs/design/domain/worker/reach.md, 8–10).
 use skein_io::kernel::Unenforced;
-use temper_config_shell::{File, Restrict};
+use temper_config_shell::{FILE, File, Restrict};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Start {
@@ -49,7 +49,7 @@ impl Start {
                 format!("reach: cannot confine runs: {reason}; runs with a workspace or a program source are refused")
             }
             Self::Unconfined => "reach: runs are unconfined, by reach.unconfined".into(),
-            Self::NoTable => "reach: runs are unconfined: temper.toml has no [reach]".into(),
+            Self::NoTable => format!("reach: runs are unconfined: {FILE} has no [reach]"),
             Self::MacOs => "reach: commands are not confined on macOS".into(),
         }
     }
@@ -75,7 +75,7 @@ mod tests {
         file.reach = Reach::default();
         assert_eq!(
             check_with(&file, false, &mut probe).line(),
-            "reach: runs are unconfined: temper.toml has no [reach]"
+            format!("reach: runs are unconfined: {FILE} has no [reach]")
         );
         assert_eq!(probes, 1);
         file.reach = Reach::confined();

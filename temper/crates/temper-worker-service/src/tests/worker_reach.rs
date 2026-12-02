@@ -225,7 +225,11 @@ mod confined {
         use jig_domain_host::{Ending, Invalid, LinkDown, Refusal, StartCause};
         use jig_domain_link::{Form, Grant, SourceName};
         use skein_io::kernel::Unenforced;
-        const WHY: &[u8] = b"this worker cannot confine its runs: Landlock is absent (ENOSYS); run Linux 6.12 or later built with Landlock and let the container's seccomp profile admit Landlock calls; fix that, or set reach.unconfined = true in its temper.toml";
+        let expected = format!(
+            "this worker cannot confine its runs: Landlock is absent (ENOSYS); run Linux 6.12 or later built with Landlock and let the container's seccomp profile admit Landlock calls; fix that, or set reach.unconfined = true in its {}",
+            temper_config_shell::FILE
+        );
+        let expected = expected.as_bytes();
         for (row, confined, failure, workspace, source, refused) in [
             ("workspace", true, true, true, false, true),
             ("program source", true, true, false, true, true),
@@ -283,19 +287,19 @@ mod confined {
                 let root::Request::FenceRefused { run, attempt, why } = &note else {
                     panic!("{row}: {note:?}");
                 };
-                assert_eq!((run.raw(), attempt.raw(), why.as_ref()), (7, 2, WHY), "{row}");
+                assert_eq!((run.raw(), attempt.raw(), why.as_ref()), (7, 2, expected), "{row}");
                 worker.notes().clear();
                 worker.route(note);
-                assert_eq!(worker.notes().pop(), Some(Note::FenceRefused { run: 7, attempt: 2, why: WHY.into() }));
+                assert_eq!(worker.notes().pop(), Some(Note::FenceRefused { run: 7, attempt: 2, why: expected.into() }));
                 let Some(root::Request::Answer { answer, preparation: None, .. }) = out.pop() else {
                     panic!("{row}: invalid start answer");
                 };
-                let bound = usize::try_from(worker.env.limits.host.detail_bytes).unwrap().min(WHY.len());
+                let bound = usize::try_from(worker.env.limits.host.detail_bytes).unwrap().min(expected.len());
                 assert_eq!(
                     answer.ending,
                     Ending::Refused(Refusal::Invalid(Invalid::Start {
                         cause: StartCause::Other,
-                        why: WHY[..bound].into(),
+                        why: expected[..bound].into(),
                     })),
                     "{row}"
                 );
