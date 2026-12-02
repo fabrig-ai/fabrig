@@ -68,6 +68,7 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
             line.push('\n');
             line
         }
+        service::Note::AgentReach { run, attempt, reach } => reach_line(run, attempt, reach),
         service::Note::Paused { state, drain } => pause_line(binary, state, drain),
         service::Note::FiguresTaken { figures } => figure_line("taken live", &figures),
         service::Note::FiguresWaiting { figures } => figure_line("at this worker's next start", &figures),
@@ -82,6 +83,13 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
             "{binary} worker: the engine said it restarts: runs kept up to {} ms after the link drops\n",
             keep.as_millis()
         ),
+        service::Note::Scratch { path, error } => {
+            use std::fmt::Write as _;
+            let mut line = format!("{binary} worker: scratch operation failed: ");
+            escape_detail(&mut line, &path);
+            writeln!(line, ": {error:?}").expect("format scratch error");
+            line
+        }
         service::Note::Unswept { path, error } => {
             use std::fmt::Write as _;
             let mut line = format!("{binary} worker: trash entry not removed: ");
@@ -149,6 +157,47 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
         }
     }
 }
+fn reach_line(run: u64, attempt: u64, reach: service::SpawnReach) -> String {
+    use skein_io::kernel::Rights;
+    use std::fmt::Write as _;
+
+    let mut line = format!("run {run} attempt {attempt}: ");
+    match reach {
+        service::SpawnReach::Unconfined => line.push_str("unconfined, by reach.unconfined"),
+        service::SpawnReach::MacOs => line.push_str("commands are not confined on macOS"),
+        service::SpawnReach::Confined { paths, shared } => {
+            line.push_str("reach: ");
+            for (index, path) in paths.iter().enumerate() {
+                if index > 0 {
+                    line.push_str(", ");
+                }
+                escape_detail(&mut line, &path.path);
+                let rights = match path.rights {
+                    Rights::FULL => "full",
+                    Rights::FULL_BUT_EXECUTE => "full except execute",
+                    Rights::READ => "read",
+                    Rights::READ_EXECUTE => "read, execute",
+                    Rights::READ_WRITE_FILE => "read, write file",
+                    Rights(bits) => {
+                        write!(line, " (rights {bits:#06x})").expect("format rights");
+                        continue;
+                    }
+                };
+                write!(line, " ({rights})").expect("format rights");
+            }
+            for cache in &shared {
+                line.push_str("; shared cache ");
+                escape_detail(&mut line, &cache.name);
+                line.push_str(" (");
+                escape_detail(&mut line, &cache.path);
+                line.push_str("): writable between workstreams");
+            }
+        }
+    }
+    line.push('\n');
+    line
+}
+
 #[must_use]
 pub fn ending_with_binary(
     binary: &str,

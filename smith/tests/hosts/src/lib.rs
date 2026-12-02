@@ -386,6 +386,7 @@ impl HostService {
                         .expect("bounded host process");
                 process.spawn(
                     protocol::Launch {
+                        reach: None,
                         program: launch.program,
                         arguments: launch.arguments,
                         environment: launch.environment,

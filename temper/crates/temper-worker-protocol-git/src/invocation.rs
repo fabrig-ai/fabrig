@@ -416,24 +416,24 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
         return arguments(command);
     }
     if let Command::CountObjects { store: Some(store) } | Command::Repack { store: Some(store) } = command {
-        let store = joined(&[b"stores/", Decimal::of(store.raw()).as_bytes()]);
+        let store = store_dir(*store);
         return arguments_at(command, Some(&store), None);
     }
     let at = match op {
         git::Op::Documents { at, .. } => {
-            let store = joined(&[b"stores/", Decimal::of(at.store.raw()).as_bytes()]);
+            let store = store_dir(at.store);
             return arguments_at(command, Some(&store), None);
         }
         git::Op::Clone { at, store, .. } | git::Op::Look { at, store, .. } => {
             if let Command::Format = command {
-                let store = joined(&[b"stores/", Decimal::of(store.raw()).as_bytes()]);
+                let store = store_dir(*store);
                 return arguments_at(command, Some(&store), None);
             }
             at
         }
         git::Op::Fetch { at, store, .. } | git::Op::Counts { at, store, .. } => {
             if let Command::Fetch { .. } | Command::FetchCounts { .. } = command {
-                let store = joined(&[b"stores/", Decimal::of(store.raw()).as_bytes()]);
+                let store = store_dir(*store);
                 return arguments_at(command, Some(&store), None);
             }
             at
@@ -1079,6 +1079,12 @@ pub fn place(at: &git::Place) -> Box<[u8]> {
 #[must_use]
 pub fn git_dir(at: &git::Place) -> Box<[u8]> {
     joined(&[b"gitdirs/", Decimal::of(at.workspace.raw()).as_bytes(), b"/", &at.repository])
+}
+
+/// A held store's directory beneath the worker root (protocol/git.md, 2).
+#[must_use]
+pub fn store_dir(store: Token) -> Box<[u8]> {
+    joined(&[b"stores/", Decimal::of(store.raw()).as_bytes()])
 }
 
 /// The local destination of a fetch (temper/docs/design/protocol/git-operations.md, 1.3).

@@ -520,8 +520,12 @@ fn measure_worker() {
         arguments: Box::default(),
         configuration: b"agent.json".as_slice().into(),
     });
-    let worker =
-        crate::settings::Worker { jig, root: b"/worker".as_slice().into(), git: Some(b"/bin/git".as_slice().into()) };
+    let worker = crate::settings::Worker {
+        jig,
+        root: b"/worker".as_slice().into(),
+        git: Some(b"/bin/git".as_slice().into()),
+        confinement: temper_worker_service::settings::Confinement::Unconfined,
+    };
     let agent = worker_agent(fixtures::stock_configuration(63_740, 48_000).expect("stock agent"));
     let mut files = crate::settings::Files { entries: skein_lib::List::with_capacity(1) };
     files
@@ -573,6 +577,7 @@ fn measure_worker() {
         &crate::limits::worker(&own),
         &files,
         crate::WorkerRuntime {
+            reach: None,
             root: skein_io::kernel::Fd::new(9),
             path: b"/worker".as_slice().into(),
             agent: fixtures::pinned_agent(worker.jig.agent.as_ref().expect("checked worker agent")),

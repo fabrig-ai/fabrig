@@ -28,6 +28,12 @@ impl Domain {
         hold::prepared_head(self.holds.get(Id::from_token(hold))?, repository)
     }
 
+    /// The store a held checkout's repository borrows, by position in the prepared workspace.
+    #[must_use]
+    pub fn prepared_store(&self, hold: Token, repository: u32) -> Option<Token> {
+        hold::prepared_store(self.holds.get(Id::from_token(hold))?, repository)
+    }
+
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub const fn cached_workspaces(&self) -> &Slab<crate::Workspace> {

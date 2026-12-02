@@ -196,7 +196,7 @@ impl crate::Worker {
             match self.git.out.events.pop().expect("git events") {
                 component::Event::Started => {
                     self.root.restore_workspaces(self.git.component.take_kept());
-                    self.git.ready = true;
+                    self.start_run_files();
                 }
                 component::Event::Unusable { .. } => self.git.refused = Some(problem(b"git", What::Form)),
                 component::Event::Unswept { path, error } => {

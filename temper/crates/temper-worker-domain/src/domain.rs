@@ -102,6 +102,19 @@ pub struct Domain {
 }
 
 impl Domain {
+    /// The hosted attempt and the start smith holds until its agent opens.
+    #[must_use]
+    pub fn spawning(&self, owner: Token) -> Option<(Hosting, &agent::Start)> {
+        let (client, start) = self.agent.spawning(owner)?;
+        Some((self.host.hosting(client)?, start))
+    }
+
+    /// The store borrowed by a prepared run's repository in the start's directory order.
+    #[must_use]
+    pub fn prepared_store(&self, directory: Token, repository: u32) -> Option<Token> {
+        crate::workspace::prepared_store(self, directory, repository)
+    }
+
     /// The items' hook ceiling in seconds for an agent start's held checkout.
     #[must_use]
     pub fn hook_timeout_ceiling(&self, run: Token, directory: Token) -> Option<u32> {

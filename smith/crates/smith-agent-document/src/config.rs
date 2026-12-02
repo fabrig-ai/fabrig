@@ -69,6 +69,29 @@ pub struct Decoded {
     endpoints: PreparedEndpoints,
 }
 
+#[cfg(unix)]
+impl Decoded {
+    /// Explicit TLS trust files and the trace destination the agent will open,
+    /// for the host's per-file grants.
+    pub fn file_paths(&self) -> (Vec<std::path::PathBuf>, Option<&Path>) {
+        let mut trust = Vec::new();
+        for endpoint in &self.endpoints.llm {
+            match &endpoint.transport {
+                endpoints::EndpointTransport::Plaintext => {}
+                endpoints::EndpointTransport::Tls { trust_der, trust: documents, .. } => {
+                    if let Some(path) = trust_der {
+                        trust.push(path.into());
+                    }
+                    if let Some(documents) = documents {
+                        trust.extend(documents.der.iter().chain(&documents.pem).map(std::path::PathBuf::from));
+                    }
+                }
+            }
+        }
+        (trust, self.trace.as_ref().map(|trace| trace.path.as_path()))
+    }
+}
+
 /// Read one JSON document and reject unknown keys, oversized input and
 /// invalid transport settings before any channel byte is read.
 #[cfg(unix)]

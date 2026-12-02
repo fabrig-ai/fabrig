@@ -335,6 +335,7 @@ impl Host for Login {
             self.command = Some(smith_protocol_program::Command::new(
                 Token::new(1),
                 smith_protocol_program::Launch {
+                    reach: None,
                     program: b"claude".as_slice().into(),
                     arguments: smith_protocol_program::SIGN_IN.iter().map(|arg| Box::from(*arg)).collect(),
                     environment: smith_protocol_program::environment(&[], b"/private/programs/alice")

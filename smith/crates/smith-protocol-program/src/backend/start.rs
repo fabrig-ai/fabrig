@@ -112,7 +112,7 @@ impl Backend {
         let mut requests = Queue::uncapped();
         let check = Command::new(
             self.token(Owner::Status),
-            Launch { program, arguments, environment, root: root.descriptor, directory: Box::default() },
+            Launch { program, arguments, environment, root: root.descriptor, directory: Box::default(), reach: None },
             env.now.saturating_add(self.settings.startup),
             self.settings.receiving.max_failure_bytes,
             &mut requests,

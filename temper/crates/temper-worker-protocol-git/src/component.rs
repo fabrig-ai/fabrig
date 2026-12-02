@@ -818,6 +818,11 @@ impl Component {
         }
         self.maintain(again, out);
     }
+    /// Sweep a directory another worker component set aside in the same trash.
+    pub fn sweep_trash(&mut self, out: &mut Outputs) {
+        self.maintain(true, out);
+    }
+
     fn maintain(&mut self, sweep: bool, out: &mut Outputs) {
         let sweep = sweep && !self.shutting_down && self.start == Start::Started;
         if self.background.is_some() {

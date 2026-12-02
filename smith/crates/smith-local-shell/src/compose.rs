@@ -41,6 +41,7 @@ impl AgentKind {
             ),
         };
         smith_local_service::Launch {
+            reach: None,
             program,
             arguments,
             environment: Box::new([]),

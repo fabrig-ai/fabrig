@@ -9,7 +9,7 @@ use skein_lib::{List, Queue, Time, Token, Wall};
 use temper_service_core::process::Process;
 pub use temper_service_core::{STAGES, Stage};
 
-pub use crate::worker_vocabulary::{End, Note, Stop};
+pub use crate::worker_vocabulary::{End, GrantedPath, Note, SharedCache, SpawnReach, Stop};
 
 #[expect(missing_debug_implementations, reason = "the worker owns credential records")]
 pub struct Service {
@@ -32,12 +32,11 @@ impl Service {
     ) -> Result<Self, Problems> {
         let io_limits = settings.jig.limits.as_ref().expect("checked worker limits").io;
         let prepared = worker_settings::prepare(settings, agent, limits)?;
-        let worker_operations = worker_settings::configured_operations(&limits.git_component)
-            .ok_or(worker_settings::problem(b"limits", What::Bound))?;
-        let operations = Process::operations_for(&io_limits, worker_operations)
+        let worker = Worker::prepared(settings, agent, limits, files, runtime, seed, prepared)?;
+        let operations = Process::operations_for(&io_limits, worker.operations())
             .ok_or(worker_settings::problem(b"limits", What::Bound))?;
         Ok(Self {
-            worker: Worker::prepared(settings, agent, limits, files, runtime, seed, prepared)?,
+            worker,
             process: Process::new(io_limits, operations, WORKER_ALONE_QUEUE),
             held_listeners: List::with_capacity(io_limits.sockets),
             listeners_closing: 0,

@@ -1,0 +1,363 @@
+use super::fixtures::{self, NOW, WorkerStand};
+use crate::worker_alone::{Note, SpawnReach};
+
+fn start(stand: &mut WorkerStand) {
+    for _ in 0_u16..1000 {
+        if !stand.turn() {
+            assert!(stand.worker.git_ready());
+            return;
+        }
+    }
+    panic!("the worker's startup files settle");
+}
+
+fn reach_note(stand: &mut WorkerStand) -> Note {
+    let mut reach = None;
+    while let Some(note) = stand.worker.notes().pop() {
+        if let Note::AgentReach { .. } = note {
+            assert!(reach.replace(note).is_none(), "one journal line per run agent spawn");
+        }
+    }
+    reach.expect("the run agent spawn is noted")
+}
+
+fn unconfined_spawn(stand: &mut WorkerStand) {
+    start(stand);
+    stand.worker.dump_llm(b"/diagnostics");
+    stand.worker.link(NOW, fixtures::chat_assignment());
+    let (_, spawn) = fixtures::run_agent_spawn(stand);
+    assert_eq!(spawn.program.as_ref(), fixtures::PINNED_TEMPER);
+    assert_eq!(spawn.dir.as_ref(), b".");
+    assert_eq!(spawn.env.as_ref(), [Box::from(b"TEMPER_INTERNAL_DUMP_LLM=/diagnostics".as_slice())]);
+    assert!(spawn.reach.is_none());
+    for path in stand.below.tree.keys() {
+        assert!(path != b"scratch" && !path.starts_with(b"scratch/"));
+    }
+}
+
+#[test]
+fn unconfined_keeps_the_old_spawn_and_names_the_switch() {
+    let mut stand = fixtures::reach_stand(false);
+    unconfined_spawn(&mut stand);
+    assert_eq!(reach_note(&mut stand), Note::AgentReach { run: 7, attempt: 2, reach: SpawnReach::Unconfined });
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_keeps_the_old_spawn_and_names_its_absent_confinement() {
+    let mut stand = fixtures::reach_stand(true);
+    unconfined_spawn(&mut stand);
+    assert_eq!(reach_note(&mut stand), Note::AgentReach { run: 7, attempt: 2, reach: SpawnReach::MacOs });
+}
+
+#[cfg(not(target_os = "macos"))]
+#[expect(
+    clippy::disallowed_macros,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the focused worker world inspects the fake filesystem and compares sets of emitted rules"
+)]
+mod confined {
+    use super::{NOW, Note, SpawnReach, WorkerStand, fixtures, reach_note, start};
+    use skein_io::{
+        self as io,
+        kernel::{Fd, Reach, Rights, Rule, Spawn},
+    };
+    use skein_lib::{Queue, Token, Wall};
+    use temper_worker_domain::{self as root, checkout::git, wire};
+    use temper_worker_protocol_git_world::io::Node;
+
+    const WORKER: Fd = Fd::new(9);
+    const MACHINE: Fd = Fd::new(10);
+    const PROGRAMS: Fd = Fd::new(11);
+
+    fn rule(root: Fd, path: impl AsRef<[u8]>, rights: Rights) -> Rule {
+        Rule { root, path: path.as_ref().into(), rights }
+    }
+
+    fn common_rules(spawn: &Spawn) -> Vec<Rule> {
+        vec![
+            rule(MACHINE, "usr", Rights::READ_EXECUTE),
+            rule(MACHINE, "etc/ssl", Rights::READ_EXECUTE),
+            rule(MACHINE, "toolchains/rust", Rights::READ_EXECUTE),
+            rule(MACHINE, "var/cache/registry", Rights::READ_EXECUTE),
+            rule(MACHINE, "var/cache/sccache", Rights::FULL),
+            rule(MACHINE, "dev/null", Rights::READ_WRITE_FILE),
+            rule(MACHINE, "dev/zero", Rights::READ_WRITE_FILE),
+            rule(MACHINE, "dev/full", Rights::READ_WRITE_FILE),
+            rule(MACHINE, "dev/random", Rights::READ_WRITE_FILE),
+            rule(MACHINE, "dev/urandom", Rights::READ_WRITE_FILE),
+            rule(MACHINE, "proc", Rights::READ),
+            rule(WORKER, "agent/temper", Rights::READ_EXECUTE),
+            rule(WORKER, "agent/agent.json", Rights::READ),
+            rule(WORKER, &spawn.dir, Rights::FULL),
+        ]
+    }
+
+    fn assert_rules(spawn: &Spawn, expected: &[Rule]) {
+        let reach = spawn.reach.as_ref().expect("confined run");
+        assert_eq!(reach.abi, Reach::ABI);
+        assert_eq!(reach.rules.len(), expected.len(), "no broad or foreign grants: {:?}", reach.rules);
+        for rule in expected {
+            assert!(reach.rules.contains(rule), "absent grant: {rule:?}");
+        }
+    }
+
+    fn workspace() -> wire::Workspace {
+        let mut items = fixtures::one_repository();
+        let [writable]: [wire::Repository; 1] = items.repositories.into_vec().try_into().unwrap();
+        let readonly = wire::Repository {
+            tag: 4,
+            name: b"reference".as_slice().into(),
+            remote: b"https://forge.example/acme/reference.git".as_slice().into(),
+            save: None,
+            start: wire::Start::Base { branch: b"main".as_slice().into() },
+            access: wire::Access::ReadOnly,
+            ..fixtures::one_repository().repositories.into_vec().pop().unwrap()
+        };
+        items.repositories = Box::new([writable, readonly]);
+        items.documents = Some(wire::DocumentsItem {
+            tag: 5,
+            name: b"docs".as_slice().into(),
+            remote: b"https://forge.example/acme/docs.git".as_slice().into(),
+            git: None,
+            identity: 1,
+            account: None,
+            reference: b"refs/temper/docs".as_slice().into(),
+            start: None,
+            writable: true,
+            destination: None,
+        });
+        items
+    }
+
+    #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture rejects operations outside prepare")]
+    fn prepare_workspace(stand: &mut WorkerStand) -> (Token, [Token; 2]) {
+        use git::{Commit, Done, Op};
+        use jig_domain_host::LinkDown;
+        let jig_protocol_worker_link::Request::Down { down: LinkDown::Assign { assignment }, .. } =
+            fixtures::repository_assignment()
+        else {
+            panic!("workspace assignment")
+        };
+        let worker = &mut stand.worker;
+        let mut out = Queue::uncapped();
+        let mut starts = Vec::new();
+        root::step(&mut worker.root, &worker.env, root::Event::Assign { assignment, items: Ok(workspace()) }, &mut out);
+        while let Some(request) = out.pop() {
+            if let root::Request::Io { owner, op, .. } = request {
+                let done = match op {
+                    Op::Look { .. } => Done::Looked { holds: false },
+                    Op::Fetch { .. } => Done::Fetched { commit: Commit::new([1; 32]) },
+                    Op::Clone { at, store, .. } => {
+                        starts.push((at, store));
+                        Done::Succeeded
+                    }
+                    Op::Documents { .. } => Done::DocumentFiles { files: Box::new([]) },
+                    Op::Reds { .. }
+                    | Op::Create { .. }
+                    | Op::Counts { .. }
+                    | Op::Point { .. }
+                    | Op::Pack { .. }
+                    | Op::Store { .. }
+                    | Op::Make { .. }
+                    | Op::CheckOut { .. } => Done::Succeeded,
+                    other => panic!("unexpected prepare operation: {other:?}"),
+                };
+                root::step(&mut worker.root, &worker.env, root::Event::Done { owner, done }, &mut out);
+            } else if let root::Request::Decode { agent, run, start } = request {
+                let event = crate::worker_route::decoded(agent, run, *start, &fixtures::worker_agent());
+                root::step(&mut worker.root, &worker.env, event, &mut out);
+            } else {
+                worker.route(request);
+            }
+        }
+        let [(app, app_store), (reference, reference_store)] = starts.as_slice() else {
+            panic!("both cloned: {starts:?}")
+        };
+        assert_eq!(app.repository.as_ref(), b"app");
+        assert_eq!(reference.repository.as_ref(), b"reference");
+        assert_eq!(app.workspace, reference.workspace);
+        assert_ne!(app_store, reference_store);
+        (app.workspace, [*app_store, *reference_store])
+    }
+
+    #[test]
+    fn reach_grants_only_the_prepared_workspace_and_borrowed_objects() {
+        let mut stand = fixtures::reach_stand(true);
+        start(&mut stand);
+        let (token, [app_store, reference_store]) = prepare_workspace(&mut stand);
+        let (_, spawn) = fixtures::run_agent_spawn(&mut stand);
+        let token = token.raw();
+        let mut expected = common_rules(&spawn);
+        expected.extend([
+            rule(WORKER, format!("workspaces/{token}/app"), Rights::FULL),
+            rule(WORKER, format!("workspaces/{token}/reference"), Rights::READ_EXECUTE),
+            rule(WORKER, format!("workspaces/{token}/docs"), Rights::FULL),
+            rule(WORKER, format!("gitdirs/{token}/app/objects"), Rights::READ),
+            rule(WORKER, format!("gitdirs/{token}/reference/objects"), Rights::READ),
+            rule(WORKER, format!("stores/{}/objects", app_store.raw()), Rights::READ),
+            rule(WORKER, format!("stores/{}/objects", reference_store.raw()), Rights::READ),
+        ]);
+        assert_rules(&spawn, &expected);
+    }
+
+    fn program_path(spawn: &Spawn) -> Vec<u8> {
+        [spawn.dir.strip_suffix(b"scratch").expect("scratch cwd"), b"program"].concat()
+    }
+
+    #[test]
+    fn a_program_source_grants_only_its_directory_executable_and_run_files() {
+        use jig_domain_host::LinkDown;
+        use jig_domain_link::{Form, Grant, SourceName};
+        let mut stand = fixtures::reach_stand(true);
+        start(&mut stand);
+        let jig_protocol_worker_link::Request::Down { down: LinkDown::Assign { mut assignment }, parts } =
+            fixtures::chat_assignment()
+        else {
+            panic!("run assignment")
+        };
+        assignment.assignment.grants = Box::new([Grant {
+            form: Form::Program(SourceName::new(b"alice").unwrap()),
+            account: 1,
+            generation: 1,
+            valid: skein_lib::Duration::from_secs(30),
+        }]);
+        stand
+            .worker
+            .link(NOW, jig_protocol_worker_link::Request::Down { down: LinkDown::Assign { assignment }, parts });
+        let (_, spawn) = fixtures::run_agent_spawn(&mut stand);
+        let program = program_path(&spawn);
+        let mut expected = common_rules(&spawn);
+        expected.extend([
+            rule(PROGRAMS, "alice", Rights::FULL_BUT_EXECUTE),
+            rule(MACHINE, "opt/bin/claude", Rights::READ_EXECUTE),
+            rule(WORKER, &program, Rights::FULL_BUT_EXECUTE),
+        ]);
+        assert_rules(&spawn, &expected);
+        let Some(Node::Directory) = stand.below.tree.get(&program) else { panic!("the directory exists") };
+        assert!(spawn.env.contains(&[b"SMITH_PROGRAM_FILES=/worker/", program.as_slice()].concat().into_boxed_slice()));
+    }
+
+    #[test]
+    fn confined_spawn_names_the_runs_scratch_and_tools_in_its_environment() {
+        let mut stand = fixtures::reach_stand(true);
+        start(&mut stand);
+        stand.worker.dump_llm(b"/diagnostics");
+        stand.worker.link(NOW, fixtures::chat_assignment());
+        let (_, spawn) = fixtures::run_agent_spawn(&mut stand);
+        let mut observed: Vec<_> = spawn.env.iter().map(AsRef::as_ref).collect();
+        let home = [b"HOME=/worker/", spawn.dir.as_ref()].concat();
+        let tmp = [b"TMPDIR=/worker/", spawn.dir.as_ref()].concat();
+        let mut expected = [
+            b"TEMPER_INTERNAL_DUMP_LLM=/diagnostics".as_slice(),
+            home.as_slice(),
+            tmp.as_slice(),
+            b"RUSTUP_HOME=/toolchains/rust",
+            b"CARGO_HOME=/var/cache/registry",
+            b"SCCACHE_DIR=/var/cache/sccache",
+            b"SMITH_REACH=1",
+        ];
+        observed.sort_unstable();
+        expected.sort_unstable();
+        assert_eq!(observed, expected, "existing entries survive; workstream cache and program files are absent");
+    }
+
+    #[test]
+    fn one_reach_note_names_the_run_paths_and_shared_caches() {
+        let mut stand = fixtures::reach_stand(true);
+        start(&mut stand);
+        stand.worker.link(NOW, fixtures::chat_assignment());
+        let (_, spawn) = fixtures::run_agent_spawn(&mut stand);
+        let Note::AgentReach { run: 7, attempt: 2, reach: SpawnReach::Confined { paths, shared } } =
+            reach_note(&mut stand)
+        else {
+            panic!("the reach note names the hosted attempt")
+        };
+        let expected = common_rules(&spawn);
+        assert_eq!(paths.len(), expected.len());
+        for (path, rule) in paths.iter().zip(expected) {
+            let prefix = if rule.root == MACHINE { b"/".as_slice() } else { b"" };
+            assert_eq!(path.path.as_ref(), [prefix, rule.path.as_ref()].concat());
+            assert_eq!(path.rights, rule.rights);
+        }
+        assert_eq!(
+            shared.as_ref(),
+            [crate::worker_alone::SharedCache {
+                name: b"sccache".as_slice().into(),
+                path: b"/var/cache/sccache".as_slice().into(),
+            }]
+        );
+    }
+
+    #[test]
+    fn scratch_lives_through_the_agent_exit_then_is_swept_on_reap() {
+        use fixtures::worker_peers::{AGENT_ERROR, AGENT_INPUT, AGENT_OUTPUT, AgentPeer};
+
+        let mut stand = fixtures::reach_stand(true);
+        start(&mut stand);
+        stand.worker.link(NOW, fixtures::chat_assignment());
+        let (owner, spawn) = fixtures::run_agent_spawn(&mut stand);
+        assert!(spawn.dir.starts_with(b"scratch/run-") && spawn.dir.ends_with(b"/scratch"), "{:?}", spawn.dir);
+        let private = spawn.dir.strip_suffix(b"/scratch").unwrap().to_vec();
+        let Some(Node::Directory) = stand.below.tree.get(spawn.dir.as_ref()) else { panic!("the directory exists") };
+        let nested = [spawn.dir.as_ref(), b"/file"].concat();
+        stand.below.tree.insert(nested.clone(), Node::File(Box::new([1])));
+        let agent = stand.worker.process_owner(owner).unwrap();
+        stand.worker.io().push(io::Request::Spawn { owner, spawn });
+        let _peer = AgentPeer::launch(&mut stand.worker, &fixtures::worker_agent(), agent, true);
+        stand.worker.up(NOW, io::Event::Exited { owner, exit: io::kernel::Exit::Code(1) });
+        stand.worker.iterate(NOW, Wall::EPOCH);
+        assert!(stand.worker.submitted().is_empty(), "exit is not the reap proof");
+        assert!(stand.below.tree.contains_key(&private));
+        for owner in [AGENT_INPUT, AGENT_OUTPUT, AGENT_ERROR, owner] {
+            stand.worker.up(NOW, io::Event::Closed { owner });
+        }
+        while stand.worker.io().pop().is_some() {} // The fake served every pipe terminal above.
+        for _ in 0_u16..1000 {
+            if !stand.turn() {
+                assert!(stand.worker.agents_ended());
+                assert!(!stand.below.tree.contains_key(&private));
+                assert!(!stand.below.tree.contains_key(&nested));
+                assert!(stand.below.tree.keys().all(|path| !path.starts_with(b"trash/scratch-")));
+                return;
+            }
+        }
+        panic!("reap and sweep settle");
+    }
+
+    #[test]
+    fn an_unspawned_agent_also_loses_its_scratch() {
+        let mut stand = fixtures::reach_stand(true);
+        start(&mut stand);
+        stand.worker.link(NOW, fixtures::chat_assignment());
+        let (owner, spawn) = fixtures::run_agent_spawn(&mut stand);
+        let private = spawn.dir.strip_suffix(b"/scratch").unwrap();
+        stand.worker.up(NOW, io::Event::Failed { owner, error: io::Error::Other });
+        stand.worker.iterate(NOW, Wall::EPOCH);
+        assert!(stand.below.tree.contains_key(private));
+        stand.worker.up(NOW, io::Event::Closed { owner });
+        for _ in 0_u16..1000 {
+            if !stand.turn() {
+                assert!(stand.worker.agents_ended());
+                assert!(!stand.below.tree.contains_key(private));
+                return;
+            }
+        }
+        panic!("a refused spawn and its scratch settle");
+    }
+
+    #[test]
+    fn a_confined_start_removes_previous_runs_scratch() {
+        let mut stand = fixtures::reach_stand(true);
+        for path in [b"scratch".as_slice(), b"scratch/old-run", b"scratch/old-run/program"] {
+            stand.below.tree.insert(path.to_vec(), Node::Directory);
+        }
+        stand.below.tree.insert(b"scratch/old-run/program/file".to_vec(), Node::File(Box::new([1])));
+        start(&mut stand);
+        let Some(Node::Directory) = stand.below.tree.get(b"scratch".as_slice()) else { panic!("the directory exists") };
+        assert!(
+            stand.below.tree.keys().all(|path| !path.starts_with(b"scratch/") && !path.starts_with(b"trash/scratch-"))
+        );
+    }
+}

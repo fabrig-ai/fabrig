@@ -155,6 +155,19 @@ impl Domain {
         self.agents.len()
     }
 
+    /// The client and start held while its lower process is being spawned (domain/host.md, 4).
+    #[must_use]
+    pub fn spawning(&self, owner: Token) -> Option<(Token, &Start)> {
+        let agent = self.agents.get(Id::from_token(owner))?;
+        match &agent.tree {
+            tree::State::Spawning { start } => Some((agent.client, start)),
+            tree::State::Running { .. }
+            | tree::State::Exited { .. }
+            | tree::State::Reaped { .. }
+            | tree::State::Closed => None,
+        }
+    }
+
     /// Pure earliest armed monotonic deadline.
     #[must_use]
     pub fn next_deadline(&self) -> Option<Time> {

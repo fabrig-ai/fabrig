@@ -107,7 +107,7 @@ pub fn prepare_with_limits(
         None => service::startup::box_worker(bytes, &jig_directories(directories), given, &agents, places, environment),
     }
     .map_err(|why| String::from_utf8_lossy(&service::startup::lines(&why)).into_owned())?;
-    let (agent, engine::Inputs { files, google, bundle }, runtime) = before_worker_root(
+    let (agent, engine::Inputs { files, google, bundle }, mut runtime) = before_worker_root(
         &mut named.worker,
         |worker| {
             part.as_mut()
@@ -235,6 +235,18 @@ pub fn prepare_with_limits(
             rebuilt.worker.jig.agent.as_mut().expect("derived agent").program.clone_from(&rebuilt.named.program);
         }
         *part = rebuilt;
+    }
+    if let (Some(part), Some(agent), Some(runtime)) = (&part, &agent, &mut runtime) {
+        let rg = crate::ripgrep::directory_on_path(&agent.environment, &directories.cache);
+        let dump = sources.as_ref().and_then(|sources| sources.dump.as_deref());
+        runtime.reach =
+            match worker::prepare_reach(&part.worker.confinement, agent, dump, rg.as_deref().map(path), owned) {
+                Ok(reach) => reach,
+                Err(why) => {
+                    engine::close_limits_store(&mut store)?;
+                    return Err(why);
+                }
+            };
     }
     let start = service::startup::checked_start_with_resolved(
         bytes,

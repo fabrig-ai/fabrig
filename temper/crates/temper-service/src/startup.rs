@@ -1448,7 +1448,12 @@ fn checked_worker(
     if let Some(agent) = agent {
         let worker = workers.into_iter().next().expect("one worker checked");
         let own = own.into_iter().next().expect("one application worker checked");
-        let mut worker = settings::Worker { jig: worker, root: own.root, git: own.git };
+        let mut worker = settings::Worker {
+            jig: worker,
+            root: own.root,
+            git: own.git,
+            confinement: temper_worker_service::settings::Confinement::Unconfined,
+        };
         worker.jig.limits.as_mut().expect("checked worker limits").hub.source_interval = worker.jig.check_interval;
         checks::worker(&crate::worker_settings::root_limits(&worker, agent, limits), &mut problems);
         checks::grants(engine, worker.jig.limits.as_ref().expect("checked worker limits"), agent, &mut problems);

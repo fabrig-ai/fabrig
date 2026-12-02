@@ -3,6 +3,9 @@
 pub(crate) mod credentials;
 mod diagnostics;
 mod jobs;
+mod reach;
+mod run_files;
+pub use reach::{ProgramReach, ReachRuntime};
 mod start_hooks;
 #[path = "worker/testing.rs"]
 pub(crate) mod testing;
@@ -10,6 +13,7 @@ pub(crate) mod testing;
 #[path = "tests/worker_jobs.rs"]
 mod tests;
 pub mod translate;
+use crate::worker_alone::SpawnReach;
 use crate::worker_job_ending::JobEnding;
 use crate::{
     identities::IdentityTable,
@@ -37,6 +41,8 @@ pub struct WorkerRuntime {
     pub root: Fd,
     pub path: Box<[u8]>,
     pub agent: jig_protocol_config::Agent,
+    /// Additional owned roots, only for a confined worker on a supporting platform.
+    pub reach: Option<ReachRuntime>,
 }
 /// The filesystem's absolute path envelope, including the worker root.
 pub(crate) const WORKER_PATH_BYTES: usize = 4096;
@@ -53,6 +59,10 @@ pub struct Worker {
     sources: crate::program_sources::Component,
     source_files: crate::program_sources::FileStage,
     start_hooks: start_hooks::Reader,
+    reach: Option<reach::Confined>,
+    run_files: run_files::Files,
+    spawn_mode: SpawnReach,
+    operations: u32,
     link: link::Component,
     figures: Option<jig_protocol_worker_wire::Figures>,
     last_figures: Option<jig_protocol_worker_wire::Figures>,
@@ -164,7 +174,10 @@ impl Worker {
             .or(Err(problem(b"limits", What::Bound)))?;
         let slots = config.slots;
         let git = crate::worker_git::Git::new(settings, limits, &runtime.path, runtime.root, seed)?;
-        let operations = worker_settings::operations(git.component.limits()).ok_or(problem(b"limits", What::Bound))?;
+        let (reach, spawn_mode) = reach::configure(&settings.confinement, runtime.reach)?;
+        let scratch_slots = if reach.is_some() { slots } else { 0 };
+        let operations = worker_settings::operations(git.component.limits(), scratch_slots)
+            .ok_or(problem(b"limits", What::Bound))?;
         Ok(Self {
             grace: prepared.link.grace,
             git,
@@ -183,6 +196,10 @@ impl Worker {
             },
             source_files: crate::program_sources::FileStage::new(crate::tokens::worker(0).expect("worker prefix")),
             start_hooks: start_hooks::Reader::new(slots),
+            reach,
+            run_files: run_files::Files::new(scratch_slots, seed),
+            spawn_mode,
+            operations,
             link,
             figures: None,
             last_figures: None,
@@ -367,7 +384,7 @@ impl Worker {
     /// spawning among them (protocol/service-process.md, section 1).
     #[must_use]
     pub fn agents_ended(&self) -> bool {
-        self.processes.is_empty()
+        self.processes.is_empty() && self.run_files.idle()
     }
     /// End immediately, dropping domain work and aborting every owned IO entity.
     pub fn abort(&mut self) {
@@ -1103,34 +1120,80 @@ impl Worker {
             smith::process::Request::Reap { .. } => Self::process_reap(),
         }
     }
-    fn process_spawn(&mut self, owner: Token, deadline: Time) {
+    pub(super) fn next_owner(&mut self) -> Token {
+        let owner = Token::new(self.prefix.checked_add(self.next).expect("worker owner range"));
+        self.next = self.next.checked_add(1).expect("worker owner sequence");
+        assert!(self.next < (1_u64 << 48_u32), "worker owner range");
+        owner
+    }
+
+    pub(super) fn start_run_files(&mut self) {
+        if self.reach.is_some() {
+            let owner = self.next_owner();
+            self.run_files.start(self.directory.expect("prepared worker root"), owner, &mut self.submitted);
+        } else {
+            self.git.ready = true;
+        }
+    }
+
+    fn process_spawn(&mut self, agent: Token, deadline: Time) {
+        let launch = host::Launch {
+            program: self.program.clone(),
+            arguments: self.arguments.clone(),
+            environment: self.environment.clone(),
+            root: self.directory.expect("prepared worker root"),
+            directory: b".".as_slice().into(),
+            reach: None,
+        };
+        let owner = self.next_owner();
+        let spawning = self.root.spawning(agent);
+        if let Some(confined) = &self.reach {
+            let (hosting, start) = spawning.expect("a confined spawn is a hosted attempt");
+            let name = reach::run_name(owner);
+            let plan = match confined.plan(&self.root, start, &self.path, &self.configuration, &name, launch) {
+                Ok(plan) => plan,
+                Err(why) => return self.cannot_spawn(agent, why),
+            };
+            let starting = Box::new(run_files::Starting {
+                plan,
+                run: hosting.run.raw(),
+                attempt: hosting.attempt.raw(),
+                deadline,
+            });
+            if !self.run_files.make(owner, agent, name, starting, &mut self.submitted) {
+                self.cannot_spawn(agent, b"the worker's scratch is not prepared");
+            }
+            return;
+        }
+        if let Some((hosting, _)) = spawning {
+            self.notes.push(crate::worker_alone::Note::AgentReach {
+                run: hosting.run.raw(),
+                attempt: hosting.attempt.raw(),
+                reach: self.spawn_mode.clone(),
+            });
+        }
+        self.launch_agent(owner, agent, deadline, launch);
+    }
+
+    fn cannot_spawn(&mut self, agent: Token, detail: &'static [u8]) {
+        self.process_events.push(host::ProcessEvent::Unspawned { agent, detail: detail.into() });
+    }
+
+    fn launch_agent(&mut self, owner: Token, agent: Token, deadline: Time, launch: host::Launch) {
         let mut process = host::Process::new(
-            owner,
+            agent,
             &self.agent.limits,
             self.env.limits.agent.detail_bytes,
             self.agent.endpoints.clone(),
         )
         .expect("startup checks process limits");
         let mut spawned = Queue::with_capacity(1);
-        process.spawn(
-            host::Launch {
-                program: self.program.clone(),
-                arguments: self.arguments.clone(),
-                environment: self.environment.clone(),
-                root: self.directory.expect("prepared worker root"),
-                directory: b".".as_slice().into(),
-            },
-            deadline,
-            &mut spawned,
-        );
-        let global = Token::new(self.prefix.checked_add(self.next).expect("worker owner range"));
-        self.next = self.next.checked_add(1).expect("worker owner sequence");
-        assert!(self.next < (1_u64 << 48_u32), "worker owner range");
-        self.owners.insert(global, owner).expect("one owner per process");
-        self.processes.insert(owner, process).expect("root bounds processes");
+        process.spawn(launch, deadline, &mut spawned);
+        self.owners.insert(owner, agent).expect("one owner per process");
+        self.processes.insert(agent, process).expect("root bounds processes");
         let mut request = spawned.pop().expect("one spawn");
-        if let io::Request::Spawn { owner, .. } = &mut request {
-            *owner = global;
+        if let io::Request::Spawn { owner: local, .. } = &mut request {
+            *local = owner;
         }
         self.io.push(request);
     }
@@ -1277,16 +1340,17 @@ impl Worker {
             match &event {
                 host::ProcessEvent::Unspawned { agent, .. } | host::ProcessEvent::Reaped { agent, .. } => {
                     self.abandon_start(*agent);
-                    self.retired.push(*agent).expect("retired processes");
+                    if self.processes.contains_key(agent) {
+                        self.retired.push(*agent).expect("retired processes");
+                        let Some(event) = self.run_files.retire(*agent, event, &mut self.submitted) else { continue };
+                        self.process_event(event);
+                        continue;
+                    }
                 }
                 host::ProcessEvent::Exited { agent, .. } => self.abandon_start(*agent),
                 host::ProcessEvent::Spawned { .. } | host::ProcessEvent::Channel { .. } => {}
             }
-            if self.aborted.is_none()
-                && let Some(event) = worker_route::process(event)
-            {
-                self.events.push(event);
-            }
+            self.process_event(event);
         }
         if let Some(root) = self.directory
             && let Some(ready) = self.start_hooks.step(now, root, self.prefix, &mut self.submitted)
@@ -1329,6 +1393,47 @@ impl Worker {
         self.git.component.reclaim();
         self.close_root();
     }
+    fn process_event(&mut self, event: host::ProcessEvent) {
+        if self.aborted.is_none()
+            && let Some(event) = worker_route::process(event)
+        {
+            self.events.push(event);
+        }
+    }
+
+    fn files_outcome(&mut self, outcome: run_files::Outcome) {
+        match outcome {
+            run_files::Outcome::Pending => {}
+            run_files::Outcome::Ready => {
+                self.git.ready = true;
+                self.sweep_run_files();
+            }
+            run_files::Outcome::Unavailable(error) => {
+                self.notes.push(crate::worker_alone::Note::Scratch { path: b"scratch".as_slice().into(), error });
+                self.git.refused = Some(problem(b"reach", What::Because(b"could not prepare scratch")));
+            }
+            run_files::Outcome::Spawn { owner, agent, start } => {
+                let run_files::Starting { plan, run, attempt, deadline } = *start;
+                self.notes.push(crate::worker_alone::Note::AgentReach { run, attempt, reach: plan.note });
+                self.launch_agent(owner, agent, deadline, plan.launch);
+            }
+            run_files::Outcome::End { event, unswept, set_aside } => {
+                if let Some((path, error)) = unswept {
+                    self.notes.push(crate::worker_alone::Note::Scratch { path, error });
+                }
+                if set_aside {
+                    self.sweep_run_files();
+                }
+                self.process_event(event);
+            }
+        }
+    }
+
+    fn sweep_run_files(&mut self) {
+        self.git.component.sweep_trash(&mut self.git.out);
+        self.git_drain();
+    }
+
     fn reclaim_processes(&mut self) {
         for index in 0..self.retired.len() {
             let agent = *self.retired.get(index).expect("retired agent");
@@ -1405,7 +1510,7 @@ impl Worker {
             && self.sources.settled()
             && self.source_files.settled()
             && self.start_hooks.settled()
-            && self.processes.is_empty()
+            && self.agents_ended()
             && self.io.is_empty()
     }
     #[must_use]
@@ -1418,6 +1523,14 @@ impl Worker {
             && self.root_close.is_none()
             && let Some(fd) = self.directory
         {
+            if self.run_files.closing() {
+                return;
+            }
+            if let Some(fd) = self.take_reach_fd() {
+                let owner = self.next_owner();
+                self.run_files.close_fd(fd, owner, &mut self.submitted);
+                return;
+            }
             if let Some(parent) = self.sources.take_parent() {
                 self.source_files.close_parent(parent);
             }
@@ -1428,7 +1541,33 @@ impl Worker {
             });
         }
     }
+    fn take_reach_fd(&mut self) -> Option<Fd> {
+        if let Some(fd) = self.run_files.take_fd() {
+            return Some(fd);
+        }
+        if let Some(reach) = &mut self.reach
+            && let Some(program) = reach.runtime.program.take()
+        {
+            return Some(program.root);
+        }
+        match self.reach.take() {
+            Some(reach) => Some(reach.runtime.machine),
+            None => None,
+        }
+    }
+
     pub fn complete(&mut self, now: Time, complete: io::kernel::Complete) -> Result<(), io::kernel::Complete> {
+        let complete = if let Some(root) = self.directory {
+            match self.run_files.complete(now, root, self.aborted.is_some(), complete, &mut self.submitted) {
+                Ok(outcome) => {
+                    self.files_outcome(outcome);
+                    return Ok(());
+                }
+                Err(complete) => complete,
+            }
+        } else {
+            complete
+        };
         let complete = match self.start_hooks.complete(now, self.prefix, complete) {
             Ok(()) => return Ok(()),
             Err(complete) => complete,
@@ -1466,8 +1605,8 @@ impl Worker {
         self.git.refused.as_ref()
     }
     #[must_use]
-    pub fn operations(&self) -> u32 {
-        worker_settings::operations(self.git.component.limits()).expect("checked worker operations")
+    pub const fn operations(&self) -> u32 {
+        self.operations
     }
 }
 fn list_credential(table: &Table, grant: jig_domain_link::Grant, now: Time) -> Option<smith_channel::CredentialValue> {

@@ -1,4 +1,5 @@
 //! A worker's start: a worker alone's whole, and what a standalone start's worker takes (protocol/binaries.md, 5, and protocol/cluster.md, 1).
+mod reach;
 use crate::{agent, path};
 use skein_io::kernel::{Fd, Stat};
 use std::{
@@ -113,16 +114,21 @@ fn from_figures_with_programs(
         eprintln!("the engine's figures: unknown limit {}; skipped", String::from_utf8_lossy(name));
     }
     let bytes = configuration_with(&part, directories, programs, || find_claude(environment))?;
-    let agent::Prepared { agent, bytes, environment: command_environment } =
-        agent::prepare_bytes(bytes).map_err(|why| format!("the engine's figures: {why}"))?;
+    let prepared = agent::prepare_bytes(bytes).map_err(|why| format!("the engine's figures: {why}"))?;
     let user = skein_shell::effective_user();
-    let runtime = root(&part.named, &bytes, user, owned)?;
+    let mut runtime = root(&part.named, &prepared.bytes, user, owned)?;
     let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
-    let agent_program = part.named.program.clone();
-    let mut service = service::startup::worker_alone(part, files, &agent, runtime, seed)
+    let sources = sources(
+        &prepared.agent,
+        prepared.environment.clone(),
+        path(&part.named.program),
+        path(&directories.cache),
+        user,
+        environment,
+    )?;
+    runtime.reach = prepare_reach(&part.worker.confinement, &prepared, sources.dump.as_deref(), None, owned)?;
+    let mut service = service::startup::worker_alone(part, files, &prepared.agent, runtime, seed)
         .map_err(|why| String::from_utf8_lossy(&temper_service_core::startup::problems::lines(&why)).into_owned())?;
-    let sources =
-        sources(&agent, command_environment, path(&agent_program), path(&directories.cache), user, environment)?;
     if sources.reuse {
         service.reuse_workspaces();
     }
@@ -159,6 +165,17 @@ pub fn root(
     root_with(worker, configuration, user, owned, skein_shell::symlink_stat, skein_shell::make_root, pin)
 }
 
+/// Open the roots and resolve the pinned agent's additional grants for a confined worker.
+pub fn prepare_reach(
+    confinement: &service::settings::Confinement,
+    agent: &agent::Prepared,
+    dump: Option<&[u8]>,
+    ripgrep: Option<&Path>,
+    owned: &mut Vec<Fd>,
+) -> Result<Option<service::ReachRuntime>, String> {
+    reach::prepare(confinement, agent, dump, ripgrep, owned)
+}
+
 fn root_with(
     worker: &service::startup::NamedWorker,
     configuration: &[u8],
@@ -186,7 +203,7 @@ fn root_with(
         },
         configuration,
     )?;
-    Ok(service::WorkerRuntime { root, path: root_path.as_os_str().as_bytes().into(), agent })
+    Ok(service::WorkerRuntime { reach: None, root, path: root_path.as_os_str().as_bytes().into(), agent })
 }
 
 /// Write a fresh, private agent from the start's checked bytes

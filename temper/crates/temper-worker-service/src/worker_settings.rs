@@ -14,14 +14,17 @@ use temper_worker_domain as root;
 /// Git's operations, job files (one operation and its potential cancel per job), source inspection
 /// and startup hook reads (each with a potential cancel), and the worker root's close.
 /// Git's operation count covers the checkout workspaces and the worker's slots.
-pub(crate) fn operations(git: &temper_worker_protocol_git::Limits) -> Option<u32> {
-    temper_worker_protocol_git::limits::operations(git)?.checked_add(5)?.checked_add(git.operations.checked_mul(2)?)
+pub(crate) fn operations(git: &temper_worker_protocol_git::Limits, scratch_slots: u32) -> Option<u32> {
+    let base = temper_worker_protocol_git::limits::operations(git)?
+        .checked_add(5)?
+        .checked_add(git.operations.checked_mul(2)?)?;
+    if scratch_slots == 0 { Some(base) } else { base.checked_add(scratch_slots)?.checked_add(1) }
 }
 
 /// Operations reserved by the process for the configured git component.
 #[must_use]
 pub fn configured_operations(git: &limits::GitComponent) -> Option<u32> {
-    operations(&git_component(*git))
+    operations(&git_component(*git), 0)
 }
 
 /// The prepared wires and roots for the worker's link (protocol/wires.md, 4).

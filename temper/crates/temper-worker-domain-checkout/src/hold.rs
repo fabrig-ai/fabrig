@@ -4470,6 +4470,12 @@ fn held_mark(holding: &Holding, env: &Env<Limits>) -> Option<crate::git::Kept> {
     })
 }
 
+/// A prepared repository's object store, still borrowed by its hold.
+pub(crate) fn prepared_store(hold: &Hold, repository: u32) -> Option<Token> {
+    hold.holding.repositories.get(usize::try_from(repository).expect("repository index fits"))?;
+    Some(borrowed(&hold.holding, repository).token)
+}
+
 /// The checkout's head, never a requested start or a fetched input.
 pub(crate) fn prepared_head(hold: &Hold, repository: u32) -> Option<Commit> {
     Some(hold.holding.tips.get(repository)?.head)
