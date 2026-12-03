@@ -3,5 +3,6 @@
 mod authorities;
 mod forge;
 mod proposals;
+mod refusals;
 mod settings;
 mod task_text;

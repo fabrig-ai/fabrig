@@ -187,11 +187,13 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.settings_review_items, &mut wire.overlay_instructions, &mut wire.charter_instructions, &mut wire.charter_part_instructions, &mut wire.revision_document_items,
         &mut wire.settings_document_settings, &mut wire.project_charter_document_instructions,
     ]);
+    // A held task's Circle.tasks is projected at documents.lines. Final refusal
+    // task lists bounded by tasks.circle keep their wire ceilings instead.
     #[rustfmt::skip]
     narrow(client.rows, &mut [
         &mut wire.provider_offer_programs, &mut wire.chip_phase_waiting_dependencies,
         &mut wire.chip_details_fields_dependencies, &mut wire.task_dependency_facts, &mut wire.circle_tasks,
-        &mut wire.refusal_circle_tasks, &mut wire.refusal_kept_pending, &mut wire.activity_kept_pending,
+        &mut wire.refusal_kept_pending, &mut wire.activity_kept_pending,
         &mut wire.waits_on_dependencies_pending, &mut wire.recipient_roles_roles,
         &mut wire.closing_fields_connectors_some, &mut wire.hold_reason_tries_fields_failures,
         &mut wire.chip_details_fields_closing_connectors_some, &mut wire.result_value_owner_verdict_fields_fields,
@@ -211,7 +213,7 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.setting_policy_requirements,
         &mut wire.setting_policy_templates, &mut wire.rules_implies, &mut wire.rules_requirements,
         &mut wire.settings_document_held, &mut wire.settings_document_pending, &mut wire.revision_row_items,
-        &mut wire.revisions_page_rows, &mut wire.refusal_full_tasks, &mut wire.wait_page_rows,
+        &mut wire.revisions_page_rows, &mut wire.wait_page_rows,
     ]);
     #[rustfmt::skip]
     narrow(client.segments, &mut [
