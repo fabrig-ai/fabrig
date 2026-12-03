@@ -33,6 +33,7 @@ pub(crate) struct Config {
     pub directory: Option<kernel::Fd>,
     pub mcp: Option<Token>,
     pub mcp_directory: Option<kernel::Fd>,
+    pub relay: Option<(Token, kernel::Fd)>,
 }
 
 #[derive(Debug)]
@@ -263,7 +264,7 @@ mod tests {
             let mut login = LoginCommand::Code { method: "claude.ai".into(), nonempty: false };
             let effects = login.input(
                 Some(bytes),
-                Config { root: Some(Token::new(1)), directory: None, mcp: None, mcp_directory: None },
+                Config { root: Some(Token::new(1)), directory: None, mcp: None, mcp_directory: None, relay: None },
             );
             assert!(
                 matches!(effects.as_slice(), [Effect::File(skein_io::file::Request::Store { bytes, .. })] if bytes.as_ref() == b"claude.ai")
