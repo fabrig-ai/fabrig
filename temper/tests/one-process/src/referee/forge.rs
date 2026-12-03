@@ -187,7 +187,8 @@ impl Forge {
         })
     }
     pub(super) fn saved_head(&self, task: u64) -> Option<u64> {
-        let suffix = format!("/s{task}");
+        let marker = if self.story.is_copy_chat() { 'p' } else { 's' };
+        let suffix = format!("/{marker}{task}");
         self.transport
             .forge
             .borrow()

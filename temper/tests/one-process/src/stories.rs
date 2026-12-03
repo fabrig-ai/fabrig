@@ -26,6 +26,14 @@ pub(crate) fn playground() -> bool {
     STORY.with(|slot| slot.get().is_playground())
 }
 
+pub(crate) fn copy_chat() -> bool {
+    STORY.with(|slot| slot.get().is_copy_chat())
+}
+
+pub(crate) fn copy_reads() -> bool {
+    STORY.with(|slot| matches!(slot.get(), Story::CopyChat { read_then_wait: true, .. }))
+}
+
 pub(crate) fn model_list() -> bool {
     STORY.with(|slot| matches!(slot.get(), Story::ModelsList))
 }
@@ -71,26 +79,48 @@ pub(crate) fn person() -> Vec<Step<temper_client_domain::Address>> {
         press(Role::Link, b"Repositories"),
         see(Find::named(Role::Link, b"Add repositories")),
         press(Role::Link, b"Add repositories"),
-        see(Find::exactly_named(Role::Heading { level: 2 }, "Repositories · 0".as_bytes())),
-        see(Find::named(Role::TextField, b"Owner")),
-        ty(Role::TextField, b"Owner", b"acme"),
-        Step::Type { find: Find::exactly_named(Role::TextField, b"Name"), words: b"app".as_slice().into() },
-        ty(Role::TextField, b"Landing branch", b"main"),
-        press(Role::Check, b"Make it the project's home"),
-        see(Find::exactly_named(Role::Button, b"Adopt acme/app")),
-        press(Role::Button, b"Adopt acme/app"),
-        see(Find::text(b"acme/app")),
+    ];
+    steps.extend(adoption_form(false));
+    steps.extend([
         Step::Go { address: temper_client_domain::Address::NewChat },
         see(Find::named(Role::TextArea, b"What do you want done?")),
         ty(Role::TextArea, b"What do you want done?", PLAN_REQUEST),
         press(Role::Button, b"Send"),
-    ];
-    steps.push(see(Find::text(PLAN_REQUEST)));
+        see(Find::text(PLAN_REQUEST)),
+    ]);
     steps
 }
 pub(crate) fn adoption_person() -> Vec<Step<temper_client_domain::Address>> {
+    adopt(false)
+}
+
+pub(crate) fn adopt_home() -> Vec<Step<temper_client_domain::Address>> {
+    adopt(true)
+}
+
+fn adopt(home: bool) -> Vec<Step<temper_client_domain::Address>> {
     let mut steps = vec![Step::Go { address: temper_client_domain::Address::Adopt { project: fixtures::PROJECT } }];
-    steps.extend(person().into_iter().skip(fixtures::ADOPTION_FORM_START).take(fixtures::ADOPTION_FORM_STEPS));
+    steps.extend(adoption_form(home));
+    steps
+}
+
+fn adoption_form(home: bool) -> Vec<Step<temper_client_domain::Address>> {
+    let mut steps = vec![
+        see(Find::exactly_named(Role::Heading { level: 2 }, b"Repositories \xc2\xb7 0")),
+        see(Find::named(Role::TextField, b"Owner")),
+        ty(Role::TextField, b"Owner", b"acme"),
+        Step::Type { find: Find::exactly_named(Role::TextField, b"Name"), words: b"app".as_slice().into() },
+        ty(Role::TextField, b"Landing branch", b"main"),
+    ];
+    // The form selects home. The repository walks that adopt without a home take it off.
+    if !home {
+        steps.push(press(Role::Check, b"Make it the project's home"));
+    }
+    steps.extend([
+        see(Find::exactly_named(Role::Button, b"Adopt acme/app")),
+        press(Role::Button, b"Adopt acme/app"),
+        see(Find::text(b"acme/app")),
+    ]);
     steps
 }
 fn see(find: Find) -> Step<temper_client_domain::Address> {
@@ -113,10 +143,11 @@ pub(crate) fn provider(story: Story) -> skein_fake_peers::llm::Peer {
     if matches!(story, Story::Adoption) {
         return fixtures::provider();
     }
-    if matches!(story, Story::ChatReadThenWait { .. }) {
-        return fixtures::read_then_wait_provider();
+    if story.reads_then_waits() {
+        // In the drain phase the second request stays in flight until the stop.
+        return fixtures::read_then_wait((story.is_copy_chat() && needs_settings()).then_some(STOP_HOLD));
     }
-    if matches!(story, Story::Chat { .. } | Story::NoWelcome | Story::ModelsList) {
+    if matches!(story, Story::Chat { .. } | Story::CopyChat { .. } | Story::NoWelcome | Story::ModelsList) {
         return fixtures::provider();
     }
     let grant = |kind| serde_json::json!({"connector":fixtures::FORGE_CONNECTOR,"kind":kind,"segments":["forge","127.0.0.1:3000"],"terminal":"open","last":"acme"});
@@ -169,6 +200,8 @@ pub(crate) fn provider(story: Story) -> skein_fake_peers::llm::Peer {
         },
     ]))
 }
+pub(crate) const COPY_README: &[u8] = b"# Copy chat fixture\n";
+
 pub(crate) fn forge(story: Story) -> temper_fake_git_hosted::Typed {
     forge_with_readme(story, None)
 }
@@ -185,6 +218,9 @@ pub(crate) fn forge_with_files(
     use skein_fake_forge_domain::api::{Cue, File, Protection};
     let mut tree = vec![File { path: b"conflict.txt".as_slice().into(), content: b"base\n".as_slice().into() }];
     tree.extend(files.iter().map(|(path, content)| File { path: (*path).into(), content: (*content).into() }));
+    if matches!(story, Story::CopyChat { read_then_wait: true, .. }) {
+        tree.push(File { path: b"README.md".as_slice().into(), content: COPY_README.into() });
+    }
     let contexts: Box<[_]> = Box::new([b"check".as_slice().into()]);
     let (cue, protection) = readme.map_or((None, None), |(readme, edit)| {
         tree.push(File { path: b"README.md".as_slice().into(), content: readme.into() });
@@ -332,10 +368,11 @@ pub(crate) fn adopted(rows: &BTreeMap<root::Key, root::Record>) -> u32 {
     )).count()).expect("adopted repositories")
 }
 pub(crate) fn configure(value: &mut temper_playground::documents::Configuration) {
-    if STORY.with(|slot| matches!(slot.get(), Story::ChatReadThenWait { .. })) {
-        return;
+    if copy_chat() {
+        // Admission pins the project's landing recipe with the copy's exits.
+        value.jig_over("tasks.spec_bytes", 2048);
     }
-    if STORY.with(|slot| matches!(slot.get(), Story::Chat { .. } | Story::NoWelcome | Story::ModelsList)) {
+    if uses_stock() {
         return;
     }
     documents::configure(value);
@@ -374,7 +411,14 @@ pub(crate) fn held_change() -> bool {
 /// Chat-only seeds fit the stock ceiling; repository seeds use wider own defaults.
 pub(crate) fn uses_stock() -> bool {
     STORY.with(|slot| {
-        matches!(slot.get(), Story::Chat { .. } | Story::ChatReadThenWait { .. } | Story::NoWelcome | Story::ModelsList)
+        matches!(
+            slot.get(),
+            Story::Chat { .. }
+                | Story::ChatReadThenWait { .. }
+                | Story::CopyChat { .. }
+                | Story::NoWelcome
+                | Story::ModelsList
+        )
     })
 }
 
@@ -403,7 +447,7 @@ pub(crate) fn setup_settings(phase: crate::world::Phase) {
                         | crate::world::Phase::CtlAdopt
                         | crate::world::Phase::Fault { .. }
                 ) || matches!(phase, crate::world::Phase::Drain)
-                    && STORY.with(|story| matches!(story.get(), Story::CodingAtStop))),
+                    && STORY.with(|story| story.get().is_copy_chat() || matches!(story.get(), Story::CodingAtStop))),
         );
     });
     SETTINGS.with(|slot| slot.set(matches!(phase, crate::world::Phase::Drain) && uses_stock()));
@@ -425,8 +469,7 @@ pub(crate) fn settings_revision() -> u32 {
 pub(crate) fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
     let mut document = document.clone();
     document["world_settings"] = fixtures::world_document()["world_settings"].clone();
-    let read_wait =
-        STORY.with(|slot| matches!(slot.get(), Story::ChatReadThenWait { .. })) || crate::lower::github::waiting();
+    let read_wait = STORY.with(|slot| slot.get().reads_then_waits()) || crate::lower::github::waiting();
     let mut given = documents::given_with(&document, uses_stock(), read_wait);
     if STORY.with(|slot| matches!(slot.get(), Story::HeldChange)) {
         let temper_service::stock::Given::Own { jig, .. } = &mut given else {

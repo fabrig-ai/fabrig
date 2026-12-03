@@ -35,6 +35,7 @@ pub struct Settings {
 pub enum Story {
     Chat { words: &'static [u8] },
     ChatReadThenWait { words: &'static [u8] },
+    CopyChat { words: &'static [u8], read_then_wait: bool },
     NoWelcome,
     ModelsList,
     Adoption,
@@ -46,6 +47,14 @@ pub enum Story {
     PlaygroundReply,
 }
 impl Story {
+    pub(crate) const fn is_copy_chat(self) -> bool {
+        matches!(self, Self::CopyChat { .. })
+    }
+
+    pub(crate) const fn reads_then_waits(self) -> bool {
+        matches!(self, Self::ChatReadThenWait { .. } | Self::CopyChat { read_then_wait: true, .. })
+    }
+
     pub(crate) const fn is_playground(self) -> bool {
         matches!(self, Self::PlaygroundA | Self::PlaygroundReply)
     }
@@ -188,7 +197,7 @@ impl Harness for OneProcess {
     type Service = ServiceObserver;
     type Process = HarnessProcess;
     fn agent_workspace_roots() -> u32 {
-        if stories::playground() { 2 } else { 1 } // the playground's copy and its documents
+        if stories::playground() || stories::copy_chat() { 2 } else { 1 } // the copy and its documents
     }
     fn owner_sets() -> Option<jig_protocol_store::OwnerSets> {
         OWNER_SETS.with(std::cell::Cell::get)
@@ -267,6 +276,17 @@ impl Harness for OneProcess {
         let mut document = document.clone();
         document["world_settings"] = world["world_settings"].clone();
         temper_playground::documents::settings::seed_configuration(engine, &document);
+        if stories::copy_chat() {
+            // The seeded chat project otherwise has no repository grants.
+            let temper_service::stock::Given::Own { jig, .. } = stories::given(&document) else {
+                unreachable!("world defaults")
+            };
+            let stock = jig.policies.get(&1).expect("stock project policy");
+            let project = engine.projects.first_mut().expect("copy chat's project");
+            project.policy.clone_from(&stock.policy);
+            project.roles.clone_from(&stock.permissions);
+            project.templates.clone_from(&stock.templates);
+        }
     }
     fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
         crate::store_check::given(|| {
@@ -319,6 +339,10 @@ impl Observe for ServiceObserver {
         let store = STORE.with(|store| store.borrow().as_ref().expect("world store").clone());
         let sets = OWNER_SETS.with(std::cell::Cell::get).unwrap_or(temper_engine_service::store::OWNER_SETS);
         store.borrow_mut().sets = Some(sets);
+        let mut wire = Wire::new(store.clone());
+        if stories::copy_reads() {
+            wire.keep_run_frames();
+        }
         Self {
             hooks: None,
             bound_hooks: None,
@@ -328,7 +352,7 @@ impl Observe for ServiceObserver {
             store: store.clone(),
             commits: Vec::new(),
             finding: None,
-            wire: Wire::new(store),
+            wire,
             attached: false,
             worker_notes: None,
             cut_before: None,
@@ -614,8 +638,9 @@ impl Person {
             Story::PlaygroundReply => stories::playground::one_reply(),
             _ => (Vec::new(), Vec::new()),
         };
-        let steps = match scenario {
-            Story::Chat { words } | Story::ChatReadThenWait { words } => vec![
+        let mut steps = if scenario.is_copy_chat() { stories::adopt_home() } else { Vec::new() };
+        steps.extend(match scenario {
+            Story::Chat { words } | Story::ChatReadThenWait { words } | Story::CopyChat { words, .. } => vec![
                 Step::Go { address: temper_client_domain::Address::NewChat },
                 Step::See {
                     find: Find::named(skein_ui::Role::TextArea, b"What do you want done?"),
@@ -645,7 +670,7 @@ impl Person {
                 },
                 Step::See { find: Find::named(skein_ui::Role::Heading { level: 1 }, b"Inbox"), within: CHAT_WITHIN },
             ],
-        };
+        });
         let mut offset = if after_crash { 0 } else { PROGRESS.with(|progress| progress.borrow().at) };
         if matches!(scenario, Story::Adoption) && offset < fixtures::ADOPTION_REPLY_STEP {
             offset = 0;
@@ -1095,7 +1120,7 @@ pub(crate) fn drain_run(
         run_phase(settings, scenario, Phase::Drain, machine::fresh(), Store::new(), run.clone());
     if restart {
         let (next, _, _) = run_phase(settings, scenario, Phase::Restart, disk, store, run.clone());
-        if matches!(scenario, Story::ChatReadThenWait { .. }) {
+        if scenario.reads_then_waits() {
             assert_eq!(outcome.settings_revision, 2, "one hosted ctl settings change before the signal");
         }
         assert_eq!(next.settings_revision, outcome.settings_revision, "the changed settings survive restart");
@@ -1317,7 +1342,10 @@ fn settings_revision(records: &Store) -> u32 {
 
 fn forge_for_run(run: &Rc<RefCell<referee::Run>>, scenario: Story, phase: Phase) -> temper_fake_git_hosted::Typed {
     let transport = run.borrow().forge.clone().unwrap_or_else(|| stories::forge(scenario));
-    if matches!(scenario, Story::HeldChange | Story::CodingAtStop) || matches!(phase, Phase::Fault { .. }) {
+    if scenario.is_copy_chat()
+        || matches!(scenario, Story::HeldChange | Story::CodingAtStop)
+        || matches!(phase, Phase::Fault { .. })
+    {
         run.borrow_mut().forge = Some(transport.clone());
     }
     transport
@@ -1555,7 +1583,7 @@ pub(crate) fn try_run_phase(
             ) => None,
         })
         .sum();
-    let chats_answered = if matches!(scenario, Story::ChatReadThenWait { .. }) {
+    let chats_answered = if scenario.reads_then_waits() {
         u32::from(referee::chat_waited(&store.borrow()))
     } else {
         referee::answered_chats(&store.borrow())

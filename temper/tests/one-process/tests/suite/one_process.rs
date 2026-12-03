@@ -44,8 +44,11 @@ fn a_refused_restore_ends_with_its_in_process_worker() {
 }
 #[test]
 fn a_signal_mid_run_interrupts_a_chats_run_and_the_next_start_takes_it_again() {
-    let outcome =
-        world::drain_mid_run(fixtures::calm(fixtures::SEED), world::Story::ChatReadThenWait { words: b"Hello" }, true);
+    let outcome = world::drain_mid_run(
+        fixtures::calm(fixtures::SEED),
+        world::Story::CopyChat { words: b"Hello", read_then_wait: true },
+        true,
+    );
     assert_eq!(outcome.settings_revision, 2, "the hosted ctl change is retained");
     assert_restarted_run(outcome);
 }
@@ -82,7 +85,8 @@ fn assert_restarted_run(outcome: world::Outcome) -> world::Stopped {
 }
 #[test]
 fn a_person_signs_in_by_the_printed_link_and_a_chat_is_answered() {
-    let outcome = world::run(fixtures::calm(fixtures::SEED), world::Story::Chat { words: b"Hello" });
+    let outcome =
+        world::run(fixtures::calm(fixtures::SEED), world::Story::CopyChat { words: b"Hello", read_then_wait: false });
     assert_eq!(outcome.verdict, Verdict::Passed);
     assert_eq!(outcome.signed_in, 1);
     assert_eq!(outcome.chats_answered, 1);
