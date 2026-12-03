@@ -264,9 +264,17 @@ fn a_choice_checked_alone_uses_the_newest_charter_including_its_removal() {
         number: 1,
         revision: 2,
         models: Some(Box::new([1])),
+        models_without_efforts: Box::default(),
         speeds: Box::default(),
     });
-    charters.push(CharterModels { resumes: false, number: 2, revision: 2, models: None, speeds: Box::default() });
+    charters.push(CharterModels {
+        resumes: false,
+        number: 2,
+        revision: 2,
+        models: None,
+        models_without_efforts: Box::default(),
+        speeds: Box::default(),
+    });
     let domain = Domain::new(
         &LIMITS,
         jig_domain_tasks::Kept { revisions: 4, versions: 8 },

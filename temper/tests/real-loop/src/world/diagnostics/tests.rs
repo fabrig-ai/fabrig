@@ -99,6 +99,7 @@ fn review_tree() -> (tasks_domain::Domain, Env<tasks_domain::Limits>) {
         resumes: false,
         revision: 1,
         models: Some(Box::new([0])),
+        models_without_efforts: Box::default(),
         speeds: Box::default(),
     });
     let mut tree =

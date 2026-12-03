@@ -299,6 +299,7 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
                 number: 1,
                 revision: 1,
                 models: Some(models.clone().into_boxed_slice()),
+                models_without_efforts: Box::default(),
                 speeds: Box::default(),
             }]);
             for record in source.stored.values().filter(|row| row.key().live()) {
@@ -311,6 +312,37 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
             );
         }
     }
+}
+
+#[test]
+fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
+    const BASE: u32 = 1;
+    const NEWEST: u32 = 2;
+    const MAIN: u8 = 0;
+    const SUBAGENT: u8 = 1;
+    let mut source = one_task();
+    let choice = crate::LlmChoice {
+        account: None,
+        main: crate::ModelEffort { model: MAIN, effort: Some(0), speed: None },
+        subagents: Box::new([crate::ModelEffort { model: SUBAGENT, effort: None, speed: None }]),
+        later: None,
+    };
+    let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("live task") };
+    row.agent_mut().expect("agent fixture").llm = Some(choice.clone());
+    let held = crate::CharterModels {
+        number: 1,
+        resumes: false,
+        revision: BASE,
+        models: Some(Box::new([MAIN, SUBAGENT])),
+        models_without_efforts: Box::new([SUBAGENT]),
+        speeds: Box::default(),
+    };
+    let newest = crate::CharterModels { revision: NEWEST, models_without_efforts: Box::default(), ..held.clone() };
+    let mut restored = cold(&source);
+    restored.send(Event::Charters { newest: NEWEST, charters: Box::new([held, newest]), efforts: Box::new([1, 2]) });
+    assert!(restored.send(Event::Check).is_empty(), "{:?}", restored.domain.restore_failure());
+    assert_eq!(restored.domain.task(DUE).unwrap().llm(), Some(&choice));
+    assert!(restored.domain.check_llm(1, crate::Models::All, &choice).is_err());
 }
 
 #[test]
@@ -330,6 +362,7 @@ fn a_retained_speed_restores_under_its_held_charter() {
         resumes: false,
         revision: HELD,
         models: Some(Box::new([MODEL])),
+        models_without_efforts: Box::default(),
         speeds: Box::new([crate::DeclaredSpeed { model: MODEL, name: speed }]),
     };
     let newest = crate::CharterModels { revision: NEWEST, speeds: Box::default(), ..held.clone() };

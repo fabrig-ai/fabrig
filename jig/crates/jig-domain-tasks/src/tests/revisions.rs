@@ -1161,6 +1161,7 @@ fn versions(rows: &[(u32, u32, Option<&[u8]>)]) -> Box<[crate::CharterModels]> {
             number,
             revision,
             models: models.map(Box::from),
+            models_without_efforts: Box::default(),
             speeds: Box::default(),
         })
         .collect()

@@ -46,6 +46,7 @@ impl Fixture {
             number: CHARTER,
             revision: 2,
             resumes,
+            models_without_efforts: Box::default(),
             speeds: configured
                 .iter()
                 .flat_map(|i| {
