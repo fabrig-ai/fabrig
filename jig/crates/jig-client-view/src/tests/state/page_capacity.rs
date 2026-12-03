@@ -182,7 +182,8 @@ fn capacity_composes_siblings_fragments_and_application_pages_with_checked_overf
 fn each_page_bound_keeps_its_value_at_the_client_limits() {
     // Added-dependency words and provenance, circle chips and their fallbacks
     // enlarge the shared chip envelope and the standalone owner metadata.
-    // Pin the resulting page totals so that later bound changes stay visible.
+    // Task Activity reserves one node for the cut mark when a received tool
+    // observation exceeds the view's text limit. It is still the largest section.
     // The census adds 129 rows of eight heads and four enclosing nodes.
     const DEPLOYMENT_NODES: u32 = 15_198;
     assert_eq!(
@@ -200,11 +201,11 @@ fn each_page_bound_keeps_its_value_at_the_client_limits() {
             Some(421_723),
             Some(106_538),
             Some(1_261_704),
-            Some(1_457_191),
+            Some(1_457_192),
             Some(632_709),
             Some(DEPLOYMENT_NODES),
             Some(25),
-            Some(1_457_191)
+            Some(1_457_192)
         ]
     );
 }
@@ -220,22 +221,25 @@ fn an_arranged_task_page_counts_the_sum_of_its_sections() {
         TaskSection::Panels,
     ];
     let counts = sections.map(|s| crate::task_section_nodes(&CLIENT, &(CLIENT).client, s).unwrap());
+    // Only Activity counts the cut mark for a tool observation received past the view's text limit.
     assert_eq!(
         (crate::task_header_nodes(&CLIENT, &(CLIENT).client).unwrap(), counts),
-        (52_952, [228_749, 1_404_239, 390_868, 17_504, 71, 94])
+        (52_952, [228_749, 1_404_240, 390_868, 17_504, 71, 94])
     );
     let arrangement = crate::state::page::Arrangement { task: list(sections), project: list([]) };
     assert_eq!(
         crate::arranged_nodes(&CLIENT, &(CLIENT).client, 0, &arrangement),
-        Some(52_952 + 228_749 + 1_404_239 + 390_868 + 17_504 + 71 + 94)
+        Some(52_952 + 228_749 + 1_404_240 + 390_868 + 17_504 + 71 + 94)
     );
 }
 #[test]
 fn no_arrangement_keeps_each_page_bound() {
     each_page_bound_keeps_its_value_at_the_client_limits();
     let arrangement = crate::state::page::Arrangement::none();
-    assert_eq!(crate::arranged_nodes(&CLIENT, &(CLIENT).client, 0, &arrangement), Some(1_457_191));
-    assert_eq!(crate::arranged_nodes(&CLIENT, &(CLIENT).client, 9, &arrangement), Some(1_457_200));
+    // With no arrangement, Activity's tool-observation cut mark adds one node
+    // to the largest page, whether or not it also has application slot nodes.
+    assert_eq!(crate::arranged_nodes(&CLIENT, &(CLIENT).client, 0, &arrangement), Some(1_457_192));
+    assert_eq!(crate::arranged_nodes(&CLIENT, &(CLIENT).client, 9, &arrangement), Some(1_457_201));
 }
 
 fn most_owed_cards() -> Fixture {
