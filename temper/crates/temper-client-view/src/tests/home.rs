@@ -2638,6 +2638,8 @@ fn progress_home() -> d::Domain {
         signed: List::with_capacity(0),
     }]));
     changes.queues = List::from_boxed(Box::new([w::ChangesQueue {
+        waiting: 0,
+        home: false,
         way: w::Way::Queue,
         in_flight: None,
         repository: b"owner/repo".as_slice().into(),

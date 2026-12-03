@@ -2970,6 +2970,8 @@ fn progress_changes() -> w::ChangesPanel {
         project: f::PROJECT,
         landing: b"main".as_slice().into(),
         queues: List::from_boxed(Box::new([w::ChangesQueue {
+            waiting: 0,
+            home: false,
             way: w::Way::Queue,
             in_flight: None,
             repository: b"owner/repo".as_slice().into(),

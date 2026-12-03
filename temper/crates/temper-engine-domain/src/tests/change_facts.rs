@@ -120,6 +120,8 @@ fn document(task: u64) -> forge::ChangesView {
         landed: Box::new([landed.clone()]),
         landed_default: Box::new([landed]),
         queues: Box::new([forge::ChangesQueue {
+            waiting: 0,
+            home: false,
             repository: b"owner/repo".as_slice().into(),
             branch: b"main".as_slice().into(),
             red: false,
@@ -134,6 +136,8 @@ fn document(task: u64) -> forge::ChangesView {
                 milestone: None,
             }]),
             in_flight: Some(forge::TrainLanding {
+                members: 0,
+                since: Wall::EPOCH,
                 task: 99,
                 member: task,
                 title: b"Change".as_slice().into(),

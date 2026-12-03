@@ -47,6 +47,8 @@ pub struct ChangesQueue {
     pub changes: Box<[ChangesQueued]>,
     pub way: temper_engine_domain_forge_change::Way,
     pub in_flight: Option<TrainLanding>,
+    pub waiting: u32,
+    pub home: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TrainLanding {
@@ -60,6 +62,8 @@ pub struct TrainLanding {
     pub probe: Option<[u8; 32]>,
     pub title: Box<[u8]>,
     pub ready_since: Wall,
+    pub members: u16,
+    pub since: Wall,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangesQueued {

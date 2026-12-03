@@ -282,6 +282,8 @@ impl Fixture {
             project: f::PROJECT,
             landing: b"main".as_slice().into(),
             queues: list(&[w::ChangesQueue {
+                waiting: 0,
+                home: false,
                 way: w::Way::Queue,
                 in_flight: None,
                 repository: b"owner/repo".as_slice().into(),
@@ -991,6 +993,8 @@ fn send_panel(page: &mut Fixture, queued: &[w::ChangesQueued], landed: &[w::Chan
         landed_more: 0,
         landed_default_more: 0,
         queues: list(&[w::ChangesQueue {
+            waiting: 0,
+            home: false,
             way: w::Way::Queue,
             repository: b"owner/repo".as_slice().into(),
             branch: b"main".as_slice().into(),

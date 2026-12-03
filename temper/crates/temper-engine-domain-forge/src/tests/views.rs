@@ -817,6 +817,8 @@ fn changes_owned_bytes_charges_every_field() {
         more: 3,
         landed_more: 4,
         queues: Box::new([ChangesQueue {
+            waiting: 0,
+            home: false,
             way: change::Way::Queue,
             in_flight: None,
             repository: Box::from(b"repo".as_slice()),

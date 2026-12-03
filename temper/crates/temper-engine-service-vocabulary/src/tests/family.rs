@@ -3126,6 +3126,9 @@ fn catching_up_translates_all_counts_and_its_end_on_both_documents() {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one whole document pins queue, flight and history fields")]
 fn changes_document_encodes_and_decodes() {
+    const BATCH_MEMBERS: u16 = 3;
+    const STEP_SINCE: u64 = 654;
+    const WAITING_BEFORE_CUT: u32 = 40; // More than the 32 rows ChangesQueue can carry.
     let from = Some(forge::ChangeFrom { task: 23, title: b"Origin".as_slice().into() });
     let expected = Some(w::ChangeFrom { task: 23, title: b"Origin".as_slice().into() });
     let mut value = forge::ChangesView {
@@ -3147,8 +3150,12 @@ fn changes_document_encodes_and_decodes() {
         more: 3,
         landed_more: 4,
         queues: Box::new([forge::ChangesQueue {
+            waiting: WAITING_BEFORE_CUT,
+            home: true,
             way: change::Way::Turn,
             in_flight: Some(forge::TrainLanding {
+                members: BATCH_MEMBERS,
+                since: skein_lib::Wall::from_nanos(STEP_SINCE),
                 goal: None,
                 chat: None,
                 milestone: None,
@@ -3228,6 +3235,10 @@ fn changes_document_encodes_and_decodes() {
         (b"acme/shop".as_slice(), b"main".as_slice(), true)
     );
     let flight = queue.in_flight.as_ref().expect("train's landing");
+    assert_eq!(
+        (flight.members, flight.since, queue.waiting, queue.home),
+        (BATCH_MEMBERS, STEP_SINCE, WAITING_BEFORE_CUT, true)
+    );
     assert_eq!(
         (flight.task, flight.member, flight.round, &flight.step, &flight.probe),
         (61, 51, 2, &w::LandingStep::Probing, &Some([0x33; 32]))
@@ -3867,6 +3878,8 @@ fn the_worst_small_changes_document_fits_its_decision() {
     for task in 0..limits.forge.changes.min(32) {
         queues
             .push(forge::ChangesQueue {
+                waiting: 0,
+                home: false,
                 way: change::Way::Queue,
                 in_flight: None,
                 repository: Box::from([b'r'; REPOSITORY_BYTES]),

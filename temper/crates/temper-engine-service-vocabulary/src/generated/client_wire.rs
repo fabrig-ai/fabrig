@@ -3536,7 +3536,7 @@ pub fn prefix_judgement_to_record(value: &temper_engine_domain_forge::PrefixJudg
 
 #[must_use]
 pub fn train_landing_to_record(value: &temper_engine_domain_forge::TrainLanding) -> temper_client_protocol_wire::v1::TrainLanding {
-    let temper_engine_domain_forge::TrainLanding { task: field_000000, member: field_000001, round: field_000002, step: field_000003, title: field_000004, ready_since: field_000005, probe: field_000006, goal: field_000007, chat: field_000008, milestone: field_000009 } = value;
+    let temper_engine_domain_forge::TrainLanding { task: field_000000, member: field_000001, round: field_000002, step: field_000003, title: field_000004, ready_since: field_000005, probe: field_000006, goal: field_000007, chat: field_000008, milestone: field_000009, members: field_000010, since: field_000011 } = value;
     temper_client_protocol_wire::v1::TrainLanding {
         task: *field_000000,
         member: *field_000001,
@@ -3571,7 +3571,9 @@ pub fn train_landing_to_record(value: &temper_engine_domain_forge::TrainLanding)
                 Some(converted)
             }
             None => None,
-        }
+        },
+        members: *field_000010,
+        since: skein_codec::convert::wall_to_record(field_000011)
     }
 }
 
@@ -3871,7 +3873,7 @@ pub fn changes_queued_to_record(value: &temper_engine_domain_forge::ChangesQueue
 }
 
 pub fn changes_queue_to_record(value: &temper_engine_domain_forge::ChangesQueue) -> Result<temper_client_protocol_wire::v1::ChangesQueue, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::ChangesQueue { repository: field_000000, branch: field_000001, red: field_000002, changes: field_000003, way: field_000004, in_flight: field_000005 } = value;
+    let temper_engine_domain_forge::ChangesQueue { repository: field_000000, branch: field_000001, red: field_000002, changes: field_000003, way: field_000004, in_flight: field_000005, waiting: field_000006, home: field_000007 } = value;
     Ok(temper_client_protocol_wire::v1::ChangesQueue {
         repository: field_000000.clone(),
         branch: field_000001.clone(),
@@ -3893,7 +3895,9 @@ pub fn changes_queue_to_record(value: &temper_engine_domain_forge::ChangesQueue)
                 Some(converted)
             }
             None => None,
-        }
+        },
+        waiting: *field_000006,
+        home: *field_000007
     })
 }
 

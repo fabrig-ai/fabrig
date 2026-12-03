@@ -276,6 +276,8 @@ impl Fixture {
             project: f::PROJECT,
             landing: b"main".as_slice().into(),
             queues: list(&[w::ChangesQueue {
+                waiting: 0,
+                home: false,
                 way: w::Way::Queue,
                 in_flight: None,
                 repository: b"owner/repo".as_slice().into(),
@@ -366,6 +368,8 @@ fn work_marks_a_lone_held_change_then_clears_it() {
 
     let queued = w::ChangesPanel {
         queues: list(&[w::ChangesQueue {
+            waiting: 0,
+            home: false,
             repository: b"owner/repo".as_slice().into(),
             branch: b"main".as_slice().into(),
             red: false,

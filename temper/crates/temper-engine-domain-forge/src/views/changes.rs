@@ -83,6 +83,8 @@ impl Domain {
             if queues.room() > 0 {
                 queues
                     .push(ChangesQueue {
+                        waiting: 0,
+                        home: false,
                         repository: repository.clone(),
                         branch: branch.clone(),
                         red: self.branch_red(row.repository, &row.base),
@@ -190,6 +192,8 @@ impl Domain {
     fn train_landing(&self, change: &ChangeRow) -> Option<TrainLanding> {
         let (row, member) = self.train_member(change)?;
         Some(TrainLanding {
+            members: 0,
+            since: Wall::EPOCH,
             goal: None,
             chat: None,
             milestone: None,

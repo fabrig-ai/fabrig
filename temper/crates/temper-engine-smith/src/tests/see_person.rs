@@ -667,6 +667,8 @@ fn changes() -> Box<temper_engine_domain_forge::Document> {
         landed_more: 0,
         queues: Box::new([
             f::ChangesQueue {
+                waiting: 0,
+                home: false,
                 way: temper_engine_domain_forge_change::Way::Queue,
                 in_flight: None,
                 repository: b"shop/app".as_slice().into(),
@@ -694,6 +696,8 @@ fn changes() -> Box<temper_engine_domain_forge::Document> {
                 ]),
             },
             f::ChangesQueue {
+                waiting: 0,
+                home: false,
                 way: temper_engine_domain_forge_change::Way::Queue,
                 in_flight: None,
                 repository: b"shop/app".as_slice().into(),

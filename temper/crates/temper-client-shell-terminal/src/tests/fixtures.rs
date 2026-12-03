@@ -338,6 +338,8 @@ fn populate_page(
                     let mut queues = skein_lib::List::with_capacity(1);
                     queues
                         .push(w::ChangesQueue {
+                            waiting: 0,
+                            home: false,
                             way: w::Way::Queue,
                             in_flight: None,
                             repository: b"owner/repo".as_slice().into(),
