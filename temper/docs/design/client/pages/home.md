@@ -254,9 +254,11 @@
     at 1366 x 745, the list's top at 357 px in every state; at a phone's
     485 px the area is 302 px and the list starts at 588. A part keeps
     that room whatever it holds: four points' lines with one point, four
-    purposes' rows with none, five events' rows with two, each missing
+    of Progress's rows with none, five events' rows with two, each missing
     one an empty line of its height, and the area's room before `status`
-    is delivered. The terminal draws the shown state alone.
+    is delivered. An empty row, `temper-home-empty-row`, keeps a row's
+    room and draws nothing, no rule among it, so the rows' room under
+    two rows is blank. The terminal draws the shown state alone.
   - *The look:* `Looked { project, act: look }` (`../forge/records.md`,
     11), sent on entering the page, not while To begin shows; once To
     begin goes, by a skip or a last step, that entry's look is sent.
@@ -437,44 +439,98 @@
   - *Progress,* Brief's list, `temper-home-progress`: its head,
     `temper-home-head`, a section head as Home's sections share it, its
     heading 13 px, 600, in capitals, muted, a rule beneath: "Progress",
-    and at its right "Grouped by the status agent at 18:02", 12 px and
-    faint, the brief's `at` by *clock*. Then the purposes of the person's
-    latest brief, new to the sitting or not, since its grouping holds
-    while the work goes on and its bars are live
-    (`../../domain/forge/attention.md`, 3, *Progress by purpose*): at most
-    four, a row each, ruled as the section heads' lists are. A row is a
-    disclosure, a `details`, by keyboard too: its summary the purpose's
-    name, 15 px, ink, one line ending in "…"; its bar, 180 px wide and
-    6 px tall; its figure, 12 px mono, muted, right-aligned in 104 px.
-    Opened, one muted 13.5 px line saying what it groups: its pieces'
-    names as their rows give them, joined by ", ", one line ending in
-    "…". At a phone's width the bar goes under the name, full width.
-    - *Its pieces,* each number found among the pieces of work the page
-      reads, by Work's places (`work.md`, 1, *What goes where*): a
-      milestone, a goal, a change or a chat in flight, landed this week,
-      or among the goals' ended group. A number found nowhere is left out.
-    - *Its units,* goals: a milestone gives its count's goals
-      (`milestone.md`, 2, *Its count*), done of total, its live and
-      started goals under way; a goal is one, done where it ended done,
-      under way where it is live and started; a change or a chat of no
-      goal is one, done where it landed into main, under way while in
-      flight.
-    - *Its bar:* the done units' share in `--gf-ink`, those under way in
-      `--gf-goal-running`, the rest `--gf-line`, as the goal bars are
-      (`goal.md`, 2, `temper-goal-bar`). Its name is its figure.
-    - *Its figure:* "D of N goals", D the done units and N all of them,
-      "D of N" where a unit is a change or a chat; "done" where D is N; none
-      where N is 0, its bar empty.
+    and at its right what its state says below. Then at most four rows,
+    ruled as the section heads' lists are, as much as the work in flight
+    calls for (the request of 2026-12-03): the pieces of work Work's In
+    flight holds, milestones, goals, changes and chats with work,
+    counted as its "In flight · N" counts them and in its order, what
+    needs attention first, then newest started (`work.md`, 1, *What goes
+    where*), from the lists Home reads for it (*Its budget*). A brief's
+    purpose groups pieces, and says less than they do while few are in
+    flight, so purposes are drawn only past four. Until In flight is
+    placed, the head alone over the rows' room.
+    - *None in flight:* one muted line, `temper-home-progress-note`,
+      14 px, in the first row's room, unruled: "Nothing in flight.";
+      nothing at the head's right.
+    - *One to four:* a row each, its piece's (*A piece's row*); at the
+      head's right "Work", a link to `Work { project, filter: All }`, as
+      Latest's head has it. They need no `status` and are live: each
+      delivery of the lists draws them anew.
+    - *More than four,* once `status` is delivered: with a purpose in the
+      person's latest brief, its purposes, a row each (*A purpose's row*),
+      and at the head's right "Grouped by the status agent at 18:02",
+      12 px and faint, the brief's `at` by *clock*. With no brief, or one
+      that names no purpose (a brief written before purposes, or a run
+      that named none), the first three pieces' rows; then a fourth row,
+      the note's line in its room: "N more in flight · Work", N the
+      pieces past three, "Work" a link to `Work { project, filter: All }`;
+      and "Work" at the head's right, as with one to four. Before `status`
+      is delivered, the head alone over the rows' room. A purpose's
+      grouping holds while the work goes on and its bars are live, so the
+      latest brief's purposes are drawn, new to the sitting or not
+      (`../../domain/forge/attention.md`, 3, *Progress by purpose*).
 
-    With no purpose, the head alone over the rows' empty room (2,
-    *Progress with no purpose*). In the terminal a row is one line, its
-    name, figure, and opened line.
+    A row is a disclosure, a `details`, by keyboard too: its summary the
+    name, 15 px, ink, one line ending in "…"; its bar, 180 px wide and
+    6 px tall; its figure, 12 px mono, muted, right-aligned, on one line
+    in a column of at least 104 px, so "12 of 15 changes" widens its
+    column rather than wrapping. Opened, one muted 13.5 px line,
+    `temper-home-progress-pieces`, ending in "…" where it doesn't fit,
+    and nothing where the row has no such line. At a phone's width the
+    bar goes under the name, full width. Its bar: the done units' share
+    in `--gf-ink`, those under way in `--gf-goal-running`, the rest
+    `--gf-line`, as the goal bars are (`goal.md`, 2, `temper-goal-bar`);
+    its name is its figure; with no unit, an empty bar.
+    - *A piece's row:* its name the piece's title, a milestone's, a
+      goal's or a chat's its chip's, a change's its row's, cut as every
+      line naming a task cuts it (`shared-behaviour.md`, 1, *A task's
+      title on a line*).
+      - *Its units:* a goal's, its direct delegates as its row on Work
+        counts them, done of total, one under way while it is live and
+        done is short of total (`work.md`, 1, *Goals*, *Its bar*); a
+        milestone's, its count's goals (`milestone.md`, 2, *Its count*),
+        done of total, its live and started goals under way, as a
+        purpose counts a milestone's; a change or a chat, one, under way.
+      - *Its figure,* the first that holds: where its card needs
+        attention (`../forge/parts.md`, 5, *What needs attention,
+        joined*), the fact's word, "held" for a hold, the forge's too,
+        "failed", "repairing", "waits on you" or "reds owed"; "landing"
+        for a goal whose changes are all built and which waits to land
+        (2, *A goal waiting to land*); "D of N changes" for a goal, "D of
+        N goals" for a milestone, D the done units and N all of them;
+        none for a change or a chat, or where N is 0.
+      - *Opened,* its headline as Work's card quotes it: a goal's, its
+        row's headline (`work.md`, 1, *Goals*); a milestone's, its card's
+        (`work.md`, 1, *A milestone's card*, *its headline*), none where
+        the card draws none; none for a change or a chat, whose cards
+        quote none.
+    - *A purpose's row:* its name the purpose's; opened, what it groups,
+      its pieces' names as their rows give them, joined by ", ".
+      - *Its pieces,* each number found among the pieces of work the
+        page reads, by Work's places (`work.md`, 1, *What goes where*): a
+        milestone, a goal, a change or a chat in flight, landed this
+        week, or among the goals' ended group. A number found nowhere is
+        left out.
+      - *Its units,* goals: a milestone gives its count's goals
+        (`milestone.md`, 2, *Its count*), done of total, its live and
+        started goals under way; a goal is one, done where it ended done,
+        under way where it is live and started; a change or a chat of no
+        goal is one, done where it landed into main, under way while in
+        flight.
+      - *Its figure:* "D of N goals", D the done units and N all of them,
+        "D of N" where a unit is a change or a chat; "done" where D is N;
+        none where N is 0, its bar empty.
+
+    In the terminal each row is one line: its name, figure and opened
+    line, joined by " · "; the note's line and "N more in flight · Work"
+    a line each, "Work" a link.
   - *Latest,* Dashboard's list, `temper-home-latest`: its head, as
     Progress's, "Latest", and at its right "Work", a link to `Work {
     project, filter: All }`; then the five newest events, newest first, a
     row each, ruled as Progress's rows, in three columns: its mark; its
-    name, one line ending in "…"; and its time, mono and muted, in the
-    width that holds "started 18:07".
+    name, one line ending in "…"; and its time, mono and muted, on one
+    line, in a column at least as wide as "started 18:07", 13ch, so that
+    "landed Wed 19:03" widens it rather than wrapping.
     - *A landing into main:* "✓" in `--gf-good`, the piece of work landed,
       a row of the `changes` document's `landed_default`
       (`../forge/records.md`, 9) by its goal's title where it names one,
@@ -485,7 +541,7 @@
       holds; "started 18:07", its `at`.
 
     A tie the landing first, then the lower task. Fewer than five leave
-    the rows' room empty.
+    the rows' room empty, unruled (*Nothing moves*).
   - *Chats,* a region named "Chats", after the list, while the project
     has no goal or milestone (`Domain::has_goals`, `milestone.md`, 1), as
     before: its head the level-2 heading
@@ -531,8 +587,8 @@
   each line one readable run of words; the top line is a paragraph, the
   switch its two buttons, the points a list, the foot a paragraph. The
   terminal shell's layout keeps the browser's order and limits, and draws
-  the shown mode alone: four points, four tiles, four purposes and five
-  events.
+  the shown mode alone: four points, four tiles, four of Progress's rows
+  and five events.
 
   **In the TUI** (`../tui/pages/launchpad.md`), Home is the root's page under
   the launchpad, its look the terminal's (`../tui/host.md`, 1, *The look*), and its
@@ -624,6 +680,20 @@
   a reload or a return to Home. The request of 2026-12-02 says only that
   a hidden tab sends nothing. Default: as said, since each look moves
   nothing on the page.
-- **Progress with no purpose** (1, *Progress*): a brief written before
-  purposes, or whose run named none, leaves Progress its head over an
-  empty room. Default: the head alone, its room kept.
+- **Progress with no purpose** (1, *Progress*): at four pieces in flight
+  or fewer, Progress draws the pieces and asks no purpose; past four, a
+  brief written before purposes, or whose run named none, gives no
+  grouping, and work started after the brief belongs to no purpose
+  until the next one. The status agent's instructions stay as they are
+  (`../../domain/forge/attention.md`, 3), so a brief may still name
+  none. Default: the first three pieces and "N more in flight · Work";
+  asking every brief for purposes would be the status agent's change.
+- **A goal waiting to land** (1, *Progress*, *A piece's row*): "landing"
+  is a goal's figure once its changes are all built and its closer
+  settles and lands its branch (`../../domain/forge/branches-closer.md`,
+  1). No fact the client is given says so: a live closer is a delegate
+  like any change, the changes' rows name its goal as they name any of
+  the goal's, and no queue says whether its branch is a landing branch.
+  The engine's forge knows it from its closer's row; giving it to the
+  client is a new fact of a protocol, the user's. Default: no goal says
+  "landing", and such a goal says "D of N changes".
