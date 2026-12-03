@@ -8,6 +8,8 @@ pub(super) const CHAT_REPLY: &[u8] = b"PRIVATE_CHAT_REPLY";
 pub(super) const OTHER_TASK_TITLE: &str = "PRIVATE_UNTRACKED_TASK_TITLE";
 pub(super) const SCRIPTED_REPORT: &str = "PRIVATE_SCRIPTED_REPORT";
 pub(super) const REPORT_WAY: &str = "private-report";
+const CHAT_SPEND: u64 = 2 * fixtures::PRODUCER_SPEND;
+const REPORT_SPEND: u64 = 50;
 const WAYS: &[u8] = b"offer = ['private-report']\n";
 const REPORT: &[u8] = br#"headline = "Private report"
 start = "report"
@@ -15,7 +17,7 @@ start = "report"
 executor = { agent = "private-report" }
 contract = "report"
 "#;
-const CHARTER: &[u8] = b"+++\nsettings = 'chat'\n+++\nWrite the private report.\n";
+const CHARTER: &[u8] = b"+++\nsettings = 'private-report'\n+++\nWrite the private report.\n";
 
 pub(super) fn ways_files() -> &'static [(&'static [u8], &'static [u8])] {
     if WITH_REVIEW.with(Cell::get) {
@@ -43,6 +45,10 @@ pub(super) fn configure(value: &mut temper_playground::documents::Configuration)
         "enforce": true, "ci": false, "up_to_date": false,
         "gates": [{"number": 1, "blocking": true, "freshness": "clean"}], "approvals": []
     }]);
+    // The parked chat still reserves its share when the person starts the report.
+    let policy = &mut value["world_settings"]["policies"][0]["policy"];
+    policy["period_spend"] = (CHAT_SPEND + REPORT_SPEND).into();
+    policy["roles"][0]["period_spend"] = (CHAT_SPEND + REPORT_SPEND).into();
     // The review can overlap the conversation, the change, the producer and the turn.
     for (name, count) in
         [("tasks.tasks", 6), ("tasks.project_tasks", 6), ("tasks.tree_tasks", 8), ("people.inbox_tasks", 12)]
@@ -56,10 +62,10 @@ pub(super) fn give_private_sources(given: &mut temper_service::stock::Given) {
         return;
     }
     let temper_service::stock::Given::Own { jig, forge, .. } = given else { panic!("public forge defaults") };
-    // Leave part of the owner's period for the unrelated report. The chat needs
-    // the change's allowance and enough for its own turns.
-    jig.templates[0].budget = jig_domain_people::TemplateBudget::AsAllowed { cap: Some(2 * fixtures::PRODUCER_SPEND) };
-    jig.charters[0].name = Some(b"chat".as_slice().into());
+    jig.rules.maximum_run_spend = REPORT_SPEND;
+    jig.templates[0].budget = jig_domain_people::TemplateBudget::AsAllowed { cap: Some(CHAT_SPEND) };
+    // The report uses the fixture's charter, not the stock copy chat's charter.
+    jig.charters[0].name = Some(REPORT_WAY.as_bytes().into());
     // Use the world charter that the change is permitted to delegate to.
     let review = forge.iter_mut().find(|row| (row.kind, row.scope, row.number) == (3, 0, 2)).expect("review charter");
     review.value.value = temper_engine_domain_forge::settings::Value::Charter(u32::from(fixtures::AGENT_KIND));
