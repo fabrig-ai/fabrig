@@ -419,7 +419,7 @@ impl Goals {
     fn reconcile(&mut self, client: &Client) {
         let mut rows = Map::uncapped();
         let mut previous = core::mem::replace(&mut self.rows, Map::uncapped());
-        let live = match self.live(client) {
+        let live = match self.held_live(client) {
             Some(live) => live.rows.as_slice(),
             None => &[],
         };
@@ -453,7 +453,8 @@ impl Goals {
     /// Both goal lists have answered, including refused or failed answers (client/pages/work.md, 1).
     #[must_use]
     pub fn known(&self, client: &Client) -> bool {
-        self.query.is_none() || (self.page_answered && super::home::delivered(client, self.live))
+        self.query.is_none()
+            || (self.page_answered && (self.too_large(client).is_some() || super::home::delivered(client, self.live)))
     }
     /// The project's needs watch has delivered or been refused.
     #[must_use]
@@ -468,14 +469,24 @@ impl Goals {
     pub(super) fn has_rows(&self, client: &Client) -> Option<bool> {
         if self.count(client) > 0 {
             Some(true)
-        } else if self.page_answered || self.live(client).is_some() {
+        } else if self.page_answered || self.held_live(client).is_some() {
             Some(false)
         } else {
             None
         }
     }
     #[must_use]
+    pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.live)?.too_large
+    }
+    #[must_use]
     pub fn live<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
+        if self.too_large(client).is_some() {
+            return None;
+        }
+        self.held_live(client)
+    }
+    fn held_live<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
         if let Some(Latest::Jig(c::Delivery::Tasks(tasks))) = client.document(self.live)?.latest {
             Some(tasks)
         } else {
@@ -504,7 +515,7 @@ impl Goals {
     }
     #[must_use]
     pub fn count(&self, client: &Client) -> u32 {
-        let live = match self.live(client) {
+        let live = match self.held_live(client) {
             Some(live) => live.rows.len(),
             None => 0,
         };

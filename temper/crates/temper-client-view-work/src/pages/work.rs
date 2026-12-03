@@ -25,55 +25,101 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     b.style(look::MAIN);
     b.style(look::WORK_PAGE);
     let placed = head(b, root, words, bindings, project, times);
-    if let Some(placed) = placed {
-        let drafts_only = root.pages().address() == &(Address::Work { project, filter: WorkFilter::Drafts });
-        if !drafts_only && !placed.in_flight.is_empty() {
-            section(b, words, Word::WorkFlightSection, placed.in_flight.len(), Some(Word::WorkNewest));
-            for card in &placed.in_flight {
-                card_view(b, root, words, bindings, times, project, card);
-            }
-            b.close();
+    let drafts_only = root.pages().address() == &(Address::Work { project, filter: WorkFilter::Drafts });
+    let chats_refused = match root.pages().chats() {
+        Some(chats) => chats.too_large(root.client()),
+        None => None,
+    };
+    let (flight, drafts, drafts_known) = match &placed {
+        Some(placed) => (placed.in_flight.as_slice(), placed.drafts.as_slice(), placed.drafts_known),
+        None => (&[][..], &[][..], false),
+    };
+    if !drafts_only {
+        if !flight.is_empty() {
+            section(b, words, Word::WorkFlightSection, count(flight), Some(Word::WorkNewest));
         }
-        if !placed.drafts.is_empty() {
-            section(b, words, Word::WorkDraftsSection, placed.drafts.len(), Some(Word::WorkStartsEach));
-            for card in &placed.drafts {
-                card_view(b, root, words, bindings, times, project, card);
-            }
-            b.close();
-        } else if drafts_only && placed.drafts_known {
-            text(b, Role::Paragraph, look::GOALS_EMPTY, &words.say(Word::GoalsEmpty, &[]));
+        flight_refusals(b, root, words, chats_refused);
+        for card in flight {
+            card_view(b, root, words, bindings, times, project, card);
         }
-        if !drafts_only && !placed.landed.is_empty() {
-            section(b, words, Word::WorkLandedSection, placed.landed.len(), None);
-            // The quiet link belongs at the right of the section's head.
-            link(b, words, bindings, &words.say(Word::GoalsAll, &[]), Address::Changes { project });
-            b.style(look::WORK_BYLINE);
-            b.close();
-            b.close();
-            b.open(Role::List);
-            b.style(look::WORK_ROWS);
-            for row in &placed.landed {
-                landed(b, root, words, bindings, times, row);
-            }
-            b.close();
-            if placed.goal_branches > 0 {
-                let line = if placed.goal_branches == 1 {
-                    words.say(Word::WorkGoalBranchOne, &[])
-                } else {
-                    words.say(
-                        Word::WorkGoalBranchMany,
-                        &[Hole::Name(super::goals::lowercase(&super::changes::count_named(
-                            u64::from(placed.goal_branches),
-                            words,
-                        )))],
-                    )
-                };
-                text(b, Role::Paragraph, look::WORK_BYLINE, &line);
-            }
+        if !flight.is_empty() {
             b.close();
         }
     }
+    let drafts_refused = match root.pages().drafts() {
+        Some(drafts) => drafts.too_large(root.client()),
+        None => None,
+    };
+    if !drafts.is_empty() {
+        section(b, words, Word::WorkDraftsSection, count(drafts), Some(Word::WorkStartsEach));
+    }
+    if let Some(refused) = drafts_refused {
+        crate::common::too_large::part(b, words, &words.say(Word::DraftsChats, &[]), refused);
+    }
+    if drafts_only && let Some(refused) = chats_refused {
+        crate::common::too_large::part(b, words, &words.say(Word::Chats, &[]), refused);
+    }
+    for card in drafts {
+        card_view(b, root, words, bindings, times, project, card);
+    }
+    if !drafts.is_empty() {
+        b.close();
+    } else if drafts_only && drafts_known && drafts_refused.is_none() && chats_refused.is_none() {
+        text(b, Role::Paragraph, look::GOALS_EMPTY, &words.say(Word::GoalsEmpty, &[]));
+    }
+    if let Some(placed) = placed
+        && !drafts_only
+        && !placed.landed.is_empty()
+    {
+        section(b, words, Word::WorkLandedSection, placed.landed.len(), None);
+        // The quiet link belongs at the right of the section's head.
+        link(b, words, bindings, &words.say(Word::GoalsAll, &[]), Address::Changes { project });
+        b.style(look::WORK_BYLINE);
+        b.close();
+        b.close();
+        b.open(Role::List);
+        b.style(look::WORK_ROWS);
+        for row in &placed.landed {
+            landed(b, root, words, bindings, times, row);
+        }
+        b.close();
+        if placed.goal_branches > 0 {
+            let line = if placed.goal_branches == 1 {
+                words.say(Word::WorkGoalBranchOne, &[])
+            } else {
+                words.say(
+                    Word::WorkGoalBranchMany,
+                    &[Hole::Name(super::goals::lowercase(&super::changes::count_named(
+                        u64::from(placed.goal_branches),
+                        words,
+                    )))],
+                )
+            };
+            text(b, Role::Paragraph, look::WORK_BYLINE, &line);
+        }
+        b.close();
+    }
     b.close();
+}
+
+fn count(cards: &[work::Card]) -> u32 {
+    u32::try_from(cards.len()).expect("placed cards fit")
+}
+
+fn flight_refusals(b: &mut Builder, root: &Domain, words: &Words, chats: Option<jig_client::TooLarge>) {
+    let goals = match root.pages().goals() {
+        Some(goals) => goals.too_large(root.client()),
+        None => None,
+    };
+    let milestones = match root.pages().milestones() {
+        Some(milestones) => milestones.too_large(root.client()),
+        None => None,
+    };
+    for (subject, refusal) in [(Word::Goals, goals), (Word::RailWork, milestones), (Word::Chats, chats)] {
+        if let Some(refused) = refusal {
+            crate::common::too_large::part(b, words, &words.say(subject, &[]), refused);
+        }
+    }
 }
 
 /// The same head and filters on each of Work's addresses; lists wait for their answers.
@@ -101,23 +147,23 @@ pub(crate) fn head(
     } else {
         held_heading(b, words, 1, look::WORK_HEADLINE);
     }
-    if let Some(page) = root.pages().changes() {
-        match page.state() {
-            State::Shown(panel) => {
-                let mut red = List::uncapped();
-                for queue in &panel.queues {
-                    if queue.red {
-                        red.push(queue.branch.as_ref()).expect("one signal per queue");
-                    }
-                }
-                let facts = super::changes::LandingFacts::panel(panel, red.as_slice());
-                b.open(Role::Paragraph);
-                b.style(look::WORK_LANDING);
-                super::changes::landing_parts(b, &super::changes::landing_line(&facts, words, times), words);
-                b.close();
+    if let Some(panel) = panel(root) {
+        let mut red = List::uncapped();
+        for queue in &panel.queues {
+            if queue.red {
+                red.push(queue.branch.as_ref()).expect("one signal per queue");
             }
-            State::Loading | State::Ended => {}
         }
+        let facts = super::changes::LandingFacts::panel(panel, red.as_slice());
+        b.open(Role::Paragraph);
+        b.style(look::WORK_LANDING);
+        super::changes::landing_parts(b, &super::changes::landing_line(&facts, words, times), words);
+        b.close();
+    } else if root.pages().address() != &(Address::Changes { project })
+        && let Some(changes) = root.pages().changes()
+        && let Some(refused) = changes.too_large(root.client())
+    {
+        crate::common::too_large::part(b, words, &words.say(Word::Changes, &[]), refused);
     }
     filters(b, root, words, bindings, project, placed.as_ref());
     b.close();
@@ -601,7 +647,11 @@ pub(super) fn chat_line(root: &Domain, task: u64) -> Option<&c::TaskLine> {
     None
 }
 pub(super) fn panel(root: &Domain) -> Option<&w::ChangesPanel> {
-    match root.pages().changes()?.state() {
+    let changes = root.pages().changes()?;
+    if changes.too_large(root.client()).is_some() {
+        return None;
+    }
+    match changes.state() {
         State::Shown(panel) => Some(panel),
         State::Loading | State::Ended => None,
     }

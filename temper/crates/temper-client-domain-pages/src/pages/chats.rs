@@ -140,7 +140,7 @@ impl Chats {
         let mut documents = Map::with_capacity(self.documents.capacity());
         let mut attention = Map::with_capacity(self.attention.capacity());
         let mut seen = Set::with_capacity(self.documents.capacity());
-        let live = match self.live(client) {
+        let live = match self.held_live(client) {
             Some(live) => live.rows.as_slice(),
             None => &[],
         };
@@ -217,7 +217,7 @@ impl Chats {
         let Some(query) = &self.query else { return };
         let Some(project) = query.project else { return };
         let mut tasks = List::with_capacity(rows);
-        let live = match self.live(client) {
+        let live = match self.held_live(client) {
             Some(live) => live.rows.as_slice(),
             None => &[],
         };
@@ -540,7 +540,8 @@ impl Chats {
     /// Both chat lists have answered, including refused or failed answers (client/pages/work.md, 1).
     #[must_use]
     pub fn known(&self, client: &Client) -> bool {
-        self.query.is_none() || (self.page_answered && self.live_delivered(client))
+        self.query.is_none()
+            || (self.page_answered && (self.too_large(client).is_some() || self.live_delivered(client)))
     }
     pub(super) fn delivered(&self, client: &Client, project: u32) -> bool {
         let Some(query) = &self.query else { return false };
@@ -594,7 +595,17 @@ impl Chats {
         newest
     }
     #[must_use]
+    pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.live)?.too_large
+    }
+    #[must_use]
     pub fn live<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
+        if self.too_large(client).is_some() {
+            return None;
+        }
+        self.held_live(client)
+    }
+    fn held_live<'a>(&self, client: &'a Client) -> Option<&'a c::Tasks> {
         if let Some(Latest::Jig(Delivery::Tasks(tasks))) = client.document(self.live)?.latest {
             Some(tasks)
         } else {

@@ -61,6 +61,7 @@ impl Changes {
             Told::Changed { handle } if Some(*handle) == self.handle => {
                 let panel = match client.document(*handle) {
                     Some(document) if document.state == jig_client::State::Ended => None,
+                    Some(document) if document.too_large.is_some() => return true,
                     Some(document) => match document.latest {
                         Some(Latest::Family(record)) => forge::changes::panel(record, limits),
                         Some(Latest::Jig(_)) => None,
@@ -100,7 +101,8 @@ impl Changes {
     pub const fn state(&self) -> &State {
         &self.state
     }
-    pub(super) fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+    #[must_use]
+    pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
         client.document(self.handle?)?.too_large
     }
     /// The goal named by a listed change's row.

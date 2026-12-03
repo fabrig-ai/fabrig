@@ -157,6 +157,10 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
     words.text(b, Word::NewChatLink, &[]);
     b.close();
     b.close();
+    let refused = if chats.filter == ChatsFilter::Closed { None } else { chats.too_large(root.client()) };
+    if let Some(refused) = refused {
+        crate::common::too_large::part(b, words, &words.say(Word::YourChats, &[]), refused);
+    }
     let live = match chats.live(root.client()) {
         Some(live) if chats.filter != ChatsFilter::Closed => live.rows.as_slice(),
         _ => &[],
@@ -208,7 +212,7 @@ fn list(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindings, 
             previous = Some((chosen.ended_at.unwrap_or(chosen.last_activity), chosen.chip.task));
         }
         b.close();
-    } else if chats.known(root.client()) {
+    } else if refused.is_none() && chats.known(root.client()) {
         let empty = words.say(Word::ChatsNone, &[]);
         b.open(Role::Paragraph);
         b.name(&empty);

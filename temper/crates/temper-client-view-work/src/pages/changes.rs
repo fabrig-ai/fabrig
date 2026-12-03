@@ -189,6 +189,14 @@ pub fn main(b: &mut Builder, root: &Domain, words: &Words, bindings: &mut Bindin
     super::work::head(b, root, words, bindings, project, times);
     b.open(Role::Slot);
     b.style(look::HOME_INTRO);
+    if let Some(page) = root.pages().changes()
+        && let Some(refused) = page.too_large(root.client())
+    {
+        crate::common::too_large::part(b, words, &words.say(Word::Changes, &[]), refused);
+        b.close();
+        b.close();
+        return;
+    }
     let state = match root.pages().changes() {
         Some(page) => Some(page.state()),
         None => None,

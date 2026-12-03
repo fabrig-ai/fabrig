@@ -734,9 +734,10 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
     if root.pages().project() != Some(project) || changes.project != project {
         return None;
     }
+    let changes_refused = changes.too_large(root.client()).is_some();
     let panel = match changes.state() {
-        State::Shown(panel) => Some(panel),
-        State::Loading | State::Ended => None,
+        State::Shown(panel) if !changes_refused => Some(panel),
+        State::Loading | State::Shown(_) | State::Ended => None,
     };
     let mut facts = Facts {
         known: Known {
@@ -745,12 +746,12 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
             milestones: milestones.known(root.client()),
             chats: chats.known(root.client()),
             changes: match changes.state() {
-                State::Loading => false,
+                State::Loading => changes_refused,
                 State::Shown(_) | State::Ended => true,
             },
             drafts: match drafts {
                 Some(drafts) => match drafts.state() {
-                    super::drafts::State::Loading => false,
+                    super::drafts::State::Loading => drafts.too_large(root.client()).is_some(),
                     super::drafts::State::Shown(_) | super::drafts::State::Ended => true,
                 },
                 None => false,
@@ -761,14 +762,12 @@ pub fn facts(root: &dyn Root, project: u32) -> Option<Facts> {
         ..Facts::default()
     };
     let reader = root.pages().me(root.client())?.party.number;
-    if let Some(drafts) = drafts {
-        match drafts.state() {
-            super::drafts::State::Shown(panel) => {
-                for row in &panel.drafts {
-                    facts.landed.push(LandedDraft::row(row)).expect("one fact per landed draft");
-                }
-            }
-            super::drafts::State::Loading | super::drafts::State::Ended => {}
+    if let Some(drafts) = drafts
+        && drafts.too_large(root.client()).is_none()
+        && let super::drafts::State::Shown(panel) = drafts.state()
+    {
+        for row in &panel.drafts {
+            facts.landed.push(LandedDraft::row(row)).expect("one fact per landed draft");
         }
     }
     if let Some(live) = goals.live(root.client()) {

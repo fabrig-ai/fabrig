@@ -135,8 +135,7 @@ fn playground_chats_show_the_list_without_the_start() {
     assert!(fixtures::find(view.tree(), Role::Button, b"Try again").is_none());
 }
 
-#[test]
-fn a_live_playground_chat_is_listed_under_your_chats() {
+fn open_playground_chats() -> (Domain, Env<temper_client_domain::Limits>, Queue<Request>, Token) {
     use temper_client_domain::Address;
     let mut root = fixtures::playground_root(
         Address::Inbox { filter: temper_client_domain::address::Filter::ALL },
@@ -147,6 +146,12 @@ fn a_live_playground_chat_is_listed_under_your_chats() {
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut out = Queue::uncapped();
     let (watch, _) = open_chats(&mut root, &env, &mut out);
+    (root, env, out, watch)
+}
+
+#[test]
+fn a_live_playground_chat_is_listed_under_your_chats() {
+    let (mut root, env, mut out, watch) = open_playground_chats();
     let mut rows = List::with_capacity(1);
     rows.push(line()).expect("live row");
     deliver_live(&mut root, &env, &mut out, watch, rows);
@@ -156,6 +161,33 @@ fn a_live_playground_chat_is_listed_under_your_chats() {
     assert!(fixtures::find(view.tree(), Role::Paragraph, b"Hello").is_some());
     assert!(fixtures::find(view.tree(), Role::Heading { level: 2 }, b"Closed chats").is_none());
     assert!(fixtures::find(view.tree(), Role::Button, b"More closed chats").is_none());
+}
+
+#[test]
+fn a_refused_chats_list_keeps_the_rail_and_link_word() {
+    // The test delivery exceeds the 4 KiB whole-record receiving bound.
+    const BOUND: u64 = 4096;
+    let (mut root, env, mut out, watch) = open_playground_chats();
+    temper_client_domain::step(
+        &mut root,
+        &env,
+        temper_client_domain::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Watched {
+                    watch,
+                    event: WatchEvent::TooLarge {
+                        refused: TooLarge { field: "Owned.record", bound: BOUND },
+                        digest: Some([1; 32]),
+                    },
+                },
+            },
+        },
+        &mut out,
+    );
+    let view = fixtures::browser_page_view(&root);
+    assert!(fixtures::find(view.tree(), Role::Status, b"This couldn't be shown: it's too large to read.").is_some());
+    assert!(fixtures::find(view.tree(), Role::Status, b"Live").is_some());
+    assert!(fixtures::find(view.tree(), Role::Link, b"Home").is_some());
 }
 
 fn filter(root: &mut Domain, filter: ChatsFilter) {
