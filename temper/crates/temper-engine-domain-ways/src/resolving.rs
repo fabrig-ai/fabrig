@@ -150,7 +150,7 @@ pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved>
     Ok(Resolved {
         recipes: Recipes {
             name: input.name.clone(),
-            shown: Box::new([]),
+            shown: way.headline.clone(),
             source: input.source.clone(),
             revision: input.revision,
             parameters,

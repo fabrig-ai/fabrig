@@ -194,6 +194,16 @@ fn begin_chat(world: &mut World, key: u8, call: StartChat) -> ApplicationAnswer 
     application(world, key, u64::from(key), Application::StartChat(Box::new(call)))
 }
 
+#[track_caller]
+fn assert_work_shown(world: &mut World, task: u64, way: &[u8], shown: &[u8]) {
+    let core::reads::Answer::Document(document) = world.party_read(core::reads::Read::Task { task }) else {
+        panic!("read task {task}")
+    };
+    let core::documents::Document::Task(row) = *document else { panic!("task page for {task}") };
+    let recipes = row.recipes.expect("work root's recipes");
+    assert_eq!((recipes.name.as_ref(), recipes.shown.as_ref()), (way, shown));
+}
+
 pub(super) fn started(answer: ApplicationAnswer, expected_way: &[u8]) -> Started {
     let ApplicationAnswer::Work(WorkOutcome::Started { task, way, source, ignored }) = answer else {
         panic!("start refused: {answer:?}");
@@ -994,6 +1004,11 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
             assert_eq!(test_access::core(world.root.test_engine()).work(task).unwrap().revision, 0);
             assert_eq!(available.offered[index].default, default.is_none());
             default.get_or_insert(offered.name);
+            match offered.name {
+                b"change" => assert_work_shown(&mut world, task, b"change", b"Change"),
+                b"goal" => assert_work_shown(&mut world, task, b"goal", b"Goal"),
+                _ => {}
+            }
         }
     }
     started(start(&mut world, 157, call(None)), default.expect("stock default"));
@@ -1197,6 +1212,7 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
     request.values.approvals = Some(Box::new([]));
     let original = start(&mut world, 151, request.clone());
     let (task, _, _) = started(original.clone(), b"give");
+    assert_work_shown(&mut world, task, b"give", b"Give it");
     let held = test_access::core(world.root.test_engine()).work(task).unwrap().clone();
     assert_eq!(held.revision, first.number);
     let new = publish(
@@ -1213,6 +1229,7 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
     let moved = ApplicationAnswer::Work(WorkOutcome::Moved { revision: new.number });
     let move_work = Application::MoveWork { task };
     assert_eq!(application(&mut world, 152, 152, move_work.clone()), moved);
+    assert_work_shown(&mut world, task, b"give", b"Give it now");
     let updated = test_access::core(world.root.test_engine()).work(task).unwrap();
     assert_eq!(updated.revision, new.number);
     assert_ne!(updated.source, held.source);
