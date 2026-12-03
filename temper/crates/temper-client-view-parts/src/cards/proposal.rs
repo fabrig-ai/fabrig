@@ -908,8 +908,8 @@ fn review_model(value: &c::ReviewValue) -> Option<&c::CatalogueEntry> {
 }
 fn model_name(model: &c::CatalogueEntry, words: &Words) -> Box<[u8]> {
     match &model.shown {
-        Some(shown) => skein_lib::bytes::copy_of(shown.bytes()),
-        None => words.model_name(model.model.name.bytes()),
+        Some(shown) => crate::words::shown(shown.bytes(), words),
+        None => crate::words::shown(&words.model_name(model.model.name.bytes()), words),
     }
 }
 fn model_previous(model: &c::CatalogueEntry, words: &Words) -> Box<[u8]> {

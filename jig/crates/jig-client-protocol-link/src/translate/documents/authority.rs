@@ -62,7 +62,10 @@ pub(crate) fn authority_fields(value: &w::Authority, limits: &Limits) -> Result<
         None => None,
     };
     Ok(c::Authority {
-        models: crate::translate::model_sets::decode(value.models.as_ref())?,
+        models: crate::translate::model_sets::decode(
+            value.models.as_ref(),
+            limits.receiving().model_set_names_names_item,
+        )?,
         tools: value.tools,
         grants: grant_piece(&value.grants, limits, limits.client().authority)?,
         delegation: delegation_fields(&value.delegation, limits)?,

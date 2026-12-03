@@ -1,4 +1,6 @@
-//! Round trips at the shipped client bounds (temper/docs/design/client/testing.md, 5).
+//! Engine and client bounds at the shipped presets (temper/docs/design/client/testing.md, 5).
 
 mod authorities;
+mod forge;
 mod proposals;
+mod settings;

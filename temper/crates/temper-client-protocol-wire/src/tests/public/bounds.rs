@@ -3,16 +3,8 @@ use crate::v1::Record;
 use crate::{Bounds, public_bounds, public_limits, public_v1 as w};
 use skein_lib::{List, Reader, Writer};
 
-const BOUNDS: Bounds = Bounds {
-    segments: 3,
-    segment_bytes: 8,
-    gates: 2,
-    approvals: 1,
-    field_bytes: 16,
-    checks: 2,
-    contexts: 2,
-    refusal_bytes: 64,
-};
+const BOUNDS: Bounds =
+    Bounds { segments: 3, segment_bytes: 8, gates: 2, approvals: 1, field_bytes: 16, checks: 2, refusal_bytes: 64 };
 
 fn gate() -> w::PublicGate {
     w::PublicGate { number: u64::MAX, kind: w::PublicGateKind::Check, blocks: true, verdict: w::PublicVerdict::Changes }
@@ -225,7 +217,6 @@ fn public_limits_follow_the_panels() {
         approvals: panels.landing_rule_approvals,
         field_bytes: panels.adopt_owner,
         checks: panels.adopt_checks,
-        contexts: panels.rule_contexts,
         refusal_bytes: panels.core_refused_refusal,
     };
     assert_eq!(public_limits(&ceilings), Some(limits));

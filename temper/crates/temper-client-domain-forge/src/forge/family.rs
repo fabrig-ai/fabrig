@@ -441,7 +441,6 @@ mod tests {
             approvals: 1,
             field_bytes: 4,
             checks: 1,
-            contexts: 1,
             refusal_bytes: 64,
         })
         .expect("test bounds");
