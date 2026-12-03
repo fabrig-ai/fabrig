@@ -4,3 +4,4 @@
 
 
 - **Not yet:** 1.4: an application's streams.
+- **Not yet:** 1.1: the summary name's defaulted mark [in flight: change 32132].
