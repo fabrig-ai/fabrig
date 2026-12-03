@@ -7,4 +7,3 @@
   words to those three cases. Key add or replace and sign-in start or
   finish retain generic not-offered words because the core maps several
   causes to that refusal. Distinguishing them remains `README.md`, section 11's work.
-- **Not yet:** 1: `work start`'s model flags and help in place of `goal start`'s [in flight: change 31931]

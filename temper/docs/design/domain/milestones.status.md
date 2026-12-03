@@ -8,4 +8,3 @@
   change 8087].
 
 - **Design departs:** 7: an ended milestone's totals come from the forge's row alone; jig's ended record is not read, since its archive loader serves no forge read. One whose row was dropped (section 8's bound) answers `not_milestone`.
-- **Not yet:** 4 and 11: a milestone's goals added by `work start --into` [in flight: change 31931]

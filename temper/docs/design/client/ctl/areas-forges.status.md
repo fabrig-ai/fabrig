@@ -11,4 +11,3 @@
   protection and `repository adopt`'s warning. Giving the bot admin would
   let its tokens change protection; reading through the site admin remains
   deferred in `README.md`, section 11.
-- **Not yet:** 1: refusals printed as `work start` prints them [in flight: change 31931]

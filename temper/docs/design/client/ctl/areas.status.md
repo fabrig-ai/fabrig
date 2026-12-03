@@ -20,4 +20,3 @@
   `task hand-back` do so for a person task. The `plainer-panels` request of
   2026-11-06 left the line, saying nothing else changes, so the page's
   `taken by:` stands beside it.
-- **Not yet:** 8: `work start`'s `--into` in place of `milestone new` and `goal start --milestone` [in flight: change 31931]
