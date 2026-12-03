@@ -169,7 +169,9 @@
     and left; its live subtree counted by phase class, with how many are
     held below; its direct delegates counted, those done and all of them,
     cancelled ones left out, true however many they are and whichever
-    page shows them (`../../../domain/tasks/README.md`, section 3); and, for a task
+    page shows them (`../../../domain/tasks/README.md`, section 3); its work and
+    its recipe, and a work's root its recipes' name, shown name, source
+    and revision (`../../../domain/tasks/recipes.md`, 8); and, for a task
     with a conversation, its requester's
     read position over its turns and their unread count;
   - *a chip:* a task's number, title, its name where its requester gave

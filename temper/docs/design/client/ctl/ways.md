@@ -1,7 +1,8 @@
 # Ways from the terminal
 
 Provisional, 2026-11-28, revised 2026-12-03 from
-`../../draft/ways-only.md`, 4.4 and 6.3, for one start, from
+`../../draft/ways-only.md`, 4.4 and 6.3, for one start and a work's
+way in `task show`, from
 `../../draft/ways.md`, section 4, and
 `../../draft/ways-temper-dir.md`, section 2
 (`../../draft/ways.execution.md`, W4; the ways' models, W6, and the
@@ -148,9 +149,24 @@ moves running work to its way's newest revision. What a start does is
   each a list of at most 8 lines, one per recipe, `RECIPE: PART; PART`,
   of at most 480 bytes, cut at a character's end with `…`, defaulting
   to none. A client of the build before reads the ways without them.
-- **`task show`** prints a task's way, `way: NAME (SOURCE), recipe:
-  RECIPE`, from jig's task read (`jig/docs/design/domain/tasks/recipes.md`,
-  8), and nothing for work of no way.
+- **`task show`** prints a task's way from jig's task read
+  (`jig/docs/design/domain/tasks/recipes.md`, 8), after its
+  `requester:` line (`results.md`, 1), so a person reads a piece of
+  work by its way's own words (`../../draft/ways-only.md`, 6.3):
+  - where the read names the work's recipes, a root's, `way: NAME ·
+    SHOWN · SOURCE · revision R`, SHOWN and its separator left out where
+    it is empty: ``way: change · Change · acme/shop at 1a2b3c4d5e6f ·
+    revision 41``;
+  - where the task has a recipe, `recipe: RECIPE`, then ` · work: task
+    W` where W, its work's root, is another task: ``recipe: reviewer ·
+    work: task 40``;
+  - a chat's root, its recipes named `chat`, `chat: SOURCE` in place of
+    both; a task of no work, ended or live, and a task of a work made
+    from no recipe, neither.
+
+  `--json` keeps the read's members: `work` where it isn't 0, `recipe`
+  where there is one, and `way`, `{name, shown, source, revision}`,
+  where the read names the recipes, a chat's among them.
 
 ## 5. Testing
 
@@ -176,6 +192,10 @@ temper's world.
   from the gallery; a name the gallery lacks, an entry that is no way
   and a held way, each refused in its words, writing nothing.
 - **`way update`,** moved and refused.
+- **`task show`,** text and `--json`: a root of a way's work, with a
+  shown name and with none; another task of it, with a recipe and with
+  none; a chat's root; a root whose read names no recipes; a task of no
+  work.
 
 ## 6. Later
 
