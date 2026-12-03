@@ -1,5 +1,5 @@
 //! Home's entry looks cross the real roots (temper/docs/design/testing/tiers.md,
-//! 1.1; temper/docs/design/domain/forge/attention.md, 2; temper/docs/design/client/pages/README.md).
+//! 1.1; temper/docs/design/domain/forge/attention.md, 2; temper/docs/design/client/pages/home.md, 1.1).
 use jig_client::{Handle, Key, Latest};
 use jig_client_kit::harness::{App, ClientId, Duty, Front};
 use skein_lib::{Duration, Env, Queue, Time, Wall};
@@ -59,8 +59,12 @@ impl Story {
         // The session also holds trials and a running trial task.
         limits.client.domain.handles = 18;
         limits.client.domain.watches = 18;
+        Self::with_front(limits, Joint::with_status_people(fixtures::SEED, limits))
+    }
+
+    fn with_front(limits: temper_client_domain::Limits, front: Joint) -> Self {
         Self {
-            front: Joint::with_status_people(fixtures::SEED, limits),
+            front,
             probes: Vec::new(),
             env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             refuse_status: None,
@@ -78,15 +82,24 @@ impl Story {
     }
 
     fn with_landing() -> Self {
-        let mut story = Self::new();
-        story.front = Joint::with_status_landing(fixtures::SEED, story.env.limits);
-        story
+        // Leave room for the Changes watch alongside the other Home watches.
+        let limits = fixtures::domain_limits();
+        Self::with_front(limits, Joint::with_status_landing(fixtures::SEED, limits))
+    }
+
+    fn begin_landing(&mut self) -> u64 {
+        let change = self.front.begin_status_landing();
+        self.pump();
+        change
     }
 
     fn land(&mut self) {
-        let goal = self.front.begin_status_landing();
-        self.pump();
-        self.finish_landing(goal, goal);
+        let change = self.begin_landing();
+        self.complete_landing(change);
+    }
+
+    fn complete_landing(&mut self, change: u64) {
+        self.finish_landing(change, change);
         let Record::Forge { row } = self
             .front
             .engine
@@ -103,16 +116,20 @@ impl Story {
             self.front.engine.store.rows.values().any(|record| {
                 matches!(record, Record::Forge { row } if matches!(row.as_ref(),
                 forge::Stored::LandingLog(log) if log.landings.iter()
-                    .any(|landing| landing.changes.iter().any(|change| change.task == goal))))
+                    .any(|landing| landing.changes.iter().any(|member| member.task == change))))
             }),
             "the real landing log holds the change"
         );
     }
 
+    fn advance_landing(&mut self, root: u64) {
+        self.front.approve_status_landing(root);
+        self.after(self.front.engine.env.limits.forge.client.poll);
+    }
+
     fn finish_landing(&mut self, root: u64, change: u64) {
         for _ in 0..LANDING_ROUNDS {
-            self.front.approve_status_landing(root);
-            self.after(self.front.engine.env.limits.forge.client.poll);
+            self.advance_landing(root);
             if self.front.engine.task(change).is_none() {
                 return;
             }
@@ -256,11 +273,21 @@ impl Story {
         view
     }
 
-    fn choose_brief(&mut self) {
-        self.event(
-            CLIENT,
-            Event::Act { action: Action::Pages(Act::Home(home::Act::Choose(home::Mode::Brief))) }.into(),
-        );
+    fn choose_home(&mut self, mode: home::Mode) {
+        self.event(CLIENT, Event::Act { action: Action::Pages(Act::Home(home::Act::Choose(mode))) }.into());
+    }
+
+    fn queue_tile(&self) -> String {
+        let view = self.view();
+        let nodes = Temper::tree(&view).nodes();
+        let at = nodes
+            .iter()
+            .position(|node| node.role == skein_ui::Role::Link && node.name.as_deref() == Some(b"Landing queue"))
+            .expect("Dashboard's Landing queue tile");
+        let end = at + usize::try_from(nodes[at].size).expect("tile subtree size");
+        let text =
+            nodes[at..end].iter().flat_map(|node| node.text.iter()).flat_map(|run| run.text.iter().copied()).collect();
+        String::from_utf8(text).expect("Landing queue words")
     }
 
     fn words(&self) -> String {
@@ -488,7 +515,7 @@ fn a_plans_project_has_its_brief_on_a_return_past_the_sitting() {
     assert!(brief.purposes.is_empty());
     // The last look already saw the landing, so the return opens Dashboard and deliveries keep its mode.
     assert_eq!(story.facts().mode, home::Mode::Dashboard);
-    story.choose_brief();
+    story.choose_home(home::Mode::Brief);
     let words = story.words();
     for expected in ["1 change landed on the local forge.", "Written by the status agent"] {
         assert!(words.contains(expected), "Home shows {expected}: {words}");
@@ -767,9 +794,31 @@ fn coming_back_after_a_landing_says_what_landed() {
     story.enter();
     let first = story.looked(fixtures::PARTY).expect("first sitting");
     assert_eq!(story.facts().landed_since(), 0);
-    story.go(CLIENT, fixtures::inbox());
+    // A check started at epoch would read "1 min", not "under 1 min".
     story.after(Duration::from_secs(60));
-    story.land();
+    // Hold the queue's merge without holding back the change's CI or review.
+    story.front.engine.root.hold_landings(true);
+    let change = story.begin_landing();
+    for _ in 0..LANDING_ROUNDS {
+        story.advance_landing(change);
+        if story.front.engine.root.forge().inspection_merge_withheld(change) {
+            break;
+        }
+    }
+    assert!(story.front.engine.root.forge().inspection_merge_withheld(change), "the merge is ready but withheld");
+    assert_eq!(story.queue_tile(), "Landing queue 1 · 1 change · checks running under 1 min · nothing has landed yet");
+    story.go(CLIENT, fixtures::inbox());
+    story.front.engine.root.hold_landings(false);
+    // Wake the first change with a forge hint rather than restarting the fixture to lift the hold.
+    let row = story.front.engine.store.change(change).expect("first change");
+    story.front.engine.send(temper_engine_domain::Event::Forge(Box::new(forge::Event::Hint {
+        hint: skein_forge::api::Hint {
+            repository: row.repository,
+            change: skein_forge::api::Change::Branch(row.branch),
+            key: None,
+        },
+    })));
+    story.complete_landing(change);
     assert_eq!(story.looked(fixtures::PARTY), Some(first.clone()), "landing while away does not look");
     story.after(Duration::from_secs(31 * 60));
     story.go(CLIENT, Address::Home { project: PROJECT });
@@ -781,6 +830,8 @@ fn coming_back_after_a_landing_says_what_landed() {
     assert_eq!(second.previous, Some(first.latest));
     assert_eq!((second.seen, second.next_seen), (0, 1));
     assert_eq!(story.front.status_looks(CLIENT), 2);
+    story.choose_home(home::Mode::Dashboard);
+    assert_eq!(story.queue_tile(), "Landing queue 0 · nothing queued · main moved 31 min ago");
 }
 
 #[test]
@@ -982,7 +1033,7 @@ fn an_unpaid_status_run_leaves_home_saying_when_the_last_change_landed_and_why_n
     assert_eq!(facts.running, None, "the unfunded run was refused");
     assert!(facts.unpaid.is_some(), "no room in the reader's pool makes the brief unpaid");
     // Nothing landed since the last sitting. The unpaid explanation belongs to Brief, not Dashboard.
-    story.choose_brief();
+    story.choose_home(home::Mode::Brief);
     let view = story.view();
     assert!(Temper::tree(&view).nodes().iter().any(|node| node.role == skein_ui::Role::Heading { level: 1 }
         && node.name.as_deref() == Some(b"The last piece of work landed 31 minutes ago.")));
