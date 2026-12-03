@@ -1,5 +1,6 @@
 //! Engine and client bounds at the shipped presets (temper/docs/design/client/testing.md, 5).
 
 mod authorities;
+mod forge;
 mod proposals;
 mod settings;
