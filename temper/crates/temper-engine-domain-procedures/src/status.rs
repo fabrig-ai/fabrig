@@ -347,9 +347,7 @@ pub fn start_status_step(
         if let tasks::Party::Task(_) = word.from {
             match &word.kind {
                 tasks::MessageKind::Result(tasks::ResultKind::Report) => {
-                    let (sentence, _) = forge::status_paragraphs(&word.words);
-                    let report = if sentence.is_empty() { None } else { Some(word.words.clone()) };
-                    finish(forge, work, task, report);
+                    finish(forge, work, task, Some(word.words.clone()));
                     return;
                 }
                 tasks::MessageKind::Result(tasks::ResultKind::Failed | tasks::ResultKind::Cancelled) => {

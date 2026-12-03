@@ -18,7 +18,7 @@ This document holds home on All projects, split from [`home.md`](home.md).
   project's Home's. One column of prose, in this order, each part drawn
   by its rule (`home.md`, 1, *A page's parts*):
   - *Its reads.* On entering, for each project read, the subject
-    `status` (`../forge/records.md`) and `Looked` once, so that each project's `previous`
+    `status` (`../forge/records.md`) and `Looked` once, its act `look`, so that each project's `previous`
     and `seen` move as its Home's entry moves them; the inbox unfiltered
     and the subject `approvals`, as *Needs you* reads them across projects.
     Its `decided` documents and showing tasks use the shared *Decided for
@@ -59,13 +59,12 @@ This document holds home on All projects, split from [`home.md`](home.md).
       in PROJECT."; for N 0, with a `last_main` on any project shown, "The
       last piece of work landed SPAN ago.", the newest, SPAN the kicker's word, "just now" under a
       minute; nothing with nothing landed. It never says a brief's
-      `sentence`: across projects the headline is code's;
+      points: across projects the headline is code's;
     - *the lede:* the briefs joined, `all_home::brief`: each project's
-      brief that is new to the person by Home's rule (`home.md`, 1, *Home on any
-      project*), newest `at` first, at most four, each its project's name
-      and ": " in the strong weight, then the first sentence of its `lede`,
-      up to and with the first ".", "!" or "?" that ends the lede or is
-      followed by a space, the whole lede with none. The name says whose,
+      brief that is new to the person by Home's rule (`home.md`, 1, *The
+      brief*), newest `at` first, at most four, each its project's name
+      and ": " in the strong weight, then the brief's first point
+      (`../../domain/forge/attention.md`, 3, *Heard*). The name says whose,
       since the person's brief in each project is written in that project's words
       (`../../draft/surfaces.md`, 15, its default);
     - *the byline:* "Each project's brief, its first line · the newest,
@@ -73,8 +72,8 @@ This document holds home on All projects, split from [`home.md`](home.md).
       project's name with "'s", and 07:52 that brief's `at` by
       `../view.md`, 6's *clock*, in `temper-home-byline`: the same words
       whether one brief is joined or four. A project's Home keeps its own
-      byline, "Written by the status agent at 07:52" (*Home on any
-      project*). With no brief new, neither lede nor byline.
+      byline, "Written by the status agent at 07:52" (`home.md`, 1, *The
+      brief*). With no brief new, neither lede nor byline.
 
     Until a project's status is shown it counts nothing; while none is,
     the intro has its kicker's day and time and its needs sentence alone,
@@ -82,10 +81,9 @@ This document holds home on All projects, split from [`home.md`](home.md).
   - *Needs you,* across projects: the open cards of the unfiltered inbox
     with every `approvals` row, each card's from line with its project's
     chip; "All needs" and "N more" open `Inbox` unfiltered. A project's
-    Home is compact (`home.md`, 1, *Its lines*); this one keeps its cards
+    Home draws no needs (`home.md`, 1, *What left it*); this one keeps its cards
     (`../../draft/home-at-a-glance.md`, 2): its first three open cards in
-    Needs you's order, each drawn whole as a project's Home draws its
-    first need (`home.md`, 1, *The first need*); then, with more than
+    Needs you's order, each drawn whole (*Its cards*, below); then, with more than
     three open, `temper-home-more`, 13.5 px and muted: with four open, "One
     more", a link, then on the same line the fourth card's severity glyph
     where it is a finding's (`home-findings.md`, 1), and its short line: a
@@ -97,19 +95,71 @@ This document holds home on All projects, split from [`home.md`](home.md).
     finding's severity word after its title: "One more: TITLE · high ·
     review · 1 d". Where two cards or more are drawn and every one of them
     has the same reason line, it is said once, under the cards and the
-    *More* line, in its plural form, as `home.md`, 1, *One why* words it,
+    *More* line, in its plural form (`needs-you.md`, 1, *Why it reached
+    you*, *In the plural*),
     with its Stop asking by the first card's object, and no card draws its
     own; otherwise each card says its own.
+  - *Its cards,* each drawn whole, as Needs you draws its card, a
+    `temper-need-card` (the whole story's `home.html`, `.card.need`), in
+    Needs you's order (`needs-you.md`, 1, *What the client keeps*: a card
+    about findings by its highest severity, high first, any other card
+    with high's, then the oldest first). A
+    finding the person holds is a card of its own, drawn as
+    `home-findings.md`, 1, *A finding's own card* says; any other card has:
+    - *its from line,* mono and muted, its work's names in ink, as
+      *Needs you*'s card draws them (`needs-you.md`, 1, *The card*):
+      the project's chip, `temper-chip`, its name; the milestone and the
+      goal it comes from, as *Needs you*'s from line names them
+      (`needs-you.md`, 1, *The card*); the asked task's link as
+      the inbox's card has it; its kind and age ("Add a README · a
+      question · 4 min"); " · later" on a card marked later;
+    - *its question* in `.q`, 17px: its SHORT (`needs-you.md`, 1,
+      *SHORT*); a held card's why it's held (`needs-you.md`, 1, *Why
+      it's held*: "Forge could not release this task's resources."), a
+      funds card's "S of L used." and an approval's question as on
+      *Needs you*; none on a person task's card, whose from line names
+      its title (`needs-you.md`, 1, *Its title once*). A held card says
+      nothing more of its hold: "Land Fork core crash sweeps at their
+      held prefixes · held · 4 min", then its question, its reason
+      line and Release and Leave held;
+    - *an approval's size,* under its question, its row of chips as on
+      *Needs you* (`../forge/README.md`, 4.1, *Its size*), as
+      `pair/home.html` draws it; none without one;
+    - *its reason line,* under the question, as *Needs you*'s on the
+      signal ground, ending in "Stop asking" alone (`needs-you.md`, 1,
+      *Why it reached you* and *Stop asking*), but where it is said
+      once for every card drawn (*Needs you, across projects*, above);
+    - *its acts* in a row, min-height 40, the recommended one first and
+      primary, the others quiet: a question's choices, the recommended
+      one first as *Needs you* orders them, then "Tell it something
+      else", a link that opens *Needs you* at that card (`needs-you.md`, 1, *At*);
+      a proposal's Accept and Reject, a held task's and a funds card's
+      Release and Leave held, through the confirmation they have
+      (`../root.md`, 1.6); an approval's "Review on FORGE ↗" (`needs-you.md`, 1, *An
+      approval*), then "Tell it something else". A question in words
+      in no line form has "Tell it something else" alone, primary.
+      A choice answers in place, as on *Needs you*, with its held send
+      and its Undo.
+    - *On a phone* (the whole story's `phone-home.html`) a card keeps its
+      from line and its question; its recommended act is a full-width
+      button, at least 44 pixels tall, then "More", quiet, which opens
+      *Needs you* at that card; an approval's recommended act is its
+      "Review on FORGE ↗". An approval's size reads as
+      `pair/phone-home.html` has it, "+A -D" alone, small and muted, with
+      no chip's border or ground, its files' words, " in N files", in an
+      element of their own that the phone's width hides. The browser's
+      alone.
+    - *In the terminal* a card prints as its card.
   - *Decided for you,* a region named "Decided for you", drawn while a
     row shows (`shared-behaviour.md`, 1, *Away*: a row shows for 24 hours from its `at`): its
     head the level-2 heading "Decided for you · N", N every row showing
     across the projects read, and at its right "What reaches you", to the
     open project's `Settings { project }`, whose How work runs tab holds
     what reaches the person; then at most seven rows, the newest kept,
-    oldest first, each a `temper-decision` as a project's Home draws it
+    oldest first, each a `temper-decision` as Needs you draws it
     (`shared-behaviour.md`, 1, *Away*, *Home, while a decision shows*): mono "PROJECT · TITLE ·
     01:05", then the question, what it took and why, and at its right what
-    a project's Home has there, "Overturn" on a live task. Overturn is
+    Needs you has there, "Overturn" on a live task. Overturn is
     *Away*'s act under the row's project.
   - *Projects,* a region named "Projects", while the person is in two
     projects or more: its head the level-2 heading "Projects"; then

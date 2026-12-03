@@ -775,9 +775,18 @@ fn home_and_needs_stay_across_projects_in_the_rail_and_phone_tabs() {
             ];
             for (name, target, current, expected) in links {
                 let mut found = List::with_capacity(2);
-                for node in view.tree().nodes() {
-                    if node.role == Role::Link && node.name.as_deref() == Some(name) {
-                        found.push((node.id, node.states.as_slice().contains(&skein_ui::State::Current))).unwrap();
+                let nodes = view.tree().nodes();
+                for (start, region) in nodes.iter().enumerate() {
+                    if !region.styles.as_slice().contains(&crate::look::RAIL)
+                        && !region.styles.as_slice().contains(&crate::look::TABBAR)
+                    {
+                        continue;
+                    }
+                    let end = start.checked_add(usize::try_from(region.size).unwrap()).unwrap();
+                    for node in &nodes[start..end] {
+                        if node.role == Role::Link && node.name.as_deref() == Some(name) {
+                            found.push((node.id, node.states.as_slice().contains(&skein_ui::State::Current))).unwrap();
+                        }
                     }
                 }
                 assert_eq!(found.len(), expected, "{name:?}");

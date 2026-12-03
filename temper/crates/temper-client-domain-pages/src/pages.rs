@@ -129,9 +129,11 @@ pub struct Pages {
     watching: bool,
     accounts_watching: bool,
     live_me_digest: Option<[u8; 32]>,
+    hidden: bool,
     shown: u64,
     pub inbox: Option<inbox::Inbox>,
     pub home: Option<home::Home>,
+    quiet_looks: skein_lib::Set<jig_client::Key>,
     all_home: Option<all_home::AllHome>,
     launchpad: bool,
     left_off: Option<launchpad::LeftOff>,
@@ -252,6 +254,7 @@ pub enum Act {
     AddClose,
     AddSubmit,
     /// Skip this project's To begin (client/pages/README.md).
+    Home(home::Act),
     SkipToBegin,
     /// Ready's name field.
     DefaultName {
@@ -486,9 +489,11 @@ impl Pages {
             watching: false,
             accounts_watching: false,
             live_me_digest: None,
+            hidden: false,
             shown: 0,
             inbox: None,
             home: None,
+            quiet_looks: skein_lib::Set::with_capacity(u32::MAX),
             decided: decided::Store::new(),
             all_home: None,
             launchpad: false,
@@ -816,6 +821,11 @@ pub fn acted(pages: &mut Pages) {
 }
 #[expect(clippy::too_many_lines, reason = "one ordered dispatch routes page events and refreshes shared facts")]
 pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event, out: &mut Queue<Request>) {
+    if let Event::Told { told } = &event
+        && home::quiet_look_told(pages, told)
+    {
+        return;
+    }
     configure_stock_ways(pages, client);
     let event = terminal::prepare(pages, env, client, event, out);
     chat_inbox(pages, env, client, out);
@@ -1280,6 +1290,11 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
                 | Act::Cancel),
         } => confirmation(pages, env, client, act, out),
         Event::Act { act: Act::MakeDefault } => make_default(pages, out),
+        Event::Act { act: Act::Home(act) } => {
+            if let Some(home) = &mut pages.home {
+                home.act(act, env, &mut pages.serial, out);
+            }
+        }
         Event::Act { act: Act::SkipToBegin } => {
             if let Address::Home { project } = pages.address
                 && let Some(home) = &mut pages.home
@@ -1618,6 +1633,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
     // Home's project watches join the opening batch after the hello, beside the lists.
     if signed_in && let Some(home) = &mut pages.home {
         home.watch_status(&mut pages.next, env.limits.forge, out);
+        home.watch_dashboard(&mut pages.next, env.limits.client.domain.rows, out);
     }
     configure_project_needs(pages, env, client, signed_in, out);
     if let Address::Work { project, .. }
@@ -1706,20 +1722,12 @@ fn configure_project_needs(
         if let Some(goals) = &mut pages.goals {
             goals.project_needs(project.ended, latest);
         }
-        if !pages.launchpad && pages.home.is_some() && pages.inbox.is_none() {
-            let mut inbox = inbox::Inbox::for_project(project, pages.next, &env.limits);
-            if let Some(latest) = latest {
-                inbox.show_project(project, latest, out);
-            }
-            pages.next = inbox.next;
-            pages.inbox = Some(inbox);
-        }
     } else if let Some(goals) = &mut pages.goals {
         goals.project_needs(false, None);
     }
 }
 
-fn project_needs_told(pages: &mut Pages, client: &Client, told: &Told, out: &mut Queue<Request>) -> bool {
+fn project_needs_told(pages: &mut Pages, client: &Client, told: &Told) -> bool {
     let Some(project) = &mut pages.needs.project else { return false };
     if let Told::Changed { handle } = told
         && *handle == project.handle
@@ -1728,13 +1736,6 @@ fn project_needs_told(pages: &mut Pages, client: &Client, told: &Told, out: &mut
             && let Some(latest) = project.latest(client)
         {
             project.receive(latest);
-            if let Some(inbox) = &mut pages.inbox
-                && inbox.entries == *handle
-            {
-                inbox.next = inbox.next.max(pages.next);
-                inbox.show_project(project, latest, out);
-                pages.next = inbox.next;
-            }
         }
         return true;
     }
@@ -1894,7 +1895,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     if chat_name::told(pages, &told) {
         return true;
     }
-    if project_needs_told(pages, client, &told, out) {
+    if project_needs_told(pages, client, &told) {
         return true;
     }
     if pages.builders.told(client, &told, &mut pages.serial, out)
@@ -2001,7 +2002,10 @@ pub fn next_deadline(pages: &Pages) -> Option<Time> {
             activity::earliest(activity::earliest(remembered, inbox), pages.team.next_deadline()),
             pages.limit_settings.next_deadline(),
         ),
-        activity::earliest(activity::earliest(task, chat), pages.needs.next_deadline()),
+        activity::earliest(
+            activity::earliest(task, chat),
+            activity::earliest(pages.needs.next_deadline(), home::next_deadline(pages)),
+        ),
     )
 }
 #[must_use]
@@ -2973,6 +2977,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::WayStop { .. }
         | Act::UseWay { .. }
         | Act::KeepWay { .. }
+        | Act::Home(_)
         | Act::SkipToBegin
         | Act::Playground
         | Act::RetryPlayground
@@ -3204,6 +3209,9 @@ fn awaits_first_read(thread: &jig_client::thread::Thread) -> bool {
 fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<Request>) {
     match link {
         Link::SignedOut | Link::OutOfDate => {
+            if let Some(home) = &mut pages.home {
+                home.pause_looks();
+            }
             pages.live_me_digest = None;
             if let Some(page) = &mut pages.waits {
                 page.reset(out);
@@ -3233,12 +3241,6 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             }
             pages.accounts = accounts::Accounts::default();
             leave_project_needs(pages, out);
-            if let Address::Home { .. } = pages.address
-                && !pages.launchpad
-                && let Some(inbox) = pages.inbox.take()
-            {
-                pages.next = pages.next.max(inbox.leave(out));
-            }
             pages.needs.configure(false, limits, out);
             pages.needs = needs::Session::default();
             pages.was_on = None;

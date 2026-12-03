@@ -80,8 +80,8 @@ fn an_agents_task_without_a_priority_has_the_agent_shape() {
     const PARTY: u64 = 73;
     const PROCEDURE: u32 = 2;
     const CASES: &[(Option<u32>, c::ChipExecutor, Shape)] = &[
-        (Some(PRIORITY), c::ChipExecutor::Agent { charter: CHARTER }, Shape::Tracked),
-        (None, c::ChipExecutor::Agent { charter: CHARTER }, Shape::Agent),
+        (Some(PRIORITY), c::ChipExecutor::Agent { charter: CHARTER, scope: None }, Shape::Tracked),
+        (None, c::ChipExecutor::Agent { charter: CHARTER, scope: None }, Shape::Agent),
         (
             Some(PRIORITY),
             c::ChipExecutor::Procedure { connector: fixtures::FORGE, kind: PROCEDURE },
@@ -96,7 +96,7 @@ fn an_agents_task_without_a_priority_has_the_agent_shape() {
         let (mut page, mut f) = opened();
         let mut task = f::task();
         task.priority = *priority;
-        task.chip.executor = *executor;
+        task.chip.executor = executor.clone();
         f::deliver(&mut f.client, f.watch, task);
         page.told(Time::ZERO, &f.client, Told::Changed { handle: page.document }, &mut f.out);
         assert_eq!(page.shape, *expected, "{priority:?}, {executor:?}");
@@ -909,7 +909,7 @@ fn page_act(pages: &mut Pages, client: &jig_client::Client, act: Act) -> Queue<R
 fn offered_task(kind: c::ActKind, admission: Option<c::Admission>) -> c::Task {
     let mut task = f::task();
     task.priority = None;
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     task.acts = match admission {
         Some(admission) => fixtures::acts::offered(kind, admission),
         None => List::with_capacity(0),
@@ -1387,7 +1387,7 @@ fn every_procedure_reads_its_ended_children_on_its_own_handle() {
 #[test]
 fn agent_and_person_tasks_do_not_read_ended_children() {
     for executor in [
-        c::ChipExecutor::Agent { charter: 1 },
+        c::ChipExecutor::Agent { charter: 1, scope: None },
         c::ChipExecutor::Party { party: 73 },
         c::ChipExecutor::Role { project: fixtures::PROJECT, role: 1 },
     ] {
@@ -1496,7 +1496,7 @@ fn goal() -> (Task, f::Fixture) {
     let (mut page, mut fixture) = opened();
     while fixture.out.pop().is_some() {}
     let mut task = f::task();
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     task.priority = Some(PRIORITY);
     f::deliver(&mut fixture.client, fixture.watch, task);
     page.told(Time::ZERO, &fixture.client, Told::Changed { handle: page.document }, &mut fixture.out);

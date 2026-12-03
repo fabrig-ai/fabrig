@@ -459,7 +459,7 @@ fn role_list_reads_label_three_and_each_now_headline() {
             }
         );
         let mut row = f::task_line();
-        row.chip.executor = c::ChipExecutor::Agent { charter: 13 };
+        row.chip.executor = c::ChipExecutor::Agent { charter: 13, scope: None };
         row.chip.phase = c::Phase::Idle;
         row.budget.left = 47;
         let mut second = row.clone();

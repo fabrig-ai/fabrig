@@ -43,26 +43,6 @@ pub(crate) fn from_title(
     linked: bool,
 ) {
     if let needs::Need::Card(card) = need
-        && let Some(from) = &card.from_project
-    {
-        if let Some(part) = &from.part
-            && let Some(milestone) = &part.milestone
-            && let Some(goal) = &part.goal
-            && source.is_some()
-            && !person_question_is_goal(card, goal.task)
-        {
-            from_link(b, &milestone.title, Some(milestone.task), bindings, linked, true);
-            b.text(Run::Plain, " › ".as_bytes());
-            from_link(b, &goal.title, Some(goal.task), bindings, linked, false);
-            if source == Some(goal.task) {
-                return;
-            }
-            b.text(Run::Plain, " › ".as_bytes());
-        }
-        from_link(b, title, source, bindings, linked, false);
-        return;
-    }
-    if let needs::Need::Card(card) = need
         && let Some(task) = card.document()
         && let Some(lineage) = temper_client_domain::milestones::lineage(task)
     {
@@ -79,12 +59,6 @@ pub(crate) fn from_title(
     } else {
         from_link(b, title, source, bindings, linked, false);
     }
-}
-fn person_question_is_goal(card: &Card, goal: u64) -> bool {
-    if let Some(person) = person_in_words(card) {
-        return person.task.task == goal;
-    }
-    false
 }
 fn from_link(
     b: &mut Builder,

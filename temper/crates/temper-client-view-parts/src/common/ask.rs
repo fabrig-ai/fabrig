@@ -233,13 +233,6 @@ fn title_for(card: &Card, w: &Words, numbered: Word) -> Box<[u8]> {
     if let Some(person) = person_in_words(card) {
         match person.requester {
             Requester::Task(task) => {
-                if let Some(from) = &card.from_project
-                    && let Some(part) = &from.part
-                    && let Some(requester) = &part.requester
-                    && !requester.title.is_empty()
-                {
-                    return super::chat::row_title(&requester.title);
-                }
                 if let Some(document) = card.document()
                     && !document.chip.title.bytes().is_empty()
                 {

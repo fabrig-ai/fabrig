@@ -267,7 +267,7 @@ fn needs(w: World) -> c::Needs {
 /// The gallery's T10 is Ask temper beside ordinary chats.
 fn asking_chip(chip: &mut c::Chip) {
     if chip.task == 10 {
-        chip.executor = c::ChipExecutor::Agent { charter: 11 };
+        chip.executor = c::ChipExecutor::Agent { charter: 11, scope: None };
     }
 }
 /// The Ask temper gallery states list template 5 and its creating bounds.
@@ -417,7 +417,7 @@ fn agent_work_task() -> c::Task {
     let mut task = chat_work::task("chat-work-running");
     task.label = 0;
     task.flags.conversation = false;
-    task.chip.executor = c::ChipExecutor::Agent { charter: 11 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 11, scope: None };
     task.chip.details.details.executor = c::Executor::Agent { charter: 11 };
     task.chip.details.details.attempt = Some(1);
     task.chip.details.details.run_since = Some(Wall::from_nanos(chat_work::AT));
@@ -1721,7 +1721,7 @@ fn owner(chip: &mut c::Chip) -> (&mut c::ChipPhase, &mut c::ChipDetails) {
 }
 fn finish_document(mut t: c::Task) -> c::Task {
     let compact = t.chip.phase;
-    let executor = t.chip.executor;
+    let executor = &t.chip.executor;
     match executor {
         c::ChipExecutor::Agent { .. } => {}
         c::ChipExecutor::Job { .. }
@@ -1731,6 +1731,14 @@ fn finish_document(mut t: c::Task) -> c::Task {
             t.settings = None;
         }
     }
+    let executor = match executor {
+        c::ChipExecutor::Job { kind } => c::Executor::Job { kind: *kind },
+        c::ChipExecutor::Agent { charter, .. } => c::Executor::Agent { charter: *charter },
+        c::ChipExecutor::Procedure { connector, kind } => c::Executor::Procedure { connector: *connector, code: *kind },
+        c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {
+            unreachable!("worlds have agents and change procedures")
+        }
+    };
     let (phase, details) = owner(&mut t.chip);
     *phase = match compact {
         c::Phase::Ended | c::Phase::Done => c::ChipPhase::Ended,
@@ -1747,14 +1755,7 @@ fn finish_document(mut t: c::Task) -> c::Task {
         | c::Phase::Failed
         | c::Phase::Cancelled => c::ChipPhase::Active(c::RunStage::Idle),
     };
-    details.executor = match executor {
-        c::ChipExecutor::Job { kind } => c::Executor::Job { kind },
-        c::ChipExecutor::Agent { charter } => c::Executor::Agent { charter },
-        c::ChipExecutor::Procedure { connector, kind } => c::Executor::Procedure { connector, code: kind },
-        c::ChipExecutor::Party { .. } | c::ChipExecutor::Role { .. } => {
-            unreachable!("worlds have agents and change procedures")
-        }
-    };
+    details.executor = executor;
     details.wake = t.wake;
     details.budget = t.budget.clone();
     details.activity = t.activity;
@@ -2996,7 +2997,7 @@ fn chip(w: World, number: u64) -> c::Chip {
     t.chip.executor = if f.change {
         c::ChipExecutor::Procedure { connector: FORGE, kind: 1 }
     } else {
-        c::ChipExecutor::Agent { charter: f.charter }
+        c::ChipExecutor::Agent { charter: f.charter, scope: None }
     };
     t.budget = budget(&f);
     finish_document(t).chip
@@ -4381,7 +4382,7 @@ fn base_task(number: u64, title: &str) -> c::Task {
             name: None,
             task: number,
             title: doc(title),
-            executor: c::ChipExecutor::Agent { charter: 1 },
+            executor: c::ChipExecutor::Agent { charter: 1, scope: None },
             phase: c::Phase::Idle,
             details: Box::new(c::ChipPhaseFacts {
                 phase: c::ChipPhase::Active(c::RunStage::Idle),
@@ -4671,7 +4672,7 @@ fn shown_task(w: World, task: u64, then: Then) -> c::Task {
     }
     if then == Then::DelegatedGoal && task == 2 {
         t.priority = Some(1);
-        t.chip.executor = c::ChipExecutor::Agent { charter: 2 };
+        t.chip.executor = c::ChipExecutor::Agent { charter: 2, scope: None };
         t.chip.title = doc("Keep widget's CSV export reliable");
         t.flags.conversation = false;
         t.flags.listed = true;
@@ -4723,7 +4724,7 @@ fn shown_task(w: World, task: u64, then: Then) -> c::Task {
         t.priority = None;
         t.flags.conversation = false;
         t.flags.listed = true;
-        t.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+        t.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
         let hold = c::ChipHold {
             placed: Some(c::PlacedHold {
                 number: 1,
@@ -4808,7 +4809,7 @@ fn shown_task(w: World, task: u64, then: Then) -> c::Task {
                 t.priority = None;
                 t.flags.conversation = false;
                 t.flags.listed = true;
-                t.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+                t.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
                 t.chip.phase = c::Phase::Running;
                 t.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
                 t.acts = offers(&[c::ActKind::Stop, c::ActKind::Cancel]);
@@ -5341,6 +5342,10 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
         }),
         last_landed,
         last_main: last_landed,
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
         brief: None,
         branch: b"main".as_slice().into(),
         unpaid: false,
@@ -5920,11 +5925,16 @@ pub(super) fn home_away_status() -> temper_client_protocol_wire::v1::ProjectStat
         previous: None,
         last_landed: Some(now - 6 * 60_000_000_000),
         last_main: Some(now - 6 * 60_000_000_000),
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
         branch: b"main".as_slice().into(),
         unpaid: false,
         brief: Some(w::StatusBrief {
-            sentence: b"57 changes landed.".as_slice().into(),
-            lede: lede.as_bytes().into(),
+            points: List::from_boxed(Box::new([b"57 changes landed.".as_slice().into(), lede.as_bytes().into()])),
+
+            purposes: List::with_capacity(0),
             at: now - 9 * 60_000_000_000,
             landed: 57,
             main: 57,

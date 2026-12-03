@@ -264,8 +264,7 @@
       card, so a card moves only where what needs attention in it changes
       or new work starts, and the list keeps still while it is watched
       (`../../draft/home-at-a-glance.md`, 6; draft-11, 2026-12-01, for Work
-      as for Home). Home's Where things stand draws the same
-      order (`home.md`, 1, *Where things stand*); Drafts' the newest first, a
+      as for Home). Drafts' the newest first, a
       draft being written by its chat's `last_activity`, a landed draft by its
       `at`; a tie the lower task number first, drafts being written before
       landed ones, and landed ones by forge, owner, name, then path.

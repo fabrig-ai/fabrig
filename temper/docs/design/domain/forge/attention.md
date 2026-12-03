@@ -74,7 +74,15 @@ read.
     change of its goal, its row's `goal`; so a goal counts once, a change
     of no goal once. No record of each goal is kept: past the logs' bound
     a goal's late landing there counts again. 0 in a row stored before
-    them, so they count from the upgrade.
+    them, so they count from the upgrade;
+  - `recent_main`, the walls at which `main` moved in the 26 hours
+    before its latest, oldest first, at most 512: a landing that adds
+    one to `main` appends its wall, and drops the walls 26 hours or more
+    before it and, past 512, the oldest. 26 hours hold any person's day
+    by their own clock, 25 hours on a day the clocks go back, so that a
+    page counts the pieces of work landed in its person's day, hour by
+    hour (`../../client/pages/home.md`, 1, *Landed today*). Empty in a
+    row stored before it, so a day counts from the upgrade.
 
   The facts are the project's and read the same for everyone; a brief
   and its run are each person's (3).
@@ -95,20 +103,36 @@ read.
     with where the person stopped: a `seen` taken at that look would be
     the count that look reads, and say that nothing landed;
   - `seen_main` and `next_seen_main`, the same of `main`; 0 in a row
-    stored before them, so a first look after the upgrade counts from it.
-- **`Looked { project }`** (`../../client/forge/records.md`) is admitted by
+    stored before them, so a first look after the upgrade counts from it;
+  - `read` and `read_main`: when the person last read their brief, by
+    choosing Dashboard on the project's Home
+    (`../../client/pages/home.md`, 1, *The switch*), and the `main`
+    count then; none and 0 in a row stored before them, which reads as
+    not read. The page takes its mode from them (*Its document*, below).
+- **`Looked { project, act }`** (`../../client/forge/records.md`, 11) is admitted by
   the core as `Dismiss` is, the root naming the project as its scope.
-  In the decision, with `now` the wall and `landed` the row's count, 0
-  with no row:
+  `act` is `look`, the page's look; `read`, Dashboard chosen; or
+  `refresh`, Brief's Refresh pressed. In the decision, with `now` the
+  wall and `landed` the row's count, 0 with no row, a look first, for
+  every act:
   - no row, the bound reached: answered too large, nothing written;
   - no row: `previous` none, `latest` now, `seen` and `next_seen`
-    `landed`;
+    `landed`, `read` none;
   - `latest` under 30 minutes old, or ahead of `now`: `latest` now,
     `next_seen` `landed`, so a sitting keeps one "last looked";
   - otherwise a new sitting: `previous` the old `latest`, `seen` the old
     `next_seen`, `latest` now, `next_seen` `landed`.
 
   `seen_main` and `next_seen_main` take `main` where those take `landed`.
+  Then, by its act:
+  - `read`: `read` now and `read_main` `main`;
+  - `refresh`, with `read` some: a new sitting now, counted from the
+    read, `previous` the row's `read` and `seen_main` its `read_main`,
+    whatever the look did to them; `seen` stays, since no page counts
+    from it. A run is then asked as a new sitting asks one, its brief's
+    hour waived (3, *When*). With `read` none it is a look alone, as no
+    page offers Refresh before a read.
+
   Each saves the row, marks the subject `status` and answers looked, the
   answer held behind the commit as `Dismiss`'s is and unknown after a
   restart. The 30 minutes are the limit `forge.sitting_ms`, `SITTING` in each
@@ -128,7 +152,19 @@ read.
     it, their `PersonBrief`'s `unpaid` being some (3, *When nothing
     pays*); false with no row;
   - `previous`, `seen` and `seen_main`, the party's `Looked`; none,
-    `landed` and `main` with no row, so nothing reads as new;
+    `landed` and `main` with no row, so nothing reads as new. They say
+    the sitting as of the read: where the row's `latest` is `SITTING` or
+    more before the read, they are what a look then would make them, its
+    `latest`, `next_seen` and `next_seen_main`. So a page's first
+    delivery says the sitting its entry's look starts, whether the look
+    or the read commits first;
+  - `read` and `read_main`, the party's `Looked`'s; none and 0 with no
+    row;
+  - `writing`, whether a run of the watcher's is in flight: their
+    `PersonBrief.running` some and under an hour old at the read (3,
+    *In flight*); false with no row;
+  - `recent_main`, the row's, the walls 26 hours or more before the read
+    left out; empty with no row;
   - `queued`, the project's changes the subject `changes` counts
     (`../../client/forge/records.md`): each in temper's queue, ready or owning
     its turn, and each in the forge's own merge queue (`queues.md`, 1);
@@ -140,7 +176,8 @@ read.
     `landing` (`adoption.md`, 12); empty with no home.
 
   It is marked wherever the subject `changes` is (a queue, a branch's
-  red, a merge), and at a look, a brief and a run found unpaid. A look makes the document
+  red, a merge), and at a look of any act, a run asked, a brief and a
+  run found unpaid. A look makes the document
   again for every watcher of the project's, each its own party's; a
   subject per party would make the root read the sign-in on every
   watch (1).
@@ -163,6 +200,9 @@ and only with something new to say to them
   above their brief's `main`, or the open findings' mark other than
   their brief's (*The open findings*, below), none with no brief; and
   their brief over an hour old or none, and no run of theirs in flight.
+  A refresh (2, `Looked`'s act) asks by the same rule but for the hour:
+  its brief's age doesn't count, since the person asked for a brief of
+  what landed since they read the last.
   A party's first look moves no `previous` and starts none. There are no
   timers: nobody looking, or nothing landed and no finding changed,
   spends nothing, and a person who doesn't look starts none.
@@ -177,9 +217,10 @@ and only with something new to say to them
   step, at most `bindings` times `judge_projects`, as `Looked`:
   `{ party, project, brief, running, unpaid }`:
   - `brief`, none or what the status agent last wrote for that party:
-    `sentence`, `lede`, `at`, `landed` and `main`, the counts it covers
-    (`main` 0 in one written before it), and `findings`, the mark of the
-    open findings it read;
+    its `points`, one to four lines, each at most 200 bytes; its
+    `purposes`, none to four (*Progress by purpose*); `at`; `landed` and
+    `main`, the counts it covers (`main` 0 in one written before it);
+    and `findings`, the mark of the open findings it read;
   - `running`, the run in flight (*In flight*);
   - `unpaid`, none or the wall at which the party's last run found
     nothing to pay for it (*When nothing pays*).
@@ -240,17 +281,23 @@ and only with something new to say to them
   is: jig forgets a result only for a person's request.
 - **Its instructions,** the stock's `status.txt`, whole, these words:
 
-  > You write the few lines at the top of a project's home page, for a person, from the facts in your task and the project's live goals, milestones and standing roles, which you read first. The page already says how many pieces of work landed and how many things need the person: say no count it says. Write one sentence of at most 25 words on what moved for the person since their last brief: what landed or, where nothing landed, what changed among the open findings. Then a blank line and at most two plain sentences, 70 words in all, on what stands out: what finished, what is stuck and why, what the open findings are about. Name at most three landings, each by what it did for the project, never by its title. Name findings by what they are about, grouped, as: "Most of the open findings are about tests: four fail only beside other tests, and three CI runs failed with no fault in the change they checked." Name a goal by its milestone where it has one and by what it does, and say when a milestone completed and its last goal landed. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where what you read counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no lists, no advice.
+  > You write the few lines at the top of a project's home page, for a person, from the facts in your task and the project's live goals, milestones and standing roles, which you read first. The page already says how many pieces of work landed, and its rail how many things need the person: say no count they say. Write at most four points, each one line that starts with "- " and holds at most 90 characters: what moved for the person since their last brief, what finished, what is stuck and why, what the open findings are about. Name a piece of work by what it does for the project, never by its title, a goal by its milestone where it has one, and say when a milestone completed and its last goal landed. Name findings by what they are about, grouped, as: "- Open findings: four tests fail only beside other tests, three CI runs failed for no fault." Then a blank line, the line "Progress:", and at most four lines, one for each purpose that the work in flight or landed since the last brief serves, the busiest first, as "Settings page: 812, 845": a name of at most 40 characters saying what the work is for, a colon, then the numbers of the milestones, goals and changes it groups, as your facts and reads give them. Write no codes (K3), kinds' codes (qa, flake), UTC times, wire or protocol versions or words of how goals run (delegates, cut, wave, spec). Say a person is waited on only where what you read counts questions open to a person, never from a Now alone. Say only what the facts say. No greetings, no advice.
 
-  The file is those bytes alone, with no newline at its end. Its word
-  bounds keep the brief inside *Heard*'s 200- and 600-byte fits, so no
-  fit cuts it mid-word, and its plain words are a person's, as titles
-  and goals' headlines are (`../agent/charter.md`, 4, *Words a person
-  reads first*).
+  The file is those bytes alone, with no newline at its end. Its bounds
+  keep a point inside *Heard*'s 120-byte fit and a purpose's name inside
+  its 80, so no fit cuts one mid-word, and each point one line on a
+  laptop's Home (`../../client/pages/home.md`, 1, *The brief*); its
+  plain words are a person's, as titles and goals' headlines are
+  (`../agent/charter.md`, 4, *Words a person reads first*). The task
+  numbers of its Progress lines are for the page, which draws names,
+  never numbers.
 - **Its words,** made by the forge from its own records alone: the span
   since the party's last brief, the `main` count since it, the titles of
   the changes the landing log holds into a landing branch since that
-  brief (at most 20), never into another, the milestones ended since that
+  brief (at most 20), never into another, each after the number of the
+  piece of work it is part of, its row's `goal` where it has one, else
+  its own task's, as "- 812: Refund amounts round half to even.", so
+  that the agent can group what just landed; the milestones ended since that
   brief (`../milestones.md`, section 9), the failing tests each tier of
   the project's repositories holds, the project's open findings, and
   each live standing role's Now, from the application's notes.
@@ -313,7 +360,7 @@ and only with something new to say to them
   cut first from its end. A Now the root cannot read is left out, and the
   run goes on: a brief never waits on a role.
 - **Who signed** (`change/gates.md`, 2, *Sign-offs kept at landing*): a
-  title whose change kept sign-offs ends with them, by party, as "- Refund
+  title whose change kept sign-offs ends with them, by party, as "- 812: Refund
   amounts round half to even. (signed by person 4 and person 7)"; and,
   after the goals, the root names each party the words name, once, by its
   member name, the name the project's people give it, else its login
@@ -322,21 +369,54 @@ and only with something new to say to them
   (`../agent/agents.md`, section 2, *Its person by name*). `Request::StatusRun` carries those
   parties, `signers`, beside its words, the forge knowing no names. A
   party the project no longer lists is "- person 9: no longer a member".
-- **Heard** at the procedure's next step, from its inbox: the report's first paragraph is `sentence`, the rest
-  `lede`, cut by `text::fit` to 200 and 600 bytes, saved to
-  the `PersonBrief.brief` of the party whose `running` names the task,
-  with `at`, the wall, and `landed`, `main` and `findings`,
-  `running`'s, and the subject `status` marked. A failed, cancelled, refused or empty run
+- **Heard** at the procedure's next step, from its inbox, the report
+  read line by line, each trimmed:
+  - *its points:* the lines before the first line `Progress:` that start
+    with "- ", in order, the first four, each its text after "- " cut by
+    `text::fit` to 120 bytes; with none, the report's first paragraph,
+    to its first `Progress:` line, is its one point, cut the same, so a
+    report in prose still says something;
+  - *its purposes:* the lines after `Progress:` that hold a name, a ":"
+    and a number, the first four, a leading "- " allowed: the name,
+    before the line's last ":", cut to 80 bytes; the pieces, each run of
+    digits after it as a task number, the first 16, a repeat once. A
+    line with no name or no number is skipped; with no `Progress:` line
+    there are none;
+  - saved to the `PersonBrief.brief` of the party whose `running` names
+    the task, with `at`, the wall, and `landed`, `main` and `findings`,
+    `running`'s, and the subject `status` marked.
+
+  A failed, cancelled, refused or empty run, or a report with no point,
   saves nothing and asks nobody: Home keeps the computed words, and the
   next chance is the next sitting. Any result heard clears that row's
   `running` and its `unpaid`: a run that ended so was paid. A result no
   row's `running` names is dropped. The procedure then ends.
+- **Progress by purpose** (`../../client/pages/home.md`, 1, *Progress*):
+  the agent's judgement, kept beside its brief in the run that writes
+  it: each purpose's name, what the work is for, and the pieces of work
+  it groups, the project's milestones, goals, changes and chats, in
+  flight or landed since the brief before, by task number. The forge
+  keeps the numbers as the agent wrote them and reads none of jig's
+  tasks for them; a page finds each among the pieces it reads and draws
+  each purpose's bar and figure from their states, so judgement is the
+  agent's and counting is code's. A number that names no piece the page
+  reads is drawn nowhere, so a mistaken one shows nothing of another
+  project.
 - **Upgrading** (`../../draft/brief-per-person.md`, 4): a `ProjectFacts`
   row stored with its former `brief` and `running` is converted as it
   is read (jig's `protocol/store/layouts.md`), those fields dropped: a
   project's old brief and run go, and a run then in flight has its
   late result dropped, as no `PersonBrief` names it. Each person's brief
   is made again at their next sitting with something new.
+- **Upgrading to points and the read mark:** a `Looked` row stored
+  before `read` reads with `read` none and `read_main` 0, not read; a
+  `ProjectFacts` row before `recent_main` with it empty; a brief stored
+  with `sentence` and `lede` reads as one point, its sentence, and no
+  purposes, its lede dropped. The stored brief keeps its first point
+  where `sentence` was, by that former name, its others beside it, and
+  a tombstone for `lede` (`skein/docs/design/data/codec/README.md`, 3), so each
+  row converts as it is read by a plan derived from the two layouts
+  (`skein/docs/design/data/codec/layouts.md`, 2), no version moving.
 ## 4. The Away switch
 
 A person's switch on one project: while it is on, what the project's

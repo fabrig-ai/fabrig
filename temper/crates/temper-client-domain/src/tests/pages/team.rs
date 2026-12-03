@@ -389,7 +389,7 @@ fn page(f: &mut Reads, event: Event) -> Effects {
             Request::Client(jig_client::Event::Watch {
                 handle,
                 subject: Watchable::Jig(c::Subject::Tasks { query, window }),
-            }) if query.label.is_none() => {
+            }) if query.label.is_none() && query.phase.is_none() => {
                 assert_eq!(window, fixtures::limits().client.domain.rows);
                 let Some(c::Requester::Person(party)) = query.requester else { panic!("person requester") };
                 assert_eq!(
@@ -1323,7 +1323,7 @@ fn team_reads_the_selected_charter_and_closes_it_on_switch_or_leave() {
     let mut document = fixtures::chat::task();
     document.chip.task = 52;
     document.project = PROJECT;
-    document.chip.executor = c::ChipExecutor::Agent { charter: 13 };
+    document.chip.executor = c::ChipExecutor::Agent { charter: 13, scope: None };
     delivered(&mut f, handle, watch, c::Delivery::Task(Box::new(document)));
     assert_eq!(f.charters.len(), 1);
     assert_eq!(f.charters.get(0).unwrap().1.as_ref(), b"charter 13");
@@ -1380,7 +1380,7 @@ fn team_reads_the_selected_charter_and_closes_it_on_switch_or_leave() {
     let mut document = fixtures::chat::task();
     document.chip.task = 52;
     document.project = PROJECT;
-    document.chip.executor = c::ChipExecutor::Agent { charter: 13 };
+    document.chip.executor = c::ChipExecutor::Agent { charter: 13, scope: None };
     delivered(&mut f, handle, watch, c::Delivery::Task(Box::new(document)));
     assert_eq!(f.charters.len(), 4, "return reads anew");
     let charter_handle = f.charters.get(3).unwrap().0;

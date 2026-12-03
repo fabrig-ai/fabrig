@@ -268,7 +268,7 @@ fn document_chip(number: u64) -> contract::Chip {
         name: None,
         task: number,
         title: contract::DocumentText::complete(text()),
-        executor: contract::ChipExecutor::Agent { charter: 1 },
+        executor: contract::ChipExecutor::Agent { charter: 1, scope: None },
         phase: contract::Phase::Waiting,
         details: Box::new(chip_details(number)),
     }

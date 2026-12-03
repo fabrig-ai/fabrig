@@ -1108,6 +1108,9 @@ pub(crate) fn nothing_awaited(domain: &Domain, row: &crate::TaskRecord, rule: No
     }
     for subscription in &row.subscriptions {
         match subscription.kind {
+            // Only the end its closer brings can meet this watch (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+            crate::SubscriptionKind::Task { target, held: false, .. }
+                if rule == NothingAwaitedFor::Closer && target == row.number => {}
             crate::SubscriptionKind::Task { target, .. } => {
                 if record(domain, target).is_some() {
                     return false;

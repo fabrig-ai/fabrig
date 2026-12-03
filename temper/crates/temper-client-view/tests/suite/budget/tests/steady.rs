@@ -134,11 +134,15 @@ fn changed_list_rows_draw_with_at_most_one_exchange() {
         deliver(page, project, &open);
         let cost = exchange_at_most_one(page, project);
         page.draw();
-        let main = kit::main_text(page.view.tree());
-        contains(&main, fresh);
-        if let Address::Goals { filter: GoalsFilter::All, .. } = address {
-            assert_eq!(cost, 1);
-            contains(&main, "A revised ended goal");
+        if let Address::Home { .. } = address {
+            home::assert_progress_piece(page.view.tree(), fresh.as_bytes());
+        } else {
+            let main = kit::main_text(page.view.tree());
+            contains(&main, fresh);
+            if let Address::Goals { filter: GoalsFilter::All, .. } = address {
+                assert_eq!(cost, 1);
+                contains(&main, "A revised ended goal");
+            }
         }
     });
 }
@@ -188,7 +192,10 @@ fn added_and_replaced_needs_come_from_the_project_watch() {
         // The older needs in other projects already fill the entire rail window.
         assert_eq!(project.answer(&rail.subject, true), rail_value);
         match address {
-            Address::Home { .. } => contains(&kit::main_text(page.view.tree()), format!("Need question {added}?")),
+            // Each visible question has its own task, and the added one names a second goal.
+            Address::Home { .. } => {
+                home::assert_blocked_count(page.view.tree(), project.needs.len() + 2, project.extra_needs > 0);
+            }
             // Changes holds the shared selection, but no need card or goal state belongs in its main.
             Address::Changes { .. } => assert!(page.root.pages().goals().unwrap().needs_person(goal)),
             _ => goal_needs(page.view.tree(), address, true),
@@ -197,10 +204,9 @@ fn added_and_replaced_needs_come_from_the_project_watch() {
         quiet(page, (address, "need replaced past the rail window"));
         page.draw();
         match address {
+            // The replacement shares the older questions' goal, so Blocked drops by one.
             Address::Home { .. } => {
-                let after = kit::main_text(page.view.tree());
-                contains(&after, format!("Need question {replacement}?"));
-                assert!(skein_lib::bytes::find(&after, format!("Need question {added}?").as_bytes()).is_none());
+                home::assert_blocked_count(page.view.tree(), project.needs.len() + 1, project.extra_needs > 0);
             }
             Address::Changes { .. } => {
                 let goals = page.root.pages().goals().unwrap();

@@ -658,27 +658,14 @@ fn intro(
 }
 
 pub(crate) fn choices(b: &mut Builder, asked: &ask::Asked<'_>, w: &Words, bindings: &mut Bindings) {
-    choices_except(b, asked, w, bindings, None);
-}
-
-pub(super) fn choices_except(
-    b: &mut Builder,
-    asked: &ask::Asked<'_>,
-    w: &Words,
-    bindings: &mut Bindings,
-    except: Option<usize>,
-) {
     if let Some(parsed) = &asked.parsed
         && !parsed.choices.is_empty()
-        && !(parsed.choices.len() == 1 && except.is_some())
     {
         b.open(Role::Slot);
         b.style(look::ASK_CHOICES);
         let primary = parsed.primary();
         for (i, choice) in parsed.choices.iter().enumerate() {
-            if except != Some(i) {
-                draw_choice(b, asked.card.object, choice, primary == Some(i), w, bindings);
-            }
+            draw_choice(b, asked.card.object, choice, primary == Some(i), w, bindings);
         }
         b.close();
     }

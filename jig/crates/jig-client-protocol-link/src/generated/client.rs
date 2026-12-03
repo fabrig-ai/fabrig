@@ -75,9 +75,16 @@ pub fn approval_loopback_to_domain(record: jig_client_protocol_wire::v44::Approv
 pub fn chip_executor_to_domain(record: jig_client_protocol_wire::v44::ChipExecutor) -> jig_client_domain::contract::ChipExecutor {
     match record {
         jig_client_protocol_wire::v44::ChipExecutor::Agent(held) => {
-            let jig_client_protocol_wire::v44::ChipExecutorAgent { charter: field_000000 } = held;
+            let jig_client_protocol_wire::v44::ChipExecutorAgent { charter: field_000000, scope: field_000001 } = held;
             jig_client_domain::contract::ChipExecutor::Agent {
-                charter: field_000000
+                charter: field_000000,
+                scope: match field_000001 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
         jig_client_protocol_wire::v44::ChipExecutor::Procedure(held) => {

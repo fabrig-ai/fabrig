@@ -7,7 +7,7 @@ This document holds decided for you, split from [`home.md`](home.md).
 - **Decided for you** (`../../draft/what-reaches-you.md`, section 6;
   `../../domain/forge/attention.md`, 5): what agents decided for the person, any task's,
   a goal's, a chat's or a delegate's, whether or not the person was away.
-  Each row shows for 24 hours from its `at` on Home and on *Needs you*,
+  Each row shows for 24 hours from its `at` on *Needs you* and on Home on All projects,
   then lives only in its task's history, where its call keeps its answer.
   - *Its documents:* the subject `decided` (`../forge/records.md`) of each project the open
     page shows, held by `Pages` while it is open, `pages::decided`: Home's
@@ -25,7 +25,7 @@ This document holds decided for you, split from [`home.md`](home.md).
     heading "Decided for you · 4", every row showing counted, "4+" where a
     document is `cut` or, unfiltered, `me` holds more projects than are
     watched; at its right "Limits", to the project's Settings, on
-    a filtered *Needs you*, "All decided" on Home (*On Home*, below), and on the unfiltered *Needs you* "for 24 hours,
+    a filtered *Needs you*, and on the unfiltered *Needs you* "for 24 hours,
     then in each task's history", muted, as the whole story's `needs.html`
     draws its head, a row being any task's. The region is named by that
     heading on both pages. Then, on Needs you and on Home on All projects, `temper-decided` (the mock's `.decided`, a
@@ -64,56 +64,29 @@ This document holds decided for you, split from [`home.md`](home.md).
     project's classes' (`settings.md`, 2), "a path set" until they are read. A reach that
     does not decode draws no sentence.
   - *The same row everywhere:* these parts are the row's, one function's
-    (`decided::decision`), on Home, Home on All projects and Needs you.
-  - *On Home* (`home.md`, 1, *Home on any project*), after *Needs you*,
-    compact (`../../draft/home-at-a-glance.md`, 5), as the mockup
-    `../web/home-at-a-glance/home.html` draws it:
-    - *its head,* `temper-home-head` (`home.md`, 1, *Needs you*), "Decided
-      for you · N" counted as above, and at its right "All decided", a link
-      to *Needs you* filtered to the project, where every row showing is
-      drawn whole;
-    - *its lines,* `temper-home-decided`, the newest three rows showing, in
-      the order they were decided, the oldest of them first, a line each,
-      the same row's parts (`decided::decision`) drawn short: mono, faint,
-      its `at` by `../view.md`, 6's *clock*; what it took, one sentence,
-      bold; where the row started a goal and its `goal_title` holds
-      (`../forge/records.md`, 6, *The goal it started*), ": " and that
-      title in ink, so that the line says what it started: "A repair goal:
-      Repair 1 test failing in after · Triager"; with none, the line is as
-      before, "TOOK · WHO";
-      then, muted, " · " and the piece of work it was for, its facts'
-      `milestone` where it has one, else its TITLE; and at the right
-      "Overturn" where the row offers it (above), quiet. An overturned
-      row's took is struck through, as above;
-    - *opening in place:* the line is a disclosure, by keyboard too;
-      opened, it shows beneath it, muted, 13.5 px, the row's question, its
-      *What allowed it* sentence, and how its work ended: "Its work landed
-      16:02.", "Its work ended Sat 21:22.", "Overturned: it asks you
-      again.", none while it runs;
-    - *in the terminal* each line is a paragraph of one run, its opened
-      words after it, Overturn a numbered button.
-
-    While the party's Away row there is on, or its spell ended less
-    than 24 hours before the wall, the intro takes the spell's form, in the
-    intro's one function, whether or not a row shows:
-    - *the kicker:* "While you were away · 23:10 to now", or "· 23:10 to
-      08:03" once off, by `../view.md`, 6's *clock*: `since`, then `off`, or `until` once
-      past;
+    (`decided::decision`), on Home on All projects and Needs you.
+  - *An Away spell on Home* (`home.md`, 1, *Home on any project*): a
+    project's Home draws no Decided for you; its rows stay on Needs you
+    and on Home on All projects, and a row that started a goal is one of
+    Latest's starts (`home.md`, 1, *Latest*). While the party's Away row
+    there is on, or its spell ended less than 24 hours before the wall,
+    Brief's top line and headline take the spell's form, in one function,
+    whether or not a row shows:
+    - *the top line:* "While you were away · 23:10 to now", or "· 23:10
+      to 08:03" once off, by `../view.md`, 6's *clock*: `since`, then
+      `off`, or `until` once past; the switch at its right as ever;
     - *the headline:* "57 pieces of work landed." where the status
       document's `main` less the row's `main`, the pieces of work landed
       into main (`../forge/records.md`, 11), is above 0, "One piece of
-      work landed." for 1, nothing for 0; then
-      "Four things were decided for you." in number words to "Nine", digits
-      after, or "One thing was decided for you." in place of the needs
-      sentence; with no row showing, the needs sentence keeps its place,
-      so "57 pieces of work landed. Nothing needs you.", or the needs sentence
-      alone where nothing landed. The lede and the byline as *Home on any project* has them;
-    - *Needs' head:* "Still needs you · 2", or "Still needs you" with none,
-      and the rest of *Needs you* as it is.
+      work landed." for 1, nothing for 0; then "Four things were decided
+      for you." in number words to "Nine", digits after, or "One thing
+      was decided for you."; with no row showing, the landed part alone,
+      or Brief's headline (`home.md`, 1, *The headline*) where nothing
+      landed. The points and the byline as `home.md`, 1, *The brief* has
+      them.
 
     With no such spell, the row undelivered or the `away` watch refused or
-    ended among them, the intro and the needs' head are *Home on any
-    project*'s, and the region alone says what was decided.
+    ended among them, the top line and the headline are `home.md`'s.
   - *On Needs you,* after the card's `.next-up` and its *Answered*, and in
     the done state after the answered lines, before "Home"
     (`needs-you.md`, 1).
@@ -132,7 +105,7 @@ This document holds decided for you, split from [`home.md`](home.md).
 
 ## 2. Open questions
 
-- **Decided for you across many projects** (`home.md`, 1, *Decided for you*): the
+- **Decided for you across many projects** (1): the
   unfiltered *Needs you* watches at most four projects' `decided`, the shown
   card's first, within the client's watches; a person in more reads the
   others' rows on each project's own pages, the count marked "+". A subject

@@ -59,6 +59,10 @@ fn status(brief: bool) -> w::ProjectStatus {
         seen_main: if brief { 0 } else { 3 },
         last_landed: Some(BRIEF_AT + MINUTE),
         last_main: Some(BRIEF_AT),
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: List::with_capacity(0),
         previous: Some(0),
         queued: 0,
         red: false,
@@ -67,8 +71,9 @@ fn status(brief: bool) -> w::ProjectStatus {
         brief: if brief {
             Some({
                 w::StatusBrief {
-                    sentence: SENTENCE.as_bytes().into(),
-                    lede: LEDE.as_bytes().into(),
+                    points: List::from_boxed(Box::new([SENTENCE.as_bytes().into(), LEDE.as_bytes().into()])),
+
+                    purposes: List::with_capacity(0),
                     at: BRIEF_AT,
                     landed: 3,
                     main: 3,
@@ -234,7 +239,9 @@ fn load_read(down: &Down) -> LoadRead {
     let limits = f::limits().forge;
     match down {
         Down::Open { subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } => {
-            if query.label == Some(3) {
+            if query.phase.is_some() {
+                LoadRead::Other
+            } else if query.label == Some(3) {
                 LoadRead::Roles
             } else if query.tracked == Some(true) {
                 LoadRead::Goals
@@ -380,7 +387,14 @@ fn read_home(
             },
             Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. } => {
                 let mut rows = List::with_capacity(u32::try_from(chats.len().max(goals.len())).unwrap());
-                for row in if query.tracked == Some(true) { goals } else { chats } {
+                let source = if query.phase.is_some() {
+                    &[][..]
+                } else if query.tracked == Some(true) {
+                    goals
+                } else {
+                    chats
+                };
+                for row in source {
                     if query.project.is_none() || query.project == Some(row.project) {
                         rows.push(row.clone()).unwrap();
                     }
@@ -442,9 +456,15 @@ fn read_home(
                 }
                 if let Some(brief) = parts.brief {
                     let mut brief = brief;
-                    brief.lede = if other { SHOP_LEDE.as_bytes() } else { lede }.into();
+                    brief.points = if other {
+                        List::from_boxed(Box::new([
+                            b"One change landed in shop.".as_slice().into(),
+                            SHOP_LEDE.as_bytes().into(),
+                        ]))
+                    } else {
+                        List::from_boxed(Box::new([SENTENCE.as_bytes().into(), lede.into()]))
+                    };
                     if other {
-                        brief.sentence = b"One change landed in shop.".as_slice().into();
                         brief.at = 480 * MINUTE;
                         brief.landed = 4;
                         brief.main = 1;
@@ -830,7 +850,7 @@ fn the_launchpad_says_each_state() {
     let sorted = home(None, &[line(OLDER_CHAT, b"Older", 0, false), line(CHAT, b"Away mode", 1, false)]);
     let ended = home(None, &[line(ENDED_CHAT, b"Ended", 3, true)]);
     let mut session_line = line(CHAT, b"Away mode", 1, false);
-    session_line.chip.executor = c::ChipExecutor::Agent { charter: 12 };
+    session_line.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
     let session = home(None, &[session_line]);
     let (mut start, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
     f::event(&mut start, Event::Launchpad);
@@ -1750,7 +1770,7 @@ fn close_rows(session_delegates: u32) -> Domain {
     chat.ended_at = None;
     let mut session = chat.clone();
     session.chip.task = OLDER_CHAT;
-    session.chip.executor = c::ChipExecutor::Agent { charter: 12 };
+    session.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
     session.chip.details.details.live_delegates = session_delegates;
     list_home_with_chats(&[chat, session])
 }

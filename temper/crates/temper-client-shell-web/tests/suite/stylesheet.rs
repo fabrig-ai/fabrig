@@ -42,11 +42,6 @@ fn decision_landed_draws_its_tick() {
 }
 
 #[test]
-fn home_decided_draws_the_goal_title_in_ink() {
-    assert!(CSS.contains("#app > .temper-home .temper-home-decided-goal-title { color: var(--gf-ink); }"));
-}
-
-#[test]
 fn column_pages_share_one_width() {
     assert_eq!(property_values(":root", "--temper-column"), ["760px"]);
     assert_eq!(CSS.matches("--temper-column:").count(), 1, "one definition of the column width");
@@ -63,16 +58,6 @@ fn column_pages_share_one_width() {
     ] {
         assert_eq!(property_values(selector, "max-width"), caps, "column widths on {selector}");
     }
-}
-
-#[test]
-fn a_wide_stand_row_leaves_room_for_the_name() {
-    let row = "#app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li > a";
-    assert_eq!(
-        property_values(row, "grid-template-columns"),
-        ["18px minmax(0, 1fr) 100px 52px 96px", "16px minmax(0, 1fr) auto auto"]
-    );
-    assert_eq!(property_values(row, "column-gap"), ["12px", "8px"]);
 }
 
 #[test]
@@ -108,43 +93,6 @@ fn property_values(selector: &str, property: &str) -> Vec<&'static str> {
         }));
     }
     values
-}
-
-#[test]
-fn a_phone_puts_the_stand_strip_then_the_reason_under_the_name() {
-    let strip = "#app > .temper-home .temper-home-stand :is(.temper-ms-strip, .temper-goal-bar) { grid-column: 2 / -1; grid-row: 2; }";
-    let reason = "#app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-reason { grid-row: 3; }";
-    assert!(CSS.split("\n@media (max-width: 760px) {\n").skip(1).any(|block| {
-        block.split_once("\n}").is_some_and(|(rules, _)| rules.contains(strip) && rules.contains(reason))
-    }));
-}
-
-#[test]
-fn the_stand_wait_is_one_muted_line_beneath_the_row() {
-    let style = temper_client_view_words::look::HOME_STAND_WAIT;
-    assert_eq!(NAMES.style(style), Some(b"temper-home-stand-wait".as_slice()));
-    let selector = "#app > .temper-home .temper-home-stand-wait {";
-    let (_, after_selector) = CSS.split_once(selector).expect("the wait has its own rule");
-    let (rule, _) = after_selector.split_once('}').expect("the wait rule ends");
-    for declaration in [
-        "grid-column: 2 / -1;",
-        "font-size: 13.5px;",
-        "color: var(--gf-muted);",
-        "white-space: nowrap;",
-        "overflow: hidden;",
-        "text-overflow: ellipsis;",
-    ] {
-        assert!(rule.contains(declaration), "missing wait declaration {declaration}");
-    }
-    assert!(!rule.contains("--gf-signal"));
-    let without_strip = "#app > .temper-home .temper-home-stand-wait { grid-row: 2; }";
-    let strip = "#app > .temper-home .temper-home-stand :is(.temper-ms-strip, .temper-goal-bar) { grid-column: 2 / -1; grid-row: 2; }";
-    let with_strip = "#app > .temper-home .temper-home-stand a:has(> :is(.temper-ms-strip, .temper-goal-bar)) > .temper-home-stand-wait { grid-row: 3; }";
-    assert!(CSS.split("\n@media (max-width: 760px) {\n").skip(1).any(|block| {
-        block.split_once("\n}").is_some_and(|(rules, _)| {
-            rules.contains(without_strip) && rules.contains(strip) && rules.contains(with_strip)
-        })
-    }));
 }
 
 #[test]
@@ -203,7 +151,6 @@ fn each_phone_target_stands_44_pixels() {
         "#app > .temper-home .temper-home-head > :is(a, button)::after",
         "#app > .temper-home > .temper-home-phone > a",
         "#app > .temper-home .temper-home-rows > li > a",
-        "#app > .temper-home :is(.temper-home-stand, .temper-home-ended) > li > a",
         "#app > .temper-needs .temper-ask-choices button",
         "#app > .temper-needs .temper-ask-choices a.temper-recommended",
         "#app > .temper-needs .temper-ask-choices > details > summary",
@@ -352,4 +299,138 @@ fn phone_tell_rules_keep_the_controls_usable() {
     ] {
         assert!(CSS.contains(rule), "phone Tell rule: {rule}");
     }
+}
+
+#[test]
+fn home_modes_share_kept_cells_and_the_switch_draws_in_ink() {
+    let cell = ":is(.temper-home-top-states, .temper-home-area, .temper-home-list)";
+    assert_eq!(property_values(cell, "display"), ["grid"]);
+    assert_eq!(property_values(&format!("{cell} > *"), "grid-area"), ["1 / 1"]);
+    assert_eq!(property_values(".temper-home-hidden", "visibility"), ["hidden"]);
+    assert_eq!(property_values("#app > .temper-home .temper-home-top-line .temper-home-kicker", "font-size"), ["15px"]);
+    let switch = "#app > .temper-home .temper-home-switch";
+    let button = format!("{switch} > button");
+    let pressed = format!("{button}[aria-pressed=true]");
+    assert_eq!(property_values(switch, "padding"), ["3px"]);
+    assert_eq!(property_values(&button, "width"), ["30px"]);
+    assert_eq!(property_values(&button, "height"), ["26px"]);
+    assert_eq!(property_values(&pressed, "background"), ["var(--gf-surface)"]);
+    assert_eq!(property_values(&pressed, "box-shadow"), ["0 1px 2px var(--gf-selection-shadow)"]);
+    let icon = ".temper-home-switch > button::before";
+    assert_eq!(property_values(icon, "width"), ["16px"]);
+    assert_eq!(property_values(icon, "height"), ["16px"]);
+    assert_eq!(property_values(icon, "background"), ["currentColor"]);
+    assert_eq!(property_values(icon, "mask"), ["url(files/home-brief.svg) center / contain no-repeat"]);
+    assert_eq!(
+        property_values(".temper-home-switch > button:last-child::before", "mask-image"),
+        ["url(files/home-dashboard.svg)"]
+    );
+    assert_eq!(property_values(".temper-home-switch > button::after", "font"), ["12px/1.5 var(--gf-sans)"]);
+    let caption = ".temper-home-switch > button:is(:hover, :focus-visible)::after";
+    assert_eq!(property_values(caption, "opacity"), ["1"]);
+    assert_eq!(property_values(caption, "transition-delay"), ["0.25s"]);
+    assert_eq!(property_values(".temper-home-points", "font-size"), ["16px"]);
+    assert_eq!(property_values(".temper-home-points", "color"), ["var(--gf-ink-2)"]);
+    assert_eq!(property_values(".temper-home-points", "gap"), ["6px"]);
+    for (property, value) in [("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis")] {
+        assert_eq!(property_values(".temper-home-points > li", property), [value]);
+    }
+}
+
+#[test]
+fn dashboard_tiles_keep_their_grid_type_and_signals() {
+    let grid = ".temper-home-tiles";
+    assert_eq!(
+        property_values(grid, "grid-template-columns"),
+        ["repeat(4, minmax(0, 1fr))", "repeat(2, minmax(0, 1fr))"]
+    );
+    assert_eq!(property_values(grid, "gap"), ["12px", "8px"]);
+    assert_eq!(property_values(grid, "block-size"), ["100%"]);
+    let tile = ".temper-home-tiles > a";
+    for (property, value) in [
+        ("padding", "14px 16px 12px"),
+        ("border", "1px solid var(--gf-line)"),
+        ("border-radius", "10px"),
+        ("background", "var(--gf-surface)"),
+    ] {
+        assert_eq!(property_values(tile, property), [value]);
+    }
+    let label = ".temper-home-tile-label";
+    let number = ".temper-home-tile-number";
+    let line = ".temper-home-tile-line";
+    assert_eq!(property_values(label, "font"), ["12px/1.5 var(--gf-mono)"]);
+    assert_eq!(property_values(label, "color"), ["var(--gf-muted)"]);
+    assert_eq!(property_values(number, "font"), ["500 34px/1.2 var(--gf-sans)"]);
+    assert_eq!(property_values(number, "font-size"), ["28px"]);
+    assert_eq!(property_values(number, "font-variant-numeric"), ["tabular-nums"]);
+    for (property, value) in [
+        ("font", "12.5px/1.2 var(--gf-sans)"),
+        ("color", "var(--gf-muted)"),
+        ("text-overflow", "ellipsis"),
+        ("white-space", "nowrap"),
+        ("overflow", "hidden"),
+    ] {
+        assert_eq!(property_values(line, property), [value]);
+    }
+    let blocked = ".temper-home-tiles > a:nth-child(2)";
+    assert_eq!(property_values(blocked, "border-color"), ["var(--gf-signal-line)"]);
+    for words in [label, number] {
+        assert_eq!(property_values(&format!("{blocked} > {words}"), "color"), ["var(--gf-signal)"]);
+    }
+    assert_eq!(property_values(".temper-home-tile-red", "color"), ["var(--gf-signal)"]);
+    assert_eq!(
+        property_values(".temper-home-tiles > a:nth-child(4) > .temper-home-tile-number", "color"),
+        ["var(--gf-good)"]
+    );
+    assert_eq!(property_values(".temper-home-tile-hours", "block-size"), ["36px"]);
+    assert_eq!(property_values(".temper-home-tile-hour", "color"), ["var(--gf-line-2)"]);
+    assert_eq!(property_values(".temper-home-tile-after-read", "color"), ["var(--gf-good)"]);
+}
+
+#[test]
+fn latest_rows_keep_three_columns_and_the_empty_row_rhythm() {
+    let row = ".temper-home-latest-row";
+    assert_eq!(property_values(row, "display"), ["grid"]);
+    assert_eq!(property_values(row, "grid-template-columns"), ["1em minmax(0, 1fr) auto"]);
+    assert_eq!(property_values(row, "min-block-size"), ["39px", "52px"]);
+    assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    for (property, value) in [("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis")] {
+        assert_eq!(property_values(".temper-home-latest-name", property), [value]);
+    }
+    let time = ".temper-home-latest-time";
+    assert_eq!(property_values(time, "inline-size"), ["13ch"]); // "started 18:07"
+    assert_eq!(property_values(time, "font"), ["12px/1.5 var(--gf-mono)"]);
+    assert_eq!(property_values(time, "color"), ["var(--gf-muted)"]);
+    assert_eq!(property_values(".temper-home-latest-landed", "color"), ["var(--gf-good)"]);
+}
+
+#[test]
+fn home_progress_keeps_ruled_rows_and_lays_out_the_shares_on_phones() {
+    let summary = ".temper-home-progress-row > summary";
+    assert_eq!(property_values(summary, "min-block-size"), ["38px", "51px"]);
+    assert_eq!(property_values(summary, "grid-template-areas"), ["'name figure' 'bar bar'"]);
+    assert_eq!(property_values(".temper-home-progress-row", "border-bottom"), ["1px solid var(--gf-line)"]);
+    let name = ".temper-home-progress-name";
+    let pieces = ".temper-home-progress-pieces";
+    for selector in [name, pieces] {
+        for (property, value) in [("white-space", "nowrap"), ("overflow", "hidden"), ("text-overflow", "ellipsis")] {
+            assert_eq!(property_values(selector, property), [value]);
+        }
+    }
+    assert_eq!(property_values(name, "font-size"), ["15px"]);
+    assert_eq!(property_values(name, "color"), ["var(--gf-ink)"]);
+    assert_eq!(property_values(pieces, "font-size"), ["13.5px"]);
+    assert_eq!(property_values(pieces, "color"), ["var(--gf-muted)"]);
+    let bar = ".temper-home-progress-bar";
+    assert_eq!(property_values(bar, "width"), ["180px", "100%"]);
+    assert_eq!(property_values(bar, "height"), ["6px"]);
+    assert_eq!(property_values(bar, "grid-area"), ["bar"]);
+    assert_eq!(property_values(bar, "background"), ["var(--gf-line)"]);
+    assert_eq!(property_values(&format!("{bar}::after"), "background"), ["var(--gf-ink)"]);
+    assert_eq!(property_values(".temper-home-progress-underway", "background"), ["var(--gf-goal-running)"]);
+    let figure = ".temper-home-progress-figure";
+    assert_eq!(property_values(figure, "width"), ["104px"]);
+    assert_eq!(property_values(figure, "font"), ["12px/1.5 var(--gf-mono)"]);
+    assert_eq!(property_values(figure, "color"), ["var(--gf-muted)"]);
+    assert_eq!(property_values(figure, "text-align"), ["right"]);
 }

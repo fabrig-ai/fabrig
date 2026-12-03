@@ -180,7 +180,7 @@
     "Task N", its requester), the body keeps its title. One function of
     the shared parts gives those words, beside `only_title`
     (`shared-behaviour.md`, 1, *A task's words after its title*). Home's cards keep
-    the rule (`home.md`, 1, *The first need*), and so does a closed row
+    the rule (`home-across-projects.md`, 1, *Its cards*), and so does a closed row
     (above). *In the terminal's inbox* a card has no from line: its tag
     line names "PROJECT › TN TITLE", and its body keeps the title as its
     heading, over its words whole, left out where they are only the
@@ -285,7 +285,7 @@
     toast saying "Later: it stays in Needs you, after the others."
   - *Why it reached you* (`../../draft/what-reaches-you.md`, section 5): one
     line of a card, in `temper-why`, over its choices on this page and
-    under its question on Home's cards (`home.md`, 1, *The first need*), as the
+    under its question on Home's cards (`home-across-projects.md`, 1, *Its cards*), as the
     whole story's `needs.html` and `home.html` place it, from one domain function
     every shell calls (`pages::needs::why`), its words the view's shared ones
     (`temper_client_view::shared::why`), so that the TUI's walk says it
@@ -351,13 +351,14 @@
       project: u32, holds: needs::Holds }`, `Holds` one of `Area { name:
       Box<[u8]> }`, `Triager`, `Owner` and `Raised { task: u64, blocked:
       bool }`, and is compared whole
-      (`PartialEq`), Home's *One why* reading two cards' lines as the same
-      where their `Why`s are equal (`home.md`, 1). A finding's is
+      (`PartialEq`), Home on All projects reading two cards' reasons as
+      the same where their `Why`s are equal (`home-across-projects.md`, 1,
+      *Needs you*). A finding's is
       `pages::findings::why(root: &dyn Root, need: findings::Need<'_>) ->
       Option<needs::Why>`, which gives any other card's by
       `pages::needs::why`.
-    - *In the plural,* the line Home says once for several cards
-      (`home.md`, 1, *One why*): "These reached you" for "Reached you",
+    - *In the plural,* the line Home on All projects says once for several cards
+      (`home-across-projects.md`, 1, *Needs you*): "These reached you" for "Reached you",
       and its clause said of them: "it is a wording choice", "they are
       wording choices"; "it retries or splits a failing task", "they retry
       or split failing tasks"; "it is an implementation choice", "they are
@@ -407,7 +408,7 @@
       some changes to vsr’s protocol core", since the person words that
       narrowing, or takes the split, once it opens. On a phone the line is
       the same.
-    - *On Home's cards* (`home.md`, 1, *The first need*) and the terminal's
+    - *On Home's cards* (`home-across-projects.md`, 1, *Its cards*) and the terminal's
       inbox (1, *A card that needs the person*), as the whole story's
       `home.html` draws it, the line ends in "Stop asking" alone, a button
       in the `.link`'s look, `State::Expanded` while open, and "Keep

@@ -109,6 +109,10 @@ the same pages fast.
 
 ## 6. Where things stand
 
+- **Not on a project's Home** (draft-11, 2026-12-02): Where things stand
+  left a project's Home, whose Brief and Dashboard take its place
+  (`../client/pages/home.md`, 1, *Home on any project*); Work's In flight
+  keeps the pieces of work it listed. What follows says what it was.
 - **Work's In flight, a line each** (`../client/pages/work.md`, 1): a
   milestone, a goal of none, a change of none, a chat holding changes; in
   the order of section 7, then by when the work started, newest first, so

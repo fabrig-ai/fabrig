@@ -46,7 +46,7 @@ fn ready(runtime: Runtime, details: ChipPhaseFacts, phase: Phase) -> Fixture {
             })
             .unwrap();
     let mut task = task_doc(&[]);
-    task.chip.executor = ChipExecutor::Agent { charter: 2 };
+    task.chip.executor = ChipExecutor::Agent { charter: 2, scope: None };
     task.chip.phase = phase;
     *task.chip.details = details;
     task.context.as_mut().expect("supplied task context").runtime = runtime;

@@ -287,7 +287,7 @@ fn only_an_agents_tracked_task_is_a_goal() {
     task.chip.executor = c::ChipExecutor::Procedure { connector: 1, kind: 1 };
     task.priority = Some(0);
     assert!(!delegation::facts(&task).goal, "a procedure is not an agent goal");
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     assert!(delegation::facts(&task).goal);
     task.priority = None;
     assert!(!delegation::facts(&task).goal);

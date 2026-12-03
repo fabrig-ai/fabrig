@@ -307,7 +307,7 @@ fn start_goes_to_ask_and_go_on_to_the_open_chat() {
         }
     }
     let mut line = super::chats::line();
-    line.chip.executor = c::ChipExecutor::Agent { charter: 37 };
+    line.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
     let task = line.chip.task;
     let mut rows = List::with_capacity(1);
     rows.push(line).unwrap();

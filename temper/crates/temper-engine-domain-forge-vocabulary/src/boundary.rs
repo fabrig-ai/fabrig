@@ -3154,6 +3154,7 @@ pub enum Event {
         token: Token,
         party: u64,
         project: u32,
+        act: crate::LookAct,
     },
     /// A core-admitted dismissal (temper/docs/design/domain/forge/attention.md, 1).
     Dismiss {

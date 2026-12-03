@@ -187,7 +187,7 @@ pub fn asking_task_root_with_watch(
     if !owned {
         super::connect_forge::reread_deployment(&mut root, me_watch, owned);
     }
-    task.chip.executor = c::ChipExecutor::Agent { charter };
+    task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
     let task_watch = task_watch.expect("task watch");
     deliver_chat(&mut root, task_watch, c::Delivery::Task(Box::new(task)));
     (root, task_watch)
@@ -328,7 +328,7 @@ pub fn long_line_page(
     );
     let mut task = fixtures::task::document();
     task.chip.task = TASK;
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     task.priority = tracked.then_some(1);
     task.activity = 1;
     temper_client_domain::step(

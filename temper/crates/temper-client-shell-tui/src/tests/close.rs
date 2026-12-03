@@ -46,7 +46,7 @@ pub(super) fn task_with_name(
             fields.task = number;
             fields.title = records::wire_text(title);
             fields.name = name.map(Box::from);
-            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5 });
+            fields.executor = w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 5, scope: None });
             if ended {
                 fields.phase = w::Phase::Ended;
             }
