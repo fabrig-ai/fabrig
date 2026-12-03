@@ -5,7 +5,7 @@ use super::{
 };
 use skein_lib::Duration;
 
-const CUE: &[u8] = b"## Task\n\n@coding NOTICE";
+const CUE: &[u8] = b"## Task\n\nKeep saved work";
 const REPLY: &str = "The held answer settled.";
 const SAVED: &str = "Saved work\nSettled turn\n";
 // temper/crates/temper-docs/help/server.md, 5: the unit's timeout is the printed bound plus 34 s.
@@ -17,7 +17,13 @@ pub(super) fn prepare(cluster: &mut Cluster) {
     let path = cluster.dir("llm").join("llm.json");
     let mut llm = setup::read(&path);
     llm["control"] = serde_json::json!({"socket":"127.0.0.1:0"});
-    llm["cued"][0]["turns"] = serde_json::json!([
+    let producer = llm["cued"]
+        .as_array_mut()
+        .expect("cued turns")
+        .iter_mut()
+        .find(|script| script["cue"].as_str().is_some_and(|cue| cue.as_bytes() == CUE))
+        .expect("the implementer");
+    producer["turns"] = serde_json::json!([
         {"lines":[{"call":"read","arguments":{"path":"NOTICE"}}],"finish":"tool_calls","tokens":1},
         {"lines":[{"call":"write","arguments":{"path":"NOTICE","content":BEFORE_GATE}}],"finish":"tool_calls","tokens":1},
         {"lines":[
@@ -25,11 +31,6 @@ pub(super) fn prepare(cluster: &mut Cluster) {
             {"call":"write","arguments":{"path":"NOTICE","content":SAVED}}
         ],"finish":"tool_calls","tokens":1}
     ]);
-    // The parent parks with its delegate outstanding. Only the producer's agent
-    // remains when the worker's tree supplies the stray signal's target.
-    llm["asked"][0]["turns"][1] = serde_json::json!({
-        "lines":[{"text":"The producer is running."}],"finish":"stop","tokens":1
-    });
     setup::write(&path, &llm);
 }
 
@@ -37,7 +38,7 @@ pub(super) fn prepare(cluster: &mut Cluster) {
 enum Phase {
     Gate,
     Parent,
-    Procedure,
+    Change,
     Before,
     Agent,
     Signalled,
@@ -155,7 +156,7 @@ impl Judge {
                 self.unit.phase = Phase::Read;
             }
             Phase::Parent
-            | Phase::Procedure
+            | Phase::Change
             | Phase::Before
             | Phase::StillLive
             | Phase::Released
@@ -168,7 +169,7 @@ impl Judge {
             }
             Phase::Gate
             | Phase::Parent
-            | Phase::Procedure
+            | Phase::Change
             | Phase::Before
             | Phase::StillLive
             | Phase::Released
@@ -243,17 +244,19 @@ impl Judge {
                     return Ok(());
                 }
                 assert!(owner(&parent)["details"]["attempt"].is_u64(), "the parent parked after running");
-                let procedure = one(&parent, "delegates")?["chip"]["task"].as_u64().ok_or("landing procedure")?;
-                // The chat delegates the procedure; it delegates the producer whose
-                // agent heard the signal. Read the producer's own attempt and turns.
-                self.calls(host, vec![Call::new(&["task", "show", &procedure.to_string(), "--json"])])?;
-                self.unit.phase = Phase::Procedure;
+                let work = one(&parent["copy"], "started")?;
+                if work["offer"] != 1 || work["way"] != "change" || work["task"] != self.change {
+                    return Err(format!("offer 1 started the held change beneath the chat: {work}"));
+                }
+                // The change started by the accept delegates the implementer whose agent heard the signal.
+                self.calls(host, vec![Call::new(&["task", "show", &self.change.to_string(), "--json"])])?;
+                self.unit.phase = Phase::Change;
             }
-            Phase::Procedure => {
-                let procedure = json(call)?;
-                crate::complete_cluster_json(&procedure)?;
+            Phase::Change => {
+                let change = json(call)?;
+                crate::complete_cluster_json(&change)?;
                 self.unit.task =
-                    one(&procedure, "delegates")?["chip"]["task"].as_u64().ok_or("producer task")?.to_string();
+                    one(&change, "delegates")?["chip"]["task"].as_u64().ok_or("producer task")?.to_string();
                 self.unit_read(host)?;
                 self.unit.phase = Phase::Before;
             }

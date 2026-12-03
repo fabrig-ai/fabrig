@@ -460,7 +460,7 @@ fn first_chat(programs: PathBuf, client: PathBuf) -> Vec<Step> {
             super::private(&programs);
             // The first chat replies normally; the post-restart run stays live until stopped.
             let script = json!({"status":"Truthful", "login":{"Immediate":"claude.ai"}, "logout":"Succeeds",
-                "asked":[{"cue":LIVE,"turns":[{"steps":["Hang"]}]}]});
+                "cued":[{"cue":format!("## Task\n\n{LIVE}"),"turns":[{"steps":["Hang"]}]}]});
             super::write(&programs.join("fake-claude.story"), &serde_json::to_vec(&script).expect("program story"));
             Call::new(&["account", "declare", "2", "claude_code", SOURCE, "--key", "newer-program"])
         })),
@@ -491,8 +491,6 @@ fn first_chat(programs: PathBuf, client: PathBuf) -> Vec<Step> {
         Step::Run(Call::new(&[
             "chat",
             "start",
-            "--template",
-            "chat",
             "--project",
             "hello",
             "--model",
@@ -524,8 +522,6 @@ fn after_restart(probe: Probe, config: PathBuf, client: PathBuf, before: Kept) -
             Call::new(&[
                 "chat",
                 "start",
-                "--template",
-                "chat",
                 "--project",
                 "hello",
                 "--model",

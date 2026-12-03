@@ -95,8 +95,9 @@ fn fixture_provider_edits_keep_routes_and_leave_demo_fixed() {
 fn cluster_turn_wrapper_holds_delivery_not_the_saved_push() {
     use std::path::Path;
     let script = cluster_turn_setup::wrapper(Path::new("/story"), Path::new("/story/git"));
-    assert!(script.contains("if [ \"$arg\" = push ] && [ -f '/story/delivery.hold' ]"));
-    assert!(script.contains("if mkdir '/story/saved-push'"), "save's first push passes the barrier");
+    assert!(script.contains("*:refs/heads/temper/*/s[0-9]*)"), "only the producer's save arms the hold");
+    assert!(script.contains("*:refs/heads/temper/*/c[0-9]*)"), "only a change delivery may wait");
+    assert!(script.contains("[ -f '/story/saved-push' ]"), "the delivery waits only after the save");
     let entered = script.find(": > '/story/delivery.entered'").expect("entered before waiting");
     let waiting = script.find("while [ -f '/story/delivery.hold' ]").expect("wait on the hold file");
     assert!(entered < waiting);
@@ -124,18 +125,17 @@ fn the_retained_cluster_charter_overrides_have_no_documents() {
 fn cluster_overrides_decode_over_the_current_stock_settings() {
     use jig_client::contract::{Setting, SettingEdit, SettingNumber, SettingValue};
 
-    const CHAT_TEMPLATE: Setting = Setting::Template(SettingNumber { number: 1 });
+    const COPY_CHAT: Setting = Setting::Charter(SettingNumber { number: 17 });
     let mut fixture: Value =
         serde_json::from_slice(support::cluster::SETTINGS).expect("retained cluster settings overrides");
     support::cluster::overlay_settings(&mut fixture, cluster_stock_reads());
     let bytes = serde_json::to_vec(&fixture).expect("merged cluster settings JSON");
     let items = temper_client_tools::jig::settings_file::decode(&bytes, &temper_client_tools::limits::tools())
         .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&why)));
-    let item = items.iter().find(|item| item.setting == CHAT_TEMPLATE).expect("chat template override");
-    let SettingEdit::Set(set) = &item.edit else { panic!("set chat template") };
-    let SettingValue::Template(template) = &set.value else { panic!("chat template value") };
-    assert_eq!(template.shown.bytes(), b"chat");
-    assert_eq!(template.name.as_deref(), Some(b"chat".as_slice()));
+    let item = items.iter().find(|item| item.setting == COPY_CHAT).expect("copy charter override");
+    let SettingEdit::Set(set) = &item.edit else { panic!("set copy charter") };
+    let SettingValue::Charter(charter) = &set.value else { panic!("copy charter value") };
+    assert_eq!(charter.name.as_deref(), Some(b"chat".as_slice()));
 }
 
 fn cluster_stock_reads() -> Vec<Value> {
@@ -158,9 +158,13 @@ fn cluster_stock_reads() -> Vec<Value> {
     let link = jig_client_protocol_link::Limits::new(preset.domain, preset.exchanges).expect("ctl link limits");
     let tools = temper_client_tools::limits::tools();
     [
-        (Setting::Charter(1), StockValue::Charter(Box::new(stock.charters[0].clone()))),
+        (
+            Setting::Charter(17),
+            StockValue::Charter(Box::new(
+                stock.charters.iter().find(|charter| charter.number == 17).expect("chat charter").clone(),
+            )),
+        ),
         (Setting::Charter(2), StockValue::Charter(Box::new(stock.charters[1].clone()))),
-        (Setting::Template(1), StockValue::Template(Box::new(stock.templates[0].clone()))),
         (Setting::Application { kind: 21, scope: 0, number: 1 }, StockValue::Application(bytes.finish())),
     ]
     .into_iter()
@@ -525,8 +529,8 @@ pub(super) fn cluster_turn_description(root: &Path) -> support::cluster::Cluster
     cluster
 }
 
-fn cluster_turn_with_spend(
-    cluster: &mut support::cluster::Cluster,
+fn cluster_turn_configuration(
+    cluster: &support::cluster::Cluster,
     rendered: &support::cluster::Rendered,
 ) -> temper_playground::documents::Configuration {
     let engine = rendered.engine_configuration();
@@ -538,7 +542,6 @@ fn cluster_turn_with_spend(
         &providers,
     );
     let composed = cluster_turn_setup::compose_engine(engine, &agent, &cluster.dir("engine").join("data"));
-    cluster.bind("story.change_spend", &composed.change_spend().to_string());
     composed.configuration
 }
 
@@ -555,7 +558,7 @@ fn deployment_binaries_render_every_member_of_both_clusters() {
     let mut turn = cluster_turn_description(turn_root);
     turn.git_on_path("engine", turn_root);
     let rendered = turn.render_files("engine");
-    cluster_turn_with_spend(&mut turn, &rendered);
+    cluster_turn_configuration(&turn, &rendered);
 
     let directory = Path::new("/fixture/deployment-bin");
     let common = [
@@ -603,14 +606,17 @@ fn cluster_turn_documents_admit_the_worker_and_script_delivery() {
         self,
         Shape::{EngineAlone, WorkerAlone},
     };
-    let mut cluster = cluster_turn_description(Path::new("/fixture/cluster-turn-documents"));
+    let cluster = cluster_turn_description(Path::new("/fixture/cluster-turn-documents"));
     let rendered = cluster.render_files("engine");
-    let figures = cluster_turn_with_spend(&mut cluster, &rendered);
+    let figures = cluster_turn_configuration(&cluster, &rendered);
     let forge = rendered_json(&cluster, "forge", "forge.json");
     temper_fake::forge::Document::decode(&serde_json::to_vec(&forge).expect("forge JSON")).expect("forge document");
     let llm = rendered_json(&cluster, "llm", "llm.json");
     temper_fake::llm::Document::decode(&serde_json::to_vec(&llm).expect("LLM JSON"))
         .expect("scripted producer and chat");
+    let offer = &llm["cued"][2]["turns"][0]["lines"][0];
+    assert_eq!(offer["call"], "deliver");
+    assert_eq!(offer["arguments"]["fields"]["way"], "change");
     let producer = &llm["cued"][0]["turns"];
     assert_eq!(producer[2]["lines"][0]["call"], "save");
     assert_eq!(
@@ -709,14 +715,16 @@ fn cluster_turn_worker_inputs_exclude_the_forge_admin_token() {
 }
 
 #[test]
-fn cluster_turn_settings_point_open_and_coding_runs_at_the_worker() {
+fn cluster_turn_settings_point_copy_and_change_agents_at_the_worker() {
     let root = Path::new("/fixture/cluster-turn-settings");
     let calls: Vec<_> = [
         json!({}),
         json!({"newest":7}),
-        json!({"setting":{"kind":"charter","number":1},"value":{"documents":[1],"kept":"chat",
+        json!({"setting":{"kind":"charter","number":17},"value":{"documents":[1],"kept":"chat",
             "model":{"provider":2},"alternatives":[{"provider":1,"name":"fixture"}]}}),
         json!({"setting":{"kind":"charter","number":2},"value":{"documents":[2],"kept":"producer",
+            "model":{"provider":2},"alternatives":[{"provider":1,"name":"fixture"}]}}),
+        json!({"setting":{"kind":"charter","number":4},"value":{"documents":[4],"kept":"reviewer",
             "model":{"provider":2},"alternatives":[{"provider":1,"name":"fixture"}]}}),
     ]
     .iter()
@@ -727,13 +735,18 @@ fn cluster_turn_settings_point_open_and_coding_runs_at_the_worker() {
     })
     .collect();
     let mut settings = None;
-    let _apply =
-        cluster_turn_setup::settings_with(root, &calls, &temper_agent_fixtures::providers::stock(), |path, bytes| {
+    let _apply = cluster_turn_setup::settings_with(
+        root,
+        &calls,
+        &temper_agent_fixtures::providers::stock(),
+        true,
+        |path, bytes| {
             assert_eq!(path, root.join("turn-settings.json"));
             settings = Some(json_bytes(bytes));
-        });
+        },
+    );
     let settings = settings.expect("captured turn settings");
-    for (index, kept) in ["chat", "producer"].into_iter().enumerate() {
+    for (index, kept) in ["chat", "producer", "reviewer"].into_iter().enumerate() {
         let item = &settings["items"][index]["set"];
         assert_eq!(item["kept"], kept);
         assert_eq!(item["documents"], json!([]));

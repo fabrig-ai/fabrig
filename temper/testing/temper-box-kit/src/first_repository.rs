@@ -5,63 +5,16 @@ use super::{
     write_private,
 };
 use serde_json::{Value, json};
-use skein_fake_llm_domain::api::{Finish, Line, Script, Turn};
+use skein_fake_llm_domain::api::{Finish, Line, Script, Scripts, Turn};
 use std::{fs, os::unix::ffi::OsStrExt, path::Path};
 use temper_engine_service_stock::stock::REVIEW_INSTRUCTIONS;
 
-#[must_use]
-pub fn llm(config: &Path) -> CtlLlm {
-    model(config, scripts())
-}
-/// Independent reads share a model turn; edits and finish remain dependent.
-#[must_use]
-pub fn compact_llm(config: &Path) -> CtlLlm {
-    let mut scripts = scripts();
-    batch_reads(&mut scripts[1], 2);
-    model(config, scripts)
-}
-/// A restart reads an existing agent configuration before printing its link.
-#[must_use]
-pub fn restarted_llm(config: &Path) -> CtlLlm {
-    let CtlLlm { peer, expected_exits, on_link } = llm(config);
-    on_link();
-    CtlLlm { peer, expected_exits, on_link: Box::new(|| {}) }
-}
-/// The copy uses the same procedure, with its own README and a read of its source.
-#[must_use]
-pub fn playground_llm(config: &Path) -> CtlLlm {
-    model(config, playground_scripts())
-}
-fn batch_reads(script: &mut Script, count: usize) {
-    let mut turns = std::mem::take(&mut script.turns).into_vec();
-    let lines = turns.drain(..count).flat_map(|turn| turn.lines.into_vec()).collect();
-    turns.insert(0, Turn { lines, finish: Finish::ToolCalls, tokens: 20 });
-    script.turns = turns.into_boxed_slice();
-}
-fn playground_scripts() -> Box<[Script]> {
-    let mut scripts = scripts().into_vec();
-    let Line::Call { arguments, .. } = &mut scripts[0].turns[0].lines[0] else { panic!("delegate call") };
-    let mut delegation: Value = serde_json::from_slice(arguments).expect("delegate JSON");
-    delegation["batch"][0]["spec"]["words"] = "@hello-readme Edit playground/widget README.md".into();
-    delegation["batch"][0]["spec"]["parameters"][0]["resource"] = temper_engine_domain_forge::tag(1, 1).into();
-    *arguments = serde_json::to_vec(&delegation).expect("delegate JSON").into_boxed_slice();
-    let mut turns = std::mem::take(&mut scripts[1].turns).into_vec();
-    turns.insert(2, call(b"read", &json!({"path":"src/main.rs"})));
-    turns[3] = call(
-        b"edit",
-        &json!({"path":"README.md","edits":[{
-            "old":"# widget","new":"# widget\n\nChanged by temper."
-        }]}),
-    );
-    scripts[1].turns = turns.into_boxed_slice();
-    scripts.into_boxed_slice()
-}
 /// The playground project's first chat uses the stock's forge reads, without a settings change.
 #[must_use]
 pub fn forge_read_llm(config: &Path) -> CtlLlm {
     model(
         config,
-        Box::new([Script {
+        super::llm::requested(Box::new([Script {
             cue: b"@first-forge-read".as_slice().into(),
             turns: Box::new([
                 call(b"read_forge", &json!({"what":"branch","repository":"playground/widget","branch":"main"})),
@@ -71,12 +24,12 @@ pub fn forge_read_llm(config: &Path) -> CtlLlm {
                     tokens: 20,
                 },
             ]),
-        }]),
+        }])),
     )
 }
-pub(super) fn model(config: &Path, scripts: Box<[Script]>) -> CtlLlm {
+pub(super) fn model(config: &Path, scripts: Scripts) -> CtlLlm {
     let config = config.to_path_buf();
-    let peer = super::fake_llm_played(super::llm::requested(scripts));
+    let peer = super::fake_llm_played(scripts);
     let address = peer.address();
     CtlLlm {
         peer,
@@ -130,55 +83,6 @@ pub fn run_spend(runs: u64) -> u64 {
         .expect("bounded story spend")
 }
 
-fn scripts() -> Box<[Script]> {
-    // A fresh store numbers its first owned forge and repository one.
-    let repository = temper_engine_domain_forge::tag(1, 1);
-    let spend = run_spend(5);
-    let grant = |kind| json!({"connector":1,"kind":kind,"segments":["forge"],"terminal":"open","last":""});
-    Box::new([
-        Script {
-            cue: b"@first-repository".as_slice().into(),
-            turns: Box::new([
-                call(
-                    b"delegate",
-                    &json!({"batch":[{
-                        "executor":{"kind":"procedure","connector":1,"code":2},
-                        "spec":{"words":"@hello-readme Edit work/hello README.md","parameters":[
-                            {"name":1,"kind":"resource","connector":1,"resource":repository},
-                            {"name":2,"kind":"bytes","value":"main"}]},
-                        "contract":{"kind":"change","connector":1,"change_kind":1,"words":128},
-                        "authority":{"tools":513,"grants":[grant(1),grant(2),grant(3),grant(4),grant(10),grant(11),grant(12)],
-                            "delegation":{"kinds":[{"kind":"agent","number":2},{"kind":"agent","number":4}],"tasks":4,"depth":2},
-                            "budget":{"spend":spend},"notes":0}
-                    }]}),
-                ),
-                call(b"wait", &json!({})),
-                Turn {
-                    lines: Box::new([Line::Text { text: b"work/hello landed.".as_slice().into() }]),
-                    finish: Finish::Stop,
-                    tokens: 20,
-                },
-            ]),
-        },
-        Script {
-            cue: b"@hello-readme".as_slice().into(),
-            turns: Box::new([
-                call(b"read", &json!({"path":"README.md"})),
-                call(b"read", &json!({"path":".forgejo/workflows/ci.yml"})),
-                call(
-                    b"edit",
-                    &json!({"path":"README.md","edits":[{"old":"# hello","new":"# hello\n\nChanged by temper."}]}),
-                ),
-                call(
-                    b"finish",
-                    &json!({"form":"change","fields":{"title":"Update hello README","body":"Changed by temper."}}),
-                ),
-            ]),
-        },
-        review_script(),
-    ])
-}
-
 #[must_use]
 pub fn review_script() -> Script {
     Script {
@@ -196,7 +100,7 @@ pub fn review_script() -> Script {
 pub fn short_waiting_steps(root: &Path) -> Vec<Step> {
     let file = root.join("short-waiting.json");
     let mut steps = vec![Step::Run(Call::new(&["settings", "show", "--json"]))];
-    for charter in ["1", "2", "4"] {
+    for charter in ["17", "2", "4"] {
         steps.push(Step::Run(Call::new(&["settings", "show", "charter", charter, "--json"])));
     }
     steps.push(Step::Then(Box::new(move |calls| {
@@ -233,40 +137,51 @@ pub fn probe_admin_handover(paths: &[std::path::PathBuf; 3], client: &Path, olde
     }
 }
 
-/// Exercise init's landing rule with the playground's CSV request on real git.
-#[must_use]
-pub fn csv_llm(config: &Path) -> CtlLlm {
-    model(config, csv_scripts())
-}
+const CSV_REQUEST: &str = "Add CSV export to widget";
 
-pub(super) fn csv_scripts() -> Box<[Script]> {
-    let mut scripts = scripts();
-    scripts[0].cue = b"Add CSV export to widget".as_slice().into();
-    let Line::Call { arguments, .. } = &mut scripts[0].turns[0].lines[0] else { panic!("delegate call") };
-    let mut delegate: Value = serde_json::from_slice(arguments).expect("delegate JSON");
-    delegate["batch"][0]["spec"]["words"] = "@hello-readme Add CSV export to widget in work/hello".into();
-    *arguments = serde_json::to_vec(&delegate).expect("delegate JSON").into_boxed_slice();
-    let mut coder = scripts[1].turns.to_vec();
+pub(super) fn csv_scripts() -> Vec<Script> {
     let template: Value = serde_json::from_slice(temper_fake::demo::SCRIPTS).expect("shipped template");
     let edit = &template["cued"][0]["turns"][1]["lines"][0]["arguments"]["edits"][0];
     let seed = std::str::from_utf8(temper_fake::forge::FILES[1].1).expect("widget source");
     let source = seed.replace(edit["old"].as_str().expect("old main"), edit["new"].as_str().expect("CSV main"));
-    let _ = coder.pop().expect("coder finish");
-    let finish = call(
-        b"finish",
-        &json!({"form":"change", "fields":{
-            "title":"Add CSV export to widget", "body":"Widget prints its table with --csv."
-        }}),
-    );
-    coder.extend([
-        call(b"write", &json!({"path":"src/main.rs", "content":source})),
-        call(b"write", &json!({"path":"Cargo.toml", "content":"[package]\nname = \"widget\"\nversion = \"0.1.0\"\nedition = \"2024\"\n"})),
-        finish,
-    ]);
-    scripts[1].turns = coder.into_boxed_slice();
+    let coder = Script {
+        // The accepted offer's title begins the implementer's task words.
+        cue: b"## Task\n\nAdd CSV export to work/hello".as_slice().into(),
+        turns: Box::new([
+            call(b"read", &json!({"path":"README.md"})),
+            call(b"read", &json!({"path":".forgejo/workflows/ci.yml"})),
+            call(
+                b"edit",
+                &json!({"path":"README.md","edits":[{"old":"# hello","new":"# hello\n\nChanged by temper."}]}),
+            ),
+            call(b"write", &json!({"path":"src/main.rs", "content":source})),
+            call(
+                b"write",
+                &json!({"path":"Cargo.toml", "content":"[package]\nname = \"widget\"\nversion = \"0.1.0\"\nedition = \"2024\"\n"}),
+            ),
+            call(
+                b"finish",
+                &json!({"form":"change", "fields":{
+                    "title":"Add CSV export to widget", "body":"Widget prints its table with --csv."
+                }}),
+            ),
+        ]),
+    };
+    let chat = Script {
+        cue: format!("## Task\n\n{CSV_REQUEST}").into_bytes().into_boxed_slice(),
+        turns: Box::new([
+            call(
+                b"deliver",
+                &json!({"fields":{
+                    "way":"change", "title":"Add CSV export to work/hello", "body":"Implement widget's --csv option."
+                }}),
+            ),
+            call(b"wait", &json!({})),
+        ]),
+    };
     // The fake streams this review until the story has read the pending gate.
-    let mut verdict = scripts[2].turns[0].clone();
-    let mut lines = verdict.lines.into_vec();
+    let mut review = review_script();
+    let mut lines = std::mem::take(&mut review.turns[0].lines).into_vec();
     lines.insert(
         0,
         Line::Pieces {
@@ -276,29 +191,52 @@ pub(super) fn csv_scripts() -> Box<[Script]> {
             }]),
         },
     );
-    verdict.lines = lines.into_boxed_slice();
-    scripts[2].turns = Box::new([verdict]);
-    scripts
+    review.turns[0].lines = lines.into_boxed_slice();
+    vec![chat, coder, review]
+}
+
+/// Start the first repository's copy chat, then accept its change offer.
+pub(super) fn csv_task_steps(root: &Path) -> Vec<Step> {
+    let key = root.join("llm-key");
+    write_private(&key, jig_channel_kit::fixtures::KEY);
+    vec![
+        Step::Run(Call::new(&[
+            "account",
+            "add-key",
+            "1",
+            key.to_str().expect("key path"),
+            "--key",
+            "first-repository-llm",
+        ])),
+        Step::Run(Call::new(&["account", "list", "--until", "usable"])),
+        Step::Run(Call::new(&[
+            "chat",
+            "start",
+            "--project",
+            "1",
+            "--as-allowed",
+            "--key",
+            "first-hello",
+            CSV_REQUEST,
+            "--json",
+        ])),
+        Step::Run(Call::wait_for_offer("1")),
+        Step::Then(Box::new(|calls| {
+            let offered = super::ctl::json(calls.last().expect("offered copy"));
+            assert_eq!(offered["met"], true);
+            let [offer] = offered["task"]["copy"]["offers"].as_array().expect("copy offers").as_slice() else {
+                panic!("one change offer: {offered}");
+            };
+            assert_eq!(offer["number"], 1);
+            assert_eq!(offer["way"], "change");
+            Call::accept_first_offer("1", "first-hello-accept")
+        })),
+    ]
 }
 
 /// Capture the pending review before allowing the scripted verdict to finish.
-#[must_use]
-pub fn csv_task_steps(root: &Path) -> Vec<Step> {
-    let mut steps = task_steps(root);
-    steps[2] = Step::Run(Call::new(&[
-        "chat",
-        "start",
-        "--template",
-        "chat",
-        "--project",
-        "1",
-        "--key",
-        "first-hello",
-        "Add CSV export to widget",
-        "--json",
-    ]));
-    let found = steps.split_off(5);
-    steps.extend([
+pub(super) fn csv_review_steps() -> Vec<Step> {
+    vec![
         Step::Run(Call::new(&["change", "show", "2", "--until", "ci:passed", "--json"])),
         Step::Until(Call::new(&["change", "show", "2", "--json"]), br#""verdict":"pending""#),
         Step::Then(Box::new(|calls| {
@@ -337,9 +275,7 @@ pub fn csv_task_steps(root: &Path) -> Vec<Step> {
             assert_eq!(approved["ci"], "passed");
             Call::new(&["change", "show", "2", "--until", "landed", "--json"])
         })),
-    ]);
-    steps.extend(found);
-    steps
+    ]
 }
 
 /// The first repository has project 1, the first made; earlier demo tasks may precede its task tree.
@@ -351,54 +287,6 @@ pub struct Task {
     pub producer: u64,
 }
 pub const FIRST: Task = Task { project: 1, chat: 1, change: 2, producer: 3 };
-
-#[must_use]
-pub fn task_steps(root: &Path) -> Vec<Step> {
-    task_steps_for(root, FIRST)
-}
-#[must_use]
-pub fn task_steps_for(root: &Path, task: Task) -> Vec<Step> {
-    task_steps_in(root, task, "work/hello")
-}
-#[must_use]
-pub fn playground_task_steps(root: &Path) -> Vec<Step> {
-    task_steps_in(root, FIRST, "playground/widget")
-}
-fn task_steps_in(root: &Path, task: Task, repository: &str) -> Vec<Step> {
-    let project = task.project.to_string();
-    let chat = task.chat.to_string();
-    let key = root.join("llm-key");
-    write_private(&key, jig_channel_kit::fixtures::KEY);
-    vec![
-        Step::Run(Call::new(&[
-            "account",
-            "add-key",
-            "1",
-            key.to_str().expect("key path"),
-            "--key",
-            "first-repository-llm",
-        ])),
-        Step::Run(Call::new(&["account", "list", "--until", "usable"])),
-        // forge-setup makes the repository a project of its own (client/ctl/areas.md).
-        Step::Run(Call::new(&[
-            "chat",
-            "start",
-            "--template",
-            "chat",
-            "--project",
-            &project,
-            "--key",
-            "first-hello",
-            &format!("@first-repository Land a README change in {repository}"),
-            "--json",
-        ])),
-        Step::Run(Call::new(&["task", "show", &chat, "--until", "replied", "--json"])),
-        Step::Mark("first task's reply"),
-    ]
-    .into_iter()
-    .chain(found_steps_for(task))
-    .collect()
-}
 
 /// The same task and run reads on either box, without giving a second task.
 #[must_use]
@@ -544,6 +432,14 @@ pub fn live_from_hands(config: &Path, data: &Path, client: &Path) -> Evidence {
     assert_eq!(status, 403, "read header must refuse a write: {body}");
     let evidence = live(config, data, client);
     assert_eq!(evidence.address, address, "the printed API is this forge's listener");
+    let chat = super::ctl::alone(client, Call::new(&["task", "show", &FIRST.chat.to_string(), "--json"]));
+    let chat = super::ctl::json(&chat);
+    let [work] = chat["copy"]["started"].as_array().expect("started work").as_slice() else {
+        panic!("one accepted offer: {chat}");
+    };
+    assert_eq!(work["offer"], 1);
+    assert_eq!(work["way"], "change");
+    assert_eq!(work["task"], evidence.change, "work/hello's change must be admitted");
     evidence
 }
 
@@ -700,10 +596,6 @@ pub fn assert_task(run: &str, calls: &[super::Ended], stderr: &str, evidence: &E
     eprintln!("{run} producer's committed calls: {producer}");
     eprintln!("{run} change page: {page}");
     eprintln!("{run} first task's committed calls: {delegation}");
-    assert!(
-        delegation.contains(&format!("Delegated tasks: {}", evidence.change)),
-        "work/hello's change must be admitted: {delegation}"
-    );
     for (index, call) in calls.iter().enumerate() {
         assert_eq!(
             call.exit,
