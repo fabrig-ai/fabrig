@@ -2,17 +2,18 @@
 
 Draft, 2026-12-03, from a chat with the user that day. The user: "What I'd like the end state to be is to remove anything 'legacy' and 'hard-coded' regarding the way a piece of work is executed. Ideally any piece of work that gets started in temper by any eligible party […] should come from a declared 'way'. A declared way is either defined in the stock ways (if the project has no .temper/ways in its home repo) or in .temper/ways. The ways should be flexible and generic, and use their own terminology if desired. 'goal' 'milestone' 'hand-it-over' is the stock terminology […]. Internally temper should have no hard-coded terminology or assumption associated with ways, and the UI neither (ctl, web, TUI) since those details are dynamically defined by ways." It asked, too, where Work's Drafts fit. What started it: fabrig's ways had just been changed so that its triager could start goals, and the triager started change 31820 instead; its `change` tool takes `change start`'s default way, the first offered way whose start is a change (section 2.2).
 
-It takes up [ways.md](ways.md), section 4 (a piece of work's way) and section 12's picking of a way, and [one-door.md](one-door.md), section 1's "Direct starts stay": they stay, through one start. It revises [ways.md](ways.md), [one-door.md](one-door.md), [surfaces.md](surfaces.md) (sections 5 and 12, Work's Drafts), [after-landing-repairs.md](after-landing-repairs.md) (section 8, repair goals) and [follows.md](follows.md) (a follow's producer) as section 7 says, and wins where they differ until its plans fold it in. Its pages wait for the user's own design pass, as [one-door.execution.md](one-door.execution.md), section 2 has it: what it builds first is the engine, the wires, `temper ctl` and the agents' tools.
+It takes up [ways.md](ways.md), section 4 (a piece of work's way) and section 12's picking of a way, and [one-door.md](one-door.md), section 1's "Direct starts stay": they stay, through one start. It revises [ways.md](ways.md), [one-door.md](one-door.md), [surfaces.md](surfaces.md) (sections 5 and 12, Work's Drafts), [after-landing-repairs.md](after-landing-repairs.md) (section 8, repair goals) and [follows.md](follows.md) (a follow's producer) as section 7 says, and wins where they differ until its plans fold it in. It takes from [one-door.execution.md](one-door.execution.md), C5.2 and C6, the retirement of the old doors, leaving their drawing to the user. The same day the user settled: no support for work already running of no way ("No work is currently scheduled without a way, and I'll make sure no one will"); the web's and the TUI's old doors go now, since both start work through ways already ("no need to hold back"), with reasonable decisions where a page needs a tweak and the playground's examples ported cheaply ("I'll revise it separately"; "Once everything works and I can be confident ways are the only door left to start work, I'll revise the UX accordingly"); and the stock gains a standalone goal.
 
 ## 1. In one page
 
-- **Every piece of work starts in a declared way** (section 3): one of the project's ways, from its `.temper/`, or the stock's where it has none. No party, person, service, standing role, chat or code acting on a setting, makes work of no way. Work already running of no way runs to its end.
+- **Every piece of work starts in a declared way** (section 3): one of the project's ways, from its `.temper/`, or the stock's where it has none. No party, person, service, standing role, chat or code acting on a setting, makes work of no way, and no code runs one.
+- **The stock gains `goal`** (3.2): one agent building on its own branch, landing whole, as fabrig's own `goal` way.
 - **One start** (section 4): a way, and what the way's start takes: words, documents, a repository, the work it joins, its values and what it waits for. The way's `start` recipe says what is made. No start names a kind of work, and none is fitted to one.
 - **One default** (4.2): `ways.toml`'s `default`, a way's name, in place of `[default]`'s table keyed by `change`, `goal` and `milestone`.
 - **One tool for agents** (section 5): a standing role starts a way its grant names, and running work starts a recipe its recipe `delegates`, each with `start`, in place of `goal` and `change`. A role's brief lists the ways its grant names, each by its headline and line, as a chat's brief lists its exits, so a role chooses by the ways' own words.
 - **Code acting on a setting starts a way too** (5.5): a repair names a way, as a follow does for its changes, in place of their settings' own shapes.
 - **No built-in kinds** (section 6): no `Command` in the engine or on the wires; a piece of work carries its way's name, headline and recipes, and what a person reads of it comes from them. The executors a way's file names, an agent, a change, a gathering and a person, stay: they are what ways are built from, not what they are called.
-- **What retires** (section 7): `goal start`, `change start` and `milestone new` for `work start`; `--template` on a start of work; the engine's paths that make a goal or a change of no way; the settings' three stock presets and kind 7's `way`; the start sheet's templates; landed drafts and Work's Drafts; the design session.
+- **What retires** (section 7): `goal start`, `change start` and `milestone new` for `work start`; `--template` on a start of work; the engine's paths that make or run a goal or a change of no way; the settings' three stock presets and kind 7's `way`; the web's and the TUI's old doors: the chats of the old kinds, the design session, `/draft`, the start sheet, and landed drafts with Work's Drafts. The playground's script and the tiers' chat stories offer a way instead.
 - **What stays** (section 8): the way's file and its resolution, a chat and its offers, the floor, standing roles and Ask temper, each started at its own door, and jig's templates as the shapes recipes resolve to.
 
 ## 2. Today
@@ -67,12 +68,13 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 ### 3.2 Every project has ways
 
 - **Its own or the stock's,** as today (`../domain/ways/README.md`, 2): where the home's revision holds `ways.toml`, its `offer`; else the stock's; and a project with no home, the stock's. So "no way" is never a project's state, only a start's refusal.
+- **The stock's ways** become `land`, Hand it over, `goal` and Milestone, offered in that order (`../protocol/way-file.md`, 8). `goal` is fabrig's `.temper/ways/goal.toml` with no models named, so its agents take their charters' (`../domain/ways/README.md`, 3): its start `goal`, an agent of the stock charter `goal` holding its own branch, landing whole into the repository's landing branch, CI and up to date, delegating changes into its branch, each built by the implementer, its `[reaches]` Milestone's. It takes `words` and `documents`, as Hand it over and Milestone do, so it is a chat's exit too, between them (`../protocol/way-file.md`, 4.4); fabrig's own `goal.toml` gains the same `takes`, so its chats offer it. So every project has a way for one goal: a person's, a role's, a chat's and a repair's (5.5).
 - **Unread waits,** as today: a project with a home whose `.temper/` has not been read yet answers a start unread, and the terminal waits (`../domain/ways/README.md`, 2).
 
 ### 3.3 No work of no way
 
 - **A start that names no way and finds no default is refused,** naming the ways offered: ``no default way in acme; it offers hand-it-over, milestone``. Nothing falls back to a template.
-- **Work of no way already running** keeps running to its end, as running work keeps its way (`../domain/ways/README.md`, 9), and reads as its template's until then (section 9).
+- **No code for live work of no way:** none is live when the build that ships this lands (the user, 2026-12-03), so the engine keeps no path that makes, wakes, repairs or closes one. Work of no way that has ended stays on the record and reads with no way.
 
 ## 4. One start
 
@@ -85,7 +87,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ### 4.2 The default
 
-- **`default = NAME`** in `ways.toml`, a way `offer` names that isn't a landing exit. With none, the first such way `offer` names. The stock's default is `hand-it-over`.
+- **`default = NAME`** in `ways.toml`, a way `offer` names that isn't a landing exit. With none, the first such way `offer` names. The stock's default is `hand-it-over`, its first way that isn't a landing exit.
 - **A role's default** is the first way its grant names, never the project's (5.2).
 
 ### 4.3 Into running work
@@ -94,7 +96,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ### 4.4 In `temper ctl`
 
-- **`work start --project PROJECT [--way NAME] [--into WORK] [--repository OWNER/NAME] (--budget AMOUNT | --as-allowed) [VALUES] TEXT`,** its values the flags `goal start` takes today (`../client/ctl/ways.md`, 1). `goal start`, `change start` and `milestone new` go (section 7).
+- **`work start --project PROJECT [--way NAME] [--into WORK] [--repository OWNER/NAME] (--budget AMOUNT | --as-allowed) [VALUES] TEXT`,** its values the flags `goal start` takes today (`../client/ctl/ways.md`, 1). `goal start`, `change start` and `milestone new` go, with no alias (section 7), since no path is kept that nothing needs (the user, 2026-12-03).
 - **Its answer** prints the work's root, its way and source, its start recipe's name and what was ignored, as a start's does today.
 - **`way list`** prints each way with what its start takes, so a script knows which flags apply (`../client/ctl/ways.md`, 2).
 
@@ -102,7 +104,8 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ### 5.1 A person, or a service
 
-- **`temper ctl work start`** (4.4), and the web and the TUI through `StartWork`, once their pages are drawn in the user's pass ([one-door.execution.md](one-door.execution.md), C5 and C6; [ways.execution.md](ways.execution.md), W14).
+- **`temper ctl work start`** (4.4).
+- **The web and the TUI:** a chat in its own copy, started through `StartWork` as both start it today (`../client/tui/pages/copy.md`, 1), and its offers. Their old doors go (section 7), each page tweaked only as far as it must be to draw without them; the user then revises the pages as a whole (the user, 2026-12-03).
 - **A service** starts as a person does, with its own identity and authority.
 
 ### 5.2 A standing role
@@ -142,13 +145,13 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ### 6.3 On the wires
 
-- **A piece of work carries its way:** its root's row names the way, its source and revision, its headline, and its start recipe's name, and each task of it its recipe's name, so a client draws them from the way's own words. Work of no way still running carries none.
+- **A piece of work carries its way:** its root's row names the way, its source and revision, its headline, and its start recipe's name, and each task of it its recipe's name, so a client draws them from the way's own words. Ended work of no way carries none.
 - **`StartWork` loses `command`** (4.1). A client of the build before still sends it; the engine ignores it and starts the default way, or the way named.
 
 ### 6.4 In the clients
 
 - **Every word for a kind of work** comes from the way: "Start goal…", Work's Goals and Changes filters, Decided for you's "Start a repair goal" and their like are drawn from the way's headline and recipe names. The words "change" and "branch" stay where they name the forge's mechanism, a pull request that lands and a branch it lands from.
-- **The page design is the user's** (the user, 2026-11-29: "I'll design the user-facing bits (TUI/web) separately"); this draft gives the pages what to draw, by 6.3.
+- **The page design is the user's:** this draft removes the old doors (section 7) and gives the pages what to draw, by 6.3, each page tweaked only as far as it must be to draw without them; once ways are the only door, the user revises the pages as a whole (the user, 2026-12-03).
 
 ## 7. What retires
 
@@ -156,14 +159,17 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 |---|---|---|
 | `goal start`, `change start`, `milestone new` | `../client/ctl/areas-goals.md`, 1; `../client/ctl/milestones.md`, 2; `../client/ctl/ways.md`, 1 | `work start` (4.4) |
 | `--template` on a start of work; template 4, `draft-goal` | `../client/ctl/areas-goals.md`, 1; `../protocol/configuration/stock-settings.md`, 1 | 3.3 |
-| the engine's goal and change of no way | `route/goal.rs`'s `member`, `change_member` (2.3) | 3.3 |
+| the engine's goal and change of no way, made or run | `route/goal.rs`'s `member`, `change_member` (2.3), and every path that wakes, repairs or closes work of no way | 3.3 |
 | `[default]`'s table, `Command`, the fitting | `../protocol/temper-dir.md`, 3.1; `../domain/ways/README.md`, 2 | 4.2, 6.2 |
 | a role's `goal` and `change`; a coordinator's | `../domain/agent/tools-goal.md`, 1; `../domain/agent/tools-change.md`, 1 | `start` (5.2, 5.3) |
 | kind 4's `repairs.goal`; kind 12's `producer` | `../domain/red-repairs.md`, 7; `../domain/forge/follows.md`, 2 | 5.5 |
 | You approve, Agents review, Draft first; kind 7's `way`, `goals` and `changes`; kind 10 | `../protocol/configuration/settings.md`, 8; `../protocol/configuration/settings-kinds.md`, 1 | the project's ways; [ways.execution.md](ways.execution.md), W14 |
-| landed drafts: the rows, the subject `drafts`, `temper ctl draft`; kind 7's `drafts`; Work's Drafts | `../domain/forge/drafts.md`; `../client/ctl/areas.md`, 7; `../client/pages/work.md`, 1 | a way's `documents` or words (2.5) |
-| the design session: template 6, charter 12, its document, `/draft` | `../client/pages/chat/document.md`, 1 | [one-door.execution.md](one-door.execution.md), C5.2 and C6 |
-| the web's chats of the old kinds, charter 1, and their `goal` and `change` | `../domain/agent/agents.md`, its opening table | [one-door.execution.md](one-door.execution.md), C6 |
+| landed drafts: the rows, the subject `drafts`, `temper ctl draft`; kind 7's `drafts`; Work's Drafts | `../domain/forge/drafts.md`; `../client/ctl/areas.md`, 7; `../client/pages/work.md`, 1 | a way's `documents` or words (2.5); the user removes the existing ones (2026-12-03) |
+| the design session: template 6, charter 12, its stored document, the web's `NewChat { draft }`, the TUI's `/draft` and its `/goal` | `../client/pages/chat/document.md`, 1; `../client/pages/chat/README.md`; `../client/tui/pages/design-session.md`, 1 | a chat in its own copy, its documents, and its exits (5.1) |
+| the start sheet and every "Start goal…" | `../client/pages/goal.md`, 3 | a chat's exits (5.1) |
+| the chats of the old kinds, template 1 as a door, charter 1, and their `goal` and `change` | `../domain/agent/agents.md`, its opening table; `../domain/agent/tools-goal.md`, 1 | a chat in its own copy (5.1) |
+| the playground's scripted chat, a chat of template 1 whose script calls `delegate` with the change procedure | `../protocol/setup/playground.md`, 5 | a chat in its own copy whose script offers Hand it over, the person accepting it, and the scripted model's turns for the change's agents, its review's verdict among them: the least script that keeps the example landing, which the user revises later |
+| the tiers' chat stories started with `chat start --template chat` | `../testing/live-tier.md`; `../testing/process-tier.md` | a chat in its own copy, an offer accepted where a story needs a delegate, as the terminal's stories already do ([one-door.execution.md](one-door.execution.md), C5.1) |
 
 ## 8. What doesn't change
 
@@ -175,9 +181,9 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ## 9. Upgrades
 
-- **Running work of no way** runs to its end, under its template and charter, and its rows say no way; a start of no way is refused from the build that ships 3.3.
-- **A stored setting retired** (kind 4's `repairs.goal`, kind 7's members, kind 10, kind 12's `producer`) keeps its tombstone in its family's text, and a landed draft's rows are dropped by a store job of their own, until dev.fabrig.ai has passed the layout (`AGENTS.md`, 2).
-- **`ways.toml`'s `[default]`** reads for one release beside `default`, with one warning naming the new form: its value for `goal`, else `change`, else `milestone`, is the default. fabrig's own `ways.toml` moves in the goal that adds `default`.
+- **No live work of no way** reaches the build that ships 3.3: the user sees to it, and removes the existing drafts (2026-12-03). The build carries no path for one; ended work of no way reads with no way (6.3).
+- **A stored setting retired** (kind 4's `repairs.goal`, kind 7's members, kind 10, kind 12's `producer`) keeps its tombstone in its family's text, and a landed draft's rows and a design session's document are dropped by a store job of their own, until dev.fabrig.ai has passed the layout (`AGENTS.md`, 2).
+- **`ways.toml`'s `[default]` table** is not read after `default` comes: fabrig's own `ways.toml` moves in the part that adds `default`, and a project of dev.fabrig.ai's with its own `[default]` is moved by the user before that build is deployed, so no reader keeps the old form.
 - **A client of the build before** sends `command`, which the engine ignores (6.3); its `goal start` and the like are gone with its build.
 
 ## 10. The parts and how to check each
@@ -186,19 +192,16 @@ Each part lands whole, with its own tests from the focused and fuzzy suites; wal
 
 | Part | What it builds | How it is checked | Needs |
 |---|---|---|---|
-| O1, one start | `StartWork` without `command`; `default`; `into`; the inputs' refusals (4.1); the engine's refusal words (6.2); `work start` and `way list`'s takes in `temper ctl`; `goal start`, `change start` and `milestone new` gone; fabrig's `ways.toml` moved | world tests: a start in each stock way and in fabrig's own, with and without `--way`, `--into` a gathering, and each refusal by its words; `temper ctl` tests of `work start`'s parsing and answer; no `Command` left in `temper-protocol-ways` or `temper-engine-domain-ways` | none |
+| O1, one start | `StartWork` without `command`; `default`; `into`; the inputs' refusals (4.1); the engine's refusal words (6.2); the stock `goal` (3.2) and fabrig's `goal.toml`'s `takes`; `work start` and `way list`'s takes in `temper ctl`; `goal start`, `change start` and `milestone new` gone; fabrig's `ways.toml` moved | world tests: a start in each stock way and in fabrig's own, with and without `--way`, `--into` a gathering, and each refusal by its words; the stock ways judged with no fault and a chat offered `goal` as an exit; `temper ctl` tests of `work start`'s parsing and answer; no `Command` left in `temper-protocol-ways` or `temper-engine-domain-ways` | none |
 | O2, agents' `start` | `start` for roles and running work (5.2, 5.3); a role's brief listing its ways and a coordinator's its recipes; `goal` and `change` gone from roles and coordinators | world tests: a triager granted `goal` and `hand-it-over` starting each by name, and its default; a coordinator starting a change recipe and an agent recipe, and refused one its recipe doesn't delegate; a brief's lines checked byte for byte | O1 |
-| O3, code acting on a setting | a repair's way (5.5) and a follow's way; kind 4's `repairs.goal` and kind 12's `producer` retired, with tombstones | red-repairs' and follows' world tests, each starting its way; a store upgrade test of the tombstoned members | O1 |
-| O4, drafts retired | landed drafts' rows, their subject and `temper ctl draft` gone, with their store job; Work drawing no Drafts section, the one page change it needs | store upgrade test; client tests that Work draws without the read | none |
-| O5, the wires carry ways | each work root's way, headline and recipe names on the clients' wire and in `task show` (6.3) | wire codec tests; `task show` tests | O1 |
-| O6, no work of no way | the engine's no-way goal and change gone; `--template` refused on a start of work; template 4 and the settings' presets retired, kind 7's `way`, `goals` and `changes` and kind 10 with them | world tests that no path makes a root of no way; store upgrade tests | O2, O3, and the pages' starts: [one-door.execution.md](one-door.execution.md), C5.2 and C6, and [ways.execution.md](ways.execution.md), W14 |
+| O3, code acting on a setting | a repair's way (5.5) and a follow's way; kind 4's `repairs.goal` and kind 12's `producer` retired, with tombstones | red-repairs' and follows' world tests, each starting its way, a repair in the stock `goal` on a project with no `.temper/`; a store upgrade test of the tombstoned members | O1 |
+| O4, the wires carry ways | each work root's way, headline and recipe names on the clients' wire and in `task show` (6.3) | wire codec tests; `task show` tests | O1 |
+| O5, the old doors go | from the web and the TUI: the chats of the old kinds, the design session, `/draft` and `/goal`, the start sheet and "Start goal…", landed drafts with Work's Drafts and `temper ctl draft`, each page tweaked only as far as it must be; the playground's script and the tiers' chat stories ported (section 7) | client and world tests of each page drawing without what went; the playground's check (`../protocol/setup/playground.md`, 11) passing with its port; the tiers' stories written and compiled, run after landing as `AGENTS.md`, 5 says | O1 |
+| O6, no work of no way | the engine's paths for work of no way gone, made or run (3.3); `--template` refused on a start of work, `chat start --template` kept for Ask temper alone; templates 4 and 6 and charters 1 and 12 retired; the settings' presets, kind 7 and kind 10 retired, with tombstones and the store job (section 9) | world tests that no path makes a root of no way and that each start's refusal names the ways; store upgrade tests | O2, O3, O5 |
 
-O1 to O5 change no page but O4's one section, as the user asked of engine work ([one-door.execution.md](one-door.execution.md), 2). O6 waits for the web and the TUI to start through ways, so that a person never loses a door.
+O1 to O4 are the engine's, the wires' and `temper ctl`'s; O5 takes the old doors out of the pages, which already start work through ways (5.1); O6 then removes what no client reaches any more.
 
 ## 11. Open questions
 
-- **A standalone goal in the stock.** The stock offers `land`, Hand it over and Milestone (`../protocol/way-file.md`, 8): none starts with an agent holding a branch, so once `goal start` goes (4.4), a project with no `.temper/` has no single goal, and a repair (5.5) no way but a change or a gathering a person must accept. Recommended: the stock gains `goal`, fabrig's `goal` way without its models, offered after Hand it over, so a repair and a role's larger work have a way on every project.
-- **The old commands.** Recommended: `goal start`, `change start` and `milestone new` go in O1 with no alias, the tiers' stories moved to `work start`, since the user asked that nothing legacy stays; the alternative keeps each one release as an alias of `work start` naming its old command's default, printing one warning.
-- **Drafts.** Recommended: retire both parts (2.5): the design session with one-door's C5.2 and C6, and landed drafts in O4, since a way's `documents`, or words citing a path, carry a draft into work. The alternative keeps landed drafts as a list of files a person may start a way from, with no readiness mark.
 - **Mechanism words in the pages.** Recommended: "change" and "branch" stay where they name the forge's mechanism, the Changes page among them (6.4), while every word for a kind of work comes from a way.
 - **One default or one per party.** Recommended: one `default` for persons and services, and a role's the first way of its grant (4.2), with no per-party table, which would bring keyed defaults back.
