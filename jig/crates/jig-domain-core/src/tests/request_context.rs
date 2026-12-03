@@ -180,7 +180,14 @@ fn the_person_chat_is_named_through_its_delegate_tree() {
     assert_eq!(core.tasks.run_context(4).expect("task outside the chat").served_chat, None);
 }
 
-fn message(core: &mut Core, limits: &Limits, task: u64, from: tasks::Party, kind: tasks::MessageKind, words: &[u8]) {
+pub(super) fn message(
+    core: &mut Core,
+    limits: &Limits,
+    task: u64,
+    from: tasks::Party,
+    kind: tasks::MessageKind,
+    words: &[u8],
+) {
     send_task(
         core,
         limits,
@@ -246,7 +253,12 @@ pub(super) fn claim(core: &mut Core, limits: &Limits, attempt: u64) {
 
 fn end(core: &mut Core, limits: &Limits, attempt: u64, end: tasks::End) {
     send_task(core, limits, tasks::Event::Started { task: ROOT, attempt });
-    let context = core.tasks.run_context(ROOT).expect("running goal");
+    let event = activation(core, limits, attempt, end, 0);
+    send_task(core, limits, event);
+}
+
+pub(super) fn activation(core: &mut Core, limits: &Limits, attempt: u64, end: tasks::End, spent: u64) -> tasks::Event {
+    let context = core.tasks.run_context(ROOT).expect("running task");
     if let Some(word) = context.inbox.last() {
         send_task(
             core,
@@ -270,28 +282,30 @@ fn end(core: &mut Core, limits: &Limits, attempt: u64, end: tasks::End) {
             tasks::Event::RecordWords { reply_to: ReplyTo::new(TO), task: ROOT, messages: Box::new([word.number]) },
         );
     }
-    send_task(
-        core,
-        limits,
-        tasks::Event::Activation {
-            reads_project: false,
-            reply_to: ReplyTo::new(TO),
-            task: ROOT,
-            attempt,
-            end,
-            saved: None,
-            cause: tasks::Cause::Priced { cumulative: 0 },
-        },
-    );
+    tasks::Event::Activation {
+        reads_project: false,
+        reply_to: ReplyTo::new(TO),
+        task: ROOT,
+        attempt,
+        end,
+        saved: None,
+        cause: tasks::Cause::Priced { cumulative: spent },
+    }
 }
 
 fn closable_goal(core: &mut Core) -> tasks::New {
     const PRIORITY: u32 = 3;
-    const CLOSER: tasks::Closer = tasks::Closer { connector: 2, code: 1 };
-    core.tasks.set_kept_starts(Box::new([tasks::KeptStart { connector: CLOSER.connector, code: CLOSER.code }]));
-    let mut goal = new_row(core, ROOT, PERIOD, Some(PRIORITY));
-    goal.flags.ended_by = tasks::EndedBy::Closer(CLOSER);
-    goal
+    closable_task(core, Some(PRIORITY))
+}
+
+pub(super) const CLOSER_START: tasks::KeptStart = tasks::KeptStart { connector: 2, code: 1 };
+
+pub(super) fn closable_task(core: &mut Core, tracked: Option<u32>) -> tasks::New {
+    core.tasks.set_kept_starts(Box::new([CLOSER_START]));
+    let mut task = new_row(core, ROOT, PERIOD, tracked);
+    task.flags.ended_by =
+        tasks::EndedBy::Closer(tasks::Closer { connector: CLOSER_START.connector, code: CLOSER_START.code });
+    task
 }
 
 #[test]

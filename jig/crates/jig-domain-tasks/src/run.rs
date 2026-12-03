@@ -103,7 +103,10 @@ pub(crate) fn claim(domain: &mut Domain, env: &Env<Limits>, to: ReplyTo, claimin
             budget == 0
         }
         crate::Executor::Agent { .. } => {
-            match crate::funders::available(crate::closer::claim_numbers(domain, number).expect("live claim")) {
+            let Some(numbers) = crate::closer::claim_numbers(domain, number) else {
+                return refused(to, Some(number), Refusal::Funding, out);
+            };
+            match crate::funders::available(numbers) {
                 Some(left) => budget != 0 && budget <= left,
                 None => false,
             }

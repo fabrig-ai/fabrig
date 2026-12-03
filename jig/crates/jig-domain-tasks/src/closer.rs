@@ -1,11 +1,15 @@
 //! The task's own procedure where nothing remains to await (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 use crate::domain::{Domain, publish, record, task_mut};
-use crate::{Active, Class, EndedBy, Hold, Limits, Party, Phase, Request, Was};
+use crate::{Active, Class, EndedBy, Funder, Hold, Limits, Party, Phase, Request, Was};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, Queue, Writer};
 
 /// Fixed words for the task's own closer (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 pub const CLOSER_WORDS: &[u8] = b"Close your requester: nothing more will come.";
+
+fn funded_by_task(closer: &crate::TaskRecord, task: u64) -> bool {
+    closer.funder == Funder::Task(task)
+}
 
 pub(crate) fn claim_numbers(domain: &Domain, task: u64) -> Option<crate::Numbers> {
     let row = record(domain, task)?;
@@ -13,6 +17,7 @@ pub(crate) fn claim_numbers(domain: &Domain, task: u64) -> Option<crate::Numbers
     if crate::run::run_attempt(&row.phase).is_none()
         && let Some(closer) = row.closer
         && let Some(closer) = record(domain, closer)
+        && funded_by_task(closer, task)
     {
         numbers.reserved = numbers.reserved.checked_sub(crate::funders::available(closer.numbers)?)?;
     }
@@ -21,43 +26,45 @@ pub(crate) fn claim_numbers(domain: &Domain, task: u64) -> Option<crate::Numbers
 
 pub(crate) fn yield_for_run(domain: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     let Some(row) = record(domain, task) else { return };
-    let Some(closer) = row.closer else { return };
-    let numbers = record(domain, closer).expect("live closer").numbers;
+    let Some(number) = row.closer else { return };
+    let closer = record(domain, number).expect("live closer");
+    if !funded_by_task(closer, task) {
+        return;
+    }
+    let numbers = closer.numbers;
     let floor = crate::funders::total(numbers)
         .expect("valid closer spend")
         .checked_add(numbers.reserved)
         .expect("valid closer reservations");
-    crate::funders::resize(domain, env, closer, floor, out);
-    publish(domain, env, closer, out);
+    crate::funders::resize(domain, env, number, floor, out);
+    publish(domain, env, number, out);
 }
 
-/// Funds returned to an idle closer make it due, even when none remain
-/// (jig/docs/design/domain/tasks/lifecycle-endings.md, 3, Its funds follow its task's runs).
+/// An idle closer becomes due even if it is funded elsewhere or no funds remain to give
+/// (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
 pub(crate) fn take_available(domain: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     let Some(row) = record(domain, task) else { return };
     if row.phase != Phase::Active(Active::Idle) && row.phase != Phase::Waiting {
         return;
     }
-    let Some(closer) = row.closer else { return };
-    let left = crate::funders::available(row.numbers).expect("valid task balance");
-    let closing = match record(domain, closer).expect("live closer").phase {
+    let Some(number) = row.closer else { return };
+    let closer = record(domain, number).expect("live closer");
+    let closing = match closer.phase {
         Phase::Closing(_) | Phase::Held { was: Was::Closing(_), .. } | Phase::Ended(_) => true,
         Phase::Waiting | Phase::Active(_) | Phase::Held { was: Was::Waiting | Was::Active(_), .. } => false,
     };
     if closing {
         return;
     }
-    if left > 0 {
-        let budget = record(domain, closer)
-            .expect("live closer")
-            .numbers
-            .budget
-            .checked_add(left)
-            .expect("closer within its task's budget");
-        crate::funders::resize(domain, env, closer, budget, out);
-        publish(domain, env, closer, out);
+    if funded_by_task(closer, task) {
+        let left = crate::funders::available(row.numbers).expect("valid task balance");
+        if left > 0 {
+            let budget = closer.numbers.budget.checked_add(left).expect("closer within its task's budget");
+            crate::funders::resize(domain, env, number, budget, out);
+            publish(domain, env, number, out);
+        }
     }
-    crate::domain::wake_procedure(domain, env, closer, out);
+    crate::domain::wake_procedure(domain, env, number, out);
 }
 
 pub(crate) fn named(row: &crate::TaskRecord) -> bool {
@@ -139,7 +146,7 @@ pub(crate) fn make(domain: &mut Domain, env: &Env<Limits>, task: u64, number: u6
         authority,
         deadline: crate::Deadline::Named,
         numbers: crate::Numbers { budget: spend, spent: 0, spent_below: 0, reserved: 0 },
-        funder: crate::Funder::Task(task),
+        funder: Funder::Task(task),
         dependencies: Box::new([]),
         holdings: Box::new([]),
         wake: crate::WakePolicy::DEFAULT,
