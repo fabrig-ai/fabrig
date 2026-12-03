@@ -71,9 +71,7 @@ pub fn unresolved(why: Unresolved) -> Box<[u8]> {
 #[must_use]
 pub fn tool_refusal_words(why: Refusal) -> Box<[u8]> {
     match why {
-        Refusal::NotOffered(words) | Refusal::NotFitting(words) | Refusal::Approval(words) | Refusal::Words(words) => {
-            words
-        }
+        Refusal::Approval(words) | Refusal::Words(words) => words,
         Refusal::Unread => b"the project's way has not been read yet".as_slice().into(),
         Refusal::Unresolved(why) => unresolved(why),
         Refusal::Damaged { fault, .. } => {

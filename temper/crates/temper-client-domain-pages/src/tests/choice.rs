@@ -617,8 +617,8 @@ fn a_speed_on_the_launchpad_is_the_drafts_and_its_chats_take_it() {
         panic!("a copy's start is sent");
     };
     let mut reader = skein_lib::Reader::new(&record.bytes);
-    let w::Request::StartWork(work) = w::Requesting::decode(&w::CEILINGS, &mut reader).unwrap().request else {
-        panic!("a copy's start is StartWork");
+    let w::Request::StartChat(work) = w::Requesting::decode(&w::CEILINGS, &mut reader).unwrap().request else {
+        panic!("a copy's start is StartChat");
     };
     assert_eq!(work.llm.unwrap().speed.as_deref(), Some(b"ultrafast".as_slice()));
 }

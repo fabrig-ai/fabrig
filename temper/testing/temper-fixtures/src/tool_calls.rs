@@ -97,7 +97,6 @@ pub const ACCEPT_OFFER: &[&str] = &["task", "accept", "5", "2", "--as-allowed", 
 pub const EVERY_TOOL: &[&[&str]] = &[
     &["link", "--out", "record"],
     &["deployment", "checkpoint"],
-    &["milestone", "new", "--project", "1", "--budget", "4.00", "Store shape", "--key", "milestone"],
     &["milestone", "whole", "812", "--key", "whole"],
     &["milestone", "list", "--project", "1"],
     &["milestone", "show", "812"],
@@ -156,12 +155,12 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["project", "amend", "shop", "--visibility", "public", "--key", "visibility"],
     &["project", "delete", "shop", "--key", "drop-shop"],
     &[
-        "goal",
+        "work",
         "start",
         "--project",
         "1",
-        "--charter",
-        "1",
+        "--way",
+        "goal",
         "--budget",
         "0.80",
         "--deadline",
@@ -283,7 +282,6 @@ pub const EVERY_TOOL: &[&[&str]] = &[
     &["charter", "copy", "implementer", "--into", "checkout"],
     &["way", "copy", "hand-it-over", "--into", "checkout"],
     &["way", "list", "--project", "1"],
-    KEYED_WAYS[0],
     KEYED_WAYS[1],
     &["proposal", "show", "p73/7"],
     &["forge", "accept", "3", "1"],
@@ -359,7 +357,7 @@ pub const CLOSE_CALL: &[&str] = &["chat", "close", "41", "--key", "close-chat"];
 pub const WITHDRAW_CALL: &[&str] = &["proposal", "withdraw", "p73/17", "--project", "1", "--key", "withdraw"];
 pub const WAY_NAME: &str = "hand-it-over";
 pub const KEYED_WAYS: &[&[&str]] = &[
-    &["change", "start", "Store shape", "--project", "shop", "--way", WAY_NAME, "--as-allowed", "--key", "start-work"],
+    &["work", "start", "Store shape", "--project", "shop", "--way", WAY_NAME, "--as-allowed", "--key", "start-work"],
     &["way", "update", "812", "--key", "move-work"],
 ];
 

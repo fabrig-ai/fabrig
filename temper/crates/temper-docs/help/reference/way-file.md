@@ -624,8 +624,8 @@ If omitted: Required.
 
 Choose which way a start uses when it names none.
 
-Form: A table from start command to offered way name.
-If omitted: No command defaults.
+Form: An offered way name that is not a landing exit.
+If omitted: The first offered way that is not a landing exit.
 
 ### `defaults`
 
@@ -647,29 +647,6 @@ Set how the project's chat runs. The chat is not a way.
 
 Form: A chat recipe table.
 If omitted: The stock's chat recipe.
-
-## The command choices in `[default]`
-
-### `change`
-
-Default for change starts; the way starts with a change.
-
-Form: A name in `offer`.
-If omitted: No project default for this command.
-
-### `goal`
-
-Default for goal starts; the way starts with an agent outside a conversation.
-
-Form: A name in `offer`.
-If omitted: No project default for this command.
-
-### `milestone`
-
-Default for milestone starts; the way starts with a gathering.
-
-Form: A name in `offer`.
-If omitted: No project default for this command.
 
 ## The project's `[defaults]`
 

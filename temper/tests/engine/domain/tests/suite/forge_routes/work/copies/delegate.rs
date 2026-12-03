@@ -8,17 +8,18 @@ use temper_engine_domain_world::tier_task_show;
 #[path = "delegate/hearing.rs"]
 pub(super) mod hearing;
 
-const HAND: &[u8] = b"hand-it-over";
+const HAND: &[u8] = b"change";
+const OLD_HAND: &[u8] = b"hand-it-over";
 const LAND: &[u8] = b"land";
 const BUDGET: u64 = 3_000;
 const WORDS: &[u8] = b"The chat's edit\n\nChecked changes";
 const GOAL_WAY: &[u8] = b"deliver";
 const GOAL_PATH: &[u8] = b".temper/ways/deliver.toml";
-const CHANGE_PATH: &[u8] = b".temper/ways/hand-it-over.toml";
+const CHANGE_PATH: &[u8] = b".temper/ways/change.toml";
 
 pub(super) fn chat(world: &mut World) -> (u64, engine::Assignment) {
     host_stock(world);
-    let (chat, _, _) = started(start(world, 180, chat_request()), b"chat");
+    let (chat, _, _) = started(begin_chat(world, 180, chat_request()), b"chat");
     (chat, first_turn(world, chat))
 }
 
@@ -47,7 +48,7 @@ fn stock_handover_keeps_the_party_funded_work_and_answer_across_restart() {
     let second = say(&mut world, chat, 181);
     let docs =
         save(&mut world, &second, None, b"draft.md", b"Offered draft\n", edit(b"draft.md", wire::DocumentEdit::Added));
-    deliver_exit(&mut world, &second, HAND, b"Hand it over");
+    deliver_exit(&mut world, &second, HAND, b"Change");
     let third = say(&mut world, chat, 182);
     save(&mut world, &third, Some(docs), b"draft.md", b"Later draft\n", edit(b"draft.md", wire::DocumentEdit::Changed));
     reply(&mut world, &third, engine::Parts::none());
@@ -79,7 +80,7 @@ fn stock_handover_keeps_the_party_funded_work_and_answer_across_restart() {
     let opened = world.store.change(change).expect("registered change");
     assert_eq!(forge_top::tag(opened.repository.forge, opened.repository.repository), copy(&world, chat).repository);
     assert_eq!(opened.base.as_ref(), b"main");
-    let policy = opened.way_policy.as_ref().expect("Hand it over's own rule");
+    let policy = opened.way_policy.as_ref().expect("Change's own rule");
     assert!(policy.landing.ci && policy.landing.up_to_date);
     let [gate] = policy.gates.as_ref() else { panic!("one review gate") };
     assert_eq!(gate.name.as_ref(), b"review");
@@ -206,6 +207,115 @@ fn changed_delegate_recipes_reoffer_but_a_removed_exit_does_not_change_kind() {
     assert_eq!(copy(&world, chat).next_offer, 3);
     assert_eq!(world.root.deployment().tasks, allocated);
     world.close();
+}
+
+/// Seed the former stock name on disk before the test restarts the domain.
+fn seed_old_handover(world: &mut World, task: u64, number: u32) -> forge_top::CopyOffer {
+    world.drain_cut();
+    let mut row = copy(world, task).clone();
+    let offer = row.mutable_offer(number).expect("the checked handover");
+    assert!(offer.recipe_digest.is_some());
+    offer.way = Some(OLD_HAND.into());
+    let old = offer.clone();
+    let mut header = world.store.header();
+    header.commits += 1;
+    world.store.submit(
+        header.commits,
+        Box::new([
+            engine::Write::Save(Record::Forge { row: Box::new(forge_top::Stored::Copy(Box::new(row))) }),
+            engine::Write::Save(Record::Core(core::Record::Core(core::CoreRecord::Deployment(header)))),
+        ]),
+        0,
+    );
+    world.store.apply();
+    old
+}
+
+#[test]
+fn a_stored_hand_it_over_offer_is_refused_and_reoffered_as_stock_change() {
+    let mut world = world();
+    let (chat, first) = chat(&mut world);
+    deliver_exit(&mut world, &first, LAND, b"First patch");
+    let second = say(&mut world, chat, 181);
+    deliver_exit(&mut world, &second, LAND, b"Second patch");
+    let third = say(&mut world, chat, 182);
+    let docs = save(&mut world, &third, None, b"draft.md", b"Plan\n", edit(b"draft.md", wire::DocumentEdit::Added));
+    let head = deliver_exit(&mut world, &third, HAND, b"Handover patch");
+    let offer_ref = &third.workspace.repositories[0].copy.as_ref().unwrap().offer;
+    let old = seed_old_handover(&mut world, chat, 3);
+    world.crash_restart(chat);
+    world.sign_in();
+    let allocated = world.root.deployment().tasks;
+    let writes = world.writes.len();
+    let refused = accept(&mut world, 183, chat, 3);
+    assert_eq!(
+        refused,
+        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+            task: chat,
+            offer: 3,
+            reason: LandRefusal::WayNotExit {
+                way: OLD_HAND.into(),
+                exits: Box::new([LAND.into(), HAND.into(), b"goal".as_slice().into(), b"milestone".as_slice().into()]),
+                again: Some(4),
+            },
+        })
+    );
+    assert_eq!(world.root.deployment().tasks, allocated, "the refusal starts no work");
+    assert_eq!(world.writes.len(), writes, "the reoffer writes no ref");
+    assert_eq!(world.fake.branch(REPO_PATH, offer_ref), Some(head));
+    let row = copy(&world, chat);
+    assert!(row.offer(3).is_none());
+    assert!(row.older_offers.iter().any(|entry| entry.number == 3 && entry.way.as_deref() == Some(OLD_HAND)));
+    let again = row.offer(4).expect("the replacement");
+    assert_eq!((again.way.as_deref(), again.state), (Some(HAND), State::Standing));
+    assert_eq!((again.commit, again.documents), (old.commit, old.documents));
+    assert_eq!(again.documents, Some(translate::commit(docs)));
+    assert_eq!(application(&mut world, 183, 184, Application::AcceptOffer(call_for(chat, 3))), refused);
+    assert_eq!(copy(&world, chat).next_offer, 5);
+
+    let run = say(&mut world, chat, 185);
+    assert!(run.messages.iter().any(|note| {
+        matches!(note.kind, tasks::MessageKind::News { class: tasks::NewsClass::Kept, .. })
+            && note.words.as_ref() == b"Accept of offer 3 refused: way `hand-it-over` is no longer an exit; offer 4 stands for the same commit"
+    }));
+    reply(&mut world, &run, engine::Parts::none());
+    let change = work_task(&accept(&mut world, 186, chat, 4), None);
+    let work = test_access::core(world.root.test_engine()).work(change).expect("started work");
+    assert_eq!(work.name.as_ref(), HAND);
+    world.close();
+}
+
+#[test]
+fn a_stored_hand_it_over_offer_needs_a_delegate_change_exit() {
+    for (offers, exit) in [(b"offer = ['land']".as_slice(), LAND), (b"offer = ['change']".as_slice(), HAND)] {
+        let mut world = world();
+        let (chat, run) = chat(&mut world);
+        deliver_exit(&mut world, &run, HAND, b"Handover patch");
+        let old = seed_old_handover(&mut world, chat, 1);
+        publish(
+            &mut world,
+            &[
+                (WAY_FILE, offers),
+                (EXIT_FILE, LAND_AT_ONCE),
+                (CHANGE_PATH, LAND_AT_ONCE),
+                (b".temper/charters/chat.md", CHARTER_WORDS),
+            ],
+            false,
+        );
+        let allocated = world.root.deployment().tasks;
+        assert_eq!(
+            accept(&mut world, 183, chat, 1),
+            ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+                task: chat,
+                offer: 1,
+                reason: LandRefusal::WayNotExit { way: OLD_HAND.into(), exits: Box::new([exit.into()]), again: None },
+            })
+        );
+        assert_eq!(world.root.deployment().tasks, allocated);
+        assert_eq!(copy(&world, chat).next_offer, 2);
+        assert_eq!(copy(&world, chat).offer(1), Some(&old));
+        world.close();
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -339,7 +449,7 @@ fn handover_with_questions_up() -> (World, u64, u64, engine::Assignment) {
     let mut world = method_world(
         unadopted(),
         &[
-            (WAY_FILE, b"offer = ['hand-it-over']\n[defaults]\nquestions = 'up'"),
+            (WAY_FILE, b"offer = ['change']\n[defaults]\nquestions = 'up'"),
             (b".temper/charters/chat.md", CHARTER_WORDS),
             (CHARTER, CHARTER_WORDS),
             (CHANGE_PATH, &method),
@@ -766,7 +876,7 @@ pub(super) fn asking_handover(
     let mut world = method_world(
         world,
         &[
-            (WAY_FILE, b"offer = ['hand-it-over']\n[defaults]\nquestions = 'up'"),
+            (WAY_FILE, b"offer = ['change']\n[defaults]\nquestions = 'up'"),
             (b".temper/charters/chat.md", CHARTER_WORDS),
             (CHARTER, CHARTER_WORDS),
             (CHANGE_PATH, &method),
@@ -789,7 +899,7 @@ pub(super) fn asking_handover(
     if always == Always::Chat {
         request.words = b"Make the change\nAsks: always".as_slice().into();
     }
-    let (chat, _, _) = started(start(&mut world, 180, request), b"chat");
+    let (chat, _, _) = started(begin_chat(&mut world, 180, request), b"chat");
     let first = first_turn(&mut world, chat);
     let why = if always == Always::Asker { b"Checked changes\nAsks: always".as_slice() } else { b"Checked changes" };
     super::multiple::deliver_exit_with_body(&mut world, &first, HAND, b"Proposed change", why);

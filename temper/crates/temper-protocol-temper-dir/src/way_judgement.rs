@@ -1,13 +1,12 @@
 //! Links from way files into the tree (temper/docs/design/protocol/way-file.md, 9).
 use crate::reading::{Format, Held, Kept, Reading};
 use crate::{
-    AgentCharter, CHARTERS, Command, DeploymentCharters, Executor, ExitKind, Name, Recipe, WAYS, WAYS_TOML, exit_kind,
-    read_way,
+    AgentCharter, CHARTERS, DeploymentCharters, Executor, ExitKind, Name, Recipe, WAYS, WAYS_TOML, exit_kind, read_way,
 };
 use jig_domain_core_vocabulary::people::settings::is_name;
 use skein_lib::bytes;
 use skein_toml::Table;
-use temper_protocol_ways::judgement::{File, Report, as_table, find, line, offer_names, offers, way, way_path};
+use temper_protocol_ways::judgement::{File, Report, as_table, line, offer_names, offers, way, way_path};
 
 pub(crate) fn check_ways(tree: &Reading, body: &[u8], deployment: &DeploymentCharters, report: &mut Report) {
     match File::open(body, true) {
@@ -15,8 +14,7 @@ pub(crate) fn check_ways(tree: &Reading, body: &[u8], deployment: &DeploymentCha
             let offered = offer_names(&mut file);
             check_offer(&mut file, tree, &offered);
             let parsed = offers(&mut file, offered);
-            file.faults_mut().next_phase();
-            check_commands(&mut file, tree, &parsed.default);
+            check_default(&mut file, tree, parsed.default.as_deref());
             file.faults_mut().next_phase();
             check_landing_exits(&mut file, tree, &parsed.offer);
             file.faults_mut().next_phase();
@@ -160,44 +158,15 @@ fn way_body<'a>(tree: &'a Reading, name: &[u8]) -> Option<&'a [u8]> {
     }
 }
 
-fn check_commands(file: &mut File, tree: &Reading, defaults: &[(Command, Name)]) {
-    let Some(table) = file.table_at(file.root(), b"default") else { return };
-    for (command, name) in defaults {
-        if let Some(body) = way_body(tree, name)
-            && let Ok(mut way_file) = File::open(body, true)
-        {
-            let parsed = way(&mut way_file, name, false);
-            if exit_kind(&parsed) == Some(ExitKind::Landing) {
-                let key = command.name();
-                let why = bytes::concat(&[
-                    b"`default.",
-                    key,
-                    b"` names `",
-                    name,
-                    b"`, a landing exit, which only an accept starts",
-                ]);
-                let at = file.at(table, key);
-                file.faults_mut().add(at, why);
-            } else if let Some(start) = find(&parsed.tasks, &parsed.start) {
-                check_command(file, table, *command, name, start);
-            }
-        }
-    }
-}
-
-fn check_command(file: &mut File, table: Table, command: Command, name: &[u8], start: &Recipe) {
-    let (fits, what): (bool, &[u8]) = match start.executor {
-        Executor::Change => (command == Command::Change, b"a change"),
-        Executor::Gathering => (command == Command::Milestone, b"a gathering"),
-        Executor::Person => (false, b"a person"),
-        Executor::Agent { .. } if start.conversation == Some(true) => (false, b"an agent in a conversation"),
-        Executor::Agent { .. } => (command == Command::Goal, b"an agent in no conversation"),
-    };
-    if !fits {
-        let key = command.name();
-        let why = bytes::concat(&[b"`default.", key, b"` names `", name, b"`, which starts with ", what]);
-        let at = file.at(table, key);
-        file.faults_mut().add(at, why);
+fn check_default(file: &mut File, tree: &Reading, default: Option<&[u8]>) {
+    if let Some(name) = default
+        && let Some(body) = way_body(tree, name)
+        && let Ok(parsed) = read_way(name, body)
+        && exit_kind(&parsed) == Some(ExitKind::Landing)
+    {
+        let at = file.at(file.root(), b"default");
+        file.faults_mut()
+            .add(at, bytes::concat(&[b"`default` names `", name, b"`, a landing exit, which only an accept starts"]));
     }
 }
 

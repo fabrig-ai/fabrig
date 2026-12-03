@@ -721,9 +721,6 @@ fn project_way_charters_and_defaults_check_the_tree_not_stock_words() {
     // Even the existence of a deployment `implementer` cannot supply project instructions.
     let tree = tree(&[At::Listing(WAYS), At::File(WAY, BASE.as_bytes())]);
     only_fault(&tree, (WAY, 4, "`implementer` has no file: .temper/charters/implementer.md"));
-    let mut tree = project(CHANGE.as_bytes());
-    tree.file(OFFERS, b"offer = ['fast']\n\n[default]\ngoal = 'fast'\n");
-    only_fault(&tree, (OFFERS, 4, "`default.goal` names `fast`, which starts with a change"));
 }
 
 #[test]
@@ -734,14 +731,13 @@ fn file_order_precedes_way_agreement_depth_and_charter_checks() {
     );
     let mut tree = project(source.as_bytes());
     tree.file(".temper/charters/bad.md", b"+++\nformat = 2\n+++\n");
-    tree.file(OFFERS, b"offer = ['fast']\n[default]\nchange = 'fast'\n[defaults]\nquestions = false\n");
+    tree.file(OFFERS, b"offer = ['fast']\ndefault = 'fast'\n[defaults]\nquestions = false\n");
     let (reading, _) = tree.read(FILE_BYTES);
     assert_eq!(
         reading.judge(Home::Here, &deployment(), Some(&reading)).faults.iter().map(shown).collect::<Vec<_>>(),
         [
             ".temper/charters/bad.md:2: format 2; this temper-engine reads format 1: upgrade it, or write the file at format 1",
-            ".temper/ways.toml:5: `questions`: `up` or `none`",
-            ".temper/ways.toml:3: `default.change` names `fast`, which starts with an agent in no conversation",
+            ".temper/ways.toml:4: `questions`: `up` or `none`",
             ".temper/ways/fast.toml:9: unknown key `other`",
             ".temper/ways/fast.toml:6: `tracked`: an agent holding a branch is tracked",
             ".temper/ways/fast.toml:2: the task tree is deeper than 4 (a cycle is also too deep)",
@@ -767,21 +763,14 @@ fn only_one_landing_exit_may_be_offered() {
 }
 
 #[test]
-fn a_landing_exit_is_not_a_command_default() {
+fn a_landing_exit_is_not_a_default() {
     let mut tree = project(CHANGE.as_bytes());
-    tree.file(".temper/ways/ship.toml", STOCK_LAND.text);
-    tree.file(OFFERS, b"offer = ['ship', 'fast']\n[default]\nchange = 'fast'\n");
+    tree.file(".temper/ways/land.toml", STOCK_LAND.text);
+    tree.file(OFFERS, b"offer = ['land', 'fast']\ndefault = 'fast'\n");
     let (reading, _) = tree.read(FILE_BYTES);
     judge_ways(&reading);
-    tree.replace_file(OFFERS, b"offer = ['ship', 'fast']\n[default]\nchange = 'ship'\n");
-    only_fault(&tree, (OFFERS, 3, "`default.change` names `ship`, a landing exit, which only an accept starts"));
-}
-
-#[test]
-fn chat_cannot_be_a_way_default() {
-    let mut tree = project(BASE.as_bytes());
-    tree.file(OFFERS, b"offer = ['fast']\n\n[default]\nchat = 'fast'\n");
-    only_fault(&tree, (OFFERS, 4, "`default.chat`: a chat names no way; its recipe is `[chat]`"));
+    tree.replace_file(OFFERS, b"offer = ['land', 'fast']\ndefault = 'land'\n");
+    only_fault(&tree, (OFFERS, 2, "`default` names `land`, a landing exit, which only an accept starts"));
 }
 
 #[test]

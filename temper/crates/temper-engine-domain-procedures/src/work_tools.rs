@@ -6,11 +6,7 @@ use jig_domain_core_vocabulary::{people, tasks};
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_boundary::{ChangeCall, ChangeLlm, RoleWork, StartWork as Start};
 use temper_engine_domain_forge as forge;
-use temper_engine_domain_ways::work::{
-    Refusal,
-    offers::{self, Catalog},
-};
-use temper_protocol_temper_dir::Command;
+use temper_engine_domain_ways::work::{Refusal, offers};
 use temper_protocol_ways::{Fault, Grant, GrantValue, read_grant};
 pub const OUTSIDE: &[u8] = b"recipe: this task has no work with a way";
 
@@ -136,27 +132,16 @@ pub fn allowed(grant: Option<&Grant>, name: &[u8]) -> bool {
 }
 
 #[must_use]
-pub fn disallowed(grant: Option<&Grant>, catalog: &Catalog<'_>, name: &[u8], command: Command) -> ChangeRefused {
+pub fn disallowed(grant: Option<&Grant>, name: &[u8]) -> ChangeRefused {
     let grant = grant.expect("only a grant can exclude a way");
-    let names = offers::fitting(catalog, &grant.ways, command);
-    let mut fitting: List<&[u8]> = List::with_capacity(32);
-    for name in names {
-        if !fitting.is_empty() {
-            fitting.push(b", ").expect("one separator per fitting way");
+    let mut granted: List<&[u8]> = List::uncapped();
+    for name in &grant.ways {
+        if !granted.is_empty() {
+            granted.push(b", ").expect("one separator per granted way");
         }
-        fitting.push(name).expect("the grant bounds the fitting ways");
+        granted.push(name).expect("one entry per granted way");
     }
-    if fitting.is_empty() {
-        fitting.push(b"none").expect("one empty list label");
-    }
-    ask_person(&[
-        b"way `",
-        name,
-        b"` is not in the grant; granted ways for `",
-        command.name(),
-        b"`: ",
-        &bytes::concat(fitting.as_slice()),
-    ])
+    ask_person(&[b"way `", name, b"` is not in the grant; granted ways: ", &bytes::concat(granted.as_slice())])
 }
 
 #[must_use]

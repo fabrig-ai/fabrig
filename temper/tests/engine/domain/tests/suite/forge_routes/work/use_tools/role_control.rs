@@ -155,7 +155,7 @@ fn a_role_amends_only_granted_way_values_and_can_propose_the_rest() {
 
 #[test]
 fn a_role_without_a_grant_cannot_amend_a_way_tasks_llm() {
-    let mut world = granted_world(b"fast");
+    let mut world = granted_world(b"grind");
     let role = role(&mut world);
     let target = delegated(&mut world, &role, 91, goal_tool(None, false));
     assert_role_work(&world, role.task, target, b"grind");

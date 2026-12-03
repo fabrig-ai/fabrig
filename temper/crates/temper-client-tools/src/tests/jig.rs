@@ -44,7 +44,6 @@ mod replays;
 
 mod specification;
 
-mod goal_milestone;
 mod goal_template;
 mod milestone;
 mod party;

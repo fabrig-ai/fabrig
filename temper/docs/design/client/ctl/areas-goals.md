@@ -3,75 +3,45 @@
 This document holds goals and plans through ctl, split from [`areas.md`](areas.md).
 
 ## 1. Goals and plans
-2. **Goals and plans:** `goal start --project PROJECT [--template TEMPLATE]
-   [--charter CHARTER] [--priority PRIORITY] [--budget AMOUNT | --as-allowed]
-   [--deadline TIME | --no-deadline] [--milestone TASK] [--after TASK]... TEXT`
-   (`shapes::set_goal`, keyed; its last three flags area 8's), `proposal show PROPOSAL`, `task amend
-   TASK [--rev REV] CHANGE... REASON`, `proposal withdraw PROPOSAL`,
-   `seen`.
+2. **Goals and plans:** `work start` (`ways.md`, 1), `proposal show
+   PROPOSAL`, `task amend TASK [--rev REV] CHANGE... REASON`, `proposal
+   withdraw PROPOSAL`, `seen`. No start of work takes a template: each
+   starts one of the project's ways (`../../draft/ways-only.md`, 4.4).
 
-   `goal start`'s TEXT is the goal's words, and their first line its
-   title, as Home and Work show it: `help goal start` says so, in
-   TEXT's line ("The goal's words; the first line, at most 60
+   `work start`'s TEXT is the work's words, and their first line its
+   title, as Home and Work show it: `help work start` says so, in
+   TEXT's line ("The work's words; the first line, at most 60
    characters, is its title") and in its notes, at most 60 characters
    naming the work for a person, with an example, the rest of TEXT on
    the lines below (`../../domain/agent/charter.md`, 4, *Words a person
    reads first*). A longer first line is a warning, never a refusal:
    where TEXT's first line, everything before its first line feed as
    jig takes the title, runs past 60 characters, counted as Unicode
-   scalar values, `goal start` still sends the goal, and its answer,
-   when it prints with status 0 (done or proposed), adds one line on
-   stderr: `warning: TEXT's first line, the title the pages show, is N
-   characters, past 60; temper ctl help goal start`, N the line's
-   characters. Under `--json` the line is one JSON object, `{"warning":
-   WORDS}`, WORDS the text line's after `warning: `, as the `kept:`
-   lines are (`results.md`, 2). Its stdout and its exit status are the
-   answer's; an answer of another status, and a TEXT whose first line
-   is at most 60, print no warning. TEXT read from stdin (`-`) is
-   checked once read; `--call` alike.
-
-   `goal start` defaults to stock template 2; `--template` names an
-   offered template, including its charter, contract, tracking, label,
-   flags, LLM choice and symbolic resources. The chosen executor needs
-   `--charter CHARTER`. Missing controls are collected before returning usage,
-   exit 1, nothing sent: `template 2 needs: --charter CHARTER; --budget AMOUNT or --as-allowed; --deadline TIME; help goal start`.
-   Only controls required by the selected template and absent from the call
-   appear; fixed budget and deadline defaults are kept.
-   A fixed executor takes its template's charter; also giving `--charter`
-   fails as usage: `template 4's executor is charter 5; leave out --charter`
-   (the numbers name that template and charter). A charter not offered
-   in the project's creating bounds sends nothing, naming the template,
-   the required charter and the offered charters. A budget or deadline
-   past the offered ceiling has a separate diagnostic; a refusal beyond
-   the direct bounds retains jig's reason. If the project has no creating
-   offer, the diagnostic points to the role and the receiving bound
-   `documents.lines` for charter and procedure lists. The fill and authority/proposal
-   judgement are jig's (`jig/docs/design/client/domain/pages.md`, 6.2).
-   Absent controls keep template defaults. A given budget requires
-   `--budget` or `--as-allowed`; a given deadline requires `--deadline`,
-   UTC to the minute as `2026-10-24T17:00Z`. Explicit budget or deadline
-   controls replace the template's corresponding default before filling;
-   `--priority` replaces a tracked template's priority. Model controls
-   are area 5's; absent sub-agent flags preserve the template's list.
+   scalar values, `work start` still sends the start, and its answer,
+   when it prints with status 0, adds one line on stderr: `warning:
+   TEXT's first line, the title the pages show, is N characters, past
+   60; temper ctl help work start`, N the line's characters. Under
+   `--json` the line is one JSON object, `{"warning": WORDS}`, WORDS the
+   text line's after `warning: `, as the `kept:` lines are (`results.md`,
+   2). Its stdout and its exit status are the answer's; an answer of
+   another status, and a TEXT whose first line is at most 60, print no
+   warning. TEXT read from stdin (`-`) is checked once read; `--call`
+   alike.
 
    **A budget is ctl's amount** (`results.md`, 1), as `task show`
-   prints it: `goal start --budget 130` gives the goal 13,000 spend
-   units, which `task show` prints `of 130.00`; `milestone new --budget
-   130` makes a milestone that `task show` and `milestone show` both
-   print `of 130.00`; `--budget 1.005` is usage, nothing sent. **`--as-allowed`
-   takes all the party may give from its pool,** what the pool has
-   left up to its role's spend (jig's `domain/authority-budgets.md`, section
-   1), or, with `--milestone`, all the milestone has left
-   (`milestones.md`, 3). Its reservation holds that while the work is
-   live, so the party's next start finds none left. Its line in `help`
-   says so, `goal start`'s: `--as-allowed: a switch. Take all you may
-   give from your pool, or with --milestone all the milestone has
-   left, instead of a named budget: none is left for the next start
-   while this goal is live`; `milestone new`'s: `--as-allowed: a
-   switch. Take all you may give from your pool instead of a named
-   budget: none is left for your next start while this milestone is
-   live`. A start then refused for its pool says why and names
-   `--budget`, in the `reserved:` line of `requests.md`, section 1.
+   prints it: `work start --budget 130` gives the work 13,000 spend
+   units, which `task show` prints `of 130.00`, and `milestone show`
+   too where the way's start gathers; `--budget 1.005` is usage, nothing
+   sent. **`--as-allowed` takes all the party may give from its pool,**
+   what the pool has left up to its role's spend (jig's
+   `domain/authority-budgets.md`, section 1), or, with `--into`, all the
+   work it joins has left (`milestones.md`, 3). Its reservation holds
+   that while the work is live, so the party's next start finds none
+   left. Its line in `help` says so: `--as-allowed: a switch. Take all
+   you may give from your pool, or with --into all its work has left,
+   instead of a named budget: none is left for the next start while
+   this work is live`. A start then refused for its pool says why and
+   names `--budget`, in the `reserved:` line of `requests.md`, section 1.
 
    The general `proposal show PROPOSAL` reads every proposal kind. For
    settings it prints the engine's current/origin/would-be review and its
@@ -130,7 +100,7 @@ This document holds goals and plans through ctl, split from [`areas.md`](areas.m
      ): `task amend 41 --rev 8 --budget 20 "room for its review"`,
      then `task release 41 --hold 3`. `--budget 20` restates the task's
      authority with spend 2,000 units, which `task show` then prints `of
-     20.00`; JSON's `budget` names spend units, as `goal start`'s does;
+     20.00`; JSON's `budget` names spend units, as `work start`'s does;
      `--budget 1.005` is usage, nothing sent. A budget lower than the
      task's is a narrowing, sent as any narrowing is. For tasks, the hold prints
      `task amend 41 --rev 8 --tasks N REASON`, then the release. N is

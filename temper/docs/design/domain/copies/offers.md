@@ -187,7 +187,7 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   by the agent, and drawn as kept: what the work waits for, and never a
   question, since a client heads the offer with its way's headline and
   its title (*What its person reads*), so that two delegate exits, the
-  stock Hand it over and a project's own, read apart. For a milestone,
+  stock `change` and a project's own, read apart. For a milestone,
   `Its goals: ` and each goal's name in the file's
   order, with `, after ` and the names its `After:` gives joined by ` and
   `, the goals joined by `; ` and ended by `.`, then a space; then where the work lands
@@ -208,7 +208,7 @@ one (`../forge/change/opened.md`); a delegate exit's work is its way's
   AMOUNT printed as `temper ctl` prints a budget. The stock `land`'s:
   `It lands after CI, once up to date.`, and with a start's budget of 5,
   `It lands after CI, once up to date. It may spend up to 5.00.`; the
-  stock Hand it over's: `It lands after CI, once up to date, after its
+  stock `change`'s: `It lands after CI, once up to date, after its
   review.`; the stock Milestone's, with three goals: `Its
   goals: shape; reads, after shape; pages, after shape and reads. Each
   goal lands after CI, once up to date. It may spend up to 60.` The floor's rules,
@@ -322,7 +322,12 @@ milestone (3.3).
    delegate exit's, makes in the same step a new offer of the same
    commit for that exit, its recipe and prompt read afresh, its goals
    and receipt the refused offer's, and the refusal names it: ``…; offer
-   4 stands for the same commit``. The chat hears both as news kept for
+   4 stands for the same commit``. A delegate exit's offer of
+   `hand-it-over`, where the newest revision no longer offers that way
+   but offers `change` as a delegate exit, is offered again for `change`
+   so: the stock's Hand it over renamed (`../../protocol/way-file.md`, 8;
+   `../../draft/ways-only.md`, 3.2), carried over until dev.fabrig.ai
+   has passed the build that renamed it (`AGENTS.md`, 2). The chat hears both as news kept for
    its next turn (5, *Told*). Nothing is pushed: the copy and the offer
    ref already hold the commit.
 3. **A repair of the live change** updates that change (5), and the
@@ -657,8 +662,8 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   standing side by side, each superseded by its own exit's newer one
   alone; an accept of a superseded one naming its way's newest; an older
   standing offer accepted after a later delivery moved the offer ref;
-  each prompt form, the stock `land`'s, Hand it over's and Milestone's
-  word for word, none opening with a question.
+  each prompt form, the stock `land`'s, `change`'s, `goal`'s and
+  `milestone`'s word for word, none opening with a question.
 - **A milestone's goals** (2.1): the reader's form and each fault with
   its line, fuzzy over any file within the bounds read the same twice;
   at admission, none written, a fault, a goal with no budget and a

@@ -20,8 +20,8 @@ below is illustrative: its words and look are refined on the recording
 - **The launchpad's box** with a project: Enter on words that are no
   command starts a chat in its own copy of the root's project's
   repository: the root's `Act::StartCopyChat`, which sends the client
-  wire's `StartWork { project, command: chat, way: none, words, budget:
-  as_allowed { cap: none }, llm }`, family FORGE, keyed as every act of
+  wire's `StartChat { project, words, budget: as_allowed { cap: none },
+  llm }`, family FORGE, keyed as every act of
   the root's is. The engine runs the project's `[chat]`, or the stock's
   (`../../../domain/copies/README.md`, 6; `../../../protocol/way-file.md`,
   6.1). `llm` is the model, effort and speed the launchpad's picker holds where

@@ -11,16 +11,16 @@ use temper_protocol_reaches::Kind;
 
 #[test]
 fn hand_it_over_takes_its_drawn_stops() {
-    let mut world = gallery_world(b"hand-it-over");
+    let mut world = gallery_world(b"change");
     let spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal_closes::hello_goal_worker(&mut world, Token::new(7), 0, spend, Box::new([]));
-    let request = ways::start_request(wire::Command::Change, 95_000, b"Improve the first example");
+    let request = ways::start_request(95_000, b"Improve the first example");
     assert!(request.way.is_none());
     let outcome = ways::application(&mut world, 102, wire::Request::StartWork(request));
     let forge_top::WorkOutcome::Started { task: change, way, source, ignored } = outcome else {
         panic!("start: {outcome:?}")
     };
-    assert_eq!(way.as_ref(), b"hand-it-over");
+    assert_eq!(way.as_ref(), b"change");
     assert!(source.starts_with(b"stock at temper-engine ") && ignored.is_empty());
     let owner = test_access::core(world.root.test_engine())
         .people

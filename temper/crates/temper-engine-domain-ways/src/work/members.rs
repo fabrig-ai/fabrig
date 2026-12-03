@@ -9,7 +9,13 @@ use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, bytes};
 use tasks::{Recipe, RecipeExecutor, Recipes, TemplateBudget, TemplateDeadline};
 use temper_engine_domain_forge_vocabulary as forge;
-use temper_protocol_temper_dir::Command;
+
+/// The executor a running work's tool delegates along an edge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Delegates {
+    Agent,
+    Change,
+}
 
 pub fn delegated<'a>(
     forge: u16,
@@ -17,22 +23,19 @@ pub fn delegated<'a>(
     recipes: &'a Recipes,
     from: &Recipe,
     requested: Option<&[u8]>,
-    command: Command,
+    executor: Delegates,
 ) -> Result<&'a Recipe, Refusal> {
     let mut candidates = List::with_capacity(8);
     for edge in &from.delegates {
         let recipe = recipes.named(&edge.recipe).expect("a held delegate edge names a recipe");
-        let fit = match &recipe.template.executor {
-            RecipeExecutor::Agent(_) => {
-                command == Command::Goal || (command == Command::Chat && recipe.template.flags.conversation)
-            }
+        let eligible = match &recipe.template.executor {
+            RecipeExecutor::Agent(_) => executor == Delegates::Agent,
             RecipeExecutor::Procedure { connector, code } => {
-                (*connector == forge && *code == change_code && command == Command::Change)
-                    || (*connector == core::RECURRING && *code == core::GATHERING && command == Command::Milestone)
+                *connector == forge && *code == change_code && executor == Delegates::Change
             }
             RecipeExecutor::Person(_) => false,
         };
-        if fit {
+        if eligible {
             if requested == Some(&recipe.name) {
                 return Ok(recipe);
             }

@@ -1,8 +1,7 @@
 use super::*;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_temper_dir::{
-    AgentCharter, Approval, Command, Executor, Freshness, Landing, Questions, STOCK_LAND, Take, read_way,
-    read_ways_toml, stock_ways,
+    AgentCharter, Approval, Executor, Freshness, Landing, Questions, Take, read_way, read_ways_toml, stock_ways,
 };
 
 mod faults;
@@ -41,7 +40,7 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     let names = [Box::from(b"hand-it-over".as_slice()), Box::from(b"milestone".as_slice())];
     assert_eq!(ways.offer.as_ref(), names.as_slice());
     assert_eq!(ways.chat.executor, agent(b"chat"));
-    assert_eq!(ways.default.as_ref(), [(Command::Change, names[0].clone()), (Command::Milestone, names[1].clone())]);
+    assert_eq!(ways.default, None);
     assert_eq!(
         ways.defaults.landing_base,
         Landing {
@@ -64,7 +63,9 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     assert_eq!(rule.gates.as_deref().unwrap(), [Box::from(b"review".as_slice())]);
     assert_eq!(ways.tasks[0].executor, agent(b"reviewer"));
     for name in &ways.offer {
-        let stock = stock_ways().iter().find(|stock| stock.name == name.as_ref()).expect("stock delegate way");
+        // Format 1 names Hand it over; its stock counterpart is Change, with a different headline.
+        let stock_name = if name.as_ref() == b"hand-it-over" { b"change".as_slice() } else { name.as_ref() };
+        let stock = stock_ways().iter().find(|stock| stock.name == stock_name).expect("stock delegate way");
         let path = format!("ways/{}.toml", core::str::from_utf8(name).expect("a way name is text"));
         let bytes = std::fs::read(root.join(&path)).expect("frozen way");
         let frozen = read_way(name, &bytes).expect("frozen way reads");
@@ -76,6 +77,11 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
         assert_eq!(built_repair.words.as_ref(), b"routine repairs after landing");
         assert_eq!(frozen_repair.words.as_ref(), b"a repair goal for a routine red after landing");
         built_repair.words.clone_from(&frozen_repair.words);
+        if stock_name != name.as_ref() {
+            assert_eq!(built.headline.as_ref(), b"Change");
+            assert_eq!(frozen.headline.as_ref(), b"Hand it over");
+            built.headline.clone_from(&frozen.headline);
+        }
         assert_eq!(built, frozen);
         tree.replace_file(&format!("{ROOT}/{path}"), stock.text);
     }
@@ -161,11 +167,7 @@ fn judge_ways(reading: &Reading) {
 }
 
 fn check_stock(root: &Path, name: &[u8]) {
-    let stock = [&STOCK_LAND]
-        .into_iter()
-        .chain(stock_ways())
-        .find(|stock| stock.name == name)
-        .expect("fixture names a stock way");
+    let stock = stock_ways().iter().find(|stock| stock.name == name).expect("fixture names a stock way");
     let path = root.join("ways").join(format!("{}.toml", core::str::from_utf8(name).unwrap()));
     assert_eq!(std::fs::read(path).unwrap(), stock.text);
 }

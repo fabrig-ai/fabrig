@@ -541,7 +541,7 @@ Goal design-first/close-out switches. Absent: plans, no close-out.
 - close_out:bool;Coordinator makes close-out after goal lands? Required.
 
 ## project-ways
-Project display and goal start. Absent: drafts true, others false, way 0.
+Project display. Absent: drafts true, others false, way 0.
 - drafts:bool;Whether chats can write drafts.
 - goals:bool;Whether the rail shows Goals.
 - changes:bool;Whether the rail shows Changes.

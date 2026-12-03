@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xc7, 0x35, 0x29, 0x3f, 0xe5, 0x8b, 0x3b, 0x96, 0x3a, 0x1a, 0x8f, 0xc6, 0xa8, 0xed, 0x0f, 0xee, 0xbf, 0x4b, 0x00,
-    0x7c, 0x6a, 0xe6, 0x57, 0xa0, 0x76, 0x76, 0x7a, 0x40, 0x1e, 0x0a, 0x90, 0x93,
+    0x7c, 0xfe, 0x8f, 0xeb, 0xf0, 0xa0, 0xdb, 0x42, 0x3a, 0xaa, 0xac, 0x85, 0xaf, 0x90, 0x1a, 0x07, 0x3f, 0x6b, 0x60,
+    0x43, 0xda, 0x49, 0xe6, 0xaf, 0x71, 0x5a, 0x88, 0x3b, 0xcc, 0xcd, 0x83, 0x96,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -140,6 +140,8 @@ pub struct Limits {
     pub start_work_words: u32,
     pub start_work_approvals_some: u32,
     pub start_work_after: u32,
+    pub start_chat_words: u32,
+    pub start_chat_after: u32,
     pub started_way: u32,
     pub started_source: u32,
     pub started_ignored: u32,
@@ -151,12 +153,11 @@ pub struct Limits {
     pub way_not_exit_exits_item: u32,
     pub recipe_changed_way: u32,
     pub offer_refusal_words_words: u32,
-    pub ways_default_way: u32,
     pub batch_file_path: u32,
     pub batch_file_text: u32,
     pub ways_batch_read_offer: u32,
     pub ways_batch_read_offer_item: u32,
-    pub ways_batch_read_default: u32,
+    pub ways_batch_read_default_some: u32,
     pub ways_batch_read_files: u32,
     pub group_failed_why: u32,
     pub set_up_failed_why: u32,
@@ -260,6 +261,9 @@ pub struct Limits {
     pub limit_holds_answer_rows: u32,
     pub own_ways_source: u32,
     pub offered_way_name: u32,
+    pub offered_way_start_some: u32,
+    pub offered_way_inputs: u32,
+    pub offered_way_inputs_item: u32,
     pub offered_way_headline: u32,
     pub offered_way_line_some: u32,
     pub offered_way_ignored: u32,
@@ -628,6 +632,8 @@ pub const CEILINGS: Limits = Limits {
     start_work_words: 16_384,
     start_work_approvals_some: 4,
     start_work_after: 32,
+    start_chat_words: 16_384,
+    start_chat_after: 32,
     started_way: 32,
     started_source: 256,
     started_ignored: 3,
@@ -639,12 +645,11 @@ pub const CEILINGS: Limits = Limits {
     way_not_exit_exits_item: 32,
     recipe_changed_way: 32,
     offer_refusal_words_words: 1_024,
-    ways_default_way: 32,
     batch_file_path: 256,
     batch_file_text: 16_609,
     ways_batch_read_offer: 64,
     ways_batch_read_offer_item: 32,
-    ways_batch_read_default: 3,
+    ways_batch_read_default_some: 32,
     ways_batch_read_files: 62,
     group_failed_why: 256,
     set_up_failed_why: 256,
@@ -748,6 +753,9 @@ pub const CEILINGS: Limits = Limits {
     limit_holds_answer_rows: 32,
     own_ways_source: 256,
     offered_way_name: 32,
+    offered_way_start_some: 16,
+    offered_way_inputs: 2,
+    offered_way_inputs_item: 16,
     offered_way_headline: 120,
     offered_way_line_some: 160,
     offered_way_ignored: 8,
@@ -1116,6 +1124,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "start_work_words",
     "start_work_approvals_some",
     "start_work_after",
+    "start_chat_words",
+    "start_chat_after",
     "started_way",
     "started_source",
     "started_ignored",
@@ -1127,12 +1137,11 @@ pub const LIMIT_NAMES: &[&str] = &[
     "way_not_exit_exits_item",
     "recipe_changed_way",
     "offer_refusal_words_words",
-    "ways_default_way",
     "batch_file_path",
     "batch_file_text",
     "ways_batch_read_offer",
     "ways_batch_read_offer_item",
-    "ways_batch_read_default",
+    "ways_batch_read_default_some",
     "ways_batch_read_files",
     "group_failed_why",
     "set_up_failed_why",
@@ -1236,6 +1245,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "limit_holds_answer_rows",
     "own_ways_source",
     "offered_way_name",
+    "offered_way_start_some",
+    "offered_way_inputs",
+    "offered_way_inputs_item",
     "offered_way_headline",
     "offered_way_line_some",
     "offered_way_ignored",
@@ -1608,6 +1620,8 @@ impl Limits {
             self.start_work_words,
             self.start_work_approvals_some,
             self.start_work_after,
+            self.start_chat_words,
+            self.start_chat_after,
             self.started_way,
             self.started_source,
             self.started_ignored,
@@ -1619,12 +1633,11 @@ impl Limits {
             self.way_not_exit_exits_item,
             self.recipe_changed_way,
             self.offer_refusal_words_words,
-            self.ways_default_way,
             self.batch_file_path,
             self.batch_file_text,
             self.ways_batch_read_offer,
             self.ways_batch_read_offer_item,
-            self.ways_batch_read_default,
+            self.ways_batch_read_default_some,
             self.ways_batch_read_files,
             self.group_failed_why,
             self.set_up_failed_why,
@@ -1728,6 +1741,9 @@ impl Limits {
             self.limit_holds_answer_rows,
             self.own_ways_source,
             self.offered_way_name,
+            self.offered_way_start_some,
+            self.offered_way_inputs,
+            self.offered_way_inputs_item,
             self.offered_way_headline,
             self.offered_way_line_some,
             self.offered_way_ignored,
@@ -2101,6 +2117,8 @@ impl Limits {
             start_work_words: self.start_work_words.min(most),
             start_work_approvals_some: self.start_work_approvals_some.min(most),
             start_work_after: self.start_work_after.min(most),
+            start_chat_words: self.start_chat_words.min(most),
+            start_chat_after: self.start_chat_after.min(most),
             started_way: self.started_way.min(most),
             started_source: self.started_source.min(most),
             started_ignored: self.started_ignored.min(most),
@@ -2112,12 +2130,11 @@ impl Limits {
             way_not_exit_exits_item: self.way_not_exit_exits_item.min(most),
             recipe_changed_way: self.recipe_changed_way.min(most),
             offer_refusal_words_words: self.offer_refusal_words_words.min(most),
-            ways_default_way: self.ways_default_way.min(most),
             batch_file_path: self.batch_file_path.min(most),
             batch_file_text: self.batch_file_text.min(most),
             ways_batch_read_offer: self.ways_batch_read_offer.min(most),
             ways_batch_read_offer_item: self.ways_batch_read_offer_item.min(most),
-            ways_batch_read_default: self.ways_batch_read_default.min(most),
+            ways_batch_read_default_some: self.ways_batch_read_default_some.min(most),
             ways_batch_read_files: self.ways_batch_read_files.min(most),
             group_failed_why: self.group_failed_why.min(most),
             set_up_failed_why: self.set_up_failed_why.min(most),
@@ -2221,6 +2238,9 @@ impl Limits {
             limit_holds_answer_rows: self.limit_holds_answer_rows.min(most),
             own_ways_source: self.own_ways_source.min(most),
             offered_way_name: self.offered_way_name.min(most),
+            offered_way_start_some: self.offered_way_start_some.min(most),
+            offered_way_inputs: self.offered_way_inputs.min(most),
+            offered_way_inputs_item: self.offered_way_inputs_item.min(most),
             offered_way_headline: self.offered_way_headline.min(most),
             offered_way_line_some: self.offered_way_line_some.min(most),
             offered_way_ignored: self.offered_way_ignored.min(most),
@@ -2602,6 +2622,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::START_WORK_WORDS,
     paths::START_WORK_APPROVALS,
     paths::START_WORK_AFTER,
+    paths::START_CHAT_WORDS,
+    paths::START_CHAT_AFTER,
     paths::STARTED_WAY,
     paths::STARTED_SOURCE,
     paths::STARTED_IGNORED,
@@ -2613,7 +2635,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAY_NOT_EXIT_EXITS,
     paths::RECIPE_CHANGED_WAY,
     paths::OFFER_REFUSAL_WORDS_WORDS,
-    paths::WAYS_DEFAULT_WAY,
     paths::BATCH_FILE_PATH,
     paths::BATCH_FILE_TEXT,
     paths::WAYS_BATCH_READ_OFFER,
@@ -2722,6 +2743,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::LIMIT_HOLDS_ANSWER_ROWS,
     paths::OWN_WAYS_SOURCE,
     paths::OFFERED_WAY_NAME,
+    paths::OFFERED_WAY_START,
+    paths::OFFERED_WAY_INPUTS,
+    paths::OFFERED_WAY_INPUTS,
     paths::OFFERED_WAY_HEADLINE,
     paths::OFFERED_WAY_LINE,
     paths::OFFERED_WAY_IGNORED,
@@ -3496,7 +3520,6 @@ pub mod paths {
     pub const OPEN_REFUSAL_TAG: Path = Path::new("OpenRefusal (tag)");
     pub const OPEN_REFUSED_REASON: Path = Path::new("OpenRefused.reason");
     pub const OPEN_REFUSED_TAIL: Path = Path::new("OpenRefused (tail)");
-    pub const COMMAND_TAG: Path = Path::new("Command (tag)");
     pub const WORK_BUDGET_AMOUNT_AMOUNT: Path = Path::new("WorkBudgetAmount.amount");
     pub const WORK_BUDGET_AMOUNT_TAIL: Path = Path::new("WorkBudgetAmount (tail)");
     pub const WORK_BUDGET_ALLOWED_CAP: Path = Path::new("WorkBudgetAllowed.cap");
@@ -3517,11 +3540,10 @@ pub mod paths {
     pub const WORK_APPROVAL_FRESHNESS: Path = Path::new("WorkApproval.freshness");
     pub const WORK_APPROVAL_TAIL: Path = Path::new("WorkApproval (tail)");
     pub const START_WORK_PROJECT: Path = Path::new("StartWork.project");
-    pub const START_WORK_COMMAND: Path = Path::new("StartWork.command");
     pub const START_WORK_WAY: Path = Path::new("StartWork.way");
     pub const START_WORK_WORDS: Path = Path::new("StartWork.words");
     pub const START_WORK_REPOSITORY: Path = Path::new("StartWork.repository");
-    pub const START_WORK_MILESTONE: Path = Path::new("StartWork.milestone");
+    pub const START_WORK_INTO: Path = Path::new("StartWork.into");
     pub const START_WORK_BUDGET: Path = Path::new("StartWork.budget");
     pub const START_WORK_DEADLINE: Path = Path::new("StartWork.deadline");
     pub const START_WORK_PRIORITY: Path = Path::new("StartWork.priority");
@@ -3533,6 +3555,13 @@ pub mod paths {
     pub const START_WORK_TAIL: Path = Path::new("StartWork (tail)");
     pub const MOVE_WORK_TASK: Path = Path::new("MoveWork.task");
     pub const MOVE_WORK_TAIL: Path = Path::new("MoveWork (tail)");
+    pub const START_CHAT_PROJECT: Path = Path::new("StartChat.project");
+    pub const START_CHAT_WORDS: Path = Path::new("StartChat.words");
+    pub const START_CHAT_BUDGET: Path = Path::new("StartChat.budget");
+    pub const START_CHAT_DEADLINE: Path = Path::new("StartChat.deadline");
+    pub const START_CHAT_LLM: Path = Path::new("StartChat.llm");
+    pub const START_CHAT_AFTER: Path = Path::new("StartChat.after");
+    pub const START_CHAT_TAIL: Path = Path::new("StartChat (tail)");
     pub const STARTED_TASK: Path = Path::new("Started.task");
     pub const STARTED_WAY: Path = Path::new("Started.way");
     pub const STARTED_SOURCE: Path = Path::new("Started.source");
@@ -3580,9 +3609,6 @@ pub mod paths {
     pub const LAND_REFUSED_OFFER: Path = Path::new("LandRefused.offer");
     pub const LAND_REFUSED_REASON: Path = Path::new("LandRefused.reason");
     pub const LAND_REFUSED_TAIL: Path = Path::new("LandRefused (tail)");
-    pub const WAYS_DEFAULT_COMMAND: Path = Path::new("WaysDefault.command");
-    pub const WAYS_DEFAULT_WAY: Path = Path::new("WaysDefault.way");
-    pub const WAYS_DEFAULT_TAIL: Path = Path::new("WaysDefault (tail)");
     pub const BATCH_FILE_PATH: Path = Path::new("BatchFile.path");
     pub const BATCH_FILE_TEXT: Path = Path::new("BatchFile.text");
     pub const BATCH_FILE_TAIL: Path = Path::new("BatchFile (tail)");
@@ -4139,7 +4165,8 @@ pub mod paths {
     pub const OWN_WAYS_TAIL: Path = Path::new("OwnWays (tail)");
     pub const WAYS_STATE_TAG: Path = Path::new("WaysState (tag)");
     pub const OFFERED_WAY_NAME: Path = Path::new("OfferedWay.name");
-    pub const OFFERED_WAY_COMMAND: Path = Path::new("OfferedWay.command");
+    pub const OFFERED_WAY_START: Path = Path::new("OfferedWay.start");
+    pub const OFFERED_WAY_INPUTS: Path = Path::new("OfferedWay.inputs");
     pub const OFFERED_WAY_HEADLINE: Path = Path::new("OfferedWay.headline");
     pub const OFFERED_WAY_LINE: Path = Path::new("OfferedWay.line");
     pub const OFFERED_WAY_DEFAULT: Path = Path::new("OfferedWay.default");
@@ -15056,71 +15083,6 @@ impl Record for OpenRefused {
     }
 }
 
-// Type: Command.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum Command {
-    Chat,
-    Change,
-    Goal,
-    Milestone,
-}
-
-// Record: Command.
-impl Command {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1;
-}
-
-impl Record for Command {
-    type Limits = Limits;
-    const TAIL: Path = paths::COMMAND_TAG;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Command")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Command")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        match self {
-            Self::Chat => field::put(out, &[0], paths::COMMAND_TAG),
-            Self::Change => field::put(out, &[1], paths::COMMAND_TAG),
-            Self::Goal => field::put(out, &[2], paths::COMMAND_TAG),
-            Self::Milestone => field::put(out, &[3], paths::COMMAND_TAG),
-        }
-    }
-
-    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let tag = reader.u8().ok_or(Problem { path: paths::COMMAND_TAG, reason: skein_codec::Reason::Short })?;
-        match tag {
-            0 => Ok(Self::Chat),
-            1 => Ok(Self::Change),
-            2 => Ok(Self::Goal),
-            3 => Ok(Self::Milestone),
-            4..=u8::MAX => Err(Problem { path: paths::COMMAND_TAG, reason: skein_codec::Reason::Tag }),
-        }
-    }
-}
-
 // Type: WorkBudgetAmount.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WorkBudgetAmount {
@@ -15624,11 +15586,10 @@ impl Record for WorkApproval {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct StartWork {
     pub project: u32,
-    pub command: Command,
     pub way: Option<Box<[u8]>>,
     pub words: Box<[u8]>,
     pub repository: Option<DraftRepository>,
-    pub milestone: Option<u64>,
+    pub into: Option<u64>,
     pub budget: Option<WorkBudget>,
     pub deadline: Option<WorkDeadline>,
     pub priority: Option<u32>,
@@ -15643,36 +15604,35 @@ pub struct StartWork {
 impl StartWork {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Named("Command"),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, start_work_way_some) },
-        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Option { item: 1 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, start_work_words) },
         skein_codec::bounds::Node::Named("DraftRepository"),
-        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Named("WorkBudget"),
-        skein_codec::bounds::Node::Option { item: 9 },
+        skein_codec::bounds::Node::Option { item: 8 },
         skein_codec::bounds::Node::Named("WorkDeadline"),
-        skein_codec::bounds::Node::Option { item: 11 },
+        skein_codec::bounds::Node::Option { item: 10 },
         skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Option { item: 13 },
+        skein_codec::bounds::Node::Option { item: 12 },
         skein_codec::bounds::Node::Named("WorkLlm"),
-        skein_codec::bounds::Node::Option { item: 15 },
+        skein_codec::bounds::Node::Option { item: 14 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Option { item: 17 },
+        skein_codec::bounds::Node::Option { item: 16 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Option { item: 19 },
+        skein_codec::bounds::Node::Option { item: 18 },
         skein_codec::bounds::Node::Named("WorkApproval"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, start_work_approvals_some), item: 21, size: size_of::<WorkApproval>() },
-        skein_codec::bounds::Node::Option { item: 22 },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, start_work_approvals_some), item: 20, size: size_of::<WorkApproval>() },
+        skein_codec::bounds::Node::Option { item: 21 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, start_work_after), item: 24, size: size_of::<u64>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 8, 10, 12, 14, 16, 18, 20, 23, 25] },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, start_work_after), item: 23, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 7, 9, 11, 13, 15, 17, 19, 22, 24] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 87;
+    pub const ENCODED_AT_ZERO: u64 = 86;
 }
 
 impl Record for StartWork {
@@ -15698,11 +15658,10 @@ impl Record for StartWork {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U32, &self.project, limits, out, paths::START_WORK_PROJECT)?;
-        field::write(field::Nested, &self.command, limits, out, paths::START_WORK_COMMAND)?;
         field::write(field::Optional { item: field::Text { limit: limits.start_work_way_some.min(CEILINGS.start_work_way_some) } }, &self.way, limits, out, paths::START_WORK_WAY)?;
         field::write(field::Text { limit: limits.start_work_words.min(CEILINGS.start_work_words) }, &self.words, limits, out, paths::START_WORK_WORDS)?;
         field::write(field::Optional { item: field::Nested }, &self.repository, limits, out, paths::START_WORK_REPOSITORY)?;
-        field::write(field::Optional { item: field::U64 }, &self.milestone, limits, out, paths::START_WORK_MILESTONE)?;
+        field::write(field::Optional { item: field::U64 }, &self.into, limits, out, paths::START_WORK_INTO)?;
         field::write(field::Optional { item: field::Nested }, &self.budget, limits, out, paths::START_WORK_BUDGET)?;
         field::write(field::Optional { item: field::Nested }, &self.deadline, limits, out, paths::START_WORK_DEADLINE)?;
         field::write(field::Optional { item: field::U32 }, &self.priority, limits, out, paths::START_WORK_PRIORITY)?;
@@ -15717,11 +15676,10 @@ impl Record for StartWork {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::START_WORK_PROJECT)?,
-            command: field::read(field::Nested, limits, reader, paths::START_WORK_COMMAND)?,
             way: field::read(field::Optional { item: field::Text { limit: limits.start_work_way_some.min(CEILINGS.start_work_way_some) } }, limits, reader, paths::START_WORK_WAY)?,
             words: field::read(field::Text { limit: limits.start_work_words.min(CEILINGS.start_work_words) }, limits, reader, paths::START_WORK_WORDS)?,
             repository: field::read(field::Optional { item: field::Nested }, limits, reader, paths::START_WORK_REPOSITORY)?,
-            milestone: field::read(field::Optional { item: field::U64 }, limits, reader, paths::START_WORK_MILESTONE)?,
+            into: field::read(field::Optional { item: field::U64 }, limits, reader, paths::START_WORK_INTO)?,
             budget: field::read(field::Optional { item: field::Nested }, limits, reader, paths::START_WORK_BUDGET)?,
             deadline: field::read(field::Optional { item: field::Nested }, limits, reader, paths::START_WORK_DEADLINE)?,
             priority: field::read(field::Optional { item: field::U32 }, limits, reader, paths::START_WORK_PRIORITY)?,
@@ -15780,6 +15738,80 @@ impl Record for MoveWork {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             task: field::read(field::U64, limits, reader, paths::MOVE_WORK_TASK)?,
+        })
+    }
+}
+
+// Type: StartChat.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct StartChat {
+    pub project: u32,
+    pub words: Box<[u8]>,
+    pub budget: Option<WorkBudget>,
+    pub deadline: Option<WorkDeadline>,
+    pub llm: Option<WorkLlm>,
+    pub after: List<u64>,
+}
+
+// Record: StartChat.
+impl StartChat {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, start_chat_words) },
+        skein_codec::bounds::Node::Named("WorkBudget"),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Named("WorkDeadline"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Named("WorkLlm"),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, start_chat_after), item: 8, size: size_of::<u64>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 9] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 49;
+}
+
+impl Record for StartChat {
+    type Limits = Limits;
+    const TAIL: Path = paths::START_CHAT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StartChat")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "StartChat")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.project, limits, out, paths::START_CHAT_PROJECT)?;
+        field::write(field::Text { limit: limits.start_chat_words.min(CEILINGS.start_chat_words) }, &self.words, limits, out, paths::START_CHAT_WORDS)?;
+        field::write(field::Optional { item: field::Nested }, &self.budget, limits, out, paths::START_CHAT_BUDGET)?;
+        field::write(field::Optional { item: field::Nested }, &self.deadline, limits, out, paths::START_CHAT_DEADLINE)?;
+        field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::START_CHAT_LLM)?;
+        field::write(field::Sequence { limit: limits.start_chat_after.min(CEILINGS.start_chat_after), minimum: 8, item: field::U64 }, &self.after, limits, out, paths::START_CHAT_AFTER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            project: field::read(field::U32, limits, reader, paths::START_CHAT_PROJECT)?,
+            words: field::read(field::Text { limit: limits.start_chat_words.min(CEILINGS.start_chat_words) }, limits, reader, paths::START_CHAT_WORDS)?,
+            budget: field::read(field::Optional { item: field::Nested }, limits, reader, paths::START_CHAT_BUDGET)?,
+            deadline: field::read(field::Optional { item: field::Nested }, limits, reader, paths::START_CHAT_DEADLINE)?,
+            llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::START_CHAT_LLM)?,
+            after: field::read(field::Sequence { limit: limits.start_chat_after.min(CEILINGS.start_chat_after), minimum: 8, item: field::U64 }, limits, reader, paths::START_CHAT_AFTER)?,
         })
     }
 }
@@ -16709,60 +16741,6 @@ impl Record for LandRefused {
     }
 }
 
-// Type: WaysDefault.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct WaysDefault {
-    pub command: Command,
-    pub way: Box<[u8]>,
-}
-
-// Record: WaysDefault.
-impl WaysDefault {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("Command"),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_default_way) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 5;
-}
-
-impl Record for WaysDefault {
-    type Limits = Limits;
-    const TAIL: Path = paths::WAYS_DEFAULT_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysDefault")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WaysDefault")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.command, limits, out, paths::WAYS_DEFAULT_COMMAND)?;
-        field::write(field::Text { limit: limits.ways_default_way.min(CEILINGS.ways_default_way) }, &self.way, limits, out, paths::WAYS_DEFAULT_WAY)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            command: field::read(field::Nested, limits, reader, paths::WAYS_DEFAULT_COMMAND)?,
-            way: field::read(field::Text { limit: limits.ways_default_way.min(CEILINGS.ways_default_way) }, limits, reader, paths::WAYS_DEFAULT_WAY)?,
-        })
-    }
-}
-
 // Type: BatchFile.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct BatchFile {
@@ -16822,7 +16800,7 @@ impl Record for BatchFile {
 pub struct WaysBatchRead {
     pub project: u32,
     pub offer: List<Box<[u8]>>,
-    pub default: List<WaysDefault>,
+    pub default: Option<Box<[u8]>>,
     pub files: List<BatchFile>,
 }
 
@@ -16832,15 +16810,15 @@ impl WaysBatchRead {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_batch_read_offer_item) },
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_batch_read_offer), item: 1, size: size_of::<Box<[u8]>>() },
-        skein_codec::bounds::Node::Named("WaysDefault"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_batch_read_default), item: 3, size: size_of::<WaysDefault>() },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, ways_batch_read_default_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
         skein_codec::bounds::Node::Named("BatchFile"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, ways_batch_read_files), item: 5, size: size_of::<BatchFile>() },
         skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
+    pub const ENCODED_AT_ZERO: u64 = 17;
 }
 
 impl Record for WaysBatchRead {
@@ -16867,7 +16845,7 @@ impl Record for WaysBatchRead {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U32, &self.project, limits, out, paths::WAYS_BATCH_READ_PROJECT)?;
         field::write(field::Sequence { limit: limits.ways_batch_read_offer.min(CEILINGS.ways_batch_read_offer), minimum: 4, item: field::Text { limit: limits.ways_batch_read_offer_item.min(CEILINGS.ways_batch_read_offer_item) } }, &self.offer, limits, out, paths::WAYS_BATCH_READ_OFFER)?;
-        field::write(field::Sequence { limit: limits.ways_batch_read_default.min(CEILINGS.ways_batch_read_default), minimum: 5, item: field::Nested }, &self.default, limits, out, paths::WAYS_BATCH_READ_DEFAULT)?;
+        field::write(field::Optional { item: field::Text { limit: limits.ways_batch_read_default_some.min(CEILINGS.ways_batch_read_default_some) } }, &self.default, limits, out, paths::WAYS_BATCH_READ_DEFAULT)?;
         field::write(field::Sequence { limit: limits.ways_batch_read_files.min(CEILINGS.ways_batch_read_files), minimum: 8, item: field::Nested }, &self.files, limits, out, paths::WAYS_BATCH_READ_FILES)?;
         Ok(())
     }
@@ -16876,7 +16854,7 @@ impl Record for WaysBatchRead {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::WAYS_BATCH_READ_PROJECT)?,
             offer: field::read(field::Sequence { limit: limits.ways_batch_read_offer.min(CEILINGS.ways_batch_read_offer), minimum: 4, item: field::Text { limit: limits.ways_batch_read_offer_item.min(CEILINGS.ways_batch_read_offer_item) } }, limits, reader, paths::WAYS_BATCH_READ_OFFER)?,
-            default: field::read(field::Sequence { limit: limits.ways_batch_read_default.min(CEILINGS.ways_batch_read_default), minimum: 5, item: field::Nested }, limits, reader, paths::WAYS_BATCH_READ_DEFAULT)?,
+            default: field::read(field::Optional { item: field::Text { limit: limits.ways_batch_read_default_some.min(CEILINGS.ways_batch_read_default_some) } }, limits, reader, paths::WAYS_BATCH_READ_DEFAULT)?,
             files: field::read(field::Sequence { limit: limits.ways_batch_read_files.min(CEILINGS.ways_batch_read_files), minimum: 8, item: field::Nested }, limits, reader, paths::WAYS_BATCH_READ_FILES)?,
         })
     }
@@ -16896,7 +16874,7 @@ impl WriteWays {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
+    pub const ENCODED_AT_ZERO: u64 = 17;
 }
 
 impl Record for WriteWays {
@@ -16969,6 +16947,7 @@ pub enum Request {
     LinkAccount(LinkAccount),
     Attend(Attend),
     WriteWays(WriteWays),
+    StartChat(StartChat),
 }
 
 // Record: Request.
@@ -17008,7 +16987,8 @@ impl Request {
         skein_codec::bounds::Node::Named("LinkAccount"),
         skein_codec::bounds::Node::Named("Attend"),
         skein_codec::bounds::Node::Named("WriteWays"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33] },
+        skein_codec::bounds::Node::Named("StartChat"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -17072,6 +17052,7 @@ impl Record for Request {
             Self::LinkAccount(value) => { field::put(out, &[31], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::Attend(value) => { field::put(out, &[32], paths::REQUEST_TAG)?; value.write(limits, out) },
             Self::WriteWays(value) => { field::put(out, &[33], paths::REQUEST_TAG)?; value.write(limits, out) },
+            Self::StartChat(value) => { field::put(out, &[34], paths::REQUEST_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -17112,7 +17093,8 @@ impl Record for Request {
             31 => Ok(Self::LinkAccount(LinkAccount::read(limits, reader)?)),
             32 => Ok(Self::Attend(Attend::read(limits, reader)?)),
             33 => Ok(Self::WriteWays(WriteWays::read(limits, reader)?)),
-            34..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
+            34 => Ok(Self::StartChat(StartChat::read(limits, reader)?)),
+            35..=u8::MAX => Err(Problem { path: paths::REQUEST_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -28419,7 +28401,8 @@ impl Record for WaysState {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct OfferedWay {
     pub name: Box<[u8]>,
-    pub command: Option<Command>,
+    pub start: Option<Box<[u8]>>,
+    pub inputs: List<Box<[u8]>>,
     pub headline: Box<[u8]>,
     pub line: Option<Box<[u8]>>,
     pub default: bool,
@@ -28430,19 +28413,21 @@ pub struct OfferedWay {
 impl OfferedWay {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_name) },
-        skein_codec::bounds::Node::Named("Command"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_start_some) },
         skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_inputs_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, offered_way_inputs), item: 3, size: size_of::<Box<[u8]>>() },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_headline) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_line_some) },
-        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offered_way_ignored_item) },
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, offered_way_ignored), item: 7, size: size_of::<Box<[u8]>>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 5, 6, 8] },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, offered_way_ignored), item: 9, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 5, 7, 8, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 20;
+    pub const ENCODED_AT_ZERO: u64 = 27;
 }
 
 impl Record for OfferedWay {
@@ -28468,7 +28453,8 @@ impl Record for OfferedWay {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Text { limit: limits.offered_way_name.min(CEILINGS.offered_way_name) }, &self.name, limits, out, paths::OFFERED_WAY_NAME)?;
-        field::write(field::Optional { item: field::Nested }, &self.command, limits, out, paths::OFFERED_WAY_COMMAND)?;
+        field::write(field::Optional { item: field::Text { limit: limits.offered_way_start_some.min(CEILINGS.offered_way_start_some) } }, &self.start, limits, out, paths::OFFERED_WAY_START)?;
+        field::write(field::Sequence { limit: limits.offered_way_inputs.min(CEILINGS.offered_way_inputs), minimum: 4, item: field::Text { limit: limits.offered_way_inputs_item.min(CEILINGS.offered_way_inputs_item) } }, &self.inputs, limits, out, paths::OFFERED_WAY_INPUTS)?;
         field::write(field::Text { limit: limits.offered_way_headline.min(CEILINGS.offered_way_headline) }, &self.headline, limits, out, paths::OFFERED_WAY_HEADLINE)?;
         field::write(field::Optional { item: field::Text { limit: limits.offered_way_line_some.min(CEILINGS.offered_way_line_some) } }, &self.line, limits, out, paths::OFFERED_WAY_LINE)?;
         field::write(field::Boolean, &self.default, limits, out, paths::OFFERED_WAY_DEFAULT)?;
@@ -28479,7 +28465,8 @@ impl Record for OfferedWay {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             name: field::read(field::Text { limit: limits.offered_way_name.min(CEILINGS.offered_way_name) }, limits, reader, paths::OFFERED_WAY_NAME)?,
-            command: field::read(field::Optional { item: field::Nested }, limits, reader, paths::OFFERED_WAY_COMMAND)?,
+            start: field::read(field::Optional { item: field::Text { limit: limits.offered_way_start_some.min(CEILINGS.offered_way_start_some) } }, limits, reader, paths::OFFERED_WAY_START)?,
+            inputs: field::read(field::Sequence { limit: limits.offered_way_inputs.min(CEILINGS.offered_way_inputs), minimum: 4, item: field::Text { limit: limits.offered_way_inputs_item.min(CEILINGS.offered_way_inputs_item) } }, limits, reader, paths::OFFERED_WAY_INPUTS)?,
             headline: field::read(field::Text { limit: limits.offered_way_headline.min(CEILINGS.offered_way_headline) }, limits, reader, paths::OFFERED_WAY_HEADLINE)?,
             line: field::read(field::Optional { item: field::Text { limit: limits.offered_way_line_some.min(CEILINGS.offered_way_line_some) } }, limits, reader, paths::OFFERED_WAY_LINE)?,
             default: field::read(field::Boolean, limits, reader, paths::OFFERED_WAY_DEFAULT)?,
@@ -28539,7 +28526,7 @@ impl Record for Ways {
         field::put(out, &VERSION.to_be_bytes(), paths::WAYS_VERSION)?;
         field::write(field::Nested, &self.state, limits, out, paths::WAYS_STATE)?;
         field::write(field::Optional { item: field::Text { limit: limits.ways_refused_some.min(CEILINGS.ways_refused_some) } }, &self.refused, limits, out, paths::WAYS_REFUSED)?;
-        field::write(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 15, item: field::Nested }, &self.offered, limits, out, paths::WAYS_OFFERED)?;
+        field::write(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 19, item: field::Nested }, &self.offered, limits, out, paths::WAYS_OFFERED)?;
         field::write(field::Sequence { limit: limits.ways_ignored.min(CEILINGS.ways_ignored), minimum: 4, item: field::Text { limit: limits.ways_ignored_item.min(CEILINGS.ways_ignored_item) } }, &self.ignored, limits, out, paths::WAYS_IGNORED)?;
         Ok(())
     }
@@ -28549,7 +28536,7 @@ impl Record for Ways {
         Ok(Self {
             state: field::read(field::Nested, limits, reader, paths::WAYS_STATE)?,
             refused: field::read(field::Optional { item: field::Text { limit: limits.ways_refused_some.min(CEILINGS.ways_refused_some) } }, limits, reader, paths::WAYS_REFUSED)?,
-            offered: field::read(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 15, item: field::Nested }, limits, reader, paths::WAYS_OFFERED)?,
+            offered: field::read(field::Sequence { limit: limits.ways_offered.min(CEILINGS.ways_offered), minimum: 19, item: field::Nested }, limits, reader, paths::WAYS_OFFERED)?,
             ignored: field::read(field::Sequence { limit: limits.ways_ignored.min(CEILINGS.ways_ignored), minimum: 4, item: field::Text { limit: limits.ways_ignored_item.min(CEILINGS.ways_ignored_item) } }, limits, reader, paths::WAYS_IGNORED)?,
         })
     }
@@ -45644,7 +45631,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ClassSubject", nodes: ClassSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "Cleared", nodes: Cleared::SHAPE },
     skein_codec::bounds::Declaration { name: "Combined", nodes: Combined::SHAPE },
-    skein_codec::bounds::Declaration { name: "Command", nodes: Command::SHAPE },
     skein_codec::bounds::Declaration { name: "Connect", nodes: Connect::SHAPE },
     skein_codec::bounds::Declaration { name: "ConnectRefused", nodes: ConnectRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "ConnectStopped", nodes: ConnectStopped::SHAPE },
@@ -46134,6 +46120,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "StandingOffer", nodes: StandingOffer::SHAPE },
     skein_codec::bounds::Declaration { name: "StandingOfferRow", nodes: StandingOfferRow::SHAPE },
     skein_codec::bounds::Declaration { name: "Stands", nodes: Stands::SHAPE },
+    skein_codec::bounds::Declaration { name: "StartChat", nodes: StartChat::SHAPE },
     skein_codec::bounds::Declaration { name: "StartFailed", nodes: StartFailed::SHAPE },
     skein_codec::bounds::Declaration { name: "StartFailure", nodes: StartFailure::SHAPE },
     skein_codec::bounds::Declaration { name: "StartRefusal", nodes: StartRefusal::SHAPE },
@@ -46195,7 +46182,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Ways", nodes: Ways::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysBatchAnswer", nodes: WaysBatchAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysBatchRead", nodes: WaysBatchRead::SHAPE },
-    skein_codec::bounds::Declaration { name: "WaysDefault", nodes: WaysDefault::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysKept", nodes: WaysKept::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysPanel", nodes: WaysPanel::SHAPE },
     skein_codec::bounds::Declaration { name: "WaysRead", nodes: WaysRead::SHAPE },
@@ -46342,6 +46328,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.start_work_words,
     CEILINGS.start_work_approvals_some,
     CEILINGS.start_work_after,
+    CEILINGS.start_chat_words,
+    CEILINGS.start_chat_after,
     CEILINGS.started_way,
     CEILINGS.started_source,
     CEILINGS.started_ignored,
@@ -46353,12 +46341,11 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.way_not_exit_exits_item,
     CEILINGS.recipe_changed_way,
     CEILINGS.offer_refusal_words_words,
-    CEILINGS.ways_default_way,
     CEILINGS.batch_file_path,
     CEILINGS.batch_file_text,
     CEILINGS.ways_batch_read_offer,
     CEILINGS.ways_batch_read_offer_item,
-    CEILINGS.ways_batch_read_default,
+    CEILINGS.ways_batch_read_default_some,
     CEILINGS.ways_batch_read_files,
     CEILINGS.group_failed_why,
     CEILINGS.set_up_failed_why,
@@ -46462,6 +46449,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.limit_holds_answer_rows,
     CEILINGS.own_ways_source,
     CEILINGS.offered_way_name,
+    CEILINGS.offered_way_start_some,
+    CEILINGS.offered_way_inputs,
+    CEILINGS.offered_way_inputs_item,
     CEILINGS.offered_way_headline,
     CEILINGS.offered_way_line_some,
     CEILINGS.offered_way_ignored,

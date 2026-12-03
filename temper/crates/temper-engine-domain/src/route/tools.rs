@@ -380,7 +380,15 @@ fn work_tool(
     let expanded = match tool {
         WorkTool::Change(changes) => {
             let plan = if role {
-                forge_route::work_change::standing(domain, env, decision, caller, &changes)
+                use forge_route::work_change::Standing;
+                match forge_route::work_change::standing(domain, env, decision, caller, &changes) {
+                    Ok(Standing::Delegate(plan)) => Ok(plan),
+                    Ok(Standing::Propose { batch, reason }) => {
+                        propose_batch(domain, &caller.context, to, key, batch, reason, true);
+                        return;
+                    }
+                    Err(why) => Err(why),
+                }
             } else {
                 forge_route::change_batch(domain, env, caller, &changes)
             };

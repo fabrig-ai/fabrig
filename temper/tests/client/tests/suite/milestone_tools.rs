@@ -25,7 +25,18 @@ fn a_milestone_admits_two_goals_with_delegation_room() {
         &mut front,
         &mut root,
         1,
-        &[b"milestone", b"new", b"--project", b"1", b"Second", b"--as-allowed", b"--key", b"qa-ms-2"],
+        &[
+            b"work",
+            b"start",
+            b"--project",
+            b"1",
+            b"--way",
+            b"milestone",
+            b"Second",
+            b"--as-allowed",
+            b"--key",
+            b"qa-ms-2",
+        ],
     );
     let milestone = fixtures::done_task(&made);
     let milestone_arg = milestone.to_string();
@@ -34,11 +45,11 @@ fn a_milestone_admits_two_goals_with_delegation_room() {
         &mut root,
         2,
         &[
-            b"goal",
+            b"work",
             b"start",
             b"--project",
             b"1",
-            b"--milestone",
+            b"--into",
             milestone_arg.as_bytes(),
             "T1 · first\n\nThe first.".as_bytes(),
             b"--no-deadline",
@@ -49,18 +60,18 @@ fn a_milestone_admits_two_goals_with_delegation_room() {
         ],
     );
     let first_task = fixtures::done_task(&first);
-    assert_eq!(first.stdout.as_ref(), format!("done: task {first_task}, goal\n").as_bytes());
+    assert!(first.stdout.starts_with(format!("done: task {first_task}\nway: milestone (").as_bytes()), "{first:?}");
     let first_arg = first_task.to_string();
     let second = call(
         &mut front,
         &mut root,
         3,
         &[
-            b"goal",
+            b"work",
             b"start",
             b"--project",
             b"1",
-            b"--milestone",
+            b"--into",
             milestone_arg.as_bytes(),
             "T2 · second\n\nThe second, no wait.".as_bytes(),
             b"--no-deadline",
@@ -73,7 +84,7 @@ fn a_milestone_admits_two_goals_with_delegation_room() {
         ],
     );
     let second_task = fixtures::done_task(&second);
-    assert_eq!(second.stdout.as_ref(), format!("done: task {second_task}, goal\n").as_bytes());
+    assert!(second.stdout.starts_with(format!("done: task {second_task}\nway: milestone (").as_bytes()), "{second:?}");
     let shown = call(&mut front, &mut root, 4, &[b"milestone", b"show", milestone_arg.as_bytes()]);
     let shown = String::from_utf8(shown.stdout.into_vec()).expect("ctl UTF-8");
     assert!(shown.contains("goals: 0 / 2 done"), "{shown}");
@@ -99,13 +110,24 @@ fn a_milestone_admits_two_goals_with_delegation_room() {
 }
 
 #[test]
-fn a_second_as_allowed_goal_names_its_milestones_empty_budget() {
+fn a_second_as_allowed_goal_cannot_use_an_empty_gathering_budget() {
     let (mut front, mut root) = accounts::goal_choice_fixture(fixtures::SEED);
     let made = call(
         &mut front,
         &mut root,
         1,
-        &[b"milestone", b"new", b"--project", b"1", b"--as-allowed", b"Store shape", b"--key", b"store-shape"],
+        &[
+            b"work",
+            b"start",
+            b"--project",
+            b"1",
+            b"--way",
+            b"milestone",
+            b"--as-allowed",
+            b"Store shape",
+            b"--key",
+            b"store-shape",
+        ],
     );
     let milestone = fixtures::done_task(&made);
     let milestone_arg = milestone.to_string();
@@ -114,11 +136,11 @@ fn a_second_as_allowed_goal_names_its_milestones_empty_budget() {
         &mut root,
         2,
         &[
-            b"goal",
+            b"work",
             b"start",
             b"--project",
             b"1",
-            b"--milestone",
+            b"--into",
             milestone_arg.as_bytes(),
             b"--as-allowed",
             "T1 · first\n\nThe first.".as_bytes(),
@@ -127,13 +149,13 @@ fn a_second_as_allowed_goal_names_its_milestones_empty_budget() {
         ],
     );
     let goal = fixtures::done_task(&first);
-    assert_eq!(first.stdout.as_ref(), format!("done: task {goal}, goal\n").as_bytes());
+    assert!(first.stdout.starts_with(format!("done: task {goal}\nway: milestone (").as_bytes()), "{first:?}");
     let Event::Call { call, json, .. } = fixtures::call(&[
-        b"goal",
+        b"work",
         b"start",
         b"--project",
         b"1",
-        b"--milestone",
+        b"--into",
         milestone_arg.as_bytes(),
         b"--as-allowed",
         "T2 · second\n\nThe second, no wait.".as_bytes(),
@@ -144,14 +166,11 @@ fn a_second_as_allowed_goal_names_its_milestones_empty_budget() {
     };
     accounts::event(&mut front, &mut root, Event::Call { number: 3, call, json, value: None });
     let refused = root.agent().printed(3).expect("second goal answered");
-    assert_eq!(refused.status, 2, "{refused:?}");
+    assert_eq!(refused.status, 1, "{refused:?}");
     assert!(refused.stdout.is_empty());
-    assert_eq!(
-        String::from_utf8_lossy(&refused.stderr),
-        format!(
-            "goal start: refused: milestone {milestone} had 0.00 left, 0.01 needed; give each goal in it --budget AMOUNT\n"
-        )
-    );
+    assert_eq!(refused.stderr.as_ref(), b"temper ctl: work start: Authority missing\n");
+    let gathering = front.engine.task(milestone).expect("gathering still live");
+    assert_eq!(gathering.delegates.as_ref(), &[goal]);
 }
 
 #[test]
@@ -161,7 +180,19 @@ fn a_person_fills_and_concludes_a_milestone_with_a_waiting_goal() {
         &mut front,
         &mut root,
         1,
-        &[b"milestone", b"new", b"--project", b"1", b"--budget", b"4.00", b"Store shape", b"--key", b"store-shape"],
+        &[
+            b"work",
+            b"start",
+            b"--project",
+            b"1",
+            b"--way",
+            b"milestone",
+            b"--budget",
+            b"4.00",
+            b"Store shape",
+            b"--key",
+            b"store-shape",
+        ],
     );
     let milestone = fixtures::done_task(&made);
     let milestone_arg = milestone.to_string();
@@ -170,14 +201,14 @@ fn a_person_fills_and_concludes_a_milestone_with_a_waiting_goal() {
         &mut root,
         2,
         &[
-            b"goal",
+            b"work",
             b"start",
             b"--project",
             b"1",
             b"--budget",
             b"0.10",
             b"--no-deadline",
-            b"--milestone",
+            b"--into",
             milestone_arg.as_bytes(),
             b"S1 Draft the layout",
             b"--key",
@@ -191,14 +222,14 @@ fn a_person_fills_and_concludes_a_milestone_with_a_waiting_goal() {
         &mut root,
         3,
         &[
-            b"goal",
+            b"work",
             b"start",
             b"--project",
             b"1",
             b"--budget",
             b"0.10",
             b"--no-deadline",
-            b"--milestone",
+            b"--into",
             milestone_arg.as_bytes(),
             b"--after",
             first_arg.as_bytes(),

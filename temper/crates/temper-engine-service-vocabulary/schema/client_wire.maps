@@ -165,7 +165,6 @@ record UnderPrefix
 record CopyRef
 record NamePast
 enum OpenRefusal = f::OpenRefusal { several tuple }
-enum Command = d::WorkCommand both ways
 record Attend = f::Attend to domain
 record AcceptOffer = f::AcceptOffer to domain
 record OfferWork
@@ -176,9 +175,8 @@ record WayNotExit { exits slice }
 record RecipeChanged
 record OfferRefusalWords
 enum LandRefusal = f::LandRefusal
-record WaysDefault = d::WaysDefault to domain
 record BatchFile = f::DotTemperFile to domain { text = bytes }
-record WaysBatchRead = d::WaysBatchRead to domain { offer slice, default slice, files slice }
+record WaysBatchRead = d::WaysBatchRead to domain { offer slice, files slice }
 enum Request by hand
 record Requesting by hand
 

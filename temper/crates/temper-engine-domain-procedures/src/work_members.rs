@@ -10,11 +10,11 @@ use temper_engine_domain_forge as forge;
 use temper_engine_domain_settings::work::WorkSettings;
 use temper_engine_domain_ways::Unresolved;
 use temper_engine_domain_ways::work::{
-    self, MemberValues, budget, change_parameters, delegated, models, recipe_refusal,
+    self, Delegates, MemberValues, budget, change_parameters, delegated, models, recipe_refusal,
 };
 use temper_engine_domain_ways::work::{Refusal, Requester, words};
-use temper_protocol_temper_dir::Command;
 pub use work::Member;
+use work::offers::{StartExecutor, recipe_executor};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Inputs<'a> {
@@ -42,10 +42,9 @@ pub fn make(
     row: &tasks::RunContext,
     recipe: Option<&[u8]>,
     values: Making<'_>,
+    executor: Delegates,
 ) -> Result<Member, Refusal> {
-    let Making { call, .. } = values;
-    let task = row.task;
-    if row.project != call.project {
+    if row.project != values.call.project {
         return Err(Refusal::Core(people::Refusal::Unknown));
     }
     let Some(recipes) = row.recipes.as_deref() else {
@@ -55,16 +54,69 @@ pub fn make(
         return Err(recipe_refusal(&recipes.name, &[]));
     };
     let from = recipes.named(from).expect("a live task's recipe is kept");
-    let recipe = if call.milestone == Some(task) {
-        let Some(gathers) = &from.gathers else { return Err(words(b"the milestone's recipe gathers no goals")) };
-        if recipe.is_some() && recipe != Some(gathers) {
-            return Err(words(b"the milestone's gathers recipe decides the goal"));
-        }
-        recipes.named(gathers).expect("the recipe's gathered task is kept")
-    } else {
-        delegated(inputs.connector, temper_engine_domain_translate::CHANGE_CODE, recipes, from, recipe, call.command)?
-    };
+    let recipe =
+        delegated(inputs.connector, temper_engine_domain_translate::CHANGE_CODE, recipes, from, recipe, executor)?;
     fill(inputs, wall, values, Some(row), recipes, recipe)
+}
+
+pub fn gather(inputs: Inputs<'_>, wall: Wall, row: &tasks::RunContext, values: Making<'_>) -> Result<Member, Refusal> {
+    if row.project != values.call.project {
+        return Err(Refusal::Core(people::Refusal::Unknown));
+    }
+    let Some(recipes) = row.recipes.as_deref() else {
+        return Err(Refusal::Words(bytes::concat(&[
+            b"--into: task ",
+            Decimal::of(row.task).as_bytes(),
+            b" has no way",
+        ])));
+    };
+    if row.work_root != Some(row.task) {
+        return Err(words(b"--into: name the work's root task"));
+    }
+    let from =
+        recipes.named(row.recipe.as_deref().expect("a work root has a recipe")).expect("the root recipe is kept");
+    let Some(gathers) = &from.gathers else {
+        let executor = recipe_executor(from, inputs.connector, temper_engine_domain_translate::CHANGE_CODE);
+        return Err(Refusal::Words(bytes::concat(&[
+            b"--into: way `",
+            &recipes.name,
+            b"` starts with ",
+            executor.subject(),
+            b"; --into needs a gathering",
+        ])));
+    };
+    let recipe = recipes.named(gathers).expect("the gathered recipe is kept");
+    check_inputs(inputs.connector, &recipes.name, recipe, values.call)?;
+    fill(inputs, wall, values, Some(row), recipes, recipe)
+}
+
+pub fn check_inputs(connector: u16, way: &[u8], recipe: &Recipe, call: &Start) -> Result<(), Refusal> {
+    let executor = recipe_executor(recipe, connector, temper_engine_domain_translate::CHANGE_CODE);
+    if call.repository.is_some() && !takes_repository(connector, recipe) {
+        return Err(Refusal::Words(bytes::concat(&[
+            b"--repository: way `",
+            way,
+            b"` starts with ",
+            executor.subject(),
+            b", which holds no branch and makes no change",
+        ])));
+    }
+    if call.values.priority.is_some() && executor != StartExecutor::Change && recipe.template.tracked.is_none() {
+        return Err(Refusal::Words(bytes::concat(&[
+            b"--priority: `",
+            &recipe.name,
+            b"`, the start of way `",
+            way,
+            b"`, isn't tracked; only tracked work has a priority",
+        ])));
+    }
+    Ok(())
+}
+
+#[must_use]
+pub fn takes_repository(connector: u16, recipe: &Recipe) -> bool {
+    recipe_executor(recipe, connector, temper_engine_domain_translate::CHANGE_CODE) == StartExecutor::Change
+        || recipe.template.resources.contains(&people::Symbol { connector, symbol: forge::GOAL_BRANCH_SYMBOL })
 }
 
 pub fn fill(
@@ -270,7 +322,7 @@ fn parent_authority(context: &tasks::RunContext) -> tasks::Authority {
 }
 
 fn parameters(inputs: Inputs<'_>, recipe: &Recipe, call: &Start) -> Result<Box<[tasks::Parameter]>, Refusal> {
-    if call.command == Command::Change {
+    if recipe_executor(recipe, inputs.connector, temper_engine_domain_translate::CHANGE_CODE) == StartExecutor::Change {
         let repository = change_repository(inputs, call)?;
         let [repository, base] =
             forge::routing::change_parameters(inputs.connector, repository.provider, repository.landing.clone());
@@ -284,7 +336,7 @@ fn parameters(inputs: Inputs<'_>, recipe: &Recipe, call: &Start) -> Result<Box<[
         }
         return Err(words(b"the repository isn't readable in this project"));
     }
-    if call.command == Command::Chat {
+    if holds_copy(inputs.connector, recipe) {
         let Some(home) = inputs.forge.home(call.project) else { return Err(words(b"name a repository for the chat")) };
         return Ok(Box::new([repository_parameter(inputs, home.provider)]));
     }

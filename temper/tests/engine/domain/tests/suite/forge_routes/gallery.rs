@@ -489,9 +489,9 @@ fn every_built_gallery_entry_reads_good() {
         if copied.is_some() {
             assert_eq!(names, [entry.name]);
         } else if own_defaults {
-            assert_eq!(names, [b"hand-it-over".as_slice(), b"milestone"]);
+            assert_eq!(names, [b"change".as_slice(), b"milestone"]);
         } else {
-            assert_eq!(names, [b"land".as_slice(), b"hand-it-over", b"milestone"]);
+            assert_eq!(names, [b"land".as_slice(), b"change", b"goal", b"milestone"]);
         }
         if copied.is_some() || own_defaults {
             assert!(matches!(ways.state, engine::WorkWaysState::Own { revision: read, .. } if read == revision));

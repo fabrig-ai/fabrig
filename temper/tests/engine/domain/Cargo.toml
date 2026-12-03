@@ -85,6 +85,7 @@ temper-protocol-temper-dir = { path = "../../../crates/temper-protocol-temper-di
 jig-protocol-store-kit.workspace = true
 temper-config-shell.workspace = true
 skein-fork.workspace = true
+skein-scratch.workspace = true
 smith-protocol-channel.workspace = true
 temper-limits-fixtures.workspace = true
 temper-reference-settings.workspace = true

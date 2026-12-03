@@ -16,9 +16,9 @@ const SOURCE: &[u8] = b"shop/.temper/ways";
 const IGNORED_BUILD: &[u8] = b"build: model no-such: the deployment holds no such model";
 const IGNORED_GATE: &[u8] = b"review: model extra: charter reviewer's settings offer no such model";
 const WAITING: &[u8] = b"waiting: shop's .temper/ has not been read yet\n";
-const GOAL: &[&str] = &["goal", "start", "Design the store", "--project", "shop", "--key", "store"];
+const DEFAULT: &[&str] = &["work", "start", "--project", "acme", "--as-allowed", "Fix the login"];
 const CHAT: &[&str] = &["chat", "start", "--project", "shop", "--budget", "4.00", "hello", "--key", "start-chat"];
-const CHANGE: &[&str] = &["change", "start", "Store shape\nChanges to its layout", "--project", "shop"];
+const START: &[&str] = &["work", "start", "Store shape\nChanges to its layout", "--project", "shop"];
 const MOVE: &[&str] = &["way", "update", "812"];
 
 fn root() -> f::Harness {
@@ -50,7 +50,8 @@ pub(super) fn catalog_page(state: w::WaysState, with_offers: bool) -> client::Re
             Some(b"new revision has an unknown recipe".as_slice().into()),
             List::from_boxed(Box::new([w::OfferedWay {
                 name: NAME.as_bytes().into(),
-                command: Some(w::Command::Change),
+                start: Some(b"change".as_slice().into()),
+                inputs: List::from_boxed(Box::new([b"repository".as_slice().into(), b"priority".as_slice().into()])),
                 headline: b"Hand it over".as_slice().into(),
                 line: Some(b"One producer and one reviewer".as_slice().into()),
                 default: true,
@@ -93,58 +94,54 @@ fn started(ignored: &[&[u8]]) -> w::Outcome {
     w::Outcome::Started(w::Started { way: NAME.as_bytes().into(), source: SOURCE.into(), task: ROOT, ignored: lines })
 }
 
+fn acme_root() -> f::Harness {
+    let mut root = root();
+    let mut me = f::chat_me(400);
+    me.projects.get_mut(0).expect("first project").name = f::document_text(b"acme");
+    root.deliver(c::Delivery::Me(Box::new(me)));
+    root
+}
+
 #[test]
 fn named_way_starts_use_temper_and_print_ignored_values() {
     const IGNORED: &[&[u8]] =
         &[b"--model special: charter implementer's settings offer no such model", b"--speed fast: not offered"];
-    let mut root = root();
-    for (argv, kind, words, done) in [
-        (GOAL, w::Command::Goal, b"Design the store".as_slice(), b"done: task 812, goal\n".as_slice()),
-        (
-            &["milestone", "new", "Store shape", "--words", "Lay it out", "--project", "shop", "--key", "milestone"],
-            w::Command::Milestone,
-            b"Store shape\n\nLay it out",
-            b"done: task 812, milestone\n",
-        ),
-    ] {
-        let call = root.submit(f::extended(argv, &["--way", NAME]).as_slice());
+    let mut root = acme_root();
+    for json in [false, true] {
+        let argv = f::extended(DEFAULT, &["--way", "fix"]);
+        let call = root.submit_call(f::call(argv.as_slice()), json);
         assert!(root.family_reads.is_empty() && root.reads.is_empty());
         let work = start(&root, call);
-        assert_eq!(work.command, kind);
-        assert_eq!(work.way.as_deref(), Some(NAME.as_bytes()));
-        assert_eq!(work.words.as_ref(), words);
-        assert!(work.budget.is_none() && work.deadline.is_none() && work.approvals.is_none());
-        root.adoption_answer(call, started(IGNORED));
+        assert_eq!(work.way.as_deref(), Some(b"fix".as_slice()));
+        assert_eq!(work.into, None);
+        assert_eq!(work.words.as_ref(), b"Fix the login");
+        let w::Outcome::Started(mut answer) = started(IGNORED) else { unreachable!() };
+        answer.way = b"fix".as_slice().into();
+        root.adoption_answer(call, w::Outcome::Started(answer));
         let printed = root.answer(call).expect("work started");
         assert_eq!(printed.status, 0);
-        assert_eq!(
-            printed.stdout.as_ref(),
-            skein_lib::bytes::concat(&[
-                done,
-                b"way: hand-it-over (shop/.temper/ways)\nignored: ",
-                IGNORED[0],
-                b"\nignored: ",
-                IGNORED[1],
-                b"\n"
-            ])
-            .as_ref()
-        );
+        assert!(printed.stderr.is_empty());
+        if json {
+            let body: serde_json::Value = serde_json::from_slice(&printed.stdout).expect("JSON start");
+            assert_eq!(body["operation"], "work start");
+            assert_eq!(body["outcome"]["done"]["document"]["created"]["first"], ROOT);
+            assert_eq!(body["task"], ROOT);
+            assert_eq!(body["way"], "fix");
+            assert_eq!(body["source"], "shop/.temper/ways");
+            assert_eq!(body["ignored"][0], "--model special: charter implementer's settings offer no such model");
+            assert_eq!(body["ignored"][1], "--speed fast: not offered");
+        } else {
+            assert_eq!(printed.stdout.as_ref(), b"done: task 812\nway: fix (shop/.temper/ways)\nignored: --model special: charter implementer's settings offer no such model\nignored: --speed fast: not offered\n");
+        }
     }
-    let call = root.submit(f::extended(GOAL, &["--way", NAME, "--json"]).as_slice());
-    root.adoption_answer(call, started(IGNORED));
-    let printed = root.answer(call).expect("JSON start answer");
-    assert_eq!(printed.status, 0);
-    let body: serde_json::Value = serde_json::from_slice(&printed.stdout).expect("JSON start");
-    assert_eq!(body["outcome"]["done"]["document"]["created"]["first"], ROOT);
-    assert_eq!(body["way"], NAME);
 }
 
 #[test]
-fn change_start_passes_work_values_and_ordered_dependencies() {
+fn work_start_passes_work_values_and_ordered_dependencies() {
     let mut root = root();
     let call = root.submit(
         f::extended(
-            CHANGE,
+            START,
             &[
                 "--way",
                 NAME,
@@ -182,8 +179,7 @@ fn change_start_passes_work_values_and_ordered_dependencies() {
     );
     assert!(root.family_reads.is_empty());
     let work = start(&root, call);
-    assert_eq!(work.command, w::Command::Change);
-    assert_eq!(work.words.as_ref(), CHANGE[2].as_bytes());
+    assert_eq!(work.words.as_ref(), START[2].as_bytes());
     assert_eq!(
         work.repository,
         Some(w::DraftRepository { owner: b"acme".as_slice().into(), name: b"shop".as_slice().into() })
@@ -210,15 +206,15 @@ fn change_start_passes_work_values_and_ordered_dependencies() {
     assert_eq!(work.after.as_slice(), &[12, 4]);
     root.adoption_answer(call, started(&[]));
     assert_eq!(
-        root.answer(call).expect("change answer").stdout.as_ref(),
-        b"done: task 812, change\nway: hand-it-over (shop/.temper/ways)\n"
+        root.answer(call).expect("work answer").stdout.as_ref(),
+        b"done: task 812\nway: hand-it-over (shop/.temper/ways)\n"
     );
 
-    let call = root.submit(f::extended(CHANGE, &["--as-allowed", "--no-deadline", "--approval", "none"]).as_slice());
+    let call = root.submit(f::extended(START, &["--as-allowed", "--no-deadline", "--approval", "none"]).as_slice());
     assert!(!root.sends.contains_key(&call));
     serve_catalog(&mut root, call, w::WaysState::Stock, false);
     let work = start(&root, call);
-    assert_eq!((work.command, work.way, work.repository), (w::Command::Change, None, None));
+    assert_eq!((work.way, work.repository), (None, None));
     assert_eq!(work.budget, Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })));
     assert_eq!(work.deadline, Some(w::WorkDeadline::None));
     assert!(work.approvals.expect("explicitly no approval").is_empty());
@@ -251,30 +247,33 @@ fn chat_start_prints_the_copy_cap_as_an_ordinary_work_refusal() {
 #[test]
 fn start_refuses_contradictions_and_bad_flags_before_reads() {
     for (argv, flags, diagnostic) in [
-        (GOAL, &["--way", NAME, "--template", "2"][..], "--way cannot be used with --template"),
-        (GOAL, &["--way", NAME, "--charter", "5"], "--way cannot be used with --charter"),
-        (GOAL, &["--way", NAME, "--milestone", "812"], "--way cannot be used with --milestone"),
+        (
+            START,
+            &["--as-allowed", "--way", "fix", "--into", "812"][..],
+            "work start: --into's way decides; give no --way beside it",
+        ),
+        (START, &[], "work start needs --budget AMOUNT or --as-allowed; temper ctl help work start"),
+        (START, &["--budget", "1", "--as-allowed"], "work start: --budget cannot be used with --as-allowed"),
+        (
+            START,
+            &["--as-allowed", "--deadline", "1970-01-01T00:01Z", "--no-deadline"],
+            "work start: --deadline cannot be used with --no-deadline",
+        ),
+        (START, &["--as-allowed", "--effort", "high"], "work start: --model MODEL is required"),
+        (START, &["--as-allowed", "--speed", "fast"], "work start: --model MODEL is required"),
+        (START, &["--as-allowed", "--template", "2"], "work start: unknown flag --template"),
+        (START, &["--as-allowed", "--charter", "5"], "work start: unknown flag --charter"),
+        (START, &["--as-allowed", "--milestone", "812"], "work start: unknown flag --milestone"),
         (CHAT, &["--way", NAME], "chat start takes no --way: a chat's exits are the project's ways"),
         (f::CREATE_CHAT_CALL, &["--way", NAME], "chat start takes no --way: a chat's exits are the project's ways"),
-        (f::CREATE_CHAT_CALL, &["--charter", "5"], "takes no --charter"),
-        (
-            &["milestone", "new", "Store shape", "--project", "shop", "--key", "milestone"],
-            &["--way", NAME, "--charter", "5"],
-            "takes no --charter",
-        ),
-        (
-            &["milestone", "new", "Store shape", "--project", "shop", "--key", "milestone"],
-            &["--way", NAME, "--template", "8"],
-            "takes no --template",
-        ),
-        (GOAL, &["--approval", "none", "--approval", "owner:1"], "--approval"),
-        (GOAL, &["--approval", "owner:0"], "--approval"),
-        (GOAL, &["--approval", "owner:1", "--approval", "0:1"], "--approval"),
-        (GOAL, &["--ci", "true"], "--ci"),
-        (GOAL, &["--up-to-date", "1"], "--up-to-date"),
-        (CHANGE, &["--as-allowed", "--repository", "acme/shop/extra"], "--repository"),
-        (CHANGE, &["--as-allowed", "--deadline", "Friday"], "--deadline"),
-        (CHANGE, &[], "--budget AMOUNT or --as-allowed"),
+        (f::CREATE_CHAT_CALL, &["--charter", "5"], "chat start takes no --charter"),
+        (START, &["--as-allowed", "--approval", "none", "--approval", "owner:1"], "--approval"),
+        (START, &["--as-allowed", "--approval", "owner:0"], "--approval"),
+        (START, &["--as-allowed", "--approval", "owner:1", "--approval", "0:1"], "--approval"),
+        (START, &["--as-allowed", "--ci", "true"], "--ci"),
+        (START, &["--as-allowed", "--up-to-date", "1"], "--up-to-date"),
+        (START, &["--as-allowed", "--repository", "acme/shop/extra"], "--repository"),
+        (START, &["--as-allowed", "--deadline", "Friday"], "--deadline"),
     ] {
         let argv = f::extended(argv, flags);
         let mut bytes = List::with_capacity(argv.len());
@@ -297,18 +296,23 @@ fn start_refuses_contradictions_and_bad_flags_before_reads() {
             let mut root = root();
             let call = root.submit_call(call, json);
             assert!(root.family_reads.is_empty() && root.reads.is_empty() && root.nothing_sent());
-            assert_eq!(root.answer(call).expect("usage").status, 1);
+            let answer = root.answer(call).expect("usage");
+            assert_eq!(answer.status, 1);
+            assert!(skein_lib::bytes::find(&answer.stderr, diagnostic.as_bytes()).is_some(), "{answer:?}");
         }
     }
 }
 
 #[test]
 fn default_starts_recheck_unread_ways_then_use_the_projects_default() {
-    let mut root = root();
-    let call = root.submit(GOAL);
+    let mut root = acme_root();
+    let call = root.submit(DEFAULT);
     assert!(root.nothing_sent());
     serve_catalog(&mut root, call, w::WaysState::Unread, false);
-    assert_eq!(root.notices.get(0).expect("stderr notice").as_ref(), WAITING);
+    assert_eq!(
+        root.notices.get(0).expect("stderr notice").as_ref(),
+        b"waiting: acme's .temper/ has not been read yet\n"
+    );
     assert!(root.answer(call).is_none() && root.nothing_sent());
     root.now = crate::root::next_deadline(&root.root).expect("retry armed");
     root.serving = Some(call);
@@ -316,19 +320,20 @@ fn default_starts_recheck_unread_ways_then_use_the_projects_default() {
     root.serving = None;
     serve_catalog(&mut root, call, own(), false);
     let work = start(&root, call);
-    assert_eq!((work.command, work.way), (w::Command::Goal, None));
+    assert_eq!((work.project, work.way, work.into), (PROJECT, None, None));
+    assert_eq!(work.words.as_ref(), b"Fix the login");
+    assert_eq!(work.budget, Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })));
     assert_eq!(root.notices.len(), 1);
 }
 
 fn assert_chat_start(root: &f::Harness, call: u32) {
-    let work = start(root, call);
-    assert_eq!((work.command, work.way), (w::Command::Chat, None));
+    let w::Request::StartChat(work) = sent(root, call, c::Scope::Project(PROJECT)) else { panic!("StartChat") };
     assert_eq!(work.words.as_ref(), b"hello");
     assert_eq!(work.budget, Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: 400 })));
 }
 
 #[test]
-fn chat_start_uses_start_work_for_stock_and_own_ways_and_prints_its_source() {
+fn chat_start_uses_start_chat_for_stock_and_own_ways_and_prints_its_source() {
     for (state, source, expected) in [
         (
             w::WaysState::Stock,
@@ -406,24 +411,64 @@ fn unread_ways_stop_at_the_wait_deadline() {
 }
 
 #[test]
-fn a_goal_in_a_way_milestone_sends_the_parent_instead_of_reading_ways() {
-    let mut root = root();
-    let call = root.submit(
-        f::extended(GOAL, &["--milestone", "812", "--after", "12", "--after", "4", "--after", "12"]).as_slice(),
-    );
-    assert_eq!(root.reads.get(&call).expect("reads milestone first").1, c::Read::Task { task: ROOT });
-    assert!(root.family_reads.is_empty() && root.nothing_sent());
-    let mut milestone = f::goal(ROOT, c::WaitsOn::Delegates);
-    milestone.chip.executor =
-        c::ChipExecutor::Procedure { connector: jig_client::shapes::RECURRING, kind: jig_client::shapes::GATHERING };
-    milestone.chip.details.details.executor =
-        c::Executor::Procedure { connector: jig_client::shapes::RECURRING, code: jig_client::shapes::GATHERING };
-    milestone.recipes =
-        Some(c::WorkRecipes { revision: REVISION, name: b"milestone".as_slice().into(), source: SOURCE.into() });
-    root.serve(call, f::task_result(milestone));
+fn work_start_into_sends_the_gathering_without_a_read() {
+    let mut root = acme_root();
+    let call = root
+        .submit(f::extended(DEFAULT, &["--into", "812", "--after", "12", "--after", "4", "--after", "12"]).as_slice());
+    assert!(root.family_reads.is_empty() && root.reads.is_empty());
     let work = start(&root, call);
-    assert_eq!((work.command, work.milestone, work.way), (w::Command::Goal, Some(ROOT), None));
+    assert_eq!((work.into, work.way), (Some(ROOT), None));
     assert_eq!(work.after.as_slice(), &[12, 4]);
+}
+
+#[test]
+fn work_start_warns_for_a_long_title_even_from_stdin() {
+    use crate::jig::call::{Value, Values};
+    const WARNING: &str =
+        "TEXT's first line, the title the pages show, is 61 characters, past 60; temper ctl help work start";
+    for (count, json) in [(60, false), (61, false), (61, true)] {
+        let mut root = root();
+        let words = "é".repeat(count) + "\nThe body's length does not matter.";
+        let mut parsed = f::call(&["work", "start", "--project", "shop", "--way", "goal", "--as-allowed", "-"]);
+        assert_eq!(parsed.values.get(1), Some(&Some(Values::One(Value::Stdin))));
+        *parsed.values.get_mut(1).unwrap() = Some(Values::One(Value::Text(words.as_bytes().into())));
+        let call = root.submit_call(parsed, json);
+        assert_eq!(start(&root, call).words.as_ref(), words.as_bytes());
+        assert!(root.answer(call).is_none());
+        root.adoption_answer(call, started(&[]));
+        let printed = root.answer(call).expect("successful start");
+        assert_eq!(printed.status, 0);
+        if json {
+            assert_eq!(serde_json::from_slice::<serde_json::Value>(&printed.stderr).unwrap()["warning"], WARNING);
+        } else if count > 60 {
+            assert_eq!(
+                printed.stderr.as_ref(),
+                skein_lib::bytes::concat(&[b"warning: ", WARNING.as_bytes(), b"\n"]).as_ref()
+            );
+        } else {
+            assert!(printed.stderr.is_empty());
+        }
+    }
+}
+
+#[test]
+fn work_start_keeps_budget_units_in_argv_and_json() {
+    let mut root = root();
+    for (amount, spend) in [("130", 13000), ("1.25", 125), ("0.5", 50), ("0", 0), ("130.00", 13000)] {
+        let argv = f::extended(START, &["--way", "milestone", "--budget", amount]);
+        let call = root.submit(argv.as_slice());
+        assert_eq!(
+            start(&root, call).budget,
+            Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: spend })),
+            "{amount}"
+        );
+        root.adoption_answer(call, started(&[]));
+    }
+    let parsed = f::from_json(br#"{"tool":"work start","arguments":{"project":1,"way":"goal","budget":13000,"no_deadline":true,"text":"Work","key":"amount"}}"#);
+    let call = root.submit_call(parsed, true);
+    let work = start(&root, call);
+    assert_eq!(work.budget, Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: 13000 })));
+    assert_eq!(work.deadline, Some(w::WorkDeadline::None));
 }
 
 #[test]
@@ -433,8 +478,8 @@ fn way_list_prints_the_states_and_preserves_the_wire_fields_in_json() {
         (own(), true, b"own ways at 41 (shop/.temper/ways)\n\
 refused: new revision has an unknown recipe\n\
 ignored: ways.toml: review: model extra: charter reviewer's settings offer no such model\n\
-hand-it-over  change  Hand it over  default\n\x20\x20ignored: build: model no-such: the deployment holds no such model\n".as_slice()),
-        (w::WaysState::Stock, true, b"stock ways\nrefused: new revision has an unknown recipe\nhand-it-over  change  Hand it over  default\n"),
+hand-it-over  change  Hand it over\n  takes repository, priority\n  default\n\x20\x20ignored: build: model no-such: the deployment holds no such model\n".as_slice()),
+        (w::WaysState::Stock, true, b"stock ways\nrefused: new revision has an unknown recipe\nhand-it-over  change  Hand it over\n  takes repository, priority\n  default\n"),
         (w::WaysState::Unread, false, b".temper/ not read yet\n"),
     ] {
         let call = root.submit(&["way", "list", "--project", "shop"]);
@@ -451,14 +496,14 @@ hand-it-over  change  Hand it over  default\n\x20\x20ignored: build: model no-su
         "state":{"own":{"revision":41,"source":"shop/.temper/ways"}},
         "refused":"new revision has an unknown recipe",
         "ignored":["review: model extra: charter reviewer's settings offer no such model"],
-        "offered":[{"name":"hand-it-over","command":"change","headline":"Hand it over","line":"One producer and one reviewer","default":true,
+        "offered":[{"name":"hand-it-over","start":"change","inputs":["repository","priority"],"headline":"Hand it over","line":"One producer and one reviewer","default":true,
                     "ignored":["build: model no-such: the deployment holds no such model"]}]
     }"#).expect("expected wire fields");
     assert_eq!(actual, expected);
 }
 
 #[test]
-fn way_list_prints_a_landing_exit_without_a_command_in_text_and_json() {
+fn way_list_prints_a_landing_exit_without_a_start_in_text_and_json() {
     const ARGV: [&str; 4] = ["way", "list", "--project", "shop"];
     let mut root = root();
     let ways = w::Ways {
@@ -466,7 +511,8 @@ fn way_list_prints_a_landing_exit_without_a_command_in_text_and_json() {
         refused: None,
         offered: List::from_boxed(Box::new([w::OfferedWay {
             name: b"land".as_slice().into(),
-            command: None,
+            start: None,
+            inputs: List::with_capacity(0),
             headline: b"Land what you and the agent made".as_slice().into(),
             line: None,
             default: false,
@@ -485,9 +531,9 @@ fn way_list_prints_a_landing_exit_without_a_command_in_text_and_json() {
         if json {
             let actual: serde_json::Value = serde_json::from_slice(&answer.stdout).unwrap();
             assert_eq!(actual["offered"][0]["name"], "land");
-            assert_eq!(actual["offered"][0].get("command"), Some(&serde_json::Value::Null));
+            assert_eq!(actual["offered"][0].get("start"), Some(&serde_json::Value::Null));
         } else {
-            assert_eq!(answer.stdout.as_ref(), b"stock ways\nland  Land what you and the agent made\n");
+            assert_eq!(answer.stdout.as_ref(), b"stock ways\nland  landing exit  Land what you and the agent made\n");
         }
     }
 }

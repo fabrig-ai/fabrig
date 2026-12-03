@@ -340,7 +340,7 @@
               "call": "deliver",
               "arguments": {
                 "fields": {
-                  "way": "hand-it-over",
+                  "way": "change",
                   "title": "Export widget's table as CSV",
                   "body": "Add a --csv option to widget."
                 }

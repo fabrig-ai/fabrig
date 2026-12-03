@@ -1,7 +1,9 @@
 recipe 1
 ctl project make Hello --key h-hello
-ctl milestone new --project Hello "Store shape" --words "The store's shape, in two goals." --as-allowed --key h-ms
-ctl goal start --project Hello --milestone 1 --charter 2 --deadline 2026-12-30T12:00Z --budget 1 --key h-g1 "S1 \xc2\xb7 history\x0a\x0aThe first."
+ctl forge connect forgejo-admin {forgejo.admin} --first work/hello --project Hello --api {forgejo.api} --git {forgejo.git} --git-program {git} --key qa-hello-forge
+ctl forge list --until made:1
+ctl work start --project Hello --way milestone "Store shape\x0a\x0aThe store's shape, in two goals." --as-allowed --key h-ms
+ctl work start --project Hello --into 1 --deadline 2026-12-30T12:00Z --budget 1 --key h-g1 "S1 \xc2\xb7 history\x0a\x0aThe first."
 check
 ctl task show 2
 ctl inbox --kind escalations

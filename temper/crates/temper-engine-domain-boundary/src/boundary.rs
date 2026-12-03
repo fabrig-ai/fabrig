@@ -481,6 +481,7 @@ pub enum Application {
     AcceptOffer(forge::AcceptOffer),
     Attend(forge::Attend),
     StartWork(Box<StartWork>),
+    StartChat(Box<StartChat>),
     MoveWork { task: u64 },
     Tier(forge::TierActRequest),
     Follow { project: u32, follow: u32, act: forge::follows::FollowAct },
@@ -498,7 +499,7 @@ pub enum Application {
     TriageFinding(forge::TriageFinding),
 }
 pub use temper_engine_domain_ways::work::{
-    OfferedWorkWay, StartWork, WorkApproval, WorkCommand, WorkFreshness, WorkLlm, WorkWays, WorkWaysState,
+    OfferedWorkWay, StartChat, StartWork, WorkApproval, WorkFreshness, WorkLlm, WorkWays, WorkWaysState,
 };
 
 /// The family's terminal answer (client/forge/records.md).
@@ -608,14 +609,8 @@ pub enum ForgeRead {
 pub struct WaysBatchRead {
     pub project: u32,
     pub offer: Box<[Box<[u8]>]>,
-    pub default: Box<[WaysDefault]>,
+    pub default: Option<Box<[u8]>>,
     pub files: Box<[forge::DotTemperFile]>,
-}
-
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct WaysDefault {
-    pub command: WorkCommand,
-    pub way: Box<[u8]>,
 }
 
 /// The drawing and judgement of a batch, with nothing retained by the read.

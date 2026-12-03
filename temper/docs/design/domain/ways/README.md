@@ -2,7 +2,9 @@
 
 Provisional, 2026-11-28, revised 2026-11-29, from `../../draft/ways.md`,
 sections 4, 5, 7 and 11, and `../../draft/ways-recipes.md`, sections 1
-to 4 (`../../draft/ways.execution.md`, W4, W5, W6, W7, W8 and W12). How a piece
+to 4 (`../../draft/ways.execution.md`, W4, W5, W6, W7, W8 and W12), and
+revised 2026-12-03 from `../../draft/ways-only.md`, 3.2, 3.3, 4 and 6.2
+(its part O1), for one start and one default. How a piece
 of work picks a way when it starts, how temper resolves that way to the
 work's recipes at the project's repository revision, what the work
 records and starts from that record, the rule its changes add to the
@@ -14,11 +16,11 @@ are `../../client/ctl/ways.md`.
 
 ## 1. In one page
 
-- **A start names a way, or takes its command's default** (2), from
-  `temper ctl`. Without `.temper/ways.toml` a start runs as today, with
-  no way, unless it names a stock way. `chat start` names none: it starts
-  the chat, from `[chat]` (`../copies/README.md`, 6). The web and the
-  TUI start as today.
+- **A start names a way, or takes the project's default** (2), the
+  stock's where the project has no `ways.toml`; the way's `start` recipe
+  says what is made, and no start names a kind of work. `chat start`
+  names none: it starts the chat, from `[chat]`, by its own request
+  (`../copies/README.md`, 6). A template's start runs with no way.
 - **Values in four layers** (3): the floor always holds; below it the
   work's own value wins over its way's, and its way's over the
   project's default. A way's models are taken at each task's creation
@@ -45,56 +47,77 @@ are `../../client/ctl/ways.md`.
 
 ## 2. A start
 
-- **The commands,** each taking `--way NAME` (`../../client/ctl/ways.md`):
-  `change start`, `goal start` and `milestone new`. A way fits a
-  command by its `start` recipe: a change whose producer is an agent for
-  `change start`, an agent in no conversation for `goal start`, a
-  gathering for `milestone new`. A landing exit fits none, since only an
-  accept starts it (`../copies/offers.md`, 3), and nor does a way
-  starting with an agent in a conversation.
+- **One start** (`../../draft/ways-only.md`, 4.1): `StartWork {
+  project, way, words, repository, into, values, after }`, which
+  `temper ctl work start` sends (`../../client/ctl/ways.md`, 1), an
+  accept of a chat's offer makes (`../copies/offers.md`, 3), and a
+  standing role's call makes as its own (10). It names no kind of work:
+  the way's `start` recipe says what is made, an agent, a change, a
+  gathering or a person, resolved as 4 says. A landing exit is no
+  start's, since only an accept starts it (`../copies/offers.md`, 3).
+  A way whose start is an agent in a conversation starts as its recipe
+  resolves, or where that can't be made outside a chat is refused,
+  ``way `talk` starts with an agent in a conversation; only a chat holds
+  one``.
 - **The ways offered:** where the project's repository revision holds
   `ways.toml` (`../forge/temper-dir.md`, 3), its `offer`, and no stock
-  way; else the stock ways, `land`, Hand it over and Milestone
+  way; else the stock ways, `land`, `change`, `goal` and `milestone`
   (`../../protocol/way-file.md`, 8). A project with no home has nothing
   to read and is offered the stock ways.
+- **The default** (`../../draft/ways-only.md`, 4.2), for a start naming
+  no way: `ways.toml`'s `default`, else the first way `offer` names
+  that isn't a landing exit (`../../protocol/temper-dir.md`, 3.1); the
+  stock's is `change`, its first such way. None is refused, naming the
+  ways offered, ``no default way in acme; it offers land``. A standing
+  role's default is its grant's (10).
+- **`into`** (`../../draft/ways-only.md`, 4.3) names the root task of a
+  piece of work whose start recipe gathers: the task is made beneath it
+  from its `gathers` recipe, with the start's words and values as a
+  gathered goal takes them (`../milestones.md`, 4). `way` beside it is
+  refused, since the work's way decides.
 - **The chat:** `temper ctl chat start` naming no template starts the
-  chat (`../copies/README.md`, 6): its recipe `[chat]` from the
-  project's `ways.toml`, the stock's where it has none or names none,
-  resolved as 4 says. Refused, after the party's own: a way named,
-  ``a chat names no way; its exits are the project's ways``; a project
-  whose home its work may not write; unread, which waits; a project's
-  set holding no file for the chat's charter, naming it, ``acme's ways
-  hold no chat charter: .temper/charters/chat.md; temper ctl charter
-  copy chat writes the stock's``; then jig's refusals of the creation. A
-  `chat start` naming a template runs as today.
-- **The default,** for a start naming neither `--way` nor `--template`:
-  with `ways.toml`, its `[default]` for the command, else the first
-  offered way that fits; none fitting is refused, naming the command and
-  the ways offered. Without `ways.toml`, the start runs as today, from
-  its template, with no way; `change start`, which has no form of
-  today's, takes Hand it over, the stock way that fits it.
-- **`--template`** starts as today, with no way. With `--way` beside it,
-  the start is refused.
+  chat by its own request, `StartChat { project, words, budget,
+  deadline, llm }` (`../copies/README.md`, 6;
+  `../../client/ctl/ways.md`, 4), since a chat is no work: its recipe
+  `[chat]` from the project's `ways.toml`, the stock's where it has none
+  or names none, resolved as 4 says. Refused, after the party's own: a
+  project whose home its work may not write; unread, which waits; a
+  project's set holding no file for the chat's charter, naming it,
+  ``acme's ways hold no chat charter: .temper/charters/chat.md; temper
+  ctl charter copy chat writes the stock's``; then jig's refusals of the
+  creation.
+- **A template's start,** jig's creation from a template, `chat start
+  --template` and the web's and the TUI's template starts among them,
+  runs with no way, as before ways; no `StartWork` names a template.
 - **Before a first good read** of a project with a home, or after its
-  home changes until one, a start naming a way or taking a default one
-  waits, saying why (`../../draft/ways-temper-dir.md`, 5): the engine
-  answers it as unread, and the terminal waits and asks again
-  (`../../client/ctl/tools-waiting.md`, 1). A start with `--template`
-  goes on.
-- **The web and the TUI** fill a template and send it, as today, and
-  the work has no way until their pages change
-  (`../../draft/ways.execution.md`, W14). Today's stock ways and their
-  "Use this" keep writing the project's rules and classes
+  home changes until one, a start waits, saying why
+  (`../../draft/ways-temper-dir.md`, 5): the engine answers it as
+  unread, and the terminal waits and asks again
+  (`../../client/ctl/tools-waiting.md`, 1).
+- **The web and the TUI** start a chat in its own copy with `StartChat`,
+  and work through its offers; their template starts have no way
+  (above). Today's stock settings and their "Use this" keep writing the
+  project's rules and classes
   (`../../protocol/configuration/settings.md`, 8).
-- **Refusals, in order:** the party's own (a role, the project), as any
-  start's; `--way` beside `--template`; unread, which waits; a way not
-  offered, naming those offered; a way that doesn't fit, naming what its
-  `start` is; a way that doesn't resolve (4); a `--priority` whose start
-  recipe is an agent that isn't tracked (3), ``--priority: `talk`, the
-  start of way `quick-chat`, isn't tracked; only tracked work has a
-  priority``, where a change's start takes it as its own (3);
-  a deadline past its bound (3); then jig's refusals of the creation, as any creation's (authority,
-  funds, bounds).
+- **Refusals, in order,** in words that name ways, recipes and
+  executors, never a kind of work (`../../draft/ways-only.md`, 6.2): the
+  party's own (a role, the project), as any start's; `way` beside
+  `into`, ``--into: task 812's way decides what it adds; name no way
+  beside it``; unread, which waits; with `into`, a task of no way,
+  ``--into: task 812 has no way``, or one whose start gathers nothing,
+  ``--into: way `fix` starts with a change; --into needs a gathering``;
+  without it, a way not offered, ``way `fast` isn't offered in acme; it
+  offers change, goal, milestone``, no default (above), or a landing
+  exit named, ``way `land` is a landing exit, which only an accept
+  starts``; a way that doesn't resolve (4); an input its start can't
+  take: `repository` where the start recipe holds no branch and is no
+  change, ``--repository: way `milestone` starts with a gathering, which
+  holds no branch and makes no change``, then a `priority` where it
+  isn't tracked (3), ``--priority: `talk`, the start of way
+  `quick-chat`, isn't tracked; only tracked work has a priority``,
+  where a change's start takes it as its own (3); a deadline past its
+  bound (3); then jig's refusals of the creation, as any creation's
+  (authority, funds, bounds).
 - **The answer** names the work's root task, its way and its source,
   and each value the start set that was ignored (3).
 
@@ -404,8 +427,8 @@ as well, every time.
 - **One review for both:** a way's gate with neither a lens nor its own model choice
   whose judge is a
   floor gate's, kind 3's reviewer at the deployment's words, is that
-  gate: one review, counted for both, so Hand it over in a project
-  without `ways.toml` reviews once. **Its judge is the floor's** where
+  gate: one review, counted for both, so the stock's `change` in a
+  project without `ways.toml` reviews once. **Its judge is the floor's** where
   the gate names the deployment's reviewer, or names a project charter
   whose `settings` name the deployment's reviewer and whose instructions
   and parts, in the work's set (5), are byte for byte the deployment
@@ -469,8 +492,7 @@ as well, every time.
   and jig replaces the work's recipes and set, refusing where the newest
   lacks a recipe a live task of the work was made from
   (`jig/docs/design/domain/tasks/recipes.md`, 5). It is refused, too,
-  where the way is no longer offered, no longer fits its start, or
-  doesn't resolve (4). Tasks made afterwards take the newest; those
+  where the way is no longer offered or doesn't resolve (4). Tasks made afterwards take the newest; those
   already made keep theirs.
 - **Work started before ways** keeps running from what it stored, with
   no way, never matched to one after the fact.
@@ -509,28 +531,34 @@ W5).
   for the first three alone: `true` where the layers below give either,
   `false` only where they give `false`; approvals that keep each one the
   layers below ask, by role, with at least its people, adding any.
-- **With no grant,** a role starts what a call naming no way starts, and
-  sets no value: where the project's revision holds `ways.toml`, its
-  `change` takes `change start`'s default way and its `goal` `goal
-  start`'s; where it doesn't, its calls run as today.
+- **With no grant,** a role starts the project's default way (2), and
+  sets no value, where the project's revision holds `ways.toml`; where it
+  doesn't, its calls run as today, with no way.
 - **Its start,** a `change` or `goal` call (`../agent/tools-change.md`,
-  1; `../agent/tools-goal.md`, 1): `way` names the way; left out, the
-  command's default where the project's revision holds `ways.toml`, else
-  no way, as today. A change's way fits `change start`; a goal's, `goal
-  start` or `milestone new` (2). The call's values are the work's own
+  1; `../agent/tools-goal.md`, 1): `way` names the way; left out, where
+  the project's revision holds `ways.toml`, the role's default, the
+  first way its grant names that the project offers and that isn't a
+  landing exit, or with no grant the project's
+  (`../../draft/ways-only.md`, 4.2); else no way, as today. Either call
+  starts what its way's start makes, nothing fitted to the tool; a
+  `change` call's members only a change takes, `producer`, `questions`
+  and its `llm`'s roles, are refused on a way whose start is no change,
+  ``producer: way `goal` starts with an agent; only a change takes a
+  producer``. The call's values are the work's own
   (3), resolved at the project's newest revision. `recipe` is refused: a
   role is in no work. **Its refusals, in order:** a grant that doesn't
   read, naming its line; `way` named with no grant; a value its grant
   doesn't give, naming it; unread (2); a way its grant doesn't name, the
-  call's or the default, naming those it names that fit the command;
+  call's or the default, naming those it names, ``way `x` is not in the
+  grant; granted ways: change, milestone``;
   then 2's from a way not offered on; then a value it may only tighten
   that loosens the layers below, naming both. Each says that the role
   asks its person, as for a decision outside its rules
   (`../agent/standing.md`, 3), or has them start the work.
 - **A way starting with a gathering** is its person's to start: jig
   admits a gathering only as a party's root
-  (`jig/docs/design/domain/tasks/gatherings.md`, 2). A role's `goal`
-  naming one proposes it: the root resolves it as a start does, the
+  (`jig/docs/design/domain/tasks/gatherings.md`, 2). A role's call whose
+  way starts with one, named or its default, proposes it: the root resolves it as a start does, the
   role's person its person requester, and proposes the one-task batch,
   its recipes with it and its tasks to be the accepter's
   (`jig/docs/design/domain/tasks/proposals.md`, 5), its reason naming
@@ -542,7 +570,7 @@ W5).
   its charters bound from the project's set at the acceptance, as any
   root's (`jig/docs/design/domain/tasks/recipes.md`, 3 and 6); its
   budget its recipe's, the layers' through the way, else as allowed from
-  the accepter's pool at the acceptance, as `milestone new --as-allowed`
+  the accepter's pool at the acceptance, as `work start --as-allowed`
   gives, with no other figure or bound; the acceptance's answer says
   what was given (`jig/docs/design/domain/authority-budgets.md`, 1, the
   one proposal it lets give `AsAllowed`). The call's answer
@@ -603,6 +631,15 @@ W5).
   earlier build started keeps its own, and a start's refusal of an
   untracked `--priority` or of a deadline past its bound is
   `WorkRefused`'s words, a tool's the words of its refusal.
+- **One start** (`../../draft/ways-only.md`, 9): the clients' wire's
+  `StartWork` loses `command` and renames `milestone` `into`, `StartChat`
+  joins it, `OfferedWay` trades `command` for `start` and `inputs`, and
+  a ways batch's `default` is one name (`../../client/ctl/ways.md`, 4):
+  a layout change, so a client of the build before is refused at its
+  hello (`../../protocol/wires.md`, 9). No stored value moves: a work's
+  record holds its recipes and never held a command. `ways.toml`'s
+  `[default]` table is no longer read
+  (`../../protocol/temper-dir.md`, 10).
 - **dev.fabrig.ai** needs no step by hand: fabrig's `.temper/` holds no
   `ways.toml`, so `temper ctl` starts run as today, its roles hold no
   grant and their calls naming no way run as today, and nothing starts
@@ -614,9 +651,11 @@ W5).
 Focused, with fuzzy where it says; a world story crossing the root in
 temper's world.
 
-- **Starts:** each command with `--way`, with a default, without
-  `ways.toml`, with `--template`, unread, not offered, not fitting, an
-  approval no one can sign; the answer naming what was ignored.
+- **Starts:** a start in each stock way and in a project's own, naming
+  its way and taking the default, written and not; `into` a gathering's
+  work; each refusal of 2 by its words, an approval no one can sign
+  among them; a chat started by `StartChat`; the answer naming what was
+  ignored.
 - **Resolution:** every value of 3 at each layer, the most specific
   winning, left out falling through; the stock ways resolving to the
   templates and edges of their files. Fuzzy: any way the judgement takes
@@ -626,8 +665,8 @@ temper's world.
   their recipes; a creation along no edge, past `at_most` or naming a
   recipe no edge reaches, refused naming the way and the recipes.
 - **The rule:** a way's approval holding a change the floor would land;
-  a way's gate judged by its charter beside the floor's review; Hand it
-  over in a stock project reviewed once; a default rule by path; a goal's
+  a way's gate judged by its charter beside the floor's review; the
+  stock's `change` in a stock project reviewed once; a default rule by path; a goal's
   branch landing by its recipe.
 - **The rule, as written:** an advisory way's gate holding nothing; a
   `clean` one counted at a clean update's head and an `exact` one asked
@@ -661,16 +700,18 @@ temper's world.
   `change` tool, with no task made, and one at its bound admitted.
 - **Moving and keeping:** a landed change to a way reaching new work
   alone; a move to the newest, and one refused for a missing recipe.
-- **A story:** Hand it over and Milestone started from `temper ctl` in a
+- **A story:** `change` and `milestone` started from `temper ctl` in a
   project whose `.temper/` holds them, end to end over the fake forge;
-  and the same project without `ways.toml` starting as today.
+  and fabrig's own `.temper/` judged with no fault, its default and each
+  of its ways started.
 - **Roles,** in temper's engine world: a granted way started by `change`
-  and by `goal`, and the default with none named; each refusal of 10 in
-  its order; a value set freely, one tightened and one loosening
-  refused; no grant starting the defaults and setting nothing; a stock
-  way named in a project without `ways.toml`, and a call naming none
-  there as today; another run's `way` refused. A role's `goal` naming
-  Milestone proposed to its person, accepted as theirs with its recipes
+  and by `goal`, and the grant's first way as either's default; each
+  refusal of 10 in its order; a value set freely, one tightened and one
+  loosening refused; no grant starting the project's default and setting
+  nothing; a stock way named in a project without `ways.toml`, and a
+  call naming none there as today; another run's `way` refused. A
+  role's call naming a way that starts with a gathering proposed to its
+  person, accepted as theirs with its recipes
   and a goal added along `gathers`, and rejected. Its `delegate` of an
   agent refused where `ways.toml` is, a person task and a follow made;
   its amendment of a work's LLM choice refused without `llm` and taken

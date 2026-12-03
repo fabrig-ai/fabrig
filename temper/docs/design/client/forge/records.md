@@ -712,9 +712,8 @@
   words (`../pages/settings.md`, 2).
 - **A batch of ways drawn, the read `WaysBatch`:** `WaysBatchRead`:
   `project`; `offer`, at most 64 names of at most 32 bytes, and
-  `default`, at most 3, each a `WaysDefault { command, way }`, `command`
-  a `Command`, `change`, `goal` or `milestone`, and `way` at most 32
-  bytes: the batch's `ways.toml` `offer` and `default`; and `files`, at
+  `default`, a way's name of at most 32 bytes or none: the batch's
+  `ways.toml` `offer` and `default`; and `files`, at
   most 62, each a `BatchFile { path, text }`, `path` at most 256 bytes,
   `.temper/ways/NAME.toml` or `.temper/charters/NAME.md`, and `text` at
   most 16,609 bytes, each new or changed way's and charter's text. Read

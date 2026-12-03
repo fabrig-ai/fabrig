@@ -352,7 +352,7 @@ so that what a page accepts is what lands:
 - **The stock's files where it takes a stock way:** then, for each name
   of the batch's `offer` whose way's file neither the batch nor the last
   good tree holds, the gallery's built way of that name
-  (`../../protocol/way-gallery.md`, 2), the stock three among them: its
+  (`../../protocol/way-gallery.md`, 2), the stock four among them: its
   way's file and its own charter files, whole, each at a path the tree
   so far lacks; and for each charter a way of the composed tree names
   whose file the tree lacks, the deployment's charter of that name with

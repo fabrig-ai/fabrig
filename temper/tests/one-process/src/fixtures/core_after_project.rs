@@ -85,6 +85,7 @@ impl Harness for Incident {
     fn given(document: &temper_playground::documents::Configuration) -> temper_service::stock::Given {
         let mut given = temper_playground::documents::given_with(document, false, false);
         let temper_service::stock::Given::Own { jig, .. } = &mut given else { panic!("world defaults") };
+        jig.charters[0].name = Some(b"incident".as_slice().into());
         let mut policies = skein_lib::Map::with_capacity(2);
         let policy = jig.policies.get(&1).expect("world policy").clone();
         policies.insert(1, policy.clone()).expect("policy one");
@@ -464,12 +465,12 @@ impl Judge {
                             "incident-adoption",
                         ],
                         vec![
-                            "goal",
+                            "work",
                             "start",
                             "--project",
                             "2",
-                            "--charter",
-                            "1",
+                            "--way",
+                            "goal",
                             "--as-allowed",
                             "--deadline",
                             "2030-01-01T00:00Z",
@@ -979,6 +980,22 @@ fn bridged_readback(procs: &[Proc]) -> Result<(), String> {
     Ok(())
 }
 
+const INCIDENT_WAY: &[u8] = br#"headline = "Earlier work"
+start = "goal"
+[tasks.goal]
+executor = { agent = "incident" }
+contract = "report"
+tracked = true
+delegates = { change = {} }
+[tasks.change]
+executor = "change"
+into = "base"
+producer = "build"
+[tasks.build]
+executor = { agent = "incident" }
+contract = "change"
+"#;
+
 fn forge() -> temper_fake_git_hosted::Typed {
     use skein_fake_forge_domain::{self as fake, api};
     let mut config = temper_playground::documents::hosted_git::config();
@@ -995,10 +1012,18 @@ fn forge() -> temper_fake_git_hosted::Typed {
             id: fixtures::REPOSITORY,
             name: b"acme/app".as_slice().into(),
             default: b"main".as_slice().into(),
-            tree: Box::new([api::File {
-                path: b"conflict.txt".as_slice().into(),
-                content: b"base\n".as_slice().into(),
-            }]),
+            tree: Box::new([
+                api::File { path: b"conflict.txt".as_slice().into(), content: b"base\n".as_slice().into() },
+                api::File {
+                    path: b".temper/ways.toml".as_slice().into(),
+                    content: b"offer = ['goal']\n".as_slice().into(),
+                },
+                api::File { path: b".temper/ways/goal.toml".as_slice().into(), content: INCIDENT_WAY.into() },
+                api::File {
+                    path: b".temper/charters/incident.md".as_slice().into(),
+                    content: b"+++\nsettings = 'incident'\n+++\nComplete the earlier work.\n".as_slice().into(),
+                },
+            ]),
             workflows: Box::new([]),
             labels: Box::new([]),
             protection: None,

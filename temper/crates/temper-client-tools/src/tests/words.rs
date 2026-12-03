@@ -223,7 +223,7 @@ fn help_lists_groups_then_a_group_then_a_tool() {
         (&["help", "way", "copy"], "help_way_copy"),
         (&["help", "way", "list"], "help_way_list"),
         (&["help", "way", "update"], "help_way_update"),
-        (&["help", "change", "start"], "help_change_start"),
+        (&["help", "work"], "help_work"),
         (&["help", "worker"], "help_worker"),
         (&["help", "task", "show"], "help_task_show"),
         (&["help", "me"], "help_me"),
@@ -437,10 +437,7 @@ fn every_argument_refusal_fits_one_line_with_its_help_call() {
                     write_refusal(why, &[], &mut exact);
                     let line = exact.finish();
                     assert_eq!(skein_lib::bytes::count(&line, b"\n", 2), 1, "{why:?}");
-                    let milestone_name = row.name == b"milestone new"
-                        && argument == 1
-                        && line.as_ref() == b"temper ctl: milestone new: NAME is 1 to 60 characters on one line\n";
-                    assert!(milestone_name || line.strip_suffix(b"\n").unwrap().ends_with(row.name), "{why:?}");
+                    assert!(line.strip_suffix(b"\n").unwrap().ends_with(row.name), "{why:?}");
                 }
             }
         }

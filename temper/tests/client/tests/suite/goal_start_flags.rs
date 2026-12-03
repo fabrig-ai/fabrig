@@ -1,5 +1,4 @@
 //! A start's flags hold for every run (temper/docs/design/client/ctl/areas.md).
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use temper_client_world::{
     app::{Event, Root},
@@ -24,78 +23,43 @@ fn shown(front: &mut Joint, root: &mut Root, number: u32, goal: u64) -> String {
     String::from_utf8(answer.stdout.to_vec()).expect("task text")
 }
 
-fn gathering(front: &mut Joint) -> u64 {
-    let Some(jig_domain_contract::ops::Op::Create { batch: jig_domain_contract::ops::Batch::People(batch) }) =
-        front.engine.chat_ask(1, b"offered authority").ops.into_boxed().into_iter().next()
-    else {
-        panic!("create")
-    };
-    let mut authority = batch[0].authority.clone();
-    authority.spend = 100;
-    authority.deadline = None;
-    authority.delegation.depth = 1;
-    authority.delegation.tasks = 2;
-    let gathering = people::Member {
-        charter: None,
-        recipe: None,
-        recipes: None,
-        executor: people::TaskExecutor::Procedure {
-            connector: jig_client::shapes::RECURRING,
-            code: jig_client::shapes::GATHERING,
-        },
-        words: b"Store shape".as_slice().into(),
-        parameters: Box::new([]),
-        inputs: Box::new([]),
-        contract: people::Contract::Report { words: 128 },
-        authority,
-        budget: people::Budget::Named,
-        deadline: people::Deadline::Named,
-        wake: None,
-        dependencies: Box::new([]),
-        named: Box::new([]),
-        symbols: Box::new([]),
-        tracked: Some(0),
-        label: 0,
-        flags: people::Flags {
-            ended_by: people::EndedBy::Requester,
-            conversation: false,
-            listed: true,
-            retention: people::Retention::Kept,
-        },
-        llm: None,
-    };
-    let outcome = accounts::party_ask(
-        front,
-        91,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(1),
-            jig_domain_contract::ops::Op::Create {
-                batch: jig_domain_contract::ops::Batch::People(Box::new([gathering])),
-            },
-        ),
-    );
-    let people::Outcome::Created { first, .. } = outcome else { panic!("gathering refused: {outcome:?}") };
-    first
-}
-
 #[test]
 fn a_person_starts_waiting_goals_beneath_a_gathering() {
     let (mut front, mut root) = accounts::goal_choice_fixture(fixtures::SEED);
-    let milestone = gathering(&mut front);
-    let milestone_arg = milestone.to_string();
-    let first = call(
+    let made = call(
         &mut front,
         &mut root,
         1,
         &[
-            b"goal",
+            b"work",
+            b"start",
+            b"--project",
+            b"1",
+            b"--way",
+            b"milestone",
+            b"--budget",
+            b"1.00",
+            b"Store shape",
+            b"--key",
+            b"milestone",
+        ],
+    );
+    assert_eq!(made.status, 0, "{made:?}");
+    let milestone = fixtures::done_task(&made);
+    let milestone_arg = milestone.to_string();
+    let first = call(
+        &mut front,
+        &mut root,
+        2,
+        &[
+            b"work",
             b"start",
             b"--project",
             b"1",
             b"--budget",
             b"0.10",
             b"--no-deadline",
-            b"--milestone",
+            b"--into",
             milestone_arg.as_bytes(),
             b"S1 Draft the layout",
             b"--key",
@@ -108,16 +72,16 @@ fn a_person_starts_waiting_goals_beneath_a_gathering() {
     let second = call(
         &mut front,
         &mut root,
-        2,
+        3,
         &[
-            b"goal",
+            b"work",
             b"start",
             b"--project",
             b"1",
             b"--budget",
             b"0.10",
             b"--no-deadline",
-            b"--milestone",
+            b"--into",
             milestone_arg.as_bytes(),
             b"--after",
             first_arg.as_bytes(),
@@ -149,19 +113,17 @@ fn a_persons_start_flags_hold_after_the_goals_first_run() {
         &mut root,
         1,
         &[
-            b"goal",
+            b"work",
             b"start",
             b"--project",
             b"1",
-            b"--template",
-            b"2",
+            b"--way",
+            b"goal",
             b"--as-allowed",
             b"--model",
             b"effort-model",
             b"--effort",
             b"high",
-            b"--sub-agent",
-            b"scripted:medium",
             b"Follow my model choice",
             b"--key",
             b"flags",
@@ -170,7 +132,12 @@ fn a_persons_start_flags_hold_after_the_goals_first_run() {
     assert_eq!(started.status, 0, "{started:?}");
     let goal = fixtures::done_task(&started);
     let before = shown(&mut front, &mut root, 2, goal);
-    assert!(before.contains("\nmain model: effort-model/high\nsub-agent model: scripted/medium\n"), "{before}");
+    assert!(
+        before.contains(
+            "\nmain model: effort-model/high\nsub-agent model: scripted/medium\nsub-agent model: scripted/medium\n"
+        ),
+        "{before}"
+    );
     let run = front.assignments.last().expect("goal assigned to the worker").clone();
     assert_eq!(run.task, goal);
     front.engine.answer(
@@ -183,40 +150,40 @@ fn a_persons_start_flags_hold_after_the_goals_first_run() {
     );
     front.engine.settle();
     let after = shown(&mut front, &mut root, 3, goal);
-    assert!(after.contains("\nmain model: effort-model/high\nsub-agent model: scripted/medium\n"), "{after}");
+    assert!(
+        after.contains(
+            "\nmain model: effort-model/high\nsub-agent model: scripted/medium\nsub-agent model: scripted/medium\n"
+        ),
+        "{after}"
+    );
 }
 
 #[test]
-fn a_persons_unoffered_model_flag_makes_no_goal() {
+fn a_persons_unoffered_model_flag_is_ignored_when_starting_work() {
     let (mut front, mut root) = accounts::goal_choice_fixture(fixtures::SEED);
-    let before = call(&mut front, &mut root, 1, &[b"task", b"list", b"--project", b"1", b"--json"]);
-    assert_eq!(before.status, 0, "{before:?}");
-    let refused = call(
+    let started = call(
         &mut front,
         &mut root,
         2,
         &[
-            b"goal",
+            b"work",
             b"start",
             b"--project",
             b"1",
-            b"--template",
-            b"2",
+            b"--way",
+            b"goal",
             b"--as-allowed",
             b"--model",
             b"unoffered-model",
-            b"Do not make this goal",
+            b"Use the recipe model instead",
             b"--key",
             b"refused",
         ],
     );
-    assert_eq!(refused.status, 1, "{refused:?}");
-    assert_eq!(
-        refused.stderr.as_ref(),
-        b"--model unoffered-model: not among the models you may choose in this project\n"
-    );
-    assert!(refused.stdout.is_empty());
-    let after = call(&mut front, &mut root, 3, &[b"task", b"list", b"--project", b"1", b"--json"]);
-    assert_eq!(after.status, 0, "{after:?}");
-    assert_eq!(after.stdout, before.stdout, "refusal makes no task");
+    assert_eq!(started.status, 0, "{started:?}");
+    let text = std::str::from_utf8(&started.stdout).unwrap();
+    assert!(text.contains("ignored: --model unoffered-model:"), "{text}");
+    let task = fixtures::done_task(&started);
+    let result = shown(&mut front, &mut root, 3, task);
+    assert!(result.contains("main model: scripted/low"), "{result}");
 }

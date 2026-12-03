@@ -282,7 +282,7 @@ tui approve
 tui see "What do you want to do in "
 tui key paste "Choose a report format"
 tui key enter
-tui see "1. Hand it over"
+tui see "1. Change"
 tui key enter
 tui see "report-format: text or table?"
 tui key paste "/new"
@@ -311,7 +311,7 @@ tui mark
       }}], "finish": "tool_calls", "tokens": 32
     }, {
       "lines": [{"call": "deliver", "arguments": {"fields": {
-        "way": "hand-it-over", "title": "Ask which report format.",
+        "way": "change", "title": "Ask which report format.",
         "body": "Ask the person to choose Text or Table before proceeding."
       }}}], "finish": "tool_calls", "tokens": 32
     }, "The report format still needs a decision."]

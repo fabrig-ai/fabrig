@@ -277,7 +277,7 @@ fn a_project_without_ways_toml_watches_the_stock_catalogue() {
     let [panel] = documents.as_slice() else { panic!("one initial ways document") };
     assert_eq!(panel.ways.len(), STOCK_WAYS);
     let offered: Vec<_> = panel.offered.iter().map(|row| row.name.as_ref()).collect();
-    assert_eq!(offered, [b"land".as_slice(), b"hand-it-over", b"milestone"]);
+    assert_eq!(offered, [b"land".as_slice(), b"change", b"goal", b"milestone"]);
     for row in &panel.offered {
         let path = row.path.as_ref().expect("every stock way lands");
         assert_eq!(path.branch, panel.own.branch);
@@ -1012,7 +1012,7 @@ fn a_ways_watch_draws_the_gallery_over_the_project() {
     assert_eq!(path.stops.len(), NESTED_MILESTONE_STOPS, "{}", path_words(path));
     assert_eq!(path.gathered.as_ref().unwrap().recipe.as_ref(), b"goal");
     let offered: Vec<_> = panel.offered.iter().map(|row| row.name.as_ref()).collect();
-    assert_eq!(offered, [b"land".as_slice(), b"hand-it-over", b"milestone"]);
+    assert_eq!(offered, [b"land".as_slice(), b"change", b"goal", b"milestone"]);
     assert_eq!(panel.ways.len(), STOCK_WAYS);
     assert_eq!(panel.current, Some(1));
     assert!(panel.own.same(&panel.ways[1].path));

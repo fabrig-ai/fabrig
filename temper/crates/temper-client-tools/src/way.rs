@@ -1,6 +1,9 @@
 //! Discover, start and move work (temper/docs/design/client/ctl/ways.md, 1, 2 and 4).
 pub(crate) mod args;
 mod printed;
+mod title;
+
+use args::Start;
 
 use crate::{
     jig::{
@@ -34,8 +37,7 @@ struct Reading {
 #[derive(Debug)]
 enum Subject {
     List,
-    Milestone(u64),
-    Catalog { command: w::Command, unread: Option<Unread> },
+    Catalog { kind: Start, unread: Option<Unread> },
 }
 #[derive(Debug)]
 struct Unread {
@@ -49,12 +51,8 @@ struct Pending {
 }
 #[derive(Debug)]
 enum Action {
-    Start { command: w::Command, project: u32 },
+    Start { kind: Start, project: u32 },
     Move,
-}
-pub(crate) struct Legacy {
-    pub(crate) called: Called,
-    pub(crate) milestone: Option<Readout>,
 }
 impl Ways {
     pub(crate) fn new(rows: u32) -> Self {
@@ -83,7 +81,7 @@ impl Ways {
 }
 pub(crate) fn owns(call: &Call) -> bool {
     let row = args::row(call);
-    args::command(row).is_some() || row.name == args::LIST.name || row.name == args::UPDATE.name
+    args::starting(row).is_some() || row.name == args::LIST.name || row.name == args::UPDATE.name
 }
 
 fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
@@ -109,7 +107,7 @@ pub(crate) fn call(
     env: &Env<Limits>,
     called: Called,
     out: &mut Queue<Out>,
-) -> Option<Legacy> {
+) -> Option<Called> {
     if called.value.is_some() {
         fail(called, b"invalid way call", out);
         return None;
@@ -126,8 +124,8 @@ pub(crate) fn call(
         usage(called, why, out);
         return None;
     }
-    if args::template(&called.call) && args::milestone(&called.call).is_none() {
-        return Some(Legacy { called, milestone: None });
+    if args::template(&called.call) {
+        return Some(called);
     }
     if args::row(&called.call).name == args::UPDATE.name {
         let task = number(&called.call, 0).expect("parsed task");
@@ -142,29 +140,17 @@ pub(crate) fn ready(state: &mut Ways, client: &Client, env: &Env<Limits>, out: &
     let Some(me) = crate::forge::me(client) else { return };
     for _ in 0..state.waiting.len() {
         let Some((&key, _)) = state.waiting.first() else { break };
-        let mut called = state.waiting.remove(&key).expect("waiting call");
+        let called = state.waiting.remove(&key).expect("waiting call");
         let Some(project) = jig::runner::reads::project(&called.call, me) else {
             fail(called, b"unknown project", out);
             continue;
         };
-        let row = args::row(&called.call);
-        let subject = if let Some(command) = args::command(row) {
-            if args::named_way(&called.call) {
-                start(state, called, command, project, &env.limits, out);
+        let subject = if let Some(kind) = args::starting(args::row(&called.call)) {
+            if !args::selects_ways(&called.call) {
+                start(state, called, kind, project, &env.limits, out);
                 continue;
             }
-            match args::milestone(&called.call) {
-                Some(task) => {
-                    use jig::runner::acts::{print_failure, resolve_creation_template};
-                    if let Err(why) = resolve_creation_template(&mut called.call, me) {
-                        let printed = print_failure(why, called.json, &crate::root::Parts);
-                        finish(called, printed, out);
-                        continue;
-                    }
-                    Subject::Milestone(task)
-                }
-                None => Subject::Catalog { command, unread: None },
-            }
+            Subject::Catalog { kind, unread: None }
         } else {
             Subject::List
         };
@@ -177,21 +163,16 @@ fn handle(prefix: u32) -> Handle {
     Handle { asker: Owner::Forge.asker(), number: (u64::from(prefix) << 32u32) | 1 }
 }
 fn read(reading: &Reading, limits: &Limits, out: &mut Queue<Out>) {
-    let read = match reading.subject {
-        Subject::Milestone(task) => Readable::Jig(c::Read::Task { task }),
-        Subject::Catalog { .. } | Subject::List => {
-            let bounds = forge::wire_limits(&limits.domain.forge).expect("checked limits");
-            let record = w::Reading { read: w::Read::Ways(w::WaysRead { project: reading.project }) };
-            Readable::Family {
-                scope: c::Scope::Project(reading.project),
-                window: c::Window { rows: 1, after: None },
-                record: Family {
-                    family: wire::FORGE,
-                    version: wire::CLIENT_VERSION,
-                    bytes: record.encode(&bounds).expect("fixed Ways read"),
-                },
-            }
-        }
+    let bounds = forge::wire_limits(&limits.domain.forge).expect("checked limits");
+    let record = w::Reading { read: w::Read::Ways(w::WaysRead { project: reading.project }) };
+    let read = Readable::Family {
+        scope: c::Scope::Project(reading.project),
+        window: c::Window { rows: 1, after: None },
+        record: Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: record.encode(&bounds).expect("fixed Ways read"),
+        },
     };
     out.push(Out::Client { event: Event::Read { handle: handle(reading.called.call_number), read } });
 }
@@ -259,33 +240,12 @@ pub(crate) fn page(
     received: Handle,
     page: &Readout,
     out: &mut Queue<Out>,
-) -> Option<Legacy> {
+) {
     let key = u32::try_from(received.number >> 32u32).expect("high half");
     if received != handle(key) {
-        return None;
+        return;
     }
-    let mut reading = state.reading.remove(&key)?;
-    if let Subject::Milestone(task) = reading.subject {
-        if let Readout::Jig(c::ReadResult::Value(document)) = page
-            && let Some((parent, _)) = render::read_task(document)
-            && parent.chip.task == task
-            && parent.project == reading.project
-            && temper_client_domain_forge::milestones::is(&parent.chip)
-            && parent.recipes.is_some()
-        {
-            if let Some(why) = args::way_conflict(&reading.called.call) {
-                fail(reading.called, why, out);
-            } else {
-                start(state, reading.called, w::Command::Goal, reading.project, &env.limits, out);
-            }
-            return None;
-        }
-        if let Some(why) = args::legacy_conflict(&reading.called.call) {
-            fail(reading.called, why, out);
-            return None;
-        }
-        return Some(Legacy { called: reading.called, milestone: Some(page.clone()) });
-    }
+    let Some(mut reading) = state.reading.remove(&key) else { return };
     let Some(ways) = catalog(page, &env.limits) else {
         let answer = if let Readout::Family { .. } = page {
             render::failure(b"ways unavailable", reading.called.json, 1)
@@ -300,20 +260,20 @@ pub(crate) fn page(
             )
         };
         finish(reading.called, answer, out);
-        return None;
+        return;
     };
-    let Subject::Catalog { command, unread } = &reading.subject else {
+    let Subject::Catalog { kind, unread } = &reading.subject else {
         let answer = printed::catalog(&ways, reading.called.json, &env.limits.tools);
         finish(reading.called, answer, out);
-        return None;
+        return;
     };
     if let Some(wait) = unread
         && env.now >= wait.until
     {
         expired(reading, client, out);
-        return None;
+        return;
     }
-    let command = command.clone();
+    let kind = *kind;
     match ways.state {
         w::WaysState::Unread => {
             let until = if let Some(unread) = unread {
@@ -327,34 +287,21 @@ pub(crate) fn page(
                 expired(reading, client, out);
             } else {
                 let retry = env.now.saturating_add(Duration::from_secs(1)).min(until);
-                reading.subject = Subject::Catalog { command, unread: Some(Unread { retry: Some(retry), until }) };
+                reading.subject = Subject::Catalog { kind, unread: Some(Unread { retry: Some(retry), until }) };
                 state.reading.insert(key, reading).expect("bounded calls");
             }
         }
-        w::WaysState::Stock if command == w::Command::Goal || command == w::Command::Milestone => {
-            if let Some(why) = args::legacy_conflict(&reading.called.call) {
-                fail(reading.called, why, out);
-                return None;
-            }
-            return Some(Legacy { called: reading.called, milestone: None });
-        }
         w::WaysState::Own(_) | w::WaysState::Stock => {
-            if let Some(why) = args::way_conflict(&reading.called.call) {
-                fail(reading.called, why, out);
-            } else {
-                start(state, reading.called, command, reading.project, &env.limits, out);
-            }
+            start(state, reading.called, kind, reading.project, &env.limits, out);
         }
     }
-    None
 }
 
-fn start(state: &mut Ways, called: Called, command: w::Command, project: u32, limits: &Limits, out: &mut Queue<Out>) {
-    let request = match args::request(&called.call, command, project) {
-        Ok(request) => request,
-        Err(why) => return usage(called, why, out),
-    };
-    send(state, called, w::Request::StartWork(request), c::Scope::Project(project), limits, out);
+fn start(state: &mut Ways, called: Called, kind: Start, project: u32, limits: &Limits, out: &mut Queue<Out>) {
+    match args::request(&called.call, kind, project) {
+        Ok(request) => send(state, called, request, c::Scope::Project(project), limits, out),
+        Err(why) => usage(called, why, out),
+    }
 }
 fn send(state: &mut Ways, called: Called, request: w::Request, scope: c::Scope, limits: &Limits, out: &mut Queue<Out>) {
     let action = action(&request).expect("way request");
@@ -374,7 +321,10 @@ fn send(state: &mut Ways, called: Called, request: w::Request, scope: c::Scope, 
 }
 fn action(request: &w::Request) -> Option<Action> {
     if let w::Request::StartWork(work) = request {
-        return Some(Action::Start { command: work.command.clone(), project: work.project });
+        return Some(Action::Start { kind: Start::Work, project: work.project });
+    }
+    if let w::Request::StartChat(chat) = request {
+        return Some(Action::Start { kind: Start::Chat, project: chat.project });
     }
     if let w::Request::MoveWork(_) = request {
         return Some(Action::Move);
@@ -417,14 +367,14 @@ fn answer(pending: &Pending, client: &Client, outcome: &Outcome, json: bool, lim
         if let Ok(answer) = w::Answer::decode(&bounds, &mut reader)
             && reader.is_empty()
         {
-            if let (Action::Start { command, .. }, w::Outcome::Started(started)) = (&pending.action, &answer.outcome) {
-                let mut result = printed::started(command, started, json, &limits.tools);
-                if *command == w::Command::Goal
+            if let (Action::Start { kind, .. }, w::Outcome::Started(started)) = (&pending.action, &answer.outcome) {
+                let mut result = printed::started(*kind, started, json, &limits.tools);
+                if *kind == Start::Work
                     && result.status == 0
                     && let Some(called) = &pending.called
-                    && let Some(Value::Text(text)) = value(&called.call, 2)
+                    && let Some(text) = args::text(&called.call, b"text")
                 {
-                    render::goal_title::warn(text, json, &mut result.stderr);
+                    title::warn(text, json, &mut result.stderr);
                 }
                 return result;
             }
@@ -474,7 +424,7 @@ fn answer(pending: &Pending, client: &Client, outcome: &Outcome, json: bool, lim
 }
 fn action_name(action: &Action) -> &'static [u8] {
     match action {
-        Action::Start { command, .. } => printed::command(command),
+        Action::Start { kind, .. } => printed::operation(*kind),
         Action::Move => args::UPDATE.name,
     }
 }

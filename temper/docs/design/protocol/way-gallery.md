@@ -16,9 +16,9 @@ is tested. A way's file is `way-file.md`; how a way runs is
 - **Four kinds** (2): a way; a default of `ways.toml`; the floor's
   settings; a standing role's grant.
 - **No offer:** none runs anywhere until a project takes it. A project
-  without `ways.toml` is offered the stock ways alone, `land`, Hand it
-  over and Milestone (`../domain/ways/README.md`, 2), the gallery's first
-  entries, so a project that takes nothing runs as before.
+  without `ways.toml` is offered the stock ways alone, `land`, `change`,
+  `goal` and `milestone` (`../domain/ways/README.md`, 2), the gallery's
+  first entries, so a project that takes nothing runs as before.
 - **Built or held:** an entry whose needs this build doesn't read is
   held, named with what it needs, and holds no file.
 - **Taken** by `temper ctl way copy` for a way (`../client/ctl/ways.md`,
@@ -30,12 +30,13 @@ is tested. A way's file is `way-file.md`; how a way runs is
 
 ## 2. The entries
 
-In this order, the stock three first:
+In this order, the stock four first:
 
 | Entry | Kind | What it shows | Here |
 |---|---|---|---|
 | `land` | a way, a chat's landing exit | what you and your chat made lands by code when you accept it, after CI, with no review since you were there | the stock's file (`way-file.md`, 8) |
-| `hand-it-over` | a way | you describe it, an agent builds it, review and CI land it | the stock's file (`way-file.md`, 8) |
+| `change` | a way | you describe it, an agent builds it, review and CI land it | the stock's file (`way-file.md`, 8) |
+| `goal` | a way | one goal built on its own branch, its changes delegated into it, landing whole when it's done | the stock's file |
 | `milestone` | a way | design first, each goal built on its own branch, landing when it's done | the stock's file |
 | `owner-approved-milestone` | a way | as Milestone, each goal's branch landing on an owner's approval; one milestone stricter, set at its start | built |
 | `docs-fast-lane` | a default | a change touching only documentation skips CI; any other waits for it | built |
@@ -44,13 +45,13 @@ In this order, the stock three first:
 | `hotfix` | a way | straight into main, first in line, decided now and told after, CI still required | built |
 | `night-batch` | a way | many small goals on a cheaper model, at low priority, landing in turns of four | built |
 | `careful-newcomer` | a way | every decision waits for its requester, away or not | built |
-| `standing-triage` | a grant | a standing triager starts Hand it over, and milestones only through its person | built |
+| `standing-triage` | a grant | a standing triager starts `change`, and milestones only through its person | built |
 | `one-landing-milestone` | a way | a milestone on a branch of its own, caught up after each landing, landing whole on an owner's approval | built |
 
 - **Its files** are `../draft/ways-gallery.md`'s, as this build reads
   them:
-  - `docs-fast-lane`: `.temper/ways.toml` offering Hand it over and
-    Milestone, its rule written `sets = ["docs"]` with `unless_only =
+  - `docs-fast-lane`: `.temper/ways.toml` offering `change` and
+    `milestone`, its default the first, its rule written `sets = ["docs"]` with `unless_only =
     true` (`way-file.md`, 6); the two ways' files with `ci` left out of
     their landings into `base`, so they take the default's `false`; and
     the floor's part, the project's landing rule 1 as the stock's but
@@ -62,7 +63,7 @@ In this order, the stock three first:
     `[[defaults.rules]]` with `sets`, which its words say.
   - `second-opinion`: its way's file and its own charter,
     `.temper/charters/data-safety-reviewer.md`, whole.
-  - `standing-triage`: the grant's lines, `Ways: hand-it-over,
+  - `standing-triage`: the grant's lines, `Ways: change,
     milestone` (`way-file.md`, 7.2): a way starting with a gathering is
     proposed to the role's person whatever the grant
     (`../domain/ways/README.md`, 10), so the grant names Milestone
@@ -88,7 +89,8 @@ In this order, the stock three first:
 - **Models** an entry names are judged by their form (`way-file.md`,
   3.1): a deployment lacking one runs the entry by its charter's
   choice.
-- **`land`'s, Hand it over's and Milestone's** files are the stock's,
+- **The stock ways'** files, `land`'s, `change`'s, `goal`'s and
+  `milestone`'s, are the stock's,
   one text each, never a copy; `land`'s takes the place Pair's held
   entry had (`../draft/one-door.md`, 11).
 - **A held entry joins** the built ones, its files with it, with the
@@ -139,6 +141,10 @@ In this order, the stock three first:
   later build's gallery reaches no project by itself. The `ways` watch's
   rows of it are wire fields with defaults, under the client wire's
   fingerprint (`../client/forge/records.md`, 13).
+- **`hand-it-over` is `change`** from the build of
+  `../draft/ways-only.md`, 3.2: `way copy hand-it-over` is refused as a
+  name the gallery lacks, and a project that copied it keeps its file
+  and its name.
 - **dev.fabrig.ai** needs no step.
 
 ## 5. Testing
@@ -148,8 +154,8 @@ Focused, with fuzzy where it says.
 - **The table:** each built entry's files read with no fault and its tree
   judged with no fault (`temper-dir.md`, 8), the stock's charters by
   name given the stock's words; the floor's settings decode as `settings
-  apply` reads them; a grant reads (`way-file.md`, 7.2); Hand it over's
-  and Milestone's entries are the stock's texts; a held entry holds no
+  apply` reads them; a grant reads (`way-file.md`, 7.2); the stock
+  four's entries are the stock's texts; a held entry holds no
   file and names what it needs; names unique and of their form.
 - **The pages:** each equal to its rendering and within the reference
   bound; every name the reader takes a row of `way-file`'s table
@@ -162,14 +168,16 @@ Focused, with fuzzy where it says.
   the path draws taken, in order; one made only when needed, or one that
   rules by path alone ask, only where the run made it; and nothing taken
   that it doesn't draw.
-  - `hand-it-over`: a change reviewed and checked, then merged.
+  - `change`: a change reviewed and checked, then merged.
+  - `goal`: a change into the goal's branch, then the branch landing
+    whole.
   - `second-opinion`: two reviews: the floor's, which judges the way's
     `review` too, its `reviewer` the deployment's word for word
     (`../domain/ways/README.md`, 7), and `safety` by its charter, its
     lens in its review's words.
-  - `careful-newcomer`: a producer's decision of a kind Hand it over
-    decides reaching its requester, away, judged for them by the way's
-    `[reaches]` (`../domain/forge/attention.md`, 5); Hand it over's in a
+  - `careful-newcomer`: a producer's decision of a kind the stock's
+    `change` decides reaching its requester, away, judged for them by the way's
+    `[reaches]` (`../domain/forge/attention.md`, 5); the stock's in a
     project without `ways.toml` asked as before.
   - `milestone`: a goal's change into its branch, then the branch
     landing whole.
@@ -179,9 +187,9 @@ Focused, with fuzzy where it says.
     no CI, one touching a source file waiting for it.
   - `sensitive-paths`: a change touching `auth/` waiting for two owners,
     one that doesn't landing without.
-  - `standing-triage`: a role with the grant starting Hand it over by
-    `change`, its stops checked, and its `goal` naming Milestone
-    proposed to its person.
+  - `standing-triage`: a role with the grant starting `change`, its
+    default, its stops checked, and a call naming `milestone` proposed
+    to its person.
   - `hotfix`: its change, ready after a change of a higher priority
     number waiting in the same queue, landing before it, its own
     priority kept; a decision of each kind decided, not asked.

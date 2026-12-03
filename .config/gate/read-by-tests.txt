@@ -32,6 +32,8 @@ temper/docs/design/domain/forge/attention.md temper-engine-service-stock
 temper/scripts/bundle.sh temper-client-gallery-tool::stylesheets
 temper/crates/temper-engine-service-stock/charters/**
 temper/crates/temper-engine-service-stock/src/stock/** temper-engine-service-stock
-.temper/charters/**
+.temper/charters/** temper-engine-domain-world::suite
+.temper/ways.toml temper-engine-domain-world::suite
+.temper/ways/*.toml temper-engine-domain-world::suite
 temper/crates/temper-qa-tool/setups/**
 temper/docs/development/qa.md

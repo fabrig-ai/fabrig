@@ -1,5 +1,5 @@
-//! A long goal title warns beside a successful answer (client/ctl/areas.md), area 2.
-use super::Text;
+//! A long work title warns beside a successful answer (temper/docs/design/client/ctl/ways.md, 1).
+use crate::jig::render::Text;
 use alloc::boxed::Box;
 use skein_json::writer::{Encoder, Limits};
 
@@ -17,7 +17,7 @@ fn first_line_characters(text: &[u8]) -> u64 {
     count
 }
 
-pub fn warn(text: &[u8], json: bool, stderr: &mut Box<[u8]>) {
+pub(super) fn warn(text: &[u8], json: bool, stderr: &mut Box<[u8]>) {
     let count = first_line_characters(text);
     if count <= 60 {
         return;
@@ -32,7 +32,7 @@ pub fn warn(text: &[u8], json: bool, stderr: &mut Box<[u8]>) {
         let bounds = Limits { depth: 2, length: 256 };
         let mut measure = Encoder::measure(&bounds);
         warning(&words, &mut measure);
-        let size = measure.measured().expect("goal title warning fits");
+        let size = measure.measured().expect("work title warning fits");
         let mut out = Encoder::write(size, &bounds);
         warning(&words, &mut out);
         out.finish()
@@ -49,7 +49,7 @@ pub fn warn(text: &[u8], json: bool, stderr: &mut Box<[u8]>) {
 fn words(count: u64, out: &mut Text) {
     out.put(b"TEXT's first line, the title the pages show, is ");
     out.number(count);
-    out.put(b" characters, past 60; temper ctl help goal start");
+    out.put(b" characters, past 60; temper ctl help work start");
 }
 
 fn warning(words: &[u8], out: &mut Encoder) {

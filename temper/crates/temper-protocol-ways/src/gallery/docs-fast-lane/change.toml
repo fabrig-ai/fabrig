@@ -1,4 +1,4 @@
-headline = "Hand it over"
+headline = "Change"
 line = "Describe a change. One agent writes it, another reviews it, and temper lands it."
 start = "change"
 takes = ["words", "documents"]

@@ -41,7 +41,7 @@ fn method(takes: &str) -> World {
 }
 
 fn offer(world: &mut World, way: &[u8]) -> (u64, u64, u64) {
-    let (chat, _, _) = started(start(world, 180, chat_request()), b"chat");
+    let (chat, _, _) = started(begin_chat(world, 180, chat_request()), b"chat");
     let run = first_turn(world, chat);
     let offered = deliver_exit(world, &run, way, b"Only on the offered commit");
     let main = fake::advance(&mut world.fake, &world.fake_env, REPO_PATH, MAIN, b"main.txt", b"New base tip", 7)
@@ -147,7 +147,7 @@ fn accepted_gathering_recovers_its_offered_start_and_catches_up_from_main() {
 fn direct_starts_and_accepts_without_branch_still_start_at_the_landing_tip() {
     let mut world = method(TAKES_BRANCH);
     let (_, _, main) = offer(&mut world, b"deliver");
-    let (goal, _, _) = started(start(&mut world, KEY, call(Command::Goal, Some(b"deliver"))), b"deliver");
+    let (goal, _, _) = started(start(&mut world, KEY, call(Some(b"deliver"))), b"deliver");
     made_at(&mut world, format!("temper/{goal}/g{goal}").as_bytes(), main);
     world.close();
 

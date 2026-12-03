@@ -268,7 +268,8 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
 ## 6. Starting one, and what a person reads
 
 - **Its start:** `temper ctl chat start --project P --budget B WORDS`,
-  with no `--way` (`../../client/ctl/ways.md`, 1;
+  with no `--way`, sending the clients' wire's `StartChat`, the chat's
+  own request, since a chat is no work (`../../client/ctl/ways.md`, 1;
   `../ways/README.md`, 2), printing the chat's task, then `chat: SOURCE`,
   where its recipe was read, and the line `Your chat saves its copy and
   its documents at each turn's end, where whoever can read the repository

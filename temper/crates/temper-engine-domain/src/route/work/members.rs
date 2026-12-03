@@ -3,6 +3,7 @@ use super::{Domain, Refusal, tasks};
 use skein_lib::Wall;
 use temper_engine_domain_procedures::work_members::{self, Inputs};
 pub(crate) use temper_engine_domain_procedures::work_members::{Making, Member};
+pub(crate) use temper_engine_domain_ways::work::Delegates;
 
 fn inputs(domain: &Domain) -> Inputs<'_> {
     Inputs {
@@ -19,8 +20,18 @@ pub(crate) fn make(
     row: &tasks::RunContext,
     recipe: Option<&[u8]>,
     values: Making<'_>,
+    executor: Delegates,
 ) -> Result<Member, Refusal> {
-    work_members::make(inputs(domain), wall, row, recipe, values)
+    work_members::make(inputs(domain), wall, row, recipe, values, executor)
+}
+
+pub(crate) fn gather(
+    domain: &Domain,
+    wall: Wall,
+    row: &tasks::RunContext,
+    values: Making<'_>,
+) -> Result<Member, Refusal> {
+    work_members::gather(inputs(domain), wall, row, values)
 }
 
 pub(super) fn fill(

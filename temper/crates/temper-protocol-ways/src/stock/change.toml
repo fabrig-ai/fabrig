@@ -1,4 +1,4 @@
-headline = "Hand it over"
+headline = "Change"
 line = "Describe a change. One agent writes it, another reviews it, and temper lands it."
 start = "change"
 takes = ["words", "documents"]
@@ -11,7 +11,7 @@ gates = ["review"]
 landing = { ci = true, up_to_date = true }
 
 [tasks.build]
-executor = { agent = "implementer", model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }
+executor = { agent = "implementer" }
 contract = "change"
 
 [tasks.review]
@@ -29,5 +29,5 @@ findings = "ask"
 
 [[reaches.narrow]]
 kind = "findings"
-words = "a repair goal for a routine red after landing"
+words = "routine repairs after landing"
 class = "decide"

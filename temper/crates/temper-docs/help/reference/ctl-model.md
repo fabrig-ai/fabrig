@@ -13,8 +13,9 @@ Read the models your projects may use, by provider
 Prints: `models:`, each project's providers and models with their windows, efforts, speeds and prices, then the accounts and `digest: models`
 --json: the record models.
 Key: none.
-Use these speed names with --speed SPEED or --sub-agent-speed MODEL:SPEED
-on chat start, goal start or task amend. A faster speed costs more.
+Use these speed names with --speed SPEED on work start, chat start or task amend.
+Chat templates and task amendments also take --sub-agent-speed MODEL:SPEED.
+A faster speed costs more.
 Choose a listed speed or standard; leave it out to use the charter's
 speed or the model's default.
 Its digest is the models' read, not the accounts'; to wait on the
