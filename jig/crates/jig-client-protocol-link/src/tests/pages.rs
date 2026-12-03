@@ -411,9 +411,9 @@ fn word_page(line: w::Activity) -> w::ActivityPage {
 }
 
 #[test]
-fn a_line_at_long_text_decodes_whole() {
+fn a_line_through_and_past_long_text_decodes_whole() {
     let limits = line_limits();
-    for size in [33, 128] {
+    for size in [33, 128, 129] {
         let mut words = skein_lib::bytes::zeroed(size);
         words.fill(b'w');
         for line in word_lines(&words) {
@@ -440,9 +440,14 @@ fn a_line_at_long_text_decodes_whole() {
 }
 
 #[test]
-fn a_line_past_long_text_fails_its_page() {
-    for line in word_lines(&[b'w'; 129]) {
-        assert_eq!(translate::pages::activity_page(word_page(line), &line_limits()), Err(Undecodable::TooLarge));
+fn a_line_past_its_wire_text_ceiling_is_refused() {
+    let limits = line_limits();
+    let ceiling = w::CEILINGS.activity_words_words.max(w::CEILINGS.word_words);
+    let size = usize::try_from(ceiling.checked_add(1).unwrap()).unwrap();
+    let mut words = skein_lib::bytes::zeroed(size);
+    words.fill(b'w');
+    for line in word_lines(&words) {
+        assert_eq!(translate::pages::activity_fields(&line, &limits).unwrap_err().reason, skein_codec::Reason::Bound);
     }
 }
 

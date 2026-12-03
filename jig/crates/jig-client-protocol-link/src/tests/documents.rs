@@ -147,42 +147,37 @@ fn a_document_one_byte_past_its_measured_limit_is_refused() {
     assert_eq!(documents::frame(record, &limits), Err(Undecodable::TooLarge));
 }
 #[test]
-fn document_decodes_borrow_the_kept_bounds() {
+fn whole_received_text_keeps_its_ceiling_beside_narrowed_outgoing_bodies() {
+    let base = fixtures::limits();
     for long_text in [32, 8192, w::CEILINGS.document_text_bytes + 1] {
         let client = jig_client_domain::Limits {
             long_text,
             document_bytes: u64::from(w::CEILINGS.owned_record),
             ask_bytes: u64::from(u32::MAX),
-            ..*fixtures::limits().client()
+            ..*base.client()
         };
-        let limits = Limits::new(client, fixtures::limits().exchanges()).unwrap();
-        let bounds = limits.receiving();
-        // A hold's explanation fits even when ordinary document text is small.
-        assert_eq!(bounds.document_text_bytes, long_text.clamp(1_024, w::CEILINGS.document_text_bytes));
-        assert_eq!(bounds.specification_words, long_text.min(w::CEILINGS.specification_words));
-        assert_eq!(bounds.edit_note_body, long_text.min(w::CEILINGS.edit_note_body));
-        assert_eq!(bounds.call_input, limits.client().text);
-        assert_eq!(bounds.message_words, long_text.min(w::CEILINGS.message_words));
-        let len = 1_024.max(long_text.min(w::CEILINGS.document_text_bytes));
-        let mut bytes = skein_lib::List::with_capacity(len);
-        for _ in 0..len {
-            bytes.push(b'x').unwrap();
+        let limits = Limits::new(client, base.exchanges()).expect("whole text limits");
+        assert_eq!(limits.receiving().call_input, w::CEILINGS.call_input);
+        for bounds in [limits.wire(), limits.receiving()] {
+            assert_eq!(bounds.document_text_bytes, w::CEILINGS.document_text_bytes);
+            assert_eq!(bounds.specification_words, w::CEILINGS.specification_words);
+            assert_eq!(bounds.word_words, w::CEILINGS.word_words);
+            assert_eq!(bounds.activity_words_words, w::CEILINGS.activity_words_words);
+            assert_eq!(bounds.run_text_text, w::CEILINGS.run_text_text);
+            assert_eq!(bounds.edit_note_body, long_text.min(w::CEILINGS.edit_note_body));
+            assert_eq!(bounds.message_words, long_text.min(w::CEILINGS.message_words));
+            assert_eq!(bounds.stop_reason, long_text.min(w::CEILINGS.stop_reason));
+            assert_eq!(bounds.answer_question_words, long_text.min(w::CEILINGS.answer_question_words));
         }
-        let bytes = bytes.into_boxed();
-        let record = w::DocumentText { bytes: bytes.clone(), cut: false };
-        let mut frame = fixtures::frame_record();
-        let mut party = frame.party;
-        party.name = record;
-        frame.party = party;
-        let decoded = documents::frame(frame, &limits);
-        if long_text < 1_024 {
-            assert!(decoded.is_err());
-        } else {
-            assert_eq!(decoded.unwrap().party.name.bytes.bytes(), bytes.as_ref());
-        }
-        assert_eq!(documents::frame(fixtures::frame_record(), &limits), Ok(fixtures::frame()));
-        assert!(core::ptr::eq(bounds, limits.receiving()), "decoders retain the same receiving bounds");
     }
+}
+
+#[test]
+fn document_decodes_borrow_the_kept_bounds() {
+    let limits = fixtures::limits();
+    let bounds = limits.receiving();
+    assert_eq!(documents::frame(fixtures::frame_record(), &limits), Ok(fixtures::frame()));
+    assert!(core::ptr::eq(bounds, limits.receiving()), "decoders retain the same receiving bounds");
 }
 #[test]
 fn invalid_receiving_limits_are_refused_at_construction() {
@@ -512,12 +507,11 @@ fn hold_words_decode_whole_past_the_text_preview_bound() {
     let defaults = fixtures::limits();
     let client = jig_client_domain::Limits { long_text: 128, ..*defaults.client() };
     let limits = Limits::new(client, defaults.exchanges()).unwrap();
-    assert_eq!(limits.wire().document_text_bytes, 1024);
     let cases: [(Box<[u8]>, bool); 2] = [(Box::new([b'x'; 1024]), true), (Box::new([b'x'; 1025]), false)];
     for (bytes, accepted) in cases {
         let mut parts = jig_client_test_records::hold_record();
         parts.words = Some(w::DocumentText { bytes: bytes.clone(), cut: false });
-        assert_eq!(parts.measure(limits.wire()).is_ok(), accepted);
+        assert!(parts.measure(limits.wire()).is_ok(), "the document text ceiling is independent of the hold limit");
         let mut task = fixtures::task_record();
         task.hold = Some(parts);
         let decoded = documents::task(task, &limits);
@@ -532,15 +526,17 @@ fn hold_words_decode_whole_past_the_text_preview_bound() {
 }
 
 #[test]
-fn long_text_bounds_survive_wire_narrowing_and_document_translation() {
+fn document_text_is_received_at_its_wire_ceiling_not_the_outgoing_bound() {
     let base = fixtures::limits();
-    let client = jig_client_domain::Limits { long_text: 1024, ..*base.client() };
+    let client = jig_client_domain::Limits {
+        long_text: 1024,
+        document_bytes: u64::from(w::CEILINGS.owned_record),
+        ..*base.client()
+    };
     let limits = Limits::new(client, base.exchanges()).unwrap();
-    assert_eq!(limits.wire().document_text_bytes, 1024);
-    assert_eq!(limits.wire().specification_words, 1024);
-    assert_eq!(limits.wire().edit_note_body, 1024);
-    let cases: [(Box<[u8]>, bool); 2] = [(Box::new([b'x'; 1024]), true), (Box::new([b'x'; 1025]), false)];
-    for (bytes, accepted) in cases {
+    for (size, accepted) in [(w::CEILINGS.document_text_bytes, true), (w::CEILINGS.document_text_bytes + 1, false)] {
+        let mut bytes = skein_lib::bytes::zeroed(usize::try_from(size).unwrap());
+        bytes.fill(b'x');
         let record = w::DocumentText { bytes, cut: false };
         let mut frame = fixtures::frame_record();
         let mut party = frame.party;

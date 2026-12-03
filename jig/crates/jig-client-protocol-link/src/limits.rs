@@ -133,8 +133,6 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
     let document_bytes = u32::try_from(client.document_bytes).ok()?;
     let ask_bytes = u32::try_from(client.ask_bytes).ok()?;
     wire.owned_record = document_bytes;
-    // Hold explanations fit beside text previews (domain/tasks/lifecycle-holds.md, 3).
-    wire.document_text_bytes = client.long_text.clamp(HOLD_WORDS, w::CEILINGS.document_text_bytes);
     // Verdict field names and values, approval states and part path items keep their wire ceilings:
     // the engine can fill them past a client's text bound.
     // Opaque pattern and resource segments and placed reasons keep their wire ceilings.
@@ -157,13 +155,11 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
         &mut wire.catalogue_entry_description_some,
         &mut wire.charter_document_name_item,
     ]);
+    // Whole outgoing bodies use the person's limit; engine text keeps its wire ceiling.
     narrow(
         client.long_text,
         &mut [
-            &mut wire.specification_words,
             &mut wire.edit_note_body,
-            &mut wire.word_words,
-            &mut wire.activity_words_words,
             &mut wire.message_words,
             &mut wire.stop_reason,
             &mut wire.answer_question_words,
@@ -228,7 +224,6 @@ fn wire(client: &jig_client_domain::Limits) -> Option<w::Limits> {
 // Narrow receiving fields only where the engine sends within the knob.
 fn receiving(mut wire: w::Limits, client: &jig_client_domain::Limits) -> Option<w::Limits> {
     let document_bytes = wire.owned_record;
-    narrow(client.long_text, &mut [&mut wire.run_text_text]);
     // A worker's tool fits the text class; its input spends the engine's live views budget.
     narrow(client.text, &mut [&mut wire.current_call_tool, &mut wire.escalation_decision_reject_reason]);
     #[rustfmt::skip]

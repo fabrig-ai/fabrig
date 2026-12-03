@@ -7,4 +7,5 @@ mod forge;
 mod proposals;
 mod refusals;
 mod settings;
+mod small_window;
 mod task_text;

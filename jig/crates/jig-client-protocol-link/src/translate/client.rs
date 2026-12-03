@@ -16,7 +16,7 @@ pub(crate) fn cursor_to_record(value: &c::Cursor) -> w::Cursor {
 
 pub(crate) fn document_text_to_domain(record: w::DocumentText, limits: &Limits) -> Result<c::DocumentText, w::Problem> {
     let w::DocumentText { bytes, cut } = record;
-    match c::Text::new(bytes, limits.client().long_text) {
+    match c::Text::new(bytes, limits.receiving().document_text_bytes) {
         Ok(bytes) => Ok(c::DocumentText { bytes, cut }),
         Err(_) => Err(super::text_problem()),
     }

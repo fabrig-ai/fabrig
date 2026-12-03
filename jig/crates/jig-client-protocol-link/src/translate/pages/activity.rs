@@ -1,6 +1,7 @@
 //! Whole pages and single documents (protocol/client/wire.md, 1, and protocol/client/README.md, 4).
 use super::{Limits, List, Reader, Wall, c, carried_turn_fields, cursor_fields, long_text, too_large, w};
 use crate::generated::client;
+use alloc::boxed::Box;
 use jig_client_protocol_wire::Record as _;
 
 pub(crate) fn word_result_fields(value: &w::WordResult, limits: &Limits) -> Result<c::WordResult, w::Problem> {
@@ -36,12 +37,19 @@ pub(crate) fn message_kind_fields(value: &w::MessageKind, limits: &Limits) -> Re
     client::message_kind_to_domain(value.clone(), limits)
 }
 
+fn received_text(value: Box<[u8]>, bound: u32) -> Result<c::Text, w::Problem> {
+    match c::Text::new(value, bound) {
+        Ok(value) => Ok(value),
+        Err(_) => Err(too_large()),
+    }
+}
+
 pub(crate) fn word_fields(value: w::Word, limits: &Limits) -> Result<c::Word, w::Problem> {
     Ok(c::Word {
         number: value.number,
         from: crate::translate::facts::requester(&value.from),
         kind: client::message_kind_to_domain(value.kind, limits)?,
-        words: long_text(&value.words, limits)?,
+        words: received_text(value.words, limits.receiving().word_words)?,
         at: Wall::from_nanos(value.at),
         hits: value.hits,
         eligible: value.eligible,
@@ -59,7 +67,7 @@ pub(crate) fn activity_from_record(value: w::Activity, limits: &Limits) -> Resul
             message: row.message,
             by: crate::translate::facts::requester(&row.by),
             kind: client::message_kind_to_domain(row.kind, limits)?,
-            words: long_text(&row.words, limits)?,
+            words: received_text(row.words, limits.receiving().activity_words_words)?,
         },
         w::Activity::Heard(row) => c::Activity::Heard(word_fields(row.value, limits)?),
         w::Activity::Notified(row) => c::Activity::Notified {

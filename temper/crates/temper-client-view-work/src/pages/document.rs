@@ -6,7 +6,10 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_client::contract as c;
-use skein_lib::{Map, bytes::copy_of};
+use skein_lib::{
+    Map,
+    bytes::{copy_of, utf8_prefix},
+};
 use skein_ui::phrases::Hole;
 use skein_ui::{Builder, Key, Modifier, Role, Run, Shortcut, State};
 use temper_client_domain::{
@@ -116,12 +119,14 @@ pub fn pane(
         path_right(b, words, &words.say(Word::DraftEdited, &[Hole::Name(ago)]));
     }
     b.close();
+    // The draft stays whole in the page; only the pane uses the window's prefix.
+    let body = utf8_prefix(&draft.body, usize::try_from(chat.thread.limits.bytes).unwrap_or(usize::MAX));
     let write = chat.newest_write();
     let mut tinted = None;
     if let Some(write) = write {
         match write.change {
             NoteChange::First { .. } => {
-                for (index, section) in document::sections(&draft.body).enumerate() {
+                for (index, section) in document::sections(body).enumerate() {
                     if section.bytes.starts_with(b"## ") {
                         tinted = Some(index);
                         break;
@@ -136,8 +141,8 @@ pub fn pane(
         None => None,
     };
     let mut names =
-        Map::<Box<[u8]>, u64>::with_capacity(u32::try_from(draft.body.len()).expect("bounded body").saturating_add(1));
-    for (index, section) in document::sections(&draft.body).enumerate() {
+        Map::<Box<[u8]>, u64>::with_capacity(u32::try_from(body.len()).expect("bounded body").saturating_add(1));
+    for (index, section) in document::sections(body).enumerate() {
         let nth = names.get(section.heading).copied().unwrap_or(0);
         names
             .insert(copy_of(section.heading), nth.checked_add(1).expect("bounded sections"))

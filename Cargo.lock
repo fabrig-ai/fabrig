@@ -6911,6 +6911,7 @@ dependencies = [
  "temper-client-tools",
  "temper-client-tui",
  "temper-client-view",
+ "temper-client-view-kit",
  "temper-config-shell",
  "temper-engine-domain",
  "temper-engine-domain-forge",
@@ -6925,6 +6926,7 @@ dependencies = [
  "temper-limits-fixtures",
  "temper-protocol-reaches",
  "temper-service",
+ "temper-service-core",
  "temper-settings-form",
  "temper-worker-domain-world",
 ]
