@@ -181,29 +181,19 @@ fn faults_name_the_entry_or_file_and_line() {
             (OFFERS, 2, "`offer` names `pair` twice"),
         ),
         (
-            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\n[default]\nchange = \"x\"\n")],
+            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefault = \"x\"\n")],
             Home::Here,
-            (OFFERS, 3, "`default.change` names `x`, which `offer` doesn't"),
+            (OFFERS, 2, "`default` names `x`, which `offer` doesn't"),
         ),
         (
             &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefault = 3\n")],
             Home::Here,
-            (OFFERS, 2, "`default`: a table of start commands"),
+            (OFFERS, 2, "`default`: a way's name"),
         ),
         (
-            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefault.change = 7\n")],
-            Home::Here,
-            (OFFERS, 2, "`default.change`: a way name"),
-        ),
-        (
-            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefault.change = \"Bad\"\n")],
+            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefault = \"Bad\"\n")],
             Home::Here,
             (OFFERS, 2, "`Bad` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter"),
-        ),
-        (
-            &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefault.repair = \"pair\"\n")],
-            Home::Here,
-            (OFFERS, 2, "unknown key `default.repair`"),
         ),
         (
             &[Listing(WAYS), File(PAIR, GOOD_WAY), File(OFFERS, b"offer = [\"pair\"]\ndefaults = true\n")],
@@ -701,7 +691,7 @@ fn faults_within_offers_follow_lines_then_home_is_last() {
     use At::{File, Listing};
     let (reading, _) = tree(&[
         Listing(WAYS),
-        File(OFFERS, b"unknown = true\noffer = [\n  \"pair\",\n  \"Wrong\",\n]\n[default]\nchange = \"x\"\n"),
+        File(OFFERS, b"unknown = true\noffer = [\n  \"pair\",\n  \"Wrong\",\n]\ndefault = \"x\"\n"),
     ])
     .read(FILE_BYTES);
     let verdict = reading.judge(Home::None, &deployment(), Some(&reading));
@@ -711,7 +701,7 @@ fn faults_within_offers_follow_lines_then_home_is_last() {
             ".temper/ways.toml:1: unknown key `unknown`",
             ".temper/ways.toml:3: `offer` names `pair`, and `.temper/ways/pair.toml` is missing",
             ".temper/ways.toml:4: `Wrong` is no name: 1 to 32 lowercase letters, digits and `-`, from a letter",
-            ".temper/ways.toml:7: `default.change` names `x`, which `offer` doesn't",
+            ".temper/ways.toml:6: `default` names `x`, which `offer` doesn't",
             ".temper/ways: a project's ways live in its home repository, and it has none",
             ".temper/ways.toml: a project's ways live in its home repository, and it has none",
         ]
@@ -787,7 +777,6 @@ fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
     assert_eq!(
         judged.faults.iter().map(shown).collect::<Vec<_>>(),
         [
-            ".temper/ways.toml:4: `default.chat`: a chat names no way; its recipe is `[chat]`",
             ".temper/ways/hand-it-over.toml: missing key `headline`",
             ".temper/ways/hand-it-over.toml:13: `reviewer` has no file: .temper/charters/reviewer.md",
             ".temper/ways/pair.toml: missing key `headline`",

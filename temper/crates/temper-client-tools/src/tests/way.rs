@@ -50,7 +50,8 @@ pub(super) fn catalog_page(state: w::WaysState, with_offers: bool) -> client::Re
             Some(b"new revision has an unknown recipe".as_slice().into()),
             List::from_boxed(Box::new([w::OfferedWay {
                 name: NAME.as_bytes().into(),
-                command: Some(w::Command::Change),
+                start: Some(b"change".as_slice().into()),
+                inputs: List::from_boxed(Box::new([b"repository".as_slice().into(), b"priority".as_slice().into()])),
                 headline: b"Hand it over".as_slice().into(),
                 line: Some(b"One producer and one reviewer".as_slice().into()),
                 default: true,
@@ -98,11 +99,10 @@ fn named_way_starts_use_temper_and_print_ignored_values() {
     const IGNORED: &[&[u8]] =
         &[b"--model special: charter implementer's settings offer no such model", b"--speed fast: not offered"];
     let mut root = root();
-    for (argv, kind, words, done) in [
-        (GOAL, w::Command::Goal, b"Design the store".as_slice(), b"done: task 812, goal\n".as_slice()),
+    for (argv, words, done) in [
+        (GOAL, b"Design the store".as_slice(), b"done: task 812, goal\n".as_slice()),
         (
             &["milestone", "new", "Store shape", "--words", "Lay it out", "--project", "shop", "--key", "milestone"],
-            w::Command::Milestone,
             b"Store shape\n\nLay it out",
             b"done: task 812, milestone\n",
         ),
@@ -110,7 +110,6 @@ fn named_way_starts_use_temper_and_print_ignored_values() {
         let call = root.submit(f::extended(argv, &["--way", NAME]).as_slice());
         assert!(root.family_reads.is_empty() && root.reads.is_empty());
         let work = start(&root, call);
-        assert_eq!(work.command, kind);
         assert_eq!(work.way.as_deref(), Some(NAME.as_bytes()));
         assert_eq!(work.words.as_ref(), words);
         assert!(work.budget.is_none() && work.deadline.is_none() && work.approvals.is_none());
@@ -182,7 +181,6 @@ fn change_start_passes_work_values_and_ordered_dependencies() {
     );
     assert!(root.family_reads.is_empty());
     let work = start(&root, call);
-    assert_eq!(work.command, w::Command::Change);
     assert_eq!(work.words.as_ref(), CHANGE[2].as_bytes());
     assert_eq!(
         work.repository,
@@ -218,7 +216,7 @@ fn change_start_passes_work_values_and_ordered_dependencies() {
     assert!(!root.sends.contains_key(&call));
     serve_catalog(&mut root, call, w::WaysState::Stock, false);
     let work = start(&root, call);
-    assert_eq!((work.command, work.way, work.repository), (w::Command::Change, None, None));
+    assert_eq!((work.way, work.repository), (None, None));
     assert_eq!(work.budget, Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })));
     assert_eq!(work.deadline, Some(w::WorkDeadline::None));
     assert!(work.approvals.expect("explicitly no approval").is_empty());
@@ -316,19 +314,18 @@ fn default_starts_recheck_unread_ways_then_use_the_projects_default() {
     root.serving = None;
     serve_catalog(&mut root, call, own(), false);
     let work = start(&root, call);
-    assert_eq!((work.command, work.way), (w::Command::Goal, None));
+    assert_eq!(work.way, None);
     assert_eq!(root.notices.len(), 1);
 }
 
 fn assert_chat_start(root: &f::Harness, call: u32) {
-    let work = start(root, call);
-    assert_eq!((work.command, work.way), (w::Command::Chat, None));
+    let w::Request::StartChat(work) = sent(root, call, c::Scope::Project(PROJECT)) else { panic!("StartChat") };
     assert_eq!(work.words.as_ref(), b"hello");
     assert_eq!(work.budget, Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: 400 })));
 }
 
 #[test]
-fn chat_start_uses_start_work_for_stock_and_own_ways_and_prints_its_source() {
+fn chat_start_uses_start_chat_for_stock_and_own_ways_and_prints_its_source() {
     for (state, source, expected) in [
         (
             w::WaysState::Stock,
@@ -422,7 +419,7 @@ fn a_goal_in_a_way_milestone_sends_the_parent_instead_of_reading_ways() {
         Some(c::WorkRecipes { revision: REVISION, name: b"milestone".as_slice().into(), source: SOURCE.into() });
     root.serve(call, f::task_result(milestone));
     let work = start(&root, call);
-    assert_eq!((work.command, work.milestone, work.way), (w::Command::Goal, Some(ROOT), None));
+    assert_eq!((work.into, work.way), (Some(ROOT), None));
     assert_eq!(work.after.as_slice(), &[12, 4]);
 }
 
@@ -433,8 +430,8 @@ fn way_list_prints_the_states_and_preserves_the_wire_fields_in_json() {
         (own(), true, b"own ways at 41 (shop/.temper/ways)\n\
 refused: new revision has an unknown recipe\n\
 ignored: ways.toml: review: model extra: charter reviewer's settings offer no such model\n\
-hand-it-over  change  Hand it over  default\n\x20\x20ignored: build: model no-such: the deployment holds no such model\n".as_slice()),
-        (w::WaysState::Stock, true, b"stock ways\nrefused: new revision has an unknown recipe\nhand-it-over  change  Hand it over  default\n"),
+hand-it-over  change  Hand it over\n  takes repository, priority\n  default\n\x20\x20ignored: build: model no-such: the deployment holds no such model\n".as_slice()),
+        (w::WaysState::Stock, true, b"stock ways\nrefused: new revision has an unknown recipe\nhand-it-over  change  Hand it over\n  takes repository, priority\n  default\n"),
         (w::WaysState::Unread, false, b".temper/ not read yet\n"),
     ] {
         let call = root.submit(&["way", "list", "--project", "shop"]);
@@ -451,14 +448,14 @@ hand-it-over  change  Hand it over  default\n\x20\x20ignored: build: model no-su
         "state":{"own":{"revision":41,"source":"shop/.temper/ways"}},
         "refused":"new revision has an unknown recipe",
         "ignored":["review: model extra: charter reviewer's settings offer no such model"],
-        "offered":[{"name":"hand-it-over","command":"change","headline":"Hand it over","line":"One producer and one reviewer","default":true,
+        "offered":[{"name":"hand-it-over","start":"change","inputs":["repository","priority"],"headline":"Hand it over","line":"One producer and one reviewer","default":true,
                     "ignored":["build: model no-such: the deployment holds no such model"]}]
     }"#).expect("expected wire fields");
     assert_eq!(actual, expected);
 }
 
 #[test]
-fn way_list_prints_a_landing_exit_without_a_command_in_text_and_json() {
+fn way_list_prints_a_landing_exit_without_a_start_in_text_and_json() {
     const ARGV: [&str; 4] = ["way", "list", "--project", "shop"];
     let mut root = root();
     let ways = w::Ways {
@@ -466,7 +463,8 @@ fn way_list_prints_a_landing_exit_without_a_command_in_text_and_json() {
         refused: None,
         offered: List::from_boxed(Box::new([w::OfferedWay {
             name: b"land".as_slice().into(),
-            command: None,
+            start: None,
+            inputs: List::with_capacity(0),
             headline: b"Land what you and the agent made".as_slice().into(),
             line: None,
             default: false,
@@ -485,9 +483,9 @@ fn way_list_prints_a_landing_exit_without_a_command_in_text_and_json() {
         if json {
             let actual: serde_json::Value = serde_json::from_slice(&answer.stdout).unwrap();
             assert_eq!(actual["offered"][0]["name"], "land");
-            assert_eq!(actual["offered"][0].get("command"), Some(&serde_json::Value::Null));
+            assert_eq!(actual["offered"][0].get("start"), Some(&serde_json::Value::Null));
         } else {
-            assert_eq!(answer.stdout.as_ref(), b"stock ways\nland  Land what you and the agent made\n");
+            assert_eq!(answer.stdout.as_ref(), b"stock ways\nland  landing exit  Land what you and the agent made\n");
         }
     }
 }

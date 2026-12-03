@@ -18,7 +18,7 @@ const CHANGE_PATH: &[u8] = b".temper/ways/change.toml";
 
 pub(super) fn chat(world: &mut World) -> (u64, engine::Assignment) {
     host_stock(world);
-    let (chat, _, _) = started(start(world, 180, chat_request()), b"chat");
+    let (chat, _, _) = started(begin_chat(world, 180, chat_request()), b"chat");
     (chat, first_turn(world, chat))
 }
 
@@ -789,7 +789,7 @@ pub(super) fn asking_handover(
     if always == Always::Chat {
         request.words = b"Make the change\nAsks: always".as_slice().into();
     }
-    let (chat, _, _) = started(start(&mut world, 180, request), b"chat");
+    let (chat, _, _) = started(begin_chat(&mut world, 180, request), b"chat");
     let first = first_turn(&mut world, chat);
     let why = if always == Always::Asker { b"Checked changes\nAsks: always".as_slice() } else { b"Checked changes" };
     super::multiple::deliver_exit_with_body(&mut world, &first, HAND, b"Proposed change", why);

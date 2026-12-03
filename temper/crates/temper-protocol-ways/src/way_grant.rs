@@ -49,7 +49,7 @@ impl GrantValue {
     fn read(name: &[u8]) -> Option<Self> {
         match Place::GrantValue.named(name) {
             Some(SchemaName::GrantValue(value)) => Some(value),
-            Some(SchemaName::Key(_) | SchemaName::Command(_) | SchemaName::Kind(_) | SchemaName::GrantLine(_)) => {
+            Some(SchemaName::Key(_) | SchemaName::Kind(_) | SchemaName::GrantLine(_)) => {
                 unreachable!("grant value rows name grant values");
             }
             None => None,

@@ -165,7 +165,7 @@ fn explicit_delegate_refused(world: &mut World, goal: &engine::Assignment) {
 #[test]
 fn a_goal_catches_up_and_closes_after_its_ceilings_narrow() {
     let mut world = world();
-    let mut call = work::call(engine::WorkCommand::Goal, Some(WAY));
+    let mut call = work::call(Some(WAY));
     call.values.budget = Some(tasks::TemplateBudget::Amount(200_000));
     let (task, _, _) = work::started(work::start(&mut world, 92, call), WAY);
     let goal = reviews::next_assignment(&mut world, 0);

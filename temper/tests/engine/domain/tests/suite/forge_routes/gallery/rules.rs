@@ -44,7 +44,7 @@ fn start(world: &mut World, key: u8, source_prefix: &[u8]) -> (u64, u64) {
         .people
         .sign_in_person(world.signed_in.expect("owner session"))
         .expect("owner");
-    let request = ways::start_request(wire::Command::Change, BUDGET, b"Improve the example");
+    let request = ways::start_request(BUDGET, b"Improve the example");
     assert!(request.way.is_none());
     let outcome = ways::application(world, key, wire::Request::StartWork(request));
     let forge_top::WorkOutcome::Started { task, way, source, ignored } = outcome else { panic!("start: {outcome:?}") };

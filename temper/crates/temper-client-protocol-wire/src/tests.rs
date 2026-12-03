@@ -1493,10 +1493,7 @@ fn a_ways_batch_read_round_trips_names_defaults_and_text() {
     let read = v1::WaysBatchRead {
         project: PROJECT,
         offer: List::from_boxed(Box::new([b"hotfix".as_slice().into()])),
-        default: List::from_boxed(Box::new([v1::WaysDefault {
-            command: v1::Command::Change,
-            way: b"hotfix".as_slice().into(),
-        }])),
+        default: Some(b"hotfix".as_slice().into()),
         files: List::from_boxed(Box::new([v1::BatchFile {
             path: b".temper/ways/hotfix.toml".as_slice().into(),
             // File payloads are bytes: the judgement, not the wire, diagnoses bad UTF-8.

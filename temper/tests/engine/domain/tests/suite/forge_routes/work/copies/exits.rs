@@ -21,7 +21,7 @@ fn section(run: &engine::Assignment) -> Option<Box<[u8]>> {
 
 fn start_chat(world: &mut World) -> engine::Assignment {
     host_stock(world);
-    let (task, _, _) = started(start(world, 181, chat_request()), b"chat");
+    let (task, _, _) = started(begin_chat(world, 181, chat_request()), b"chat");
     first_turn(world, task)
 }
 

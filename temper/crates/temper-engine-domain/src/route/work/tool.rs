@@ -1,12 +1,14 @@
-//! A run uses its work's recipes, or a standing role starts its command's default way
+//! A run uses its work's recipes, or a standing role starts one of its granted ways
 //! (temper/docs/design/domain/ways/README.md, 6 and 10).
 use super::{Decision, Domain, Env, Limits, Refusal, Requester, Start, core, offers, people, tasks};
 use crate::{RoleWork, route::forge_route::ChangeRefused};
 
 use jig_domain_contract::requests::Caller;
 
-use temper_engine_domain_ways::work::offers::{self as catalog_offers, Catalog};
-use temper_protocol_temper_dir::Command;
+use temper_engine_domain_ways::work::offers::{
+    self as catalog_offers, Origin, StartExecutor, start_executor, start_recipe,
+};
+use temper_protocol_temper_dir::Way;
 use temper_protocol_ways::Grant;
 
 pub(in crate::route) use temper_engine_domain_procedures::work_tools::{
@@ -18,29 +20,25 @@ pub(in crate::route) fn starts_way(domain: &Domain, project: u32, work: &RoleWor
     temper_engine_domain_procedures::work_tools::starts_way(&domain.forge, project, work)
 }
 
-pub(in crate::route) fn start(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
-    caller: &Caller,
-    mut call: Start,
-    spend: u64,
-    grant: Option<&Grant>,
-) -> Result<core::Delegate, ChangeRefused> {
-    let member = prepare(domain, env, decision, caller, &mut call, grant)?;
-    Ok(task_member(member, spend))
+pub(in crate::route) struct Selected {
+    person: u64,
+    way: Way,
+    origin: Origin,
 }
 
-pub(in crate::route) fn prepare(
-    domain: &mut Domain,
-    env: &Env<Limits>,
-    decision: &mut Decision,
+impl Selected {
+    pub(in crate::route) fn way(&self) -> &Way {
+        &self.way
+    }
+}
+
+pub(in crate::route) fn select(
+    domain: &Domain,
     caller: &Caller,
-    call: &mut Start,
+    call: &Start,
     grant: Option<&Grant>,
-) -> Result<core::Delegate, ChangeRefused> {
+) -> Result<Selected, ChangeRefused> {
     let task = &caller.context;
-    let requester = Requester::Task(task.task);
     let tasks::Party::Person(person) = task.requester else {
         return Err(role_refused(super::words(b"the task has no person requester")));
     };
@@ -52,32 +50,43 @@ pub(in crate::route) fn prepare(
         Err(why) => return Err(role_refused(why)),
     };
     let wanted = call.way.as_deref();
-    if wanted.is_none()
-        && let Catalog::Stock = catalog
-    {
-        return Err(ask_person(&[b"name a granted way to set its landing values in a stock project"]));
-    }
-    if let Some(name) = wanted.or(catalog_offers::default(&catalog, call.command))
-        && !allowed(grant, name)
-    {
-        return Err(disallowed(grant, &catalog, name, call.command));
-    }
-    let (way, command) = match offers::select_role(domain, call.project, &catalog, wanted, call.command) {
-        Ok(selected) => selected,
-        Err(why) => return Err(role_refused(why)),
+    let way = if let Some(name) = wanted {
+        if !allowed(grant, name) {
+            return Err(disallowed(grant, name));
+        }
+        offers::named(domain, call.project, &catalog, name)
+    } else if let Some(grant) = grant {
+        match catalog_offers::granted(&catalog, &grant.ways) {
+            Ok(Some(way)) => Ok(way),
+            Ok(None) => return Err(ask_person(&[b"none of the granted ways is offered for a start"])),
+            Err(why) => Err(why),
+        }
+    } else {
+        offers::select(domain, call.project, &catalog, None)
     };
-    if !allowed(grant, &way.name) {
-        return Err(disallowed(grant, &catalog, &way.name, call.command));
+    match way {
+        Ok(way) => Ok(Selected { person, way, origin: catalog.origin() }),
+        Err(why) => Err(role_refused(why)),
     }
-    let selection = super::Selection {
-        person,
-        start: super::StartRecipe::Way(way),
-        origin: catalog.origin(),
-        grant,
-        roster: Some(&caller.roster),
+}
+
+pub(in crate::route) fn prepare(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    caller: &Caller,
+    call: &Start,
+    grant: Option<&Grant>,
+    selected: Selected,
+) -> Result<core::Delegate, ChangeRefused> {
+    let Selected { person, way, origin } = selected;
+    let requester = if start_executor(start_recipe(&way)) == StartExecutor::Gathering {
+        Requester::Person(person)
+    } else {
+        Requester::Task(caller.context.task)
     };
-    call.command = command;
-    let requester = if command == Command::Milestone { Requester::Person(person) } else { requester };
+    let selection =
+        super::Selection { person, start: super::StartRecipe::Way(way), origin, grant, roster: Some(&caller.roster) };
     let values =
         super::Making { call, requester, offer: caller.creating_offer.as_deref(), caller: Some(&caller.delegation) };
     let member = match super::root_member(domain, env, decision, values, selection) {

@@ -1,10 +1,10 @@
 //! Work routing vocabulary (temper/docs/design/domain/ways/README.md, 3 and 6).
-use super::{Unresolved, WorkValues};
+use super::{Unresolved, WorkDeadline, WorkValues};
 use alloc::boxed::Box;
-use jig_domain_core_vocabulary::people;
+use jig_domain_core_vocabulary::{people, tasks::TemplateBudget};
 use temper_engine_domain_forge_vocabulary::DraftRepository;
-use temper_protocol_temper_dir::{self as method, Command};
-pub use temper_protocol_temper_dir::{Approval as WorkApproval, Command as WorkCommand, Freshness as WorkFreshness};
+use temper_protocol_temper_dir as method;
+pub use temper_protocol_temper_dir::{Approval as WorkApproval, Freshness as WorkFreshness};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Requester {
@@ -16,8 +16,6 @@ pub enum Requester {
 #[derive(Debug)]
 pub enum Refusal {
     Unread,
-    NotOffered(Box<[u8]>),
-    NotFitting(Box<[u8]>),
     Unresolved(Unresolved),
     Damaged { revision: u64, fault: method::Fault },
     Approval(Box<[u8]>),
@@ -29,14 +27,24 @@ pub enum Refusal {
 #[derive(Clone, Hash, Debug, PartialEq, Eq)]
 pub struct StartWork {
     pub project: u32,
-    pub command: WorkCommand,
     pub way: Option<Box<[u8]>>,
     pub words: Box<[u8]>,
     pub repository: Option<DraftRepository>,
-    pub milestone: Option<u64>,
+    pub into: Option<u64>,
     pub after: Box<[u64]>,
     pub values: WorkValues,
     pub llm: Option<WorkLlm>,
+}
+
+/// A chat starts its own recipe, independently of the offered ways.
+#[derive(Clone, Hash, Debug, PartialEq, Eq)]
+pub struct StartChat {
+    pub project: u32,
+    pub words: Box<[u8]>,
+    pub budget: Option<TemplateBudget>,
+    pub deadline: Option<WorkDeadline>,
+    pub llm: Option<WorkLlm>,
+    pub after: Box<[u64]>,
 }
 
 /// Names as given by the starter, including values that are not offered.
@@ -65,7 +73,8 @@ pub enum WorkWaysState {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OfferedWorkWay {
     pub name: Box<[u8]>,
-    pub command: Option<WorkCommand>,
+    pub start: Option<Box<[u8]>>,
+    pub inputs: Box<[Box<[u8]>]>,
     pub headline: Box<[u8]>,
     pub line: Option<Box<[u8]>>,
     pub default: bool,
@@ -73,14 +82,13 @@ pub struct OfferedWorkWay {
 }
 
 #[must_use]
-pub fn creation(project: u32, command: Command, words: Box<[u8]>) -> StartWork {
+pub fn creation(project: u32, words: Box<[u8]>) -> StartWork {
     StartWork {
         project,
-        command,
         way: None,
         words,
         repository: None,
-        milestone: None,
+        into: None,
         after: Box::new([]),
         values: WorkValues::EMPTY,
         llm: None,

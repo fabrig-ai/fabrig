@@ -8,11 +8,8 @@ use jig_domain_contract::{
 };
 use skein_lib::{Decimal, List, Queue, ReplyTo, Token, bytes};
 use temper_engine_domain_translate::offered_goals::{amount, short_budget};
-use temper_engine_domain_ways::{
-    WorkValues,
-    work::{party, tool_refusal_words},
-};
-use temper_protocol_temper_dir::{Command, Take};
+use temper_engine_domain_ways::work::{party, tool_refusal_words};
+use temper_protocol_temper_dir::Take;
 
 /// The original application identity, passed only between trusted engine parts.
 #[derive(Clone, Copy, Hash, Debug)]
@@ -87,7 +84,7 @@ pub(super) fn start(
         offer.offer.title.clone()
     };
     let documents = if exit.takes.contains(&Take::Documents) { offer.offer.documents } else { None };
-    let call_start = work_start(call.project, Command::Milestone, None, words);
+    let call_start = temper_engine_domain_ways::work::creation(call.project, words);
     let member = work::delegate_exit_member(
         domain,
         env.wall,
@@ -137,20 +134,6 @@ pub(super) fn start(
     let opening = forge::MilestoneOpening { holder: call.task, offer: call.offer, plan: Some(Box::new(plan)) };
     if domain.forge.milestone_opening(&judge, request, token, retention, opening, out) {
         part(domain, request, call.project, Op::Delegate { task: call.task, batch: Box::new([member]) });
-    }
-}
-
-fn work_start(project: u32, command: Command, milestone: Option<u64>, words: Box<[u8]>) -> crate::StartWork {
-    crate::StartWork {
-        project,
-        command,
-        milestone,
-        words,
-        way: None,
-        repository: None,
-        after: Box::default(),
-        values: WorkValues::EMPTY,
-        llm: None,
     }
 }
 
@@ -332,10 +315,11 @@ fn goal_member(
         return Err(GoalError::Busy);
     }
     let words = bytes::concat(&[&goal.title, b"\n\n", &goal.words]);
-    let call = work_start(start.project, Command::Goal, Some(start.milestone), words);
+    let mut call = temper_engine_domain_ways::work::creation(start.project, words);
+    call.into = Some(start.milestone);
     let making =
         work::Making { call: &call, requester: work::Requester::Person(start.person), offer: creating, caller: None };
-    let work::Member { mut delegate, symbols, .. } = match work::make(domain, env.wall, parent, None, making) {
+    let work::Member { mut delegate, symbols, .. } = match work::gather(domain, env.wall, parent, making) {
         Ok(member) => member,
         Err(why) => return Err(GoalError::Refused(work_refusal(why))),
     };

@@ -218,7 +218,7 @@ pub(in super::super) fn accepted_goal() -> (World, u64, engine::Assignment) {
 
 fn accept_goal(world: &mut World, start_key: u8, offer_key: u8) -> (u64, engine::Assignment) {
     host_stock(world);
-    let (chat, _, _) = started(start(world, start_key, chat_request()), b"chat");
+    let (chat, _, _) = started(begin_chat(world, start_key, chat_request()), b"chat");
     let run = first_turn(world, chat);
     deliver_exit(world, &run, GOAL_WAY, b"Proposed goal");
     let goal = accept_work_at(world, chat, 1, offer_key);

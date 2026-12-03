@@ -84,7 +84,7 @@ fn world(settle_status: bool) -> World {
 }
 
 fn start_milestone(world: &mut World) -> (u64, String) {
-    let mut call = work::call(engine::WorkCommand::Milestone, Some(WAY));
+    let mut call = work::call(Some(WAY));
     call.words = [TITLE, b"\nExamples ship together."].concat().into();
     call.values = WorkValues { budget: Some(tasks::TemplateBudget::Amount(MILESTONE_BUDGET)), ..WorkValues::EMPTY };
     let (task, _, _) = work::started(work::start(world, 106, call), WAY);
@@ -99,9 +99,9 @@ fn start_milestone(world: &mut World) -> (u64, String) {
 }
 
 fn start_goal(world: &mut World, milestone: u64) -> engine::Assignment {
-    let mut call = work::call(engine::WorkCommand::Goal, None);
+    let mut call = work::call(None);
     call.words = b"Polish the second example".as_slice().into();
-    call.milestone = Some(milestone);
+    call.into = Some(milestone);
     call.values = WorkValues { budget: Some(tasks::TemplateBudget::Amount(GOAL_BUDGET)), ..WorkValues::EMPTY };
     let at = world.assigned.len();
     let (task, _, _) = work::started(work::start(world, 107, call), WAY);

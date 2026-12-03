@@ -130,13 +130,9 @@ impl Prepared {
 
 fn overlay(last: &forge::DotTemperRevision, batch: WaysBatchRead) -> Prepared {
     let WaysBatchRead { project: _, offer, default, files } = batch;
-    let mut defaults = List::uncapped();
-    for row in &default {
-        defaults.push((row.command, row.way.as_ref())).expect("one entry per submitted default");
-    }
     let old = offers::file(last, WAYS_TOML);
     let old_text = if let Some(file) = old { file.bytes.as_ref() } else { b"" };
-    let text = batch_ways_toml(old_text, &offer, defaults.as_slice());
+    let text = batch_ways_toml(old_text, &offer, default.as_deref());
     let mut overlay = Map::uncapped();
     let mut outside = List::uncapped();
     for file in files {
@@ -388,7 +384,7 @@ mod tests {
                 WaysBatchRead {
                     project: 1,
                     offer: Box::new([b"hand-it-over".as_slice().into()]),
-                    default: Box::default(),
+                    default: None,
                     files,
                 },
             );

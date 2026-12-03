@@ -192,14 +192,13 @@ fn start(world: &mut World, key: u8, request: wire::StartWork, expected: &[u8]) 
 }
 
 fn gathering(world: &mut World, key: u8, way: &[u8], goals: u16) -> u64 {
-    let mut request =
-        ways::start_request(wire::Command::Milestone, u64::from(goals) * GOAL_BUDGET, b"Polish the examples");
+    let mut request = ways::start_request(u64::from(goals) * GOAL_BUDGET, b"Polish the examples");
     request.way = Some(way.into());
     start(world, key, request, way)
 }
 
 fn start_change(world: &mut World, key: u8, way: &[u8], words: &[u8]) -> u64 {
-    let mut request = ways::start_request(wire::Command::Change, CHANGE_BUDGET, words);
+    let mut request = ways::start_request(CHANGE_BUDGET, words);
     request.way = Some(way.into());
     start(world, key, request, way)
 }
@@ -212,8 +211,8 @@ struct Goal {
 }
 
 fn build_goal(world: &mut World, gathering: u64, key: u8, file: &'static [u8]) -> Goal {
-    let mut request = ways::start_request(wire::Command::Goal, GOAL_BUDGET, b"Polish one example");
-    request.milestone = Some(gathering);
+    let mut request = ways::start_request(GOAL_BUDGET, b"Polish one example");
+    request.into = Some(gathering);
     let at = world.assigned.len();
     let goal = start(world, key, request, NIGHT_BATCH);
     let run = reviews::next_assignment(world, at);

@@ -112,6 +112,17 @@ pub fn to_root(
                         request: root::Application::StartWork(Box::new(work::start(value))),
                     }));
                 }
+                w::Request::StartChat(value) => {
+                    return Ok(root::Event::Party(root::PartyInput::Application {
+                        scope,
+                        reply_to,
+                        sign_in,
+                        key,
+                        digest,
+                        carried,
+                        request: root::Application::StartChat(Box::new(work::chat(value))),
+                    }));
+                }
                 w::Request::MoveWork(value) => {
                     return Ok(root::Event::Party(root::PartyInput::Application {
                         scope,
@@ -307,6 +318,7 @@ pub fn to_root(
                         | w::Request::AcceptOffer(_)
                         | w::Request::Attend(_)
                         | w::Request::StartWork(_)
+                        | w::Request::StartChat(_)
                         | w::Request::MoveWork(_)
                         | w::Request::TierAct(_)
                         | w::Request::Adopt(_)

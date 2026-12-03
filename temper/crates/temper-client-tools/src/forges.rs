@@ -702,6 +702,7 @@ fn restore(state: &mut Forges, env: &Env<Limits>, key: Key, request: &jig_client
         | temper_client_protocol_wire::v1::Request::AddDevice(_)
         | temper_client_protocol_wire::v1::Request::RemoveDevice(_)
         | temper_client_protocol_wire::v1::Request::StartWork(_)
+        | temper_client_protocol_wire::v1::Request::StartChat(_)
         | temper_client_protocol_wire::v1::Request::MoveWork(_)
         | temper_client_protocol_wire::v1::Request::Install(_)
         | temper_client_protocol_wire::v1::Request::LinkClient(_)

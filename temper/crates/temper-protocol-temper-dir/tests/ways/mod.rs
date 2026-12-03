@@ -1,8 +1,7 @@
 use super::*;
 use temper_protocol_reaches::{Class, Kind, Subject};
 use temper_protocol_temper_dir::{
-    AgentCharter, Approval, Command, Executor, Freshness, Landing, Questions, Take, read_way, read_ways_toml,
-    stock_ways,
+    AgentCharter, Approval, Executor, Freshness, Landing, Questions, Take, read_way, read_ways_toml, stock_ways,
 };
 
 mod faults;
@@ -41,7 +40,7 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
     let names = [Box::from(b"hand-it-over".as_slice()), Box::from(b"milestone".as_slice())];
     assert_eq!(ways.offer.as_ref(), names.as_slice());
     assert_eq!(ways.chat.executor, agent(b"chat"));
-    assert_eq!(ways.default.as_ref(), [(Command::Change, names[0].clone()), (Command::Milestone, names[1].clone())]);
+    assert_eq!(ways.default, None);
     assert_eq!(
         ways.defaults.landing_base,
         Landing {

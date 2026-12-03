@@ -8,30 +8,10 @@ pub type Name = Box<[u8]>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WaysToml {
     pub offer: Box<[Name]>,
-    pub default: Box<[(Command, Name)]>,
+    pub default: Option<Name>,
     pub defaults: Defaults,
     pub tasks: Box<[Recipe]>,
     pub chat: Recipe,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Command {
-    Chat,
-    Change,
-    Goal,
-    Milestone,
-}
-
-impl Command {
-    #[must_use]
-    pub const fn name(self) -> &'static [u8] {
-        match self {
-            Self::Chat => b"chat",
-            Self::Change => b"change",
-            Self::Goal => b"goal",
-            Self::Milestone => b"milestone",
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -197,7 +177,8 @@ pub enum Producer {
 
 impl Recipe {
     /// Tracking after the recipe's omission rule, without changing its written value.
-    pub(crate) fn is_tracked(&self) -> bool {
+    #[must_use]
+    pub fn is_tracked(&self) -> bool {
         self.tracked.unwrap_or(self.holds == Some(Holding::Branch))
     }
 }

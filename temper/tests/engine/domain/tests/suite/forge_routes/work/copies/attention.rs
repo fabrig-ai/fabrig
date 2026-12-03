@@ -136,14 +136,14 @@ fn an_own_offers_watch_joins_two_chats_and_drops_a_started_offer() {
     world.fake_env.limits.limits.content_bytes = 2048;
     let mut world = adopted(world);
     host_stock(&mut world);
-    let (first, _, _) = started(start(&mut world, COPY_START, chat_request()), b"chat");
+    let (first, _, _) = started(begin_chat(&mut world, COPY_START, chat_request()), b"chat");
     let turn = first_turn(&mut world, first);
     watch_offers(&mut world);
     assert!(watched_offers(&mut world).rows.is_empty());
     deliver_exit(&mut world, &turn, LAND, b"First patch");
     assert_eq!(numbers(&watched_offers(&mut world)), [(first, 1)]);
 
-    let (second, _, _) = started(start(&mut world, 182, chat_request()), b"chat");
+    let (second, _, _) = started(begin_chat(&mut world, 182, chat_request()), b"chat");
     let turn = first_turn(&mut world, second);
     deliver_exit(&mut world, &turn, LAND, b"Other patch");
     assert_eq!(numbers(&watched_offers(&mut world)), [(first, 1), (second, 1)]);

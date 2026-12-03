@@ -12,10 +12,10 @@ pub use temper_engine_domain_boundary::{
     DocumentsVersionsPage, EditedDocument, Event, Fact, FollowNeed, ForgeBriefKind, ForgeRead, ForgeReadAnswer,
     ForgeRepository, ForgeStart, ForgeWorkspace, HeldAreas, JobDiagnostic, JobDiagnosticEnding, JournalStop, Link,
     LinkedDocument, Missing, OfferedWorkWay, Parts, PartyInput, PartyRequest, Preparation, ProjectChartersDiagnostic,
-    ProjectChartersFault, Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartWork,
-    StoreInput, StoreRequest, TRIALS_SUBJECT, TaskDetails, TrialRow, TryAnswer, Unsettled, WaysBatchAnswer,
-    WaysBatchRead, WaysDefault, WorkApproval, WorkClassesDiagnostic, WorkCommand, WorkFreshness, WorkLlm, WorkWays,
-    WorkWaysState, WorkerInput, WorkerRequest, YourReview,
+    ProjectChartersFault, Released, Request, RunDiagnostic, RunRefusalDiagnostic, SetupEnd, SetupOutcome, StartChat,
+    StartWork, StoreInput, StoreRequest, TRIALS_SUBJECT, TaskDetails, TrialRow, TryAnswer, Unsettled, WaysBatchAnswer,
+    WaysBatchRead, WorkApproval, WorkClassesDiagnostic, WorkFreshness, WorkLlm, WorkWays, WorkWaysState, WorkerInput,
+    WorkerRequest, YourReview,
 };
 pub use temper_engine_domain_boundary::{
     Call, ChangeAfter, ChangeBranch, ChangeCall, ChangeLanding, ChangeLlm, ChangeQuestions, DocumentAction,

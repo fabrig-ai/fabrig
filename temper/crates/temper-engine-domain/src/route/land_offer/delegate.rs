@@ -7,11 +7,12 @@ use jig_domain_contract::{
     requests::{self, ApplicationScope, PartyIntent},
 };
 use skein_lib::{Decimal, List, Queue, bytes};
+use temper_engine_domain_ways::work::offers::{StartExecutor, recipe_executor};
 use temper_engine_domain_ways::{
     WorkValues,
     work::{bounded_text, party, tool_refusal_words},
 };
-use temper_protocol_temper_dir::{Command, Take};
+use temper_protocol_temper_dir::Take;
 
 #[expect(clippy::too_many_arguments, reason = "the accept envelope and the checked exit meet at the application part")]
 pub(super) fn start(
@@ -64,17 +65,10 @@ fn prepare(
     creating: Option<&work::CreatingOffer>,
 ) -> Result<(people::Member, Option<skein_forge::api::Commit>), forge::ApplicationOutcome> {
     let recipe = exit.resolved.recipes.named(&exit.resolved.start).expect("the resolution includes its start recipe");
-    let command = match recipe.template.executor {
-        tasks::RecipeExecutor::Procedure { connector, code }
-            if connector == domain.config.forge_connector && code == super::forge_route::CHANGE_CODE =>
-        {
-            Command::Change
-        }
-        tasks::RecipeExecutor::Agent(_) => Command::Goal,
-        tasks::RecipeExecutor::Procedure { .. } | tasks::RecipeExecutor::Person(_) => {
-            return Err(refused(call, forge::LandRefusal::DelegateNotAccepted));
-        }
-    };
+    let executor = recipe_executor(recipe, domain.config.forge_connector, super::forge_route::CHANGE_CODE);
+    if executor == StartExecutor::Gathering {
+        return Err(refused(call, forge::LandRefusal::DelegateNotAccepted));
+    }
     let repository = domain
         .forge
         .repository_tag(call.project, offer.repository)
@@ -90,11 +84,10 @@ fn prepare(
     };
     let start = crate::StartWork {
         project: call.project,
-        command,
         way: None,
         words,
         repository: None,
-        milestone: None,
+        into: None,
         after: match after {
             Some(task) => Box::new([task]),
             None => Box::new([]),
@@ -116,7 +109,7 @@ fn prepare(
         Ok(member) => member,
         Err(why) => return Err(refusal(why)),
     };
-    if command == Command::Change
+    if executor == StartExecutor::Change
         && let Some(commit) = documents.take()
     {
         let mut parameters = List::uncapped();

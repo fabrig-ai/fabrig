@@ -799,6 +799,7 @@ fn restored(ask: &Ask, json: bool) -> Option<Pending> {
         | w::Request::RemoveDevice(_)
         | w::Request::Checkpoint
         | w::Request::StartWork(_)
+        | w::Request::StartChat(_)
         | w::Request::MoveWork(_)
         | w::Request::TryAccount(_) => return None,
     };

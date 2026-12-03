@@ -81,6 +81,7 @@ pub(super) fn told(state: &mut Forges, env: &Env<Limits>, told: &Told, out: &mut
                 | w::Request::Attend(_)
                 | w::Request::AcceptOffer(_)
                 | w::Request::StartWork(_)
+                | w::Request::StartChat(_)
                 | w::Request::MoveWork(_)
                 | w::Request::TierAct(_)
                 | w::Request::FollowAct(_)

@@ -178,7 +178,7 @@ fn nested_world(world: World, way: &[u8]) -> World {
 }
 
 fn start_outer(world: &mut World, deadline: Option<Wall>) -> u64 {
-    let mut request = call(Command::Goal, None);
+    let mut request = call(None);
     request.values.budget = Some(tasks::TemplateBudget::Amount(190_000));
     request.values.deadline = deadline.map(WorkDeadline::At);
     let (parent, _, _) = started(start(world, 151, request), b"nest");
@@ -188,11 +188,11 @@ fn start_outer(world: &mut World, deadline: Option<Wall>) -> u64 {
 fn milestone_goal() -> (World, u64, engine::Assignment) {
     let mut world = world();
     worker(&mut world);
-    let mut request = call(Command::Milestone, Some(GATHER));
+    let mut request = call(Some(GATHER));
     request.values.budget = Some(tasks::TemplateBudget::Amount(200_000));
     let (milestone, _, _) = started(start(&mut world, 151, request), GATHER);
-    let mut request = call(Command::Goal, None);
-    request.milestone = Some(milestone);
+    let mut request = call(None);
+    request.into = Some(milestone);
     request.values.budget = Some(tasks::TemplateBudget::Amount(148_632));
     let (goal, _, _) = started(start(&mut world, 152, request), GATHER);
     let run = assigned(&mut world, goal);
@@ -473,7 +473,7 @@ fn a_standing_role_uses_the_project_defaults_without_setting_values() {
     let mut world = method_world(
         unadopted(),
         &[
-            (WAY_FILE, b"offer = ['deliver', 'give']\n[default]\ngoal = 'deliver'\nchange = 'give'\n"),
+            (WAY_FILE, b"offer = ['give', 'deliver']\ndefault = 'deliver'\n"),
             (CHARTER, CHARTER_WORDS),
             (b".temper/ways/give.toml", GIVE),
             (b".temper/ways/deliver.toml", GOAL),
@@ -490,9 +490,10 @@ fn a_standing_role_uses_the_project_defaults_without_setting_values() {
     ] {
         role_refused(&mut world, &role, call, one_change(flags), member);
     }
-    for (call, tool, way) in
-        [(96, goal_tool(None, false), b"deliver".as_slice()), (97, one_change(change(None)), b"give")]
-    {
+    for (call, tool, way) in [
+        (96, goal_tool(None, false), b"deliver".as_slice()),
+        (97, one_change(ChangeCall::words(b"Read the project".as_slice().into(), None)), b"deliver"),
+    ] {
         let task = delegated(&mut world, &role, call, tool);
         assert_eq!(live_task(&world, task).requester, tasks::Party::Task(role.task));
         assert_eq!(live_task(&world, task).work, task);
@@ -531,9 +532,9 @@ fn granted_world(default: &[u8]) -> World {
     let stock =
         temper_protocol_temper_dir::stock_ways().iter().find(|way| way.name == b"change").expect("stock change way");
     let offers = skein_lib::bytes::concat(&[
-        b"offer = ['change', 'fast', 'deliver', 'grind', 'gather']\n[default]\nchange = '",
+        b"offer = ['change', 'fast', 'deliver', 'grind', 'gather']\ndefault = '",
         default,
-        b"'\ngoal = 'grind'\n",
+        b"'\n",
     ]);
     let mut world = method_world(
         unadopted(),
@@ -563,12 +564,13 @@ fn assert_role_work(world: &World, role: u64, task: u64, name: &[u8]) {
 
 #[test]
 fn a_role_starts_its_granted_change_goal_and_default() {
-    let mut world = granted_world(b"fast");
-    let role = role_with(&mut world, 151, 190_000, b"Watch the project\n\nWays: fast, deliver\n");
+    let mut world = granted_world(b"grind");
+    let role = role_with(&mut world, 151, 190_000, b"Watch the project\n\nWays: absent, fast, gather, deliver\n");
     for (call, tool, name) in [
         (91, role_change(named_way(b"fast")), b"fast".as_slice()),
         (92, role_goal(named_way(b"deliver")), b"deliver"),
         (93, one_change(change(None)), b"fast"),
+        (94, goal_tool(None, false), b"fast"),
     ] {
         let task = delegated(&mut world, &role, call, tool);
         assert_role_work(&world, role.task, task, name);
@@ -595,24 +597,23 @@ fn role_start_refusals_name_the_grant_before_checking_the_way() {
     let none = role_with(&mut world, 152, 25_000, b"Watch");
     let value = RoleWork { ci: Some(true), ..named_way(b"fast") };
     role_refused(&mut world, &none, 92, role_change(value.clone()), b"way: this standing role has no grant");
-    let role = role_with(&mut world, 153, 25_000, b"Watch\n\nWays: fast, deliver, missing, gather\n");
+    let role =
+        role_with(&mut world, 153, 25_000, b"Watch\n\nWays: fast, deliver, missing, gather\nMay set: producer\n");
     role_refused(&mut world, &role, 93, role_change(value), b"ci: the grant does not give this value");
-    for (call, work) in [(94, named_way(b"change")), (95, RoleWork::default())] {
-        role_refused(
-            &mut world,
-            &role,
-            call,
-            role_change(work),
-            b"way `change` is not in the grant; granted ways for `change`: fast;",
-        );
-    }
+    role_refused(
+        &mut world,
+        &role,
+        94,
+        role_change(named_way(b"change")),
+        b"way `change` is not in the grant; granted ways: fast, deliver, missing, gather;",
+    );
     role_refused(&mut world, &role, 96, role_change(named_way(b"missing")), b"way `missing` isn't offered");
     role_refused(
         &mut world,
         &role,
         97,
-        role_change(named_way(b"gather")),
-        b"starts with a gathering; it does not fit `change`",
+        one_change(ChangeCall { producer: Some(1), work: named_way(b"deliver"), ..change(None) }),
+        b"producer: way `deliver` starts with an agent; only a change takes a producer",
     );
     world.oracle_settle();
 }

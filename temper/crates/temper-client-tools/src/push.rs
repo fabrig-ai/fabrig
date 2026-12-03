@@ -253,6 +253,7 @@ pub(crate) fn told(state: &mut Devices, client: &Client, env: &Env<Limits>, told
                 | w::Request::TriageFinding(_)
                 | w::Request::Checkpoint
                 | w::Request::StartWork(_)
+                | w::Request::StartChat(_)
                 | w::Request::MoveWork(_)
                 | w::Request::Overturn(_) => return,
             };

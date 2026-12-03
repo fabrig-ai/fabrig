@@ -2,6 +2,8 @@
 pub(crate) mod args;
 mod printed;
 
+use args::StartDoor;
+
 use crate::{
     jig::{
         self,
@@ -35,7 +37,7 @@ struct Reading {
 enum Subject {
     List,
     Milestone(u64),
-    Catalog { command: w::Command, unread: Option<Unread> },
+    Catalog { command: StartDoor, unread: Option<Unread> },
 }
 #[derive(Debug)]
 struct Unread {
@@ -49,7 +51,7 @@ struct Pending {
 }
 #[derive(Debug)]
 enum Action {
-    Start { command: w::Command, project: u32 },
+    Start { door: Option<StartDoor>, project: u32 },
     Move,
 }
 pub(crate) struct Legacy {
@@ -83,7 +85,7 @@ impl Ways {
 }
 pub(crate) fn owns(call: &Call) -> bool {
     let row = args::row(call);
-    args::command(row).is_some() || row.name == args::LIST.name || row.name == args::UPDATE.name
+    args::door(row).is_some() || row.name == args::LIST.name || row.name == args::UPDATE.name
 }
 
 fn finish(called: Called, printed: jig::Printed, out: &mut Queue<Out>) {
@@ -148,7 +150,7 @@ pub(crate) fn ready(state: &mut Ways, client: &Client, env: &Env<Limits>, out: &
             continue;
         };
         let row = args::row(&called.call);
-        let subject = if let Some(command) = args::command(row) {
+        let subject = if let Some(command) = args::door(row) {
             if args::named_way(&called.call) {
                 start(state, called, command, project, &env.limits, out);
                 continue;
@@ -276,7 +278,7 @@ pub(crate) fn page(
             if let Some(why) = args::way_conflict(&reading.called.call) {
                 fail(reading.called, why, out);
             } else {
-                start(state, reading.called, w::Command::Goal, reading.project, &env.limits, out);
+                start(state, reading.called, StartDoor::Goal, reading.project, &env.limits, out);
             }
             return None;
         }
@@ -313,7 +315,7 @@ pub(crate) fn page(
         expired(reading, client, out);
         return None;
     }
-    let command = command.clone();
+    let command = *command;
     match ways.state {
         w::WaysState::Unread => {
             let until = if let Some(unread) = unread {
@@ -331,7 +333,7 @@ pub(crate) fn page(
                 state.reading.insert(key, reading).expect("bounded calls");
             }
         }
-        w::WaysState::Stock if command == w::Command::Goal || command == w::Command::Milestone => {
+        w::WaysState::Stock if command == StartDoor::Goal || command == StartDoor::Milestone => {
             if let Some(why) = args::legacy_conflict(&reading.called.call) {
                 fail(reading.called, why, out);
                 return None;
@@ -349,15 +351,27 @@ pub(crate) fn page(
     None
 }
 
-fn start(state: &mut Ways, called: Called, command: w::Command, project: u32, limits: &Limits, out: &mut Queue<Out>) {
+fn start(state: &mut Ways, called: Called, command: StartDoor, project: u32, limits: &Limits, out: &mut Queue<Out>) {
     let request = match args::request(&called.call, command, project) {
         Ok(request) => request,
         Err(why) => return usage(called, why, out),
     };
-    send(state, called, w::Request::StartWork(request), c::Scope::Project(project), limits, out);
+    let request = if command == StartDoor::Chat {
+        w::Request::StartChat(w::StartChat {
+            project,
+            words: request.words,
+            budget: request.budget,
+            deadline: request.deadline,
+            llm: request.llm,
+            after: request.after,
+        })
+    } else {
+        w::Request::StartWork(request)
+    };
+    send(state, called, request, c::Scope::Project(project), limits, out);
 }
 fn send(state: &mut Ways, called: Called, request: w::Request, scope: c::Scope, limits: &Limits, out: &mut Queue<Out>) {
-    let action = action(&request).expect("way request");
+    let action = action(&request, args::door(args::row(&called.call))).expect("way request");
     let bounds = forge::wire_limits(&limits.domain.forge).expect("checked limits");
     let Ok(bytes) = (w::Requesting { request }).encode(&bounds) else {
         fail(called, b"work request is past the wire's bounds", out);
@@ -372,9 +386,12 @@ fn send(state: &mut Ways, called: Called, request: w::Request, scope: c::Scope, 
     state.pending.insert(key, Pending { action, called: Some(called) }).expect("bounded client requests");
     out.push(Out::Client { event: Event::Send { key, name, request } });
 }
-fn action(request: &w::Request) -> Option<Action> {
+fn action(request: &w::Request, door: Option<StartDoor>) -> Option<Action> {
     if let w::Request::StartWork(work) = request {
-        return Some(Action::Start { command: work.command.clone(), project: work.project });
+        return Some(Action::Start { door, project: work.project });
+    }
+    if let w::Request::StartChat(chat) = request {
+        return Some(Action::Start { door: Some(StartDoor::Chat), project: chat.project });
     }
     if let w::Request::MoveWork(_) = request {
         return Some(Action::Move);
@@ -388,7 +405,7 @@ pub(crate) fn told(state: &mut Ways, client: &Client, env: &Env<Limits>, told: &
     {
         let bounds = forge::wire_limits(&env.limits.domain.forge).expect("checked limits");
         if let Some(record) = wire::decode_requesting(&record.bytes, &bounds)
-            && let Some(action) = action(&record.request)
+            && let Some(action) = action(&record.request, None)
         {
             state.pending.insert(*key, Pending { action, called: None }).expect("bounded kept requests");
         }
@@ -417,9 +434,9 @@ fn answer(pending: &Pending, client: &Client, outcome: &Outcome, json: bool, lim
         if let Ok(answer) = w::Answer::decode(&bounds, &mut reader)
             && reader.is_empty()
         {
-            if let (Action::Start { command, .. }, w::Outcome::Started(started)) = (&pending.action, &answer.outcome) {
-                let mut result = printed::started(command, started, json, &limits.tools);
-                if *command == w::Command::Goal
+            if let (Action::Start { door, .. }, w::Outcome::Started(started)) = (&pending.action, &answer.outcome) {
+                let mut result = printed::started(*door, started, json, &limits.tools);
+                if *door == Some(StartDoor::Goal)
                     && result.status == 0
                     && let Some(called) = &pending.called
                     && let Some(Value::Text(text)) = value(&called.call, 2)
@@ -474,7 +491,7 @@ fn answer(pending: &Pending, client: &Client, outcome: &Outcome, json: bool, lim
 }
 fn action_name(action: &Action) -> &'static [u8] {
     match action {
-        Action::Start { command, .. } => printed::command(command),
+        Action::Start { door, .. } => printed::operation(*door),
         Action::Move => args::UPDATE.name,
     }
 }

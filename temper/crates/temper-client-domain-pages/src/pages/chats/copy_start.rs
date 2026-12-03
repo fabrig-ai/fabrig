@@ -50,23 +50,15 @@ impl Chats {
         } else {
             None
         };
-        let work = w::StartWork {
+        let work = w::StartChat {
             project,
-            command: w::Command::Chat,
-            way: None,
             words: self.words.clone(),
-            repository: None,
-            milestone: None,
             budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })),
             deadline: None,
-            priority: None,
             llm,
-            ci: None,
-            up_to_date: None,
-            approvals: None,
             after: List::with_capacity(0),
         };
-        let Some(request) = forge::findings::request(project, w::Request::StartWork(work), limits.forge) else {
+        let Some(request) = forge::findings::request(project, w::Request::StartChat(work), limits.forge) else {
             return;
         };
         *serial = serial.checked_add(1).expect("page keys fit");

@@ -35,11 +35,10 @@ fn start_work_wire_preserves_after_and_explicit_deadline_overrides() {
         let event = forge_request(&w::Requesting {
             request: w::Request::StartWork(w::StartWork {
                 project: 7,
-                command: w::Command::Goal,
                 way: None,
                 words: b"Fix the docs".as_slice().into(),
                 repository: None,
-                milestone: None,
+                into: Some(11),
                 budget: None,
                 deadline: Some(deadline),
                 priority: None,
@@ -55,9 +54,57 @@ fn start_work_wire_preserves_after_and_explicit_deadline_overrides() {
         else {
             panic!("work start");
         };
+        assert_eq!(start.into, Some(11));
         assert_eq!(start.after.as_ref(), &[9, 7, 9]);
         assert_eq!(start.values.deadline, Some(expected));
     }
+}
+
+#[test]
+fn chat_start_wire_reaches_the_chat_application_with_its_values() {
+    let event = forge_request(&w::Requesting {
+        request: w::Request::StartChat(w::StartChat {
+            project: 7,
+            words: b"Read the docs".as_slice().into(),
+            budget: Some(w::WorkBudget::Amount(w::WorkBudgetAmount { amount: 400 })),
+            deadline: Some(w::WorkDeadline::None),
+            llm: Some(w::WorkLlm { model: None, effort: Some(b"high".as_slice().into()), speed: None }),
+            after: List::from_boxed(Box::new([9])),
+        }),
+    });
+    let root::Event::Party(root::PartyInput::Application { request: root::Application::StartChat(chat), .. }) = event
+    else {
+        panic!("chat start");
+    };
+    assert_eq!(chat.project, 7);
+    assert_eq!(chat.words.as_ref(), b"Read the docs");
+    assert_eq!(chat.budget, Some(jig_domain_core::tasks::TemplateBudget::Amount(400)));
+    assert_eq!(chat.deadline, Some(ways::WorkDeadline::None));
+    assert_eq!(chat.llm.unwrap().effort.as_deref(), Some(b"high".as_slice()));
+    assert_eq!(chat.after.as_ref(), &[9]);
+}
+
+#[test]
+fn ways_wire_reports_the_start_executor_and_its_inputs() {
+    let value = root::WorkWays {
+        state: root::WorkWaysState::Stock,
+        refused: None,
+        offered: Box::new([root::OfferedWorkWay {
+            name: b"fix".as_slice().into(),
+            start: Some(b"change".as_slice().into()),
+            inputs: Box::new([b"repository".as_slice().into(), b"priority".as_slice().into()]),
+            headline: b"Fix".as_slice().into(),
+            line: None,
+            default: true,
+            ignored: Box::new([]),
+        }]),
+        ignored: Box::new([]),
+    };
+    let bytes = family::forge_read(root::ForgeReadAnswer::Ways(Box::new(value)), b"", &w::CEILINGS).unwrap();
+    let ways = w::Ways::decode(&w::CEILINGS, &mut Reader::new(&bytes)).unwrap();
+    let offered = ways.offered.get(0).unwrap();
+    assert_eq!(offered.start.as_deref(), Some(b"change".as_slice()));
+    assert_eq!(offered.inputs.as_slice(), [Box::from(b"repository".as_slice()), Box::from(b"priority".as_slice())]);
 }
 
 #[test]
@@ -1574,6 +1621,7 @@ fn install_and_manifest_paths_are_bounded_visible_paths_on_this_listener() {
                     let actual = match request {
                         root::Application::Checkpoint
                         | root::Application::StartWork(_)
+                        | root::Application::StartChat(_)
                         | root::Application::MoveWork { .. }
                         | root::Application::OpenChange(_)
                         | root::Application::WriteWays(_)
@@ -6037,10 +6085,7 @@ fn writing_ways_maps_the_batch_and_its_refusal() {
             batch: w::WaysBatchRead {
                 project: 19,
                 offer: List::from_boxed(Box::new([b"quick".as_slice().into()])),
-                default: List::from_boxed(Box::new([w::WaysDefault {
-                    command: w::Command::Change,
-                    way: b"quick".as_slice().into(),
-                }])),
+                default: Some(b"quick".as_slice().into()),
                 files: List::from_boxed(Box::new([w::BatchFile {
                     path: b".temper/ways/quick.toml".as_slice().into(),
                     text: b"wrong".as_slice().into(),
@@ -6058,10 +6103,7 @@ fn writing_ways_maps_the_batch_and_its_refusal() {
         root::Application::WriteWays(Box::new(root::WaysBatchRead {
             project: 19,
             offer: Box::new([b"quick".as_slice().into()]),
-            default: Box::new([root::WaysDefault {
-                command: root::WorkCommand::Change,
-                way: b"quick".as_slice().into()
-            }]),
+            default: Some(b"quick".as_slice().into()),
             files: Box::new([forge::DotTemperFile {
                 path: b".temper/ways/quick.toml".as_slice().into(),
                 bytes: b"wrong".as_slice().into()

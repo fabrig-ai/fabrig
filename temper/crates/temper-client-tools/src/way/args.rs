@@ -62,12 +62,20 @@ pub(crate) const UPDATE: Tool = Tool {
 pub(super) fn row(call: &Call) -> &Tool {
     crate::table::TOOLS.get(usize::from(call.tool)).expect("parsed tool")
 }
-pub(super) fn command(row: &Tool) -> Option<w::Command> {
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum StartDoor {
+    Chat,
+    Change,
+    Goal,
+    Milestone,
+}
+
+pub(super) fn door(row: &Tool) -> Option<StartDoor> {
     match row.name {
-        b"chat start" => Some(w::Command::Chat),
-        b"goal start" => Some(w::Command::Goal),
-        b"milestone new" => Some(w::Command::Milestone),
-        b"change start" => Some(w::Command::Change),
+        b"chat start" => Some(StartDoor::Chat),
+        b"goal start" => Some(StartDoor::Goal),
+        b"milestone new" => Some(StartDoor::Milestone),
+        b"change start" => Some(StartDoor::Change),
         _ => None,
     }
 }
@@ -167,7 +175,7 @@ fn approvals(call: &Call) -> Result<Option<List<w::WorkApproval>>, Usage> {
 
 #[cfg(test)]
 pub(crate) fn selects_ways(call: &Call) -> bool {
-    command(row(call)).is_some() && !has(call, b"way") && !has(call, b"template") && milestone(call).is_none()
+    door(row(call)).is_some() && !has(call, b"way") && !has(call, b"template") && milestone(call).is_none()
 }
 pub(super) fn template(call: &Call) -> bool {
     has(call, b"template")
@@ -221,7 +229,7 @@ pub(super) fn after(call: &Call) -> Result<List<u64>, Usage> {
 }
 
 pub(crate) fn check(call: &Call) -> Result<(), Usage> {
-    let Some(command) = command(row(call)) else { return Ok(()) };
+    let Some(command) = door(row(call)) else { return Ok(()) };
     for other in [b"template".as_slice(), b"charter", b"milestone", b"sub-agent", b"sub-agent-speed"] {
         pair(call, b"way", other)?;
     }
@@ -255,7 +263,7 @@ pub(crate) fn check(call: &Call) -> Result<(), Usage> {
     {
         return Err(invalid(call, b"deadline"));
     }
-    if command == w::Command::Change && !has(call, b"budget") && !has(call, b"as-allowed") {
+    if command == StartDoor::Change && !has(call, b"budget") && !has(call, b"as-allowed") {
         return Err(require(call, b"budget"));
     }
     if let Some(name) = text(call, b"repository") {
@@ -284,14 +292,14 @@ pub(crate) fn check(call: &Call) -> Result<(), Usage> {
         }
     }
     approvals(call)?;
-    if named_way(call) || command == w::Command::Change {
+    if named_way(call) || command == StartDoor::Change {
         after(call)?;
     }
     Ok(())
 }
 
-pub(super) fn request(call: &Call, command: w::Command, project: u32) -> Result<w::StartWork, Usage> {
-    let words = if command == w::Command::Milestone {
+pub(super) fn request(call: &Call, command: StartDoor, project: u32) -> Result<w::StartWork, Usage> {
+    let words = if command == StartDoor::Milestone {
         let name = text(call, b"name").expect("milestone name");
         match text(call, b"words") {
             Some(body) if !body.is_empty() => bytes::concat(&[name, b"\n\n", body]),
@@ -322,14 +330,13 @@ pub(super) fn request(call: &Call, command: w::Command, project: u32) -> Result<
     };
     Ok(w::StartWork {
         project,
-        command,
         way: owned(call, b"way"),
         words,
         repository: match text(call, b"repository") {
             Some(name) => repository(name),
             None => None,
         },
-        milestone: milestone(call),
+        into: milestone(call),
         budget,
         deadline,
         priority: match number(call, b"priority") {

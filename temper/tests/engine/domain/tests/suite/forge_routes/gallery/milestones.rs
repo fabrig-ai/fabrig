@@ -117,7 +117,7 @@ fn one_landing_milestone_lands_its_branch_whole() {
         .people
         .sign_in_person(world.signed_in.expect("owner sign-in"))
         .expect("owner");
-    let mut request = ways::start_request(wire::Command::Milestone, MILESTONE_BUDGET, TITLE);
+    let mut request = ways::start_request(MILESTONE_BUDGET, TITLE);
     request.way = Some(ONE_LANDING.into());
     let milestone = start(&mut world, START_MILESTONE, request, ONE_LANDING);
     let branch = format!("temper/{milestone}/g{milestone}");
@@ -128,7 +128,7 @@ fn one_landing_milestone_lands_its_branch_whole() {
         .map(|(key, call, file)| land_nested_goal(&mut world, milestone, branch, key, call, file));
     assert_eq!(branch_tip(&mut world, MAIN), main_before, "both goals land only into the milestone");
 
-    let mut request = ways::start_request(wire::Command::Change, GOAL_BUDGET, b"Post unrelated news");
+    let mut request = ways::start_request(GOAL_BUDGET, b"Post unrelated news");
     request.way = Some(HAND_IT_OVER.into());
     let other = start(&mut world, OTHER_CHANGE, request, HAND_IT_OVER);
     let producer = reviews::producer_for(&mut world, other);
@@ -213,8 +213,8 @@ fn check_after_clean_update(world: &mut World, landing: u64, branch: &[u8], head
 }
 
 fn land_nested_goal(world: &mut World, milestone: u64, branch: &[u8], key: u8, call: u64, file: &[u8]) -> (u64, u64) {
-    let mut request = ways::start_request(wire::Command::Goal, GOAL_BUDGET, b"Polish one example");
-    request.milestone = Some(milestone);
+    let mut request = ways::start_request(GOAL_BUDGET, b"Polish one example");
+    request.into = Some(milestone);
     let at = world.assigned.len();
     let goal = start(world, key, request, ONE_LANDING);
     let run = reviews::next_assignment(world, at);
@@ -298,7 +298,7 @@ fn begin_landing(world: &mut World, way: &[u8], approvals: Option<u32>) -> Landi
         .people
         .sign_in_person(world.signed_in.expect("owner sign-in"))
         .expect("owner");
-    let mut request = ways::start_request(wire::Command::Milestone, MILESTONE_BUDGET, b"Polish the examples");
+    let mut request = ways::start_request(MILESTONE_BUDGET, b"Polish the examples");
     request.way = Some(way.into());
     request.approvals = approvals.map(|people| {
         List::from_boxed(Box::new([wire::WorkApproval {
@@ -310,8 +310,8 @@ fn begin_landing(world: &mut World, way: &[u8], approvals: Option<u32>) -> Landi
     let root = start(world, START_MILESTONE, request, way);
     let main_before = branch_tip(world, MAIN);
 
-    let mut request = ways::start_request(wire::Command::Goal, GOAL_BUDGET, b"Polish the second example");
-    request.milestone = Some(root);
+    let mut request = ways::start_request(GOAL_BUDGET, b"Polish the second example");
+    request.into = Some(root);
     let at = world.assigned.len();
     let goal = start(world, ADD_GOAL, request, way);
     let goal_run = reviews::next_assignment(world, at);

@@ -1,18 +1,19 @@
 //! A work's start and move take the home tree, the core's admission and the keyed answer together.
 use super::*;
-use engine::{Application, ApplicationAnswer, StartWork, WorkCommand as Command, WorkWaysState};
+use engine::{Application, ApplicationAnswer, StartChat, StartWork, WorkWaysState};
 use forge_top::{ApplicationOutcome, WorkOutcome};
 use jig_domain_core as core;
 use jig_domain_core::test_access;
 use skein_lib::Wall;
 use temper_client_protocol_wire::v1::{self as wire, Record as _};
 use temper_engine_domain::ways::{WORK_LANDING, WorkDeadline, WorkValues};
+use temper_protocol_temper_dir as method;
 
 const PROJECT: u32 = 1;
 const WAY_FILE: &[u8] = b".temper/ways.toml";
 pub(super) const CHARTER: &[u8] = b".temper/charters/careful.md";
 pub(super) const CHARTER_WORDS: &[u8] = b"+++\nsettings = 'implementer'\n+++\nRead the brief, then name the risk.\n";
-const OFFER: &[u8] = b"offer = ['talk', 'give', 'grind', 'deliver', 'gather']\n[default]\ngoal = 'deliver'\n";
+const OFFER: &[u8] = b"offer = ['talk', 'give', 'grind', 'deliver', 'gather']\ndefault = 'deliver'\n";
 const TALK: &[u8] = b"headline = 'Talk it through'\nline = 'Ask about the code.'\nstart = 'talk'\n[tasks.talk]\nexecutor = { agent = 'careful' }\nconversation = true\n";
 const GIVE: &[u8] = b"headline = 'Give it'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'careful' }\ncontract = 'change'\n";
 const GOAL_FILE: &str =
@@ -134,14 +135,13 @@ pub(super) fn sharing_method(mut world: World) -> World {
     )
 }
 
-pub(super) fn call(command: Command, way: Option<&[u8]>) -> StartWork {
+pub(super) fn call(way: Option<&[u8]>) -> StartWork {
     StartWork {
         project: PROJECT,
-        command,
         way: way.map(Box::from),
         words: b"Fix a typo in the docs".as_slice().into(),
         repository: None,
-        milestone: None,
+        into: None,
         after: Box::new([]),
         llm: None,
         values: WorkValues { budget: Some(tasks::TemplateBudget::Amount(100)), ..WorkValues::EMPTY },
@@ -190,6 +190,10 @@ pub(super) fn start(world: &mut World, key: u8, call: StartWork) -> ApplicationA
 
 type Started = (u64, Box<[u8]>, Box<[Box<[u8]>]>);
 
+fn begin_chat(world: &mut World, key: u8, call: StartChat) -> ApplicationAnswer {
+    application(world, key, u64::from(key), Application::StartChat(Box::new(call)))
+}
+
 pub(super) fn started(answer: ApplicationAnswer, expected_way: &[u8]) -> Started {
     let ApplicationAnswer::Work(WorkOutcome::Started { task, way, source, ignored }) = answer else {
         panic!("start refused: {answer:?}");
@@ -202,6 +206,11 @@ fn refused(answer: ApplicationAnswer, text: &str) {
     let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("expected {text}: {answer:?}") };
     let words = std::str::from_utf8(&words).expect("refusal is text");
     assert!(words.contains(text), "{words:?} should name {text:?}");
+}
+
+fn exact_refusal(answer: ApplicationAnswer, text: &str) {
+    let ApplicationAnswer::Work(WorkOutcome::Refused { words }) = answer else { panic!("{answer:?}") };
+    assert_eq!(words.as_ref(), text.as_bytes());
 }
 
 pub(super) fn ways(world: &mut World) -> engine::WorkWays {
@@ -353,7 +362,7 @@ fn ways_preview_bounds_lines_at_utf8_boundaries() {
 }
 
 #[test]
-fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
+fn work_starts_take_the_named_recipe_the_default_or_the_first_non_landing_way() {
     let mut world = installed();
     let revision = world.root.project_temper_revision(PROJECT).expect("adopted method").number;
     let own = ways(&mut world);
@@ -361,16 +370,16 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
     assert_eq!(listed, revision);
     assert!(source.starts_with(b"org/repo at "));
     let mut gather = 0;
-    for (key, command, name, recipe, marked) in [
-        (152, Command::Change, b"give".as_slice(), b"change".as_slice(), true),
-        (153, Command::Goal, b"grind", b"goal", false),
-        (154, Command::Milestone, b"gather", b"milestone", true),
+    for (key, executor, name, recipe) in [
+        (152, b"change".as_slice(), b"give".as_slice(), b"change".as_slice()),
+        (153, b"agent", b"grind", b"goal"),
+        (154, b"gathering", b"gather", b"milestone"),
     ] {
-        let mut request = call(command, Some(name));
-        if command == Command::Milestone {
+        let mut request = call(Some(name));
+        if executor == b"gathering" {
             request.values.budget = Some(tasks::TemplateBudget::Amount(400));
         }
-        if command == Command::Goal {
+        if executor == b"agent" {
             request.llm =
                 Some(engine::WorkLlm { model: Some(b"not-offered".as_slice().into()), effort: None, speed: None });
         }
@@ -382,8 +391,9 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
         let work = test_access::core(world.root.test_engine()).work(task).unwrap();
         assert_eq!((work.revision, work.name.as_ref()), (listed, name));
         let offer = own.offered.iter().find(|way| way.name.as_ref() == name).unwrap();
-        assert_eq!((offer.command, offer.default), (Some(command), marked));
-        if command == Command::Goal {
+        assert_eq!(offer.start.as_deref(), Some(executor));
+        assert!(!offer.default);
+        if executor == b"agent" {
             assert_eq!(row.scope().cloned(), Some(tasks::CharterRef::Project(b"careful".as_slice().into())));
             assert_eq!(
                 ignored.as_ref(),
@@ -399,16 +409,16 @@ fn work_starts_take_the_named_start_recipe_the_default_or_the_first_fit() {
         } else {
             assert!(ignored.is_empty());
         }
-        if command == Command::Milestone {
+        if executor == b"gathering" {
             gather = task;
         }
     }
     assert_eq!(own.offered[0].headline.as_ref(), b"Talk it through");
     assert_eq!(own.offered[0].line.as_deref(), Some(b"Ask about the code.".as_slice()));
-    started(start(&mut world, 155, call(Command::Goal, None)), b"deliver");
-    assert_eq!((own.offered[0].command, own.offered[0].default), (None, false));
-    let mut new_goal = call(Command::Goal, None);
-    new_goal.milestone = Some(gather);
+    started(start(&mut world, 155, call(None)), b"deliver");
+    assert_eq!((own.offered[0].start.as_deref(), own.offered[0].default), (Some(b"agent".as_slice()), false));
+    let mut new_goal = call(None);
+    new_goal.into = Some(gather);
     let (goal, _, _) = started(start(&mut world, 157, new_goal), b"gather");
     let row = live_task(&world, goal);
     assert_eq!((row.work, row.recipe.as_deref()), (gather, Some(b"goal".as_slice())));
@@ -519,7 +529,7 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
         ),
         (157, None, None, None, whole.clone(), &[]),
     ] {
-        let mut request = call(Command::Goal, Some(b"modeled"));
+        let mut request = call(Some(b"modeled"));
         request.values.budget = Some(tasks::TemplateBudget::Amount(60));
         if key == 157 {
             request.values.llm = Some(whole.clone());
@@ -569,7 +579,7 @@ fn a_way_start_silently_drops_only_unusable_recipe_parts() {
         ),
     ] {
         let mut world = modeled(model_world(true, models), charter, executor);
-        let (task, _, ignored) = started(start(&mut world, 151, call(Command::Goal, Some(b"modeled"))), b"modeled");
+        let (task, _, ignored) = started(start(&mut world, 151, call(Some(b"modeled"))), b"modeled");
         assert!(ignored.is_empty(), "{executor}: {ignored:?}");
         assert_eq!(live_task(&world, task).llm().cloned(), expected, "{executor}");
         world.oracle_settle();
@@ -599,18 +609,18 @@ executor = { agent = "careful", model = "second-sol", effort = "low" }
             (b".temper/ways/gather.toml", gather.as_bytes()),
         ],
     );
-    let mut milestone = call(Command::Milestone, Some(b"gather"));
+    let mut milestone = call(Some(b"gather"));
     milestone.values.budget = Some(tasks::TemplateBudget::Amount(200));
     let (parent, _, _) = started(start(&mut world, 151, milestone), b"gather");
-    let mut goal = call(Command::Goal, None);
-    goal.milestone = Some(parent);
+    let mut goal = call(None);
+    goal.into = Some(parent);
     let (task, _, ignored) = started(start(&mut world, 152, goal), b"gather");
     assert!(ignored.is_empty());
     let row = live_task(&world, task);
     assert_eq!((row.work, row.recipe.as_deref()), (parent, Some(b"goal".as_slice())));
     assert_eq!(row.llm().cloned(), Some(main_choice(main_model(1, MEDIUM, None))));
 
-    let mut goal = call(Command::Goal, Some(b"delegate"));
+    let mut goal = call(Some(b"delegate"));
     // Fund the caller's live run and leave two run budgets to split with its child.
     let run_spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
     goal.values.budget = Some(tasks::TemplateBudget::Amount(3 * run_spend));
@@ -711,7 +721,7 @@ fn work_starts_keep_after_order_once_and_wait_only_on_live_tasks() {
     let live = prerequisite(&mut world, 151);
     let done = prerequisite(&mut world, 152);
     end_dependency(&mut world, 153, done, people::PersonResult::Report { words: b"Done".as_slice().into() });
-    let mut request = call(Command::Goal, None);
+    let mut request = call(None);
     request.after = Box::new([done, live, done]);
     let (task, _, _) = started(start(&mut world, 154, request), b"deliver");
     let row = live_task(&world, task);
@@ -728,7 +738,7 @@ fn work_starts_return_jigs_words_for_ended_dependencies() {
     let cancelled = prerequisite(&mut world, 153);
     cancel_task(&mut world, cancelled);
     for (key, dependency, ending) in [(154, failed, "failed"), (155, cancelled, "was cancelled")] {
-        let mut request = call(Command::Goal, None);
+        let mut request = call(None);
         request.after = Box::new([dependency]);
         let words = format!("dependency T{dependency} {ending}").into_bytes().into_boxed_slice();
         assert_eq!(start(&mut world, key, request), ApplicationAnswer::Work(WorkOutcome::Refused { words }));
@@ -778,7 +788,7 @@ fn a_way_start_uses_the_projects_goal_deadline_and_priority() {
             }]);
         }
         let mut world = method_world(unadopted_with(&defaults), METHOD);
-        let (task, _, _) = started(start(&mut world, 151, call(Command::Goal, None)), b"deliver");
+        let (task, _, _) = started(start(&mut world, 151, call(None)), b"deliver");
         let row = live_task(&world, task);
         let (deadline, priority) =
             if inherited { (CEILING, 1) } else { (Wall::from_nanos(row.created_at.as_nanos() + span.as_nanos()), 3) };
@@ -797,7 +807,7 @@ fn work_starts_take_the_requested_absolute_or_no_deadline() {
         (153, WorkDeadline::Span(span), None, Some(span)),
         (154, WorkDeadline::Named, None, None),
     ] {
-        let mut request = call(Command::Goal, None);
+        let mut request = call(None);
         request.values.deadline = Some(deadline);
         let (task, _, _) = started(start(&mut world, key, request), b"deliver");
         let row = live_task(&world, task);
@@ -810,10 +820,10 @@ fn work_starts_take_the_requested_absolute_or_no_deadline() {
 #[test]
 fn way_starts_refuse_late_or_missing_deadlines() {
     let mut world = goal_with_span(unadopted_with(&bounded_defaults(ROLE_CEILING)));
-    let mut goal = call(Command::Goal, None);
+    let mut goal = call(None);
     goal.values.deadline =
         Some(WorkDeadline::At(Wall::from_nanos(ROLE_CEILING.as_nanos() + Duration::from_secs(1).as_nanos())));
-    let mut missing = call(Command::Goal, None);
+    let mut missing = call(None);
     missing.values.deadline = Some(WorkDeadline::None);
     let before = world.root.deployment().tasks;
     for (key, request, asks) in [
@@ -835,7 +845,7 @@ fn way_starts_refuse_late_or_missing_deadlines() {
 fn way_starts_keep_deadlines_at_or_within_the_bound() {
     let mut world = goal_with_span(unadopted_with(&bounded_defaults(ROLE_CEILING)));
     for (key, wall) in [(151, Some(ROLE_CEILING)), (152, None)] {
-        let mut request = call(Command::Goal, None);
+        let mut request = call(None);
         request.values.deadline = wall.map(WorkDeadline::At);
         let (task, _, _) = started(start(&mut world, key, request), b"deliver");
         let row = live_task(&world, task);
@@ -851,11 +861,11 @@ fn a_milestone_refuses_a_goal_deadline_past_its_own() {
         unadopted_with(&bounded_defaults(ROLE_CEILING)),
         &[(WAY_FILE, b"offer = ['gather']\n"), (CHARTER, CHARTER_WORDS), (b".temper/ways/gather.toml", &gather)],
     );
-    let mut milestone = call(Command::Milestone, None);
+    let mut milestone = call(None);
     milestone.values.deadline = Some(WorkDeadline::At(CEILING));
     let (parent, _, _) = started(start(&mut world, 151, milestone), b"gather");
-    let mut child = call(Command::Goal, None);
-    child.milestone = Some(parent);
+    let mut child = call(None);
+    child.into = Some(parent);
     world.advance_to(Time::from_nanos(EARLIER.as_nanos()));
     let before = world.root.deployment().tasks;
     let words = format!(
@@ -872,12 +882,12 @@ fn a_milestone_refuses_a_goal_deadline_past_its_own() {
 fn a_milestone_goal_keeps_its_dependency_and_inherits_its_deadline() {
     let mut world = method_world(unadopted_with(&bounded_defaults(ROLE_CEILING)), METHOD);
     let live = prerequisite(&mut world, 151);
-    let mut milestone = call(Command::Milestone, Some(b"gather"));
+    let mut milestone = call(Some(b"gather"));
     milestone.values.budget = Some(tasks::TemplateBudget::Amount(400));
     milestone.values.deadline = Some(WorkDeadline::At(CEILING));
     let (parent, _, _) = started(start(&mut world, 152, milestone), b"gather");
-    let mut child = call(Command::Goal, None);
-    child.milestone = Some(parent);
+    let mut child = call(None);
+    child.into = Some(parent);
     child.values.deadline = Some(WorkDeadline::At(EARLIER));
     child.after = Box::new([live]);
     let (task, _, _) = started(start(&mut world, 153, child), b"gather");
@@ -901,13 +911,8 @@ fn priority_is_refused_for_an_untracked_start_and_used_for_a_tracked_start() {
         world.close();
     };
     assert_untracked(
-        self::world(),
-        call(Command::Chat, None),
-        b"--priority: the chat isn't tracked; only tracked work has a priority",
-    );
-    assert_untracked(
         method_world(unadopted(), super::temper_dir::METHOD),
-        call(Command::Goal, Some(b"pair")),
+        call(Some(b"pair")),
         b"--priority: `plan`, the start of way `pair`, isn't tracked; only tracked work has a priority",
     );
 
@@ -920,7 +925,7 @@ fn priority_is_refused_for_an_untracked_start_and_used_for_a_tracked_start() {
     world.close();
 
     let mut tracked = self::world();
-    let mut request = call(Command::Milestone, Some(b"milestone"));
+    let mut request = call(Some(b"milestone"));
     request.values.priority = Some(0);
     let (task, _, _) = started(start(&mut tracked, 153, request), b"milestone");
     assert_eq!(live_task(&tracked, task).tracked, Some(0));
@@ -929,7 +934,7 @@ fn priority_is_refused_for_an_untracked_start_and_used_for_a_tracked_start() {
 
 pub(super) fn start_sharing_change(world: &mut World, key: u8, words: &[u8], priority: Option<u32>) -> u64 {
     const BUDGET: u64 = 95_000; // Funds the producer and the change's work through landing.
-    let mut request = call(Command::Change, Some(SHARE_WAY));
+    let mut request = call(Some(SHARE_WAY));
     request.words = words.into();
     request.values.budget = Some(tasks::TemplateBudget::Amount(BUDGET));
     request.values.priority = priority;
@@ -971,15 +976,27 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
     assert_eq!(available.state, WorkWaysState::Stock);
     assert!(available.ignored.is_empty());
     assert!(available.offered.iter().all(|way| way.ignored.is_empty()));
-    assert_eq!(
-        available.offered.iter().map(|way| way.name.as_ref()).collect::<Vec<_>>(),
-        [b"land".as_slice(), b"change", b"goal", b"milestone"]
-    );
-    let (change, source, _) = started(start(&mut world, 151, call(Command::Change, None)), b"change");
-    assert!(source.starts_with(b"stock at temper-engine "));
-    let (gather, _, _) = started(start(&mut world, 152, call(Command::Milestone, Some(b"milestone"))), b"milestone");
-    assert_eq!(test_access::core(world.root.test_engine()).work(change).unwrap().revision, 0);
-    assert_eq!(test_access::core(world.root.test_engine()).work(gather).unwrap().revision, 0);
+    let mut default = None;
+    for (index, offered) in method::stock_ways().iter().enumerate() {
+        let key = 151 + u8::try_from(index).expect("stock list fits");
+        let way = method::read_way(offered.name, offered.text).expect("stock way reads");
+        assert_eq!(available.offered[index].name.as_ref(), offered.name);
+        let request = start(&mut world, key, call(Some(offered.name)));
+        if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
+            assert_eq!(available.offered[index].start, None);
+            let name = std::str::from_utf8(offered.name).unwrap();
+            exact_refusal(request, &format!("way `{name}` is a landing exit, which only an accept starts"));
+        } else {
+            let (task, source, _) = started(request, offered.name);
+            assert!(source.starts_with(b"stock at temper-engine "));
+            let row = live_task(&world, task);
+            assert_eq!((row.work, row.recipe.as_deref()), (task, Some(way.start.as_ref())));
+            assert_eq!(test_access::core(world.root.test_engine()).work(task).unwrap().revision, 0);
+            assert_eq!(available.offered[index].default, default.is_none());
+            default.get_or_insert(offered.name);
+        }
+    }
+    started(start(&mut world, 157, call(None)), default.expect("stock default"));
 
     let ask = adoption_chat(&world);
     world.send(engine::Event::Party(engine::PartyInput::Act {
@@ -1019,16 +1036,98 @@ fn stock_work_uses_stock_ways_without_changing_jig_create() {
 }
 
 #[test]
-fn work_refusals_order_offer_fit_resolution_signers_and_admission() {
+fn a_projects_catalogue_decides_the_start_and_refusals() {
+    const OFFER: &[u8] = b"offer = ['land', 'fix', 'build', 'plan', 'quick-chat']\n";
+    let explicit = [OFFER, b"default = 'build'\n"].concat();
+    let build = [GOAL, b"holds = ['branch']\n"].concat();
+    let untracked = b"headline = 'Ask a reader'\nstart = 'talk'\n[tasks.talk]\nexecutor = { agent = 'careful' }\n";
+    let mut world = method_world(
+        unadopted(),
+        &[
+            (WAY_FILE, &explicit),
+            (CHARTER, CHARTER_WORDS),
+            (b".temper/ways/land.toml", temper_protocol_temper_dir::STOCK_LAND.text),
+            (b".temper/ways/fix.toml", GIVE),
+            (b".temper/ways/build.toml", &build),
+            (b".temper/ways/plan.toml", GATHER),
+            (b".temper/ways/quick-chat.toml", untracked),
+        ],
+    );
+    let (build, _, _) = started(start(&mut world, 151, call(None)), b"build");
+    assert!(matches!(live_task(&world, build).executor(), tasks::Executor::Agent { .. }));
+    let blocked = prerequisite(&mut world, 152);
+    let (fix, _, _) = started(start(&mut world, 153, call(Some(b"fix"))), b"fix");
+    let not_offered = start(&mut world, 154, call(Some(b"fast")));
+    refused(not_offered.clone(), "way `fast` isn't offered in ");
+    refused(not_offered, "; it offers land, fix, build, plan, quick-chat");
+    exact_refusal(
+        start(&mut world, 155, call(Some(b"land"))),
+        "way `land` is a landing exit, which only an accept starts",
+    );
+    let mut request = call(Some(b"fix"));
+    request.into = Some(fix);
+    exact_refusal(
+        start(&mut world, 156, request),
+        &format!("--into: task {fix}'s way decides what it adds; name no way beside it"),
+    );
+    let mut request = call(None);
+    request.into = Some(blocked);
+    exact_refusal(start(&mut world, 157, request.clone()), &format!("--into: task {blocked} has no way"));
+    request.into = Some(fix);
+    exact_refusal(
+        start(&mut world, 158, request.clone()),
+        "--into: way `fix` starts with a change; --into needs a gathering",
+    );
+    let mut repo = call(Some(b"plan"));
+    repo.repository =
+        Some(forge_top::DraftRepository { owner: b"org".as_slice().into(), name: b"repo".as_slice().into() });
+    exact_refusal(
+        start(&mut world, 159, repo),
+        "--repository: way `plan` starts with a gathering, which holds no branch and makes no change",
+    );
+    let mut priority = call(Some(b"quick-chat"));
+    priority.values.priority = Some(7);
+    exact_refusal(
+        start(&mut world, 160, priority),
+        "--priority: `talk`, the start of way `quick-chat`, isn't tracked; only tracked work has a priority",
+    );
+
+    let mut plan = call(Some(b"plan"));
+    plan.values.budget = Some(tasks::TemplateBudget::Amount(400));
+    let (plan, _, _) = started(start(&mut world, 161, plan), b"plan");
+    request.into = Some(plan);
+    request.words = b"Outline the repairs".as_slice().into();
+    let (task, _, _) = started(start(&mut world, 162, request), b"plan");
+    let row = live_task(&world, task);
+    assert_eq!(
+        (row.work, row.requester, row.recipe.as_deref()),
+        (plan, tasks::Party::Task(plan), Some(b"goal".as_slice()))
+    );
+    assert_eq!(row.spec.words.as_ref(), b"Outline the repairs");
+
+    publish(&mut world, &[(WAY_FILE, OFFER)], false);
+    started(start(&mut world, 163, call(None)), b"fix");
+    publish(&mut world, &[(WAY_FILE, b"offer = ['land']\n")], false);
+    let missing_default = start(&mut world, 164, call(None));
+    refused(missing_default.clone(), "no default way in ");
+    refused(missing_default, "; it offers land");
+    world.close();
+}
+
+#[test]
+fn work_refusals_order_offer_resolution_signers_and_admission() {
     let mut world = installed();
     let revision = world.root.project_temper_revision(PROJECT).expect("adopted method").number;
-    let mut request = call(Command::Change, Some(b"missing"));
+    let mut request = call(Some(b"missing"));
     request.values.budget = Some(tasks::TemplateBudget::Amount(u64::MAX));
     request.values.approvals =
         Some(Box::new([engine::WorkApproval { role: 0, people: 0, freshness: engine::WorkFreshness::Clean }]));
     refused(start(&mut world, 151, request.clone()), "it offers talk, give, grind, deliver, gather");
     request.way = Some(b"talk".as_slice().into());
-    refused(start(&mut world, 152, request.clone()), "starts with an agent in a conversation");
+    exact_refusal(
+        start(&mut world, 152, request.clone()),
+        "way `talk` starts with an agent in a conversation; only a chat holds one",
+    );
     request.way = Some(b"give".as_slice().into());
     refused(start(&mut world, 153, request.clone()), "does not resolve: invalid approval for role 0");
     request.values.approvals.as_mut().unwrap()[0].people = 16;
@@ -1041,10 +1140,10 @@ fn work_refusals_order_offer_fit_resolution_signers_and_admission() {
     let listed = ways(&mut world);
     assert!(matches!(listed.state, WorkWaysState::Own { revision: listed, .. } if listed == revision));
     assert_eq!(listed.refused, refused_revision.refused.map(|refusal| refusal.words));
-    started(start(&mut world, 156, call(Command::Change, None)), b"give");
+    started(start(&mut world, 156, call(None)), b"deliver");
     world.oracle_settle();
     let mut world = approval_identity::approval_identity_world(world, false, true, false, true);
-    let mut request = call(Command::Change, Some(b"give"));
+    let mut request = call(Some(b"give"));
     request.values.approvals =
         Some(Box::new([engine::WorkApproval { role: 0, people: 1, freshness: engine::WorkFreshness::Clean }]));
     refused(start(&mut world, 157, request), "the playground's forge has no accounts, so no one can approve there");
@@ -1064,7 +1163,7 @@ fn work_with_a_home_waits_for_its_first_good_read_and_not_an_old_home() {
         .expect("first method refusal");
     world.work_answers = Some(Vec::new());
     assert_eq!(invalid.number, 0);
-    let call = call(Command::Change, Some(b"missing"));
+    let call = call(Some(b"missing"));
     assert_eq!(start(&mut world, 151, call.clone()), ApplicationAnswer::Work(WorkOutcome::Unread));
     let read = ways(&mut world);
     assert_eq!(read.state, WorkWaysState::Unread);
@@ -1092,7 +1191,7 @@ fn work_with_a_home_waits_for_its_first_good_read_and_not_an_old_home() {
 fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart() {
     let mut world = installed();
     let first = world.root.project_temper_revision(PROJECT).expect("adopted method").clone();
-    let mut request = call(Command::Change, Some(b"give"));
+    let mut request = call(Some(b"give"));
     request.values.ci = Some(false);
     request.values.up_to_date = Some(true);
     request.values.approvals = Some(Box::new([]));
@@ -1150,7 +1249,7 @@ fn moving_work_keeps_landing_overrides_and_start_and_move_replay_after_restart()
     publish(&mut world, &[(WAY_FILE, b"offer = ['talk']\n")], false);
     refused(application(&mut world, 156, 156, move_work.clone()), "way `give` isn't offered");
     publish(&mut world, &[(WAY_FILE, b"offer = ['give']\n"), (b".temper/ways/give.toml", TALK)], false);
-    refused(application(&mut world, 157, 157, move_work.clone()), "starts with an agent in a conversation");
+    refused(application(&mut world, 157, 157, move_work.clone()), "the new way lacks the work's live recipe `change`");
     let renamed = std::str::from_utf8(GIVE)
         .unwrap()
         .replace("start = 'change'", "start = 'new-change'")

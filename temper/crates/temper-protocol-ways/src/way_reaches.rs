@@ -65,7 +65,7 @@ fn read_kind(file: &mut File, table: Table, at: u32) -> Option<Kind> {
     if let Some(name) = file.string(value) {
         match Place::Reaches.named(name) {
             Some(Name::Kind(kind)) => return Some(kind),
-            Some(Name::Key(_) | Name::Command(_) | Name::GrantLine(_) | Name::GrantValue(_)) | None => {}
+            Some(Name::Key(_) | Name::GrantLine(_) | Name::GrantValue(_)) | None => {}
         }
     }
     file.bad(value, b"kind", b"one of wording, retry, implementation, tests, dependency, departure or findings");

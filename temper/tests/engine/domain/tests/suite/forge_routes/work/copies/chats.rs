@@ -130,7 +130,7 @@ fn second_home(world: &mut World) {
 }
 
 fn start_here(world: &mut World, key: u8, project: u32, title: &[u8]) -> u64 {
-    let call = StartWork { project, words: title.into(), ..chat_request() };
+    let call = StartChat { project, words: title.into(), ..chat_request() };
     world.send(engine::Event::Party(engine::PartyInput::Application {
         scope: ApplicationScope::Project(project),
         reply_to: ReplyTo::new(Token::new(u64::from(key))),
@@ -138,7 +138,7 @@ fn start_here(world: &mut World, key: u8, project: u32, title: &[u8]) -> u64 {
         key: [key; 16],
         digest: [key; 32],
         carried: None,
-        request: Application::StartWork(Box::new(call)),
+        request: Application::StartChat(Box::new(call)),
     }));
     for _ in 0..BOUND {
         let answers = world.work_answers.as_ref().expect("recording work answers");

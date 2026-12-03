@@ -76,6 +76,7 @@ impl Frame {
             | f::Request::RemoveDevice(_)
             | f::Request::Checkpoint
             | f::Request::StartWork(_)
+            | f::Request::StartChat(_)
             | f::Request::MoveWork(_)
             | f::Request::DismissMaking(_) => return false,
         };

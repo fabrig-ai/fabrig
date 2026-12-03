@@ -1,4 +1,5 @@
 //! Way results (temper/docs/design/client/ctl/ways.md, 1, 2 and 4).
+use super::args::StartDoor;
 use crate::jig::{
     FileEnd, Limits, Printed,
     render::{self, Text},
@@ -8,23 +9,24 @@ use jig_client::contract as c;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 use temper_client_protocol_wire::v1 as w;
 
-pub(super) fn command(command: &w::Command) -> &'static [u8] {
-    match command {
-        w::Command::Chat => b"chat",
-        w::Command::Change => b"change",
-        w::Command::Goal => b"goal",
-        w::Command::Milestone => b"milestone",
+pub(super) fn operation(door: Option<StartDoor>) -> &'static [u8] {
+    match door {
+        Some(StartDoor::Chat) => b"chat",
+        Some(StartDoor::Change) => b"change",
+        Some(StartDoor::Goal) => b"goal",
+        Some(StartDoor::Milestone) => b"milestone",
+        None => b"work",
     }
 }
 
 enum Content<'a> {
-    Started { kind: &'a w::Command, work: &'a w::Started },
+    Started { door: Option<StartDoor>, work: &'a w::Started },
     Catalog(&'a w::Ways),
     Moved(u64),
     Refused(&'a [u8]),
 }
-pub(super) fn started(kind: &w::Command, work: &w::Started, json: bool, limits: &Limits) -> Printed {
-    print(Content::Started { kind, work }, json, limits)
+pub(super) fn started(door: Option<StartDoor>, work: &w::Started, json: bool, limits: &Limits) -> Printed {
+    print(Content::Started { door, work }, json, limits)
 }
 pub(super) fn catalog(catalog: &w::Ways, json: bool, limits: &Limits) -> Printed {
     print(Content::Catalog(catalog), json, limits)
@@ -71,12 +73,14 @@ fn print(content: Content<'_>, json: bool, limits: &Limits) -> Printed {
 }
 fn text(content: &Content<'_>, out: &mut Text) {
     match content {
-        Content::Started { kind, work } => {
+        Content::Started { door, work } => {
             out.put(b"done: task ");
             out.number(work.task);
-            out.put(b", ");
-            out.put(command(kind));
-            if **kind == w::Command::Chat {
+            if let Some(door) = door {
+                out.put(b", ");
+                out.put(operation(Some(*door)));
+            }
+            if *door == Some(StartDoor::Chat) {
                 out.put(b"\nchat: ");
                 out.put(&work.source);
                 out.put(b"\nYour chat saves its copy and its documents at each turn's end, where whoever can read the repository can read them.\n");
@@ -118,15 +122,20 @@ fn text(content: &Content<'_>, out: &mut Text) {
             for way in &ways.offered {
                 out.put(&way.name);
                 out.put(b"  ");
-                if let Some(kind) = &way.command {
-                    out.put(command(kind));
-                    out.put(b"  ");
-                }
+                out.put(way.start.as_deref().unwrap_or(b"landing exit"));
+                out.put(b"  ");
                 out.put(&way.headline);
-                if way.default {
-                    out.put(b"  default");
-                }
                 out.put(b"\n");
+                for (index, input) in way.inputs.iter().enumerate() {
+                    out.put(if index == 0 { b"  takes " } else { b", " });
+                    out.put(input);
+                }
+                if !way.inputs.is_empty() {
+                    out.put(b"\n");
+                }
+                if way.default {
+                    out.put(b"  default\n");
+                }
                 for ignored in &way.ignored {
                     out.put(b"  ignored: ");
                     out.put(ignored);
@@ -149,9 +158,9 @@ fn text(content: &Content<'_>, out: &mut Text) {
 fn encode(content: &Content<'_>, out: &mut Encoder) {
     out.object_start();
     match content {
-        Content::Started { kind, work } => {
+        Content::Started { door, work } => {
             out.key(b"operation");
-            out.string(command(kind));
+            out.string(operation(*door));
             out.key(b"outcome");
             let created = c::DocumentOutcome::Created { first: work.task, last: work.task, given: None };
             render::document::answer_json(&c::Answer::Done(c::Outcome::Document(created)), out);
@@ -201,11 +210,14 @@ fn catalog_json(ways: &w::Ways, out: &mut Encoder) {
         out.object_start();
         out.key(b"name");
         out.string(&way.name);
-        out.key(b"command");
-        match &way.command {
-            Some(kind) => out.string(command(kind)),
-            None => out.null(),
+        out.key(b"start");
+        optional(way.start.as_deref(), out);
+        out.key(b"inputs");
+        out.array_start();
+        for input in &way.inputs {
+            out.string(input);
         }
+        out.array_end();
         out.key(b"headline");
         out.string(&way.headline);
         out.key(b"line");

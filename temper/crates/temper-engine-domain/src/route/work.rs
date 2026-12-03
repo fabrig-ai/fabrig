@@ -6,23 +6,24 @@ pub(super) mod role_control;
 pub(super) mod tool;
 
 use super::{Decision, Domain, Env, Limits, Work, core, forge, forge_route, people, tasks};
-use crate::StartWork as Start;
+use crate::{StartChat, StartWork as Start};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Up,
     requests::{self, PartyIntent},
 };
 use jig_domain_core::engine::application;
-use skein_lib::{Duration, List, Queue, Token, bytes};
+use skein_lib::{Decimal, Duration, List, Queue, Token, bytes};
 use temper_engine_domain_ways::{CharterNames, Resolved, Resolving, WorkValues, resolve, resolve_chat};
-use temper_protocol_temper_dir::{self as method, Command, Way};
+use temper_protocol_temper_dir::{self as method, Way};
 use temper_protocol_ways::Grant;
 
-use temper_engine_domain_ways::work::offers::{CHAT_NAMES_NO_WAY, Origin};
+use temper_engine_domain_procedures::work_members::{check_inputs, takes_repository};
+use temper_engine_domain_ways::work::offers::{Origin, StartExecutor, recipe_executor};
 pub(crate) use temper_engine_domain_ways::work::{Refusal, Requester};
 use temper_engine_domain_ways::work::{bounded_text, landing_values, move_words, party, unresolved, words};
 
-pub(crate) use members::{Making, Member, make};
+pub(crate) use members::{Delegates, Making, Member, gather, make};
 pub(super) use offers::{catalog, ways};
 
 pub(super) type CreatingOffer = Result<jig_domain_core_vocabulary::authority::Authority, people::Refusal>;
@@ -71,6 +72,31 @@ pub(super) fn admitted(
 ) {
     let project = call.project;
     let prepared = start(domain, env, decision, person, call, facts, named_tasks);
+    answer_start(domain, env, decision, admission, project, prepared);
+}
+
+pub(super) fn chat_admitted(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    admission: Admission,
+    person: u64,
+    chat: StartChat,
+    facts: &requests::PartyFacts,
+) {
+    let project = chat.project;
+    let prepared = start_chat(domain, env, decision, person, chat, facts);
+    answer_start(domain, env, decision, admission, project, prepared);
+}
+
+fn answer_start(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    admission: Admission,
+    project: u32,
+    prepared: Result<Prepared, Refusal>,
+) {
     match prepared {
         Ok(Prepared { intent, description }) => {
             let mut out = Queue::uncapped();
@@ -102,21 +128,28 @@ fn start(
     named_tasks: &[requests::NamedTask],
 ) -> Result<Prepared, Refusal> {
     let project = call.project;
+    if let Err(why) = creating_offer(facts.creating_offer.as_deref()) {
+        return Err(Refusal::Core(why));
+    }
     let values = Making {
         call: &call,
         requester: Requester::Person(person),
         offer: facts.creating_offer.as_deref(),
         caller: None,
     };
-    if call.command == Command::Chat && call.way.is_some() {
-        return Err(words(CHAT_NAMES_NO_WAY));
+    if let Some(parent) = call.into
+        && call.way.is_some()
+    {
+        return Err(Refusal::Words(bytes::concat(&[
+            b"--into: task ",
+            Decimal::of(parent).as_bytes(),
+            b"'s way decides what it adds; name no way beside it",
+        ])));
     }
-    if let Some(parent) = call.milestone {
-        if call.command != Command::Goal || call.way.is_some() {
-            return Err(words(b"a milestone's way decides the goal; do not name a way beside the milestone"));
-        }
+    let catalog = catalog(domain, project)?;
+    if let Some(parent) = call.into {
         let context = named(named_tasks, parent).ok_or(Refusal::Core(people::Refusal::Unknown))?;
-        let Member { delegate, symbols, ignored } = make(domain, env.wall, context, None, values)?;
+        let Member { delegate, symbols, ignored } = gather(domain, env.wall, context, values)?;
         let description = description(context.recipes.as_deref().expect("member of a work"), ignored);
         let batch = Box::new([party(delegate, symbols)?]);
         return Ok(Prepared {
@@ -127,18 +160,52 @@ fn start(
             description,
         });
     }
-    if call.command == Command::Chat
-        && let Err(reason) = temper_engine_domain_translate::copy_home(&domain.forge, project)
-    {
+    let way = offers::select(domain, project, &catalog, call.way.as_deref())?;
+    let start = StartRecipe::Way(way);
+    let selection = Selection { person, start, origin: catalog.origin(), grant: None, roster: facts.roster.as_ref() };
+    root_start(domain, env, decision, values, selection)
+}
+
+fn start_chat(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    person: u64,
+    chat: StartChat,
+    facts: &requests::PartyFacts,
+) -> Result<Prepared, Refusal> {
+    let project = chat.project;
+    if let Err(why) = creating_offer(facts.creating_offer.as_deref()) {
+        return Err(Refusal::Core(why));
+    }
+    if let Err(reason) = temper_engine_domain_translate::copy_home(&domain.forge, project) {
         return Err(words(reason));
     }
     let catalog = catalog(domain, project)?;
-    let start = if call.command == Command::Chat {
-        StartRecipe::Chat(Box::new(offers::select_chat(domain, project, &catalog)?))
-    } else {
-        StartRecipe::Way(offers::select(domain, project, &catalog, call.way.as_deref(), call.command)?)
-    };
+    let start = StartRecipe::Chat(Box::new(offers::select_chat(domain, project, &catalog)?));
     let selection = Selection { person, start, origin: catalog.origin(), grant: None, roster: facts.roster.as_ref() };
+    let mut call = temper_engine_domain_ways::work::creation(project, chat.words);
+    call.values.budget = chat.budget;
+    call.values.deadline = chat.deadline;
+    call.llm = chat.llm;
+    call.after = chat.after;
+    let values = Making {
+        call: &call,
+        requester: Requester::Person(person),
+        offer: facts.creating_offer.as_deref(),
+        caller: None,
+    };
+    root_start(domain, env, decision, values, selection)
+}
+
+fn root_start(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    decision: &mut Decision,
+    values: Making<'_>,
+    selection: Selection<'_>,
+) -> Result<Prepared, Refusal> {
+    let project = values.call.project;
     let Member { delegate, symbols, ignored } = root_member(domain, env, decision, values, selection)?;
     let description = description(delegate.recipes.as_ref().expect("a work start has its recipes"), ignored);
     Ok(Prepared {
@@ -174,21 +241,12 @@ fn root_member(
 ) -> Result<Member, Refusal> {
     let person = selection.person;
     let call = values.call;
-    let chat = call.command == Command::Chat;
+    if let StartRecipe::Way(way) = &selection.start {
+        temper_engine_domain_ways::work::offers::check_start(way)?;
+    }
     let resolved = resolution(domain, env, decision, call.project, &selection, &call.values)?;
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
-    if call.values.priority.is_some() && call.command != Command::Change && recipe.template.tracked.is_none() {
-        if chat {
-            return Err(words(b"--priority: the chat isn't tracked; only tracked work has a priority"));
-        }
-        return Err(Refusal::Words(bytes::concat(&[
-            b"--priority: `",
-            &recipe.name,
-            b"`, the start of way `",
-            &resolved.recipes.name,
-            b"`, isn't tracked; only tracked work has a priority",
-        ])));
-    }
+    check_inputs(domain.config.forge_connector, &resolved.recipes.name, recipe, call)?;
     if copies::holds_copy(domain, recipe) {
         copies::admit(domain, call.project, person)?;
     }
@@ -318,9 +376,13 @@ pub(super) fn delegate_exit_member(
         pin_branch(&mut resolved.recipes, offered);
     }
     let recipe = resolved.recipes.named(&resolved.start).expect("the resolution includes its start recipe");
-    // A gathering takes no task parameters; an agent or a change takes the copy's repository.
+    // A gathering's task spec has no parameters. Its held branch uses the
+    // commit pinned in the work record rather than a task repository parameter.
     let mut call = call.clone();
-    if call.command != Command::Milestone {
+    let connector = domain.config.forge_connector;
+    if takes_repository(connector, recipe)
+        && recipe_executor(recipe, connector, temper_engine_domain_translate::CHANGE_CODE) != StartExecutor::Gathering
+    {
         call.repository =
             Some(forge::DraftRepository { owner: repository.owner.clone(), name: repository.name.clone() });
     }
@@ -487,18 +549,10 @@ fn moving(
         return Err(words(b"name the work's root task to move it"));
     }
     let Some(held) = row.recipes.as_deref() else { return Err(words(b"the task has no way")) };
-    let Some(command) = temper_engine_domain_ways::work::offers::command(
-        domain.config.forge_connector,
-        forge_route::CHANGE_CODE,
-        row.executor,
-        row.flags,
-    ) else {
-        return Err(words(b"the work has no start command"));
-    };
     let project = row.project;
     let roster = super::findings::roster(domain, env, project);
     let catalog = catalog(domain, project)?;
-    let way = offers::select(domain, project, &catalog, Some(&held.name), command)?;
+    let way = offers::named(domain, project, &catalog, &held.name)?;
     let values = landing_values(&held.parameters)?;
     let origin = catalog.origin();
     let selection = Selection { person, start: StartRecipe::Way(way), origin, grant: None, roster: roster.as_ref() };
@@ -541,7 +595,7 @@ fn refuse(
     let answer = match why {
         Refusal::Core(why) => Answer::CoreRefused(why),
         Refusal::Unread => Answer::Work(Work::Unread),
-        Refusal::NotOffered(words) | Refusal::NotFitting(words) | Refusal::Approval(words) | Refusal::Words(words) => {
+        Refusal::Approval(words) | Refusal::Words(words) => {
             Answer::Work(Work::Refused { words: bounded_refusal(words) })
         }
         Refusal::Unresolved(why) => Answer::Work(Work::Refused { words: unresolved(why) }),
