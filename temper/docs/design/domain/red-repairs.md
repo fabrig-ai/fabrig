@@ -147,10 +147,15 @@ is judged at its end by the tier that filed it. What waits is section
   own act: no class is judged and no row written.
   - *Decided:* the goal is made, and in the same decision a
     Decided-for-you row is written for that person, as `decided` writes
-    one: its question `Start a repair goal for findings P/N, P/M?`, its
-    options `A repair goal` and `Ask you`, `took` the first, its `why`
-    the act's words' first line cut on a character to 400 bytes, its
-    reach the judgement's, and `goal` the new goal. Room for the row is
+    one: its question the words' title line (4.4) and `?`, "Repair 10
+    tests that broke when handed-work tracking landed?", or `Start a
+    repair goal for findings P/N, P/M?` for words with no title line;
+    its options `A repair goal` and `Ask you`, `took` the first; its
+    `why` the line after the title line's empty line, since the title
+    is the question, or the words' first line where they have no title
+    line, cut on a character to 400 bytes, a carriage return ending it
+    dropped, and empty where no line follows; its reach the
+    judgement's, and `goal` the new goal. Room for the row is
     checked before anything is made: where the project's rows leave
     none (`forge.decided_per_project`), the act is refused as asked and
     nothing is made.
@@ -175,7 +180,10 @@ is judged at its end by the tier that filed it. What waits is section
   naming it is refused.
 - **Overturned:** a repair's row is overturned as any row is
   (`forge/attention.md`, section 5), and the client's message to the
-  triager names the row's goal. The triager cancels it where it is
+  triager names the row's goal and quotes its question, so a titled
+  repair's says what broke: "I overturn your decision. Repair 10 tests
+  that broke when handed-work tracking landed? You took A repair goal.
+  Cancel goal G if it is still live; …". The triager cancels it where it is
   live, and its findings come back as a cancelled goal's do (5.3), so
   their next `repair` is refused and the triager escalates them; a goal
   already ended has its judging stand.
@@ -259,7 +267,7 @@ its holder*).
 Within `tasks.spec_bytes`, in this order:
 
 ```
-Repair K tests failing in TIER
+TITLE
 
 WORDS
 
@@ -275,16 +283,31 @@ ID
 BODY
 ```
 
-- **TIER,** in the title line and the repository's line, the findings'
-  distinct tiers, oldest finding's first, joined by `, `: one
+- **TITLE,** the act's words' own title line where they open with one,
+  and otherwise the code's, `Repair K tests failing in TIER`.
+- **The words' title line:** the act's words open with one where their
+  first line, up to the first line feed and without a carriage return
+  ending it, holds 1 to 60 characters and the line after it is empty,
+  or a carriage return alone:
+  "Repair 10 tests that broke when handed-work tracking landed", an
+  empty line, then the sort. The triager writes it, saying in plain
+  words what broke and since what (section 9); code takes the line as
+  it stands and judges none of its words. A first line past 60
+  characters, or one with no empty line after it, is no title line:
+  the words go whole under the code's title, as from a caller that
+  writes none. A goal or a row already made keeps its words.
+- **TIER,** in the code's title and the repository's line, the
+  findings' distinct tiers, oldest finding's first, joined by `, `: one
   repository's findings may be of several tiers (4.2 refuses only two
   repositories).
-- **The title line,** at most 60 characters: K the distinct ids of the
-  findings (`1 test`; `many tests` where a finding's signature says
-  `many`); where the line would pass 60, TIER is cut and ends with
+- **The code's title,** at most 60 characters: K the distinct ids of
+  the findings (`1 test`; `many tests` where a finding's signature
+  says `many`); where the line would pass 60, TIER is cut and ends with
   `…`; the repository's line and each finding are never cut for it.
-- **WORDS,** the act's, whole: the triager's sort and, where a person
-  decided, the answer.
+- **WORDS,** the act's, whole but for a title line and its empty line,
+  which TITLE took: the triager's sort and, where a person decided, the
+  answer. Where nothing follows the title line's empty line, WORDS and
+  the empty line after them are left out.
 - **Each finding,** oldest first: its number and title, its attempt
   (this goal's, of `repair_attempts`), where it was tried before the
   goal before and the tests still failing then, one id a line, then its
@@ -538,13 +561,16 @@ is at its size's mark:
 
 - **The classes:** `Classes::stock` (`temper-protocol-reaches`), for
   Agents review and Draft first alike, gains an eighth item after
-  `findings` at Ask: kind `findings`, at Decide, its words "a repair
-  goal for a routine red after landing", its `act` `repair`
-  (`forge/attention.md`, section 6). So a routine `repair` is decided,
-  and any other `findings` choice still asks. A project with no classes
-  of its own takes the item's `act` at the next start; one whose kind 8
-  holds a table of its own keeps it as written, judged as 4.1 says,
-  until its owners mark an item.
+  `findings` at Ask: kind `findings`, at Decide, its words "routine
+  repairs after landing", the rule as its person reads it under
+  Decided for you ("Allowed: routine repairs after landing.",
+  `../client/pages/home-decisions.md`, 1, *What allowed it*), its `act`
+  `repair` (`forge/attention.md`, section 6). So a routine `repair` is
+  decided, and any other `findings` choice still asks. A project with
+  no classes of its own takes the item's `act` and words at the next
+  start; one whose kind 8 holds a table of its own keeps it as written,
+  its words among it, judged as 4.1 says, until its owners mark an
+  item.
 - **Charter 14's instructions**
   (`../../../crates/temper-engine-service-stock/src/stock/triager.md`)
   say section 2's sorts in few words, one a finding or a group: a
@@ -555,8 +581,14 @@ is at its size's mark:
   `answered`, `backlog`, `drop` or `hand`; on a refusal, do what its
   words say; on an overturned repair, cancel its goal where it is live.
   They call no `decided` before a repair and build no person task by
-  hand. A project that wants other sorts writes its own words for the
-  triager.
+  hand. A routine `repair`'s words, and an answered one's, open with a
+  title line (4.4) saying in plain words what broke and since what,
+  the culprit goal read from the red's blame: "Repair 10 tests that
+  broke when handed-work tracking landed". What a person reads, the
+  questions, contexts and choices of `escalate` and `decided` among
+  it, they write for someone who knows software but not the project's
+  code (`areas.md`, section 6, *Its groups*). A project that wants
+  other sorts writes its own words for the triager.
 
 ## 10. The world
 
@@ -570,6 +602,9 @@ the root's world (`temper-engine-domain-world`):
 - repair: `repair` makes one goal of `repairs.goal`'s shape for two
   findings, its title line within 60 characters, its words naming each
   finding by `Fixes-finding: n`, each finding routed with attempt 1;
+  words opening with a title line give the goal that title, the rest
+  of the words below it; words with none, or with a first line past 60
+  characters, keep the code's title and the words whole;
   refused at `repair_goals` live, past `repair_attempts`, after a
   cancel, across two repositories and with `repairs` off; a restart
   mid-decision makes the goal once;
@@ -582,7 +617,10 @@ the root's world (`temper-engine-domain-world`):
   none, its strength `moved`, its mover and why kept;
 - the class: on the stock tables, the triager's `repair` makes its goal
   and writes its Decided-for-you row naming the goal, with no `decided`
-  called; on a table whose routine-repair item asks, or with `Asks:
+  called, its question the words' title line and `?` and its `why` the
+  line after the title's empty line, or with no title line the code's
+  question and the words' first line, and Overturn's message quoting
+  that question; on a table whose routine-repair item asks, or with `Asks:
   always`, or with no room for the row, it is refused saying to
   escalate, nothing made; a party's `repair` judges nothing;
 - answered: `repair` with `answered` of an escalation whose answer took
@@ -590,8 +628,10 @@ the root's world (`temper-engine-domain-world`):
   counted in no cap, and consumes it; a second, one of another task's
   escalation, and one naming a finding it doesn't hold are refused;
 - stock: the Agents review and Draft first tables hold the
-  routine-repair item at Decide with its `act`, and charter 14 names
-  the sorts, `repair` and `escalate`.
+  routine-repair item at Decide with its `act` and its words, and
+  charter 14 names the sorts, `repair` and `escalate`, a repair's title
+  line, and words a person reads written for someone who knows
+  software but not the code, within its room.
 
 Fuzzy: random runs, landings, goal ends, restarts, triage acts and
 blame moves keep every failing id in at most one uncleared red finding

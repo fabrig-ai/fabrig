@@ -59,7 +59,12 @@ This document holds decided for you, split from [`home.md`](home.md).
     alone: "Allowed: OBJECT." for a reach of class `decide`, and for `ask`
     with `away`, OBJECT the reason's subject as Stop asking names it
     (`needs-you.md`, 1): so "Allowed: test-only changes." and "Allowed:
-    wording choices." The kicker and the headline of an Away spell say
+    wording choices." But starting work on findings `under` an item with
+    words names that item's words alone, the rule as its person set it:
+    "Allowed: routine repairs after landing.", not "Allowed: starting
+    work on findings under “routine repairs after landing”."; with no
+    such item, "Allowed: starting work on findings." Any other subject
+    keeps `under`'s words after it. The kicker and the headline of an Away spell say
     that the person was away, so the row doesn't. A set's name is the
     project's classes' (`settings.md`, 2), "a path set" until they are read. A reach that
     does not decode draws no sentence.

@@ -1,6 +1,6 @@
 # home-for-a-person: status
 
-2026-11-18. Where the design lags or departs from [home-for-a-person.md](home-for-a-person.md).
+2026-12-03. Where the design lags or departs from [home-for-a-person.md](home-for-a-person.md).
 
 Section 3 is designed, milestone H1 of `home-for-a-person.execution.md` (`../client/pages/home.md`, 1; `../client/pages/needs-you.md`, 1; `../client/pages/work.md`, 1); the rest is carried out there, with `milestones.md`.
 
@@ -21,4 +21,5 @@ Section 5's why is designed, milestone F2 of `home-for-a-person.execution.md`: t
 - **Design lags:**
   - 8: as `milestones.status.md` says.
 - **Design departs:** 3 and 5: a group's row's title is text, not a link to the finding (`../client/pages/needs-you.md`, 1, *A group of findings*), because no page shows a finding the person doesn't hold, and a group's findings are the triager's; decided by goal 4585's design, 2026-11-16.
+- **Design departs:** 5: the triager's question is one sentence saying what's wrong and what to decide, "Should goals fix three bugs in temper that each have a clear fix?", where the draft's example has two, and its context and choices are written for someone who knows software but not the code (`../domain/areas.md`, 6, *Its groups*); decided by the user, 2026-12-02, on reading Needs you.
 - **Open:** 10, each question with its default.
