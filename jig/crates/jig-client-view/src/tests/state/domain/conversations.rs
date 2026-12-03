@@ -171,7 +171,7 @@ fn routed_conversation() {
     );
     let task_watch = open_token(&opened);
     let mut document = crate::tests::state::domain::confirmation::task();
-    document.chip.executor = jig_client::contract::ChipExecutor::Agent { charter: 1 };
+    document.chip.executor = jig_client::contract::ChipExecutor::Agent { charter: 1, scope: None };
     document.context.as_mut().expect("supplied task context").runtime =
         Runtime::Running { attempt: 1, since: Wall::EPOCH, tool: None };
     document.activity = 1;

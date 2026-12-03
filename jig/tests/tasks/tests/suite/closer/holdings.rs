@@ -1,9 +1,9 @@
 //! A connector's holding can outlive the run that makes its closer (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
-use super::{TASK, WORK, live_closer, member, report, result_step, working};
+use super::{TASK, WORK, fence, live_closer, member, report, result_step, working};
 use jig_domain_contract::topics::HoldingNews;
 use jig_domain_tasks as tasks;
 use jig_tasks_world::{LIMITS, PERSON_PARTY, Reply, World, referee::Seen, response, task};
-use skein_lib::Duration;
+use skein_lib::{Duration, Wall};
 
 const OWNER: u16 = 3;
 const SUBJECT: &[u8] = b"review";
@@ -12,6 +12,12 @@ const FIRST: u64 = 1;
 const AFTER_EARLY_REMINDER: u64 = FIRST + 1;
 const PACE: Duration = Duration::from_secs(30 * 60); // holdings.md, 6
 const REMINDER_RUN_BUDGET: u64 = 10; // Part of the unspent allotment reserved by the closer.
+const WATCHED: u64 = 3; // A live task outside TASK's delegate tree.
+const SUBSCRIPTION: u64 = 100;
+const WHY: &[u8] = b"Settle when the watched task ends";
+const CLOSED: &[u8] = b"closed";
+const ONE_CLOSER: usize = 1;
+const NO_CLOSER: usize = 0;
 
 fn assign(world: &mut World) {
     world.send(tasks::Event::Hold {
@@ -32,28 +38,15 @@ fn assigned(member: tasks::New) -> World {
 }
 
 fn take_holding_entry(world: &mut World, attempt: u64) {
-    let entry = world
-        .run_context(TASK)
+    let context = world.run_context(TASK);
+    let entry = context
         .inbox
         .iter()
         .find(|word| matches!(word.kind, tasks::MessageKind::Holding | tasks::MessageKind::HoldingReminder))
         .expect("holding entry offered")
         .number;
-    assert_eq!(
-        response(world, |reply_to| tasks::Event::Turn {
-            reply_to,
-            task: TASK,
-            attempt,
-            turn: 1,
-            read: Some(entry),
-            offered: Some(entry),
-            refused: Box::new([]),
-            outstanding: Box::new([entry]),
-            holding_offers: Box::new([]),
-            cumulative: 0,
-        }),
-        Reply::Turn(tasks::Accepted::New)
-    );
+    let outstanding = context.inbox.iter().filter(|word| word.number <= entry).map(|word| word.number).collect();
+    assert_eq!(fence(world, attempt, entry, outstanding), Reply::Turn(tasks::Accepted::New));
 }
 
 fn take_offer_and_early_reminder(world: &mut World) {
@@ -102,6 +95,23 @@ fn closer_requests(world: &World) -> usize {
 
 fn no_notice_requested(world: &World) {
     assert!(!world.staged_requests().iter().any(|r| matches!(r, tasks::Request::NothingAwaitedDue { task: TASK })));
+}
+
+fn holding_news(world: &World) -> Vec<(u16, u64, &[u8], u64, &HoldingNews)> {
+    world
+        .staged_requests()
+        .iter()
+        .filter_map(|r| match r {
+            tasks::Request::HoldingNews { connector, holder, subject, generation, news } => {
+                Some((*connector, *holder, subject.as_ref(), *generation, news))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn assert_ended_holding(world: &World) {
+    assert_eq!(holding_news(world), [(OWNER, TASK, SUBJECT, GENERATION, &HoldingNews::Ended)]);
 }
 
 #[test]
@@ -180,17 +190,7 @@ fn the_closers_success_ends_the_holding_once() {
     world.settle(closer);
     assert_eq!(world.record(TASK).connector_holdings(), holding);
     stage_settled(&mut world, TASK);
-    let receipts: Vec<_> = world
-        .staged_requests()
-        .iter()
-        .filter_map(|r| match r {
-            tasks::Request::HoldingNews { connector, holder, subject, generation, news } => {
-                Some((*connector, *holder, subject.as_ref(), *generation, news.clone()))
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(receipts, [(OWNER, TASK, SUBJECT, GENERATION, HoldingNews::Ended)]);
+    assert_ended_holding(&world);
     commit(&mut world);
     assert_eq!(world.results[&TASK], tasks::Ending::Done(report(b"closed")));
     let tasks::Stored::Ended(row) = &world.records[&tasks::Key::Ended(TASK)] else { panic!("ended holder") };
@@ -279,4 +279,211 @@ fn a_question_beside_a_connector_holding_keeps_the_closer_off() {
     assert_eq!(row.closer, None);
     assert!(row.question_lines.iter().any(|line| line.message == number && line.answer.is_none()));
     assert_eq!(row.connector_holdings().len(), 1);
+}
+
+fn with_heard_work() -> World {
+    let mut world = working();
+    world.finish_task(WORK);
+    assign(&mut world);
+    take_offer_and_early_reminder(&mut world);
+    world
+}
+
+fn defer_until(world: &mut World, task: u64) {
+    let attempt = u32::try_from(world.runs[&TASK]).expect("fixture attempt");
+    let until = tasks::DeferUntil::Task { task };
+    world.stage_with_holding_reads(
+        tasks::Event::DeferHolding {
+            connector: OWNER,
+            task: TASK,
+            subject: SUBJECT.into(),
+            generation: GENERATION,
+            attempt,
+            until,
+            words: WHY.into(),
+        },
+        true,
+    );
+    let deferred = HoldingNews::Deferred { attempt, until, words: WHY.into() };
+    assert_eq!(holding_news(world), [(OWNER, TASK, SUBJECT, GENERATION, &deferred)]);
+    commit(world);
+}
+
+fn subscribe(world: &mut World, kind: tasks::SubscriptionKind) {
+    assert_eq!(
+        response(world, |reply_to| tasks::Event::Subscribe {
+            reads_project: true,
+            reply_to,
+            task: TASK,
+            subscription: tasks::Subscription { number: SUBSCRIPTION, kind },
+        }),
+        Reply::Done
+    );
+}
+
+fn result_watch(target: u64) -> tasks::SubscriptionKind {
+    tasks::SubscriptionKind::Task { target, held: false, result: true }
+}
+
+fn park(world: &mut World, requests: usize) {
+    stage_end(world, tasks::End::Parked);
+    assert_eq!(closer_requests(world), requests);
+    no_notice_requested(world);
+    commit(world);
+}
+
+fn assert_waiting(world: &World) {
+    let row = world.record(TASK);
+    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(row.closer, None);
+}
+
+fn self_deferral(world: &World) -> &tasks::Deferral {
+    let row = world.record(TASK);
+    let deferral = row.connector_holdings()[0].state.deferral.as_ref().expect("holding still deferred");
+    assert_eq!(deferral.until, tasks::DeferUntil::Task { task: TASK });
+    assert_eq!(deferral.met, None);
+    let number = deferral.condition.expect("deferred with a watch");
+    assert!(row.subscriptions.contains(&tasks::Subscription { number, kind: result_watch(TASK) }));
+    deferral
+}
+
+#[test]
+fn a_deferral_until_its_own_end_allows_the_closer() {
+    let mut world = with_heard_work();
+    defer_until(&mut world, TASK);
+    let tries = world.record(TASK).tries();
+    park(&mut world, ONE_CLOSER);
+    let row = world.record(TASK);
+    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(row.tries(), tries);
+    assert_eq!(row.delegates.as_ref(), [live_closer(&world)]);
+}
+
+#[test]
+fn a_self_deferral_stays_silent_until_its_closer_succeeds() {
+    let mut world = with_heard_work();
+    defer_until(&mut world, TASK);
+    world.terminal(TASK, tasks::End::Parked);
+    let closer = live_closer(&world);
+    let before = self_deferral(&world).clone();
+    let activations = world.activations(TASK);
+
+    world.stage_elapse(PACE.saturating_add(PACE));
+    assert_eq!(holding_news(&world), []);
+    commit(&mut world);
+    assert_eq!(world.activations(TASK), activations);
+    assert_eq!(world.record(TASK).phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert!(!world.run_context(TASK).inbox.iter().any(|word| word.kind == tasks::MessageKind::HoldingReminder));
+    assert_eq!(self_deferral(&world), &before);
+
+    assert_eq!(result_step(&mut world, closer, CLOSED), Reply::Done);
+    stage_settled(&mut world, closer);
+    assert_eq!(holding_news(&world), []);
+    commit(&mut world);
+    stage_settled(&mut world, TASK);
+    assert_ended_holding(&world);
+    commit(&mut world);
+    assert_eq!(world.results[&TASK], tasks::Ending::Done(report(CLOSED)));
+    let tasks::Stored::Ended(row) = &world.records[&tasks::Key::Ended(TASK)] else { panic!("ended holder") };
+    assert_eq!(row.connector_holdings(), []);
+}
+
+fn deferred_to_other_task() -> World {
+    let mut world = with_heard_work();
+    assert_eq!(world.make(PERSON_PARTY, vec![task(WATCHED, &[])]), Reply::Made(vec![WATCHED]));
+    defer_until(&mut world, WATCHED);
+    world
+}
+
+#[test]
+fn another_tasks_end_meets_the_deferral_before_the_closer() {
+    let mut world = deferred_to_other_task();
+    park(&mut world, NO_CLOSER);
+    assert_waiting(&world);
+
+    world.finish_task(WATCHED);
+    assert_eq!(world.record(TASK).phase, tasks::Phase::Active(tasks::Active::Due));
+    let entry = world
+        .run_context(TASK)
+        .inbox
+        .iter()
+        .find(|word| word.kind == tasks::MessageKind::HoldingMet)
+        .expect("the deferral met wakes its holder")
+        .number;
+    let attempt = AFTER_EARLY_REMINDER + 1;
+    world.claim(TASK, attempt);
+    assert_eq!(fence(&mut world, attempt, entry, Box::new([entry])), Reply::Turn(tasks::Accepted::New));
+    park(&mut world, ONE_CLOSER);
+    assert_eq!(world.record(TASK).delegates.as_ref(), [live_closer(&world)]);
+}
+
+#[test]
+fn a_watch_of_another_task_or_its_own_hold_blocks_the_closer() {
+    for kind in [result_watch(WATCHED), tasks::SubscriptionKind::Task { target: TASK, held: true, result: true }] {
+        let mut world = with_heard_work();
+        assert_eq!(world.make(PERSON_PARTY, vec![task(WATCHED, &[])]), Reply::Made(vec![WATCHED]));
+        subscribe(&mut world, kind);
+        park(&mut world, NO_CLOSER);
+        assert_waiting(&world);
+    }
+}
+
+#[test]
+fn a_result_ended_task_still_awaits_its_own_end_watch() {
+    let mut world = World::new(868, LIMITS);
+    assert_eq!(world.make(PERSON_PARTY, vec![task(TASK, &[])]), Reply::Made(vec![TASK]));
+    world.claim(TASK, FIRST);
+    subscribe(&mut world, result_watch(TASK));
+    park(&mut world, NO_CLOSER);
+    assert_waiting(&world);
+    assert_eq!(world.record(TASK).tries(), tasks::Tries::NONE);
+}
+
+#[test]
+fn restore_makes_a_closer_for_a_parked_self_deferral() {
+    let mut world = with_heard_work();
+    defer_until(&mut world, TASK);
+    let at = Wall::from_nanos(world.env.wall.as_nanos() + PACE.as_nanos());
+    subscribe(&mut world, tasks::SubscriptionKind::Timer { at, period: None });
+    park(&mut world, NO_CLOSER);
+    assert_waiting(&world);
+
+    // Model the parked row of a build that still counts the self-watch.
+    let tasks::Stored::Live(row) = world.records.get_mut(&tasks::Key::Live(TASK)).expect("parked row") else {
+        panic!("live holder")
+    };
+    let before_removal = row.subscriptions.len();
+    row.subscriptions = row.subscriptions.iter().copied().filter(|s| s.number != SUBSCRIPTION).collect();
+    assert_eq!(row.subscriptions.len() + 1, before_removal);
+    let before = row.clone();
+    let activations = world.activations(TASK);
+
+    world.stage_restart();
+    assert_eq!(closer_requests(&world), ONE_CLOSER);
+    no_notice_requested(&world);
+    commit(&mut world);
+    let closer = live_closer(&world);
+    let row = world.record(TASK);
+    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(row.tries(), before.tries());
+    assert_eq!(row.attempt, before.attempt);
+    assert_eq!(row.last_message, before.last_message);
+    assert_eq!(row.delegates.as_ref(), [closer]);
+    assert_eq!(row.connector_holdings(), before.connector_holdings());
+    assert_eq!(row.subscriptions, before.subscriptions);
+    let _kept = self_deferral(&world);
+    assert_eq!(world.activations(TASK), activations);
+    assert!(!world.runs.contains_key(&TASK));
+}
+
+#[test]
+fn restore_still_awaits_a_deferral_to_another_task() {
+    let mut world = deferred_to_other_task();
+    world.terminal(TASK, tasks::End::Parked);
+    world.stage_restart();
+    assert_eq!(closer_requests(&world), NO_CLOSER);
+    no_notice_requested(&world);
+    commit(&mut world);
+    assert_waiting(&world);
 }

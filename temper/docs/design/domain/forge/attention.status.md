@@ -1,6 +1,7 @@
 # attention: status
 
-2026-11-29. Where the tree's code lags or departs from [attention.md](attention.md).
+2026-12-02. Where the tree's code lags or departs from [attention.md](attention.md).
+
 
 
 - **Not yet:** 2: a landing is marked the main one by the forge's

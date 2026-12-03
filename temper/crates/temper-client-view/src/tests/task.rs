@@ -353,7 +353,7 @@ fn plan(delivery: &c::Delivery) -> Tree {
     crate::pages::task::plan(
         &mut builder,
         Some(delivery),
-        &f::root(c::ChipExecutor::Agent { charter: CHARTER }, Some(PRIORITY)),
+        &f::root(c::ChipExecutor::Agent { charter: CHARTER, scope: None }, Some(PRIORITY)),
         &fixtures::words(),
         &mut crate::frame::Bindings::new(fixtures::tree_limits().bindings),
         fixtures::domain_limits().client.domain.rows,
@@ -880,7 +880,7 @@ fn the_lineage_cuts_titles_but_the_taskbar_keeps_its_whole_title() {
 
 #[test]
 fn agent_plan_rows_cut_titles_but_own_heading_stays_whole() {
-    plan_row_titles(c::ChipExecutor::Agent { charter: CHARTER });
+    plan_row_titles(c::ChipExecutor::Agent { charter: CHARTER, scope: None });
 }
 
 #[test]
@@ -898,7 +898,7 @@ fn plan_row_titles(executor: c::ChipExecutor) {
     for (title, cut) in row_titles() {
         let mut task = f::delegate();
         task.activity = 0;
-        task.chip.executor = executor;
+        task.chip.executor = executor.clone();
         task.chip.title = fixtures::goal::text(title.as_bytes());
         let mut live = row();
         live.chip.title = fixtures::goal::text(title.as_bytes());
@@ -1699,7 +1699,7 @@ fn no_change_is_shown_until_an_amendment_is_edited() {
 fn a_moved_amendment_hides_send_and_its_refusal_offers_look_again() {
     let mut task = f::document();
     task.chip.task = TASK;
-    task.chip.executor = c::ChipExecutor::Agent { charter: CHARTER };
+    task.chip.executor = c::ChipExecutor::Agent { charter: CHARTER, scope: None };
     task.priority = None;
     offers(&mut task, &[(c::ActKind::Amend, c::Admission::Allowed)]);
     let (mut root, watch) = f::supplied_root_watching(task, false);

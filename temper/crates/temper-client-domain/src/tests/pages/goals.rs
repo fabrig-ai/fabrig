@@ -715,10 +715,9 @@ fn a_filter_is_a_move_that_keeps_the_reads() {
 
 fn fact_limits() -> crate::Limits {
     let mut limits = fixtures::limits();
-    // A project switch holds the old Home and Goals watches until their closes.
-    limits.client.domain.watches = 20;
-    // Home also holds the Goals page's four handles beside its inbox cards.
-    limits.client.domain.handles = 20;
+    // A project switch admits the new opening batch beside the old Home's watches, including Dashboard's three.
+    limits.client.domain.watches = 26;
+    limits.client.domain.handles = 26;
     limits
 }
 
@@ -1034,15 +1033,19 @@ fn home_takes_its_first_live_or_ended_goal_from_the_list() {
 #[test]
 fn home_opens_its_goals_list_even_if_the_project_has_none() {
     let mut h = FactHarness::at(me(), Address::Home { project: fixtures::PROJECT });
-    let (watch, read) = list_requests(&h.take());
+    let opened = h.take();
+    let (watch, read) = list_requests(&opened);
+    let needs = project_needs_watch(&opened, fixtures::PROJECT).expect("Home's project needs watch");
+    assert_ne!(needs, watch, "project needs cannot reuse the live list watch");
+    assert_ne!(needs, read, "project needs cannot reuse the ended list read");
+    h.up(Up::Watched { watch: needs, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(empty_inbox()))) });
     h.answer(read, &[]);
     h.live(watch, &[]);
     assert!(!h.root.has_goals(fixtures::PROJECT));
     let goals = h.root.pages().goals().expect("Home already holds its list");
     assert_eq!(goals.filter, GoalsFilter::All);
     assert!(goals.known(h.root.client()));
-    let inbox = h.root.pages().inbox().unwrap();
-    assert!(goals.ended.number < inbox.entries.number, "card reads cannot reuse list handles");
+    assert!(goals.needs_known(), "project needs delivery reaches its own handle");
     assert!(h.take().is_empty(), "empty lists open no second set of reads");
 }
 

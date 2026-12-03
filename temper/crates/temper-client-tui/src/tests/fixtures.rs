@@ -115,9 +115,9 @@ pub fn limits() -> Limits {
                 }],
                 requests,
                 ask_bytes: requests.bytes / u64::from(requests.requests),
-                // The page handles, project-needs, session Away and Home decisions watches, trials and a running trial task.
-                handles: 24, // Four findings subjects and one live-goals menu.
-                watches: 24, // Four findings subjects and one live-goals menu.
+                // The page and session reads, including Home’s three Dashboard watches beside the launchpad.
+                handles: 27,
+                watches: 27,
                 turn_bytes: 65536,
                 backoff: jig_client::Backoff { first: Duration::from_millis(10), most: Duration::from_millis(80) },
                 authority: 12,
@@ -430,7 +430,7 @@ impl GoalCase {
         task.chip.task = 9;
         task.project = 1;
         task.label = 7;
-        task.chip.executor = c::ChipExecutor::Agent { charter: if self.asking { 1 } else { 12 } };
+        task.chip.executor = c::ChipExecutor::Agent { charter: if self.asking { 1 } else { 12 }, scope: None };
         task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
         task.chip.phase = c::Phase::Active;
         task.flags.conversation = true;

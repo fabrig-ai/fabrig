@@ -56,6 +56,10 @@ fn status(
         previous,
         last_landed: last,
         last_main: last,
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: skein_lib::List::with_capacity(0),
         queued: 0,
         red,
         branch: b"main".as_slice().into(),
@@ -203,8 +207,12 @@ fn the_kicker_uses_only_the_look_and_away_given() {
 fn briefs_join_four_sentences_with_strong_project_names() {
     for (count, expected, byline) in [
         (0, "", false),
-        (1, "vsr: First sentence.", true),
-        (5, "vsr: First sentence. rust: First sentence. sql: First sentence. fabrig: First sentence.", true),
+        (1, "vsr: First sentence. Still the first point.", true),
+        (
+            5,
+            "vsr: First sentence. Still the first point. rust: First sentence. Still the first point. sql: First sentence. Still the first point. fabrig: First sentence. Still the first point.",
+            true,
+        ),
     ] {
         let mut projects: Vec<_> = ["vsr", "rust", "sql", "fabrig", "extra"]
             .iter()
@@ -216,8 +224,11 @@ fn briefs_join_four_sentences_with_strong_project_names() {
                     at: BRIEF_AT - u64::try_from(i).unwrap() * MINUTE,
                     landed: 1,
                     main: 1,
-                    sentence: b"Never the headline.".as_slice().into(),
-                    lede: b"First sentence. Second sentence!".as_slice().into(),
+                    points: skein_lib::List::from_boxed(Box::new([
+                        b"First sentence. Still the first point.".as_slice().into(),
+                        b"Never the headline.".as_slice().into(),
+                    ])),
+                    purposes: skein_lib::List::with_capacity(0),
                 };
                 project.status =
                     status(project.project, 1, 0, Some(NOW - 9 * 60 * MINUTE), Some(NOW), false, Some(brief));
@@ -454,8 +465,11 @@ fn the_shared_headline_and_joined_brief_are_the_pages_words() {
             at: BRIEF_AT - u64::from(project.project) * MINUTE,
             landed: 1,
             main: 1,
-            sentence: b"A change landed.".as_slice().into(),
-            lede: b"Ready for review. More details.".as_slice().into(),
+            points: skein_lib::List::from_boxed(Box::new([
+                b"Ready for review.".as_slice().into(),
+                b"More details.".as_slice().into(),
+            ])),
+            purposes: skein_lib::List::with_capacity(0),
         };
         project.status = status(project.project, 1, 0, Some(0), Some(NOW), false, Some(brief));
     }

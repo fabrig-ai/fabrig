@@ -14,7 +14,7 @@ const LOOKS: u32 = 8;
 const BEFORE: Wall = Wall::from_nanos(10_000_000_000_000);
 
 fn facts(project: u32, landed: u64) -> ProjectFacts {
-    ProjectFacts { project, landed, last_landed: BEFORE, main: landed, last_main: BEFORE }
+    ProjectFacts { project, landed, last_landed: BEFORE, main: landed, last_main: BEFORE, recent_main: Box::default() }
 }
 fn person(party: u64, project: u32) -> PersonBrief {
     PersonBrief { party, project, brief: None, running: None, unpaid: None }
@@ -29,6 +29,8 @@ fn look_row(party: u64, project: u32) -> Looked {
         next_seen: 2,
         seen_main: 0,
         next_seen_main: 1,
+        read: None,
+        read_main: 0,
     }
 }
 fn restore(d: &mut Domain, env: &Env<Limits>, row: Stored) {
@@ -43,15 +45,21 @@ fn restored() -> Domain {
     d
 }
 fn look(d: &mut Domain, party: u64, now: Wall) -> Queue<Request> {
+    look_with(d, party, now, LookAct::Look)
+}
+fn look_with(d: &mut Domain, party: u64, now: Wall, act: LookAct) -> Queue<Request> {
     let mut env = env();
     env.wall = now;
     let mut out = Queue::uncapped();
-    step(d, &env, Event::Looked { request: REQUEST, token: ANSWER, party, project: PROJECT }, &mut out);
+    step(d, &env, Event::Looked { request: REQUEST, token: ANSWER, party, project: PROJECT, act }, &mut out);
     out
 }
 fn view(d: &Domain, party: u64) -> StatusView {
+    view_at(d, party, env().wall)
+}
+fn view_at(d: &Domain, party: u64, now: Wall) -> StatusView {
     let Document::Status(view) =
-        d.document(status_subject(PROJECT), ApplicationScope::Project(PROJECT), party, env().wall, &LIMITS).unwrap()
+        d.document(status_subject(PROJECT), ApplicationScope::Project(PROJECT), party, now, &LIMITS).unwrap()
     else {
         panic!("status document")
     };
@@ -154,7 +162,8 @@ fn a_landing_counts_once_and_at_either_site() {
                 landed: 1,
                 last_landed: env().wall,
                 main: 1,
-                last_main: env().wall
+                last_main: env().wall,
+                recent_main: Box::new([env().wall]),
             })
         );
         add_change(&mut d, SECOND, b"main");
@@ -175,6 +184,7 @@ fn a_goal_branch_landing_counts() {
     let shown = view(&d, PARTY);
     assert_eq!((shown.landed, shown.main, shown.last_main), (2, 1, Some(BEFORE)));
     assert_eq!(shown.last_landed, Some(after(1)));
+    assert_eq!(shown.recent_main.as_ref(), [BEFORE]);
 
     log_change(&mut d, 12, b"main", Some(5), REPO, after(2));
     let shown = view(&d, PARTY);
@@ -206,6 +216,7 @@ fn a_goal_counts_once_while_its_main_landings_are_retained() {
     log_change(&mut d, 13, b"main", Some(7), REPO, after(1));
     let shown = view(&d, PARTY);
     assert_eq!((shown.landed, shown.main, shown.last_main), (2, 1, Some(BEFORE)));
+    assert_eq!(shown.recent_main.as_ref(), [BEFORE]);
     assert_eq!(d.landing_log(REPO).unwrap().landings[0].commit, [13; 32]);
 
     log_change(&mut d, 14, b"main", None, REPO, after(2));
@@ -215,6 +226,43 @@ fn a_goal_counts_once_while_its_main_landings_are_retained() {
     let shown = view(&d, PARTY);
     assert_eq!((shown.landed, shown.main, shown.last_main), (4, 3, Some(after(3))));
 }
+fn land_with_recent_walls(walls: Box<[Wall]>, now: Wall, expected: &[Wall]) {
+    let mut d = configured_domain(&[]);
+    let count = u64::try_from(walls.len()).unwrap();
+    let last = *walls.last().unwrap();
+    restore(
+        &mut d,
+        &env(),
+        Stored::ProjectFacts(ProjectFacts { recent_main: walls, last_main: last, ..facts(PROJECT, count) }),
+    );
+    let out = log_change(&mut d, CHANGE.try_into().unwrap(), b"main", None, REPO, now);
+    let row = d.project_facts.get(&PROJECT).unwrap();
+    assert_eq!(row.recent_main.as_ref(), expected);
+    assert!(contains(
+        &out,
+        &Request::Save { record: Stored::ProjectFacts(row.clone()), release: None, read_afresh: None }
+    ));
+}
+
+#[test]
+fn a_main_landing_drops_walls_at_the_age_limit() {
+    let now = Wall::from_nanos(RECENT_SPAN.as_nanos() + 1);
+    let just_inside = Wall::from_nanos(2);
+    land_with_recent_walls(Box::new([Wall::EPOCH, Wall::from_nanos(1), just_inside]), now, &[just_inside, now]);
+}
+
+#[test]
+fn a_main_landing_evicts_the_oldest_at_capacity() {
+    let cap = u32::try_from(RECENT_MAIN).unwrap();
+    let mut walls = List::with_capacity(cap);
+    let mut expected = List::with_capacity(cap);
+    for seconds in 0..u64::from(cap) {
+        walls.push(after(seconds)).unwrap();
+        expected.push(after(seconds + 1)).unwrap();
+    }
+    land_with_recent_walls(walls.into_boxed(), after(u64::from(cap)), expected.as_slice());
+}
+
 #[test]
 fn a_first_look_has_no_previous_and_nothing_new() {
     let mut d = configured_domain(&[]);
@@ -230,6 +278,8 @@ fn a_first_look_has_no_previous_and_nothing_new() {
         next_seen: 3,
         seen_main: 2,
         next_seen_main: 2,
+        read: None,
+        read_main: 0,
     };
     assert_eq!(
         rows(out).as_ref(),
@@ -247,31 +297,67 @@ fn a_first_look_has_no_previous_and_nothing_new() {
 }
 #[test]
 fn a_look_within_a_sitting_moves_latest_alone() {
-    let mut d = restored();
-    let now = after(1799);
-    look(&mut d, PARTY, now);
-    assert_eq!(
-        d.looked.get(&(PARTY, PROJECT)),
-        Some(&Looked { latest: now, next_seen: 3, next_seen_main: 3, ..look_row(PARTY, PROJECT) })
-    );
+    for act in [LookAct::Look, LookAct::Refresh] {
+        let mut d = restored();
+        let now = after(1799);
+        assert!(asks_run(look_with(&mut d, PARTY, now, act)).is_none());
+        assert_eq!(
+            d.looked.get(&(PARTY, PROJECT)),
+            Some(&Looked { latest: now, next_seen: 3, next_seen_main: 3, ..look_row(PARTY, PROJECT) })
+        );
+    }
 }
 #[test]
 fn a_look_at_thirty_minutes_starts_a_sitting() {
-    let mut d = restored();
-    let now = after(1800);
-    look(&mut d, PARTY, now);
-    assert_eq!(
-        d.looked.get(&(PARTY, PROJECT)),
-        Some(&Looked {
-            previous: Some(BEFORE),
+    for act in [LookAct::Look, LookAct::Refresh] {
+        let mut d = restored();
+        let now = after(1800);
+        assert!(asks_run(look_with(&mut d, PARTY, now, act)).is_some());
+        assert_eq!(
+            d.looked.get(&(PARTY, PROJECT)),
+            Some(&Looked {
+                previous: Some(BEFORE),
+                latest: now,
+                seen: 2,
+                next_seen: 3,
+                seen_main: 1,
+                next_seen_main: 3,
+                ..look_row(PARTY, PROJECT)
+            })
+        );
+    }
+}
+
+#[test]
+fn a_read_marks_the_counts_after_recording_the_look() {
+    for (seconds, previous, seen, seen_main) in [(1799, Wall::EPOCH, 1, 0), (1800, BEFORE, 2, 1)] {
+        let mut d = restored();
+        let now = after(seconds);
+        d.project_facts.get_mut(&PROJECT).unwrap().main = 2;
+        let out = look_with(&mut d, PARTY, now, LookAct::Read);
+        let expected = Looked {
+            previous: Some(previous),
             latest: now,
-            seen: 2,
+            seen,
             next_seen: 3,
-            seen_main: 1,
-            next_seen_main: 3,
+            seen_main,
+            next_seen_main: 2,
+            read: Some(now),
+            read_main: 2,
             ..look_row(PARTY, PROJECT)
-        })
-    );
+        };
+        assert_saved_look(&d, &out, &expected);
+    }
+}
+
+fn assert_saved_look(d: &Domain, out: &Queue<Request>, expected: &Looked) {
+    assert_eq!(d.looked.get(&(PARTY, PROJECT)), Some(expected));
+    assert!(contains(
+        out,
+        &Request::Save { record: Stored::Looked(expected.clone()), release: None, read_afresh: None }
+    ));
+    assert!(contains(out, &marked()));
+    assert_eq!(d.application_answer(ANSWER), Some(Answered::Looked(LookedAnswer::Looked)));
 }
 #[test]
 fn a_change_landed_between_sittings_reads_as_new() {
@@ -281,6 +367,44 @@ fn a_change_landed_between_sittings_reads_as_new() {
     assert_eq!(shown.landed.checked_sub(shown.seen), Some(1));
     assert_eq!(shown.main.checked_sub(shown.seen_main), Some(2));
 }
+#[test]
+fn status_reads_the_sitting_read_mark_run_and_recent_landings_as_of_its_wall() {
+    let mut d = configured_domain(&[]);
+    let last = Wall::from_nanos(RECENT_SPAN.as_nanos());
+    let now = Wall::from_nanos(last.as_nanos() + 1);
+    let latest = Wall::from_nanos(now.as_nanos() - LIMITS.sitting.as_nanos());
+    let read = Some(Wall::from_nanos(latest.as_nanos() - 1));
+    let recent = Wall::from_nanos(2);
+    restore(
+        &mut d,
+        &env(),
+        Stored::ProjectFacts(ProjectFacts {
+            recent_main: Box::new([Wall::EPOCH, Wall::from_nanos(1), recent, last]),
+            ..facts(PROJECT, 4)
+        }),
+    );
+    restore(&mut d, &env(), Stored::Looked(Looked { latest, read, read_main: 2, ..look_row(PARTY, PROJECT) }));
+    restore(&mut d, &env(), Stored::PersonBrief(person(PARTY, PROJECT)));
+    let since = Wall::from_nanos(now.as_nanos() - Duration::from_secs(3600).as_nanos() + 1);
+    running(&mut d, TIER_TASK, since);
+
+    let before = view_at(&d, PARTY, last);
+    assert_eq!((before.previous, before.seen, before.seen_main), (Some(Wall::EPOCH), 1, 0));
+    let view = view_at(&d, PARTY, now);
+    assert_eq!((view.previous, view.seen, view.seen_main), (Some(latest), 2, 1));
+    assert_eq!((view.read, view.read_main), (read, 2));
+    assert!(view.writing);
+    assert_eq!(view.recent_main.as_ref(), [recent, last]);
+    assert!(!view_at(&d, PARTY, Wall::from_nanos(now.as_nanos() + 1)).writing);
+    let other = view_at(&d, OTHER_PARTY, now);
+    assert_eq!((other.read, other.read_main, other.writing), (None, 0, false));
+    assert_eq!(other.recent_main, view.recent_main);
+    assert_eq!(
+        (d.looked.get(&(PARTY, PROJECT)).unwrap().previous, d.project_facts.get(&PROJECT).unwrap().recent_main.len()),
+        (Some(Wall::EPOCH), 4)
+    );
+}
+
 #[test]
 fn a_clock_behind_stays_in_the_sitting() {
     let mut d = restored();
@@ -308,8 +432,8 @@ fn past_the_bound_a_look_is_too_large_and_writes_nothing() {
 fn the_document_is_the_asking_partys_own() {
     let mut d = restored();
     let brief = Brief {
-        sentence: Box::from(b"Landed".as_slice()),
-        lede: Box::from(b"A change".as_slice()),
+        points: Box::new([Box::from(b"Landed".as_slice())]),
+        purposes: Box::default(),
         at: BEFORE,
         landed: 3,
         findings: None,
@@ -927,8 +1051,7 @@ fn findings_make_facts_for_a_project_that_has_landed_nothing_only_with_room() {
         let shown = view(&d, PARTY);
         assert_eq!((shown.landed, shown.last_landed, shown.main, shown.last_main), (0, None, 0, None));
         if expected {
-            let initial =
-                ProjectFacts { project: PROJECT, landed: 0, last_landed: after(7200), main: 0, last_main: Wall::EPOCH };
+            let initial = ProjectFacts { last_landed: after(7200), last_main: Wall::EPOCH, ..facts(PROJECT, 0) };
             assert!(out.contains(&Request::Save {
                 record: Stored::ProjectFacts(initial),
                 release: None,
@@ -997,7 +1120,14 @@ fn run_words_include_only_milestones_ended_in_the_span() {
 }
 
 fn brief(at: Wall, landed: u64) -> Brief {
-    Brief { sentence: b"Earlier".as_slice().into(), lede: Box::new([]), at, landed, findings: None, main: landed }
+    Brief {
+        points: Box::new([b"Earlier".as_slice().into()]),
+        purposes: Box::default(),
+        at,
+        landed,
+        findings: None,
+        main: landed,
+    }
 }
 fn running(d: &mut Domain, task: u64, since: Wall) {
     d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().running =
@@ -1086,14 +1216,100 @@ fn nothing_new_asks_none() {
 }
 #[test]
 fn a_brief_under_an_hour_old_asks_none() {
-    for seconds in [0, 3599, 3600] {
-        let mut d = restored();
-        d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(BEFORE, 2));
-        assert!(asks_run(look(&mut d, PARTY, after(seconds))).is_none());
+    for act in [LookAct::Look, LookAct::Refresh] {
+        for (seconds, expected) in [(0, false), (3599, false), (3600, false), (3601, true)] {
+            let mut d = restored();
+            d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(BEFORE, 2));
+            assert_eq!(asks_run(look_with(&mut d, PARTY, after(seconds), act)).is_some(), expected);
+        }
     }
+}
+
+const READ_AT: u64 = 150;
+const BRIEF_AT: u64 = 190;
+const LATEST_AT: u64 = 200;
+const REFRESH_AT: u64 = 210;
+const READ_MAIN: u64 = 3;
+const NEW_MAIN: u64 = 5;
+const LANDED: u64 = 6;
+
+fn with_read_brief(main: u64) -> Domain {
     let mut d = restored();
-    d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(BEFORE, 2));
-    assert!(asks_run(look(&mut d, PARTY, after(3601))).is_some());
+    let facts = d.project_facts.get_mut(&PROJECT).unwrap();
+    facts.main = main;
+    facts.landed = LANDED;
+    let row = d.looked.get_mut(&(PARTY, PROJECT)).unwrap();
+    row.previous = Some(after(100));
+    row.latest = after(LATEST_AT);
+    row.read = Some(after(READ_AT));
+    row.read_main = READ_MAIN;
+    d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().brief = Some(brief(after(BRIEF_AT), READ_MAIN));
+    d
+}
+
+#[test]
+fn a_refresh_counts_from_the_read_and_waives_the_hour() {
+    for (seconds, main, finding, seen) in [(REFRESH_AT, NEW_MAIN, None, 1), (2000, READ_MAIN, Some(high_a()), 2)] {
+        let mut d = with_read_brief(main);
+        if let Some(finding) = finding {
+            restore(&mut d, &env(), Stored::Finding(finding));
+        }
+        let now = after(seconds);
+        let out = look_with(&mut d, PARTY, now, LookAct::Refresh);
+        assert_saved_look(
+            &d,
+            &out,
+            &Looked {
+                previous: Some(after(READ_AT)),
+                latest: now,
+                seen,
+                next_seen: LANDED,
+                seen_main: READ_MAIN,
+                next_seen_main: main,
+                read: Some(after(READ_AT)),
+                read_main: READ_MAIN,
+                ..look_row(PARTY, PROJECT)
+            },
+        );
+        let mut runs = 0_u32;
+        for request in &out {
+            if let Request::StatusRun { project, party, since, .. } = request {
+                assert_eq!((*project, *party, *since), (PROJECT, PARTY, after(BRIEF_AT)));
+                runs += 1;
+            }
+        }
+        assert_eq!(runs, 1);
+    }
+}
+
+#[test]
+fn a_refresh_without_news_asks_no_run() {
+    let mut d = with_read_brief(READ_MAIN);
+    assert!(asks_run(look_with(&mut d, PARTY, after(REFRESH_AT), LookAct::Refresh)).is_none());
+}
+
+#[test]
+fn a_refresh_does_not_replace_a_run_in_flight() {
+    let mut d = with_read_brief(NEW_MAIN);
+    running(&mut d, TIER_TASK, after(LATEST_AT));
+    assert!(asks_run(look_with(&mut d, PARTY, after(REFRESH_AT), LookAct::Refresh)).is_none());
+    assert_eq!(d.person_briefs.get(&(PARTY, PROJECT)).unwrap().running.as_ref().unwrap().task, Some(TIER_TASK));
+}
+
+#[test]
+fn a_refresh_with_open_findings_creates_missing_facts() {
+    let mut d = with_read_brief(READ_MAIN);
+    d.project_facts.remove(&PROJECT);
+    restore(&mut d, &env(), Stored::Finding(high_a()));
+    let now = after(REFRESH_AT);
+    let out = look_with(&mut d, PARTY, now, LookAct::Refresh);
+    let expected = ProjectFacts { last_landed: now, last_main: Wall::EPOCH, ..facts(PROJECT, 0) };
+    assert_eq!(d.project_facts.get(&PROJECT), Some(&expected));
+    assert!(contains(
+        &out,
+        &Request::Save { record: Stored::ProjectFacts(expected), release: None, read_afresh: None }
+    ));
+    assert!(asks_run(out).is_some());
 }
 #[test]
 fn a_run_in_flight_asks_none() {
@@ -1111,18 +1327,82 @@ fn past_an_hour_it_counts_as_none() {
     assert!(asks_run(look(&mut d, PARTY, after(3601))).is_some());
     assert_eq!(d.person_briefs.get(&(PARTY, PROJECT)).unwrap().running.as_ref().unwrap().task, None);
 }
+fn parsed(report: &[u8]) -> Brief {
+    let mut d = restored();
+    running(&mut d, TIER_TASK, BEFORE);
+    status_heard(&mut d, TIER_TASK, Some(report));
+    d.person_briefs.get(&(PARTY, PROJECT)).unwrap().brief.clone().expect("report saved")
+}
+
+#[test]
+fn a_report_keeps_points_and_the_pieces_each_purpose_groups() {
+    let brief = parsed(b"- A\n- B\n\nProgress:\nSettings page: 812, 845\n- Sign-in: #900");
+    assert_eq!(brief.points.as_ref(), [Box::from(b"A".as_slice()), Box::from(b"B".as_slice())]);
+    assert_eq!(
+        brief.purposes.as_ref(),
+        [
+            Purpose { name: b"Settings page".as_slice().into(), pieces: Box::new([812, 845]) },
+            Purpose { name: b"Sign-in".as_slice().into(), pieces: Box::new([900]) },
+        ]
+    );
+}
+
+#[test]
+fn points_stop_at_four_and_fit_with_a_mark() {
+    // 61 two-byte characters exceed 120 bytes; only 58 fit beside the three-byte mark.
+    let long = "é".repeat(61);
+    let report = alloc::format!(" - First \r\n- {long}\r\n- Third\r\n- Fourth\r\n- Fifth");
+    let fitted = alloc::format!("{}...", "é".repeat(58));
+    assert_eq!(
+        parsed(report.as_bytes()).points.as_ref(),
+        [b"First".as_slice().into(), fitted.as_bytes().into(), b"Third".as_slice().into(), b"Fourth".as_slice().into()]
+    );
+}
+
+#[test]
+fn purposes_need_a_name_and_numbers_after_the_last_colon() {
+    let report = b"- A\n Progress: \n- : 7\nNo pieces: none\nNo colon 8\n- Account: Sign-in: #845 and 900";
+    assert_eq!(
+        parsed(report).purposes.as_ref(),
+        [Purpose { name: b"Account: Sign-in".as_slice().into(), pieces: Box::new([845, 900]) }]
+    );
+}
+
+#[test]
+fn purposes_keep_at_most_four_and_fit_their_names() {
+    // 79 bytes are kept, but the next character would take 81.
+    let fitted = alloc::format!("a{}", "é".repeat(39));
+    let report = alloc::format!("- A\nProgress:\n{fitted}é: 1\nB: 2\nC: 3\nD: 4\nE: 5");
+    assert_eq!(
+        parsed(report.as_bytes()).purposes.as_ref(),
+        [
+            Purpose { name: fitted.as_bytes().into(), pieces: Box::new([1]) },
+            Purpose { name: b"B".as_slice().into(), pieces: Box::new([2]) },
+            Purpose { name: b"C".as_slice().into(), pieces: Box::new([3]) },
+            Purpose { name: b"D".as_slice().into(), pieces: Box::new([4]) },
+        ]
+    );
+}
+
+#[test]
+fn a_purpose_keeps_the_first_sixteen_distinct_task_numbers() {
+    let report =
+        b"- A\nProgress:\nWork: 1, 2, #02, 3, 18446744073709551616, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17";
+    assert_eq!(parsed(report).purposes[0].pieces.as_ref(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+}
+
 #[test]
 #[expect(clippy::disallowed_methods, reason = "this boundary test validates the fitted report as UTF-8")]
-fn a_report_splits_into_sentence_and_lede() {
-    for (report, sentence, lede) in [
+fn a_report_keeps_just_its_first_paragraph_as_one_point() {
+    for (report, first) in [
         (
             b"  A paragraph.\nStill the first.\n\n More details. \n".as_slice(),
             b"A paragraph.\nStill the first.".as_slice(),
-            b"More details.".as_slice(),
         ),
-        (b"Sentence only".as_slice(), b"Sentence only".as_slice(), b"".as_slice()),
-        (b"Sentence.\r\n\r\n LeDe. \r\n".as_slice(), b"Sentence.".as_slice(), b"LeDe.".as_slice()),
-        (b"Sentence.\n \t\n LeDe. ".as_slice(), b"Sentence.".as_slice(), b"LeDe.".as_slice()),
+        (b"Sentence only".as_slice(), b"Sentence only".as_slice()),
+        (b"Sentence.\nProgress:".as_slice(), b"Sentence.".as_slice()),
+        (b"Sentence.\r\n\r\n LeDe. \r\n".as_slice(), b"Sentence.".as_slice()),
+        (b"Sentence.\n \t\n LeDe. ".as_slice(), b"Sentence.".as_slice()),
     ] {
         let mut d = restored();
         running(&mut d, TIER_TASK, BEFORE);
@@ -1135,8 +1415,8 @@ fn a_report_splits_into_sentence_and_lede() {
         assert_eq!(
             row.brief,
             Some(Brief {
-                sentence: sentence.into(),
-                lede: lede.into(),
+                points: Box::new([first.into()]),
+                purposes: Box::default(),
                 at: env().wall,
                 landed: 3,
                 findings: None,
@@ -1151,31 +1431,23 @@ fn a_report_splits_into_sentence_and_lede() {
             read_afresh: None
         }));
     }
-    let mut d = restored();
-    running(&mut d, TIER_TASK, BEFORE);
-    let sentence = "é".repeat(BRIEF_SENTENCE_BYTES);
-    let lede = "界".repeat(BRIEF_LEDE_BYTES);
-    let mut report = skein_lib::Writer::new(sentence.len().checked_add(2).unwrap().checked_add(lede.len()).unwrap());
-    report.put(sentence.as_bytes()).unwrap();
-    report.put(b"\n\n").unwrap();
-    report.put(lede.as_bytes()).unwrap();
-    status_heard(&mut d, TIER_TASK, Some(&report.finish()));
-    let saved = d.person_briefs.get(&(PARTY, PROJECT)).unwrap().brief.as_ref().unwrap();
-    assert_eq!(saved.sentence, text::fit(sentence.as_bytes(), BRIEF_SENTENCE_BYTES, b"..."));
-    assert_eq!(saved.lede, text::fit(lede.as_bytes(), BRIEF_LEDE_BYTES, b"..."));
-    assert!(saved.sentence.len() <= BRIEF_SENTENCE_BYTES);
-    assert!(saved.lede.len() <= BRIEF_LEDE_BYTES);
-    core::str::from_utf8(&saved.sentence).expect("sentence is UTF-8");
-    core::str::from_utf8(&saved.lede).expect("lede is UTF-8");
+    let first = "é".repeat(BRIEF_POINT_BYTES);
+    let report = skein_lib::bytes::concat(&[first.as_bytes(), b"\n\nNot kept"]);
+    let saved = parsed(&report);
+    let fitted = alloc::format!("{}...", "é".repeat(58));
+    assert_eq!(saved.points.as_ref(), [Box::from(fitted.as_bytes())]);
+    assert!(saved.purposes.is_empty());
+    core::str::from_utf8(&saved.points[0]).expect("point is UTF-8");
 }
 #[test]
-fn an_empty_report_saves_nothing() {
-    for report in [b"".as_slice(), b" \n\t\n ".as_slice(), b" \n\nNo first paragraph".as_slice()] {
+fn a_report_without_a_point_saves_no_brief() {
+    for report in [b"".as_slice(), b" \n\t\n ", b" \n\nNo first paragraph", b"  Progress: \n- Sign-in: #900"] {
         let mut d = restored();
         running(&mut d, TIER_TASK, BEFORE);
+        d.person_briefs.get_mut(&(PARTY, PROJECT)).unwrap().unpaid = Some(BEFORE);
         let out = status_heard(&mut d, TIER_TASK, Some(report));
-        assert_eq!(d.person_briefs.get(&(PARTY, PROJECT)).unwrap().brief, None);
-        assert_eq!(d.person_briefs.get(&(PARTY, PROJECT)).unwrap().running, None);
+        let row = d.person_briefs.get(&(PARTY, PROJECT)).unwrap();
+        assert_eq!((row.brief.as_ref(), row.running.as_ref(), row.unpaid), (None, None, None));
         assert_eq!(out.len(), 2, "save the cleared run and mark status");
     }
 }
@@ -1212,7 +1484,7 @@ fn a_restored_run_is_still_in_flight() {
     restore(&mut d, &env(), Stored::PersonBrief(row));
     assert!(asks_run(look(&mut d, PARTY, after(1800))).is_none());
     status_heard(&mut d, TIER_TASK, Some(b"Restored report"));
-    assert_eq!(view(&d, PARTY).brief.unwrap().sentence.as_ref(), b"Restored report");
+    assert_eq!(view(&d, PARTY).brief.unwrap().points[0].as_ref(), b"Restored report");
 }
 fn signed(person: u64) -> SignOff {
     SignOff { person, head: HEAD, at: BEFORE }
@@ -1237,7 +1509,7 @@ fn signed_landing(task: u64, at: Wall, people: &[u64]) -> LoggedLanding {
             draft: None,
             task,
             pull: None,
-            title: b"Small fix".as_slice().into(),
+            title: b"Refund amounts round half to even.".as_slice().into(),
             signed: signers.into_boxed(),
         }]),
     }
@@ -1265,12 +1537,12 @@ fn its_words_say_who_signed_each_landing() {
             &env(),
             Stored::LandingLog(LandingLog {
                 repository: REPO,
-                landings: Box::new([signed_landing(1, after(1), people)]),
+                landings: Box::new([signed_landing(812, after(1), people)]),
             }),
         );
         let (words, signers) = run_words_and_signers(&mut d);
         let words = core::str::from_utf8(&words).unwrap();
-        assert_eq!(words.lines().last().unwrap(), alloc::format!("- Small fix{suffix}"));
+        assert_eq!(words.lines().last().unwrap(), alloc::format!("- 812: Refund amounts round half to even.{suffix}"));
         assert_eq!(signers.as_ref(), people);
     }
 }
@@ -1331,7 +1603,7 @@ fn its_words_say_what_landed_since_the_brief() {
                 at: after(u64::from(n)),
                 changes: Box::new([LoggedChange {
                     fixes: Box::new([]),
-                    goal: None,
+                    goal: if n == 23 { Some(812) } else { None },
                     milestone: None,
                     person: None,
                     goal_title: None,
@@ -1371,8 +1643,8 @@ fn its_words_say_what_landed_since_the_brief() {
     }
     let titles = titles.as_slice();
     assert_eq!(titles.len(), 20);
-    assert_eq!(titles.first().copied(), Some("- Title 23"));
-    assert_eq!(titles.last().copied(), Some("- Title 03"));
+    assert_eq!(titles.first().copied(), Some("- 812: Title 23"));
+    assert_eq!(titles.last().copied(), Some("- 3: Title 03"));
     assert!(!words.contains("Title 22"), "goal-branch landings are not listed");
     assert!(!words.contains("Title 00"));
     assert!(words.contains("Tier browser: 7 failing tests; failing-0; failing-1; failing-2; failing-3; failing-4"));
@@ -1401,11 +1673,11 @@ fn each_partys_sitting_starts_and_hears_its_own_run() {
     assert_eq!(d.status_owner(TIER_TASK), Some((PARTY, PROJECT)));
     assert_eq!(d.status_owner(SECOND), Some((OTHER_PARTY, PROJECT)));
     status_heard(&mut d, TIER_TASK, Some(b"Two changes landed.\n\nThe queue is clear."));
-    assert_eq!(view(&d, PARTY).brief.unwrap().sentence.as_ref(), b"Two changes landed.");
+    assert_eq!(view(&d, PARTY).brief.unwrap().points[0].as_ref(), b"Two changes landed.");
     assert_eq!(view(&d, OTHER_PARTY).brief, None);
     status_heard(&mut d, SECOND, Some(b"B's own brief."));
-    assert_eq!(view(&d, OTHER_PARTY).brief.unwrap().sentence.as_ref(), b"B's own brief.");
-    assert_eq!(view(&d, PARTY).brief.unwrap().sentence.as_ref(), b"Two changes landed.");
+    assert_eq!(view(&d, OTHER_PARTY).brief.unwrap().points[0].as_ref(), b"B's own brief.");
+    assert_eq!(view(&d, PARTY).brief.unwrap().points[0].as_ref(), b"Two changes landed.");
 }
 
 #[test]

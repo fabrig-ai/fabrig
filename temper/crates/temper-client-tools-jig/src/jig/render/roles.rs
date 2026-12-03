@@ -136,7 +136,7 @@ fn list_text(tasks: &c::TaskPage, reading: &Reading, out: &mut Text) {
     for (index, row) in tasks.live.as_slice().iter().enumerate() {
         out.number(row.chip.task);
         out.put(b" \xc2\xb7 charter ");
-        charter(row.chip.executor, out);
+        charter(&row.chip.executor, out);
         out.put(b" \xc2\xb7 ");
         out.put(crate::jig::subject::phase_word(row.chip.phase));
         out.put(b" \xc2\xb7 left ");
@@ -150,9 +150,9 @@ fn list_text(tasks: &c::TaskPage, reading: &Reading, out: &mut Text) {
     }
     super::lists::next(&reading.called.call, 1, tasks.live_after.as_ref(), out);
 }
-fn charter(executor: c::ChipExecutor, out: &mut Text) {
+fn charter(executor: &c::ChipExecutor, out: &mut Text) {
     match executor {
-        c::ChipExecutor::Agent { charter } => out.number(u64::from(charter)),
+        c::ChipExecutor::Agent { charter, .. } => out.number(u64::from(*charter)),
         c::ChipExecutor::Procedure { .. }
         | c::ChipExecutor::Party { .. }
         | c::ChipExecutor::Role { .. }
@@ -169,7 +169,7 @@ fn encode_list(tasks: &c::TaskPage, reading: &Reading, out: &mut Encoder) {
         out.unsigned(row.chip.task);
         out.key(b"charter");
         match row.chip.executor {
-            c::ChipExecutor::Agent { charter } => out.unsigned(u64::from(charter)),
+            c::ChipExecutor::Agent { charter, .. } => out.unsigned(u64::from(charter)),
             c::ChipExecutor::Procedure { .. }
             | c::ChipExecutor::Party { .. }
             | c::ChipExecutor::Role { .. }

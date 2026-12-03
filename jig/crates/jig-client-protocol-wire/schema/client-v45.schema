@@ -72,7 +72,7 @@ record ApprovalSignIn { secret: secret 64 grant: option secret 32 }
 record ApprovalFull { sign_ins: u32 earliest: u64 until: u64 }
 enum ApprovalSignInAnswer { signed_in: SignedIn, waiting, refused, expired, used, unknown, not_ready, busy, full: ApprovalFull, not_granted }
 record DocumentText { bytes: text 65536 cut: bool }
-record ChipExecutorAgent { charter: u32 }
+record ChipExecutorAgent { charter: u32 scope: option text 32 = none }
 record ChipExecutorProcedure { connector: u16 kind: u32 }
 record ExecutorParty { party: u64 }
 record ExecutorRole { project: u32 role: u32 }

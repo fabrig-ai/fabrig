@@ -135,8 +135,6 @@ pub fn bounds(forge: &temper_engine_domain_forge_vocabulary::Limits, change_word
         closing_asked_answer_some: forge.client.op_bytes.max(change_words),
         // A change's notices/accounts fit 512 bytes; `Change ` + u64 + `: ` adds 29.
         closing_message_words: jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES.checked_add(29)?,
-        status_brief_sentence: 200,
-        status_brief_lede: 600,
         effect_account_words: temper_engine_domain_forge_vocabulary::EFFECT_ACCOUNT_BYTES,
         // Explicit titles fit the forge; the body retains the task words.
         milestone_row_name: 256,

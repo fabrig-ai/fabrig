@@ -1,5 +1,4 @@
 //! The inbox keeps cards through refreshes (temper/docs/design/client/pages/README.md).
-mod project;
 mod tasks;
 pub mod whole;
 use super::{
@@ -16,7 +15,6 @@ use jig_client::{
     Client, Handle, Latest, Readable, Readout, Told, Watchable,
     contract::{self, Delivery, InboxGroup, InboxReadGroup, ObjectKey, Read, ReadResult, ReadValue},
 };
-pub use project::FromProject;
 use skein_lib::{List, Queue, Set, Time};
 pub use tasks::TaskRead;
 use whole::Whole;
@@ -24,7 +22,6 @@ use whole::Whole;
 const ROWS: u32 = 64;
 #[derive(Clone, Debug)]
 pub struct Card {
-    pub from_project: Option<FromProject>,
     pub object: ObjectKey,
     pub group: InboxGroup,
     pub project: Option<u32>,
@@ -64,7 +61,6 @@ impl Card {
             unread,
             handle,
             page: None,
-            from_project: None,
             withdraw_unread: false,
             whole: None,
             task: None,
@@ -106,12 +102,6 @@ impl Card {
             && crate::question::in_words(task)
             && let contract::Requester::Task(requester) = task.requester
         {
-            if let Some(from) = &self.from_project
-                && let Some(part) = &from.part
-                && let Some(requester) = &part.requester
-            {
-                return Some(requester.task);
-            }
             return Some(requester);
         }
         match self.object {
@@ -201,8 +191,6 @@ pub struct Inbox {
     pub goal: Option<TaskRead>,
     pub milestone: Option<Box<super::milestones::MilestoneRead>>,
     long_text: u32,
-    project_feed: bool,
-    project_total: Option<u32>,
 }
 fn client(out: &mut Queue<Request>, event: jig_client::Event) {
     out.push(Request::Client(event));
@@ -214,7 +202,7 @@ pub fn card_capacity(reads: u32) -> u32 {
 }
 impl Inbox {
     pub(super) fn new(filter: Filter, first: u64, limits: &Limits, out: &mut Queue<Request>) -> Self {
-        let mut inbox = Self::empty(filter, first, limits, false);
+        let mut inbox = Self::empty(filter, first, limits);
         if let Some(goal) = filter.goal {
             inbox.goal = Some(TaskRead::new(goal, &mut inbox.next, out));
         }
@@ -231,8 +219,8 @@ impl Inbox {
         );
         inbox
     }
-    fn empty(filter: Filter, first: u64, limits: &Limits, project_feed: bool) -> Self {
-        let cards = if project_feed { limits.client.domain.rows } else { card_capacity(limits.client.domain.reads) };
+    fn empty(filter: Filter, first: u64, limits: &Limits) -> Self {
+        let cards = card_capacity(limits.client.domain.reads);
         Self {
             filter,
             long_text: limits.client.domain.long_text,
@@ -243,9 +231,9 @@ impl Inbox {
                 handle(first.checked_add(2).expect("inbox handles fit")),
             ],
             next: first.checked_add(3).expect("inbox handles fit"),
-            window: if project_feed { cards } else { limits.client.domain.rows.min((cards / 2).max(1)) },
+            window: limits.client.domain.rows.min((cards / 2).max(1)),
             cards: List::with_capacity(cards),
-            rows: List::with_capacity(if project_feed { cards } else { ROWS }),
+            rows: List::with_capacity(ROWS),
             needs_page: None,
             needs_asking: Asking::new(),
             selection: None,
@@ -256,8 +244,6 @@ impl Inbox {
             goal: None,
             milestone: None,
             pending: Set::with_capacity(limits.client.domain.reads.max(cards).checked_add(2).expect("inbox reads fit")),
-            project_feed,
-            project_total: None,
         }
     }
     fn allocate(&mut self) -> Handle {
@@ -266,10 +252,8 @@ impl Inbox {
         next
     }
     pub(super) fn leave(&self, out: &mut Queue<Request>) -> u64 {
-        if !self.project_feed {
-            for handle in [self.entries, self.queries[0], self.queries[1]] {
-                client(out, jig_client::Event::Unwatch { handle });
-            }
+        for handle in [self.entries, self.queries[0], self.queries[1]] {
+            client(out, jig_client::Event::Unwatch { handle });
         }
         for card in &self.cards {
             release_card(card, out);
@@ -612,9 +596,6 @@ impl Inbox {
     }
     /// Read a needs row on demand, reusing the last needs card's place.
     pub(super) fn open(&mut self, object: ObjectKey, out: &mut Queue<Request>) {
-        if self.project_feed {
-            return;
-        }
         for card in &self.cards {
             if card.object == object {
                 return;
@@ -731,8 +712,7 @@ impl Inbox {
         changed
     }
     fn receive(&mut self, source: &Client, now: Time, told: Told, out: &mut Queue<Request>) -> bool {
-        if !self.project_feed
-            && let Told::Changed { handle } = &told
+        if let Told::Changed { handle } = &told
             && *handle == self.entries
         {
             self.refresh(source, out);
@@ -750,19 +730,6 @@ impl Inbox {
                 self.apply(out);
             }
             return true;
-        }
-        if self.project_feed
-            && let Told::Ended { handle, .. } = &told
-        {
-            for card in self.cards.iter_mut() {
-                if let Some(whole) = &mut card.whole
-                    && whole.handle == *handle
-                {
-                    whole.reading = false;
-                    return true;
-                }
-            }
-            return self.pending.remove(handle);
         }
         let Told::Page { handle, page } = told else { return false };
         for card in self.cards.iter_mut() {
@@ -789,12 +756,10 @@ impl Inbox {
         } else {
             for index in 0..self.cards.len() {
                 let card = self.cards.get_mut(index).expect("bounded card index");
-                if card.handle == handle && (!self.project_feed || answered) {
+                if card.handle == handle {
                     card.receive(page, source);
                     self.read_whole(index, out);
-                    if !self.project_feed {
-                        self.read_task(index, out);
-                    }
+                    self.read_task(index, out);
                     return true;
                 }
             }
@@ -828,9 +793,6 @@ impl Inbox {
     /// The entries have arrived and every read sent by this refresh has answered.
     #[must_use]
     pub fn delivered(&self, client: &Client) -> bool {
-        if self.project_feed {
-            return self.known && self.pending.is_empty();
-        }
         let Some(document) = client.document(self.entries) else { return false };
         document.latest.is_some() && self.pending.is_empty()
     }
@@ -858,13 +820,7 @@ fn object_read(object: ObjectKey) -> Option<Read> {
     })
 }
 fn release_card(card: &Card, out: &mut Queue<Request>) {
-    if let Some(from) = &card.from_project {
-        if from.requested() {
-            client(out, jig_client::Event::Unwatch { handle: card.handle });
-        }
-    } else {
-        client(out, jig_client::Event::Unwatch { handle: card.handle });
-    }
+    client(out, jig_client::Event::Unwatch { handle: card.handle });
     if let Some(task) = &card.task {
         task.leave(out);
     }

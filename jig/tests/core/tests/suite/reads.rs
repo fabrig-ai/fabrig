@@ -1602,21 +1602,24 @@ fn parking_with_nothing_awaited_commits_the_notice_and_resumes() {
     world.restart(814, false);
 }
 
-#[test]
-fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
-    use jig_core_world::fixtures::live_row;
+fn closer_configuration(seed: u64) -> (root::Config, root::Limits) {
     use jig_domain_authority::Executor;
-    let seed = 815;
     let (mut configuration, limits) = jig_core_world::faults::plan_fixture(seed);
-    let kinds = Box::new([Executor::Charter(1), Executor::Procedure(6)]);
-    configuration.core.defaults.rules.ceiling.delegation.kinds = kinds.clone();
+    let kinds: Box<[Executor]> = Box::new([Executor::Charter(1), Executor::Procedure(6)]);
+    configuration.core.defaults.rules.ceiling.delegation.kinds.clone_from(&kinds);
     let policy = &mut configuration.core.seed_projects[0].policy.policy;
-    policy.ceiling.delegation.kinds = kinds.clone();
+    policy.ceiling.delegation.kinds.clone_from(&kinds);
     policy.roles[0].authority.delegation.kinds = kinds;
     configuration.first.procedures[0].number = 6;
+    (configuration, limits)
+}
+
+fn closer_world(seed: u64, tools: u64) -> World {
+    let (configuration, limits) = closer_configuration(seed);
     let mut member = jig_test_profile::fixtures::conversation_member(false);
     member.flags.conversation = false;
     member.flags.ended_by = people::EndedBy::Closer(people::Closer { connector: 1, code: 6 });
+    member.authority.tools |= tools;
     member.authority.delegation.kinds = Box::new([people::Executor::Charter(1), people::Executor::Procedure(6)]);
     let mut world = jig_core_world::world::World::new(Setup {
         seed,
@@ -1629,6 +1632,14 @@ fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
         ..Setup::default()
     });
     world.hold_procedures = true;
+    world
+}
+
+#[test]
+fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
+    use jig_core_world::fixtures::live_row;
+    let seed = 815;
+    let mut world = closer_world(seed, 0);
     let assigned = world.assigned.as_ref().expect("closer-ended agent assigned");
     let task = assigned.task;
     let attempt = assigned.attempt;
@@ -1673,4 +1684,55 @@ fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
     assert!(world.domain.core().tasks.task(task).is_none());
     assert_eq!(world.assignments.len(), before);
     world.restart(seed, false);
+}
+
+#[test]
+fn core_start_makes_the_closer_for_a_restored_idle_task() {
+    use jig_core_world::fixtures::live_row;
+    use skein_lib::{ReplyTo, Token};
+
+    const SEED: u64 = 816;
+    const TIMER_DELAY: Duration = Duration::from_secs(60 * 60);
+    let mut world = closer_world(SEED, core::ToolFamilies::JIG.subscribe.0);
+    let call = world.call_key(1);
+    let task = call.task;
+    let at = Wall::from_nanos(world.wall_time().as_nanos() + TIMER_DELAY.as_nanos());
+    let kind = tasks::SubscriptionKind::Timer { at, period: None };
+    world.send(world.run_act(call, ReplyTo::new(Token::new(1)), ops::Op::Subscribe { kind }, None));
+    let (_, _, core::CallPart::Subscribed { subscription }) = world.answers.last().expect("timer call answered") else {
+        panic!("timer was not admitted: {:?}", world.answers.last())
+    };
+    let number = *subscription;
+    world.end(tasks::End::Parked, 0);
+
+    // Keep an old build's idle row: it counted a watch of its own end as a wait.
+    let mut parked = live_row(&world, task).clone();
+    assert_eq!(parked.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(parked.closer, None);
+    assert_eq!(parked.subscriptions.as_ref(), [tasks::Subscription { number, kind }]);
+    let kind = tasks::SubscriptionKind::Task { target: task, held: false, result: true };
+    parked.subscriptions = Box::new([tasks::Subscription { number, kind }]);
+    let counters = world.domain.core().counters.deployment();
+    let (before_tasks, before_messages) = (counters.tasks, counters.messages);
+    let before_assignments = world.assignments.len();
+    let (attempt, tries) = (parked.attempt, parked.tries());
+    world.store.seed(Box::new([root::Record::Core(core::Record::Tasks(tasks::Stored::Live(Box::new(parked))))]));
+
+    world.restart_with(closer_configuration(SEED).0);
+    assert!(world.domain.ready());
+    let parent = live_row(&world, task);
+    let closer = parent.closer.expect("core numbered the restored task's closer");
+    assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert_eq!(parent.delegates.as_ref(), [closer]);
+    assert_eq!((parent.attempt, parent.tries()), (attempt, tries));
+    let counters = world.domain.core().counters.deployment();
+    assert_eq!((counters.tasks, counters.messages), (before_tasks + 1, before_messages));
+    assert_eq!(world.assignments.len(), before_assignments);
+    assert_eq!(live_row(&world, closer).requester, tasks::Party::Task(task));
+    assert!(
+        world
+            .procedure_inputs
+            .iter()
+            .any(|(_, connector, code, context)| { *connector == 1 && *code == 6 && context.task == closer })
+    );
 }

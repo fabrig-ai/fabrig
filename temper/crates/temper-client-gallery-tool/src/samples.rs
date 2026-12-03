@@ -3646,9 +3646,14 @@ fn morning_status() -> temper_client_protocol_wire::v1::ProjectStatus {
         main: 41,
         last_landed: Some(now - 6 * minute),
         last_main: Some(now - 6 * minute),
+        read: None,
+        read_main: 0,
+        writing: false,
+        recent_main: skein_lib::List::with_capacity(0),
         brief: Some(w::StatusBrief {
-            sentence: b"41 changes landed overnight.".as_slice().into(),
-            lede: b"first-run-projects is six of nine tasks in. Its store task hit the wasm size limit twice and was split in two.".as_slice().into(),
+            points: skein_lib::List::from_boxed(Box::new([b"41 changes landed overnight.".as_slice().into(), b"first-run-projects is six of nine tasks in. Its store task hit the wasm size limit twice and was split in two.".as_slice().into()])),
+
+            purposes: skein_lib::List::with_capacity(0),
             at: now - 22 * minute,
             landed: 41,
             main: 41,

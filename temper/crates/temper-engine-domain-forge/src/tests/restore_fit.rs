@@ -237,6 +237,7 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             last_landed: Wall::EPOCH,
             main: 0,
             last_main: Wall::EPOCH,
+            recent_main: Box::default(),
         }),
         RecordKind::Looked => Stored::Looked(Looked {
             party: n,
@@ -247,6 +248,8 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
             next_seen: 0,
             seen_main: 0,
             next_seen_main: 0,
+            read: None,
+            read_main: 0,
         }),
         RecordKind::LandedDraft => Stored::LandedDraft(LandedDraft {
             repository: REPO,

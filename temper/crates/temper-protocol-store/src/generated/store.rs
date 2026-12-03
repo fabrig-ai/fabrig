@@ -9037,41 +9037,38 @@ pub fn landing_log_to_domain(record: crate::v25::LandingLog, context: &crate::re
     })
 }
 
-#[must_use]
-pub fn status_brief_to_record(value: &temper_engine_domain_forge_vocabulary::Brief) -> crate::v25::StatusBrief {
-    let temper_engine_domain_forge_vocabulary::Brief { sentence: field_000000, lede: field_000001, at: field_000002, landed: field_000003, findings: field_000004, main: field_000005 } = value;
-    crate::v25::StatusBrief {
-        sentence: field_000000.clone(),
-        lede: field_000001.clone(),
-        at: skein_codec::convert::wall_to_record(field_000002),
-        landed: *field_000003,
-        findings: match field_000004 {
-            Some(item) => {
+pub fn status_purpose_to_record(value: &temper_engine_domain_forge_vocabulary::Purpose) -> Result<crate::v25::StatusPurpose, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::Purpose { name: field_000000, pieces: field_000001 } = value;
+    Ok(crate::v25::StatusPurpose {
+        name: field_000000.clone(),
+        pieces: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::STATUS_PURPOSE_PIECES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
                 let converted = *item;
-                Some(converted)
+                assert!(translated.push(converted).is_ok(), "one output per source item");
             }
-            None => None,
-        },
-        main: *field_000005
-    }
+            translated
+        }
+    })
 }
 
 #[must_use]
-pub fn status_brief_to_domain(record: crate::v25::StatusBrief) -> temper_engine_domain_forge_vocabulary::Brief {
-    let crate::v25::StatusBrief { sentence: field_000000, lede: field_000001, at: field_000002, landed: field_000003, findings: field_000004, main: field_000005 } = record;
-    temper_engine_domain_forge_vocabulary::Brief {
-        sentence: field_000000,
-        lede: field_000001,
-        at: skein_codec::convert::wall_to_domain(field_000002),
-        landed: field_000003,
-        findings: match field_000004 {
-            Some(item) => {
+pub fn status_purpose_to_domain(record: crate::v25::StatusPurpose) -> temper_engine_domain_forge_vocabulary::Purpose {
+    let crate::v25::StatusPurpose { name: field_000000, pieces: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::Purpose {
+        name: field_000000,
+        pieces: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
                 let converted = item;
-                Some(converted)
+                assert!(translated.push(converted).is_ok(), "one output per source item");
             }
-            None => None,
-        },
-        main: field_000005
+            Box::from(translated)
+        }
     }
 }
 
@@ -9123,27 +9120,46 @@ pub fn status_running_to_domain(record: crate::v25::StatusRunning) -> temper_eng
     }
 }
 
-#[must_use]
-pub fn project_facts_to_record(value: &temper_engine_domain_forge_vocabulary::ProjectFacts) -> crate::v25::ProjectFacts {
-    let temper_engine_domain_forge_vocabulary::ProjectFacts { project: field_000000, landed: field_000001, last_landed: field_000002, main: field_000003, last_main: field_000004 } = value;
-    crate::v25::ProjectFacts {
+pub fn project_facts_to_record(value: &temper_engine_domain_forge_vocabulary::ProjectFacts) -> Result<crate::v25::ProjectFacts, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::ProjectFacts { project: field_000000, landed: field_000001, last_landed: field_000002, main: field_000003, last_main: field_000004, recent_main: field_000005 } = value;
+    Ok(crate::v25::ProjectFacts {
         project: *field_000000,
         landed: *field_000001,
         last_landed: skein_codec::convert::wall_to_record(field_000002),
         main: *field_000003,
-        last_main: skein_codec::convert::wall_to_record(field_000004)
-    }
+        last_main: skein_codec::convert::wall_to_record(field_000004),
+        recent_main: {
+            let source = field_000005;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::PROJECT_FACTS_RECENT_MAIN.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = skein_codec::convert::wall_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        }
+    })
 }
 
 #[must_use]
 pub fn project_facts_to_domain(record: crate::v25::ProjectFacts) -> temper_engine_domain_forge_vocabulary::ProjectFacts {
-    let crate::v25::ProjectFacts { project: field_000000, landed: field_000001, last_landed: field_000002, main: field_000003, last_main: field_000004 } = record;
+    let crate::v25::ProjectFacts { project: field_000000, landed: field_000001, last_landed: field_000002, main: field_000003, last_main: field_000004, recent_main: field_000005 } = record;
     temper_engine_domain_forge_vocabulary::ProjectFacts {
         project: field_000000,
         landed: field_000001,
         last_landed: skein_codec::convert::wall_to_domain(field_000002),
         main: field_000003,
-        last_main: skein_codec::convert::wall_to_domain(field_000004)
+        last_main: skein_codec::convert::wall_to_domain(field_000004),
+        recent_main: {
+            let source = field_000005;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = skein_codec::convert::wall_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        }
     }
 }
 
@@ -9155,7 +9171,7 @@ pub fn person_brief_to_record(value: &temper_engine_domain_forge_vocabulary::Per
         project: *field_000001,
         brief: match field_000002 {
             Some(item) => {
-                let converted = status_brief_to_record(item);
+                let converted = crate::records::by_hand::status_brief_to_record(item);
                 Some(converted)
             }
             None => None,
@@ -9185,7 +9201,7 @@ pub fn person_brief_to_domain(record: crate::v25::PersonBrief) -> temper_engine_
         project: field_000001,
         brief: match field_000002 {
             Some(item) => {
-                let converted = status_brief_to_domain(item);
+                let converted = crate::records::by_hand::status_brief_to_domain(item);
                 Some(converted)
             }
             None => None,
@@ -9209,7 +9225,7 @@ pub fn person_brief_to_domain(record: crate::v25::PersonBrief) -> temper_engine_
 
 #[must_use]
 pub fn looked_to_record(value: &temper_engine_domain_forge_vocabulary::Looked) -> crate::v25::Looked {
-    let temper_engine_domain_forge_vocabulary::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005, seen_main: field_000006, next_seen_main: field_000007 } = value;
+    let temper_engine_domain_forge_vocabulary::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005, seen_main: field_000006, next_seen_main: field_000007, read: field_000008, read_main: field_000009 } = value;
     crate::v25::Looked {
         party: *field_000000,
         project: *field_000001,
@@ -9224,13 +9240,21 @@ pub fn looked_to_record(value: &temper_engine_domain_forge_vocabulary::Looked) -
         seen: *field_000004,
         next_seen: *field_000005,
         seen_main: *field_000006,
-        next_seen_main: *field_000007
+        next_seen_main: *field_000007,
+        read: match field_000008 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        read_main: *field_000009
     }
 }
 
 #[must_use]
 pub fn looked_to_domain(record: crate::v25::Looked) -> temper_engine_domain_forge_vocabulary::Looked {
-    let crate::v25::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005, seen_main: field_000006, next_seen_main: field_000007 } = record;
+    let crate::v25::Looked { party: field_000000, project: field_000001, previous: field_000002, latest: field_000003, seen: field_000004, next_seen: field_000005, seen_main: field_000006, next_seen_main: field_000007, read: field_000008, read_main: field_000009 } = record;
     temper_engine_domain_forge_vocabulary::Looked {
         party: field_000000,
         project: field_000001,
@@ -9245,7 +9269,15 @@ pub fn looked_to_domain(record: crate::v25::Looked) -> temper_engine_domain_forg
         seen: field_000004,
         next_seen: field_000005,
         seen_main: field_000006,
-        next_seen_main: field_000007
+        next_seen_main: field_000007,
+        read: match field_000008 {
+            Some(item) => {
+                let converted = skein_codec::convert::wall_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        },
+        read_main: field_000009
     }
 }
 

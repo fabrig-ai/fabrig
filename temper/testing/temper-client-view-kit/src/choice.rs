@@ -190,7 +190,7 @@ pub fn line_fixture(
     let mut task = fixtures::task::document();
     task.chip.task = 9;
     task.project = fixtures::PROJECT;
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     task.budget.funder = c::Funder::Pool { project: fixtures::PROJECT, person: 73, period: 1 };
     task.acts = List::with_capacity(2);
     for act in [c::ActKind::Message, c::ActKind::Amend] {
