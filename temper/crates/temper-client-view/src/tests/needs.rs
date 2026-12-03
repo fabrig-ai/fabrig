@@ -2249,6 +2249,7 @@ fn needs_keeps_its_count_and_cards_through_a_busy_refresh_in_both_shells() {
         inbox: Some(watch),
         me: None,
         chats: None,
+        approvals: None,
         out: Queue::uncapped(),
         reads: List::uncapped(),
     };
