@@ -394,7 +394,12 @@ pub(crate) fn restored(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<R
                     kept: record(domain, number).expect("restored live task").turn(),
                 });
             }
-            Phase::Active(Active::Idle | Active::BackingOff { .. }) => publish(domain, env, number, out),
+            Phase::Active(Active::Idle) => {
+                publish(domain, env, number, out);
+                // Judge the idle task's closer again, without a run between (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+                crate::closer::ask(domain, number, out);
+            }
+            Phase::Active(Active::BackingOff { .. }) => publish(domain, env, number, out),
             Phase::Closing(closing) => match closing.stage {
                 Stage::Run { attempt } => {
                     out.push(Request::Adopt {

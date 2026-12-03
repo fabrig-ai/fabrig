@@ -870,6 +870,11 @@ impl World {
     }
 
     pub fn stage(&mut self, event: Event) {
+        self.stage_with_holding_reads(event, false);
+    }
+
+    /// Supply the tree requester's project read access for a holding deferral.
+    pub fn stage_with_holding_reads(&mut self, event: Event, reads_project: bool) {
         assert!(self.pending.is_empty(), "one parent decision at a time");
         if matches!(event, Event::Restored) {
             self.restoring = false;
@@ -904,7 +909,7 @@ impl World {
                     Some(self.message)
                 }
             };
-            let admission = tasks::HoldingAdmission { subscription, reads_project: false };
+            let admission = tasks::HoldingAdmission { subscription, reads_project };
             tasks::step_with_holding_admission(&mut self.domain, &self.env, event, admission, &mut self.out);
         } else {
             tasks::step(&mut self.domain, &self.env, event, &mut self.out);
@@ -1705,6 +1710,13 @@ impl World {
     }
 
     pub fn restart(&mut self) {
+        self.stage_restart();
+        self.durable();
+        self.deliver();
+    }
+
+    /// Restore and link durable rows, leaving the completion decision staged.
+    pub fn stage_restart(&mut self) {
         self.pending.clear();
         self.priced = None;
         self.restoring = true;
@@ -1738,7 +1750,7 @@ impl World {
             }
         }
         self.send(Event::Check);
-        self.send(Event::Restored);
+        self.stage(Event::Restored);
     }
 
     /// Complete the stopped descendants after an accepted delegate-cancelling
