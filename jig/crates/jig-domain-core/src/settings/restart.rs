@@ -323,8 +323,8 @@ impl Core {
             self.settings.unnamed = jig_domain_core_vocabulary::settings::names::restore(&mut self.settings.current);
         }
         self.settings.restore.ready = true;
-        // The child's catalogue for binding legacy positions is the stored
-        // defaults plus stored changes, before Link installs the release.
+        // Bind positional choices without saved names against the stored defaults
+        // plus stored changes, before Link installs the release.
         self.settings.refresh_models();
         super::charters::rebuild(&mut self.settings.current, &env.limits);
         self.tell_settings(env, out);

@@ -267,7 +267,7 @@ pub struct AgentPart {
     /// An agent task's LLM choice, kept as given and changed only by an amendment
     /// (domain/tasks/README.md, section 3 and domain/tasks/changes.md).
     pub llm: Option<crate::LlmChoice>,
-    /// The choice's own effort names; absent for a legacy choice or no choice.
+    /// The choice's own effort names; absent for an unbound positional choice or no choice.
     pub effort_names: Option<Box<[crate::SavedEffort]>>,
     /// Main account from the last successful checked claim, independent of its preference.
     pub kept_account: Option<u32>,

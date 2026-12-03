@@ -190,10 +190,10 @@ fn generated_live_records_split_and_join_with_each_parts_own_model_names() {
     }
 }
 
-fn assert_effort_layout(legacy: &Stored, bound: &Stored, declaration: &str, cold: &[u8]) {
+fn assert_effort_layout(without_names: &Stored, bound: &Stored, declaration: &str, cold: &[u8]) {
     let previous = schema::parse(include_bytes!("fixtures/dev-tasks-v13.schema")).unwrap();
     let current = schema::parse(jig_protocol_store_tasks::SCHEMA.as_bytes()).unwrap();
-    let variant = match legacy {
+    let variant = match without_names {
         Stored::History(_) => Some(b"history".as_slice()),
         // Both task definitions live under the whole registered Row root.
         _ => None,
@@ -208,17 +208,17 @@ fn assert_effort_layout(legacy: &Stored, bound: &Stored, declaration: &str, cold
     let mut buffer = Buffer::with_capacity(65_536);
     let mut work = Workspace::new();
     assert!(work.fit(&keep));
-    keep.convert(&encode(legacy), &mut buffer, &mut work).expect("an absent vocabulary fits the older layout");
+    keep.convert(&encode(without_names), &mut buffer, &mut work).expect("an absent vocabulary fits the older layout");
     let old = buffer.as_slice().to_vec();
     buffer.clear();
     assert!(work.fit(&upgrade));
     upgrade.convert(&old, &mut buffer, &mut work).expect("older bytes get the absent default");
-    let restored = if let Stored::Live(_) = legacy {
+    let restored = if let Stored::Live(_) = without_names {
         codec::tasks::decode_live(buffer.as_slice(), cold, &limits, &names)
     } else {
         codec::tasks::decode(buffer.as_slice(), &limits, &names)
     };
-    assert_eq!(restored.as_ref(), Ok(legacy));
+    assert_eq!(restored.as_ref(), Ok(without_names));
 
     buffer.clear();
     assert!(work.fit(&keep));
@@ -259,12 +259,12 @@ fn registered_effort_members_default_on_upgrade_and_refuse_loss_on_rollback() {
     let amendment = history.amendment.as_mut().unwrap();
     amendment.before.llm = Some(choice.clone());
     amendment.after.llm = Some(choice);
-    let legacy = Stored::History(history.clone());
+    let without_names = Stored::History(history.clone());
     for after in [false, true] {
         let mut bound = history.clone();
         let amendment = bound.amendment.as_mut().unwrap();
         let snapshot = if after { &mut amendment.after } else { &mut amendment.before };
         snapshot.effort_names = Some(Box::new(saved));
-        assert_effort_layout(&legacy, &Stored::History(bound), "Settings", &[]);
+        assert_effort_layout(&without_names, &Stored::History(bound), "Settings", &[]);
     }
 }

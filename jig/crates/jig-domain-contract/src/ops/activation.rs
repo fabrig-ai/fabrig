@@ -208,7 +208,7 @@ pub struct RunContext {
     pub ended_by: EndedBy,
     pub flags: Flags,
     pub llm: Option<LlmChoice>,
-    /// Task-owned effort names; absent for a legacy choice or no choice.
+    /// Task-owned effort names; absent for an unbound positional choice or no choice.
     pub effort_names: Option<Box<[SavedEffort]>>,
     /// Current financial payer; preparations must recheck it before admission.
     pub payer: Payer,

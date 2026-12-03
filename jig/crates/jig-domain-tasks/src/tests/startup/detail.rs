@@ -662,7 +662,7 @@ fn a_bound_vocabulary_must_be_complete_ordered_and_fit_the_held_version() {
         agent.effort_names = Some(names.into_boxed_slice());
         let held = super::super::effort_names(&[b"low", b"high"]);
         let mut restored = cold(&source);
-        // Unlike a legacy choice, the bound case does not read the current position at all.
+        // A bound choice checks its saved names against the held declaration, not the catalogue order.
         restored.send(Event::Charters {
             newest: 2,
             charters: Box::new([crate::CharterModels {
@@ -691,7 +691,7 @@ fn a_bound_vocabulary_must_be_complete_ordered_and_fit_the_held_version() {
 }
 
 #[test]
-fn an_omitted_legacy_effort_can_keep_the_held_default() {
+fn an_unbound_choice_with_no_effort_can_keep_the_held_default() {
     let mut source = one_task();
     let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("row") };
     let main = crate::ModelEffort { model: 0, effort: None, speed: None };

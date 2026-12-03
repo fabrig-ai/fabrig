@@ -208,7 +208,7 @@ fn agent_charter_and_budget_round_trip_live_and_ended() {
 }
 
 #[test]
-fn an_empty_bound_vocabulary_is_distinct_from_a_legacy_choice() {
+fn an_empty_bound_vocabulary_is_distinct_from_an_absent_vocabulary() {
     let mut row = current_record();
     let agent = row.agent_mut().unwrap();
     agent.llm = Some(domain::LlmChoice {
@@ -242,7 +242,7 @@ fn amendment_snapshots_keep_distinct_names_at_the_same_position() {
     };
     amendment.before.llm = Some(choice.clone());
     amendment.after.llm = Some(choice);
-    let legacy_bytes = domain::stored_bytes(&domain::Stored::History(history.clone())).unwrap();
+    let unbound_bytes = domain::stored_bytes(&domain::Stored::History(history.clone())).unwrap();
     let amendment = history.amendment.as_mut().unwrap();
     let before = domain::SavedEffort {
         model: main.model,
@@ -257,7 +257,7 @@ fn amendment_snapshots_keep_distinct_names_at_the_same_position() {
     let row = domain::Stored::History(history);
     assert_eq!(saved_tasks(&row).as_ref(), Ok(&row));
     assert_eq!(
-        domain::stored_bytes(&row).unwrap() - legacy_bytes,
+        domain::stored_bytes(&row).unwrap() - unbound_bytes,
         3 * u64::try_from(size_of::<domain::SavedEffort>()).unwrap()
     );
 }

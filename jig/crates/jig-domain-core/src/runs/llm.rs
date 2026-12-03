@@ -503,7 +503,7 @@ fn model_effort(value: people::ModelEffort) -> tasks::ModelEffort {
 enum Efforts<'a> {
     Charter,
     Kept(&'a [tasks::SavedEffort]),
-    Legacy,
+    Unbound,
 }
 
 impl Efforts<'_> {
@@ -511,7 +511,7 @@ impl Efforts<'_> {
         match (row.llm(), row.effort_names()) {
             (None, _) => Efforts::Charter,
             (Some(_), Some(names)) => Efforts::Kept(names),
-            (Some(_), None) => Efforts::Legacy,
+            (Some(_), None) => Efforts::Unbound,
         }
     }
 
@@ -519,8 +519,8 @@ impl Efforts<'_> {
     fn resolve(self, chosen: tasks::ModelEffort, held: Option<&Model>) -> Result<Option<Name<32>>, ()> {
         match self {
             Self::Charter => Ok(effort_name(held.ok_or(())?.default_effort())),
-            Self::Legacy => {
-                // No catalogue proves the meaning of an immutable positional choice.
+            Self::Unbound => {
+                // An ended record without saved names cannot prove what a position meant.
                 if chosen.effort.is_some() {
                     return Err(());
                 }

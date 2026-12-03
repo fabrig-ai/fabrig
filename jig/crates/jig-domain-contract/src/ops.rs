@@ -1230,7 +1230,8 @@ pub struct SavedEffort {
 }
 
 impl SavedEffort {
-    /// Check the sparse vocabulary without consulting a catalogue. `None` is legacy or no choice.
+    /// Check the sparse vocabulary without consulting a catalogue.
+    /// `None` means no choice or an unbound positional choice; an empty vocabulary can still be bound.
     #[must_use]
     pub fn valid_for(choice: Option<&LlmChoice>, names: Option<&[Self]>) -> bool {
         let Some(names) = names else { return true };

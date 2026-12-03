@@ -221,7 +221,7 @@ fn an_explicit_absence_does_not_take_a_level_added_to_the_catalogue() {
 }
 
 #[test]
-fn a_legacy_ended_position_cannot_name_an_effort_even_when_that_slot_exists() {
+fn an_unbound_ended_position_cannot_name_an_effort_even_when_that_slot_exists() {
     let (core, limits) = tree_core();
     let mut row = fixtures::ended_report(TASK, tasks::Party::Person(1));
     row.agent_mut().expect("ended agent").llm = Some(chosen(1));

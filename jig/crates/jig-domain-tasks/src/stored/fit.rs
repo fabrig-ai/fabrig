@@ -643,7 +643,7 @@ pub(super) fn settings(domain: &Domain, value: &TaskRecord) -> Result<(), Restor
     bound(RestoreBound::HeldRevisions, held, u64::from(domain.holders.capacity()))
 }
 
-/// Check a bound choice, or prepare the one-time binding of a legacy live choice.
+/// Check a bound choice, or prepare the one-time binding of a live choice without saved names.
 pub(crate) fn choice(domain: &Domain, value: &TaskRecord) -> Result<Option<Box<[crate::SavedEffort]>>, RestoreCause> {
     use crate::{SavedEffort, llm};
 
@@ -675,7 +675,7 @@ pub(crate) fn choice(domain: &Domain, value: &TaskRecord) -> Result<Option<Box<[
                     }
                 }
                 None => {
-                    if let Some(saved) = legacy_effort(catalogue, held, chosen)? {
+                    if let Some(saved) = bind_unbound_effort(catalogue, held, chosen)? {
                         llm::remember(&mut migrated, chosen, saved);
                     }
                 }
@@ -688,9 +688,9 @@ pub(crate) fn choice(domain: &Domain, value: &TaskRecord) -> Result<Option<Box<[
     if names.is_none() { Ok(Some(migrated.into_boxed())) } else { Ok(None) }
 }
 
-/// The stored current order identifies the old token first. The held declaration
-/// supplies a name only where the stored catalogue no longer identifies that token.
-fn legacy_effort(
+/// Read the effort position in the stored catalogue first. The held declaration
+/// supplies a name only if the stored catalogue has no name at that position.
+fn bind_unbound_effort(
     catalogue: Option<&[skein_lib::Name<32>]>,
     held: &[skein_lib::Name<32>],
     chosen: crate::ModelEffort,
