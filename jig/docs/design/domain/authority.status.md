@@ -1,6 +1,6 @@
 # authority: status
 
-2026-12-01. Where jig's code lags or departs from [authority.md](authority.md).
+2026-12-03. Where jig's code lags or departs from [authority.md](authority.md).
 
 Section 3 has no known gap in the asking family, bit 2,048, or
 `ToolKind::Ask` admission. A call without that family is beyond authority.
@@ -31,3 +31,4 @@ one account.
   application narrows the task's own, as temper's `goal` tool does
   (`temper/crates/temper-engine-domain/src/route/goal.rs`); `RepairSeed::goal`
   checks its money, room and depth, and `Make` its closer's kind and `llm`.
+- **Not yet:** 6.3, *A work's root*: `RepairSeed` makes no task carrying a work's recipes [in flight: change 32058].

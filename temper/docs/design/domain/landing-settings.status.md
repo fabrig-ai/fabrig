@@ -1,6 +1,6 @@
 # landing-settings: status
 
-2026-12-01. Where the tree's code lags or departs from [landing-settings.md](landing-settings.md).
+2026-12-03. Where the tree's code lags or departs from [landing-settings.md](landing-settings.md).
 
 
 
@@ -9,3 +9,4 @@
 - **Departs:** 1.1: `turn` is refused for every repository on GitHub
   (`temper-engine-domain-forge/src/landing.rs`, `project_landing`), not only
   where temper cannot fast-forward main, because GitHub's turn is not built.
+- **Not yet:** 1.1: kind 4's `repairs` still holds `goal`, the repair goal's shape [in flight: change 32058].
