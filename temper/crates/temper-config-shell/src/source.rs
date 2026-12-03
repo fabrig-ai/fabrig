@@ -102,6 +102,7 @@ impl Keys {
                 && !(shape == crate::Shape::Standalone && facts.provider_key))
                 || (row.key.starts_with("sign_in.") && file.sign_in.is_none())
                 || (row.key.starts_with("push") && file.push.is_none())
+                || (row.form == rows::Form::AgentKindMarks && file.agent_kind_marks.is_none())
                 || (row.key.starts_with("test.github") && file.test.github.is_none())
                 || (row.key.starts_with("test.google") && file.sign_in.is_none())
                 || (row.key.starts_with("test.google.") && file.test.google.is_none())
@@ -144,6 +145,13 @@ impl Keys {
             } else {
                 for member in row.members {
                     self.add(member, row.key);
+                    if row.form == rows::Form::AgentKindMarks
+                        && let Some(marks) = &file.agent_kind_marks
+                    {
+                        for name in marks.keys() {
+                            self.add(&format!("{member}.{name}"), &format!("{}.{name}", row.key));
+                        }
+                    }
                 }
             }
         }

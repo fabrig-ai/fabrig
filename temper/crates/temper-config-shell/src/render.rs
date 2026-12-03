@@ -43,9 +43,8 @@ fn children(template: &str, shape: Shape) -> Vec<(&'static str, &'static Row)> {
 fn table(out: &mut String, value: &Table, fields: &[(&str, &Row)], path: &str, shape: Shape, file: &File) {
     for &(key, row) in fields {
         if let Some(value) = value.get(key)
-            && row.form != Form::Table
+            && !matches!(row.form, Form::Table | Form::AgentKindMarks | Form::Environment)
             && !row.form.is_records()
-            && row.form != Form::Environment
         {
             writeln!(out, "{key} = {}   # {}", spelling(value), row.line).expect("string");
         }
@@ -70,6 +69,12 @@ fn table(out: &mut String, value: &Table, fields: &[(&str, &Row)], path: &str, s
                 for value in value.as_array().expect("typed records") {
                     writeln!(out, "\n[[{path}]]   # {}", row.line).expect("string");
                     table(out, value.as_table().expect("typed record"), &fields, &path, shape, file);
+                }
+            }
+            Form::AgentKindMarks => {
+                writeln!(out, "\n[{path}]   # {}", row.line).expect("string");
+                for (key, mark) in value.as_table().expect("typed kind marks") {
+                    writeln!(out, "{} = {}", quote(key), spelling(mark)).expect("string");
                 }
             }
             Form::Environment => {
@@ -258,6 +263,10 @@ fn values(file: &File) -> Table {
         path(&mut t, "key", Some(&push.key));
         put(&mut t, "subject", Some(push.subject.clone()));
         group(&mut root, "push", t);
+    }
+    if let Some(marks) = &file.agent_kind_marks {
+        let table = marks.iter().map(|(key, mark)| (key.clone(), Value::Integer(i64::from(*mark)))).collect();
+        group(&mut root, "agent_kind_marks", table);
     }
     let mut t = Table::new();
     path(&mut t, "git", file.programs.git.as_deref());

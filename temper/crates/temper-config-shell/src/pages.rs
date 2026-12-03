@@ -70,7 +70,7 @@ fn example(shape: Shape) -> File {
 
 fn key(row: &Row) -> String {
     match row.form {
-        Form::Table | Form::Environment => format!("[{}]", row.key),
+        Form::Table | Form::AgentKindMarks | Form::Environment => format!("[{}]", row.key),
         Form::Members | Form::Records(_) => format!("[[{}]]", row.key),
         Form::Format
         | Form::Boolean

@@ -1,0 +1,8 @@
+{
+  "ask-temper": 1,
+  "chat": 1,
+  "goal": 2,
+  "implementer": 3,
+  "reviewer": 4,
+  "triager": 5
+}

@@ -1,6 +1,7 @@
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 mod accounts;
+mod agent_kind_marks;
 mod ask_bound;
 mod figures;
 mod first_model;
