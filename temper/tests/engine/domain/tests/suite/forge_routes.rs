@@ -108,6 +108,8 @@ pub(crate) mod goal_closer;
 #[path = "forge_routes/goal_closes.rs"]
 pub(super) mod goal_closes;
 mod raised_closer;
+#[path = "roots_close.rs"]
+mod roots_close;
 #[path = "forge_routes/status.rs"]
 pub(crate) mod status;
 

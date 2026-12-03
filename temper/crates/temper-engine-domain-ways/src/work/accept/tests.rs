@@ -1,5 +1,26 @@
 use super::*;
 use forge::{CopyChange, CopyOfferState as State, LandRefusal as Why};
+use temper_engine_step_kit::goal_hold;
+
+const PIN: [u8; 32] = [0x73; 32];
+
+fn pinned_holder() -> tasks::RunContext {
+    let mut row = goal_hold::holder(Box::new([]));
+    pin_branch(row.recipes.as_deref_mut().expect("the work's recipes"), PIN);
+    row
+}
+
+#[test]
+fn a_bound_work_root_reads_its_saved_offer_pin() {
+    assert_eq!(offered_branch(&pinned_holder()), Some(PIN));
+}
+
+#[test]
+fn an_offer_pin_cannot_substitute_for_a_bound_recipe() {
+    let mut row = pinned_holder();
+    row.recipe = None;
+    assert_eq!(offered_branch(&row), None);
+}
 
 fn selected(
     person: u64,

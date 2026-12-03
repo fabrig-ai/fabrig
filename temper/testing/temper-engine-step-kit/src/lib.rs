@@ -1,6 +1,7 @@
 //! Shared fixtures for the engine root's focused step tests.
 pub mod assignment;
 pub mod change_row;
+pub mod goal_hold;
 pub mod journal;
 pub mod project_charters;
 pub mod room;

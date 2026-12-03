@@ -94,6 +94,7 @@ default-filter = """
       | test(=forge_routes::raised_closer::a_raised_closer_lands_in_the_same_period)
       | test(=forge_routes::raised_closer::a_raised_closer_lands_after_the_period_renews)
       | test(=forge_routes::raised_closer::a_raised_closer_lands_after_restart)
+      | test(=forge_routes::roots_close::a_restored_stock_goal_catches_up_and_lands_into_its_recipe_base)
       | test(/^forge_routes::roots_tools::/)
     ))
     | binary_id(=temper-one-process-world::suite)

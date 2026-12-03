@@ -1,4 +1,5 @@
 //! Decisions about a goal closer's acceptable next delegate and retained report selections.
+use crate::catch_up;
 use crate::change::{self, ChangeBuildRefused, ChangeHead, ChangeOrigin, ChangeRefused};
 use alloc::boxed::Box;
 use forge::routing::{append, branch_what, decimal, tree_branch};
@@ -12,7 +13,6 @@ use temper_engine_domain_forge_closer as c;
 use temper_engine_domain_limits::Limits;
 use temper_engine_domain_translate::GOAL_CLOSER_CODE;
 use temper_engine_domain_views::closer::{self as view, landing_words, prepared_words};
-use temper_protocol_temper_dir as dir;
 
 #[must_use]
 pub fn running_catch_up(closer: &c::Closer) -> bool {
@@ -295,34 +295,24 @@ pub fn landing(
     branch: Option<&[u8]>,
 ) -> Result<BranchLanding, ChangeRefused> {
     const INVALID: ChangeRefused = ChangeRefused::Refusal(tasks::Refusal::Unknown);
-    let ancestor = context.lineage.first().ok_or(INVALID)?;
-    let Some(binding) = &ancestor.work else {
-        return Ok(BranchLanding { base: repository.landing.clone(), text: None });
-    };
-    let Some(recipe) = binding.recipe.as_deref() else {
-        return Ok(BranchLanding { base: repository.landing.clone(), text: None });
-    };
-    let Some(branch) = branch else { return Err(INVALID) };
-    let Some(what) = branch_what(branch, env.limits.forge.name_bytes) else {
-        return Err(INVALID);
-    };
+    goal_recipe(context, goal).ok_or(INVALID)?;
+    let what = branch_what(branch.ok_or(INVALID)?, env.limits.forge.name_bytes).ok_or(INVALID)?;
     let name = forge::Name { forge: repository.provider.forge, repository: repository.provider.repository, what };
-    let holder = branch_holder(forge, connector, env, &name).ok_or(INVALID)?;
+    let holder = catch_up::branch_holder(forge, connector, env, &name).ok_or(INVALID)?;
     if holder.task != goal {
         return Err(INVALID);
     }
-    if let Some(recipes) = &holder.recipes
-        && let Some(recipe) = recipes.named(recipe)
-        && let Some(text) = temper_engine_domain_ways::work::change::change_text(
-            &recipe.parameters,
-            temper_engine_domain_ways::RECIPE_CHANGE,
-        )
-    {
-        let base = held_destination(forge, env, holder, repository, text)?;
-        Ok(BranchLanding { base, text: Some(text.into()) })
-    } else {
-        Ok(BranchLanding { base: repository.landing.clone(), text: None })
+    let text = catch_up::held_recipe(holder).ok_or(INVALID)?;
+    let base = catch_up::held_destination(forge, env, holder, repository, text)?;
+    Ok(BranchLanding { base, text: Some(text.into()) })
+}
+
+fn goal_recipe(context: &tasks::RunContext, goal: u64) -> Option<&[u8]> {
+    let ancestor = context.lineage.first()?;
+    if ancestor.task != goal {
+        return None;
     }
+    ancestor.work.as_ref()?.recipe.as_deref()
 }
 
 fn questions_up(words: Box<[u8]>) -> ChangeCall {
@@ -395,39 +385,6 @@ pub fn catch_up_delegate(
     ));
     change.merge = Some(at.landing);
     change::chat_change(forge, connector, env, origin, &change, repository, close.base.clone(), None, spend)
-}
-
-/// A held goal branch's context comes from the resource notices, including recipe moves.
-fn branch_holder<'a>(
-    forge: &'a forge::Domain,
-    connector: u16,
-    env: &Env<Limits>,
-    name: &forge::Name,
-) -> Option<&'a tasks::RunContext> {
-    let resource = forge::routing::hub_name(connector, name, &env.limits.tasks)?;
-    forge.resource_holder_context(&resource)
-}
-
-fn held_destination(
-    forge: &forge::Domain,
-    env: &Env<Limits>,
-    row: &tasks::RunContext,
-    repository: &forge::Repository,
-    text: &[u8],
-) -> Result<Box<[u8]>, ChangeRefused> {
-    let Ok(recipe) = dir::read_change(text) else { return Err(ChangeRefused::Refusal(tasks::Refusal::Spec)) };
-    let parent = match row.requester {
-        tasks::Party::Task(parent) => Some(parent),
-        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
-    };
-    match recipe.into {
-        dir::Into::Base => Ok(repository.landing.clone()),
-        dir::Into::Parent => {
-            const NO_PARENT: &[u8] = b"the recipe lands into parent, but the parent holds no branch in this repository";
-            let Some(parent) = parent else { return Err(ChangeRefused::Words(NO_PARENT.into())) };
-            change::held_goal_branch(forge, env, parent, repository)?.ok_or(ChangeRefused::Words(NO_PARENT.into()))
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -650,6 +607,10 @@ pub fn decide(
     let StepInputs { forge, connector, minimum, default_attempts, merge_job } = input;
     let task = context.task;
     let goal = row.goal;
+    if goal_recipe(context, goal).is_none() {
+        let decision = hold(forge, connector, env, task, short_words(Short::Terms));
+        return submit(row, decision, Some(forge::CloserPark::DelegateOrHeld));
+    }
     let goal_context = context.goal.as_ref().expect("a closer decision follows its goal context");
     let stepped = c::step(&row.closer, &facts);
     let mut replacement = None;
@@ -847,7 +808,93 @@ use temper_engine_domain_views::closer::report_hold_words;
 
 #[cfg(test)]
 mod tests {
-    use super::change_tasks;
+    use super::*;
+    use jig_domain_contract::ops::{AncestorContext, WorkBinding};
+    use skein_lib::{Time, Wall};
+    use temper_engine_domain_ways::RECIPE_CHANGE;
+    use temper_engine_step_kit::{goal_hold, project_charters::owned_repository, start::limits};
+
+    const CONNECTOR: u16 = 0;
+    const CLOSER: u64 = 11;
+    const BRANCH: &[u8] = b"temper/10/g10";
+    const TEXT: &[u8] = br#"into = "base"
+questions = "up"
+gates = []
+rules = []
+landing = { ci = true, up_to_date = true, approvals = [] }
+"#;
+
+    struct Landing {
+        forge: forge::Domain,
+        env: Env<Limits>,
+        context: tasks::RunContext,
+        repository: forge::Repository,
+        resource: tasks::Name,
+    }
+
+    impl Landing {
+        fn new() -> Self {
+            let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits() };
+            let repository = owned_repository(1);
+            let name = forge::Name {
+                forge: repository.provider.forge,
+                repository: repository.provider.repository,
+                what: branch_what(BRANCH, env.limits.forge.name_bytes).expect("goal branch name"),
+            };
+            let resource = forge::routing::hub_name(CONNECTOR, &name, &env.limits.tasks).expect("goal branch resource");
+            let config = forge::Config { push: None, namespace: b"root".as_slice().into(), writers: Box::new([]) };
+            let mut forge = forge::Domain::new(&env.limits.forge, 7, config, &[], &[], false).expect("forge fixture");
+            let holder =
+                goal_hold::holder(Box::new([tasks::Parameter::Bytes { name: RECIPE_CHANGE, value: TEXT.into() }]));
+            let mut context = holder.clone();
+            context.task = CLOSER;
+            context.requester = tasks::Party::Task(goal_hold::HOLDER);
+            context.lineage = Box::new([AncestorContext {
+                task: holder.task,
+                executor: holder.executor,
+                requester: holder.requester,
+                contract: holder.contract.clone(),
+                flags: holder.flags,
+                work: Some(WorkBinding {
+                    name: goal_hold::GOAL.into(),
+                    revision: 0,
+                    recipe: holder.recipe.clone(),
+                    charters: 0,
+                }),
+            }]);
+            forge.resource_taken(resource.clone(), Box::new(holder));
+            Self { forge, env, context, repository, resource }
+        }
+
+        fn resolve(&self) -> Result<BranchLanding, ChangeRefused> {
+            landing(&self.forge, CONNECTOR, &self.env, &self.context, goal_hold::HOLDER, &self.repository, Some(BRANCH))
+        }
+    }
+
+    #[test]
+    fn the_closer_lands_with_the_holders_recipe_and_base() {
+        let landing = Landing::new().resolve().expect("landing by the held goal's recipe");
+        assert_eq!((landing.base.as_ref(), landing.text.as_deref()), (b"main".as_slice(), Some(TEXT)));
+    }
+
+    #[test]
+    fn the_closer_refuses_a_goal_without_a_branch_recipe() {
+        let mut fixture = Landing::new();
+        let context = fixture.context.clone();
+        let ancestor = fixture.context.lineage.first_mut().expect("goal ancestor");
+        ancestor.work.as_mut().expect("goal binding").recipe = None;
+        assert_unknown(fixture.resolve());
+        fixture.context.lineage.first_mut().expect("goal ancestor").work = None;
+        assert_unknown(fixture.resolve());
+        fixture.context = context;
+        fixture.forge.resource_taken(fixture.resource.clone(), Box::new(goal_hold::holder(Box::new([]))));
+        assert_unknown(fixture.resolve());
+    }
+
+    fn assert_unknown(result: Result<BranchLanding, ChangeRefused>) {
+        let Err(ChangeRefused::Refusal(why)) = result else { panic!("expected a refusal: {result:?}") };
+        assert_eq!(why, tasks::Refusal::Unknown);
+    }
 
     #[test]
     fn a_changes_task_share_leaves_room_for_the_attempts() {

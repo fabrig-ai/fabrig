@@ -236,6 +236,8 @@ pub fn offered_branch(row: &tasks::RunContext) -> Option<[u8; 32]> {
         return None;
     }
     let work = row.recipes.as_ref()?;
+    // Only the work's bound start task can carry its accepted commit.
+    work.named(row.recipe.as_deref()?)?;
     for parameter in &work.parameters {
         if let tasks::Parameter::Bytes { name: WORK_START_COMMIT, value } = parameter {
             return forge::routing::catch_up_commit(value);

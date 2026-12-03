@@ -145,7 +145,7 @@ pub(super) fn branch_holder<'a>(
     domain.forge.resource_holder_context(&resource)
 }
 
-/// Rebind a restored goal hold only after the engine has told its standing recipe.
+/// Rebind a restored goal hold once jig tells its context, including a refusal if it has no branch recipe.
 pub(in crate::route) fn restore_holder_base(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -162,17 +162,17 @@ pub(in crate::route) fn restore_holder_base(
     }
 }
 
-/// Supply a goal hold's non-default base to the forge, including on restore.
+/// Supply a goal hold's recipe base or refusal, using an offer pin only at the repository base.
 pub(super) fn goal_base(
     domain: &Domain,
     env: &Env<Limits>,
     row: &tasks::RunContext,
     name: &forge::Name,
 ) -> Option<forge::GoalBase> {
-    if let Some(commit) = offered_branch(row) {
-        return Some(forge::GoalBase::Offered(commit));
+    if let Some(base) = catch_up::goal_base(&domain.forge, env, row, name) {
+        return Some(base);
     }
-    catch_up::goal_base(&domain.forge, env, row, name)
+    Some(forge::GoalBase::Offered(offered_branch(row)?))
 }
 
 fn prepare(domain: &Domain, env: &Env<Limits>, member: &mut Delegate, setup: Setup<'_>) -> Result<(), ChangeRefused> {
@@ -197,4 +197,62 @@ fn tool_values(
         recipe,
         ignored,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use skein_lib::Queue;
+    use temper_engine_step_kit::{goal_hold, project_charters::owned_repository};
+
+    #[test]
+    fn restoring_a_legacy_hold_does_not_bind_the_landing_branch() {
+        let (mut domain, env) = crate::tests::resume_fixture::root();
+        let repository = owned_repository(1);
+        let provider = repository.provider;
+        let branch = forge::routing::tree_branch(
+            &repository,
+            goal_hold::HOLDER,
+            b'g',
+            goal_hold::HOLDER,
+            None,
+            env.limits.forge.name_bytes,
+        )
+        .expect("the goal's managed branch");
+        let name = forge::Name {
+            forge: provider.forge,
+            repository: provider.repository,
+            what: forge::routing::branch_what(&branch, env.limits.forge.name_bytes).expect("goal branch name"),
+        };
+        let resource = forge::routing::hub_name(domain.config.forge_connector, &name, &env.limits.tasks)
+            .expect("goal branch resource");
+        let mut holder = goal_hold::holder(Box::new([]));
+        holder.recipe = None;
+        holder.recipes = None;
+        holder.work_root = None;
+        holder.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+        domain.forge.restore_begin(env.wall);
+        for record in [
+            forge::Stored::Repository(repository),
+            forge::Stored::Hold(forge::Hold {
+                name,
+                task: holder.task,
+                writer: None,
+                beside: None,
+                caught_up: None,
+                dot_goal: forge::DotGoal::Unrecorded,
+                design_writers: Box::new([]),
+                drift: None,
+            }),
+        ] {
+            forge::step(
+                &mut domain.forge,
+                &crate::translate::environment_forge(&env),
+                forge::Event::Restore { record },
+                &mut Queue::uncapped(),
+            );
+        }
+        restore_holder_base(&mut domain, &env, &resource, &holder);
+        assert_eq!(domain.forge.close_base(provider, &branch, &env.limits.forge), None);
+    }
 }
