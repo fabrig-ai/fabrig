@@ -132,7 +132,7 @@ fn census_ranges(census: &core::Census) -> Box<[Range]> {
     ranges.into_boxed()
 }
 
-/// One globally named entry or the ordered lines of a scope or project.
+/// One globally named entry or ordered index lines (including all goal scopes).
 #[must_use]
 pub fn notes(range: &notes::Range) -> Box<[Range]> {
     Box::new([match range {
@@ -155,6 +155,19 @@ pub fn notes(range: &notes::Range) -> Box<[Range]> {
                 ranges.push(range).expect("three project scope intervals");
             }
             return ranges.into_boxed();
+        }
+        notes::Range::Goals { after: cursor } => {
+            let mut range = Range::prefix(&[keys::JIG, 3, 1, 2]);
+            if let Some(key) = cursor {
+                let start = after(&encoded(&core::Key::Notes(key.clone())));
+                if let Some(end) = &range.end
+                    && &start >= end
+                {
+                    return Box::new([]);
+                }
+                range.start = range.start.max(start);
+            }
+            range
         }
         notes::Range::Entry { name } => point(&core::Key::Notes(notes::Key::Entry { name: *name })),
         notes::Range::Lines { scope, after: cursor } => {

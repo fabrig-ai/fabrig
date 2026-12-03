@@ -53,6 +53,7 @@ pub(super) fn request(engine: &mut Engine, request: root::Request) {
             | ApplicationOut::ChartersRefused { .. } => {}
             ApplicationOut::ProjectMade { .. }
             | ApplicationOut::Drained
+            | ApplicationOut::CharterNotesErased { .. }
             | ApplicationOut::Restarting { .. }
             | ApplicationOut::Acted { .. }
             | ApplicationOut::Read { .. }
@@ -246,8 +247,10 @@ fn application_held(engine: &mut Engine, out: ApplicationOut) {
         ApplicationOut::Drained => stop::drained(engine),
         ApplicationOut::FundingPolicy { .. } | ApplicationOut::SoleOwner { .. } | ApplicationOut::Restarting { .. } => {
         }
-        acted @ (ApplicationOut::Acted { .. } | ApplicationOut::Read { .. }) => {
-            engine.outputs.push(PartyOutput::Held(root::Delivery::EngineApplication(acted)));
+        answer @ (ApplicationOut::Acted { .. }
+        | ApplicationOut::Read { .. }
+        | ApplicationOut::CharterNotesErased { .. }) => {
+            engine.outputs.push(PartyOutput::Held(root::Delivery::EngineApplication(answer)));
         }
         ApplicationOut::ProjectMade { .. }
         | ApplicationOut::Facts { .. }

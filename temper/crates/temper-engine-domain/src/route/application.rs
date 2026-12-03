@@ -36,7 +36,8 @@ pub(super) fn step(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         | In::StartRecurring { .. }
         | In::PersonTask { .. }
         | In::Index { .. }
-        | In::Recall { .. } => {}
+        | In::Recall { .. }
+        | In::EraseCharterNotes { .. } => {}
         In::EntranceJudged { .. } => unreachable!("the act answers its own ask"),
     }
     let routed = forge_route::step_engine(domain, env, core::Event::Application(input));
@@ -215,7 +216,11 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             forge_route::status_route::notes_refused(domain, env, owner);
         }
         Out::Read { .. } | Out::Facts { .. } | Out::TaskWatch(_) => unreachable!("application read answers are held"),
-        Out::ProjectMade { .. } | Out::Drained | Out::Restarting { .. } | Out::Acted { .. } => {
+        Out::ProjectMade { .. }
+        | Out::Drained
+        | Out::Restarting { .. }
+        | Out::Acted { .. }
+        | Out::CharterNotesErased { .. } => {
             unreachable!("application output is held")
         }
     }
@@ -249,6 +254,7 @@ pub(super) fn held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisi
         Out::TaskWatch(watch) => super::trials::watched(domain, env, watch),
         Out::Facts { .. } => unreachable!("facts are taken by the synchronous exchange"),
         Out::Drained => emit(decision, &env.limits, Delivery::Drained),
+        Out::CharterNotesErased { .. } => {}
         Out::Restarting { wait } => emit(decision, &env.limits, Delivery::Restarting { wait }),
         Out::Acted { to, outcome } => {
             let token = to.into_token();

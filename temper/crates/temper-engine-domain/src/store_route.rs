@@ -64,7 +64,8 @@ pub(crate) fn request_load(
         | Range::Forge => domain.limits.loads.rows,
         Range::Core(crate::CoreRange::ApplicationNotes(
             jig_domain_core_vocabulary::notes::Range::Lines { .. }
-            | jig_domain_core_vocabulary::notes::Range::Project { .. },
+            | jig_domain_core_vocabulary::notes::Range::Project { .. }
+            | jig_domain_core_vocabulary::notes::Range::Goals { .. },
         )) => domain.limits.loads.rows.min(domain.limits.notes.load_rows),
     };
     if loads::begin(&mut domain.loads, waiter, range.clone(), after, most, &mut load_out).is_none() {

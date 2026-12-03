@@ -408,7 +408,9 @@ fn notes(routes: &mut Routes, load: Token, range: jig_domain_core::notes::Range)
     let owner = name.token(routes)?;
     let single = match &range {
         jig_domain_core::notes::Range::Entry { .. } => true,
-        jig_domain_core::notes::Range::Lines { .. } | jig_domain_core::notes::Range::Project { .. } => false,
+        jig_domain_core::notes::Range::Lines { .. }
+        | jig_domain_core::notes::Range::Project { .. }
+        | jig_domain_core::notes::Range::Goals { .. } => false,
     };
     let rows = if single { 1 } else { routes.note_rows };
     let page = NotePage { owner, load, rows, single };

@@ -8,6 +8,10 @@
 //! | idle | drop project | waiting for project lines | load |
 //! | waiting for project lines | loaded | waiting or idle | erases and load, or answer |
 //! | waiting for project lines | load failed | waiting for project lines | load |
+//! | idle | erase charter | waiting for goal lines | load |
+//! | waiting for goal lines | loaded | checking executors or idle | check or answer |
+//! | checking executors | matched | waiting for goal lines | erases and load |
+//! | waiting for goal lines or checking executors | load failed | idle | partial answer |
 //! | idle | write or edit | waiting for entry | load |
 //! | waiting for entry | loaded | waiting for scope or idle | load, writes, or refusal |
 //! | waiting for scope | loaded | waiting or idle | load, writes, or refusal |
@@ -18,6 +22,7 @@ use skein_lib::{Env, Map, Queue, Token, Wall};
 
 use crate::boundary::{Author, Change, Entry, Event, Key, Line, New, Range, Record, Refusal, Request, Rows, Scope};
 use crate::drop_project::{self, Dropping};
+use crate::erase_charter::{self, Erasing};
 use crate::limits::Limits;
 use crate::read::{self, Cached, ReadPending};
 use crate::{LineChange, LineRange, line_change, splice};
@@ -50,6 +55,7 @@ pub struct Domain {
     pending: Option<Pending>,
     pub(crate) read: Option<ReadPending>,
     pub(crate) dropping: Option<Dropping>,
+    pub(crate) erasing: Option<Erasing>,
     pub(crate) indexes: Map<Scope, Cached>,
     pub(crate) clock: u64,
     next_load: u64,
@@ -63,6 +69,7 @@ impl Domain {
             pending: None,
             read: None,
             dropping: None,
+            erasing: None,
             indexes: Map::with_capacity(limits.scopes),
             clock: 0,
             next_load: 1,
@@ -72,7 +79,13 @@ impl Domain {
     /// Whether a call is waiting for a store page.
     #[must_use]
     pub fn busy(&self) -> bool {
-        self.pending.is_some() || self.read.is_some() || self.dropping.is_some()
+        self.pending.is_some() || self.read.is_some() || self.dropping.is_some() || self.erasing_charter()
+    }
+
+    /// Whether the current notes operation is a charter walk.
+    #[must_use]
+    pub fn erasing_charter(&self) -> bool {
+        self.erasing.is_some()
     }
 
     /// The number of scope indexes held in memory.
@@ -102,6 +115,8 @@ impl Domain {
 pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     match event {
         Event::DropProject { owner, project } => drop_project::start(domain, owner, project, out),
+        Event::EraseCharter { owner, charter } => erase_charter::start(domain, owner, charter, out),
+        Event::CharterMatched { owner, scopes } => erase_charter::matched(domain, owner, scopes, out),
         Event::Index { owner, scopes, most } => read::index(domain, &env.limits, owner, scopes, most, out),
         Event::Recall { owner, by, page } => read::recall(domain, &env.limits, owner, by, page, out),
         Event::Write { owner, entry, recalled } => {
@@ -147,6 +162,10 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             }
         }
         Event::LoadFailed { owner } => {
+            if domain.erasing_charter() {
+                erase_charter::failed(domain, owner, out);
+                return;
+            }
             if domain.dropping.is_some() {
                 drop_project::failed(domain, owner, out);
                 return;
@@ -161,7 +180,10 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             }
         }
         Event::Loaded { owner, rows, more } => {
-            if domain.dropping.is_some() {
+            if domain.erasing_charter() {
+                assert!(rows.records.capacity() <= env.limits.load_rows, "the store page fits its bound");
+                erase_charter::loaded(domain, owner, rows, out);
+            } else if domain.dropping.is_some() {
                 drop_project::loaded(domain, &env.limits, owner, rows, out);
             } else if domain.pending.is_some() {
                 loaded(domain, env, owner, rows, more, out);

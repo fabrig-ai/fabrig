@@ -755,6 +755,7 @@ impl Domain {
                 | application::In::Period { .. }
                 | application::In::Index { .. }
                 | application::In::Recall { .. }
+                | application::In::EraseCharterNotes { .. }
                 | application::In::Status { .. }
                 | application::In::EntranceJudged { .. },
             )

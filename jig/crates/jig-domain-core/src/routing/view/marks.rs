@@ -390,7 +390,7 @@ pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
         crate::routing::stopping::drained(core, &mut out);
         return out;
     }
-    let mut any = core.lifecycle.draining() && (core.flights.watch_flights() == 0);
+    let mut any = crate::routing::stopping::drain_ready(core);
     for (id, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { binding, .. } = flight else { continue };
         let watcher = &id.token();

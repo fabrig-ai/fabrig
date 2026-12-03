@@ -1,5 +1,7 @@
 //! Unit tests exercise the boundary and the requests it emits.
 
+mod erase_charter;
+
 use alloc::boxed::Box;
 
 use skein_lib::{Env, List, Queue, Time, Token, Wall};

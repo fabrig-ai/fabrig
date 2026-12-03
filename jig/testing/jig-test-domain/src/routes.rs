@@ -74,6 +74,7 @@ fn route_engine_outputs(
                 other @ (application::Out::Drained
                 | application::Out::Restarting { .. }
                 | application::Out::Acted { .. }
+                | application::Out::CharterNotesErased { .. }
                 | application::Out::Read { .. }) => hold(decision, Delivery::EngineApplication(other)),
                 application::Out::Numbered { .. }
                 | application::Out::Start { .. }
@@ -231,6 +232,7 @@ fn application_now(domain: &mut Domain, report: application::Out) {
         | application::Out::Read { .. }
         | application::Out::Facts { .. }
         | application::Out::TaskWatch(_)
+        | application::Out::CharterNotesErased { .. }
         | application::Out::Drained
         | application::Out::Restarting { .. } => {
             unreachable!("application output is held")

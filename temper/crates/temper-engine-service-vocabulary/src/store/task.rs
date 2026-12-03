@@ -59,7 +59,9 @@ pub(super) fn page(range: &Range) -> Option<u64> {
 pub(super) fn notes(range: &jig_domain_core::notes::Range) -> Option<u64> {
     match range {
         jig_domain_core::notes::Range::Lines { scope, .. } => note_scope(scope),
-        jig_domain_core::notes::Range::Entry { .. } | jig_domain_core::notes::Range::Project { .. } => None,
+        jig_domain_core::notes::Range::Entry { .. }
+        | jig_domain_core::notes::Range::Project { .. }
+        | jig_domain_core::notes::Range::Goals { .. } => None,
     }
 }
 

@@ -176,6 +176,7 @@ pub struct Core {
     pub brief: jig_domain_brief::GatherDomain,
     /// Scoped notes.
     pub notes: jig_domain_notes::Domain,
+    pub(crate) charter_notes: routing::effect::note::charter::Erasure,
     /// Live views.
     pub views: jig_domain_views::Domain,
 }
@@ -354,6 +355,7 @@ impl Core {
             accounts: jig_domain_accounts::Domain::new(&limits.accounts, settings.configured().llm_providers.clone()),
             brief: jig_domain_brief::GatherDomain::new(&limits.brief),
             notes: jig_domain_notes::Domain::new(&limits.notes),
+            charter_notes: routing::effect::note::charter::Erasure::new(),
             views: jig_domain_views::Domain::new(&limits.views),
             settings,
             config: configured,

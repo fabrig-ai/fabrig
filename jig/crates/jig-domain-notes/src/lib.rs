@@ -15,6 +15,7 @@ extern crate alloc;
 mod boundary;
 mod domain;
 mod drop_project;
+mod erase_charter;
 mod limits;
 mod lines;
 mod read;
@@ -22,7 +23,8 @@ mod read;
 mod tests;
 
 pub use boundary::{
-    Author, Change, Entry, Event, Key, Last, Line, New, Pattern, Range, Recall, Record, Refusal, Request, Rows, Scope,
+    Author, Change, CharterRefusal, Entry, Erased, Event, Key, Last, Line, New, Pattern, Range, Recall, Record,
+    Refusal, Request, Rows, Scope,
 };
 pub use domain::{Domain, new_refusal, step, valid_entry, valid_line, valid_new, valid_scope};
 pub use limits::{Limits, valid};

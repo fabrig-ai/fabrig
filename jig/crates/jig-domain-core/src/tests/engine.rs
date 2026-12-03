@@ -1,6 +1,7 @@
 //! Pass-through decisions and timer admission (`jig/docs/design/domain/engine/vocabulary.md`, 2).
 
 mod application_port;
+mod charter_notes;
 mod connectors;
 mod controls;
 mod entrance;
@@ -541,7 +542,9 @@ fn notes_request(engine: &mut Engine, env: &Env<Limits>, event: notes::Event) ->
         | notes::Event::Edit { .. }
         | notes::Event::LoadFailed { .. }
         | notes::Event::Loaded { .. }
-        | notes::Event::DropProject { .. }) => {
+        | notes::Event::DropProject { .. }
+        | notes::Event::EraseCharter { .. }
+        | notes::Event::CharterMatched { .. }) => {
             crate::tests::step_core_for_test(engine, env, CoreEvent::Notes(event), &mut out);
         }
     }

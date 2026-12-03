@@ -24,6 +24,8 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, Id, List, Queue, ReplyTo, Token};
 
+pub(crate) mod charter;
+
 pub(crate) fn route_notes(
     core: &mut Core,
     env: &Env<Limits>,
@@ -42,6 +44,9 @@ pub(crate) fn loaded(
     owner: Token,
     result: store::Answer,
 ) -> Queue<Output> {
+    if core.notes.erasing_charter() {
+        return charter::lines_loaded(core, env, work, owner, result);
+    }
     let event = page(owner, result, &env.limits.notes).unwrap_or(notes::Event::LoadFailed { owner });
     route_notes(core, env, work, event)
 }
@@ -77,9 +82,9 @@ fn load(
 ) {
     if core.loads.room(&env.limits) {
         out.push(core.loads.notes(owner, range));
-    } else if !core.stopping() && preparation_page(core, owner) {
-        // Local load pressure is not a failure of the index. Keep its reader
-        // and the gathered results while this page takes a turn with point reads.
+    } else if !core.stopping() && (core.notes.erasing_charter() || preparation_page(core, owner)) {
+        // Local load pressure is not a store refusal. Keep the notes operation
+        // while this page takes a turn with point reads.
         core.loads.wait_notes(owner, range);
     } else if let notes::Range::Project { .. } = range {
         // The child retries deletion on failure. Keep that one retry for the
@@ -160,6 +165,19 @@ pub(crate) fn tag_notes(
     let mut out = Queue::uncapped();
     for _ in 0..child.len() {
         match child.pop().expect("note output count") {
+            notes::Request::CheckCharter { owner, charter, scopes } => {
+                charter::check(core, env, work, &mut out, owner, charter, scopes);
+            }
+            notes::Request::CharterFinished { owner, erased, result } => {
+                use application::EraseCharterNotesFailure as Failure;
+                let result = match result {
+                    Ok(()) => Ok(()),
+                    Err(notes::CharterRefusal::Busy) => Err(Failure::Busy),
+                    Err(notes::CharterRefusal::InvalidPage) => Err(Failure::InvalidPage),
+                    Err(notes::CharterRefusal::LoadFailed) => unreachable!("load failures keep their store reason"),
+                };
+                charter::report(&mut out, owner, erased, result);
+            }
             notes::Request::ProjectDropped { owner } => {
                 crate::admission::deletion::notes_dropped(core, env, owner, &mut out);
             }
@@ -393,6 +411,7 @@ pub(crate) fn abandon_preparation(core: &mut Core, task: u64) {
 
 pub(crate) fn resume_brief(core: &mut Core, work: &mut Queue<Work>) {
     if !core.notes.busy()
+        && !core.charter_notes.waiting()
         && let Some(task) = core.preparation.take_note_operation()
     {
         work.push(Work::StartBrief { task });

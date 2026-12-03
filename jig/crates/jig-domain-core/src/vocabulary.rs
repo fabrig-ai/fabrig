@@ -426,8 +426,12 @@ fn notes_new_work(event: &notes::Event) -> bool {
         | notes::Event::Recall { .. }
         | notes::Event::Write { .. }
         | notes::Event::WriteLines { .. }
-        | notes::Event::Edit { .. } => true,
-        notes::Event::DropProject { .. } | notes::Event::LoadFailed { .. } | notes::Event::Loaded { .. } => false,
+        | notes::Event::Edit { .. }
+        | notes::Event::EraseCharter { .. } => true,
+        notes::Event::DropProject { .. }
+        | notes::Event::CharterMatched { .. }
+        | notes::Event::LoadFailed { .. }
+        | notes::Event::Loaded { .. } => false,
     }
 }
 

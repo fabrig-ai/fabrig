@@ -21,6 +21,7 @@ enum WorkFlight {
     Point(Point),
     Window(u64),
     Notes(Token),
+    CharterTask(Token),
 }
 
 /// Each continuation joins behind the loads already waiting.
@@ -28,6 +29,7 @@ enum WorkFlight {
 enum Waiting {
     Result { request: Token, task: u64 },
     Notes { owner: Token, range: Box<notes::Range> },
+    CharterTask { owner: Token, task: u64 },
 }
 
 #[derive(Hash, Debug)]
@@ -184,6 +186,20 @@ impl Loads {
         self.waiting.push(Waiting::Notes { owner, range: Box::new(range) });
     }
 
+    pub(crate) fn charter_task(&mut self, limits: &Limits, owner: Token, task: u64, out: &mut Queue<Output>) {
+        if self.room(limits) {
+            out.push(self.send_charter_task(owner, task));
+        } else {
+            self.waiting.push(Waiting::CharterTask { owner, task });
+        }
+    }
+
+    fn send_charter_task(&mut self, owner: Token, task: u64) -> Output {
+        let load = self.insert_work(WorkFlight::CharterTask(owner));
+        let range = store::Range::Record(crate::Key::Tasks(jig_domain_tasks::Key::Ended(task)));
+        Output::Port(Request::Held(Peer::Store(store::Out::Load { load, range })))
+    }
+
     pub(crate) fn retry_notes(&mut self, owner: Token, range: notes::Range) {
         assert!(self.note_retry.replace((owner, range)).is_none(), "one notes operation");
     }
@@ -286,6 +302,11 @@ pub(crate) fn loaded(
             let _notes = core.loads.finish_work(load);
             crate::routing::effect::note::loaded(core, env, work, owner, result)
         }
+        Some(WorkFlight::CharterTask(owner)) => {
+            let owner = *owner;
+            let _task = core.loads.finish_work(load);
+            crate::routing::effect::note::charter::task_loaded(core, env, work, owner, result)
+        }
         None => Queue::uncapped(),
     }
 }
@@ -301,7 +322,9 @@ pub(crate) fn cancel_waiting_result(core: &mut Core, request: Token) {
     for _ in 0..core.loads.waiting.len() {
         match core.loads.waiting.pop().expect("waiting load count") {
             Waiting::Result { request: queued, .. } if queued == request => {}
-            waiting @ (Waiting::Result { .. } | Waiting::Notes { .. }) => core.loads.waiting.push(waiting),
+            waiting @ (Waiting::Result { .. } | Waiting::Notes { .. } | Waiting::CharterTask { .. }) => {
+                core.loads.waiting.push(waiting);
+            }
         }
     }
 }
@@ -312,7 +335,7 @@ pub(crate) fn discard_waiting(core: &mut Core) -> Option<Token> {
     for _ in 0..core.loads.waiting.len() {
         match core.loads.waiting.pop().expect("waiting load count") {
             Waiting::Result { request, .. } => crate::routing::run::results::discard(core, request),
-            Waiting::Notes { owner, .. } => notes = Some(owner),
+            Waiting::Notes { owner, .. } | Waiting::CharterTask { owner, .. } => notes = Some(owner),
         }
     }
     core.loads.note_retry = None;
@@ -331,6 +354,7 @@ pub(crate) fn resume_waiting(core: &mut Core, limits: &Limits, out: &mut Queue<O
         match core.loads.waiting.pop().expect("waiting load count") {
             Waiting::Result { request, task } => send_point(core, out, Point::Result { request, task }),
             Waiting::Notes { owner, range } => out.push(core.loads.notes(owner, *range)),
+            Waiting::CharterTask { owner, task } => out.push(core.loads.send_charter_task(owner, task)),
         }
     }
     if core.loads.room(limits)
