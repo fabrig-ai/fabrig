@@ -88,11 +88,11 @@ def grant($bits):
 def widen:
   .tools |= grant($required[0].tools)
   | .notes |= grant($required[0].notes)
-  | .delegation.kinds |= (. + $required[0].kinds | unique | map(select(. != {"charter": 12} and . != {"charter": 13} and . != {"charter": 6})));
+  | .delegation.kinds |= (. + $required[0].kinds | unique | map(select(. != {"charter": 13})));
 .items |= map(
   .set.ceiling |= widen
   | if .setting.kind == "rules" then .
-    else (.set.roles[] | .authority.delegation.kinds) |= map(select(. != {"charter": 12} and . != {"charter": 13} and . != {"charter": 6}))
+    else (.set.roles[] | .authority.delegation.kinds) |= map(select(. != {"charter": 13}))
       | (.set.roles[] | select(.number == $role) | .authority) |= widen
     end)
 JQ
@@ -102,12 +102,10 @@ jq --slurpfile required reference-authority.json --argjson role ROLE -f referenc
 
 Expect: widened rules and policy 1 in `FILE`. The stock's
 delegation already holds coordinator charter 5, change procedure 2,
-goal closer procedure 6, merge job 3, close job 4 and person role 0. The widening takes out
-the drafter's charter 12 and the standing role's charter 13, which the reference's
-work never starts, and retired charter 6, keeping each kind once.
-The reference holds fifteen executor places,
-within jig standard's `authority.executors` and `tasks.executor_kinds` of 18.
-No executor override is needed in the limit settings. Apply the overlays first, offering these families.
+goal closer procedure 6, merge job 3, close job 4 and person role 0.
+The widening takes out the standing role's charter 13, which the
+reference's work never starts, and keeps each kind once. Its ceiling
+keeps twenty-two executor places. Apply the overlays first, offering these families.
 Size tasks, depth and spend (temper help budget).
 
 Policy 1 affects future projects. Existing projects need project-policy.

@@ -13,8 +13,8 @@ A goal is a tracked task: work given a numeric priority, which orders the goals'
   `plan:` and how many live delegates run, wait or are held below.
 - **The goal template,** template 2 in the stock settings, makes a
   tracked task at priority 1.
-- **Plan, tasks, land whole** uses the stock template shown as `goal landed whole`
-  (`draft-goal`) and holds a goal branch. Child changes, including those
+- **Plan, tasks, land whole** describes a goal that holds a goal branch.
+  Start it through a project way, not the retired `draft-goal` template. Child changes, including those
   made from its subtree, land into that branch when their landing destination
   is left out. An ordinary child cannot name a destination outside it. The goal
   lands its held branch into the base as one separate change after its

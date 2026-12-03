@@ -353,12 +353,12 @@ fn reference_charters() -> Vec<jig_domain_core::settings::Item> {
 fn reference_delegations() -> [Vec<jig_client::contract::AuthorityExecutor>; 1] {
     use jig_client::contract::AuthorityExecutor as Executor;
     let executors = vec![
-        Executor::Charter(1),
         Executor::Charter(2),
         Executor::Charter(4),
         Executor::Charter(COORDINATOR),
         Executor::Charter(STATUS),
         Executor::Charter(11),
+        Executor::Charter(17),
         Executor::Procedure(2),
         Executor::Procedure(3),
         Executor::Procedure(4),

@@ -337,7 +337,7 @@ fn a_configured_hub_allowance_below_a_default_stops_startup() {
     let document = super::stock::limited(&document, b"hub.charter_bytes", cost - 1);
     let Err(problems) = alone_start(&document, defaults) else { panic!("hub allowance is checked before startup") };
     let text = startup::lines(&problems);
-    assert!(text.starts_with(b"charter 1: charter 1 on a first wake is "), "{text:?}");
+    assert!(text.starts_with(b"charter 2: charter 2 on a first wake is "), "{text:?}");
     let mut names_allowance = false;
     for part in text.windows(b"past its allowance".len()) {
         names_allowance |= part == b"past its allowance";

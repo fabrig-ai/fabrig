@@ -2,7 +2,7 @@
 
 Kind: concept
 
-A chat is a conversation between a party and an agent in a project: an untracked task of the label chat, which replies, parks between messages, and asks for changes that other tasks make.
+A chat is a conversation between a party and an agent in a project: an untracked task of the label chat, which replies and parks between messages.
 
 ## What it is
 
@@ -18,11 +18,10 @@ A chat is a conversation between a party and an agent in a project: an untracked
   what agents must follow stays in their instructions or in documents
   their charters name. An owner decides the proposal; the agent changes
   nothing itself (temper help settings).
-- **A design session,** template 6 under charter 12 in the stock: the
-  drafter designs one piece of work with you, one question at a time,
-  keeps the draft as the chat's document and starts nothing. You start
-  a goal from the draft. A session opened again goes on from its draft
-  and its open points.
+- **A chat with a copy** uses charter 17 in the stock. It can write drafts
+  and make edits in that copy, then offer a way for you to accept. To
+  design a piece of work, ask it to write a draft. The old design-session
+  template is no longer offered; a session that ended still reads as a chat.
 - **A failed settings proposal** creates no proposal to accept. Its activity
   summary says "failed to propose a change" and counts failed attempts
   separately from successful proposals; expand the activity to read the refusal.
@@ -32,57 +31,6 @@ A chat is a conversation between a party and an agent in a project: an untracked
   system text with `task turn`.
 - **A reply is not a result.** The agent's words answer the party,
   and the chat goes on: it ends only when its party closes it.
-- **A change is another task's.** The stock chat can inspect its workspace;
-  its tools cannot write, edit or remove files. Asked for a repository
-  change, the chat first reads the code it touches with the forge's reads:
-  `read_forge what=branch` for its head, then `read_forge what=file`. It asks for the change
-  with the host tool `change`, giving the party's request and only code
-  it has read. If a fix's named fault is absent, it changes nothing and
-  says what the code has. The coder also writes nothing and finishes
-  successfully with a no-change explanation for an absent fault, never
-  adding a feature in a fix's place. If the change's words describe the code wrongly, the coder
-  builds the requested addition in the code there is, under its names;
-  it ends with a no-change explanation only when the addition cannot be
-  built there. Production errors still hold the change for recovery.
-  A change task, the chat's delegate, writes the change, opens its pull
-  request and lands it; the chat hears its result (temper help task). Until a
-  delegate reports, the chat says it is started, nothing more. If the change
-  finishes successfully without changes, the chat tells the party that nothing
-  changed and explains why using the delegate's conclusion, without claiming
-  landing, implementation or tests. When the change holds, the chat tells the
-  party why, in the hold's words,
-  and that the party decides: release it or cancel it (temper help
-  change).
-- **Work agreed first.** Asked to agree a plan before anything is
-  changed, the chat's run never calls `change` for it, never writes the
-  plan or asks for the go-ahead in its own reply, and never sets `advisor`:
-  it starts a goal at once with `goal`, `agree` set and the party's
-  words whole, even where they ask for an advisor first (temper help
-  goal), and
-  says a question will wait in the party's inbox. The goal asks its plan with
-  `message`, then waits for the answer, and finishes only once every
-  agreed change has landed; the question waits in the party's inbox; the party
-  answers it there (`task answer`), the answer reaches the goal itself,
-  and only then does the goal call `change`. The chat never answers
-  the goal's question: an answer it sends is refused, naming that its
-  party answers it in their inbox. In the chat's conversation the
-  goal's question reads `G asks (question Q; answer with message target=G, form=answer, question=Q): ...` and, once answered,
-  `Person answered task G's question Q in their inbox; task G has the answer and does the work`.
-  When you answer in your inbox, the chat hears it with your words; the work that asked does the work.
-  The chat says what
-  landed with the pull request and merge commit its result's `Landed`
-  line names. It describes what changed only as the result or pull
-  request says, never by restating the party's request as done, and
-  never names a check or test the result doesn't name.
-- **An advisor, and changes in order.** Asked for an advisor first, the
-  goal, never the chat, starts one with `goal` and `advisor` set: temper opens its brief
-  with a line saying it is an advisor, which reads the forge and
-  reports, and it can change nothing. The goal names what it found in
-  its plan. Agreed changes are made one at a time: one that builds on
-  another is asked for only after the first has landed. Asked for a
-  survey that changes nothing, the chat starts a goal the same way,
-  which asks an advisor and reports, changing nothing.
-
 ## How it changes
 
 - **Running, then parked:** a run answers, waits a while for more

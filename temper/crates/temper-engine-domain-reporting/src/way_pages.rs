@@ -89,7 +89,6 @@ pub fn draw(
 }
 
 const ASKING_TEMPLATE: u32 = 5;
-const DRAFTING_TEMPLATE: u32 = 6;
 const STATUS_CHARTER: u32 = 9;
 #[must_use]
 pub fn draw_roles(
@@ -115,7 +114,6 @@ pub fn draw_roles(
     for (number, when, name) in [
         (template(facts, 1), b"For each chat".as_slice(), b"Chat".as_slice()),
         (template(facts, ASKING_TEMPLATE), b"When you ask", b"Ask temper"),
-        (template(facts, DRAFTING_TEMPLATE), b"When you start a draft", b"Drafter"),
         (coordinator, b"For each goal", b"Coordinator"),
         (Some(inputs.producer), b"For each change", b"Coding agent"),
         (if review { Some(inputs.reviewer) } else { None }, b"For each change", b"Reviewer"),

@@ -4,7 +4,6 @@ use super::*;
 use jig_domain_tasks as tasks;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::{fixtures, forge_stand::ForgeStand, protocol};
-use temper_engine_service_stock::stock::CHAT_INSTRUCTIONS;
 
 const K: u64 = 13_512; // Sol: C = ceil((1,048,576 × 2,000 + 128,000 × 10,000) / 1,000,000), K = 4C.
 const CHANNEL: Token = Token::new(7);
@@ -283,11 +282,6 @@ fn chat_in(config: [engine::Config; 2]) -> (Driver, engine::Assignment) {
     }));
     driver.pump();
     let chat = assigned(&driver, 1).expect("stock chat assigned");
-    assert_eq!(
-        chat.run.policy.instructions.as_ref(),
-        CHAT_INSTRUCTIONS.as_bytes(),
-        "the chat reports a landed change as its result says it"
-    );
     assert_eq!(chat.run.policy.model, box_model());
     assert_eq!(chat.run.budget, K);
     assert_eq!(driver.task(chat.task).expect("chat").numbers.budget, 24 * K);
@@ -652,11 +646,6 @@ pub(super) fn story() {
         panic!("coordinator admitted");
     };
     let first = assigned(&driver, made[0].task).expect("D1");
-    assert_eq!(
-        first.run.policy.instructions.as_ref(),
-        CHAT_INSTRUCTIONS.as_bytes(),
-        "the goal reports a landed change as its result says it"
-    );
     let engine::CallAnswer::Sent { message: question, deferred: false, .. } = call(
         &mut driver,
         &first,

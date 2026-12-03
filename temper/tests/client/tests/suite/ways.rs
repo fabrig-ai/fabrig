@@ -172,7 +172,7 @@ fn the_three_ways_draw_ci_and_tiers_or_neither() {
     let roles = nodes.iter().filter(|node| node.styles.as_slice().contains(&look::HOW_ROLE)).collect::<Vec<_>>();
     assert_eq!(
         roles.iter().map(|node| node.name.as_deref().expect("role name")).collect::<Vec<_>>(),
-        [b"Chat".as_slice(), b"Ask temper", b"Drafter", b"Coding agent", b"Reviewer", b"Status agent"]
+        [b"Chat".as_slice(), b"Ask temper", b"Coding agent", b"Reviewer", b"Status agent"]
     );
     assert_eq!(
         roles.last().expect("status agent").description.as_deref(),

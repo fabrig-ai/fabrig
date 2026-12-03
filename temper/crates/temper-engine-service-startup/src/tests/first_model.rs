@@ -439,8 +439,8 @@ impl StockBox {
         let mut projects = Reader::new(record.projects.as_ref());
         while let Some(bytes) = skein_codec::piece::split(&mut projects).unwrap() {
             let project = wire::MeProject::decode(&self.client_limits.wire, &mut Reader::new(&bytes)).unwrap();
-            assert_eq!(project.defaults.len(), if chat.is_some() { 4 } else { 0 });
-            for (template, expected) in [(1, chat), (4, chat), (5, asking), (6, chat)] {
+            assert_eq!(project.defaults.len(), if chat.is_some() { 2 } else { 0 });
+            for (template, expected) in [(1, chat), (5, asking)] {
                 let preview = (0..project.defaults.len()).find_map(|at| {
                     let preview = project.defaults.get(at).unwrap();
                     (preview.template == template).then_some(preview)
@@ -775,7 +775,7 @@ fn no_account_offers_nothing_and_an_unnamed_chat_names_no_model() {
     let row = world.driver.task(task).expect("live chat");
     let fallback = test_access::core(world.driver.root.test_engine())
         .tasks
-        .default_llm_at(1, row.settings.task, row.authority.models)
+        .default_llm_at(17, row.settings.task, row.authority.models)
         .expect("the charter keeps its first model for run policy");
     assert_eq!(world.models.get(usize::from(fallback.main.model)).expect("charter model").name.as_ref(), CLAUDE);
     assert_eq!(
@@ -880,7 +880,7 @@ fn a_lapsed_login_withdraws_its_offer_and_marks_me_but_keeps_the_tasks_model() {
 }
 
 #[test]
-fn init_limits_hold_eight_models_and_five_previews_per_project_on_the_wire() {
+fn init_limits_hold_eight_models_and_three_previews_per_project_on_the_wire() {
     let mut world = stock_box(OneAccount::Claude);
     world.add_openai();
     world.worker();
@@ -888,7 +888,7 @@ fn init_limits_hold_eight_models_and_five_previews_per_project_on_the_wire() {
     let limits = world.driver.env.limits;
     let mut project = frame.projects.as_slice().first().unwrap().clone();
     assert_eq!(project.offer.len(), 8);
-    // Size the fourth preview too: a project's chosen goal executor may be resolved
+    // Size the goal preview too: a project's chosen goal executor may be resolved
     // to the coding charter. The stock leaves that executor for the person to pick.
     let choice = project.defaults.as_slice().first().unwrap().1.clone();
     project.defaults.push((2, choice)).unwrap();
@@ -900,7 +900,7 @@ fn init_limits_hold_eight_models_and_five_previews_per_project_on_the_wire() {
             offered.accounts.push(account).unwrap();
         }
     }
-    assert_eq!(project.defaults.len(), 5);
+    assert_eq!(project.defaults.len(), 3);
     project.name.bytes = skein_lib::bytes::zeroed(usize::try_from(limits.documents.text_bytes).unwrap());
     project.name.bytes.fill(b'p');
     let count = limits.people.projects.min(limits.documents.lines);
@@ -942,7 +942,7 @@ fn init_limits_hold_eight_models_and_five_previews_per_project_on_the_wire() {
     while let Some(bytes) = skein_codec::piece::split(&mut projects).unwrap() {
         let project = wire::MeProject::decode(&world.client_limits.wire, &mut Reader::new(&bytes)).unwrap();
         assert_eq!(project.models.len(), 8);
-        assert_eq!(project.defaults.len(), 5);
+        assert_eq!(project.defaults.len(), 3);
         seen = seen.checked_add(1).unwrap();
     }
     assert_eq!(seen, count);
@@ -977,12 +977,12 @@ fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
     assert_eq!(current.value(own), Some(&value));
     assert_eq!(current.value(stock), None);
     let domain = test_access::core(world.driver.root.test_engine());
-    let charter = domain.tasks.charter_models(1, domain.tasks.newest()).expect("charter 1's models");
+    let charter = domain.tasks.charter_models(17, domain.tasks.newest()).expect("charter 17's models");
     // A charter's models are positions in the catalogue's rows, model 1 at position 0.
     assert_eq!(
         charter.get(..2),
         Some([0, 63].as_slice()),
-        "charter 1 takes Claude, then gpt-6.2-sol at the deployment's own number 64"
+        "charter 17 takes Claude, then gpt-6.2-sol at the deployment's own number 64"
     );
 }
 
@@ -990,18 +990,21 @@ fn the_stock_start_keeps_an_existing_gpt_6_2_sol_at_its_own_number() {
 fn a_stored_charter_keeps_its_value_across_stock_changes() {
     use core::settings::{Changed, Record, Setting, Value};
     let mut world = stock_box(OneAccount::Claude);
-    let mut stored = world.config.core.defaults.charters[0].clone();
+    let mut stored = world.config.core.defaults.charters.iter().find(|value| value.number == 17).unwrap().clone();
     stored.policy.instructions = b"The stored charter's instructions.".as_slice().into();
     world.driver.store.seed(
         Box::new([engine::Record::Core(core::Record::Core(core::CoreRecord::Settings(Record::Changed {
-            setting: Setting::Charter(1),
+            setting: Setting::Charter(17),
             changed: Changed { revision: 1, value: Some(Value::Charter(Box::new(stored.clone()))) },
         })))]),
         Box::new([]),
     );
     let mut changed = temper_engine_domain_world::oracle::config::copy(&world.config);
-    changed.core.defaults.charters[0].policy.instructions = b"The new stock's instructions.".as_slice().into();
-    changed.core.defaults.charters[1].policy.instructions = b"The new coding stock's instructions.".as_slice().into();
+    for charter in &mut changed.core.defaults.charters {
+        if [2, 17].contains(&charter.number) {
+            charter.policy.instructions = b"The new stock's instructions.".as_slice().into();
+        }
+    }
     world.driver.reopen(changed);
     world.driver.settle();
     for row in world.driver.store.rows.values() {
@@ -1010,7 +1013,7 @@ fn a_stored_charter_keeps_its_value_across_stock_changes() {
         }))) = row
         {
             assert!(
-                !revision.items.iter().any(|item| item.setting == Setting::Charter(1)),
+                !revision.items.iter().any(|item| item.setting == Setting::Charter(17)),
                 "a stock release skips the stored charter"
             );
         }

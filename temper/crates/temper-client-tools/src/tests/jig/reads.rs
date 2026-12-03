@@ -258,10 +258,22 @@ fn a_refused_act_says_why_without_a_call() {
 }
 #[test]
 fn me_prints_the_live_frame() {
-    let mut me = super::goal_template::goal_me();
-    me.projects.get_mut(0).expect("project").creating = None;
+    use jig_client::contract as c;
+    use skein_lib::List;
+    let mut me = fixtures::chat_me(fixtures::CHAT_BUDGET);
+    let project = me.projects.get_mut(0).expect("project");
+    project.creating = None;
+    let ask = project.templates.get(0).expect("Ask temper").clone();
+    let mut chat = project.templates.get(1).expect("chat").clone();
+    chat.name = Some(b"chat".as_slice().into());
+    chat.executor = c::TemplateExecutor::Charter(17);
+    project.templates = List::from_boxed(Box::new([chat, ask]));
+    me.charters = List::from_boxed(Box::new([
+        c::MeCharter { number: 11, name: b"ask-temper".as_slice().into() },
+        c::MeCharter { number: 17, name: b"chat".as_slice().into() },
+    ]));
     for (argv, golden) in [(fixtures::ME_CALL, "me"), (fixtures::ME_JSON_CALL, "me_json")] {
-        let mut root = fixtures::started(skein_lib::List::with_capacity(fixtures::EMPTY));
+        let mut root = fixtures::started(List::with_capacity(fixtures::EMPTY));
         root.deliver(jig_client::contract::Delivery::Me(Box::new(me.clone())));
         let call = root.submit(argv);
         let answer = root.answer(call).expect("live frame answered");

@@ -212,11 +212,6 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
         }
     }
     charter.grants.contract = crate::wire::VERSION;
-    if assignment.charter == 1 && charter.mode == run::Mode::Finite {
-        for tool in &mut charter.grants.host_tools {
-            tool.reserve = tool.name.as_ref() == b"message";
-        }
-    }
     charter
 }
 

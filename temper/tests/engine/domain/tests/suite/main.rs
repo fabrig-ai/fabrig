@@ -56,6 +56,7 @@ mod roles;
 mod root_routes;
 mod roots;
 mod settings;
+mod stock_retired;
 mod switch;
 mod trials;
 mod walking;

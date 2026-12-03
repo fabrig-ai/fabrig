@@ -276,7 +276,7 @@ fn a_stored_project_policy_at_the_byte_bound_is_admitted() {
     assert_eq!(restarted.root.start_stop(), None);
 }
 
-fn stock_config() -> engine::Config {
+pub(super) fn stock_config() -> engine::Config {
     let mut config = walking::config(SEED);
     let llm = jig_protocol_config::Llm {
         endpoints: Box::new([]),
@@ -310,7 +310,7 @@ fn stock_config() -> engine::Config {
     config
 }
 
-fn stock_limits() -> engine::Limits {
+pub(super) fn stock_limits() -> engine::Limits {
     let mut limits = walking::limits();
     // Room for the stock policy and the world's settings charter, with fourteen grants.
     limits.authority.grants = 16;

@@ -128,8 +128,6 @@ pub fn host_part(
         if tool.name.as_ref() == b"delegate" {
             tool.description = crate::calls::START_DELEGATE.into();
         }
-        // Charter 1's finite runs carry the reserved message and its wind-down words.
-        tool.reserve = tool.name.as_ref() == b"message";
         charter.grants.host_tools = Box::new([tool]);
         let cost = difference(measure(&charter, limits, &endpoints), fixed);
         match family {

@@ -9,11 +9,12 @@ How a new task of one shape is filled: who runs it, the result it gives, what it
 A template is a setting, `template N`, numbered from 1. It is a recipe,
 never an executor: a client fills it, with what its creator gives, into
 a request for a new task, which temper checks as it checks any request.
-A page's ordinary chat uses template 1. A goal defaults to template 2.
+The project's chat recipe resolves to template 1, run by charter 17.
+A goal defaults to template 2.
 Template 5 is Ask temper, run by charter 11; `chat start --template
 ask-temper` (or `--template 5`) starts it without a copy.
-Template 6 is a design session, run by charter 12, the drafter. It isn't
-started by `chat start --template`.
+Templates 4 (`draft-goal`) and 6 (`design-session`) are retired. The
+stock also offers template 7 for a standing role and 8 for a milestone.
 Numbered: the stock's templates take 1 to 32, and your own 33 to 64; a
 template below 33 that the stock doesn't have is refused.
 

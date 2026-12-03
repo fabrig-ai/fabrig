@@ -131,7 +131,7 @@ pub static PAGES: [Page; 84] = [
         name: "chat",
         kind: Kind::Concept,
         title: "Chats",
-        summary: "A chat is a conversation between a party and an agent in a project: an untracked task of the label chat, which replies, parks between messages, and asks for changes that other tasks make.",
+        summary: "A chat is a conversation between a party and an agent in a project: an untracked task of the label chat, which replies and parks between messages.",
         text: include_str!("../help/chat.md"),
     },
     Page {

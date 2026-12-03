@@ -31,8 +31,8 @@ by kind and number, or project for project settings; rules and limit kinds have 
   Its value is a charter's number.
 - A goal template's work, `template-goal N`, says whether its coordinator
   designs first (`design`) and makes a close-out (`close_out`), both bools.
-  With none kept, it plans and makes no close-out. The stock sets both false
-  for template 4.
+  With none kept, it plans and makes no close-out. The stock supplies no
+  `template-goal` values.
 - `limits` and `temper-limits`: deployment-wide override lists, empty by default.
   Set the whole list, ascending by `name`, each with `value` and required `reason`.
   Show either kind by name; inventory and revisions combine overrides by name,
@@ -59,11 +59,11 @@ all other duplicate settings, and set/remove/reset beside an overlay, are refuse
 `settings propose` takes one file. Show marks replacements and additions;
 `--json` exports the literal `overlay` beside `value`, naming no directory.
 
-Stock charters: 1, 2, 4, 5, 9, 10, 11, 12. Templates: 1 chat, 2 goal,
-4 draft goal, 5 Ask temper, 6 design session. Charter 5 coordinates draft goals;
-10 is an unoffered model trial. Charter 12 drafts a design-session document
-with you, reads forge code, starts nothing. Rules offer seven charter executors
-(1, 2, 4, 5, 9, 11, 12), procedures 2-4, merge job 3 and roles 0-2.
+Stock templates: 1 chat (charter 17), 2 goal, 5 Ask temper, 7 standing
+role, 8 milestone. Stock charters: 2, 4, 5, 9, 10, 11, 13–17. The rules
+omit charter 10 (model trial) and also delegate to procedures 2, 3, 4,
+6; jobs 1, 3–7; and roles 0–2. Templates 4 and 6 and charters 1 and 12
+are retired.
 
 Values are JSON, as `settings show` prints. Members, types and bounds:
 `temper help settings-fields`.

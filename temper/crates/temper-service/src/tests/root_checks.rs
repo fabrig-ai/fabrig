@@ -83,7 +83,7 @@ fn the_hub_check_refuses_a_charter_the_engine_may_host() {
         checks::hub(&engine, &mut found);
         assert_eq!(
             lines(&found).as_ref(),
-            b"charter 1.hosts: the root has no hub, so the fleet must place every run on a worker\n"
+            b"charter 2.hosts: the root has no hub, so the fleet must place every run on a worker\n"
         );
     }
 }
@@ -175,7 +175,7 @@ fn a_charters_run_past_its_bytes_refuses_the_start() {
     let mut limits = root_limits();
     limits.journal.run_bytes = 16;
     let found = root(&limits);
-    assert!(found.starts_with(b"charter 1: "), "{}", String::from_utf8_lossy(&found));
+    assert!(found.starts_with(b"charter 2: "), "{}", String::from_utf8_lossy(&found));
     assert!(found.ends_with(b" bytes, past root.journal.run_bytes of 16\n"), "{}", String::from_utf8_lossy(&found));
 }
 #[test]

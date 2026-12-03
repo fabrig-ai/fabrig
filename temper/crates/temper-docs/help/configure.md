@@ -11,7 +11,7 @@ Or describe how you work to Ask temper: temper help chat.
 - A running deployment and `DIR` signed in (temper help box, steps 1 to 3).
   Owners apply settings; other parties propose them (step 3).
 - jq on `PATH` for JSON.
-- This walk changes charter 1's chat instructions (temper help charter).
+- This walk changes charter 17's chat instructions (temper help charter).
 - `NEWEST`: the last `settings show` revision; every accepted edit advances it.
 - `FILE`: your settings file.
 
@@ -73,10 +73,10 @@ held revisions and pending proposals. Exit 1 means a ctl error, such as
 Read, edit and set the whole value.
 
 ```
-temper ctl DIR settings show charter 1 --json | jq '{items: [{setting: .setting, set: (.value | .instructions = "Answer in one short paragraph.\n")}]}' > FILE
+temper ctl DIR settings show charter 17 --json | jq '{items: [{setting: .setting, set: (.value | .instructions = "Answer in one short paragraph.\n")}]}' > FILE
 ```
 
-Expect: no output; `FILE` holds charter 1's whole value with new instructions
+Expect: no output; `FILE` holds charter 17's whole value with new instructions
 in `items` (at most 1024, one per setting). If empty, read stderr and retry.
 To remove or reset, replace `set` with `"edit": "removed"` or `"edit": "reset"`.
 
@@ -186,8 +186,8 @@ temper ctl DIR settings show
 temper ctl DIR revision show NEWEST
 ```
 
-Expect: `newest revision NEWEST`, `charter 1: changed in revision NEWEST`,
-the decider, items and whole values. If charter 1 is still default,
+Expect: `newest revision NEWEST`, `charter 17: changed in revision NEWEST`,
+the decider, items and whole values. If charter 17 is still default,
 read `inbox` for a proposal awaiting an owner.
 
 `temper ctl DIR chat show TASK` reads a run's brief, charter document sections
@@ -222,7 +222,7 @@ temper ctl DIR settings apply FILE --against NEWEST --key KEY
 ```
 
 Expect: `revision` and the new revision's number. After a reset,
-`settings show` lists `charter 1: default, last changed in revision
+`settings show` lists `charter 17: default, last changed in revision
 NEWEST`.
 
 Find an earlier revision newest first; continue with

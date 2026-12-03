@@ -75,9 +75,10 @@ fn tester_recipe_enables_the_shell_but_keeps_the_coding_charters_tools() {
 }
 
 #[test]
-fn chat_help_shows_the_goal_questions_answer_form() {
+fn chat_help_points_from_a_draft_to_an_offer() {
     let text = find(b"chat").expect("chat page").text;
-    assert!(text.contains("`G asks (question Q; answer with message target=G, form=answer, question=Q): ...`"));
+    assert!(text.contains("make edits in that copy, then offer a way for you to accept"));
+    assert!(text.contains("The old design-session\n  template is no longer offered"));
 }
 
 #[test]
@@ -295,7 +296,7 @@ fn the_reference_readme_grants_its_tools_and_note_scopes() {
         "notes 3",
         "rules ceiling, policy 1's ceiling and the creator-role authority",
         "coordinator charter 5",
-        "fifteen executor places",
+        "twenty-two executor places",
         "merge job 3",
         "Policy 1 affects future projects. Existing projects need project-policy",
         "saved whole current `project-policy` settings item",
@@ -314,7 +315,7 @@ fn the_reference_readme_grants_its_tools_and_note_scopes() {
         "select(.number == $role)",
         ".set.ceiling |= widen",
         ".notes |= grant($required[0].notes)",
-        "map(select(. != {\"charter\": 12} and . != {\"charter\": 13} and . != {\"charter\": 6}))",
+        "map(select(. != {\"charter\": 13}))",
     ] {
         assert!(text.contains(command), "the reference's recipe must use: {command}");
     }

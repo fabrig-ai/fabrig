@@ -52,13 +52,6 @@ fn offered_me() -> c::Me {
     let project = me.projects.get_mut(0).expect("shop");
     project.name = f::document_text(b"acme");
     let chat = project.templates.get(0).expect("stock chat").clone();
-    let design = c::Template {
-        number: 6,
-        name: Some(b"design-session".as_slice().into()),
-        shown: f::document_text(b"Design session"),
-        executor: c::TemplateExecutor::Charter(12),
-        ..chat.clone()
-    };
     let custom = c::Template {
         number: 37,
         name: Some(b"support".as_slice().into()),
@@ -66,14 +59,13 @@ fn offered_me() -> c::Me {
         executor: c::TemplateExecutor::Charter(35),
         ..chat
     };
-    let mut templates = List::with_capacity(5);
+    let mut templates = List::with_capacity(4);
     for template in &project.templates {
         templates.push(template.clone()).unwrap();
     }
-    templates.push(design).unwrap();
     templates.push(custom).unwrap();
     project.templates = templates;
-    project.creating.as_mut().unwrap().within.charters = List::from_boxed(Box::new([1, 11, 12, 35]));
+    project.creating.as_mut().unwrap().within.charters = List::from_boxed(Box::new([1, 11, 35]));
     me.charters = List::from_boxed(Box::new([c::MeCharter { number: 35, name: b"support".as_slice().into() }]));
     me
 }
@@ -122,7 +114,7 @@ fn chat_start_refuses_offered_templates_with_the_projects_ways() {
         ignored: List::with_capacity(0),
     };
     let record = stock.encode(&w::CEILINGS).expect("stock Ways read");
-    for template in ["chat", "1", "design-session", "support", "37", "2"] {
+    for template in ["chat", "1", "support", "37", "2"] {
         let page = jig_client::Readout::Family { family: wire::FORGE, record: Some(record.clone()) };
         rejected_with_catalog(template, page, "acme offers change, goal, milestone");
     }
@@ -150,8 +142,8 @@ fn refused(me: c::Me, template: &str, expected: &[u8]) {
 #[test]
 fn chat_start_refuses_a_template_not_offered() {
     for (template, expected) in [
-        ("9", b"template 9 is no chat template of this project; its chat templates: 1 chat, 5 Ask temper\n".as_slice()),
-        ("absent", b"temper ctl: no template is named absent; temper ctl settings show lists them; its chat templates: 1 chat, 5 Ask temper\n".as_slice()),
+        ("6", b"template 6 is no chat template of this project; its chat templates: 1 chat, 5 Ask temper\n".as_slice()),
+        ("design-session", b"temper ctl: no template is named design-session; temper ctl settings show lists them; its chat templates: 1 chat, 5 Ask temper\n".as_slice()),
     ] {
         refused(template_me(), template, expected);
     }
