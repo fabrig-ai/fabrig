@@ -647,6 +647,7 @@ fn fixture_root(
             engine_limits.people.requests += 2;
         }
         if goal_choice {
+            fixtures::work_recipe_limits(&mut engine_limits);
             engine_limits.tasks.tasks = 3;
             engine_limits.tasks.project_tasks = 3;
             engine_limits.tasks.project_goals = 3;

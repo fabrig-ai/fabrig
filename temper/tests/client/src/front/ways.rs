@@ -1,5 +1,7 @@
 //! Stock ways at the client/engine boundary (temper/docs/design/client/pages/settings.md, 2).
 use super::{Joint, client, core_rows, engine, engine_limits, fixtures};
+use crate::app::{Root, Temper, View};
+use jig_client_kit::harness::{ClientId, World};
 use jig_domain_authority as authority;
 use jig_domain_core::settings as s;
 use jig_domain_people as people;
@@ -18,6 +20,33 @@ pub enum Repository {
     CiAndTiers,
     Neither,
     Yours,
+}
+
+/// Room for the four offered stock paths over a home repository in one ways document
+/// and its stream envelope (temper/docs/design/draft/ways-only.md, 3.2).
+#[must_use]
+pub fn limits() -> client::Limits {
+    const WAYS_DOCUMENT_BYTES: u64 = 96 * 1024;
+    let mut limits = fixtures::domain_limits();
+    limits.client.domain.document_bytes = WAYS_DOCUMENT_BYTES;
+    limits
+}
+
+/// Start a person with the same ways document allowance as the front.
+pub fn person(world: &mut World<Temper, Joint>, party: u64, address: client::Address) -> ClientId {
+    let limits = limits();
+    world.front().next_client_limits(limits);
+    world.client_with(party, address, limits, person_root)
+}
+
+fn person_root(seed: u64) -> (Root, View) {
+    let limits = limits();
+    let words = fixtures::phrasebooks(&limits);
+    let bounds = fixtures::view_bounds(&limits, &words);
+    (
+        Root::Person(Box::new(client::unlinked(&limits, seed))),
+        View::Person(Box::new(temper_client_view::View::new(&bounds, &limits, words, fixtures::FORGE))),
+    )
 }
 
 /// The stock's kinds and draft goal, with the world's short agent charters.

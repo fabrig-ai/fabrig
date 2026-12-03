@@ -245,10 +245,10 @@ pub(crate) fn forge_with_files(
     let mut identity = documents::hosted_git::identity();
     identity.login = b"temper".as_slice().into();
     transport.authenticate(Some(&(identity.login, identity.token)));
-    assert_eq!(
-        transport.commit_tree(base, None, BTreeMap::from([(b"conflict.txt".to_vec(), b"topic\n".to_vec())]), b"topic"),
-        fixtures::BRANCH_HEAD
-    );
+    // The topic changes conflict.txt, not the home's ways and charters.
+    let mut topic = BTreeMap::from([(b"conflict.txt".to_vec(), b"topic\n".to_vec())]);
+    topic.extend(files.iter().map(|(path, content)| (path.to_vec(), content.to_vec())));
+    assert_eq!(transport.commit_tree(base, None, topic, b"topic"), fixtures::BRANCH_HEAD);
 
     transport
         .push(b"http://127.0.0.1:3000/acme/app", b"topic", fixtures::BRANCH_HEAD, None)

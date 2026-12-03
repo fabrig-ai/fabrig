@@ -24,7 +24,7 @@ fn call(world: &mut Clients, agent: ClientId, words: &[&[u8]]) -> String {
 #[test]
 #[expect(clippy::too_many_lines, reason = "one story checks ctl and both project pages across a landing")]
 fn an_accepted_follow_queues_a_landing_and_ctl_reads_its_lag() {
-    let mut front = ways::follows(fixtures::SEED, &fixtures::domain_limits());
+    let mut front = ways::follows(fixtures::SEED, &ways::limits());
     front.engine.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
             jig_domain_contract::ops::Actor::Party {
@@ -99,7 +99,7 @@ fn an_accepted_follow_queues_a_landing_and_ctl_reads_its_lag() {
         ],
     );
     let caller = world.front().caller;
-    let target = world.client(caller, Address::Settings { project: 1 });
+    let target = ways::person(&mut world, caller, Address::Settings { project: 1 });
     world.run(Until::Time(world.now().saturating_add(fixtures::WITHIN)));
     let number = fixtures::give_with_file(&mut world, agent,
         &[b"settings", b"propose", b"follow.json", b"Follow the source", b"--against", b"1", b"--key", b"follow"],

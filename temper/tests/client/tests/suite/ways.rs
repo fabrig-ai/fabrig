@@ -34,11 +34,11 @@ fn world(reader: Reader) -> (Clients, ClientId) {
 fn with_repository(reader: Reader, repository: Option<Repository>) -> (Clients, ClientId) {
     let mut world = World::new(
         Settings { seed: fixtures::SEED, words: fixtures::decision_words(), ..Settings::default() },
-        ways::with_repository(fixtures::SEED, &fixtures::domain_limits(), reader, repository),
+        ways::with_repository(fixtures::SEED, &ways::limits(), reader, repository),
     );
     world.randomness(0, 0, 0);
     let caller = world.front().caller;
-    let person = world.client(caller, Address::Ask { project: PROJECT });
+    let person = ways::person(&mut world, caller, Address::Ask { project: PROJECT });
     settle(&mut world);
     (world, person)
 }
