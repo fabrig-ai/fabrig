@@ -91,7 +91,9 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
     authority.budget.spend = BUDGET;
     authority.delegation.depth = 3;
     let event = seed.goal(TASK, &context, asked).expect("goal fits its requester");
-    let procedures::Up::Make { creator, reply: None, ref batch, .. } = event else { panic!("one seeded making") };
+    let procedures::Up::MakeSameDecision { creator, reply: None, ref batch } = event else {
+        panic!("one seeded making")
+    };
     assert_eq!(creator, tasks::Party::Task(TASK));
     assert_eq!(batch.len(), 1);
     let mut engine = Engine::from_core(core);
@@ -225,9 +227,7 @@ fn check_make_refuses_the_same_model_as_the_making_without_changing_its_requeste
     let mut asked = goal(&context, BUDGET);
     asked.authority.models = tasks::Models::NONE;
     let mut made = seed.goal(TASK, &context, asked).expect("seeded goal fixture");
-    // An ordinary Make still reports its refusal to its named reply.
-    let procedures::Up::Make { reply, .. } = &mut made else { panic!("one making") };
-    *reply = Some(ReplyTo::new(Token::new(number)));
+    let request = name_goal_reply(&mut made, number);
     let why = tasks::Refusal::Llm { model: 0, why: tasks::LlmFault::Authority };
     assert_eq!(core.check_make(&limits, &made), Err(why));
     assert_eq!(core.tasks.task(TASK), Some(&before));
@@ -235,20 +235,19 @@ fn check_make_refuses_the_same_model_as_the_making_without_changing_its_requeste
     let mut engine = Engine::from_core(core);
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let out = make_goal(&mut engine, &env, made);
-    let mut refused = false;
-    for output in &out {
-        if let Request::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
-            assert_eq!((*request, &problem.why), (Token::new(number), &why));
-            refused = true;
-        }
-    }
-    assert!(refused, "the making refuses the preflighted model to the seed's reply: {out:?}");
+    assert_eq!(make_refusal(&out), Some((request, tasks::Problem::new(None, why))));
     assert_eq!(test_access::core(&engine).tasks.task(TASK), Some(&before));
     assert!(test_access::core(&engine).tasks.task(number).is_none());
 }
 
-#[test]
-fn check_make_requires_the_resource_report_before_saying_a_goal_can_be_made() {
+fn name_goal_reply(make: &mut procedures::Up, number: u64) -> Token {
+    let procedures::Up::MakeSameDecision { reply, .. } = make else { panic!("one same-decision making") };
+    let request = Token::new(number);
+    *reply = Some(ReplyTo::new(request));
+    request
+}
+
+fn goal_with_unreported_holding() -> (Core, Env<Limits>, u64, tasks::Name, procedures::Up) {
     let (mut core, limits) = fixture();
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let context = core.tasks.delegation(TASK).expect("seeded goal fixture");
@@ -258,6 +257,71 @@ fn check_make_requires_the_resource_report_before_saying_a_goal_can_be_made() {
     let mut asked = goal(&context, BUDGET);
     asked.holdings = Box::new([tasks::Holding::Write { resource: resource.clone(), kind: 1, idle_bound: None }]);
     let make = seed.goal(TASK, &context, asked).expect("fits the requester");
+    (core, env, number, resource, make)
+}
+
+fn make_refusal(out: &Queue<Request>) -> Option<(Token, tasks::Problem)> {
+    let mut refusal = None;
+    for output in out {
+        if let Request::Now(Peer::Application(application::Out::RequestRefused { request, problem })) = output {
+            assert!(refusal.is_none(), "one terminal reply: {out:?}");
+            refusal = Some((*request, problem.clone()));
+        }
+    }
+    refusal
+}
+
+#[test]
+fn a_same_decision_make_refuses_an_unreported_holding_immediately() {
+    let (core, env, number, _, mut make) = goal_with_unreported_holding();
+    let before = core.tasks.task(TASK).expect("requester").numbers;
+    let request = name_goal_reply(&mut make, number);
+    let mut engine = Engine::from_core(core);
+
+    let out = make_goal(&mut engine, &env, make);
+
+    assert_eq!(make_refusal(&out), Some((request, tasks::Problem::new(None, tasks::Refusal::Unreported))));
+    let core = test_access::core(&engine);
+    assert_eq!(core.awaiting_resources_flights(), 0);
+    assert_eq!(core.tasks.pinned_reports(), 0);
+    assert!(core.tasks.task(number).is_none());
+    assert_eq!(core.tasks.task(TASK).expect("requester").numbers, before);
+}
+
+#[test]
+fn an_ordinary_connector_make_keeps_its_reply_until_report_expiry() {
+    let (core, mut env, number, _, make) = goal_with_unreported_holding();
+    let procedures::Up::MakeSameDecision { creator, batch, .. } = make else { panic!("translated batch fixture") };
+    let request = Token::new(number);
+    let mut engine = Engine::from_core(core);
+    let out = make_goal(
+        &mut engine,
+        &env,
+        procedures::Up::Make {
+            creator,
+            batch,
+            reads_project: false,
+            maker: None,
+            places: Box::new([]),
+            reply: Some(ReplyTo::new(request)),
+        },
+    );
+    assert!(make_refusal(&out).is_none(), "the named reply must wait: {out:?}");
+    env.now = env.now.saturating_add(env.limits.tasks.hold_wait);
+    let mut expired = Queue::uncapped();
+    engine::fire(&mut engine, &env, Timer::Resources, &mut expired);
+
+    let problem = tasks::Problem::naming(Some(number), tasks::Refusal::Unreported, &[number]);
+    assert_eq!(make_refusal(&expired), Some((request, problem)));
+    let core = test_access::core(&engine);
+    assert_eq!(core.awaiting_resources_flights(), 0);
+    assert_eq!(core.tasks.pinned_reports(), 0);
+    assert!(core.tasks.task(number).is_none());
+}
+
+#[test]
+fn check_make_requires_the_resource_report_before_saying_a_goal_can_be_made() {
+    let (mut core, env, number, resource, make) = goal_with_unreported_holding();
     assert_eq!(core.check_make(&env.limits, &make), Err(tasks::Refusal::Unreported));
     connector_step(
         &mut core,
@@ -302,7 +366,7 @@ fn a_seeded_goal_requires_lifetime_room_and_a_delegation_level() {
     assert_eq!(seed.goal(TASK, &context, goal(&context, BUDGET)).expect_err("no level left"), tasks::Refusal::Depth);
     context.authority.delegation.depth = 1;
     let seed = core.repair_seed(1).expect("seed");
-    let procedures::Up::Make { batch, .. } =
+    let procedures::Up::MakeSameDecision { batch, .. } =
         seed.goal(TASK, &context, goal(&context, BUDGET)).expect("last level fits")
     else {
         panic!("making")
@@ -404,7 +468,7 @@ fn a_partys_question_preflights_an_unopened_pool_and_uses_create_authority() {
         .prepare_party_person(&env, 1, 1, address, question_spec().words, tasks::REPORT_FLOOR)
         .expect("owner Create");
     let number = prepared.number();
-    let reply = core.bind_seeded_goal(None);
+    let reply = core.bind_make_reply(None);
     let made = procedures::Up::MakePartyPerson(Box::new(prepared.bind(reply)));
     assert!(core.tasks.funding(pool).is_none(), "preflight must not open the pool");
     assert!(core.tasks.task(number).is_none());

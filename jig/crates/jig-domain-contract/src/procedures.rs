@@ -284,13 +284,20 @@ pub enum Up {
     Wake { task: u64 },
     /// The connector's translation of a task or tree control.
     Control { reply: ReplyTo, by: Party, control: Control },
-    /// Make a batch that the connector translated in the root.
+    /// Make a batch translated in the root, waiting whole if it lacks resource reports.
     Make {
-        /// None for a seeded goal: the engine supplies its internal admission reply.
+        /// None lets the engine supply an internal admission reply.
         reply: Option<ReplyTo>,
         reads_project: bool,
         maker: Option<u64>,
         places: Box<[DependencyPlace]>,
+        creator: Party,
+        batch: Box<[New]>,
+    },
+    /// Make work an application's own writes depend on. Refuse rather than wait for reports.
+    MakeSameDecision {
+        /// None lets the engine supply an internal admission reply.
+        reply: Option<ReplyTo>,
         creator: Party,
         batch: Box<[New]>,
     },
@@ -525,10 +532,7 @@ impl RepairSeed {
             return Err(TaskRefusal::Funding);
         }
         authority.budget.spend = goal.budget;
-        Ok(Up::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
+        Ok(Up::MakeSameDecision {
             reply: None,
             creator: Party::Task(task),
             batch: Box::new([New {
@@ -607,10 +611,7 @@ impl RepairSeed {
             delegate.authority.budget.deadline =
                 Some(skein_lib::Wall::from_nanos(wall.as_nanos().saturating_add(span.as_nanos())));
         }
-        Ok(Up::Make {
-            reads_project: false,
-            maker: None,
-            places: Box::new([]),
+        Ok(Up::MakeSameDecision {
             reply: None,
             creator: Party::Task(task),
             batch: Box::new([New {
