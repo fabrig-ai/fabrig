@@ -86,22 +86,14 @@ fn one(
             let envelope = w::FamilyRecord::decode(&w::CEILINGS, &mut Reader::new(owned.record.as_ref())).unwrap();
             if let f::Read::Setting(setting) =
                 &wire::decode_reading(envelope.record.as_ref(), &f::CEILINGS).unwrap().read
-                && setting.kind == 7
+                && setting.kind == 8
             {
-                let value = f::ProjectWays { drafts: true, goals: true, changes: false, way: 4 };
-                let mut writer = Writer::new(
-                    usize::try_from(
-                        value.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
-                    )
-                    .unwrap(),
-                );
-                value.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
                 let record = wire::setting_answer(&f::SettingAnswer {
                     areas_from: None,
                     combine_from: None,
                     files: skein_lib::List::with_capacity(0),
                     revision: None,
-                    value: Some(writer.finish()),
+                    value: None,
                 });
                 let answer = w::ReadAnswer::Value(family(record));
                 let mut writer = Writer::new(

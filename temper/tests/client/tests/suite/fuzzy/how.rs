@@ -1,13 +1,12 @@
 //! Parts follow their facts, drawings keep every stop and columns keep every subject
 //! (temper/docs/design/client/pages/settings.md, 2; temper/docs/design/draft/surfaces.md, 12).
 mod landings;
-use jig_client::contract::TemplateBudget;
 use skein_lib::{List, Rng};
 use skein_ui::{Builder, Role};
 use std::collections::BTreeSet;
 use temper_client_domain::{
     forge,
-    pages::how::{self, Budget, Facts, Head, Line, Path, Read},
+    pages::how::{self, Facts, Head, Line, Path, Read},
 };
 use temper_client_protocol_wire::v1 as w;
 use temper_client_view::paths;
@@ -20,27 +19,16 @@ use temper_protocol_reaches::{
 const SEEDS: u64 = 2_000;
 // A draw follows sixteen settings moves, mixing each of the six moves below.
 const MOVES: u32 = 16;
-// Four reads, two Ask offerings, two Goals settings, five budget forms,
-// two classes-read states and two project-count states.
-const FACT_COMBINATIONS: usize = 3 * 2 * 2 * 5 * 2 * 2;
+// Four reads, two Ask offerings, two classes-read states and two project-count states.
+const FACT_COMBINATIONS: usize = 3 * 2 * 2 * 2;
 
-type Combination = (u8, bool, bool, u8, bool, bool);
+type Combination = (u8, bool, bool, bool);
 
 fn amount(rng: &mut Rng) -> u64 {
     match rng.below(3) {
         0 => 0,
         1 => u64::MAX,
         _ => rng.next_u64(),
-    }
-}
-
-fn budget(rng: &mut Rng) -> Option<TemplateBudget> {
-    match rng.below(5) {
-        0 => None,
-        1 => Some(TemplateBudget::Given),
-        2 => Some(TemplateBudget::Amount(amount(rng))),
-        3 => Some(TemplateBudget::AsAllowed { cap: None }),
-        _ => Some(TemplateBudget::AsAllowed { cap: Some(amount(rng)) }),
     }
 }
 
@@ -64,8 +52,6 @@ fn facts(rng: &mut Rng) -> Facts {
             1 => Read::Ended,
             _ => Read::Shown,
         },
-        goals: rng.chance(500),
-        budget: budget(rng),
         classes: rng.chance(500),
         several: rng.chance(500),
     }
@@ -107,14 +93,7 @@ fn check_parts(facts: &Facts, seed: u64, step: u32) {
         None
     };
     assert_eq!(shown.rules, rules, "seed {seed}, step {step}: rules need a shown row");
-    let figure = match facts.budget {
-        Some(TemplateBudget::Amount(value)) if facts.goals => Some(Budget::Amount(value)),
-        Some(TemplateBudget::AsAllowed { cap: Some(value) }) if facts.goals => Some(Budget::UpTo(value)),
-        Some(TemplateBudget::Amount(_) | TemplateBudget::AsAllowed { cap: Some(_) | None } | TemplateBudget::Given)
-        | None => None,
-    };
     assert_eq!(shown.standing, facts.standing, "standing roles do not depend on Goals");
-    assert_eq!(shown.budget, figure, "seed {seed}, step {step}, {facts:?}: Budgets needs Goals and a figure");
 }
 
 fn path(rng: &mut Rng, limits: &w::Limits) -> w::BranchPath {
@@ -215,14 +194,7 @@ fn combination(facts: &Facts) -> Combination {
         Read::TooLarge(_) => 4,
         Read::Shown => 2,
     };
-    let budget = match facts.budget {
-        None => 0,
-        Some(TemplateBudget::Given) => 1,
-        Some(TemplateBudget::Amount(_)) => 2,
-        Some(TemplateBudget::AsAllowed { cap: None }) => 3,
-        Some(TemplateBudget::AsAllowed { cap: Some(_) }) => 4,
-    };
-    (read, facts.asking, facts.goals, budget, facts.classes, facts.several)
+    (read, facts.asking, facts.classes, facts.several)
 }
 
 fn sweep(
@@ -248,8 +220,8 @@ fn sweep(
                 settings.read = Read::Shown;
                 route = path(&mut rng, limits);
             }
-            1 => settings.goals = !settings.goals,
-            2 => settings.budget = budget(&mut rng),
+            1 => settings.classes = !settings.classes,
+            2 => settings.several = !settings.several,
             3 => settings.read = Read::Ended,
             4 => settings.read = Read::Reading,
             _ => settings.asking = !settings.asking,

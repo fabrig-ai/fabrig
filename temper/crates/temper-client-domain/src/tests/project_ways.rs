@@ -90,7 +90,6 @@ fn panel(project: u32) -> w::WaysPanel {
     w::WaysPanel {
         project,
         own: path(b"main"),
-        words: None,
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
         may_change: true,
         files: List::with_capacity(0),
@@ -199,7 +198,6 @@ fn wrong_project_invalid_or_ended_documents_end_the_watch() {
         let page = f.root.pages().project_ways().unwrap();
         assert_eq!(page.state(), &State::Ended);
         assert!(page.path().is_none());
-        assert_eq!(page.words(), None);
         assert_eq!(page.open(), None);
     }
     let mut f = fixture();

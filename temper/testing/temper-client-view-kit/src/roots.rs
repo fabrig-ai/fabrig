@@ -124,18 +124,8 @@ pub fn root_at_with_dismissals(
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
 ) -> (temper_client_domain::Domain, Token, Option<Token>, Option<Token>, Option<Token>, Option<Token>) {
-    let (root, me, page, tree, accounts, forges, _, _, _) = root_at_with_values(
-        address,
-        limits,
-        project_name,
-        playground,
-        activity,
-        forge_rows,
-        dismissed,
-        Some(forge::ways::Ways::STOCK),
-        false,
-        true,
-    );
+    let (root, me, page, tree, accounts, forges, _, _, _) =
+        root_at_with_values(address, limits, project_name, playground, activity, forge_rows, dismissed, true);
     (root, me, page, tree, accounts, forges)
 }
 
@@ -150,32 +140,14 @@ pub fn root_at_with_dismissals_and_needs(
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
 ) -> (temper_client_domain::Domain, Token, Option<Token>, Option<Token>, Option<Token>, Option<Token>, Option<Token>) {
-    let (root, me, page, tree, accounts, forges, _, needs, _) = root_at_with_values(
-        address,
-        limits,
-        project_name,
-        playground,
-        activity,
-        forge_rows,
-        dismissed,
-        Some(forge::ways::Ways::STOCK),
-        false,
-        true,
-    );
+    let (root, me, page, tree, accounts, forges, _, needs, _) =
+        root_at_with_values(address, limits, project_name, playground, activity, forge_rows, dismissed, true);
     (root, me, page, tree, accounts, forges, needs)
 }
 
 #[must_use]
-pub fn root_with_ways(
-    address: temper_client_domain::Address,
-    ways: Option<forge::ways::Ways>,
-) -> temper_client_domain::Domain {
-    root_at_with_values(address, &domain_limits(), b"Shop", None, None, None, Some(&[]), ways, false, true).0
-}
-
-#[must_use]
-pub fn root_with_refused_ways(address: temper_client_domain::Address) -> temper_client_domain::Domain {
-    root_at_with_values(address, &domain_limits(), b"Shop", None, None, None, Some(&[]), None, true, true).0
+pub fn root_for(address: temper_client_domain::Address) -> temper_client_domain::Domain {
+    root_at_with_values(address, &domain_limits(), b"Shop", None, None, None, Some(&[]), true).0
 }
 
 #[must_use]
@@ -183,7 +155,6 @@ pub fn home_root(
     limits: &Limits,
     rows: List<w::ForgeRow>,
     dismissed: Option<&[u32]>,
-    goals: bool,
 ) -> (temper_client_domain::Domain, Token, Token, Token, Token, Token) {
     let (root, me, _, _, accounts, _, settings, needs, away) = root_at_with_values(
         temper_client_domain::Address::Models { project: PROJECT },
@@ -193,8 +164,6 @@ pub fn home_root(
         None,
         Some(rows),
         dismissed,
-        Some(forge::ways::Ways { goals, ..forge::ways::Ways::STOCK }),
-        false,
         false,
     );
     (
@@ -218,8 +187,6 @@ pub fn root_at_with_values(
     activity: Option<c::ActivityPage>,
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
-    ways: Option<forge::ways::Ways>,
-    refuse_ways: bool,
     settings_delivered: bool,
 ) -> (
     temper_client_domain::Domain,
@@ -232,7 +199,8 @@ pub fn root_at_with_values(
     Option<Token>,
     Option<Token>,
 ) {
-    root_at_with_classes(
+    root_at_with_classes_from(
+        None,
         address,
         limits,
         project_name,
@@ -240,10 +208,8 @@ pub fn root_at_with_values(
         activity,
         forge_rows,
         dismissed,
-        ways,
-        refuse_ways,
         settings_delivered,
-        None,
+        ClassesRead::Stock,
     )
 }
 #[expect(clippy::type_complexity, reason = "the fixture returns the session and page watch tokens to their callers")]
@@ -257,8 +223,6 @@ pub fn root_at_with_classes(
     activity: Option<c::ActivityPage>,
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
-    ways: Option<forge::ways::Ways>,
-    refuse_ways: bool,
     settings_delivered: bool,
     classes: Option<&temper_protocol_reaches::Classes>,
 ) -> (
@@ -281,10 +245,11 @@ pub fn root_at_with_classes(
         activity,
         forge_rows,
         dismissed,
-        ways,
-        refuse_ways,
         settings_delivered,
-        classes,
+        match classes {
+            Some(value) => ClassesRead::Given(value),
+            None => ClassesRead::Unread,
+        },
     )
 }
 /// Deliver the next page's documents into the same signed-in root.
@@ -302,13 +267,17 @@ pub fn next_page(
         None,
         None,
         Some(&[]),
-        Some(forge::ways::Ways::STOCK),
-        false,
         true,
-        None,
+        ClassesRead::Stock,
     )
     .0
 }
+enum ClassesRead<'a> {
+    Unread,
+    Stock,
+    Given(&'a temper_protocol_reaches::Classes),
+}
+
 #[expect(clippy::type_complexity, reason = "the fixture returns the session and page watch tokens to their callers")]
 #[expect(clippy::too_many_arguments, reason = "the fixture carries independent session answers")]
 #[expect(clippy::too_many_lines, reason = "one fixture delivers the page's documents and the session's reads together")]
@@ -322,10 +291,8 @@ fn root_at_with_classes_from(
     activity: Option<c::ActivityPage>,
     forge_rows: Option<List<w::ForgeRow>>,
     dismissed: Option<&[u32]>,
-    ways: Option<forge::ways::Ways>,
-    refuse_ways: bool,
     settings_delivered: bool,
-    classes: Option<&temper_protocol_reaches::Classes>,
+    classes: ClassesRead<'_>,
 ) -> (
     temper_client_domain::Domain,
     Token,
@@ -626,53 +593,39 @@ fn root_at_with_classes_from(
                 w::Read::Deployment => deliver_deployment(&mut root, token, true, true),
                 w::Read::Playground => read = Some(token),
                 w::Read::Setting(setting) => {
-                    if refuse_ways {
-                        temper_client_domain::step(
-                            &mut root,
-                            &env,
-                            Event::Client {
-                                event: jig_client::Event::Up {
-                                    up: jig_client::Up::ReadDone {
-                                        read: token,
-                                        result: jig_client::Readout::Jig(c::ReadResult::None(c::ReadNone::Unknown)),
-                                    },
-                                },
-                            },
-                            &mut out,
-                        );
-                    } else if let Some(ways) = ways {
-                        let value = match setting.kind {
-                            7 => Some(ways_bytes(ways)),
-                            8 => match classes {
-                                Some(classes) => Some(classes_bytes(classes)),
-                                None => None,
-                            },
-                            _ => None,
-                        };
-                        let answer = w::SettingAnswer {
-                            areas_from: None,
-                            combine_from: None,
-                            files: skein_lib::List::with_capacity(0),
-                            revision: None,
-                            value,
-                        };
-                        temper_client_domain::step(
-                            &mut root,
-                            &env,
-                            Event::Client {
-                                event: jig_client::Event::Up {
-                                    up: jig_client::Up::ReadDone {
-                                        read: token,
-                                        result: jig_client::Readout::Family {
-                                            family: wire::FORGE,
-                                            record: Some(wire::setting_answer(&answer)),
-                                        },
-                                    },
-                                },
-                            },
-                            &mut out,
-                        );
+                    if setting.kind == 8 && matches!(classes, ClassesRead::Unread) {
+                        continue;
                     }
+                    let value = match setting.kind {
+                        8 => match classes {
+                            ClassesRead::Given(classes) => Some(classes_bytes(classes)),
+                            ClassesRead::Stock | ClassesRead::Unread => None,
+                        },
+                        _ => None,
+                    };
+                    let answer = w::SettingAnswer {
+                        areas_from: None,
+                        combine_from: None,
+                        files: skein_lib::List::with_capacity(0),
+                        revision: None,
+                        value,
+                    };
+                    temper_client_domain::step(
+                        &mut root,
+                        &env,
+                        Event::Client {
+                            event: jig_client::Event::Up {
+                                up: jig_client::Up::ReadDone {
+                                    read: token,
+                                    result: jig_client::Readout::Family {
+                                        family: wire::FORGE,
+                                        record: Some(wire::setting_answer(&answer)),
+                                    },
+                                },
+                            },
+                        },
+                        &mut out,
+                    );
                 }
                 w::Read::Limits(_) => {
                     let answer = w::LimitsAnswer { rows: List::with_capacity(0), next: None, revision: 0 };
@@ -1822,20 +1775,7 @@ pub fn root_with_classes(
     address: temper_client_domain::Address,
     classes: &temper_protocol_reaches::Classes,
 ) -> temper_client_domain::Domain {
-    root_at_with_classes(
-        address,
-        &domain_limits(),
-        b"Shop",
-        None,
-        None,
-        None,
-        Some(&[]),
-        Some(forge::ways::Ways::STOCK),
-        false,
-        true,
-        Some(classes),
-    )
-    .0
+    root_at_with_classes(address, &domain_limits(), b"Shop", None, None, None, Some(&[]), true, Some(classes)).0
 }
 #[must_use]
 pub fn classes_bytes(classes: &temper_protocol_reaches::Classes) -> Box<[u8]> {
@@ -1844,14 +1784,6 @@ pub fn classes_bytes(classes: &temper_protocol_reaches::Classes) -> Box<[u8]> {
     record.write(&w::CEILINGS, &mut writer).unwrap();
     writer.finish()
 }
-#[must_use]
-pub fn ways_bytes(ways: forge::ways::Ways) -> Box<[u8]> {
-    let value = w::ProjectWays { drafts: ways.drafts, goals: ways.goals, changes: ways.changes, way: ways.way };
-    let mut writer = Writer::new(usize::try_from(value.measure(&w::CEILINGS).expect("within ceilings")).unwrap());
-    value.write(&w::CEILINGS, &mut writer).unwrap();
-    writer.finish()
-}
-
 /// The party's Away watch and project frame, without an optimistic row.
 #[must_use]
 pub fn away_root(until: Option<Wall>, off: Option<Wall>) -> temper_client_domain::Domain {
@@ -1867,8 +1799,6 @@ pub fn away_frame(until: Option<Wall>, off: Option<Wall>) -> (temper_client_doma
         None,
         None,
         Some(&[]),
-        Some(forge::ways::Ways::STOCK),
-        false,
         true,
     );
     let row = w::AwayRow {

@@ -146,10 +146,10 @@ fn argv_takes_a_group_and_a_verb() {
             ],
         ),
         (
-            &["settings", "show", "project-words", "shop", "--revision", "5"][..],
+            &["settings", "show", "project-questions", "shop", "--revision", "5"][..],
             4,
             [
-                Some(Values::One(Value::Word(3))),
+                Some(Values::One(Value::Word(0))),
                 Some(Values::One(Value::Project(jig::call::Project::Name(b"shop".as_slice().into())))),
                 Some(Values::One(Value::Number(5))),
             ],
@@ -478,11 +478,15 @@ fn a_judged_settings_refusal_names_its_item_and_setting() {
     let why = Refusal::Judged {
         at: 1,
         setting: Setting::Application { kind: 7, scope: 2, number: 1 },
-        why: Text::new(Box::from(b"way 4 is not offered".as_slice()), 128).expect("bounded reason"),
+        why: Text::new(
+            Box::from(b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files".as_slice()),
+            128,
+        )
+        .expect("bounded reason"),
     };
     assert_eq!(
         jig::render::settings_refusal(&why, 128).as_ref(),
-        b"refused; item 1; project-ways 2: way 4 is not offered"
+        b"refused; item 1; project-ways 2: kind 7, a project's ways, is retired: a project's ways are its .temper/ways files"
     );
 }
 

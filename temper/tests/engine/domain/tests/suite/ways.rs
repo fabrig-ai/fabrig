@@ -95,10 +95,6 @@ fn change(driver: &mut Driver, key: u8, items: Box<[core_settings::Item]>) {
     driver.send(kinds::change(driver.session(), kinds::revision(&driver.store.rows), key, items));
 }
 
-fn own_ways() -> settings::ProjectWays {
-    settings::ProjectWays { drafts: false, goals: false, changes: true, way: 0 }
-}
-
 fn set_roles(driver: &mut Driver, key: u8, holdings: Box<[people::Holding]>) {
     driver.send(Event::Party(PartyInput::Act {
         act: Box::new(jig_domain_contract::ops::Act::one(
@@ -170,7 +166,16 @@ fn a_ways_watch_delivers_the_readers_permission_after_commit() {
     for (is_member, may_change) in [(false, true), (true, false)] {
         let mut driver = driver();
         let session = if is_member { member(&mut driver) } else { driver.session() };
-        change(&mut driver, 20, Box::new([kinds::item(7, PROJECT, 1, &settings::Value::Ways(own_ways()))]));
+        change(
+            &mut driver,
+            20,
+            Box::new([kinds::item(
+                6,
+                PROJECT,
+                1,
+                &settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
+            )]),
+        );
         watch(&mut driver, session);
         for _ in 0..HELD_PASSES {
             driver.advance(false);
@@ -206,7 +211,7 @@ fn a_project_without_ways_toml_watches_the_stock_catalogue() {
 #[test]
 fn committed_settings_adoptions_and_roles_mark_the_ways_watch() {
     let mut driver = driver();
-    let next_owner = member(&mut driver);
+    let _next_owner = member(&mut driver);
     let session = driver.session();
     watch(&mut driver, session);
     driver.settle();
@@ -278,32 +283,6 @@ fn committed_settings_adoptions_and_roles_mark_the_ways_watch() {
             .collect::<Vec<_>>()
     );
     assert!(!got[4].may_change, "the reader is now a member");
-    assert!(got.iter().all(|document| document.words.is_none()), "no project's words have been held");
-    ack(&mut driver);
-    let words = settings::ProjectWords {
-        headline: b"Agents review every change".as_slice().into(),
-        lede: b"Agents make and review changes before they land.".as_slice().into(),
-    };
-    let before_words = documents(&driver).len();
-    driver.send(kinds::change(
-        next_owner,
-        kinds::revision(&driver.store.rows),
-        41,
-        Box::new([kinds::item(10, PROJECT, 1, &settings::Value::ProjectWords(words.clone()))]),
-    ));
-    for _ in 0..HELD_PASSES {
-        driver.advance(false);
-    }
-    assert_eq!(documents(&driver).len(), before_words, "the words wait for their commit");
-    driver.settle();
-    let got = documents(&driver);
-    assert_eq!(
-        got.len(),
-        before_words.checked_add(1).unwrap(),
-        "the project's words' commit marks ways: {:?}",
-        driver.delivered.iter().filter(|delivery| matches!(delivery, Delivery::WebReply { .. })).collect::<Vec<_>>()
-    );
-    assert_eq!(got.last().unwrap().words.as_ref(), Some(&words));
 }
 
 const VIEW_REPLY: Token = Token::new(800);
@@ -390,7 +369,16 @@ fn view_driver() -> (Driver, engine::Assignment) {
     }));
     driver.settle();
     // A second revision lets @revision 1 exercise the newest-only contract.
-    change(&mut driver, 31, Box::new([kinds::item(7, PROJECT, 1, &settings::Value::Ways(own_ways()))]));
+    change(
+        &mut driver,
+        31,
+        Box::new([kinds::item(
+            6,
+            PROJECT,
+            1,
+            &settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
+        )]),
+    );
     driver.settle();
     (driver, run)
 }
@@ -831,21 +819,11 @@ fn a_projects_own_path_follows_its_ci_and_tiers() {
         let driver = path_driver(ci_and_tiers);
         let got = documents(&driver);
         let [panel] = got.as_slice() else { panic!("one initial ways document") };
-        let ways::WaysDocument {
-            project,
-            own,
-            rules: _,
-            words,
-            may_change,
-            files: _,
-            offered,
-            gallery: _,
-            writing,
-            own_ways,
-        } = panel;
+        let ways::WaysDocument { project, own, rules: _, may_change, files: _, offered, gallery: _, writing, own_ways } =
+            panel;
         assert_eq!(*project, PROJECT);
         assert!(*may_change);
-        assert!(words.is_none() && writing.is_none() && !own_ways);
+        assert!(writing.is_none() && !own_ways);
         assert_eq!(own.repository.as_deref(), Some(b"org/repo".as_slice()));
         assert_eq!(path_words(own), expected);
         let names: Vec<_> = offered.iter().map(|row| row.name.as_ref()).collect();

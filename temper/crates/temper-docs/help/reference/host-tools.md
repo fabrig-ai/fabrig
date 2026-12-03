@@ -653,10 +653,6 @@ Offered to an asking run, where its authority holds the asking family.
   - `resource`: integer >=0.
 - `inputs`: array.
 
-### kind
-
-one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits|landing-rule|forge-charter|template-goal|project-policy|project-ways|project-questions|project-classes|charter-words|project-words|follow|dependency|project-areas|project-triager|welcome|agents`.
-
 ### grants
 
 - `connector`: integer >=0; required.
@@ -664,6 +660,10 @@ one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits
 - `segments`: array; required.
 - `terminal`: text; required. Shared form: `terminal`.
 - `last`: text; required.
+
+### kind
+
+one of `charter|template|policy|rules|model|worker|provider|limits|temper-limits|landing-rule|forge-charter|template-goal|project-policy|project-questions|project-classes|charter-words|follow|dependency|project-areas|project-triager|welcome|agents`.
 
 ### approvals
 

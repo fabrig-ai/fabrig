@@ -486,7 +486,6 @@ fn how_refused_path_follows_and_budgets_leave_each_other_intact() {
     });
     let path = wire::ways_panel(&w::WaysPanel {
         project: PROJECT,
-        words: None,
         own: w::BranchPath {
             branch: b"main".as_slice().into(),
             repository: None,
@@ -559,49 +558,6 @@ fn settings_document() -> c::Delivery {
         held: List::uncapped(),
         pending: List::uncapped(),
     }))
-}
-
-#[test]
-fn how_replaces_only_the_shows_part_when_settings_are_refused() {
-    // The project ways setting kind in forge::ways::kind.
-    const PROJECT_WAYS: u32 = 7;
-    const SHOWS: &[u8] = b"What the project shows";
-    const CHECKS: [&[u8]; 3] = [b"Chats can write drafts", b"Goals", b"Changes"];
-    let mut s = how();
-    let watch = s.watch(&Watchable::Jig(c::Subject::Settings));
-    let follows_watch = s.watch(&d::forge::follows::watch(PROJECT, &f::limits().forge).unwrap());
-    s.family(follows_watch, wire::follows_panel(&follows()));
-    s.document(watch, settings_document());
-    let value = kit::ways_bytes(d::forge::ways::Ways { goals: true, ..d::forge::ways::Ways::STOCK });
-    s.answer_family(
-        &w::Read::Setting(w::SettingRead { kind: PROJECT_WAYS, scope: PROJECT, number: 1 }),
-        wire::setting_answer(&w::SettingAnswer {
-            areas_from: None,
-            combine_from: None,
-            files: List::uncapped(),
-            value: Some(value),
-            revision: None,
-        }),
-    );
-    s.refused(watch, "SettingsDocument.settings");
-    let words = f::browser_words();
-    let refused = shown(&s.root, &words);
-    notice(&refused, b"What the project shows: SettingsDocument.settings passes its bound of 16.");
-    assert!(f::find(&refused, Role::Heading { level: 2 }, SHOWS).is_some());
-    for row in CHECKS {
-        assert!(f::find(&refused, Role::Check, row).is_none());
-    }
-    assert!(!contains(&refused, "Ways of working"));
-    assert!(contains(&refused, "a/upstream"));
-    assert!(f::find(&refused, Role::Link, b"Limits").is_some());
-
-    s.document(watch, settings_document());
-    let healed = shown(&s.root, &words);
-    assert!(f::find(&healed, Role::Status, NOTICE).is_none());
-    for row in CHECKS {
-        assert!(f::find(&healed, Role::Check, row).is_some());
-    }
-    assert!(contains(&healed, "Ways of working"));
 }
 
 fn deployment() -> c::Deployment {

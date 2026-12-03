@@ -506,15 +506,12 @@ fn each_settings_switch_off_keeps_its_value_and_changes_its_navigation() {
                 .expect("exact project switch name");
             assert_eq!(check.states.as_slice().contains(&skein_ui::State::Pressed), label != off, "{name}: {label}");
         }
-        let root = samples::domain(&sample);
-        let filters = temper_client_domain::pages::work::shown(
-            &temper_client_domain::pages::work::Filters {
-                goals: 1,
-                changes: 1,
-                ..temper_client_domain::pages::work::Filters::default()
-            },
-            temper_client_domain::pages::work::overrides(&root, 1),
-        );
+        let _root = samples::domain(&sample);
+        let filters = temper_client_domain::pages::work::shown(&temper_client_domain::pages::work::Filters {
+            goals: 1,
+            changes: 1,
+            ..temper_client_domain::pages::work::Filters::default()
+        });
         for (label, present, expected) in
             [("Goals", filters.goals, off != "Goals"), ("Changes", filters.changes, changes)]
         {

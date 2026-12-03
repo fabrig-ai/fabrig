@@ -1034,7 +1034,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             &crate::translate::environment_forge(&env),
             u64::from(revision),
             None,
-            &[settings::Asked { kind: 7, scope: PROJECT, number: 1, edit: settings::Edit::Set(ways(0)) }],
+            &[settings::Asked { kind: 8, scope: PROJECT, number: 1, edit: settings::Edit::Set(classes()) }],
             &mut Queue::uncapped(),
         );
         let record = s::Revision {
@@ -1042,7 +1042,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
             items: Box::new([]),
             applications: if has_value {
                 Box::from([a::RevisionRecorded {
-                    kind: 7,
+                    kind: 8,
                     scope: PROJECT,
                     number: 1,
                     edit: a::SizedEdit::Set { size: 7 },
@@ -1058,7 +1058,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
                 &env,
                 READ_SIGN_IN,
                 ApplicationScope::Project(PROJECT),
-                crate::ForgeRead::RevisionSetting { kind: 7, scope: PROJECT, number: 1, revision },
+                crate::ForgeRead::RevisionSetting { kind: 8, scope: PROJECT, number: 1, revision },
                 Some(&record),
             ),
             Delivery::ForgeRead {
@@ -1067,7 +1067,7 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
                     areas_from: None,
                     combine_from: None,
                     files: Box::default(),
-                    value: if has_value { Some(Box::new(ways(0))) } else { None },
+                    value: if has_value { Some(Box::new(classes())) } else { None },
                     revision: Some(revision),
                 },
             }
@@ -1085,10 +1085,10 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     use jig_domain_people::{self as people, ApplicationScope};
     let mut config = resume_fixture::config(7);
     config.core.kinds = Box::new([
-        Kind { number: 7, scope: KindScope::Project, connector: 0, value_bytes: 7, per_scope: 1, charters: 0 },
+        Kind { number: 8, scope: KindScope::Project, connector: 0, value_bytes: 4096, per_scope: 1, charters: 0 },
         Kind { number: 6, scope: KindScope::Project, connector: 0, value_bytes: 1, per_scope: 1, charters: 0 },
     ]);
-    config.kinds_stock = Box::new([settings::Stock { kind: 7, scope: PROJECT, number: 1, value: ways(0) }]);
+    config.kinds_stock = Box::new([settings::Stock { kind: 8, scope: PROJECT, number: 1, value: classes() }]);
     let identity = config.core.owners[0].identity.clone();
     let limits = resume_fixture::limits();
     let mut domain = Domain::new(config, &limits).unwrap();
@@ -1107,8 +1107,8 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     ) else {
         panic!("the configured owner signs in")
     };
-    let setting = s::Setting::Application { kind: 7, scope: PROJECT, number: 1 };
-    let query = crate::ForgeRead::Setting { kind: 7, scope: PROJECT, number: 1 };
+    let setting = s::Setting::Application { kind: 8, scope: PROJECT, number: 1 };
+    let query = crate::ForgeRead::Setting { kind: 8, scope: PROJECT, number: 1 };
     let read = |domain: &mut Domain, expected, revision| {
         let inventory = jig_domain_core::documents::settings_inventory(test_access::core(&domain.engine));
         let mut found = None;
@@ -1133,13 +1133,11 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
         );
         domain.reclaim();
     };
-    read(&mut domain, Some(Box::new(ways(0))), None);
-    let changed = settings::SizedValue {
-        size: 7,
-        value: settings::Value::Ways(settings::ProjectWays { drafts: false, goals: true, changes: true, way: 0 }),
-    };
+    read(&mut domain, Some(Box::new(classes())), None);
+    let changed =
+        settings::SizedValue { value: settings::Value::Classes(temper_protocol_reaches::Classes::default()), size: 8 };
     for (key, kind, edit, expected, revision) in [
-        (1, 7, settings::Edit::Set(changed.clone()), Some(Box::new(changed.clone())), Some(2)),
+        (1, 8, settings::Edit::Set(changed.clone()), Some(Box::new(changed.clone())), Some(2)),
         (
             2,
             6,
@@ -1150,8 +1148,8 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
             Some(Box::new(changed)),
             Some(2),
         ),
-        (3, 7, settings::Edit::Remove, None, Some(4)),
-        (4, 7, settings::Edit::Reset, Some(Box::new(ways(0))), None),
+        (3, 8, settings::Edit::Remove, None, Some(4)),
+        (4, 8, settings::Edit::Reset, Some(Box::new(classes())), None),
     ] {
         let core_edit = match &edit {
             settings::Edit::Set(_) => s::Edit::Set(s::Value::Application(Box::new([]))),
@@ -1379,39 +1377,8 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
     assert!(out.is_empty());
 }
 
-fn ways(way: u32) -> settings::SizedValue {
-    settings::SizedValue {
-        size: 7,
-        value: settings::Value::Ways(settings::ProjectWays { drafts: true, goals: false, changes: true, way }),
-    }
-}
-
-fn root_with_way() -> (Domain, Env<RootLimits>) {
-    use jig_domain_people as people;
-    use jig_domain_tasks as tasks;
-    let mut config = resume_fixture::config(7);
-    config.core.defaults.templates = Box::new([jig_domain_core::Template {
-        name: None,
-        number: 1,
-        shown: b"way".as_slice().into(),
-        executor: people::TemplateExecutor::Chosen,
-        contract: tasks::Contract::Report { words: 32 },
-        shallower: 1,
-        budget: people::TemplateBudget::Given,
-        deadline: people::TemplateDeadline::Given,
-        tracked: None,
-        flags: tasks::Flags {
-            ended_by: tasks::EndedBy::Result,
-            conversation: false,
-            listed: true,
-            retention: tasks::Retention::Kept,
-        },
-        label: 1,
-        grace: None,
-        llm: None,
-        resources: Box::new([]),
-    }]);
-    resume_fixture::root_with_config_and_limits(config, &resume_fixture::limits())
+fn classes() -> settings::SizedValue {
+    settings::project_stock(8).expect("stock classes")
 }
 
 fn keep_then_remove(
@@ -1428,10 +1395,11 @@ fn keep_then_remove(
 }
 
 #[test]
-fn a_restore_refuses_a_way_the_project_does_not_offer() {
-    let (mut domain, env) = root_with_way();
+fn a_restore_refuses_a_retired_project_setting() {
+    let (mut domain, env) =
+        resume_fixture::root_with_config_and_limits(resume_fixture::config(7), &resume_fixture::limits());
     let mut out = Queue::uncapped();
-    keep_then_remove(&mut domain, &env, 7, ways(2), &mut out);
+    keep_then_remove(&mut domain, &env, 7, settings::SizedValue { value: settings::Value::Ways, size: 7 }, &mut out);
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     restore_proposal(
         &mut domain,
@@ -1442,7 +1410,7 @@ fn a_restore_refuses_a_way_the_project_does_not_offer() {
     );
     assert_eq!(
         restored_answer(&mut domain, RESTORE_OWNER).as_ref(),
-        &[connector::Judged::Refuse { why: settings::Refusal::Way.words() }]
+        &[connector::Judged::Refuse { why: settings::Refusal::RetiredWays.words() }]
     );
     assert!(domain.forge.proposal_settings(PROPOSAL).is_empty());
     crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
@@ -1452,7 +1420,7 @@ fn a_restore_refuses_a_way_the_project_does_not_offer() {
 fn a_project_reads_its_own_kinds_with_a_role_there() {
     use jig_domain_core::reads::{Answer, Why};
     use jig_domain_people::{ApplicationScope, DEPLOYMENT, Role};
-    for kind in [2, 6, 7, 8, 10, 12, 13, 14, 15] {
+    for kind in [2, 6, 8, 12, 13, 14, 15] {
         for (role, membership, scope, query_scope, good) in [
             (Some(Role::Member), PROJECT, ApplicationScope::Project(PROJECT), PROJECT, true),
             (None, PROJECT, ApplicationScope::Project(PROJECT), PROJECT, false),
@@ -1468,20 +1436,12 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
                     value: settings::Value::Questions(temper_engine_domain_forge_change::Route::Up),
                     size: 1,
                 },
-                7 => ways(0),
                 13 => settings::SizedValue {
                     value: settings::Value::Dependency(settings::Dependency { project: 2 }),
                     size: 4,
                 },
                 12 => settings::SizedValue { value: settings::Value::Follow(follow_value()), size: 128 },
                 8 => settings::project_stock(8).expect("project classes stock"),
-                10 => settings::SizedValue {
-                    value: settings::Value::ProjectWords(settings::ProjectWords {
-                        headline: b"Our way".as_slice().into(),
-                        lede: b"We review changes.".as_slice().into(),
-                    }),
-                    size: 33,
-                },
                 14 => settings::SizedValue {
                     value: settings::Value::ProjectAreas(settings::ProjectAreas { areas: Box::new([]) }),
                     size: 4,

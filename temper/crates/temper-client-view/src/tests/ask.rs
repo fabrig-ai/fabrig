@@ -98,8 +98,6 @@ fn loading_fixture() -> Ways {
         None,
         None,
         Some(&[]),
-        None,
-        false,
         false,
     );
     let asking = f::asking_me(root.pages().me(root.client()).unwrap().clone());
@@ -145,7 +143,6 @@ fn show(f: &mut Ways, panel: &w::WaysPanel) {
 fn panel() -> w::WaysPanel {
     w::WaysPanel {
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
-        words: None,
         project: f::PROJECT,
         own: path(),
         may_change: true,

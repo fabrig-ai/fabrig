@@ -149,12 +149,8 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
             number: 7,
             scope: KindScope::Project,
             connector,
-            value_bytes: size(&settings::Value::Ways(settings::ProjectWays {
-                drafts: true,
-                goals: false,
-                changes: false,
-                way: 0,
-            })),
+            // Retired; keep the bound of its former encoding.
+            value_bytes: 7,
             per_scope: 1,
             charters: 0,
         },
@@ -178,10 +174,8 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
             number: 10,
             scope: KindScope::Project,
             connector,
-            value_bytes: size(&settings::Value::ProjectWords(settings::ProjectWords {
-                headline: word(settings::HEADLINE_BYTES),
-                lede: word(settings::LEDE_BYTES),
-            })),
+            // Retired; keep the bound of its former encoding.
+            value_bytes: 608,
             per_scope: 1,
             charters: 0,
         },

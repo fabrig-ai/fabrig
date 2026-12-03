@@ -50,7 +50,6 @@ pub struct WaysWriting {
 pub struct WaysDocument {
     pub project: u32,
     pub own: Path,
-    pub words: Option<temper_engine_domain_forge_vocabulary::settings::ProjectWords>,
     pub rules: crate::PathRules,
     pub may_change: bool,
     pub files: Box<[RepositoryFile]>,
@@ -100,7 +99,7 @@ pub enum View {
 }
 
 use skein_lib::{List, Map};
-use temper_engine_domain_forge_vocabulary::settings::{Held, ProjectWays, TemplateGoal, Value, project_stock};
+use temper_engine_domain_forge_vocabulary::settings::{Held, Value};
 
 /// Held rules after the edits: deployment order, then the project's numbers.
 /// Removed project rules fall back to the stock's every-project rule.
@@ -138,8 +137,8 @@ pub fn laid(rules: &[Held], stock: &[Held], project: u32, items: &[Item]) -> Box
                 | Value::ProjectTriager(_)
                 | Value::Dependency(_)
                 | Value::Follow(_)
-                | Value::ProjectWords(_)
-                | Value::Ways(_) => {}
+                | Value::ProjectWords
+                | Value::Ways => {}
             },
             Edit::Remove => {
                 own.remove(&item.number);
@@ -156,101 +155,6 @@ pub fn laid(rules: &[Held], stock: &[Held], project: u32, items: &[Item]) -> Box
         result.push(Held { scope: project, number, rule: rule.clone() }).expect("project rules by number");
     }
     result.into_boxed()
-}
-
-/// Kind 7 after the edits, falling back to the stock where removed.
-#[must_use]
-pub fn laid_ways(ways: Option<&ProjectWays>, project: u32, items: &[Item]) -> ProjectWays {
-    let mut result = own_ways(ways);
-    for item in items {
-        if item.kind != 7 || item.scope != project || item.number != 1 {
-            continue;
-        }
-        match &item.edit {
-            Edit::Set(value) => match value {
-                Value::Ways(ways) => result = *ways,
-                Value::Rule(_)
-                | Value::Charter(_)
-                | Value::Goal(_)
-                | Value::Questions(_)
-                | Value::CharterWords(_)
-                | Value::Classes(_)
-                | Value::ProjectAreas(_)
-                | Value::AgentFigures(_)
-                | Value::Landing(_)
-                | Value::Gates(_)
-                | Value::Limits(_)
-                | Value::Welcome(_)
-                | Value::ProjectTriager(_)
-                | Value::Dependency(_)
-                | Value::Follow(_)
-                | Value::ProjectWords(_) => {}
-            },
-            Edit::Remove => result = own_ways(None),
-        }
-    }
-    result
-}
-
-/// A goal template's work with a decision's items laid over it, kind 11
-/// (temper/docs/design/protocol/configuration/settings-kinds.md, 1): an item of kind 11 at scope 0
-/// and the template's number sets it, its removal leaves neither.
-#[must_use]
-pub fn laid_goal(goal: Option<TemplateGoal>, template: u32, items: &[Item]) -> TemplateGoal {
-    let mut result = goal.unwrap_or_default();
-    for item in items {
-        if item.kind != 11 || item.scope != 0 || item.number != template {
-            continue;
-        }
-        match &item.edit {
-            Edit::Set(value) => match value {
-                Value::Goal(goal) => result = *goal,
-                Value::Rule(_)
-                | Value::Charter(_)
-                | Value::Questions(_)
-                | Value::Ways(_)
-                | Value::CharterWords(_)
-                | Value::Classes(_)
-                | Value::ProjectAreas(_)
-                | Value::AgentFigures(_)
-                | Value::Landing(_)
-                | Value::Gates(_)
-                | Value::Limits(_)
-                | Value::Welcome(_)
-                | Value::ProjectTriager(_)
-                | Value::Dependency(_)
-                | Value::Follow(_)
-                | Value::ProjectWords(_) => {}
-            },
-            Edit::Remove => result = TemplateGoal::default(),
-        }
-    }
-    result
-}
-
-fn own_ways(ways: Option<&ProjectWays>) -> ProjectWays {
-    match ways {
-        Some(ways) => *ways,
-        None => match project_stock(7).expect("kind 7 has stock").value {
-            Value::Ways(ways) => ways,
-            Value::Rule(_)
-            | Value::Charter(_)
-            | Value::Goal(_)
-            | Value::Questions(_)
-            | Value::CharterWords(_)
-            | Value::Classes(_)
-            | Value::ProjectAreas(_)
-            | Value::AgentFigures(_)
-            | Value::Landing(_)
-            | Value::Gates(_)
-            | Value::Limits(_)
-            | Value::Welcome(_)
-            | Value::ProjectTriager(_)
-            | Value::Dependency(_)
-            | Value::Follow(_)
-            | Value::ProjectWords(_) => unreachable!("kind 7 is ways"),
-        },
-    }
 }
 
 /// The watched subject of a project's ways, outside every other subject's bits.

@@ -18,7 +18,6 @@ use skein_ui::{Builder, Role, Tree};
 
 use temper_client_domain::{
     Address, Domain, Event, GoalsFilter, Place, Request, WorkFilter,
-    forge::ways::Ways,
     pages::work::{Card, Item, Landed, Work},
 };
 
@@ -83,7 +82,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(ways: Option<Ways>, refused: bool) -> Self {
+    fn new() -> Self {
         let (mut root, me, ..) = f::root_at_with_values(
             Address::Models { project: f::PROJECT },
             &limits(),
@@ -92,8 +91,6 @@ impl Fixture {
             None,
             None,
             Some(&[]),
-            ways,
-            refused,
             true,
         );
         let mut frame = root.pages().me(root.client()).unwrap().clone();
@@ -405,7 +402,7 @@ fn styled(tree: &Tree, style: skein_ui::Style) -> Box<[&skein_ui::Node]> {
     reason = "the project fixture checks goal, chat and unread landings across successive history deliveries"
 )]
 fn landed_this_week_names_the_goal_once_at_its_main_commit() {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(false);
     let branch = w::ChangesLanded {
         goal: Some(origin(GOAL, b"The whole goal")),
@@ -557,21 +554,16 @@ fn the_heading_counts_sections_in_words_then_digits_and_leaves_zero_parts_out() 
 }
 
 #[test]
-fn filters_count_link_and_keep_current_even_when_empty_or_overridden() {
-    for (ways, refused, goals_shown, changes_shown) in [
-        (None, false, true, true),
-        (None, true, true, true),
-        (Some(Ways { goals: true, changes: true, ..Ways::STOCK }), false, true, true),
-        (Some(Ways { goals: false, changes: false, ..Ways::STOCK }), false, false, false),
-    ] {
-        let mut page = Fixture::new(ways, refused);
+fn filters_count_link_and_keep_current_even_when_empty() {
+    {
+        let mut page = Fixture::new();
         page.populate(true);
         let (tree, bindings) = page.tree(&f::browser_words());
         let filters = styled(&tree, look::WORK_CHIP);
         for (label, address, shown) in [
             ("All", Address::Work { project: f::PROJECT, filter: WorkFilter::All }, true),
-            ("Goals · 1", Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, goals_shown),
-            ("Changes · 4", Address::Changes { project: f::PROJECT }, changes_shown),
+            ("Goals · 1", Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, true),
+            ("Changes · 4", Address::Changes { project: f::PROJECT }, true),
             ("Waits", Address::Waits { project: f::PROJECT, filter: temper_client_domain::WaitsFilter::ALL }, true),
             ("Chats · 1", Address::Chats { filter: temper_client_domain::ChatsFilter::All }, true),
         ] {
@@ -581,7 +573,7 @@ fn filters_count_link_and_keep_current_even_when_empty_or_overridden() {
                     found = Some(*node);
                 }
             }
-            assert_eq!(found.is_some(), shown, "{ways:?} {refused}: {label}");
+            assert_eq!(found.is_some(), shown, "{label}");
             if let Some(node) = found {
                 assert_eq!(
                     bindings.decode(node.binding.unwrap().token, skein_ui::Act::Press),
@@ -607,7 +599,7 @@ fn filters_count_link_and_keep_current_even_when_empty_or_overridden() {
             assert_eq!(selected.get(0).unwrap().name.as_deref(), Some(current.as_bytes()));
         }
     }
-    let mut empty = Fixture::new(None, false);
+    let mut empty = Fixture::new();
     empty.populate(false);
     let (tree, _) = empty.tree(&f::browser_words());
     assert_eq!(styled(&tree, look::WORK_CHIP).len(), 2, "All and Waits");
@@ -622,7 +614,7 @@ fn work_intro_has_no_lede_on_any_filter() {
         (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, crate::pages::goals::main),
         (Address::Changes { project: f::PROJECT }, crate::pages::changes::main),
     ];
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(true);
     for (address, draw) in filters {
         page.go(address);
@@ -643,7 +635,7 @@ fn work_intro_has_no_lede_on_any_filter() {
 
 #[test]
 fn the_terminal_numbers_filters_and_cards_with_their_from_headline_and_rows() {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(true);
     let (tree, _) = page.tree(&f::words());
     let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
@@ -758,7 +750,7 @@ fn milestone_totals(done: u32, failed: u32, live: u32) -> w::MilestoneTotals {
 #[test]
 #[expect(clippy::disallowed_methods, reason = "inspect node order and the terminal's rendered lines")]
 fn attention_is_under_the_milestone_link_without_repeating_its_reds() {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(false);
     let watch = page.open_milestones();
     let mut own = milestone_line();
@@ -873,7 +865,7 @@ fn send_panel(page: &mut Fixture, queued: &[w::ChangesQueued], landed: &[w::Chan
     reason = "one fixture checks the grouped live card and its ended headline in both shells"
 )]
 fn milestones_hold_their_goals_changes_and_folds_in_both_shells() {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(false);
     let mut running = milestone_goal(3, b"C4 running");
     running.delegates_done = 5;
@@ -1016,7 +1008,7 @@ fn a_milestone_part_draws_goals_outside_the_shared_window_and_the_newest_report(
     const FAILED: u64 = 12;
     // The most recent done goal landed on Saturday, five calendar days before NOW.
     const LAST_DONE: u64 = 1_792_273_200_000_000_000;
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(false);
     let watch = page.open_milestones();
     let mut first = milestone_goal(1, b"C1 first");
@@ -1121,7 +1113,7 @@ fn landed_goal_rows_name_their_milestone_and_only_its_recent_completing_change()
         (1, RECENT, 21, true, false),
         (0, RECENT, 21, false, false),
     ] {
-        let mut page = Fixture::new(None, false);
+        let mut page = Fixture::new();
         page.populate(false);
         let watch = page.open_milestones();
         page.live(watch, &[]);
@@ -1177,7 +1169,7 @@ fn landed_goal_rows_name_their_milestone_and_only_its_recent_completing_change()
 
 #[test]
 fn a_milestone_card_names_only_the_metadata_its_part_brings() {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(false);
     let watch = page.open_milestones();
     let own = milestone_line();
@@ -1229,7 +1221,7 @@ fn a_milestone_card_names_only_the_metadata_its_part_brings() {
 fn a_milestones_quote_only_says_what_the_count_does_not() {
     const FAILED: u64 = 3;
     const WAITING: u64 = 5;
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(false);
     let watch = page.open_milestones();
     let mut own = milestone_line();
@@ -1293,7 +1285,7 @@ fn a_milestones_quote_only_says_what_the_count_does_not() {
 
 #[test]
 fn a_placed_goal_uses_the_shared_live_row_while_the_milestones_read_catches_up() {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(false);
     let mut goal = milestone_goal(3, b"C4 running");
     goal.delegates_total = 7;
@@ -1317,7 +1309,7 @@ fn origin(task: u64, title: &[u8]) -> w::ChangeFrom {
 #[test]
 fn work_cards_and_rows_cut_only_their_titles_in_both_shells() {
     for (title, cut) in f::row_titles() {
-        let mut page = Fixture::new(None, false);
+        let mut page = Fixture::new();
         page.populate_named(true, Some(title));
         for words in [f::browser_words(), f::words()] {
             let (tree, bindings) = page.tree(&words);
@@ -1340,7 +1332,7 @@ fn work_cards_and_rows_cut_only_their_titles_in_both_shells() {
 #[test]
 fn milestone_groups_cut_their_from_and_goal_titles_in_both_shells() {
     for (title, cut) in f::row_titles() {
-        let mut page = Fixture::new(None, false);
+        let mut page = Fixture::new();
         page.populate(false);
         let running = milestone_goal(3, title);
         page.live(page.goals, core::slice::from_ref(&running));
@@ -1362,7 +1354,7 @@ fn milestone_groups_cut_their_from_and_goal_titles_in_both_shells() {
 
 #[test]
 fn changes_shows_catching_up_below_the_lede_and_removes_it() {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     page.populate(false);
     let temper_client_domain::pages::changes::State::Shown(panel) = page.root.pages().changes().unwrap().state() else {
         panic!("changes shown");
@@ -1431,7 +1423,7 @@ fn changes_shows_catching_up_below_the_lede_and_removes_it() {
 #[test]
 fn changes_rows_cut_the_change_and_origin_goal_titles_in_both_shells() {
     for (title, cut) in f::row_titles() {
-        let mut page = Fixture::new(None, false);
+        let mut page = Fixture::new();
         page.populate_named(true, Some(title));
         for words in [f::browser_words(), f::words()] {
             let mut b = Builder::new(&f::tree_limits());
@@ -1520,7 +1512,7 @@ fn answer_rank(page: &Fixture, reads: &[(Token, c::Read)], up: &Up) -> u8 {
 
 #[test]
 fn sections_wait_for_their_reads_in_both_shells() {
-    let mut source = Fixture::new(None, false);
+    let mut source = Fixture::new();
     let milestones = source.open_milestones();
     source.answers.clear();
     let mut reads = List::uncapped();
@@ -1540,7 +1532,7 @@ fn sections_wait_for_their_reads_in_both_shells() {
     }
     let words = [f::browser_words(), f::words()];
     for last in 0_u8..5 {
-        let mut page = Fixture::new(None, false);
+        let mut page = Fixture::new();
         page.open_milestones();
         let mut sorted = skein_lib::Map::uncapped();
         for (index, (rank, up)) in answers.iter().enumerate() {

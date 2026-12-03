@@ -174,8 +174,6 @@ fn fixture_with_task(
         None,
         None,
         Some(&[]),
-        Some(d::forge::ways::Ways::STOCK),
-        classes.is_none(),
         true,
         classes,
     );

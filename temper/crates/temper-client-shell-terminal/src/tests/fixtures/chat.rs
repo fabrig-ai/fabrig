@@ -418,7 +418,6 @@ fn settings_ways(with_files: bool) -> Box<[u8]> {
     wire::ways_panel(&w::WaysPanel {
         project: 1,
         own: path,
-        words: None,
         may_change: true,
         files: if with_files { settings_files() } else { List::with_capacity(0) },
         offered: List::with_capacity(0),

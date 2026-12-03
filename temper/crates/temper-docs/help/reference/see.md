@@ -80,13 +80,13 @@ Next: task N · me
 
 The project's path and rules by path; whether you may change settings.
 
-Next: settings rules · settings landing · settings project-ways · settings project-words · settings charter-words N · help settings
+Next: settings rules · settings landing · settings charter-words N · help settings
 
 ## settings
 
 Newest revision; settings and their last revisions, held revisions, waiting proposals; project repositories, people, forge accounts and offer.
 
-Next: settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-ways · settings project-questions · settings project-classes · settings limits · settings temper-limits · revisions · help settings
+Next: settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-questions · settings project-classes · settings limits · settings temper-limits · revisions · help settings
 
 ## settings charter N
 
@@ -190,12 +190,6 @@ Repository gates and tiers: workflows, ignored paths, blocking, artifacts, follo
 
 Next: settings landing · file OWNER/NAME PATH
 
-## settings project-ways
-
-This project's ways; stock where none is stored, marked so.
-
-Next: settings · revisions · help settings-fields
-
 ## settings project-questions
 
 This project's questions; stock where none is stored, marked so.
@@ -235,12 +229,6 @@ Next: settings · revisions · help settings-fields
 ## settings project-triager
 
 This project's triager, or that it has none.
-
-Next: settings · revisions · help settings-fields
-
-## settings project-words
-
-This project's words, or that it has none.
 
 Next: settings · revisions · help settings-fields
 

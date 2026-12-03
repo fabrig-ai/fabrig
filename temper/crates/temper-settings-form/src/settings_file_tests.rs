@@ -200,9 +200,7 @@ fn shown(value: &c::ReadValue) -> Box<[u8]> {
     out.finish()
 }
 const CHARTER_WORDS: &[u8] = br#"{"kind":"charter-words","number":4}"#;
-const PROJECT_WORDS: &[u8] = br#"{"kind":"project-words","project":7}"#;
 const LINE: &[u8] = br#""llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll""#;
-const WORDS: &[u8] = br#"{"headline":"hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh","lede":"llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll"}"#;
 #[test]
 fn charter_owners_keep_names_and_numbers_in_the_settings_form() {
     use temper_client_protocol_wire::v1 as w;
@@ -270,7 +268,6 @@ fn temper_kinds_round_trip_from_file_to_shown_json() {
         ),
         (FORGE_CHARTER, b"23".as_slice(), c::Setting::Application { kind: 3, scope: 0, number: 1 }),
         (CHARTER_WORDS, LINE, c::Setting::Application { kind: 9, scope: 0, number: 4 }),
-        (PROJECT_WORDS, WORDS, c::Setting::Application { kind: 10, scope: 7, number: 1 }),
         (br#"{"kind":"project-areas","project":3}"#, br#"{"areas":[{"name":"tests","words":"vsr's C tests","owner":{"role":0}}]}"#, c::Setting::Application { kind: 14, scope: 3, number: 1 }),
         (br#"{"kind":"project-triager","project":3}"#, br#"{"owner":{"charter":14}}"#, c::Setting::Application { kind: 15, scope: 3, number: 1 }),
         (br#"{"kind":"project-landing","project":1}"#, b"{}", c::Setting::Application { kind: 4, scope: 1, number: 1 }),
@@ -645,11 +642,6 @@ fn temper_kind_member_refusals_name_the_file_path() {
         (br#"{"kind":"charter-words","number":4,"project":7}"#, LINE, b"settings file item 1: charter-words.project: unknown member"),
         (br#"{"kind":"charter-words"}"#, LINE, b"settings file item 1: charter-words.number: missing member"),
         (CHARTER_WORDS, br#""lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll""#, b"settings file item 1: charter-words: wire value bound"),
-        (PROJECT_WORDS, br#"{"headline":"Our way"}"#, b"settings file item 1: project-words.lede: missing member"),
-        (PROJECT_WORDS, br#"{"lede":"We review."}"#, b"settings file item 1: project-words.headline: missing member"),
-        (PROJECT_WORDS, br#"{"headline":false,"lede":"We review."}"#, b"settings file item 1: project-words.headline: expected string"),
-        (PROJECT_WORDS, br#"{"headline":"hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh","lede":"We review."}"#, b"settings file item 1: project-words: wire value bound"),
-        (PROJECT_WORDS, br#"{"headline":"Our way","lede":"lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll"}"#, b"settings file item 1: project-words: wire value bound"),
     ] {
         assert_eq!(
             file::decode(&kind_file(setting, value), &Limits::standard()).expect_err("bad member").as_ref(),
@@ -1002,36 +994,33 @@ fn forge_document_forms_use_the_registered_connector_and_round_trip() {
     }
 }
 
-const PROJECT_WAYS: &[u8] = br#"{"kind":"project-ways","project":7}"#;
 const PROJECT_CLASSES: &[u8] = br#"{"kind":"project-classes","project":7}"#;
 const CLASSES: &[u8] = br#"{"items":[{"kind":"findings","words":"","class":"decide"},{"kind":"tests","words":"Keep coverage","class":"ask"},{"set":1,"words":"","class":"ask-away"}],"sets":[{"number":1,"name":"Core","patterns":["src/**","Cargo.*"]}]}"#;
-const WAYS: &[u8] = br#"{"drafts":true,"goals":false,"changes":true,"way":4294967295}"#;
 #[test]
-fn project_ways_is_read_and_printed_whole() {
-    for (setting, kind, value) in [(PROJECT_WAYS, 7, WAYS), (PROJECT_CLASSES, 8, CLASSES)] {
-        let items = file::decode(&kind_file(setting, value), &Limits::standard()).expect("whole project file");
-        let item = items.get(0).expect("one item");
-        assert_eq!(item.setting, c::Setting::Application { kind, scope: 7, number: 1 });
-        let c::SettingEdit::Set(set) = &item.edit else { panic!("whole value") };
-        let c::SettingValue::Application(bytes) = &set.value else { panic!("project bytes") };
-        let bounds = JsonLimits { depth: 32, length: 4096 };
-        let mut measure = Encoder::measure(&bounds);
-        assert!(crate::kinds::render(kind, bytes, &mut measure));
-        let mut out = Encoder::write(measure.measured().expect("project value fits"), &bounds);
-        assert!(crate::kinds::render(kind, bytes, &mut out));
-        let shown = out.finish();
-        assert_eq!(shown.as_ref(), value);
-        assert_eq!(file::decode(&kind_file(setting, &shown), &Limits::standard()).expect("rendered file"), items);
-        let mut trailing = Writer::new(bytes.len().checked_add(1).expect("one extra byte"));
-        trailing.put(bytes).expect("encoding room");
-        trailing.put(&[0]).expect("trailing byte room");
-        assert!(!crate::kinds::render(kind, &trailing.finish(), &mut Encoder::measure(&bounds)));
-        let mut selector = Encoder::measure(&bounds);
-        crate::render::encode_setting(item.setting, &mut selector);
-        let mut out = Encoder::write(selector.measured().expect("selector fits"), &bounds);
-        crate::render::encode_setting(item.setting, &mut out);
-        assert_eq!(out.finish().as_ref(), setting);
-    }
+fn project_classes_is_read_and_printed_whole() {
+    let (setting, kind, value) = (PROJECT_CLASSES, 8, CLASSES);
+    let items = file::decode(&kind_file(setting, value), &Limits::standard()).expect("whole project file");
+    let item = items.get(0).expect("one item");
+    assert_eq!(item.setting, c::Setting::Application { kind, scope: 7, number: 1 });
+    let c::SettingEdit::Set(set) = &item.edit else { panic!("whole value") };
+    let c::SettingValue::Application(bytes) = &set.value else { panic!("project bytes") };
+    let bounds = JsonLimits { depth: 32, length: 4096 };
+    let mut measure = Encoder::measure(&bounds);
+    assert!(crate::kinds::render(kind, bytes, &mut measure));
+    let mut out = Encoder::write(measure.measured().expect("project value fits"), &bounds);
+    assert!(crate::kinds::render(kind, bytes, &mut out));
+    let shown = out.finish();
+    assert_eq!(shown.as_ref(), value);
+    assert_eq!(file::decode(&kind_file(setting, &shown), &Limits::standard()).expect("rendered file"), items);
+    let mut trailing = Writer::new(bytes.len().checked_add(1).expect("one extra byte"));
+    trailing.put(bytes).expect("encoding room");
+    trailing.put(&[0]).expect("trailing byte room");
+    assert!(!crate::kinds::render(kind, &trailing.finish(), &mut Encoder::measure(&bounds)));
+    let mut selector = Encoder::measure(&bounds);
+    crate::render::encode_setting(item.setting, &mut selector);
+    let mut out = Encoder::write(selector.measured().expect("selector fits"), &bounds);
+    crate::render::encode_setting(item.setting, &mut out);
+    assert_eq!(out.finish().as_ref(), setting);
     let no_words = br#"{"items":[{"kind":"implementation","class":"decide"}],"sets":[]}"#;
     let items = file::decode(&kind_file(PROJECT_CLASSES, no_words), &Limits::standard()).expect("optional words");
     let c::SettingEdit::Set(set) = &items.get(0).expect("one item").edit else { panic!("whole value") };
@@ -1082,9 +1071,7 @@ fn project_classes_file_refuses_bad_acts_by_member() {
 
 #[test]
 fn project_settings_require_the_project_and_refuse_a_number() {
-    for (kind, number) in
-        [(b"project-ways".as_slice(), 7), (b"project-questions", 6), (b"project-classes", 8), (b"project-words", 10)]
-    {
+    for (kind, number) in [(b"project-questions".as_slice(), 6), (b"project-classes", 8)] {
         for (suffix, member) in [
             ("", "project"),
             (",\"project\":0", "project"),
@@ -1177,21 +1164,6 @@ fn project_values_refuse_missing_unknown_and_wrong_members() {
         ),
     ] {
         let why = file::decode(&kind_file(PROJECT_CLASSES, value), &Limits::standard()).expect_err("malformed classes");
-        assert!(skein_lib::bytes::find(&why, member).is_some(), "{why:?}");
-    }
-    for (value, member) in [
-        (br#"{"drafts":true,"goals":true,"changes":true}"#.as_slice(), b"way".as_slice()),
-        (br#"{"drafts":true,"goals":true,"way":0}"#, b"changes"),
-        (br#"{"drafts":true,"changes":true,"way":0}"#, b"goals"),
-        (br#"{"goals":true,"changes":true,"way":0}"#, b"drafts"),
-        (br#"{"drafts":true,"goals":true,"changes":true,"way":4294967296}"#, b"way"),
-        (br#"{"drafts":true,"goals":true,"changes":true,"way":-1}"#, b"way"),
-        (br#"{"drafts":true,"goals":true,"changes":true,"way":false}"#, b"way"),
-        (br#"{"drafts":1,"goals":true,"changes":true,"way":0}"#, b"drafts"),
-        (br#"{"drafts":true,"goals":true,"changes":true,"way":0,"extra":true}"#, b"extra"),
-        (br#"{"drafts":true,"goals":true,"changes":true,"away":true,"way":0}"#, b"away"),
-    ] {
-        let why = file::decode(&kind_file(PROJECT_WAYS, value), &Limits::standard()).expect_err("malformed ways");
         assert!(skein_lib::bytes::find(&why, member).is_some(), "{why:?}");
     }
     for route in [b"\"none\"".as_slice(), b"\"up\""] {

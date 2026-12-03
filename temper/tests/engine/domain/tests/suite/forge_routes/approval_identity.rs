@@ -503,7 +503,7 @@ fn drop_approvals(world: &mut World) {
                         }
                         settings::Value::Charter(_)
                         | settings::Value::Questions(_)
-                        | settings::Value::Ways(_)
+                        | settings::Value::Ways
                         | settings::Value::Limits(_)
                         | settings::Value::CharterWords(_)
                         | settings::Value::Goal(_)
@@ -514,7 +514,7 @@ fn drop_approvals(world: &mut World) {
                         | settings::Value::Landing(_)
                         | settings::Value::Gates(_)
                         | settings::Value::ProjectTriager(_)
-                        | settings::Value::ProjectWords(_)
+                        | settings::Value::ProjectWords
                         | settings::Value::Dependency(_)
                         | settings::Value::Follow(_) => None,
                     }

@@ -779,46 +779,38 @@ fn restored_forge_outputs(world: &mut ClientWorld, agent: ClientId) -> [String; 
     })
 }
 
-const PROJECT_WAYS_FILE: &str = r#"{"items":[{"setting":{"kind":"project-ways","project":1},"set":{"drafts":true,"goals":true,"changes":false,"way":0}},{"setting":{"kind":"project-questions","project":1},"set":"up"}]}"#;
+const PROJECT_QUESTIONS_FILE: &str = r#"{"items":[{"setting":{"kind":"project-questions","project":1},"set":"up"}]}"#;
 
 #[test]
-#[expect(clippy::too_many_lines, reason = "the table checks ways, questions and words through the joined ctl path")]
-fn settings_show_prints_a_projects_ways_and_questions() {
+fn settings_show_prints_a_projects_questions() {
     let mut world = revision_world();
     let agent = fixtures::agent(&mut world);
-    for (kind, value) in [
-        (b"project-ways".as_slice(), r#"{"drafts":true,"goals":false,"changes":false,"way":0}"#),
-        (b"project-questions", "\"none\""),
-    ] {
-        let shown = call(&mut world, agent, &[b"settings", b"show", kind, b"1"]);
-        assert!(shown.contains(value) && shown.contains("the stock"), "{shown}");
-    }
-    let proposal = submit_file(&mut world, agent, PROJECT_WAYS_FILE, "to project 1's owners");
+    let kind = b"project-questions";
+    let value = "\"none\"";
+    let shown = call(&mut world, agent, &[b"settings", b"show", kind, b"1"]);
+    assert!(shown.contains(value) && shown.contains("the stock"), "{shown}");
+    let proposal = submit_file(&mut world, agent, PROJECT_QUESTIONS_FILE, "to project 1's owners");
     let review = call(&mut world, agent, &[b"proposal", b"show", proposal.as_bytes()]);
-    assert!(review.contains("project-ways 1") && review.contains("project-questions 1"), "{review}");
+    assert!(review.contains("project-questions 1"), "{review}");
     assert!(!review.contains("application kind"), "{review}");
-    ctl_accept(&mut world, agent, &proposal, b"accept-project-ways");
+    ctl_accept(&mut world, agent, &proposal, b"accept-project-questions");
     let inventory = call(&mut world, agent, &[b"settings", b"show"]);
-    assert!(inventory.contains("project-ways 1") && inventory.contains("project-questions 1"), "{inventory}");
+    assert!(inventory.contains("project-questions 1"), "{inventory}");
     let project = configuration().core.seed_projects[0].name.as_bytes().to_vec();
-    for (kind, value) in [
-        (b"project-ways".as_slice(), r#"{"drafts":true,"goals":true,"changes":false,"way":0}"#),
-        (b"project-questions", "\"up\""),
-    ] {
-        for selector in [b"1".as_slice(), project.as_ref()] {
-            let shown = call(&mut world, agent, &[b"settings", b"show", kind, selector]);
-            assert!(shown.contains(value) && !shown.contains("the stock"), "{shown}");
-        }
-        let json = call(&mut world, agent, &[b"settings", b"show", kind, b"1", b"--json"]);
-        assert!(json.contains(&format!("\"value\":{value}")) && json.contains("\"project\":1"), "{json}");
-        assert!(!json.contains("\"number\":1"), "{json}");
-        let historical = call(&mut world, agent, &[b"settings", b"show", kind, b"1", b"--revision", b"2"]);
-        assert!(historical.contains(value), "{historical}");
+    let value = "\"up\"";
+    for selector in [b"1".as_slice(), project.as_ref()] {
+        let shown = call(&mut world, agent, &[b"settings", b"show", kind, selector]);
+        assert!(shown.contains(value) && !shown.contains("the stock"), "{shown}");
     }
+    let json = call(&mut world, agent, &[b"settings", b"show", kind, b"1", b"--json"]);
+    assert!(json.contains(&format!("\"value\":{value}")) && json.contains("\"project\":1"), "{json}");
+    assert!(!json.contains("\"number\":1"), "{json}");
+    let historical = call(&mut world, agent, &[b"settings", b"show", kind, b"1", b"--revision", b"2"]);
+    assert!(historical.contains(value), "{historical}");
     let revision = call(&mut world, agent, &[b"revision", b"show", b"2"]);
-    assert!(revision.contains("project-ways 1") && revision.contains("project-questions 1"), "{revision}");
+    assert!(revision.contains("project-questions 1"), "{revision}");
     assert!(!revision.contains("application kind"), "{revision}");
-    let changed = PROJECT_WAYS_FILE.replace("up", "none").replace("\"changes\":false", "\"changes\":true");
+    let changed = PROJECT_QUESTIONS_FILE.replace("up", "none");
     let number = fixtures::give_with_file(
         &mut world,
         agent,
@@ -832,24 +824,19 @@ fn settings_show_prints_a_projects_ways_and_questions() {
     let historical =
         call(&mut world, agent, &[b"settings", b"show", b"project-questions", b"1", b"--revision", b"2", b"--json"]);
     assert!(historical.contains("\"value\":\"up\""), "{historical}");
-    for (kind, selector, value, owners, name, initial) in [
-        (
-            b"charter-words".as_slice(),
-            r#"{"kind":"charter-words","number":1}"#,
-            r#""reviews every change""#,
-            "to the deployment's owners",
-            "charter-words 1",
-            r#""talks with you and asks for the changes""#,
-        ),
-        (
-            b"project-words",
-            r#"{"kind":"project-words","project":1}"#,
-            r#"{"headline":"Our way","lede":"We review every change."}"#,
-            "to project 1's owners",
-            "project-words 1",
-            "null",
-        ),
-    ] {
+}
+
+#[test]
+fn settings_show_prints_charter_words() {
+    let (kind, selector, value, owners, name, initial) = (
+        b"charter-words".as_slice(),
+        r#"{"kind":"charter-words","number":1}"#,
+        r#""reviews every change""#,
+        "to the deployment's owners",
+        "charter-words 1",
+        r#""talks with you and asks for the changes""#,
+    );
+    {
         let mut world = revision_world();
         let agent = fixtures::agent(&mut world);
         for json in [false, true] {

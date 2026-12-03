@@ -676,11 +676,10 @@ fn an_owners_asking_chat_proposes_and_hears_it_accepted() {
     let value = see_charter(&mut world.driver, &run, 2, CHAT);
     let mut items = charter_item(value, b"Push early and report the result.");
     let line = "Pushes early and reports the result";
-    let words = json!({"headline":"Push early", "lede":"Agents push each change early and report its result."});
-    items.as_array_mut().expect("proposal items").extend([
-        json!({"setting":{"kind":"charter-words","number":CHAT},"set":line}),
-        json!({"setting":{"kind":"project-words","project":PROJECT},"set":words}),
-    ]);
+    items
+        .as_array_mut()
+        .expect("proposal items")
+        .extend([json!({"setting":{"kind":"charter-words","number":CHAT},"set":line})]);
     let proposal = propose(&mut world.driver, &run, 3, 1, &items);
     let review = world.review(&run, proposal);
     assert_eq!(review.reason.bytes.as_ref(), REASON.as_bytes());
@@ -700,145 +699,23 @@ fn an_owners_asking_chat_proposes_and_hears_it_accepted() {
         world.head().proposal,
         Some((people::Proposer::Task(run.task), u32::try_from(proposal).expect("proposal number")))
     );
-    for (completion, address, expected) in
-        [(10, format!("settings charter-words {CHAT}"), json!(line)), (11, "settings project-words".into(), words)]
-    {
-        let (text, _) = see_whole(&mut world.driver, &run, completion, &address);
-        let value = text.lines().nth(1).expect("words read back after acceptance");
-        assert_eq!(value, expected.to_string(), "{address}: {text}");
-    }
+    let (text, _) = see_whole(&mut world.driver, &run, 10, &format!("settings charter-words {CHAT}"));
+    assert_eq!(text.lines().nth(1).unwrap(), json!(line).to_string(), "{text}");
     assert_eq!(
         settings.items.iter().map(|item| item.setting).collect::<Vec<_>>(),
-        [
-            s::Setting::Charter(CHAT),
-            s::Setting::Application { kind: 9, scope: 0, number: CHAT },
-            s::Setting::Application { kind: 10, scope: PROJECT, number: 1 },
-        ],
-        "one proposal holds the charter, its words and the project's words"
+        [s::Setting::Charter(CHAT), s::Setting::Application { kind: 9, scope: 0, number: CHAT },],
+        "one proposal holds the charter and its words"
     );
     let next = world.next(&run);
     assert_heard(&next, b"accepted: revision 2 made");
 }
 
 #[test]
-fn a_proposal_selects_the_template_it_installs() {
-    use serde_json::json;
-    for reverse in [false, true] {
-        let mut world = World::stock();
-        let run = world.chat(ASK_TEMPLATE, world.owner, 20);
-        let mut value = see_value(&mut world.driver, &run, 1, "settings template 5");
-        value["number"] = json!(33);
-        value.as_object_mut().expect("template object").remove("name");
-        value["tracked"] = json!(1);
-        let ways = json!({"drafts":true,"goals":true,"changes":true,"way":33});
-        let mut items = vec![
-            json!({"setting":{"kind":"template","number":33},"set":value}),
-            json!({"setting":{"kind":"project-ways","project":PROJECT},"set":ways}),
-        ];
-        if reverse {
-            items.reverse();
-        }
-        let proposal = propose(&mut world.driver, &run, 10, 1, &json!(items));
-        let review = world.review(&run, proposal);
-        let core::documents::ProposalAction::Settings { review: Some(settings), .. } = &review.action else {
-            panic!("settings review")
-        };
-        assert_eq!(settings.items.len(), 2);
-        assert_eq!(world.head().number, 1, "proposing publishes neither item");
-        let (_, error) = host_tool(&mut world.driver, &run, 12, b"see", br#"{"address":"settings template 33"}"#);
-        assert!(error, "the proposed template is not published");
-        let (text, _) = see_whole(&mut world.driver, &run, 13, "settings project-ways");
-        assert!(text.contains("\"way\":0"), "proposing keeps the stock way: {text}");
-        world.decide(&run, proposal, 21, people::ProposalDecision::Accept, people::Running::Stays);
-        assert_eq!(world.head().number, 2, "one acceptance makes one revision");
-        let installed = see_value(&mut world.driver, &run, 30, "settings template 33");
-        assert_eq!(installed, value);
-        let (text, _) = see_whole(&mut world.driver, &run, 40, "settings project-ways");
-        let body = text.lines().nth(1).expect("ways value");
-        assert_eq!(serde_json::from_str::<serde_json::Value>(body).expect("ways JSON"), ways);
-        assert!(!world.settings_rows().iter().any(|row| matches!(row, s::Record::Proposal { .. })), "proposal ends");
-        let next = world.next(&run);
-        assert_heard(&next, b"accepted: revision 2 made");
-    }
-}
-
-#[test]
-fn direct_ways_are_checked_against_the_templates_the_decision_leaves() {
-    use temper_engine_domain_forge::settings::{ProjectWays, Value};
-    use temper_engine_domain_world::kinds;
-    let template = config()
-        .core
-        .defaults
-        .templates
-        .into_vec()
-        .into_iter()
-        .find(|value| value.number == ASK_TEMPLATE)
-        .expect("asking template");
-    let added = s::Item {
-        setting: s::Setting::Template(33),
-        edit: s::Edit::Set(s::Value::Template(Box::new(core::Template { number: 33, name: None, ..template }))),
-    };
-    for (name, item, way, accepted) in [
-        ("zero", added.clone(), 0, true),
-        ("current", added.clone(), ASK_TEMPLATE, true),
-        ("installed", added.clone(), 33, true),
-        ("absent", added, 10, false),
-        (
-            "removed",
-            s::Item { setting: s::Setting::Template(ASK_TEMPLATE), edit: s::Edit::Removed },
-            ASK_TEMPLATE,
-            false,
-        ),
-        ("reset addition", s::Item { setting: s::Setting::Template(33), edit: s::Edit::Reset }, 33, false),
-        (
-            "reset default",
-            s::Item { setting: s::Setting::Template(ASK_TEMPLATE), edit: s::Edit::Reset },
-            ASK_TEMPLATE,
-            true,
-        ),
-    ] {
-        let mut world = World::stock();
-        if name == "reset default" {
-            world.change(
-                1,
-                21,
-                Box::new([s::Item { setting: s::Setting::Template(ASK_TEMPLATE), edit: s::Edit::Removed }]),
-            );
-        }
-        let before = world.settings_rows();
-        let against = world.head().number;
-        let ways =
-            kinds::item(7, PROJECT, 1, &Value::Ways(ProjectWays { drafts: true, goals: true, changes: true, way }));
-        world.driver.send(kinds::change(world.owner, against, 22, Box::new([ways, item])));
-        world.driver.settle();
-        if accepted {
-            assert_eq!(world.head().number, against + 1, "{name}");
-        } else {
-            let people::Reply::Outcome(people::Outcome::Refused(people::Refused {
-                at: None,
-                why: people::Why::Refusal(people::Refusal::Judged { at, setting, why }),
-            })) = world.reply(22)
-            else {
-                panic!("{name}: {:?}", world.reply(22))
-            };
-            assert_eq!(*at, 0, "{name}");
-            assert_eq!(*setting, s::Setting::Application { kind: 7, scope: PROJECT, number: 1 });
-            assert_eq!(
-                why.as_ref(),
-                format!("way {way} is not a template the project offers after this decision").as_bytes()
-            );
-            assert_eq!(world.settings_rows(), before, "{name} commits neither item");
-        }
-    }
-}
-
-#[test]
-fn a_project_with_no_ways_reads_at_their_stock() {
+fn project_questions_and_classes_read_at_their_stock() {
     let mut world = World::new(member_config());
     let member = world.member();
     let run = world.chat(ASK_TEMPLATE, member, 20);
     for (completion, address, answer) in [
-        (1, "project-ways", format!("project-ways {PROJECT}, revision 1\n{{\"drafts\":true,\"goals\":false,\"changes\":false,\"way\":0}}\nthe stock\n")),
         (2, "project-questions", format!("project-questions {PROJECT}, revision 1\n\"none\"\nthe stock\n")),
         (3, "charter-words 4", "charter-words 4, revision 1\n\"reviews each change at its head, and holds it until it approves\"\ndefault, 67 bytes\n".to_owned()),
         (5, "project-classes", format!("project-classes {PROJECT}, revision 1\n{}\nthe stock\n", r#"{"items":[{"kind":"wording","words":"","class":"decide"},{"kind":"retry","words":"","class":"decide"},{"kind":"tests","words":"","class":"decide"},{"kind":"implementation","words":"","class":"ask"},{"kind":"dependency","words":"","class":"ask"},{"kind":"departure","words":"","class":"ask"},{"kind":"findings","words":"","class":"ask"},{"kind":"findings","words":"routine repairs after landing","class":"decide","act":"repair"}],"sets":[]}"#)),
@@ -876,11 +753,10 @@ fn owner_template_goal() -> s::Item {
 }
 
 #[test]
-fn a_projects_stored_ways_read_as_stored() {
+fn a_projects_stored_settings_read_as_stored() {
     use serde_json::json;
     for (kind, value) in [
         ("template-goal", json!({"design":true,"close_out":true})),
-        ("project-ways", json!({"drafts":true,"goals":true,"changes":true,"way":1})),
         ("project-classes", json!({"items":[{"kind":"implementation","words":"","class":"decide"}],"sets":[]})),
     ] {
         let mut world = World::new(without_template_goal(member_config()));
@@ -892,11 +768,6 @@ fn a_projects_stored_ways_read_as_stored() {
         if goal {
             assert_eq!(before, "template-goal 4: none kept; its coordinator plans and makes no close-out.\n");
             world.change(1, 21, Box::new([owner_template_goal()]));
-        } else if kind == "project-ways" {
-            let setting = json!({"kind":kind,"project":PROJECT});
-            let items = json!([{"setting":setting,"set":value}]);
-            let proposal = propose(&mut world.driver, &run, 2, 1, &items);
-            world.decide(&run, proposal, 21, people::ProposalDecision::Accept, people::Running::Stays);
         } else {
             use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
             let classes = Classes {
@@ -928,40 +799,23 @@ fn a_projects_stored_ways_read_as_stored() {
         assert!(state.starts_with("changed at revision 2, "), "{text}");
         assert!(!text.contains("the stock"), "{text}");
     }
-    for (line, headline, lede) in [("Reviews each change", "Our way", "We review each change before landing.")] {
-        use temper_engine_domain_forge::settings::{ProjectWords, Value};
+    {
+        use temper_engine_domain_forge::settings::Value;
         use temper_engine_domain_world::kinds;
+        let line = "Reviews each change";
         let (mut world, run) = owner_words_world();
-        let (text, _) = see_whole(&mut world.driver, &run, 1, "settings project-words");
-        assert!(text.contains("project-words: none kept; How work runs says the way's own words."), "{text}");
         let (text, _) = see_whole(&mut world.driver, &run, 4, "settings charter-words 4");
         assert!(
             text.contains("charter-words 4: none kept; Roles says the charter by its instructions' first sentence."),
             "{text}"
         );
-        let items = Box::new([
-            kinds::item(9, 0, 4, &Value::CharterWords(line.as_bytes().into())),
-            kinds::item(
-                10,
-                PROJECT,
-                1,
-                &Value::ProjectWords(ProjectWords {
-                    headline: headline.as_bytes().into(),
-                    lede: lede.as_bytes().into(),
-                }),
-            ),
-        ]);
+        let items = Box::new([kinds::item(9, 0, 4, &Value::CharterWords(line.as_bytes().into()))]);
         world.change(1, 21, items);
-        for (completion, address, value) in [
-            (2, "settings charter-words 4", json!(line)),
-            (3, "settings project-words", json!({"headline":headline,"lede":lede})),
-        ] {
-            let (text, _) = see_whole(&mut world.driver, &run, completion, address);
-            let body = text.lines().nth(1).expect("words value after heading");
-            assert_eq!(serde_json::from_str::<serde_json::Value>(body).expect("words JSON"), value);
-            assert!(text.contains("revision 2"), "{text}");
-            assert!(!text.contains("none kept"), "{text}");
-        }
+        let (text, _) = see_whole(&mut world.driver, &run, 2, "settings charter-words 4");
+        let body = text.lines().nth(1).expect("words value after heading");
+        assert_eq!(serde_json::from_str::<serde_json::Value>(body).expect("words JSON"), json!(line));
+        assert!(text.contains("revision 2"), "{text}");
+        assert!(!text.contains("none kept"), "{text}");
     }
 }
 
@@ -972,17 +826,23 @@ fn a_read_that_finds_nothing_says_it_was_not_read() {
     let run = world.chat(SETTINGS_TEMPLATE, world.owner, 20);
     let asking = world.chat(ASK_TEMPLATE, world.owner, 22);
     world.change(1, 21, Box::new([owner_charter(b"Keep commits small.")]));
-    let settings_refusal = "not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-ways, project-questions, project-classes, project-words: project, no number; charter-words, template-goal: number, no project.\nend\n";
+    let settings_refusal = "not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions, project-classes: project, no number; charter-words, template-goal: number, no project.\nend\n";
     let see_refusal = "see settings charter 999: not read: no such setting. This says nothing about the settings: see settings lists them.";
     for (run, completion, tool, input, expected) in [
-        (&run, 1, b"settings".as_slice(), json!({"setting":{"kind":"project-ways","project":999}}), settings_refusal),
+        (
+            &run,
+            1,
+            b"settings".as_slice(),
+            json!({"setting":{"kind":"project-questions","project":999}}),
+            settings_refusal,
+        ),
         (&run, 2, b"settings", json!({"setting":{"kind":"project-questions","project":999}}), settings_refusal),
         (&run, 3, b"settings", json!({"setting":{"kind":"charter","number":REMOVED}}), settings_refusal),
         (
             &run,
             4,
             b"settings",
-            json!({"setting":{"kind":"project-ways","project":PROJECT},"revision":1}),
+            json!({"setting":{"kind":"project-questions","project":PROJECT},"revision":1}),
             settings_refusal,
         ),
         (
@@ -1384,18 +1244,12 @@ fn the_asking_chat_reads_each_kind() {
         ("settings rules", "rules, revision 2\n", "\"ceiling\":"),
         ("settings landing-rule 1 project", "landing-rule 1 --project 1, revision 2\n", "\"enforce\":true"),
         ("settings forge-charter 1", "forge-charter 1, revision 2\n", "default, "),
-        ("settings project-ways", "project-ways 1, revision 2\n", "the stock"),
         ("settings project-questions", "project-questions 1, revision 2\n", "the stock"),
         ("settings project-classes", "project-classes 1, revision 2\n", "\"class\":\"ask\""),
         ("settings template-goal 4", "template-goal 4: none kept;", "its coordinator plans and makes no close-out."),
         ("revision 2", "revision 2, against revision 1,", "The newest chat instructions."),
         ("revisions", "revision 2, against revision 1,", "revision 1, against revision 0,"),
         ("settings charter-words 4", "charter-words 4, revision 2\n", "Reviews each change"),
-        (
-            "settings project-words",
-            "project-words 1, revision 2\n",
-            "project-words: none kept; How work runs says the way's own words.",
-        ),
     ] {
         let (text, pages) = see_whole(&mut world.driver, &run, completion, input);
         assert!(text.starts_with(heading), "{text}");
@@ -1481,7 +1335,6 @@ fn an_asking_chat_reads_each_address() {
             "its coordinator plans and makes no close-out.",
             false,
         ),
-        ("settings project-ways", "project-ways 1, revision 2", "the stock", false),
         ("settings project-questions", "project-questions 1, revision 2", "the stock", false),
         ("settings project-classes", "project-classes 1, revision 2", "the stock", false),
         ("revisions", "revision 2, against revision 1,", "revision 1, against revision 0,", false),
@@ -1509,12 +1362,6 @@ fn an_asking_chat_reads_each_address() {
             true,
         ),
         ("settings charter-words 4", "charter-words 4, revision 2", "Reviews each change", false),
-        (
-            "settings project-words",
-            "project-words 1, revision 2",
-            "project-words: none kept; How work runs says the way's own words.",
-            false,
-        ),
     ] {
         let (body, error) =
             host_tool(&mut world.driver, &run, completion, b"see", json!({"address":address}).to_string().as_bytes());
@@ -1782,7 +1629,7 @@ fn a_chat_is_offered_no_settings_tools() {
     assert_eq!(run.run.authority.tools.0 & core::ToolFamilies::JIG.settings, 0);
     for (completion, input) in [
         (1, serde_json::json!({})),
-        (2, serde_json::json!({"setting":{"kind":"project-ways","project":PROJECT}})),
+        (2, serde_json::json!({"setting":{"kind":"project-questions","project":PROJECT}})),
         (3, serde_json::json!({"setting":{"kind":"project-questions","project":PROJECT}})),
     ] {
         let (_, error) = host_tool(&mut world.driver, &run, completion, b"settings", input.to_string().as_bytes());
@@ -1810,22 +1657,17 @@ fn settings_and_named_documents_use_the_host_answer_allowance() {
             .any(|row| row == &json!({"connector":1,"permission":3,"role":1})),
         "{policy}"
     );
-    for (completion, kind, value) in [
-        (101, "project-ways", r#"{"drafts":true,"goals":false,"changes":false,"way":0}"#),
-        (102, "project-questions", r#""none""#),
-    ] {
-        let (text, _) = settings_whole(
-            &mut world.driver,
-            &run,
-            completion,
-            json!({"setting":{"kind":kind,"project":PROJECT},"revision":1}),
-        );
-        assert_eq!(
-            text,
-            format!("{kind} {PROJECT}, revision 1\n{value}\nthe stock\n"),
-            "the named newest revision also takes the stock"
-        );
-    }
+    let (text, _) = settings_whole(
+        &mut world.driver,
+        &run,
+        102,
+        json!({"setting":{"kind":"project-questions","project":PROJECT},"revision":1}),
+    );
+    assert_eq!(
+        text,
+        format!("project-questions {PROJECT}, revision 1\n\"none\"\nthe stock\n"),
+        "the named newest revision also takes the stock"
+    );
     let input = json!({"setting":{"kind":"policy","number":1}});
     let (whole, pages) = settings_whole(&mut world.driver, &run, 2, input.clone());
     assert!(whole.len() > 7000, "stock policy exercises a long JSON value");

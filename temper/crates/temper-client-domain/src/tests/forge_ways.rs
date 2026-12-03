@@ -4,7 +4,7 @@ use crate::{
     Address, Domain, Event, Place, Request,
     forge::{
         self,
-        ways::{self, Act, Asked, Control, Route, Ways},
+        ways::{self, Act, Asked, Control, Route},
     },
 };
 use jig_client::{Down, Link, Readable, Readout, Told, Up, Watchable, contract as c};
@@ -15,7 +15,6 @@ use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
 const OTHER: u32 = 17;
 const NEWEST: u32 = 8;
 const NEXT: u32 = 9;
-const SHOWN: Ways = Ways { drafts: true, goals: true, changes: true, way: 3 };
 
 fn event(root: &mut Domain, event: Event) -> Queue<Request> {
     let mut out = Queue::uncapped();
@@ -74,7 +73,6 @@ struct Fixture {
     root: Domain,
     settings: Token,
     me: Token,
-    read: Token,
     classes_read: Token,
 }
 fn opened() -> (Fixture, Queue<Request>) {
@@ -86,9 +84,8 @@ fn opened() -> (Fixture, Queue<Request>) {
         Up::Watched { watch: me_watch, event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me()))) },
     );
     let settings = opening(&out).expect("session settings");
-    let read = reads(&out, 7).first().expect("project ways read").0;
     let classes_read = reads(&out, 8).first().expect("project classes read").0;
-    (Fixture { root, settings, me: me_watch, read, classes_read }, out)
+    (Fixture { root, settings, me: me_watch, classes_read }, out)
 }
 fn fixture() -> Fixture {
     let (mut f, _) = opened();
@@ -127,23 +124,10 @@ fn value(asked: Asked) -> Box<[u8]> {
 }
 fn value_at(asked: Asked, revision: Option<u32>) -> Box<[u8]> {
     let writer = match asked {
-        Asked::Ways(value) => {
-            let record =
-                w::ProjectWays { drafts: value.drafts, goals: value.goals, changes: value.changes, way: value.way };
-            let mut writer = Writer::new(
-                usize::try_from(record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                    .unwrap(),
-            );
-            record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-            writer
-        }
         Asked::Classes(classes) => {
             let record = temper_protocol_reaches::classes_record(&classes).unwrap();
-            let mut writer = Writer::new(
-                usize::try_from(record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                    .unwrap(),
-            );
-            record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
+            let mut writer = Writer::new(usize::try_from(record.measure(&w::CEILINGS).unwrap()).unwrap());
+            record.write(&w::CEILINGS, &mut writer).unwrap();
             writer
         }
         Asked::Questions(route) => {
@@ -217,12 +201,11 @@ fn stale() -> c::Answer {
     c::Answer::Refused { refusal: c::Refusal::Stale(c::RefusalStale { newest: NEXT }), at: None }
 }
 
-fn controls() -> [(u32, Control, Asked); 2] {
-    [(7, Control::Ways, Asked::Ways(SHOWN)), (8, Control::Classes, Asked::Classes(Classes::default()))]
+fn controls() -> [(u32, Control, Asked); 1] {
+    [(8, Control::Classes, Asked::Classes(Classes::default()))]
 }
 fn initial_read(f: &Fixture, kind: u32, out: &Queue<Request>) -> Token {
     match kind {
-        7 => f.read,
         8 => f.classes_read,
         6 => reads(out, kind)[0].0,
         _ => panic!("fixture setting kind"),
@@ -293,7 +276,6 @@ fn project_values_are_read_on_open_and_dropped_on_close() {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].1, OTHER);
         assert_eq!(held(&f.root, control), None);
-        assert_eq!(f.root.forge().ways(OTHER), None);
         assert_eq!(f.root.forge().classes(OTHER), None);
         ways::progress(
             &mut f.root.forge,
@@ -304,7 +286,6 @@ fn project_values_are_read_on_open_and_dropped_on_close() {
             f::limits().forge,
             &mut Queue::uncapped(),
         );
-        assert_eq!(f.root.forge().ways(OTHER), None);
         assert_eq!(f.root.forge().classes(OTHER), None);
     }
     for shown in [Some(OTHER), Some(f::PROJECT), None] {
@@ -380,8 +361,7 @@ fn kind_six_is_read_on_the_tab_alone() {
 #[test]
 fn no_value_is_the_stock() {
     let mut f = fixture();
-    page(&mut f.root, f.read, Some(none()));
-    assert_eq!(f.root.forge().ways(f::PROJECT), Some(Ways { drafts: true, goals: false, changes: false, way: 0 }));
+
     page(&mut f.root, f.classes_read, Some(none()));
     assert_eq!(f.root.forge().classes(f::PROJECT), Some(&Classes::stock()));
     let out = go(&mut f.root, Address::Settings { project: f::PROJECT });
@@ -427,7 +407,7 @@ fn a_refused_read_hides_and_a_malformed_value_too() {
 }
 #[test]
 fn a_line_reads_again_only_for_a_newer_revision_or_a_reset() {
-    for kind in [7, 6, 8] {
+    for kind in [6, 8] {
         for line_first in [false, true] {
             for (read_revision, last, count) in [
                 (Some(4), Some(4), 0),
@@ -465,24 +445,27 @@ fn a_line_reads_again_only_for_a_newer_revision_or_a_reset() {
 #[test]
 fn a_follows_only_change_does_not_read_again() {
     let (mut f, _) = opened();
-    assert!(reads(&page(&mut f.root, f.read, Some(value_at(Asked::Ways(SHOWN), Some(4)))), 7).is_empty());
+    assert!(
+        reads(&page(&mut f.root, f.classes_read, Some(value_at(Asked::Classes(Classes::default()), Some(4)))), 8)
+            .is_empty()
+    );
     for follows in [c::SettingFollows::Change, c::SettingFollows::Default] {
-        assert!(reads(&document(&mut f, NEXT, &[(7, f::PROJECT, Some(4), follows)]), 7).is_empty());
+        assert!(reads(&document(&mut f, NEXT, &[(8, f::PROJECT, Some(4), follows)]), 8).is_empty());
     }
-    assert_eq!(f.root.forge().ways(f::PROJECT), Some(SHOWN));
-    let found = reads(&document(&mut f, NEXT, &[]), 7);
+    assert_eq!(f.root.forge().classes(f::PROJECT), Some(&Classes::default()));
+    let found = reads(&document(&mut f, NEXT, &[]), 8);
     assert_eq!(found.len(), 1, "a missing line resets to the stock");
-    assert!(reads(&page(&mut f.root, found[0].0, Some(none())), 7).is_empty());
+    assert!(reads(&page(&mut f.root, found[0].0, Some(none())), 8).is_empty());
 }
 #[test]
 fn a_default_answer_consumes_the_line_its_read_was_asked_for() {
     let (mut f, _) = opened();
-    document(&mut f, NEXT, &[(7, f::PROJECT, Some(4), c::SettingFollows::Change)]);
-    let found = reads(&page(&mut f.root, f.read, Some(none())), 7);
+    document(&mut f, NEXT, &[(8, f::PROJECT, Some(4), c::SettingFollows::Change)]);
+    let found = reads(&page(&mut f.root, f.classes_read, Some(none())), 8);
     assert_eq!(found.len(), 1, "the line arrived while the first read was pending");
-    assert!(reads(&page(&mut f.root, found[0].0, Some(none())), 7).is_empty(), "one read for that line");
-    assert!(reads(&document(&mut f, NEXT, &[(7, f::PROJECT, None, c::SettingFollows::Default)]), 7).is_empty());
-    assert_eq!(reads(&document(&mut f, NEXT, &[(7, f::PROJECT, Some(5), c::SettingFollows::Change)]), 7).len(), 1);
+    assert!(reads(&page(&mut f.root, found[0].0, Some(none())), 8).is_empty(), "one read for that line");
+    assert!(reads(&document(&mut f, NEXT, &[(8, f::PROJECT, None, c::SettingFollows::Default)]), 8).is_empty());
+    assert_eq!(reads(&document(&mut f, NEXT, &[(8, f::PROJECT, Some(5), c::SettingFollows::Change)]), 8).len(), 1);
 }
 #[test]
 fn one_read_at_a_time() {
@@ -527,7 +510,7 @@ fn the_link_back_reads_again() {
                 page(&mut f.root, *read, None);
             }
         }
-        page(&mut f.root, f.read, Some(none()));
+
         page(&mut f.root, f.classes_read, Some(none()));
         for (read, _) in &*reads(&out, 6) {
             page(&mut f.root, *read, Some(none()));
@@ -547,7 +530,6 @@ fn the_link_back_reads_again() {
             crate::route::told(&mut f.root, &f::env(&f::limits()), Told::Link { link }, &mut out);
         }
         crate::route::ways_progress(&mut f.root, &f::env(&f::limits()), &mut out);
-        assert_eq!(reads(&out, 7).len(), 1);
         assert_eq!(reads(&out, 8).len(), 1);
         assert_eq!(reads(&out, 6).len(), six);
     }
@@ -555,7 +537,7 @@ fn the_link_back_reads_again() {
 #[test]
 fn a_set_sends_one_change_of_one_item_against_the_newest() {
     let mut f = fixture();
-    for asked in [Asked::Ways(SHOWN), Asked::Questions(Route::Up), stock_classes()] {
+    for asked in [Asked::Questions(Route::Up), stock_classes()] {
         let mut out = set(&mut f.root, asked.clone());
         let (_, change) = sent(&mut out);
         assert!(out.is_empty());
@@ -564,7 +546,6 @@ fn a_set_sends_one_change_of_one_item_against_the_newest() {
         assert_eq!(change.items.len(), 1);
         let item = change.items.get(0).unwrap();
         let expected = match asked {
-            Asked::Ways(_) => 7,
             Asked::Questions(_) => 6,
             Asked::Classes(_) => 8,
         };
@@ -579,11 +560,7 @@ fn a_set_sends_one_change_of_one_item_against_the_newest() {
 #[test]
 fn a_second_set_of_a_control_sends_nothing_while_one_is_out() {
     let mut f = fixture();
-    for (control, asked) in [
-        (Control::Ways, Asked::Ways(SHOWN)),
-        (Control::Questions, Asked::Questions(Route::Up)),
-        (Control::Classes, stock_classes()),
-    ] {
+    for (control, asked) in [(Control::Questions, Asked::Questions(Route::Up)), (Control::Classes, stock_classes())] {
         set(&mut f.root, asked.clone());
         assert!(set(&mut f.root, asked.clone()).is_empty());
         assert_eq!(f.root.forge().ways_asked(control), Some(&asked));
@@ -652,7 +629,6 @@ fn a_refusal_is_kept_until_the_next_act() {
 #[test]
 fn an_answer_holds_the_value_asked() {
     for (asked, control, kind, stock) in [
-        (Asked::Ways(SHOWN), Control::Ways, 7, Asked::Ways(Ways::STOCK)),
         (Asked::Questions(Route::Up), Control::Questions, 6, Asked::Questions(Route::None)),
         (Asked::Classes(Classes::default()), Control::Classes, 8, stock_classes()),
     ] {
@@ -680,10 +656,6 @@ fn held(root: &Domain, control: Control) -> Option<Asked> {
             Some(classes) => Some(Asked::Classes(classes.clone())),
             None => None,
         },
-        Control::Ways => match root.forge().ways(f::PROJECT) {
-            Some(ways) => Some(Asked::Ways(ways)),
-            None => None,
-        },
         Control::Questions => match root.forge().questions(f::PROJECT) {
             Some(route) => Some(Asked::Questions(route)),
             None => None,
@@ -691,34 +663,10 @@ fn held(root: &Domain, control: Control) -> Option<Asked> {
     }
 }
 #[test]
-fn default_way_uses_the_selected_tracked_template_or_the_lowest() {
-    let mut me = me();
-    let project = me.projects.get_mut(0).unwrap();
-    let mut template = project.templates.get(0).unwrap().clone();
-    template.tracked = Some(1);
-    template.flags.ended_by = c::EndedBy::Result;
-    project.templates = List::with_capacity(3);
-    let mut milestone = template.clone();
-    milestone.number = 1;
-    milestone.flags.ended_by = c::EndedBy::Requester;
-    project.templates.push(milestone).unwrap();
-    for number in [3, 2] {
-        template.number = number;
-        project.templates.push(template.clone()).unwrap();
-    }
-    assert_eq!(ways::default_way(&me, f::PROJECT, &SHOWN), Some(3));
-    assert_eq!(ways::default_way(&me, f::PROJECT, &Ways::STOCK), Some(2));
-    assert_eq!(ways::default_way(&me, f::PROJECT, &Ways { way: 1, ..SHOWN }), Some(2));
-    assert_eq!(ways::default_way(&me, OTHER, &SHOWN), None);
-}
-
-#[test]
 fn a_read_started_before_the_set_cannot_replace_its_answer() {
-    for (asked, control, kind) in [
-        (Asked::Ways(SHOWN), Control::Ways, 7),
-        (Asked::Questions(Route::Up), Control::Questions, 6),
-        (stock_classes(), Control::Classes, 8),
-    ] {
+    for (asked, control, kind) in
+        [(Asked::Questions(Route::Up), Control::Questions, 6), (stock_classes(), Control::Classes, 8)]
+    {
         let mut f = fixture();
         let out = go(&mut f.root, Address::Settings { project: f::PROJECT });
         let prior = initial_read(&f, kind, &out);
@@ -788,7 +736,7 @@ fn proposal_cards(key: u64, kind: u32) -> List<crate::pages::inbox::Card> {
     cards
 }
 fn proposal_read(root: &mut Domain, key: u64) -> Queue<forge::Request> {
-    proposal_read_kind(root, key, 7)
+    proposal_read_kind(root, key, 6)
 }
 #[expect(
     clippy::disallowed_methods,
@@ -825,7 +773,6 @@ fn proposal_handle(out: &Queue<forge::Request>, key: u64) -> jig_client::Handle 
 }
 fn proposed_page(asked: Asked) -> Readout {
     let kind = match &asked {
-        Asked::Ways(_) => 7,
         Asked::Questions(_) => 6,
         Asked::Classes(_) => 8,
     };
@@ -855,13 +802,13 @@ fn a_proposals_items_are_read_once_and_bounded() {
     let mut f = fixture();
     let handle = proposal_handle(&proposal_read(&mut f.root, PROPOSAL), PROPOSAL);
     assert!(proposal_read(&mut f.root, PROPOSAL).is_empty());
-    proposal_told(&mut f.root, Told::Page { handle, page: proposed_page(Asked::Ways(SHOWN)) });
+    proposal_told(&mut f.root, Told::Page { handle, page: proposed_page(Asked::Questions(Route::Up)) });
     assert_eq!(
         f.root.forge.proposed(PROPOSAL),
-        Some([ways::Proposed::Ways { project: f::PROJECT, ways: SHOWN }].as_slice())
+        Some([ways::Proposed::Questions { project: f::PROJECT, route: Route::Up }].as_slice())
     );
     assert!(proposal_read(&mut f.root, PROPOSAL).is_empty());
-    let mut ended = proposal_cards(PROPOSAL, 7);
+    let mut ended = proposal_cards(PROPOSAL, 6);
     let card = ended.get_mut(0).unwrap();
     card.page = Some(c::ReadValue::Ended(Box::new(c::Ended {
         key: card.object,
@@ -890,7 +837,7 @@ fn a_proposals_items_are_read_once_and_bounded() {
     assert!(out.is_empty(), "a decided proposal is not read after reconnection");
     assert_eq!(
         f.root.forge.proposed(PROPOSAL),
-        Some([ways::Proposed::Ways { project: f::PROJECT, ways: SHOWN }].as_slice()),
+        Some([ways::Proposed::Questions { project: f::PROJECT, route: Route::Up }].as_slice()),
         "a decided proposal keeps the values it read"
     );
     proposal_handle(&proposal_read(&mut f.root, PROPOSAL), PROPOSAL);
@@ -898,13 +845,13 @@ fn a_proposals_items_are_read_once_and_bounded() {
     for offset in 1..forge::forges::ROWS {
         let key = PROPOSAL.checked_add(u64::from(offset)).unwrap();
         let handle = proposal_handle(&proposal_read(&mut f.root, key), key);
-        proposal_told(&mut f.root, Told::Page { handle, page: proposed_page(Asked::Ways(SHOWN)) });
+        proposal_told(&mut f.root, Told::Page { handle, page: proposed_page(Asked::Questions(Route::Up)) });
     }
     assert!(proposal_read(&mut f.root, PROPOSAL).is_empty(), "oldest remains at the bound");
     let beyond = PROPOSAL.checked_add(u64::from(forge::forges::ROWS)).unwrap();
     proposal_handle(&proposal_read(&mut f.root, beyond), beyond);
     proposal_handle(&proposal_read(&mut f.root, PROPOSAL), PROPOSAL);
-    proposal_told(&mut f.root, Told::Page { handle, page: proposed_page(Asked::Ways(SHOWN)) });
+    proposal_told(&mut f.root, Told::Page { handle, page: proposed_page(Asked::Questions(Route::Up)) });
     assert_eq!(f.root.forge.proposed(PROPOSAL), None, "an evicted read cannot publish into its replacement");
 }
 fn rule_page(owned_approval: bool) -> Readout {
@@ -964,7 +911,7 @@ fn proposal_reads_keep_owned_approval_and_refusals() {
 #[test]
 fn a_transient_settings_read_backs_off_and_recovers_without_a_revision_change() {
     use skein_lib::{Duration, Time};
-    for kind in [7, 6, 8] {
+    for kind in [6, 8] {
         for failure in [
             Readout::Limit,
             Readout::Jig(c::ReadResult::None(c::ReadNone::Busy)),
@@ -998,7 +945,6 @@ fn a_transient_settings_read_backs_off_and_recovers_without_a_revision_change() 
                 read = retry[0].0;
             }
             let (control, asked) = match kind {
-                7 => (Control::Ways, Asked::Ways(Ways::STOCK)),
                 6 => (Control::Questions, Asked::Questions(Route::None)),
                 8 => (Control::Classes, stock_classes()),
                 _ => panic!("fixture setting kind"),
@@ -1027,7 +973,7 @@ fn a_transient_settings_read_backs_off_and_recovers_without_a_revision_change() 
 }
 #[test]
 fn leaving_the_settings_scope_cancels_its_read_retry() {
-    for kind in [7, 6, 8] {
+    for kind in [6, 8] {
         let mut f = fixture();
         let out = go(&mut f.root, Address::Settings { project: f::PROJECT });
         let read = initial_read(&f, kind, &out);

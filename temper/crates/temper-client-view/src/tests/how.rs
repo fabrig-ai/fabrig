@@ -31,16 +31,11 @@ fn event(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
 fn up(root: &mut d::Domain, up: Up) {
     event(root, d::Event::Client { event: jig_client::Event::Up { up } });
 }
-#[expect(clippy::struct_excessive_bools, reason = "the state table varies independent page facts")]
 struct Case {
     name: &'static str,
     read: u8,
-    words: Option<(&'static [u8], &'static [u8])>,
     heading: &'static str,
     lede: &'static str,
-    goals: bool,
-    budget: c::TemplateBudget,
-    figure: Option<&'static [u8]>,
     may_change: bool,
     asking: bool,
     open: bool,
@@ -56,8 +51,6 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
         None,
         None,
         Some(&[]),
-        Some(d::forge::ways::Ways { goals: case.goals, way: 11, ..d::forge::ways::Ways::STOCK }),
-        false,
         false,
     );
     let mut offered = root.pages().me(root.client()).unwrap().clone();
@@ -68,7 +61,6 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
     let mut goal = stock.pages().me(stock.client()).unwrap().projects.get(0).unwrap().templates.get(0).unwrap().clone();
     goal.number = 11;
     goal.tracked = Some(1);
-    goal.budget = case.budget;
     let mut templates = List::uncapped();
     for template in &offered.projects.get(0).unwrap().templates {
         templates.push(template.clone()).unwrap();
@@ -161,7 +153,6 @@ fn fixture(case: &Case) -> (d::Domain, Token) {
     } else if case.read == 2 {
         let panel = w::WaysPanel {
             rules: w::PathRules { rows: List::with_capacity(0), note: Box::new([]) },
-            words: case.words.map(|(headline, lede)| w::ProjectWords { headline: headline.into(), lede: lede.into() }),
             project: f::PROJECT,
             own: path(),
             may_change: case.may_change,
@@ -254,12 +245,8 @@ fn own_way() -> Case {
     Case {
         name: "own way",
         read: 2,
-        words: None,
         heading: "A way of its own",
         lede: "Shop runs settings of its own, drawn below.",
-        goals: true,
-        budget: c::TemplateBudget::Given,
-        figure: None,
         may_change: true,
         asking: true,
         open: false,
@@ -279,29 +266,6 @@ fn parts_draw_the_projects_own_way_and_path() {
         own_way(),
         Case { name: "roles", roles: Some(true), ..own_way() },
         Case { name: "empty roles", roles: Some(false), ..own_way() },
-        Case { name: "amount", budget: c::TemplateBudget::Amount(80), figure: Some(b"80"), ..own_way() },
-        Case {
-            name: "cap",
-            budget: c::TemplateBudget::AsAllowed { cap: Some(90) },
-            figure: Some(b"up to 90"),
-            ..own_way()
-        },
-        Case { name: "uncapped", budget: c::TemplateBudget::AsAllowed { cap: None }, ..own_way() },
-        Case { name: "goals hidden", goals: false, budget: c::TemplateBudget::Amount(80), ..own_way() },
-        Case {
-            name: "Yours with words",
-            words: Some((b"Our own headline", b"Our own lede.")),
-            heading: "Our own headline",
-            lede: "Our own lede.",
-            ..own_way()
-        },
-        Case {
-            name: "Yours with empty lede",
-            words: Some((b"Our own headline", b"")),
-            heading: "Our own headline",
-            lede: "",
-            ..own_way()
-        },
         Case { name: "open reviewer", open: true, ..own_way() },
         Case { name: "member", may_change: false, ..own_way() },
         Case { name: "Ask absent", asking: false, ..own_way() },
@@ -312,11 +276,7 @@ fn parts_draw_the_projects_own_way_and_path() {
             assert_eq!(skein_ui::outline::check(tree), None, "{}", case.name);
             let main = subtree(tree, tree.nodes().iter().find(|n| n.role == Role::Main).unwrap());
             named(main, Role::Heading { level: 1 }, case.heading.as_bytes());
-            let lede = if case.lede.is_empty() && case.words.is_none() {
-                CHANGE.to_owned()
-            } else {
-                format!("{} {CHANGE}", case.lede)
-            };
+            let lede = if case.lede.is_empty() { CHANGE.to_owned() } else { format!("{} {CHANGE}", case.lede) };
             named(styled(tree, look::SETTINGS_INTRO), Role::Paragraph, lede.as_bytes());
             assert!(styled(tree, look::SETTINGS_COL)[0].styles.as_slice().contains(&look::HOW_WIDE));
             assert_eq!(main.iter().any(|n| n.name.as_deref() == Some(b"Ask temper to change this")), case.asking);
@@ -328,13 +288,6 @@ fn parts_draw_the_projects_own_way_and_path() {
             let mut expected = vec![b"The path of a change".as_slice(), b"What reaches you"];
             if case.roles == Some(true) {
                 expected.push(b"Roles");
-            }
-            if case.figure.is_some() {
-                expected.push(b"Budgets");
-            }
-            expected.push(b"What the project shows");
-            if case.goals {
-                expected.push(b"Ways of working");
             }
             assert_eq!(headings, expected, "{}", case.name);
             for removed in
@@ -382,12 +335,6 @@ fn parts_draw_the_projects_own_way_and_path() {
             } else {
                 assert!(!main.iter().any(|node| node.styles.as_slice().contains(&look::HOW_ROLES)));
             }
-            if let Some(figure) = case.figure {
-                assert_eq!(
-                    f::nodes_text(styled(tree, look::HOW_ROW)).as_ref(),
-                    [b"Goalseach given its own when it starts".as_slice(), figure].concat()
-                );
-            }
             if case.read < 2 {
                 assert!(!main.iter().any(|n| n.role == Role::Table || n.role == Role::Tabs));
                 assert_eq!(
@@ -402,11 +349,7 @@ fn parts_draw_the_projects_own_way_and_path() {
             for absent in [b"Keep it".as_slice(), b"Use this", b"Stock ways", b"Stock ways:"] {
                 assert!(!main.iter().any(|n| n.name.as_deref() == Some(absent)), "absent: {absent:?}");
             }
-            let line = case
-                .words
-                .map(|(_, lede)| lede)
-                .filter(|line| !line.is_empty())
-                .unwrap_or(b"Shop runs settings of its own.");
+            let line = b"Shop runs settings of its own.";
             let head = styled(tree, look::WAY_HEAD);
             assert_eq!(f::nodes_text(styled(tree, look::WAY_LINE)).as_ref(), line, "{}", case.name);
             let head_children = children(head);
@@ -594,12 +537,8 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
         let (mut root, watch) = fixture(&Case {
             name: "rules",
             read: 2,
-            words: None,
             heading: "",
             lede: "",
-            goals: false,
-            budget: c::TemplateBudget::Given,
-            figure: None,
             may_change: false,
             asking,
             open: false,
@@ -613,7 +552,6 @@ fn rules_draw_the_reads_words_between_reaches_and_roles() {
             let panel = w::WaysPanel {
                 project: f::PROJECT,
                 own: path(),
-                words: None,
                 may_change: false,
                 files: List::with_capacity(0),
                 offered: List::with_capacity(0),
@@ -838,8 +776,6 @@ fn follows_boxes_word_their_facts_and_mark_who_acts() {
         None,
         None,
         Some(&[]),
-        Some(d::forge::ways::Ways::STOCK),
-        false,
         false,
     );
     up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
@@ -882,7 +818,6 @@ fn deliver_landing_panel(root: &mut d::Domain, watch: Token, files: List<w::Repo
     own.stops.get_mut(7).unwrap().opens = w::Opens::Tier(w::OpensTier { name: b"slow".as_slice().into() });
     let panel = w::WaysPanel {
         project: f::PROJECT,
-        words: None,
         own,
         rules: w::PathRules { rows: List::with_capacity(0), note: Box::default() },
         may_change: false,

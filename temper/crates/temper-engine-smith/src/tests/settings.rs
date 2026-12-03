@@ -138,7 +138,6 @@ fn settings_bad_fields_are_refused_by_name() {
         (br#"{"setting":{"kind":"forge-charter","number":1,"project":1}}"#, Problem::Range(b"project")),
         (br#"{"setting":{"kind":"landing-rule","number":1,"project":0}}"#, Problem::Range(b"project")),
         (br#"{"setting":{"kind":"project-policy"}}"#, Problem::Needs { kind: b"project-policy", member: b"project" }),
-        (br#"{"setting":{"kind":"project-ways"}}"#, Problem::Needs { kind: b"project-ways", member: b"project" }),
         (
             br#"{"setting":{"kind":"project-questions"}}"#,
             Problem::Needs { kind: b"project-questions", member: b"project" },
@@ -610,10 +609,6 @@ fn settings_proposals_carry_typed_landing_values() {
             br#"{"against":1,"reason":"triager","items":[{"setting":{"kind":"project-triager","project":7},"set":{"owner":{"charter":14}}}]}"#,
             15, 7, settings::Value::ProjectTriager(settings::ProjectTriager { owner: settings::AreaOwner::Charter(14) }),
         ),
-        (
-            br#"{"against":1,"reason":"words","items":[{"setting":{"kind":"project-words","project":7},"set":{"headline":"Our way","lede":"We review changes."}}]}"#,
-            10, 7, settings::Value::ProjectWords(settings::ProjectWords { headline: b"Our way".as_slice().into(), lede: b"We review changes.".as_slice().into() }),
-        ),
     ] {
         let bytes = crate::kinds::encode(&value);
         let size = u32::try_from(bytes.len()).expect("fixture encoding");
@@ -874,14 +869,9 @@ fn settings_proposals_carry_typed_project_questions() {
 }
 #[test]
 fn project_settings_reads_require_project_and_refuse_number() {
-    for (kind, number) in [
-        ("project-ways", 7),
-        ("project-questions", 6),
-        ("project-classes", 8),
-        ("project-words", 10),
-        ("project-areas", 14),
-        ("project-triager", 15),
-    ] {
+    for (kind, number) in
+        [("project-questions", 6), ("project-classes", 8), ("project-areas", 14), ("project-triager", 15)]
+    {
         let bytes = format!(r#"{{"setting":{{"kind":"{kind}","project":7}},"revision":2}}"#);
         let call = decided(b"settings", bytes.as_bytes()).expect("project read");
         assert_eq!(
@@ -1075,7 +1065,7 @@ fn inventory_people_forms_share_repository_pagination() {
     )
     .into_parts();
     assert!(error);
-    assert_eq!(unknown.as_ref(), b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-ways, project-questions, project-classes, project-words: project, no number; charter-words, template-goal: number, no project.\nend\n", "context belongs only to an inventory");
+    assert_eq!(unknown.as_ref(), b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions, project-classes: project, no number; charter-words, template-goal: number, no project.\nend\n", "context belongs only to an inventory");
 }
 
 #[test]

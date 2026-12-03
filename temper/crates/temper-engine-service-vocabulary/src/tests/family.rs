@@ -3462,10 +3462,6 @@ fn ways_document(path: &ways::Path) -> ways::WaysDocument {
         rules: ways::PathRules::empty(),
         project: 7,
         own: path.clone(),
-        words: Some(forge::settings::ProjectWords {
-            headline: b"Agents review everything, then one of you signs off".as_slice().into(),
-            lede: b"Agents make and review each change; an owner approves it before it lands.".as_slice().into(),
-        }),
         may_change: true,
         files: Box::default(),
         offered: Box::default(),
@@ -3495,16 +3491,6 @@ fn ways_and_view_answers_preserve_paths_and_cards() {
     let panel = wire::decode_ways_panel(&record, &w::CEILINGS).unwrap();
     assert_eq!((panel.project, panel.may_change), (7, true));
     assert_eq!(&panel.own, &expected);
-    let words = document.words.as_ref().unwrap();
-    let panel_words = panel.words.as_ref().expect("the project's words are sent");
-    assert_eq!(
-        (panel_words.headline.as_ref(), panel_words.lede.as_ref()),
-        (words.headline.as_ref(), words.lede.as_ref())
-    );
-    let mut without_words = document.clone();
-    without_words.words = None;
-    let record = family::ways_panel(without_words, &w::CEILINGS).unwrap();
-    assert!(wire::decode_ways_panel(&record, &w::CEILINGS).unwrap().words.is_none());
     let mut after = path.clone();
     after.repository = None;
     after.branch = b"next".as_slice().into();
@@ -3581,11 +3567,6 @@ fn ways_and_views_refuse_over_bound_values_without_cutting_them() {
             .is_none(),
             "view: {limits:?}"
         );
-    }
-    for limits in
-        [&w::Limits { project_words_headline: 1, ..w::CEILINGS }, &w::Limits { project_words_lede: 1, ..w::CEILINGS }]
-    {
-        assert!(family::ways_panel(ways_document(&path), limits).is_none(), "panel: {limits:?}");
     }
 }
 
@@ -3978,10 +3959,6 @@ fn the_worst_small_ways_document_fits_its_decision() {
         rules: worst_ways_rules(),
         project,
         own: path,
-        words: Some(forge::settings::ProjectWords {
-            headline: repeated(b'h', forge::settings::HEADLINE_BYTES),
-            lede: repeated(b'l', forge::settings::LEDE_BYTES),
-        }),
         may_change: true,
         files: worst_ways_files(),
         offered,

@@ -7,19 +7,12 @@ use crate::{
 };
 use skein_lib::{List, bytes::copy_of};
 use skein_ui::{Builder, Role, Run, phrases::Hole};
-use temper_client_domain::pages::project_ways::ProjectWays;
 use temper_client_domain::{Address, pages::Act};
 use temper_client_protocol_wire::v1 as wire;
 
 /// The project’s own way line (temper/docs/design/client/pages/ask-temper.md, 1).
-pub fn head(b: &mut Builder, ways: &ProjectWays, project_name: &[u8], w: &Words) {
-    let line = if let Some(words) = ways.words()
-        && !words.lede.is_empty()
-    {
-        copy_of(&words.lede)
-    } else {
-        w.say(Word::WayOwn, &[Hole::Name(copy_of(project_name))])
-    };
+pub fn head(b: &mut Builder, project_name: &[u8], w: &Words) {
+    let line = w.say(Word::WayOwn, &[Hole::Name(copy_of(project_name))]);
     b.open(Role::Slot);
     b.style(look::WAY_HEAD);
     b.open(Role::Paragraph);

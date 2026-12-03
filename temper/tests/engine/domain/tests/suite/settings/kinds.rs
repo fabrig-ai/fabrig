@@ -690,10 +690,6 @@ fn forgetting_erases_the_forges_replaced_rows() {
     );
 }
 
-fn project_ways() -> settings::Value {
-    settings::Value::Ways(settings::ProjectWays { drafts: true, goals: true, changes: false, way: 0 })
-}
-
 fn project_member(driver: &mut temper_engine_domain_world::direct::Driver) -> u64 {
     driver.send(engine::Event::Party(engine::PartyInput::SignedIn {
         until: None,
@@ -740,96 +736,22 @@ fn project_member(driver: &mut temper_engine_domain_world::direct::Driver) -> u6
 }
 
 #[test]
-fn a_projects_ways_are_changed_by_its_owner_and_read_by_its_member() {
-    let mut driver = kinds::driver();
-    let value = project_ways();
-    apply(&mut driver, 62, Box::new([kinds::item(7, 1, 1, &value)]));
-    let stored = kept(&driver, 7, 1, 1, settings::SettingSlot::Change).unwrap().clone();
-    assert!(matches!(&stored, settings::Edit::Set(kept) if kept.value == value));
-    let member = project_member(&mut driver);
-    driver.send(engine::Event::Party(engine::PartyInput::ForgeRead {
-        reply: ReplyTo::new(Token::new(63)),
-        sign_in: member,
-        scope: people::ApplicationScope::Project(1),
-        query: engine::ForgeRead::Setting { kind: 7, scope: 1, number: 1 },
-    }));
-    driver.settle();
-    assert!(
-        driver.delivered.iter().any(|delivery| matches!(delivery,
-            Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Setting { value: Some(kept), revision: Some(2), .. } }
-                if *reply == ReplyTo::new(Token::new(63)) && kept.value == value
-        )),
-        "{:?}",
-        driver.delivered
-    );
-    let against = kinds::revision(&driver.store.rows);
-    driver.send(kinds::change(
-        member,
-        against,
-        64,
-        Box::new([kinds::item(
-            7,
-            1,
-            1,
-            &settings::Value::Ways(settings::ProjectWays { drafts: false, goals: false, changes: false, way: 0 }),
-        )]),
-    ));
-    driver.settle();
-    assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
-        Delivery::WebReply { to, reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused { at: None, why: people::Why::Refusal(people::Refusal::Role { held: Some(people::Role::Member) }) })) }
-            if *to == ReplyTo::new(Token::new(64))
-    )), "{:?}", driver.delivered);
-    assert_eq!(kinds::revision(&driver.store.rows), against);
-    assert_eq!(kept(&driver, 7, 1, 1, settings::SettingSlot::Change), Some(&stored));
-}
-
-#[test]
-fn a_proposal_of_a_projects_ways_is_kept_then_accepted() {
-    let mut driver = kinds::driver();
-    let value = project_ways();
-    let (proposal, key) = propose_items(&mut driver, 65, Box::new([kinds::item(7, 1, 1, &value)]));
-    let proposed = kept(&driver, 7, 1, 1, settings::SettingSlot::Proposal(key)).expect("project ways proposed").clone();
-    assert!(matches!(&proposed, settings::Edit::Set(kept) if kept.value == value));
-    assert_eq!(kept(&driver, 7, 1, 1, settings::SettingSlot::Change), None);
-    assert_eq!(kinds::revision(&driver.store.rows), 1);
-    ask(
-        &mut driver,
-        66,
-        jig_domain_people::PartyIntent::one(
-            jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
-            jig_domain_contract::ops::Op::DecideProposal {
-                proposer: people::Proposer::Party(1),
-                proposal,
-                decision: people::ProposalDecision::Accept,
-                running: Some(people::Running::Stays),
-            },
-        ),
-    );
-    assert_eq!(kinds::revision(&driver.store.rows), 2, "{:?}", driver.delivered);
-    assert_eq!(kept(&driver, 7, 1, 1, settings::SettingSlot::Change), Some(&proposed));
-    assert_eq!(kept(&driver, 7, 1, 1, settings::SettingSlot::Proposal(key)), None);
-}
-
-#[test]
 fn a_project_member_reads_its_kinds_at_their_revisions() {
     use temper_engine_domain_forge_change::Route;
     let mut driver = kinds::driver();
-    let earlier = [settings::Value::Rule(rule()), settings::Value::Questions(Route::Up), project_ways()];
-    let later = [
-        settings::Value::Rule(settings::LandingRule { ci: true, ..rule() }),
-        settings::Value::Questions(Route::None),
-        settings::Value::Ways(settings::ProjectWays { drafts: false, goals: false, changes: true, way: 0 }),
-    ];
+    let earlier = [settings::Value::Rule(rule()), settings::Value::Questions(Route::Up)];
+    let later =
+        [settings::Value::Rule(settings::LandingRule { ci: true, ..rule() }), settings::Value::Questions(Route::None)];
     for (key, values) in [(67, &earlier), (68, &later)] {
         apply(
             &mut driver,
             key,
-            [2, 6, 7].into_iter().zip(values).map(|(kind, value)| kinds::item(kind, 1, 1, value)).collect(),
+            [2, 6].into_iter().zip(values).map(|(kind, value)| kinds::item(kind, 1, 1, value)).collect(),
         );
     }
     let member = project_member(&mut driver);
     for (revision, values) in [(2, earlier), (3, later)] {
-        for (kind, value) in [2, 6, 7].into_iter().zip(values) {
+        for (kind, value) in [2, 6].into_iter().zip(values) {
             const REPLY: ReplyTo = ReplyTo::new(Token::new(70));
             driver.delivered.clear();
             driver.send(engine::Event::Party(engine::PartyInput::ForgeRead {
@@ -877,4 +799,92 @@ fn the_retired_forge_charter_number_is_refused_for_changes_and_proposals() {
             assert_eq!(kept(&driver, 3, 0, number, settings::SettingSlot::Change), None);
         }
     }
+}
+
+#[test]
+fn a_project_owner_cannot_set_retired_ways() {
+    use temper_engine_domain_world::{direct::Driver, store::Store};
+    const WHY: &[u8] = b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files";
+    let mut limits = kinds::limits();
+    // This story checks the full judgement, not jig's truncation at a smaller bound.
+    limits.people.words = u32::try_from(WHY.len()).unwrap();
+    limits.tasks.message_bytes = limits.tasks.message_bytes.max(limits.people.words);
+    let mut driver = Driver::cold(Store::with_limits(&limits), kinds::configuration(&limits), &limits);
+    driver.settle();
+    driver.sign_in();
+    driver.settle();
+    let before = kinds::revision(&driver.store.rows);
+    let setting = s::Setting::Application { kind: 7, scope: 1, number: 1 };
+    // An older client's whole value is refused by the forge, not by a payload parser.
+    let items =
+        Box::new([s::Item { setting, edit: s::Edit::Set(s::Value::Application(Box::new([1, 1, 1, 0, 0, 0, 4]))) }]);
+    driver.send(kinds::change(driver.session(), before, 62, items));
+    driver.settle();
+    assert!(
+        driver.delivered.iter().any(|delivery| matches!(delivery,
+            Delivery::WebReply { reply: people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                why: people::Why::Refusal(people::Refusal::Judged { setting: got, why, .. }), ..
+            })), .. } if *got == setting
+                && why.as_ref() == WHY
+        )),
+        "{:?}",
+        driver.delivered
+    );
+    assert_eq!(kinds::revision(&driver.store.rows), before);
+    assert_eq!(kept(&driver, 7, 1, 1, settings::SettingSlot::Change), None);
+}
+
+#[test]
+fn a_project_restarts_with_retired_ways_but_never_serves_them() {
+    use jig_domain_core::reads::{Answer, Why};
+    use temper_engine_domain_world::direct::Driver;
+
+    let mut old = kinds::driver();
+    let wall = old.env.wall;
+    let mut store = old.take_store();
+    let key = settings::SettingKey { kind: 7, scope: 1, number: 1, slot: settings::SettingSlot::Change };
+    let edit = settings::Edit::Set(settings::SizedValue { value: settings::Value::Ways, size: 7 });
+    store.seed(
+        Box::new([Record::Forge {
+            row: Box::new(forge::Stored::Setting(settings::SettingRow { key, edit: edit.clone() })),
+        }]),
+        Box::new([]),
+    );
+    let limits = kinds::limits();
+    let mut driver = Driver::from_store_at(store, kinds::configuration(&limits), &limits, wall);
+    driver.settle();
+    driver.sign_in();
+    driver.settle();
+    assert_eq!(kept(&driver, 7, 1, 1, settings::SettingSlot::Change), Some(&edit));
+    let sign_in = driver.session();
+    for (number, scope, query) in [
+        (63, people::ApplicationScope::Project(1), engine::ForgeRead::Setting { kind: 7, scope: 1, number: 1 }),
+        (
+            64,
+            people::ApplicationScope::Deployment,
+            engine::ForgeRead::RevisionSetting { kind: 7, scope: 1, number: 1, revision: 1 },
+        ),
+        (65, people::ApplicationScope::Project(1), engine::ForgeRead::Ways { project: 1 }),
+    ] {
+        driver.send(engine::Event::Party(engine::PartyInput::ForgeRead {
+            reply: ReplyTo::new(Token::new(number)),
+            sign_in,
+            scope,
+            query,
+        }));
+        driver.settle();
+    }
+    for number in [63, 64] {
+        assert!(driver.delivered.iter().any(|delivery| matches!(delivery,
+            Delivery::Read { reply, answer: Answer::None(Why::Unknown) } if *reply == ReplyTo::new(Token::new(number))
+        )), "{:?}", driver.delivered);
+    }
+    assert!(
+        driver.delivered.iter().any(|delivery| matches!(delivery,
+            Delivery::ForgeRead { reply, answer: engine::ForgeReadAnswer::Ways(_) }
+                if *reply == ReplyTo::new(Token::new(65))
+        )),
+        "{:?}",
+        driver.delivered
+    );
 }

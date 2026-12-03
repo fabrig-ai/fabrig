@@ -52,7 +52,6 @@ pub(super) fn setting(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c
         Err(why) => Err(why.at(kind)),
     }
 }
-#[expect(clippy::too_many_lines, reason = "setting identities include both deployment limit kinds and worker settings")]
 fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Setting, Error> {
     if kind == b"temper-limits" {
         if optional(fields, b"number").is_some() {
@@ -82,10 +81,8 @@ fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Set
         return Ok(c::Setting::Application { kind: 21, scope: 0, number: 1 });
     }
     if [
-        b"project-ways".as_slice(),
-        b"project-questions",
+        b"project-questions".as_slice(),
         b"project-classes",
-        b"project-words",
         b"project-landing",
         b"project-gates",
         b"project-areas",
@@ -102,10 +99,8 @@ fn setting_value(d: &Decoder<'_>, fields: &Fields, kind: &[u8]) -> Result<c::Set
         }
         return Ok(c::Setting::Application {
             kind: match kind {
-                b"project-ways" => 7,
                 b"project-questions" => 6,
                 b"project-classes" => 8,
-                b"project-words" => 10,
                 b"project-landing" => 4,
                 b"project-gates" => 5,
                 b"project-areas" => 14,
@@ -241,17 +236,6 @@ pub(super) fn value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Er
     remaining_value(d, at, kind)
 }
 fn remaining_value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Error> {
-    if kind == 10 {
-        let record = match project_words(d, at) {
-            Ok(value) => value,
-            Err(why) => return Err(why.at(b"project-words")),
-        };
-        let mut out = Writer::new(
-            usize::try_from(record.measure(&d.kinds).expect("checked wire value")).expect("record length fits"),
-        );
-        record.write(&d.kinds, &mut out).expect("measured record");
-        return Ok(out.finish());
-    }
     if kind == 6 {
         let word = match d.string(at) {
             Ok(word) => word,
@@ -270,17 +254,6 @@ fn remaining_value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Err
             }
         }
         .or(Err(error(b"project-questions", b"wire value bound")))?;
-        let mut out = Writer::new(
-            usize::try_from(record.measure(&d.kinds).expect("checked wire value")).expect("record length fits"),
-        );
-        record.write(&d.kinds, &mut out).expect("measured record");
-        return Ok(out.finish());
-    }
-    if kind == 7 {
-        let record = match ways(d, at) {
-            Ok(record) => record,
-            Err(why) => return Err(why.at(b"project-ways")),
-        };
         let mut out = Writer::new(
             usize::try_from(record.measure(&d.kinds).expect("checked wire value")).expect("record length fits"),
         );
@@ -355,25 +328,6 @@ fn area_value(d: &Decoder<'_>, at: u32, kind: u32) -> Result<Box<[u8]>, Error> {
     record.write(&d.kinds, &mut out).expect("measured record");
     Ok(out.finish())
 }
-fn project_words(d: &Decoder<'_>, at: u32) -> Result<w::ProjectWords, Error> {
-    let fields = d.object(at, &[b"headline", b"lede"])?;
-    let headline = match d.string(field(&fields, b"headline")?) {
-        Ok(value) => value.into(),
-        Err(why) => return Err(why.at(b"headline")),
-    };
-    let lede = match d.string(field(&fields, b"lede")?) {
-        Ok(value) => value.into(),
-        Err(why) => return Err(why.at(b"lede")),
-    };
-    {
-        let value = w::ProjectWords { headline, lede };
-        match value.encode(&d.kinds) {
-            Ok(_) => Ok(value),
-            Err(problem) => Err(problem),
-        }
-    }
-    .or(Err(error(b"", b"wire value bound")))
-}
 fn charter_words(d: &Decoder<'_>, at: u32) -> Result<w::CharterWords, Error> {
     let line = match d.string(at) {
         Ok(value) => value.into(),
@@ -393,22 +347,6 @@ fn goal(d: &Decoder<'_>, at: u32) -> Result<w::TemplateGoal, Error> {
     {
         let value =
             w::TemplateGoal { design: boolean(d, &fields, b"design")?, close_out: boolean(d, &fields, b"close_out")? };
-        match value.encode(&d.kinds) {
-            Ok(_) => Ok(value),
-            Err(problem) => Err(problem),
-        }
-    }
-    .or(Err(error(b"", b"wire value bound")))
-}
-fn ways(d: &Decoder<'_>, at: u32) -> Result<w::ProjectWays, Error> {
-    let fields = d.object(at, &[b"drafts", b"goals", b"changes", b"way"])?;
-    {
-        let value = w::ProjectWays {
-            drafts: boolean(d, &fields, b"drafts")?,
-            goals: boolean(d, &fields, b"goals")?,
-            changes: boolean(d, &fields, b"changes")?,
-            way: number(d, &fields, b"way")?,
-        };
         match value.encode(&d.kinds) {
             Ok(_) => Ok(value),
             Err(problem) => Err(problem),
@@ -673,22 +611,6 @@ pub(super) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
                 w::QuestionsRoute::Up => b"up",
             });
         }
-        7 => {
-            let Ok(value) = w::ProjectWays::decode(&w::CEILINGS, &mut reader) else { return false };
-            if !reader.is_empty() {
-                return false;
-            }
-            out.object_start();
-            out.key(b"drafts");
-            out.boolean(value.drafts);
-            out.key(b"goals");
-            out.boolean(value.goals);
-            out.key(b"changes");
-            out.boolean(value.changes);
-            out.key(b"way");
-            out.unsigned(u64::from(value.way));
-            out.object_end();
-        }
         8 => {
             let Ok(value) = w::ProjectClasses::decode(&w::CEILINGS, &mut reader) else { return false };
             if !reader.is_empty() {
@@ -702,18 +624,6 @@ pub(super) fn render(kind: u32, bytes: &[u8], out: &mut Encoder) -> bool {
                 return false;
             }
             out.string(&value.line);
-        }
-        10 => {
-            let Ok(value) = w::ProjectWords::decode(&w::CEILINGS, &mut reader) else { return false };
-            if !reader.is_empty() {
-                return false;
-            }
-            out.object_start();
-            out.key(b"headline");
-            out.string(&value.headline);
-            out.key(b"lede");
-            out.string(&value.lede);
-            out.object_end();
         }
         13 => {
             let Ok(value) = w::Dependency::decode(&w::CEILINGS, &mut reader) else { return false };

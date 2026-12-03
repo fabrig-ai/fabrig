@@ -1,7 +1,7 @@
 //! Values and edits of the forge's kinds of settings
 //! (temper/docs/design/protocol/configuration/settings-kinds.md, 1, and temper/docs/design/protocol/configuration/settings.md, 3;
 //! temper/docs/design/domain/forge/change/gates.md, 3).
-use crate::generated::client_wire::{project_ways_to_record, questions_route_to_record};
+use crate::generated::client_wire::questions_route_to_record;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::{Override, OverrideFault, check_overrides};
 use temper_client_protocol_wire::v1::Record;
@@ -114,14 +114,6 @@ pub struct RuleApproval {
     pub freshness: JudgeFreshness,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub struct ProjectWays {
-    pub drafts: bool,
-    pub goals: bool,
-    pub changes: bool,
-    pub way: u32,
-}
-
 /// The deployment's welcome (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct Welcome {
@@ -130,17 +122,6 @@ pub struct Welcome {
 
 /// A charter's line's byte bound (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
 pub const LINE_BYTES: u32 = 120;
-/// A project's headline's byte bound (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
-pub const HEADLINE_BYTES: u32 = 120;
-/// A project's lede's byte bound (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
-pub const LEDE_BYTES: u32 = 480;
-
-/// A project's words, kind 10 (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct ProjectWords {
-    pub headline: Box<[u8]>,
-    pub lede: Box<[u8]>,
-}
 
 /// Project ownership (temper/docs/design/domain/areas.md, 2 and 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -267,12 +248,14 @@ pub enum Value {
     Rule(LandingRule),
     Charter(u32),
     Questions(temper_engine_domain_forge_change::Route),
-    Ways(ProjectWays),
+    /// An empty, retired setting retained for stored rows.
+    Ways,
     Classes(temper_protocol_reaches::Classes),
     /// A charter's line (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
     CharterWords(Box<[u8]>),
     /// A project's headline and lede (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
-    ProjectWords(ProjectWords),
+    /// An empty, retired setting retained for stored rows.
+    ProjectWords,
     /// A goal template's work (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
     Goal(TemplateGoal),
     Follow(Follow),
@@ -290,7 +273,7 @@ pub struct SizedValue {
     pub size: u32,
 }
 
-/// The value of a project's kind 6, 7 or 8 with none stored
+/// The value of a project's kind 6 or 8 with none stored
 /// (temper/docs/design/protocol/configuration/stock.md).
 #[must_use]
 pub fn project_stock(kind: u32) -> Option<SizedValue> {
@@ -301,14 +284,6 @@ pub fn project_stock(kind: u32) -> Option<SizedValue> {
             let record = v1::ProjectQuestions { route: questions_route_to_record(&route) };
             Some(SizedValue {
                 value: Value::Questions(route),
-                size: record.measure(&v1::CEILINGS).expect("stock value within ceilings"),
-            })
-        }
-        7 => {
-            let ways = ProjectWays { drafts: true, goals: false, changes: false, way: 0 };
-            let record = project_ways_to_record(&ways);
-            Some(SizedValue {
-                value: Value::Ways(ways),
                 size: record.measure(&v1::CEILINGS).expect("stock value within ceilings"),
             })
         }
@@ -441,7 +416,8 @@ pub enum Refusal {
     Value,
     Replaced,
     Retired,
-    Way,
+    RetiredWays,
+    RetiredProjectWords,
     Classes(temper_protocol_reaches::Refusal),
     /// Invalid setting words (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
     Words,
@@ -543,7 +519,8 @@ impl Refusal {
             Self::FollowBranch => b"a branch past forge.name_bytes",
             Self::FollowFixed => b"its source and target are fixed; remove it and add another",
             Self::Words => b"words that are empty, past their bound, not UTF-8 or holding a control character",
-            Self::Way => b"a way that is not a template the project offers",
+            Self::RetiredWays => b"kind 7, a project's ways, is retired: a project's ways are its .temper/ways files",
+            Self::RetiredProjectWords => b"kind 10, a project's words, is retired",
             Self::Landing { .. }
             | Self::LandingCarrier
             | Self::Agent { .. }
@@ -666,10 +643,10 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Goal(_)
                     | Value::Follow(_)
                     | Value::Dependency(_)
@@ -688,11 +665,11 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Goal(_)
                     | Value::Follow(_)
                     | Value::Dependency(_)
@@ -712,11 +689,11 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Goal(_)
                     | Value::Follow(_)
                     | Value::Dependency(_)
@@ -734,7 +711,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 | Value::Charter(_)
                 | Value::Goal(_)
                 | Value::Questions(_)
-                | Value::Ways(_)
+                | Value::Ways
                 | Value::Limits(_)
                 | Value::CharterWords(_)
                 | Value::Classes(_)
@@ -744,7 +721,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                 | Value::Gates(_)
                 | Value::Welcome(_)
                 | Value::ProjectTriager(_)
-                | Value::ProjectWords(_),
+                | Value::ProjectWords,
             ) => return Err(Refusal::Value),
             None => return Ok(()),
         },
@@ -762,7 +739,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Goal(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Limits(_)
                     | Value::CharterWords(_)
                     | Value::Classes(_)
@@ -772,7 +749,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Gates(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
+                    | Value::ProjectWords,
                 ) => Err(Refusal::Value),
             };
         }
@@ -785,7 +762,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Goal(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Limits(_)
                     | Value::CharterWords(_)
                     | Value::Classes(_)
@@ -795,7 +772,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Gates(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
+                    | Value::ProjectWords,
                 ) => Err(Refusal::Value),
             };
         }
@@ -812,7 +789,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Goal(_)
                     | Value::Limits(_)
                     | Value::CharterWords(_)
@@ -822,33 +799,12 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Gates(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
+                    | Value::ProjectWords,
                 ) => Err(Refusal::Value),
             };
         }
-        Kind::ProjectWays => {
-            return match &item.value {
-                Some(Value::Ways(_)) | None => Ok(()),
-                Some(
-                    Value::Dependency(_)
-                    | Value::Follow(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Goal(_)
-                    | Value::Questions(_)
-                    | Value::Limits(_)
-                    | Value::CharterWords(_)
-                    | Value::Classes(_)
-                    | Value::ProjectAreas(_)
-                    | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
-                ) => Err(Refusal::Value),
-            };
-        }
+        Kind::ProjectWays => return if item.value.is_some() { Err(Refusal::RetiredWays) } else { Ok(()) },
+        Kind::ProjectWords => return if item.value.is_some() { Err(Refusal::RetiredProjectWords) } else { Ok(()) },
         Kind::CharterWords => {
             return match &item.value {
                 Some(Value::CharterWords(line)) => {
@@ -867,7 +823,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Charter(_)
                     | Value::Goal(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::ProjectAreas(_)
                     | Value::AgentFigures(_)
@@ -875,37 +831,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Gates(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
-                ) => Err(Refusal::Value),
-            };
-        }
-        Kind::ProjectWords => {
-            return match &item.value {
-                Some(Value::ProjectWords(words)) => {
-                    if words_fit(&words.headline, HEADLINE_BYTES) && words_fit(&words.lede, LEDE_BYTES) {
-                        Ok(())
-                    } else {
-                        Err(Refusal::Words)
-                    }
-                }
-                None => Ok(()),
-                Some(
-                    Value::Dependency(_)
-                    | Value::Follow(_)
-                    | Value::Rule(_)
-                    | Value::Charter(_)
-                    | Value::Goal(_)
-                    | Value::Questions(_)
-                    | Value::Ways(_)
-                    | Value::Limits(_)
-                    | Value::CharterWords(_)
-                    | Value::Classes(_)
-                    | Value::ProjectAreas(_)
-                    | Value::AgentFigures(_)
-                    | Value::Landing(_)
-                    | Value::Gates(_)
-                    | Value::Welcome(_)
-                    | Value::ProjectTriager(_),
+                    | Value::ProjectWords,
                 ) => Err(Refusal::Value),
             };
         }
@@ -921,11 +847,11 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Charter(_)
                     | Value::Goal(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Landing(_)
                     | Value::Gates(_)
                     | Value::Welcome(_)
@@ -945,10 +871,10 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Goal(_)
                     | Value::Follow(_)
                     | Value::Dependency(_)
@@ -968,11 +894,11 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Charter(_)
                     | Value::Goal(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Landing(_)
                     | Value::Gates(_)
                     | Value::ProjectAreas(_)
@@ -996,11 +922,11 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Goal(_),
                 ) => Err(Refusal::Value),
             };
@@ -1020,11 +946,11 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Goal(_),
                 ) => Err(Refusal::Value),
             };
@@ -1037,11 +963,11 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Classes(_)
                     | Value::Limits(_)
                     | Value::CharterWords(_)
-                    | Value::ProjectWords(_)
+                    | Value::ProjectWords
                     | Value::Goal(_)
                     | Value::Follow(_)
                     | Value::Dependency(_)
@@ -1061,7 +987,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Rule(_)
                     | Value::Charter(_)
                     | Value::Questions(_)
-                    | Value::Ways(_)
+                    | Value::Ways
                     | Value::Limits(_)
                     | Value::CharterWords(_)
                     | Value::Classes(_)
@@ -1071,7 +997,7 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
                     | Value::Gates(_)
                     | Value::Welcome(_)
                     | Value::ProjectTriager(_)
-                    | Value::ProjectWords(_),
+                    | Value::ProjectWords,
                 ) => Err(Refusal::Value),
             };
         }

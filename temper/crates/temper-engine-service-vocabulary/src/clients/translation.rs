@@ -273,20 +273,10 @@ mod tests {
 
     #[test]
     fn a_clients_project_ways_reaches_the_root_typed() {
-        use temper_engine_domain_forge::settings::{ProjectWays, TemplateGoal, Value};
+        use temper_engine_domain_forge::settings::{TemplateGoal, Value};
         for (kind, scope, number, value) in [
-            (7, 1, 1, Value::Ways(ProjectWays { drafts: true, goals: false, changes: true, way: 4 })),
             (8, 1, 1, Value::Classes(temper_protocol_reaches::Classes::stock())),
             (9, 0, 1, Value::CharterWords(b"Reviews changes".as_slice().into())),
-            (
-                10,
-                1,
-                1,
-                Value::ProjectWords(temper_engine_domain_forge::settings::ProjectWords {
-                    headline: b"Our way".as_slice().into(),
-                    lede: b"We review changes.".as_slice().into(),
-                }),
-            ),
             (11, 0, 4, Value::Goal(TemplateGoal { design: true, close_out: true })),
         ] {
             let bytes = temper_engine_smith::kinds::encode(&value);

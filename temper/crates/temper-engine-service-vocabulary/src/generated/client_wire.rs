@@ -1801,15 +1801,6 @@ pub fn branch_path_to_record(value: &temper_engine_domain::ways::Path) -> Result
 }
 
 #[must_use]
-pub fn project_words_to_record(value: &temper_engine_domain_forge::settings::ProjectWords) -> temper_client_protocol_wire::v1::ProjectWords {
-    let temper_engine_domain_forge::settings::ProjectWords { headline: field_000000, lede: field_000001 } = value;
-    temper_client_protocol_wire::v1::ProjectWords {
-        headline: field_000000.clone(),
-        lede: field_000001.clone()
-    }
-}
-
-#[must_use]
 pub fn path_rule_to_record(value: &temper_engine_domain::ways::PathRule) -> temper_client_protocol_wire::v1::PathRule {
     let temper_engine_domain::ways::PathRule { paths: field_000000, review: field_000001, sign_off: field_000002, lands: field_000003 } = value;
     temper_client_protocol_wire::v1::PathRule {
@@ -1957,21 +1948,14 @@ pub fn ways_writing_to_record(value: &temper_engine_domain::ways::WaysWriting) -
 }
 
 pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) -> Result<temper_client_protocol_wire::v1::WaysPanel, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, words: field_000002, rules: field_000003, may_change: field_000004, files: field_000005, offered: field_000006, gallery: field_000007, writing: field_000008, own_ways: field_000009 } = value;
+    let temper_engine_domain::ways::WaysDocument { project: field_000000, own: field_000001, rules: field_000002, may_change: field_000003, files: field_000004, offered: field_000005, gallery: field_000006, writing: field_000007, own_ways: field_000008 } = value;
     Ok(temper_client_protocol_wire::v1::WaysPanel {
         project: *field_000000,
         own: branch_path_to_record(field_000001)?,
-        words: match field_000002 {
-            Some(item) => {
-                let converted = project_words_to_record(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        rules: path_rules_to_record(field_000003)?,
-        may_change: *field_000004,
+        rules: path_rules_to_record(field_000002)?,
+        may_change: *field_000003,
         files: {
-            let source = field_000005;
+            let source = field_000004;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_FILES.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -1981,7 +1965,7 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             translated
         },
         offered: {
-            let source = field_000006;
+            let source = field_000005;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_OFFERED.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -1991,7 +1975,7 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             translated
         },
         gallery: {
-            let source = field_000007;
+            let source = field_000006;
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::WAYS_PANEL_GALLERY.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
@@ -2000,14 +1984,14 @@ pub fn ways_panel_to_record(value: &temper_engine_domain::ways::WaysDocument) ->
             }
             translated
         },
-        writing: match field_000008 {
+        writing: match field_000007 {
             Some(item) => {
                 let converted = ways_writing_to_record(item);
                 Some(converted)
             }
             None => None,
         },
-        own_ways: *field_000009
+        own_ways: *field_000008
     })
 }
 

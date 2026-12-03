@@ -139,7 +139,7 @@ fn opening(
         WaysState::Shown(_) => {}
     }
     let path = ways.path().expect("the ways read is shown");
-    crate::common::ways::head(b, ways, project_name, w);
+    crate::common::ways::head(b, project_name, w);
     b.open(Role::Group);
     b.name(&w.say(Word::SettingsHowTab, &[]));
     b.style(look::WAYS_PANEL);

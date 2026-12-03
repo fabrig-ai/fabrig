@@ -5,10 +5,7 @@ use std::{
     cmp::Reverse,
     collections::{BTreeMap, BTreeSet},
 };
-use temper_client_domain::{
-    forge::ways::Ways,
-    pages::{rail, work},
-};
+use temper_client_domain::pages::{rail, work};
 use work::{Belongs, Card, Change, Goal, Item, Milestone, Where};
 
 // The sibling public-address sweep uses 2,000 independently replayable seeds.
@@ -365,22 +362,11 @@ fn cards(section: &List<Card>) -> Vec<PlacedCard> {
     cards
 }
 
-fn ways(rng: &mut Rng) -> Ways {
-    Ways { drafts: rng.chance(500), goals: rng.chance(500), changes: rng.chance(500), way: small_count(rng) }
-}
-
-fn check_shown(filters: &work::Filters, settings: Option<Ways>, seed: u64) {
-    let overrides = settings
-        .map_or_else(work::Overrides::default, |ways| work::Overrides { goals: !ways.goals, changes: !ways.changes });
-    let shown = work::shown(filters, overrides);
+fn check_shown(filters: &work::Filters, seed: u64) {
     assert_eq!(
-        shown,
-        work::Shown {
-            goals: filters.goals != 0 && settings.is_none_or(|ways| ways.goals),
-            changes: filters.changes != 0 && settings.is_none_or(|ways| ways.changes),
-            chats: filters.chats != 0,
-        },
-        "seed {seed}: C7 nonempty filters and read Hidden overrides, settings {settings:?}"
+        work::shown(filters),
+        work::Shown { goals: filters.goals != 0, changes: filters.changes != 0, chats: filters.chats != 0 },
+        "seed {seed}: C7 nonempty filters"
     );
 }
 
@@ -394,19 +380,13 @@ fn sweep(seed: u64) {
     let oracle = Oracle::new(&facts);
     let before = work::place(&facts, now);
     oracle.check(&before, now, seed);
-    let first = ways(&mut rng);
-    let mut second = ways(&mut rng);
-    if second == first {
-        second.drafts = !second.drafts;
-    }
-    // Away is shown by the classes or an on Away row, independently of kind 7.
+    // Away is shown by the classes or an on Away row, independently of Work filters.
     let classes_ask = rng.chance(500);
     let away_on = rng.chance(500);
     let mut revisions = Vec::new();
-    check_shown(&before.filters, None, seed);
-    for settings in [first, second] {
-        check_shown(&before.filters, Some(settings), seed);
-        rail.away = classes_ask || away_on;
+    check_shown(&before.filters, seed);
+    for away in [rail.away, classes_ask || away_on] {
+        rail.away = away;
         revisions.push(check_rail(&rail, seed));
     }
     let [old, new] = revisions.as_slice() else { panic!("two settings revisions") };

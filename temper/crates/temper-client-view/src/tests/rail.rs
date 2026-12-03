@@ -30,8 +30,7 @@ fn children(nodes: &[Node]) -> Vec<&Node> {
 
 #[test]
 fn the_new_box_is_a_link_to_new_chat() {
-    use d::forge::ways::Ways;
-    for (drafts, ask) in [(false, false), (false, true), (true, false), (true, true)] {
+    for ask in [false, true] {
         let (mut root, watch, ..) = f::root_at_with_values(
             Address::Home { project: f::PROJECT },
             &f::domain_limits(),
@@ -40,8 +39,6 @@ fn the_new_box_is_a_link_to_new_chat() {
             None,
             None,
             Some(&[]),
-            Some(Ways { drafts, ..Ways::STOCK }),
-            false,
             true,
         );
         if ask {
@@ -639,8 +636,7 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
         (Address::Home { project: f::PROJECT }, b"Home".as_slice(), false),
         (Address::Ask { project: f::PROJECT }, b"Ask temper".as_slice(), true),
     ] {
-        let (mut root, me, _, settings, ..) =
-            f::home_root(&f::domain_limits(), List::with_capacity(0), Some(&[]), false);
+        let (mut root, me, _, settings, ..) = f::home_root(&f::domain_limits(), List::with_capacity(0), Some(&[]));
         let me_document = f::asking_me(root.pages().me(root.client()).unwrap().clone());
         let mut out = Queue::uncapped();
         let env = Env { now: Time::ZERO, wall: f::NOW, limits: f::domain_limits() };
@@ -978,18 +974,10 @@ fn the_terminal_numbers_the_rail_and_keeps_the_first_line() {
 }
 
 #[test]
-fn kind_seven_changes_no_navigation_entry() {
-    use d::forge::ways::Ways;
-    for (ways, refused, people) in [
-        (Some(Ways { goals: true, changes: true, ..Ways::STOCK }), false, None),
-        (None, false, None),
-        (None, true, None),
-        (Some(Ways::STOCK), false, None),
-        (Some(Ways::STOCK), false, Some(1)),
-        (Some(Ways::STOCK), false, Some(2)),
-    ] {
+fn navigation_keeps_the_project_pages_and_current_entry() {
+    for people in [None, Some(1), Some(2)] {
         let address = Address::Changes { project: f::PROJECT };
-        let mut root = if refused { f::root_with_refused_ways(address) } else { f::root_with_ways(address, ways) };
+        let mut root = f::root_for(address);
         if let Some(people) = people {
             with_people(&mut root, people);
         }
@@ -1052,7 +1040,7 @@ fn deliver_count(root: &mut d::Domain, watch: Token, count: u32, cut: bool) {
 
 #[test]
 fn the_switch_shows_when_a_fresh_projects_classes_read_as_stock() {
-    let root = f::root_with_ways(Address::Home { project: f::PROJECT }, Some(d::forge::ways::Ways::STOCK));
+    let root = f::root_for(Address::Home { project: f::PROJECT });
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
         let node = &styled(view.tree(), look::AWAY)[0];
         assert_eq!(node.role, Role::Button);
@@ -1070,7 +1058,7 @@ fn the_switch_shows_when_a_fresh_projects_classes_read_as_stock() {
 }
 #[test]
 fn a_goal_alone_does_not_show_the_switch() {
-    let (mut root, me, _, _, _, _, _, _, _) = f::root_at_with_values(
+    let (mut root, me, _, _, _, _, _, _, _) = f::root_at_with_classes(
         Address::Home { project: f::PROJECT },
         &f::domain_limits(),
         b"Shop",
@@ -1078,9 +1066,8 @@ fn a_goal_alone_does_not_show_the_switch() {
         None,
         None,
         Some(&[]),
-        None,
-        false,
         true,
+        None,
     );
     with_goal_fact(&mut root, me, Some(true));
     assert!(!root.away_on(f::PROJECT, f::NOW));
@@ -1104,7 +1091,7 @@ fn the_switch_shows_across_projects_with_stock_classes() {
         (Address::Home { project: f::PROJECT }, pages::away::Act::Toggle { project: f::PROJECT }),
         (Address::AllHome, pages::away::Act::ToggleAll),
     ] {
-        let mut root = f::root_with_ways(Address::Home { project: f::PROJECT }, Some(d::forge::ways::Ways::STOCK));
+        let mut root = f::root_for(Address::Home { project: f::PROJECT });
         f::root_event(&mut root, Event::Went { place: d::Place::Address(address.clone()) });
         let mut view = f::page_view(&root);
         let node = &styled(view.tree(), look::AWAY)[0];

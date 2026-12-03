@@ -398,18 +398,13 @@ fn project_inbox(project: u32) -> Address {
     }
 }
 #[test]
-fn an_asking_proposal_of_a_projects_ways_reaches_its_needs_and_its_rail() {
+fn an_asking_proposal_of_a_projects_questions_reaches_its_needs_and_its_rail() {
     use jig_client_kit::harness::Until;
     use skein_fake_person::{Find, Step, Target};
     use skein_ui::Role;
     use skein_world::domain::Verdict;
-    let value = temper_engine_domain_forge::settings::Value::Ways(temper_engine_domain_forge::settings::ProjectWays {
-        drafts: true,
-        goals: true,
-        changes: false,
-        way: 0,
-    });
-    let item = temper_engine_domain_world::kinds::item(7, PROJECT, 1, &value);
+    let value = temper_engine_domain_forge::settings::Value::Questions(temper_engine_domain_forge_change::Route::Up);
+    let item = temper_engine_domain_world::kinds::item(6, PROJECT, 1, &value);
     let (mut world, agent, task, proposal) = propose(false, Some(Box::new([item])));
     let inbox = text(&mut world, agent, &[b"inbox", b"--project", b"1", b"--json"]);
     assert!(inbox.contains("\"projects\":[1]"), "{inbox}");
@@ -419,7 +414,7 @@ fn an_asking_proposal_of_a_projects_ways_reaches_its_needs_and_its_rail() {
     see(&mut world, person, Find::exactly_named(Role::Link, b"Needs you 1"));
     assert_eq!(rail(&world, person, PROJECT), 1);
     world.go(person, Address::Chat { task });
-    see(&mut world, person, Find::text(b"Goals: shown"));
+    see(&mut world, person, Find::text(b"Questions: asked of me too"));
     world.go(person, project_inbox(PROJECT));
     open_proposal_under_needs(&mut world, person, WAYS_REASON);
     assert_eq!(world.root(person).person().pages().inbox().expect("project inbox").cards.len(), 1);

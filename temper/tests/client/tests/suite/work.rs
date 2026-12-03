@@ -115,25 +115,7 @@ fn configuration(limits: &mut engine::Limits) -> engine::Config {
     let mut projects: skein_lib::Map<u32, Box<[engine::LandingRule]>> = skein_lib::Map::with_capacity(1);
     projects.insert(FIRST, Box::new([landing.clone()])).expect("first project's landing");
     config.kinds_stock = engine::landing_stock(&[landing], &projects, 1, 4);
-    let mut stock = config.kinds_stock.into_vec();
-    for project in [FIRST, SECOND] {
-        stock.push(temper_engine_domain_forge::settings::Stock {
-            kind: 7,
-            scope: project,
-            number: 1,
-            value: temper_engine_domain_forge::settings::SizedValue {
-                size: 0,
-                value: temper_engine_domain_forge::settings::Value::Ways(
-                    temper_engine_domain_forge::settings::ProjectWays {
-                        drafts: true,
-                        goals: true,
-                        changes: true,
-                        way: 0,
-                    },
-                ),
-            },
-        });
-    }
+    let stock = config.kinds_stock.into_vec();
     config.kinds_stock = stock.into_boxed_slice();
     config
 }

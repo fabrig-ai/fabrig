@@ -65,7 +65,6 @@ fn largest_roots_stay_within_decoded_bounds() {
             SettingsTier,
             RepositoryGates,
             ProjectGates,
-            ProjectWays,
             ProjectClasses,
             Dependency,
             FollowsPanel,

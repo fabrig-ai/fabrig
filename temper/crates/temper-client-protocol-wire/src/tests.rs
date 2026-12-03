@@ -1291,28 +1291,6 @@ fn ways_panel_round_trips() {
     let bytes = crate::watching(&watch);
     assert_eq!(crate::decode_watching(&bytes, &limits), Some(watch));
     assert_eq!(crate::decode_watching(&fixtures::trailing(&bytes), &limits), None);
-    for parts in [
-        v1::ProjectWords { headline: b"h".as_slice().into(), lede: b"l".as_slice().into() },
-        v1::ProjectWords { headline: Box::new([b'h'; 120]), lede: Box::new([b'l'; 480]) },
-    ] {
-        let expected_size = parts.headline.len() + parts.lede.len() + 8;
-        let words = parts;
-        let mut writer = skein_lib::Writer::new(
-            usize::try_from(words.measure(&v1::CEILINGS).expect("within ceilings")).expect("words size"),
-        );
-        words.write(&v1::CEILINGS, &mut writer).expect("measured words fit");
-        let bytes = writer.finish();
-        assert_eq!(bytes.len(), expected_size, "two text lengths and their bytes");
-        let mut reader = Reader::new(&bytes);
-        assert_eq!(v1::ProjectWords::decode(&limits, &mut reader), Ok(words.clone()));
-        assert!(reader.is_empty());
-        let panel = crate::decode_ways_panel(fixed_value("record_ways_panel_smallest.bin"), &limits)
-            .expect("smallest ways panel");
-        let panel = v1::WaysPanel { words: Some(words), ..panel };
-        let bytes = crate::ways_panel(&panel);
-        assert_eq!(crate::decode_ways_panel(&bytes, &limits), Some(panel));
-        assert_eq!(crate::decode_ways_panel(&fixtures::trailing(&bytes), &limits), None);
-    }
     for bytes in [fixed_value("record_ways_panel_smallest.bin"), fixed_value("record_ways_panel_full.bin")] {
         let record = crate::decode_ways_panel(bytes, &v1::CEILINGS).expect("ways_panel fixed-rule value");
         assert_eq!(crate::ways_panel(&record).as_ref(), bytes);
@@ -2688,3 +2666,52 @@ fn fixed_value(name: &str) -> &'static [u8] {
 }
 
 mod work;
+
+#[test]
+fn previous_client_layouts_drop_project_settings_and_the_panels_words() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::{Buffer, bytes::concat};
+
+    let current = crate::CLIENT_SCHEMA;
+    let previous = current
+        .replace("dropped drafts: bool = false dropped goals: bool = false dropped changes: bool = false dropped way: u32 = 0", "drafts: bool goals: bool changes: bool way: u32")
+        .replace("dropped headline: text 120 = \"\" dropped lede: text 480 = \"\"", "headline: text 120 lede: text 480")
+        .replace("dropped words: option ProjectWords = none", "words: option ProjectWords");
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let new = schema::parse(current.as_bytes()).unwrap();
+    let words = b"\x00\x00\x00\x04Head\x00\x00\x00\x04Lede";
+    let panel_bytes = fixed_value("record_ways_panel_smallest.bin");
+    let panel = crate::decode_ways_panel(panel_bytes, &v1::CEILINGS).unwrap();
+    let own_bytes = panel.own.measure(&v1::CEILINGS).unwrap();
+    let end_of_path = 6 + usize::try_from(own_bytes).unwrap(); // version, project and own path.
+    let (prefix, suffix) = panel_bytes.split_at_checked(end_of_path).expect("path ends within panel");
+    let old_panel = concat(&[prefix, &[1], words, suffix]);
+    for (name, old_bytes, new_bytes, defaults) in [
+        (
+            b"ProjectWays".as_slice(),
+            b"\x01\x01\x01\x00\x00\x00\x2a".as_slice(),
+            b"".as_slice(),
+            Box::from([0; 7].as_slice()),
+        ),
+        (b"ProjectWords".as_slice(), words.as_slice(), b"".as_slice(), Box::from([0; 8].as_slice())),
+        (b"WaysPanel".as_slice(), old_panel.as_ref(), panel_bytes, concat(&[prefix, &[0], suffix])),
+    ] {
+        let old_root = old.root(name, None).unwrap();
+        let new_root = new.root(name, None).unwrap();
+        let read = Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
+        let mut work = Workspace::new();
+        let mut out = Buffer::with_capacity(u32::try_from(old_bytes.len()).unwrap());
+        assert!(work.fit(&read));
+        read.convert(old_bytes, &mut out, &mut work).unwrap();
+        assert_eq!(out.as_slice(), new_bytes);
+        let write = Plan::between(Mode::Keep, &new, new_root, &[], &old, old_root, &[]).unwrap();
+        assert!(work.fit(&write));
+        write.convert(new_bytes, &mut out, &mut work).unwrap();
+        assert_eq!(out.as_slice(), defaults.as_ref());
+    }
+    assert_eq!(v1::ProjectWays::decode(&v1::CEILINGS, &mut Reader::new(b"")), Ok(v1::ProjectWays {}));
+    assert_eq!(v1::ProjectWords::decode(&v1::CEILINGS, &mut Reader::new(b"")), Ok(v1::ProjectWords {}));
+}

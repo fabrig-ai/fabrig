@@ -9,8 +9,7 @@ use crate::{
     pages::rail::{self, Facts, New, Parts, Tabs},
 };
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
-use skein_lib::{List, Writer};
-use temper_client_protocol_wire::v1::Record;
+use skein_lib::List;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 const OTHER: u32 = 2;
@@ -157,20 +156,14 @@ fn project_domain(second: Option<c::PartyKind>) -> Domain {
                 jig_client::UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
         } = request
             && let w::Read::Setting(setting) = &wire::decode_reading(&record.bytes, &w::CEILINGS).expect("reading").read
-            && (setting.kind == 7 || setting.kind == 8)
+            && setting.kind == 8
         {
-            let ways = w::ProjectWays { drafts: true, goals: false, changes: false, way: 0 };
-            let mut writer = Writer::new(
-                usize::try_from(ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                    .expect("ways size"),
-            );
-            ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("ways bytes");
             let answer = w::SettingAnswer {
                 areas_from: None,
                 combine_from: None,
                 files: List::with_capacity(0),
                 revision: None,
-                value: if setting.kind == 7 { Some(writer.finish()) } else { None },
+                value: None,
             };
             up(
                 &mut root,

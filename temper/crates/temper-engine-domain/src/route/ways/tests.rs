@@ -115,43 +115,6 @@ fn goal_template() -> core::Template {
     }
 }
 
-#[test]
-fn start_skips_requester_ended_templates_even_when_lowest_or_configured() {
-    let mut config = resume_fixture::config(7);
-    let goal = goal_template();
-    let mut milestone = goal.clone();
-    milestone.number = 1;
-    milestone.flags.ended_by = jig_domain_tasks::EndedBy::Requester;
-    milestone.executor = TemplateExecutor::Chosen;
-    config.core.defaults.templates = Box::new([milestone, goal]);
-    let (domain, _) = resume_fixture::root_with_config_and_limits(config, &resume_fixture::limits());
-    for (way, expected) in
-        [(0, ways::Start::Goal { charter: COORDINATOR, design: false, close_out: false }), (1, ways::Start::Chat)]
-    {
-        let items = [ways::Item {
-            kind: 7,
-            scope: PROJECT,
-            number: 1,
-            edit: ways::Edit::Set(settings::Value::Ways(settings::ProjectWays {
-                drafts: true,
-                goals: true,
-                changes: true,
-                way,
-            })),
-        }];
-        assert_eq!(
-            project_ways::start(
-                &test_access::core(&domain.engine).project_templates(PROJECT),
-                &domain.forge,
-                domain.config.forge_connector,
-                PROJECT,
-                &items
-            ),
-            expected
-        );
-    }
-}
-
 fn repository(home: bool, number: u32, name: &[u8]) -> forge::Repository {
     let mut repository = crate::tests::owned_repository(1);
     repository.project = PROJECT;
@@ -328,114 +291,24 @@ fn repositories(domain: &mut Domain, env: &Env<Limits>, home: bool) {
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table checks the project inputs and the roles those inputs run")]
-fn inputs_gather_the_repository_start_and_readers_roles() {
-    // Kind 11 encodes two bools (temper/docs/design/protocol/configuration/settings-kinds.md, 1).
-    const GOAL_BYTES: u32 = 2;
-    let both = settings::TemplateGoal { design: true, close_out: true };
-    for (name, adopted, home, goal, way, (held, laid), expected_repository, expected_start) in [
-        ("no repository", false, false, false, 0, (&[][..], false), None, ways::Start::Chat),
-        ("first adopted", true, false, false, 0, (&[][..], false), Some(b"first".as_slice()), ways::Start::Chat),
-        ("home", true, true, false, 0, (&[][..], false), Some(b"home".as_slice()), ways::Start::Chat),
-        (
-            "another template's",
-            true,
-            true,
-            true,
-            4,
-            (&[1, 2][..], false),
-            Some(b"home".as_slice()),
-            ways::Start::Goal { charter: COORDINATOR, design: false, close_out: false },
-        ),
-        (
-            "goal designs",
-            true,
-            true,
-            true,
-            4,
-            (&[][..], true),
-            Some(b"home".as_slice()),
-            ways::Start::Goal { charter: COORDINATOR, design: true, close_out: true },
-        ),
-        (
-            "goal held",
-            true,
-            true,
-            true,
-            4,
-            (&[4][..], false),
-            Some(b"home".as_slice()),
-            ways::Start::Goal { charter: COORDINATOR, design: true, close_out: true },
-        ),
-        (
-            "goal plans",
-            true,
-            true,
-            true,
-            4,
-            (&[][..], false),
-            Some(b"home".as_slice()),
-            ways::Start::Goal { charter: COORDINATOR, design: false, close_out: false },
-        ),
-        (
-            "default goal",
-            false,
-            false,
-            true,
-            0,
-            (&[][..], false),
-            None,
-            ways::Start::Goal { charter: COORDINATOR, design: false, close_out: false },
-        ),
-        ("missing template", false, false, true, 9, (&[][..], false), None, ways::Start::Chat),
+fn inputs_gather_the_repository_and_readers_roles_for_the_own_path() {
+    for (name, adopted, home, expected_repository) in [
+        ("no repository", false, false, None),
+        ("first adopted", true, false, Some(b"first".as_slice())),
+        ("home", true, true, Some(b"home".as_slice())),
     ] {
         let (mut domain, env) = fixture();
         if adopted {
             repositories(&mut domain, &env, home);
         }
-        for &number in held {
-            domain.forge.keep_settings(
-                &env.with(env.limits.forge),
-                1,
-                None,
-                &[settings::Asked {
-                    kind: 11,
-                    scope: 0,
-                    number,
-                    edit: settings::Edit::Set(settings::SizedValue {
-                        value: settings::Value::Goal(both),
-                        size: GOAL_BYTES,
-                    }),
-                }],
-                &mut Queue::uncapped(),
-            );
-        }
-        let mut items = List::uncapped();
-        items
-            .push(ways::Item {
-                kind: 7,
-                scope: PROJECT,
-                number: 1,
-                edit: ways::Edit::Set(settings::Value::Ways(settings::ProjectWays {
-                    drafts: true,
-                    goals: goal,
-                    changes: true,
-                    way,
-                })),
-            })
-            .unwrap();
-        if laid {
-            items
-                .push(ways::Item { kind: 11, scope: 0, number: 4, edit: ways::Edit::Set(settings::Value::Goal(both)) })
-                .unwrap();
-        }
-        let got = read_inputs(&mut domain, &env, PROJECT, READER, items.as_slice(), None, None);
+        let got = read_inputs(&mut domain, &env, PROJECT, READER, &[], None, None);
         let repository = match &got.repository {
             Some(repository) => Some(repository.name.as_ref()),
             None => None,
         };
         assert_eq!(repository, expected_repository, "{name}");
         assert_eq!(got.branch.as_ref(), if adopted { b"trunk".as_slice() } else { b"main" }, "{name}");
-        assert_eq!(got.start, expected_start, "{name}");
+        assert_eq!(got.start, ways::Start::Chat, "{name}");
         let mut catch_up = false;
         let mut drawn_design = false;
         let mut drawn_close_out = false;
@@ -444,14 +317,7 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
             drawn_design |= stop.words.as_ref() == b"design";
             drawn_close_out |= stop.words.as_ref() == b"close-out";
         }
-        let (design, close_out, expected_catch_up) = match expected_start {
-            ways::Start::Chat => (false, false, false),
-            ways::Start::Goal { design, close_out, .. } => (design, close_out, true),
-            ways::Start::Way(_) => unreachable!("the ways document draws no recorded way"),
-        };
-        assert_eq!(catch_up, expected_catch_up, "{name}");
-        assert_eq!(drawn_design, design, "{name}");
-        assert_eq!(drawn_close_out, close_out, "{name}");
+        assert!(!catch_up && !drawn_design && !drawn_close_out, "{name}");
         assert_eq!(
             got.roles.as_ref(),
             [
@@ -520,7 +386,7 @@ fn inputs_gather_the_repository_start_and_readers_roles() {
             false,
             Some(TemplateExecutor::Charter(12)),
             RoleWords::Stock,
-            &["Chat", "Ask temper", "Drafter", "Coordinator", "Coding agent", "Reviewer", "Status agent"][..],
+            &["Chat", "Ask temper", "Drafter", "Coding agent", "Reviewer", "Status agent"][..],
         ),
         (
             false,
@@ -673,7 +539,6 @@ fn committed_rules_and_item_overlays_feed_the_same_inputs() {
     use jig_domain_core::settings::application;
     const RULE_BYTES: u32 = 32;
     let (mut domain, env) = fixture();
-    assert!(read_ways(&mut domain, &env, PROJECT, READER).unwrap().words.is_none());
     let rule = settings::LandingRule {
         sets: Box::new([]),
         pattern: forge::GatePattern {
@@ -733,26 +598,6 @@ fn committed_rules_and_item_overlays_feed_the_same_inputs() {
     let item = ways::Item { kind: 2, scope: PROJECT, number: 1, edit: ways::Edit::Remove };
     let got = read_inputs(&mut domain, &env, PROJECT, READER, &[item], None, None);
     assert_eq!(got.rules.as_ref(), [settings::Held { scope: PROJECT, number: 1, rule: stock }]);
-    let words = settings::ProjectWords {
-        headline: b"An owner approves every change".as_slice().into(),
-        lede: b"Agents make changes, then wait for an owner to approve them.".as_slice().into(),
-    };
-    domain.forge.keep_settings(
-        &env.with(env.limits.forge),
-        3,
-        None,
-        &[settings::Asked {
-            kind: 10,
-            scope: PROJECT,
-            number: 1,
-            edit: settings::Edit::Set(settings::SizedValue {
-                size: 120,
-                value: settings::Value::ProjectWords(words.clone()),
-            }),
-        }],
-        &mut Queue::uncapped(),
-    );
-    assert_eq!(read_ways(&mut domain, &env, PROJECT, READER).unwrap().words, Some(words));
     assert!(read_ways(&mut domain, &env, PROJECT.checked_add(1).unwrap(), READER).is_none());
 }
 
@@ -786,7 +631,7 @@ enum RoleWords {
     reason = "the view table keeps its independent role sources, instructions and held words in one fixture"
 )]
 fn roles_fixture(
-    goal: bool,
+    _goal: bool,
     review: bool,
     duplicate: bool,
     missing: bool,
@@ -855,7 +700,6 @@ fn roles_fixture(
     for (kind, number, value) in [
         (3, 1, settings::Value::Charter(3)),
         (3, 2, settings::Value::Charter(if duplicate { 3 } else { 4 })),
-        (7, 1, settings::Value::Ways(settings::ProjectWays { drafts: goal, goals: goal, changes: true, way: 4 })),
         (
             6,
             1,

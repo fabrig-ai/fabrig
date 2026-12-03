@@ -791,7 +791,6 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
     {
         for value in values {
             let (kind, project) = match value {
-                Proposed::Ways { project, .. } => (7, *project),
                 Proposed::Questions { project, .. } => (6, *project),
                 Proposed::Classes { project, .. } => (8, *project),
             };
@@ -821,12 +820,6 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
         if let Some(values) = root.forge().proposed(facts.key.number) {
             for value in values {
                 match value {
-                    Proposed::Ways { project, ways }
-                        if item.setting == (c::Setting::Application { kind: 7, scope: *project, number: 1 }) =>
-                    {
-                        proposed_ways(b, root, *project, *ways, words);
-                        rendered = true;
-                    }
                     Proposed::Questions { project, route }
                         if item.setting == (c::Setting::Application { kind: 6, scope: *project, number: 1 }) =>
                     {
@@ -849,7 +842,7 @@ fn settings_lines(b: &mut Builder, root: &temper_client_domain::Domain, facts: &
                         proposed_classes(b, classes, words);
                         rendered = true;
                     }
-                    Proposed::Ways { .. } | Proposed::Questions { .. } | Proposed::Classes { .. } => {}
+                    Proposed::Questions { .. } | Proposed::Classes { .. } => {}
                 }
             }
         }
@@ -959,40 +952,6 @@ fn setting_line(b: &mut Builder, value: &[u8]) {
     b.run(skein_ui::Run::Plain, value);
     b.close();
     b.close();
-}
-fn proposed_ways(
-    b: &mut Builder,
-    root: &temper_client_domain::Domain,
-    project: u32,
-    ways: temper_client_domain::forge::ways::Ways,
-    words: &Words,
-) {
-    for (word, value) in [
-        (Word::SettingsProposalDrafts, if ways.drafts { Word::SettingsProposalOn } else { Word::SettingsProposalOff }),
-        (
-            Word::SettingsProposalGoals,
-            if ways.goals { Word::SettingsProposalShown } else { Word::SettingsProposalHidden },
-        ),
-        (
-            Word::SettingsProposalChanges,
-            if ways.changes { Word::SettingsProposalShown } else { Word::SettingsProposalHidden },
-        ),
-    ] {
-        setting_line(b, &words.say(word, &[Hole::Name(words.say(value, &[]))]));
-    }
-    if let Some(me) = root.pages().me(root.client()) {
-        let selected = temper_client_domain::forge::ways::default_way(me, project, &ways);
-        for way in &crate::common::goals::ways(me, project, words) {
-            if Some(way.number) == selected {
-                setting_line(b, &words.say(Word::SettingsProposalWay, &[super::name(&way.name)]));
-                return;
-            }
-        }
-    }
-    setting_line(
-        b,
-        &words.say(Word::SettingsProposalWay, &[super::name(skein_lib::Decimal::of(u64::from(ways.way)).as_bytes())]),
-    );
 }
 /// The table's subjects in the settings order (client/pages/settings.md, 2, The card in a chat).
 pub(crate) fn class_objects(
@@ -1114,9 +1073,9 @@ fn setting_base(setting: c::Setting) -> Box<[u8]> {
         c::Setting::Application { kind: 13, number, .. } => (b"dependency".as_slice(), Some(number)),
         c::Setting::Application { kind: 6, scope, .. } => (b"project-questions".as_slice(), Some(scope)),
         c::Setting::Application { kind: 7, scope, .. } => (b"project-ways".as_slice(), Some(scope)),
+        c::Setting::Application { kind: 10, scope, .. } => (b"project-words".as_slice(), Some(scope)),
         c::Setting::Application { kind: 8, scope, .. } => (b"project-classes".as_slice(), Some(scope)),
         c::Setting::Application { kind: 9, number, .. } => (b"charter-words".as_slice(), Some(number)),
-        c::Setting::Application { kind: 10, scope, .. } => (b"project-words".as_slice(), Some(scope)),
         c::Setting::Application { kind: 4, scope, .. } => (b"project-landing".as_slice(), Some(scope)),
         c::Setting::Application { kind: 5, scope, .. } => (b"project-gates".as_slice(), Some(scope)),
         c::Setting::Application { kind: 14, scope, .. } => (b"project-areas".as_slice(), Some(scope)),

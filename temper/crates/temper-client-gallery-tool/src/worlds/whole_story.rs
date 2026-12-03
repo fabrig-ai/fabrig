@@ -4,7 +4,6 @@ use crate::driver::down;
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
 use skein_lib::{Env, List, Queue, Time, Token, Wall};
 use temper_client_domain::{Address, Domain, Event, Request};
-use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_fixtures::client_documents as documents;
 
@@ -591,23 +590,13 @@ pub(super) fn domain(name: &str, address: Address) -> Domain {
             Down::Read { read, what: Readable::Family { record, .. } } => {
                 let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).expect("whole-story read");
                 let bytes = match &reading.read {
-                    w::Read::Setting(setting) if setting.kind == 7 => {
-                        let ways = w::ProjectWays { drafts: false, goals: false, changes: false, way: 0 };
-                        let mut writer = skein_lib::Writer::new(
-                            usize::try_from(
-                                ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
-                            )
-                            .expect("ways size"),
-                        );
-                        ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("ways bytes");
-                        Some(wire::setting_answer(&w::SettingAnswer {
-                            areas_from: None,
-                            combine_from: None,
-                            files: List::with_capacity(0),
-                            revision: None,
-                            value: Some(writer.finish()),
-                        }))
-                    }
+                    w::Read::Setting(setting) if setting.kind == 8 => Some(wire::setting_answer(&w::SettingAnswer {
+                        areas_from: None,
+                        combine_from: None,
+                        files: List::with_capacity(0),
+                        revision: None,
+                        value: None,
+                    })),
                     _ => None,
                 };
                 step(

@@ -34,33 +34,23 @@ pub enum Meaning {
     Copies,
 }
 /// The row owning the settings' last request (client/pages/settings.md, 2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WaysRow {
-    Drafts,
-    Goals,
-    Changes,
-    Way(u32),
-}
 #[derive(Debug)]
 struct Entry {
     token: Token,
     meaning: Meaning,
-    row: Option<(u32, WaysRow)>,
 }
 #[derive(Debug)]
-#[expect(clippy::partial_pub_fields, reason = "pages share the selected ways row while binding storage stays private")]
 pub struct Bindings {
     entries: List<Entry>,
     next: u64,
     connector: u16,
     checks: u32,
     text_per_node: u32,
-    pub ways_row: Option<(u32, WaysRow)>,
 }
 impl Bindings {
     #[must_use]
     pub fn new(capacity: u32, checks: u32, connector: u16, text_per_node: u32) -> Self {
-        Self { entries: List::with_capacity(capacity), next: 0, connector, checks, text_per_node, ways_row: None }
+        Self { entries: List::with_capacity(capacity), next: 0, connector, checks, text_per_node }
     }
     #[must_use]
     pub const fn text_per_node(&self) -> u32 {
@@ -71,26 +61,9 @@ impl Bindings {
     }
     #[must_use]
     pub fn insert(&mut self, meaning: Meaning) -> Binding {
-        self.entry(meaning, None)
-    }
-    pub fn insert_way(&mut self, act: forge::ways::Act, row: WaysRow) -> Binding {
-        let forge::ways::Act::Set { project, .. } = act;
-        self.entry(Meaning::Ways(act), Some((project, row)))
-    }
-    pub fn remember(&mut self, token: Token) {
-        for entry in &self.entries {
-            if entry.token == token {
-                if let Some(row) = entry.row {
-                    self.ways_row = Some(row);
-                }
-                return;
-            }
-        }
-    }
-    fn entry(&mut self, meaning: Meaning, row: Option<(u32, WaysRow)>) -> Binding {
         self.next = self.next.checked_add(1).expect("binding tokens fit");
         let token = Token::new(self.next);
-        self.entries.push(Entry { token, meaning, row }).expect("form bindings fit");
+        self.entries.push(Entry { token, meaning }).expect("form bindings fit");
         Binding { owner: forge::words::owner(self.connector), token }
     }
 }

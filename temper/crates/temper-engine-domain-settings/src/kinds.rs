@@ -9,51 +9,6 @@ use temper_engine_domain_forge::{self as forge, settings};
 use temper_engine_domain_limits::Limits;
 
 #[must_use]
-pub fn way_refusal(facts: &Facts, staged: bool, asked: &settings::Asked) -> Option<Box<[u8]>> {
-    let value = match &asked.edit {
-        settings::Edit::Set(value) => &value.value,
-        settings::Edit::Remove | settings::Edit::Reset => return None,
-    };
-    let ways = match value {
-        settings::Value::Ways(ways) => ways,
-        settings::Value::Dependency(_)
-        | settings::Value::Follow(_)
-        | settings::Value::Rule(_)
-        | settings::Value::Charter(_)
-        | settings::Value::Goal(_)
-        | settings::Value::Questions(_)
-        | settings::Value::CharterWords(_)
-        | settings::Value::Classes(_)
-        | settings::Value::ProjectAreas(_)
-        | settings::Value::AgentFigures(_)
-        | settings::Value::Landing(_)
-        | settings::Value::Gates(_)
-        | settings::Value::Limits(_)
-        | settings::Value::Welcome(_)
-        | settings::Value::ProjectTriager(_)
-        | settings::Value::ProjectWords(_) => return None,
-    };
-    if ways.way == 0 {
-        return None;
-    }
-    // Project overrides change a template's fields, never whether its number is offered.
-    let values = if staged { facts.staged.as_deref().unwrap_or(&facts.current) } else { &facts.current };
-    for template in &values.templates {
-        if template.number == ways.way {
-            return None;
-        }
-    }
-    let number = Decimal::of(u64::from(ways.way));
-    let mut words = List::uncapped();
-    for part in [b"way ".as_slice(), number.as_bytes(), b" is not a template the project offers after this decision"] {
-        for &byte in part {
-            words.push(byte).expect("bounded way refusal");
-        }
-    }
-    Some(words.into_boxed())
-}
-
-#[must_use]
 pub fn approval_rule(asked: &settings::Asked) -> Option<&settings::LandingRule> {
     let value = match &asked.edit {
         settings::Edit::Set(value) => &value.value,
@@ -75,8 +30,8 @@ pub fn approval_rule(asked: &settings::Asked) -> Option<&settings::LandingRule> 
         | settings::Value::Limits(_)
         | settings::Value::Welcome(_)
         | settings::Value::ProjectTriager(_)
-        | settings::Value::ProjectWords(_)
-        | settings::Value::Ways(_) => return None,
+        | settings::Value::ProjectWords
+        | settings::Value::Ways => return None,
     };
     if rule.enforce && !rule.approvals.is_empty() { Some(rule) } else { None }
 }
@@ -387,16 +342,13 @@ pub fn restore(
                 continue;
             }
             let asked = settings::Asked { kind: key.kind, scope: key.scope, number: key.number, edit: edit.clone() };
-            let why = match way_refusal(facts, false, &asked) {
-                Some(_) => Some(settings::Refusal::Way.words()),
-                None => project_refusal(connector, config, facts, &asked, false).or(owner_refusal_words(
-                    facts,
-                    connector,
-                    &settings::Bounds { roles: owner_roles, ..*bounds },
-                    &asked,
-                    false,
-                )),
-            };
+            let why = project_refusal(connector, config, facts, &asked, false).or(owner_refusal_words(
+                facts,
+                connector,
+                &settings::Bounds { roles: owner_roles, ..*bounds },
+                &asked,
+                false,
+            ));
             if let Some(why) = why {
                 answer = application::Judged::Refuse { why };
                 refused = true;
@@ -461,8 +413,7 @@ pub fn judge(
         }
         settings::Judged::Refuse(_) => judgement(answer),
         settings::Judged::Accept { .. } | settings::Judged::Same => {
-            match way_refusal(facts, true, &asked)
-                .or(approval_refusal(connector, facts, &asked))
+            match approval_refusal(connector, facts, &asked)
                 .or(project_refusal(connector, config, facts, &asked, true))
                 .or(owner_refusal_words(
                     facts,

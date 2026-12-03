@@ -124,7 +124,7 @@ fn encode_value(value: &d::Value) -> w::SettingValue {
         d::Value::Rule(value) => {
             w::SettingValue::Rule(crate::generated::store::landing_rule_to_record(value).expect(FITS))
         }
-        d::Value::Ways(value) => w::SettingValue::Ways(crate::generated::store::project_ways_to_record(value)),
+        d::Value::Ways => w::SettingValue::Ways(w::ProjectWays {}),
         d::Value::Goal(value) => w::SettingValue::Goal(crate::generated::store::template_goal_to_record(value)),
         d::Value::AgentFigures(value) => {
             w::SettingValue::Agents(crate::generated::store::agent_figures_to_record(value))
@@ -142,9 +142,7 @@ fn encode_value(value: &d::Value) -> w::SettingValue {
         d::Value::Charter(number) => w::SettingValue::Charter(w::CharterValue { number: *number }),
         d::Value::Limits(values) => w::SettingValue::Limits(encode_limits(values)),
         d::Value::CharterWords(line) => w::SettingValue::Line(w::CharterWords { line: line.clone() }),
-        d::Value::ProjectWords(words) => {
-            w::SettingValue::Words(w::ProjectWords { headline: words.headline.clone(), lede: words.lede.clone() })
-        }
+        d::Value::ProjectWords => w::SettingValue::Words(w::ProjectWords {}),
     }
 }
 fn decode_value(value: w::SettingValue, bounds: &Bounds) -> Result<d::Value, Undecodable> {
@@ -166,7 +164,7 @@ fn decode_value(value: w::SettingValue, bounds: &Bounds) -> Result<d::Value, Und
             crate::generated::store::landing_rule_to_domain(value, &super::Context::bounded(bounds))
                 .or(Err(Undecodable::Malformed))?,
         ),
-        w::SettingValue::Ways(value) => d::Value::Ways(crate::generated::store::project_ways_to_domain(value)),
+        w::SettingValue::Ways(_) => d::Value::Ways,
         w::SettingValue::Goal(value) => d::Value::Goal(crate::generated::store::template_goal_to_domain(value)),
         w::SettingValue::Agents(value) => {
             d::Value::AgentFigures(crate::generated::store::agent_figures_to_domain(value))
@@ -189,12 +187,7 @@ fn decode_value(value: w::SettingValue, bounds: &Bounds) -> Result<d::Value, Und
             }
             d::Value::CharterWords(value.line)
         }
-        w::SettingValue::Words(value) => {
-            if !d::words_fit(&value.headline, d::HEADLINE_BYTES) || !d::words_fit(&value.lede, d::LEDE_BYTES) {
-                return Err(Undecodable::Malformed);
-            }
-            d::Value::ProjectWords(d::ProjectWords { headline: value.headline, lede: value.lede })
-        }
+        w::SettingValue::Words(_) => d::Value::ProjectWords,
     })
 }
 

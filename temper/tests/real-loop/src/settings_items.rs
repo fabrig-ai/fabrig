@@ -36,7 +36,7 @@ pub fn forge_items(stock: &[temper_engine_domain_forge::settings::Stock]) -> Vec
             }
             settings::Value::Goal(_)
             | settings::Value::Questions(_)
-            | settings::Value::Ways(_)
+            | settings::Value::Ways
             | settings::Value::CharterWords(_)
             | settings::Value::Classes(_)
             | settings::Value::ProjectAreas(_)
@@ -44,7 +44,7 @@ pub fn forge_items(stock: &[temper_engine_domain_forge::settings::Stock]) -> Vec
             | settings::Value::Landing(_)
             | settings::Value::Gates(_)
             | settings::Value::ProjectTriager(_)
-            | settings::Value::ProjectWords(_)
+            | settings::Value::ProjectWords
             | settings::Value::Dependency(_)
             | settings::Value::Follow(_) => {
                 unreachable!("these kinds have no stock defaults")

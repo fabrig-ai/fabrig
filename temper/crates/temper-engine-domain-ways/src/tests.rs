@@ -4,9 +4,7 @@ mod derivation;
 mod invariants;
 use super::*;
 use alloc::boxed::Box;
-use temper_engine_domain_forge_vocabulary::settings::{
-    Held, LandingRule, ProjectWays, RuleApproval, RuleGate, TemplateGoal, Value,
-};
+use temper_engine_domain_forge_vocabulary::settings::{Held, LandingRule, RuleApproval, RuleGate, Value};
 use temper_engine_domain_forge_vocabulary::{GateLast, GatePattern, JudgeFreshness};
 
 const PROJECT: u32 = 9;
@@ -34,10 +32,6 @@ fn review_rule() -> LandingRule {
     let mut rule = rule(GateLast::Open(Box::default()), true, true);
     rule.gates = Box::new([RuleGate { number: 1, blocking: true, freshness: JudgeFreshness::Clean }]);
     rule
-}
-
-fn project_ways() -> ProjectWays {
-    ProjectWays { drafts: false, goals: false, changes: true, way: 8 }
 }
 
 fn held(scope: u32, number: u32, ci: bool) -> Held {
@@ -89,53 +83,6 @@ fn laid_keeps_deployment_order_and_overlays_project_numbers() {
         ),
     ] {
         assert_eq!(laid(&rules, &stock, PROJECT, &edits), expected);
-    }
-}
-
-#[test]
-fn laid_ways_sets_removes_and_ignores_other_settings() {
-    let own = project_ways();
-    let stock = ProjectWays { drafts: true, goals: false, changes: false, way: 0 };
-    for (ways, edits, expected) in [
-        (None, Box::from([]), stock),
-        (Some(&own), Box::from([]), own),
-        (Some(&own), Box::from([Item { kind: 7, scope: PROJECT, number: 1, edit: Edit::Remove }]), stock),
-        (None, Box::from([Item { kind: 7, scope: PROJECT, number: 1, edit: Edit::Set(Value::Ways(own)) }]), own),
-        (
-            Some(&own),
-            Box::from([
-                Item { kind: 7, scope: OTHER, number: 1, edit: Edit::Remove },
-                Item { kind: 7, scope: PROJECT, number: 2, edit: Edit::Remove },
-                Item { kind: 2, scope: PROJECT, number: 1, edit: Edit::Remove },
-            ]),
-            own,
-        ),
-    ] {
-        assert_eq!(laid_ways(ways, PROJECT, &edits), expected);
-    }
-    let both = TemplateGoal { design: true, close_out: true };
-    let neither = TemplateGoal { design: false, close_out: false };
-    for (name, held, edits, expected) in [
-        ("none", None, Box::from([]), neither),
-        ("held", Some(both), Box::from([]), both),
-        ("set", None, Box::from([Item { kind: 11, scope: 0, number: 4, edit: Edit::Set(Value::Goal(both)) }]), both),
-        ("remove", Some(both), Box::from([Item { kind: 11, scope: 0, number: 4, edit: Edit::Remove }]), neither),
-        ("another template", Some(both), Box::from([Item { kind: 11, scope: 0, number: 2, edit: Edit::Remove }]), both),
-        ("another kind", Some(both), Box::from([Item { kind: 7, scope: 0, number: 4, edit: Edit::Remove }]), both),
-        (
-            "another scope",
-            Some(both),
-            Box::from([Item { kind: 11, scope: PROJECT, number: 4, edit: Edit::Remove }]),
-            both,
-        ),
-        (
-            "another value",
-            Some(both),
-            Box::from([Item { kind: 11, scope: 0, number: 4, edit: Edit::Set(Value::Ways(own)) }]),
-            both,
-        ),
-    ] {
-        assert_eq!(laid_goal(held, 4, &edits), expected, "{name}");
     }
 }
 

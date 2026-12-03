@@ -688,9 +688,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             settings::Edit::Set(settings::SizedValue { value: settings::Value::CharterWords(line), .. }) => {
                 Some(bytes(line))
             }
-            settings::Edit::Set(settings::SizedValue { value: settings::Value::ProjectWords(words), .. }) => {
-                bytes(&words.headline).checked_add(bytes(&words.lede))
-            }
             settings::Edit::Set(settings::SizedValue { value: settings::Value::ProjectTriager(value), .. }) => {
                 Some(skein_lib::len_u64(value.owner.owned_bytes()))
             }
@@ -699,7 +696,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     settings::Value::Dependency(_)
                     | settings::Value::Charter(_)
                     | settings::Value::Questions(_)
-                    | settings::Value::Ways(_)
+                    | settings::Value::Ways
+                    | settings::Value::ProjectWords
                     | settings::Value::Welcome(_)
                     | settings::Value::Landing(_)
                     | settings::Value::Goal(_),

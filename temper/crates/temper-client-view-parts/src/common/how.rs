@@ -5,7 +5,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
-use skein_lib::bytes::{concat, copy_of};
+use skein_lib::bytes::concat;
 use skein_ui::{Builder, Role, Run, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
@@ -20,13 +20,8 @@ pub(crate) fn head(root: &Domain, w: &Words, project: u32) -> (Box<[u8]>, Box<[u
     match how::parts(&how::facts(root, project)).head {
         Head::Reading => (w.say(Word::SettingsHowHeading, &[Hole::Name(project_name(root, w, project))]), change),
         Head::Own => {
-            let ways = root.pages().project_ways().expect("parts names a shown read");
-            let (headline, lede) = match ways.words() {
-                Some(words) => (copy_of(&words.headline), copy_of(&words.lede)),
-                None => {
-                    (w.say(Word::HowOwn, &[]), w.say(Word::HowOwnLine, &[Hole::Name(project_name(root, w, project))]))
-                }
-            };
+            let headline = w.say(Word::HowOwn, &[]);
+            let lede = w.say(Word::HowOwnLine, &[Hole::Name(project_name(root, w, project))]);
             (headline, concat(&[&lede, b" ", &change]))
         }
     }

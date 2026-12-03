@@ -297,7 +297,6 @@ fn shown_ways(project: u32, writing: Option<w::WaysWriting>, own_ways: bool) -> 
             branch: b"main".as_slice().into(),
             stops: List::with_capacity(EMPTY),
         },
-        words: None,
         rules: w::PathRules { rows: List::with_capacity(EMPTY), note: Box::default() },
         may_change: false,
         files: List::with_capacity(EMPTY),

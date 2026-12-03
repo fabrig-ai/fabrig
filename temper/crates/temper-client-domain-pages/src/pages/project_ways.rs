@@ -97,11 +97,6 @@ impl ProjectWays {
             State::Loading | State::Ended => None,
         }
     }
-    /// The project's words the read carries, kind 10 (client/forge/records.md).
-    #[must_use]
-    pub fn words(&self) -> Option<&w::ProjectWords> {
-        self.panel()?.words.as_ref()
-    }
     pub(crate) fn told(&mut self, told: &Told, client: &Client, limits: Limits, out: &mut Queue<Request>) -> bool {
         match told {
             Told::Changed { handle } if Some(*handle) == self.handle => {

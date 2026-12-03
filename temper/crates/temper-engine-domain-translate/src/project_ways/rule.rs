@@ -10,7 +10,6 @@ use temper_engine_domain_forge::{GateLast, GatePattern, JudgeFreshness, settings
 pub fn rule_card(
     facts: &ProjectFacts,
     forge: &forge::Domain,
-    connector: u16,
     project: u32,
     reader: jig_domain_core_vocabulary::people::Kind,
     kind: u32,
@@ -20,7 +19,7 @@ pub fn rule_card(
     let scope = if kind == 1 { 0 } else { project };
     for held in &rules {
         if held.scope == scope && held.number == number {
-            let inputs = inputs(facts, forge, connector, project, reader, &[], None, None);
+            let inputs = inputs(facts, forge, project, reader, &[], None, None);
             return ways::View::Rule { kind, number, card: card(&held.rule, kind, number, &inputs) };
         }
     }

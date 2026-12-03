@@ -650,13 +650,10 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Doma
                 request:
                     UnlinkedRequest::Down { down: Down::Read { read, what: jig_client::Readable::Family { record, .. } } },
             } => {
-                if input.goal.is_some() && f::ways_read(&record.bytes) {
+                if input.goal.is_some() && f::classes_read(&record.bytes) {
                     Some(jig_client::Up::ReadDone {
                         read,
-                        result: jig_client::Readout::Family {
-                            family: wire::FORGE,
-                            record: Some(f::draft_setting(true)),
-                        },
+                        result: jig_client::Readout::Family { family: wire::FORGE, record: Some(f::classes_setting()) },
                     })
                 } else {
                     let reading = wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap();

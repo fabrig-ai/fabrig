@@ -503,7 +503,6 @@ enum SettingsFollows = d::Follows { branch tuple }
 record SettingsTier by hand
 record RepositoryGates by hand
 record ProjectGates by hand
-record ProjectWays = d::settings::ProjectWays
 record ReachKindOf stands for kind
 enum ClassSubject = temper_protocol_reaches::Subject { kind tuple, set tuple }
 enum ClassAct = temper_protocol_reaches::Act
@@ -511,7 +510,6 @@ record ClassItem = temper_protocol_reaches::Item
 record PathSet = temper_protocol_reaches::PathSet { patterns slice }
 record ProjectClasses by hand
 record CharterWords by hand
-record ProjectWords by hand
 record Dependency = d::settings::Dependency
 record FollowRepository = a::Repository
 record FollowSource = d::settings::FollowSource { paths slice }

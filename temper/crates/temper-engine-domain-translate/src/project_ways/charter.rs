@@ -16,7 +16,7 @@ pub fn charter_card(
     let Some(charter) = super::agents::charter(facts, number) else {
         return not_drawn(&[b"no charter ", Decimal::of(u64::from(number)).as_bytes(), b"."]);
     };
-    let inputs = inputs(facts, forge, connector, project, kind, &[], None, None);
+    let inputs = inputs(facts, forge, project, kind, &[], None, None);
     let path = ways::derive(&inputs);
     let mut name = bytes::concat(&[b"charter ", Decimal::of(u64::from(number)).as_bytes()]);
     for stop in &path.stops {

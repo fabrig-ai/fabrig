@@ -108,14 +108,14 @@ pub fn settings(
     let mut answer = answer;
     if let jig_domain_core::SettingsAnswer::Unknown = answer.as_ref()
         && let Some((
-            setting @ Setting::Application { kind: kind @ (2 | 6 | 7 | 8 | 9 | 10 | 11 | 12), scope, number },
+            setting @ Setting::Application { kind: kind @ (2 | 6 | 8 | 9 | 11 | 12), scope, number },
             revision,
         )) = *asked
         && let Some(newest) = head
         && (revision == 0 || revision == newest)
         && match kind {
             9 | 11 => scope == 0 && number > 0 && number <= jig_domain_core_vocabulary::people::NUMBERS,
-            2 | 6 | 7 | 8 | 10 | 12 => scope_exists,
+            2 | 6 | 8 | 12 => scope_exists,
             _ => false,
         }
         && let Some(value) = match kind {
@@ -124,8 +124,7 @@ pub fn settings(
                 None => None,
             },
             9 | 11 => Some(forge.setting(kind, scope, number).cloned()),
-            10 if number == 1 => Some(forge.setting(kind, scope, number).cloned()),
-            6..=8 if number == 1 => match temper_engine_domain_forge::settings::project_stock(kind) {
+            6 | 8 if number == 1 => match temper_engine_domain_forge::settings::project_stock(kind) {
                 Some(value) => Some(Some(value)),
                 None => None,
             },
@@ -280,7 +279,7 @@ fn settings_value(
 ) -> Option<temper_engine_domain_forge::settings::SizedValue> {
     let core::SettingsAnswer::Setting(document) = answer else { return None };
     let Setting::Application { kind, scope, number } = document.setting else { return None };
-    if document.revision != head {
+    if kind == 7 || kind == 10 || document.revision != head {
         return None;
     }
     forge.setting(kind, scope, number).cloned()

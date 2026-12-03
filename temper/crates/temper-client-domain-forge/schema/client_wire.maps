@@ -85,4 +85,3 @@ enum Outcome by hand
 enum QuestionsRoute = f::ways::Route both ways
 # The entry frames the route as a one-field record.
 record ProjectQuestions by hand
-record ProjectWays = f::ways::Ways both ways

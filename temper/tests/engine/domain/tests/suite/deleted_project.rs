@@ -453,11 +453,11 @@ fn setting_is(edit: &forge::settings::Edit, repository: Repository) -> bool {
             Value::Rule(_)
             | Value::Charter(_)
             | Value::Questions(_)
-            | Value::Ways(_)
+            | Value::Ways
             | Value::Classes(_)
             | Value::Limits(_)
             | Value::CharterWords(_)
-            | Value::ProjectWords(_)
+            | Value::ProjectWords
             | Value::Goal(_)
             | Value::Dependency(_)
             | Value::Welcome(_)

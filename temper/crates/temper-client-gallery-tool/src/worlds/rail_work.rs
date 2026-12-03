@@ -3,7 +3,6 @@ use super::{Reference, Then, answer, base_frame, base_task, c, deliver, doc, ste
 use jig_client::{Down, Readable, Up, Watchable};
 use skein_lib::{List, Queue, Token, Wall};
 use temper_client_domain::{Address, Domain, Event, Place, Request, WorkFilter};
-use temper_client_protocol_wire::v1::Record;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 pub(super) const NOW: Wall = Wall::from_nanos(1_794_123_120_000_000_000);
@@ -125,14 +124,8 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
             }
             Down::Read { read, what: Readable::Family { record, .. } } => {
                 let decoded = wire::decode_reading(&record.bytes, &w::CEILINGS).expect("gallery read");
-                match &decoded.read {
-                    w::Read::Setting(setting) if setting.kind == 7 => {
-                        let drafts =
-                            matches!(work, Work::Whole) || name == "rail-all-projects" || name == "rail-across";
-                        project_ways(root, read, drafts, work, out);
-                    }
-                    w::Read::Deployment => super::deployment_read(root, read, true, false, out),
-                    _ => {}
+                if let w::Read::Deployment = decoded.read {
+                    super::deployment_read(root, read, true, false, out);
                 }
             }
             Down::Continue { .. } | Down::Close { .. } | Down::Save { .. } | Down::Erase { .. } | Down::Send { .. } => {
@@ -140,37 +133,6 @@ fn settle(root: &mut Domain, out: &mut Queue<Request>, work: Work, name: &str) {
         }
     }
     assert!(out.is_empty(), "rail, Work and Deployment sample settled");
-}
-fn project_ways(root: &mut Domain, read: Token, drafts: bool, work: Work, out: &mut Queue<Request>) {
-    let ways =
-        w::ProjectWays { drafts, goals: true, changes: true, way: if matches!(work, Work::Whole) { 2 } else { 0 } };
-    let mut bytes = skein_lib::Writer::new(
-        usize::try_from(ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-            .expect("ways fit"),
-    );
-    ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut bytes).expect("measured ways");
-    let value = w::SettingAnswer {
-        areas_from: None,
-        combine_from: None,
-        files: List::with_capacity(0),
-        revision: None,
-        value: Some(bytes.finish()),
-    };
-    step(
-        root,
-        Event::Client {
-            event: jig_client::Event::Up {
-                up: Up::ReadDone {
-                    read,
-                    result: jig_client::Readout::Family {
-                        family: wire::FORGE,
-                        record: Some(wire::setting_answer(&value)),
-                    },
-                },
-            },
-        },
-        out,
-    );
 }
 fn family(root: &mut Domain, watch: Token, bytes: Box<[u8]>, out: &mut Queue<Request>) {
     for up in [

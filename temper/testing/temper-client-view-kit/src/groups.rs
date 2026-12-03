@@ -125,8 +125,6 @@ fn at_with(
         None,
         None,
         Some(&[]),
-        Some(d::forge::ways::Ways::STOCK),
-        true,
         true,
         None,
     );

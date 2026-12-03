@@ -243,8 +243,8 @@ fn a_flat_forge_read_error_names_its_missing_member() {
         ),
         (
             b"settings",
-            br#"{"setting":{"kind":"project-ways"}}"#,
-            b"project-ways needs project; read the inventory and name what it lists",
+            br#"{"setting":{"kind":"project-triager"}}"#,
+            b"project-triager needs project; read the inventory and name what it lists",
         ),
         (b"read_branch".as_slice(), b"{}".as_slice(), b"host call member missing: branch".as_slice()),
         (b"read_branch", br#"{"branch":1}"#, b"host call member of wrong type: branch"),

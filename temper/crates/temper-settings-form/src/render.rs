@@ -435,9 +435,6 @@ pub fn text(value: &c::ReadValue, requested: Option<u64>, limits: &Limits, out: 
                         out.number(u64::from(number));
                         out.put(b": none kept; Roles says the charter by its instructions' first sentence.\n");
                     }
-                    c::Setting::Application { kind: 10, .. } => {
-                        out.put(b"project-words: none kept; How work runs says the way's own words.\n");
-                    }
                     c::Setting::Charter(_)
                     | c::Setting::Template(_)
                     | c::Setting::Policy(_)

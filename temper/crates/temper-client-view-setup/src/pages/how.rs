@@ -12,7 +12,7 @@ use temper_client_domain::{
     Address, Domain,
     pages::{
         Act,
-        how::{self, Budget, Path},
+        how::{self, Path},
     },
 };
 use temper_client_protocol_wire::v1 as wire;
@@ -44,7 +44,7 @@ pub(crate) fn path(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bin
     let name = w.say(Word::HowItsOwn, &[]);
     text(b, Role::Text, &w.say(Word::HowWay, &[Hole::Name(name)]), look::HOW_WAY);
     b.close();
-    super::ways::head(b, ways, &project_name(root, w, project), w);
+    super::ways::head(b, &project_name(root, w, project), w);
     let path = ways.path().expect("parts has a shown path");
     b.open(Role::Group);
     b.name(&w.say(Word::SettingsHowTab, &[]));
@@ -154,7 +154,7 @@ pub(crate) fn budgets(b: &mut Builder, root: &Domain, w: &Words, project: u32) {
     draw_budgets(b, w, &how::parts(&how::facts(root, project)));
 }
 pub(crate) fn draw_budgets(b: &mut Builder, w: &Words, parts: &how::Parts) {
-    if parts.budget.is_none() && parts.standing.is_empty() && parts.standing_too_large.is_none() {
+    if parts.standing.is_empty() && parts.standing_too_large.is_none() {
         return;
     }
     super::settings::section_head(b, &w.say(Word::HowBudgets, &[]));
@@ -171,18 +171,6 @@ pub(crate) fn draw_budgets(b: &mut Builder, w: &Words, parts: &how::Parts) {
         crate::cards::text(b, Role::Text, &crate::common::chat::row_title(&row.title));
         text(b, Role::Text, &w.say(Word::HowStanding, &[Hole::Number(row.left)]), look::SETTINGS_DETAIL);
         crate::cards::text(b, Role::Text, &w.say(Word::HowAmount, &[Hole::Number(row.budget)]));
-        b.close();
-    }
-    if let Some(budget) = parts.budget {
-        b.open(Role::Slot);
-        b.style(look::HOW_ROW);
-        crate::cards::text(b, Role::Text, &w.say(Word::SettingsGoals, &[]));
-        text(b, Role::Text, &w.say(Word::HowBudgetLine, &[]), look::SETTINGS_DETAIL);
-        let (word, number) = match budget {
-            Budget::Amount(number) => (Word::HowAmount, number),
-            Budget::UpTo(number) => (Word::HowUpTo, number),
-        };
-        crate::cards::text(b, Role::Text, &w.say(word, &[Hole::Number(number)]));
         b.close();
     }
     b.close();

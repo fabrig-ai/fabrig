@@ -76,10 +76,8 @@ pub(crate) fn read(value: &Value, bytes: &[u8]) -> Result<engine::Tool, Problem>
         let mut by_project = None;
         for name in [
             b"project-policy".as_slice(),
-            b"project-ways",
             b"project-questions",
             b"project-classes",
-            b"project-words",
             b"project-landing",
             b"project-gates",
             b"project-areas",
@@ -314,7 +312,7 @@ pub fn settings_text(
         SettingsAnswer::Revisions(value) => {
             c::ReadValue::Revisions(Box::new(client::restore_revisions_page(&wire::revisions(value))))
         }
-        SettingsAnswer::Unknown => return Ok(Box::from(b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-ways, project-questions, project-classes, project-words: project, no number; charter-words, template-goal: number, no project.\n".as_slice())),
+        SettingsAnswer::Unknown => return Ok(Box::from(b"not read: no such setting at that revision. This says nothing about the settings: read the inventory; project-questions, project-classes: project, no number; charter-words, template-goal: number, no project.\n".as_slice())),
     };
     Ok(settings_form::settings_text(&value, requested, &limits))
 }

@@ -2,7 +2,7 @@
 use super::fixtures as f;
 use crate::{
     Address, Domain, Event, Place, Request,
-    pages::how::{self, Budget, Facts, Head, Line, Parts, Path, Reaches, Read},
+    pages::how::{self, Facts, Head, Line, Parts, Path, Reaches, Read},
 };
 use jig_client::{Down, Readable, Readout, Up, contract as c};
 use skein_lib::{List, Queue, Token, Writer};
@@ -102,7 +102,6 @@ fn setting_answer(value: Option<Box<[u8]>>) -> Box<[u8]> {
 fn fixture(
     asking: bool,
     tracked: bool,
-    ways: Option<(bool, u32)>,
     read: Read,
     roles: Option<w::View>,
     classes: ClassesRead,
@@ -118,22 +117,6 @@ fn fixture(
             event: c::WatchEvent::Delivered(c::Delivery::Me(Box::new(me(asking, tracked, several)))),
         },
     );
-    if let Some((goals, way)) = ways {
-        let record = w::ProjectWays { drafts: true, goals, changes: false, way };
-        let mut writer = Writer::new(
-            usize::try_from(record.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-                .unwrap(),
-        );
-        record.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).unwrap();
-        let bytes = setting_answer(Some(writer.finish()));
-        up(
-            &mut root,
-            Up::ReadDone {
-                read: setting_read(&out, 7),
-                result: Readout::Family { family: wire::FORGE, record: Some(bytes) },
-            },
-        );
-    }
     let classes = match classes {
         ClassesRead::Unread => None,
         ClassesRead::Stock => Some(None),
@@ -209,7 +192,6 @@ fn deliver_ways(root: &mut Domain, watch: Token, rows: List<w::PathRule>) {
     let path = path();
     let panel = w::WaysPanel {
         rules: w::PathRules { rows, note: Box::default() },
-        words: None,
         project: f::PROJECT,
         own: path,
         may_change: false,
@@ -318,15 +300,12 @@ fn parts_and_facts_follow_the_project_rules() {
         roles: false,
         asking: false,
         read: Read::Reading,
-        goals: false,
-        budget: Some(c::TemplateBudget::Amount(80)),
         classes: false,
         several: false,
     };
     let parts = how::parts(&facts);
     assert_eq!(parts.period, facts.period);
     assert_eq!(parts.standing, facts.standing);
-    assert_eq!(parts.budget, None);
 
     for (read, head, path) in [
         (Read::Reading, Head::Reading, Path::Reading),
@@ -344,8 +323,6 @@ fn parts_and_facts_follow_the_project_rules() {
                         roles,
                         asking,
                         read,
-                        goals: false,
-                        budget: None,
                         classes,
                         several
                     }),
@@ -358,7 +335,6 @@ fn parts_and_facts_follow_the_project_rules() {
                         head,
                         ask: asking,
                         path,
-                        budget: None,
                         reaches: classes,
                         several
                     },
@@ -367,52 +343,10 @@ fn parts_and_facts_follow_the_project_rules() {
             }
         }
     }
-    for (budget, shown) in [
-        (None, None),
-        (Some(c::TemplateBudget::Given), None),
-        (Some(c::TemplateBudget::Amount(AMOUNT)), Some(Budget::Amount(AMOUNT))),
-        (Some(c::TemplateBudget::Amount(0)), Some(Budget::Amount(0))),
-        (Some(c::TemplateBudget::AsAllowed { cap: None }), None),
-        (Some(c::TemplateBudget::AsAllowed { cap: Some(CAP) }), Some(Budget::UpTo(CAP))),
-        (Some(c::TemplateBudget::AsAllowed { cap: Some(0) }), Some(Budget::UpTo(0))),
-    ] {
-        for (goals, expected) in [(false, None), (true, shown)] {
-            assert_eq!(
-                how::parts(&Facts {
-                    standing_too_large: None,
-                    rules: List::with_capacity(0),
-                    period: None,
-                    standing: Box::default(),
-                    roles: false,
-                    asking: false,
-                    read: Read::Reading,
-                    goals,
-                    budget,
-                    classes: false,
-                    several: false
-                }),
-                Parts {
-                    standing_too_large: None,
-                    rules: None,
-                    period: None,
-                    standing: Box::default(),
-                    roles: false,
-                    head: Head::Reading,
-                    ask: false,
-                    path: Path::Reading,
-                    budget: expected,
-                    reaches: false,
-                    several: false
-                },
-                "{budget:?}, goals={goals}"
-            );
-        }
-    }
-    for (asking, tracked, ways, read, expected) in [
+    for (asking, tracked, read, expected) in [
         (
             false,
             true,
-            None,
             Read::Reading,
             Facts {
                 standing_too_large: None,
@@ -422,8 +356,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 roles: false,
                 asking: false,
                 read: Read::Reading,
-                goals: false,
-                budget: None,
                 classes: false,
                 several: false,
             },
@@ -431,7 +363,6 @@ fn parts_and_facts_follow_the_project_rules() {
         (
             true,
             true,
-            Some((true, SELECTED)),
             Read::Shown,
             Facts {
                 standing_too_large: None,
@@ -441,8 +372,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 roles: false,
                 asking: true,
                 read: Read::Shown,
-                goals: true,
-                budget: Some(c::TemplateBudget::Amount(AMOUNT)),
                 classes: false,
                 several: false,
             },
@@ -450,7 +379,6 @@ fn parts_and_facts_follow_the_project_rules() {
         (
             false,
             true,
-            Some((false, SELECTED)),
             Read::Shown,
             Facts {
                 standing_too_large: None,
@@ -460,8 +388,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 roles: false,
                 asking: false,
                 read: Read::Shown,
-                goals: false,
-                budget: Some(c::TemplateBudget::Amount(AMOUNT)),
                 classes: false,
                 several: false,
             },
@@ -469,7 +395,6 @@ fn parts_and_facts_follow_the_project_rules() {
         (
             true,
             true,
-            Some((true, 0)),
             Read::Ended,
             Facts {
                 standing_too_large: None,
@@ -479,8 +404,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 roles: false,
                 asking: true,
                 read: Read::Ended,
-                goals: true,
-                budget: Some(c::TemplateBudget::AsAllowed { cap: Some(CAP) }),
                 classes: false,
                 several: false,
             },
@@ -488,7 +411,6 @@ fn parts_and_facts_follow_the_project_rules() {
         (
             true,
             true,
-            Some((true, OTHER)),
             Read::Reading,
             Facts {
                 standing_too_large: None,
@@ -498,8 +420,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 roles: false,
                 asking: true,
                 read: Read::Reading,
-                goals: true,
-                budget: Some(c::TemplateBudget::AsAllowed { cap: Some(CAP) }),
                 classes: false,
                 several: false,
             },
@@ -507,7 +427,6 @@ fn parts_and_facts_follow_the_project_rules() {
         (
             false,
             false,
-            Some((true, SELECTED)),
             Read::Reading,
             Facts {
                 standing_too_large: None,
@@ -517,8 +436,6 @@ fn parts_and_facts_follow_the_project_rules() {
                 roles: false,
                 asking: false,
                 read: Read::Reading,
-                goals: true,
-                budget: None,
                 classes: false,
                 several: false,
             },
@@ -537,7 +454,7 @@ fn parts_and_facts_follow_the_project_rules() {
                 ClassesRead::Stock | ClassesRead::Given(_) => true,
             };
             expected.several = several;
-            let mut root = fixture(asking, tracked, ways, read, None, classes, several);
+            let mut root = fixture(asking, tracked, read, None, classes, several);
             assert_eq!(how::facts(&root, f::PROJECT), expected);
             assert_eq!(
                 how::facts(&root, OTHER),
@@ -549,8 +466,6 @@ fn parts_and_facts_follow_the_project_rules() {
                     roles: false,
                     asking: false,
                     read: Read::Reading,
-                    goals: false,
-                    budget: None,
                     classes: false,
                     several
                 }
@@ -698,7 +613,7 @@ fn parts_and_facts_follow_the_project_rules() {
         (Some(w::View::Charter(charter)), false),
         (Some(w::View::NotDrawn(w::NotDrawn { words: b"Not drawn".as_slice().into() })), false),
     ] {
-        let mut root = fixture(true, false, None, Read::Reading, answer, ClassesRead::Unread, false);
+        let mut root = fixture(true, false, Read::Reading, answer, ClassesRead::Unread, false);
         assert_eq!(how::facts(&root, f::PROJECT).roles, expected);
         assert_eq!(how::parts(&how::facts(&root, f::PROJECT)).roles, expected);
         assert!(!how::facts(&root, OTHER).roles);
@@ -717,8 +632,6 @@ fn parts_and_facts_follow_the_project_rules() {
             roles: false,
             asking: false,
             read: Read::Reading,
-            goals: false,
-            budget: None,
             classes: false,
             several: false
         }
@@ -728,7 +641,7 @@ fn parts_and_facts_follow_the_project_rules() {
 #[test]
 fn rules_follow_the_shown_rows_and_ask_offering() {
     for asking in [false, true] {
-        let mut root = fixture(asking, false, None, Read::Reading, None, ClassesRead::Unread, false);
+        let mut root = fixture(asking, false, Read::Reading, None, ClassesRead::Unread, false);
         event(&mut root, Event::Went { place: Place::Address(Address::Repositories { project: f::PROJECT }) });
         let out = event(&mut root, Event::Went { place: Place::Address(Address::Settings { project: f::PROJECT }) });
         let watch = opened(&out);

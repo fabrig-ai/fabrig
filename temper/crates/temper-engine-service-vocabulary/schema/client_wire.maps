@@ -230,7 +230,6 @@ record Card = ways::Card { facts slice }
 record Stop = ways::Stop
 record Gathered = ways::Gathered
 record BranchPath = ways::Path { stops slice }
-record ProjectWords = f::settings::ProjectWords
 record PathRule = ways::PathRule
 record PathRules = ways::PathRules { rows slice }
 enum ExitKind = f::CopyExitKind

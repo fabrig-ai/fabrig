@@ -5,7 +5,6 @@
 use crate::generated::client_wire::{
     dependency_to_domain, dependency_to_record, landing_rule_to_domain, landing_rule_to_record,
     project_areas_to_domain, project_areas_to_record, project_triager_to_domain, project_triager_to_record,
-    project_ways_to_domain, project_ways_to_record, project_words_to_domain, project_words_to_record,
     questions_route_to_domain, questions_route_to_record, template_goal_to_domain, template_goal_to_record,
     welcome_to_domain, welcome_to_record,
 };
@@ -55,10 +54,8 @@ pub fn decode(kind: u32, bytes: &[u8], bounds: &Bounds) -> Option<settings::Size
             let record = v1::ProjectQuestions::decode(&v1::CEILINGS, &mut reader).ok()?;
             settings::Value::Questions(questions_route_to_domain(record.route))
         }
-        7 => {
-            let record = v1::ProjectWays::decode(&v1::CEILINGS, &mut reader).ok()?;
-            settings::Value::Ways(project_ways_to_domain(record))
-        }
+        // A set of this kind reaches the forge's refusal without interpreting the payload.
+        7 => return Some(settings::SizedValue { value: settings::Value::Ways, size }),
         8 => {
             let record = v1::ProjectClasses::decode(&v1::CEILINGS, &mut reader).ok()?;
             settings::Value::Classes(temper_protocol_reaches::classes_from(&record))
@@ -67,10 +64,8 @@ pub fn decode(kind: u32, bytes: &[u8], bounds: &Bounds) -> Option<settings::Size
             let record = v1::CharterWords::decode(&v1::CEILINGS, &mut reader).ok()?;
             settings::Value::CharterWords(record.line)
         }
-        10 => {
-            let parts = v1::ProjectWords::decode(&v1::CEILINGS, &mut reader).ok()?;
-            settings::Value::ProjectWords(project_words_to_domain(parts))
-        }
+        // A set of this kind reaches the forge's refusal without interpreting the payload.
+        10 => return Some(settings::SizedValue { value: settings::Value::ProjectWords, size }),
         13 => {
             let record = v1::Dependency::decode(&v1::CEILINGS, &mut reader).ok()?;
             settings::Value::Dependency(dependency_to_domain(record))
@@ -163,18 +158,11 @@ pub fn encode(value: &settings::Value) -> Box<[u8]> {
             let record = template_goal_to_record(goal);
             record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
-        settings::Value::Ways(ways) => {
-            let record = project_ways_to_record(ways);
-            record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
-        }
         settings::Value::CharterWords(line) => {
             let record = wire_charter_words(line);
             record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
-        settings::Value::ProjectWords(words) => {
-            let record = project_words_to_record(words);
-            record.encode(&v1::CEILINGS).expect("admitted setting within ceilings")
-        }
+        settings::Value::Ways | settings::Value::ProjectWords => Box::new([]),
     }
 }
 
@@ -201,9 +189,6 @@ pub fn size(value: &settings::Value) -> u32 {
         settings::Value::Questions(route) => {
             wire_questions(*route).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
-        settings::Value::Ways(ways) => {
-            project_ways_to_record(ways).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
-        }
         settings::Value::Classes(classes) => temper_protocol_reaches::classes_record(classes)
             .expect("admitted classes fit the record")
             .measure(&v1::CEILINGS)
@@ -211,9 +196,7 @@ pub fn size(value: &settings::Value) -> u32 {
         settings::Value::CharterWords(line) => {
             wire_charter_words(line).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }
-        settings::Value::ProjectWords(words) => {
-            project_words_to_record(words).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
-        }
+        settings::Value::Ways | settings::Value::ProjectWords => 0,
         settings::Value::Goal(goal) => {
             template_goal_to_record(goal).measure(&v1::CEILINGS).expect("admitted setting within ceilings")
         }

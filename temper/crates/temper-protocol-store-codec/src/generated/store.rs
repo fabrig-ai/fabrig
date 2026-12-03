@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xbb, 0xd3, 0x06, 0xab, 0xee, 0xae, 0x85, 0xf2, 0x61, 0xd3, 0xa1, 0xae, 0x1b, 0x21, 0xd5, 0x68, 0x35, 0xc7, 0x98,
-    0xd7, 0x6b, 0xa9, 0xbc, 0xc6, 0xd1, 0x6b, 0xc1, 0x85, 0x41, 0xd2, 0x45, 0x49,
+    0x86, 0x92, 0x2d, 0x4f, 0x52, 0x6b, 0xd0, 0x78, 0x29, 0xa8, 0x5e, 0x66, 0x63, 0x28, 0xef, 0x05, 0xa8, 0x22, 0x73,
+    0x22, 0xcd, 0xed, 0xe9, 0x16, 0xa9, 0x1c, 0xe1, 0x65, 0xd3, 0x4d, 0x68, 0x49,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -312,8 +312,6 @@ pub struct Limits {
     pub project_classes_items: u32,
     pub project_classes_sets: u32,
     pub charter_words_line: u32,
-    pub project_words_headline: u32,
-    pub project_words_lede: u32,
     pub follow_source_branch: u32,
     pub follow_source_paths: u32,
     pub follow_source_paths_item: u32,
@@ -797,8 +795,6 @@ pub const CEILINGS: Limits = Limits {
     project_classes_items: 20,
     project_classes_sets: 6,
     charter_words_line: 120,
-    project_words_headline: 120,
-    project_words_lede: 480,
     follow_source_branch: 4_096,
     follow_source_paths: 256,
     follow_source_paths_item: 256,
@@ -1282,8 +1278,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "project_classes_items",
     "project_classes_sets",
     "charter_words_line",
-    "project_words_headline",
-    "project_words_lede",
     "follow_source_branch",
     "follow_source_paths",
     "follow_source_paths_item",
@@ -1771,8 +1765,6 @@ impl Limits {
             self.project_classes_items,
             self.project_classes_sets,
             self.charter_words_line,
-            self.project_words_headline,
-            self.project_words_lede,
             self.follow_source_branch,
             self.follow_source_paths,
             self.follow_source_paths_item,
@@ -2261,8 +2253,6 @@ impl Limits {
             project_classes_items: self.project_classes_items.min(most),
             project_classes_sets: self.project_classes_sets.min(most),
             charter_words_line: self.charter_words_line.min(most),
-            project_words_headline: self.project_words_headline.min(most),
-            project_words_lede: self.project_words_lede.min(most),
             follow_source_branch: self.follow_source_branch.min(most),
             follow_source_paths: self.follow_source_paths.min(most),
             follow_source_paths_item: self.follow_source_paths_item.min(most),
@@ -2759,8 +2749,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::PROJECT_CLASSES_ITEMS,
     paths::PROJECT_CLASSES_SETS,
     paths::CHARTER_WORDS_LINE,
-    paths::PROJECT_WORDS_HEADLINE,
-    paths::PROJECT_WORDS_LEDE,
     paths::FOLLOW_SOURCE_BRANCH,
     paths::FOLLOW_SOURCE_PATHS,
     paths::FOLLOW_SOURCE_PATHS,
@@ -4557,10 +4545,6 @@ pub mod paths {
     pub const REPOSITORY_GATES_TAIL: Path = Path::new("RepositoryGates (tail)");
     pub const PROJECT_GATES_REPOSITORIES: Path = Path::new("ProjectGates.repositories");
     pub const PROJECT_GATES_TAIL: Path = Path::new("ProjectGates (tail)");
-    pub const PROJECT_WAYS_DRAFTS: Path = Path::new("ProjectWays.drafts");
-    pub const PROJECT_WAYS_GOALS: Path = Path::new("ProjectWays.goals");
-    pub const PROJECT_WAYS_CHANGES: Path = Path::new("ProjectWays.changes");
-    pub const PROJECT_WAYS_WAY: Path = Path::new("ProjectWays.way");
     pub const PROJECT_WAYS_TAIL: Path = Path::new("ProjectWays (tail)");
     pub const REACH_KIND_OF_KIND: Path = Path::new("ReachKindOf.kind");
     pub const REACH_KIND_OF_TAIL: Path = Path::new("ReachKindOf (tail)");
@@ -4580,8 +4564,6 @@ pub mod paths {
     pub const PROJECT_CLASSES_TAIL: Path = Path::new("ProjectClasses (tail)");
     pub const CHARTER_WORDS_LINE: Path = Path::new("CharterWords.line");
     pub const CHARTER_WORDS_TAIL: Path = Path::new("CharterWords (tail)");
-    pub const PROJECT_WORDS_HEADLINE: Path = Path::new("ProjectWords.headline");
-    pub const PROJECT_WORDS_LEDE: Path = Path::new("ProjectWords.lede");
     pub const PROJECT_WORDS_TAIL: Path = Path::new("ProjectWords (tail)");
     pub const DEPENDENCY_PROJECT: Path = Path::new("Dependency.project");
     pub const DEPENDENCY_TAIL: Path = Path::new("Dependency (tail)");
@@ -33889,24 +33871,16 @@ impl Record for ProjectGates {
 // Type: ProjectWays.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectWays {
-    pub drafts: bool,
-    pub goals: bool,
-    pub changes: bool,
-    pub way: u32,
 }
 
 // Record: ProjectWays.
 impl ProjectWays {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 7;
+    pub const ENCODED_AT_ZERO: u64 = 0;
 }
 
 impl Record for ProjectWays {
@@ -33930,20 +33904,12 @@ impl Record for ProjectWays {
         Ok(value)
     }
 
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Boolean, &self.drafts, limits, out, paths::PROJECT_WAYS_DRAFTS)?;
-        field::write(field::Boolean, &self.goals, limits, out, paths::PROJECT_WAYS_GOALS)?;
-        field::write(field::Boolean, &self.changes, limits, out, paths::PROJECT_WAYS_CHANGES)?;
-        field::write(field::U32, &self.way, limits, out, paths::PROJECT_WAYS_WAY)?;
+    fn write(&self, _limits: &Limits, _out: &mut skein_lib::Writer) -> Result<(), Problem> {
         Ok(())
     }
 
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+    fn read(_limits: &Limits, _reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            drafts: field::read(field::Boolean, limits, reader, paths::PROJECT_WAYS_DRAFTS)?,
-            goals: field::read(field::Boolean, limits, reader, paths::PROJECT_WAYS_GOALS)?,
-            changes: field::read(field::Boolean, limits, reader, paths::PROJECT_WAYS_CHANGES)?,
-            way: field::read(field::U32, limits, reader, paths::PROJECT_WAYS_WAY)?,
         })
     }
 }
@@ -34339,20 +34305,16 @@ impl Record for CharterWords {
 // Type: ProjectWords.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectWords {
-    pub headline: Box<[u8]>,
-    pub lede: Box<[u8]>,
 }
 
 // Record: ProjectWords.
 impl ProjectWords {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_words_headline) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_words_lede) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 8;
+    pub const ENCODED_AT_ZERO: u64 = 0;
 }
 
 impl Record for ProjectWords {
@@ -34376,16 +34338,12 @@ impl Record for ProjectWords {
         Ok(value)
     }
 
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Text { limit: limits.project_words_headline.min(CEILINGS.project_words_headline) }, &self.headline, limits, out, paths::PROJECT_WORDS_HEADLINE)?;
-        field::write(field::Text { limit: limits.project_words_lede.min(CEILINGS.project_words_lede) }, &self.lede, limits, out, paths::PROJECT_WORDS_LEDE)?;
+    fn write(&self, _limits: &Limits, _out: &mut skein_lib::Writer) -> Result<(), Problem> {
         Ok(())
     }
 
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+    fn read(_limits: &Limits, _reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            headline: field::read(field::Text { limit: limits.project_words_headline.min(CEILINGS.project_words_headline) }, limits, reader, paths::PROJECT_WORDS_HEADLINE)?,
-            lede: field::read(field::Text { limit: limits.project_words_lede.min(CEILINGS.project_words_lede) }, limits, reader, paths::PROJECT_WORDS_LEDE)?,
         })
     }
 }
@@ -51904,8 +51862,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.project_classes_items,
     CEILINGS.project_classes_sets,
     CEILINGS.charter_words_line,
-    CEILINGS.project_words_headline,
-    CEILINGS.project_words_lede,
     CEILINGS.follow_source_branch,
     CEILINGS.follow_source_paths,
     CEILINGS.follow_source_paths_item,

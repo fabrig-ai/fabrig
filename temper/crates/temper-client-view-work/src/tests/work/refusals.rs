@@ -45,7 +45,7 @@ const CASES: [Case; 5] = [
     },
     Case {
         part: Part::Ways,
-        held_row: "Check the branch before landing.",
+        held_row: "Shop runs settings of its own.",
         other: "How a change is produced and lands in Shop.",
         details: "How work runs: Owned.record passes its bound of 4096.",
         ended_copy: Some("The ways can't be read now."),
@@ -170,7 +170,7 @@ fn open_ways(page: &mut Fixture) -> Token {
     panic!("stock ways watch")
 }
 
-fn show_way(page: &mut Fixture, watch: Token, line: &'static str) {
+fn show_way(page: &mut Fixture, watch: Token, _line: &'static str) {
     let stop = w::Stop {
         actor: w::Actor::Bar,
         step: w::PathStep::Branch,
@@ -184,7 +184,6 @@ fn show_way(page: &mut Fixture, watch: Token, line: &'static str) {
     let panel = w::WaysPanel {
         project: f::PROJECT,
         own: path,
-        words: Some(w::ProjectWords { headline: Box::default(), lede: line.as_bytes().into() }),
         rules: w::PathRules { rows: List::uncapped(), note: Box::default() },
         may_change: false,
         files: List::uncapped(),
@@ -232,7 +231,7 @@ fn open_chats(page: &mut Fixture, ended: &[c::TaskLine]) -> Token {
 }
 
 fn fixture(case: &Case, shown: bool) -> (Fixture, Token) {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     match case.part {
         Part::Changes | Part::Goals | Part::Milestones => {
             if shown {
@@ -335,7 +334,7 @@ fn accepted(page: &Fixture, watch: Token) -> Up {
 
 #[test]
 fn a_refused_live_list_keeps_the_ended_read_visible() {
-    let mut page = Fixture::new(None, false);
+    let mut page = Fixture::new();
     let mut ended = line(ENDED_CHAT, b"A finished chat");
     ended.chip.phase = c::Phase::Ended;
     ended.ended_at = Some(NOW);

@@ -42,17 +42,6 @@ pub(super) fn frame(me: &mut c::Me, name: &str) {
     }
 }
 
-pub(super) fn setting(name: &str) -> Box<[u8]> {
-    let draft = is_draft(name);
-    let ways = w::ProjectWays { drafts: draft, goals: draft, changes: false, way: if draft { 4 } else { 0 } };
-    let mut writer = Writer::new(
-        usize::try_from(ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"))
-            .expect("ways bytes"),
-    );
-    ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut writer).expect("measured ways");
-    writer.finish()
-}
-
 pub(super) fn reaches_setting(name: &str) -> Box<[u8]> {
     use temper_protocol_reaches::{Class, Item, Kind, PathSet, Subject};
     let classes = Classes {
@@ -98,7 +87,6 @@ pub(super) fn deliver(root: &mut Domain, watch: Token, project: u32, name: Optio
     };
     let panel = w::WaysPanel {
         rules: rules(name),
-        words: project_words(name),
         project,
         own: match name {
             Some("how-rules" | "how-rules-card") => rules_path(false),
@@ -160,28 +148,6 @@ fn files(name: Option<&str>) -> List<w::RepositoryFile> {
             refused: None,
         },
     ]))
-}
-
-fn project_words(name: Option<&str>) -> Option<w::ProjectWords> {
-    let (headline, lede) = match name {
-        Some("ask-ways-yours") => {
-            ("Agents make changes and code lands them", "An agent makes each change, and code lands it once CI passes.")
-        }
-        Some("how-yours") => (
-            "A way of its own",
-            "shop runs a way of its own: agents review every change, and a rule of yours adds a sign-off.",
-        ),
-        Some("how-rules" | "how-rules-card") => (
-            "Draft first, with the protocol core asking you",
-            "vsr's process as temper runs it: who acts at each step, what reaches you, and what follows a landing.",
-        ),
-        Some("how-team") => (
-            "Agents review everything, then one of you signs off",
-            "shop runs a way of its own: agents review every change, and two rules of yours add sign-offs. Every change needs one of you, and anything under payments/ needs two of you.",
-        ),
-        _ => return None,
-    };
-    Some(w::ProjectWords { headline: headline.as_bytes().into(), lede: lede.as_bytes().into() })
 }
 
 fn rules(name: Option<&str>) -> w::PathRules {

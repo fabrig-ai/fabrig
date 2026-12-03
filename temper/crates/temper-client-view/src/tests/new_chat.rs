@@ -371,7 +371,7 @@ fn only_the_starts_address_focuses_its_composer_including_the_playground() {
 
 #[test]
 fn new_chat_has_no_draft_controls_even_when_drafts_are_offered() {
-    let mut root = f::root_with_ways(Address::NewChat, Some(d::forge::ways::Ways::STOCK));
+    let mut root = f::root_for(Address::NewChat);
     for terminal in [false, true] {
         if terminal {
             input(&mut root, pages::Act::Terminal(pages::terminal::Act::Enter));

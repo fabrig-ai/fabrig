@@ -9,35 +9,22 @@ use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_protocol_reaches::{Classes, classes_from, classes_record};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Ways {
-    pub drafts: bool,
-    pub goals: bool,
-    pub changes: bool,
-    pub way: u32,
-}
-impl Ways {
-    pub const STOCK: Self = Self { drafts: true, goals: false, changes: false, way: 0 };
-}
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Route {
     None,
     Up,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Control {
-    Ways,
     Questions,
     Classes,
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Proposed {
-    Ways { project: u32, ways: Ways },
     Questions { project: u32, route: Route },
     Classes { project: u32, classes: Classes },
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Asked {
-    Ways(Ways),
     Questions(Route),
     Classes(Classes),
 }
@@ -60,7 +47,6 @@ pub(super) struct State {
     project: Option<u32>,
     on_tab: bool,
     live: bool,
-    ways: Slot,
     questions: Slot,
     classes: Slot,
     shown_project: Option<u32>,
@@ -169,7 +155,6 @@ impl State {
             project: None,
             on_tab: false,
             live: false,
-            ways: Slot::new(),
             questions: Slot::new(),
             classes: Slot::new(),
             shown_project: None,
@@ -178,14 +163,12 @@ impl State {
     }
     fn slot(&self, control: Control) -> &Slot {
         match control {
-            Control::Ways => &self.ways,
             Control::Questions => &self.questions,
             Control::Classes => &self.classes,
         }
     }
     fn slot_mut(&mut self, control: Control) -> &mut Slot {
         match control {
-            Control::Ways => &mut self.ways,
             Control::Questions => &mut self.questions,
             Control::Classes => &mut self.classes,
         }
@@ -212,7 +195,7 @@ impl Side {
         false
     }
 
-    /// Kinds 6, 7 and 8 from a proposal's deployment-scoped items read.
+    /// Kinds 6 and 8 from a proposal's deployment-scoped items read.
     #[must_use]
     pub fn proposed(&self, number: u64) -> Option<&[Proposed]> {
         for read in &self.ways.proposals {
@@ -224,23 +207,13 @@ impl Side {
     }
 
     #[must_use]
-    pub fn ways(&self, project: u32) -> Option<Ways> {
-        if self.ways.project != Some(project) {
-            return None;
-        }
-        match self.ways.ways.value {
-            Some(Asked::Ways(value)) => Some(value),
-            Some(Asked::Questions(_) | Asked::Classes(_)) | None => None,
-        }
-    }
-    #[must_use]
     pub fn questions(&self, project: u32) -> Option<Route> {
         if self.ways.project != Some(project) {
             return None;
         }
         match self.ways.questions.value {
             Some(Asked::Questions(value)) => Some(value),
-            Some(Asked::Ways(_) | Asked::Classes(_)) | None => None,
+            Some(Asked::Classes(_)) | None => None,
         }
     }
     /// The open or shown need's project's classes (client/pages/settings.md, 2): stock with no value; None until read or refused.
@@ -249,7 +222,7 @@ impl Side {
         let slot = self.classes_slot(project)?;
         match &slot.value {
             Some(Asked::Classes(value)) => Some(value),
-            Some(Asked::Ways(_) | Asked::Questions(_)) | None => None,
+            Some(Asked::Questions(_)) | None => None,
         }
     }
     fn classes_slot(&self, project: u32) -> Option<&Slot> {
@@ -345,7 +318,6 @@ pub fn progress(
     let open = if side.party.is_some() { open } else { None };
     if side.ways.project != open {
         side.ways.project = open;
-        side.ways.ways.forget();
         side.ways.questions.forget();
         side.ways.classes.forget();
         side.changed();
@@ -365,7 +337,7 @@ pub fn progress(
     if !on_tab {
         side.ways.questions.retry_at = None;
     }
-    for control in [Control::Ways, Control::Questions, Control::Classes] {
+    for control in [Control::Questions, Control::Classes] {
         let Some(project) = open else { continue };
         if control == Control::Questions && !on_tab {
             continue;
@@ -443,7 +415,6 @@ pub fn told(
                     let read = side.ways.proposals.get_mut(index).expect("bounded proposal read");
                     read.again = true;
                 }
-                side.ways.ways.again = true;
                 side.ways.questions.again = true;
                 side.ways.classes.again = true;
                 side.ways.shown_classes.again = true;
@@ -492,12 +463,7 @@ pub fn told(
                     return true;
                 }
             }
-            for (control, shown) in [
-                (Control::Ways, false),
-                (Control::Questions, false),
-                (Control::Classes, false),
-                (Control::Classes, true),
-            ] {
+            for (control, shown) in [(Control::Questions, false), (Control::Classes, false), (Control::Classes, true)] {
                 if let Some(pending) = side.ways.reading_slot(control, shown).pending
                     && pending.handle == *handle
                 {
@@ -531,12 +497,7 @@ pub fn told(
             false
         }
         Told::Answered { key, outcome } => {
-            for (control, shown) in [
-                (Control::Ways, false),
-                (Control::Questions, false),
-                (Control::Classes, false),
-                (Control::Classes, true),
-            ] {
+            for (control, shown) in [(Control::Questions, false), (Control::Classes, false), (Control::Classes, true)] {
                 if let Some(pending) = &side.ways.reading_slot(control, shown).setting
                     && key.asker == crate::owner::Owner::Forge.asker()
                     && key.number == pending.request.raw()
@@ -556,10 +517,7 @@ pub fn told(
     }
 }
 pub(crate) const fn next_deadline(side: &Side) -> Option<Time> {
-    earlier(
-        earlier(side.ways.ways.retry_at, side.ways.questions.retry_at),
-        earlier(side.ways.classes.retry_at, side.ways.shown_classes.retry_at),
-    )
+    earlier(side.ways.questions.retry_at, earlier(side.ways.classes.retry_at, side.ways.shown_classes.retry_at))
 }
 const fn earlier(left: Option<Time>, right: Option<Time>) -> Option<Time> {
     match (left, right) {
@@ -597,10 +555,6 @@ fn setting_value(bytes: Option<&[u8]>, control: Control, limits: Limits) -> Opti
     let Some(bytes) = bytes else { return Some(stock(control)) };
     let mut reader = Reader::new(bytes);
     let value = match control {
-        Control::Ways => {
-            let value = w::ProjectWays::decode(&wire_limits(&limits)?, &mut reader).ok()?;
-            Asked::Ways(maps::project_ways_to_domain(value))
-        }
         Control::Questions => {
             let value = w::ProjectQuestions::decode(&wire_limits(&limits)?, &mut reader).ok()?;
             Asked::Questions(maps::questions_route_to_domain(value.route))
@@ -616,14 +570,12 @@ fn setting_value(bytes: Option<&[u8]>, control: Control, limits: Limits) -> Opti
 }
 fn stock(control: Control) -> Asked {
     match control {
-        Control::Ways => Asked::Ways(Ways::STOCK),
         Control::Questions => Asked::Questions(Route::None),
         Control::Classes => Asked::Classes(Classes::stock()),
     }
 }
 const fn kind(control: Control) -> u32 {
     match control {
-        Control::Ways => 7,
         Control::Questions => 6,
         Control::Classes => 8,
     }
@@ -633,7 +585,6 @@ const fn setting(project: u32, control: Control) -> c::Setting {
 }
 const fn control(asked: &Asked) -> Control {
     match asked {
-        Asked::Ways(_) => Control::Ways,
         Asked::Questions(_) => Control::Questions,
         Asked::Classes(_) => Control::Classes,
     }
@@ -641,7 +592,6 @@ const fn control(asked: &Asked) -> Control {
 fn bytes(asked: &Asked, limits: Limits) -> Option<Box<[u8]>> {
     let bounds = wire_limits(&limits)?;
     Some(match asked {
-        Asked::Ways(value) => maps::project_ways_to_record(value).encode(&bounds).ok()?,
         Asked::Questions(value) => {
             let record = w::ProjectQuestions { route: maps::questions_route_to_record(value) };
             record.encode(&bounds).ok()?
@@ -737,29 +687,6 @@ fn answered(
     side.changed();
 }
 
-/// The selected tracked template offered by this project, or the lowest numbered one.
-#[must_use]
-pub fn default_way(me: &c::Me, project: u32, ways: &Ways) -> Option<u32> {
-    let mut first = None;
-    for row in &me.projects {
-        if row.project != project {
-            continue;
-        }
-        for template in &row.templates {
-            if template.tracked.is_some() && template.flags.ended_by != c::EndedBy::Requester {
-                if template.number == ways.way {
-                    return Some(template.number);
-                }
-                first = Some(match first {
-                    Some(number) => core::cmp::min(number, template.number),
-                    None => template.number,
-                });
-            }
-        }
-    }
-    first
-}
-
 /// Reconcile only proposals on the current chat or inbox page (client/pages/settings.md, 2).
 pub fn proposals(
     side: &mut Side,
@@ -846,8 +773,6 @@ fn proposal_values(page: &Readout, limits: Limits) -> Option<(List<Proposed>, bo
             Control::Questions
         } else if item.kind == 8 {
             Control::Classes
-        } else if item.kind == 7 {
-            Control::Ways
         } else {
             continue;
         };
@@ -857,7 +782,6 @@ fn proposal_values(page: &Readout, limits: Limits) -> Option<(List<Proposed>, bo
         };
         values
             .push(match decoded {
-                Asked::Ways(ways) => Proposed::Ways { project: item.scope, ways },
                 Asked::Questions(route) => Proposed::Questions { project: item.scope, route },
                 Asked::Classes(classes) => Proposed::Classes { project: item.scope, classes },
             })

@@ -145,7 +145,7 @@ fn proposal_view(
     let Some(facts) = super::page_reads::project(domain, env, decision, flight.party, flight.project) else {
         return decided(flight);
     };
-    way_pages::draw_proposal(&domain.forge, domain.config.forge_connector, &facts, flight, items.as_slice())
+    way_pages::draw_proposal(&domain.forge, &facts, flight, items.as_slice())
 }
 
 fn deliver(env: &Env<Limits>, decision: &mut Decision, reply: ReplyTo, view: ways::View) {

@@ -472,7 +472,6 @@ fn a_chats_goal_shows_its_report_from_its_goals_row() {
             within: fixtures::WITHIN,
         }],
     );
-    assert!(world.root(person).person().forge().ways(1).expect("project ways").goals);
 
     let goal = world
         .front()
@@ -701,7 +700,6 @@ fn report_chat(front: &mut Joint) -> temper_engine_domain::Assignment {
 
 fn report_front() -> Joint {
     use jig_domain_authority::{Executor, Scopes};
-    use temper_engine_domain_forge::settings::{ProjectWays, SizedValue, Stock, Value};
     use temper_engine_domain_world::{store::Store, walking};
 
     // The chat-draft profile's two slots and report room, with project ways declared.
@@ -751,15 +749,6 @@ fn report_front() -> Joint {
                 template.deadline = jig_domain_people::TemplateDeadline::None;
             }
         }
-        let value = Value::Ways(ProjectWays { drafts: false, goals: true, changes: false, way: 0 });
-        let mut stock = config.kinds_stock.into_vec();
-        stock.push(Stock {
-            kind: 7,
-            scope: 1,
-            number: 1,
-            value: SizedValue { size: temper_engine_smith::kinds::size(&value), value },
-        });
-        config.kinds_stock = stock.into_boxed_slice();
         config
     });
     Joint::with_engine(fixtures::SEED, &report_limits(), Store::with_limits(&limits), configs, &limits, 2)

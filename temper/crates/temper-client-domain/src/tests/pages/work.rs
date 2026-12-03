@@ -1,6 +1,5 @@
 use crate::pages::work::{self, Belongs, Card, Change, Facts, Filters, Goal, Item, Landing, Where};
 use skein_lib::{List, Set, Wall};
-use temper_client_protocol_wire::v1::Record;
 
 mod attention;
 
@@ -447,7 +446,7 @@ fn whole_project() -> Case {
 
 use crate::{Address, Domain, Event, Place, Request, WorkFilter, tests::fixtures as f};
 use jig_client::{Down, Readable, Readout, Up, Watchable, contract as c};
-use skein_lib::{Queue, Token, Writer};
+use skein_lib::{Queue, Token};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 const GOALS_LABEL: u32 = 8;
@@ -706,86 +705,15 @@ fn facts_gather_answered_lists_and_each_kind_and_owner() {
 }
 
 #[test]
-fn shown_requires_a_count_and_respects_only_its_own_override() {
-    use work::{Overrides, Shown};
-    for (filters, overrides, want) in [
-        (Filters::default(), Overrides::default(), Shown { goals: false, changes: false, chats: false }),
-        (
-            Filters { goals: 1, changes: 1, chats: 1 },
-            Overrides::default(),
-            Shown { goals: true, changes: true, chats: true },
-        ),
-        (
-            Filters { goals: 1, changes: 1, chats: 1 },
-            Overrides { goals: true, changes: false },
-            Shown { goals: false, changes: true, chats: true },
-        ),
-        (
-            Filters { goals: 1, changes: 1, chats: 1 },
-            Overrides { goals: false, changes: true },
-            Shown { goals: true, changes: false, chats: true },
-        ),
+fn a_filter_is_shown_by_its_count() {
+    use work::Shown;
+    for (counts, expected) in [
+        (Filters::default(), Shown { goals: false, changes: false, chats: false }),
+        (Filters { goals: 1, changes: 0, chats: 0 }, Shown { goals: true, changes: false, chats: false }),
+        (Filters { goals: 0, changes: 1, chats: 0 }, Shown { goals: false, changes: true, chats: false }),
+        (Filters { goals: 0, changes: 0, chats: 1 }, Shown { goals: false, changes: false, chats: true }),
     ] {
-        assert_eq!(work::shown(&filters, overrides), want);
-    }
-}
-
-#[test]
-fn only_read_hidden_settings_override_filters() {
-    use work::Overrides;
-    for (value, want) in [
-        (Some(None), Overrides::default()),
-        (None, Overrides::default()),
-        (Some(Some([true, true])), Overrides::default()),
-        (Some(Some([false, false])), Overrides { goals: true, changes: true }),
-        (Some(Some([false, true])), Overrides { goals: true, changes: false }),
-    ] {
-        let mut root = crate::unlinked(&work_limits(), f::SEED);
-        let watch = f::start(&mut root, List::uncapped());
-        let out = super::welcome::deliver(&mut root, watch, c::Delivery::Me(Box::new(f::chats::me())));
-        let mut kind7 = None;
-        for request in &out {
-            if let Request::Unlinked {
-                request:
-                    jig_client::UnlinkedRequest::Down { down: Down::Read { read, what: Readable::Family { record, .. } } },
-            } = request
-                && let w::Read::Setting(setting) = &wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
-                && setting.kind == 7
-            {
-                kind7 = Some(*read);
-            }
-        }
-        if let Some(value) = value {
-            let result = match value {
-                None => Readout::Jig(c::ReadResult::None(c::ReadNone::Refused)),
-                Some([goals, changes]) => {
-                    let ways = w::ProjectWays { drafts: true, goals, changes, way: 0 };
-                    let mut bytes = Writer::new(
-                        usize::try_from(
-                            ways.measure(&temper_client_protocol_wire::v1::CEILINGS).expect("within ceilings"),
-                        )
-                        .unwrap(),
-                    );
-                    ways.write(&temper_client_protocol_wire::v1::CEILINGS, &mut bytes).unwrap();
-                    Readout::Family {
-                        family: wire::FORGE,
-                        record: Some(wire::setting_answer(&w::SettingAnswer {
-                            areas_from: None,
-                            combine_from: None,
-                            files: List::with_capacity(0),
-                            revision: None,
-                            value: Some(bytes.finish()),
-                        })),
-                    }
-                }
-            };
-            super::welcome::event(
-                &mut root,
-                Event::Client { event: jig_client::Event::Up { up: Up::ReadDone { read: kind7.unwrap(), result } } },
-            );
-        }
-        assert_eq!(work::overrides(&root, f::PROJECT), want, "{value:?}");
-        assert_eq!(work::overrides(&root, 99), Overrides::default());
+        assert_eq!(work::shown(&counts), expected);
     }
 }
 

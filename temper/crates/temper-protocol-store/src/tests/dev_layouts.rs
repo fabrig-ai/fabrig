@@ -390,3 +390,33 @@ fn dev_findings_default_blame_clearing_and_many() {
 fn dev_tiers_default_waiting_and_unkept() {
     converts("tier", tier());
 }
+
+#[test]
+fn dev_project_ways_and_words_read_as_empty_settings() {
+    use d::settings::{Edit, SettingKey, SettingRow, SettingSlot, SizedValue, Value};
+    use skein_lib::bytes::concat;
+
+    let mut dev = Dev::new();
+    for (kind, value, defaults, old_value) in [
+        (7, Value::Ways, b"\x00\x00\x00\x00\x00\x00\x00".as_slice(), b"\x01\x01\x01\x00\x00\x00\x2a".as_slice()),
+        (
+            10,
+            Value::ProjectWords,
+            b"\x00\x00\x00\x00\x00\x00\x00\x00".as_slice(),
+            b"\x00\x00\x00\x04Head\x00\x00\x00\x04Lede".as_slice(),
+        ),
+    ] {
+        let size = u32::try_from(old_value.len()).unwrap();
+        let stored = d::Stored::Setting(SettingRow {
+            key: SettingKey { kind, scope: 5, number: 1, slot: SettingSlot::Change },
+            edit: Edit::Set(SizedValue { size, value }),
+        });
+        let mut old = dev.row_in(Mode::Keep, &stored, "setting");
+        // The size follows the payload of the selected SettingValue variant.
+        let before_payload = old.value.len().checked_sub(defaults.len() + 4).unwrap();
+        let (prefix, tail) = old.value.split_at_checked(before_payload).unwrap();
+        assert_eq!(tail, concat(&[defaults, &size.to_be_bytes()]).as_ref());
+        old.value = concat(&[prefix, old_value, &size.to_be_bytes()]);
+        assert_eq!(dev.read(&old, "setting"), stored);
+    }
+}

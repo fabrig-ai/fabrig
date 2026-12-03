@@ -21,11 +21,11 @@ pub(crate) fn inputs(
     repository: Option<&forge::Repository>,
     branch: Option<&[u8]>,
 ) -> ways::Inputs {
-    project_ways::inputs(facts, &domain.forge, domain.config.forge_connector, project, kind, items, repository, branch)
+    project_ways::inputs(facts, &domain.forge, project, kind, items, repository, branch)
 }
 
 pub(crate) fn document(domain: &Domain, project: u32, facts: &ProjectFacts, kind: Kind) -> ways::WaysDocument {
-    let mut document = project_ways::document(facts, &domain.forge, domain.config.forge_connector, project, kind);
+    let mut document = project_ways::document(facts, &domain.forge, project, kind);
     document.writing = writing(domain, project);
     document
 }

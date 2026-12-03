@@ -201,7 +201,7 @@ fn filters(
         Some(placed) => placed.known,
         None => false,
     };
-    let shown = work::shown(&counts, work::overrides(root, project));
+    let shown = work::shown(&counts);
     let current = root.pages().address();
     b.open(Role::Navigation);
     b.name(&words.say(Word::WorkFilters, &[]));

@@ -33,7 +33,7 @@ fn tokens_round_trip_and_malformed_tokens_stay_unknown() {
         ("settings policy 1", 6120, "settings+policy+1@6120"),
         ("a+b@c%d", 1, "a%2Bb%40c%25d@1"),
         ("settings charter-words 4", 12, "settings+charter-words+4@12"),
-        ("settings project-words", 12, "settings+project-words@12"),
+        ("settings project-questions", 12, "settings+project-questions@12"),
         ("settings project-areas", 12, "settings+project-areas@12"),
         ("settings project-triager", 12, "settings+project-triager@12"),
     ] {
@@ -233,7 +233,7 @@ fn errors_and_pages_use_the_address_form() {
                 held: skein_lib::List::with_capacity(0),
                 pending: skein_lib::List::with_capacity(0),
             }),
-            "settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-ways · settings project-questions · settings project-classes · settings limits · settings temper-limits · revisions · help settings",
+            "settings charter N · settings template N · settings policy N · settings model N · settings worker N · settings provider N · settings forge-charter N · settings rules · settings landing-rule N · settings landing-rule N project · settings landing · settings gates OWNER/NAME · settings project-questions · settings project-classes · settings limits · settings temper-limits · revisions · help settings",
         ),
         (
             jig_domain_core::SettingsAnswer::Revisions(jig_domain_core::reads::RevisionsPage {
@@ -262,7 +262,7 @@ fn errors_and_pages_use_the_address_form() {
         (Setting::Application { kind: 2, scope: 7, number: 1 }, "settings landing · settings · help landing-rule"),
         (Setting::Application { kind: 3, scope: 0, number: 1 }, "settings · revisions · help settings-fields"),
         (Setting::Application { kind: 6, scope: 7, number: 1 }, "settings · revisions · help settings-fields"),
-        (Setting::Application { kind: 7, scope: 7, number: 1 }, "settings · revisions · help settings-fields"),
+        (Setting::Application { kind: 8, scope: 7, number: 1 }, "settings · revisions · help settings-fields"),
         (Setting::Application { kind: 11, scope: 0, number: 4 }, "settings template N · ways · help settings-fields"),
     ] {
         let answer = jig_domain_core::SettingsAnswer::Setting(jig_domain_core::reads::SettingDocument {
@@ -526,7 +526,7 @@ fn branch_path() -> temper_engine_domain::ways::Path {
 fn ways_text_names_the_projects_path_and_the_readers_permission() {
     use temper_engine_domain::ways::WaysDocument;
     const PATH: &str = "ask (a person) → make (an agent) → repair (an agent, when needed; tests, review) → merge (code; into goal) → main (a branch)";
-    const FOLLOWING: &str = "see: settings rules · settings landing · settings project-ways · settings project-words · settings charter-words N · help settings\n";
+    const FOLLOWING: &str = "see: settings rules · settings landing · settings charter-words N · help settings\n";
     for (may_change, permission) in [
         (true, "You may change this project's settings."),
         (false, "You may not change this project's settings; an owner may."),
@@ -535,7 +535,6 @@ fn ways_text_names_the_projects_path_and_the_readers_permission() {
             rules: temper_engine_domain::ways::PathRules::empty(),
             project: 1,
             own: branch_path(),
-            words: None,
             may_change,
             files: Box::default(),
             offered: Box::default(),
@@ -557,7 +556,8 @@ fn the_address_table_keeps_the_instructions_forms_and_short_lines() {
     assert_eq!(text.as_ref(), ADDRESSES.as_bytes());
     let instructions = temper_engine_service_stock::stock::ASK_INSTRUCTIONS;
     let line = instructions.split_once("see reads by address, in your project:\n").unwrap().1.lines().next().unwrap();
-    assert_eq!(ADDRESSES, line);
+    // The stock charter still advertises the retired addresses; it is not the address registry.
+    assert_eq!(ADDRESSES, line.replace(" | project-ways", "").replace(" | project-words", ""));
     let mut seen = alloc::collections::BTreeSet::new();
     for group in GROUPS {
         assert!(!group.rows.is_empty(), "{}: no addresses", group.form);
@@ -580,7 +580,6 @@ fn ways_text_prints_path_rules_and_empty_cells_as_none() {
     let document = WaysDocument {
         project: 1,
         own: branch_path(),
-        words: None,
         may_change: true,
         files: Box::default(),
         offered: Box::default(),
@@ -614,7 +613,7 @@ fn ways_text_prints_path_rules_and_empty_cells_as_none() {
             "\nRules by path\nprotocol/**: review an agent; sign-off you; lands once you sign off\n",
             "everything else: review none; sign-off none; lands on its own\nA sign-off is for one head.\n",
             "\nYou may change this project's settings.\n",
-            "see: settings rules · settings landing · settings project-ways · settings project-words · settings charter-words N · help settings\n",
+            "see: settings rules · settings landing · settings charter-words N · help settings\n",
         )
     );
 }
