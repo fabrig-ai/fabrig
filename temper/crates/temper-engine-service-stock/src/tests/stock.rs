@@ -1063,7 +1063,9 @@ fn the_triager_sorts_reds_before_repairing() {
     let (reds, _) = reds.split_once("\n\nOpen the words").expect("titles after red guidance");
     for rule in [
         "Sort each red or group one act settles: group by culprit where you can, and group those with no culprit",
-        "Before any repair, use `blame` to confirm suspected blame or move wrong blame",
+        "Use the `finding` tool's `show` to read the current blame; the body describes the filing",
+        "Keep `owned` or `moved` blame if it is still right; do not call `blame` again just to confirm it",
+        "Before a repair, confirm or move `suspected` blame on evidence. Use `blame` for that or to correct wrong blame",
         "`commit` the landing or omit it for none, `why` your reason. Sort again after moving blame",
         "A culprit still live may have its red routed to it",
         concat!(

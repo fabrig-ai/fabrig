@@ -280,6 +280,36 @@ fn tier_no_longer_run(text: &mut Text, tier: &[u8]) -> Result<(), Problem> {
     text.literal(tier)?;
     text.add(b", no longer run")
 }
+fn current_blame(text: &mut Text, blame: &f::FindingBlame) -> Result<(), Problem> {
+    text.add(b"\nblame: ")?;
+    text.add(match blame.strength {
+        f::BlameStrength::Owned => b"owned",
+        f::BlameStrength::Suspected => b"suspected",
+        f::BlameStrength::Unblamed => b"none",
+        f::BlameStrength::Moved => b"moved",
+    })?;
+    if blame.landings.len() > 1 {
+        text.add(b", ")?;
+        text.number(skein_lib::len_u64(blame.landings.len()))?;
+        text.add(b" landings")?;
+    } else if let Some(landing) = blame.landings.first() {
+        text.add(b", landing ")?;
+        text.add(&f::commit_text(&landing.commit))?;
+        let mut separator = b": goal ".as_slice();
+        for goal in &landing.goals {
+            text.add(separator)?;
+            text.number(goal.goal)?;
+            separator = b", goal ";
+        }
+        if landing.goals.is_empty() {
+            text.add(b": no goal")?;
+        }
+    } else if blame.strength == f::BlameStrength::Moved {
+        text.add(b", no landing")?;
+    }
+    Ok(())
+}
+
 fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(), Problem> {
     row(text, project, &finding.row, false)?;
     text.add(b"\nfiler: ")?;
@@ -310,6 +340,9 @@ fn show(text: &mut Text, project: u32, finding: &f::FindingAnswer) -> Result<(),
     if let Some(tier) = &finding.row.no_longer_run {
         text.add(b"\n")?;
         tier_no_longer_run(text, tier)?;
+    }
+    if let Some(blame) = &finding.blame {
+        current_blame(text, blame)?;
     }
     text.add(b"\n\n")?;
     text.literal(&finding.body)?;

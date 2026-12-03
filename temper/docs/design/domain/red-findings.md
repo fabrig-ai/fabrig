@@ -135,8 +135,9 @@ What waits is section 12.
 - **From the landing log** (`after-landing-storage.md`, section 1): a landing's
   members, each a `LoggedChange` with its goal and milestone and, new
   here, its goal's person, title and `Draft:` path. A landing temper
-  didn't make, or one the log no longer holds, names no goal: its
-  finding names the landing alone.
+  didn't make, or one the log no longer holds at filing, names no goal:
+  its finding names the landing alone. Later log eviction does not
+  erase attribution already kept on the finding.
 - **The goal's person** is the one its own questions reach: its
   requester where that is a person, else its milestone's maker or its
   chat's person (`milestones.md`, section 5). It is found as the change
@@ -188,6 +189,9 @@ What waits is section 12.
   `and J more landings.`; the ids are kept whole, then `and K more
   tests`; the logs' ends share what is left, each cut from its start.
   The record keeps every id.
+- **Current blame:** the `finding` tool's `show` puts the record's
+  strength above the filing body. It shows a sole landing's full commit
+  and goal numbers, or the count of several suspected landings.
 - **Read by its holder:** a blamed red finding, as
   `finding show` and the `finding` tool's `show` give it to its holder
   (`areas.md`, section 4: the holding task, or a party of the holder),
