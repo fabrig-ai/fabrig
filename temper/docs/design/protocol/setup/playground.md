@@ -209,9 +209,9 @@ them as it does any Forgejo.
   client's phrasebook, `../../client/pages/welcome.md`, 2): one `asked` script
   for each request the client suggests in the playground's project
   (`../client/mockups/first-run.html`), "Add CSV export to widget", "Add
-  a dark theme to widget" and "Fix widget's empty search state"; three
-  `cued` scripts, the CSV chat's in its own copy and the build and review
-  agents' of the change it offers; and an
+  a dark theme to widget" and "Fix widget's empty search state"; five
+  `cued` scripts, one for each suggested request's chat in its own copy
+  and the build and review agents' of the change the CSV's offers; and an
   `otherwise` that says it is the scripted model, the playground's,
   which answers only the
   suggested requests, and that setting temper up, from the banner,
@@ -263,7 +263,12 @@ them as it does any Forgejo.
     {"form": "verdict", …}}`, so that the change lands.
   - *The dark theme, the empty search, and `otherwise`,* one turn each:
     its text line, answering what it would change and why, finishing
-    `stop`. The chat is ended by its requester (`../../domain/agent/charter.md`,
+    `stop`. Each of the two requests, like the CSV's, starts a chat in
+    its own copy, so its turn is a `cued` script, cued by `## Task`, a
+    blank line, the request, a line feed and `[Report: at most `; its
+    `asked` entry names the suggestion and holds the same line, played
+    only where the words reach a chat with no such brief. The chat is
+    ended by its requester (`../../domain/agent/charter.md`,
     5), so its run is smith's Open mode, which offers no `finish`: a
     turn that ends with text is its reply (smith's `domain/run-messages.md`,
     section 1), committed with the turn, and the chat waits for the
@@ -279,9 +284,9 @@ them as it does any Forgejo.
   second CSV request, once the first landed, finds `main` past the
   edit's `old` and its change fails, until a restart seeds the fake
   again. `temper-init`'s tests check the scripts as data: each cue
-  matched apart where it is looked for, a chat's in its person's
-  request and an agent's in its system text, and absent from the
-  others',
+  matched apart where it is looked for, an `asked` one in a chat's
+  person's request and a `cued` one in a chat's or an agent's system
+  text, and absent from the others',
   within `temper-fake`'s bounds; the real loop's playground stories
   play them (`testing.md`, 4). No chat's script calls `delegate`: the
   CSV is offered and accepted, as every chat's work starts
