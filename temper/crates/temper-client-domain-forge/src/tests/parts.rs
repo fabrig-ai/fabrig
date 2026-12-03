@@ -122,7 +122,13 @@ fn need_ignores_unavailable_parts_and_invalid_forge_values() {
 #[test]
 fn a_goal_part_passes_through_its_optional_attention() {
     for attention in [Some(reds()), None] {
-        let part = w::GoalPart { report: None, milestone: None, own_branch: false, attention: attention.clone() };
+        let part = w::GoalPart {
+            report: None,
+            milestone: None,
+            own_branch: false,
+            attention: attention.clone(),
+            closing: w::GoalClosing::None,
+        };
         let bytes = part.encode(&w::CEILINGS).expect("goal part");
         let decoded = parts::goal(&row(Some(row_part(bytes)))).expect("decoded goal part");
         assert_eq!(decoded.attention, attention);

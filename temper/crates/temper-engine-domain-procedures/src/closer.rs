@@ -654,7 +654,8 @@ pub fn decide(
         c::Decision::ReadReport => {
             // If new work invalidated the note observation, recheck its tip too.
             forge.discard_closer_answer(task);
-            if row.closer != stepped.closer {
+            // The goal's part sees a live closer even during its first report read.
+            if forge.closer(task).is_none() || row.closer != stepped.closer {
                 row.closer = stepped.closer;
                 work.push(Work::Forge(forge::Event::Closer { row }));
             }

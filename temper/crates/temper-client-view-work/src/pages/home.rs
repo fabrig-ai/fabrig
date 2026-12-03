@@ -78,7 +78,7 @@ pub fn main(
         b.open(Role::Slot);
         b.style(look::HOME_LIST);
         if open_mode(b, w, &facts, HomeMode::Brief) {
-            progress::draw(b, w, root, &facts.status, times);
+            progress::draw(b, w, bindings, root, project, &facts.status, times);
             b.close();
         }
         if open_mode(b, w, &facts, HomeMode::Dashboard) {

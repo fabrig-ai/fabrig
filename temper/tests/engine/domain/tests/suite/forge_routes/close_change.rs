@@ -216,6 +216,101 @@ fn run_and_close_workspace_items_carry_restored_project_bounds() {
     }
 }
 
+const GOAL_WATCH: Token = Token::new(0x631);
+
+fn expect_watched_closing(world: &mut World, goal: u64, expected: &temper_client_protocol_wire::v1::GoalClosing) {
+    use crate::root_routes::parts;
+    use jig_domain_core::documents::Document;
+    for _ in 0..STEPS {
+        if let Some(index) = world.documents.iter().position(|(watch, _)| *watch == GOAL_WATCH) {
+            let (_, document) = world.documents.remove(index);
+            let Document::Lines(lines) = document else { panic!("goal query delivered {document:?}") };
+            let line = lines.lines.iter().find(|line| line.chip.number == goal).expect("goal query row");
+            world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher: GOAL_WATCH }));
+            if parts::goal(line).closing == *expected {
+                return;
+            }
+        } else {
+            world.tick();
+        }
+    }
+    panic!("goal T{goal} was not redelivered as {expected:?}");
+}
+
+#[test]
+fn a_goal_part_watch_follows_the_close_and_landing_steps() {
+    use crate::root_routes::parts;
+    use jig_domain_core::documents::{Watched, Window};
+    use temper_client_protocol_wire::v1::GoalClosing;
+
+    let (mut world, goal, branch) = goal_closer::goal_world(true, true);
+    let assigned = world.assigned.len();
+    let Some(engine::CallAnswer::Delegated(work)) =
+        goal_landing::mine(&mut world, &goal, 93, br#"{"words":"Add to the goal"}"#)
+    else {
+        panic!("change admitted");
+    };
+    let producer = reviews::next_assignment(&mut world, assigned);
+    let part = parts::read_goal(&mut world, goal.task);
+    assert!(part.own_branch);
+    assert_eq!(part.closing, GoalClosing::None);
+    world.send(engine::Event::Party(engine::PartyInput::Watch {
+        watcher: GOAL_WATCH,
+        sign_in: world.signed_in.expect("owner"),
+        subject: Watched::Query { query: parts::goal_query(&world, goal.task) },
+        window: Window { rows: 4, after: None },
+    }));
+    expect_watched_closing(&mut world, goal.task, &GoalClosing::None);
+    goal_closer::produce(&mut world, work[0].task, &branch, &producer, b"First", b"done");
+
+    let closer = goal_closer::make_closer(&mut world, &goal, 94);
+    let close_job = goal_closer::close_job(&mut world);
+    let tasks::Party::Task(close) = live_task(&world, close_job.run.raw()).requester else { panic!("close change") };
+    expect_watched_closing(&mut world, goal.task, &GoalClosing::Closing);
+    assert_eq!(parts::read_goal(&mut world, goal.task).closing, GoalClosing::Closing);
+
+    goal_closer::finish_close(&mut world, close, &branch, &close_job);
+    goal_closer::wait_ended(&mut world, close);
+    let tip = branch_tip(&mut world, &branch);
+    goal_landing::status(&mut world, tip, raw::Check::Passed);
+    goal_closer::wait_landing(&mut world, closer);
+    expect_watched_closing(&mut world, goal.task, &GoalClosing::Landing);
+    assert_eq!(parts::read_goal(&mut world, goal.task).closing, GoalClosing::Landing);
+    world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher: GOAL_WATCH }));
+    world.close();
+}
+
+#[test]
+fn a_goal_part_is_closing_during_a_branchless_closers_report_read() {
+    use crate::root_routes::parts::read_goal;
+    use temper_client_protocol_wire::v1::GoalClosing;
+
+    let (mut world, goal, _) = goal_closer::goal_world(true, false);
+    let before = read_goal(&mut world, goal.task);
+    assert!(!before.own_branch);
+    assert_eq!(before.closing, GoalClosing::None);
+    world.held_application_notes = Some(Vec::new());
+    let closer = goal_closer::make_closer(&mut world, &goal, 94);
+    for _ in 0..STEPS {
+        if !world.held_application_notes.as_ref().unwrap().is_empty() {
+            break;
+        }
+        world.tick();
+    }
+    let answers = world.held_application_notes.take().expect("held note loads");
+    assert_eq!(answers.len(), 1, "closer is reading its goal's report");
+    let part = read_goal(&mut world, goal.task);
+    assert!(!part.own_branch);
+    assert_eq!(part.closing, GoalClosing::Closing);
+    for answer in answers {
+        world.send(answer);
+    }
+    goal_closer::wait_ended(&mut world, closer);
+    let report = goal_closer::result_words(&world, closer);
+    assert!(core::str::from_utf8(report).unwrap().contains("The landing: none, no goal branch."));
+    world.close();
+}
+
 #[test]
 fn a_close_job_starts_at_the_tip_read_before_assignment() {
     use temper_protocol_worker_wire::v1;

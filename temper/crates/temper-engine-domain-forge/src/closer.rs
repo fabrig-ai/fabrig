@@ -4,6 +4,7 @@ use crate::{Domain, DotGoal, Key, Limits, Name, Request, Stored, dot_goal};
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
 use skein_lib::{Duration, Env, List, Map, Queue, Token, Wall, bytes};
+use temper_client_protocol_wire::v1::GoalClosing;
 use temper_engine_domain_forge_change::Status;
 use temper_engine_domain_forge_closer::{LandingCheck, Step, relay::Stands};
 pub use temper_engine_domain_forge_vocabulary::closer::*;
@@ -150,6 +151,17 @@ impl Domain {
         self.closing.rows.get(&task)
     }
 
+    /// The goal row's closing figure (temper/docs/design/client/forge/parts.md, 3).
+    #[must_use]
+    pub fn goal_closing(&self, goal: u64) -> GoalClosing {
+        for (_, row) in &self.closing.rows {
+            if row.goal == goal && !row.done {
+                return goal_closing(row);
+            }
+        }
+        GoalClosing::None
+    }
+
     /// The step bound was met; the route submits the ordinary procedure hold.
     #[must_use]
     pub fn closer_stall_words(&self, task: u64) -> Option<&[u8]> {
@@ -202,8 +214,27 @@ impl Domain {
         if *checked_step == step { Some(result) } else { None }
     }
 }
+fn goal_closing(row: &CloserRow) -> GoalClosing {
+    let running = match row.closer.running {
+        Some(running) => Some(running.step),
+        None => None,
+    };
+    for step in [running, row.making, row.closer.retry] {
+        if let Some(Step::Close | Step::CatchUp) = step {
+            return GoalClosing::Closing;
+        }
+    }
+    if row.closer.landing.is_some() || running == Some(Step::Land) || row.making == Some(Step::Land) {
+        GoalClosing::Landing
+    } else {
+        GoalClosing::Closing
+    }
+}
+
 pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut Queue<Request>) {
     let task = row.task;
+    let goal = row.goal;
+    let closing = d.goal_closing(goal);
     let prior = d.closer(task);
     if row.done {
         ended(d, task);
@@ -220,6 +251,9 @@ pub(crate) fn save(d: &mut Domain, env: &Env<Limits>, row: CloserRow, out: &mut 
     }
     d.closing.rows.insert(task, row.clone()).expect("closer is bounded by tasks");
     out.push(Request::Save { record: Stored::Closer(row), release: None, read_afresh: None });
+    if d.goal_closing(goal) != closing {
+        out.push(Request::PartMarked { task: goal });
+    }
     crate::waits::changed(d, task);
 }
 

@@ -46,7 +46,8 @@ fn reds(owed: u32) -> w::Attention {
 
 fn goal_row(task: u64, attention: Option<w::Attention>) -> c::TaskLine {
     let mut line = super::super::goals::line(task, wall(NOW));
-    let record = w::GoalPart { attention, report: None, milestone: None, own_branch: false };
+    let record =
+        w::GoalPart { attention, report: None, milestone: None, own_branch: false, closing: w::GoalClosing::None };
     line.parts = list(&[part(record.encode(&w::CEILINGS).expect("goal part"))]);
     line
 }

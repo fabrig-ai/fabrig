@@ -1,5 +1,5 @@
 //! Work's head, filters and cards (temper/docs/design/client/pages/README.md; client/web/look.md).
-mod milestone;
+pub(super) mod milestone;
 
 use crate::{
     bindings::Bindings,
@@ -413,15 +413,7 @@ fn goal(
             parts.as_slice(),
         );
         attention_line(b, why);
-        let report = page.report(task);
-        let state = temper_client_domain::pages::goals::state(
-            &line.chip,
-            page.needs_person(task),
-            report.is_some(),
-            line.delegates_total,
-        );
-        let names = super::goals::Names::of(root);
-        text(b, Role::Paragraph, look::WORK_QUOTE, &super::goals::headline(words, line, state, report, &names));
+        text(b, Role::Paragraph, look::WORK_QUOTE, &goal_headline(root, words, line));
         if line.delegates_total > 0 {
             let label = words.say(
                 Word::GoalCount,
@@ -445,6 +437,21 @@ fn goal(
         return;
     }
 }
+/// The goal card's quote, also opened on its Home Progress row.
+pub(super) fn goal_headline(root: &Domain, words: &Words, line: &c::TaskLine) -> Box<[u8]> {
+    let Some(page) = root.pages().goals() else { return Box::default() };
+    let task = line.chip.task;
+    let report = page.report(task);
+    let state = temper_client_domain::pages::goals::state(
+        &line.chip,
+        page.needs_person(task),
+        report.is_some(),
+        line.delegates_total,
+    );
+    let names = super::goals::Names::of(root);
+    super::goals::headline(words, line, state, report, &names)
+}
+
 /// The title and Changes' state of a change on its way.
 pub(super) struct OnItsWay<'a> {
     pub title: &'a [u8],

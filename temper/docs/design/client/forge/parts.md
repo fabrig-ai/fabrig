@@ -16,8 +16,8 @@ section 6.
 ## 1. In one page
 
 - **Four kinds** (2), owner `FORGE`, at `CLIENT_VERSION`: a goal's, its
-  newest report's headline, the milestone that gathers it and whether it
-  holds a goal branch; a chat's,
+  newest report's headline, the milestone that gathers it, whether it
+  holds a goal branch and where its closer stands; a chat's,
   its document's description; a milestone's, whole or so far, its
   totals and its goals as its card draws them; a change's, of any row,
   a change's or a chat's. A goal's, a
@@ -79,7 +79,8 @@ record AttentionFailed { at: option u64 }
 record AttentionRepairing { why: Reason }
 record AttentionReds { owed: u32 }
 enum Attention { held: AttentionHeld, forge_held: AttentionForgeHeld, failed: AttentionFailed, repairing: AttentionRepairing, reds: AttentionReds }
-versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none }
+enum GoalClosing { none, closing, landing }
+versioned record GoalPart { report: option GoalReport milestone: option u64 own_branch: bool = false attention: option Attention = none closing: GoalClosing = none }
 versioned record ChatPart { document: option bytes 512 }
 # line: jig-client-protocol-wire's TaskLine, encoded at jig's VERSION, with no parts.
 record MilestoneGoal { line: bytes 16384 headline: option bytes 512 }
@@ -106,7 +107,22 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   path, and made afresh with each answer, as the part's other fields
   are: a goal takes its hold as it is made and keeps it for its life
   (`../../domain/forge/branches.md`, 1), so no mark of its own moves it.
-  A part of an engine before the field reads `false`.
+  A part of an engine before the field reads `false`. `closing`, where
+  the goal's closer stands (`../../domain/forge/branches-closer.md`, 1),
+  as the forge's closer row of the goal tells it, a row of a closer not
+  yet done: `none` with no such row; `landing` once its land step is
+  made or being made and no close or catch-up step of it runs, so that
+  the goal's close and its checks have passed, or were skipped, and its
+  branch lands into its base; `closing` otherwise, while the closer
+  settles the goal's status, runs its close and the close's checks,
+  catches the goal up, or closes again for new work beside a live
+  landing. It is the engine's fact, made afresh with each answer, and a
+  part of an engine before the field reads `none`; appended with its
+  default, it moves the client wire's layout, its version frozen
+  (`../../protocol/wires.md`, 9).
+  - *Why two words* (the requester, 2026-12-03): a goal whose close's
+    checks still run is not yet landing, so Home says "closing" until
+    they have passed, and "landing" from then on.
 - **`ChatPart`:** `document`, the description of the task's
   lowest-numbered note whose description doesn't begin `work:`
   (`../pages/chat/document.md`, 1), whole; none with none.
@@ -172,7 +188,8 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   makes no second one.
 - **From memory:** the core's live tasks (a goal's requester; a
   milestone's live delegates and their lines; a live milestone's
-  `concluded`) and the forge's milestone rows, its totals made as
+  `concluded`), the forge's closer rows, for a goal's `closing`, and
+  the forge's milestone rows, its totals made as
   `temper-engine-domain-views/src/milestones.rs` makes them for `Milestone`.
   A need's part from the core's live tasks alone: a need waits on a live
   task (jig's `client/domain/contract/cards.md`, 3), so it loads nothing
@@ -235,7 +252,10 @@ versioned record NeedPart { requester: option ChangeFrom milestone: option Chang
   root sends the forge's `parts::Up::Marked { tasks }` naming M wherever
   the forge's row of M changes (its last landing, its end), and wherever
   a decision writes a finding whose blame names M, before the write or
-  after (`../../domain/red-findings.md`, section 10). What needs
+  after (`../../domain/red-findings.md`, section 10). A goal's too by
+  its closer's row: the root sends `parts::Up::Marked` naming the goal
+  wherever the forge saves or forgets the goal's closer row and the
+  part's `closing` moves, the closer made, stepping or done. What needs
   attention is marked as it changes and as it clears: a task held,
   released or ended marks its ancestors' rows through jig's own task
   marks; the root sends `parts::Up::Marked` naming a change, its goal,

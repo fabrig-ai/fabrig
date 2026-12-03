@@ -172,9 +172,9 @@ fn a_red_third_of_four_is_narrowed_across_restart_and_its_repair_lands_later() {
     let head = world.change(53).change.last_head.expect("blamed head");
     let brief = String::from_utf8(world.ci_brief(53, head).into_vec()).expect("CI brief");
     for words in [
-        format!("Candidate: {}", String::from_utf8_lossy(&top::commit_text(&red))),
-        format!("Base: {}", String::from_utf8_lossy(&top::commit_text(&base))),
-        format!("Run: http://forge/org/repo/actions/runs/{run}"),
+        format!(" at {}", String::from_utf8_lossy(&top::commit_text(&red))),
+        format!(", base {}", String::from_utf8_lossy(&top::commit_text(&base))),
+        format!(": http://forge/org/repo/actions/runs/{run}"),
         "Gate: gate".to_owned(),
         "Failed job: test".to_owned(),
         "Failed step: ".to_owned(),

@@ -1680,7 +1680,7 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-progress-underway",
         b"temper-home-progress-figure",
         b"temper-home-progress-pieces",
-        b"temper-reserved-870",
+        b"temper-home-progress-note",
         b"temper-reserved-871",
         b"temper-reserved-872",
         b"temper-home-top-line",
@@ -2332,6 +2332,7 @@ pub const HOME_PROGRESS_BAR: Style = Style { owner: owner(), token: 866 };
 pub const HOME_PROGRESS_UNDERWAY: Style = Style { owner: owner(), token: 867 };
 pub const HOME_PROGRESS_FIGURE: Style = Style { owner: owner(), token: 868 };
 pub const HOME_PROGRESS_PIECES: Style = Style { owner: owner(), token: 869 };
+pub const HOME_PROGRESS_NOTE: Style = Style { owner: owner(), token: 870 };
 pub const HOME_LATEST: Style = Style { owner: owner(), token: 884 };
 pub const HOME_EMPTY_ROW: Style = Style { owner: owner(), token: 885 };
 pub const HOME_LATEST_ROW: Style = Style { owner: owner(), token: 886 };

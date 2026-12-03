@@ -1240,6 +1240,12 @@ pub enum Word {
     HomeProgress,
     HomeProgressCount,
     HomeProgressGoals,
+    HomeProgressChanges,
+    HomeProgressNothing,
+    HomeProgressMore,
+    HomeProgressClosing,
+    HomeProgressRepairing,
+    HomeProgressRedsOwed,
     HomeProgressDone,
     HomeGrouped,
     HomeLatest,
@@ -2512,7 +2518,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
 // Home's landing queue names the batch, steps and waiting (client/pages/home.md, 1.1).
-const PHRASES: u32 = 3086;
+const PHRASES: u32 = 3092;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2545,10 +2551,10 @@ const PHRASES: u32 = 3086;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5825;
+const SEGMENTS: u32 = 5837;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71818;
-const ALL: [Word; 2327] = [
+const ENGLISH_BYTES: u32 = 71892;
+const ALL: [Word; 2333] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3723,6 +3729,12 @@ const ALL: [Word; 2327] = [
     Word::HomeProgress,
     Word::HomeProgressCount,
     Word::HomeProgressGoals,
+    Word::HomeProgressChanges,
+    Word::HomeProgressNothing,
+    Word::HomeProgressMore,
+    Word::HomeProgressClosing,
+    Word::HomeProgressRepairing,
+    Word::HomeProgressRedsOwed,
     Word::HomeProgressDone,
     Word::HomeGrouped,
     Word::HomeLatest,
@@ -6082,12 +6094,12 @@ impl Word {
             Self::HomeTileHeld => 10246,
             Self::HomeTileOnOthers => 10247,
             Self::HomeTileMoved => 10248,
-            Self::HomeTileBatchOne => 10254,
-            Self::HomeTileBatchMany => 10255,
-            Self::HomeTileFirstChange => 10256,
-            Self::HomeTileChecksRunning => 10257,
-            Self::HomeTileWaiting => 10258,
-            Self::HomeTileWaitingBehind => 10259,
+            Self::HomeTileBatchOne => 10269,
+            Self::HomeTileBatchMany => 10270,
+            Self::HomeTileFirstChange => 10271,
+            Self::HomeTileChecksRunning => 10272,
+            Self::HomeTileWaiting => 10273,
+            Self::HomeTileWaitingBehind => 10274,
             Self::HomeTilePreparing => 10260,
             Self::HomeTileGateRunning => 10261,
             Self::HomeTileBisecting => 10262,
@@ -6102,6 +6114,12 @@ impl Word {
             Self::HomeProgress => 10216,
             Self::HomeProgressCount => 10240,
             Self::HomeProgressGoals => 10241,
+            Self::HomeProgressChanges => 10257,
+            Self::HomeProgressNothing => 10258,
+            Self::HomeProgressMore => 10259,
+            Self::HomeProgressClosing => 10256,
+            Self::HomeProgressRepairing => 10254,
+            Self::HomeProgressRedsOwed => 10255,
             Self::HomeProgressDone => 10242,
             Self::HomeGrouped => 10217,
             Self::HomeLatest => 10218,
@@ -8857,6 +8875,12 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeProgress => (&[b"Progress"], &[]),
         Word::HomeProgressCount => (&[b"", b" of ", b""], &[Number, Number]),
         Word::HomeProgressGoals => (&[b"", b" of ", b" goals"], &[Number, Number]),
+        Word::HomeProgressChanges => (&[b"", b" of ", b" changes"], &[Number, Number]),
+        Word::HomeProgressNothing => (&[b"Nothing in flight."], &[]),
+        Word::HomeProgressMore => (&[b"", b" more in flight \xc2\xb7 "], &[Number]),
+        Word::HomeProgressClosing => (&[b"closing"], &[]),
+        Word::HomeProgressRepairing => (&[b"repairing"], &[]),
+        Word::HomeProgressRedsOwed => (&[b"reds owed"], &[]),
         Word::HomeProgressDone => (&[b"done"], &[]),
         Word::HomeGrouped => (&[b"Grouped by the status agent at ", b""], &[Name]),
         Word::HomeLatest => (&[b"Latest"], &[]),

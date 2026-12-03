@@ -6416,11 +6416,15 @@ impl Domain {
         }
         prefix
     }
-    /// The candidate pins its failure snapshot even after the landing's live row retires.
-    #[must_use]
-    pub fn candidate_failure_words(&self, change: u64, gate: u16, candidate: api::Commit) -> Option<Box<[u8]>> {
-        let (_, _, receipt) = self.failure_receipt(change, gate, Some(candidate))?;
-        Some(receipt.logs.clone())
+    /// The CI section uses the same failed receipt as the repair's instructions.
+    pub(super) fn landing_repair_ci(&self, change: u64, why: &change::Repair) -> Option<Box<[u8]>> {
+        if let Some((_, gate, receipt)) = self.repair_receipt(change, why) {
+            return Some(crate::change_words::landing_ci_words(why, gate, receipt));
+        }
+        if let change::Repair::Landing { gate } = why {
+            return self.landing_failure_words(change, *gate);
+        }
+        None
     }
     /// The receipt pins the gate run and its jobs for a repair's required words.
     #[must_use]
@@ -6592,9 +6596,8 @@ impl Domain {
         }
         None
     }
-    /// The failed jobs are read before the receipt is committed; repairs use that snapshot.
-    #[must_use]
-    pub fn landing_failure_words(&self, change: u64, gate: u16) -> Option<Box<[u8]>> {
+    /// An older repair may only have its round's failure text.
+    fn landing_failure_words(&self, change: u64, gate: u16) -> Option<Box<[u8]>> {
         let mut words = None;
         for (_, row) in &self.landing.rows {
             for member in &row.landing.members {
@@ -7386,19 +7389,10 @@ fn failed_jobs(
         let name = match &key.check {
             Check::Gate(name) | Check::Tier(name) => name,
         };
-        for part in [
-            b"Gate: ".as_slice(),
-            name,
-            b"\nRun: ",
-            &run.url,
-            b"\nCandidate: ",
-            &commit_hex(run.commit),
-            b"\nBase: ",
-            &commit_hex(base),
-            b"\n",
-        ] {
-            append_words(&mut log, part);
-        }
+        append_words(
+            &mut log,
+            &crate::change_words::landing_log_header(name, &run.url, &commit_hex(run.commit), &commit_hex(base)),
+        );
     }
     let total = u32::try_from(run.jobs.len()).expect("bounded jobs");
     for index in next..total {

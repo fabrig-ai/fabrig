@@ -641,9 +641,9 @@ fn a_blamed_repair_keeps_the_green_members_and_the_red_receipts_brief() {
         assert_ne!(head, red);
         let brief = String::from_utf8(world.ci_brief(breaking, head).into_vec()).unwrap();
         for words in [
-            format!("Candidate: {}", String::from_utf8_lossy(&top::commit_text(&red))),
-            format!("Run: http://forge/org/repo/actions/runs/{run}"),
-            "Base: ".to_owned(),
+            format!(" at {}", String::from_utf8_lossy(&top::commit_text(&red))),
+            format!(": http://forge/org/repo/actions/runs/{run}"),
+            ", base ".to_owned(),
             "Failed job: test".to_owned(),
             "Failed step: ".to_owned(),
             "End of its log:".to_owned(),

@@ -1456,8 +1456,15 @@ fn a_candidate_repair_reads_its_receipt_after_the_landing_retires() {
     let mut d = landing_repair(change::Repair::LandingAt { gate: 0, candidate: [7; 32], settled: None, below: None });
     kept_candidate_failure(&mut d);
     assert!(d.landing.rows.is_empty());
+    let key = d.landing.receipts.iter().next().expect("failed receipt").0.clone();
+    d.landing.receipts.get_mut(&key).expect("failed receipt").run.url = Box::new([]);
     let out = gather_landing_ci(&mut d, None);
-    assert_gathered_landing(&mut d, &out, b"receipt's failed step and log\n");
+    let expected = skein_lib::bytes::concat(&[
+        b"Gate: gate\nGate run: 7 at ",
+        &commit_text(&[7; 32]),
+        b", base unknown\nFailed tests: not known (the gate names no report)\n\nreceipt's failed step and log\n",
+    ]);
+    assert_gathered_landing(&mut d, &out, &expected);
 }
 
 #[test]
