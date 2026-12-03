@@ -564,46 +564,25 @@ and the goal's closer reads its `Left:` line.
   its goal script, so that a person or a journey on `temper box --fake-backends`
   meets one (`../../protocol/configuration/directories.md`, 1).
 
-## 4. The drafter
+## 4. The drafter, retired
 
-A design session is a chat with the drafter (`../../draft/surfaces.md`, 11.2):
-its person and it design one piece of work, as a draft the person starts a
-goal from. It is template 6, a chat run by charter 12, the drafter's
-(`../../protocol/configuration/stock.md`), and a chat in every other respect: a
-conversation its person ends, kept, listed among the project's chats. No
-client starts one any more, the web's and the terminal's doors to it gone
-(`../../draft/ways-only.md`, 7): one on the record reads as a chat.
+A design session was a chat with the drafter, template 6 run by charter
+12 (`../../draft/surfaces.md`, 11.2), whose draft was the chat's document
+(3), a `note` in its own task's scope. Both are retired
+(`../../draft/ways-only.md`, 7; `../../protocol/configuration/stock-settings.md`,
+1, *Retired*): a chat in its own copy writes its drafts in its own
+documents and offers the project's ways (`../copies/offers.md`, 3). No
+client starts one, and a session on the record reads as an ended chat.
 
-- **Its instructions** are the `stock` module's `drafter.txt`, held in the
-  binary as every stock charter's, every byte as written: read what the work
-  touches before proposing; ask one question at a time, as numbered choices,
-  the recommendation first with its reason and "Tell me something else" last;
-  take each answer into the draft at once; keep the open points under
-  `## Open questions`; say in one line when none blocks the work; keep
-  the draft as the chat's document (3), a first version whole, then
-  changed by lines; and draw in it what a picture says faster, as a chat's
-  document does (3, *What a document draws*). temper/ui writes them, as a chat's.
-- **It reads and starts nothing.** Its charter names every family a chat's
-  does but delegate, so its runs are declared no `goal`, `change` or
-  `delegate` (`tools.md`), and its task's authority, a chat's, would refuse none of
-  them: the declaration is the rail. Its charter names no inspect, modify or
-  shell, so its runs are given no repository (`charter.md`, 2): it reads the project's
-  code through the forge's reads, `read_forge what=branch` for a repository's head and
-  then `read_forge what=file`, as a chat does (`tools-change.md`, 1), and its model's sub-agents survey
-  where it has them, its charter's `agents` set.
-- **Its draft** is the chat's document (3): a `note` in its own task's
-  scope, which its authority's goal scope admits, as a chat's.
-- **A session is kept:** its task is kept and its charter resumes (`charter.md`, 5), so
-  a session opened again continues its conversation; its instructions read
-  the draft and its open points first and take up the first.
-- **A goal starts from its draft** as from a chat's document, by "Start
-  goal…" (`../../client/pages/README.md`), its ways the project's tracked
-  templates (`../../client/pages/goal.md`, 3); the drafter calls no `goal`.
-- **Where one starts:** on the web, the new chat with a draft where `me`
-  lists template 6 (`../../client/pages/README.md`, *A new chat*); from `temper
-  ctl`, `chat start --template 6` (`../../client/ctl/tools-acts.md`, 1); in the
-  terminal, `/draft` (`../../draft/surfaces.md`, 11.2), which the terminal's
-  design takes up.
+- **Its notes are erased at each start** (the user, 2026-12-03): once its
+  start has ended, beside a trial's restart (`../trial.md`, 5), the root
+  asks jig to erase the own scopes of every task charter 12 ran, live or
+  ended (jig's `domain/engine/briefs.md`, 2.3), and logs one line with
+  the scopes and notes erased, or why it failed; a failure stops nothing,
+  and the next start asks again. Nothing else reads charter 12's number.
+- **Until dev.fabrig.ai has run it:** the request and its line go once
+  dev.fabrig.ai has started on a build that asks it, as a store's job
+  goes once the deployment has passed its layout (`AGENTS.md`, 2).
 
 ## 5. Open questions
 

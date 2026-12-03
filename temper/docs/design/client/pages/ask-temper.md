@@ -12,6 +12,14 @@
   or the opening's "How does temper work?" pressed, its fixed words sent
   as theirs (the look request `ask-opening`, 2026-11-12); temper never
   starts it with words of its own. Neither Settings nor the Chats page makes the offer.
+- **With no stock way** (`../../protocol/configuration/settings.md`, 8;
+  kind 10 retired, `../../protocol/configuration/settings-kinds.md`, 1):
+  as How work runs (`settings-workflow.md`, 1, *With no stock way*),
+  this revision binds over every bullet below that draws a stock way or
+  the project's words. The head shows the project's own path alone, its
+  line "PROJECT runs settings of its own.", with no act, no drop-down
+  and no "Stock ways" menu, and the terminal prints no "Stock ways:"
+  line.
 - **Ask temper's page** (the mock's `chat.html?id=new&configure=1`, in
   the project's frame, out of Settings as the look request
   `ask-temper-place` places it; `../../draft/ask-temper.md`, section 9):

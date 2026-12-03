@@ -16,14 +16,12 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 
   | Charter | Its words |
   |---|---|
-  | 1, a chat's | talks with you and asks for the changes |
   | 2, the implementer's | makes each change, repairs it and resolves its conflicts |
   | 4, a reviewer's | reviews each change at its head, and holds it until it approves |
   | 5, the goal's agent's | designs a goal's draft, cuts it into changes, and answers what they ask |
   | 9, the status agent's | writes your brief at the top of Home, up to four points on what landed and what waits, and groups the work by purpose (`../../domain/forge/attention.md`, 3) |
   | 10, a trial's | answers one word, so that a new model is known to run |
   | 11, Ask temper's | explains how work runs here, and proposes changes to it |
-  | 12, the drafter's | writes a draft with you, one question at a time, and starts nothing |
   | 17, the chat's | works with you on the code in a copy of its own, and offers what you make through the project's exits |
 
   A charter a deployment adds has none, so Roles says it by its
@@ -85,28 +83,26 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
 ## 3. Charter tools and wake policies
 
 - **Each charter's host families** (its `tools`, jig's
-  `domain/engine/executors.md`, 1): charter 1, a chat's, names every host
-  family but settings; charter 5, the goal's agent's, names the same
-  families; charter 2, a
+  `domain/engine/executors.md`, 1): charter 5, the goal's agent's, names
+  every host family but settings and asking, the stock's agent values'
+  (`stock-settings.md`, 1); charter 2, a
   coding agent's (a change's producer, repairs and resolutions, and the
   implementers a goal's agent delegates), names the read and message
   families alone, since it reads the change and CI, asks its requester,
   and delivers through smith's own `deliver`, never delegating or
   effecting; charter 4, the reviewer's,
   names the read family alone, as
-  its row says (`stock-settings.md`, section 1); charter 9, the status agent’s, and charter 10, a trial’s, name none; charter 12, the drafter's,
-  names every family a chat's does but delegate, so that it starts nothing; charter 13, a standing role's, names every family a chat's does and settings, so that it proposes changes to its own rules, and is declared the settings family's tools as a deployment's own charter naming it is; charter 11, Ask temper's, names asking and settings, and is
+  its row says (`stock-settings.md`, section 1); charter 9, the status agent’s, and charter 10, a trial’s, name none; charter 13, a standing role's, names charter 5's families and settings, so that it proposes changes to its own rules, and is declared the settings family's tools as a deployment's own charter naming it is; charter 11, Ask temper's, names asking and settings, and is
   declared its own tools alone (`../../domain/agent/tools.md`), so that no stock
   charter is declared the settings family's `settings` and the configuring
   form of `propose_settings`, which a charter of a deployment's own naming
   that family is. As numbers, jig's
-  `ToolFamilies` bits: charters 1 and 5 1,023, every family but settings and asking;
+  `ToolFamilies` bits: charter 5 1,023, every family but settings and asking;
   charter 2 514; charter 4 512; charters 9 and 10 0;
   charter 11 3,072, asking 2,048 and settings 1,024; charter 13 2,047,
-  charter 1's and settings'; charter 12 1,022,
-  charter 1's less delegate's 1. A charter that does not name the delegate
+  charter 5's and settings'. A charter that does not name the delegate
   family is declared none of its tools (`../../domain/agent/tools.md`), so
-  charters 2, 4, 9, 10 and 12 are declared no `goal`, `change` or
+  charters 2, 4, 9 and 10 are declared no `goal`, `change` or
   `delegate`.
   smith's host part counts a run's brief beside its tools, so a brief
   is rendered within the room its charter leaves. At `temper-box init`'s
@@ -166,15 +162,12 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   resumes, and jig's default wake policy, which wakes it on its person's
   words. A deployment that sets one of charter 2's members on charter 17
   sets it there, as on any charter.
-- **The names of charters 1 and 17:** charter 17 is `chat`, the name the
-  stock `[chat]` runs by (`../way-file.md`, 8), and charter 1, the chat
-  today's pages start from template 1, holding no copy and delegating
-  with `goal` and `change`, is `delegating-chat`, until those pages go
-  (`../../draft/one-door.execution.md`, C5). Each keeps its number and
-  settings, and a stored setting naming either by number is unchanged;
-  `charter copy chat` writes charter 17's words, and a project's
-  `.temper/charters/chat.md` is the chat's (`../../domain/copies/README.md`,
-  4), no longer bound to a chat of template 1.
+- **Charter 17's name:** `chat`, the name the stock `[chat]` runs by
+  (`../way-file.md`, 8), and template 1's executor (`stock-settings.md`,
+  1); charter 1, `delegating-chat`, is retired (`stock-settings.md`, 1,
+  *Retired*). `charter copy chat` writes charter 17's words, and a
+  project's `.temper/charters/chat.md` is the chat's
+  (`../../domain/copies/README.md`, 4).
 
 ## 4. Ask temper and its template
 
@@ -186,15 +179,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   any template. Its runs read and propose settings; they never change
   one, since jig's `settings` family proposes and an owner accepts
   (jig's `domain/engine/settings-proposals.md`, 1).
-- **Template 4's work,** kind 11 (`settings-kinds.md`, 1), at scope 0 and number 4: no
-  design and no close-out, since the stock's charter 5 designs the
-  draft itself, delivering its design and status straight to the goal's
-  branch, and cuts it into changes it specifies itself, with no
-  designers delegated, while its closer settles the status's tags as it
-  lands the goal (`../../draft/archive/stock-ways.md`, 3.3, and
-  section 4, "plan" in the stock's). So Draft first's path over the stock
-  draws "plan" and no close-out, as the look request's does. No other
-  stock template has a value of kind 11.
+- **No stock template has a value of kind 11** (`settings-kinds.md`, 1):
+  template 4's, its only one, retired with it (`stock-settings.md`, 1,
+  *Retired*).
 
 ## 5. Budgets and accounting
 
@@ -210,8 +197,8 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   (`../../draft/any-project.md`, 4.2); `Service` passes
   jig's kinds' defaults, with the three kinds' declarations (number,
   scope, the forge's connector, the bounds above), to jig's builder in
-  place of the document's members, and temper's kinds' defaults (kind 3,
-  template 4's kind 11 and every project's rule 1 of kind 2) to the forge (jig's
+  place of the document's members, and temper's kinds' defaults (kind 3
+  and every project's rule 1 of kind 2) to the forge (jig's
   `domain/engine/settings-application.md`, 1), and
   makes the engine as today. A test world builds the service with
   defaults of its own in that field's place, the settings its stories
@@ -435,7 +422,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   (`../../draft/stock-charters.md`, 3); the larger charter 5 leaves its
   brief less of the host part, and `standard`'s
   `root.brief.brief_bytes` follows that room by the rule above. A start's
-  problem about a stock setting names it as ctl does, `charter 1.hosts`.
+  problem about a stock setting names it as ctl does, `charter 2.hosts`.
 
 ## 8. Model selection and releases
 
@@ -506,11 +493,6 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   `main`, so over a repository whose landing branch is named otherwise
   its rules cover no landing branch, and its path shows none of their
   stops there. Default: later, as the draft has it.
-
-- **A chat checking the forge before declaring a repository absent**
-  (`stock-settings.md`, section 1, charter 1): the stock directs `read_forge what=branch` for a repository
-  outside the checkout. Default: the instruction and its phrase assertion;
-  a real-model observation follows landing, with no new tool or authority.
 
 - **Ask temper's real-model walk** (`stock.md`): the small chat's walk follows
   landing; the request bound covers

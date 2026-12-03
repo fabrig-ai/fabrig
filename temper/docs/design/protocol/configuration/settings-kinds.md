@@ -15,28 +15,37 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
 | 4, a project's landing | each project | 1 | how the project lands, by queue or by turn, and the turn's settings (`../../domain/landing-settings.md`, 1.1), taken at the next start | that project's owners |
 | 5, a project's gates | each project | 1 | each of the project's repositories' test gates and tiers (`../../domain/landing-settings.md`, 1.1), taken at the next start | that project's owners |
 | 6, a project's questions | each project | 1 | the question route a change of the project takes when its maker names none: none or up (`../../domain/forge/change/questions.md`, 1) | that project's owners |
-| 7, a project's ways | each project | 1 | what the project shows and the way a goal starts by, a `ProjectWays` (below) | that project's owners |
+| 7, a project's ways | each project | 1 | retired (below): once what the project showed and the way a goal started by, a `ProjectWays` | that project's owners |
 | 8, a project's classes | each project | 1 | what agents decide for a person and what reaches them, a `ProjectClasses` (below; `../../domain/forge/attention.md`, 6) | that project's owners |
 | 9, a charter's words | the deployment | a charter's, 1 to 64 (jig's `domain/engine/settings.md`, 1) | what the charter does, in a line, a `CharterWords` (below) | the deployment's owners |
-| 10, a project's words | each project | 1 | How work runs' headline and lede for the project's own way, a `ProjectWords` (below) | that project's owners |
+| 10, a project's words | each project | 1 | retired (below): once How work runs' headline and lede for the project's own way, a `ProjectWords` | that project's owners |
 | 21, the agents' figures | the deployment | 1 | the agents' profile figures and each endpoint's limits, an `AgentFigures` (`figures.md`, section 5), taken at each worker's next start | the deployment's owners |
 | 22, temper's limits, `temper-limits` | the deployment | 1 | a list of overrides of temper's limits, each a name, a value and a reason (`limit-settings.md`, 2.3) | the deployment's owners |
 
-- **A project's ways' value** is a `ProjectWays` record in temper's
-  codec, read by the client alone (`../../client/pages/settings.md`, 2):
-  `drafts`, `goals` and `changes`, each a bool, whether chats
-  offer drafts and whether Work draws its Goals and Changes filters. Off,
-  a switch hides its filter where Work's rule would draw it, in a project
-  holding a goal too, but never Work's current filter; on, it draws none
-  the rule hides (`../../client/pages/work.md`, 1, *Its filters*;
-  `../../draft/surfaces.md`, section 12); the Away
-  switch shows by a project's classes (kind 8; `../../client/pages/README.md`
-  ). An Ask temper chat offers a draft regardless, and kind 7's switches
-  hide no entry of the rail (`../../client/view-navigation.md`, 1). The `way` is a template's number,
-  the way a goal starts by, 0 for the first the project offers with
-  `tracked` set. Its bound, the
-  kind's, is its encoding; the engine decides nothing by it. A value of
-  a project's questions is its route alone, a `ProjectQuestions` record.
+- **Kinds 7 and 10 are retired** (`../../draft/ways-only.md`, 7 and 9):
+  a project's ways are its way files' (`../way-file.md`), and How work
+  runs says what the project's settings and ways do, in the page's own
+  words (`../../client/pages/settings-workflow.md`, 1). Each kind stays
+  declared to jig, at its number, scope and bound, since jig keeps a
+  stored item of a declared kind and has no job to erase one of a kind
+  dropped (jig's `domain/engine/settings-application.md`, 1); so:
+  - *No default:* the stock gives neither kind a value
+    (`stock-settings.md`, 1), and nothing reads either: Work draws its
+    filters by its own rule alone (`../../client/pages/work.md`, 1, *Its
+    filters*), no switch of kind 7 shows on Settings, and no goal's
+    template is chosen by it.
+  - *No new value:* the forge refuses an item setting either kind (below);
+    a removal or a reset of one is good, and a project's deletion erases
+    them as before.
+  - *Their records,* `ProjectWays` and `ProjectWords`, keep their places
+    as `SettingValue`'s variants in the store's text, a variant having no
+    tombstone (skein's `docs/design/data/codec/README.md`, 3), but every
+    field of each is dropped by its tombstone, in the store's text and in
+    the client wire's, so that a value dev.fabrig.ai stored decodes to an
+    empty record, read by no one (`AGENTS.md`, 2). The `ways` read's
+    project's words member is dropped by its tombstone too.
+- **A project's questions' value** is its route alone, a
+  `ProjectQuestions` record.
 - **A project's classes' value** is a `ProjectClasses` record in
   temper's codec, the table of `../../domain/forge/attention.md`, 6, member for
   member: `items`, at most 20 `ClassItem { subject, words, class }`, its
@@ -53,7 +62,7 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   (`../../domain/forge/attention.md`, 6). The same codec's `Reach`, `{ kind, class,
   reason, under, sets, matched, away }` with `reason` a `ReachReason`,
   `kind`, `set` with a set's number, or `always`, is 5.10's reach.
-- **A setting's words,** kinds 9 and 10: words a person or Ask temper
+- **A setting's words,** kind 9, and kind 10 until it retired: words a person or Ask temper
   writes with a setting, kept beside it, which the pages that draw the
   setting say (`../../draft/whole-story.execution.md`, P3e). Numbered past
   kind 8, which a project's classes take (`../../draft/what-reaches-you.md`,
@@ -66,15 +75,9 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     charter's. A charter with none is said by its instructions' first
     sentence there; words of a number the settings offer no charter at are
     kept and said nowhere. The stock's are `stock.md`'s.
-  - *A project's words,* kind 10, a `ProjectWords` record, its `headline`
-    and its `lede`: How work runs' heading and lede while the project runs
-    no stock way (`../../client/pages/settings.md`, 2), "Agents review everything,
-    then one of you signs off" over a sentence or two of how its changes
-    go. A project that runs a stock way is said by that way's words
-    (`settings.md`, 8), whatever its own; the stock has none.
-  - *Their bounds:* each UTF-8 holding no control character, a `line` and
-    a `headline` of 1 to 120 bytes, a `lede` of 1 to 480. A kind's bound
-    is its record's encoding at them.
+  - *Its bounds:* UTF-8 holding no control character, a `line` of 1 to
+    120 bytes. The kind's bound is its record's encoding at them; kind
+    10's stays what it was, its declaration unchanged.
 - **A landing rule's value** is a `LandingRule` record in temper's
   codec, `engine.md`'s rule member for member but `connector` and `kind`,
   which are always the forge's and its merge: `pattern`, `enforce`,
@@ -116,20 +119,19 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   - *a project's classes* that does not decode as a `ProjectClasses`,
     or that `Classes::check` refuses (`../../domain/forge/attention.md`, 6), the
     refusal's words saying which of its faults;
-  - *words* of kind 9 or 10 that are empty, past their bound, not UTF-8
-    or holding a control character, or of kind 9 at a number outside 1
-    to 64, a charter's numbers; a removed or reset item of either is
+  - *words* of kind 9 that are empty, past their bound, not UTF-8
+    or holding a control character, or at a number outside 1
+    to 64, a charter's numbers; a removed or reset item is
     always good;
-  - *a project's ways* with a `way` neither 0 nor a template the project
-    would offer after the whole decision, read by the root from the core
-    through its active settings decision as an approval's eligible people
-    are read from its people; a removed or reset item of kind 6, 7 or 8 is always good,
-    the project going back to the stock (`stock.md`). A proposal may install a
-    template and select it as the project's way in the same acceptance.
-    A refusal names the item and the rejected way number;
+  - *an item setting kind 7 or 10,* whatever its value, as retired
+    (above): ``kind 7, a project's ways, is retired: a project's ways are
+    its .temper/ways files``, ``kind 10, a project's words, is retired``;
+    a removed or reset item of kind 6, 7, 8 or 10 is always good, the
+    project going back to the stock (`stock.md`), which has none of 7 or
+    10;
   - *any item* whose value is not its kind's (a rule for
     kind 1 or 2, a charter's number for kind 3, a `CharterWords` for kind
-    9, a `ProjectWords` for kind 10), or whose kind, scope or number
+    9), or whose kind, scope or number
     the table above does not have.
   An item that leaves its setting as it is (a value equal to the
   stored change's, a removal of a setting already removed, a reset of

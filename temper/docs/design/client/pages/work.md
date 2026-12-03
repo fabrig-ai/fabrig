@@ -145,11 +145,10 @@
     All always, and the current one always. "Waits" is drawn always and
     counts nothing: it goes to `Waits { project, filter }`, a page that
     keeps its own head and read (`waits.md`, 1), and Work reads no waits,
-    so its budget stays as it is. Kind 7's switches Goals and
-    Changes (`settings.md`, 2) hide their filters, as overrides that hide a filter its rule
-    would show and never show one it would hide (`../../draft/surfaces.md`,
-    section 12); until kind 7 is read, or with its read refused, neither hides,
-    and what they hide stays under All. N is what its list holds:
+    so its budget stays as it is. Each filter draws by its rule alone:
+    kind 7, whose switches hid filters, is retired
+    (`../../protocol/configuration/settings-kinds.md`, 1), and Work
+    reads no setting for them. N is what its list holds:
     the goals' rows read, the changes queued and landed, the
     chats with work. "Chats" goes to `Chats { filter: All }`, the person's
     chats, a page that keeps its own head (`chats.md`, 1).

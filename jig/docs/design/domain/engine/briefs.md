@@ -711,6 +711,35 @@ waits for notes instead of failing the preparation:
   due again after a backoff with no try spent. Its activation's reasons
   and its inbox stay with the tasks child, so nothing is lost.
 
+### 2.3 A charter's own scopes erased
+
+An application that retires a charter may erase what its tasks kept in
+their own scopes (2, *A chat's own scope*), a chat's document among
+them, so that nothing reads it again (temper's
+`temper/docs/design/domain/agent/agents.md`, 4).
+
+- **Asked by code alone:** one request on the application port, naming a
+  charter, answered once with how many scopes and notes it erased, or
+  with why it failed. No tool and no client act asks it, and no party's
+  scope or other scope is touched.
+- **What it erases:** every goal scope whose number is a task, live or
+  ended, whose executor is that charter: each note in it, its line and
+  its entry, both of its keys. A scope whose number is no task's, or a
+  task of another executor's, is kept.
+- **How:** the notes child pages over the goal scopes' lines in key
+  order, a page within `core.load_bytes` at a time, as a project's
+  deletion pages its project's; for each page the core says which of its
+  scopes belong to a task of the charter, from the live task or from its
+  ended record; the child erases those scopes' notes in one decision,
+  then goes on past the page's last key until the range ends.
+- **One at a time:** the notes child serves one such operation as it
+  serves a project's deletion, answering another busy; the request then
+  waits and is asked again as a project's deletion's page is
+  (`decisions.md`). A note a live task writes into a scope after its page
+  was erased stays.
+- **Idempotent:** asked again, it pages the same range and erases what
+  is there, so an application may ask it at every start.
+
 ## 3. Later
 
 - **What a run may modify,** the last of the preparation context the

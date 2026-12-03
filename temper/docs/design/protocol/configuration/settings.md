@@ -275,78 +275,52 @@ preserving what was stored. A settings file naming a document in that raw
 form is refused as out of shape; the accepted input form is the forge,
 repository and branch form above (2026-11-04).
 
-## 8. The stock ways
+## 8. The stock ways, retired
 
-The ways a project can work, pre-made settings of its own scope that it
-opts into (`../../draft/archive/stock-ways.md`, sections 2 and 5): data in the
-`stock` module, given to the engine at each start beside the forge's
-defaults (`stock.md`), so that a test world gives its own or none.
+You approve, Agents review and Draft first, the presets of a project's
+rules, classes and kind 7 that a project opted into
+(`../../draft/archive/stock-ways.md`, sections 2 and 5), are retired
+(`../../draft/ways-only.md`, 2.4 and 7): what a project's work does is
+its ways' files (`../way-file.md`), and its rules and classes are its
+settings, changed as any setting is.
 
-| Way | Its headline | Its line | Its items, in the project's scope |
-|---|---|---|---|
-| You approve | "You approve every change" | "An agent makes each change; nothing reaches main until you approve it." | kind 2's rule 1: every branch (`branch`, open: 2), enforced, CI, up to date, no gate, one approval by role 0, `clean`; rules 2 to 4 removed; kind 8: You approve's table (`../../domain/forge/attention.md`, 6) |
-| Agents review | "Agents review every change, and code lands it" | "An agent makes each change, another reviews it, and code lands it." | kind 2's rule 1, the stock's (`stock.md`); rules 2 to 4 removed; kind 8: Agents review's table |
-| Draft first | "Draft first, then agents build it on its own branch" | "You and an agent write a design draft; agents build it on its own branch, and it lands whole." | kind 2's rule 1: `branch`, exact `main`, enforced, CI, up to date, no gate, no approval; rule 2: `branch`, open `temper`, enforced, no CI, not up to date, no gate, no approval; rules 3 and 4 removed; kind 7: the project's own, or the stock's with none, with `drafts` and `goals` on and `way` 4; kind 8: Draft first's table; the project's policy, where its delegation lacks charter 5, the goal's closer (procedure 6), role 0, the merge job (job 3) or the close job (job 4), with them added to its ceiling's and role 0's delegation; kind 15: `charter 14`, the stock's triager (`../../domain/areas.md`, section 6). It brings one standing role, the triager (below) |
-
-- **In this order,** from more of the person to more of their agents, as
-  the page's tabs are. Each way's name, headline and line are its words,
-  the stock's, carried by the read (below), so that the page and `see
-  ways` say the same. Its headline is How work runs' heading while the
-  project runs it (`../../client/pages/settings.md`, 2): the words saved with a
-  stock way (`../../draft/whole-story.execution.md`, P3e), at most 120 bytes.
-- **A way's items** are what jig's `ChangeSettings` carries (jig's
-  `domain/engine/settings.md`, 2), computed by the root for one project from
-  the way and that project's settings: a rule *set* to its value, each
-  rule the way names none of *removed*; kind 7 *set* to the project's
-  value with the way's members laid over it; kind 8 *set* to the way's
-  table, whole (`Classes::stock`, `../../domain/forge/attention.md`, 6), so that a
-  way sets what reaches the project's people
-  (`../../draft/what-reaches-you.md`, section 2); a project's policy item
-  only where its delegation lacks what the way needs. Every value is
-  set whole, never reset, so that a way's values become the project's
-  own and a release's new stock leaves them.
-- **Nothing else:** charters, models, questions (kind 6), kind 7's
-  `changes`, a charter's or the project's words (kinds 9 and
-  10), a project's areas (kind 14), a repository's gates and tiers, and the project's
-  landing stay as they are, so that a person's choices of models survive
-  a change of way. You approve and Agents review set no kind 7: a project
-  that ran Draft first keeps its goals' way, and their paths over it
-  start with a goal. You approve and Agents review set no kind 15
-  either: a project's triager stays as it is.
-- **The standing roles a way brings** (`../../draft/standing-roles.md`,
-  section 10; `../../draft/archive/stock-ways.md`, section 2): each way lists
-  them, each a `WayRole { charter, words, budget }`: the charter it runs
-  by, the words its spec takes, what it covers and how, and its budget
-  a week, in the deployment's unit. Draft first brings the triager:
-  charter 14, its words the stock's (`stock.md`), its budget the
-  stock's triager budget; the other ways bring none. A way's act starts
-  each of its roles the project lacks, a live task labelled 3 run by
-  that charter, as `role start` does (`../../domain/agent/standing.md`,
-  section 6), after its items, the person who chose the way its person;
-  a role the project already runs is left as it is. The items alone, as
-  a proposal or a settings file sends them, start no role: until one
-  runs, kind 15's `charter 14` does not stand, and the project's owners
-  triage (`../../domain/areas.md`, section 4).
-- **Each way's path** over the project is `../../domain/forge/change/branch-path.md`'s
-  derivation over the project's settings with the way's items laid over
-  them. The way the project runs is the first whose path equals the
-  project's own, stop for stop; none, where none does.
-- **The forge's `ways` read** (`../../client/forge/records.md`;
-  `../../client/forge/served.md`) gives each way
-  with its words, its path, its items and the standing roles it brings,
-  each with whether the project runs one, the way the project runs or
-  none, the project's own path, the project's words (kind 10) or none,
-  its rules by path (`../../domain/forge/change/branch-path.md`, *Rules
-  by path*), and whether the reader may change the
-  project's settings: an owner of the project, as jig's `ChangeSettings`
-  asks (jig's `domain/people/acts.md`, 1). "Use this" and "Keep it" send
-  its items (`../../client/pages/settings.md`, 2). Beside these ways the
-  same document carries the ways the project offers and the gallery's
-  entries, each drawn by its own derivation
-  (`../../domain/forge/change/branch-path.md`, 2.1, *A way offered*):
-  the stock ways and their "Use this" stay until W14's pages retire them
-  (`../../draft/ways.execution.md`, W14), so that today's page draws as
-  it does at every landing.
+- **What goes:** the presets' data in the `stock` module and the field
+  that gives them to the engine at each start; their words, items,
+  paths and the standing roles they brought; the acts "Use this" and
+  "Keep it" that sent their items; and the engine's words naming them.
+  A project that took one keeps the values it set, which were set whole
+  and so were always its own.
+- **The `ways` read** (`../../client/forge/records.md`;
+  `../../client/forge/served.md`) carries no preset and no way the
+  project runs among them: `WaysPanel`'s `ways` and `current` are
+  dropped, each by its tombstone in the client wire's text (`AGENTS.md`,
+  2), with the records they name kept as long as a tombstone names them.
+  The rest stays: the project's own path, its rules by path
+  (`../../domain/forge/change/branch-path.md`, *Rules by path*), whether
+  the reader may change the project's settings, and the ways the project
+  offers and the gallery's entries, each with its path
+  (`../../domain/forge/change/branch-path.md`, 2.1, *A way offered*).
+- **`way NAME`,** the address that drew a preset by its name
+  (`../../client/pages/chat/conversation.md`, *The addresses*), is
+  retired: the engine serves it no more, refusing it as an address it
+  doesn't serve, and Ask temper's instructions name it no more. Its
+  view's variant stays declared on the wire, sent by nothing, since a
+  variant has no tombstone (skein's `docs/design/data/codec/README.md`,
+  3).
+- **A project with no kind 8** still has Agents review's table, the
+  stock's kind 8 (`stock-settings.md`, 1;
+  `../../domain/forge/attention.md`, 6), no longer named for a preset. A
+  table no reader but a preset's needs goes with it, unless a stored or
+  wire form names it.
+- **The pages:** How work runs draws what it drew for a project that
+  runs no stock way (`../../client/pages/settings-workflow.md`, 1, *With
+  no stock way*); Ask temper's page and How work runs' menu draw no
+  "Stock ways:" line.
+- **A triager** a preset brought keeps running; another is started as
+  any standing role is, with `role start`
+  (`../../domain/agent/standing.md`, section 6).
+- **Nothing stored moves:** a preset was never stored, only its items,
+  which stay the project's.
 
 ## 9. Open questions
 

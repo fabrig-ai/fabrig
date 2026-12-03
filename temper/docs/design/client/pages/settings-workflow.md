@@ -12,6 +12,24 @@ section 5.
 Ask temper is reached from the rail and tab bar (`../view-navigation.md`, 1), and from this page's
 "Ask temper to change this".
 
+- **With no stock way** (`../../draft/ways-only.md`, 7; the stock ways
+  retired, `../../protocol/configuration/settings.md`, 8; kinds 7 and 10
+  retired, `../../protocol/configuration/settings-kinds.md`, 1): this
+  revision binds over every bullet below that draws a stock way or
+  either kind, which keep their words until the pages after the user's
+  UX pass rewrite them (`../../draft/ways.execution.md`, W14). Every
+  project draws as one that runs no stock way and has no project's
+  words did: the heading "A way of its own", the lede "PROJECT runs
+  settings of its own, drawn below." and the sentence after it; *The
+  path of a change*'s "the way: its own", its head's line "PROJECT runs
+  settings of its own.", its path the project's own, with no act, no
+  drop-down of ways and no "Stock ways:" line, and the terminal printing
+  none of them. *At its foot*'s *What the project shows* and *Ways of
+  working* are not drawn, nor any row of kind 7; *A way's acts* sends
+  nothing, there being no act; and *What the settings change* reads no
+  kind 7, the rail, the tab bar and Work drawing as their own rules
+  say. Each page draws without them, tweaked only as far as it must be.
+
 - **The page,** `Settings { project }` (`settings.md`, 1), is How work runs,
   the project's process (`../../draft/surfaces.md`, section 7), its look the
   whole story's `web/whole-story/how.html` and `pair/how.html`
