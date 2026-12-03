@@ -37,6 +37,7 @@ pub fn main(
         Some(project) => settings::open(b, root, w, bindings, project, settings::Tab::Forges),
         None => settings::open_alone(b, &w.say(Word::ForgesTitle, &[]), &w.say(Word::SettingsForgesLede, &[])),
     }
+    let refused = root.forge().forges_too_large(root.client());
     let rows = listed::rows(root.forges(), forge::connect::playground(root.forge()));
     let mut count = 0_u64;
     for row in &rows {
@@ -45,8 +46,8 @@ pub fn main(
         }
     }
     let heading = match root.forges() {
-        State::Rows(_) => w.say(Word::YourForges, &[Hole::Number(count)]),
-        State::Unknown | State::Ended => w.say(Word::YourForgesTitle, &[]),
+        State::Rows(_) if refused.is_none() => w.say(Word::YourForges, &[Hole::Number(count)]),
+        State::Rows(_) | State::Unknown | State::Ended => w.say(Word::YourForgesTitle, &[]),
     };
     b.open(Role::Slot);
     b.style(look::SETTINGS_SECTION);
@@ -59,6 +60,7 @@ pub fn main(
     b.text(skein_ui::Run::Plain, &heading);
     b.close();
     if let State::Rows(_) = root.forges()
+        && refused.is_none()
         && !root.forge().playground_running()
     {
         settings::button_to(
@@ -69,6 +71,13 @@ pub fn main(
         );
     }
     b.close();
+    if let Some(refused) = refused {
+        crate::common::too_large::part(b, w, &heading, refused);
+        b.close();
+        b.close();
+        b.close();
+        return;
+    }
     for full in root.forge().full_tables() {
         crate::cards::text(b, Role::Paragraph, &forge::forges::full_line(full, times.now, true));
         let next = skein_lib::Wall::from_nanos(times.now.as_nanos().saturating_add(1_000_000_000));

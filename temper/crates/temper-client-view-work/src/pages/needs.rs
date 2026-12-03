@@ -11,6 +11,7 @@ use alloc::boxed::Box;
 use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
+    forge::approvals::Approvals,
     pages::{
         Act,
         findings::Need as MergedNeed,
@@ -41,6 +42,9 @@ pub fn main(
         None => None,
     };
     let lines = recent(session, times, project);
+    let approvals_refused = root.forge().approvals_too_large(root.client());
+    let empty = Approvals::default();
+    let approvals = if approvals_refused.is_some() { &empty } else { root.forge().approvals() };
     let too_large = match inbox {
         Some(inbox) => inbox.too_large(root.client()),
         None => None,
@@ -55,8 +59,13 @@ pub fn main(
         ask::answered_lines(b, &lines, w, bindings);
     } else if parts.list
         && let Some(inbox) = inbox
+        && let Some(shown) = session.shown_all(inbox, approvals)
     {
-        flow(b, root, w, bindings, times, inbox, &lines, rows, sign_in);
+        flow(b, root, w, bindings, times, inbox, &lines, rows, sign_in, approvals, shown);
+    } else if approvals_refused.is_some() {
+        let heading = w.say(Word::NeedsYou, &[]);
+        ask::text(b, Role::Heading { level: 1 }, &heading, look::HOME_HEAD);
+        ask::answered_lines(b, &lines, w, bindings);
     } else if parts.done {
         b.open(Role::Slot);
         b.style(look::NEEDS_INTRO);
@@ -73,6 +82,9 @@ pub fn main(
             b.close();
             b.close();
         }
+    }
+    if let Some(refused) = approvals_refused {
+        crate::common::too_large::part(b, w, &w.say(Word::NeedsYou, &[]), refused);
     }
     if let Some(inbox) = inbox {
         super::findings::refused_list(b, root, w, inbox.filter);
@@ -160,15 +172,12 @@ fn flow(
     lines: &[&needs::Answered],
     rows: u32,
     sign_in: &crate::forge_sign_in::Forges,
+    approvals: &Approvals,
+    shown: MergedNeed<'_>,
 ) {
     let session = root.pages().needs();
-    let approvals = root.forge().approvals();
     let open = session.all(inbox, approvals);
     let opened = session.open_all(inbox, approvals);
-    let shown = match opened {
-        Some(need) => need,
-        None => session.shown_all(inbox, approvals).expect("needs list has a first row"),
-    };
     let counted = session.counted(inbox, approvals);
     let (count, cut) = super::home::needs_count(counted);
     let open_count = match counted {

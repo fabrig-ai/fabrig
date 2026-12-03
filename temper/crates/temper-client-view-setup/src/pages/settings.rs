@@ -262,7 +262,9 @@ pub(super) fn away_until(
     project: u32,
     wall: skein_lib::Wall,
 ) {
-    if root.away_shown(project, wall) {
+    if let Some(refused) = root.forge().away_too_large(root.client()) {
+        crate::common::too_large::part(b, w, &w.say(Word::AwaySettingsUntil, &[]), refused);
+    } else if root.away_shown(project, wall) {
         let row_value = root.forge().away(project);
         let eight = match row_value {
             Some(row) => row.until.is_some(),
@@ -323,9 +325,12 @@ fn repository_section(
         Some(p) => p.project == Some(project),
         None => false,
     };
-    let rows = listed::rows(root.forges(), forge::connect::playground(root.forge()));
+    let refused = root.forge().forges_too_large(root.client());
+    let unknown = forge::forges::State::Unknown;
+    let forges = if refused.is_some() { &unknown } else { root.forges() };
+    let rows = listed::rows(forges, forge::connect::playground(root.forge()));
     let known = own_playground
-        || match root.forges() {
+        || match forges {
             forge::forges::State::Rows(_) => true,
             forge::forges::State::Unknown | forge::forges::State::Ended => false,
         };
@@ -339,7 +344,7 @@ fn repository_section(
             }
         }
     }
-    let title = if known {
+    let title = if known && refused.is_none() {
         w.say(Word::SettingsRepositoriesCount, &[Hole::Number(count)])
     } else {
         w.say(Word::SettingsRepositoriesTab, &[])
@@ -355,6 +360,9 @@ fn repository_section(
     b.text(Run::Plain, &crate::forge::words::say(w, forge::words::Word::AddRepositories, &[]));
     b.close();
     b.close();
+    if let Some(refused) = refused {
+        crate::common::too_large::part(b, w, &title, refused);
+    }
     let mut has_makings = false;
     for row in &rows {
         for making in &row.makings {

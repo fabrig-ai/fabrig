@@ -194,6 +194,15 @@ pub(crate) fn finish(b: &mut Builder, change: Change<'_>, words: &Words) {
     b.close();
 }
 
+pub(crate) fn unavailable(b: &mut Builder, words: &Words, panel: &temper_client_domain::forge::panel::Panel) {
+    if let temper_client_domain::forge::panel::State::TooLarge(refused) = panel.state {
+        let subject = say(words, W::Tag, &[Hole::Number(panel.subject.task)]);
+        crate::common::too_large::part(b, words, &subject, refused);
+    } else if let Some(word) = temper_client_domain::forge::change::unavailable(&panel.state) {
+        crate::cards::text(b, Role::Paragraph, &say(words, word, &[]));
+    }
+}
+
 pub(crate) fn shown(panel: Option<&temper_client_domain::forge::panel::Panel>) -> Option<Change<'_>> {
     temper_client_domain::forge::change::shown(&panel?.state)
 }

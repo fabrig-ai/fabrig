@@ -62,6 +62,9 @@ pub fn main(
         return;
     };
     let refused = inbox.too_large(root.client());
+    let approvals_refused = root.forge().approvals_too_large(root.client());
+    let empty = temper_client_domain::forge::approvals::Approvals::default();
+    let approvals = if approvals_refused.is_some() { &empty } else { root.forge().approvals() };
     for heading in [Word::NeedsYou, Word::InboxUpdates] {
         b.open(Role::Slot);
         b.style(look::HEADING);
@@ -73,6 +76,9 @@ pub fn main(
             }
             b.close();
             crate::common::too_large::part(b, words, &words.say(heading, &[]), refused);
+            if !updates && let Some(refused) = approvals_refused {
+                crate::common::too_large::part(b, words, &words.say(heading, &[]), refused);
+            }
             continue;
         }
         let mut count = 0_u64;
@@ -83,7 +89,7 @@ pub fn main(
         }
         let mut limited = *inbox.cut.get(usize::from(updates)).expect("two sections");
         if !updates {
-            let counted = root.pages().needs().counted(inbox, root.forge().approvals());
+            let counted = root.pages().needs().counted(inbox, approvals);
             let (needs, cut) = super::home::needs_count(counted);
             count = u64::from(needs);
             limited = cut;
@@ -116,7 +122,7 @@ pub fn main(
                 }
             }
         } else {
-            for need in &root.pages().needs().all(inbox, root.forge().approvals()) {
+            for need in &root.pages().needs().all(inbox, approvals) {
                 match need {
                     findings::Need::Existing(needs::Need::Card(card)) => {
                         open_rows(b, words, heading, &mut opened);
@@ -139,13 +145,16 @@ pub fn main(
         }
         if opened {
             b.close();
-        } else if answered {
+        } else if answered && (updates || approvals_refused.is_none()) {
             b.open(Role::Paragraph);
             b.style(look::EMPTY);
             let said = words.say(if updates { Word::InboxUpdatesEmpty } else { Word::InboxNeedsEmpty }, &[]);
             b.name(&said);
             b.text(Run::Plain, &said);
             b.close();
+        }
+        if !updates && let Some(refused) = approvals_refused {
+            crate::common::too_large::part(b, words, &words.say(heading, &[]), refused);
         }
     }
     super::findings::refused_list(b, root, words, inbox.filter);

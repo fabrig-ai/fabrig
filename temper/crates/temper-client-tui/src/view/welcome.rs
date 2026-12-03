@@ -35,6 +35,7 @@ pub(crate) struct StepLine {
     pub style: Style,
     pub detail: Option<Box<[u8]>>,
     pub detail_style: Style,
+    pub forge_refused: Option<jig_client::TooLarge>,
 }
 
 impl Welcome {
@@ -158,6 +159,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Welco
         Some(at) => welcome::step_marks(at, welcome::forge_kept(root), welcome::model_usable(root) == Some(true)),
         None => [welcome::StepMark { current: false, ticked: false }; 4],
     };
+    let forge_refused = root.forge().forges_too_large(root.client());
     let mut steps = List::with_capacity(4);
     for ((number, label), mark) in [
         (1, Shared::WelcomeStep),
@@ -179,7 +181,8 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Welco
                     look::STEP_AHEAD
                 },
                 detail_style: if number == 3 { look::STEP_DONE } else { look::STEP_NOW },
-                detail: if number == 2 {
+                forge_refused: if number == 2 { forge_refused } else { None },
+                detail: if number == 2 && forge_refused.is_none() {
                     forge_underway(root, words)
                 } else if number == 3 && mark.ticked {
                     model_detail(root, words)
@@ -261,7 +264,9 @@ fn after(b: &mut Builder, part: &Welcome, words: &Words) {
         b.open(Role::Item);
         b.style(step.style);
         b.text(Run::Plain, &step.words);
-        if step.style == step.detail_style
+        if let Some(refused) = step.forge_refused {
+            super::too_large(b, words, &words.view().say(Shared::WelcomeForgeStep, &[]), refused);
+        } else if step.style == step.detail_style
             && let Some(detail) = &step.detail
         {
             b.open(Role::Text);

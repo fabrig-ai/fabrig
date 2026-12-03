@@ -254,7 +254,12 @@ fn model_line(
         PaneStep::Model => false,
         PaneStep::Ready => true,
     };
-    if let Some(trial) = super::model_check::trial(root, w, &mut bindings.model_times) {
+    if let Some(refused) = root.forge().trials_too_large(root.client()) {
+        if let Some(trial) = super::model_check::program_trial(root, w) {
+            super::model_check::line(b, root, w, accounts, &trial, super::model_check::Place::Welcome);
+        }
+        crate::common::too_large::part(b, w, &w.say(Word::WelcomeModelStep, &[]), refused);
+    } else if let Some(trial) = super::model_check::trial(root, w, &mut bindings.model_times) {
         super::model_check::line(b, root, w, accounts, &trial, super::model_check::Place::Welcome);
     } else if temper_client_domain::pages::welcome::model_usable(root).is_some() {
         if let Some(provider) = super::accounts::own_signing_name(root, w) {

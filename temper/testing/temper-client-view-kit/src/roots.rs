@@ -802,6 +802,18 @@ pub fn root_event(root: &mut temper_client_domain::Domain, event: temper_client_
     temper_client_domain::step(root, &Env { now: Time::ZERO, wall: NOW, limits }, event, &mut Queue::uncapped());
 }
 
+/// A family delivery whose outer record exceeds the client's receiving bound.
+#[must_use]
+pub fn oversized_family(watch: Token, bound: u64) -> jig_client::Up {
+    jig_client::Up::Watched {
+        watch,
+        event: c::WatchEvent::TooLarge {
+            refused: jig_client::TooLarge { field: "Owned.record", bound },
+            digest: Some([1; 32]),
+        },
+    }
+}
+
 pub const INBOX_TASK: u64 = 9;
 pub const INBOX_REPLY_TASK: u64 = 10;
 pub const INBOX_QUESTION: u64 = 1;
@@ -1932,6 +1944,7 @@ pub struct ReadPage {
     pub inbox: Option<Token>,
     pub me: Option<Token>,
     pub chats: Option<Token>,
+    pub approvals: Option<Token>,
     pub reads: List<(Token, c::Read)>,
 }
 impl ReadPage {
@@ -1945,6 +1958,7 @@ impl ReadPage {
             inbox: None,
             me: Some(Token::new(0)),
             chats: None,
+            approvals: None,
             reads: List::uncapped(),
         };
         page.event(Event::Start { address, kept: List::with_capacity(0), with: Some(jig_client::With::Transport) });
@@ -1963,6 +1977,11 @@ impl ReadPage {
                 Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { .. }), .. } => {
                     page.chats = Some(watch);
                     page.up(Up::Watched { watch, event: c::WatchEvent::Opened });
+                }
+                Down::Open { watch, subject, .. }
+                    if Some(&subject) == forge::approvals::watch(&domain_limits().forge).as_ref() =>
+                {
+                    page.approvals = Some(watch);
                 }
                 Down::Open { watch, subject, .. }
                     if Some(subject.clone()) == forge::forges::watch(&domain_limits().forge) =>

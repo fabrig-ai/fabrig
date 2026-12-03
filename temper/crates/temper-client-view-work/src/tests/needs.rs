@@ -537,3 +537,117 @@ fn opening_inbox_names_its_refusal_in_both_shells_and_heals() {
         assert!(skein_lib::bytes::find(&f::text(&tree), b"Which path?").is_some());
     }
 }
+
+fn release_approval() -> temper_client_protocol_wire::v1::ApprovalRow {
+    use skein_lib::List;
+    use temper_client_protocol_wire::v1 as w;
+    w::ApprovalRow {
+        task: 81,
+        project: f::PROJECT,
+        goal: None,
+        forge: f::FORGE,
+        kind: w::Kind::Github,
+        owner: b"acme".as_slice().into(),
+        name: b"shop".as_slice().into(),
+        pull: 24,
+        address: b"https://forge.example/acme/shop/pull/24".as_slice().into(),
+        title: b"Release approval".as_slice().into(),
+        since: 1_000_000_000,
+        scope: f::PROJECT,
+        rule: 4,
+        role: 5,
+        required: 2,
+        counted: 1,
+        sets: List::with_capacity(0),
+        whole: true,
+        yours: w::ApprovalYours::Counts,
+        signed: List::with_capacity(0),
+        can_sign: List::with_capacity(0),
+        can_sign_more: 0,
+        size: None,
+        bound: None,
+    }
+}
+
+#[test]
+fn refused_approvals_leave_questions_and_updates_drawable_in_both_shells() {
+    use jig_client::{Family, Up, contract as c};
+    use skein_lib::{List, Wall};
+    use skein_ui::Role;
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+
+    let mut page = f::ReadPage::new(d::Address::Inbox { filter: d::address::Filter::ALL });
+    let watch = page.approvals.expect("approvals watch");
+    let entry = super::documents::entry(
+        c::ObjectKey::Question { task: f::INBOX_TASK, message: f::INBOX_QUESTION },
+        f::PROJECT,
+        1,
+        Wall::EPOCH,
+        None,
+    );
+    page.up(Up::Watched {
+        watch: page.inbox.unwrap(),
+        event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(super::documents::inbox(
+            List::from_boxed(Box::new([entry])),
+            1,
+            c::Count { value: 0, limited: false },
+            0,
+            false,
+        )))),
+    });
+    page.collect();
+    let (read, _) = *page
+        .reads
+        .iter()
+        .find(|(_, read)| *read == c::Read::Question { task: f::INBOX_TASK, message: f::INBOX_QUESTION })
+        .expect("question read");
+    page.answer(
+        read,
+        c::ReadResult::Value(c::ReadValue::Question(Box::new(c::Question {
+            task: f::task::document().chip,
+            from: None,
+            message: f::INBOX_QUESTION,
+            words: c::DocumentText::complete(c::Text::new(b"Which path?".as_slice().into(), 32).unwrap()),
+            since: Wall::EPOCH,
+            acts: List::with_capacity(0),
+            ending: None,
+        }))),
+    );
+    let approval = release_approval();
+    let deliver = |digest| Up::FamilyDelivered {
+        watch,
+        digest,
+        record: Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::approvals(&w::Approvals {
+                rows: List::from_boxed(Box::new([approval.clone()])),
+                more: 0,
+                follows: List::with_capacity(0),
+            }),
+        },
+    };
+    let draw =
+        |root: &d::Domain, w: &crate::words::Words| inbox_tree(root, w, &mut crate::words::Times::new(Wall::EPOCH));
+    let shows = |tree: &skein_ui::Tree, text| skein_lib::bytes::find(&f::text(tree), text).is_some();
+    let notice = b"This couldn't be shown: it's too large to read.";
+    let details = b"Needs you: Owned.record passes its bound of 16.";
+    page.up(deliver([2; 32]));
+    assert!(shows(&draw(&page.root, &f::browser_words()), b"Release approval"));
+    page.up(f::oversized_family(watch, 16));
+    assert_eq!(page.root.forge().approvals().rows()[0].title.as_ref(), b"Release approval");
+    for (words, role) in [(f::browser_words(), Role::Status), (f::words(), Role::Paragraph)] {
+        let tree = draw(&page.root, &words);
+        assert!(f::find(&tree, role, notice).is_some());
+        assert!(shows(&tree, details));
+        assert!(!shows(&tree, b"Release approval"));
+        assert!(shows(&tree, b"Which path?"));
+        if words.shell == crate::words::Shell::Terminal {
+            assert!(f::find(&tree, Role::Heading { level: 2 }, b"Updates").is_some());
+        }
+    }
+    page.up(deliver([3; 32]));
+    let tree = draw(&page.root, &f::browser_words());
+    assert!(shows(&tree, b"Release approval"));
+    assert!(!shows(&tree, notice));
+}

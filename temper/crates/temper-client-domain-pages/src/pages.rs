@@ -3509,6 +3509,7 @@ fn default_chosen(pages: &mut Pages, client: &Client) {
 }
 
 /// The shared forges watch supplies Ready and Home (client/pages/README.md).
+/// Copy actions use the held rows; `forges_too_large` reports refusals to the parts that draw them.
 fn copy_rows(env: &Env<Limits>, client: &Client) -> crate::forge::forges::State {
     use crate::forge::forges;
     match client.document(forges::handle()) {

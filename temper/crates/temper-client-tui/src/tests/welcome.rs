@@ -978,8 +978,18 @@ pub(super) fn lending_root(kind: Option<c::AccountKind>) -> Domain {
     welcome_read(&[row(w::Kind::Forgejo, connected())], false, Some(document), None)
 }
 
-#[expect(clippy::manual_map, reason = "the fixture answers the optional playground without a closure")]
 fn welcome_read(rows: &[w::ForgeRow], linked: bool, model: Option<c::Accounts>, playground: Option<u16>) -> Domain {
+    welcome_read_with_forges(rows, linked, model, playground).0
+}
+
+#[expect(clippy::manual_map, reason = "the fixture answers the optional playground without a closure")]
+#[expect(clippy::too_many_lines, reason = "the test fixture settles all welcome openings and reads in one loop")]
+fn welcome_read_with_forges(
+    rows: &[w::ForgeRow],
+    linked: bool,
+    model: Option<c::Accounts>,
+    playground: Option<u16>,
+) -> (Domain, skein_lib::Token) {
     let mut root = f::signed_out();
     let mut out = f::event(
         &mut root,
@@ -999,6 +1009,7 @@ fn welcome_read(rows: &[w::ForgeRow], linked: bool, model: Option<c::Accounts>, 
     while let Some(request) = me_output.pop() {
         out.push(request);
     }
+    let mut forges = None;
     while let Some(request) = out.pop() {
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let up = match down {
@@ -1012,6 +1023,7 @@ fn welcome_read(rows: &[w::ForgeRow], linked: bool, model: Option<c::Accounts>, 
             jig_client::Down::Open { watch, subject, .. }
                 if Some(&subject) == d::forge::forges::watch(&f::limits().forge).as_ref() =>
             {
+                forges = Some(watch);
                 Up::FamilyDelivered {
                     watch,
                     record: jig_client::Family {
@@ -1079,7 +1091,7 @@ fn welcome_read(rows: &[w::ForgeRow], linked: bool, model: Option<c::Accounts>, 
         append(&mut out, f::client(&mut root, jig_client::Event::Up { up }));
     }
     assert_eq!(root.forge().linked(), Some(linked), "the fixture delivered the forges document");
-    root
+    (root, forges.expect("forges watch"))
 }
 
 #[test]
@@ -1192,4 +1204,45 @@ fn startup_details() {
     tui.step(Told::Stage { stage: crate::BoxStage::Failed { why: Box::new([0xff; 513]) }, at: f::NOW });
     let view = build(&signed_out, &tui);
     super::limits::fits(view.tree(), &crate::limits(&f::limits(), &skein_ui::Limits::EMPTY, 512).unwrap());
+}
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test compares the rendered lines and their order")]
+fn welcome_replaces_the_forge_progress_with_two_lines_and_heals_in_place() {
+    let rows = [row(w::Kind::Forgejo, setting(Some(w::SetUpStep::Fetch)))];
+    let (mut root, watch) = welcome_read_with_forges(&rows, false, Some(accounts(true)), None);
+    let tui = front(None);
+    let mut view = build(&root, &tui);
+    let fetching = crate::words::Word::Fetching;
+    let words = f::words();
+    let expected = words.say(fetching, &[]);
+    f::find(view.tree(), Role::Text, &expected);
+
+    let up = temper_client_view_kit::oversized_family(watch, 16);
+    f::client(&mut root, jig_client::Event::Up { up });
+    at(&mut view, &root, &tui, f::NOW);
+    let line = b"This couldn't be shown: it's too large to read.";
+    let details = b"Forge: Owned.record passes its bound of 16.";
+    let lines = body(view.tree());
+    assert!(lines.as_slice().windows(2).any(|p| p[0].as_ref() == line && p[1].as_ref() == details));
+    assert!(!view.tree().nodes().iter().any(|node| f::text(view.tree(), node).as_ref() == expected.as_ref()));
+    assert!(lines.as_slice().iter().any(|s| s.starts_with(b"3 Model")), "the next step still draws");
+
+    let up = Up::FamilyDelivered {
+        watch,
+        record: jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::forges(&w::Forges {
+                forges: List::from_boxed(Box::new(rows)),
+                full: List::with_capacity(0),
+                linked: false,
+            }),
+        },
+        digest: [2; 32],
+    };
+    f::client(&mut root, jig_client::Event::Up { up });
+    at(&mut view, &root, &tui, f::NOW);
+    assert!(!body(view.tree()).as_slice().iter().any(|s| s.as_ref() == line));
+    f::find(view.tree(), Role::Text, &expected);
 }

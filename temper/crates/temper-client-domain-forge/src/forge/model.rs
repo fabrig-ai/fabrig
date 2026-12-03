@@ -1,6 +1,6 @@
 //! Account facts for the playground (temper/docs/design/client/pages/README.md).
 use super::{Request, Side};
-use jig_client::{Client, Handle, Latest, contract as c};
+use jig_client::{Client, Handle, Latest, Told, contract as c};
 use skein_lib::Queue;
 pub fn progress(side: &mut Side, client: &Client, page_needs_model: bool, out: &mut Queue<Request>) {
     watch_deployment(side, client, page_needs_model, out);
@@ -79,6 +79,31 @@ pub fn owner_deployment<'a>(side: &Side, client: &'a Client) -> Option<&'a c::De
         return None;
     }
     Some(deployment)
+}
+
+impl Side {
+    /// A refusal on the owner's deployment watch, not on the forge's deployment read.
+    #[must_use]
+    pub fn owner_deployment_too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        if !owner(client) {
+            return None;
+        }
+        let (handle, _) = self.playground.deployment?;
+        client.document(handle)?.too_large
+    }
+}
+
+/// The deployment document is read from the watch when it is drawn.
+pub fn told(side: &mut Side, told: &Told) -> bool {
+    if let Told::Changed { handle } | Told::Ended { handle, .. } = told
+        && let Some((watched, _)) = side.playground.deployment
+        && *handle == watched
+    {
+        side.changed();
+        true
+    } else {
+        false
+    }
 }
 
 fn watch_deployment(side: &mut Side, client: &Client, page_needs_model: bool, out: &mut Queue<Request>) {

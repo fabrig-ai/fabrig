@@ -25,6 +25,8 @@ pub mod milestones;
 pub mod model;
 pub mod panel;
 pub mod playground;
+#[cfg(test)]
+mod refusal_tests;
 pub mod replace;
 pub mod sheet;
 pub mod start;
@@ -243,6 +245,45 @@ impl Side {
     #[must_use]
     pub const fn forges(&self) -> &forges::State {
         &self.forges
+    }
+
+    #[must_use]
+    pub fn forges_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
+        client.document(forges::handle())?.too_large
+    }
+
+    #[must_use]
+    pub fn away_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
+        client.document(away::handle())?.too_large
+    }
+
+    #[must_use]
+    pub fn approvals_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
+        client.document(approvals::handle())?.too_large
+    }
+
+    #[must_use]
+    pub fn trials_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
+        client.document(trials::handle())?.too_large
+    }
+
+    /// A refusal changes what these parts draw, not the held facts their other readers use.
+    pub fn held_refusal(&mut self, client: &jig_client::Client, told: &jig_client::Told) -> bool {
+        let jig_client::Told::Changed { handle } = told else { return false };
+        let held = *handle == forges::handle()
+            || *handle == away::handle()
+            || *handle == dismissed::handle()
+            || *handle == approvals::handle()
+            || *handle == trials::handle();
+        if held
+            && let Some(document) = client.document(*handle)
+            && document.too_large.is_some()
+        {
+            self.changed();
+            true
+        } else {
+            false
+        }
     }
     #[must_use]
     pub fn set_up(&self) -> Option<&forges::SetUp> {

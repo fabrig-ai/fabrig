@@ -293,7 +293,7 @@ pub struct Change<'a> {
 pub fn shown(state: &panel::State) -> Option<Change<'_>> {
     match state {
         panel::State::Shown(panel) => Some(Change { panel }),
-        panel::State::Loading | panel::State::Unknown | panel::State::Ended(_) => None,
+        panel::State::Loading | panel::State::Unknown | panel::State::Ended(_) | panel::State::TooLarge(_) => None,
     }
 }
 #[must_use]
@@ -302,7 +302,7 @@ pub const fn unavailable(state: &panel::State) -> Option<W> {
         panel::State::Loading => Some(W::Loading),
         panel::State::Unknown => Some(W::Unknown),
         panel::State::Ended(_) => Some(W::Ended),
-        panel::State::Shown(_) => None,
+        panel::State::Shown(_) | panel::State::TooLarge(_) => None,
     }
 }
 impl<'a> Change<'a> {

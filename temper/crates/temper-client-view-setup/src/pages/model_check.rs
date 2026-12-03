@@ -18,9 +18,7 @@ use temper_client_domain::{
     },
 };
 
-/// The host’s check, then the newest trial (temper/docs/design/domain/trial.md, 6.1).
-#[must_use]
-pub fn trial(root: &Domain, w: &Words, times: &mut Times) -> Option<Trial> {
+pub(super) fn program_trial(root: &Domain, w: &Words) -> Option<Trial> {
     if let Some(page) = root.pages().connect_model() {
         let state = match page.check {
             ProgramCheck::Idle => None,
@@ -48,6 +46,15 @@ pub fn trial(root: &Domain, w: &Words, times: &mut Times) -> Option<Trial> {
                 state,
             });
         }
+    }
+    None
+}
+
+/// The host’s check, then the newest trial (temper/docs/design/domain/trial.md, 6.1).
+#[must_use]
+pub fn trial(root: &Domain, w: &Words, times: &mut Times) -> Option<Trial> {
+    if let Some(trial) = program_trial(root, w) {
+        return Some(trial);
     }
     if let Some(account) = root.forge().trial_asked() {
         return Some(row_trial(

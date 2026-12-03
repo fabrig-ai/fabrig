@@ -125,7 +125,8 @@ pub fn limits(domain: &Domain, view: &skein_ui::Limits, field: u32) -> Option<sk
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
         // the field, ContentInfo and its paragraph and status text pairs.
         nodes,
-        depth: 9,
+        // Welcome's Forge item can contain two refusal paragraphs with text leaves.
+        depth: 10,
         text_per_node: field.max(line).max(most).max(project_item),
         text_bytes: signing
             .max(launchpad.checked_add(own)?.checked_add(foot_text)?.checked_add(line.checked_mul(note_lines)?)?),

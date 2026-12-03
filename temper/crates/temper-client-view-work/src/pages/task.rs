@@ -361,9 +361,7 @@ pub fn header(
     };
     text(b, Role::Paragraph, &project);
     if let Some(panel) = panel {
-        if let Some(word) = temper_client_domain::forge::change::unavailable(&panel.state) {
-            text(b, Role::Paragraph, &super::change::say(words, word, &[]));
-        }
+        super::change::unavailable(b, words, panel);
     } else if let Some(part) = &task.chip.details.details.procedure {
         crate::forge::owner_part(b, part, words);
     }

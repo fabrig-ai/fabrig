@@ -289,6 +289,11 @@ impl Side {
         self.ways.slot(control).refused.as_ref()
     }
     #[must_use]
+    pub fn ways_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
+        client.document(handle())?.too_large
+    }
+
+    #[must_use]
     pub fn settings_handle(&self) -> Handle {
         handle()
     }
@@ -451,6 +456,7 @@ pub fn told(
                 return true;
             }
             match client.document(*changed) {
+                Some(document) if document.too_large.is_some() => {}
                 Some(document) if document.state == jig_client::State::Ended => end(side, out),
                 Some(document) => match document.latest {
                     Some(Latest::Jig(c::Delivery::Settings(value))) => side.ways.document = Some(value.clone()),

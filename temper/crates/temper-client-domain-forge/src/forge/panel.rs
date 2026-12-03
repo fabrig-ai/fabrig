@@ -17,6 +17,7 @@ pub struct Subject {
 pub enum State {
     Loading,
     Shown(Box<w::ChangePanel>),
+    TooLarge(jig_client::TooLarge),
     Unknown,
     Ended(Why),
 }
@@ -31,6 +32,7 @@ pub struct Panel {
 pub enum Watched {
     Waiting,
     Delivered(Option<Box<w::ChangePanel>>),
+    TooLarge(jig_client::TooLarge),
     Ended(Why),
 }
 /// A later document can recover a live change, or its landed result (client/forge/served.md, 2).
@@ -120,6 +122,9 @@ pub(super) fn subject(side: &mut Side, limits: Limits, subject: Option<Subject>,
 }
 pub(super) fn decode(client: &Client, handle: Handle, limits: Limits) -> Watched {
     let Some(document) = client.document(handle) else { return Watched::Delivered(None) };
+    if let Some(refused) = document.too_large {
+        return Watched::TooLarge(refused);
+    }
     // Changed also reports progress before the first record (jig's client/domain/client/watches.md, 1).
     let waiting = match document.state {
         jig_client::State::Opening | jig_client::State::Behind => document.latest.is_none(),
@@ -144,6 +149,7 @@ pub(super) fn watched(side: &mut Side, handle: Handle, watched: Watched, out: &m
     }
     let (state, retry) = match watched {
         Watched::Waiting => return,
+        Watched::TooLarge(refused) => (State::TooLarge(refused), false),
         Watched::Delivered(Some(record)) if record.task == panel.subject.task => (State::Shown(record), false),
         Watched::Delivered(_) => {
             panel.handle = None;

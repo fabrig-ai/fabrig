@@ -1911,6 +1911,23 @@ fn restarting_offers_only_unasked_copies_under_the_ready_keys_once_while_out() {
     assert_eq!(copy_sends(copy_act(&mut f.root, Act::CopyOffered))[0].1, forge::copy_key(2));
 }
 #[test]
+fn copy_actions_still_use_held_forge_rows_when_the_watch_refuses() {
+    let mut f = fixture();
+    let mut row = copy_row();
+    row.repositories = List::from_boxed(Box::new([copy_adopted(COPY_ADDRESSES[0], f::PROJECT)]));
+    rows(&mut f.root, f.forges, Box::new([row]));
+    let refusal = jig_client::TooLarge { field: "Owned.record", bound: 16 };
+    up(
+        &mut f.root,
+        Up::Watched { watch: f.forges, event: c::WatchEvent::TooLarge { refused: refusal, digest: Some([1; 32]) } },
+    );
+    assert_eq!(f.root.forge().forges_too_large(f.root.client()), Some(refusal));
+    let sends = copy_sends(copy_act(&mut f.root, Act::CopyOffered));
+    assert_eq!(sends.len(), 1);
+    assert_eq!(sends[0].1, forge::copy_key(2));
+    assert_eq!(sends[0].2.name.as_ref(), b"other");
+}
+#[test]
 fn retry_copies_the_failed_rows_source_and_into_under_its_own_key_once_while_out() {
     let mut f = fixture();
     let mut row = copy_row();
