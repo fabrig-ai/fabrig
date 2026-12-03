@@ -112,10 +112,6 @@ impl StockWays {
         &self.state
     }
     #[must_use]
-    pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
-        client.document(self.handle?)?.too_large
-    }
-    #[must_use]
     pub const fn refused(&self) -> Option<&c::Refusal> {
         self.refused.as_ref()
     }
@@ -206,6 +202,10 @@ impl StockWays {
         if !same {
             self.open = None;
         }
+    }
+    #[must_use]
+    pub fn too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.handle?)?.too_large
     }
     /// The project's rules, only while its `ways` read is shown.
     #[must_use]

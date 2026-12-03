@@ -26,7 +26,7 @@ fn team_draws_sessions_and_their_closing_line_only_with_rows() {
                 &mut b,
                 &w,
                 b"shop",
-                &Shown::Read(facts.clone()),
+                &Shown::Read(Box::new(facts.clone())),
                 1,
                 &mut Bindings::new(f::tree_limits().bindings),
                 &mut Times::new(wall),

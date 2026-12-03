@@ -96,7 +96,7 @@ fn the_watch_opens_for_a_role_and_closes_on_leaving() {
         let watch = deployment_watch(&out).expect("role opens deployment");
         assert!(match root.pages().builders().unwrap().read(root.client()) {
             Read::Unknown => true,
-            Read::NoRole | Read::Hosts(_) => false,
+            Read::NoRole | Read::Hosts(_) | Read::TooLarge(_) => false,
         });
         let doc = document();
         let before = crate::shown(&root);
@@ -104,7 +104,7 @@ fn the_watch_opens_for_a_role_and_closes_on_leaving() {
         assert!(crate::shown(&root) > before, "a deployment delivery redraws the tab");
         assert!(match root.pages().builders().unwrap().read(root.client()) {
             Read::Hosts(_) => true,
-            Read::Unknown | Read::NoRole => false,
+            Read::Unknown | Read::NoRole | Read::TooLarge(_) => false,
         });
         // Re-entering the same tab neither restarts nor duplicates its read.
         let out = event(&mut root, Event::Went { place: Place::Address(address) });
@@ -123,7 +123,7 @@ fn no_role_watches_nothing_and_reads_no_role() {
         assert!(deployment_watch(&out).is_none());
         assert!(match root.pages().builders().unwrap().read(root.client()) {
             Read::NoRole => true,
-            Read::Unknown | Read::Hosts(_) => false,
+            Read::Unknown | Read::Hosts(_) | Read::TooLarge(_) => false,
         });
     }
 }
@@ -136,7 +136,7 @@ fn losing_the_role_closes_it() {
     assert!(closes(&out, watch), "{out:?}");
     assert!(match root.pages().builders().unwrap().read(root.client()) {
         Read::NoRole => true,
-        Read::Unknown | Read::Hosts(_) => false,
+        Read::Unknown | Read::Hosts(_) | Read::TooLarge(_) => false,
     });
 }
 #[test]
@@ -151,7 +151,7 @@ fn an_ended_read_is_unknown() {
         assert!(crate::shown(&root) > before, "an ended read redraws the unknown title");
         assert!(match root.pages().builders().unwrap().read(root.client()) {
             Read::Unknown => true,
-            Read::NoRole | Read::Hosts(_) => false,
+            Read::NoRole | Read::Hosts(_) | Read::TooLarge(_) => false,
         });
     }
 }

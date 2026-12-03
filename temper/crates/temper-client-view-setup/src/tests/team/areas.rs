@@ -29,7 +29,7 @@ fn team_draws_areas_owners_and_card_links() {
         let mut facts = facts();
         let mut bindings = Bindings::new(f::tree_limits().bindings);
         let mut b = Builder::new(&f::tree_limits());
-        draw(&mut b, &words, b"vsr", &Shown::Read(facts.clone()), 3, &mut bindings, &mut Times::new(MADE));
+        draw(&mut b, &words, b"vsr", &Shown::Read(Box::new(facts.clone())), 3, &mut bindings, &mut Times::new(MADE));
         let tree = b.finish();
         let nodes = tree.nodes();
         for (role, name) in [
@@ -110,7 +110,7 @@ fn team_draws_areas_owners_and_card_links() {
             &mut b,
             &words,
             b"vsr",
-            &Shown::Read(facts),
+            &Shown::Read(Box::new(facts)),
             3,
             &mut Bindings::new(f::tree_limits().bindings),
             &mut Times::new(MADE),
@@ -192,7 +192,7 @@ fn team_names_routing_holders_and_owners_that_do_not_stand() {
                 &mut b,
                 &words,
                 b"vsr",
-                &Shown::Read(facts),
+                &Shown::Read(Box::new(facts)),
                 3,
                 &mut Bindings::new(f::tree_limits().bindings),
                 &mut Times::new(MADE),
@@ -246,7 +246,7 @@ fn team_names_routing_holders_and_owners_that_do_not_stand() {
                 &mut b,
                 &words,
                 b"vsr",
-                &Shown::Read(facts),
+                &Shown::Read(Box::new(facts)),
                 3,
                 &mut Bindings::new(f::tree_limits().bindings),
                 &mut Times::new(MADE),
@@ -282,7 +282,7 @@ fn team_names_the_home_file_and_the_unassigned_area() {
             &mut b,
             &words,
             b"vsr",
-            &Shown::Read(facts.clone()),
+            &Shown::Read(Box::new(facts.clone())),
             3,
             &mut Bindings::new(f::tree_limits().bindings),
             &mut Times::new(MADE),

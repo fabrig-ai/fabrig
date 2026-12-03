@@ -50,6 +50,7 @@ fn budgets_draw_the_period_in_reader_time_and_roles_before_goals() {
             let mut words = f::words();
             words.zone_minutes = 720_i32;
             let facts = Facts {
+                standing_too_large: None,
                 rules: List::with_capacity(0),
                 period,
                 standing: Box::new([
@@ -103,6 +104,7 @@ fn budget_rows_cut_the_standing_tasks_title_in_both_shells() {
     use d::pages::how::{self, Facts, Read, Standing};
     for (title, cut) in f::row_titles() {
         let facts = Facts {
+            standing_too_large: None,
             rules: List::uncapped(),
             period: None,
             standing: Box::new([Standing { number: 2, title: title.into(), left: 28, budget: 40 }]),

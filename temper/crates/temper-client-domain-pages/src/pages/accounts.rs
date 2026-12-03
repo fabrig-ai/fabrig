@@ -32,6 +32,11 @@ pub fn handle() -> Handle {
     Handle { asker: Owner::Pages.asker(), number: u64::MAX }
 }
 
+#[must_use]
+pub fn too_large(client: &Client) -> Option<jig_client::TooLarge> {
+    client.document(handle())?.too_large
+}
+
 /// Missing, behind and ended watches are unknown, rather than false availability.
 #[must_use]
 pub fn document(client: &Client) -> Option<&c::Accounts> {
@@ -150,6 +155,14 @@ impl Accounts {
         if let Some(handle) = self.deployment.take() {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
+    }
+
+    #[must_use]
+    pub fn deployment_too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        if current_me(client)?.deployment_role != Some(c::HeldRole::Owner) {
+            return None;
+        }
+        client.document(self.deployment?)?.too_large
     }
 
     #[must_use]

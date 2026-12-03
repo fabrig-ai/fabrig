@@ -979,18 +979,24 @@ pub(super) fn lending_root(kind: Option<c::AccountKind>) -> Domain {
 }
 
 fn welcome_read(rows: &[w::ForgeRow], linked: bool, model: Option<c::Accounts>, playground: Option<u16>) -> Domain {
-    welcome_read_with_forges(rows, linked, model, playground).0
+    welcome_read_with_watches(rows, linked, model, playground).0
+}
+
+struct WelcomeWatches {
+    accounts: skein_lib::Token,
+    forges: skein_lib::Token,
 }
 
 #[expect(clippy::manual_map, reason = "the fixture answers the optional playground without a closure")]
-#[expect(clippy::too_many_lines, reason = "the test fixture settles all welcome openings and reads in one loop")]
-fn welcome_read_with_forges(
+#[expect(clippy::too_many_lines, reason = "the welcome fixture answers its independent reads and watches together")]
+fn welcome_read_with_watches(
     rows: &[w::ForgeRow],
     linked: bool,
     model: Option<c::Accounts>,
     playground: Option<u16>,
-) -> (Domain, skein_lib::Token) {
+) -> (Domain, WelcomeWatches) {
     let mut root = f::signed_out();
+    let mut accounts_watch = None;
     let mut out = f::event(
         &mut root,
         Event::Start {
@@ -1014,6 +1020,7 @@ fn welcome_read_with_forges(
         let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request else { continue };
         let up = match down {
             jig_client::Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Accounts), .. } => {
+                accounts_watch = Some(watch);
                 let Some(accounts) = &model else { continue };
                 Up::Watched {
                     watch,
@@ -1091,7 +1098,13 @@ fn welcome_read_with_forges(
         append(&mut out, f::client(&mut root, jig_client::Event::Up { up }));
     }
     assert_eq!(root.forge().linked(), Some(linked), "the fixture delivered the forges document");
-    (root, forges.expect("forges watch"))
+    (
+        root,
+        WelcomeWatches {
+            accounts: accounts_watch.expect("account watch opened"),
+            forges: forges.expect("forges watch"),
+        },
+    )
 }
 
 #[test]
@@ -1206,11 +1219,117 @@ fn startup_details() {
     super::limits::fits(view.tree(), &crate::limits(&f::limits(), &skein_ui::Limits::EMPTY, 512).unwrap());
 }
 
+const PART_NOTICE: &[u8] = b"This couldn't be shown: it's too large to read.";
+
+fn terminal_watch_event(root: &mut Domain, watch: skein_lib::Token, event: c::WatchEvent) {
+    f::client(root, jig_client::Event::Up { up: Up::Watched { watch, event } });
+}
+fn terminal_receiving_limit(root: &mut Domain, watch: skein_lib::Token, field: &'static str) {
+    terminal_watch_event(
+        root,
+        watch,
+        c::WatchEvent::TooLarge { refused: jig_client::TooLarge { field, bound: 16 }, digest: Some([9; 32]) },
+    );
+}
+fn terminal_notice(tree: &skein_ui::Tree, detail: &[u8]) {
+    let status = f::find(tree, Role::Paragraph, PART_NOTICE);
+    let reason = f::find(tree, Role::Paragraph, detail);
+    assert_eq!(
+        f::index(tree, reason.id),
+        f::index(tree, status.id).checked_add(usize::try_from(status.size).unwrap()).unwrap()
+    );
+    for node in tree.nodes() {
+        assert!(node.role != Role::Disclosure || node.name.as_deref() != Some(b"Details"));
+    }
+    f::find(tree, Role::Status, "● Live".as_bytes());
+}
+
+fn welcome_item<'a>(tree: &'a skein_ui::Tree, label: &[u8]) -> &'a skein_ui::Node {
+    for node in tree.nodes() {
+        if node.role == Role::Item && f::text(tree, node).starts_with(label) {
+            return node;
+        }
+    }
+    panic!("welcome step {label:?} not found");
+}
+
+#[test]
+fn welcome_prints_the_model_refusal_under_its_step_and_heals() {
+    let (mut root, watches) =
+        welcome_read_with_watches(&[row(w::Kind::Forgejo, connected())], true, Some(accounts(true)), None);
+    let watch = watches.accounts;
+    let tui = front(Some(PRINTED));
+    let before = build(&root, &tui);
+    let model = welcome_item(before.tree(), b"3 Model");
+    assert!(model.styles.as_slice().contains(&look::STEP_DONE));
+    terminal_receiving_limit(&mut root, watch, "Accounts.accounts");
+    let refused = build(&root, &tui);
+    let tree = refused.tree();
+    terminal_notice(tree, b"Model: Accounts.accounts passes its bound of 16.");
+    let model = welcome_item(tree, b"3 Model");
+    let line = f::find(tree, Role::Paragraph, PART_NOTICE);
+    let start = f::index(tree, model.id);
+    let through = start.checked_add(usize::try_from(model.size).unwrap()).unwrap();
+    assert_eq!(f::index(tree, line.id), through);
+    assert!(!model.styles.as_slice().contains(&look::STEP_DONE));
+    assert!(welcome_item(tree, b"2 Forge").styles.as_slice().contains(&look::STEP_DONE));
+    terminal_watch_event(&mut root, watch, c::WatchEvent::Delivered(c::Delivery::Accounts(Box::new(accounts(true)))));
+    let healed = build(&root, &tui);
+    assert!(welcome_item(healed.tree(), b"3 Model").styles.as_slice().contains(&look::STEP_DONE));
+    for node in healed.tree().nodes() {
+        assert_ne!(node.name.as_deref(), Some(PART_NOTICE));
+    }
+}
+
+#[test]
+fn the_offered_terminal_prints_its_login_refusal_even_before_a_delivery() {
+    const OFFER: u64 = 91;
+    let mut root = welcome_root(&[row(w::Kind::Forgejo, connected())], true, Some(true), None);
+    let down = f::event(&mut root, Event::Lends { terminal: OFFER });
+    let mut watch = None;
+    for request in &down {
+        if let Request::Unlinked {
+            request:
+                jig_client::UnlinkedRequest::Down {
+                    down:
+                        jig_client::Down::Open {
+                            watch: opened,
+                            subject: jig_client::Watchable::Jig(c::Subject::Terminal { terminal: OFFER }),
+                            ..
+                        },
+                },
+        } = request
+        {
+            watch = Some(*opened);
+        }
+    }
+    let watch = watch.expect("opened Terminal watch");
+    let tui = front(Some(PRINTED));
+    terminal_receiving_limit(&mut root, watch, "Terminal.login");
+    let refused = build(&root, &tui);
+    terminal_notice(refused.tree(), b"Sign in to Claude Code: Terminal.login passes its bound of 16.");
+    assert!(welcome_item(refused.tree(), b"3 Model").styles.as_slice().contains(&look::STEP_DONE));
+
+    let login = c::TerminalLogin { number: 1, provider: 18, name: b"work".as_slice().into(), cancelled: false };
+    let document = c::Delivery::Terminal(Box::new(c::Terminal { login: Some(login.clone()) }));
+    terminal_watch_event(&mut root, watch, c::WatchEvent::Delivered(document.clone()));
+    assert_eq!(root.terminal_login(), Some(&login));
+    let healed = build(&root, &tui);
+    for node in healed.tree().nodes() {
+        assert_ne!(node.name.as_deref(), Some(PART_NOTICE));
+    }
+
+    terminal_receiving_limit(&mut root, watch, "Terminal.login");
+    assert_eq!(root.terminal_login(), Some(&login), "the watch still holds the accepted login");
+    terminal_notice(build(&root, &tui).tree(), b"Sign in to Claude Code: Terminal.login passes its bound of 16.");
+}
+
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the test compares the rendered lines and their order")]
 fn welcome_replaces_the_forge_progress_with_two_lines_and_heals_in_place() {
     let rows = [row(w::Kind::Forgejo, setting(Some(w::SetUpStep::Fetch)))];
-    let (mut root, watch) = welcome_read_with_forges(&rows, false, Some(accounts(true)), None);
+    let (mut root, watches) = welcome_read_with_watches(&rows, false, Some(accounts(true)), None);
+    let watch = watches.forges;
     let tui = front(None);
     let mut view = build(&root, &tui);
     let fetching = crate::words::Word::Fetching;

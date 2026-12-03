@@ -114,6 +114,10 @@ impl Told {
         }
     }
     #[must_use]
+    pub fn rows_too_large(&self, client: &Client) -> Option<jig_client::TooLarge> {
+        client.document(self.handle?)?.too_large
+    }
+    #[must_use]
     pub fn rows(&self) -> Option<&[devices::Row]> {
         self.rows.as_deref()
     }

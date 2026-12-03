@@ -21,6 +21,7 @@ pub(crate) struct Notes {
     pub log: Option<LogNote>,
     pub stopping: Option<StoppingNote>,
     pub link: Option<Box<[u8]>>,
+    pub terminal_login_too_large: Option<jig_client::TooLarge>,
 }
 impl Notes {
     pub(crate) const fn follows_end(&self) -> bool {
@@ -126,6 +127,7 @@ pub(crate) fn read_notes(root: &Domain, tui: &Tui, words: &Words) -> Notes {
     }
     Notes {
         lines: lines.into_boxed(),
+        terminal_login_too_large: root.terminal_login_too_large(),
         gave_up: front::gave_up_note(tui, words),
         log: front::log_note(tui, words),
         stopping: front::stopping_note(tui, words),
@@ -140,10 +142,14 @@ pub(crate) fn read_notes(root: &Domain, tui: &Tui, words: &Words) -> Notes {
     }
 }
 pub(crate) fn draw_notes(b: &mut Builder, notes: &Notes, words: &Words) {
-    draw_other_notes(b, notes);
+    draw_other_notes(b, notes, words);
     draw_link_note(b, notes, words);
 }
-pub(crate) fn draw_other_notes(b: &mut Builder, notes: &Notes) {
+pub(crate) fn draw_other_notes(b: &mut Builder, notes: &Notes, words: &Words) {
+    if let Some(refused) = notes.terminal_login_too_large {
+        use temper_client_view_words::words::Word as Shared;
+        crate::view::too_large(b, words, &words.view().say(Shared::WelcomeClaudeLogin, &[]), refused);
+    }
     for line in &notes.lines {
         text(b, Role::Paragraph, line, Some(look::NOTE));
     }

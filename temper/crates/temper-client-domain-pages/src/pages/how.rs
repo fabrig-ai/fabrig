@@ -12,6 +12,7 @@ use temper_protocol_reaches::{Class, Classes, Kind, Subject};
 pub enum Read {
     Reading,
     Ended,
+    TooLarge(jig_client::TooLarge),
     /// The stock way the project runs, none for its own.
     Shown {
         current: Option<u32>,
@@ -24,6 +25,7 @@ pub enum Read {
 pub struct Facts {
     pub period: Option<Period>,
     pub standing: Box<[Standing]>,
+    pub standing_too_large: Option<jig_client::TooLarge>,
     /// `me` lists Ask temper's template in the project.
     pub asking: bool,
     pub read: Read,
@@ -54,6 +56,7 @@ pub enum Head {
 pub enum Path {
     Reading,
     Ended,
+    TooLarge(jig_client::TooLarge),
     Shown,
 }
 
@@ -77,6 +80,7 @@ pub struct Rules {
 pub struct Parts {
     pub period: Option<Period>,
     pub standing: Box<[Standing]>,
+    pub standing_too_large: Option<jig_client::TooLarge>,
     pub head: Head,
     /// "Ask temper to change this".
     pub ask: bool,
@@ -96,6 +100,7 @@ pub fn parts(facts: &Facts) -> Parts {
     let (head, path) = match facts.read {
         Read::Reading => (Head::Reading, Path::Reading),
         Read::Ended => (Head::Reading, Path::Ended),
+        Read::TooLarge(refused) => (Head::Reading, Path::TooLarge(refused)),
         Read::Shown { current: Some(index) } => (Head::Way(index), Path::Shown),
         Read::Shown { current: None } => (Head::Own, Path::Shown),
     };
@@ -119,6 +124,7 @@ pub fn parts(facts: &Facts) -> Parts {
     Parts {
         period: facts.period,
         standing: facts.standing.clone(),
+        standing_too_large: facts.standing_too_large,
         head,
         ask: facts.asking,
         path,
@@ -145,12 +151,16 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
     if (pages.address() == &(Address::Ask { project }) || pages.address() == &(Address::Settings { project }))
         && let Some(ways) = pages.stock_ways()
     {
-        read = match ways.state() {
-            State::Loading => Read::Reading,
-            State::Ended => Read::Ended,
-            State::Shown(panel) => {
-                path_rules = panel.rules.rows.clone();
-                Read::Shown { current: panel.current }
+        read = if let Some(refused) = ways.too_large(root.client()) {
+            Read::TooLarge(refused)
+        } else {
+            match ways.state() {
+                State::Loading => Read::Reading,
+                State::Ended => Read::Ended,
+                State::Shown(panel) => {
+                    path_rules = panel.rules.rows.clone();
+                    Read::Shown { current: panel.current }
+                }
             }
         };
     }
@@ -194,11 +204,25 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
         Some(document) => period(document),
         None => None,
     };
-    let standing = match &pages.how {
-        Some(open) => open.standing(root.client(), project),
-        None => Box::default(),
+    let (standing, standing_too_large) = if let Some(open) = &pages.how {
+        let refused = if let Some(doc) = root.client().document(open.standing) { doc.too_large } else { None };
+        (open.standing(root.client(), project), refused)
+    } else {
+        (Box::default(), None)
     };
-    Facts { period, standing, asking, read, rules: path_rules, goals, roles, budget, classes, several }
+    Facts {
+        period,
+        standing,
+        standing_too_large,
+        asking,
+        read,
+        rules: path_rules,
+        goals,
+        roles,
+        budget,
+        classes,
+        several,
+    }
 }
 
 /// A subject's line in one of What reaches you's columns.
@@ -343,6 +367,7 @@ pub fn standing(tasks: &[c::TaskLine], project: u32) -> Box<[Standing]> {
 /// Boxes after a landing (client/pages/settings.md, 2, *What follows a landing*).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Landed {
+    pub too_large: Option<jig_client::TooLarge>,
     pub follows: Box<[Follow]>,
     pub tiers: Option<Tiers>,
 }
@@ -432,7 +457,7 @@ pub fn follows(
     } else {
         Some(Tiers { branch: path.expect("tiers came from a path").branch.clone(), tiers: tiers.into_boxed() })
     };
-    Landed { follows: follows.into_boxed(), tiers }
+    Landed { too_large: None, follows: follows.into_boxed(), tiers }
 }
 fn follow_owner(
     owner: &w::FollowOwner,
@@ -471,13 +496,12 @@ pub fn landed(root: &dyn Root, project: u32) -> Landed {
     if pages.address() != &(crate::Address::Settings { project }) {
         return follows(None, None, None, 0, &[]);
     }
-    let panel = match &pages.how {
-        Some(open) => open.panel(root.client()),
-        None => None,
-    };
+    let client = root.client();
+    let (panel, too_large) =
+        if let Some(open) = &pages.how { (open.panel(client), open.follows_too_large(client)) } else { (None, None) };
     let path = match pages.stock_ways() {
-        Some(ways) => ways.current_path(),
-        None => None,
+        Some(ways) if ways.too_large(client).is_none() => ways.current_path(),
+        Some(_) | None => None,
     };
     let members = match pages.team.document(project) {
         Some(document) => Some(document.members.as_slice()),
@@ -491,7 +515,7 @@ pub fn landed(root: &dyn Root, project: u32) -> Landed {
         Some(open) => open.standing(root.client(), project),
         None => Box::default(),
     };
-    follows(panel.as_ref(), path, members, reader, &roles)
+    Landed { too_large, ..follows(panel.as_ref(), path, members, reader, &roles) }
 }
 /// File-held gates and tiers from the shown ways read
 /// (temper/docs/design/client/pages/settings-workflow.md, 1).
@@ -503,6 +527,9 @@ pub fn files(root: &dyn Root, project: u32) -> &[w::RepositoryFile] {
         return &[];
     }
     let Some(ways) = pages.stock_ways() else { return &[] };
+    if ways.too_large(root.client()).is_some() {
+        return &[];
+    }
     match ways.state() {
         State::Shown(panel) => panel.files.as_slice(),
         State::Loading | State::Ended => &[],
@@ -562,9 +589,12 @@ impl Open {
         };
         Some(handle) == self.follows || handle == self.standing
     }
+    fn follows_too_large(&self, client: &jig_client::Client) -> Option<jig_client::TooLarge> {
+        client.document(self.follows?)?.too_large
+    }
     fn panel(&self, client: &jig_client::Client) -> Option<w::FollowsPanel> {
         let doc = client.document(self.follows?)?;
-        if doc.state == jig_client::State::Ended {
+        if doc.too_large.is_some() || doc.state == jig_client::State::Ended {
             return None;
         }
         let jig_client::Latest::Family(record) = doc.latest? else { return None };
@@ -572,6 +602,7 @@ impl Open {
     }
     fn standing(&self, client: &jig_client::Client, project: u32) -> Box<[Standing]> {
         if let Some(doc) = client.document(self.standing)
+            && doc.too_large.is_none()
             && doc.state != jig_client::State::Ended
             && let Some(jig_client::Latest::Jig(c::Delivery::Tasks(tasks))) = doc.latest
         {

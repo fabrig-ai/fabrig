@@ -74,7 +74,9 @@ fn go(b: &mut Builder, w: &Words, bindings: &mut Bindings, word: Word, step: Ste
 /// The welcome's steps, in its frame's top bar (3.5).
 pub fn steps(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, current: Step) {
     use temper_client_domain::pages::welcome;
-    let marks = welcome::step_marks(current, welcome::forge_kept(root), welcome::model_counts(root) == Some(true));
+    let model = temper_client_domain::pages::accounts::too_large(root.client()).is_none()
+        && welcome::model_counts(root) == Some(true);
+    let marks = welcome::step_marks(current, welcome::forge_kept(root), model);
     let [welcome, forge, model, ready] = marks;
     b.open(Role::List);
     b.name(&w.say(Word::WelcomeSteps, &[]));
@@ -138,10 +140,14 @@ pub fn main(
         b.close();
         return;
     };
+    let refused = temper_client_domain::pages::accounts::too_large(root.client());
     let playground = temper_client_domain::pages::welcome::playground_offered(root) == Some(true);
     match step {
         Step::Welcome | Step::WelcomeAsked => {
             text(b, w, Role::Heading { level: 1 }, Word::WelcomeTitle);
+            if let Some(refused) = refused {
+                model_refused(b, w, Word::WelcomeModelStep, refused);
+            }
             if let Some(page) = root.pages().welcome()
                 && page.decided
             {
@@ -182,9 +188,17 @@ pub fn main(
             };
             paragraph(b, w, if kept { Word::WelcomeForgeLeadKept } else { Word::WelcomeForgeLead }, look::WELCOME_LEAD);
             crate::forge::connect::welcome(b, root, w, bindings, forge, forge_choice, sign_in);
+            if let Some(refused) = refused {
+                model_refused(b, w, Word::WelcomeModelStep, refused);
+            }
         }
         Step::Model { .. } => {
-            super::welcome_model::step(b, root, w, accounts, text_per_node);
+            if let Some(refused) = refused {
+                text(b, w, Role::Heading { level: 1 }, Word::WelcomeModelTitle);
+                model_refused(b, w, Word::WelcomeModelTitle, refused);
+            } else {
+                super::welcome_model::step(b, root, w, accounts, text_per_node);
+            }
             pane(b, root, w, bindings, accounts, sign_in, text_per_node, PaneStep::Model);
         }
         Step::Ready => {
@@ -241,6 +255,10 @@ fn none_yet(
     }
     b.close();
 }
+fn model_refused(b: &mut Builder, w: &Words, word: Word, refused: jig_client::TooLarge) {
+    crate::common::too_large::part(b, w, &w.say(word, &[]), refused);
+}
+
 fn model_line(
     b: &mut Builder,
     root: &Domain,
@@ -254,11 +272,16 @@ fn model_line(
         PaneStep::Model => false,
         PaneStep::Ready => true,
     };
-    if let Some(refused) = root.forge().trials_too_large(root.client()) {
+    let trials_refused = root.forge().trials_too_large(root.client());
+    if let Some(refused) = temper_client_domain::pages::accounts::too_large(root.client()) {
+        if ready {
+            text(b, w, Role::Heading { level: 2 }, Word::WelcomeModelStep);
+            model_refused(b, w, Word::WelcomeModelStep, refused);
+        }
+    } else if trials_refused.is_some() {
         if let Some(trial) = super::model_check::program_trial(root, w) {
             super::model_check::line(b, root, w, accounts, &trial, super::model_check::Place::Welcome);
         }
-        crate::common::too_large::part(b, w, &w.say(Word::WelcomeModelStep, &[]), refused);
     } else if let Some(trial) = super::model_check::trial(root, w, &mut bindings.model_times) {
         super::model_check::line(b, root, w, accounts, &trial, super::model_check::Place::Welcome);
     } else if temper_client_domain::pages::welcome::model_usable(root).is_some() {
@@ -294,6 +317,9 @@ fn model_line(
             }
         }
     }
+    if let Some(refused) = trials_refused {
+        model_refused(b, w, Word::WelcomeModelStep, refused);
+    }
     if ready
         && let Some(page) = root.pages().connect_model()
         && let Some(pending) = &page.request.pending
@@ -319,13 +345,16 @@ fn ready(
     text_per_node: u32,
 ) {
     use crate::forge::connect;
-    let done = temper_client_domain::pages::welcome::ready(root);
+    let done = temper_client_domain::pages::accounts::too_large(root.client()).is_none()
+        && temper_client_domain::pages::welcome::ready(root);
     if done {
         text(b, w, Role::Heading { level: 1 }, Word::WelcomeReadyStep);
         ready_lead(b, root, w);
     } else {
         text(b, w, Role::Heading { level: 1 }, Word::WelcomeReadyTitle);
-        paragraph(b, w, Word::WelcomeDefaultWait, look::WELCOME_LEAD);
+        if temper_client_domain::pages::accounts::too_large(root.client()).is_none() {
+            paragraph(b, w, Word::WelcomeDefaultWait, look::WELCOME_LEAD);
+        }
     }
     let row = connect::personal(root);
     if let Some(row) = row {

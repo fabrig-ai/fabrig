@@ -132,6 +132,12 @@ pub fn limits(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings
             section(b, &w.say(Word::LimitsTab, &[]));
             b.close();
         }
+        builders::Read::TooLarge(refused) => {
+            let title = w.say(Word::LimitsCapacities, &[]);
+            section(b, &title);
+            crate::common::too_large::part(b, w, &title, refused);
+            b.close();
+        }
         builders::Read::Hosts(doc) => {
             capacities(b, root, w, doc);
             if let Some(report) = &doc.census {

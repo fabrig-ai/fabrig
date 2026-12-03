@@ -13,7 +13,7 @@ use f::team::person;
 use jig_client::contract::HeldRole;
 use skein_lib::List;
 use skein_ui::{Builder, Role, Run};
-use temper_client_domain::pages::team::{Facts, Person, Shown, Waits};
+use temper_client_domain::pages::team::{Facts, Person, Refusals, Shown, Waits};
 
 type BoxWords = (&'static str, &'static str, Option<&'static str>);
 struct Row {
@@ -28,7 +28,8 @@ struct Row {
 fn read(label: &'static str, people: Vec<Person>, cut: bool, lede: &'static str, boxes: Vec<BoxWords>) -> Row {
     Row {
         label,
-        shown: Shown::Read(Facts {
+        shown: Shown::Read(Box::new(Facts {
+            too_large: Refusals::default(),
             member: true,
             people: List::from_boxed(people.into_boxed_slice()),
             cut,
@@ -38,7 +39,7 @@ fn read(label: &'static str, people: Vec<Person>, cut: bool, lede: &'static str,
             roles_cut: false,
             selected: None,
             card: None,
-        }),
+        })),
         lede: Some(lede),
         unreadable: false,
         shared: None,
@@ -314,6 +315,7 @@ fn team_draws_a_standing_roles_row_head_and_now() {
     let changed = Wall::from_nanos(1_794_105_660_000_000_000);
     for w in [f::browser_words(), f::words()] {
         let facts = Facts {
+            too_large: Refusals::default(),
             member: true,
             people: List::with_capacity(0),
             cut: false,
@@ -352,7 +354,7 @@ fn team_draws_a_standing_roles_row_head_and_now() {
         };
         let mut bindings = Bindings::new(f::tree_limits().bindings);
         let mut b = Builder::new(&f::tree_limits());
-        draw(&mut b, &w, b"shop", &Shown::Read(facts.clone()), 7, &mut bindings, &mut Times::new(changed));
+        draw(&mut b, &w, b"shop", &Shown::Read(Box::new(facts.clone())), 7, &mut bindings, &mut Times::new(changed));
         let tree = b.finish();
         let nodes = tree.nodes();
         for (role, said) in [
@@ -417,7 +419,7 @@ fn team_draws_a_standing_roles_row_head_and_now() {
             &mut b,
             &w,
             b"shop",
-            &Shown::Read(unread),
+            &Shown::Read(Box::new(unread)),
             7,
             &mut Bindings::new(f::tree_limits().bindings),
             &mut Times::new(changed),
@@ -548,6 +550,7 @@ fn team_draws_rules_and_wakes_in_their_columns() {
     };
     for w in [f::browser_words(), f::words()] {
         let mut facts = Facts {
+            too_large: Refusals::default(),
             member: true,
             people: List::with_capacity(0),
             cut: false,
@@ -582,7 +585,7 @@ fn team_draws_rules_and_wakes_in_their_columns() {
         };
         let mut bindings = Bindings::new(f::tree_limits().bindings);
         let mut b = Builder::new(&f::tree_limits());
-        draw(&mut b, &w, b"shop", &Shown::Read(facts.clone()), 7, &mut bindings, &mut Times::new(at));
+        draw(&mut b, &w, b"shop", &Shown::Read(Box::new(facts.clone())), 7, &mut bindings, &mut Times::new(at));
         let tree = b.finish();
         let nodes = tree.nodes();
         let subtree = |style| {
@@ -651,7 +654,7 @@ fn team_draws_rules_and_wakes_in_their_columns() {
                 &mut b,
                 &w,
                 b"shop",
-                &Shown::Read(facts.clone()),
+                &Shown::Read(Box::new(facts.clone())),
                 7,
                 &mut Bindings::new(f::tree_limits().bindings),
                 &mut Times::new(at),
@@ -673,7 +676,8 @@ fn team_draws_signoffs_after_waits_or_alone_and_never_at_zero() {
         let mut kit = person(false, b"Kit", HeldRole::Member, None);
         kit.party = 9;
         kit.signed = Some(temper_client_domain::pages::team::Signed { count: 0, floor: true });
-        let shown = Shown::Read(Facts {
+        let shown = Shown::Read(Box::new(Facts {
+            too_large: Refusals::default(),
             member: true,
             people: List::from_boxed(Box::new([reader, sam, kit])),
             cut: false,
@@ -683,7 +687,7 @@ fn team_draws_signoffs_after_waits_or_alone_and_never_at_zero() {
             roles_cut: false,
             selected: None,
             card: None,
-        });
+        }));
         let mut b = Builder::new(&f::tree_limits());
         draw(
             &mut b,
@@ -727,7 +731,7 @@ fn team_draws_the_weekly_report_after_sessions_with_the_nows_body_rules() {
                 &mut b,
                 &w,
                 b"shop",
-                &Shown::Read(facts.clone()),
+                &Shown::Read(Box::new(facts.clone())),
                 1,
                 &mut Bindings::new(f::tree_limits().bindings),
                 &mut Times::new(monday),

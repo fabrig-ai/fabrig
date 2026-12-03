@@ -92,10 +92,11 @@ pub(super) fn draw(
     parts: &team::Parts,
     bindings: &mut Bindings,
 ) {
-    if !parts.areas {
+    if !parts.areas && facts.too_large.areas.is_none() {
         return;
     }
-    super::super::settings::section_head(b, &words.say(Word::TeamAreas, &[]));
+    let title = words.say(Word::TeamAreas, &[]);
+    super::super::settings::section_head(b, &title);
     if parts.hand_area {
         b.open(Role::Button);
         b.style(look::GOAL_BTN);
@@ -104,6 +105,11 @@ pub(super) fn draw(
         b.close();
     }
     b.close();
+    if let Some(refused) = facts.too_large.areas {
+        crate::common::too_large::part(b, words, &title, refused);
+        b.close();
+        return;
+    }
     if parts.areas_empty {
         paragraph(b, &words.say(Word::TeamNoAreas, &[]), look::SETTINGS_EMPTY);
     }
@@ -223,7 +229,8 @@ fn spend(b: &mut Builder, words: &Words, facts: &team::Facts, row: &team::AreaPa
         b.close();
         return;
     }
-    if let Some(task) = row.role
+    if facts.too_large.standing.is_none()
+        && let Some(task) = row.role
         && let Some(role) = role(facts, task)
     {
         if row.first {

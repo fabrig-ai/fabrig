@@ -68,6 +68,11 @@ impl Domain {
     pub fn terminal_login(&self) -> Option<&jig_client::contract::TerminalLogin> {
         self.terminal.login(&self.client)
     }
+    /// A refused delivery to the offered terminal's login watch.
+    #[must_use]
+    pub fn terminal_login_too_large(&self) -> Option<jig_client::TooLarge> {
+        self.terminal.too_large(&self.client)
+    }
     /// The approval page (client/pages/README.md, The approval page).
     #[must_use]
     pub const fn approval(&self) -> Option<&crate::approve::Page> {

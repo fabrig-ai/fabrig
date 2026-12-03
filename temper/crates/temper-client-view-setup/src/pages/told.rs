@@ -80,43 +80,55 @@ pub fn main(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
             }
             b.close();
             b.close();
-            b.open(Role::Heading { level: 2 });
-            b.name(&w.say(Word::ToldDevices, &[]));
-            b.text(skein_ui::Run::Plain, &w.say(Word::ToldDevices, &[]));
-            b.close();
-            if let Some(rows) = page.rows() {
-                if rows.is_empty() {
-                    crate::cards::text(b, Role::Paragraph, &w.say(Word::ToldEmpty, &[]));
-                } else {
-                    b.open(Role::Slot);
-                    b.style(look::REMEMBERED_ROWS);
-                    for row in rows {
-                        b.open(Role::Slot);
-                        b.key(skein_ui::Key { owner: look::owner(), kind: 71, a: u64::from(row.number), b: 0 });
-                        b.open(Role::Slot);
-                        crate::cards::text(b, Role::Text, &row.label);
-                        if let Some(current) = page.current()
-                            && current.number == row.number
-                        {
-                            said(b, w, Word::ToldBrowser, look::SETTINGS_TAG);
-                        }
-                        let day = times.say(w, TimeForm::Day, row.at);
-                        let when = w.say(
-                            Word::ToldDeviceWhen,
-                            &[Hole::Name(devices::host(&row.endpoint).into()), Hole::Name(day)],
-                        );
-                        text(b, Role::Text, &when, look::SETTINGS_DETAIL);
-                        b.close();
-                        button(b, w, bindings, Word::ToldRemove, Act::Remove { number: row.number });
-                        b.close();
-                    }
-                    b.close();
-                }
-            }
         }
+        device_rows(b, root, page, state, w, bindings, times);
     }
     b.close();
     b.close();
+}
+fn device_rows(
+    b: &mut Builder,
+    root: &Domain,
+    page: &temper_client_domain::pages::told::Told,
+    state: State,
+    w: &Words,
+    bindings: &mut Bindings,
+    times: &mut Times,
+) {
+    let refused = page.rows_too_large(root.client());
+    if refused.is_some() || (state != State::Unknown && state != State::NotSetUp) {
+        let title = w.say(Word::ToldDevices, &[]);
+        crate::cards::text(b, Role::Heading { level: 2 }, &title);
+        if let Some(refused) = refused {
+            crate::common::too_large::part(b, w, &title, refused);
+        } else if let Some(rows) = page.rows() {
+            if rows.is_empty() {
+                crate::cards::text(b, Role::Paragraph, &w.say(Word::ToldEmpty, &[]));
+            } else {
+                b.open(Role::Slot);
+                b.style(look::REMEMBERED_ROWS);
+                for row in rows {
+                    b.open(Role::Slot);
+                    b.key(skein_ui::Key { owner: look::owner(), kind: 71, a: u64::from(row.number), b: 0 });
+                    b.open(Role::Slot);
+                    crate::cards::text(b, Role::Text, &row.label);
+                    if let Some(current) = page.current()
+                        && current.number == row.number
+                    {
+                        said(b, w, Word::ToldBrowser, look::SETTINGS_TAG);
+                    }
+                    let day = times.say(w, TimeForm::Day, row.at);
+                    let when = w
+                        .say(Word::ToldDeviceWhen, &[Hole::Name(devices::host(&row.endpoint).into()), Hole::Name(day)]);
+                    text(b, Role::Text, &when, look::SETTINGS_DETAIL);
+                    b.close();
+                    button(b, w, bindings, Word::ToldRemove, Act::Remove { number: row.number });
+                    b.close();
+                }
+                b.close();
+            }
+        }
+    }
 }
 fn said(b: &mut Builder, w: &Words, word: Word, style: Style) {
     text(b, Role::Text, &w.say(word, &[]), style);

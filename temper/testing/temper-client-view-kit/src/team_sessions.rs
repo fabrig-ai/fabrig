@@ -4,6 +4,7 @@ use temper_client_domain::pages::team::{self, Facts};
 #[must_use]
 pub fn facts() -> Facts {
     Facts {
+        too_large: team::Refusals::default(),
         member: true,
         people: List::with_capacity(0),
         cut: false,

@@ -879,7 +879,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
     } else {
         b.close();
     }
-    foot::draw_other_notes(b, &part.notes);
+    foot::draw_other_notes(b, &part.notes, words);
     foot::draw_link_note(b, &part.notes, words);
     if part.notes.follows_end() {
         b.close();

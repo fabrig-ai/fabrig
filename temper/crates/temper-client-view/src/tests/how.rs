@@ -1073,6 +1073,7 @@ fn follows_boxes_word_their_facts_and_mark_who_acts() {
             ),
         ] {
             let landed = Landed {
+                too_large: None,
                 follows: Box::new([Follow {
                     source: b"cowsql/vsr".as_slice().into(),
                     source_branch: b"main".as_slice().into(),
@@ -1118,7 +1119,11 @@ fn follows_boxes_word_their_facts_and_mark_who_acts() {
             assert_eq!(look::NAMES.style(look::HOW_WHO_CODE), Some(b"temper-how-who-code".as_slice()));
         }
         let mut b = skein_ui::Builder::new(&f::tree_limits());
-        crate::pages::how::draw_follows(&mut b, &words, &Landed { follows: Box::default(), tiers: None });
+        crate::pages::how::draw_follows(
+            &mut b,
+            &words,
+            &Landed { too_large: None, follows: Box::default(), tiers: None },
+        );
         assert_eq!((b.finish().nodes()).len(), 0);
     }
     let (mut root, ..) = f::root_at_with_values(

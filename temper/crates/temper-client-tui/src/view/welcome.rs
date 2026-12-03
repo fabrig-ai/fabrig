@@ -27,6 +27,7 @@ pub(crate) struct Welcome {
     pub row: Option<download::Row>,
     pub failed: Option<Box<[u8]>>,
     pub steps: List<StepLine>,
+    pub model_too_large: Option<jig_client::TooLarge>,
     pub notes: foot::Notes,
 }
 #[derive(Debug)]
@@ -155,8 +156,10 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Welco
         Some(welcome::FirstRun::Whole) => Some(Step::Ready),
         None => None,
     };
+    let model_too_large = temper_client_domain::pages::accounts::too_large(root.client());
+    let model = model_too_large.is_none() && welcome::model_usable(root) == Some(true);
     let marks = match at {
-        Some(at) => welcome::step_marks(at, welcome::forge_kept(root), welcome::model_usable(root) == Some(true)),
+        Some(at) => welcome::step_marks(at, welcome::forge_kept(root), model),
         None => [welcome::StepMark { current: false, ticked: false }; 4],
     };
     let forge_refused = root.forge().forges_too_large(root.client());
@@ -212,6 +215,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Welco
         row: if before_link { download::read(tui, words, wall, 2) } else { None },
         failed: if before_link { front::failure(tui, words) } else { None },
         steps,
+        model_too_large,
         notes: foot::read_notes(root, tui, words),
     }
 }
@@ -260,7 +264,7 @@ fn after(b: &mut Builder, part: &Welcome, words: &Words) {
     b.style(look::STEP_DONE);
     b.text(Run::Plain, &words.say(Word::SignedInOwner, &[]));
     b.close();
-    for step in &part.steps {
+    for (index, step) in part.steps.iter().enumerate() {
         b.open(Role::Item);
         b.style(step.style);
         b.text(Run::Plain, &step.words);
@@ -279,12 +283,21 @@ fn after(b: &mut Builder, part: &Welcome, words: &Words) {
             b.close();
         }
         b.close();
+        if index == 2
+            && let Some(refused) = part.model_too_large
+        {
+            model_refused(b, words, refused);
+        }
     }
     b.close();
     b.close();
     b.close();
     text(b, Role::Paragraph, &words.say(Word::StepsFollowed, &[]), Some(look::HINT));
 }
+fn model_refused(b: &mut Builder, words: &Words, refused: jig_client::TooLarge) {
+    super::too_large(b, words, &words.view().say(Shared::WelcomeModelStep, &[]), refused);
+}
+
 pub(crate) fn draw(b: &mut Builder, part: &Welcome, words: &Words) {
     b.open(Role::Main);
     super::header::draw(b, true, part.plain, &part.version, &part.address, words);
@@ -303,6 +316,9 @@ pub(crate) fn draw(b: &mut Builder, part: &Welcome, words: &Words) {
         after(b, part, words);
     } else {
         before(b, part, words);
+        if let Some(refused) = part.model_too_large {
+            model_refused(b, words, refused);
+        }
     }
     if part.notes.follows_end() {
         b.open(Role::Group);

@@ -263,7 +263,8 @@ pub fn main(
             &w.say(crate::words::Word::SettingsAccountsLede, &[]),
         ),
     }
-    let doc = accounts::document(root.client());
+    let refused = accounts::too_large(root.client());
+    let doc = if refused.is_none() { accounts::document(root.client()) } else { None };
     let mut count = 0_u64;
     if let Some(doc) = doc {
         for row in &doc.accounts {
@@ -283,7 +284,9 @@ pub fn main(
     }
     b.close();
     added(b, root, w, bindings);
-    if let Some(doc) = doc {
+    if let Some(refused) = refused {
+        crate::common::too_large::part(b, w, &title, refused);
+    } else if let Some(doc) = doc {
         if count == 0 {
             b.open(Role::Slot);
             b.style(look::SETTINGS_LINES);
@@ -326,6 +329,14 @@ pub fn main(
     }
     b.close();
     if let Some(page) = root.pages().accounts()
+        && let Some(refused) = page.deployment_too_large(root.client())
+    {
+        let title = words::say(w, W::Deployment, &[]);
+        settings::section_head(b, &title);
+        b.close();
+        crate::common::too_large::part(b, w, &title, refused);
+        b.close();
+    } else if let Some(page) = root.pages().accounts()
         && is_owner(root)
         && let Some(doc) = page.deployment(root.client())
         && !doc.accounts.is_empty()
