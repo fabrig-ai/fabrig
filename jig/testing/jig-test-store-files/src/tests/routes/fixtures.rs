@@ -238,6 +238,7 @@ pub fn ended_chat() -> Box<jig_domain_tasks::TaskRecord> {
         name: None,
         work: 0,
         recipe: None,
+        kept_recipes: None,
         recipe_counts: Box::new([]),
         application_delegate: false,
         closer: None,

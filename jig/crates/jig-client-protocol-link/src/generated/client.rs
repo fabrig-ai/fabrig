@@ -4192,6 +4192,17 @@ pub fn nearest_to_domain(record: jig_client_protocol_wire::v44::Nearest) -> jig_
 }
 
 #[must_use]
+pub fn work_recipes_to_domain(record: jig_client_protocol_wire::v44::WorkRecipes) -> jig_client_domain::contract::WorkRecipes {
+    let jig_client_protocol_wire::v44::WorkRecipes { name: field_000000, source: field_000001, revision: field_000002, shown: field_000003 } = record;
+    jig_client_domain::contract::WorkRecipes {
+        name: field_000000,
+        source: field_000001,
+        revision: field_000002,
+        shown: field_000003
+    }
+}
+
+#[must_use]
 pub fn note_author_to_domain(record: jig_client_protocol_wire::v44::NoteAuthor) -> jig_client_domain::contract::NoteAuthor {
     match record {
         jig_client_protocol_wire::v44::NoteAuthor::Party(held) => {

@@ -287,3 +287,30 @@ fn a_previous_layout_defaults_the_project_charter_fields_to_none() {
         assert_eq!(output.as_slice(), encoded.as_ref());
     }
 }
+
+#[test]
+fn the_previous_task_line_layout_defaults_work_and_recipe_names() {
+    use jig_client_protocol_wire as w;
+    use skein_codec::{layout, schema};
+    use skein_lib::{Buffer, Reader};
+
+    let text = w::CLIENT_SCHEMA;
+    let (before, tail) = text.split_once("\nrecord TaskLine {").expect("task line declaration");
+    let (line, after) = tail.split_once('\n').expect("rest of the client text");
+    let (fields, _) = line.split_once(" work: ").expect("task line ends with work metadata");
+    let previous_text = format!("{before}\nrecord TaskLine {{{fields} }}\n{after}");
+    let previous = schema::parse(previous_text.as_bytes()).unwrap();
+    let current = schema::parse(text.as_bytes()).unwrap();
+    let old = previous.root(b"TaskLine", None).unwrap();
+    let new = current.root(b"TaskLine", None).unwrap();
+    let plan = layout::Plan::derive(&previous, old, &[], &current, new, &[]).unwrap();
+    let row = jig_client_test_records::task_line_record();
+    let bytes = row.encode(&w::CEILINGS).unwrap();
+    let (prior, defaults) = bytes.split_at(bytes.len() - 10);
+    assert_eq!(defaults, &[0; 10], "zero work and two absent options");
+    let mut current_bytes = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
+    let mut scratch = layout::Workspace::new();
+    assert!(scratch.fit(&plan));
+    plan.convert(prior, &mut current_bytes, &mut scratch).unwrap();
+    assert_eq!(w::TaskLine::decode(&w::CEILINGS, &mut Reader::new(current_bytes.as_slice())), Ok(row));
+}

@@ -98,6 +98,9 @@ pub struct TaskSummary {
     pub result_position: u64,
     pub last_reply: u64,
     pub name: Option<Box<[u8]>>,
+    pub work: u64,
+    pub recipe: Option<crate::RecipeName>,
+    pub kept_recipes: Option<crate::WorkRecipes>,
 }
 impl TaskSummary {
     #[must_use]
@@ -152,6 +155,9 @@ impl TaskSummary {
             result_position: record.result_position,
             last_reply: record.last_reply(),
             name: record.name.clone(),
+            work: record.work,
+            recipe: record.recipe.clone(),
+            kept_recipes: record.kept_recipes.as_deref().cloned(),
         }
     }
 }

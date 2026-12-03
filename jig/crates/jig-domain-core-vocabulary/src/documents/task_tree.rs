@@ -13,6 +13,7 @@ use super::{Chip, Cursor, Missing, Proposer, Text};
 use crate::Limits;
 use alloc::boxed::Box;
 use jig_domain_contract::parts::Wait;
+pub use jig_domain_contract::recipes::WorkRecipes;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Wall};
 
@@ -502,16 +503,10 @@ pub fn overview_bound(limits: &super::DocumentLimits) -> Option<u64> {
         .checked_add(List::<Parameter>::price(limits.lines)?)?
         .checked_add(lines.checked_mul(text)?)?
         .checked_add(List::<u64>::price(limits.lines)?)?;
-    // The inline work number and option carriers are in Task itself. A work
-    // root can also own the task's recipe name and the recipe set's names and source.
-    let recipe_metadata = u64::from(jig_domain_contract::recipes::NAME_BYTES)
-        .checked_mul(2)?
-        .checked_add(u64::from(jig_domain_contract::recipes::SOURCE_BYTES))?
-        .checked_add(u64::from(jig_domain_contract::recipes::SHOWN_BYTES))?;
     let task =
         u64::try_from(size_of::<Task>())
             .ok()?
-            .checked_add(recipe_metadata)?
+            .checked_add(work_heap_bound()?)?
             .checked_add(List::<Wait>::price(limits.lines)?)?
             .checked_add(lines.checked_mul(u64::try_from(tasks::DEFERRAL_WORDS).ok()?)?)?
             .checked_add(specification)?
@@ -607,11 +602,8 @@ pub fn count_phase(counts: &mut PhaseCounts, phase: &tasks::Phase) {
     *count = count.checked_add(1).expect("census bounded by task limits");
 }
 
-/// The work root's currently retained recipe names and source.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct WorkRecipes {
-    pub name: Box<[u8]>,
-    pub source: Box<[u8]>,
-    pub revision: u64,
-    pub shown: Box<[u8]>,
+/// The task's recipe name and, on a root, its work's names and source.
+pub(super) fn work_heap_bound() -> Option<u64> {
+    use jig_domain_contract::recipes::{NAME_BYTES, SHOWN_BYTES, SOURCE_BYTES};
+    u64::from(NAME_BYTES).checked_mul(2)?.checked_add(u64::from(SOURCE_BYTES))?.checked_add(u64::from(SHOWN_BYTES))
 }

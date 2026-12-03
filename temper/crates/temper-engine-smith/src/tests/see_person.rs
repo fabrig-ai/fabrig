@@ -55,6 +55,9 @@ fn chip() -> d::Chip {
 fn row() -> d::TaskLine {
     d::TaskLine {
         parts: List::with_capacity(0),
+        work: 0,
+        recipe: None,
+        recipes: None,
         chip: chip(),
         project: 7,
         requester: tasks::Party::Person(9),

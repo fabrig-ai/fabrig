@@ -908,6 +908,14 @@ fn route_application(
         In::MoveRecipes { root, recipes } => {
             let mut child = Queue::uncapped();
             let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);
+            if result.is_ok() {
+                if core.tasks.task(root).is_some() {
+                    core.touch_task_number(&env.limits, root);
+                } else {
+                    // The ended root's query keys belong to its stored row.
+                    core.ended_rows_changed();
+                }
+            }
             let mut out = tag_task_outputs(core, env, child);
             out.push(Output::Port(Request::Now(Peer::Application(application::Out::RecipesMoved { root, result }))));
             out

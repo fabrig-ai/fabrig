@@ -261,15 +261,7 @@ pub fn document(value: &d::Task, models: &[crate::Model], limits: &w::Limits) ->
     Ok(w::Task {
         work: value.work,
         recipe: value.recipe.clone(),
-        recipes: match &value.recipes {
-            Some(recipes) => Some(w::WorkRecipes {
-                name: recipes.name.clone(),
-                source: recipes.source.clone(),
-                revision: recipes.revision,
-                shown: recipes.shown.clone(),
-            }),
-            None => None,
-        },
+        recipes: work_recipes(value.recipes.as_ref()),
         concluded: match value.concluded {
             Some(value) => Some(mapped::concluded_to_record(&value)),
             None => None,
@@ -409,6 +401,13 @@ pub fn effect(value: &acts::Effect) -> w::Effect {
 fn settings(value: Option<d::TaskSettings>) -> Option<w::TaskSettings> {
     match value {
         Some(value) => Some(mapped::task_settings_to_record(&value)),
+        None => None,
+    }
+}
+
+pub(super) fn work_recipes(recipes: Option<&d::task_tree::WorkRecipes>) -> Option<w::WorkRecipes> {
+    match recipes {
+        Some(recipes) => Some(mapped::work_recipes_to_record(recipes)),
         None => None,
     }
 }

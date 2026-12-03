@@ -1776,6 +1776,9 @@ fn finish_document(mut t: c::Task) -> c::Task {
 fn task_line(t: c::Task) -> c::TaskLine {
     c::TaskLine {
         parts: List::with_capacity(0),
+        work: t.work,
+        recipe: t.recipe,
+        recipes: t.recipes,
         ended_at: if t.chip.phase == c::Phase::Ended || t.chip.phase == c::Phase::Done {
             Some(t.last_activity)
         } else {

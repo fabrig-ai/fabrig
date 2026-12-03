@@ -119,7 +119,10 @@ record Recipe { name: bytes 32 template: RecipeTemplate delegates: list 8 Recipe
 record Recipes { name: bytes 32 shown: bytes 120 = 0x source: bytes 256 revision: u64 parameters: list 64 Parameter recipes: list 8 Recipe }
 record RecipeCount { recipe: bytes 32 made: u32 }
 record WorkRecord { root: u64 project: u32 charters: u64 start: bytes 32 recipes: Recipes }
-record WorkStamp { work: u64 recipe: option bytes 32 counts: list 8192 RecipeCount }
+record WorkRecipes { name: bytes 32 source: bytes 256 revision: u64 shown: text 120 }
+# Keep the optional names out of the inline task-record carrier.
+enum KeptWorkRecipes { names: boxed WorkRecipes }
+record WorkStamp { work: u64 recipe: option bytes 32 counts: list 8192 RecipeCount recipes: option KeptWorkRecipes = none }
 record Member { deadline: Deadline
     label: u32 flags: Flags
     number: u64 project: u32 executor: Executor llm: option LlmChoice spec: Spec contract: Contract
@@ -492,6 +495,7 @@ record TaskSummary {
     numbers: Numbers deadline: option u64 funder: Funder ended_delegates: SummaryEndings
     attempt: u64 activity: u64 result_position: u64 last_reply: u64
     name: option text 256 = none
+    work: u64 = 0 recipe: option bytes 32 = none recipes: option WorkRecipes = none
 }
 enum RetentionStage { turns, record, summary, forgotten, proposal }
 record RetentionRow { stage: RetentionStage since: u64 number: u64 }

@@ -2194,6 +2194,7 @@ pub(crate) fn make_admitted(
             name: None,
             work,
             recipe: new.recipe,
+            kept_recipes: None,
             recipe_counts: Box::new([]),
             application_delegate,
             closer: None,

@@ -16,6 +16,27 @@ pub struct Recipes {
     pub recipes: Box<[Recipe]>,
 }
 
+/// The names of a work's recipe set, kept by its root when it ends.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WorkRecipes {
+    pub name: Name,
+    pub source: Box<[u8]>,
+    pub revision: u64,
+    pub shown: Box<[u8]>,
+}
+
+impl Recipes {
+    #[must_use]
+    pub fn names(&self) -> WorkRecipes {
+        WorkRecipes {
+            name: self.name.clone(),
+            source: self.source.clone(),
+            revision: self.revision,
+            shown: self.shown.clone(),
+        }
+    }
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Recipe {
     pub name: Name,

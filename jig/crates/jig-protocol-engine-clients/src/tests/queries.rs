@@ -244,3 +244,29 @@ fn a_task_line_carries_the_first_wait_and_the_independent_nearest_bound() {
     );
     assert_eq!(record.nearest, Some(w::Nearest { at: 59, then: w::AtBound::Hold, kind: w::WaitKind::Resource }));
 }
+
+#[test]
+fn task_line_work_names_reach_the_client_through_the_wire() {
+    use jig_client_domain::contract as c;
+    use skein_lib::Reader;
+    let mut source = fixtures::tasks_document();
+    let line = source.lines.get_mut(0).unwrap();
+    let names = d::task_tree::WorkRecipes {
+        name: b"review".as_slice().into(),
+        source: Box::new([255, 0]),
+        revision: 37,
+        shown: "Révision".as_bytes().into(),
+    };
+    line.work = line.chip.number;
+    line.recipe = Some(b"start".as_slice().into());
+    line.recipes = Some(names.clone());
+    let limits = fixtures::wire_limits();
+    let bytes = crate::translate::task_line(line, &limits).unwrap().encode(&limits).unwrap();
+    let decoded = w::TaskLine::decode(&limits, &mut Reader::new(&bytes)).unwrap();
+    let client = jig_client_protocol_link::translate::queries::line(&decoded, &fixtures::client_limits()).unwrap();
+    assert_eq!((client.work, client.recipe), (line.work, line.recipe.clone()));
+    assert_eq!(
+        client.recipes,
+        Some(c::WorkRecipes { name: names.name, source: names.source, revision: names.revision, shown: names.shown })
+    );
+}

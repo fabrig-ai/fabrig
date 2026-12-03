@@ -1582,6 +1582,28 @@ pub fn work_record_to_domain(record: crate::tasks_v13::WorkRecord, context: &mut
 }
 
 #[must_use]
+pub fn work_recipes_to_record(value: &jig_domain_core_vocabulary::tasks::WorkRecipes) -> crate::tasks_v13::WorkRecipes {
+    let jig_domain_core_vocabulary::tasks::WorkRecipes { name: field_000000, source: field_000001, revision: field_000002, shown: field_000003 } = value;
+    crate::tasks_v13::WorkRecipes {
+        name: field_000000.clone(),
+        source: field_000001.clone(),
+        revision: *field_000002,
+        shown: field_000003.clone()
+    }
+}
+
+#[must_use]
+pub fn work_recipes_to_domain(record: crate::tasks_v13::WorkRecipes) -> jig_domain_core_vocabulary::tasks::WorkRecipes {
+    let crate::tasks_v13::WorkRecipes { name: field_000000, source: field_000001, revision: field_000002, shown: field_000003 } = record;
+    jig_domain_core_vocabulary::tasks::WorkRecipes {
+        name: field_000000,
+        source: field_000001,
+        revision: field_000002,
+        shown: field_000003
+    }
+}
+
+#[must_use]
 pub fn result_field_to_record(value: &jig_domain_core_vocabulary::tasks::ResultField) -> crate::tasks_v13::ResultField {
     let jig_domain_core_vocabulary::tasks::ResultField { name: field_000000, value: field_000001 } = value;
     crate::tasks_v13::ResultField {

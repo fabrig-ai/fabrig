@@ -3,6 +3,8 @@ use crate::tests::*;
 use fixtures::{make_batch, query_fixture, restore};
 use jig_domain_contract as contract;
 
+mod work;
+
 const REQUESTER: u64 = 1;
 const OTHER_REQUESTER: u64 = 2;
 const FIRST: u64 = 1;

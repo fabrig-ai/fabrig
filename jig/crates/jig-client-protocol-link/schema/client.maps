@@ -578,6 +578,7 @@ record WaitDeferral by hand
 record Wait = c::Wait { since via s::wall }
 record Nearest = c::Nearest { at via s::wall }
 # Check row part envelopes before the chip and structured wait.
+record WorkRecipes = c::WorkRecipes
 record TaskLine by hand
 record NoteAuthorParty
 record NoteAuthorTask
@@ -626,7 +627,6 @@ record TaskSettings = c::TaskSettings
 record Talk = c::Talk { opened via s::wall, last via s::wall }
 record Session = c::Session { last via s::wall }
 record UnreadWords by hand
-record WorkRecipes by hand
 record Task by hand
 record Tasks by hand
 enum EndedGroup by hand

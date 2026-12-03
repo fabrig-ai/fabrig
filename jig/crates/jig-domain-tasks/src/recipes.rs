@@ -612,8 +612,15 @@ pub(crate) fn make(
     assert!(domain.works.insert(root, row).expect("one work per live task at most").is_none(), "fresh work root");
 }
 
-pub(crate) fn end(domain: &mut Domain, row: &TaskRecord, out: &mut Queue<Request>) {
-    if row.work == 0 || member_lives(domain, row.work, row.number) {
+pub(crate) fn end(domain: &mut Domain, row: &mut TaskRecord, out: &mut Queue<Request>) {
+    if row.work == 0 {
+        return;
+    }
+    if row.work == row.number {
+        let work = domain.works.get(&row.work).expect("ending root holds its work");
+        row.kept_recipes = Some(Box::new(work.recipes.names()));
+    }
+    if member_lives(domain, row.work, row.number) {
         return;
     }
     let work = domain.works.remove(&row.work).expect("last member holds its work");

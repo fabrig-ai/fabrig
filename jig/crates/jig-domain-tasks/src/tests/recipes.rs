@@ -424,6 +424,7 @@ fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     h.domain.set_project_charters(1, starting);
     let mut set = recipes(1, 2);
     set.recipes[1].delegates = Box::new([Edge { recipe: b"child".as_slice().into(), at_most: Some(1) }]);
+    set.shown = b"Starting work".as_slice().into();
     h.make(vec![root(set.clone())]);
     let mut member = child(2, Some(b"child"));
     member.authority.delegation.kinds = Box::new([crate::AuthorityExecutor::Charter(1)]);
@@ -443,6 +444,13 @@ fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     );
     h.domain.set_project_charters(1, next);
     end(&mut h, 1);
+    let kept = crate::WorkRecipes {
+        name: b"sample".as_slice().into(),
+        shown: b"Starting work".as_slice().into(),
+        source: b"application source".as_slice().into(),
+        revision: 1,
+    };
+    assert_root_kept(&h, &kept);
     assert_eq!(h.domain.work(2), Some(&set));
     assert!(h.stored.contains_key(&crate::Key::Work(1)));
     h.restart();
@@ -451,6 +459,9 @@ fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     assert!(h.domain.holds_project_charters(1, starting));
     h.domain.project_charters = skein_lib::Map::with_capacity(1);
     h.domain.set_project_charters(1, next);
+    set.name = b"newer".as_slice().into();
+    set.shown = b"Moved work".as_slice().into();
+    set.source = b"newer source".as_slice().into();
     set.revision = 2;
     assert_eq!(move_to(&mut h, 1, set.clone()), Ok(2));
     let mut delegate = child(3, Some(b"child"));
@@ -469,4 +480,13 @@ fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     assert!(!h.domain.holds_project_charters(1, next));
     assert!(!h.stored.contains_key(&crate::Key::Work(1)));
     assert!(h.domain.work(1).is_none());
+    assert_root_kept(&h, &kept);
+}
+
+fn assert_root_kept(h: &Harness, kept: &crate::WorkRecipes) {
+    let crate::Stored::Ended(row) = &h.stored[&crate::Key::Ended(1)] else { panic!("ended root") };
+    assert_eq!(row.kept_recipes.as_deref(), Some(kept));
+    let crate::Stored::Summary(summary) = &h.stored[&crate::Key::Summary(1)] else { panic!("root summary") };
+    assert_eq!((summary.work, summary.recipe.as_deref()), (1, Some(b"start".as_slice())));
+    assert_eq!(summary.kept_recipes.as_ref(), Some(kept));
 }
