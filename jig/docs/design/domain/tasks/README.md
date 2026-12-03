@@ -195,6 +195,18 @@ its executor (`record.md`):
     `Llm` with the fault `Charter`, naming its main model, and a run of a task
     whose charter has come to resume since takes the first choice.
 
+  **An effort belongs to its model and is identified by its declared name,**
+  not its place in a list. A positional input names the effort in the
+  catalogue that interprets the request. Admission must find that name in
+  the bound charter's model too: the newest version for creation, the
+  task's version for a replacement choice. An explicit choice of a model
+  without efforts names no effort; this is not permission to choose the
+  first level when levels are added. A new positional choice may omit the
+  effort only if neither the catalogue model nor the bound model declares
+  levels. These rules apply independently to the main and each sub-agent
+  in the first and later choices. A task given no LLM choice is different:
+  it continues to take its charter's defaults (below).
+
   A model's **speed** in a choice, its main's, each sub-agent's and
   its `later`'s alike, is one of the faster speeds the model declares,
   by its own name and never an `also` (../engine/settings-catalogue.md,
