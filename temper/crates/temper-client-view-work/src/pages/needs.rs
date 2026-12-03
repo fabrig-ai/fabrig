@@ -1,4 +1,4 @@
-//! Open needs in order, with one card shown in the browser (temper/docs/design/client/pages/README.md).
+//! Closed rows, the open sheet and the phone's pager (temper/docs/design/client/pages/needs-you.md, 1).
 #[cfg(test)]
 mod limit_tests;
 use super::{ask, follow_need};
@@ -8,11 +8,13 @@ use crate::{
     words::{Times, Word, Words},
 };
 use alloc::boxed::Box;
-use skein_ui::{Builder, Role, Run, State, phrases::Hole};
+use skein_ui::{Builder, Role, Run, Shortcut, State, phrases::Hole};
 use temper_client_domain::{
     Address, Domain,
     pages::{
         Act,
+        findings::Need as MergedNeed,
+        inbox::Inbox,
         needs::{self, ANSWERED_ON_NEEDS},
         parts, stop_asking,
     },
@@ -41,11 +43,8 @@ pub fn main(
     let lines = recent(session, times, project);
     if parts.list
         && let Some(inbox) = inbox
-        && let Some(need) = session.shown_all(inbox, root.forge().approvals())
     {
-        if need.ready(root) || matches_row(need) {
-            flow(b, root, w, bindings, times, need, &lines, rows, sign_in);
-        }
+        flow(b, root, w, bindings, times, inbox, &lines, rows, sign_in);
     } else if parts.done {
         b.open(Role::Slot);
         b.style(look::NEEDS_INTRO);
@@ -134,15 +133,20 @@ fn flow(
     w: &Words,
     bindings: &mut Bindings,
     times: &mut Times,
-    need: temper_client_domain::pages::findings::Need<'_>,
+    inbox: &Inbox,
     lines: &[&needs::Answered],
     rows: u32,
     sign_in: &crate::forge_sign_in::Forges,
 ) {
-    let inbox = root.pages().inbox().expect("flow inbox");
     let session = root.pages().needs();
-    let open = session.all(inbox, root.forge().approvals());
-    let counted = session.counted(inbox, root.forge().approvals());
+    let approvals = root.forge().approvals();
+    let open = session.all(inbox, approvals);
+    let opened = session.open_all(inbox, approvals);
+    let shown = match opened {
+        Some(need) => need,
+        None => session.shown_all(inbox, approvals).expect("needs list has a first row"),
+    };
+    let counted = session.counted(inbox, approvals);
     let (count, cut) = super::home::needs_count(counted);
     let open_count = match counted {
         temper_client_domain::pages::home::Needs::Count { count, .. } => count,
@@ -152,13 +156,7 @@ fn flow(
         .len()
         .checked_add(usize::try_from(open_count).expect("bounded needs"))
         .expect("bounded session and inbox");
-    let mut position = 0_usize;
-    for other in &open {
-        if other.same(need) {
-            break;
-        }
-        position = position.checked_add(1).expect("bounded open needs");
-    }
+    let position = position(&open, shown);
     let at = lines.len().checked_add(position).expect("bounded session").checked_add(1).expect("bounded session");
     let head = w.say(
         if cut { Word::NeedsProgressCut } else { Word::NeedsProgress },
@@ -189,25 +187,38 @@ fn flow(
     b.close();
     ask::text(b, Role::Text, &w.say(Word::NeedsOldest, &[]), look::HOME_KICKER);
     b.close();
-    for other in &open {
-        if other.same(need) && other.ready(root) {
-            match other {
-                temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)) => {
-                    card_main(b, root, w, bindings, times, card, rows);
-                }
-                temper_client_domain::pages::findings::Need::Existing(needs::Need::Approval(row)) => {
-                    approval(b, root, row, w, bindings, times, sign_in);
-                }
-                temper_client_domain::pages::findings::Need::Existing(need @ needs::Need::Follow { row, .. }) => {
-                    follow(b, root, *need, row, w, bindings, times);
-                }
-                temper_client_domain::pages::findings::Need::Finding(card) => {
-                    super::findings::main(b, root, card, w, bindings, times);
-                }
-                temper_client_domain::pages::findings::Need::Row(_) => {}
-            }
+    for need in &open {
+        closed_row(b, root, *need, w, bindings, times);
+    }
+    if shown.ready(root) {
+        let corner = if opened.is_some() {
+            Some(Corner {
+                place: &head,
+                previous: match position.checked_sub(1) {
+                    Some(i) => open.get(i).copied(),
+                    None => None,
+                },
+                next: open.get(position.checked_add(1).expect("bounded open needs")).copied(),
+            })
         } else {
-            closed_row(b, root, *other, w, bindings, times);
+            None
+        };
+        match shown {
+            MergedNeed::Existing(needs::Need::Card(card)) => {
+                card_main(b, root, w, bindings, times, card, rows, corner);
+            }
+            MergedNeed::Existing(needs::Need::Approval(row)) => {
+                approval(b, root, row, w, bindings, times, sign_in, corner);
+            }
+            MergedNeed::Existing(need @ needs::Need::Follow { row, .. }) => {
+                follow(b, root, need, row, w, bindings, times, corner);
+            }
+            MergedNeed::Finding(card) => {
+                open_card(b, w, bindings, &card.row.title, corner);
+                super::findings::body(b, root, card, w, bindings, times);
+                b.close();
+            }
+            MergedNeed::Row(_) => {}
         }
     }
     if !lines.is_empty() {
@@ -217,6 +228,15 @@ fn flow(
         ask::answered_lines(b, lines, w, bindings);
         b.close();
     }
+}
+
+fn position(open: &[MergedNeed<'_>], shown: MergedNeed<'_>) -> usize {
+    for (i, need) in open.iter().enumerate() {
+        if need.same(shown) {
+            return i;
+        }
+    }
+    unreachable!("shown need is in the list")
 }
 
 fn closed_row(
@@ -299,14 +319,65 @@ fn overdue_text(b: &mut Builder, words: &[u8]) {
     b.close();
 }
 
-fn matches_row(need: temper_client_domain::pages::findings::Need<'_>) -> bool {
-    match need {
-        temper_client_domain::pages::findings::Need::Row(_) => true,
-        temper_client_domain::pages::findings::Need::Existing(_)
-        | temper_client_domain::pages::findings::Need::Finding(_) => false,
+struct Corner<'a> {
+    place: &'a [u8],
+    previous: Option<MergedNeed<'a>>,
+    next: Option<MergedNeed<'a>>,
+}
+
+impl Corner<'_> {
+    fn draw(&self, b: &mut Builder, w: &Words, bindings: &mut Bindings) {
+        b.open(Role::Group);
+        b.style(look::NEED_NAV);
+        step(b, bindings, &w.say(Word::NeedsPreviousNeed, &[]), "‹".as_bytes(), Shortcut::LEFT, self.previous);
+        b.text(Run::Plain, self.place);
+        step(b, bindings, &w.say(Word::NeedsNextNeed, &[]), "›".as_bytes(), Shortcut::RIGHT, self.next);
+        b.open(Role::Button);
+        b.name(&w.say(Word::Close, &[]));
+        b.style(look::NEED_CLOSE);
+        b.bind(bindings.insert(Act::Needs(needs::Act::Close)));
+        b.shortcut(Shortcut::ESCAPE);
+        b.text(Run::Plain, "×".as_bytes());
+        b.close();
+        b.close();
     }
 }
 
+fn step(
+    b: &mut Builder,
+    bindings: &mut Bindings,
+    name: &[u8],
+    glyph: &[u8],
+    shortcut: Shortcut,
+    need: Option<MergedNeed<'_>>,
+) {
+    b.open(Role::Button);
+    b.name(name);
+    if let Some(need) = need {
+        b.bind(bindings.insert(need.open()));
+        b.shortcut(shortcut);
+    } else {
+        b.state(State::Disabled);
+    }
+    b.text(Run::Plain, glyph);
+    b.close();
+}
+
+fn open_card(b: &mut Builder, w: &Words, bindings: &mut Bindings, name: &[u8], corner: Option<Corner<'_>>) {
+    if let Some(corner) = corner {
+        b.open(Role::Form);
+        b.name(name);
+        b.state(State::FoldsAway);
+        b.style(look::ASK);
+        corner.draw(b, w, bindings);
+    } else {
+        b.open(Role::Slot);
+        b.style(look::ASK);
+        b.style(look::ASK_PAGER);
+    }
+}
+
+#[expect(clippy::too_many_arguments, reason = "the card takes its sheet corner and the view's row bound")]
 fn card_main(
     b: &mut Builder,
     root: &Domain,
@@ -315,16 +386,21 @@ fn card_main(
     times: &mut Times,
     card: &temper_client_domain::pages::inbox::Card,
     rows: u32,
+    corner: Option<Corner<'_>>,
 ) {
     let session = root.pages().needs();
     let mut asked = ask::read(card, w);
     ask::primary_first(&mut asked);
     let group =
         session.findings().group(temper_client_domain::pages::findings::Need::Existing(needs::Need::Card(card)));
-    b.open(Role::Slot);
-    b.style(look::ASK);
+    let question = ask::question(&asked, w);
+    let name = match question.as_deref() {
+        Some(line) if !line.is_empty() => line,
+        Some(_) | None => &asked.title,
+    };
+    open_card(b, w, bindings, name, corner);
     from(b, root, needs::Need::Card(card), w, bindings, times, true);
-    if let Some(question) = ask::question(&asked, w) {
+    if let Some(question) = question {
         ask::text(b, Role::Heading { level: 1 }, &question, look::FLOW_Q);
     }
     if let Some(group) = &group {
@@ -578,6 +654,7 @@ fn from(
     b.close();
 }
 
+#[expect(clippy::too_many_arguments, reason = "the approval card takes its sheet corner and forge addresses")]
 fn approval(
     b: &mut Builder,
     root: &Domain,
@@ -586,11 +663,12 @@ fn approval(
     bindings: &mut Bindings,
     times: &mut Times,
     sign_in: &crate::forge_sign_in::Forges,
+    corner: Option<Corner<'_>>,
 ) {
-    b.open(Role::Slot);
-    b.style(look::ASK);
+    let question = super::approval::question(row, w);
+    open_card(b, w, bindings, &question, corner);
     from(b, root, needs::Need::Approval(row), w, bindings, times, true);
-    ask::text(b, Role::Heading { level: 1 }, &super::approval::question(row, w), look::FLOW_Q);
+    ask::text(b, Role::Heading { level: 1 }, &question, look::FLOW_Q);
     for line in &super::approval::sentences(row, super::approval::viewer(root), w) {
         ask::text(b, Role::Paragraph, line, look::ASK_CONTEXT);
     }
@@ -619,6 +697,7 @@ fn approval(
     b.close();
 }
 
+#[expect(clippy::too_many_arguments, reason = "the follow card takes its sheet corner and its need identity")]
 fn follow(
     b: &mut Builder,
     root: &Domain,
@@ -627,11 +706,12 @@ fn follow(
     w: &Words,
     bindings: &mut Bindings,
     times: &mut Times,
+    corner: Option<Corner<'_>>,
 ) {
-    b.open(Role::Slot);
-    b.style(look::ASK);
+    let question = follow_need::question(row, w);
+    open_card(b, w, bindings, &question, corner);
     from(b, root, need, w, bindings, times, true);
-    ask::text(b, Role::Heading { level: 1 }, &follow_need::question(row, w), look::FLOW_Q);
+    ask::text(b, Role::Heading { level: 1 }, &question, look::FLOW_Q);
     follow_need::context(b, row, w);
     follow_need::acts(b, row, w, bindings);
     b.close();

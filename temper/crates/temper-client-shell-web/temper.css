@@ -2469,6 +2469,29 @@ body:has(#app > .temper-terminal) { overflow: hidden; }
 .temper-needs .temper-need-tell textarea { box-sizing: border-box; width: 100%; }
 #app > .temper-needs .temper-need-tell > button { align-self: flex-start; min-height: 34px; padding: 5px 12px; border-radius: 8px; font-size: 13.5px; }
 
+@media (width > 760px) {
+  #app > .temper-needs > .temper-ask-pager { display: none; }
+  #app > .temper-needs > form.temper-ask[data-folds-away] { position: fixed; z-index: 30; inset: 6vh 0 auto; width: min(720px, calc(100vw - 64px)); max-width: none; max-height: 88vh; margin: 0 auto; overflow: auto; gap: 14px; padding: 22px 26px; border-color: var(--gf-line); box-shadow: 0 24px 64px rgba(0, 0, 0, .22); }
+  #app > .temper-needs > form.temper-ask > :is(.temper-ask-meta, .temper-need-from) { padding-right: 150px; }
+  #app > .temper-needs > form.temper-ask > .temper-chip { align-self: flex-start; }
+  #app > .temper-needs > form.temper-ask .temper-flow-q { font-size: 22px; }
+  #app > .temper-needs > form.temper-ask .temper-ask-choices { gap: 6px; }
+  #app > .temper-needs > form.temper-ask .temper-ask-choices button,
+  #app > .temper-needs > form.temper-ask .temper-ask-choices > a.temper-recommended,
+  #app > .temper-needs > form.temper-ask .temper-ask-choices > details > summary { min-height: 42px; padding: 7px 14px; font-size: 15px; }
+  #app > .temper-needs > form.temper-ask .temper-ask-choices > details > summary { border-color: transparent; background: none; color: var(--gf-muted); }
+  #app > .temper-needs > form.temper-ask .temper-ask-choices > details > summary:hover { background: var(--gf-hover); color: var(--gf-ink); }
+  /* Dim without taking the press away from the control under the sheet. */
+  #app:has(> .temper-needs > form.temper-ask[data-folds-away])::after { content: ""; position: fixed; inset: 0; z-index: 20; background: rgba(20, 20, 24, .36); pointer-events: none; }
+  body:has(> #app > .temper-needs > form.temper-ask[data-folds-away]) { overflow: hidden; }
+  #app > .temper-needs .temper-need-nav { display: flex; align-items: center; gap: 2px; position: absolute; top: 14px; right: 14px; font-size: 13px; color: var(--gf-muted); white-space: nowrap; }
+  #app > .temper-needs .temper-need-nav > span { padding: 0 4px; }
+  #app > .temper-needs .temper-need-nav > button { width: 32px; min-height: 32px; padding: 0; justify-content: center; border: 0; border-radius: 8px; background: none; color: var(--gf-muted); font-size: 20px; line-height: 1; }
+  #app > .temper-needs .temper-need-nav > button:hover:not(:disabled) { background: var(--gf-hover); color: var(--gf-ink); }
+  #app > .temper-needs .temper-need-nav > button:disabled { opacity: .35; cursor: default; }
+  #app > .temper-needs .temper-need-nav > .temper-need-close { margin-left: 6px; font-size: 22px; }
+}
+
 @media (max-width: 760px) {
   #app > .temper-main.temper-needs { padding: 8px 20px 112px; }
 
@@ -3741,7 +3764,8 @@ html:root[data-night] #app > .temper-settings .temper-way-acts > .temper-ways-us
   #app:has(> .temper-needs > .temper-needs-bar) > .temper-rail > :not(.temper-night-switch) { display: none; }
   #app > .temper-needs:has(> .temper-needs-bar) > .temper-needs-intro,
   .temper-needs .temper-needs-head,
-  .temper-needs .temper-need-row { display: none; }
+  .temper-needs .temper-need-row,
+  #app > .temper-needs .temper-need-nav { display: none; }
   .temper-needs .temper-ask { padding: 0; border: 0; border-radius: 0; background: none; }
   #app > .temper-needs .temper-flow-q { font-size: 19px; }
   #app > .temper-needs .temper-ask-choices button:not(.temper-need-tell > button),

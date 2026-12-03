@@ -105,10 +105,56 @@ fn a_need_from_line_sets_work_links_in_ink_and_metadata_in_muted_mono() {
     }
 }
 
+#[test]
+fn needs_sheet_dims_and_locks_only_with_a_wide_folding_form() {
+    let blocks = media_blocks("@media (width > 760px)");
+    let [wide] = blocks.as_slice() else { panic!("one wide sheet rule block") };
+    let sheet = "#app > .temper-needs > form.temper-ask[data-folds-away]";
+    for (property, value) in [
+        ("position", "fixed"),
+        ("inset", "6vh 0 auto"),
+        ("width", "min(720px, calc(100vw - 64px))"),
+        ("max-width", "none"),
+        ("max-height", "88vh"),
+        ("overflow", "auto"),
+    ] {
+        assert_eq!(property_values_in(wide, sheet, property), [value], "sheet {property}");
+    }
+    let dim = "#app:has(> .temper-needs > form.temper-ask[data-folds-away])::after";
+    assert_eq!(property_values_in(wide, dim, "background"), ["rgba(20, 20, 24, .36)"]);
+    assert_eq!(property_values_in(wide, dim, "pointer-events"), ["none"]);
+    let lock = "body:has(> #app > .temper-needs > form.temper-ask[data-folds-away])";
+    assert_eq!(property_values_in(wide, lock, "overflow"), ["hidden"]);
+    // There is no second, less selective dim or scroll lock that could match the pager.
+    for selector in CSS.split('{').map(|before| before.rsplit('}').next().unwrap()) {
+        let selector = selector.trim();
+        if selector.contains(":has(")
+            && selector.contains(".temper-needs")
+            && selector.contains(".temper-ask")
+            && (selector.ends_with("::after") || selector.starts_with("body:"))
+        {
+            assert!(selector.ends_with(dim) || selector == lock, "{selector}");
+        }
+    }
+    let pager = "#app > .temper-needs > .temper-ask-pager";
+    assert_eq!(property_values_in(wide, pager, "display"), ["none"]);
+    assert_eq!(property_values(pager, "display"), ["none"]);
+    let corner = "#app > .temper-needs .temper-need-nav";
+    assert_eq!(property_values_in(wide, corner, "display"), ["flex"]);
+    let phone: Vec<_> = media_blocks("@media (max-width: 760px)")
+        .into_iter()
+        .flat_map(|block| property_values_in(block, corner, "display"))
+        .collect();
+    assert_eq!(phone, ["none"]);
+}
+
 // Read each declaration for the selector, including overrides in media queries.
 fn property_values(selector: &str, property: &str) -> Vec<&'static str> {
+    property_values_in(CSS, selector, property)
+}
+
+fn property_values_in(mut source: &'static str, selector: &str, property: &str) -> Vec<&'static str> {
     let mut values = Vec::new();
-    let mut source = CSS;
     while let Some((before, after)) = source.split_once('{') {
         source = after;
         let prelude = before.rsplit('}').next().expect("rule prelude");
@@ -125,12 +171,11 @@ fn property_values(selector: &str, property: &str) -> Vec<&'static str> {
     values
 }
 
-#[test]
-fn each_phone_target_stands_44_pixels() {
+fn media_blocks(query: &str) -> Vec<&'static str> {
     let mut source = CSS;
-    let mut rules = Vec::new();
-    while let Some((_, after)) = source.split_once("@media (max-width: 760px)") {
-        let (_, body) = after.split_once('{').expect("phone media body");
+    let mut blocks = Vec::new();
+    while let Some((_, after)) = source.split_once(query) {
+        let (_, body) = after.split_once('{').expect("media body");
         let mut depth = 1_u32;
         let end = body
             .char_indices()
@@ -142,15 +187,24 @@ fn each_phone_target_stands_44_pixels() {
                 }
                 (depth == 0).then_some(at)
             })
-            .expect("phone media ends");
-        for rule in body[..end].split('}') {
+            .expect("media block ends");
+        blocks.push(&body[..end]);
+        source = &body[end + 1..];
+    }
+    blocks
+}
+
+#[test]
+fn each_phone_target_stands_44_pixels() {
+    let mut rules = Vec::new();
+    for body in media_blocks("@media (max-width: 760px)") {
+        for rule in body.split('}') {
             if let Some((selectors, declarations)) = rule.split_once('{') {
                 // A section comment is not part of its first selector.
                 let selectors = selectors.rsplit("*/").next().unwrap();
                 rules.push((selectors.trim(), declarations));
             }
         }
-        source = &body[end + 1..];
     }
     for target in [
         "#app > .temper-rail .temper-projects > summary",
