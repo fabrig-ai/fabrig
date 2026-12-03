@@ -1578,6 +1578,13 @@ fn the_foot_says_what_is_queued() {
             b"main".as_slice(),
             "Landing: main last moved 1 h 58 min ago · nothing queued · Work · Changes",
         ),
+        (
+            0,
+            Some(STATUS_NOW),
+            false,
+            b"main".as_slice(),
+            "Landing: main last moved just now · nothing queued · Work · Changes",
+        ),
         (0, None, false, b"main".as_slice(), "Landing: nothing has landed yet · Work · Changes"),
         (0, None, true, b"main".as_slice(), "Landing: nothing has landed yet · main red · Work · Changes"),
         (0, None, true, b"".as_slice(), "Landing: nothing has landed yet · landing red · Work · Changes"),
@@ -3526,23 +3533,21 @@ fn dashboard_links_running_with_ranked_names_and_a_spanning_queue_idle_line() {
     }
 }
 
-#[test]
-fn dashboard_links_each_blocked_group_with_its_oldest_age() {
+fn blocked_dashboard(oldest_need: u64, oldest_hold: u64, oldest_wait: u64) -> d::Domain {
     const NEEDS: u32 = 4;
     const HELD: u32 = 3;
     const WAITING: u32 = 2;
-    const OLDEST_WAIT_MINUTES: u64 = 5;
-    const LATER: u64 = TILE_NOW + (90 - OLDEST_WAIT_MINUTES) * STATUS_MINUTE;
     let mut page = f::home::home_dashboard_entry();
     f::home::deliver_status(&mut page.root, page.status, &dashboard_status());
     let mut needs = List::with_capacity(NEEDS);
     for n in 0..NEEDS {
+        let at = oldest_need.checked_add(u64::from(n).checked_mul(STATUS_MINUTE).unwrap()).unwrap();
         needs
             .push(temper_fixtures::client_documents::entry(
                 c::ObjectKey::PersonTask(TILE_WORK + u64::from(n)),
                 f::PROJECT,
                 u64::from(n),
-                skein_lib::Wall::from_nanos(TILE_NOW - 23 * 60 * STATUS_MINUTE + u64::from(n) * STATUS_MINUTE),
+                skein_lib::Wall::from_nanos(at),
                 None,
             ))
             .unwrap();
@@ -3568,31 +3573,66 @@ fn dashboard_links_each_blocked_group_with_its_oldest_age() {
                 held: false,
                 on: c::SummaryOn::SignOff,
                 count: WAITING,
-                oldest: skein_lib::Wall::from_nanos(TILE_NOW - OLDEST_WAIT_MINUTES * STATUS_MINUTE),
+                oldest: skein_lib::Wall::from_nanos(oldest_wait),
             },
             c::SummaryGroup {
                 held: true,
                 on: c::SummaryOn::Other,
                 count: HELD,
-                oldest: skein_lib::Wall::from_nanos(TILE_NOW - 4 * TILE_DAY),
+                oldest: skein_lib::Wall::from_nanos(oldest_hold),
             },
         ])),
+    );
+    page.root
+}
+
+fn check_blocked_tile(view: &mut crate::View, lines: &[&str], browser: bool) {
+    check_tile(
+        view,
+        "Blocked",
+        "9+",
+        lines,
+        Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), kind: None, goal: None } },
+        browser,
+    );
+}
+
+#[test]
+fn dashboard_links_each_blocked_group_with_its_oldest_age() {
+    const OLDEST_WAIT_MINUTES: u64 = 5;
+    const LATER: u64 = TILE_NOW + (90 - OLDEST_WAIT_MINUTES) * STATUS_MINUTE;
+    let root = blocked_dashboard(
+        TILE_NOW - 23 * 60 * STATUS_MINUTE,
+        TILE_NOW - 4 * TILE_DAY,
+        TILE_NOW - OLDEST_WAIT_MINUTES * STATUS_MINUTE,
     );
     for (now, lines) in [
         (TILE_NOW, ["4 on you, oldest 23 h", "3 held, oldest 4 d", "2 on others, oldest 5 min"]),
         (LATER, ["4 on you, oldest 1 d", "3 held, oldest 4 d", "2 on others, oldest 1 h"]),
     ] {
         for browser in [true, false] {
-            let mut view = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(now));
-            check_tile(
-                &mut view,
-                "Blocked",
-                "9+",
-                &lines,
-                Address::Inbox { filter: d::address::Filter { project: Some(f::PROJECT), kind: None, goal: None } },
-                browser,
-            );
+            let mut view = home_view_at(&root, browser, skein_lib::Wall::from_nanos(now));
+            check_blocked_tile(&mut view, &lines, browser);
         }
+    }
+}
+
+#[test]
+fn blocked_adds_each_oldest_suffix_at_the_first_minute() {
+    const SINCE: u64 = TILE_NOW + 10_000_000_000;
+    const FIRST_MINUTE: u64 = SINCE + STATUS_MINUTE;
+    let root = blocked_dashboard(SINCE, SINCE, SINCE);
+    for browser in [true, false] {
+        let mut before = home_view_at(&root, browser, skein_lib::Wall::from_nanos(FIRST_MINUTE - 1));
+        check_blocked_tile(&mut before, &["4 on you", "3 held", "2 on others"], browser);
+        let tick = skein_lib::Wall::from_nanos(FIRST_MINUTE);
+        assert_eq!(before.next_change(), Some(tick));
+        let mut after = home_view_at(&root, browser, tick);
+        check_blocked_tile(
+            &mut after,
+            &["4 on you, oldest 1 min", "3 held, oldest 1 min", "2 on others, oldest 1 min"],
+            browser,
+        );
     }
 }
 
@@ -3760,6 +3800,12 @@ fn landing_queue_words_each_batch_step_and_its_age() {
         (Telling, Some(12), Some("merging"), &[][..]),
         (Waiting, Some(12), Some("starting"), &[][..]),
         (Proving, None, Some("gate running"), &[][..]),
+        (Preparing, Some(0), Some("preparing"), &[][..]),
+        (Proving, Some(0), Some("gate running"), &[][..]),
+        (Probing, Some(0), Some("bisecting"), &[][..]),
+        (Judging, Some(0), Some("judging"), &[][..]),
+        (Leaving, Some(0), Some("ending round"), &[][..]),
+        (Held, Some(0), Some("held"), &["held"][..]),
         (Landed, Some(12), None, &[][..]),
         (Cancelled, Some(12), None, &[][..]),
     ] {
@@ -3836,18 +3882,59 @@ fn landing_queue_separates_first_change_from_waiting_behind() {
 fn landing_queue_ticks_without_waiting_for_the_branch() {
     const SUB_MINUTE: u64 = 10_000_000_000;
     const MEMBERS: u16 = 1;
-    const START: u64 = STATUS_NOW - 2 * STATUS_MINUTE - SUB_MINUTE;
     const NEXT: u64 = STATUS_NOW + STATUS_MINUTE - SUB_MINUTE;
     let mut page = f::home::home_dashboard_entry();
-    let mut queue = home_queue(w::Way::Turn, 0);
-    queue.in_flight = Some(batch(w::LandingStep::Preparing, MEMBERS, START));
+    for (elapsed, before_line, next_line) in [
+        (SUB_MINUTE, "preparing", "preparing 1 min"),
+        (2 * STATUS_MINUTE + SUB_MINUTE, "preparing 2 min", "preparing 3 min"),
+    ] {
+        let mut queue = home_queue(w::Way::Turn, 0);
+        queue.in_flight = Some(batch(w::LandingStep::Preparing, MEMBERS, STATUS_NOW - elapsed));
+        deliver_tile_queue(&mut page, queue, 0);
+        // Before status arrives, the terminal shows Brief; the browser also builds the hidden Dashboard.
+        let mut before = status_view(&page.root, true);
+        check_tile(&mut before, QUEUE_LABEL, "1", &["batch of 1 change", before_line], QUEUE_ADDRESS, true);
+        let tick = skein_lib::Wall::from_nanos(NEXT);
+        assert_eq!(before.next_change(), Some(tick));
+        let mut later = home_view_at(&page.root, true, tick);
+        check_tile(&mut later, QUEUE_LABEL, "1", &["batch of 1 change", next_line], QUEUE_ADDRESS, true);
+    }
+}
+
+#[test]
+fn landing_queue_checks_and_move_redraw_at_the_first_minute() {
+    const SINCE: u64 = STATUS_NOW + 10_000_000_000;
+    const FIRST_MINUTE: u64 = SINCE + STATUS_MINUTE;
+    const ONLY_FIRST: u32 = 1;
+    let mut page = f::home::home_dashboard_entry();
+    let mut status = dashboard_status();
+    status.last_main = Some(SINCE);
+    f::home::deliver_status(&mut page.root, page.status, &status);
+    let mut queue = home_queue(w::Way::Queue, ONLY_FIRST);
+    queue.changes.push(waiting_row(QUEUE_FIRST_TASK, Some(SINCE))).unwrap();
     deliver_tile_queue(&mut page, queue, 0);
-    // Before status arrives, the terminal shows Brief; the browser also builds the hidden Dashboard.
-    let mut before = status_view(&page.root, true);
-    check_tile(&mut before, QUEUE_LABEL, "1", &["batch of 1 change", "preparing 2 min"], QUEUE_ADDRESS, true);
-    assert_eq!(before.next_change(), Some(skein_lib::Wall::from_nanos(NEXT)));
-    let mut later = home_view_at(&page.root, true, skein_lib::Wall::from_nanos(NEXT));
-    check_tile(&mut later, QUEUE_LABEL, "1", &["batch of 1 change", "preparing 3 min"], QUEUE_ADDRESS, true);
+    for browser in [true, false] {
+        let mut before = home_view_at(&page.root, browser, skein_lib::Wall::from_nanos(FIRST_MINUTE - 1));
+        check_tile(
+            &mut before,
+            QUEUE_LABEL,
+            "1",
+            &["1 change", "checks running", "main moved just now"],
+            QUEUE_ADDRESS,
+            browser,
+        );
+        let tick = skein_lib::Wall::from_nanos(FIRST_MINUTE);
+        assert_eq!(before.next_change(), Some(tick));
+        let mut after = home_view_at(&page.root, browser, tick);
+        check_tile(
+            &mut after,
+            QUEUE_LABEL,
+            "1",
+            &["1 change", "checks running 1 min", "main moved 1 min ago"],
+            QUEUE_ADDRESS,
+            browser,
+        );
+    }
 }
 
 #[test]

@@ -38,16 +38,19 @@ pub(super) fn draw(
     );
     if let Some(counts) = facts.blocked {
         blocked.number(counts.count, counts.more);
-        for (group, word) in [
-            (counts.on_you, Word::HomeTileOnYou),
-            (counts.held, Word::HomeTileHeld),
-            (counts.on_others, Word::HomeTileOnOthers),
+        for (group, recent, aged) in [
+            (counts.on_you, Word::HomeTileOnYouNow, Word::HomeTileOnYou),
+            (counts.held, Word::HomeTileHeldNow, Word::HomeTileHeld),
+            (counts.on_others, Word::HomeTileOnOthersNow, Word::HomeTileOnOthers),
         ] {
             if let Some(group) = group {
-                blocked.line(w.say(
-                    word,
-                    &[Hole::Number(group.count), Hole::Name(times.say(w, TimeForm::ShortSpan, group.oldest))],
-                ));
+                let span = times.say(w, TimeForm::ShortSpan, group.oldest);
+                let count = Hole::Number(group.count);
+                blocked.line(if span.is_empty() {
+                    w.say(recent, &[count])
+                } else {
+                    w.say(aged, &[count, Hole::Name(span)])
+                });
             }
         }
     }
@@ -69,10 +72,12 @@ pub(super) fn draw(
             if status.red {
                 queue.add(w.say(Word::ChangesRed, &[Hole::Name(branch)]), Some(look::HOME_TILE_RED));
             } else if let Some(at) = status.last_main {
-                queue.line(w.say(
-                    Word::HomeTileMoved,
-                    &[Hole::Name(branch), Hole::Name(times.say(w, TimeForm::ShortSpan, Wall::from_nanos(at)))],
-                ));
+                let span = times.say(w, TimeForm::ShortSpan, Wall::from_nanos(at));
+                queue.line(if span.is_empty() {
+                    w.say(Word::HomeTileMovedNow, &[Hole::Name(branch)])
+                } else {
+                    w.say(Word::HomeTileMoved, &[Hole::Name(branch), Hole::Name(span)])
+                });
             } else {
                 queue.line(w.say(Word::ChangesNothingLanded, &[]));
             }
@@ -145,7 +150,12 @@ fn landing_queue(tile: &mut Tile, w: &Words, queue: LandingQueue, times: &mut Ti
         Some(LandingActivity::First { checks_since }) => {
             tile.line(w.say(Word::HomeTileFirstChange, &[]));
             if let Some(at) = checks_since {
-                tile.line(w.say(Word::HomeTileChecksRunning, &[Hole::Name(times.say(w, TimeForm::ShortSpan, at))]));
+                let span = times.say(w, TimeForm::ShortSpan, at);
+                tile.line(if span.is_empty() {
+                    w.say(Word::HomeTileChecksStarted, &[])
+                } else {
+                    w.say(Word::HomeTileChecksRunning, &[Hole::Name(span)])
+                });
             }
             waiting.checked_sub(1).expect("first change is part of the queue")
         }
@@ -177,13 +187,13 @@ fn landing_step(tile: &mut Tile, w: &Words, step: LandingStep, since: Option<Wal
         LandingStep::Waiting => (Word::HomeTileStarting, None, None),
         LandingStep::Landed | LandingStep::Cancelled => return,
     };
-    let words = w.say(word, &[]);
-    let line = match span {
-        Some(at) => {
-            w.say(Word::HomeTileActivitySpan, &[Hole::Name(words), Hole::Name(times.say(w, TimeForm::ShortSpan, at))])
+    let mut line = w.say(word, &[]);
+    if let Some(at) = span {
+        let span = times.say(w, TimeForm::ShortSpan, at);
+        if !span.is_empty() {
+            line = w.say(Word::HomeTileActivitySpan, &[Hole::Name(line), Hole::Name(span)]);
         }
-        None => words,
-    };
+    }
     tile.add(line, style);
 }
 
