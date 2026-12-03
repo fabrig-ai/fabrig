@@ -3,6 +3,7 @@ use jig_client_kit::harness::{ClientId, Until, World};
 use skein_fake_person::{Find, Step};
 use skein_ui::Role;
 use skein_world::domain::Verdict;
+use temper_client_domain::Address;
 use temper_client_world::{app::Temper, fixtures, front::Joint};
 
 #[test]
@@ -45,11 +46,12 @@ fn two_open_tabs_leave_room_for_a_third_page() {
 #[test]
 fn a_client_past_the_room_is_told_and_answered_when_a_page_closes() {
     let mut world = fixtures::watch_room_world_streams(fixtures::SEED, 1);
-    let (chat, home, long) = open_tabs(&mut world);
+    // Accounts has room beside the complete chat in one stream's watch budget.
+    let (chat, accounts, long) = open_tabs(&mut world, &Address::Accounts);
     let children = world.front().engine.task(chat).expect("real chat").delegates.clone();
     for (at, task) in children.into_iter().enumerate() {
         world.event(
-            home,
+            accounts,
             temper_client_domain::Event::Client {
                 event: jig_client::Event::Watch {
                     handle: jig_client::Handle {
@@ -65,12 +67,12 @@ fn a_client_past_the_room_is_told_and_answered_when_a_page_closes() {
         );
         let deadline = world.now().saturating_add(fixtures::WITHIN);
         world.run(Until::Time(deadline));
-        if world.root(home).person().client().link().watches_full {
+        if world.root(accounts).person().client().link().watches_full {
             break;
         }
     }
     assert!(
-        world.root(home).person().client().link().watches_full,
+        world.root(accounts).person().client().link().watches_full,
         "an application opening found the party's room full"
     );
     let agent = fixtures::agent(&mut world);
@@ -113,22 +115,22 @@ fn chat_whole(world: &World<Temper, Joint>, client: ClientId, task: u64) -> bool
 
 fn two_open_tabs() -> (World<Temper, Joint>, u64, ClientId, ClientId) {
     let mut world = fixtures::watch_room_world(fixtures::SEED);
-    let (chat, home, long) = open_tabs(&mut world);
+    let (chat, home, long) = open_tabs(&mut world, &fixtures::project());
     (world, chat, home, long)
 }
 
-fn open_tabs(world: &mut World<Temper, Joint>) -> (u64, ClientId, ClientId) {
+fn open_tabs(world: &mut World<Temper, Joint>, address: &Address) -> (u64, ClientId, ClientId) {
     let chat = fixtures::watch_room_chat(world.front());
-    let home = fixtures::watch_room_client(world, fixtures::project());
-    see_live(world, home);
-    assert_eq!(world.root(home).person().pages().address(), &fixtures::project());
+    let page = fixtures::watch_room_client(world, address.clone());
+    see_live(world, page);
+    assert_eq!(world.root(page).person().pages().address(), address);
     let long = fixtures::watch_room_client(world, fixtures::chat_page(chat));
     see_live(world, long);
     assert_eq!(world.root(long).person().pages().address(), &fixtures::chat_page(chat));
     // The task window bounds the delegated batch. A second read of the live root
-    // from Home occupies the remaining place without growing that batch.
+    // from the other tab occupies another place without growing that batch.
     world.event(
-        home,
+        page,
         temper_client_domain::Event::Client {
             event: jig_client::Event::Watch {
                 handle: jig_client::Handle {
@@ -140,7 +142,7 @@ fn open_tabs(world: &mut World<Temper, Joint>) -> (u64, ClientId, ClientId) {
         }
         .into(),
     );
-    see_live(world, home);
+    see_live(world, page);
     let deadline = world.now().saturating_add(fixtures::WITHIN);
     while world.now() < deadline && !chat_whole(world, long, chat) {
         world.run(Until::Steps(2));
@@ -149,7 +151,7 @@ fn open_tabs(world: &mut World<Temper, Joint>) -> (u64, ClientId, ClientId) {
     let held = world.front().open_watches();
     let delegates = world.front().engine.task(chat).expect("real chat").delegates.len();
     assert!(held >= delegates, "the delegated batch holds its watches: {held}");
-    (chat, home, long)
+    (chat, page, long)
 }
 
 fn see_live(world: &mut World<Temper, Joint>, client: ClientId) {

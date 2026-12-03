@@ -1280,6 +1280,8 @@ impl Joint {
             config.core.defaults.rules = domain.rules().clone();
             let mut engine_limits = engine_limits();
             if let Some(party_wait) = party_wait {
+                // The passed-up plan story opens Home's status watch to show Dashboard.
+                config.core.connectors = Box::new([fixtures::FORGE]);
                 engine_limits.waits.party = party_wait;
             }
             if let Some(words) = words {

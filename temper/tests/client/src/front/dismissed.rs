@@ -10,10 +10,12 @@ const ROSTER_REQUEST: Token = Token::new(2101);
 const ROSTER_KEY: [u8; 16] = [81; 16];
 
 impl Joint {
-    /// Two seeded projects owned by one person, with room for three devices.
+    /// Two seeded projects owned by one person, with two Home pages open at once.
     #[must_use]
     pub fn with_to_begin_people(seed: u64, limits: client::Limits) -> Self {
         let mut bounds = engine_limits();
+        // Each live Home holds its session and Dashboard watches.
+        bounds.streams = 2;
         bounds.people.sign_ins = 4;
         bounds.people.initial_owners = 2;
         bounds.authority.projects = 2;

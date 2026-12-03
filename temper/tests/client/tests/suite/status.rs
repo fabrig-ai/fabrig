@@ -256,6 +256,13 @@ impl Story {
         view
     }
 
+    fn choose_brief(&mut self) {
+        self.event(
+            CLIENT,
+            Event::Act { action: Action::Pages(Act::Home(home::Act::Choose(home::Mode::Brief))) }.into(),
+        );
+    }
+
     fn words(&self) -> String {
         let view = self.view();
         let text: Vec<u8> = Temper::tree(&view)
@@ -479,6 +486,9 @@ fn a_plans_project_has_its_brief_on_a_return_past_the_sitting() {
     assert_eq!(brief.points.get(0).unwrap().as_ref(), b"1 change landed on the local forge.");
     assert_eq!(brief.points.len(), 1);
     assert!(brief.purposes.is_empty());
+    // The last look already saw the landing, so the return opens Dashboard and deliveries keep its mode.
+    assert_eq!(story.facts().mode, home::Mode::Dashboard);
+    story.choose_brief();
     let words = story.words();
     for expected in ["1 change landed on the local forge.", "Written by the status agent"] {
         assert!(words.contains(expected), "Home shows {expected}: {words}");
@@ -971,15 +981,12 @@ fn an_unpaid_status_run_leaves_home_saying_when_the_last_change_landed_and_why_n
     let forge::Stored::PersonBrief(facts) = row.as_ref() else { panic!("person brief record") };
     assert_eq!(facts.running, None, "the unfunded run was refused");
     assert!(facts.unpaid.is_some(), "no room in the reader's pool makes the brief unpaid");
-    let (_, mut view) = Temper::new(fixtures::SEED);
-    let temper_client_world::app::View::Person(person) = &mut view else { panic!("person view") };
-    temper_client_view::build(person, story.probes[CLIENT.0].root.person(), story.env.wall, &mut Queue::uncapped());
-    let tree = Temper::tree(&view);
-    assert!(tree.nodes().iter().any(|node| node.role == skein_ui::Role::Heading { level: 1 }
+    // Nothing landed since the last sitting. The unpaid explanation belongs to Brief, not Dashboard.
+    story.choose_brief();
+    let view = story.view();
+    assert!(Temper::tree(&view).nodes().iter().any(|node| node.role == skein_ui::Role::Heading { level: 1 }
         && node.name.as_deref() == Some(b"The last piece of work landed 31 minutes ago.")));
-    let text: Vec<u8> =
-        tree.nodes().iter().flat_map(|node| node.text.iter()).flat_map(|run| run.text.iter().copied()).collect();
-    let text = String::from_utf8(text).expect("Home words");
+    let text = story.words();
     assert!(text.contains("No brief: no account pays for your work here."), "Home explains the missing brief: {text}");
     for forbidden in ["Written by the status agent", "refused", "failed", "unfunded"] {
         assert!(!text.contains(forbidden), "Home names no status-run failure: {text}");

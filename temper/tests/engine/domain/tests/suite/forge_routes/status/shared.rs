@@ -226,7 +226,7 @@ impl Shared {
         let status = self.document(member);
         let previous = self.start.saturating_add(Duration::from_secs(previous * 60));
         assert_eq!(status.previous, Some(Wall::from_nanos(previous.as_nanos())));
-        assert_eq!(status.seen, seen);
+        assert_eq!((status.seen, status.seen_main), (seen, seen));
         status
     }
 }
@@ -276,13 +276,14 @@ fn heard(
 fn new_to(status: &forge_top::StatusView, brief: &forge_top::Brief) {
     assert_eq!(status.brief.as_ref(), Some(brief));
     let previous = status.previous.expect("member's previous sitting");
-    assert!(brief.landed > status.seen || brief.at > previous, "Home draws the brief: {status:?}");
+    assert!(brief.main > status.seen_main || brief.at > previous, "Home draws the brief: {status:?}");
 }
 
 #[test]
 fn a_shared_projects_key_carries_interleaved_looks_through_to_each_members_home() {
     let mut shared = shared(true);
     shared.first_run();
+    shared.since(1, 0, 0);
     let a = shared.members[1].0;
     let b = shared.members[2].0;
     let (first, agent_a) = assigned(&shared.world, a);
@@ -292,7 +293,8 @@ fn a_shared_projects_key_carries_interleaved_looks_through_to_each_members_home(
     let (second, agent_b) = assigned(&shared.world, b);
     assert_ne!(first.task, second.task, "A's run does not stop B's");
     let brief_a = heard(&mut shared.world, a, &first, &agent_a);
-    new_to(&shared.since(1, 0, 0), &brief_a);
+    // A's status read now previews the next sitting, even though A has not sent another look.
+    new_to(&shared.since(1, 80, 2), &brief_a);
     assert_eq!(shared.document(0).brief, None, "owner has no brief yet");
     assert_eq!(shared.document(2).brief, None, "B has no brief until B's result");
     let brief_b = heard(&mut shared.world, b, &second, &agent_b);
@@ -330,6 +332,7 @@ fn waiting(world: &mut World, party: u64, account: u32) -> forge_top::StatusRunn
 fn a_shared_projects_members_each_get_their_own_brief_on_their_own_plan() {
     let mut shared = shared(false);
     shared.first_run();
+    shared.since(1, 0, 0);
     let a = shared.members[1].0;
     let b = shared.members[0].0;
     let (first, delegate_a) = procedure_and_agent(&shared.world, a);
@@ -351,7 +354,8 @@ fn a_shared_projects_members_each_get_their_own_brief_on_their_own_plan() {
     assert_eq!(person_brief(&shared.world, b).running.as_ref(), Some(&second));
 
     let brief_a = heard(&mut shared.world, a, &first, &agent_a);
-    new_to(&shared.since(1, 0, 0), &brief_a);
+    // A's status read now previews the next sitting, even though A has not sent another look.
+    new_to(&shared.since(1, 80, 2), &brief_a);
     assert_eq!(shared.document(0).brief, None, "B has no brief until B's result");
     let brief_b = heard(&mut shared.world, b, &second, &agent_b);
     assert_ne!(brief_a, brief_b, "each report covers its own span");

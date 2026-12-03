@@ -252,9 +252,6 @@ impl Story {
             }
         }
     }
-    fn sequence() -> Self {
-        Self::sequence_with_settings(false)
-    }
     fn sequence_with_settings(keep_settings: bool) -> Self {
         // The away story keeps Home's Work lists as well as the session watches.
         let limits = fixtures::domain_limits();
@@ -772,7 +769,7 @@ fn a_goals_question_with_no_device_or_push_off_pushes_nothing() {
 
 #[test]
 fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
-    let mut story = Story::sequence();
+    let mut story = Story::sequence_with_settings(true);
     story.event(CLIENT, Temper::went(Address::Settings { project: PROJECT }));
     story.press(Role::Option, b"I turn it off");
     assert!(
@@ -800,7 +797,11 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
     story.event(CLIENT, Temper::went(Address::Task { task: goal }));
     story.sees(b"I carried on with the small implementation before asking anyone.");
     story.visit_home();
+    story.press(Role::Button, b"Brief");
     story.sees(b"One thing was decided for you.");
+    story.does_not_see(b"Decided for you");
+    story.needs();
+    story.sees("Decided for you · 1".as_bytes());
     story.does_not_see(b"The small implementation fits the design.");
     story.sees(b"Small");
     assert!(
@@ -819,12 +820,14 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
     }), "the goal's run hears the person's overturn: {:?}", story.inputs);
     assert!(story.call(&run, 3, b"message", br#"{"target":1,"form":"question","words":"Which local implementation after overturn?\nChoice: Try the other implementation\nChoice: Keep the chosen implementation"}"#).starts_with("Message "));
     story.sees(b"Overturned: it asks you again");
-    story.sees(b"Needs you");
+    story.sees(b"Needs you 1");
+    story.open_need(b"Which local implementation after overturn?");
     assert!(
         Temper::tree(&story.view())
             .nodes()
             .iter()
-            .any(|node| { node.role == Role::Button && node.name.as_deref() == Some(b"Try the other implementation") })
+            .any(|node| { node.role == Role::Button && node.name.as_deref() == Some(b"Try the other implementation") }),
+        "the returned question has an answer choice before Away is turned off"
     );
     story.press(Role::Button, b"Away");
     story.sees(b"Away is off: questions wait for you again.");
@@ -836,10 +839,13 @@ fn a_goal_decides_while_away_then_waits_on_home_after_overturn_and_off() {
     );
     asked_after(&decisions, &story.decisions());
     assert!(story.call(&run, 5, b"message", br#"{"target":1,"form":"question","words":"Which local implementation while here?\nChoice: Use the small implementation\nChoice: Use the broad implementation"}"#).starts_with("Message "));
-    story.sees(b"Which local implementation while here?");
-    story.sees(b"One thing was decided for you.");
+    story.open_need(b"Which local implementation while here?");
+    story.sees("Decided for you · 1".as_bytes());
     story.answer(&run, b"Use the small implementation");
     story.finish(&run);
+    story.visit_home();
+    story.press(Role::Button, b"Brief");
+    story.sees(b"One thing was decided for you.");
     let view = story.view();
     assert!(
         !Temper::tree(&view)

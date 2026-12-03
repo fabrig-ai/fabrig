@@ -96,14 +96,12 @@ fn a_long_reply_is_answered() {
     let task = f::question_composer(world.front(), b"Which path?");
     let asker = world.front().engine.task(task).unwrap().delegates[0];
     let question = world.front().engine.task(asker).unwrap().questions[0].number;
-    let client = f::long_messages_client(&mut world, Address::Home { project: 1 });
+    let client = f::long_messages_client(&mut world, f::inbox());
     let words = vec![b'r'; 8193];
     follow(
         &mut world,
         client,
         vec![
-            Step::See { find: Find::named(Role::Button, b"Tell it something else"), within: f::WITHIN },
-            Step::Press { find: Find::named(Role::Button, b"Tell it something else") },
             Step::See { find: Find::named(Role::TextArea, b"Or tell it something else"), within: f::WITHIN },
             type_words(b"Or tell it something else", &words),
             see(b"That's 1 character over what one message holds."),
