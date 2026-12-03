@@ -2,7 +2,6 @@
 
 2026-12-03. Where temper's code lags or departs from [landing.md](landing.md).
 
-- **Not yet:** 12: the landing row's step start, set by the save that moves its step [in flight: change 31824].
 
 
 
