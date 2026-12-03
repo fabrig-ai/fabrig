@@ -2,6 +2,8 @@
 
 2026-12-03. Where the tree's code lags or departs from [view.md](view.md).
 
+- **Not yet:** 6: the *short span*, and the tick of one under a day [in flight: change 31782].
+
 
 
 
