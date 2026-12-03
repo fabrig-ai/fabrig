@@ -1,6 +1,13 @@
 # A change in the run's words
 
 This document holds the run's change tool, split from [`tools.md`](tools.md).
+No run is declared it now (`tools-start.md`, 1;
+`../../draft/ways-only.md`, 3.3): what follows answers a run a build
+before declared it, a standing role's or one in a way's work, and gives
+the members `start` takes for a change recipe (`tools-start.md`, 2). A
+chat's `change` is refused, and no change is made of the procedure's
+own shape for a caller of no way (`../ways/roots.md`, 1 and 3); where
+the text below names the stock chat, it says what such a run did.
 
 ## 1. A change, in the run's words
 

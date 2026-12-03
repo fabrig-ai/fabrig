@@ -1,63 +1,26 @@
 # A goal in the run's words
 
 This document holds the run's goal tool, split from [`tools.md`](tools.md).
+No run is declared it now (`tools-start.md`, 1;
+`../../draft/ways-only.md`, 3.3): what follows answers a run a build
+before declared it, a standing role's or one in a way's work, and the
+advisor `start` makes as here. A chat's `goal` is refused
+(`../ways/roots.md`, 3).
 
 ## 1. A goal, in the run's words
 
-A chat cannot know what a goal's `delegate` needs either: its own
-authority's tool families, the grants' vocabulary on the forge's
-resources, the delegation's kinds and its funding, none of which a run
-sees. `goal` takes the words alone, whether the work is to be agreed
-first (`agree`, `agents.md`, 2), and whether the goal is an advisor,
-and the root builds the one delegate from the run's own, then decides
-it as any `delegate`:
+`goal` takes the words alone, whether the work is to be agreed first
+(`agree`, `agents.md`, 2), and whether the goal is an advisor, and the
+root builds the one delegate, then decides it as any `delegate`:
 
-- **the delegate:** under the run's charter (a chat's, charter 1),
-  whose instructions stay its instructions, the caller's words first in
-  its brief, then a blank line and the root's own line that it is a goal,
-  the work its person asked for, as an advisor's follows its caller's
-  words with its own line. The task's title, its spec's first line, is
-  the work, written for a person (`charter.md`, 4, *Words a person reads
-  first*). The root's line tells it to read the
-  instructions meant for a goal as its own and those meant for a chat
-  as not (charter 1's instructions name each). For an agreed goal
-  (`agents.md`, 2), the root's lines are followed by its person's last words to the
-  chat, whole, under their own heading, so that a request the chat cut short
-  still reaches the goal entire (cut only past the brief's room, and
-  then marked with the bytes cut). The goal takes its label and flags
-  from the goal template (template 2): label 2, listed, no conversation,
-  kept, and ended by its result. It is tracked
-  at the run's own priority, or last among the project's goals where the
-  run is untracked: one past the largest tracked priority in the
-  project, saturating, or 0 with none (the lower first, jig's
-  `domain/tasks/README.md`, section 3), with a report's contract bounded by
-  the deployment's largest result, jig's `tasks.result_bytes` (the box's
-  agent's message, `../../protocol/configuration/stock.md`), whatever the run's own contract's
-  bound (a chat's bound reaches neither its brief nor its replies,
-  since its requester ends it, jig's `domain/tasks/lifecycle-endings.md`, 2), since jig
-  refuses a batch whose contract is above it (`charter.md`, 3): the work a person
-  asked for, which plans, asks its requester with `message` where its
-  words say to (`agents.md`, 2), calls `change`
-  for each change, and reports. The contract bounds the result, not
-  the work: asking first is the instructions', and the rail is
-  authority's;
-- **its authority, the run's own narrowed,** never wider in any part
-  (jig's `domain/authority.md`, sections 3 and 5): the run's models and
-  deadline; its tool families (delegation, messages, notes and reads, so
-  that it may call `change`, ask, write its report and read the forge);
-  its grants of the kinds
-  a change makes and its reads, so that `change` can narrow them again
-  (1); its delegation kinds, with the tasks its subtree may still
-  make, as jig counts them, less one for the goal itself, and a depth
-  one less, refused when either is spent; those kinds are the run's
-  own as the current ceilings hold them (`Core::handed_down`, jig's
-  `domain/authority.md`, section 6, *Effective authority*), so an
-  executor an owner narrowed away is not handed down; notes of the goal's own scope
-  alone, where the run's own authority holds that scope, so that it
-  writes its report (`agents.md`, 3); half of what its
-  budget has left, refused when that is no more than a run's minimum, as
-  `change`'s. A change the goal then makes has half of the goal's,
-  so at most a quarter of the chat's: defaults, open to tuning;
+- **the delegate:** in a way's work, the agent recipe the caller's
+  recipe `delegates` (`tools-start.md`, 4); for a standing role, its
+  way's start (`../ways/README.md`, 10). No goal is made under the
+  run's own charter from the goal template any more
+  (`../ways/roots.md`, 1). For an agreed goal (`agents.md`, 2), the
+  root's lines are followed by its person's last words to the caller,
+  whole, under their own heading (cut only past the brief's room, and
+  then marked with the bytes cut);
 - **an advisor,** with `advisor` set, its report bounded as a goal's,
   its brief opening with the caller's words, then a blank line and the
   root's own line that it is an advisor, which reads and reports and
@@ -100,18 +63,10 @@ both), and the run goes on, as any refused host call does. A person who
 wants a survey alone gets a goal that asks its advisor and reports,
 changing nothing.
 
-`goal`'s declaration says when a run calls it, as `delegate`'s says
-to call `change` for a change to a repository, since a run chooses
-among its tools by what their declarations say as much as by its
-instructions: "Have one goal tracked, only for work your person wants
-agreed first (set agree) or a survey that changes nothing. For a change
-to a repository, call change." It fits a declaration's 160 bytes
-(`../../protocol/documentation.md`, 8), so it says when alone: what a goal
-may do is its charter's, and what `advisor` does is that member's
-description. The root decides a chat's `goal` without
-`agree` as before: a goal made for a plain change still makes its
-change, and the change lands, at a goal's run more than the chat's own
-`change` would take.
+`goal`'s declaration, which a run of the build before holds, says:
+"Have one goal tracked, only for work your person wants agreed first
+(set agree) or a survey that changes nothing. For a change to a
+repository, call change."
 
 A standing role and an agent in a way's work are declared `start` in
 `goal`'s place (`tools-start.md`, 1), which makes an advisor as here and

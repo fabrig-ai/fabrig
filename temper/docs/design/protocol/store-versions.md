@@ -57,9 +57,10 @@ This document holds the store's records and version changes, split from [`store.
   the registry, fixed at version 1. Family 12 is reserved, outside the
   family's keys. The application's jobs at open are, in this order,
   `test-ids-landing`, `test-ids-receipt`, `test-ids-tier`,
-  `test-ids-verification` and `deleted-repository-forge-rows` (below),
-  dispatched by `temper_protocol_store::jobs::page`; a name it does not
-  know is its refusal.
+  `test-ids-verification`, `deleted-repository-forge-rows` and
+  `landed-drafts` (below), dispatched by
+  `temper_protocol_store::jobs::page`; a name it does not know is its
+  refusal.
 - **The jobs `test-ids-*`** bring a store written while a failing
   test's id had a ceiling of 4,096 bytes to the binary's ceiling of
   1,024 (below; `../draft/config.md`, 5.2). A narrowed bound plans in
@@ -175,6 +176,28 @@ This document holds the store's records and version changes, split from [`store.
     `LandingLog`, `Application` and `Names`: the rows each answer erased of that
     family, `Names` the resources removed, and `dropped` their sum
     (`binaries.md`, 2, prints them).
+- **The job `landed-drafts`** erases every row of family 41,
+  `LandedDraft` (`store.md`, section 2), which no request writes and
+  nothing reads since landed drafts retired
+  (`../domain/forge/drafts.md`; `../draft/ways-only.md`, 7 and 9):
+  - **Its range:** family 41 whole, `[41]` to `[42]`. It converts
+    nothing (`converts` none) and reads nothing beside its pages.
+  - **Its answers** erase each row of the page by its key, whatever its
+    value holds, in key order, within `room` as
+    `deleted-repository-forge-rows`'s do; a page it cannot answer
+    whole names `through`.
+  - **Its count:** `dropped`, the rows erased.
+  - **It runs last,** after `deleted-repository-forge-rows`, which
+    holds no family 41 range. An empty store's first commit marks it
+    done, as every declared job (jig's `protocol/store/jobs.md`, 2).
+  - **Its family stays declared** while it is pending: value type 36,
+    `Row`'s `landed_draft` variant and the `LandedDraft` record keep
+    their text, so that dev.fabrig.ai's open reads the registry's
+    layouts as before (jig's `protocol/store/layouts.md`, 5.3). Once
+    dev.fabrig.ai has run it, a later build drops the variant, declares
+    value type 36 retired with its range (jig's
+    `protocol/store/layouts.md`, 2), and drops the job's code, its
+    name staying reserved.
 - **A repository's tag** is its forge's number and its id, packed
   (`../domain/forge/adoption.md`): the tasks' resource parameters and
   saved resources jig keeps name the pair.

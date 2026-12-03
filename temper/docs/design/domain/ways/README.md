@@ -4,13 +4,15 @@ Provisional, 2026-11-28, revised 2026-11-29, from `../../draft/ways.md`,
 sections 4, 5, 7 and 11, and `../../draft/ways-recipes.md`, sections 1
 to 4 (`../../draft/ways.execution.md`, W4, W5, W6, W7, W8 and W12), and
 revised 2026-12-03 from `../../draft/ways-only.md`, 3.2, 3.3, 4 and 6.2
-(its part O1), for one start and one default, and from its 5.2 and 5.3
-(its part O2), for a role's `start`. How a piece
+(its part O1), for one start and one default, from its 5.2 and 5.3
+(its part O2), for a role's `start`, and from its 3.3, 7 and 9 (its
+part O6), for no work of no way. How a piece
 of work picks a way when it starts, how temper resolves that way to the
 work's recipes at the project's repository revision, what the work
 records and starts from that record, the rule its changes add to the
 floor, what reaches its requester, and what a standing role's grant
-lets it start and set. A way's file is
+lets it start and set. What alone makes a root of work is `roots.md`.
+A way's file is
 `../../protocol/way-file.md`; the recipes' admission is jig's
 (`jig/docs/design/domain/tasks/recipes.md`); the terminal's commands
 are `../../client/ctl/ways.md`.
@@ -21,7 +23,8 @@ are `../../client/ctl/ways.md`.
   stock's where the project has no `ways.toml`; the way's `start` recipe
   says what is made, and no start names a kind of work. `chat start`
   names none: it starts the chat, from `[chat]`, by its own request
-  (`../copies/README.md`, 6). A template's start runs with no way.
+  (`../copies/README.md`, 6). No other path makes a root of work, and
+  work of no way that has ended reads with no way (`roots.md`).
 - **Values in four layers** (3): the floor always holds; below it the
   work's own value wins over its way's, and its way's over the
   project's default. A way's models are taken at each task's creation
@@ -91,19 +94,16 @@ are `../../client/ctl/ways.md`.
   ``acme's ways hold no chat charter: .temper/charters/chat.md; temper
   ctl charter copy chat writes the stock's``; then jig's refusals of the
   creation.
-- **A template's start,** jig's creation from a template, `chat start
-  --template` and the web's and the TUI's template starts among them,
-  runs with no way, as before ways; no `StartWork` names a template.
+- **No other path makes a root of work** (`roots.md`): a party's own
+  batch, and a run's outside a way's work, are refused one that is
+  work, naming the ways.
 - **Before a first good read** of a project with a home, or after its
   home changes until one, a start waits, saying why
   (`../../draft/ways-temper-dir.md`, 5): the engine answers it as
   unread, and the terminal waits and asks again
   (`../../client/ctl/tools-waiting.md`, 1).
 - **The web and the TUI** start a chat in its own copy with `StartChat`,
-  and work through its offers; their template starts have no way
-  (above). Today's stock settings and their "Use this" keep writing the
-  project's rules and classes
-  (`../../protocol/configuration/settings.md`, 8).
+  and work through its offers; Ask temper from its template.
 - **Refusals, in order,** in words that name ways, recipes and
   executors, never a kind of work (`../../draft/ways-only.md`, 6.2): the
   party's own (a role, the project), as any start's; `way` beside
@@ -398,7 +398,7 @@ as well, every time.
   or several, is refused, naming the recipes it may start, which the
   run's brief lists (`../agent/tools-start.md`, 4 and 5.2). A run of the
   build before calls `change` or `goal` with `recipe`, each taking its
-  own executor's recipe. In work of no way, `recipe` is refused.
+  own executor's recipe.
 - **A change's `into`:** `"parent"` is the branch the change's starter
   holds; `"base"`, the landing branch of the call's repository. `start`
   names no landing and no branch, and a `change` call naming another
@@ -509,8 +509,8 @@ as well, every time.
   (`jig/docs/design/domain/tasks/recipes.md`, 5). It is refused, too,
   where the way is no longer offered or doesn't resolve (4). Tasks made afterwards take the newest; those
   already made keep theirs.
-- **Work started before ways** keeps running from what it stored, with
-  no way, never matched to one after the fact.
+- **Work of no way** that ended reads from what it stored, with no way,
+  never matched to one after the fact; none runs (2).
 
 ## 10. Standing roles
 
@@ -559,8 +559,8 @@ W5).
   agent; only a change takes a producer``. The call's values are the
   work's own (3), resolved at the project's newest revision. `recipe` is
   refused: a role is in no work; and `into`, which is its person's. A
-  run of the build before calls `change` or `goal`, answered as before,
-  with no way where its project's revision holds no `ways.toml`.
+  run of the build before calls `change` or `goal`, answered as its
+  `start` naming the same way would be, its default where it names none.
   **Its refusals, in order:** a grant that doesn't
   read, naming its line; `way` named with no grant; a value its grant
   doesn't give, naming it; unread (2); a way its grant doesn't name, the
@@ -592,12 +592,11 @@ W5).
   names the proposal; the role hears its decision as any proposal's.
 - **Its delegation:** a role makes work with `start` alone, in every
   project, so its `delegate` never makes a root of work
-  (`../../draft/ways-only.md`, 5.2). Its `delegate`, or its `propose` of
-  a batch, naming an agent that is no leaf
-  (`jig/docs/design/domain/tasks/recipes.md`, 4) or the forge's change
-  procedure, is refused, naming `start`. Its person tasks, its
-  leaves and the procedures temper's tools make it (a follow,
-  `../forge/follows.md`, 4) are made as today.
+  (`../../draft/ways-only.md`, 5.2): its `delegate`, or its `propose` of
+  a batch, of a member that is work is refused as any run's in no way's
+  work (2), its words naming `start` and the ways its grant names. Its
+  person tasks, its leaves and the procedures temper's tools make it (a
+  follow, `../forge/follows.md`, 4) are made as today.
 - **Its amendments:** an amendment a role makes of a task of a way's
   work sets a value only where its grant gives it: an LLM choice needs
   `llm`, a priority `priority`, a deadline `deadline`. One that sets
@@ -621,8 +620,9 @@ W5).
   clients' wire gains the start, the ways read and the move
   (`../../client/ctl/ways.md`), each a field or a request with its
   default (`../../protocol/wires.md`, 9).
-- **A store an earlier build wrote** holds no recipes: its work reads as
-  having no way and runs as before.
+- **A store an earlier build wrote** may hold work with no recipes: it
+  reads as having no way, and none of it is live once the build that
+  ships 2's *No work of no way* runs (`../../draft/ways-only.md`, 9).
 - **Models (W6):** a recipe's models are a text parameter of temper's on
   the recipe, which a record written before W6 lacks: its tasks choose
   none and run as before. The change rows' way gates gain their kept
@@ -671,11 +671,11 @@ W5).
   its names past its end once its root ends under this build; a work
   whose root ended before it names none once the work has ended, as
   work of no way.
-- **dev.fabrig.ai** needs no step by hand: fabrig's `.temper/` holds no
-  `ways.toml`, so `temper ctl` starts run as today, its roles hold no
-  grant and their calls naming no way run as today, and nothing starts
-  a way there until fabrig writes its own
-  (`../../draft/ways.execution.md`, section 2).
+- **No work of no way** (`../../draft/ways-only.md`, 9): the user sees
+  that none is live on dev.fabrig.ai when the build that ships it is
+  deployed; the build keeps no path for one, and no stored value moves.
+  A chat of the build before that calls `goal` or `change` is refused
+  (2).
 
 ## 12. Testing
 

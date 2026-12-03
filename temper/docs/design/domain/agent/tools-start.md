@@ -19,14 +19,16 @@ and bounds, `declarations.md`'s.
   root keeps recipes (`../ways/README.md`, 6). Each is declared `start`,
   and neither `goal` nor `change`. A role is in no work, so no run is
   both.
-- **Every other run holding the delegate family,** a chat of the old
-  kinds and work of no way, is declared `goal` and `change` as before,
-  and no `start`, until they retire (`../../draft/ways-only.md`, 3.3).
+- **Every other run,** a chat, Ask temper, an advisor, is declared
+  neither `start` nor `goal` nor `change` (`../../draft/ways-only.md`,
+  3.3): it makes no work, and its `delegate` and `propose` make none
+  (`../ways/roots.md`, 3).
 - **A run in flight keeps what it was declared** (`declarations.md`, 1):
   a role's or a way's run declared `goal` and `change` by the build
-  before calls them, and the root answers them as before (5). A `start`
-  from a run that is neither caller is refused before anything is made:
-  ``start: this task is no standing role and has no work with a way``.
+  before calls them, and the root answers them as before (5); a chat's
+  so declared is refused (`../ways/roots.md`, 3). A `start` from a run
+  that is neither caller is refused before anything is made: ``start:
+  this task is no standing role and has no work with a way``.
 - **What it makes, it makes as `goal` and `change` did** for the same
   caller: the same delegate, authority, funding and answer, from the same
   resolution (`../ways/README.md`, 4, 6 and 10). What changes is the
