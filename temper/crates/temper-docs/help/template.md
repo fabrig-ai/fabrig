@@ -75,11 +75,8 @@ policy's override naming it is refused.
   and `settings propose` change it. `chat start --template chat` starts
   a chat from the project's chat template; name a different template to
   use it instead. Without `--template`, `chat start` starts a chat with
-  its own copy rather than starting from a template. `goal start` starts a goal from template 2, or the template
-  `--template` names, preserving its symbolic resources. Name `--charter`
-  only when the executor is the creator's choice. A budget given needs
-  `--budget` or `--as-allowed`; a deadline given needs `--deadline`.
-  See `temper help ctl-goal`.
+  its own copy rather than starting from a template. `work start` takes
+  a project's way, not a template; see `temper help ctl-work`.
 - `me` gives each project's templates, with its policy's overrides
   applied.
 - A run offered the settings family reads templates with the host tool

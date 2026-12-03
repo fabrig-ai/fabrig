@@ -223,7 +223,11 @@ fn start_and_amend_require_a_model_for_main_speed() {
     use crate::jig::{argv::Usage, rows};
     for (base, tool, argument) in [
         (CHAT_START, rows::CHAT_CREATE_AT, 3),
-        (super::goal_template::START, rows::GOAL_START_AT, 8),
+        (
+            &["work", "start", "--project", "shop", "--way", "goal", "--as-allowed", "Store shape"][..],
+            crate::table::WORK_START_AT,
+            11,
+        ),
         (&["task", "amend", "41", "--rev", "7", "because"][..], rows::AMEND_AT, 10),
     ] {
         let expected = Usage::Missing { tool, form: 0, argument };
@@ -236,7 +240,11 @@ fn start_and_amend_require_a_model_for_main_speed() {
         let mut record: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         record["arguments"].as_object_mut().unwrap().remove("model").unwrap();
         let bytes = serde_json::to_vec(&record).unwrap();
-        assert_eq!(f::json(&bytes), Err(expected));
+        let checked = match f::json(&bytes) {
+            Ok(call) => crate::table::check_application(&call),
+            Err(why) => Err(why),
+        };
+        assert_eq!(checked, Err(expected));
     }
 }
 
@@ -598,50 +606,41 @@ fn with_speed_offer(mut me: c::Me, subagent: &[u8]) -> c::Me {
 }
 
 #[test]
-fn starts_send_named_speeds_from_argv_and_json() {
-    for (base, me, subagent, selection, speed) in [
-        (
-            super::goal_template::START,
-            super::goal_template::goal_me(),
-            "gpt-6.1-sol",
-            "gpt-6.1-sol:medium",
-            "gpt-6.1-sol:fast",
-        ),
-        (CHAT_START, f::choice_me(f::CHAT_BUDGET), "acme:model-x", "acme:model-x:medium", "acme:model-x:fast"),
-    ] {
-        let argv = f::extended(
-            base,
-            &[
-                "--model",
-                "gpt-6.2-sol",
-                "--effort",
-                "high",
-                "--speed",
-                "ultrafast",
-                "--sub-agent",
-                selection,
-                "--sub-agent-speed",
-                speed,
-            ],
-        );
-        let call = f::call(argv.as_slice());
-        let bytes = crate::jig::json::write_call(crate::table::TOOLS, &call).expect("call JSON");
-        let record: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(record["arguments"]["speed"], "ultrafast");
-        assert_eq!(record["arguments"]["sub_agent_speed"][0], speed);
-        let decoded = f::from_json(&bytes);
-        assert_eq!(decoded, call);
-        let mut main = f::model_effort(b"gpt-6.2-sol", Some(b"high"));
-        main.speed = Some(f::act_text(b"ultrafast"));
-        let mut child = f::model_effort(subagent.as_bytes(), Some(b"medium"));
-        child.speed = Some(f::act_text(b"fast"));
-        for call in [call, decoded] {
-            let mut root = f::choice_root(with_speed_offer(me.clone(), subagent.as_bytes()));
-            let sent = root.submit_prepared(call, false, None);
-            let choice = f::chat_task(&root, sent).llm.as_ref().unwrap();
-            assert_eq!(choice.main, main);
-            assert_eq!(choice.subagents.as_slice(), &[child.clone()]);
-        }
+fn chat_sends_named_speeds_from_argv_and_json() {
+    let subagent = "acme:model-x";
+    let speed = "acme:model-x:fast";
+    let argv = f::extended(
+        CHAT_START,
+        &[
+            "--model",
+            "gpt-6.2-sol",
+            "--effort",
+            "high",
+            "--speed",
+            "ultrafast",
+            "--sub-agent",
+            "acme:model-x:medium",
+            "--sub-agent-speed",
+            speed,
+        ],
+    );
+    let call = f::call(argv.as_slice());
+    let bytes = crate::jig::json::write_call(crate::table::TOOLS, &call).expect("call JSON");
+    let record: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(record["arguments"]["speed"], "ultrafast");
+    assert_eq!(record["arguments"]["sub_agent_speed"][0], speed);
+    let decoded = f::from_json(&bytes);
+    assert_eq!(decoded, call);
+    let mut main = f::model_effort(b"gpt-6.2-sol", Some(b"high"));
+    main.speed = Some(f::act_text(b"ultrafast"));
+    let mut child = f::model_effort(subagent.as_bytes(), Some(b"medium"));
+    child.speed = Some(f::act_text(b"fast"));
+    for call in [call, decoded] {
+        let mut root = f::choice_root(with_speed_offer(f::choice_me(f::CHAT_BUDGET), subagent.as_bytes()));
+        let sent = root.submit_prepared(call, false, None);
+        let choice = f::chat_task(&root, sent).llm.as_ref().unwrap();
+        assert_eq!(choice.main, main);
+        assert_eq!(choice.subagents.as_slice(), &[child.clone()]);
     }
 }
 
@@ -661,7 +660,7 @@ fn standard_is_a_speed_even_without_faster_speeds() {
 }
 
 #[test]
-fn starts_refuse_each_speed_flag_before_sending() {
+fn chat_refuses_each_speed_flag_before_sending() {
     for (extra, expected) in [
         (
             &["--model", "gpt-6.2-sol", "--speed", "turbo"][..],
@@ -699,22 +698,20 @@ fn starts_refuse_each_speed_flag_before_sending() {
         let mut chat = f::choice_me(f::CHAT_BUDGET);
         chat.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().llm.as_mut().unwrap().subagents =
             List::from_boxed(Box::new([f::model_effort(b"gpt-6.1-sol", Some(b"medium"))]));
-        for (base, me) in [(CHAT_START, chat), (super::goal_template::START, super::goal_template::goal_me())] {
-            for json in [false, true] {
-                let mut root = f::choice_root(with_speed_offer(me.clone(), b"gpt-6.1-sol"));
-                let argv = f::extended(base, extra);
-                let argv = f::extended(argv.as_slice(), if json { f::JSON_FLAG } else { &[] });
-                let call = root.submit(argv.as_slice());
-                assert!(root.sends.is_empty());
-                let answer = root.answer(call).unwrap();
-                assert_eq!(answer.status, 1);
-                assert!(answer.stdout.is_empty());
-                if json {
-                    let record: serde_json::Value = serde_json::from_slice(&answer.stderr).unwrap();
-                    assert_eq!(record["error"], expected);
-                } else {
-                    assert_eq!(answer.stderr.strip_suffix(b"\n").unwrap(), expected.as_bytes());
-                }
+        for json in [false, true] {
+            let mut root = f::choice_root(with_speed_offer(chat.clone(), b"gpt-6.1-sol"));
+            let argv = f::extended(CHAT_START, extra);
+            let argv = f::extended(argv.as_slice(), if json { f::JSON_FLAG } else { &[] });
+            let call = root.submit(argv.as_slice());
+            assert!(root.sends.is_empty());
+            let answer = root.answer(call).unwrap();
+            assert_eq!(answer.status, 1);
+            assert!(answer.stdout.is_empty());
+            if json {
+                let record: serde_json::Value = serde_json::from_slice(&answer.stderr).unwrap();
+                assert_eq!(record["error"], expected);
+            } else {
+                assert_eq!(answer.stderr.strip_suffix(b"\n").unwrap(), expected.as_bytes());
             }
         }
     }
@@ -725,64 +722,6 @@ fn starts_refuse_each_speed_flag_before_sending() {
     let answer = root.answer(call).unwrap();
     assert_eq!(answer.status, 1);
     assert_eq!(answer.stderr.as_ref(), b"--speed fast: not a speed plain-model declares; it declares none\n");
-}
-
-#[test]
-fn goals_refuse_each_model_flag_in_text_and_json_before_sending() {
-    for (extra, expected) in [
-        (
-            &["--model", "unoffered-model"][..],
-            "--model unoffered-model: not among the models you may choose in this project",
-        ),
-        (
-            &["--model", "chosen-model", "--effort", "max"][..],
-            "--effort max: not an effort chosen-model declares; it declares high",
-        ),
-        (
-            &["--model", "chosen-model", "--sub-agent", "unoffered-model:low"][..],
-            "--sub-agent unoffered-model:low: unoffered-model is not among the models you may choose in this project",
-        ),
-        (
-            &["--model", "chosen-model", "--sub-agent", "plain-model:max"][..],
-            "--sub-agent plain-model:max: max is not an effort plain-model declares; it declares low, medium",
-        ),
-        (
-            &["--model", "chosen-model", "--sub-agent", "chosen-model:high", "--sub-agent", "chosen-model"][..],
-            "--sub-agent chosen-model: chosen-model is already a sub-agent",
-        ),
-        (
-            &["--model", "empty-model", "--effort", "high"][..],
-            "--effort high: not an effort empty-model declares; it declares none",
-        ),
-    ] {
-        for json in [false, true] {
-            let mut me = super::goal_template::goal_me();
-            let models = &mut me.projects.get_mut(0).unwrap().models;
-            let mut empty = models.get(1).unwrap().clone();
-            empty.name = f::act_text(b"empty-model");
-            let mut offered = List::with_capacity(3);
-            offered.push(models.get(0).unwrap().clone()).unwrap();
-            let mut child = models.get(1).unwrap().clone();
-            child.efforts = List::from_boxed(Box::new([f::act_text(b"low"), f::act_text(b"medium")]));
-            offered.push(child).unwrap();
-            offered.push(empty).unwrap();
-            *models = offered;
-            let mut root = f::choice_root(me);
-            let argv = f::extended(super::goal_template::START, extra);
-            let argv = f::extended(argv.as_slice(), if json { &["--json"] } else { &[] });
-            let call = root.submit(argv.as_slice());
-            assert!(root.sends.is_empty());
-            let answer = root.answer(call).unwrap();
-            assert_eq!(answer.status, 1);
-            assert!(answer.stdout.is_empty());
-            let words = if json {
-                answer.stderr.strip_prefix(b"{\"error\":\"").unwrap().strip_suffix(b"\"}").unwrap()
-            } else {
-                answer.stderr.strip_suffix(b"\n").unwrap()
-            };
-            assert_eq!(words, expected.as_bytes());
-        }
-    }
 }
 
 #[test]
@@ -965,8 +904,8 @@ fn every_model_flag_echo_is_bounded() {
                 format!("--sub-agent {cut}: {cut} is not among the models you may choose in this project"),
             ),
         ] {
-            let mut root = f::choice_root(super::goal_template::goal_me());
-            let argv = f::extended(super::goal_template::START, &extra);
+            let mut root = f::choice_root(f::choice_me(f::CHAT_BUDGET));
+            let argv = f::extended(CHAT_START, &extra);
             let call = root.submit(argv.as_slice());
             assert!(root.sends.is_empty());
             let answer = root.answer(call).unwrap();
@@ -983,8 +922,8 @@ fn every_model_flag_echo_is_bounded() {
                 format!("--sub-agent-speed {speed_cut}: {cut} is not a speed gpt-6.1-sol declares; it declares fast"),
             ),
         ] {
-            let mut root = f::choice_root(with_speed_offer(super::goal_template::goal_me(), b"gpt-6.1-sol"));
-            let argv = f::extended(super::goal_template::START, &extra);
+            let mut root = f::choice_root(with_speed_offer(f::choice_me(f::CHAT_BUDGET), b"gpt-6.1-sol"));
+            let argv = f::extended(CHAT_START, &extra);
             let call = root.submit(argv.as_slice());
             assert!(root.sends.is_empty());
             let answer = root.answer(call).unwrap();
@@ -1005,12 +944,12 @@ fn every_model_flag_echo_is_bounded() {
                 format!("--sub-agent {cut}: {cut} is already a sub-agent"),
             ),
         ] {
-            let mut me = super::goal_template::goal_me();
+            let mut me = f::choice_me(f::CHAT_BUDGET);
             let model = me.projects.get_mut(0).unwrap().models.get_mut(1).unwrap();
             model.name = f::act_text(name.as_bytes());
             model.efforts = List::from_boxed(Box::new([f::act_text(b"low"), f::act_text(name.as_bytes())]));
             let mut root = f::choice_root(me);
-            let argv = f::extended(super::goal_template::START, &extra);
+            let argv = f::extended(CHAT_START, &extra);
             let call = root.submit(argv.as_slice());
             assert!(root.sends.is_empty());
             let answer = root.answer(call).unwrap();

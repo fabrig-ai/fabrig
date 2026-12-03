@@ -362,10 +362,12 @@ impl Walk {
                     service::command(
                         caller,
                         &[
-                            "goal",
+                            "work",
                             "start",
-                            "--template",
-                            deployment::REPORT_TEMPLATE,
+                            "--way",
+                            deployment::REPORT_WAY,
+                            "--budget",
+                            "0.50",
                             "--project",
                             "1",
                             "--key",

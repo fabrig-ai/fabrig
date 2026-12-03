@@ -557,10 +557,8 @@ fn route_owner(
                 | Told::Page { .. } => {}
             }
             crate::way::told(&mut root.ways, &root.client, env, &told, child);
-            if let Told::Page { handle, page } = &told
-                && let Some(legacy) = crate::way::page(&mut root.ways, &root.client, env, *handle, page, child)
-            {
-                legacy_start(root, env, legacy, child);
+            if let Told::Page { handle, page } = &told {
+                crate::way::page(&mut root.ways, &root.client, env, *handle, page, child);
             }
             crate::push::told(&mut root.devices, &root.client, env, &told, child);
             crate::attention::told(
@@ -617,22 +615,8 @@ fn route_owner(
     }
 }
 fn way_call(root: &mut Root, env: &Env<Limits>, called: runner::Called, out: &mut Queue<runner::Out>) {
-    if let Some(legacy) = crate::way::call(&mut root.ways, &root.client, env, called, out) {
-        legacy_start(root, env, legacy, out);
-    }
-}
-fn legacy_start(root: &mut Root, env: &Env<Limits>, legacy: crate::way::Legacy, out: &mut Queue<runner::Out>) {
-    if let Some(milestone) = legacy.milestone {
-        runner::acts::goal_in_milestone(
-            &mut root.runner,
-            &root.client,
-            &tools_env(env),
-            legacy.called,
-            &milestone,
-            out,
-        );
-    } else {
-        runner::call(&mut root.runner, &root.client, &tools_env(env), legacy.called, out);
+    if let Some(chat) = crate::way::call(&mut root.ways, &root.client, env, called, out) {
+        runner::call(&mut root.runner, &root.client, &tools_env(env), chat, out);
     }
 }
 pub fn fire(root: &mut Root, env: &Env<Limits>, out: &mut Queue<Request>) {

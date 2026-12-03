@@ -1674,9 +1674,8 @@ pub fn done_task(printed: &temper_client_tools::jig::Printed) -> u64 {
     let stdout = std::str::from_utf8(&printed.stdout).expect("printed UTF-8");
     stdout
         .strip_prefix("done: task ")
-        .and_then(|value| value.split_once(", "))
+        .and_then(|value| value.split([',', '\n']).next())
         .expect("done task outcome")
-        .0
         .parse()
         .expect("task number")
 }
@@ -2164,7 +2163,65 @@ const PERSON_INBOX_BYTES: u32 = PERSON_RESULT_WORDS + 512;
 const PERSON_RESULT_WORDS: u32 = 4096;
 // Three report payloads and the retained task fields fit within 32 KiB.
 const PERSON_TRANSCRIPT_BYTES: u32 = 32_768;
-/// A ctl root and real engine reproduce template 4 and role 0 delegation.
+/// The way resolver takes the gathering's creation shape from template 8.
+pub(crate) fn add_gathering_shape(config: &mut engine::Config) {
+    let mut templates = config.core.defaults.templates.to_vec();
+    let mut gathering = templates.iter().find(|template| template.number == 2).expect("goal shape").clone();
+    gathering.number = 8;
+    gathering.name = Some(b"milestone".as_slice().into());
+    gathering.shown = b"milestone".as_slice().into();
+    gathering.deadline = jig_domain_people::TemplateDeadline::None;
+    gathering.tracked = Some(1);
+    gathering.flags.ended_by = jig_domain_tasks::EndedBy::Requester;
+    gathering.label = 4;
+    templates.push(gathering);
+    config.core.defaults.templates = templates.into_boxed_slice();
+}
+
+/// The joined work-start stories hold neither an agent branch nor a review.
+/// Their two ways use the fixture's scripted charter settings.
+pub(crate) fn adopt_work_ways(front: &mut Joint, milestone: bool) {
+    use temper_engine_domain_world::forge_stand::ForgeStand;
+    const GOAL: &[u8] = br#"headline = "Goal"
+start = "goal"
+[tasks.goal]
+executor = { agent = "scripted", sub_agents = [{ model = "scripted", effort = "medium" }] }
+contract = "report"
+tracked = true
+"#;
+    const MILESTONE: &[u8] = br#"headline = "Milestone"
+start = "milestone"
+[tasks.milestone]
+executor = "gathering"
+gathers = "goal"
+[tasks.goal]
+executor = { agent = "scripted" }
+contract = "report"
+tracked = true
+"#;
+    let (catalog, goal) = if milestone {
+        (b"offer = ['goal', 'milestone']\n".as_slice(), GOAL)
+    } else {
+        (b"offer = ['goal']\n".as_slice(), b"headline = 'Goal'\nstart = 'goal'\n[tasks.goal]\nexecutor = { agent = 'scripted' }\ncontract = 'report'\ntracked = true\n".as_slice())
+    };
+    front.engine.forge = Some(ForgeStand::with_checks_and_files(
+        REPOSITORIES,
+        &[],
+        &[
+            (GOAL_REPOSITORY_ID, b".temper/ways.toml", catalog),
+            (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", goal),
+            (GOAL_REPOSITORY_ID, b".temper/ways/milestone.toml", MILESTONE),
+            (
+                GOAL_REPOSITORY_ID,
+                b".temper/charters/scripted.md",
+                b"+++\nsettings = 'scripted'\n+++\nComplete the task within its authority.\n",
+            ),
+        ],
+    ));
+    adopt_change_repository(front);
+}
+
+/// A ctl root and real engine reproduce report work and role 0 delegation.
 #[must_use]
 pub fn person_task_tools(seed: u64) -> (Joint, crate::app::Root) {
     let mut front = Joint::new(seed, domain_limits());
@@ -2190,6 +2247,7 @@ pub fn person_task_tools(seed: u64) -> (Joint, crate::app::Root) {
     front.engine.forge = forge;
     hello_worker(&mut front.engine);
     front.engine.settle();
+    adopt_work_ways(&mut front, false);
     tools_on(front, seed)
 }
 /// Start a ctl client on a prepared joined engine fixture.
@@ -2203,7 +2261,6 @@ pub fn tools_on(mut front: Joint, seed: u64) -> (Joint, crate::app::Root) {
 }
 fn person_task_configuration(seed: u64) -> engine::Config {
     use jig_domain_authority::Executor;
-    use jig_domain_people::{TemplateBudget, TemplateDeadline, TemplateExecutor};
     let mut config = temper_engine_domain_world::walking::config(seed);
     config.core.defaults.rules.ceiling.delegation.depth = PERSON_DEPTH;
     config.core.defaults.rules.ceiling.delegation.tasks = PERSON_TASKS;
@@ -2220,14 +2277,8 @@ fn person_task_configuration(seed: u64) -> engine::Config {
         permission.role = 0;
     }
     config.core.defaults.policies.insert(1, policy.clone()).expect("policy 1");
-    let mut templates = config.core.defaults.templates.to_vec();
-    let mut goal = templates[1].clone();
-    goal.number = 4;
-    goal.executor = TemplateExecutor::Charter(1);
-    goal.budget = TemplateBudget::AsAllowed { cap: None };
-    goal.deadline = TemplateDeadline::None;
-    templates.push(goal);
-    config.core.defaults.templates = templates.into_boxed_slice();
+    config.core.defaults.charters[0].name = Some(b"scripted".as_slice().into());
+    add_gathering_shape(&mut config);
     config
 }
 

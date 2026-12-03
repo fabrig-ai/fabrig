@@ -1,5 +1,5 @@
 //! Way results (temper/docs/design/client/ctl/ways.md, 1, 2 and 4).
-use super::args::StartDoor;
+use super::args::Start;
 use crate::jig::{
     FileEnd, Limits, Printed,
     render::{self, Text},
@@ -9,24 +9,21 @@ use jig_client::contract as c;
 use skein_json::writer::{Encoder, Limits as JsonLimits};
 use temper_client_protocol_wire::v1 as w;
 
-pub(super) fn operation(door: Option<StartDoor>) -> &'static [u8] {
-    match door {
-        Some(StartDoor::Chat) => b"chat",
-        Some(StartDoor::Change) => b"change",
-        Some(StartDoor::Goal) => b"goal",
-        Some(StartDoor::Milestone) => b"milestone",
-        None => b"work",
+pub(super) fn operation(start: Start) -> &'static [u8] {
+    match start {
+        Start::Chat => b"chat",
+        Start::Work => b"work start",
     }
 }
 
 enum Content<'a> {
-    Started { door: Option<StartDoor>, work: &'a w::Started },
+    Started { start: Start, work: &'a w::Started },
     Catalog(&'a w::Ways),
     Moved(u64),
     Refused(&'a [u8]),
 }
-pub(super) fn started(door: Option<StartDoor>, work: &w::Started, json: bool, limits: &Limits) -> Printed {
-    print(Content::Started { door, work }, json, limits)
+pub(super) fn started(start: Start, work: &w::Started, json: bool, limits: &Limits) -> Printed {
+    print(Content::Started { start, work }, json, limits)
 }
 pub(super) fn catalog(catalog: &w::Ways, json: bool, limits: &Limits) -> Printed {
     print(Content::Catalog(catalog), json, limits)
@@ -73,15 +70,11 @@ fn print(content: Content<'_>, json: bool, limits: &Limits) -> Printed {
 }
 fn text(content: &Content<'_>, out: &mut Text) {
     match content {
-        Content::Started { door, work } => {
+        Content::Started { start, work } => {
             out.put(b"done: task ");
             out.number(work.task);
-            if let Some(door) = door {
-                out.put(b", ");
-                out.put(operation(Some(*door)));
-            }
-            if *door == Some(StartDoor::Chat) {
-                out.put(b"\nchat: ");
+            if *start == Start::Chat {
+                out.put(b", chat\nchat: ");
                 out.put(&work.source);
                 out.put(b"\nYour chat saves its copy and its documents at each turn's end, where whoever can read the repository can read them.\n");
             } else {
@@ -158,9 +151,9 @@ fn text(content: &Content<'_>, out: &mut Text) {
 fn encode(content: &Content<'_>, out: &mut Encoder) {
     out.object_start();
     match content {
-        Content::Started { door, work } => {
+        Content::Started { start, work } => {
             out.key(b"operation");
-            out.string(operation(*door));
+            out.string(operation(*start));
             out.key(b"outcome");
             let created = c::DocumentOutcome::Created { first: work.task, last: work.task, given: None };
             render::document::answer_json(&c::Answer::Done(c::Outcome::Document(created)), out);

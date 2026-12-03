@@ -1,10 +1,10 @@
 //! Start model refusals name the flag, choice part and bound (client/ctl/areas.md area 5).
 #![expect(clippy::disallowed_macros, reason = "ordinary Rust expected refusal strings")]
-use super::goal_template::{START, goal_me};
 use crate::tests::fixtures as f;
 use jig_client::contract as c;
 use skein_lib::List;
 
+const START: &[&str] = f::CREATE_CHAT_CALL;
 const MODEL: &[&str] = &["--model", "chosen-model"];
 
 fn refusal(model: &[u8], why: c::LlmWhy) -> c::Answer {
@@ -18,12 +18,12 @@ fn assert_text(mut root: f::Harness, call: u32, model: &[u8], why: c::LlmWhy, ex
 }
 
 #[test]
-fn goal_start_names_the_refused_flag_and_sent_charter() {
+fn chat_start_names_the_refused_flag_and_sent_charter() {
     for proposal in [false, true] {
-        let mut me = goal_me();
+        let budget = if proposal { f::CHAT_BUDGET + 1 } else { f::CHAT_BUDGET };
+        let mut me = f::choice_me(budget);
         if proposal {
             let creating = me.projects.get_mut(0).unwrap().creating.as_mut().unwrap();
-            creating.within.budget = 79;
             creating.beyond = c::Beyond::Proposed { to: c::Recipient::Party(f::PARTY) };
         }
         let mut root = f::choice_root(me);
@@ -43,13 +43,13 @@ fn goal_start_names_the_refused_flag_and_sent_charter() {
             call,
             f::MODEL_NAME,
             c::LlmWhy::Charter,
-            &format!("goal start: --model chosen-model: not one of charter {charter}'s models\n"),
+            &format!("chat start: --model chosen-model: not one of charter {charter}'s models\n"),
         );
     }
 }
 
 fn subagent_me() -> c::Me {
-    let mut me = goal_me();
+    let mut me = f::choice_me(f::CHAT_BUDGET);
     let plain = me.projects.get_mut(0).unwrap().models.get_mut(1).unwrap();
     plain.efforts = List::from_boxed(Box::new([f::act_text(b"low")]));
     plain.effort = Some(f::act_text(b"low"));
@@ -69,14 +69,14 @@ fn start_refusal_names_the_subagent_value_and_prefers_the_main_flag() {
             call,
             model,
             c::LlmWhy::Authority,
-            &format!("goal start: {named}: outside the authority the task is given\n"),
+            &format!("chat start: {named}: outside the authority the task is given\n"),
         );
     }
 }
 
 fn template_me() -> c::Me {
-    let mut me = goal_me();
-    let choice = me.projects.get_mut(0).unwrap().templates.get_mut(1).unwrap().llm.as_mut().unwrap();
+    let mut me = f::choice_me(f::CHAT_BUDGET);
+    let choice = me.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().llm.as_mut().unwrap();
     choice.main = f::model_effort(b"template-main", None);
     choice.subagents = List::from_boxed(Box::new([f::model_effort(b"template-sub", None)]));
     choice.later = Some(c::LlmLater {
@@ -102,7 +102,7 @@ fn start_refusal_names_unflagged_models_by_their_choice_parts() {
             call,
             model.as_bytes(),
             c::LlmWhy::Authority,
-            &format!("goal start: {part} model {model}: outside the authority the task is given\n"),
+            &format!("chat start: {part} model {model}: outside the authority the task is given\n"),
         );
     }
 }
@@ -110,7 +110,7 @@ fn start_refusal_names_unflagged_models_by_their_choice_parts() {
 #[test]
 fn start_refusal_explains_each_llm_bound() {
     for (why, expected) in [
-        (c::LlmWhy::Charter, "not one of charter 5's models"),
+        (c::LlmWhy::Charter, "not one of charter 1's models"),
         (c::LlmWhy::Authority, "outside the authority the task is given"),
         (c::LlmWhy::Effort, "its effort is not one the model declares"),
         (c::LlmWhy::Speed, "its speed is not one the model declares"),
@@ -118,10 +118,10 @@ fn start_refusal_explains_each_llm_bound() {
         (c::LlmWhy::Procedure, "the task's executor runs no model"),
         (c::LlmWhy::Repeated, "named twice among the sub-agents"),
     ] {
-        let mut root = f::choice_root(goal_me());
+        let mut root = f::choice_root(f::choice_me(f::CHAT_BUDGET));
         let argv = f::extended(START, MODEL);
         let call = root.submit(argv.as_slice());
-        assert_text(root, call, f::MODEL_NAME, why, &format!("goal start: --model chosen-model: {expected}\n"));
+        assert_text(root, call, f::MODEL_NAME, why, &format!("chat start: --model chosen-model: {expected}\n"));
     }
 }
 
@@ -162,7 +162,7 @@ fn start_refusal_json_keeps_the_record_and_adds_only_the_named_flag() {
         assert_eq!(answer.status, 2);
         f::unique_keys(&answer.stderr).expect("unique JSON keys");
         let mut expected = serde_json::json!({
-            "operation": "goal",
+            "operation": "chat",
             "outcome": {"refused": {"refusal": {"llm": {"model": model, "why": why_json}}, "at": null}},
             "task": null, "to": null
         });
@@ -211,14 +211,14 @@ fn chat_start_names_the_refused_model_flag() {
 #[test]
 fn restored_start_refusal_names_the_choice_part_without_flag_metadata() {
     for json in [false, true] {
-        let mut original = f::choice_root(goal_me());
+        let mut original = f::choice_root(f::choice_me(f::CHAT_BUDGET));
         let argv = f::extended(START, MODEL);
         let call = original.submit(argv.as_slice());
         let ask = f::act_ask(&original, call).clone();
         let mut records = f::restored_message(f::PARTY);
         records.get_mut(0).unwrap().request.request = jig_client::Ask::Jig(Box::new(ask));
         let mut root = f::started_with(records, f::SEED, json);
-        root.deliver(c::Delivery::Me(Box::new(goal_me())));
+        root.deliver(c::Delivery::Me(Box::new(f::choice_me(f::CHAT_BUDGET))));
         root.answered(0, refusal(f::MODEL_NAME, c::LlmWhy::Authority));
         let line = root.kept_lines.get(0).expect("restored refusal");
         if json {
@@ -230,7 +230,7 @@ fn restored_start_refusal_names_the_choice_part_without_flag_metadata() {
         } else {
             assert_eq!(
                 line.as_ref(),
-                b"kept: goal, goal start: main model chosen-model: outside the authority the task is given\n"
+                b"kept: chat, chat start: main model chosen-model: outside the authority the task is given\n"
             );
         }
     }

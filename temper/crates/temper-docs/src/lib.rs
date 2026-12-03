@@ -91,7 +91,7 @@ pub const HOW_TEMPER_BUILDS_TEMPER: Page = Page {
 
 /// `index`, then the concepts, walks, recipes, ways and reference pages, each by name.
 #[expect(clippy::disallowed_macros, reason = "pages compile their single Markdown source as static data")]
-pub static PAGES: [Page; 84] = [
+pub static PAGES: [Page; 85] = [
     Page {
         name: "index",
         kind: Kind::Index,
@@ -437,17 +437,24 @@ pub static PAGES: [Page; 84] = [
         text: include_str!("../help/reference/ctl-decided.md"),
     },
     Page {
+        name: "ctl-work",
+        kind: Kind::Reference,
+        title: "temper ctl work",
+        summary: "Work: start a piece of work in one of the project's ways.",
+        text: include_str!("../help/reference/ctl-work.md"),
+    },
+    Page {
         name: "ctl-milestone",
         kind: Kind::Reference,
         title: "temper ctl milestone",
-        summary: "Milestones: make one, say whole, list and show its goals.",
+        summary: "Milestones: say whole, list and show their goals.",
         text: include_str!("../help/reference/ctl-milestone.md"),
     },
     Page {
         name: "ctl-goal",
         kind: Kind::Reference,
         title: "temper ctl goal",
-        summary: "Goals: start one in a way or from a template, or read one and its reds after landing.",
+        summary: "Goals: read one and its reds after landing.",
         text: include_str!("../help/reference/ctl-goal.md"),
     },
     Page {
@@ -475,7 +482,7 @@ pub static PAGES: [Page; 84] = [
         name: "ctl-change",
         kind: Kind::Reference,
         title: "temper ctl change",
-        summary: "Changes: start or open one, or read its way to landing.",
+        summary: "Changes: open one or read its way to landing.",
         text: include_str!("../help/reference/ctl-change.md"),
     },
     Page {

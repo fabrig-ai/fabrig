@@ -1,4 +1,2 @@
-goal start --project PROJECT [--template TEMPLATE] TEXT [--charter CHARTER] [--priority PRIORITY] [--budget AMOUNT] [--as-allowed] [--deadline TIME] [--model MODEL] [--effort EFFORT] [--sub-agent MODEL[:EFFORT]]... [--milestone TASK] [--after TASK]... [--no-deadline] [--speed SPEED] [--sub-agent-speed MODEL:SPEED]... [--way NAME] [--ci yes|no] [--up-to-date yes|no] [--approval ROLE:PEOPLE|none]... --key KEY
-  Start a goal in a way or from a project template
 goal show TASK
   Read a goal and its reds after landing

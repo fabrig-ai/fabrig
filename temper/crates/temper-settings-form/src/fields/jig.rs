@@ -103,7 +103,7 @@ pub static FORMS: [Form; 102] = [
     Form { shape: Shape::FollowOwner, name: b"follow-owner", choice: Choice::One { words: &[] }, line: b"project person or live standing role." },
     Form { shape: Shape::FollowCheck, name: b"follow-check", choice: Choice::Every, line: b"Target workflow and report artifact: each required, 1 to 256 bytes." },
     Form { shape: Shape::TemplateGoal, name: b"template-goal", choice: Choice::Every, line: b"Goal design-first/close-out switches. Absent: plans, no close-out." },
-    Form { shape: Shape::ProjectWays, name: b"project-ways", choice: Choice::Every, line: b"Project display and goal start. Absent: drafts true, others false, way 0." },
+    Form { shape: Shape::ProjectWays, name: b"project-ways", choice: Choice::Every, line: b"Project display. Absent: drafts true, others false, way 0." },
     Form { shape: Shape::ProjectQuestions, name: b"project-questions", choice: Choice::One { words: &[
         Word { word: b"none", line: b"No question route; the stock's value." },
         Word { word: b"up", line: b"change's questions go up to its parent." },

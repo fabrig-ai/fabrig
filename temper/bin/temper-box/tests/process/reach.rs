@@ -361,8 +361,10 @@ fn run_calls() -> Vec<Ctl> {
         })),
         Ctl::Run(Call::new(&["account", "list", "--until", "usable", "--json"])),
         Ctl::Run(Call::new(&[
-            "change",
+            "work",
             "start",
+            "--way",
+            "change",
             "Check this run's reach",
             "--project",
             PROJECT,
@@ -443,7 +445,7 @@ impl Judge {
             }
             Stage::StartRun if client.is_empty() => {
                 let calls = completed(client)?;
-                let change = ctl::json(calls.ends().last().ok_or("change start")?);
+                let change = ctl::json(calls.ends().last().ok_or("work start")?);
                 let task = change["outcome"]["done"]["document"]["created"]["first"]
                     .as_u64()
                     .ok_or_else(|| format!("change was not started: {change}"))?;

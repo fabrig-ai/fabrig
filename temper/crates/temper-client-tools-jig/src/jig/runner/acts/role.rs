@@ -21,7 +21,7 @@ pub(super) fn start(call: &Call, me: &c::Me, limits: &Limits, parts: &dyn render
     match shapes::set_goal_from(me, project, 7, draft, empty(limits)) {
         shapes::Judged::Create(ask) => Ok((Request::Ask(ask), None)),
         shapes::Judged::Propose { ask, to } => Ok((Request::Ask(ask), Some(to))),
-        shapes::Judged::Refused(why) => Err(super::goal::refused(&why, limits)),
+        shapes::Judged::Refused(why) => Err(refused(&why, limits)),
         shapes::Judged::NotOffered(why) => Err(Failed::Fixed(match why {
             shapes::NotOffered::Project => b"unknown project",
             shapes::NotOffered::Template => b"standing role template 7 not offered",
@@ -30,4 +30,13 @@ pub(super) fn start(call: &Call, me: &c::Me, limits: &Limits, parts: &dyn render
             shapes::NotOffered::Creating => b"project has no creating offer",
         })),
     }
+}
+
+fn refused(why: &c::Refusal, limits: &Limits) -> Failed {
+    let book = render::document::phrasebook(limits.text);
+    let mut measure = render::Text::measure();
+    render::acts::refusal(why, &book, &mut measure);
+    let mut out = render::Text::writing_exact(measure);
+    render::acts::refusal(why, &book, &mut out);
+    Failed::Detail(out.finish())
 }

@@ -174,8 +174,17 @@ pub(crate) fn forge(story: Story) -> temper_fake_git_hosted::Typed {
 }
 
 pub(crate) fn forge_with_readme(story: Story, readme: Option<(&[u8], &[u8])>) -> temper_fake_git_hosted::Typed {
+    forge_with_files(story, readme, &[])
+}
+
+pub(crate) fn forge_with_files(
+    story: Story,
+    readme: Option<(&[u8], &[u8])>,
+    files: &[(&[u8], &[u8])],
+) -> temper_fake_git_hosted::Typed {
     use skein_fake_forge_domain::api::{Cue, File, Protection};
     let mut tree = vec![File { path: b"conflict.txt".as_slice().into(), content: b"base\n".as_slice().into() }];
+    tree.extend(files.iter().map(|(path, content)| File { path: (*path).into(), content: (*content).into() }));
     let contexts: Box<[_]> = Box::new([b"check".as_slice().into()]);
     let (cue, protection) = readme.map_or((None, None), |(readme, edit)| {
         tree.push(File { path: b"README.md".as_slice().into(), content: readme.into() });
