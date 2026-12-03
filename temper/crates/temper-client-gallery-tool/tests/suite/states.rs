@@ -2572,7 +2572,8 @@ static HOLDS: [Holds; samples::N] = [
                 name: "Fix the dropped watch in jig’s store, or keep it alive in temper serve?",
             },
             Part::Absent { role: Role::Button, name: "Later" },
-            Part::Absent { role: Role::Button, name: "In jig’s store" },
+            // Its closed row contains these words in the question, not as a choice.
+            Part::AbsentExact { role: Role::Button, name: "In jig’s store" },
         ],
     },
     Holds {
@@ -4532,8 +4533,11 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named { role: Role::TextArea, name: "Or tell it something else" },
             Part::Absent { role: Role::Button, name: "Answer" },
-            Part::After { first: temper_client_view::look::FLOW_Q, then: temper_client_view::look::NEED_ROW },
-            Part::StyleCount { style: temper_client_view::look::NEED_ROW, count: 1 },
+            Part::Named { role: Role::Heading { level: 2 }, name: "Needs you · 2" },
+            Part::After { first: temper_client_view::look::NEED_ROW, then: temper_client_view::look::FLOW_Q },
+            Part::StyleCount { style: temper_client_view::look::NEED_ROW, count: 2 },
+            Part::StyleCount { style: temper_client_view::look::ASK_PAGER, count: 1 },
+            Part::NoStyle { style: temper_client_view::look::NEED_NAV },
         ],
     },
     Holds {
@@ -5854,7 +5858,12 @@ fn states(project_home: bool) {
                             .position(|node| node.styles.as_slice().contains(style))
                             .expect("ordered part")
                     };
-                    assert!(at(first) < at(then), "{}: part order", sample.name);
+                    let (before, after) = (at(first), at(then));
+                    assert!(
+                        before < after,
+                        "{}: expected {first:?} at {before} before {then:?} at {after}",
+                        sample.name
+                    );
                 }
                 Part::Links { style, names } => {
                     let nodes = tree.nodes();

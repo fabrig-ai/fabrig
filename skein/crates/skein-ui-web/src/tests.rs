@@ -70,6 +70,22 @@ fn a_draining_turn_is_called_once_per_raise() {
 }
 
 #[test]
+fn reports_from_one_event_reach_one_turn_in_order() {
+    let inbox = Inbox::new();
+    let turns = Rc::new(RefCell::new(Vec::new()));
+    let output = Rc::clone(&turns);
+    inbox.start(Box::new(move |inbox| {
+        let mut turn = Vec::new();
+        while let Some(report) = inbox.next() {
+            turn.push(report);
+        }
+        output.borrow_mut().push(turn);
+    }));
+    inbox.raise_all([3, 4]);
+    assert_eq!(*turns.borrow(), [vec![3, 4]]);
+}
+
+#[test]
 fn a_turn_that_takes_no_report_returns_with_reports_queued() {
     let inbox: Rc<Inbox<u8>> = Inbox::new();
     let calls = Rc::new(Cell::new(0));

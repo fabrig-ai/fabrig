@@ -11,7 +11,7 @@ use crate::{
 use jig_client::{Down, Up, contract as c};
 use skein_lib::{Duration, List, Queue, Time, Token, Wall};
 use temper_client_protocol_wire::{self as wire, v1 as w};
-const ID: Id = Id { project: f::PROJECT, number: 7 };
+pub(super) const ID: Id = Id { project: f::PROJECT, number: 7 };
 const SUBJECT: n::Subject = n::Subject::Finding(ID);
 const TITLE: &[u8] = b"The phone card is clipped";
 fn event(root: &mut Domain, event: Event) -> Queue<Request> {
@@ -395,14 +395,15 @@ fn assert_open_needs(root: &Domain, open: bool) {
     assert_eq!(session.count(root.client(), approvals, ID.project).count, count);
     assert_eq!(session.count_across(root.client(), approvals).count, count);
 }
-fn backlog_root() -> Domain {
-    let (mut root, _, watches) = setup(1);
-    deliver(&mut root, watches[0].1, document(ID.project, Box::new([row(ID.number, 20)]), false));
-    root
+pub(super) const FINDING_AT: u64 = 20;
+pub(super) fn backlog_root() -> (Domain, Token) {
+    let (mut root, inbox, watches) = setup(1);
+    deliver(&mut root, watches[0].1, document(ID.project, Box::new([row(ID.number, FINDING_AT)]), false));
+    (root, inbox)
 }
 #[test]
 fn undoing_held_backlog_restores_the_finding_without_sending() {
-    let mut root = backlog_root();
+    let (mut root, _) = backlog_root();
     assert!(backlog_act(&mut root).is_empty());
     assert_open_needs(&root, false);
     let lines_before_undo = lines(&root);
@@ -440,7 +441,7 @@ fn sent_backlog_reopens_on_refusal_or_unconfirmed_outcome() {
         (finding_outcome(w::Outcome::FindingRefused(w::FindingRefused { reason: refused.clone() })), Some(refused)),
         (jig_client::Outcome::Unconfirmed, None),
     ] {
-        let mut root = backlog_root();
+        let (mut root, _) = backlog_root();
         assert!(backlog_act(&mut root).is_empty());
         assert!(fire(&mut root, Duration::from_millis(4999)).is_empty());
         assert_backlog_request(fire(&mut root, n::HOLD));
@@ -490,11 +491,12 @@ fn finding_acts_send_the_forge_requests_and_keep_the_card_until_refresh() {
             goals = Some(*watch);
         }
     }
+    let goals = goals.expect("goal menu watch");
     let mut goal = super::chats::chat_line();
     goal.chip.task = 41;
     super::welcome::deliver(
         &mut root,
-        goals.unwrap(),
+        goals,
         c::Delivery::Tasks(Box::new(c::Tasks { ended_mark: 0, rows: List::from_boxed(Box::new([goal])), more: false })),
     );
     act(&mut root, Act::Goal { id: ID, task: 41 });
@@ -512,7 +514,9 @@ fn finding_acts_send_the_forge_requests_and_keep_the_card_until_refresh() {
     answer(&mut root, w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }));
     assert_eq!(ids(&root).as_ref(), [ID]);
 
-    assert!(backlog_act(&mut root).is_empty());
+    let held = backlog_act(&mut root);
+    assert!(closed(&held, goals));
+    assert_eq!(held.len(), 1, "holding Backlog closes the goal menu without sending");
     assert_backlog_request(fire(&mut root, n::HOLD));
     assert!(fire(&mut root, n::HOLD).is_empty(), "Backlog sends once");
     answer(&mut root, w::Outcome::Triaged(w::Triaged { goal: None, escalation: None }));

@@ -128,7 +128,8 @@ the host tests (`testing.md`).
     column header's sort* is `aria-sort`, `ascending` or `descending`;
   - *a region name* is `data-region="<its name>"`; *style tokens* are
     classes, by their names (`README.md`, section 10); *a shortcut* is
-    `aria-keyshortcuts`, in ARIA's form (`Alt+K`, `K`, `Escape`), a
+    `aria-keyshortcuts`, in ARIA's form (`Alt+K`, `K`, `ArrowLeft`,
+    `ArrowRight`, `Escape`), a
     primary one by the primary modifier the page part was given (`README.md`, 4.1):
     `Control+K`, or `Meta+K`, never both.
 

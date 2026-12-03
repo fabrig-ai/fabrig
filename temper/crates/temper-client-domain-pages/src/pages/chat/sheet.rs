@@ -94,7 +94,7 @@ pub fn step(root: &mut dyn pages::Routing, env: &Env<Limits>, event: Event, out:
         false
     };
     let parts = root.parts();
-    pages::step(parts.pages, env, parts.client, event, out);
+    pages::step_with_approvals(parts.pages, env, parts.client, parts.forge.approvals(), event, out);
     let me = parts.pages.me(parts.client);
     if (opening || landed_opening)
         && let Some(start) = &mut parts.pages.start

@@ -684,10 +684,11 @@ fn shortcut(e: &mut Element, shortcut: Option<Shortcut>, primary: Primary) {
             },
             Modifier::Alt => "Alt+",
         };
-        let key = if shortcut == Shortcut::ESCAPE {
-            "Escape".into()
-        } else {
-            char::from(shortcut.key.to_ascii_uppercase()).to_string()
+        let key = match shortcut {
+            Shortcut::ESCAPE => "Escape".into(),
+            Shortcut::LEFT => "ArrowLeft".into(),
+            Shortcut::RIGHT => "ArrowRight".into(),
+            _ => char::from(shortcut.key.to_ascii_uppercase()).to_string(),
         };
         e.set("aria-keyshortcuts", &format!("{modifier}{key}"));
     }

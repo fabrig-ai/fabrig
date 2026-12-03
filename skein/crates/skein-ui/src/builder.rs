@@ -323,7 +323,8 @@ impl Builder {
             );
         }
         if state == State::FoldsAway {
-            assert!(self.node().role == Role::Disclosure, "folds away belongs to disclosures");
+            let role = self.node().role;
+            assert!(role == Role::Disclosure || role == Role::Form, "folds away belongs to disclosures and forms");
         }
         if state == State::ToLogEnd {
             assert!(self.node().role == Role::Button, "to log end belongs to buttons");
@@ -371,8 +372,10 @@ impl Builder {
             shortcut.key.is_ascii_lowercase()
                 || shortcut.key.is_ascii_digit()
                 || shortcut == Shortcut::ESCAPE
+                || shortcut == Shortcut::LEFT
+                || shortcut == Shortcut::RIGHT
                 || shortcut == Shortcut { key: b'\\', modifier: Modifier::Primary },
-            "shortcut keys are letters or digits, primary backslash, or Escape"
+            "shortcut keys are letters or digits, primary backslash, plain arrows, or Escape"
         );
         assert!(self.node().binding.is_some() || self.node().link.is_some(), "shortcut nodes are bound");
         self.node_mut().shortcut = Some(shortcut);

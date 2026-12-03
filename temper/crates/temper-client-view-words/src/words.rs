@@ -1097,6 +1097,8 @@ pub enum Word {
     NeedsSendReply,
     NeedsProgress,
     NeedsProgressCut,
+    NeedsPreviousNeed,
+    NeedsNextNeed,
     NeedsSaw,
     NeedsCut,
     NeedsCutRest,
@@ -2487,7 +2489,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // Four answer refusal phrases (client/pages/needs-you-state.md, 1).
 // An unreadable run end can include the recorded reason (client/pages/task.md, 2).
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
-const PHRASES: u32 = 3063;
+const PHRASES: u32 = 3065;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2519,10 +2521,11 @@ const PHRASES: u32 = 3063;
 // Project Home decisions add eight literal and hole segments.
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
-const SEGMENTS: u32 = 5776;
+// The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
+const SEGMENTS: u32 = 5778;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71551;
-const ALL: [Word; 2304] = [
+const ENGLISH_BYTES: u32 = 71573;
+const ALL: [Word; 2306] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3555,6 +3558,8 @@ const ALL: [Word; 2304] = [
     Word::NeedsSendReply,
     Word::NeedsProgress,
     Word::NeedsProgressCut,
+    Word::NeedsPreviousNeed,
+    Word::NeedsNextNeed,
     Word::NeedsSaw,
     Word::NeedsCut,
     Word::NeedsCutRest,
@@ -5910,6 +5915,8 @@ impl Word {
             Self::NeedsSendReply => 3308,
             Self::NeedsProgress => 3309,
             Self::NeedsProgressCut => 3310,
+            Self::NeedsPreviousNeed => 10310,
+            Self::NeedsNextNeed => 10311,
             Self::NeedsSaw => 3311,
             Self::NeedsCut => 4101,
             Self::NeedsCutRest => 4102,
@@ -8554,6 +8561,8 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::NeedsSendReply => (&[b"Send reply"], &[]),
         Word::NeedsProgress => (&[b"", b" of ", b""], &[Number, Number]),
         Word::NeedsProgressCut => (&[b"", b" of ", b"+"], &[Number, Number]),
+        Word::NeedsPreviousNeed => (&[b"Previous need"], &[]),
+        Word::NeedsNextNeed => (&[b"Next need"], &[]),
         Word::NeedsSaw => (&[b"What the agent saw"], &[]),
         Word::NeedsCut => (&[b"This question is cut here."], &[]),
         Word::NeedsCutRest => (&[b"Read the rest"], &[]),

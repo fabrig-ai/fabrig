@@ -83,7 +83,7 @@ pub(crate) fn from(b: &mut Builder, root: &Domain, card: &Card, words: &Words, t
         look::ASK_META,
     );
 }
-pub(crate) fn main(
+pub(crate) fn body(
     b: &mut Builder,
     root: &Domain,
     card: &Card,
@@ -91,15 +91,12 @@ pub(crate) fn main(
     bindings: &mut Bindings,
     times: &mut Times,
 ) {
-    b.open(Role::Slot);
-    b.style(look::ASK);
     from(b, root, card, words, times);
     ask::text(b, Role::Heading { level: 1 }, &card.row.title, look::FLOW_Q);
     facts(b, card, words);
     context(b, card, words);
     reason(b, root, card, words);
     acts(b, root, card, words, bindings, true);
-    b.close();
 }
 pub(super) fn acts(
     b: &mut Builder,

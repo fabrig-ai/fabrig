@@ -821,8 +821,18 @@ pub fn acted(pages: &mut Pages) {
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
     }
 }
-#[expect(clippy::too_many_lines, reason = "one ordered dispatch routes page events and refreshes shared facts")]
 pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event, out: &mut Queue<Request>) {
+    step_with_approvals(pages, env, client, &crate::forge::approvals::Approvals::default(), event, out);
+}
+#[expect(clippy::too_many_lines, reason = "one ordered dispatch routes page events and refreshes shared facts")]
+fn step_with_approvals(
+    pages: &mut Pages,
+    env: &Env<Limits>,
+    client: &Client,
+    approvals: &crate::forge::approvals::Approvals,
+    event: Event,
+    out: &mut Queue<Request>,
+) {
     if let Event::Told { told } = &event
         && home::quiet_look_told(pages, told)
     {
@@ -991,7 +1001,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
             if let Some(chat) = &pages.chat {
                 chat.leave_talk(client, &mut pages.serial, out);
             }
-            pages.stop_asking = None;
+            needs::select(pages, None);
             team::hand::leave(pages, out);
             pages.rail_handles = RailHandles::None;
             pages.start = None;
@@ -1051,13 +1061,11 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, client: &Client, event: Event,
             pages.switcher.act(me, pages.project, act, &mut pages.serial, out);
         }
         Event::Act { act: Act::ChatName(act) } => chat_name::act(pages, act, out),
-        Event::Act { act: Act::Finding(act) } => findings::act(pages, env, act, out),
+        Event::Act { act: Act::Finding(act) } => findings::act(pages, env, approvals, act, out),
         Event::Act { act: Act::TellWords { words } } => pages.tell_words = words,
         Event::Act { act: Act::Tell { project, words, about } } => tell::act(pages, env, project, &words, about, out),
         Event::Act { act: Act::LimitSettings(act) } => limit_settings::act(pages, client, &env.limits, act, out),
-        Event::Act { act: Act::Needs(act) } => {
-            needs::act(pages, env, client, &crate::forge::approvals::Approvals::default(), act, out);
-        }
+        Event::Act { act: Act::Needs(act) } => needs::act(pages, env, client, approvals, act, out),
         Event::Act { act: Act::Choice(act) } => choice::act(pages, client, act, out),
         Event::Act { act: Act::AskLine { words } } => {
             pages.ask_line = composer::held(words, env.limits.client.domain.long_text).0;

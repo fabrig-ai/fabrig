@@ -268,7 +268,7 @@ fn every_paged_need_has_a_row_and_the_terminal_keeps_its_task_link() {
     let root = paged();
     let view = view(&root, true);
     assert!(has(&view, "Needs you · 29".as_bytes()));
-    assert_eq!(rows(&view).len(), 28);
+    assert_eq!(rows(&view).len(), 29);
     let all = root.pages().needs().all(root.pages().inbox().unwrap(), root.forge().approvals());
     for (index, need) in all.iter().enumerate() {
         let number = if index == 28 { 1 } else { u64::try_from(index).unwrap() + 2 };
@@ -282,12 +282,12 @@ fn every_paged_need_has_a_row_and_the_terminal_keeps_its_task_link() {
     }
     assert_eq!(all.len(), 29);
     let closed = rows(&view);
-    for (index, row) in closed.iter().enumerate().skip(6).take(21) {
+    for (index, row) in closed.iter().enumerate().skip(7).take(21) {
         let text = f::nodes_text(super::super::inbox::subtree(
             view.tree(),
             view.tree().nodes().iter().position(|n| n.id == row.id).unwrap(),
         ));
-        let number = u64::try_from(index).unwrap() + 3;
+        let number = u64::try_from(index).unwrap() + 2;
         let title = title(number);
         assert!(
             skein_lib::bytes::find(&text, if number == 29 { b"T129".as_slice() } else { title.as_ref() }).is_some()
@@ -328,7 +328,7 @@ fn every_paged_need_has_a_row_and_the_terminal_keeps_its_task_link() {
 fn opening_the_twentieth_row_reads_once_then_draws_the_standing_tasks_group() {
     let mut root = paged();
     let mut view = view(&root, true);
-    let id = rows(&view)[18].id;
+    let id = rows(&view)[19].id;
     let action = crate::act(&mut view, id, Act::Press).unwrap();
     assert_eq!(action, d::Action::Pages(pages::Act::Needs(needs::Act::Open { object: object(21) })));
     let mut out = Queue::uncapped();
@@ -346,10 +346,13 @@ fn opening_the_twentieth_row_reads_once_then_draws_the_standing_tasks_group() {
     assert_eq!(reads[0].1, Read::PersonTask { task: 121 });
     let pending = self::view(&root, true);
     assert_eq!(rows(&pending).len(), 29, "all stay closed until the read answers");
+    super::assert_no_sheet(&pending);
     assert_eq!(styled(&pending, look::NEEDS_BAR_AT).name.as_deref(), Some(b"20 of 29".as_slice()));
     settle(&mut root, &mut out);
     let view = self::view(&root, true);
-    assert_eq!(rows(&view).len(), 28);
+    assert_eq!(rows(&view).len(), 29);
+    super::sheet(&view);
+    super::assert_place(&view, b"20 of 29");
     assert!(has(&view, b"Standing triager"));
     assert!(has(&view, b"3 bugs"));
     assert!(has(&view, b"in temper"));

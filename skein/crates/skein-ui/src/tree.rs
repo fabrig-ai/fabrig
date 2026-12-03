@@ -398,6 +398,10 @@ pub struct Shortcut {
 impl Shortcut {
     /// Escape is named only inside a dialog or a form (ui/README.md, 6.1 and 12).
     pub const ESCAPE: Shortcut = Shortcut { key: 0x1b, modifier: Modifier::Plain };
+    /// The unmodified left arrow.
+    pub const LEFT: Shortcut = Shortcut { key: 0x1c, modifier: Modifier::Plain };
+    /// The unmodified right arrow.
+    pub const RIGHT: Shortcut = Shortcut { key: 0x1d, modifier: Modifier::Plain };
 }
 /// The modifier pressed with a shortcut's key.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

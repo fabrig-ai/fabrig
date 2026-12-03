@@ -13,7 +13,7 @@ use jig_client::contract as c;
 
 use skein_lib::{Env, List, Queue, Time, Wall};
 
-use skein_ui::{Act, Role};
+use skein_ui::{Act, Role, Shortcut};
 
 use temper_client_domain::{
     self as d, Address, Event,
@@ -38,7 +38,7 @@ fn group_open_card_adds_findings_but_keeps_question_controls_and_terminal_words(
         );
         let mut view = super::home::group_view(&root, true);
         let tree = view.tree();
-        let from = super::inbox::subtree(tree, super::inbox::styled(tree, look::NEED_FROM));
+        let from = card_part(&view, look::NEED_FROM);
         let text = f::nodes_text(from);
         let expected = if project.is_none() {
             "Shop 3 bugs in temper · the oldest 1 d · Triager"
@@ -85,7 +85,7 @@ fn standing_person_group_draws_requester_title_rows_choices_and_terminal_questio
     let root = f::groups::standing_person(WORDS, &rows[..2]);
     let mut view = super::home::group_view(&root, true);
     let tree = view.tree();
-    let from = super::inbox::subtree(tree, super::inbox::styled(tree, look::NEED_FROM));
+    let from = card_part(&view, look::NEED_FROM);
     assert_eq!(f::nodes_text(from).as_ref(), "Shop 2 bugs in temper · the oldest 1 d · Standing triager".as_bytes());
     assert!(from.iter().any(|node| node.styles.as_slice().contains(&look::CHIP_HIGH)));
     let links: Vec<_> = from.iter().filter(|node| node.role == Role::Link).collect();
@@ -201,12 +201,10 @@ fn main(view: &crate::View) -> &[skein_ui::Node] {
 }
 
 fn styled(view: &crate::View, style: skein_ui::Style) -> &skein_ui::Node {
-    let nodes = main(view);
     if style == look::ASK_META {
-        let start = nodes.iter().position(|n| n.styles.as_slice().contains(&look::ASK)).unwrap();
-        return nodes[start..].iter().find(|n| n.styles.as_slice().contains(&style)).expect("card part");
+        return &card_part(view, style)[0];
     }
-    nodes.iter().find(|n| n.styles.as_slice().contains(&style)).expect("styled part")
+    main(view).iter().find(|n| n.styles.as_slice().contains(&style)).expect("styled part")
 }
 
 fn press(view: &mut crate::View, name: &[u8]) -> d::Action {
@@ -450,6 +448,49 @@ fn first_choice_is_primary_when_none_recommends_and_only_recommendations_have_re
 }
 
 #[test]
+fn tell_with_choices_folds_as_the_last_choice_and_reopens_with_an_undone_draft() {
+    const SUMMARY: &[u8] = b"Tell it something else";
+    const FIELD: &[u8] = b"Or tell it something else";
+    const DRAFT: &[u8] = b"Try both first";
+    let mut root = root();
+    let object = object(1);
+    act(&mut root, needs::Act::Open { object });
+    let mut view = f::browser_page_view(&root);
+    let tree = view.tree();
+    let choices = super::inbox::subtree(tree, super::inbox::styled(tree, look::ASK_CHOICES));
+    let after_first = 1 + usize::try_from(choices[1].size).unwrap();
+    let after_second = after_first + usize::try_from(choices[after_first].size).unwrap();
+    assert_eq!(choices[1].role, Role::Button);
+    assert_eq!(choices[after_first].role, Role::Button);
+    let fold = &choices[after_second];
+    assert_eq!(fold.role, Role::Disclosure);
+    assert_eq!(fold.name.as_deref(), Some(SUMMARY));
+    assert!(!fold.states.as_slice().contains(&skein_ui::State::Expanded));
+    assert_eq!(after_second + usize::try_from(fold.size).unwrap(), choices.len());
+    let field = f::find(tree, Role::TextArea, FIELD).unwrap();
+    assert_eq!(choices[after_second + 1].id, field);
+    assert_eq!(main(&view).iter().filter(|n| n.role == Role::TextArea).count(), 1);
+
+    let action = crate::act(&mut view, field, Act::Input { value: DRAFT.into() }).unwrap();
+    f::root_event(&mut root, Event::Act { action });
+    let mut view = f::browser_page_view(&root);
+    let tree = view.tree();
+    let fold = super::inbox::subtree(tree, super::inbox::styled(tree, look::NEED_TELL));
+    assert!(fold[0].states.as_slice().contains(&skein_ui::State::Expanded));
+    assert!(fold.iter().any(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Send")));
+    let action = press(&mut view, b"Send");
+    f::root_event(&mut root, Event::Act { action });
+    act(&mut root, needs::Act::Undo { subject: needs::Subject::Object(object) });
+    act(&mut root, needs::Act::Open { object });
+
+    assert!(!root.pages().needs().replying(object), "Undo restored words without opening a reply session");
+    let view = f::browser_page_view(&root);
+    assert!(styled(&view, look::NEED_TELL).states.as_slice().contains(&skein_ui::State::Expanded));
+    let field = f::find(view.tree(), Role::TextArea, FIELD).unwrap();
+    assert_eq!(view.tree().find(field).unwrap().value.as_ref().unwrap().text.as_ref(), DRAFT);
+}
+
+#[test]
 fn tell_field_keeps_words_and_sends_only_a_nonblank_reply() {
     for (words, send) in
         [("", false), ("  ", false), ("My reply", true), ("A reply longer than the ordinary card text bound.", true)]
@@ -464,7 +505,8 @@ fn tell_field_keeps_words_and_sends_only_a_nonblank_reply() {
         );
         event(&mut root, Event::Act { action: input }, &mut Queue::uncapped());
         let mut view = f::browser_page_view(&root);
-        assert_eq!(styled(&view, look::NEED_TELL).role, Role::Slot);
+        assert_eq!(styled(&view, look::NEED_TELL).role, Role::Disclosure);
+        assert!(styled(&view, look::NEED_TELL).states.as_slice().contains(&skein_ui::State::Expanded));
         let field = f::find(view.tree(), Role::TextArea, b"Or tell it something else").unwrap();
         let node = view.tree().find(field).unwrap();
         assert_eq!(node.placeholder.as_deref(), Some(b"Or tell it something else".as_slice()));
@@ -514,6 +556,7 @@ fn plain_and_cut_words_have_no_choices_or_saw() {
                     || n.styles.as_slice().contains(&look::ASK_SAW))
             );
             assert!(f::find(view.tree(), Role::TextArea, b"Or tell it something else").is_some());
+            assert_eq!(styled(&view, look::NEED_TELL).role, Role::Slot);
             assert!(has(&view, b"Some context.") || has(&view, b"Choice:"));
             let card = root.pages().inbox().unwrap().cards.get(0).unwrap();
             let message = card.group == c::InboxGroup::Questions;
@@ -919,7 +962,118 @@ fn decided_head_and_rows_follow_the_project_filter() {
 }
 
 #[test]
-fn list_keeps_one_card_and_opens_rows_in_place() {
+fn closed_rows_say_short_without_repeating_the_title() {
+    let mut questions = fixture_title(
+        "Should a goal take both findings?\n\nRead both reports.",
+        false,
+        2,
+        false,
+        d::address::Filter::ALL,
+        Some(b"triager"),
+    );
+    act(&mut questions, needs::Act::Open { object: object(1) });
+    approvals(&mut questions, &[approval_row()], 0);
+
+    let mut proposal = proposal(c::Proposer::Task(9));
+    proposal.reason = words("Accept the plan. More context.");
+    let mut funds = held(Some(c::HoldCategory::Budget));
+    funds.task.chip.task = 11;
+    funds.task.chip.title = words("Build the runner");
+    let person = person();
+    let person_task = person.task.task;
+    let person_object = c::ObjectKey::PersonTask(person_task);
+    let mut other = kinds(&[
+        (person_object, c::Read::PersonTask { task: person_task }, c::ReadValue::PersonTask(Box::new(person))),
+        proposal_row(proposal),
+        held_row(funds),
+    ]);
+    act(&mut other, needs::Act::Open { object: person_object });
+
+    for (root, expected) in [
+        (
+            &questions,
+            &[("triager", "Should a goal take both findings?"), ("A change", "Approve A change on Forgejo")][..],
+        ),
+        (&other, &[("Task 9", "Accept the plan."), ("Build the runner", "31 of 40 used")][..]),
+    ] {
+        let view = f::browser_page_view(root);
+        let tree = view.tree();
+        let rows: Vec<_> = tree
+            .nodes()
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.styles.as_slice().contains(&look::NEED_ROW))
+            .map(|(at, _)| super::inbox::subtree(tree, at))
+            .collect();
+        for (title, short) in expected {
+            let row = rows
+                .iter()
+                .find(|row| {
+                    row.iter().any(|n| {
+                        n.styles.as_slice().contains(&look::ASK_META)
+                            && skein_lib::bytes::find(n.name.as_deref().unwrap_or_default(), title.as_bytes()).is_some()
+                    })
+                })
+                .expect("closed row's from line");
+            let question =
+                row.iter().find(|n| n.styles.as_slice().contains(&look::ASK_QUESTION)).expect("closed row's SHORT");
+            assert_eq!(question.name.as_deref(), Some(short.as_bytes()), "{title}");
+        }
+    }
+}
+
+fn styled_nodes(view: &crate::View, style: skein_ui::Style) -> &[skein_ui::Node] {
+    let tree = view.tree();
+    super::inbox::subtree(tree, super::inbox::styled(tree, style))
+}
+
+fn card_part(view: &crate::View, style: skein_ui::Style) -> &[skein_ui::Node] {
+    let card = styled_nodes(view, look::ASK);
+    let node = card.iter().find(|n| n.styles.as_slice().contains(&style)).expect("styled card part");
+    let tree = view.tree();
+    let at = tree.nodes().iter().position(|n| n.id == node.id).unwrap();
+    super::inbox::subtree(tree, at)
+}
+
+fn assert_no_sheet(view: &crate::View) {
+    assert!(
+        !main(view).iter().any(|n| n.role == Role::Form && n.states.as_slice().contains(&skein_ui::State::FoldsAway))
+    );
+    assert!(!main(view).iter().any(|n| n.styles.as_slice().contains(&look::NEED_NAV)));
+}
+
+fn assert_pager(view: &crate::View, title: &[u8]) {
+    assert_no_sheet(view);
+    let pager = styled_nodes(view, look::ASK_PAGER);
+    assert_eq!(pager[0].role, Role::Slot);
+    assert!(skein_lib::bytes::find(&f::nodes_text(pager), title).is_some());
+}
+
+fn sheet(view: &crate::View) -> &[skein_ui::Node] {
+    let card = styled_nodes(view, look::ASK);
+    assert_eq!(card[0].role, Role::Form);
+    assert!(card[0].states.as_slice().contains(&skein_ui::State::FoldsAway));
+    assert!(card[0].styles.as_slice().contains(&look::ASK));
+    assert!(!main(view).iter().any(|n| n.styles.as_slice().contains(&look::ASK_PAGER)));
+    assert_eq!(card[1].role, Role::Group);
+    assert!(card[1].styles.as_slice().contains(&look::NEED_NAV));
+    card
+}
+
+fn assert_place(view: &crate::View, place: &[u8]) {
+    assert_eq!(styled(view, look::NEEDS_BAR_AT).name.as_deref(), Some(place));
+    let corner = styled_nodes(view, look::NEED_NAV);
+    let at = usize::try_from(corner[1].size).unwrap().checked_add(1).unwrap();
+    assert_eq!(corner[at].role, Role::Text);
+    assert_eq!(f::nodes_text(&corner[at..=at]).as_ref(), place);
+}
+
+fn closed_rows(view: &crate::View) -> Vec<skein_ui::NodeId> {
+    main(view).iter().filter(|n| n.styles.as_slice().contains(&look::NEED_ROW)).map(|n| n.id).collect()
+}
+
+#[test]
+fn list_arrives_closed_with_a_phone_pager_and_opens_any_row_in_a_sheet() {
     for (filter, kicker, chips) in [
         (d::address::Filter::ALL, "Needs you · all projects", &["Shop", "Second", "Shop"][..]),
         (d::address::Filter { project: Some(f::PROJECT), ..d::address::Filter::ALL }, "Needs you · Shop", &[][..]),
@@ -931,43 +1085,36 @@ fn list_keeps_one_card_and_opens_rows_in_place() {
         assert!(f::find(view.tree(), Role::Heading { level: 1 }, b"Three things need you.").is_some());
         assert!(f::find(view.tree(), Role::Heading { level: 2 }, "Needs you · 3".as_bytes()).is_some());
         assert!(f::find(view.tree(), Role::Text, b"oldest first").is_some());
-        let actual: Vec<_> = main(&view)
-            .iter()
-            .filter(|n| n.styles.as_slice().contains(&look::CHIP))
-            .map(|n| core::str::from_utf8(n.name.as_deref().unwrap()).unwrap())
-            .collect();
-        assert_eq!(actual, chips);
-        let shapes: Vec<_> = main(&view)
-            .iter()
-            .filter_map(|n| {
-                if n.styles.as_slice().contains(&look::ASK) {
-                    Some("open")
-                } else if n.styles.as_slice().contains(&look::NEED_ROW) {
-                    Some("closed")
-                } else {
-                    None
-                }
-            })
-            .collect();
-        assert_eq!(shapes, ["open", "closed", "closed"]);
-        let closed: Vec<_> =
-            main(&view).iter().filter(|n| n.styles.as_slice().contains(&look::NEED_ROW)).map(|n| n.id).collect();
-        for (id, message, name, project) in [
-            (closed[0], 2, "forge-cards", if chips.is_empty() { "" } else { "Second" }),
-            (closed[1], 3, "third", if chips.is_empty() { "" } else { "Shop" }),
-        ] {
-            let index = view.tree().nodes().iter().position(|n| n.id == id).unwrap();
-            let text = f::node_text(view.tree(), index);
+        assert_pager(&view, b"welcome-stall");
+        assert_eq!(styled(&view, look::NEEDS_BAR_AT).name.as_deref(), Some(b"1 of 3".as_slice()));
+        let rows = closed_rows(&view);
+        assert_eq!(rows.len(), 3);
+        assert!(
+            main(&view).iter().position(|n| n.id == rows[2]).unwrap()
+                < main(&view).iter().position(|n| n.styles.as_slice().contains(&look::ASK_PAGER)).unwrap()
+        );
+        for (index, (id, name)) in rows.iter().zip(["welcome-stall", "forge-cards", "third"]).enumerate() {
+            let at = view.tree().nodes().iter().position(|n| n.id == *id).unwrap();
+            let row = super::inbox::subtree(view.tree(), at);
+            let actual: Vec<_> = row
+                .iter()
+                .filter(|n| n.styles.as_slice().contains(&look::CHIP))
+                .map(|n| core::str::from_utf8(n.name.as_deref().unwrap()).unwrap())
+                .collect();
+            let expected_chips = if chips.is_empty() { &[][..] } else { &chips[index..=index] };
+            assert_eq!(actual, expected_chips);
+            let text = f::nodes_text(row);
             assert!(skein_lib::bytes::find(&text, name.as_bytes()).is_some());
-            assert!(skein_lib::bytes::find(&text, project.as_bytes()).is_some());
             assert!(skein_lib::bytes::find(&text, b"a question").is_some());
             assert!(skein_lib::bytes::find(&text, QUESTION.lines().next().unwrap().as_bytes()).is_some());
             assert_eq!(
-                crate::act(&mut view, id, Act::Press),
-                Some(expected(needs::Act::Open { object: object(message) }))
+                crate::act(&mut view, *id, Act::Press),
+                Some(expected(needs::Act::Open {
+                    object: object(u64::try_from(index).unwrap().checked_add(1).unwrap()),
+                }))
             );
         }
-        let action = crate::act(&mut view, closed[0], Act::Press).unwrap();
+        let action = crate::act(&mut view, rows[1], Act::Press).unwrap();
         let mut out = Queue::uncapped();
         event(&mut root, Event::Act { action }, &mut out);
         for request in &out {
@@ -980,30 +1127,113 @@ fn list_keeps_one_card_and_opens_rows_in_place() {
         }
         assert_eq!(root.pages().address(), &address);
         let view = f::browser_page_view(&root);
-        assert!(
-            styled(&view, look::ASK_META)
-                .name
-                .as_deref()
-                .unwrap()
-                .windows(b"forge-cards".len())
-                .any(|w| w == b"forge-cards")
-        );
-        let shapes: Vec<_> = main(&view)
-            .iter()
-            .filter_map(|n| {
-                if n.styles.as_slice().contains(&look::ASK) {
-                    Some("open")
-                } else if n.styles.as_slice().contains(&look::NEED_ROW) {
-                    Some("closed")
-                } else {
-                    None
-                }
-            })
-            .collect();
-        assert_eq!(shapes, ["closed", "open", "closed"]);
-        assert_eq!(styled(&view, look::NEEDS_BAR_AT).name.as_deref(), Some(b"2 of 3".as_slice()));
+        assert!(skein_lib::bytes::find(&f::nodes_text(sheet(&view)), b"forge-cards").is_some());
+        assert_eq!(closed_rows(&view).len(), 3);
+        assert_place(&view, b"2 of 3");
         assert!(!has(&view, b"Next:"));
     }
+}
+
+#[test]
+fn the_sheet_from_home_names_its_controls_and_close_restores_the_pager() {
+    for (more, place) in [(false, b"2 of 3".as_slice()), (true, b"2 of 3+")] {
+        let mut root = f::needs::from_home(3, more, 2);
+        let mut view = f::browser_page_view(&root);
+        let card = sheet(&view);
+        assert_eq!(card[0].name.as_deref(), Some(QUESTION.lines().next().unwrap().as_bytes()));
+        assert!(skein_lib::bytes::find(&f::nodes_text(card), b"forge-cards").is_some());
+        assert_eq!(closed_rows(&view).len(), 3);
+        assert_place(&view, place);
+        let corner = styled_nodes(&view, look::NEED_NAV);
+        let buttons: Vec<_> = corner.iter().filter(|node| node.role == Role::Button).collect();
+        for (button, (name, shortcut)) in buttons.iter().zip([
+            ("Previous need", Shortcut::LEFT),
+            ("Next need", Shortcut::RIGHT),
+            ("Close", Shortcut::ESCAPE),
+        ]) {
+            assert_eq!(button.name.as_deref(), Some(name.as_bytes()));
+            let at = view.tree().nodes().iter().position(|n| n.id == button.id).unwrap();
+            assert!(f::node_text(view.tree(), at).is_empty(), "the web look draws the glyph for {name}");
+            assert_eq!(button.shortcut, Some(shortcut));
+        }
+        assert_eq!(buttons.len(), 3);
+        assert!(buttons[2].styles.as_slice().contains(&look::NEED_CLOSE));
+        let action = press(&mut view, b"Close");
+        assert_eq!(action, expected(needs::Act::Close));
+        f::root_event(&mut root, Event::Act { action });
+        let view = f::browser_page_view(&root);
+        assert_pager(&view, b"welcome-stall");
+        assert_eq!(closed_rows(&view).len(), 3);
+    }
+}
+
+#[test]
+fn the_sheet_steps_in_list_order_without_wrapping() {
+    let mut root = root();
+    act(&mut root, needs::Act::Open { object: object(2) });
+    let mut view = f::browser_page_view(&root);
+    let action = press(&mut view, b"Next need");
+    assert_eq!(action, expected(needs::Act::Open { object: object(3) }));
+    f::root_event(&mut root, Event::Act { action });
+    let mut view = f::browser_page_view(&root);
+    assert!(skein_lib::bytes::find(&f::nodes_text(sheet(&view)), b"third").is_some());
+    assert_place(&view, b"3 of 3");
+    assert_step_disabled(&mut view, b"Next need");
+
+    act(&mut root, needs::Act::Open { object: object(2) });
+    let mut view = f::browser_page_view(&root);
+    let action = press(&mut view, b"Previous need");
+    assert_eq!(action, expected(needs::Act::Open { object: object(1) }));
+    f::root_event(&mut root, Event::Act { action });
+    let mut view = f::browser_page_view(&root);
+    assert!(skein_lib::bytes::find(&f::nodes_text(sheet(&view)), b"welcome-stall").is_some());
+    assert_place(&view, b"1 of 3");
+    assert_step_disabled(&mut view, b"Previous need");
+}
+
+fn assert_step_disabled(view: &mut crate::View, name: &[u8]) {
+    let button = styled_nodes(view, look::NEED_NAV).iter().find(|node| node.name.as_deref() == Some(name)).unwrap();
+    assert!(button.states.as_slice().contains(&skein_ui::State::Disabled));
+    let id = button.id;
+    assert_eq!(crate::act(view, id, Act::Press), None);
+}
+
+#[test]
+fn a_finding_neighbour_opens_as_a_finding() {
+    let rows = f::groups::bugs();
+    let finding = &rows[0];
+    let id = pages::findings::Id { project: f::groups::PROJECT, number: finding.number };
+    let mut root = f::groups::fixture(&[QUESTION], &[], &rows[..1], false);
+    act(&mut root, needs::Act::Open { object: object(1) });
+    let all = root.pages().needs().all(root.pages().inbox().unwrap(), root.forge().approvals());
+    assert_eq!(all.len(), 2);
+    let opened = expected(needs::Act::Open { object: object(1) });
+    let direction = if d::Action::Pages(all[0].open()) == opened { b"Next need".as_slice() } else { b"Previous need" };
+    drop(all);
+    let mut view = f::browser_page_view(&root);
+    let action = press(&mut view, direction);
+    assert_eq!(action, d::Action::Pages(pages::Act::Finding(pages::findings::Act::Open { id })));
+    f::root_event(&mut root, Event::Act { action });
+    let view = f::browser_page_view(&root);
+    assert_eq!(sheet(&view)[0].name.as_deref(), Some(finding.title.as_ref()));
+    assert_eq!(closed_rows(&view).len(), 2);
+}
+
+#[test]
+fn choices_advance_the_sheet_then_close_it_after_the_last_need() {
+    let mut root = root();
+    act(&mut root, needs::Act::Open { object: object(2) });
+    for message in [2, 3] {
+        let mut view = f::browser_page_view(&root);
+        sheet(&view);
+        let choice = "In jig’s store".as_bytes();
+        let action = press(&mut view, choice);
+        assert_eq!(action, expected(needs::Act::Choose { object: object(message), words: choice.into() }));
+        f::root_event(&mut root, Event::Act { action });
+    }
+    let view = f::browser_page_view(&root);
+    assert_pager(&view, b"welcome-stall");
+    assert_eq!(closed_rows(&view).len(), 1);
 }
 
 #[test]
@@ -1028,7 +1258,10 @@ fn empty_column_until_delivered_and_terminal_keeps_its_list() {
     let view = f::browser_page_view(&pending.root);
     assert_eq!(main(&view).len(), 1);
     let (mut root, _, decided) = fixture_watched(QUESTION, false, 1, false, d::address::Filter::ALL, None);
-    assert_eq!(main(&f::browser_page_view(&root)).len(), 1);
+    let view = f::browser_page_view(&root);
+    assert_eq!(closed_rows(&view).len(), 1, "the row is kept while the card gets its reach");
+    assert_no_sheet(&view);
+    assert!(!main(&view).iter().any(|n| n.styles.as_slice().contains(&look::ASK_PAGER)));
     let terminal = f::page_view(&root);
     assert!(has(&terminal, b"Fix the dropped watch"));
     assert!(!has(&terminal, b"Reached you because"));
@@ -1084,15 +1317,9 @@ fn a_choice_past_the_report_bound_stays_on_the_card_and_opens_its_reply() {
     for (view, terminal) in [(f::browser_page_view(&root), false), (f::page_view(&root), true)] {
         assert!(f::find(view.tree(), Role::Status, REPORT_REFUSAL).is_some());
         assert!(!view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::TOAST)));
-        if terminal {
-            let id = f::find(view.tree(), Role::Disclosure, b"Answer in words").expect("terminal reply");
-            assert!(
-                view.tree()
-                    .nodes()
-                    .iter()
-                    .any(|node| node.id == id && node.states.as_slice().contains(&skein_ui::State::Expanded))
-            );
-        }
+        let name = if terminal { b"Answer in words".as_slice() } else { b"Tell it something else" };
+        let id = f::find(view.tree(), Role::Disclosure, name).expect("reply");
+        assert!(view.tree().find(id).unwrap().states.as_slice().contains(&skein_ui::State::Expanded));
     }
 }
 
@@ -1276,7 +1503,7 @@ fn from_lines_cut_each_task_title_and_keep_eighty_characters() {
             styled(&view, look::ASK_META).name.as_deref(),
             Some(format!("Shop · {expected} › {expected} › {expected} · a question · under 1 min").as_bytes())
         );
-        let from = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::ASK_META));
+        let from = card_part(&view, look::ASK_META);
         let links: Vec<_> = from.iter().filter(|n| n.role == Role::Link).collect();
         assert_eq!(links.len(), 3);
         for link in links {
@@ -1697,7 +1924,7 @@ fn held_and_funds_cards_keep_the_question_words_and_acts_without_raw_hold_facts(
                 && n.name.as_deref() == Some(b"Leave held")));
             if browser {
                 assert_eq!(styled(&view, look::FLOW_Q).name.as_deref(), Some(question.as_bytes()));
-                let from = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::ASK_META));
+                let from = card_part(&view, look::ASK_META);
                 assert!(skein_lib::bytes::find(&f::nodes_text(from), b"Release the runner").is_some());
                 let context = super::inbox::subtree(view.tree(), super::inbox::styled(view.tree(), look::ASK_CONTEXT));
                 assert!(skein_lib::bytes::find(&f::nodes_text(context), b"Release the runner").is_none());
@@ -1762,12 +1989,12 @@ fn closed_held_rows_show_the_sentence_and_person_rows_only_the_from_line() {
         .filter(|(_, n)| n.styles.as_slice().contains(&look::NEED_ROW))
         .map(|(at, _)| super::inbox::subtree(view.tree(), at))
         .collect();
-    assert_eq!(rows.len(), 2);
-    let held = f::nodes_text(rows[0]);
+    assert_eq!(rows.len(), 3);
+    let held = f::nodes_text(rows[1]);
     assert!(skein_lib::bytes::find(&held, b"The Ready page waits for this decision.").is_some());
     assert_eq!(held.windows(b"Release the runner".len()).filter(|s| *s == b"Release the runner").count(), 1);
-    assert!(!rows[1].iter().any(|n| n.styles.as_slice().contains(&look::ASK_QUESTION)));
-    let person = f::nodes_text(rows[1]);
+    assert!(!rows[2].iter().any(|n| n.styles.as_slice().contains(&look::ASK_QUESTION)));
+    let person = f::nodes_text(rows[2]);
     assert_eq!(person.windows(b"Review the plan".len()).filter(|s| *s == b"Review the plan").count(), 1);
 }
 

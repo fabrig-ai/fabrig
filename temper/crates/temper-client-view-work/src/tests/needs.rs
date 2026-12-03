@@ -196,21 +196,46 @@ fn needs_you_marks_only_overdue_bounds_after_the_age() {
 
     let tree = inbox_tree(&root, &words, &mut Times::new(AT_DUE));
     assert!(f::find(&tree, skein_ui::Role::Text, b"oldest first").is_some());
-    let mut overdue = 0_u32;
-    for (index, node) in tree.nodes().iter().enumerate() {
-        if node.styles.as_slice().contains(&look::ASK_META) {
-            let text = f::node_text(&tree, index);
-            let text = core::str::from_utf8(&text).unwrap();
-            if text.contains("Overdue") {
-                assert!(text.ends_with(" · 1 h · Overdue"), "{text}");
-                let parts = f::inbox::subtree(&tree, index);
-                assert!(parts.iter().any(|part| part.styles.as_slice().contains(&look::NEED_OVERDUE)));
-                assert_eq!(node.name.is_some(), overdue == 0, "first the open card, then the row-only need");
-                overdue += 1;
-            }
+    let parts: Vec<_> = tree
+        .nodes()
+        .iter()
+        .enumerate()
+        .filter_map(|(index, node)| {
+            [look::NEED_ROW, look::ASK_PAGER]
+                .into_iter()
+                .find(|style| node.styles.as_slice().contains(style))
+                .map(|style| (index, style))
+        })
+        .collect();
+    let expected = [
+        (look::NEED_ROW, true),  // The first need also has a pager card.
+        (look::NEED_ROW, false), // Pass-up, not overdue.
+        (look::NEED_ROW, false),
+        (look::NEED_ROW, false),
+        (look::NEED_ROW, true), // The last need has not been read.
+        (look::ASK_PAGER, true),
+    ];
+    assert_eq!(parts.len(), expected.len());
+    for ((start, style), (expected_style, marked)) in parts.into_iter().zip(expected) {
+        assert_eq!(style, expected_style);
+        let meta = f::inbox::subtree(&tree, start)
+            .iter()
+            .position(|node| node.styles.as_slice().contains(&look::ASK_META))
+            .expect("need from line");
+        let index = start + meta;
+        let text = f::node_text(&tree, index);
+        let text = core::str::from_utf8(&text).unwrap();
+        assert_eq!(text.contains("Overdue"), marked, "{text}");
+        if marked {
+            assert!(text.ends_with(" · 1 h · Overdue"), "{text}");
         }
+        assert_eq!(
+            f::inbox::subtree(&tree, index).iter().any(|part| part.styles.as_slice().contains(&look::NEED_OVERDUE)),
+            marked,
+            "{text}"
+        );
     }
-    assert_eq!(overdue, 2, "one open card and one closed row, but never the pass-up need");
+    assert_eq!(core::str::from_utf8(&f::text(&tree)).unwrap().matches("Overdue").count(), 3);
 }
 
 #[test]
@@ -365,13 +390,16 @@ fn a_follow_merges_by_since_and_moves_last_when_marked() {
     use jig_client::contract::ObjectKey;
     use skein_lib::Wall;
     const COUNT: u32 = 1;
-    let mut root = fixture("A question?", false, COUNT, false, d::address::Filter::ALL);
+    const QUESTION: &str = "A question?";
+    const APPROVAL: &str = "Approve A change on Forgejo";
+    let mut root = fixture(QUESTION, false, COUNT, false, d::address::Filter::ALL);
     let follow = d::forge::approvals::FollowNeed { since: Wall::from_nanos(1), ..follow_need() };
     let approval = d::forge::approvals::Row { since: Wall::from_nanos(2), ..approval_row() };
     let task = follow.task.unwrap();
     approvals_with_follows(&mut root, &[approval], 0, &[follow]);
     let words = f::browser_words();
-    for (marked, expected) in [(false, [FOLLOW_SHORT, "A change"]), (true, ["A change", FOLLOW_SHORT])] {
+    for (marked, expected) in [(false, [QUESTION, FOLLOW_SHORT, APPROVAL]), (true, [QUESTION, APPROVAL, FOLLOW_SHORT])]
+    {
         if marked {
             f::root_event(
                 &mut root,
@@ -386,13 +414,17 @@ fn a_follow_merges_by_since_and_moves_last_when_marked() {
             .iter()
             .enumerate()
             .filter(|(_, node)| node.styles.as_slice().contains(&look::NEED_ROW))
-            .map(|(index, _)| String::from_utf8(f::node_text(&tree, index).into_vec()).unwrap())
+            .map(|(index, _)| {
+                let short = f::inbox::subtree(&tree, index)
+                    .iter()
+                    .position(|node| {
+                        node.role == skein_ui::Role::Text && node.styles.as_slice().contains(&look::ASK_QUESTION)
+                    })
+                    .expect("closed row SHORT");
+                String::from_utf8(f::node_text(&tree, index + short).into_vec()).unwrap()
+            })
             .collect();
-        assert_eq!(closed.len(), expected.len());
-        assert!(f::find(&tree, skein_ui::Role::Text, FOLLOW_SHORT.as_bytes()).is_some(), "closed follow SHORT");
-        for (row, short) in closed.iter().zip(expected) {
-            assert!(row.contains(short), "{row}");
-        }
+        assert_eq!(closed, expected, "closed row SHORTs, Later marked: {marked}");
         assert!(f::find(&tree, skein_ui::Role::Heading { level: 2 }, "Needs you · 3".as_bytes()).is_some());
     }
 }

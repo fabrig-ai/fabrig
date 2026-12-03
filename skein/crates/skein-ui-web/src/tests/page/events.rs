@@ -1,7 +1,7 @@
 use super::{DRAWING, MAIN, button, drawing, end, main, page};
 use crate::{
     mapping::Primary,
-    page::{Event, Op, Page},
+    page::{Escape, Event, Op, Page},
     tests::fixtures::{self, LIMITS},
 };
 use skein_ui::{Act, Builder, DrawingKind, Modifier, NodeId, Patch, Role, Run, Shortcut, State, View};
@@ -250,6 +250,10 @@ const FIRST_MENU_ITEM: NodeId = NodeId(4);
 const LAST_MENU_ITEM: NodeId = NodeId(6);
 fn menu(builder: &mut Builder) {
     main(builder);
+    menu_body(builder);
+    end(builder);
+}
+fn menu_body(builder: &mut Builder) {
     builder.open(Role::Menu);
     builder.name(b"Actions");
     for disabled in [false, true, false] {
@@ -262,7 +266,6 @@ fn menu(builder: &mut Builder) {
         builder.close();
     }
     builder.close();
-    end(builder);
 }
 fn plain_key(key: &[u8]) -> Event {
     Event::Key {
@@ -334,6 +337,15 @@ fn escape_closes_an_open_menu() {
     page.act(Event::Click { node: MENU, modifier: false }, &mut Vec::new());
     page.act(plain_key(b"Escape"), &mut Vec::new());
     assert_eq!(page.html(), include_str!("../golden/menu-closed.html").trim_end());
+}
+
+#[test]
+fn an_open_menu_takes_escape_before_a_disclosure() {
+    let mut page = event_page(menu);
+    page.act(Event::Click { node: MENU, modifier: false }, &mut Vec::new());
+    let mut ops = Vec::new();
+    let escape = page.escape(Some(FIRST_MENU_ITEM), true, &mut ops);
+    assert_eq!((escape, ops.last()), (Escape::Pass, Some(&Op::Focus { node: MENU })));
 }
 
 #[test]
@@ -1218,42 +1230,52 @@ fn escape_presses_the_dialogs_escape_button() {
 
 // Preorder: page, main, form, field, disabled button, first enabled button,
 // second enabled button, button outside the form.
+const FOLDING_FORM: NodeId = NodeId(3);
 const FORM_FIELD: NodeId = NodeId(4);
 const FORM_ESCAPE: NodeId = NodeId(6);
 const OUTSIDE_FORM: NodeId = NodeId(8);
-fn form_escape(b: &mut Builder, names_escape: bool) {
-    main(b);
+fn form_escape_body(b: &mut Builder, names_escape: bool, folds_away: bool) {
     b.open(Role::Form);
+    if folds_away {
+        b.state(State::FoldsAway);
+    }
     b.open(Role::TextField);
     b.bind(fixtures::binding(1));
     b.close();
     for disabled in [true, false, false] {
-        b.open(Role::Button);
-        b.bind(fixtures::binding(1));
-        if names_escape {
-            b.shortcut(Shortcut::ESCAPE);
-        }
-        if disabled {
-            b.state(State::Disabled);
-        }
-        b.close();
+        shortcut_button(b, names_escape.then_some(Shortcut::ESCAPE), disabled);
     }
     b.close();
+    button(b, b"Outside");
+}
+fn shortcut_button(b: &mut Builder, shortcut: Option<Shortcut>, disabled: bool) {
     b.open(Role::Button);
     b.bind(fixtures::binding(1));
+    if let Some(shortcut) = shortcut {
+        b.shortcut(shortcut);
+    }
+    if disabled {
+        b.state(State::Disabled);
+    }
     b.close();
-    end(b);
 }
-fn form_escape_page(names_escape: bool) -> Page<'static> {
+fn form_escape_page(names_escape: bool, folds_away: bool) -> Page<'static> {
+    event_page(|b| {
+        main(b);
+        form_escape_body(b, names_escape, folds_away);
+        end(b);
+    })
+}
+fn event_page(build: impl FnOnce(&mut Builder)) -> Page<'static> {
     let (mut page, mut view) = (page(), View::new(&LIMITS));
-    page.apply(&fixtures::patches(&mut view, 0, |b| form_escape(b, names_escape)), &mut Vec::new());
+    page.apply(&fixtures::patches(&mut view, 0, build), &mut Vec::new());
     page
 }
 
 #[test]
 fn escape_in_a_form_presses_its_escape_button() {
     for (focus, in_field) in [(FORM_FIELD, true), (FORM_ESCAPE, false)] {
-        let mut page = form_escape_page(true);
+        let mut page = form_escape_page(true, false);
         page.focused(focus);
         let mut key = plain_key(b"Escape");
         if let Event::Key { in_field: field, .. } = &mut key {
@@ -1265,40 +1287,71 @@ fn escape_in_a_form_presses_its_escape_button() {
 
 #[test]
 fn escape_in_a_form_naming_none_does_nothing() {
-    let mut page = form_escape_page(false);
+    let mut page = form_escape_page(false, false);
     page.focused(FORM_FIELD);
     assert_eq!(page.act(plain_key(b"Escape"), &mut Vec::new()), None);
 }
 
 #[test]
 fn escape_outside_a_form_presses_nothing() {
-    let mut page = form_escape_page(true);
+    let mut page = form_escape_page(true, false);
     page.focused(OUTSIDE_FORM);
     assert_eq!(page.act(plain_key(b"Escape"), &mut Vec::new()), None);
 }
 
+#[test]
+fn escape_outside_a_form_presses_the_folding_forms_button() {
+    for focus in [None, Some(OUTSIDE_FORM)] {
+        let mut page = form_escape_page(true, true);
+        if let Some(focus) = focus {
+            page.focused(focus);
+        }
+        assert_eq!(page.act(plain_key(b"Escape"), &mut Vec::new()), Some((FORM_ESCAPE, Act::Press)));
+    }
+}
+
+#[test]
+fn an_open_folding_disclosure_takes_escape_before_the_form() {
+    let mut page = form_escape_page(true, true);
+    assert_eq!(page.escape(None, true, &mut Vec::new()), Escape::FoldDisclosures);
+}
+
+#[test]
+fn pressing_outside_a_folding_form_presses_its_escape_button() {
+    let mut page = form_escape_page(true, true);
+    for target in [None, Some(OUTSIDE_FORM)] {
+        let event = Event::PressPastForm { target };
+        assert_eq!(page.act(event, &mut Vec::new()), Some((FORM_ESCAPE, Act::Press)));
+    }
+}
+
+#[test]
+fn an_inside_press_does_not_dismiss_the_folding_form() {
+    let mut page = form_escape_page(true, true);
+    for target in [FOLDING_FORM, FORM_FIELD] {
+        let event = Event::PressPastForm { target: Some(target) };
+        assert_eq!(page.act(event, &mut Vec::new()), None);
+    }
+}
+
 // Preorder: page, main, outer form, outer button, inner form, field, inner button.
+const OUTER_FORM_ESCAPE: NodeId = NodeId(4);
 const INNER_FORM_FIELD: NodeId = NodeId(6);
 const INNER_FORM_ESCAPE: NodeId = NodeId(7);
-fn nested_form_escape_page(inner_escape: bool) -> Page<'static> {
+fn nested_form_escape_page(inner_escape: bool, outer_folds_away: bool) -> Page<'static> {
     let (mut page, mut view) = (page(), View::new(&LIMITS));
     page.apply(
         &fixtures::patches(&mut view, 0, |b| {
             main(b);
             b.open(Role::Form);
-            b.open(Role::Button);
-            b.bind(fixtures::binding(1));
-            b.shortcut(Shortcut::ESCAPE);
-            b.close();
+            if outer_folds_away {
+                b.state(State::FoldsAway);
+            }
+            shortcut_button(b, Some(Shortcut::ESCAPE), false);
             b.open(Role::Form);
             b.open(Role::TextField);
             b.close();
-            b.open(Role::Button);
-            b.bind(fixtures::binding(1));
-            if inner_escape {
-                b.shortcut(Shortcut::ESCAPE);
-            }
-            b.close();
+            shortcut_button(b, inner_escape.then_some(Shortcut::ESCAPE), false);
             b.close();
             b.close();
             end(b);
@@ -1311,14 +1364,53 @@ fn nested_form_escape_page(inner_escape: bool) -> Page<'static> {
 
 #[test]
 fn escape_presses_the_innermost_forms_button() {
-    let mut page = nested_form_escape_page(true);
-    assert_eq!(page.act(plain_key(b"Escape"), &mut Vec::new()), Some((INNER_FORM_ESCAPE, Act::Press)));
+    for outer_folds_away in [false, true] {
+        let mut page = nested_form_escape_page(true, outer_folds_away);
+        assert_eq!(page.act(plain_key(b"Escape"), &mut Vec::new()), Some((INNER_FORM_ESCAPE, Act::Press)));
+    }
 }
 
 #[test]
 fn escape_in_an_inner_form_does_not_press_the_outer_button() {
-    let mut page = nested_form_escape_page(false);
+    let mut page = nested_form_escape_page(false, false);
     assert_eq!(page.act(plain_key(b"Escape"), &mut Vec::new()), None);
+}
+
+#[test]
+fn a_form_without_escape_falls_back_to_the_folding_form() {
+    let mut page = nested_form_escape_page(false, true);
+    assert_eq!(page.act(plain_key(b"Escape"), &mut Vec::new()), Some((OUTER_FORM_ESCAPE, Act::Press)));
+}
+
+// The dialog and its button follow the folding form and the outside button.
+const OVER_FORM_DIALOG: NodeId = NodeId(9);
+const OVER_FORM_ESCAPE: NodeId = NodeId(10);
+fn dialog_over_form_page() -> Page<'static> {
+    event_page(|b| {
+        main(b);
+        form_escape_body(b, true, true);
+        b.open(Role::Dialog);
+        shortcut_button(b, Some(Shortcut::ESCAPE), false);
+        b.close();
+        end(b);
+    })
+}
+
+#[test]
+fn the_dialog_takes_escape_before_a_folding_form() {
+    let mut page = dialog_over_form_page();
+    let key = page.escape(Some(FORM_FIELD), true, &mut Vec::new());
+    let cancel = page.act(Event::Cancel { dialog: OVER_FORM_DIALOG }, &mut Vec::new());
+    assert_eq!((key, cancel), (Escape::Pass, Some((OVER_FORM_ESCAPE, Act::Press))));
+}
+
+#[test]
+fn a_dialog_blocks_any_press_from_dismissing_the_form() {
+    let mut page = dialog_over_form_page();
+    for target in [None, Some(OVER_FORM_DIALOG), Some(OUTSIDE_FORM)] {
+        let event = Event::PressPastForm { target };
+        assert_eq!(page.act(event, &mut Vec::new()), None);
+    }
 }
 
 #[test]
@@ -1503,6 +1595,95 @@ fn shortcut_key_takes_backslash() {
     }
 }
 
+// Arrow buttons come in threes, with a disabled button first in each direction.
+const LEFT_BUTTON: NodeId = NodeId(4);
+const RIGHT_BUTTON: NodeId = NodeId(7);
+const ARROWS: &[(&[u8], NodeId)] = &[(b"ArrowLeft", LEFT_BUTTON), (b"ArrowRight", RIGHT_BUTTON)];
+fn arrow_buttons(b: &mut Builder, all_disabled: bool) {
+    for shortcut in [Shortcut::LEFT, Shortcut::RIGHT] {
+        for disabled in [true, all_disabled, all_disabled] {
+            shortcut_button(b, Some(shortcut), disabled);
+        }
+    }
+}
+fn arrow_page(all_disabled: bool) -> Page<'static> {
+    event_page(|b| {
+        main(b);
+        arrow_buttons(b, all_disabled);
+        end(b);
+    })
+}
+
+#[test]
+fn a_plain_arrow_presses_its_first_enabled_button() {
+    for focus in [None, Some(RIGHT_BUTTON)] {
+        let mut page = arrow_page(false);
+        if let Some(node) = focus {
+            page.focused(node);
+        }
+        for (key, button) in ARROWS {
+            assert_eq!(page.act(plain_key(key), &mut Vec::new()), Some((*button, Act::Press)));
+        }
+    }
+}
+
+#[test]
+fn disabled_arrow_buttons_take_no_press() {
+    let mut page = arrow_page(true);
+    for (key, _) in ARROWS {
+        assert_eq!(page.act(plain_key(key), &mut Vec::new()), None);
+    }
+}
+
+#[test]
+fn an_arrow_held_with_a_modifier_presses_nothing() {
+    let mut page = arrow_page(false);
+    for (key, _) in ARROWS {
+        for (alt_held, shift_held, primary_held) in [(true, false, false), (false, true, false), (false, false, true)] {
+            let mut event = plain_key(key);
+            if let Event::Key { alt, shift, control, .. } = &mut event {
+                (*alt, *shift, *control) = (alt_held, shift_held, primary_held);
+            }
+            assert_eq!(page.act(event, &mut Vec::new()), None);
+        }
+    }
+}
+
+#[test]
+fn an_open_menu_keeps_arrows_from_shortcuts() {
+    let mut page = event_page(|b| {
+        main(b);
+        menu_body(b);
+        arrow_buttons(b, false);
+        end(b);
+    });
+    page.act(Event::Click { node: MENU, modifier: false }, &mut Vec::new());
+    page.focused(FIRST_MENU_ITEM);
+    for (key, _) in ARROWS {
+        assert_eq!(page.act(plain_key(key), &mut Vec::new()), None);
+    }
+}
+
+#[test]
+fn a_fields_arrows_do_not_press_shortcuts() {
+    for role in [Role::TextField, Role::TextArea] {
+        let mut page = event_page(|b| {
+            main(b);
+            field_options_body(b, role, &[], None);
+            arrow_buttons(b, false);
+            end(b);
+        });
+        page.focused(OPTIONS_FIELD);
+        for (key, _) in ARROWS {
+            let mut event = plain_key(key);
+            if let Event::Key { in_field, .. } = &mut event {
+                *in_field = true;
+            }
+            assert_eq!(page.act(event, &mut Vec::new()), None);
+        }
+    }
+}
+
 // Preorder: page, main, form, area, options, three items, Escape button.
 const OPTIONS_FIELD: NodeId = NodeId(4);
 const OPTIONS_MENU: NodeId = NodeId(5);
@@ -1513,8 +1694,12 @@ const OPTIONS_ESCAPE: NodeId = NodeId(9);
 
 fn field_options(b: &mut Builder, disabled: &[NodeId], selected: Option<NodeId>) {
     main(b);
+    field_options_body(b, Role::TextArea, disabled, selected);
+    end(b);
+}
+fn field_options_body(b: &mut Builder, field: Role, disabled: &[NodeId], selected: Option<NodeId>) {
     b.open(Role::Form);
-    b.open(Role::TextArea);
+    b.open(field);
     b.name(b"Command");
     b.bind(fixtures::binding(1));
     b.state(State::SubmitsOnEnter);
@@ -1541,7 +1726,6 @@ fn field_options(b: &mut Builder, disabled: &[NodeId], selected: Option<NodeId>)
     b.shortcut(Shortcut::ESCAPE);
     b.close();
     b.close();
-    end(b);
 }
 
 #[test]

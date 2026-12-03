@@ -1708,6 +1708,31 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-hours",
         b"temper-home-tile-hour",
         b"temper-home-tile-after-read",
+        b"temper-reserved-898",
+        b"temper-reserved-899",
+        b"temper-reserved-900",
+        b"temper-reserved-901",
+        b"temper-reserved-902",
+        b"temper-reserved-903",
+        b"temper-reserved-904",
+        b"temper-reserved-905",
+        b"temper-reserved-906",
+        b"temper-reserved-907",
+        b"temper-reserved-908",
+        b"temper-reserved-909",
+        b"temper-reserved-910",
+        b"temper-reserved-911",
+        b"temper-reserved-912",
+        b"temper-reserved-913",
+        b"temper-reserved-914",
+        b"temper-reserved-915",
+        b"temper-reserved-916",
+        b"temper-reserved-917",
+        b"temper-reserved-918",
+        b"temper-reserved-919",
+        b"temper-need-nav",
+        b"temper-need-close",
+        b"temper-ask-pager",
     ],
     regions: &[b"temper-link"],
 };
@@ -1718,6 +1743,12 @@ pub const WHY_OFFERS: Style = Style { owner: owner(), token: 690 };
 
 /// Needs you (temper/docs/design/client/pages/README.md).
 pub const NEEDS: Style = Style { owner: owner(), token: 301 };
+/// The sheet's corner (temper/docs/design/client/pages/needs-you.md, 1).
+pub const NEED_NAV: Style = Style { owner: owner(), token: 920 };
+/// The sheet's close button (temper/docs/design/client/pages/needs-you.md, 1).
+pub const NEED_CLOSE: Style = Style { owner: owner(), token: 921 };
+/// The phone's card with no sheet open (temper/docs/design/client/pages/needs-you.md, 1).
+pub const ASK_PAGER: Style = Style { owner: owner(), token: 922 };
 /// An overdue need's from line (client/pages/needs-you.md, 1).
 pub const NEED_OVERDUE: Style = Style { owner: owner(), token: 861 };
 

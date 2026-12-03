@@ -1,6 +1,6 @@
 # ui: status
 
-2026-11-19. Where skein's code lags or departs from [README.md](README.md).
+2026-12-03. Where skein's code lags or departs from [README.md](README.md).
 
 
 Section 6's binding of `Near` to a continuing list's foot is present.
@@ -32,5 +32,4 @@ and its stops' tokens on its mark's; `Scene::mark_fade` gives it back.
 `a_fade_is_taken_or_refused_as_ui_md_says` and the golden scene hold
 it. A fill's, a radial and other marks' fades are `README.md`, section 15's.
 
-- **Not yet:** none.
 - **Departs:** none.

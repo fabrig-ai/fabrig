@@ -765,7 +765,7 @@ fn finding_rows_cards_and_more_share_the_finding_and_its_form() {
     let cards = root.pages().needs().findings().cards();
     let mut b = Builder::new(&f::tree_limits());
     b.open(Role::Main);
-    crate::pages::findings::main(
+    crate::pages::findings::body(
         &mut b,
         &root,
         cards[0],

@@ -10,7 +10,7 @@ use web_sys::{
     KeyboardEvent, MouseEvent, Node, ResizeObserver, ResizeObserverEntry, WheelEvent,
 };
 
-use super::{Event, Op, Page, measure::pixels, scroll};
+use super::{Escape, Event, Op, Page, measure::pixels, scroll};
 use crate::{
     dom::{Child, Element as Model},
     inbox::Inbox,
@@ -20,7 +20,8 @@ mod components;
 pub use components::{Component, Constructor};
 
 // A report may render and measure a bound log before its scroll listener returns.
-type Listener = (String, bool, Closure<dyn Fn(web_sys::Event)>);
+type Listener = (String, bool, bool, Closure<dyn Fn(web_sys::Event)>);
+const OPEN_FOLDING_DISCLOSURES: &str = "details[open][data-folds-away]";
 
 /// Owns the mount's listeners and resize observer until the page ends.
 pub struct Dom {
@@ -68,19 +69,20 @@ impl Dom {
         let observer = ResizeObserver::new(resize.as_ref().unchecked_ref()).expect("resize observer is available");
         *document.observer.borrow_mut() = Some(observer);
         let mut listeners = Vec::new();
-        for (kind, on_document) in [
-            ("click", true),
-            ("mousedown", false),
-            ("input", false),
-            ("compositionend", false),
-            ("keydown", false),
-            ("keydown", true),
-            ("change", false),
-            ("cancel", false),
-            ("close", false),
-            ("focusin", false),
-            ("scroll", false),
-            ("wheel", false),
+        for (kind, on_document, capture) in [
+            ("click", true, true),
+            ("mousedown", false, true),
+            ("input", false, true),
+            ("compositionend", false, true),
+            ("keydown", false, true),
+            ("keydown", true, true),
+            ("keydown", true, false),
+            ("change", false, true),
+            ("cancel", false, true),
+            ("close", false, true),
+            ("focusin", false, true),
+            ("scroll", false, true),
+            ("wheel", false, true),
         ] {
             let (target, model, reports) = (Rc::clone(&document), Rc::clone(page), Rc::clone(inbox));
             let listener = Closure::new(move |event: web_sys::Event| {
@@ -89,31 +91,28 @@ impl Dom {
                 };
                 let in_component = element.closest("[data-component]").expect("component selector").is_some();
                 if let Some(key) = event.dyn_ref::<KeyboardEvent>() {
-                    let page_key = ["PageUp", "PageDown"].contains(&key.key().as_str());
-                    if page_key != on_document || (page_key && in_component) {
+                    let name = key.key();
+                    let (whole_document, intercept) = match name.as_str() {
+                        "PageUp" | "PageDown" => (true, true),
+                        "Escape" | "ArrowLeft" | "ArrowRight" => (true, false),
+                        _ => (false, true),
+                    };
+                    if whole_document != on_document
+                        || intercept != capture
+                        || (whole_document && intercept && in_component)
+                        || (!capture && event.default_prevented())
+                    {
+                        return;
+                    }
+                    if name == "Escape" && !(key.ctrl_key() || key.meta_key() || key.alt_key() || key.shift_key()) {
+                        target.escape(&event, &element);
                         return;
                     }
                 }
-                if event.type_() == "click" {
-                    target.fold_away(Some(&element));
-                    let outside_mount = !target.mount.contains(Some(&element));
-                    if outside_mount || in_component || target.nearest(&element).is_none() {
-                        target.press_outside(&model);
-                    }
-                    if outside_mount {
-                        return;
-                    }
-                }
-                let menu_open = model.borrow().menu.is_some();
-                if let Some(key) = event.dyn_ref::<KeyboardEvent>()
-                    && key.key() == "Escape"
-                    && !(key.ctrl_key() || key.meta_key() || key.alt_key() || key.shift_key())
-                    && !in_component
-                    && !menu_open
-                    && target.fold_away(None)
+                if let Some(mouse) = event.dyn_ref::<MouseEvent>()
+                    && event.type_() == "click"
                 {
-                    event.prevent_default();
-                    event.stop_propagation();
+                    target.click(mouse, &element, in_component, &reports, wrap);
                     return;
                 }
                 if in_component && event.type_() != "keydown" {
@@ -134,8 +133,7 @@ impl Dom {
                 for data in events {
                     let mut ops = Vec::new();
                     let act = model.borrow_mut().act(data, &mut ops);
-                    // Menu folding leaves the outside control's default press intact.
-                    if act.is_some() || (!ops.is_empty() && event.type_() != "click") || event.type_() == "cancel" {
+                    if act.is_some() || !ops.is_empty() || event.type_() == "cancel" {
                         event.prevent_default();
                     }
                     target.apply(&ops);
@@ -162,9 +160,9 @@ impl Dom {
             let event_target: &web_sys::EventTarget =
                 if on_document { document.document.as_ref() } else { document.mount.as_ref() };
             event_target
-                .add_event_listener_with_callback_and_bool(kind, listener.as_ref().unchecked_ref(), true)
+                .add_event_listener_with_callback_and_bool(kind, listener.as_ref().unchecked_ref(), capture)
                 .expect("mount accepts its listener");
-            listeners.push((kind.into(), on_document, listener));
+            listeners.push((kind.into(), on_document, capture, listener));
         }
         Self { document, listeners, fold: RefCell::new(super::fold::Fold::default()), _resize: resize }
     }
@@ -194,11 +192,11 @@ impl Drop for Dom {
         if let Some(observer) = self.document.observer.borrow_mut().take() {
             observer.disconnect();
         }
-        for (kind, on_document, listener) in &self.listeners {
+        for (kind, on_document, capture, listener) in &self.listeners {
             let event_target: &web_sys::EventTarget =
                 if *on_document { self.document.document.as_ref() } else { self.document.mount.as_ref() };
             event_target
-                .remove_event_listener_with_callback_and_bool(kind, listener.as_ref().unchecked_ref(), true)
+                .remove_event_listener_with_callback_and_bool(kind, listener.as_ref().unchecked_ref(), *capture)
                 .expect("registered listener can be removed");
         }
     }
@@ -222,24 +220,79 @@ struct Mounted {
 }
 
 impl Mounted {
-    fn press_outside(&self, model: &RefCell<Page<'_>>) {
+    fn click<R>(
+        &self,
+        mouse: &MouseEvent,
+        element: &Element,
+        in_component: bool,
+        reports: &Inbox<R>,
+        wrap: fn(NodeId, Act) -> R,
+    ) {
+        self.fold_away(Some(element));
+        let target = self.node_in_mount(element);
+        let mut ops = Vec::new();
+        let close = self.page.borrow_mut().act(Event::PressPastForm { target }, &mut ops);
+        let landed = if let Some(node) = target
+            && !in_component
+        {
+            let data = click_event(mouse, element, node, self);
+            self.page.borrow_mut().act(data, &mut ops)
+        } else {
+            self.press_outside(&mut ops);
+            None
+        };
+        // Folding a form or a menu does not cancel the outside control's default press.
+        if landed.is_some() {
+            mouse.prevent_default();
+        }
+        self.apply(&ops);
+        if close.is_some() || landed.is_some() {
+            reports.raise_all(close.into_iter().chain(landed).map(|(node, act)| wrap(node, act)));
+        }
+    }
+
+    fn node_in_mount(&self, element: &Element) -> Option<NodeId> {
+        self.mount.contains(Some(element)).then(|| self.nearest(element)).flatten()
+    }
+
+    fn escape(&self, event: &web_sys::Event, element: &Element) {
+        let focus = self.node_in_mount(element);
+        let disclosure_open = self.mount.query_selector(OPEN_FOLDING_DISCLOSURES).expect("panel selector").is_some();
+        let mut ops = Vec::new();
+        let escape = self.page.borrow_mut().escape(focus, disclosure_open, &mut ops);
+        let report = match escape {
+            Escape::FoldDisclosures => {
+                self.fold_away(None);
+                None
+            }
+            Escape::Press(node) => self.page.borrow_mut().press(node, &mut ops),
+            Escape::Pass => None,
+        };
+        if escape != Escape::Pass || !ops.is_empty() {
+            event.prevent_default();
+        }
+        self.apply(&ops);
+        if let Some((node, act)) = report {
+            (self.report)(node, act);
+        }
+    }
+
+    fn press_outside(&self, ops: &mut Vec<Op>) {
         let focus_taken = self.document.active_element().is_some_and(|active| {
             active.tag_name() != "BODY"
-                && model
+                && self
+                    .page
                     .borrow()
                     .menu
                     .is_some_and(|menu| self.group(menu).roots.iter().all(|root| !root.contains(Some(&active))))
         });
-        let mut ops = Vec::new();
-        model.borrow_mut().act(Event::PressOutside { focus_taken }, &mut ops);
-        self.apply(&ops);
+        self.page.borrow_mut().act(Event::PressOutside { focus_taken }, ops);
     }
 
     // The page owns panel folding, without an application report (ui/web/patches.md, 1).
     // A target is an outside press; no target is Escape, with focus restored inside.
-    fn fold_away(&self, target: Option<&Element>) -> bool {
-        let details = self.mount.query_selector_all("details[open][data-folds-away]").expect("panel selector");
-        let mut folded = false;
+    fn fold_away(&self, target: Option<&Element>) {
+        let details = self.mount.query_selector_all(OPEN_FOLDING_DISCLOSURES).expect("panel selector");
         for index in (0..details.length()).rev() {
             let detail: Element = details.item(index).expect("selected panel exists").unchecked_into();
             if target.is_some_and(|target| detail.contains(Some(target))) {
@@ -251,9 +304,7 @@ impl Mounted {
             if restore && let Some(summary) = detail.query_selector(":scope > summary").expect("summary selector") {
                 summary.unchecked_ref::<HtmlElement>().focus().expect("panel summary accepts focus");
             }
-            folded = true;
         }
-        folded
     }
     fn group(&self, node: NodeId) -> Group {
         self.nodes.borrow().get(&node).expect("operation names a mounted node").clone()
@@ -1176,21 +1227,6 @@ fn read(event: &web_sys::Event, element: &Element, node: Option<NodeId>, documen
         return out;
     };
     match event.type_().as_str() {
-        "click" => {
-            let mouse = event.unchecked_ref::<MouseEvent>();
-            if element.closest("svg").expect("SVG selector").is_some() {
-                out.push(drawing_event(mouse, node, document));
-            } else {
-                out.push(Event::Click {
-                    node,
-                    modifier: mouse.ctrl_key()
-                        || mouse.meta_key()
-                        || mouse.alt_key()
-                        || mouse.shift_key()
-                        || mouse.button() != 0,
-                });
-            }
-        }
         "input" => out.push(Event::Input {
             node,
             value: value(element).into_bytes().into_boxed_slice(),
@@ -1218,6 +1254,20 @@ fn read(event: &web_sys::Event, element: &Element, node: Option<NodeId>, documen
         _ => {}
     }
     out
+}
+fn click_event(mouse: &MouseEvent, element: &Element, node: NodeId, document: &Mounted) -> Event {
+    if element.closest("svg").expect("SVG selector").is_some() {
+        drawing_event(mouse, node, document)
+    } else {
+        Event::Click {
+            node,
+            modifier: mouse.ctrl_key()
+                || mouse.meta_key()
+                || mouse.alt_key()
+                || mouse.shift_key()
+                || mouse.button() != 0,
+        }
+    }
 }
 fn drawing_event(mouse: &MouseEvent, node: NodeId, document: &Mounted) -> Event {
     let figure = document.group(node).element;

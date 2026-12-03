@@ -121,7 +121,7 @@ enum Property {
     Region,
     Shortcut(Modifier),
     Primary(Primary),
-    Escape,
+    NamedKey(Shortcut),
     Value,
     Picture,
     External,
@@ -295,7 +295,21 @@ const PROPERTIES: &[(Role, Property, &str)] = &[
     (Role::Text, Property::Run(Run::Strong), r#"<span data-node="1"><strong>&lt;run&gt;</strong></span>"#),
     (Role::Text, Property::Run(Run::Code), r#"<span data-node="1"><code>&lt;run&gt;</code></span>"#),
     (Role::Text, Property::Run(LINK), r#"<span data-node="1"><a href="">&lt;run&gt;</a></span>"#),
-    (Role::Button, Property::Escape, r#"<button data-node="1" type="button" aria-keyshortcuts="Escape"></button>"#),
+    (
+        Role::Button,
+        Property::NamedKey(Shortcut::ESCAPE),
+        r#"<button data-node="1" type="button" aria-keyshortcuts="Escape"></button>"#,
+    ),
+    (
+        Role::Button,
+        Property::NamedKey(Shortcut::LEFT),
+        r#"<button data-node="1" type="button" aria-keyshortcuts="ArrowLeft"></button>"#,
+    ),
+    (
+        Role::Button,
+        Property::NamedKey(Shortcut::RIGHT),
+        r#"<button data-node="1" type="button" aria-keyshortcuts="ArrowRight"></button>"#,
+    ),
     (
         Role::Button,
         Property::Primary(Primary::Control),
@@ -311,6 +325,7 @@ const PROPERTIES: &[(Role, Property, &str)] = &[
         Property::State(State::FoldsAway),
         r#"<details data-node="1" data-folds-away=""><summary></summary></details>"#,
     ),
+    (Role::Form, Property::State(State::FoldsAway), r#"<form data-node="1" data-folds-away=""></form>"#),
     (
         Role::Button,
         Property::State(State::ToLogEnd),
@@ -390,7 +405,7 @@ fn property(made: &mut Made, property: Property) {
         Property::Region => made.attribute.region = Some(Region { owner: OWNER, number: 0 }),
         Property::Shortcut(modifier) => made.attribute.shortcut = Some(Shortcut { key: b'k', modifier }),
         Property::Primary(_) => made.attribute.shortcut = Some(Shortcut { key: b'k', modifier: Modifier::Primary }),
-        Property::Escape => made.attribute.shortcut = Some(Shortcut::ESCAPE),
+        Property::NamedKey(shortcut) => made.attribute.shortcut = Some(shortcut),
         Property::Value => made.value = Some(Value { text: b"<value>".to_vec().into_boxed_slice(), written: 1 }),
         Property::Picture => {
             made.attribute.source = Some(skein_ui::Source::Picture(Picture { owner: OWNER, number: 0 }));

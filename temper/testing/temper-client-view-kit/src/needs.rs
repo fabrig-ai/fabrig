@@ -116,14 +116,34 @@ pub fn fixture_classes_role(
     owner: bool,
     projects: u32,
 ) -> (d::Domain, skein_lib::Token, skein_lib::Token) {
-    fixture_with_task(words, cut, count, more, filter, title, classes, owner, projects, None)
+    fixture_with_task(words, cut, count, more, filter, title, classes, owner, projects, None, None)
 }
 
 #[must_use]
 pub fn with_task(task: c::Task, filter: d::address::Filter) -> d::Domain {
     let title = task.chip.title.clone();
     let (mut root, _, decided) =
-        fixture_with_task(QUESTION, false, 1, false, filter, Some(title.bytes()), None, false, 2, Some(&task));
+        fixture_with_task(QUESTION, false, 1, false, filter, Some(title.bytes()), None, false, 2, Some(&task), None);
+    deliver_asked(&mut root, decided, None);
+    root
+}
+
+/// Follow a Home row's open act into the unfiltered inbox before delivering its cards.
+#[must_use]
+pub fn from_home(count: u32, more: bool, message: u64) -> d::Domain {
+    let (mut root, _, decided) = fixture_with_task(
+        QUESTION,
+        false,
+        count,
+        more,
+        d::address::Filter::ALL,
+        None,
+        None,
+        false,
+        2,
+        None,
+        Some(object(message)),
+    );
     deliver_asked(&mut root, decided, None);
     root
 }
@@ -144,6 +164,7 @@ fn fixture_with_task(
     owner: bool,
     projects: u32,
     document: Option<&c::Task>,
+    from_home: Option<c::ObjectKey>,
 ) -> (d::Domain, skein_lib::Token, skein_lib::Token) {
     let (mut root, me_watch, _, _, _, _, _, standing, _) = f::root_at_with_classes(
         Address::Settings { project: f::PROJECT },
@@ -180,7 +201,21 @@ fn fixture_with_task(
     let standing = standing.unwrap();
     let watch = standing;
     let mut opening = Queue::uncapped();
-    event(&mut root, Event::Went { place: d::Place::Address(Address::Inbox { filter }) }, &mut opening);
+    let address = Address::Inbox { filter };
+    if let Some(object) = from_home {
+        event(&mut root, Event::Went { place: d::Place::Address(Address::AllHome) }, &mut opening);
+        event(
+            &mut root,
+            Event::Act { action: d::Action::Pages(d::pages::Act::Needs(d::pages::needs::Act::Open { object })) },
+            &mut opening,
+        );
+        assert!(
+            opening
+                .iter()
+                .any(|request| { matches!(request, d::Request::Show { address: shown, .. } if shown == &address) })
+        );
+    }
+    event(&mut root, Event::Went { place: d::Place::Address(address) }, &mut opening);
     let mut decided = None;
     let subject = d::forge::decided::watch(f::PROJECT, &limits().forge).unwrap();
     for request in &opening {
