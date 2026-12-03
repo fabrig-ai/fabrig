@@ -456,8 +456,13 @@ Three kinds join `forge/effects.md`'s section 1, each a row of its own:
   (`landing-turn.md`, 2), an optional member, false by default. It stores no landing: the landing's row
   holds its members, and a change's landing is derived from the live
   rows (`landing-members.md`, 2). The landing's row keeps the
-  times of its last event and its turn's start, and its latest wait
-  (`landing-waits.md`, 4).
+  times of its last event, its turn's start and its step's start, and
+  its latest wait (`landing-waits.md`, 4). Its step is the client's
+  `LandingStep` (`../client/forge/records.md`, 9), and its start is the
+  wall of the save that moved it, kept by any save that doesn't: so a
+  step that turns on a fact outside the row, judging on a member's
+  judgement, starts at the row's next save. An optional member, none
+  for a row stored before it, which says no start until the step moves.
 - **A repository's row** keeps its trains' refusals, one per train by
   its branch, each its *since* and its cause, `landings`, or `jig` with
   the refused make's number, jig's words and the retry

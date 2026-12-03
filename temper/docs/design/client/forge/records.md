@@ -315,7 +315,18 @@
     `changes`, in order (`../../domain/forge/queues.md`), each a
     `ChangesQueued`: `task`, `title` (at most 256 bytes), `ready_since`
     and, on a queue's first row, `checks_since`, when the step it is at
-    began, both nanoseconds since the epoch;
+    began, both nanoseconds since the epoch; `way`, `queue` or `turn`;
+    `in_flight`, by turn, the train's live landing
+    (`../../domain/landing-turn.md`, 2), a `TrainLanding`: its task, its
+    first `member` and that one's title, `round`, `step`, `members`, its
+    members that haven't left (`../../domain/landing.md`, 4.3), and
+    `since`, when `step` began, 0 for a landing stored before that was
+    kept; `waiting`, the queue's changes whole, before the rows' cut: a
+    train's waiting changes, none in flight, or a forge queue's every
+    change, its first among them; and `home`, whether it is the train of
+    the home repository's landing branch
+    (`../../domain/forge/adoption.md`, 12), which `status`'s `branch`
+    and `red` name (11). Past 32 queues the home's takes the last place;
   - `more`, the rows past `forge.changes_rows` (32 in `small`), counted
     across the queues, which fill in order; the changes queued are the
     rows listed and `more`;
@@ -371,7 +382,9 @@
   `record ChangesAttending { task: u64 title: bytes 256 since: u64 attention: Attention }`,
   declared after `Attention`,
   and `ChangesPanel`'s `attending: list 32 ChangesAttending = []` and
-  `attending_more: u32 = 0`.
+  `attending_more: u32 = 0`; `TrainLanding`'s `members: u16 = 0` and
+  `since: u64 = 0`; `ChangesQueue`'s `waiting: u32 = 0` and `home: bool
+  = false`.
 
   *Where each row came from* (`../../draft/archive/page-round-trips.md`, section
   4), from version 29: `ChangesQueued`, the in-flight `TrainLanding` (of
@@ -396,7 +409,8 @@
   document, so a member renamed shows at the subject's next mark.
 
   It is marked as a change enters, leaves or moves in a queue, as the step
-  of the change that owns one changes, as a branch's red changes, at each
+  of the change that owns one changes, as a train's landing moves its
+  step or loses a member, as a branch's red changes, at each
   merge, and wherever the forge saves a change into or out of its held or
   repairing step, or its hold's cause or its repair's reason changes, so
   that `attending` marks a change as it starts and clears.

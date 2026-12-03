@@ -54,7 +54,8 @@
     `away` among them; the goals', milestones' and chats' lists, from
     which Progress finds its pieces and Chats is chosen, no narrower twin
     beside them (`milestone.md`, 1, *`Domain::has_goals`*); the changes'
-    watch, which Progress and Latest read (`work.md`, 1, *Its reads*);
+    watch, which Progress, Latest and the Landing queue tile read
+    (`work.md`, 1, *Its reads*);
     and the project's `summary` (jig's `client/domain/contract/watches.md`,
     1.1), which Dashboard's tiles count with the needs watch (*Its tiles*). A move between Home and Work keeps the
     lists both hold open, as the project's needs watch is kept. The look, sent beside the
@@ -390,8 +391,8 @@
     muted; its number, 500 weight, 34 px, 28 on a phone, tabular, with
     "+" where what it counts is cut, Blocked's needs alone, since the
     summary is whole; and at its foot its lines, 12.5 px and muted, each
-    one line ending in "…" where it doesn't fit, three at most and
-    Running's six. A tile's ages and spans are `../view.md`, 6's short
+    one line ending in "…" where it doesn't fit, three at most, the
+    Landing queue's four and Running's six. A tile's ages and spans are `../view.md`, 6's short
     span, one unit rounded down, so that a line fits its tile: "58 min",
     "1 h", "3 d". In the terminal a tile is one run, its label, number
     and lines, a link. Running and Blocked count from the project's
@@ -437,12 +438,50 @@
       left. AGE is the short span of the oldest: a need's age as its
       card's from line words it, a group's from its oldest, a hold's
       `changed` or a wait's `since`: "4 on you, oldest 23 h".
-    - *Landing queue,* to `Changes`: `queued` (`../forge/records.md`, 11);
-      its lines "nothing queued" with none, then "BRANCH moved SPAN ago",
-      SPAN `last_main`'s short span, "main moved 1 h ago", or "nothing has
-      landed yet", and "BRANCH red", in the signal's colour, while `red`;
-      BRANCH is `branch`, "landing" where it is empty. *The foot* keeps the
-      full span: "main last moved 1 h 58 min ago".
+    - *Landing queue,* to `Changes` (the request of 2026-12-03): the
+      train of BRANCH, the landing branch of the project's home
+      repository (`../../domain/landing-turn.md`, 2), what a person asks of it being
+      the batch in flight, its step and for how long, and what waits
+      behind it. Its facts are the `changes` document's queue whose
+      `home` is set (`../forge/records.md`, 9), none listed reading as
+      empty, not the project's summary, which is jig's and knows no
+      train; a goal's branch is a train of its own, its landings shown
+      under the goal on Work, and another repository's train is on
+      `Changes`. Its number is the changes landing into BRANCH, whole: the
+      landing in flight's `members`, where there is one, and the queue's
+      `waiting`. Its lines, four at most, in this order:
+      - *By turn* (`way` `turn`), a landing in flight: "batch of 3
+        changes", or "batch of 1 change"; then what its `step` is doing,
+        with the short span since `since` where it says one: `preparing`
+        "preparing 2 min"; `proving` "gate running 12 min"; `probing` and
+        `probing_by_test` "bisecting 3 min"; `judging` "judging 1 min";
+        `leaving`, a round ending (`../../domain/landing.md`, 4.3),
+        "ending round 1 min"; `held` "held 20 min", in `--gf-signal`;
+        `proved`, `turn`, `recording` and `telling` "merging"; `waiting`
+        "starting"; `landed` and `cancelled`, never in flight, no line. A
+        `since` of 0, a landing stored before its step's start was kept,
+        says the words alone: "gate running". Then "4 waiting behind"
+        while `waiting` isn't 0.
+      - *By turn,* none in flight: "4 waiting", while `waiting` isn't 0.
+      - *By queue* (`way` `queue`), one change at a time
+        (`../../domain/forge/queues.md`): while `waiting` isn't 0, "1
+        change"; "checks running 4 min", the span since the first row's
+        `checks_since`, no line where that row isn't listed; then "N
+        waiting behind", N `waiting` less one, while it isn't 0.
+      - *Nothing,* none in flight and none waiting, or no queue `home`:
+        "nothing queued".
+      - *The branch line,* last: "BRANCH red", in the signal's colour,
+        while `status`'s `red`; else "BRANCH moved SPAN ago", SPAN
+        `last_main`'s short span, "main moved 1 h ago", or "nothing has
+        landed yet". BRANCH is `status`'s `branch`, "landing" where it
+        is empty.
+
+      The number and the lines above the branch line wait for `changes`,
+      the branch line for `status`; either refused too large draws the
+      tile's refusal. Its words fit the 181 px tile at 1366 x 745 and the
+      2 x 2 tiles under 760 px on one line, the longest "batch of 32
+      changes" and "main moved 59 min ago". *The foot* keeps `queued` and
+      the full span: "main last moved 1 h 58 min ago".
     - *Landed today,* to `Changes`, its number in `--gf-good`: the pieces of
       work landed into main in the person's own day, by their clock from
       its midnight, from `recent_main`. Under it the day's hours, 24 bars
@@ -643,3 +682,9 @@
 - **Progress with no purpose** (1, *Progress*): a brief written before
   purposes, or whose run named none, leaves Progress its head over an
   empty room. Default: the head alone, its room kept.
+- **The foot's count beside the Landing queue tile's** (1.1, *Its
+  tiles* and *The foot*): the foot says `queued`, every queue's waiting
+  changes, goal branches' among them, and no landing in flight, so while
+  a batch lands and nothing waits it says "nothing queued" under a tile
+  that says "batch of 3 changes". The request of 2026-12-03 asks for the
+  tile alone. Default: the foot as it is.
