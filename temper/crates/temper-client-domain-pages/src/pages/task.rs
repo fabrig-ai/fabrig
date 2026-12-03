@@ -515,6 +515,7 @@ impl Task {
             | Act::WayStop { .. }
             | Act::UseWay { .. }
             | Act::KeepWay { .. }
+            | Act::Home(_)
             | Act::SkipToBegin
             | Act::RetryPlayground
             | Act::Playground
@@ -674,6 +675,7 @@ impl Task {
             | Act::WayStop { .. }
             | Act::UseWay { .. }
             | Act::KeepWay { .. }
+            | Act::Home(_)
             | Act::SkipToBegin
             | Act::RetryPlayground
             | Act::Playground
@@ -1144,7 +1146,6 @@ impl Task {
         self.next = self.next.checked_add(1).expect("task handles fit");
         self.cards
             .push(Card {
-                from_project: None,
                 withdraw_unread: false,
                 whole: None,
                 task: None,

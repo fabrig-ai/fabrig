@@ -255,16 +255,19 @@ fn a_live_prepare_job_passes_at_the_root() {
 fn a_restored_prepare_wait_without_its_job_is_a_root_finding() {
     use temper_engine_domain_world::forge_routes::Until;
 
-    let (mut world, _, change) = preparing();
-    let row = world.root.forge().landing(change).expect("preparing row").clone();
-    // Let the landing leave its prepare wait normally and stop its merge
-    // before dispatch, so the job has ended but the landing still owns the train.
+    const SETTLE_TICKS: usize = 600;
+    let (mut world, _, landing) = preparing();
+    let row = world.root.forge().landing(landing).expect("preparing row").clone();
+    assert!(row.entries.is_empty(), "the restored prepare wait has no round write");
+    let job = world.jobs[0].run.raw();
+    // The report must come before prefix readback and proof. Let them settle,
+    // then stop the merge before dispatch so the landing still owns the train.
     world.held_merge_calls = Some(Vec::new());
     world.automatic_prepare_jobs();
     world.tick();
-    for _ in 0..200 {
+    for _ in 0..SETTLE_TICKS {
         if world.held_merge_calls.as_ref().is_some_and(|calls| !calls.is_empty())
-            && !world.root.forge().inspection_landing_stepping(change)
+            && !world.root.forge().inspection_landing_stepping(landing)
             && world.events.is_empty()
             && world.store.idle()
             && world.root.quiescent()
@@ -273,17 +276,18 @@ fn a_restored_prepare_wait_without_its_job_is_a_root_finding() {
         }
         world.tick();
     }
-    assert_eq!(world.held_merge_calls.as_ref().expect("held merges").len(), 1);
+    assert_eq!(world.held_merge_calls.as_ref().expect("held merges").len(), 1, "the turn reached its merge");
+    assert!(world.store.rows.contains_key(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(job)))));
     // Consume the poll with a live write still waking the landing. Freezing
     // the prepare wait itself would leave it unwakeable as soon as the job ends.
     world.root.hold_landings(true);
-    if let Some(poll) = world.root.forge().inspection_landing_due(change) {
+    if let Some(poll) = world.root.forge().inspection_landing_due(landing) {
         world.advance_to(Time::from_nanos(poll.as_nanos()));
     }
     world.until(Until::Ready);
     world.root.hold_landings(false);
-    assert!(!world.root.forge().inspection_landing_stepping(change));
-    assert_eq!(world.root.forge().inspection_landing_due(change), None);
+    assert!(!world.root.forge().inspection_landing_stepping(landing));
+    assert_eq!(world.root.forge().inspection_landing_due(landing), None);
 
     // Restore the stale wait in place, preserving membership and train ownership.
     engine::step(
@@ -306,7 +310,7 @@ fn a_restored_prepare_wait_without_its_job_is_a_root_finding() {
     assert_eq!(
         finding,
         format!(
-            "seed 19: at {} ns, iteration 2: engine task {change}: waits on landing: prepare with no live wake: [ended prepare job]",
+            "seed 19: at {} ns, iteration 2: engine task {landing}: waits on landing: prepare with no live wake: [ended prepare job]",
             world.env.now.as_nanos(),
         )
     );

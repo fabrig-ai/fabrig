@@ -24,7 +24,6 @@ pub fn held_pages() -> crate::pages::Pages {
         .cards_mut()
         .expect("task cards")
         .push(Card {
-            from_project: None,
             withdraw_unread: false,
             whole: None,
             task: None,

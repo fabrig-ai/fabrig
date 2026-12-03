@@ -994,7 +994,7 @@ fn delegation_links_keep_their_name_and_choose_the_shells_words() {
 fn tracked_delegations_say_started_goal_in_the_browser_alone() {
     let mut task = change();
     task.priority = Some(1);
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1 };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
     let root = root(&[task], &[CHANGE], false);
     for (words, browser) in [(fixtures::words(), false), (fixtures::browser_words(), true)] {
         let mut view =

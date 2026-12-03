@@ -89,17 +89,10 @@ pub fn card_controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words,
 pub fn needs_controls(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings) {
     controls_at(b, root, card, words, bindings, Controls::Needs);
 }
-/// Draw Release on Home's line and the remaining controls in its disclosure.
-pub fn needs_release(b: &mut Builder, root: &Domain, card: &Card, words: &Words, bindings: &mut Bindings, only: bool) {
-    controls_at(b, root, card, words, bindings, if only { Controls::Release } else { Controls::ExceptRelease });
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Controls {
     Card,
     Needs,
-    Release,
-    ExceptRelease,
 }
 fn controls_at(
     b: &mut Builder,
@@ -124,11 +117,6 @@ fn controls_at(
     }
     let mut first = true;
     for (act, word) in ACTIONS {
-        if (controls == Controls::Release && act != ActKind::Release)
-            || (controls == Controls::ExceptRelease && act == ActKind::Release)
-        {
-            continue;
-        }
         if root.pages().task().is_some() && root.pages().inbox().is_none() && act != ActKind::Release {
             continue;
         }

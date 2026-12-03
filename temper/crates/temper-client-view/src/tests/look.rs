@@ -475,7 +475,9 @@ fn the_choice_token_stays_on_the_composer_slot() {
         ))
         .expect("new chat");
     roots.push(fixtures::chat::messaging_root()).expect("chat");
-    roots.push(fixtures::task::root(jig_client::contract::ChipExecutor::Agent { charter: 1 }, None)).expect("task");
+    roots
+        .push(fixtures::task::root(jig_client::contract::ChipExecutor::Agent { charter: 1, scope: None }, None))
+        .expect("task");
     for root in &roots {
         let view = fixtures::page_view(root);
         let mut found = false;

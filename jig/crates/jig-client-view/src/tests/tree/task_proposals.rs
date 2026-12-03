@@ -25,7 +25,7 @@ fn key(proposer: Proposer) -> ProposalKey {
 }
 fn task(keys: &[ProposalKey], activity: u64) -> Task {
     let mut doc = crate::tests::tree::cards_objects::task_doc(&[]);
-    doc.chip.executor = ChipExecutor::Agent { charter: 2 };
+    doc.chip.executor = ChipExecutor::Agent { charter: 2, scope: None };
     doc.chip.phase = Phase::Running;
     *doc.chip.details = crate::tests::fixtures::chip_phase(ChipPhase::Active(RunStage::Running { attempt: 2 }));
     doc.context = None;

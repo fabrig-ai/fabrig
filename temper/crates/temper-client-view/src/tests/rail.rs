@@ -455,7 +455,7 @@ fn a_chat_is_never_goals() {
         document.project = f::PROJECT;
         document.goal = Some(GOAL_TASK);
         document.priority = Some(GOAL_PRIORITY);
-        document.chip.executor = c::ChipExecutor::Agent { charter: if asking { 37 } else { 1 } };
+        document.chip.executor = c::ChipExecutor::Agent { charter: if asking { 37 } else { 1 }, scope: None };
         deliver_document(&mut root, chat.unwrap(), c::Delivery::Task(Box::new(document)));
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
             let nav = current_names(view.tree(), look::RAIL_NAV);

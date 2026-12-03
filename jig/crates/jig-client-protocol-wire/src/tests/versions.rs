@@ -20,6 +20,38 @@ fn layout_constants_equal_the_family_fingerprints() {
 }
 
 #[test]
+fn a_chip_from_the_previous_layout_defaults_its_scope() {
+    use crate::{self as w, Record as _};
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::{Buffer, Reader};
+
+    const AGENT: &[u8] = b"family jig-client-wire 44\nrecord ChipExecutorAgent { charter: u32 }\n";
+    const RECORD: &[u8] = b"ChipExecutorAgent";
+    const CHARTER: u32 = u32::MAX;
+    // The charter, option tag and (if present) length and name.
+    const CONVERTED_BYTES: u32 = 2 * (u32::BITS / 8) + 1 + super::CHIP_SCOPE_BYTES;
+    let previous = schema::parse(AGENT).unwrap();
+    let current = schema::parse(w::CLIENT_SCHEMA.as_bytes()).unwrap();
+    let before = previous.root(RECORD, None).unwrap();
+    let after = current.root(RECORD, None).unwrap();
+    let plan = Plan::between(Mode::Read, &previous, before, &[], &current, after, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let limits = super::fixtures::limits();
+    let mut converted = Buffer::with_capacity(CONVERTED_BYTES);
+    plan.convert(&CHARTER.to_be_bytes(), &mut converted, &mut work).unwrap();
+    let mut reader = Reader::new(converted.as_slice());
+    assert_eq!(
+        w::ChipExecutorAgent::decode(&limits, &mut reader),
+        Ok(w::ChipExecutorAgent { charter: CHARTER, scope: None })
+    );
+    assert_eq!(reader.remaining(), 0);
+}
+
+#[test]
 fn template_and_inventory_names_round_trip() {
     use crate as w;
     use crate::Record as _;

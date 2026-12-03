@@ -309,9 +309,9 @@ impl Document {
                 }
             }
             Self::Status(view) => {
-                size = size.saturating_add(view.branch.len());
+                size = size.saturating_add(view.branch.len()).saturating_add(size_of_val(view.recent_main.as_ref()));
                 if let Some(brief) = &view.brief {
-                    size = size.saturating_add(brief.sentence.len()).saturating_add(brief.lede.len());
+                    size = size.saturating_add(brief.heap_bytes());
                 }
             }
             Self::Dismissals(rows) => {

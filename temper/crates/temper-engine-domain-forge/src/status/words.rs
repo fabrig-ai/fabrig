@@ -145,6 +145,8 @@ pub(super) fn specification(
     let mut signers = List::uncapped();
     for (_, change) in titles.iter().take(20) {
         append(&mut words, b"- ");
+        append(&mut words, Decimal::of(change.goal.unwrap_or(change.task)).as_bytes());
+        append(&mut words, b": ");
         append(&mut words, &change.title);
         if !change.signed.is_empty() {
             append(&mut words, b" (signed by ");

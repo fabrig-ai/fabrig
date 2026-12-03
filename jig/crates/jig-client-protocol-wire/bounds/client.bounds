@@ -196,11 +196,11 @@ ChipEndingDoneFields: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded
 ChipEndingFailedFields: ceilings encoded=65541 decoded=65536; at_most(3) encoded=8 decoded=3
 ChipEndingFields: ceilings encoded=65564 decoded=65536; at_most(3) encoded=31 decoded=3
 ChipEndingRow: ceilings encoded=65569 decoded=65536; at_most(3) encoded=36 decoded=3
-ChipExecutor: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
-ChipExecutorAgent: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
+ChipExecutor: ceilings encoded=42 decoded=32; at_most(3) encoded=13 decoded=3
+ChipExecutorAgent: ceilings encoded=41 decoded=32; at_most(3) encoded=12 decoded=3
 ChipExecutorJob: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ChipExecutorProcedure: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
-ChipFields: ceilings encoded=65824 decoded=65792; at_most(3) encoded=38 decoded=6
+ChipFields: ceilings encoded=65857 decoded=65824; at_most(3) encoded=42 decoded=9
 ChipHold: ceilings encoded=4391584 decoded=4392192; at_most(3) encoded=244 decoded=147
 ChipObservation: ceilings encoded=131114 decoded=131072; at_most(3) encoded=48 decoded=6
 ChipPhase: ceilings encoded=263 decoded=256; at_most(3) encoded=31 decoded=24
@@ -212,7 +212,7 @@ ChipPhaseOwnerFields: ceilings encoded=267 decoded=256; at_most(3) encoded=35 de
 ChipPhasePerson: ceilings encoded=27 decoded=0; at_most(3) encoded=27 decoded=0
 ChipPhaseRow: ceilings encoded=272 decoded=256; at_most(3) encoded=40 decoded=24
 ChipPhaseWaiting: ceilings encoded=262 decoded=256; at_most(3) encoded=30 decoded=24
-ChipRow: ceilings encoded=65829 decoded=65792; at_most(3) encoded=43 decoded=6
+ChipRow: ceilings encoded=65862 decoded=65824; at_most(3) encoded=47 decoded=9
 ChipWork: ceilings encoded=131081 decoded=131072; at_most(3) encoded=15 decoded=6
 ChipWorkTool: ceilings encoded=131080 decoded=131072; at_most(3) encoded=14 decoded=6
 Chips: ceilings encoded=16777220 decoded=16777216; at_most(3) encoded=7 decoded=3
@@ -417,7 +417,7 @@ Kept: ceilings encoded=1114406 decoded=1114368; at_most(3) encoded=41 decoded=3
 Keyed: ceilings encoded=1245344 decoded=1245312; at_most(3) encoded=38 decoded=6
 KeyedAnswer: ceilings encoded=16777228 decoded=16777216; at_most(3) encoded=41 decoded=36
 KindImplication: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
-Lacking: ceilings encoded=25 decoded=0; at_most(3) encoded=25 decoded=0
+Lacking: ceilings encoded=44 decoded=32; at_most(3) encoded=25 decoded=3
 LackingAgain: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LackingBudget: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 LackingCeiling: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0
@@ -427,7 +427,7 @@ LackingFailed: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 LackingGrantKind: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 LackingHoldOwner: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 LackingRequired: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-LackingTaskKind: ceilings encoded=10 decoded=0; at_most(3) encoded=10 decoded=0
+LackingTaskKind: ceilings encoded=43 decoded=32; at_most(3) encoded=14 decoded=3
 LackingTasks: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 LackingUnguarded: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Layout: ceilings encoded=35 decoded=0; at_most(3) encoded=35 decoded=0
@@ -791,7 +791,7 @@ RecurringOverlap: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Refusal: ceilings encoded=16777232 decoded=16777216; at_most(3) encoded=39 decoded=24
 RefusalAccount: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 RefusalAccountMove: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-RefusalAuthority: ceilings encoded=27 decoded=0; at_most(3) encoded=27 decoded=0
+RefusalAuthority: ceilings encoded=46 decoded=32; at_most(3) encoded=27 decoded=3
 RefusalCircle: ceilings encoded=261 decoded=256; at_most(3) encoded=29 decoded=24
 RefusalConcluded: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 RefusalDependency: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0

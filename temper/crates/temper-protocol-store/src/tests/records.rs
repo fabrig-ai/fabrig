@@ -3556,9 +3556,22 @@ fn status_rows_round_trip_all_options_and_field_bounds() {
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     for (party, project, count) in [(0, 0, 0), (7, 3, 2), (u64::MAX, u32::MAX, u64::MAX)] {
         for present in [false, true] {
+            let mut points = skein_lib::List::<Box<[u8]>>::with_capacity(u32::try_from(forge::BRIEF_POINTS).unwrap());
+            for slot in 0..points.capacity() {
+                points.push(Box::new([u8::try_from(slot).unwrap(); forge::BRIEF_POINT_BOUND])).unwrap();
+            }
+            let mut purposes = skein_lib::List::with_capacity(u32::try_from(forge::PURPOSES).unwrap());
+            for slot in 0..purposes.capacity() {
+                purposes
+                    .push(forge::Purpose {
+                        name: Box::new([u8::try_from(slot).unwrap(); forge::PURPOSE_NAME_BYTES]),
+                        pieces: Box::new([count; forge::PURPOSE_PIECES]),
+                    })
+                    .unwrap();
+            }
             let brief = present.then_some(forge::Brief {
-                sentence: Box::from([b's'; forge::BRIEF_SENTENCE_BYTES]),
-                lede: Box::from([b'l'; forge::BRIEF_LEDE_BYTES]),
+                points: points.into_boxed(),
+                purposes: purposes.into_boxed(),
                 at: Wall::from_nanos(count),
                 landed: count,
                 main: count,
@@ -3581,12 +3594,17 @@ fn status_rows_round_trip_all_options_and_field_bounds() {
                     findings: None,
                 }),
             ] {
+                let mut recent = skein_lib::List::with_capacity(u32::try_from(forge::RECENT_MAIN).unwrap());
+                for at in 0..recent.capacity() {
+                    recent.push(Wall::from_nanos(u64::from(at))).unwrap();
+                }
                 let facts = forge::Stored::ProjectFacts(forge::ProjectFacts {
                     project,
                     landed: count,
                     main: count,
                     last_landed: Wall::from_nanos(count),
                     last_main: Wall::from_nanos(count),
+                    recent_main: recent.into_boxed(),
                 });
                 let looked = forge::Stored::Looked(forge::Looked {
                     party,
@@ -3597,6 +3615,8 @@ fn status_rows_round_trip_all_options_and_field_bounds() {
                     seen_main: count,
                     next_seen: count,
                     next_seen_main: count,
+                    read: present.then_some(Wall::from_nanos(count)),
+                    read_main: if present { count } else { 0 },
                 });
                 let person = forge::Stored::PersonBrief(forge::PersonBrief {
                     party,
@@ -3621,8 +3641,8 @@ fn status_findings_row(brief: Option<[u8; 32]>, running: Option<[u8; 32]>) -> fo
         project: 1,
         unpaid: None,
         brief: Some(forge::Brief {
-            sentence: b"Findings remain".as_slice().into(),
-            lede: Box::new([]),
+            points: Box::new([b"Findings remain".as_slice().into()]),
+            purposes: Box::default(),
             at: Wall::EPOCH,
             landed: 0,
             main: 0,
@@ -3682,6 +3702,82 @@ fn status_written_before_findings_marks_defaults_to_none() {
     }
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     assert_eq!(records::decode(&bytes, &bounds), Ok(row));
+}
+
+#[test]
+fn status_written_before_points_read_marks_and_recent_landings_reads_at_current_layout() {
+    use skein_codec::{layout, schema};
+    let current = temper_protocol_store_codec::SCHEMA;
+    let before = current
+        .replace("first was sentence: bytes 200 dropped lede: bytes 600 = 0x", "sentence: bytes 200 lede: bytes 600")
+        .replace(" more: list 3 bytes 200 = [] purposes: list 4 StatusPurpose = []", "")
+        .replace("record StatusPurpose { name: bytes 80 pieces: list 16 u64 }\n", "")
+        .replace(" recent_main: list 512 u64 = []", "")
+        .replace(" read: option u64 = none read_main: u64 = 0", "");
+    let old = schema::parse(before.as_bytes()).unwrap();
+    let new = schema::parse(current.as_bytes()).unwrap();
+    let (old_root, new_root) = (old.root(b"Row", None).unwrap(), new.root(b"Row", None).unwrap());
+    // The two-way planner matches `was` on the source as well as on the target.
+    let write_old = layout::Plan::between(layout::Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let upgrade = layout::Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
+    assert!(!write_old.keeps() && !upgrade.keeps());
+
+    let at = Wall::from_nanos(45);
+    let facts = forge::Stored::ProjectFacts(forge::ProjectFacts {
+        project: 6,
+        landed: 10,
+        last_landed: at,
+        main: 4,
+        last_main: at,
+        recent_main: Box::default(),
+    });
+    let looked = forge::Stored::Looked(forge::Looked {
+        party: 8,
+        project: 6,
+        previous: Some(Wall::EPOCH),
+        latest: at,
+        seen: 1,
+        next_seen: 10,
+        seen_main: 2,
+        next_seen_main: 4,
+        read: None,
+        read_main: 0,
+    });
+    let person = forge::Stored::PersonBrief(forge::PersonBrief {
+        party: 8,
+        project: 6,
+        running: None,
+        unpaid: None,
+        brief: Some(forge::Brief {
+            points: Box::new([b"S".as_slice().into()]),
+            purposes: Box::default(),
+            at,
+            landed: 9,
+            main: 3,
+            findings: Some([7; 32]),
+        }),
+    });
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let mut work = layout::Workspace::new();
+    let mut old_bytes = skein_lib::Buffer::with_capacity(131_072);
+    let mut output = skein_lib::Buffer::with_capacity(131_072);
+    for row in [facts, looked, person] {
+        assert!(work.fit(&write_old));
+        write_old.convert(&records::encode(&row), &mut old_bytes, &mut work).unwrap();
+        let old_bytes = old_bytes.as_slice();
+        // The reverse plan writes an empty old lede. Write "L" there to pin that it is dropped, not read as a point.
+        let legacy;
+        let wire = if let forge::Stored::PersonBrief(_) = &row {
+            let lede = skein_lib::bytes::find(old_bytes, b"\0\0\0\x01S\0\0\0\0").unwrap() + 5;
+            legacy = skein_lib::bytes::concat(&[&old_bytes[..lede], b"\0\0\0\x01L", &old_bytes[lede + 4..]]);
+            legacy.as_ref()
+        } else {
+            old_bytes
+        };
+        assert!(work.fit(&upgrade));
+        upgrade.convert(wire, &mut output, &mut work).unwrap();
+        assert_eq!(records::decode(output.as_slice(), &bounds), Ok(row));
+    }
 }
 
 fn away_row(present: bool, party: u64, project: u32, at: u64) -> forge::Away {
@@ -5017,7 +5113,7 @@ fn project_facts_written_with_a_brief_and_run_decode_with_both_dropped() {
     }
     let family = family.unwrap();
     let before = family.current.replace(
-        "record ProjectFacts { project: u32 landed: u64 last_landed: u64 main: u64 = 0 last_main: u64 = 0 }",
+        "record ProjectFacts { project: u32 landed: u64 last_landed: u64 main: u64 = 0 last_main: u64 = 0 recent_main: list 512 u64 = [] }",
         "record ProjectFacts { project: u32 landed: u64 last_landed: u64 brief: option StatusBrief running: option StatusRunning }",
     );
     assert_ne!(before, family.current);
@@ -5029,10 +5125,12 @@ fn project_facts_written_with_a_brief_and_run_decode_with_both_dropped() {
         main: 0,
         last_landed: Wall::from_nanos(u64::MAX),
         last_main: Wall::EPOCH,
+        recent_main: Box::default(),
     });
     let brief = v25::StatusBrief {
-        sentence: b"Project's old brief".as_slice().into(),
-        lede: b"Not any person's".as_slice().into(),
+        first: b"Project's old brief".as_slice().into(),
+        more: skein_lib::List::with_capacity(0),
+        purposes: skein_lib::List::with_capacity(0),
         at: 11,
         landed: 7,
         main: 7,
@@ -5040,8 +5138,8 @@ fn project_facts_written_with_a_brief_and_run_decode_with_both_dropped() {
     };
     let run = v25::StatusRunning { task: Some(19), landed: 9, since: 13, findings: Some([5; 32]), main: 9 };
     let facts_bytes = records::encode(&facts);
-    // The earlier record's prefix ends before main and last_main.
-    let prefix = &facts_bytes[..facts_bytes.len() - 2 * size_of::<u64>()];
+    // The earlier record's prefix ends before main, last_main and the empty recent list.
+    let prefix = &facts_bytes[..facts_bytes.len() - 2 * size_of::<u64>() - size_of::<u32>()];
     let mut bytes = skein_lib::Writer::new(
         prefix.len()
             + usize::try_from(brief.measure(&v25::CEILINGS).unwrap() + run.measure(&v25::CEILINGS).unwrap()).unwrap()

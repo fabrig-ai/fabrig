@@ -1,13 +1,8 @@
-use super::{
-    Address, Belongs, Event, Fixture, Item, Place, Request, c, card, f, facts, goal, list, queued, w, wall, wire, work,
-};
-use crate::pages::{
-    attention::{Attention, Need, Waits},
-    home,
-};
+use super::{Belongs, Fixture, Item, c, card, f, facts, goal, list, queued, w, wall, wire, work};
+use crate::pages::attention::{Attention, Need, Waits};
 use crate::tests::{approvals, documents};
-use jig_client::{Down, Readable, Up};
-use skein_lib::{List, Queue, Token};
+use jig_client::Up;
+use skein_lib::{List, Queue};
 use temper_client_protocol_wire::v1::Record;
 
 const HELD_GOAL: u64 = 1; // Owns the fixture's first queued change.
@@ -215,25 +210,8 @@ fn deliver_question(fixture: &mut Fixture, row: c::InboxEntry, goals: &[u64]) {
         .up(Up::Watched { watch: fixture.needs, event: c::WatchEvent::Delivered(c::Delivery::Inbox(Box::new(inbox))) });
 }
 
-fn go_home(fixture: &mut Fixture) {
-    super::super::welcome::event(
-        &mut fixture.root,
-        Event::Went { place: Place::Address(Address::Home { project: f::PROJECT }) },
-    );
-}
-
-fn stand_attention(fixture: &Fixture) -> List<(Item, Option<Attention>)> {
-    let facts = work::facts(&fixture.root, f::PROJECT).expect("Work facts on Home");
-    let stand = home::stand(&facts, &work::place(&facts, wall(NOW)), None);
-    let mut lines = List::with_capacity(stand.lines.len());
-    for line in stand.lines.into_boxed() {
-        lines.push((line.item, line.attention)).unwrap();
-    }
-    lines
-}
-
 #[test]
-fn inline_questions_mark_the_asking_goal_once_on_work_and_home() {
+fn inline_questions_mark_the_asking_goal_once_on_work() {
     for goals in [&[CHAT][..], &[CHAT, WAITING_GOAL][..]] {
         let (mut fixture, mut row, question) = asking_fixture();
         row.card = Some(c::Card::Question(question));
@@ -247,43 +225,7 @@ fn inline_questions_mark_the_asking_goal_once_on_work_and_home() {
             cards.push((card.item, card.attention)).unwrap();
         }
         assert_eq!(cards.as_slice(), expected);
-        go_home(&mut fixture);
-        assert_eq!(stand_attention(&fixture).as_slice(), expected);
     }
-}
-
-fn question_read(out: &Queue<Request>) -> Token {
-    for request in out {
-        if let Request::Unlinked {
-            request:
-                jig_client::UnlinkedRequest::Down {
-                    down: Down::Read { read, what: Readable::Jig(c::Read::Question { task: CHAT, message: QUESTION }) },
-                },
-        } = request
-        {
-            return *read;
-        }
-    }
-    panic!("Home's left-off card read");
-}
-
-#[test]
-fn left_off_questions_name_the_asking_goal_only_once_held() {
-    let (mut fixture, mut row, question) = asking_fixture();
-    go_home(&mut fixture);
-    fixture.out = Queue::uncapped();
-    row.card = Some(c::Card::LeftOff);
-    deliver_question(&mut fixture, row, &[CHAT]);
-    let read = question_read(&fixture.out);
-    let before = stand_attention(&fixture);
-    fixture.answer(read, c::ReadValue::Question(question));
-    let after = stand_attention(&fixture);
-
-    assert_eq!(before.as_slice(), [(Item::Goal(ORDINARY_GOAL), None), (Item::Goal(WAITING_GOAL), None)]);
-    assert_eq!(
-        after.as_slice(),
-        [(Item::Goal(WAITING_GOAL), Some(waited(ONE_QUESTION, true, FIRST))), (Item::Goal(ORDINARY_GOAL), None)]
-    );
 }
 
 fn assert_flight_order(fixture: &Fixture, expected: &[Item]) {
@@ -298,16 +240,10 @@ fn assert_order(facts: &work::Facts, expected: &[Item]) {
         cards.push(card.item).unwrap();
     }
     assert_eq!(cards.as_slice(), expected, "Work");
-    let stand = home::stand(facts, &placed, None);
-    let mut lines = List::with_capacity(stand.lines.len());
-    for line in &stand.lines {
-        lines.push(line.item).unwrap();
-    }
-    assert_eq!(lines.as_slice(), expected, "Home");
 }
 
 #[test]
-fn in_flight_and_stand_keep_start_order_through_watch_updates() {
+fn in_flight_keeps_start_order_through_watch_updates() {
     const OLD: u64 = 10;
     const MILESTONE: u64 = 17;
     const CHILD: u64 = 18;

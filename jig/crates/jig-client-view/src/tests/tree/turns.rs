@@ -53,7 +53,7 @@ fn ready_task(task: u64) -> (Fixture, jig_client::Handle, jig_client::Handle, ji
             .unwrap();
     let mut doc = crate::tests::tree::cards_objects::task_doc(&[ActKind::Message]);
     doc.chip.task = task;
-    doc.chip.executor = ChipExecutor::Agent { charter: 2 };
+    doc.chip.executor = ChipExecutor::Agent { charter: 2, scope: None };
     doc.chip.phase = Phase::Running;
     *doc.chip.details = crate::tests::fixtures::chip_phase(ChipPhase::Active(RunStage::Running { attempt: 2 }));
     doc.context.as_mut().expect("supplied task context").runtime =

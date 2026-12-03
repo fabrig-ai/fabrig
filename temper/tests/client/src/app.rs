@@ -305,6 +305,7 @@ impl App for Temper {
                 | domain::Event::Start { .. }
                 | domain::Event::Client { .. }
                 | domain::Event::Forge(_)
+                | domain::Event::Visibility { .. }
                 | domain::Event::ScreenLeft
                 | domain::Event::LookKept { .. }
                 | domain::Event::SignInKept { .. }
@@ -494,6 +495,7 @@ impl App for Temper {
             | domain::Event::Start { .. }
             | domain::Event::Went { .. }
             | domain::Event::Returned { .. }
+            | domain::Event::Visibility { .. }
             | domain::Event::Act { .. }
             | domain::Event::Forge(_)
             | domain::Event::AccountKey { .. }

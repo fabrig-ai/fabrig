@@ -305,7 +305,7 @@ pub(crate) fn overview(b: &mut Builder, client: &Borrowed<'_>, doc: &Task, words
     slots(b, doc, TaskSection::Overview, words, bindings);
     match doc.chip.executor {
         ChipExecutor::Job { kind } => words.text(b, JigPhrase::Job, &[Hole::Number(u64::from(kind))]),
-        ChipExecutor::Agent { charter } => words.text(b, JigPhrase::Charter, &[Hole::Number(u64::from(charter))]),
+        ChipExecutor::Agent { charter, .. } => words.text(b, JigPhrase::Charter, &[Hole::Number(u64::from(charter))]),
         ChipExecutor::Party { .. } | ChipExecutor::Role { .. } => {
             if let Some(id) = objects.find(ObjectKey::PersonTask(doc.chip.task))
                 && !client.owes(id)

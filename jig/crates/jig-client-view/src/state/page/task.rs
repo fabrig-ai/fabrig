@@ -384,7 +384,7 @@ pub(crate) fn document(domain: &mut Ui, env: &Env<crate::Config>, out: &mut Queu
         | None => return,
     };
     let project = task.project;
-    let executor = task.chip.executor;
+    let executor = &task.chip.executor;
     let phase = task.chip.phase;
     let proposals = task.proposals.clone();
     let activity = task.activity;

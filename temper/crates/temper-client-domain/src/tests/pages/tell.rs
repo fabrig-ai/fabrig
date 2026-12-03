@@ -428,7 +428,7 @@ fn tell_skips_an_ask_temper_chat_but_keeps_other_chats_and_talks() {
         go(&mut root, work.clone());
         let out = go(&mut root, address.clone());
         let mut task = prover();
-        task.chip.executor = c::ChipExecutor::Agent { charter: if asking { 14 } else { 15 } };
+        task.chip.executor = c::ChipExecutor::Agent { charter: if asking { 14 } else { 15 }, scope: None };
         watched_task(&mut root, &out, task);
         go(&mut root, Address::Tell { project: 1 });
         let expected = if asking && address == (Address::Chat { task: 52 }) { work } else { address };

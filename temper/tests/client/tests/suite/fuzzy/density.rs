@@ -63,6 +63,12 @@ impl World {
                 Down::Open { watch, subject, .. } => {
                     self.watches.push((*watch, subject.clone()));
                     self.pending.push(Up::Watched { watch: *watch, event: c::WatchEvent::Opened });
+                    if let Watchable::Jig(c::Subject::Inbox { project: Some(project), .. }) = subject {
+                        self.pending.push(Up::Watched {
+                            watch: *watch,
+                            event: c::WatchEvent::Delivered(self.inbox_document(Some(*project))),
+                        });
+                    }
                     if let Watchable::Jig(c::Subject::Tasks { .. }) = subject {
                         self.pending.push(Up::Watched {
                             watch: *watch,
@@ -182,26 +188,32 @@ impl World {
     }
 
     fn inbox(&mut self) {
-        let entries = List::from_boxed(self.entries.clone().into_boxed_slice());
-        self.deliver(
-            &Watchable::Jig(c::Subject::Inbox {
-                window: self.root.pages().inbox().expect("Home or Needs you owns an inbox").window,
-                project: None,
-                parts: List::with_capacity(0),
-            }),
-            c::Delivery::Inbox(Box::new(c::Inbox {
-                party: 1,
-                cached_needs: entries.len(),
-                needs: entries,
-                updates: List::with_capacity(0),
-                next: None,
-                cached_updates: c::Count { value: 0, limited: false },
-                results_seen: 0,
-                updates_time_complete: true,
-                selection: None,
-            })),
-        );
+        for (watch, subject) in &self.watches {
+            if let Watchable::Jig(c::Subject::Inbox { project, .. }) = subject {
+                self.pending.push(Up::Watched {
+                    watch: *watch,
+                    event: c::WatchEvent::Delivered(self.inbox_document(*project)),
+                });
+            }
+        }
         self.drain();
+    }
+
+    fn inbox_document(&self, project: Option<u32>) -> c::Delivery {
+        let entries =
+            self.entries.iter().filter(|row| project.is_none_or(|p| row.shows_in(p))).cloned().collect::<Vec<_>>();
+        let entries = List::from_boxed(entries.into_boxed_slice());
+        c::Delivery::Inbox(Box::new(c::Inbox {
+            party: 1,
+            cached_needs: entries.len(),
+            needs: entries,
+            updates: List::with_capacity(0),
+            next: None,
+            cached_updates: c::Count { value: 0, limited: false },
+            results_seen: 0,
+            updates_time_complete: true,
+            selection: None,
+        }))
     }
 
     fn accounts(&mut self) {
@@ -428,8 +440,12 @@ impl World {
         let seen = self.rng.below(4);
         let previous = (self.rng.below(3) != 0).then_some(2 * SECOND);
         let brief = (self.rng.below(3) != 0).then(|| w::StatusBrief {
-            sentence: b"A change landed.".as_slice().into(),
-            lede: b"The change is ready. More follows.".as_slice().into(),
+            points: List::from_boxed(Box::new([
+                b"A change landed.".as_slice().into(),
+                b"The change is ready. More follows.".as_slice().into(),
+            ])),
+
+            purposes: List::with_capacity(0),
             at: self.rng.below(5) * SECOND,
             landed,
             main: landed,
@@ -443,6 +459,10 @@ impl World {
             previous,
             last_landed: (landed > 0).then_some(SECOND),
             last_main: (landed > 0).then_some(SECOND),
+            read: None,
+            read_main: 0,
+            writing: false,
+            recent_main: List::with_capacity(0),
             brief,
             queued: 0,
             red: false,
@@ -516,7 +536,13 @@ impl World {
 
     fn settings(&mut self, project: u32) {
         let before = self.open();
-        if before.iter().any(|object| self.approvals.iter().any(|row| *object == c::ObjectKey::Task(row.task))) {
+        let home = match *self.root.pages().address() {
+            Address::Home { project } => Some((project, self.project_count(project))),
+            _ => None,
+        };
+        if self.approvals.iter().any(|row| {
+            before.contains(&c::ObjectKey::Task(row.task)) || home.is_some_and(|(project, _)| project == row.project)
+        }) {
             self.observed.insert("settings with approval");
         }
         self.revision += 1;
@@ -573,11 +599,22 @@ impl World {
                 "the client consumed the settings revision"
             );
         }
-        check_settings(&before, &self.open(), &self.approvals);
+        if let Some((project, count)) = home {
+            assert_eq!(self.project_count(project), count, "a settings revision keeps the project needs count");
+        } else {
+            check_settings(&before, &self.open(), &self.approvals);
+        }
+    }
+
+    fn project_count(&self, project: u32) -> u32 {
+        pages::rail::facts(&self.root, project, self.env.wall).needs
     }
 
     fn open(&self) -> Vec<c::ObjectKey> {
-        let inbox = self.root.pages().inbox().expect("Home or Needs you owns an inbox");
+        let Some(inbox) = self.root.pages().inbox() else {
+            assert!(matches!(self.root.pages().address(), Address::Home { .. }), "card pages own an inbox");
+            return Vec::new();
+        };
         self.root.pages().needs().needs(inbox, self.root.forge().approvals()).iter().map(|need| need.object()).collect()
     }
 
@@ -606,9 +643,30 @@ impl World {
     }
 
     fn check(&mut self) {
+        let needs_facts = parts::needs_facts(&self.root, self.env.wall);
+        if let Address::Home { project } = *self.root.pages().address() {
+            assert!(self.root.pages().inbox().is_none(), "project Home has no card list");
+            let page = home::facts(&self.root, project, self.env.wall);
+            let decisions = page.decided.as_ref().map_or(0, |away| away.rows.len());
+            let showing = page.decided.as_ref().map_or(0, |away| away.showing);
+            assert_eq!(
+                usize::try_from(showing).expect("small decision count"),
+                if page.to_begin() { 0 } else { self.showing(Some(project)) },
+                "project decisions within their day"
+            );
+            let brief_lines = page.brief().map_or(0, |brief| {
+                assert!(!brief.points.is_empty(), "the brief has words");
+                1
+            });
+            assert_eq!(brief_lines, usize::from(fresh(&page.status)), "only a new brief shows");
+            let facts = page.parts_facts();
+            self.observe_home(&facts, brief_lines);
+            check_rules(Some(&facts), &needs_facts);
+            check_content(Some(&facts), &needs_facts, brief_lines, decisions, 0, 0);
+            return;
+        }
         let Some(inbox) = self.root.pages().inbox() else { return };
         let open = self.open();
-        let needs_facts = parts::needs_facts(&self.root, self.env.wall);
         let tell_project =
             if let Address::Inbox { filter } = self.root.pages().address() { filter.project } else { None };
         let tell_ready = tell_project.is_some_and(|project| pages::tell::goes(&self.root, project, None).is_some());
@@ -656,22 +714,6 @@ impl World {
                 assert_eq!(brief_lines, fresh_projects, "one line per new brief across at most four projects");
                 (page.parts_facts(), brief_lines, page.decided.len(), page.projects.len())
             }
-            Address::Home { project } => {
-                let page = home::facts(&self.root, project, self.env.wall);
-                let decisions = page.decided.as_ref().map_or(0, |away| away.rows.len());
-                let showing = page.decided.as_ref().map_or(0, |away| away.showing);
-                assert_eq!(
-                    usize::try_from(showing).expect("small decision count"),
-                    if page.to_begin() { 0 } else { self.showing(Some(project)) },
-                    "project decisions within their day"
-                );
-                let brief_lines = page.brief().map_or(0, |brief| {
-                    assert!(!brief.lede.is_empty(), "the brief has words");
-                    1
-                });
-                assert_eq!(brief_lines, usize::from(fresh(&page.status)), "only a new brief shows");
-                (page.parts_facts(), brief_lines, decisions, 0)
-            }
             Address::Inbox { .. } => {
                 assert_eq!(
                     usize::try_from(needs_facts.showing).expect("small decision count"),
@@ -685,15 +727,19 @@ impl World {
             }
             _ => unreachable!("density walks Home and Needs you"),
         };
-        self.observed.insert(if facts.to_begin { "To begin" } else { "everyday Home" });
-        self.observed.insert(if facts.open > 3 { "N more" } else { "at most three cards" });
-        self.observed.insert(if facts.showing > 0 { "decisions showing" } else { "no decisions" });
-        self.observed.insert(if facts.brief { "new brief" } else { "no new brief" });
-        assert_eq!(facts.brief, brief_lines > 0, "fresh brief facts, step {}", self.step);
         assert_eq!(needs_facts.known, inbox.known());
         check_rules(Some(&facts), &needs_facts);
         check_content(Some(&facts), &needs_facts, brief_lines, decisions, projects, open.len());
         check_cards(self, &open, facts.open);
+        self.observe_home(&facts, brief_lines);
+    }
+
+    fn observe_home(&mut self, facts: &parts::HomeFacts, brief_lines: usize) {
+        self.observed.insert(if facts.to_begin { "To begin" } else { "everyday Home" });
+        self.observed.insert(if facts.across && facts.open > 3 { "N more" } else { "at most three cards" });
+        self.observed.insert(if facts.showing > 0 { "decisions showing" } else { "no decisions" });
+        self.observed.insert(if facts.brief { "new brief" } else { "no new brief" });
+        assert_eq!(facts.brief, brief_lines > 0, "fresh brief facts, step {}", self.step);
     }
 }
 
@@ -712,9 +758,9 @@ fn check_rules(home: Option<&parts::HomeFacts>, needs: &parts::NeedsFacts) {
             parts::home(facts),
             parts::HomeParts {
                 brief: facts.brief && !facts.to_begin,
-                needs: facts.open != 0 && !facts.to_begin,
-                decided: facts.showing != 0 && !facts.to_begin,
-                stand: !facts.across && facts.standing != 0 && !facts.to_begin,
+                needs: facts.across && facts.open != 0 && !facts.to_begin,
+                decided: facts.across && facts.showing != 0 && !facts.to_begin,
+                frame: !facts.across && !facts.to_begin,
                 projects: facts.across && facts.projects > 1,
                 follows: facts.across && facts.follows > 0,
                 ask: !facts.to_begin,
@@ -746,8 +792,12 @@ fn check_content(
     if let Some(facts) = home {
         let shown = parts::home(facts);
         assert_eq!(shown.brief, brief_lines > 0 && !facts.to_begin, "brief has a line, or no new line is hidden");
-        assert_eq!(shown.needs, open > 0 && !facts.to_begin, "Needs you has a card, or no open card is hidden");
-        assert_eq!(shown.decided, decisions > 0 && !facts.to_begin, "Decided for you has a row");
+        assert_eq!(
+            shown.needs,
+            facts.across && open > 0 && !facts.to_begin,
+            "Needs you has a card, or no open card is hidden"
+        );
+        assert_eq!(shown.decided, facts.across && decisions > 0 && !facts.to_begin, "Decided for you has a row");
         assert_eq!(shown.projects, facts.across && projects >= 2, "Projects has at least two rows");
         assert_eq!(shown.follows, facts.across && facts.follows > 0, "What follows what has a box");
     } else {
@@ -796,7 +846,7 @@ fn check_cards(world: &World, open: &[c::ObjectKey], count: u32) {
     }
 }
 
-fn check_unpaid_line(world: &mut World, view: &mut temper_client_view::View) {
+fn check_unpaid_line(world: &mut World, view: &temper_client_view::View) {
     let expected = match *world.root.pages().address() {
         Address::Home { project } => {
             let page = home::facts(&world.root, project, world.env.wall);
@@ -809,7 +859,6 @@ fn check_unpaid_line(world: &mut World, view: &mut temper_client_view::View) {
         Address::AllHome | Address::Inbox { .. } => false,
         _ => unreachable!("density pages"),
     };
-    temper_client_view::build(view, &world.root, world.env.wall, &mut Queue::uncapped());
     let count = view
         .tree()
         .nodes()
@@ -821,15 +870,37 @@ fn check_unpaid_line(world: &mut World, view: &mut temper_client_view::View) {
     world.observed.insert(if expected { "unpaid line" } else { "no unpaid line" });
 }
 
-fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) {
+fn check_approval_sizes(world: &mut World, view: &temper_client_view::View) {
     use temper_client_view::look;
+    if let Address::Home { project } = *world.root.pages().address() {
+        let expected = world
+            .entries
+            .iter()
+            .filter(|row| row.shows_in(project) && !world.answered.contains(&row.card_key()))
+            .count()
+            + world.approvals.iter().filter(|row| row.project == project).count();
+        assert_eq!(
+            usize::try_from(world.project_count(project)).expect("bounded project count"),
+            expected,
+            "the rail counts each project need once"
+        );
+        assert!(
+            !view
+                .tree()
+                .nodes()
+                .iter()
+                .any(|node| node.styles.as_slice().contains(&look::NEED_CARD)
+                    || node.styles.as_slice().contains(&look::ASK)),
+            "project Home leaves cards on Needs you"
+        );
+        return;
+    }
     let inbox = world.root.pages().inbox().expect("density inbox");
     let visible = match *world.root.pages().address() {
         Address::Inbox { .. } => {
             world.root.pages().needs().shown(inbox, world.root.forge().approvals()).into_iter().collect::<Vec<_>>()
         }
-        Address::Home { project } if home::facts(&world.root, project, world.env.wall).to_begin() => Vec::new(),
-        Address::AllHome | Address::Home { .. } => {
+        Address::AllHome => {
             world.root.pages().needs().needs(inbox, world.root.forge().approvals()).iter().copied().take(3).collect()
         }
         _ => unreachable!("density pages"),
@@ -844,7 +915,6 @@ fn check_approval_sizes(world: &mut World, view: &mut temper_client_view::View) 
     if expected.is_empty() {
         return;
     }
-    temper_client_view::build(view, &world.root, world.env.wall, &mut Queue::uncapped());
     let nodes = view.tree().nodes();
     let cards: Vec<_> = nodes
         .iter()
@@ -1042,8 +1112,9 @@ fn sweep(seed: u64, words: &temper_client_view::words::Words) -> BTreeSet<&'stat
             _ => unreachable!("seventeen generator moves"),
         }
         world.drain();
-        check_unpaid_line(&mut world, &mut view);
-        check_approval_sizes(&mut world, &mut view);
+        temper_client_view::build(&mut view, &world.root, world.env.wall, &mut Queue::uncapped());
+        check_unpaid_line(&mut world, &view);
+        check_approval_sizes(&mut world, &view);
     }
     world.observed
 }

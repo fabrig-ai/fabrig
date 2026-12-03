@@ -2,6 +2,8 @@
 
 2026-12-03. Where the design lags or departs from [home-for-a-person.md](home-for-a-person.md).
 
+- **Design departs:** 3 and 4: a project's Home draws no Needs you and no Decided for you, which stay on the Needs you page and on Home on All projects, and its brief is up to four points of one line each, not a sentence and two more (`../client/pages/home.md`, 1, *Home on any project*; `../domain/forge/attention.md`, 3). Decided by draft-11, 2026-12-02.
+
 Section 3 is designed, milestone H1 of `home-for-a-person.execution.md` (`../client/pages/home.md`, 1; `../client/pages/needs-you.md`, 1; `../client/pages/work.md`, 1); the rest is carried out there, with `milestones.md`.
 
 Section 3's title cut past 80 characters holds on every line, row and card that names a task by its title, not on Goals' rows alone, by Work's one function (`../client/pages/shared-behaviour.md`, 1, *A task's title on a line*); a task's own page keeps its whole first line as its heading.

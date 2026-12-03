@@ -1134,7 +1134,8 @@ fn rows_written_before_main_counts_default_them_to_zero() {
     assert_ne!(before, fixtures::layouts::BINARY);
     let mut previous = Dev::with_layout(&before);
     let at = Wall::from_nanos(123);
-    let facts = d::ProjectFacts { project: 1, landed: 9, last_landed: at, main: 3, last_main: at };
+    let facts =
+        d::ProjectFacts { project: 1, landed: 9, last_landed: at, main: 3, last_main: at, recent_main: Box::default() };
     let looked = d::Looked {
         party: 7,
         project: 1,
@@ -1144,10 +1145,12 @@ fn rows_written_before_main_counts_default_them_to_zero() {
         next_seen: 9,
         seen_main: 1,
         next_seen_main: 3,
+        read: None,
+        read_main: 0,
     };
     let brief = d::Brief {
-        sentence: b"Earlier brief".as_slice().into(),
-        lede: Box::new([]),
+        points: Box::new([b"Earlier brief".as_slice().into()]),
+        purposes: Box::default(),
         at,
         landed: 5,
         findings: Some([2; 32]),

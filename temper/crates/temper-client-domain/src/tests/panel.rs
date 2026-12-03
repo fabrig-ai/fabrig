@@ -125,7 +125,7 @@ fn only_a_forge_procedure_document_opens_its_projects_panel() {
     for (executor, watches) in [
         (PROCEDURE, true),
         (c::ChipExecutor::Procedure { connector: f::FORGE, kind: 1 }, true),
-        (c::ChipExecutor::Agent { charter: 1 }, false),
+        (c::ChipExecutor::Agent { charter: 1, scope: None }, false),
         (c::ChipExecutor::Party { party: f::PARTY }, false),
         (c::ChipExecutor::Role { project: PROJECT, role: 1 }, false),
         (c::ChipExecutor::Procedure { connector: f::FORGE + 1, kind: 1 }, false),
@@ -133,7 +133,7 @@ fn only_a_forge_procedure_document_opens_its_projects_panel() {
         let (mut root, task) = before_document();
         assert!(root.forge().panel().is_none(), "before its document");
         assert_eq!(
-            family_open(&mut document(&mut root, task, TASK, executor), TASK).is_some(),
+            family_open(&mut document(&mut root, task, TASK, executor.clone()), TASK).is_some(),
             watches,
             "{executor:?}"
         );

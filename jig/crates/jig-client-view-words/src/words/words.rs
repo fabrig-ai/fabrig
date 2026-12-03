@@ -114,9 +114,9 @@ impl Words {
         self.status(b, JigPhrase::AnswersFull, &[Hole::Number(u64::from(held)), Hole::Wall(room_at)]);
     }
     /// Say the executor kind; its connector content belongs in a slot.
-    pub fn executor(&self, b: &mut Builder, executor: ChipExecutor) {
+    pub fn executor(&self, b: &mut Builder, executor: &ChipExecutor) {
         let phrase = match executor {
-            ChipExecutor::Job { kind } => return self.text(b, JigPhrase::Job, &[Hole::Number(u64::from(kind))]),
+            ChipExecutor::Job { kind } => return self.text(b, JigPhrase::Job, &[Hole::Number(u64::from(*kind))]),
             ChipExecutor::Agent { .. } => JigPhrase::Agent,
             ChipExecutor::Procedure { .. } => JigPhrase::Procedure,
             ChipExecutor::Party { .. } => JigPhrase::Person,
