@@ -43,6 +43,7 @@ fn recipes(revision: u64, max: u32) -> Recipes {
     root.delegates = Box::new([Edge { recipe: b"child".as_slice().into(), at_most: Some(max) }]);
     Recipes {
         name: b"sample".as_slice().into(),
+        shown: Box::new([]),
         source: b"application source".as_slice().into(),
         revision,
         parameters: Box::new([]),
@@ -349,10 +350,37 @@ fn a_stored_work_keeps_its_short_person_report_template() {
 }
 
 #[test]
+fn work_keeps_empty_and_full_utf8_shown_names() {
+    const ROOT: u64 = 1;
+    // Two bytes per character, filling the recipe shown-name limit.
+    const CHARACTERS: usize = 60;
+    let empty: Box<[u8]> = Box::new([]);
+    for shown in [empty, "é".as_bytes().repeat(CHARACTERS).into_boxed_slice()] {
+        let mut h = Harness::new();
+        let mut set = recipes(1, 1);
+        set.shown = shown.clone();
+        h.make(vec![root(set)]);
+        assert_eq!(h.domain.work(ROOT).expect("admitted work").shown, shown);
+    }
+}
+
+#[test]
+fn a_batch_charges_the_work_recipes_shown_name() {
+    const SHOWN_BYTES: usize = 120; // The full shown name (recipes.md, 2).
+    let mut member = root(recipes(1, 1));
+    let empty = crate::batch_bytes(core::slice::from_ref(&member)).expect("batch with no shown name");
+    member.recipes.as_mut().expect("work recipes").shown = Box::new([b'x'; SHOWN_BYTES]);
+    assert_eq!(crate::batch_bytes(&[member]), Some(empty + skein_lib::len_u64(SHOWN_BYTES)));
+}
+
+#[test]
 fn invalid_work_definitions_name_the_section_two_fault() {
     use crate::InvalidRecipe;
+    const OVER_SHOWN_BYTES: usize = 121; // One past the shown-name limit (recipes.md, 2).
     for (fault, words) in [
         (InvalidRecipe::Name, b"invalid name".as_slice()),
+        (InvalidRecipe::ShownBound, b"shown name exceeds its bound"),
+        (InvalidRecipe::ShownText, b"shown name is not UTF-8"),
         (InvalidRecipe::Source, b"source exceeds its bound"),
         (InvalidRecipe::Count, b"recipe count is outside 1 to 8"),
         (InvalidRecipe::Duplicate, b"repeated recipe name"),
@@ -365,6 +393,8 @@ fn invalid_work_definitions_name_the_section_two_fault() {
         let mut set = recipes(1, 3);
         match fault {
             InvalidRecipe::Name => set.recipes[0].name = b"Start".as_slice().into(),
+            InvalidRecipe::ShownBound => set.shown = Box::new([b'x'; OVER_SHOWN_BYTES]),
+            InvalidRecipe::ShownText => set.shown = Box::new([0xff]),
             InvalidRecipe::Source => set.source = Box::new([b' '; 257]),
             InvalidRecipe::Count => set.recipes = Box::new([]),
             InvalidRecipe::Duplicate => set.recipes[0].name = set.recipes[1].name.clone(),
@@ -394,6 +424,7 @@ fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     h.domain.set_project_charters(1, starting);
     let mut set = recipes(1, 2);
     set.recipes[1].delegates = Box::new([Edge { recipe: b"child".as_slice().into(), at_most: Some(1) }]);
+    set.shown = b"Starting work".as_slice().into();
     h.make(vec![root(set.clone())]);
     let mut member = child(2, Some(b"child"));
     member.authority.delegation.kinds = Box::new([crate::AuthorityExecutor::Charter(1)]);
@@ -413,6 +444,13 @@ fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     );
     h.domain.set_project_charters(1, next);
     end(&mut h, 1);
+    let kept = crate::WorkRecipes {
+        name: b"sample".as_slice().into(),
+        shown: b"Starting work".as_slice().into(),
+        source: b"application source".as_slice().into(),
+        revision: 1,
+    };
+    assert_root_kept(&h, &kept);
     assert_eq!(h.domain.work(2), Some(&set));
     assert!(h.stored.contains_key(&crate::Key::Work(1)));
     h.restart();
@@ -421,6 +459,9 @@ fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     assert!(h.domain.holds_project_charters(1, starting));
     h.domain.project_charters = skein_lib::Map::with_capacity(1);
     h.domain.set_project_charters(1, next);
+    set.name = b"newer".as_slice().into();
+    set.shown = b"Moved work".as_slice().into();
+    set.source = b"newer source".as_slice().into();
     set.revision = 2;
     assert_eq!(move_to(&mut h, 1, set.clone()), Ok(2));
     let mut delegate = child(3, Some(b"child"));
@@ -439,4 +480,13 @@ fn a_detached_member_keeps_its_work_after_the_root_ends_and_restarts() {
     assert!(!h.domain.holds_project_charters(1, next));
     assert!(!h.stored.contains_key(&crate::Key::Work(1)));
     assert!(h.domain.work(1).is_none());
+    assert_root_kept(&h, &kept);
+}
+
+fn assert_root_kept(h: &Harness, kept: &crate::WorkRecipes) {
+    let crate::Stored::Ended(row) = &h.stored[&crate::Key::Ended(1)] else { panic!("ended root") };
+    assert_eq!(row.kept_recipes.as_deref(), Some(kept));
+    let crate::Stored::Summary(summary) = &h.stored[&crate::Key::Summary(1)] else { panic!("root summary") };
+    assert_eq!((summary.work, summary.recipe.as_deref()), (1, Some(b"start".as_slice())));
+    assert_eq!(summary.kept_recipes.as_ref(), Some(kept));
 }

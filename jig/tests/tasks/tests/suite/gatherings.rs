@@ -483,6 +483,7 @@ fn work(member: &mut t::New, set: &[u8], recipes: Box<[t::Recipe]>) {
     member.recipe = Some(recipes[0].name.clone());
     member.recipes = Some(Box::new(t::Recipes {
         name: set.into(),
+        shown: Box::new([]),
         source: Box::new([]),
         revision: 1,
         parameters: Box::new([]),

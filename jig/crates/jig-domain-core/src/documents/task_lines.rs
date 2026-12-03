@@ -4,6 +4,7 @@ use crate::{
     Core, Limits,
     documents::{Count, Missing, PhaseCounts, WaitsOn},
 };
+use jig_domain_contract::recipes::WorkRecipes;
 pub use jig_domain_core_vocabulary::documents::task_lines::*;
 use jig_domain_tasks as tasks;
 use skein_lib::List;
@@ -13,6 +14,17 @@ fn role(core: &Core, party: u64, project: u32) -> Result<(), Missing> {
         return Err(Missing::NotAllowed);
     }
     Ok(())
+}
+
+/// While the work lives its recipes take precedence over the names kept at the root's end.
+pub(super) fn work_recipes(core: &Core, number: u64, work: u64, kept: Option<&WorkRecipes>) -> Option<WorkRecipes> {
+    if work == 0 || work != number {
+        return None;
+    }
+    match core.work(work) {
+        Some(recipes) => Some(recipes.names()),
+        None => kept.cloned(),
+    }
 }
 
 /// A shrunk task has a line, but no conversation read or live subtree
@@ -44,6 +56,9 @@ pub fn task_line_from_summary(
         delegates_total: summary.ended_delegates.done.saturating_add(summary.ended_delegates.failed),
         held_below: 0,
         conversation: None,
+        work: summary.work,
+        recipe: summary.recipe.clone(),
+        recipes: work_recipes(core, summary.number, summary.work, summary.kept_recipes.as_ref()),
     })
 }
 
@@ -107,5 +122,8 @@ pub fn task_line(
             .saturating_add(row.ended_delegates.failed),
         held_below,
         conversation,
+        work: row.work,
+        recipe: row.recipe.clone(),
+        recipes: work_recipes(core, row.number, row.work, row.kept_recipes.as_deref()),
     })
 }

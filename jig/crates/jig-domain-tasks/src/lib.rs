@@ -223,7 +223,7 @@ pub use llm::{
     STANDARD_SPEED,
 };
 pub use moving::Move;
-pub use owned::{batch_bytes, phase_bound, phase_bytes, stored_bytes, task_bytes, terminal_bytes};
+pub use owned::{batch_bytes, phase_bound, phase_bytes, stored_bytes, summary_bytes, task_bytes, terminal_bytes};
 pub use parts::{Part, PartKey, PartKind};
 pub use periods::PeriodTimes;
 pub use proposals::{
@@ -258,7 +258,7 @@ pub use jig_domain_contract::resources::{ResourceKind, Rule as HoldKind, Taken};
 
 pub use jig_domain_contract::recipes::{
     CharterRef, InvalidRecipe, MoveRefusal, Name as RecipeName, Parameters, Recipe, RecipeCharter, RecipeCount,
-    RecipeExecutor, RecipeFault, RecipeTemplate, Recipes, Symbol, TemplateBudget, TemplateDeadline,
+    RecipeExecutor, RecipeFault, RecipeTemplate, Recipes, Symbol, TemplateBudget, TemplateDeadline, WorkRecipes,
 };
 
 /// A word from a task's own subscription timer (domain/tasks/messages.md, 4).

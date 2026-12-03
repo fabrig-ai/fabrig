@@ -643,6 +643,29 @@ fn the_task_document_carries_its_talk_session_and_offered_acts() {
 }
 
 #[test]
+fn a_recipes_shown_name_reaches_the_client_through_the_wire() {
+    use jig_client_domain::contract as c;
+    use jig_domain_core_vocabulary::documents::task_tree::WorkRecipes;
+    use skein_lib::Reader;
+
+    const SHOWN: &[u8] = "Révision".as_bytes();
+    let mut source = fixtures::task_with_hold();
+    source.recipes = Some(WorkRecipes {
+        name: b"review".as_slice().into(),
+        source: b"stock".as_slice().into(),
+        revision: 1,
+        shown: SHOWN.into(),
+    });
+    let limits = fixtures::wire_limits();
+    let record = translate::task::document(&source, &[], &limits).unwrap();
+    let bytes = record.encode(&limits).unwrap();
+    let record = w::Task::decode(&limits, &mut Reader::new(&bytes)).unwrap();
+    let decoded = jig_client_protocol_link::translate::documents::task(record, &fixtures::client_limits()).unwrap();
+    let c::WorkRecipes { shown, .. } = decoded.recipes.expect("work metadata");
+    assert_eq!(shown.as_ref(), SHOWN);
+}
+
+#[test]
 fn an_own_question_wait_reaches_the_client_through_both_translations() {
     use jig_client_domain::contract as c;
     use jig_domain_core_vocabulary::documents::WaitsOn;

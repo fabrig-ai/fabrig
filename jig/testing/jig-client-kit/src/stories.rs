@@ -296,6 +296,9 @@ pub fn chat_world(seed: u64) -> World<Test, Scripted> {
                     },
                     rows: jig_client_scripted_engine::Rows::Tasks(vec![TaskLine {
                         parts: skein_lib::List::with_capacity(0),
+                        work: 0,
+                        recipe: None,
+                        recipes: None,
                         chip: {
                             let mut chip = task.chip.clone();
                             chip.title = DocumentText::complete(text(b"Hello"));

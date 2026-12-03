@@ -452,6 +452,8 @@ pub struct TaskRecord {
     /// Work root number, unchanged by a move of the task or an ancestor.
     pub work: u64,
     pub recipe: Option<crate::RecipeName>,
+    /// The work root's recipe names at the decision that ended it.
+    pub kept_recipes: Option<Box<crate::WorkRecipes>>,
     /// Lifetime creations by recipe, keyed by name so a move cannot reset a count.
     pub recipe_counts: Box<[crate::RecipeCount]>,
     /// The application's own delegate (including machinery beneath a gathering, not a party's join).

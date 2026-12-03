@@ -715,6 +715,9 @@ pub(super) fn chat_line() -> TaskLine {
     let budget = details.budget.clone();
     TaskLine {
         parts: List::with_capacity(0),
+        work: 0,
+        recipe: None,
+        recipes: None,
         chip: task.chip,
         project: fixtures::PROJECT,
         requester: Requester::Person(fixtures::PARTY),

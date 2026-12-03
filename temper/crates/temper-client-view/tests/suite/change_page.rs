@@ -530,6 +530,9 @@ mod tests {
         details.procedure = None;
         c::TaskLine {
             parts: List::with_capacity(0),
+            work: 0,
+            recipe: None,
+            recipes: None,
             chip: task.chip,
             project: 1,
             requester: c::Requester::Task(parent),

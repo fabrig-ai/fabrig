@@ -189,6 +189,9 @@ pub(crate) fn task_line(
     use jig_client::contract as c;
     c::TaskLine {
         parts: skein_lib::List::with_capacity(0),
+        work: 0,
+        recipe: None,
+        recipes: None,
         chip,
         project,
         requester,

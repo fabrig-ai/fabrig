@@ -55,5 +55,7 @@ pub fn document_bound(limits: &DocumentLimits) -> Option<u64> {
 /// The heap owned by a task line before a connector fills any part slots.
 #[must_use]
 pub(crate) fn line_heap_bound(limits: &DocumentLimits) -> Option<u64> {
-    super::chip_heap_bound(limits)?.checked_add(List::<u64>::price(limits.lines)?)
+    super::chip_heap_bound(limits)?
+        .checked_add(List::<u64>::price(limits.lines)?)?
+        .checked_add(super::task_tree::work_heap_bound()?)
 }

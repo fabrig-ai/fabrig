@@ -133,6 +133,7 @@ fn agent_accept_reads_the_newest_recipes_and_starts_at_the_offered_documents() {
     ] {
         let mut world = goal_world(takes);
         let (chat, run) = chat(&mut world);
+        assert_work_shown(&mut world, chat, b"chat", b"");
         let docs = save(&mut world, &run, None, b"draft.md", b"Plan\n", edit(b"draft.md", wire::DocumentEdit::Added));
         deliver_exit(&mut world, &run, GOAL_WAY, b"Proposed goal");
         let offered = copy(&world, chat).offer(1).unwrap().clone();
@@ -143,6 +144,7 @@ fn agent_accept_reads_the_newest_recipes_and_starts_at_the_offered_documents() {
 
         let start = Application::AcceptOffer(accept_request(chat, 1));
         let goal = work_task(&application(&mut world, 183, 183, start), None);
+        assert_work_shown(&mut world, goal, GOAL_WAY, b"Build it together");
         let row = live_task(&world, goal);
         assert_eq!((row.root, row.work, row.requester), (chat, goal, tasks::Party::Task(chat)));
         assert_eq!(row.spec.words.as_ref(), expected);

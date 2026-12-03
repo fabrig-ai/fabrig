@@ -311,6 +311,9 @@ pub fn cursor() -> c::Cursor {
 pub fn task_line(task: c::Task, long_words: u32) -> c::TaskLine {
     c::TaskLine {
         parts: List::with_capacity(0),
+        work: task.work,
+        recipe: task.recipe,
+        recipes: task.recipes,
         chip: {
             let mut chip = task.chip;
             chip.title = document_text(b"goal", long_words);
