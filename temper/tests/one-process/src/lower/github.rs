@@ -605,7 +605,7 @@ pub fn run(scenario: Scenario) {
                 if matches!(scenario, Scenario::ReadOnly) {
                     fixtures::read_then_wait_provider()
                 } else {
-                    stories::provider(Story::Adopt)
+                    stories::template_change_provider(Story::Adopt)
                 },
                 None,
             )))

@@ -124,6 +124,9 @@ impl Referee {
         ) {
             scope.tools = 3;
             scope.depth = 3;
+            if crate::stories::repository_walk() {
+                scope.budget = crate::stories::WORK_ALLOWANCE;
+            }
             scope.executors.insert((1, 2));
             for kind in crate::stories::grant_kinds() {
                 scope.grants.push(rules::Grant {
@@ -377,6 +380,14 @@ fn snapshot(rows: &BTreeMap<root::Key, root::Record>) -> rules::Snapshot {
                 jig_domain_tasks::Stored::Live(task) | jig_domain_tasks::Stored::Ended(task),
             )) => {
                 snapshot.tasks.insert(task.number, jig_conformance::core::task(task, &records).into());
+                // A person's acceptance starts its own funded work, even
+                // though its results return to the offering chat.
+                if task.work == task.number
+                    && let jig_domain_tasks::Party::Task(_) = task.requester
+                    && let jig_domain_tasks::Funder::Pool { person, .. } = task.funder
+                {
+                    snapshot.party_work.insert(task.number, person);
+                }
                 snapshot.receipts.insert(rules::Receipt::Task(task.number));
                 if matches!(task.phase, jig_domain_tasks::Phase::Ended(_)) {
                     snapshot.receipts.insert(rules::Receipt::Ended(task.number));

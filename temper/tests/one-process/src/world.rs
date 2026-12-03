@@ -197,7 +197,7 @@ impl Harness for OneProcess {
     type Service = ServiceObserver;
     type Process = HarnessProcess;
     fn agent_workspace_roots() -> u32 {
-        if stories::playground() || stories::copy_chat() { 2 } else { 1 } // the copy and its documents
+        if stories::playground() || stories::copy_chat() || stories::repository_walk() { 2 } else { 1 } // the copy and its documents
     }
     fn owner_sets() -> Option<jig_protocol_store::OwnerSets> {
         OWNER_SETS.with(std::cell::Cell::get)
@@ -564,6 +564,7 @@ pub(crate) struct Person {
     completions: Queue<Complete>,
     submissions: Queue<Submit>,
     offset: usize,
+    open_chat_step: Option<usize>,
     pub(crate) life: u32,
     cutting: bool,
     playground_replies: Vec<u32>,
@@ -639,6 +640,7 @@ impl Person {
             _ => (Vec::new(), Vec::new()),
         };
         let mut steps = if scenario.is_copy_chat() { stories::adopt_home() } else { Vec::new() };
+        let mut open_chat_step = None;
         steps.extend(match scenario {
             Story::Chat { words } | Story::ChatReadThenWait { words } | Story::CopyChat { words, .. } => vec![
                 Step::Go { address: temper_client_domain::Address::NewChat },
@@ -659,10 +661,17 @@ impl Person {
                 Step::See { find: Find::text("gpt-future · estimated prices · new".as_bytes()), within: CHAT_WITHIN },
             ],
             Story::Adoption => stories::adoption_person(),
-            Story::Adopt if landing_read.is_some() => stories::recovery::person(after_crash),
-            Story::Adopt | Story::Merge | Story::CodingAtStop => stories::person(),
-            Story::HeldChange if stories::first_start() => stories::person(),
-            Story::HeldChange => Vec::new(),
+            Story::Adopt if landing_read.is_some() => {
+                let (steps, open_at) = stories::recovery::person(after_crash);
+                open_chat_step = open_at;
+                steps
+            }
+            Story::HeldChange if !stories::first_start() => Vec::new(),
+            Story::Adopt | Story::Merge | Story::CodingAtStop | Story::HeldChange => {
+                let (steps, open_at) = stories::person();
+                open_chat_step = open_at;
+                steps
+            }
             Story::PlaygroundA | Story::PlaygroundReply => playground_steps,
             Story::NoWelcome => vec![
                 Step::Go {
@@ -712,6 +721,7 @@ impl Person {
             completions: Queue::with_capacity(512),
             submissions: Queue::with_capacity(512),
             offset,
+            open_chat_step,
             life,
             cutting: matches!(scenario, Story::Adoption),
             playground_replies,
@@ -722,7 +732,8 @@ impl Person {
         assert!(self.client.is_none(), "one printed link");
         self.printed_link = link.into();
         if stories::needs_settings() || stories::held_change() || stories::first_start() {
-            self.setup = Some(crate::ctl::Caller::new(self.root.expect("client parent"), link));
+            let root = self.root.expect("client parent");
+            self.setup = Some(crate::ctl::Caller::new(root, link, stories::signed_push_walk()));
             return;
         }
         // Story A presses the web chat page's Accept on the native transport.
@@ -852,8 +863,14 @@ impl Person {
                 self.wire.received.push(referee::client::Received::SignedIn(party));
                 self.signed_in = 1;
                 PROGRESS.with(|progress| progress.borrow_mut().signed = true);
+                // The walk presses the browser view's Accept on the native transport.
+                let surface = if stories::repository_walk() {
+                    temper_client_view::words::Shell::Browser
+                } else {
+                    temper_client_view::words::Shell::Terminal
+                };
                 self.client = Some(
-                    NativeClient::new(
+                    NativeClient::new_for_view(
                         ClientSettings {
                             engine: skein_io::Addr::Ip(fixtures::CLIENTS),
                             directory: b"private".as_slice().into(),
@@ -863,6 +880,7 @@ impl Person {
                         1000,
                         fixtures::SEED,
                         Start::Token,
+                        surface,
                     )
                     .expect("saved sign-in"),
                 );
@@ -939,6 +957,11 @@ impl Host for Person {
                     Found::Node(node) if face.allows(node, &skein_ui::Act::Press) => self.actor.next(&mut face, now),
                     Found::Node(_) | Found::Absent | Found::Pending => Next::Wait { until: None },
                 }
+            } else if self.open_chat_step == Some(self.offset + before as usize)
+                && !STORE
+                    .with(|store| stories::home_ways_read(&store.borrow().as_ref().expect("world store").borrow().rows))
+            {
+                Next::Wait { until: None }
             } else {
                 self.actor.next(&mut face, now)
             };
@@ -1305,7 +1328,7 @@ fn token_bytes(disk: &mut skein_fake_machine::Machine) -> Vec<u8> {
 fn write_settings(disk: &mut skein_fake_machine::Machine, phase: Phase) {
     if stories::needs_settings() || stories::first_start() {
         let mut files = vec![skein_fake_machine::Item::file(b"settings.json", stories::settings_file())];
-        if matches!(phase, Phase::ForgeReceipt) {
+        if matches!(phase, Phase::ForgeReceipt) || stories::signed_push_walk() {
             // A connected Forgejo's pasted credentials include the listener's shared secret.
             let tokens = temper_playground::documents::hosted_git::TOKEN;
             let file =
@@ -1341,7 +1364,15 @@ fn settings_revision(records: &Store) -> u32 {
 }
 
 fn forge_for_run(run: &Rc<RefCell<referee::Run>>, scenario: Story, phase: Phase) -> temper_fake_git_hosted::Typed {
-    let transport = run.borrow().forge.clone().unwrap_or_else(|| stories::forge(scenario));
+    let transport = run.borrow().forge.clone().unwrap_or_else(|| {
+        if stories::repository_walk() {
+            let files = stories::walk_files(scenario);
+            let files = files.each_ref().map(|(path, bytes)| (path.as_slice(), bytes.as_slice()));
+            stories::forge_with_files(scenario, None, &files)
+        } else {
+            stories::forge(scenario)
+        }
+    });
     if scenario.is_copy_chat()
         || matches!(scenario, Story::HeldChange | Story::CodingAtStop)
         || matches!(phase, Phase::Fault { .. })
@@ -1356,10 +1387,12 @@ pub fn restart_held_change(settings: Settings) -> Outcome {
     let run = Rc::new(RefCell::new(referee::Run::default()));
     let (_, disk, store) =
         run_phase(settings, Story::HeldChange, Phase::Story, machine::fresh(), Store::new(), run.clone());
-    run_phase(settings, Story::HeldChange, Phase::SignIn, disk, store, run).0
+    let (outcome, _, restored) = run_phase(settings, Story::HeldChange, Phase::SignIn, disk, store, run);
+    assert!(stories::change_held(&restored.rows), "the accepted change is still held after sign-in");
+    outcome
 }
 
-/// Read a managed adoption's landing, cut every process and read it on the kept sign-in.
+/// Read an adopted home's landing, cut every process and read it on the kept sign-in.
 #[must_use]
 pub fn restart_landed_change(settings: Settings) -> Outcome {
     stories::recovery::with_merge(|| {
@@ -1428,7 +1461,7 @@ pub(crate) fn try_run_phase(
     previous: Store,
     run: Rc<RefCell<referee::Run>>,
 ) -> Result<(Outcome, skein_fake_machine::Machine, Store), String> {
-    stories::set(scenario);
+    stories::set_walk(scenario, phase);
     REFUSE_START.with(|refused| refused.set(matches!(phase, Phase::Refused)));
     stories::setup_settings(phase);
     write_settings(&mut disk, phase);
@@ -1513,12 +1546,7 @@ pub(crate) fn try_run_phase(
                     }
                     Phase::Restart | Phase::Refused => {
                         world.spawn(|| Proc::Peer(Box::new(SignalHost::new(stories::provider(scenario), None))));
-                        world.spawn(|| {
-                            Proc::Forge(Box::new(SignalHost::new(
-                                temper_playground::fakes::forge_peer(&transport, fixtures::SEED),
-                                None,
-                            )))
-                        });
+                        world.spawn(|| Proc::Forge(Box::new(SignalHost::new(stories::forge_peer(&transport), None))));
                     }
                     Phase::LandedRestart => {
                         stories::recovery::spawn(&mut world);
@@ -1534,12 +1562,8 @@ pub(crate) fn try_run_phase(
                                 ))))
                             }
                         });
-                        let (llm, forge) = peers.unwrap_or_else(|| {
-                            (
-                                stories::provider(scenario),
-                                temper_playground::fakes::forge_peer(&transport, fixtures::SEED),
-                            )
-                        });
+                        let (llm, forge) =
+                            peers.unwrap_or_else(|| (stories::provider(scenario), stories::forge_peer(&transport)));
                         world.spawn(|| Proc::Peer(Box::new(SignalHost::new(llm, None))));
                         world.spawn(|| Proc::Forge(Box::new(SignalHost::new(forge, None))));
                     }
@@ -1558,6 +1582,9 @@ pub(crate) fn try_run_phase(
     }
     if matches!(scenario, Story::Adopt) && matches!(phase, Phase::Story) {
         assert!(referee::forge::Forge::hooks_complete(&outcome.procs), "the required push-hook prefix was delivered");
+        let forge = observed_forge.borrow();
+        let [push] = forge.pushed.as_slice() else { panic!("one coding push: {:?}", forge.pushed) };
+        assert!(referee::forge::Forge::signed_push(&outcome.procs, Some(push)), "signed hook for the coding push");
     }
     let signed_in = outcome
         .procs
@@ -1601,7 +1628,7 @@ pub(crate) fn try_run_phase(
     });
     let records = std::mem::take(&mut *store.borrow_mut());
     let hook_receipt = if matches!(phase, Phase::ForgeReceipt) {
-        let signed_push = referee::forge::Forge::signed_push(&outcome.procs);
+        let signed_push = referee::forge::Forge::signed_push(&outcome.procs, None);
         let Proc::Service(service) = &mut outcome.procs[0] else { unreachable!("service first") };
         let mut receipt = service.observer.hook_wire.take().expect("recorded hook wire").receipt;
         receipt.signed_push = signed_push;
