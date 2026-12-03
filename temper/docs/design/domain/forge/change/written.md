@@ -211,7 +211,7 @@ delegate to kind 7.
   (`../attention.md`, 1; `../../../client/forge/records.md`, 8). It opens
   no change and is never undone; the page that offers it is W14's.
 - **To begin's ways step** reads them and the person's dismissals
-  (`../../../client/pages/home.md`, 1.1, *To begin*).
+  (`../../../client/pages/home-to-begin.md`, 1, *Its ways step*).
 
 ## 8. Upgrades
 
@@ -251,7 +251,7 @@ Focused and fuzzy suites alone:
   and the owner's sign-off answered in temper; the `ways` document's
   `writing` and `own_ways`.
 - **The client's domain:** To begin's ways step counted done in each case
-  `../../../client/pages/home.md`, 1.1 names, Keep these's fact among
+  `../../../client/pages/home-to-begin.md`, 1 names, Keep these's fact among
   them, and read again the same from a fresh session's dismissals.
 - **The person's fact:** `Dismiss { ways(project) }` saved, answered,
   marked and restored at restart beside the skip in the engine's forge

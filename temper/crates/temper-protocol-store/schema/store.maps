@@ -419,7 +419,7 @@ record LandingFlakeRerun = d::FlakeRerun { findings slice, pending slice }
 record ChecksRevision = d::ChecksRevision
 record LandingFollow = d::LandingFollow { start via s::time, since via s::time, wall via s::wall, reruns slice }
 record LandingFollows by hand
-record LandingRow = d::LandingRow { last_event via s::wall, turn_since via s::wall, asks = previous_asks slice, entries slice, flake_reruns slice, follows }
+record LandingRow = d::LandingRow { last_event via s::wall, turn_since via s::wall, asks = previous_asks slice, entries slice, flake_reruns slice, follows, step_since via s::wall }
 record ReceiptRun = d::ReceiptRun
 record FailedTests
 enum Failures by hand

@@ -64,6 +64,7 @@ pub(super) fn same_members(prior: &LandingRow, row: &LandingRow) -> bool {
 
 impl State {
     pub(crate) fn restore_row(&mut self, row: LandingRow) {
+        self.saved_steps.remove(&row.landing.task);
         self.rows.insert(row.landing.task, row).expect("restored landing row was admitted");
         self.memberships_unbuilt = true;
     }
@@ -132,6 +133,7 @@ impl State {
 
     pub(crate) fn erase(&mut self, task: u64) -> Option<LandingRow> {
         let row = self.rows.remove(&task)?;
+        self.saved_steps.remove(&task);
         self.claims.remove(&task);
         self.unmade.remove(&task);
         self.departed(&row);

@@ -410,6 +410,8 @@ fn changes(work: Work) -> w::ChangesPanel {
         }
         queues
             .push(w::ChangesQueue {
+                waiting: 0,
+                home: false,
                 way: w::Way::Queue,
                 in_flight: None,
                 repository: b"work/project".as_slice().into(),

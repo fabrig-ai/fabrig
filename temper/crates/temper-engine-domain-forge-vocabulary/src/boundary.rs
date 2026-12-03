@@ -2039,6 +2039,7 @@ pub struct LandingRow {
     pub gate_hold: Option<Box<[u8]>>,
     pub last_event: Option<skein_lib::Wall>,
     pub turn_since: Option<skein_lib::Wall>,
+    pub step_since: Option<skein_lib::Wall>,
     pub waiting: Option<landing::Awaited>,
     pub room: Option<u64>,
     pub job: Option<crate::history::JobRecord>,

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x3a, 0xc8, 0xf9, 0xd3, 0x1f, 0x7e, 0x7b, 0x4b, 0x7d, 0x84, 0x08, 0x30, 0x49, 0xc2, 0x5c, 0x47, 0xbd, 0xd0, 0x8d,
-    0x83, 0x2f, 0xd9, 0x3b, 0x83, 0xc8, 0x3e, 0xf9, 0x1d, 0x05, 0x1a, 0xad, 0xe5,
+    0x31, 0x61, 0x3e, 0xb5, 0x11, 0x85, 0xa3, 0xca, 0x3a, 0xac, 0x0b, 0xd3, 0x41, 0x82, 0x46, 0x2e, 0x8a, 0x15, 0x74,
+    0xc9, 0x8b, 0x68, 0xe9, 0x16, 0x51, 0x46, 0x38, 0xdf, 0xc9, 0x8c, 0xbe, 0xc9,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4288,6 +4288,7 @@ pub mod paths {
     pub const LANDING_ROW_FLAKE_RERUNS: Path = Path::new("LandingRow.flake_reruns");
     pub const LANDING_ROW_FOLLOWS: Path = Path::new("LandingRow.follows");
     pub const LANDING_ROW_GATE_HOLD: Path = Path::new("LandingRow.gate_hold");
+    pub const LANDING_ROW_STEP_SINCE: Path = Path::new("LandingRow.step_since");
     pub const LANDING_ROW_TAIL: Path = Path::new("LandingRow (tail)");
     pub const RECEIPT_RUN_ID: Path = Path::new("ReceiptRun.id");
     pub const RECEIPT_RUN_NUMBER: Path = Path::new("ReceiptRun.number");
@@ -28781,6 +28782,7 @@ pub struct LandingRow {
     pub flake_reruns: List<LandingFlakeRerun>,
     pub follows: Option<LandingFollows>,
     pub gate_hold: Option<Box<[u8]>>,
+    pub step_since: Option<u64>,
 }
 
 // Record: LandingRow.
@@ -28809,11 +28811,13 @@ impl LandingRow {
         skein_codec::bounds::Node::Option { item: 19 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landing_row_gate_hold_some) },
         skein_codec::bounds::Node::Option { item: 21 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 12, 14, 16, 18, 20, 22] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 23 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 12, 14, 16, 18, 20, 22, 24] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 417;
+    pub const ENCODED_AT_ZERO: u64 = 426;
 }
 
 impl Record for LandingRow {
@@ -28850,6 +28854,7 @@ impl Record for LandingRow {
         field::write(field::Sequence { limit: limits.landing_row_flake_reruns.min(CEILINGS.landing_row_flake_reruns), minimum: 65, item: field::Nested }, &self.flake_reruns, limits, out, paths::LANDING_ROW_FLAKE_RERUNS)?;
         field::write(field::Optional { item: field::Nested }, &self.follows, limits, out, paths::LANDING_ROW_FOLLOWS)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.landing_row_gate_hold_some.min(CEILINGS.landing_row_gate_hold_some) } }, &self.gate_hold, limits, out, paths::LANDING_ROW_GATE_HOLD)?;
+        field::write(field::Optional { item: field::U64 }, &self.step_since, limits, out, paths::LANDING_ROW_STEP_SINCE)?;
         Ok(())
     }
 
@@ -28867,6 +28872,7 @@ impl Record for LandingRow {
             flake_reruns: field::read(field::Sequence { limit: limits.landing_row_flake_reruns.min(CEILINGS.landing_row_flake_reruns), minimum: 65, item: field::Nested }, limits, reader, paths::LANDING_ROW_FLAKE_RERUNS)?,
             follows: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_ROW_FOLLOWS)?,
             gate_hold: field::read(field::Optional { item: field::Bytes { limit: limits.landing_row_gate_hold_some.min(CEILINGS.landing_row_gate_hold_some) } }, limits, reader, paths::LANDING_ROW_GATE_HOLD)?,
+            step_since: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LANDING_ROW_STEP_SINCE)?,
         })
     }
 }

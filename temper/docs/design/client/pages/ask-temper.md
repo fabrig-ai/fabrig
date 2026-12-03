@@ -187,7 +187,7 @@
   temper's pages, which Ask temper reads (`../../domain/agent/agents.md`, 1).
   Where else it is reached from is `../../draft/own-way.md`'s.
 - **An Ask temper chat** is a chat whose chip's executor is the charter
-  of template 5 as `me` lists it (`home.md`, 1). In `Chats` it is listed
+  of template 5 as `me` lists it (`home-to-begin.md`, 1). In `Chats` it is listed
   with the others, tagged "Ask temper". Its `Chat { task }`, opened from
   there, from its start, from the rail's "Ask temper" or from its
   proposal's review (`settings.md`, 2), has this layout: the same top bar, its path

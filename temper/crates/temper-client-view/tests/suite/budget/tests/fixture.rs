@@ -362,6 +362,8 @@ impl Project {
                 .expect("landed window");
         }
         panel.queues = List::from_boxed(Box::new([f::ChangesQueue {
+            waiting: 0,
+            home: false,
             repository: b"shop/widget".as_slice().into(),
             branch: b"main".as_slice().into(),
             red: false,

@@ -3000,6 +3000,8 @@ fn progress_changes(queued: usize) -> w::ChangesPanel {
         project: f::PROJECT,
         landing: b"main".as_slice().into(),
         queues: List::from_boxed(Box::new([w::ChangesQueue {
+            waiting: 0,
+            home: false,
             way: w::Way::Queue,
             in_flight: None,
             repository: b"owner/repo".as_slice().into(),
@@ -3471,6 +3473,64 @@ const TILE_NOW: u64 = 6 * TILE_DAY;
 
 fn tile_facts(f: &Fixture, now: Wall) -> home::dashboard::Tiles {
     home::dashboard::facts(&f.root, f::PROJECT, &home::facts(&f.root, f::PROJECT, now).status, now)
+}
+
+#[test]
+fn dashboard_reads_the_whole_home_train_not_listed_rows() {
+    use home::dashboard::{LandingActivity, LandingQueue};
+
+    const ROW_LIMIT: u32 = 32; // ChangesPanel's row limit in small (forge/records.md, 9).
+    const WAITING: u32 = 40;
+    const MEMBERS: u16 = 3;
+    const SINCE: u64 = TILE_NOW - 12 * TILE_MINUTE;
+    let (mut f, opening) = opening_fixture(f::chats::me(), f::limits());
+    let mut panel = progress_changes(1);
+    let mut goal = panel.queues.get(0).unwrap().clone();
+    goal.branch = b"goal/fit".as_slice().into();
+    goal.waiting = 1;
+    let mut train = goal.clone();
+    train.home = true;
+    train.branch = b"main".as_slice().into();
+    train.way = w::Way::Turn;
+    train.waiting = WAITING;
+    train.in_flight = Some(w::TrainLanding {
+        task: TILE_WORK,
+        member: PROGRESS_QUEUED,
+        members: MEMBERS,
+        since: SINCE,
+        step: w::LandingStep::Proving,
+        round: 1,
+        title: b"Fix font".as_slice().into(),
+        ready_since: SINCE,
+        probe: None,
+        goal: None,
+        chat: None,
+        milestone: None,
+    });
+    let mut rows = List::with_capacity(ROW_LIMIT);
+    for number in 0..ROW_LIMIT - 1 {
+        let mut row = goal.changes.get(0).unwrap().clone();
+        row.task = TILE_WORK + u64::from(number) + 1;
+        rows.push(row).unwrap();
+    }
+    train.changes = rows;
+    panel.more = WAITING - (ROW_LIMIT - 1);
+    panel.queues = List::from_boxed(Box::new([goal, train]));
+    deliver_progress_changes(&mut f, &opening, &panel);
+
+    let queue = tile_facts(&f, Wall::from_nanos(TILE_NOW)).landing_queue.unwrap();
+    assert_eq!(queue.count(), 43);
+    assert_eq!(
+        queue,
+        LandingQueue {
+            waiting: WAITING,
+            activity: Some(LandingActivity::Batch {
+                members: MEMBERS,
+                step: w::LandingStep::Proving,
+                since: Some(Wall::from_nanos(SINCE)),
+            }),
+        },
+    );
 }
 
 fn deliver_summary(f: &mut Fixture, doc: c::ProjectSummary) {

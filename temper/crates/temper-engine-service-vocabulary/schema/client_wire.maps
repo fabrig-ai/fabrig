@@ -393,7 +393,7 @@ record LandingRound by hand
 enum LandingLeave by hand
 record PrefixGate by hand
 record PrefixJudgement = f::PrefixJudgement { gates slice }
-record TrainLanding = f::TrainLanding { ready_since via s::wall }
+record TrainLanding = f::TrainLanding { ready_since via s::wall, since via s::wall }
 record LandingSettlement by hand
 record Member by hand
 enum LandingWaitFor = f::LandingWaitFor

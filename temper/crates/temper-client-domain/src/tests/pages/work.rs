@@ -699,6 +699,8 @@ impl Fixture {
             project: f::PROJECT,
             landing: b"main".as_slice().into(),
             queues: list(&[w::ChangesQueue {
+                waiting: 0,
+                home: false,
                 way: w::Way::Queue,
                 in_flight: None,
                 repository: b"owner/repo".as_slice().into(),

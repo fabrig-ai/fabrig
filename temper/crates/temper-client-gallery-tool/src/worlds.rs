@@ -5249,6 +5249,8 @@ pub(super) fn changes_panel(name: &str) -> temper_client_protocol_wire::v1::Chan
         }
         queues
             .push(v::ChangesQueue {
+                waiting: 0,
+                home: false,
                 way: v::Way::Queue,
                 in_flight: None,
                 repository: b"jeremy/fabrig".as_slice().into(),

@@ -229,6 +229,7 @@ pub(super) fn seeded(
         gate_hold: None,
         last_event: None,
         turn_since: None,
+        step_since: None,
         waiting: None,
         follows: None,
         flake_reruns: Box::new([]),

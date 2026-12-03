@@ -14,4 +14,3 @@
 - **Not yet:** 1, *The cards* and *On a phone*: an approval's size [in flight: change 535].
 - **Not yet:** 1: *A deleted project*: Home and How work runs say "Project N is not one of yours." for a deleted project, reading nothing [in flight: change 636].
 - **Not yet:** 1, *The cards*: a held card's question is its title, which its from line names, not why it's held, and a person task's card draws its title as its question [in flight: change 7579].
-- **Not yet:** 1.1, *To begin*, *Its ways step*: the step drawn third and counted in what is left, and Home watching `ways` for it, with How work runs' pages (`../../draft/ways.execution.md`, W14).

@@ -43,6 +43,8 @@ fn queue(repository: &[u8], branch: &[u8], count: u32, red: bool) -> w::ChangesQ
             .unwrap();
     }
     w::ChangesQueue {
+        waiting: 0,
+        home: false,
         way: w::Way::Queue,
         in_flight: None,
         repository: repository.into(),
@@ -446,6 +448,8 @@ fn a_searching_train_shows_probing_at_its_prefix() {
         let mut busy = queue(b"work/hello", b"main", 1, false);
         busy.way = w::Way::Turn;
         busy.in_flight = Some(w::TrainLanding {
+            members: 0,
+            since: 0,
             goal: None,
             chat: None,
             milestone: None,
@@ -471,6 +475,8 @@ fn turn_trains_show_the_landing_then_waiters_and_a_free_train() {
     let mut busy = queue(b"work/hello", b"main", 1, false);
     busy.way = w::Way::Turn;
     busy.in_flight = Some(w::TrainLanding {
+        members: 0,
+        since: 0,
         goal: None,
         chat: None,
         milestone: None,

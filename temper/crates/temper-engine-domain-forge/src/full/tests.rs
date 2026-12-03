@@ -179,6 +179,7 @@ fn ask_keeps_one_first_come_line_and_skips_ineligible_waiters() {
             gate_hold: None,
             last_event: None,
             turn_since: None,
+            step_since: None,
             waiting: None,
             follows: None,
             flake_reruns: Box::new([]),

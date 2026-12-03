@@ -256,6 +256,7 @@ pub(super) fn landing() -> d::Stored {
         gate_hold: None,
         last_event: None,
         turn_since: None,
+        step_since: None,
         waiting: None,
         room: None,
         follows: None,

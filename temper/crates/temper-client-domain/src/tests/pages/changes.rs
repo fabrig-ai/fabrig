@@ -59,6 +59,8 @@ fn panel(tasks: &[u64], landed: &[u64]) -> w::ChangesPanel {
     let mut queues = List::with_capacity(32);
     queues
         .push(w::ChangesQueue {
+            waiting: 0,
+            home: false,
             way: w::Way::Queue,
             in_flight: None,
             repository: b"owner/repo".as_slice().into(),
@@ -211,6 +213,8 @@ fn row_origins_arrive_in_the_panel_without_task_reads() {
         row.chat = chat.clone();
         queue.changes = List::from_boxed(Box::new([row]));
         queue.in_flight = Some(w::TrainLanding {
+            members: 0,
+            since: 0,
             task: 100,
             member: 42,
             round: 1,

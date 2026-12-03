@@ -3,6 +3,8 @@ use jig_domain_people::ApplicationScope;
 use skein_lib::List;
 use temper_engine_domain_forge_landing as policy;
 
+mod train_queue;
+
 #[test]
 #[expect(
     clippy::too_many_lines,
@@ -121,6 +123,7 @@ fn row(task: u64, phase: policy::Phase) -> LandingRow {
         gate_hold: None,
         last_event: None,
         turn_since: None,
+        step_since: None,
         waiting: None,
         follows: None,
         flake_reruns: Box::new([]),
@@ -169,7 +172,10 @@ fn row(task: u64, phase: policy::Phase) -> LandingRow {
     }
 }
 fn setup() -> Domain {
-    let mut d = domain();
+    setup_with_limits(&LIMITS)
+}
+fn setup_with_limits(limits: &Limits) -> Domain {
+    let mut d = domain_with_limits(limits);
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
     let mut change = fixtures::opening_row();
     change.pull = Some(1);
@@ -817,6 +823,8 @@ fn changes_owned_bytes_charges_every_field() {
         more: 3,
         landed_more: 4,
         queues: Box::new([ChangesQueue {
+            waiting: 0,
+            home: false,
             way: change::Way::Queue,
             in_flight: None,
             repository: Box::from(b"repo".as_slice()),

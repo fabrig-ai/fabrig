@@ -1,10 +1,10 @@
 //! Dashboard's reads and counts (temper/docs/design/client/pages/home.md, 1.1, Its tiles and Its budget).
 use super::Status;
 use crate::owner::Owner;
-use crate::pages::{Request, Root, attention, task};
+use crate::pages::{Request, Root, attention, changes, task};
 use jig_client::{Handle, Latest, State, Told, Watchable, contract as c};
 use skein_lib::{List, Queue, Set, Wall};
-use temper_client_protocol_wire::v1::ProjectStatus;
+use temper_client_protocol_wire::v1::{ChangesPanel, LandingStep, ProjectStatus, Way};
 
 #[derive(Debug)]
 pub(super) struct Reads {
@@ -68,6 +68,8 @@ pub struct Tiles {
     pub running_too_large: Option<jig_client::TooLarge>,
     pub blocked_too_large: Option<jig_client::TooLarge>,
     pub blocked: Option<Blocked>,
+    pub landing_queue: Option<LandingQueue>,
+    pub landing_queue_too_large: Option<jig_client::TooLarge>,
     pub today: Option<Today>,
 }
 
@@ -93,6 +95,30 @@ pub struct Blocked {
 pub struct Group {
     pub count: u64,
     pub oldest: Wall,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct LandingQueue {
+    /// All waiting changes, including the first in the queue way.
+    pub waiting: u32,
+    pub activity: Option<LandingActivity>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum LandingActivity {
+    Batch { members: u16, step: LandingStep, since: Option<Wall> },
+    First { checks_since: Option<Wall> },
+}
+
+impl LandingQueue {
+    #[must_use]
+    pub fn count(&self) -> u64 {
+        let members = match self.activity {
+            Some(LandingActivity::Batch { members, .. }) => u64::from(members),
+            Some(LandingActivity::First { .. }) | None => 0,
+        };
+        u64::from(self.waiting).checked_add(members).expect("queue and batch counts fit u64")
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -155,7 +181,53 @@ pub fn facts(root: &dyn Root, project: u32, status: &Status, now: Wall) -> Tiles
         Status::Shown(status) => Some(today(status, now, root.zone_minutes())),
         Status::Unknown | Status::TooLarge(_) => None,
     };
-    Tiles { running, running_too_large, blocked_too_large, blocked, today }
+    let (landing_queue, landing_queue_too_large) = read_landing_queue(root, project);
+    Tiles { running, running_too_large, blocked_too_large, blocked, landing_queue, landing_queue_too_large, today }
+}
+
+fn read_landing_queue(root: &dyn Root, project: u32) -> (Option<LandingQueue>, Option<jig_client::TooLarge>) {
+    let Some(changes) = root.pages().changes() else { return (None, None) };
+    if changes.project != project {
+        return (None, None);
+    }
+    if let Some(refused) = changes.too_large(root.client()) {
+        return (None, Some(refused));
+    }
+    match changes.state() {
+        changes::State::Shown(panel) => (Some(landing_queue(panel)), None),
+        changes::State::Loading | changes::State::Ended => (None, None),
+    }
+}
+
+fn landing_queue(panel: &ChangesPanel) -> LandingQueue {
+    for queue in &panel.queues {
+        if !queue.home {
+            continue;
+        }
+        let activity = match &queue.way {
+            Way::Turn => match &queue.in_flight {
+                Some(batch) => Some(LandingActivity::Batch {
+                    members: batch.members,
+                    step: batch.step.clone(),
+                    since: if batch.since == 0 { None } else { Some(Wall::from_nanos(batch.since)) },
+                }),
+                None => None,
+            },
+            Way::Queue if queue.waiting > 0 => {
+                let checks_since = if let Some(first) = queue.changes.get(0)
+                    && let Some(at) = first.checks_since
+                {
+                    Some(Wall::from_nanos(at))
+                } else {
+                    None
+                };
+                Some(LandingActivity::First { checks_since })
+            }
+            Way::Queue => None,
+        };
+        return LandingQueue { waiting: queue.waiting, activity };
+    }
+    LandingQueue { waiting: 0, activity: None }
 }
 
 fn running(summary: &c::ProjectSummary) -> Running {

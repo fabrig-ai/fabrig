@@ -94,7 +94,7 @@ navigation named by the open project, in this order:
   keeps it (`pages/chat/terminal.md`, 1, *Its look, kept per browser*; `web/look.md`, *Night*). The
   terminal has none.
 
-**While To begin shows** (`pages/home.md`, 1, *To begin*), on `Home` and on `Ask { project }`
+**While To begin shows** (`pages/home-to-begin.md`, 1), on `Home` and on `Ask { project }`
 alone: the rail's navigation holds "Home", "Ask temper", while `me` offers
 template 5, the hairline and "How work runs", and no other entry
 (`../draft/surfaces.md`, section 2; `web/whole-story/pair/first-run.html`);

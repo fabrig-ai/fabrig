@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x3a, 0x06, 0x75, 0xf0, 0x92, 0xd7, 0x9f, 0x03, 0x29, 0x44, 0x72, 0x22, 0x64, 0xaf, 0x83, 0x8d, 0x40, 0x40, 0xee,
-    0x52, 0xe2, 0x74, 0x23, 0xf0, 0x25, 0xa4, 0xef, 0x9e, 0x05, 0x60, 0xfa, 0x3e,
+    0xc7, 0x35, 0x29, 0x3f, 0xe5, 0x8b, 0x3b, 0x96, 0x3a, 0x1a, 0x8f, 0xc6, 0xa8, 0xed, 0x0f, 0xee, 0xbf, 0x4b, 0x00,
+    0x7c, 0x6a, 0xe6, 0x57, 0xa0, 0x76, 0x76, 0x7a, 0x40, 0x1e, 0x0a, 0x90, 0x93,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4477,6 +4477,8 @@ pub mod paths {
     pub const TRAIN_LANDING_GOAL: Path = Path::new("TrainLanding.goal");
     pub const TRAIN_LANDING_CHAT: Path = Path::new("TrainLanding.chat");
     pub const TRAIN_LANDING_MILESTONE: Path = Path::new("TrainLanding.milestone");
+    pub const TRAIN_LANDING_MEMBERS: Path = Path::new("TrainLanding.members");
+    pub const TRAIN_LANDING_SINCE: Path = Path::new("TrainLanding.since");
     pub const TRAIN_LANDING_TAIL: Path = Path::new("TrainLanding (tail)");
     pub const LANDING_SETTLEMENT_COUNT: Path = Path::new("LandingSettlement.count");
     pub const LANDING_SETTLEMENT_FILES: Path = Path::new("LandingSettlement.files");
@@ -4576,6 +4578,8 @@ pub mod paths {
     pub const CHANGES_QUEUE_CHANGES: Path = Path::new("ChangesQueue.changes");
     pub const CHANGES_QUEUE_WAY: Path = Path::new("ChangesQueue.way");
     pub const CHANGES_QUEUE_IN_FLIGHT: Path = Path::new("ChangesQueue.in_flight");
+    pub const CHANGES_QUEUE_WAITING: Path = Path::new("ChangesQueue.waiting");
+    pub const CHANGES_QUEUE_HOME: Path = Path::new("ChangesQueue.home");
     pub const CHANGES_QUEUE_TAIL: Path = Path::new("ChangesQueue (tail)");
     pub const CHANGES_SIGNED_PARTY: Path = Path::new("ChangesSigned.party");
     pub const CHANGES_SIGNED_HEAD: Path = Path::new("ChangesSigned.head");
@@ -34275,6 +34279,8 @@ pub struct TrainLanding {
     pub goal: Option<ChangeFrom>,
     pub chat: Option<ChangeFrom>,
     pub milestone: Option<ChangeFrom>,
+    pub members: u16,
+    pub since: u64,
 }
 
 // Record: TrainLanding.
@@ -34294,11 +34300,13 @@ impl TrainLanding {
         skein_codec::bounds::Node::Option { item: 10 },
         skein_codec::bounds::Node::Named("ChangeFrom"),
         skein_codec::bounds::Node::Option { item: 12 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 11, 13] },
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 11, 13, 14, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 103;
+    pub const ENCODED_AT_ZERO: u64 = 113;
 }
 
 impl Record for TrainLanding {
@@ -34333,6 +34341,8 @@ impl Record for TrainLanding {
         field::write(field::Optional { item: field::Nested }, &self.goal, limits, out, paths::TRAIN_LANDING_GOAL)?;
         field::write(field::Optional { item: field::Nested }, &self.chat, limits, out, paths::TRAIN_LANDING_CHAT)?;
         field::write(field::Optional { item: field::Nested }, &self.milestone, limits, out, paths::TRAIN_LANDING_MILESTONE)?;
+        field::write(field::U16, &self.members, limits, out, paths::TRAIN_LANDING_MEMBERS)?;
+        field::write(field::U64, &self.since, limits, out, paths::TRAIN_LANDING_SINCE)?;
         Ok(())
     }
 
@@ -34348,6 +34358,8 @@ impl Record for TrainLanding {
             goal: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TRAIN_LANDING_GOAL)?,
             chat: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TRAIN_LANDING_CHAT)?,
             milestone: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TRAIN_LANDING_MILESTONE)?,
+            members: field::read(field::U16, limits, reader, paths::TRAIN_LANDING_MEMBERS)?,
+            since: field::read(field::U64, limits, reader, paths::TRAIN_LANDING_SINCE)?,
         })
     }
 }
@@ -35659,6 +35671,8 @@ pub struct ChangesQueue {
     pub changes: List<ChangesQueued>,
     pub way: Way,
     pub in_flight: Option<TrainLanding>,
+    pub waiting: u32,
+    pub home: bool,
 }
 
 // Record: ChangesQueue.
@@ -35672,11 +35686,13 @@ impl ChangesQueue {
         skein_codec::bounds::Node::Named("Way"),
         skein_codec::bounds::Node::Named("TrainLanding"),
         skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 5, 7, 8, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 118;
+    pub const ENCODED_AT_ZERO: u64 = 133;
 }
 
 impl Record for ChangesQueue {
@@ -35707,6 +35723,8 @@ impl Record for ChangesQueue {
         field::write(field::Sequence { limit: limits.changes_queue_changes.min(CEILINGS.changes_queue_changes), minimum: 24, item: field::Nested }, &self.changes, limits, out, paths::CHANGES_QUEUE_CHANGES)?;
         field::write(field::Nested, &self.way, limits, out, paths::CHANGES_QUEUE_WAY)?;
         field::write(field::Optional { item: field::Nested }, &self.in_flight, limits, out, paths::CHANGES_QUEUE_IN_FLIGHT)?;
+        field::write(field::U32, &self.waiting, limits, out, paths::CHANGES_QUEUE_WAITING)?;
+        field::write(field::Boolean, &self.home, limits, out, paths::CHANGES_QUEUE_HOME)?;
         Ok(())
     }
 
@@ -35718,6 +35736,8 @@ impl Record for ChangesQueue {
             changes: field::read(field::Sequence { limit: limits.changes_queue_changes.min(CEILINGS.changes_queue_changes), minimum: 24, item: field::Nested }, limits, reader, paths::CHANGES_QUEUE_CHANGES)?,
             way: field::read(field::Nested, limits, reader, paths::CHANGES_QUEUE_WAY)?,
             in_flight: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGES_QUEUE_IN_FLIGHT)?,
+            waiting: field::read(field::U32, limits, reader, paths::CHANGES_QUEUE_WAITING)?,
+            home: field::read(field::Boolean, limits, reader, paths::CHANGES_QUEUE_HOME)?,
         })
     }
 }
@@ -37946,7 +37966,7 @@ impl Record for ChangesPanel {
         field::put(out, &VERSION.to_be_bytes(), paths::CHANGES_PANEL_VERSION)?;
         field::write(field::U32, &self.project, limits, out, paths::CHANGES_PANEL_PROJECT)?;
         field::write(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, &self.landing, limits, out, paths::CHANGES_PANEL_LANDING)?;
-        field::write(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 15, item: field::Nested }, &self.queues, limits, out, paths::CHANGES_PANEL_QUEUES)?;
+        field::write(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 20, item: field::Nested }, &self.queues, limits, out, paths::CHANGES_PANEL_QUEUES)?;
         field::write(field::U32, &self.more, limits, out, paths::CHANGES_PANEL_MORE)?;
         field::write(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 60, item: field::Nested }, &self.landed, limits, out, paths::CHANGES_PANEL_LANDED)?;
         field::write(field::U32, &self.landed_more, limits, out, paths::CHANGES_PANEL_LANDED_MORE)?;
@@ -37963,7 +37983,7 @@ impl Record for ChangesPanel {
         Ok(Self {
             project: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_PROJECT)?,
             landing: field::read(field::Bytes { limit: limits.changes_panel_landing.min(CEILINGS.changes_panel_landing) }, limits, reader, paths::CHANGES_PANEL_LANDING)?,
-            queues: field::read(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_QUEUES)?,
+            queues: field::read(field::Sequence { limit: limits.changes_panel_queues.min(CEILINGS.changes_panel_queues), minimum: 20, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_QUEUES)?,
             more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_MORE)?,
             landed: field::read(field::Sequence { limit: limits.changes_panel_landed.min(CEILINGS.changes_panel_landed), minimum: 60, item: field::Nested }, limits, reader, paths::CHANGES_PANEL_LANDED)?,
             landed_more: field::read(field::U32, limits, reader, paths::CHANGES_PANEL_LANDED_MORE)?,
