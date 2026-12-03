@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [conversation.md](conversation.md).
 
-- **Not yet:** 2: the window falls back to `document_bytes`, not to what a view shows of one document [in flight: change 31545]
 
 
 

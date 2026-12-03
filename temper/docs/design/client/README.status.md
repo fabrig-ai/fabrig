@@ -2,11 +2,6 @@
 
 2026-12-03. Where temper's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 2: the shells' `AUTHORITY_ENTRIES`, and the settings form's, at 26, below the wire's 32 delegation kinds [in flight: change 31493]
-- **Not yet:** 2: the forge side narrows an adopted branch rule's checks to `checks` and their bytes to `field_bytes` [in flight: change 31499]
-- **Not yet:** 2: the browser's small window narrows a note's body, a run's text, a goal's words and an activity line's words to its `long_text` [in flight: change 31497]
-- **Not yet:** 2: the shells read a document only up to 1 MiB (`document_bytes`), and views price what they show from it [in flight: change 31545]
-- **Not yet:** 2: no focused check compares the shells' narrowed bounds with the engine's admission [in flight: change 31502]
 
 
 - **Not yet:** 2: there is no `temper-client-web-page`: the shell is the bundle's `cdylib`.

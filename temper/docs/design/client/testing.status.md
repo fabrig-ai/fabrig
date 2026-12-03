@@ -2,16 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [testing.md](testing.md).
 
-- **Not yet:** 5, *What a client receives*: the joint world's live call input and call being written, and their round trips [in flight: change 31479]
-- **Not yet:** 5, *What a client receives*: the joint world's task text read in pieces, and its round trip [in flight: change 31481]
-- **Not yet:** 5, *What a client receives*: the joint world's circle of seventeen tasks, and the refusals' round trips [in flight: change 31483]
-- **Not yet:** 5, *What a client receives*: the round trips of contracts and results [in flight: change 31489]
-- **Not yet:** 5, *What a client receives*: the round trips of a person's proposals [in flight: change 31491]
-- **Not yet:** 5, *What a client receives*: the round trips of authorities and holds [in flight: change 31493]
-- **Not yet:** 5, *What a client receives*: the round trips of settings and models [in flight: change 31495]
-- **Not yet:** 5, *What a client receives*: the round trips of the small window's bodies [in flight: change 31497]
-- **Not yet:** 5, *What a client receives*: the round trip of an adopted branch's rules [in flight: change 31499]
-- **Not yet:** 5, *What a client receives*: the check [in flight: change 31502]
 
 
 - **Not yet:** the whole document: a walk from the sheet through planning, a live report and

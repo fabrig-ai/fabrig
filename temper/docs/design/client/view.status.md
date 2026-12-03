@@ -2,7 +2,6 @@
 
 2026-12-03. Where the tree's code lags or departs from [view.md](view.md).
 
-- **Not yet:** 4: a conversation's window and a view's prices are taken from `document_bytes`, not from what a view shows of one document [in flight: change 31545]
 
 
 
