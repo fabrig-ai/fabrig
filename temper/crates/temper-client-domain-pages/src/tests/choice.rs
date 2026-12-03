@@ -1,10 +1,11 @@
 use super::fixtures;
 use crate::pages::{
-    chats::Chats,
+    chats::{ASKING_TEMPLATE, Chats},
     choice::{Act, Context, Draft},
 };
 use jig_client::contract as c;
-use skein_lib::{List, Queue};
+use skein_lib::{List, Queue, Reader};
+use temper_client_protocol_wire::v1::{self as w, Record};
 const PROJECT: u32 = fixtures::PROJECT;
 const SERIAL: u64 = 13;
 const OUTPUTS: u32 = 16;
@@ -17,7 +18,9 @@ fn choice(model: &[u8]) -> c::LlmChoice {
     }
 }
 fn me() -> c::Me {
-    let mut me = fixtures::chats::me();
+    with_models(fixtures::chats::me())
+}
+fn with_models(mut me: c::Me) -> c::Me {
     let mut models = List::with_capacity(2);
     for name in [b"first".as_slice(), b"second"] {
         models
@@ -46,31 +49,61 @@ fn me() -> c::Me {
     me
 }
 fn draft() -> Draft {
+    template_draft(jig_client::shapes::CHAT)
+}
+fn template_draft(template: u32) -> Draft {
     let mut draft = Draft::default();
     draft.reset(
         Some(Context::Template {
             project: PROJECT,
-            template: jig_client::shapes::CHAT,
-            executor: c::TemplateExecutor::Charter(1),
+            template,
+            executor: c::TemplateExecutor::Charter(template),
             model_index: None,
         }),
         None,
     );
     draft
 }
-fn start(draft: &Draft, me: &c::Me) -> Box<[c::Ask]> {
+fn start_ask(draft: &Draft, me: &c::Me) -> Box<[c::Ask]> {
+    let limits = fixtures::limits();
+    let mut chats = Chats::new(1);
+    chats.write(Box::from(*b"Hello"), &limits);
+    let mut out = Queue::with_capacity(OUTPUTS);
+    let mut serial = SERIAL;
+    chats.ask_chat(Some(me), Some(PROJECT), false, draft, &mut serial, &mut out);
+    fixtures::acts::sent(&mut out)
+}
+fn suggest(draft: &Draft, me: &c::Me, words: &[u8]) -> Queue<crate::pages::Request> {
     let limits = fixtures::limits();
     let mut chats = Chats::new(1);
     let mut out = Queue::with_capacity(OUTPUTS);
     let mut serial = SERIAL;
-    chats.suggest(&fixtures::env(&limits), Some(me), Some(PROJECT), b"Hello", draft, &mut serial, &mut out);
-    fixtures::acts::sent(&mut out)
+    chats.write(Box::from(*b"Composer words"), &limits);
+    chats.suggest(&limits, me, PROJECT, words, draft, &mut serial, &mut out);
+    out
+}
+fn copy_start(out: Queue<crate::pages::Request>) -> w::StartChat {
+    let requests = out.into_boxed();
+    let [
+        crate::pages::Request::Client(jig_client::Event::Send {
+            request: jig_client::Ask::Family { scope: c::Scope::Project(PROJECT), record },
+            ..
+        }),
+    ] = requests.as_ref()
+    else {
+        panic!("one copy start scoped to the project: {requests:?}");
+    };
+    assert_eq!(record.family, temper_client_protocol_wire::FORGE);
+    let mut reader = Reader::new(&record.bytes);
+    let w::Request::StartChat(start) = w::Requesting::decode(&w::CEILINGS, &mut reader).unwrap().request else {
+        panic!("a copy's start is StartChat");
+    };
+    start
 }
 #[test]
 fn an_absent_template_choice_keeps_the_engine_default() {
-    let asks = start(&draft(), &me());
-    let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
-    assert_eq!(tasks.get(0).unwrap().llm, None);
+    let start = copy_start(suggest(&draft(), &me(), b"Hello"));
+    assert_eq!(start.llm, None);
 }
 #[test]
 fn home_chooses_the_ask_template_and_new_chat_keeps_its_own() {
@@ -102,17 +135,18 @@ fn home_chooses_the_ask_template_and_new_chat_keeps_its_own() {
 }
 #[test]
 fn a_main_model_edit_preserves_the_remaining_choice() {
-    let mut draft = draft();
+    let me = with_models(fixtures::chats::asking_me());
+    let mut draft = template_draft(ASKING_TEMPLATE);
     let mut original = choice(b"first");
     original.main.speed = Some(fixtures::acts::text(b"fast"));
     original.subagents = List::with_capacity(1);
     original.subagents.push(original.main.clone()).unwrap();
     draft.reset(draft.context, Some(&original));
-    draft.edit(&me(), Act::Model { index: 1, account: None });
+    draft.edit(&me, Act::Model { index: 1, account: None });
     original.main.speed = None;
     original.main.model = fixtures::acts::text(b"second");
     original.account = None;
-    let asks = start(&draft, &me());
+    let asks = start_ask(&draft, &me);
     let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
     assert_eq!(tasks.get(0).unwrap().llm, Some(original));
 }
@@ -142,7 +176,7 @@ fn amended(mut draft: Draft, task: &c::Task) -> Queue<crate::pages::Request> {
 fn a_missing_required_effort_prevents_start() {
     let (me, mut draft) = effort_draft();
     draft.requested.as_mut().unwrap().main.effort = None;
-    assert!(start(&draft, &me).is_empty());
+    assert!(suggest(&draft, &me, b"Hello").is_empty());
 }
 #[test]
 fn a_model_press_sets_its_effort_and_starts_at_once() {
@@ -152,9 +186,8 @@ fn a_model_press_sets_its_effort_and_starts_at_once() {
         draft.reset(draft.context, original.as_ref());
         draft.edit(&me, Act::Model { index: 0, account: None });
         assert!(draft.valid(&me));
-        let asks = start(&draft, &me);
-        let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
-        assert_eq!(tasks.get(0).unwrap().llm.as_ref().unwrap().main.effort, Some(fixtures::acts::text(b"high")));
+        let start = copy_start(suggest(&draft, &me, b"Hello"));
+        assert_eq!(start.llm.unwrap().effort.as_deref(), Some(b"high".as_slice()));
     }
 }
 
@@ -240,28 +273,29 @@ fn an_absent_amendment_offer_sends_nothing() {
 
 #[test]
 fn a_suggested_request_carries_the_drafted_model() {
-    let limits = fixtures::limits();
     let me = me();
     let mut draft = draft();
     draft.edit(&me, Act::Model { index: 1, account: None });
-    let mut chats = Chats::new(1);
-    chats.write(Box::from(*b"Not the suggested request"), &limits);
-    let mut out = Queue::with_capacity(OUTPUTS);
-    let mut serial = SERIAL;
-    chats.suggest(&fixtures::env(&limits), Some(&me), Some(PROJECT), b"Suggested", &draft, &mut serial, &mut out);
-    let asks = fixtures::acts::sent(&mut out);
-    let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
-    let mut expected = jig_client::shapes::chat(&me, PROJECT, fixtures::acts::text(b"Suggested")).unwrap();
-    let c::Ask::Create { tasks: wanted, .. } = &mut expected else { panic!("create") };
-    wanted.get_mut(0).unwrap().llm = draft.requested;
-    assert_eq!(tasks, &*wanted);
+    let start = copy_start(suggest(&draft, &me, b"Suggested"));
+    assert_eq!(
+        start,
+        w::StartChat {
+            project: PROJECT,
+            words: b"Suggested".as_slice().into(),
+            budget: Some(w::WorkBudget::AsAllowed(w::WorkBudgetAllowed { cap: None })),
+            deadline: None,
+            llm: Some(w::WorkLlm { model: Some(b"second".as_slice().into()), effort: None, speed: None }),
+            after: List::with_capacity(0),
+        }
+    );
 }
 
 #[test]
 fn a_model_edit_from_engine_default_keeps_account_selection_in_the_engine() {
-    let mut draft = draft();
-    draft.edit(&me(), Act::Model { index: 1, account: None });
-    let asks = start(&draft, &me());
+    let me = with_models(fixtures::chats::asking_me());
+    let mut draft = template_draft(ASKING_TEMPLATE);
+    draft.edit(&me, Act::Model { index: 1, account: None });
+    let asks = start_ask(&draft, &me);
     let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
     assert_eq!(tasks.get(0).unwrap().llm.as_ref().unwrap().account, None);
 }
@@ -299,19 +333,22 @@ fn the_selected_duplicate_models_effort_reaches_the_request() {
     let mut draft = draft();
     draft.edit(&me, Act::Model { index: 1, account: None });
     draft.edit(&me, Act::Effort { index: 0 });
-    let asks = start(&draft, &me);
-    let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
-    assert_eq!(tasks.get(0).unwrap().llm.as_ref().unwrap().main.effort, Some(fixtures::acts::text(b"second-effort")));
+    let start = copy_start(suggest(&draft, &me, b"Hello"));
+    assert_eq!(start.llm.unwrap().effort.as_deref(), Some(b"second-effort".as_slice()));
 }
 
 #[test]
 fn a_templates_unoffered_choice_still_starts() {
-    let mut draft = draft();
+    let mut draft = template_draft(ASKING_TEMPLATE);
     let original = choice(b"unoffered");
-    let mut me = me();
-    me.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().llm = Some(original.clone());
+    let mut me = with_models(fixtures::chats::asking_me());
+    for template in me.projects.get_mut(0).unwrap().templates.iter_mut() {
+        if template.number == ASKING_TEMPLATE {
+            template.llm = Some(original.clone());
+        }
+    }
     draft.reset(draft.context, Some(&original));
-    let asks = start(&draft, &me);
+    let asks = start_ask(&draft, &me);
     let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
     assert_eq!(tasks.get(0).unwrap().llm, Some(original));
 }
@@ -586,7 +623,6 @@ fn a_speed_press_on_a_task_sends_one_amendment() {
 }
 #[test]
 fn a_speed_on_the_launchpad_is_the_drafts_and_its_chats_take_it() {
-    use temper_client_protocol_wire::v1::{self as w, Record};
     let mut me = me_with_speeds();
     preview(&mut me, b"first", None);
     let mut page = fixtures::chats::Page::new(me.clone(), crate::Address::NewChat);
@@ -598,9 +634,8 @@ fn a_speed_on_the_launchpad_is_the_drafts_and_its_chats_take_it() {
     assert!(draft.picked);
     assert_eq!(draft.requested.as_ref().unwrap().main.speed, ultrafast);
 
-    let asks = start(draft, &me);
-    let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
-    assert_eq!(tasks.get(0).unwrap().llm.as_ref().unwrap().main.speed, ultrafast);
+    let suggested = copy_start(suggest(draft, &me, b"Hello"));
+    assert_eq!(suggested.llm.unwrap().speed.as_deref(), Some(b"ultrafast".as_slice()));
 
     let limits = fixtures::limits();
     let mut chats = Chats::new(1);
@@ -608,18 +643,8 @@ fn a_speed_on_the_launchpad_is_the_drafts_and_its_chats_take_it() {
     let mut out = Queue::with_capacity(OUTPUTS);
     let mut serial = SERIAL;
     chats.start_copy(&limits, &me, PROJECT, draft, &mut serial, &mut out);
-    let Some(crate::pages::Request::Client(jig_client::Event::Send {
-        request: jig_client::Ask::Family { record, .. },
-        ..
-    })) = out.pop()
-    else {
-        panic!("a copy's start is sent");
-    };
-    let mut reader = skein_lib::Reader::new(&record.bytes);
-    let w::Request::StartChat(work) = w::Requesting::decode(&w::CEILINGS, &mut reader).unwrap().request else {
-        panic!("a copy's start is StartChat");
-    };
-    assert_eq!(work.llm.unwrap().speed.as_deref(), Some(b"ultrafast".as_slice()));
+    let composed = copy_start(out);
+    assert_eq!(composed.llm.unwrap().speed.as_deref(), Some(b"ultrafast".as_slice()));
 }
 #[test]
 fn a_model_press_keeps_a_speed_only_where_the_model_declares_it() {

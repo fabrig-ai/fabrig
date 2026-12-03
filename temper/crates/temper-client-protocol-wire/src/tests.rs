@@ -2562,7 +2562,16 @@ fn approval_people(first: u64) -> List<v1::ApprovalPerson> {
 }
 
 #[test]
-fn device_records_append_without_renumbering_and_refuse_trailing_bytes() {
+fn device_records_use_current_tags_and_refuse_trailing_bytes() {
+    // Zero-based positions in client-wire-v1.schema's Request, Outcome and Watch enums.
+    const ADD_DEVICE_TAG: u8 = 18;
+    const REMOVE_DEVICE_TAG: u8 = 19;
+    const TRY_ACCOUNT_TAG: u8 = 16;
+    const DEVICE_ADDED_TAG: u8 = 28;
+    const DEVICE_REMOVED_TAG: u8 = 29;
+    const DEVICE_REFUSED_TAG: u8 = 30;
+    const DEVICES_TAG: u8 = 13;
+
     macro_rules! cycle {
         ($value:expr, $ty:ty, $tag:expr) => {{
             let value = $value;
@@ -2587,20 +2596,21 @@ fn device_records_append_without_renumbering_and_refuse_trailing_bytes() {
         auth: [7; 16],
         label: b"temper ctl".as_slice().into(),
     });
-    cycle!(v1::Requesting { request }, v1::Requesting, Some(19));
+    cycle!(v1::Requesting { request }, v1::Requesting, Some(ADD_DEVICE_TAG));
     cycle!(
         v1::Requesting { request: v1::Request::RemoveDevice(v1::RemoveDevice { number: u32::MAX }) },
         v1::Requesting,
-        Some(20)
+        Some(REMOVE_DEVICE_TAG)
     );
     cycle!(
         v1::Requesting { request: v1::Request::TryAccount(v1::TryAccount { account: 1, again: false }) },
         v1::Requesting,
-        Some(16)
+        Some(TRY_ACCOUNT_TAG)
     );
-    for (outcome, tag) in
-        [(v1::Outcome::DeviceAdded(v1::DeviceAdded { number: 1 }), 30), (v1::Outcome::DeviceRemoved, 31)]
-    {
+    for (outcome, tag) in [
+        (v1::Outcome::DeviceAdded(v1::DeviceAdded { number: 1 }), DEVICE_ADDED_TAG),
+        (v1::Outcome::DeviceRemoved, DEVICE_REMOVED_TAG),
+    ] {
         cycle!(v1::Answer { outcome }, v1::Answer, Some(tag));
     }
     for reason in [
@@ -2611,9 +2621,13 @@ fn device_records_append_without_renumbering_and_refuse_trailing_bytes() {
         v1::DeviceRefusal::TooMany,
         v1::DeviceRefusal::Unknown,
     ] {
-        cycle!(v1::Answer { outcome: v1::Outcome::DeviceRefused(v1::DeviceRefused { reason }) }, v1::Answer, Some(32));
+        cycle!(
+            v1::Answer { outcome: v1::Outcome::DeviceRefused(v1::DeviceRefused { reason }) },
+            v1::Answer,
+            Some(DEVICE_REFUSED_TAG)
+        );
     }
-    cycle!(v1::Watching { watch: v1::Watch::Devices }, v1::Watching, Some(14));
+    cycle!(v1::Watching { watch: v1::Watch::Devices }, v1::Watching, Some(DEVICES_TAG));
     let mut rows = List::with_capacity(8);
     for number in 1..=8 {
         rows.push(v1::DeviceRow {
