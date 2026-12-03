@@ -5351,6 +5351,7 @@ pub(super) fn home_status(name: &str) -> Option<temper_client_protocol_wire::v1:
         read_main: 0,
         writing: false,
         recent_main: List::with_capacity(0),
+        writing_since: None,
         brief: None,
         branch: b"main".as_slice().into(),
         unpaid: false,
@@ -5934,6 +5935,7 @@ pub(super) fn home_away_status() -> temper_client_protocol_wire::v1::ProjectStat
         read_main: 0,
         writing: false,
         recent_main: List::with_capacity(0),
+        writing_since: None,
         branch: b"main".as_slice().into(),
         unpaid: false,
         brief: Some(w::StatusBrief {

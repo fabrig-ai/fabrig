@@ -110,6 +110,7 @@ pub struct StatusView {
     pub read_main: u64,
     pub writing: bool,
     pub recent_main: Box<[Wall]>,
+    pub writing_since: Option<Wall>,
 }
 /// The subject status, beside `changes_subject`.
 #[must_use]
