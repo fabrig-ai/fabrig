@@ -45,7 +45,11 @@ pub(crate) fn main(
             names.add(line);
         }
         let shown = Shown { root, task, page, names, needs: !bands.is_empty(), needing: needing(root, page) };
-        shown.header(b, words, bindings, times);
+        if let Some(refused) = super::task::document_refusal(task_page, root.client()) {
+            super::task::refused_document(b, task_page, words, refused);
+        } else {
+            shown.header(b, words, bindings, times);
+        }
         let mut question = false;
         for need in &bands {
             match need {

@@ -1,11 +1,11 @@
 //! The composer, quiet line and lists (temper/docs/design/client/tui/pages/README.md, 1 and temper/docs/design/client/tui/box.md, The foot).
-use super::{Binds, chat as conversation, copy, front, text, working};
+use super::{Binds, chat as conversation, copy, front, text, too_large, working};
 use crate::{
     Event, Local, Tui, look,
     words::{Word, Words},
 };
 use alloc::boxed::Box;
-use jig_client::Link;
+use jig_client::{Link, TooLarge};
 use skein_lib::{
     List, Wall,
     bytes::{concat, copy_of},
@@ -29,6 +29,7 @@ pub(crate) struct Foot {
     pub talk_session: Option<Box<[u8]>>,
     pub tick: Option<Wall>,
     pub rule: Option<Rule>,
+    pub task_refusal: Option<(u64, TooLarge)>,
     pub state: Box<[u8]>,
     pub style: Style,
     pub composer: Option<Composer>,
@@ -52,6 +53,7 @@ pub(crate) struct Foot {
     pub columns: u16,
     pub pane: Option<chat::document::Mode>,
     pub goal: Option<Box<[u8]>>,
+    pub goal_refusal: Option<TooLarge>,
     pub list: Option<Options>,
     pub projects_open: bool,
     pub project_tick: Option<Wall>,
@@ -260,6 +262,13 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     if rename.is_none() && list.is_none() && value.is_empty() && in_chat {
         list = copy::list(root, tui, words);
     }
+    let task_refusal = match chat {
+        Some(chat) if in_chat && talking.is_none() => match chat.task_refusal(root.client()) {
+            Some(refused) => Some((chat.task, refused)),
+            None => None,
+        },
+        Some(_) | None => None,
+    };
     let rule = if let Some((title, _placeholder)) = place_words {
         Some(Rule {
             project: project_name.clone().unwrap_or_default(),
@@ -283,8 +292,12 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 }
                 Some(Rule {
                     project,
-                    title: conversation::cut(&shared::chat_heading(&task.chip), words),
-                    task: Some(chat.task),
+                    title: if task_refusal.is_some() {
+                        words.view().say(Shared::Chat, &[Hole::Number(chat.task)])
+                    } else {
+                        conversation::cut(&shared::chat_heading(&task.chip), words)
+                    },
+                    task: if task_refusal.is_some() { None } else { Some(chat.task) },
                     place: crate::place(tui.address(), tui.front() || tui.boxed()),
                 })
             }
@@ -331,6 +344,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             None => None,
         },
         rule,
+        task_refusal,
         state: words.say(Word::State, &[Hole::Name(state)]),
         style,
         composer: if signing_in {
@@ -399,6 +413,10 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
                 Some(chat) => super::pane::shown(chat, tui.columns()),
                 None => None,
             }
+        },
+        goal_refusal: match chat {
+            Some(chat) if in_chat => chat.goal_refusal(root.client()),
+            Some(_) | None => None,
         },
         goal: if place.is_some() {
             None
@@ -694,6 +712,9 @@ pub(crate) fn draw(
     b.open(Role::Region);
     b.region(look::BOX);
     rule(b, part, words);
+    if let Some((task, refused)) = part.task_refusal {
+        too_large(b, words, &words.view().say(Shared::Chat, &[Hole::Number(task)]), refused);
+    }
     b.open(Role::TextArea);
     if row_keys.is_some() {
         b.style(look::HINT);
@@ -719,10 +740,15 @@ pub(crate) fn draw(
         lists::draw(b, list, binds, signal.as_deref());
         Some(list.escape.clone())
     } else {
-        if let Some(line) = &part.offer_refusal {
+        if part.offer_refusal.is_some() || part.goal_refusal.is_some() {
             b.open(Role::Region);
             b.region(look::LIST);
-            text(b, Role::Paragraph, line, Some(look::SIGNAL));
+            if let Some(line) = &part.offer_refusal {
+                text(b, Role::Paragraph, line, Some(look::SIGNAL));
+            }
+            if let Some(refused) = part.goal_refusal {
+                too_large(b, words, &words.view().say(Shared::Goal, &[]), refused);
+            }
             b.close();
         }
         quiet(b, part, words, row_keys);

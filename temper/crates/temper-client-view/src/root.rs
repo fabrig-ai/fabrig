@@ -264,7 +264,7 @@ pub fn build(view: &mut View, root: &Domain, wall: Wall, out: &mut Queue<Patch>)
         if let Some(page) = root.pages().task()
             && page.document(root.client()).is_none()
         {
-            crate::pages::task::reading(&mut builder, page, &view.forge_words);
+            crate::pages::task::reading(&mut builder, page, root.client(), &view.forge_words);
         }
         builder.close();
     } else if reading {

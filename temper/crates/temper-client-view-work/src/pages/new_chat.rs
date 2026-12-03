@@ -69,7 +69,15 @@ pub fn main(
             root,
             w,
             bindings,
-            super::terminal::Top { project, heading: &heading, name: &heading, hint: None, number: None, draft },
+            super::terminal::Top {
+                project,
+                heading: &heading,
+                name: &heading,
+                hint: None,
+                refused: None,
+                number: None,
+                draft,
+            },
         );
     } else {
         super::session::top(

@@ -3,11 +3,12 @@ use super::ask::{self, Kind};
 use crate::cards::CardWords as _;
 use crate::{
     bindings::Bindings,
+    common::too_large,
     look,
     words::{Shell, TimeForm, Times, Word, Words},
 };
 use alloc::boxed::Box;
-use jig_client::{Latest, contract as c};
+use jig_client::{Latest, TooLarge, contract as c};
 use skein_lib::{List, Map, Wall, bytes::copy_of};
 use skein_ui::{Builder, Role, Run, State as UiState, phrases::Hole};
 use temper_client_domain::{
@@ -63,8 +64,12 @@ pub(crate) fn main(
                         reds: &goal.reds,
                         reds_cut: goal.reds_cut,
                     };
-                    shown.header(b, words, bindings, times);
-                    super::task::amendment(b, root, words, bindings);
+                    if let Some(refused) = super::task::document_refusal(page, root.client()) {
+                        super::task::refused_document(b, page, words, refused);
+                    } else {
+                        shown.header(b, words, bindings, times);
+                        super::task::amendment(b, root, words, bindings);
+                    }
                     let mut question = false;
                     for card in &bands {
                         match card {
@@ -88,7 +93,7 @@ pub(crate) fn main(
                     composer(b, root, page, task, words, bindings);
                 }
             }
-            None => super::task::reading(b, page, words),
+            None => super::task::reading(b, page, root.client(), words),
         }
     }
     crate::confirm::main(b, root, words, bindings, rows);
@@ -561,6 +566,7 @@ struct Delegate<'a> {
 struct Delegates<'a> {
     rows: Map<u64, Delegate<'a>>,
     more: bool,
+    refused: Option<TooLarge>,
 }
 impl<'a> Delegates<'a> {
     fn of(root: &'a Domain) -> Self {
@@ -570,6 +576,7 @@ impl<'a> Delegates<'a> {
         };
         let mut rows = Map::uncapped();
         let mut more = false;
+        let mut refused = None;
         if let Some(page) = root.pages().task() {
             if let Some(ended) = &page.ended
                 && let Some(page) = &ended.page
@@ -584,25 +591,28 @@ impl<'a> Delegates<'a> {
                     .expect("delivered delegate rows fit");
                 }
             }
-            if let Some(document) = root.client().document(page.tree)
-                && let Some(Latest::Jig(c::Delivery::Tree(tree))) = document.latest
-            {
-                for row in &tree.rows {
-                    if row.parent == page.number {
-                        rows.insert(
-                            row.chip.task,
-                            Delegate {
-                                chip: &row.chip,
-                                ended: row.chip.details.details.ended_at,
-                                line: delegate_line(&row.chip, &open),
-                            },
-                        )
-                        .expect("delivered delegate rows fit");
+            if let Some(document) = root.client().document(page.tree) {
+                refused = document.too_large;
+                if refused.is_none()
+                    && let Some(Latest::Jig(c::Delivery::Tree(tree))) = document.latest
+                {
+                    for row in &tree.rows {
+                        if row.parent == page.number {
+                            rows.insert(
+                                row.chip.task,
+                                Delegate {
+                                    chip: &row.chip,
+                                    ended: row.chip.details.details.ended_at,
+                                    line: delegate_line(&row.chip, &open),
+                                },
+                            )
+                            .expect("delivered delegate rows fit");
+                        }
                     }
                 }
             }
         }
-        Self { rows, more }
+        Self { rows, more, refused }
     }
 
     fn draw(
@@ -624,7 +634,10 @@ impl<'a> Delegates<'a> {
                 landed = landed.checked_add(1).expect("delegate count fits");
             }
         }
-        if total == 0 {
+        if let Some(refused) = self.refused {
+            too_large::part(b, words, &words.say(Word::GoalSideTasks, &[]), refused);
+        }
+        if total == 0 && self.refused.is_none() {
             let word = if state != State::Planning {
                 Word::GoalNoTasks
             } else if has_draft {
@@ -633,7 +646,7 @@ impl<'a> Delegates<'a> {
                 Word::GoalProposingAsked
             };
             facts(b, &words.say(word, &[]));
-        } else {
+        } else if total != 0 {
             b.open(match words.shell {
                 Shell::Browser => Role::Figure,
                 Shell::Terminal => Role::Image,

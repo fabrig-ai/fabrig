@@ -232,11 +232,21 @@ pub(in crate::tests) fn root(input: &Input) -> Domain {
     root_under(input, chat_limits())
 }
 
+pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
+    root_watching(input, limits).0
+}
+
+pub(in crate::tests) struct Watches {
+    pub task: Option<skein_lib::Token>,
+    pub run: Option<skein_lib::Token>,
+    pub goal: Option<skein_lib::Token>,
+}
+
 #[expect(clippy::wildcard_enum_match_arm, reason = "the fixture answers its task, activity and run documents alone")]
 #[expect(clippy::too_many_lines, reason = "the fixture answers chat and view reads through the root's events")]
 #[expect(clippy::manual_map, reason = "the read answer uses an explicit match rather than a closure")]
 #[expect(clippy::disallowed_methods, reason = "the fixture locates the chip for a delegate watch")]
-pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
+pub(in crate::tests) fn root_watching(input: &Input, limits: d::Limits) -> (Domain, Watches) {
     let env = Env { now: Time::ZERO, wall: f::NOW, limits };
     let mut root = d::unlinked(&limits, f::SEED);
     let step = |root: &mut Domain, event| {
@@ -320,7 +330,7 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
     run.call.clone_from(&input.current);
     let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
     let mut activity_answered = false;
-    let mut run_watch = None;
+    let mut watches = Watches { task: None, run: None, goal: None };
     while let Some(request) = out.pop() {
         let up = match request {
             d::Request::Unlinked {
@@ -480,10 +490,13 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
                                 watch, subject: jig_client::Watchable::Jig(c::Subject::Task { task: TASK }), ..
                             },
                     },
-            } => Some(jig_client::Up::Watched {
-                watch,
-                event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task.clone()))),
-            }),
+            } => {
+                watches.task = Some(watch);
+                Some(jig_client::Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Task(Box::new(task.clone()))),
+                })
+            }
             d::Request::Unlinked {
                 request:
                     UnlinkedRequest::Down {
@@ -520,7 +533,7 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
                             },
                     },
             } => {
-                run_watch = Some(watch);
+                watches.run = Some(watch);
                 Some(jig_client::Up::Watched {
                     watch,
                     event: c::WatchEvent::Delivered(c::Delivery::RunState(Box::new(run.clone()))),
@@ -621,12 +634,15 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
                     UnlinkedRequest::Down {
                         down: Down::Open { watch, subject: jig_client::Watchable::Jig(c::Subject::Chips { .. }), .. },
                     },
-            } if input.goal == Some(true) => Some(jig_client::Up::Watched {
-                watch,
-                event: c::WatchEvent::Delivered(c::Delivery::Chips(List::from_boxed(Box::new([f::goal_chip(
-                    task.chip.clone(),
-                )])))),
-            }),
+            } if input.goal == Some(true) => {
+                watches.goal = Some(watch);
+                Some(jig_client::Up::Watched {
+                    watch,
+                    event: c::WatchEvent::Delivered(c::Delivery::Chips(List::from_boxed(Box::new([f::goal_chip(
+                        task.chip.clone(),
+                    )])))),
+                })
+            }
             d::Request::Unlinked {
                 request:
                     UnlinkedRequest::Down { down: Down::Read { read, what: jig_client::Readable::Family { record, .. } } },
@@ -675,9 +691,9 @@ pub(in crate::tests) fn root_under(input: &Input, limits: d::Limits) -> Domain {
         }
     }
     if let Some(call) = &input.streamed {
-        step(&mut root, streamed_call(run_watch.expect("run watch opened"), call));
+        step(&mut root, streamed_call(watches.run.expect("run watch opened"), call));
     }
-    root
+    (root, watches)
 }
 
 fn streamed_call(watch: skein_lib::Token, call: &jig_client_protocol_wire::CurrentCall) -> Event {

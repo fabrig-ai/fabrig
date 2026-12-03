@@ -35,6 +35,7 @@ pub(crate) struct Top<'a> {
     pub heading: &'a [u8],
     pub name: &'a [u8],
     pub hint: Option<&'a [u8]>,
+    pub refused: Option<jig_client::TooLarge>,
     pub number: Option<u64>,
     pub draft: Draft,
 }
@@ -59,13 +60,17 @@ pub(crate) fn top(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bind
         text(b, &name, look::TERMINAL_PLACE);
         text(b, &say(w, T::Slash), look::TERMINAL_SEP);
     }
-    b.open(Role::Heading { level: 1 });
-    b.name(at.name);
-    if let Some(hint) = at.hint {
-        b.hint(hint);
+    if let Some(refused) = at.refused {
+        crate::common::too_large::part(b, w, at.name, refused);
+    } else {
+        b.open(Role::Heading { level: 1 });
+        b.name(at.name);
+        if let Some(hint) = at.hint {
+            b.hint(hint);
+        }
+        b.text(Run::Plain, at.heading);
+        b.close();
     }
-    b.text(Run::Plain, at.heading);
-    b.close();
     if let Some(number) = at.number {
         text(b, &w.say(Word::Chat, &[Hole::Number(number)]), look::TERMINAL_TASK);
         if super::chat::asking(root) {

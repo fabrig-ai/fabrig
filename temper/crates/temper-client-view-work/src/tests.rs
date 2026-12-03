@@ -19,6 +19,7 @@ mod rail;
 mod start_goal;
 mod task;
 mod tell;
+mod watch_refusals;
 mod words;
 mod work;
 

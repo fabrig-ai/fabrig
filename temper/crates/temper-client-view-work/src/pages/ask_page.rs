@@ -46,6 +46,7 @@ pub fn main(
                 heading: &heading,
                 name: &heading,
                 hint: None,
+                refused: None,
                 number: None,
                 draft: super::terminal::Draft::None,
             },
