@@ -30,9 +30,6 @@ pub(super) fn read(root: &Domain, tui: &Tui, words: &Words, value: &[u8], wall: 
     if let Some(quit) = front::quit(root, tui, words) {
         return Some(Read::Other(quit));
     }
-    if let Some(start) = root.pages().start() {
-        return Some(Read::Other(goal(root, start, words)));
-    }
     if tui.talk_list() {
         return Some(Read::Other(talk(root, words)));
     }
@@ -244,53 +241,6 @@ pub(crate) fn reply(root: &Domain, tui: &Tui, words: &Words) -> Option<Options> 
         items: items.into_boxed(),
         escape: Event::ReplyAside { turn },
     })
-}
-
-fn goal(root: &Domain, start: &temper_client_domain::pages::start_goal::StartGoal, words: &Words) -> Options {
-    let head =
-        words.say(Word::GoalHead, &[Hole::Name(copy_of(temper_client_domain::pages::goal::file_of(&start.draft)))]);
-    let mut items = List::uncapped();
-    if let Some(me) = root.pages().me(root.client()) {
-        let ways = temper_client_view_parts::common::goals::ways(me, start.project, words.view());
-        for chosen in [true, false] {
-            for way in &ways {
-                let selected = start.way == Some(way.number);
-                if selected != chosen {
-                    continue;
-                }
-                let number = u64::from(items.len()).checked_add(1).expect("way number fits");
-                items
-                    .push(OptionItem {
-                        name: numbered(&way.name, number, words),
-                        words: way.line.clone().unwrap_or_default(),
-                        side: Box::default(),
-                        selected,
-                        disabled: false,
-                        event: Event::Way { template: way.number },
-                    })
-                    .expect("project ways fit memory");
-            }
-        }
-    }
-    items
-        .push(OptionItem {
-            name: words.view().say(temper_client_view_words::words::Word::Cancel, &[]),
-            words: Box::default(),
-            side: Box::default(),
-            selected: false,
-            disabled: false,
-            event: Event::Act { act: Act::StartCancel },
-        })
-        .expect("cancel fits memory");
-    Options {
-        style: look::OPTION,
-        close_work: Box::default(),
-        why: None,
-        name: head.clone(),
-        head: Some(head),
-        items: items.into_boxed(),
-        escape: Event::Act { act: Act::StartCancel },
-    }
 }
 
 fn talk(root: &Domain, words: &Words) -> Options {
@@ -568,7 +518,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
     let mut items = List::with_capacity(u32::try_from(capacity).expect("commands fit"));
     for command in &own {
         match command {
-            Own::Draft | Own::Talk | Own::Ask => {
+            Own::Talk | Own::Ask => {
                 items.push(own_item(*command, words)).expect("own commands counted");
             }
             Own::Web => {
@@ -618,7 +568,7 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     | Own::Tell => {
                         items.push(own_item(*command, words)).expect("own commands counted");
                     }
-                    Own::Draft | Own::Talk | Own::Ask | Own::Theme => {}
+                    Own::Talk | Own::Ask | Own::Theme => {}
                 }
             }
         }
@@ -628,7 +578,6 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
 fn own_item(command: Own, words: &Words) -> OptionItem {
     let description = match command {
         Own::Close => copy_of(shared::description(Command::Close)),
-        Own::Draft => words.say(Word::DraftCommand, &[]),
         Own::Talk => words.say(Word::TalkCommand, &[]),
         Own::Ask => words.say(Word::AskTemper, &[]),
         Own::Project => words.say(Word::ProjectCommand, &[]),

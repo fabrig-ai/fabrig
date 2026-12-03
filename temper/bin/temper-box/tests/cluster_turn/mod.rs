@@ -51,6 +51,8 @@ enum Stage {
     Start,
     Configured,
     Created,
+    Offered,
+    Accepted,
     ChatReplied,
     ChatClosed,
     BeforeKill,
@@ -108,6 +110,7 @@ fn story(name: &str, cut: Cut) -> Result<(), String> {
         tick: None,
         finding: None,
         chat: String::new(),
+        change: 0,
         linked_before: 0,
         turn: String::new(),
         committed: Value::Null,
@@ -136,6 +139,7 @@ struct Judge {
     tick: Option<Time>,
     finding: Option<String>,
     chat: String,
+    change: u64,
     linked_before: usize,
     turn: String,
     committed: Value,
@@ -153,6 +157,41 @@ fn one<'a>(value: &'a Value, field: &str) -> Result<&'a Value, String> {
         return Err(format!("exactly one {field}: {value}"));
     };
     Ok(row)
+}
+
+/// Both cluster fixtures have the same home repository on their fake forge.
+pub(super) fn adopt_home(address: &str, admin: &Path) -> Result<[Step; 3], String> {
+    Ok([
+        Step::Run(Call::new(&[
+            "forge",
+            "connect",
+            "forgejo-admin",
+            admin.to_str().ok_or("admin path")?,
+            "--api",
+            address,
+            "--git",
+            &format!("http://{address}"),
+            "--key",
+            "cluster-copy-forge",
+        ])),
+        Step::Run(Call::new(&["forge", "list", "--until", "connected:1"])),
+        Step::Run(Call::new(&[
+            "repository",
+            "adopt",
+            "--project",
+            "1",
+            "--forge",
+            "1",
+            "--owner",
+            "fake",
+            "--name",
+            "widget",
+            "--landing",
+            "main",
+            "--key",
+            "cluster-copy-home",
+        ])),
+    ])
 }
 
 impl Judge {
@@ -174,19 +213,19 @@ impl Judge {
     fn begin(&mut self, host: &mut Root) -> Result<(), String> {
         let address = self.members.capture("forge", "address").ok_or("forge address")?;
         let settings_root = self.root.clone();
+        let keep_slot = self.cut == Cut::Engine;
         let workers = support::cluster::worker_adds(&self.members.dir("engine").join("settings.json"));
         let mut steps = vec![
             Step::Run(Call::sign_in()),
             Step::Run(Call::new(&["project", "make", "Cluster turn", "--key", "turn-project"])),
             Step::Run(Call::new(&["settings", "show", "--json"])),
-            Step::Run(Call::new(&["settings", "show", "charter", "1", "--json"])),
+            Step::Run(Call::new(&["settings", "show", "charter", "17", "--json"])),
             Step::Run(Call::new(&["settings", "show", "charter", "2", "--json"])),
-            Step::Then(Box::new(move |calls| setup::settings(&settings_root, &calls[1..]))),
+            Step::Run(Call::new(&["settings", "show", "charter", "4", "--json"])),
+            Step::Then(Box::new(move |calls| setup::settings(&settings_root, &calls[1..], keep_slot))),
         ];
         steps.extend(workers.into_iter().map(Step::Run));
-        if self.cut != Cut::Engine {
-            self.adopt(address, &mut steps)?;
-        }
+        self.adopt(address, &mut steps)?;
         steps.extend([
             Step::Run(Call::new(&[
                 "account",
@@ -212,48 +251,11 @@ impl Judge {
         Ok(())
     }
     fn adopt(&self, address: &str, steps: &mut Vec<Step>) -> Result<(), String> {
-        steps.extend([
-            Step::Run(Call::new(&[
-                "forge",
-                "connect",
-                "forgejo-admin",
-                self.admin.to_str().ok_or("admin path")?,
-                "--api",
-                address,
-                "--git",
-                &format!("http://{address}"),
-                "--key",
-                "turn-forge",
-            ])),
-            Step::Run(Call::new(&["forge", "list", "--until", "connected:1"])),
-            Step::Run(Call::new(&[
-                "repository",
-                "adopt",
-                "--project",
-                "1",
-                "--forge",
-                "1",
-                "--owner",
-                "fake",
-                "--name",
-                "widget",
-                "--landing",
-                "main",
-                "--key",
-                "turn-adopt",
-            ])),
-            Step::Run(self.api_request(
-                "/collaborators/temper-admin",
-                &[
-                    "--request",
-                    "PUT",
-                    "--header",
-                    "Content-Type: application/json",
-                    "--data",
-                    r#"{"permission":"admin"}"#,
-                ],
-            )?),
-        ]);
+        steps.extend(adopt_home(address, &self.admin)?);
+        steps.push(Step::Run(self.api_request(
+            "/collaborators/temper-admin",
+            &["--request", "PUT", "--header", "Content-Type: application/json", "--data", r#"{"permission":"admin"}"#],
+        )?));
         Ok(())
     }
     fn api(&self, suffix: &str) -> Result<Call, String> {
@@ -331,6 +333,8 @@ impl Judge {
             }
             Stage::Configured
             | Stage::Created
+            | Stage::Offered
+            | Stage::Accepted
             | Stage::ChatReplied
             | Stage::ChatClosed
             | Stage::BeforeKill
@@ -347,6 +351,8 @@ impl Judge {
             Stage::Start
             | Stage::Configured
             | Stage::Created
+            | Stage::Offered
+            | Stage::Accepted
             | Stage::ChatReplied
             | Stage::ChatClosed
             | Stage::BeforeKill
@@ -404,18 +410,7 @@ impl Judge {
                 let cue = if self.cut == Cut::Engine { CHAT } else { DELIVERY };
                 self.calls(
                     host,
-                    vec![Call::new(&[
-                        "chat",
-                        "start",
-                        "--template",
-                        "chat",
-                        "--project",
-                        "1",
-                        "--key",
-                        "cluster-chat",
-                        cue,
-                        "--json",
-                    ])],
+                    vec![Call::new(&["chat", "start", "--project", "1", "--key", "cluster-chat", cue, "--json"])],
                 )?;
                 self.stage = Stage::Created;
             }
@@ -435,9 +430,25 @@ impl Judge {
                         )?;
                         self.stage = Stage::ChatReplied;
                     }
-                    Cut::Worker => self.stage = Stage::Holding,
-                    Cut::Unit => self.stage = Stage::Unit,
+                    Cut::Worker | Cut::Unit => {
+                        self.calls(host, vec![Call::wait_for_offer(&self.chat)])?;
+                        self.stage = Stage::Offered;
+                    }
                 }
+                self.tick = Some(now);
+            }
+            Stage::Offered => {
+                let offered = json(call)?;
+                let offer = one(&offered["task"]["copy"], "offers")?;
+                if offered["met"] != true || offer["number"] != 1 || offer["way"] != "change" {
+                    return Err(format!("first offer is for the change way: {offered}"));
+                }
+                self.calls(host, vec![Call::accept_first_offer(&self.chat, "cluster-change")])?;
+                self.stage = Stage::Accepted;
+            }
+            Stage::Accepted => {
+                self.change = json(call)?["task"].as_u64().ok_or("accepted change task")?;
+                self.stage = if self.cut == Cut::Worker { Stage::Holding } else { Stage::Unit };
                 self.tick = Some(now);
             }
             Stage::ChatReplied => {
@@ -478,6 +489,10 @@ impl Judge {
                 let [pull] = pulls.as_array().ok_or("forge pulls")?.as_slice() else {
                     return Err(format!("one change pull request: {pulls}"));
                 };
+                let branch = format!("temper/{}/c{}", self.chat, self.change);
+                if pull["head"]["ref"] != branch {
+                    return Err(format!("accepted change's pull request is on {branch}: {pull}"));
+                }
                 let head = pull["head"]["sha"].as_str().ok_or("pull head")?;
                 self.calls(host, vec![self.api(&format!("/raw/NOTICE?ref={head}"))?])?;
                 self.stage = Stage::Head;

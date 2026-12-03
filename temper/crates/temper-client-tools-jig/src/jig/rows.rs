@@ -6,13 +6,13 @@ use super::table::{
 };
 use jig_client::contract::WaitKind;
 /// Worker shorthands (client/ctl/workers.md, 1–3).
-pub const WORKER_LIST_AT: u8 = 105;
-pub const WORKER_ADD_AT: u8 = 106;
-pub const WORKER_PLACES_AT: u8 = 107;
-pub const WORKER_REMOVE_AT: u8 = 108;
-pub const WORKER_PAUSE_AT: u8 = 113;
-pub const WORKER_DRAIN_AT: u8 = 114;
-pub const WORKER_RESUME_AT: u8 = 115;
+pub const WORKER_LIST_AT: u8 = 102;
+pub const WORKER_ADD_AT: u8 = 103;
+pub const WORKER_PLACES_AT: u8 = 104;
+pub const WORKER_REMOVE_AT: u8 = 105;
+pub const WORKER_PAUSE_AT: u8 = 110;
+pub const WORKER_DRAIN_AT: u8 = 111;
+pub const WORKER_RESUME_AT: u8 = 112;
 pub const WORKER_LIST: Tool = Tool {
     name: b"worker list",
     line: b"Read the workers not withdrawn, in number order",
@@ -95,7 +95,7 @@ pub const WORKER_RESUME: Tool = Tool {
     notes: b"A run already asked to stop still stops at its turn's end.\nAn ask is no settings change: no key, no revision, no retry.\n",
 };
 /// Deployment census (client/ctl/tools-reads.md, 1; client/ctl/results.md, 1 and 2).
-pub const DEPLOYMENT_CENSUS_AT: u8 = 98;
+pub const DEPLOYMENT_CENSUS_AT: u8 = 95;
 pub const DEPLOYMENT_CENSUS: Tool = Tool {
     name: b"deployment census",
     line: b"Read the store's census in the deployment's document",
@@ -138,7 +138,7 @@ pub const INBOX: Tool = Tool {
     area: 1,
     notes: b"Questions, proposals, escalations and person tasks come first.\nUnattended chats' offers follow the needs on the first page only;\n--kind offers prints them alone. Updates (results and replies)\nfollow once needs are read whole. A page holds at most 32 inbox\nrows, apart from offers. A filtered or continued read has no digest:\nwait on the inbox unfiltered.\n",
 };
-pub const WAITS_AT: u8 = 120;
+pub const WAITS_AT: u8 = 117;
 pub(crate) const WAIT_KINDS: [WaitKind; 12] = [
     WaitKind::Party,
     WaitKind::Question,
@@ -276,7 +276,7 @@ pub const ACTIVITY: Tool = Tool {
     area: 1,
     notes: b"A turn's conversation prints whole; read its supplied system text with task turn TASK TURN.\nEach part is cut at 64 KB with `read on with:`;\na turn past a page's bytes prints as its size and\n`read with: task turn TASK TURN`.\nWith `--limit`, the page keeps its last COUNT lines, and `read on\nwith:` repeats the read without the limit.\n",
 };
-pub const TASK_RUNS_AT: u8 = 124;
+pub const TASK_RUNS_AT: u8 = 121;
 pub const TASK_RUNS: Tool = Tool {
     name: b"task runs",
     line: b"Read a task's attempts and what their runs were told from",
@@ -592,7 +592,7 @@ pub const DECIDE: Tool = Tool {
     notes: b"A decision asked again under its key prints its first answer.\nA retained decision, by your party or another, answers `decided first:`\nwith exit 0 and changes nothing. An unknown proposal answers exit 2:\nthis proposal isn't waiting; it may have been decided or replaced.\n",
 };
 /// Appended to the host's table so existing tool positions keep their meanings.
-pub const WITHDRAW_AT: u8 = 112;
+pub const WITHDRAW_AT: u8 = 109;
 pub const WITHDRAW: Tool = Tool {
     name: b"proposal withdraw",
     line: b"Withdraw your own pending proposal",
@@ -621,7 +621,7 @@ pub const RELEASE: Tool = Tool {
     notes: b"A task a party's hold holds is theirs to release, or a role's above\ntheirs: task show says whether you may. Releasing the stopped task\nitself lifts its hold, with every task the hold holds.\n",
 };
 /// Appended to the host's table so existing tool positions keep their meanings.
-pub const MEASURE_AT: u8 = 121;
+pub const MEASURE_AT: u8 = 118;
 pub const MEASURE: Tool = Tool {
     name: b"task measure",
     line: b"Ask for one fresh measurement of what a held procedure judged",
@@ -811,7 +811,7 @@ pub const RANK: Tool = Tool {
     notes: b"Without `--source`, the account moves among the accounts; with it,\nthe source moves among its account's sources.\n",
 };
 /// Account uses append after the existing tools to preserve keyed identities.
-pub const USES_AT: u8 = 110;
+pub const USES_AT: u8 = 107;
 /// The wire's `AccountChangeSetUses` list bound (client/ctl/requests.md, 1).
 pub const ACCOUNT_USES: u32 = 16;
 pub const USES: Tool = Tool {
@@ -1166,7 +1166,7 @@ pub const PROPOSE_SETTINGS: Tool = Tool {
     area: 1,
     notes: b"The file is settings apply's. Read the proposal with proposal show\nPROPOSAL.\n",
 };
-pub const UPGRADE_SETTINGS_AT: u8 = 122;
+pub const UPGRADE_SETTINGS_AT: u8 = 119;
 pub const UPGRADE_SETTINGS: Tool = Tool {
     name: b"settings upgrade",
     line: b"Print a settings file at the newest format",
@@ -1439,7 +1439,7 @@ pub const ROLE_TALK: Tool = Tool {
     notes: b"Your first words open a talk; later words continue it. Waits as\ntask show TASK --until replied, then reads the role's turns after\nthese words. Refusals: not a standing role; talking with PARTY;\nno talk to leave. TEXT and --leave cannot be used together.\n",
 };
 
-pub const GOAL_SHOW_AT: u8 = 116;
+pub const GOAL_SHOW_AT: u8 = 113;
 /// A read-once join, not a watched task read (client/ctl/findings.md, 4).
 pub const GOAL_SHOW: Tool = Tool {
     name: b"goal show",
@@ -1497,7 +1497,7 @@ pub const PROJECT_DELETE: Tool = Tool {
 };
 
 /// Appended position for setting one holding in a project's roster (client/ctl/tools-acts.md, 1).
-pub const PROJECT_ROLE_AT: u8 = 133;
+pub const PROJECT_ROLE_AT: u8 = 130;
 pub const PROJECT_ROLE: Tool = Tool {
     name: b"project role",
     line: b"Give a person a role in a project, or take a party off its roster with none",
@@ -1541,7 +1541,7 @@ pub const HAND_BACK: Tool = Tool {
 };
 
 /// Appended position for creating a project without setting up a forge.
-pub const PARTY_MAKE_AT: u8 = 88;
+pub const PARTY_MAKE_AT: u8 = 85;
 pub const PARTY_MAKE: Tool = Tool {
     name: b"party make",
     line: b"Make a service party in a project with a role",
@@ -1557,7 +1557,7 @@ pub const PARTY_MAKE: Tool = Tool {
     area: 3,
     notes: b"The project's owner makes a party with no person, holding ROLE.\nFILE existing refuses the call before anything is sent, exit 1.\nThe host writes FILE at 0o600, with this engine's address and\nthe credential answered once. The credential is never printed\nor passed in argv. A key replay prints the party and writes nothing.\n",
 };
-pub const PARTY_REISSUE_AT: u8 = 119;
+pub const PARTY_REISSUE_AT: u8 = 116;
 pub const PARTY_REISSUE: Tool = Tool {
     name: b"party reissue",
     line: b"Reissue a service's credential and write its service link",
@@ -1585,17 +1585,17 @@ pub const PROJECT_MAKE: Tool = Tool {
 };
 
 // Findings and needs (client/ctl/tools-reads.md, 1, and client/ctl/tools-acts.md, 1).
-pub const FINDING_LIST_AT: u8 = 89;
-pub const FINDING_SHOW_AT: u8 = 90;
-pub const FINDING_FILE_AT: u8 = 91;
-pub const FINDING_HAND_AT: u8 = 92;
-pub const FINDING_ROUTE_AT: u8 = 93;
-pub const FINDING_BACKLOG_AT: u8 = 94;
-pub const FINDING_DROP_AT: u8 = 95;
-pub const FINDING_REPAIR_AT: u8 = 117;
-pub const FINDING_BLAME_AT: u8 = 118;
-pub const FINDING_ESCALATE_AT: u8 = 132;
-pub const NEED_ASK_AT: u8 = 96;
+pub const FINDING_LIST_AT: u8 = 86;
+pub const FINDING_SHOW_AT: u8 = 87;
+pub const FINDING_FILE_AT: u8 = 88;
+pub const FINDING_HAND_AT: u8 = 89;
+pub const FINDING_ROUTE_AT: u8 = 90;
+pub const FINDING_BACKLOG_AT: u8 = 91;
+pub const FINDING_DROP_AT: u8 = 92;
+pub const FINDING_REPAIR_AT: u8 = 114;
+pub const FINDING_BLAME_AT: u8 = 115;
+pub const FINDING_ESCALATE_AT: u8 = 129;
+pub const NEED_ASK_AT: u8 = 93;
 const FINDING: super::table::Argument = positional(
     b"finding",
     b"FINDING",
@@ -1765,9 +1765,9 @@ pub const NEED_ASK: Tool = Tool {
 };
 
 // client/ctl/milestones.md, 1: appended durable table positions.
-pub const MILESTONE_WHOLE_AT: u8 = 101;
-pub const MILESTONE_LIST_AT: u8 = 102;
-pub const MILESTONE_SHOW_AT: u8 = 103;
+pub const MILESTONE_WHOLE_AT: u8 = 98;
+pub const MILESTONE_LIST_AT: u8 = 99;
+pub const MILESTONE_SHOW_AT: u8 = 100;
 pub const MILESTONE_WHOLE: Tool = Tool {
     name: b"milestone whole",
     line: b"Say every goal is in the milestone",

@@ -8,7 +8,7 @@ This document holds the forge's request records, split from [`records.md`](recor
   `SetUp`, `connect`, `Connect`, `install`, `Install`, `reachable`,
   `Reachable`, `accept`, `Accept`, `remove_forge`, `RemoveForge`,
   `make_repository`, `MakeRepository`, `dismiss_making`, `DismissMaking`,
-  `dismiss`, `Dismiss`, `looked`, `Looked`, `set_draft`, `SetDraft`,
+  `dismiss`, `Dismiss`, `looked`, `Looked`,
   `start_playground` and `end_playground`, the last two with no fields
   (below). Each is answered by the family's one record,
   `Answer`, whose outcome is one of either request's (below); the client
@@ -187,20 +187,8 @@ This document holds the forge's request records, split from [`records.md`](recor
   Both requests' variants follow `FollowAct`'s, the last, in the
   order above, and their outcomes follow the last outcome's, so the
   records already on the wire keep their bytes.
-- **`SetDraft`:** of the project it names, from any party with a role
-  there, as `SetAway` (`../../domain/forge/drafts.md`, 2): `project`, u32;
-  `repository`, an option of `DraftRepository`: `owner` and `name`, at
-  most 1024 bytes each, none for the project's home; `path`, at most 1024
-  bytes; and `change`, `DraftChange`: `ready`, `ReadyDraft`, with `chat`,
-  an optional u64; `not_ready`, no fields; or `started`, `StartedDraft`,
-  with `goal`, u64. Appended after the family's last request, so that
-  every request before it keeps its tag. Its outcome: *drafted*,
-  `drafted`, the row as it stands once committed, a `LandedDraft`
-  (*A project's landed drafts*, below); *draft refused*,
-  `draft_refused`, `DraftRefusal`: `no_repository`, `path`, `missing`,
-  `not_a_file`, `unreachable`, `unknown` or `full`, as the domain names
-  them; or *unknown*, no longer held, which the subject `drafts`
-  answers. Both outcomes are appended after the family's last.
+- **`SetDraft`:** gone, with its outcomes `drafted` and `draft_refused`
+  (`../../domain/forge/drafts.md`, 2).
 - **`FileFinding`:** of the project it names, from any party with a role
   there (`../../domain/areas.md`, section 7): `project`, u32; `kind`, a
   `FindingKind`, `qa`, `flake`, `red`, `review` or `feedback`;

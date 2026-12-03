@@ -92,7 +92,6 @@ impl Chat {
         }));
     }
     pub(crate) fn in_talk(&mut self, project: u32, client: &Client, out: &mut Queue<Request>) {
-        self.opening_mode = None;
         self.talking = Some(Talking {
             project,
             task: self.task,

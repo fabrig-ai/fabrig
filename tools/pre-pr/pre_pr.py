@@ -2027,7 +2027,10 @@ def check(scope, commits):
                     errors.append(broken('workspace checks', error))
 
                 def check_journeys():
-                    own = journey_paths(root, source_env, work, env, tree_id, paths, base_id, head)
+                    # At close only the whole-tree overlay rule applies.
+                    own = ()
+                    if scope == 'delivery':
+                        own = journey_paths(root, source_env, work, env, tree_id, paths, base_id, head)
                     return journeys(checks_root, own, base_id)
 
                 errors += timed('journeys', check_journeys)

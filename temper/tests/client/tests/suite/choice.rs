@@ -9,7 +9,7 @@ fn a_model_choice_reaches_the_next_run_document() {
     let person = world.client(fixtures::PARTY, fixtures::chats_page());
     world.person(
         person,
-        fixtures::start_change(false)
+        fixtures::start_change()
             .into_iter()
             .chain([
                 Step::See { find: Find::exactly_named(Role::Button, b"scripted"), within: fixtures::WITHIN },

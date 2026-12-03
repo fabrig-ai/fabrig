@@ -938,7 +938,7 @@ fn the_filters_press_and_move() {
             page.filter(chosen);
             let (tree, bindings) = page.tree(&words);
             let buttons = role_nodes(&tree, Role::Button);
-            assert_eq!(buttons.len(), filters.len() + 1);
+            assert_eq!(buttons.len(), filters.len(), "no goal start control beside the filters");
             for (index, (filter, label)) in buttons.iter().zip(filters) {
                 let node = &tree.nodes()[*index];
                 assert_eq!(node.name.as_deref(), Some(label));
@@ -1160,35 +1160,16 @@ fn the_page_draws_no_spend() {
 }
 
 #[test]
-fn the_link_shows_with_a_tracked_template() {
+fn the_section_head_has_no_start_button_with_a_tracked_template() {
     let page = Page::populated();
     for words in [fixtures::words(), fixtures::browser_words()] {
-        let (tree, bindings) = page.tree(&words);
-        let mut end = 0;
-        let mut found = false;
-        for (index, node) in tree.nodes().iter().enumerate() {
-            if node.styles.as_slice().contains(&look::GOALS_SECTION_HEAD) {
-                end = index + usize::try_from(node.size).unwrap();
-            }
-            if node.role == Role::Button && node.name.as_deref() == Some(b"Start one") {
-                assert!(index < end);
-                assert!(node.styles.as_slice().contains(&look::SHEET_LINK));
-                assert_eq!(
-                    bindings.decode(node.binding.unwrap().token, skein_ui::Act::Press),
-                    Some(temper_client_domain::Action::Pages(temper_client_domain::pages::Act::OpenStart {
-                        draft: None,
-                        chat: None
-                    }))
-                );
-                found = true;
-            }
-        }
-        assert!(found);
+        let (tree, _) = page.tree(&words);
+        assert!(fixtures::find(&tree, Role::Button, b"Start one").is_none());
     }
 }
 
 #[test]
-fn none_with_none() {
+fn the_section_head_has_no_start_button_without_a_tracked_template() {
     let mut page = Page::populated();
     let mut me = page.root.pages().me(page.root.client()).unwrap().clone();
     me.projects.get_mut(0).unwrap().templates = List::from_boxed(Box::new([template(UNTRACKED_WAY, b"chat", false)]));

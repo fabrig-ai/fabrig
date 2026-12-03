@@ -1,5 +1,5 @@
 //! A refusal replaces only its watch's part (temper/docs/design/client/view.md, 4).
-use super::{Fixture, NOW, ended_page, f, has, landed_draft, limits, line, list, milestone_line, subtree_text};
+use super::{Fixture, NOW, ended_page, f, has, limits, line, list, milestone_line, subtree_text};
 use crate::{
     bindings::Bindings,
     pages,
@@ -8,7 +8,7 @@ use crate::{
 use jig_client::{Down, TooLarge, Up, contract as c};
 use skein_lib::{List, Queue, Token};
 use skein_ui::{Builder, Role, Tree};
-use temper_client_domain::{Address, ChatsFilter, Domain, GoalsFilter, Request, WorkFilter};
+use temper_client_domain::{Address, ChatsFilter, Domain, GoalsFilter, Request};
 use temper_client_protocol_wire::{self as wire, v1 as w};
 
 // A document refused at a 4 KiB whole-record receiving bound.
@@ -21,7 +21,6 @@ const MAIN: &[u8] = b"main";
 #[derive(Clone, Copy)]
 enum Part {
     Changes,
-    Drafts,
     Ways,
     Goals,
     Milestones,
@@ -36,20 +35,13 @@ struct Case {
     ended_copy: Option<&'static str>,
 }
 
-const CASES: [Case; 6] = [
+const CASES: [Case; 5] = [
     Case {
         part: Part::Changes,
         held_row: "Handoff states",
         other: "Waits",
         details: "Changes: Owned.record passes its bound of 4096.",
         ended_copy: Some("Shown on the forge."),
-    },
-    Case {
-        part: Part::Drafts,
-        held_row: "Catch up",
-        other: "Read barriers",
-        details: "Drafts: Owned.record passes its bound of 4096.",
-        ended_copy: Some("None."),
     },
     Case {
         part: Part::Ways,
@@ -61,7 +53,7 @@ const CASES: [Case; 6] = [
     Case {
         part: Part::Goals,
         held_row: "membership-handoff",
-        other: "Start one",
+        other: "Under way",
         details: "Goals: Owned.record passes its bound of 4096.",
         ended_copy: None,
     },
@@ -102,7 +94,7 @@ fn draw(part: Part, root: &Domain, words: &Words) -> Tree {
     b.open(Role::Page);
     match part {
         Part::Changes => pages::changes::main(&mut b, root, words, &mut binds, project, &mut times),
-        Part::Drafts | Part::Milestones => pages::work::main(&mut b, root, words, &mut binds, project, &mut times),
+        Part::Milestones => pages::work::main(&mut b, root, words, &mut binds, project, &mut times),
         Part::Goals => pages::goals::main(&mut b, root, words, &mut binds, project, &mut times),
         Part::Chats => pages::chats::main(
             &mut b,
@@ -252,7 +244,7 @@ fn open_chats(page: &mut Fixture, ended: &[c::TaskLine]) -> Token {
 fn fixture(case: &Case, shown: bool) -> (Fixture, Token) {
     let mut page = Fixture::new(None, false);
     match case.part {
-        Part::Changes | Part::Drafts | Part::Goals | Part::Milestones => {
+        Part::Changes | Part::Goals | Part::Milestones => {
             if shown {
                 page.populate(true);
             }
@@ -263,13 +255,6 @@ fn fixture(case: &Case, shown: bool) -> (Fixture, Token) {
         Part::Changes => {
             page.go(Address::Changes { project: f::PROJECT });
             page.changes
-        }
-        Part::Drafts => {
-            if shown {
-                page.drafts(&[landed_draft(b"catch-up.md", case.held_row.as_bytes())]);
-            }
-            page.go(Address::Work { project: f::PROJECT, filter: WorkFilter::Drafts });
-            page.drafts
         }
         Part::Ways => {
             let watch = open_ways(&mut page);

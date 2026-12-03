@@ -87,7 +87,7 @@ fn running(w: &Words, active: bool) -> [Row; 2] {
 fn commands(rows: &mut List<Row>, new: bool) {
     let mut root = terminal_root(false);
     if new {
-        f::root_event(&mut root, Event::Went { place: d::Place::Address(Address::NewChat { draft: false }) });
+        f::root_event(&mut root, Event::Went { place: d::Place::Address(Address::NewChat) });
     }
     act(
         &mut root,

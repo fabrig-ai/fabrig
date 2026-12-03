@@ -62,7 +62,7 @@ fn about_task(about: &About) -> Option<u64> {
         | Address::Team { role: Some(task), .. } => Some(*task),
         Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Accounts
         | Address::Forges
         | Address::ConnectForge { .. }

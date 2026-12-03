@@ -657,7 +657,7 @@ fn a_persons_plan_is_connected_and_answers_a_chat_with_its_bearer_on_every_reque
             "chat",
             "start",
             "--template",
-            "chat",
+            "ask-temper",
             "--project",
             "1",
             "--model",
@@ -1272,6 +1272,7 @@ fn cluster_chats_with(
     let scratch = support::Scratch::new(case);
     let mut cluster = support::cluster::Cluster::read(scratch.path());
     shape(&mut cluster);
+    cluster.git_on_path("engine", scratch.path());
     let settings = cluster.settings_file();
     let key = cluster.dir("llm").join("llm.key");
     let within = support::WITHIN;
@@ -1393,15 +1394,15 @@ impl ClusterChatJudge {
             .as_array()
             .ok_or("settings items")?
             .iter()
-            .find(|item| item["setting"] == serde_json::json!({"kind":"charter","number":1}))
+            .find(|item| item["setting"] == serde_json::json!({"kind":"charter","number":17}))
             .ok_or("chat charter setting")?["set"];
         if Duration::from_nanos(charter["waiting"].as_u64().ok_or("chat waiting")?) < CHAT_HOLDS_ITS_SLOT {
-            return Err("testing/temper-box-kit/fixtures/cluster/settings.json: charter 1 waiting must hold its slot past the story deadline".into());
+            return Err("testing/temper-box-kit/fixtures/cluster/settings.json: charter 17 waiting must hold its slot past the story deadline".into());
         }
         let time = charter["time"].as_u64().ok_or("chat time")?;
         let reserve = charter["reserve_time"].as_u64().ok_or("chat reserve_time")?;
         if time.checked_sub(reserve).is_none_or(|ordinary| Duration::from_nanos(ordinary) < CHAT_HOLDS_ITS_SLOT) {
-            return Err("testing/temper-box-kit/fixtures/cluster/settings.json: charter 1 time less its reserve must hold its slot past the story deadline".into());
+            return Err("testing/temper-box-kit/fixtures/cluster/settings.json: charter 17 time less its reserve must hold its slot past the story deadline".into());
         }
 
         Ok(())
@@ -1415,9 +1416,8 @@ impl ClusterChatJudge {
         let mut steps = vec![
             Step::Run(Call::sign_in()),
             Step::Run(Call::new(&["settings", "show", "--json"])),
-            Step::Run(Call::new(&["settings", "show", "charter", "1", "--json"])),
+            Step::Run(Call::new(&["settings", "show", "charter", "17", "--json"])),
             Step::Run(Call::new(&["settings", "show", "charter", "2", "--json"])),
-            Step::Run(Call::new(&["settings", "show", "template", "1", "--json"])),
             Step::Run(Call::new(&["settings", "show", "agents", "--json"])),
             Step::Then(Box::new(move |calls| {
                 cluster_settings(&settings, &calls[2..], &providers);
@@ -1425,9 +1425,12 @@ impl ClusterChatJudge {
             })),
         ];
         steps.extend(workers.into_iter().map(Step::Run));
+        // A copy needs a writable project home; use the cluster's existing fake forge.
+        steps.push(Step::Run(Call::new(&["project", "make", "Cluster", "--key", "cluster-project"])));
+        let address = self.members.capture("forge", "address").ok_or("forge address")?;
+        let admin = self.members.dir("forge").join("setup/admin_token");
+        steps.extend(cluster_turn::adopt_home(address, &admin)?);
         steps.extend([
-            // configuration/moved.md, 3: projects are made at runtime, not in the engine document.
-            Step::Run(Call::new(&["project", "make", "Cluster", "--key", "cluster-project"])),
             Step::Run(Call::new(&[
                 "account",
                 "add-key",
@@ -1441,8 +1444,6 @@ impl ClusterChatJudge {
             Step::Run(Call::new(&[
                 "chat",
                 "start",
-                "--template",
-                "chat",
                 "--project",
                 PROJECT,
                 "--key",
@@ -1463,8 +1464,6 @@ impl ClusterChatJudge {
             vec![Call::new(&[
                 "chat",
                 "start",
-                "--template",
-                "chat",
                 "--project",
                 PROJECT,
                 "--key",
@@ -1643,8 +1642,7 @@ impl ClusterChatJudge {
         Ok(())
     }
     fn verify(&mut self, client: &mut support::cluster::Root, read: &ClusterRead) -> Result<(), String> {
-        // The chat is ended by its requester (domain/agent/charter.md, 5): its person's Close
-        // asks its Open run to wind down; the final text parks with no task result.
+        // The person closes the copy (domain/copies/README.md, 5); there is no finish result.
         let cancelled = &read.owner()["details"]["ending"]["cancelled"];
         if cancelled["by"]["person"] != 1 {
             return Err(format!(

@@ -530,7 +530,6 @@ pub enum ApplicationAnswer {
     Attend(forge::AttendAnswer),
     Looked(forge::LookedAnswer),
     SetAway(forge::SetAwayAnswer),
-    SetDraft(forge::SetDraftAnswer),
     Overturn(forge::OverturnAnswer),
     Device(forge::DeviceAnswer),
     FileFinding(forge::FileFindingAnswer),

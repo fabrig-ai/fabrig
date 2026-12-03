@@ -12,7 +12,7 @@ fn story_a_is_walked_from_the_welcome_to_the_csv_change_landed() {
     assert!(playground.csv, "main contains the scripted CSV edit");
     assert!(playground.green, "CI is green at main's head");
     assert!(outcome.pushed.iter().any(|push| push.commit == playground.main), "main holds the pushed change");
-    assert_eq!(playground.answered, 3, "all three template replies were seen in chat");
+    assert_eq!(playground.answered, 3, "all three replies were seen in their copy chats");
     assert!(outcome.drained);
 }
 

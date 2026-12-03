@@ -11,7 +11,6 @@ pub mod decided;
 pub mod deployment;
 pub mod devices;
 pub mod dismissed;
-pub mod drafts;
 pub mod family;
 pub mod findings;
 pub mod follows;

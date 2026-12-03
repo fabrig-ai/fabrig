@@ -543,10 +543,6 @@ fn the_finding_reference_is_what_the_table_renders() {
     reference_matches(b"finding", b"ctl-finding");
 }
 #[test]
-fn the_draft_reference_is_what_the_table_renders() {
-    reference_matches(b"draft", b"ctl-draft");
-}
-#[test]
 fn the_documents_reference_is_what_the_table_renders() {
     reference_matches(b"documents", b"ctl-documents");
 }

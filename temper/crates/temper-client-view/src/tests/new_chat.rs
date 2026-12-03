@@ -22,7 +22,7 @@ const ENTRY: &[u8] = b"What do you want done?";
 const DRAFT: &[u8] = b"Make the change";
 
 fn root() -> d::Domain {
-    f::playground_root(Address::NewChat { draft: false }, f::PROJECT, true)
+    f::playground_root(Address::NewChat, f::PROJECT, true)
 }
 
 fn input(root: &mut d::Domain, act: pages::Act) {
@@ -67,7 +67,7 @@ fn session_parts_follow_the_requested_order_in_both_shells() {
         for (style, expected) in [
             (look::SESSION, vec![(Role::Slot, vec![look::SESSION_TOP]), (Role::Region, vec![look::CONVO])]),
             (look::SESSION_TOP, vec![(Role::Navigation, vec![look::CRUMBS]), (Role::Slot, vec![look::SESSION_RIGHT])]),
-            (look::SESSION_RIGHT, vec![(Role::Group, vec![look::SEG])]),
+            (look::SESSION_RIGHT, vec![]),
             (
                 look::CONVO,
                 vec![
@@ -85,7 +85,7 @@ fn session_parts_follow_the_requested_order_in_both_shells() {
         assert_eq!(styled(tree, look::SESSION_FOOT)[0].name.as_deref(), Some(ENTRY));
         assert_eq!(
             styled(tree, look::SESSION_HINT)[0].name.as_deref(),
-            Some("Enter sends · Shift+Enter for a new line · Ctrl+\\ switches the draft".as_bytes())
+            Some("Enter sends · Shift+Enter for a new line".as_bytes())
         );
         assert_eq!(styled(tree, look::MODEL)[0].description.as_deref(), Some(b"Scripted model".as_slice()));
         assert!(f::find(tree, Role::Heading { level: 1 }, b"New chat").is_some());
@@ -126,11 +126,11 @@ fn meta_line_uses_the_home_repository_or_the_project_name() {
         }
         let mut rows = List::with_capacity(1);
         rows.push(parts).unwrap();
-        let root = f::forge_root(Address::NewChat { draft: false }, rows);
+        let root = f::forge_root(Address::NewChat, rows);
         let expected = if adopted {
             "Say what you want; the agent works in owner/repo."
         } else {
-            "Say what you want. Shop has no repository yet, so the agent can talk and plan but not change code."
+            "Shop has no repository yet, so a chat can't start here."
         };
         for view in [f::page_view(&root), f::browser_page_view(&root)] {
             assert_eq!(styled(view.tree(), look::META_LINE)[0].name.as_deref(), Some(expected.as_bytes()));
@@ -142,7 +142,7 @@ fn meta_line_uses_the_home_repository_or_the_project_name() {
 fn path_links_lead_through_chats_with_or_without_a_project() {
     for project in [None, Some(f::PROJECT)] {
         let mut root = if project.is_some() { f::root_in_project(project) } else { f::no_project_root() };
-        f::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat { draft: false }) });
+        f::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat) });
         for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
             let tree = view.tree();
             if project.is_none() {
@@ -188,7 +188,7 @@ fn path_links_lead_through_chats_with_or_without_a_project() {
 
 #[test]
 fn opening_focuses_the_entry_except_while_renaming() {
-    let (mut root, watch, _) = f::root_at(Address::NewChat { draft: false }, &f::domain_limits());
+    let (mut root, watch, _) = f::root_at(Address::NewChat, &f::domain_limits());
     let mut me = root.pages().me(root.client()).unwrap().clone();
     me.projects.get_mut(0).unwrap().role = c::HeldRole::Owner;
     f::deliver_me(&mut root, watch, me);
@@ -214,7 +214,7 @@ fn empty_not_ready_and_pending_disable_send_but_keep_the_draft_editable() {
             root()
         } else {
             let mut root = super::choice::no_model_root(false);
-            f::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat { draft: false }) });
+            f::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat) });
             root
         };
         input(&mut root, pages::Act::ChatWords { words: words.into() });
@@ -299,7 +299,7 @@ fn start(root: &mut d::Domain) -> skein_lib::Token {
     panic!("start sent");
 }
 
-fn answer(root: &mut d::Domain, attempt: skein_lib::Token, answer: c::Answer) -> Queue<d::Request> {
+fn answer(root: &mut d::Domain, attempt: skein_lib::Token, answer: jig_client::Answered) -> Queue<d::Request> {
     let mut out = Queue::uncapped();
     d::step(
         root,
@@ -310,7 +310,7 @@ fn answer(root: &mut d::Domain, attempt: skein_lib::Token, answer: c::Answer) ->
                     attempt,
                     envelope: skein_lib::RequestEnvelope::Final,
                     why: None,
-                    answer: Some(jig_client::Answered::Jig(answer)),
+                    answer: Some(answer),
                 },
             },
         },
@@ -321,15 +321,27 @@ fn answer(root: &mut d::Domain, attempt: skein_lib::Token, answer: c::Answer) ->
 
 #[test]
 fn refused_start_keeps_the_words_and_feedback_under_the_composer() {
+    use temper_client_protocol_wire::{self as wire, v1 as w};
+    const WHY: &str = "A chat needs a home repository.";
     let mut root = root();
     let attempt = start(&mut root);
-    answer(&mut root, attempt, c::Answer::Refused { refusal: c::Refusal::NotOffered, at: None });
+    answer(
+        &mut root,
+        attempt,
+        jig_client::Answered::Family(jig_client::Family {
+            family: wire::FORGE,
+            version: wire::CLIENT_VERSION,
+            bytes: wire::answer(&w::Answer {
+                outcome: w::Outcome::WorkRefused(w::WorkRefused { words: WHY.as_bytes().into() }),
+            }),
+        }),
+    );
     assert!(root.pages().chats().unwrap().start.is_none());
     for view in [f::page_view(&root), f::browser_page_view(&root)] {
         assert_eq!(named(view.tree(), Role::TextArea, ENTRY).value.as_ref().unwrap().text.as_ref(), DRAFT);
         assert!(!disabled(named(view.tree(), Role::Button, b"Send")));
         assert_eq!(children(styled(view.tree(), look::SESSION_FOOT)).last().unwrap().role, Role::Status);
-        assert!(String::from_utf8_lossy(&f::main_text(view.tree())).contains("not offered"));
+        assert!(String::from_utf8_lossy(&f::main_text(view.tree())).contains(WHY));
     }
 }
 
@@ -337,8 +349,7 @@ fn refused_start_keeps_the_words_and_feedback_under_the_composer() {
 fn only_the_starts_address_focuses_its_composer_including_the_playground() {
     for playground in [false, true] {
         for start in [false, true] {
-            let address =
-                if start { Address::NewChat { draft: false } } else { Address::Chats { filter: d::ChatsFilter::All } };
+            let address = if start { Address::NewChat } else { Address::Chats { filter: d::ChatsFilter::All } };
             let root = if playground {
                 f::playground_root(address, f::PROJECT, true)
             } else {
@@ -359,55 +370,20 @@ fn only_the_starts_address_focuses_its_composer_including_the_playground() {
 }
 
 #[test]
-fn the_placeholder_and_the_meta_line() {
-    let root = f::playground_root(Address::NewChat { draft: true }, f::PROJECT, true);
-    for view in [f::page_view(&root), f::browser_page_view(&root)] {
-        let tree = view.tree();
-        assert_eq!(skein_ui::outline::check(tree), None);
-        let path = styled(tree, look::DOC_PATH);
-        assert_eq!(
-            f::node_text(tree, tree.nodes().iter().position(|node| node.id == path[0].id).unwrap()).as_ref(),
-            b"untitled.md"
-        );
-        let field = named(tree, Role::TextArea, b"What should this draft hold?");
-        assert_eq!(field.placeholder.as_deref(), Some(b"What should this draft hold?".as_slice()));
-        assert!(tree.nodes().iter().any(|node| node.styles.as_slice().contains(&look::MODE_SPLIT)));
-        assert!(
-            tree.nodes().iter().any(|node| node.role == Role::Region && node.name.as_deref() == Some(b"untitled.md"))
-        );
-        assert!(tree.nodes().iter().any(|node| {
-            node.text.iter().any(|run| run.text.as_ref() == b"A chat that writes a draft. Say what it should hold.")
-        }));
-    }
-}
-
-#[test]
-fn the_bar_offers_the_modes_when_the_setting_offers_them() {
-    let mut root = super::document::offered(None, false);
-    for draft in [false, true] {
-        f::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::NewChat { draft }) });
-        for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
-            assert!(f::find(view.tree(), Role::Group, b"The draft").is_some());
-            assert!(f::find(view.tree(), Role::Button, b"+ Draft").is_none());
-            assert!(!view.tree().nodes().iter().any(|node| node.styles.as_slice().contains(&look::STATUS_LINE)));
-            for (name, target, pressed) in
-                [(b"Chat".as_slice(), false, !draft), (b"Split", true, draft), (b"Draft", true, false)]
-            {
-                let button = named(view.tree(), Role::Button, name);
-                assert_eq!(button.states.as_slice().contains(&State::Pressed), pressed);
-                let id = button.id;
-                assert_eq!(
-                    crate::act(&mut view, id, Act::Press),
-                    Some(d::Action::Pages(pages::Act::Go { address: Address::NewChat { draft: target } }))
-                );
-            }
+fn new_chat_has_no_draft_controls_even_when_drafts_are_offered() {
+    let mut root = f::root_with_ways(Address::NewChat, Some(d::forge::ways::Ways::STOCK));
+    for terminal in [false, true] {
+        if terminal {
+            input(&mut root, pages::Act::Terminal(pages::terminal::Act::Enter));
         }
+        let view = f::browser_page_view(&root);
+        assert_eq!(skein_ui::outline::check(view.tree()), None);
+        assert!(f::find(view.tree(), Role::Group, b"The draft").is_none());
+        assert!(f::find(view.tree(), Role::Button, b"+ Draft").is_none());
+        assert!(!view.tree().nodes().iter().any(|node| {
+            node.styles.as_slice().contains(&look::DOC) || node.styles.as_slice().contains(&look::STATUS_LINE)
+        }));
+        let field = named(view.tree(), Role::TextArea, ENTRY);
+        assert_eq!(field.placeholder.as_deref(), Some(ENTRY));
     }
-    let plain = f::root_with_ways(
-        Address::NewChat { draft: false },
-        Some(d::forge::ways::Ways { drafts: false, ..d::forge::ways::Ways::STOCK }),
-    );
-    assert!(f::find(f::browser_page_view(&plain).tree(), Role::Group, b"The draft").is_none());
-    f::root_event(&mut root, d::Event::Went { place: d::Place::Address(Address::Ask { project: f::PROJECT }) });
-    assert!(f::find(f::browser_page_view(&root).tree(), Role::Group, b"The draft").is_none());
 }

@@ -1,6 +1,6 @@
 use jig_client::contract as c;
 use skein_lib::{Duration, Env, List, Queue, RequestLimits, Secret, Time, Token, Wall, Writer};
-use temper_client_domain::{Domain, Event, Limits, Request, forge};
+use temper_client_domain::{self as d, Domain, Event, Limits, Request, forge};
 use temper_client_protocol_wire::v1::Record;
 
 pub(super) mod conversation;
@@ -430,7 +430,8 @@ impl GoalCase {
         task.chip.task = 9;
         task.project = 1;
         task.label = 7;
-        task.chip.executor = c::ChipExecutor::Agent { charter: if self.asking { 1 } else { 12 }, scope: None };
+        task.chip.executor =
+            c::ChipExecutor::Agent { charter: if self.asking || self.body.is_some() { 1 } else { 12 }, scope: None };
         task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
         task.chip.phase = c::Phase::Active;
         task.flags.conversation = true;
@@ -538,7 +539,6 @@ impl GoalCase {
                         | w::Watch::Approvals
                         | w::Watch::Ways(_)
                         | w::Watch::Devices
-                        | w::Watch::Drafts(_)
                         | w::Watch::Offers
                         | w::Watch::Chats(_)
                         | w::Watch::Copy(_)
@@ -594,6 +594,14 @@ impl GoalCase {
                 | Down::Read { .. } => continue,
             };
             append(&mut out, client(&mut root, jig_client::Event::Up { up }));
+        }
+        if self.body.is_some() {
+            event(
+                &mut root,
+                Event::Act {
+                    action: d::Action::Pages(d::pages::Act::Mode { mode: d::pages::chat::document::Mode::Split }),
+                },
+            );
         }
         assert_eq!(root.pages().address(), &Address::Chat { task: 9 });
         root

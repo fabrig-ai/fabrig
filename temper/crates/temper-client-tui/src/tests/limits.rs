@@ -365,7 +365,7 @@ fn the_trees_fit_their_limits() {
                 .push(launchpad::LeftOff {
                     task,
                     title: title.as_bytes().into(),
-                    kind: launchpad::LeftKind::Chat { session: false },
+                    kind: launchpad::LeftKind::Chat,
                     at: b"Fri 18:40".as_slice().into(),
                     state: b"waiting on you".as_slice().into(),
                     closable: false,

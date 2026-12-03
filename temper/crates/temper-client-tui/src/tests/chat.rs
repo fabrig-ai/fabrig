@@ -66,8 +66,7 @@ pub(super) fn reply_root(case: &str) -> Domain {
         writing: if case == "provisional after" { Some(b"Thinking") } else { None },
         working: case == "working" || case == "provisional after",
         question: case == "held question" || case == "walk",
-        session: case != "plain chat" && case != "writing draft" && case != "document",
-        draft: case == "document" || case == "choices",
+        draft: case != "plain chat" && case != "writing draft",
         asking: case == "writing draft",
         ..Input::empty()
     })
@@ -665,7 +664,6 @@ fn the_chats_are_their_goldens() {
 fn choice_goldens() {
     use skein_ui_screen::{Focus, Size};
     let root = reply_root("choices");
-    assert!(foot::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW).session);
     let mut tui = Tui::new(f::ADDRESS);
     tui.step(Told::Size { columns: 80 });
     let mut view = view();
@@ -1029,6 +1027,24 @@ fn panes_show_the_selected_mode() {
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "the test checks the conversation on the built tree")]
+fn a_design_session_is_just_a_chat() {
+    use d::pages::chat::document::Mode;
+    let mut root = root(&Input { session: true, draft: true, ..Input::empty() });
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Size { columns: 110 });
+    let mut view = f::view();
+    assert_eq!(root.pages().chat().unwrap().mode, Mode::Chat);
+    chat_event(&mut root, Event::Act { action: d::Action::Pages(d::pages::Act::Mode { mode: Mode::Split }) });
+    f::build(&mut view, &tui, &root);
+    assert_eq!(crate::pane_key(&view), None);
+    assert_eq!(view.pane_mode(), None);
+    assert!(view.tree().nodes().iter().any(|node| node.role == Role::Log));
+    let quiet = f::text(view.tree(), f::bottom_halves(view.tree()).0);
+    assert!(skein_lib::bytes::find(&quiet, b"drafter").is_none());
+}
+
+#[test]
 #[expect(clippy::disallowed_methods, reason = "the tree's drawing and code roles are counted")]
 fn drawings_stay_in_the_conversation_not_the_pane() {
     use d::pages::chat::document::Mode;
@@ -1111,7 +1127,7 @@ fn pane_golden(mode: d::pages::chat::document::Mode, columns: u16, linked: bool)
     task.chip.title = c::DocumentText::complete(text(b"Raft to vsr"));
     let mut root = root(&Input {
         task: Some(Box::new(task)),
-        session: true,
+        asking: true,
         draft: true,
         body: Some(PANE_BODY),
         draft_title: Some(b"Raft to vsr"),
@@ -1966,6 +1982,7 @@ fn showing_calls_keeps_cards_and_text_but_not_their_calls_or_document_writes() {
     }
     let root = root(&Input {
         proposal: true,
+        asking: true,
         rows: Box::new([
             turn(&[
                 f::delegation_call(),

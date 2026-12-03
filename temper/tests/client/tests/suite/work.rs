@@ -361,16 +361,16 @@ fn first_project(world: &mut ClientWorld, person: ClientId) {
         person,
         vec![
             see(Find::text("Project 1 · Work".as_bytes())),
-            see(Find::exactly_named(Role::Heading { level: 1 }, b"One in flight, one draft.")),
+            see(Find::exactly_named(Role::Heading { level: 1 }, b"One in flight.")),
             see(filter(b"All")),
-            see(filter(b"Drafts")),
+            gone(filter(b"Drafts")),
             see(filter(b"Goals")),
             gone(filter(b"Changes")),
             gone(filter(b"Chats")),
             see(Find::named(Role::Link, FIRST_GOAL)),
             gone(Find::named(Role::Link, CHANGE)),
-            see(Find::text(FIRST_CHAT)),
-            see(Find::text(b"draft-for-project-1")),
+            gone(Find::text(FIRST_CHAT)),
+            gone(Find::text(b"draft-for-project-1")),
             gone(Find::text(SECOND_GOAL)),
             gone(Find::text(SECOND_CHAT)),
             gone(Find::text(b"draft-for-project-2")),
@@ -385,11 +385,10 @@ fn work_keeps_one_projects_lists_across_filters_then_switches_projects() {
     world.front().next_client_limits(client_limits());
     let person = world.client_with(fixtures::PARTY, all.clone(), client_limits(), client);
     first_project(&mut world, person);
-    assert_eq!(world.front().note_reads, 0, "Work takes reports and documents from row parts");
+    assert_eq!(world.front().note_reads, 0, "Work takes reports from row parts");
     let held = handles(&world, person);
     let reads = (world.front().engine.loads.len(), world.front().note_reads, world.front().open_watches());
     for (label, address, shown, hidden) in [
-        (b"Drafts".as_slice(), Address::Work { project: FIRST, filter: WorkFilter::Drafts }, FIRST_CHAT, FIRST_GOAL),
         (b"Goals".as_slice(), Address::Goals { project: FIRST, filter: GoalsFilter::All }, FIRST_GOAL, FIRST_CHAT),
         (b"All".as_slice(), all.clone(), FIRST_GOAL, SECOND_GOAL),
     ] {
@@ -415,17 +414,7 @@ fn work_keeps_one_projects_lists_across_filters_then_switches_projects() {
     );
     assert_eq!(world.root(person).person().pages().address(), &Address::Chats { filter: ChatsFilter::All });
     world.go(person, all);
-    run(
-        &mut world,
-        person,
-        vec![
-            see(Find::named(Role::Link, FIRST_GOAL)),
-            see(Find::text(FIRST_CHAT)),
-            Step::Press { find: filter(b"Drafts") },
-            see(Find::text(FIRST_CHAT)),
-            gone(Find::text(FIRST_GOAL)),
-        ],
-    );
+    run(&mut world, person, vec![see(Find::named(Role::Link, FIRST_GOAL)), gone(Find::text(FIRST_CHAT))]);
     let first_handles = handles(&world, person);
     run(
         &mut world,
@@ -433,9 +422,10 @@ fn work_keeps_one_projects_lists_across_filters_then_switches_projects() {
         vec![
             Step::Press { find: Find::exactly_named(Role::Button, b"Harbour") },
             see(Find::exactly_named(Role::Disclosure, b"Harbour")),
-            see(Find::text(SECOND_CHAT)),
-            gone(Find::text(SECOND_GOAL)),
-            see(Find::text(b"draft-for-project-2")),
+            see(Find::named(Role::Link, SECOND_GOAL)),
+            gone(Find::text(SECOND_CHAT)),
+            gone(Find::text(b"draft-for-project-2")),
+            gone(filter(b"Drafts")),
             gone(Find::text(FIRST_GOAL)),
             gone(Find::text(FIRST_CHAT)),
             gone(Find::text(CHANGE)),
@@ -443,7 +433,7 @@ fn work_keeps_one_projects_lists_across_filters_then_switches_projects() {
         ],
     );
     let root = world.root(person).person();
-    assert_eq!(root.pages().address(), &Address::Work { project: SECOND, filter: WorkFilter::Drafts });
+    assert_eq!(root.pages().address(), &Address::Work { project: SECOND, filter: WorkFilter::All });
     assert!(
         world.tree(person).nodes().iter().any(|node| {
             node.role == Role::Button
@@ -455,16 +445,4 @@ fn work_keeps_one_projects_lists_across_filters_then_switches_projects() {
     for handle in first_handles {
         assert!(root.client().document(handle).is_none(), "first project's read released: {handle:?}");
     }
-    run(
-        &mut world,
-        person,
-        vec![
-            Step::Press { find: filter(b"All") },
-            see(Find::named(Role::Link, SECOND_GOAL)),
-            see(Find::text(SECOND_CHAT)),
-            gone(Find::text(FIRST_GOAL)),
-            gone(Find::text(FIRST_CHAT)),
-            gone(Find::text(CHANGE)),
-        ],
-    );
 }

@@ -323,7 +323,7 @@ pub(super) fn wanted(root: &dyn Root) -> List<u32> {
                 }
             }
         }
-        Address::NewChat { .. }
+        Address::NewChat
         | Address::Team { .. }
         | Address::Chats { .. }
         | Address::Accounts

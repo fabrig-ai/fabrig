@@ -40,7 +40,6 @@ pub struct Tui {
     offers_aside: Map<u64, u32>,
     offer_refusal_aside: Option<(u64, usize)>,
     reply_aside: Option<TurnName>,
-    start_chat: Option<u64>,
     notice: Option<Notice>,
     closing: Option<Closing>,
     closed_chats: Queue<u64>,
@@ -159,7 +158,6 @@ pub enum Notice {
     LoginSignedIn,
     LoginCancelled,
     LoginNotFinished,
-    Proposed,
     Left { name: Box<[u8]>, minutes: u64, cost: Option<u64> },
     Closed { task: u64, title: Option<Box<[u8]>> },
     CloseFailed { outcome: jig_client::Outcome },
@@ -214,9 +212,6 @@ pub enum Told {
     },
     Closed {
         task: u64,
-    },
-    Starting {
-        chat: Option<u64>,
     },
     FocusBox,
     ReplacedBox,
@@ -350,7 +345,6 @@ impl Tui {
             offers_aside: Map::uncapped(),
             offer_refusal_aside: None,
             reply_aside: None,
-            start_chat: None,
             notice: None,
             closing: None,
             closed_chats: Queue::with_capacity(limits::CLOSED_CHATS),
@@ -496,11 +490,6 @@ impl Tui {
     #[must_use]
     pub const fn reply_aside(&self) -> Option<TurnName> {
         self.reply_aside
-    }
-    /// The chat kept while its goal's start sheet stands (client/tui/pages/design-session.md).
-    #[must_use]
-    pub const fn start_chat(&self) -> Option<u64> {
-        self.start_chat
     }
     #[must_use]
     pub fn lending(&self) -> Option<&Lending> {
@@ -1048,11 +1037,6 @@ impl Tui {
                 self.columns = columns;
                 changed
             }
-            Told::Starting { chat } => {
-                let changed = self.start_chat != chat;
-                self.start_chat = chat;
-                changed
-            }
             Told::Closing { chat } => {
                 let changed = self.closing != chat;
                 self.closing = chat;
@@ -1073,7 +1057,6 @@ impl Tui {
                 self.offer_refusal_aside = None;
                 self.closing = None;
                 self.tell_refusal = None;
-                self.start_chat = None;
                 let focus = self.focus.saturating_add(1);
                 let written = self.box_written.saturating_add(1);
                 let changed = self.focus != focus

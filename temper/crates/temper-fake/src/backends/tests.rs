@@ -145,28 +145,41 @@ fn generated_peers_use_existing_formats_and_the_first_added_key() {
     );
 }
 
-/// The fake box must write and revise the same document as the demo model
-/// (temper/docs/design/client/web/journeys.md, 9).
+/// The fake box's separate design-session fixture still writes and revises its document.
 #[test]
-fn the_fake_box_keeps_the_demos_two_document_turns() {
+fn the_fake_box_keeps_its_two_document_turns() {
     let (temper, paths, peers) = fixture();
     let docs = write(&temper, &paths, &peers).expect("rewrite init");
     crate::llm::Document::decode(&docs.llm).expect("document scripts fit the model format");
     let model = json(&docs.llm);
-    let scripts = model["cued"].as_array().expect("fake box cues");
-    let constant: Value = serde_json::from_slice(crate::demo::SCRIPTS).expect("binary scripts");
-    let demo = constant["cued"].as_array().expect("demo cues");
-    for cue in ["Write this up as a draft beside us.", "Add what happens to a running goal."] {
-        let mut expected = demo.iter().find(|script| script["cue"] == cue).expect("demo document cue").clone();
-        // The signed-in box tries its model as T1 before its first chat, T2.
-        expected["turns"][0]["lines"][0]["arguments"]["scope"]["goal"] = json!(2);
-        if cue == "Add what happens to a running goal." {
-            // The numbers before the first chat's document are taken, so it writes note 3.
-            expected["turns"][0]["lines"][0]["arguments"]["name"] = json!(3);
-        }
-        let found = scripts.iter().find(|script| script["cue"] == cue).expect("fake box document cue");
-        assert_eq!(*found, expected, "write and revision calls agree: {cue}");
-    }
+    let turns = |cue: &str| {
+        let script = model["cued"]
+            .as_array()
+            .expect("fake box cues")
+            .iter()
+            .find(|script| script["cue"] == cue)
+            .expect("document cue");
+        let turns = script["turns"].as_array().expect("two document turns");
+        let [note, reply] = turns.as_slice() else { panic!("a note followed by a reply") };
+        assert_eq!(note["lines"][0]["call"], "note");
+        assert_eq!(reply["finish"], "stop");
+        &note["lines"][0]["arguments"]
+    };
+    let first = turns("Write this up as a draft beside us.");
+    let revision = turns("Add what happens to a running goal.");
+    // The signed-in box tries its model as T1 before its first chat, T2.
+    assert_eq!(first["scope"], json!({"kind":"goal", "project":1, "goal":2}));
+    assert_eq!(revision["scope"], first["scope"]);
+    assert_eq!(revision["description"], first["description"]);
+    assert_eq!(revision["name"], 3);
+    assert_eq!(revision["recalled"], 1);
+    let body = revision["body"].as_str().expect("revised draft");
+    let (before, added) = body.split_once("## A running goal\n").expect("new section");
+    let (_, after) = added.split_once("## When the person returns").expect("existing section");
+    assert_eq!(
+        alloc::format!("{before}## When the person returns{after}"),
+        first["body"].as_str().expect("initial draft")
+    );
 }
 
 /// The TUI sends the chosen words, not the item's number or reason.

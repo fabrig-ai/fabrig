@@ -1,6 +1,6 @@
 # adoption: status
 
-2026-11-30. Where the tree's code lags or departs from [adoption.md](adoption.md).
+2026-12-03. Where the tree's code lags or departs from [adoption.md](adoption.md).
 
 
 - **Not yet:** 13: a new request drops at most one expired answer, and
@@ -12,8 +12,6 @@
 - **Not yet:** the opening's first bullet: a context adoption of a
   repository another project writes, kept for its project and read by its
   lookups, runs and follows [in flight: change 97].
-
-
 
 `change/repairs.md` has no known implementation gap in a pull's files page
 answering `TooLarge`: its identity and gathered content remain, the

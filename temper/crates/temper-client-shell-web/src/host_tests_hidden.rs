@@ -282,9 +282,6 @@ fn initial_document(
                     attending: List::with_capacity(0),
                     attending_more: 0,
                 }),
-                f::Watch::Drafts(_) => {
-                    wire::drafts_panel(&f::DraftsPanel { project: PLAYGROUND_PROJECT, drafts: List::with_capacity(0) })
-                }
                 // Home waits for this answer before drawing a question from the project inbox.
                 f::Watch::Decided(_) => wire::decisions(&f::Decisions {
                     project: PLAYGROUND_PROJECT,

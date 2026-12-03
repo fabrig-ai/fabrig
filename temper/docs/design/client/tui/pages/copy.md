@@ -8,10 +8,11 @@ of 2026-12-01: the launchpad's box starts one, its first line says what
 it is and how it ends, its standing offers stand under the box as a
 question's choices do, Enter accepts one, and a close moves its work to
 its person. It is drawn as a chat is (`chat.md`), with what this
-document adds; a chat of the old kinds, an Ask temper chat, a design
-session and a talk are drawn as before. The root's part is asked by the
-TUI alone, as the launchpad's is (`launchpad.md`, 2, *Asked by the TUI
-alone*): the browser keeps its chats until its own step. Every frame
+document adds; an Ask temper chat, a talk and a chat of the old kinds on
+the record are drawn as before. The root's reads and acts below are the
+browser's too, which draws a chat's offers its own way
+(`../../pages/chat/README.md`, 1, *A chat in its own copy*), but for the
+launchpad's `Act::StartCopyChat`. Every frame
 below is illustrative: its words and look are refined on the recording
 (`../../../draft/tui.md`, section 5).
 
@@ -44,18 +45,19 @@ below is illustrative: its words and look are refined on the recording
 - **With no project** the box takes commands alone, as before
   (`launchpad.md`, 7, *No project yet*).
 - **The other starts:** `/ask` and `/ask WORDS` ask Ask temper; `/talk`
-  talks with a role; `/draft` starts a design session until the chat's
-  documents replace it (`../../../draft/one-door.execution.md`, C5, its
-  second step). `/change` goes: from Start, from `/`'s list and
+  talks with a role. `/draft` and `/goal` are gone
+  (`../../../draft/ways-only.md`, 7; `design-session.md`, 1). `/change` goes: from Start, from `/`'s list and
   `/help`'s note, with its words and its place not yet started; typed,
   it is a name the TUI doesn't offer (`README.md`, 2, *Offered*).
 - **Asked by the TUI alone:** only the TUI's host acts
-  `Act::StartCopyChat`; the browser's Home keeps asking Ask temper.
+  `Act::StartCopyChat`; the browser's Home keeps asking Ask temper, and its
+  `NewChat` sends the same `StartChat` by its own `Act::StartChat`
+  (`../../pages/chat/README.md`, 2).
 
 ## 2. Its reads in the root
 
-- **Its copy:** given the launchpad (`Pages::enable_launchpad`, the TUI
-  alone), the root's `Chat { task }` page watches its chat's copy, the
+- **Its copy:** the root's `Chat { task }` page watches its chat's copy,
+  in the terminal and the browser alike, the
   client wire's `Watch::Copy(CopySubject { task })`, family FORGE, as
   `temper ctl task show --until offered` does. Its answer,
   `CopyAnswer`, is delivered again as the copy, its offers and its work
@@ -64,8 +66,7 @@ below is illustrative: its words and look are refined on the recording
   that the chat holds no copy; else the answer.
 - **A chat in a copy** is one whose watch answered a copy: everything
   below stands on such a chat alone, and while the watch is unknown the
-  chat is drawn as before. The browser's chat page, never given the
-  launchpad, watches no copy.
+  chat is drawn as before.
 - **Its accepts:** the page keeps each accept it sent (5), the offer as
   it stood and its exit beside it, and its answer, for the page's life,
   in the order sent; nothing is stored (`Chat::accepts`).

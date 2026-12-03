@@ -47,6 +47,7 @@ temper-engine-shell.workspace = true
 temper-forge-setup.workspace = true
 temper-client-shell-terminal.workspace = true
 temper-client-domain.workspace = true
+temper-client-view.workspace = true
 temper-client-protocol-wire.workspace = true
 temper-engine-domain.workspace = true
 temper-engine-domain-forge.workspace = true

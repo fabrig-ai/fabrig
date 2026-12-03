@@ -27,7 +27,7 @@ fn the_playground_names_default_for_a_resolved_model() {
         let root = f::playground_choice_root(Address::Chat { task: 1 }, project, model, choice);
         assert_eq!(using_text(&root), expected, "{row}");
     }
-    let root = f::playground_root(Address::NewChat { draft: false }, f::PROJECT, true);
+    let root = f::playground_root(Address::NewChat, f::PROJECT, true);
     assert_eq!(using_text(&root), "Scripted model · Default");
 }
 

@@ -468,11 +468,7 @@ fn the_task_tokens_stay_on_their_roles() {
 fn the_choice_token_stays_on_the_composer_slot() {
     let mut roots = skein_lib::List::with_capacity(3);
     roots
-        .push(fixtures::playground_root(
-            temper_client_domain::Address::NewChat { draft: false },
-            fixtures::PROJECT,
-            true,
-        ))
+        .push(fixtures::playground_root(temper_client_domain::Address::NewChat, fixtures::PROJECT, true))
         .expect("new chat");
     roots.push(fixtures::chat::messaging_root()).expect("chat");
     roots

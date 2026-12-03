@@ -27,7 +27,7 @@ const FIRST: &str = "Note 1 revision 1 written · 12 lines";
 const LATER: &str = "Note 1 revision 2 written · +1 −1 · line 11";
 
 fn root(body: Option<&[u8]>, mode: Mode, outcomes: &[&str]) -> d::Domain {
-    document_root(body, mode, outcomes, ProposalState::Ordinary)
+    document_root(body, mode, outcomes, ProposalState::NotProposed)
 }
 
 fn view(root: &d::Domain, shell: Shell) -> crate::View {
@@ -48,13 +48,25 @@ fn section_words(tree: &Tree, style: Style) -> Vec<u8> {
 }
 
 #[test]
-fn no_document_still_draws_the_chosen_empty_pane() {
-    for mode in [Mode::Chat, Mode::Split, Mode::Draft] {
-        let view = view(&root(None, mode, &[]), Shell::Browser);
-        assert_eq!(styled(view.tree(), look::SEG).len(), 0);
-        assert_eq!(styled(view.tree(), look::DOC).len(), usize::from(mode != Mode::Chat));
+fn old_chats_never_draw_a_document() {
+    for state in [ProposalState::Ordinary, ProposalState::LegacyWithDrafts, ProposalState::DesignSession] {
+        let root = document_root(Some(BODY), Mode::Split, &[FIRST], state);
+        let chat = root.pages().chat().unwrap();
+        assert_eq!(chat.mode, Mode::Chat);
+        assert!(!d::pages::chat_offers_draft(&root, chat.task(root.client()).unwrap()));
+        for shell in [Shell::Browser, Shell::Terminal] {
+            let view = view(&root, shell);
+            let tree = view.tree();
+            assert_eq!(styled(tree, look::CONVO).len(), 1);
+            assert_eq!(styled(tree, look::MODE_SPLIT).len(), 0);
+            assert_eq!(styled(tree, look::SEG).len(), 0);
+            assert_eq!(styled(tree, look::DOC).len(), 0);
+            assert!(f::find(tree, Role::Button, b"Write it up from this chat").is_none());
+            assert!(f::find(tree, Role::Button, b"Show").is_none());
+        }
     }
 }
+
 #[test]
 fn the_group_presses_its_mode() {
     for (mode, name, next) in [
@@ -99,15 +111,14 @@ fn chat_draws_no_pane() {
 }
 #[test]
 fn split_draws_the_pane_after_the_conversation() {
-    for (state, opening, run, words) in [
-        (ProposalState::Ordinary, "Draft, with the user.", Run::Plain, b"Draft, with the user.".as_slice()),
-        (ProposalState::Ordinary, "_Draft, with the user._", Run::Emphasis, b"Draft, with the user."),
-        (ProposalState::Ordinary, "**x**", Run::Strong, b"x"),
-        (ProposalState::Ordinary, "`x`", Run::Code, b"x"),
-        (ProposalState::DesignSession, "_Draft, with the user._", Run::Emphasis, b"Draft, with the user."),
+    for (opening, run, words) in [
+        ("Draft, with the user.", Run::Plain, b"Draft, with the user.".as_slice()),
+        ("_Draft, with the user._", Run::Emphasis, b"Draft, with the user."),
+        ("**x**", Run::Strong, b"x"),
+        ("`x`", Run::Code, b"x"),
     ] {
         let body = String::from_utf8_lossy(BODY).replace("Draft, with the user.", opening);
-        let view = view(&document_root(Some(body.as_bytes()), Mode::Split, &[], state), Shell::Browser);
+        let view = view(&root(Some(body.as_bytes()), Mode::Split, &[]), Shell::Browser);
         let nodes = view.tree().nodes();
         let convo = nodes.iter().position(|n| n.styles.as_slice().contains(&look::CONVO)).unwrap();
         let pane = nodes.iter().position(|n| n.styles.as_slice().contains(&look::DOC)).unwrap();
@@ -130,7 +141,7 @@ fn split_draws_the_pane_after_the_conversation() {
             .collect();
         assert_eq!(runs, [(run, words)], "opening: {opening}");
         let path = section_words(view.tree(), look::DOC_PATH);
-        assert!(path.starts_with(b"docs/design/draft/how-shop-works.md"));
+        assert!(path.starts_with(b"T9 \xc2\xb7 not proposed yet"));
         assert!(path.ends_with(b"edited just now"));
     }
 }
@@ -201,7 +212,7 @@ fn the_terminal_prints_the_document_after_the_conversation() {
             let document = printed.find("How Shop works").unwrap();
             assert!(conversation < document, "{printed}");
             assert!(printed.contains("Check and land."));
-            assert!(printed.contains("how-shop-works.md · edited just now"));
+            assert!(printed.contains("T9 · not proposed yet · edited just now"));
             assert_eq!(section_words(view.tree(), look::DOC_MUTED), words.as_bytes());
             assert!(printed.lines().any(|printed| printed.trim() == line), "{printed}");
             assert!(f::find(view.tree(), Role::Region, TITLE).is_some());
@@ -312,8 +323,12 @@ fn mixed_activity(tool: &[u8], failed: bool, outcome: &str) -> c::ActivityPage {
 
 #[test]
 fn a_note_call_isnt_counted() {
-    let root =
-        activity_root(Some(BODY), Mode::Chat, mixed_activity(b"read", false, "Read README"), ProposalState::Ordinary);
+    let root = activity_root(
+        Some(BODY),
+        Mode::Chat,
+        mixed_activity(b"read", false, "Read README"),
+        ProposalState::NotProposed,
+    );
     let view = view(&root, Shell::Browser);
     let disclosure = f::find(view.tree(), Role::Disclosure, b"Read 1 file").unwrap();
     assert_eq!(view.tree().find(disclosure).unwrap().description.as_deref(), None);
@@ -324,7 +339,7 @@ fn a_note_call_isnt_counted() {
 
 #[test]
 fn a_failed_note_stays_in_the_disclosure() {
-    let root = activity_root(Some(BODY), Mode::Chat, mixed_activity(b"note", true, LATER), ProposalState::Ordinary);
+    let root = activity_root(Some(BODY), Mode::Chat, mixed_activity(b"note", true, LATER), ProposalState::NotProposed);
     let view = view(&root, Shell::Browser);
     let disclosure = f::find(view.tree(), Role::Disclosure, b"note").unwrap();
     assert_eq!(view.tree().find(disclosure).unwrap().description.as_deref(), Some(b"1 failed".as_slice()));
@@ -335,7 +350,8 @@ fn a_failed_note_stays_in_the_disclosure() {
 #[test]
 fn a_recall_stays_in_the_disclosure() {
     for (tool, outcome) in [(b"recall".as_slice(), LATER), (b"note", "Unrecognized answer")] {
-        let root = activity_root(Some(BODY), Mode::Chat, mixed_activity(tool, false, outcome), ProposalState::Ordinary);
+        let root =
+            activity_root(Some(BODY), Mode::Chat, mixed_activity(tool, false, outcome), ProposalState::NotProposed);
         let view = view(&root, Shell::Browser);
         let disclosure = f::find(view.tree(), Role::Disclosure, tool).unwrap();
         assert_eq!(view.tree().find(disclosure).unwrap().description.as_deref(), None);
@@ -388,12 +404,12 @@ fn show_flashes_and_focuses_the_section() {
 }
 
 #[test]
-fn the_hint_names_the_key_only_with_a_document() {
+fn the_hint_names_the_key_with_or_without_the_document() {
     for shell in [Shell::Browser, Shell::Terminal] {
         for body in [None, Some(BODY)] {
             let view = view(&root(body, Mode::Chat, &[]), shell);
             let hint = section_words(view.tree(), look::SESSION_HINT);
-            assert_eq!(String::from_utf8(hint).unwrap().contains(" · Ctrl+\\ switches the draft"), body.is_some());
+            assert!(String::from_utf8(hint).unwrap().contains(" · Ctrl+\\ switches the draft"));
         }
     }
 }
@@ -404,12 +420,11 @@ fn plus(tree: &Tree) -> bool {
 #[test]
 fn the_group_shows_for_a_document_or_a_live_offer() {
     for (body, state, shows) in [
-        (None, ProposalState::DraftOffered, true),
         (None, ProposalState::Ordinary, false),
         (None, ProposalState::NotProposed, true),
-        (None, ProposalState::EndedDraftOffered, false),
-        (Some(BODY), ProposalState::EndedDraftOffered, true),
-        (Some(BODY), ProposalState::Ordinary, true),
+        (None, ProposalState::EndedAsk, false),
+        (Some(BODY), ProposalState::EndedAsk, true),
+        (Some(BODY), ProposalState::Ordinary, false),
     ] {
         for shell in [Shell::Browser, Shell::Terminal] {
             let root = document_root(body, Mode::Chat, &[], state);
@@ -437,12 +452,10 @@ fn the_group_shows_for_a_document_or_a_live_offer() {
 }
 #[test]
 fn the_empty_pane() {
-    for (state, path) in [
-        (ProposalState::DraftOffered, b"untitled.md".as_slice()),
-        (ProposalState::NotProposed, b"T9 \xc2\xb7 no draft yet"),
-    ] {
+    let path = b"T9 \xc2\xb7 no draft yet";
+    {
         for (mode, style) in [(Mode::Split, look::MODE_SPLIT), (Mode::Draft, look::MODE_DRAFT)] {
-            let mut root = document_root(None, mode, &[], state);
+            let mut root = root(None, mode, &[]);
             for writing in [false, true] {
                 if writing {
                     d::step(
@@ -481,7 +494,7 @@ fn the_empty_pane() {
 #[test]
 fn an_empty_thread_names_its_draft_only_once_it_is_writing() {
     for body in [None, Some(BODY)] {
-        let mut root = document_root(body, Mode::Chat, &[], ProposalState::UnsendableDraftOffered);
+        let mut root = document_root(body, Mode::Chat, &[], ProposalState::UnsendableAsk);
         if body.is_none() {
             f::root_event(&mut root, d::Event::Act { action: d::Action::Pages(Act::AddDraft) });
         }
@@ -506,7 +519,7 @@ fn a_document_call_draws_its_tool_line() {
             Some(BODY),
             Mode::Split,
             mixed_activity(b"document", false, outcome),
-            ProposalState::Ordinary,
+            ProposalState::NotProposed,
         );
         let view = view(&root, shell);
         assert!(

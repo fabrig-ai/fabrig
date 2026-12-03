@@ -1,6 +1,6 @@
 # addresses: status
 
-2026-11-26. Where the tree's code lags or departs from [addresses.md](addresses.md).
+2026-12-03. Where the tree's code lags or departs from [addresses.md](addresses.md).
 
 
 - **Departs:** 1: `?forge=elsewhere` still reads, as A Forgejo

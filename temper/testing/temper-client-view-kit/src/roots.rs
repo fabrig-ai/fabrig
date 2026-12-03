@@ -362,7 +362,7 @@ fn root_at_with_classes_from(
         temper_client_domain::Address::Forges
         | temper_client_domain::Address::ConnectForge { .. }
         | temper_client_domain::Address::Chats { .. }
-        | temper_client_domain::Address::NewChat { .. }
+        | temper_client_domain::Address::NewChat
         // page-view: draw Remembered.
         | temper_client_domain::Address::Told
         | temper_client_domain::Address::Remembered

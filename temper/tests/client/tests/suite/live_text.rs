@@ -36,7 +36,7 @@ fn line_chat(pieces: Option<&'static [&'static [u8]]>, reply: &'static str) {
     }
     let client = fixtures::terminal::chats_client(&mut world);
     let mut terminal = LineTerminal::new(LINE_SEED);
-    read_until(&mut terminal, &mut world, client, |page| page.contains("New draft or change"));
+    read_until(&mut terminal, &mut world, client, |page| page.contains("New change"));
     let change = control(&terminal.pages.last().expect("Chats page").text, "Change").to_owned();
     terminal.type_line(&change);
     read_until(&mut terminal, &mut world, client, |page| page.contains(PROMPT));

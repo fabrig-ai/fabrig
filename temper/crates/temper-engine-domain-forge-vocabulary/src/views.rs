@@ -40,7 +40,6 @@ pub enum Document {
     Decisions(crate::DecisionsView),
     Dismissals(Box<[PersonFact]>),
     Devices(crate::DevicesView),
-    Drafts(crate::DraftsView),
     Copy(Option<Box<crate::CopyView>>),
     Offers(crate::Offers),
     Chats(crate::Chats),
@@ -218,17 +217,6 @@ impl Document {
                     for field in [&row.way, &row.prompt].into_iter().flatten() {
                         size = size.saturating_add(field.len());
                     }
-                }
-            }
-            Self::Drafts(view) => {
-                size = size.saturating_add(size_of_val(view.rows.as_ref()));
-                for draft in &view.rows {
-                    size = size
-                        .saturating_add(draft.owner.len())
-                        .saturating_add(draft.name.len())
-                        .saturating_add(draft.row.path.len())
-                        .saturating_add(draft.row.branch.len())
-                        .saturating_add(draft.row.title.len());
                 }
             }
             Self::Follows(view) => {

@@ -11,21 +11,14 @@ demo:
   [8] Needs you
   [9] Work (current)
   [10] How work runs
-  New draft or change:
-    [11] Draft
-      A design session that ends in a goal, best had in the terminal.
-    [12] Change
-      Ask for one change.
-  [13] Away
-  [14] Deployment
+  [11] New change
+  [12] Away
+  [13] Deployment
   * Pat
 Where:
+  [14] Chats
   [15] Chats
-  [16] Chats
-[17] Close
-[18] Chat (pressed)
-[19] Split
-[20] Draft
+[16] Close
 0 spent · of 1
 Conversation:
   Today · Thursday 1 January
@@ -44,7 +37,7 @@ Conversation:
       - Pull request opened
       - CI passed
       - Landed
-    [21] Task 2 ↗
+    [17] Task 2 ↗
   wait:
     `wait`
   the default model
@@ -54,8 +47,8 @@ Close this chat?
   What closing does:
     - The run under way stops now.
     - T2 Export widget's table as CSV is cancelled.
-      [22] Take it instead
+      [18] Take it instead
     - 2 proposals are withdrawn.
     - Changes not yet begun are withdrawn. Those under way settle.
-  [23] Keep it
-  [24] Close chat
+  [19] Keep it
+  [20] Close chat

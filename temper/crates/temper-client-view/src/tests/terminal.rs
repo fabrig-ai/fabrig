@@ -49,7 +49,7 @@ fn a_talk_uses_chat_layout_without_chat_commands_request_draft_or_picker() {
         },
     );
     let task = root.pages().chat().unwrap().task(root.client()).unwrap();
-    for command in [C::Pause, C::Close, C::StartOver, C::Model, C::Effort, C::Draft, C::Goal] {
+    for command in [C::Pause, C::Close, C::StartOver, C::Model, C::Effort, C::Draft] {
         assert!(!crate::shared::offered(&root, Some(task), command), "{command:?}");
     }
     let view = view(&root, Shell::Browser);
@@ -89,8 +89,7 @@ fn styled(tree: &Tree, token: Style) -> bool {
 fn the_terminal_draws_a_chats_pages_in_the_browser_alone() {
     for address in [
         Address::Chat { task: f::chat::TASK },
-        Address::NewChat { draft: false },
-        Address::NewChat { draft: true },
+        Address::NewChat,
         Address::Ask { project: f::PROJECT },
         Address::Chats { filter: d::ChatsFilter::All },
         Address::Home { project: f::PROJECT },
@@ -105,7 +104,7 @@ fn the_terminal_draws_a_chats_pages_in_the_browser_alone() {
                 act(&mut root, Act::Terminal(terminal::Act::Enter));
             }
             for shell in [Shell::Browser, Shell::Terminal] {
-                let mut view = view(&root, shell);
+                let view = view(&root, shell);
                 let terminal = eligible && on && shell == Shell::Browser;
                 assert_eq!(
                     view.tree()
@@ -129,15 +128,6 @@ fn the_terminal_draws_a_chats_pages_in_the_browser_alone() {
                         .find(|node| node.styles.as_slice().contains(&look::SESSION_RIGHT))
                         .unwrap();
                     assert_eq!(right.size, 1, "Ask's bar has no right-side content");
-                }
-                if terminal && address == (Address::NewChat { draft: true }) {
-                    let id = f::find(view.tree(), Role::Button, b"Draft").unwrap();
-                    assert!(view.tree().find(id).unwrap().states.as_slice().contains(&State::Pressed));
-                    let decoded = crate::act(&mut view, id, skein_ui::Act::Press).unwrap();
-                    let before = root.pages().chats().unwrap().words.clone();
-                    f::root_event(&mut root, Event::Act { action: decoded });
-                    assert_eq!(root.pages().address(), &Address::NewChat { draft: false });
-                    assert_eq!(root.pages().chats().unwrap().words, before);
                 }
                 if terminal {
                     act(&mut root, Act::Terminal(terminal::Act::Theme));
@@ -242,9 +232,9 @@ fn the_terminal_says_where_it_is_and_what_runs() {
         );
     }
     for (body, mode, state, draft) in [
-        (Some(b"# Draft\n".as_slice()), Mode::Split, ProposalState::Ordinary, Some(true)),
-        (Some(b"# Draft\n".as_slice()), Mode::Chat, ProposalState::Ordinary, Some(false)),
-        (None, Mode::Chat, ProposalState::DraftOffered, None),
+        (Some(b"# Draft\n".as_slice()), Mode::Split, ProposalState::NotProposed, Some(true)),
+        (Some(b"# Draft\n".as_slice()), Mode::Chat, ProposalState::NotProposed, Some(false)),
+        (None, Mode::Chat, ProposalState::NotProposed, None),
         (None, Mode::Chat, ProposalState::Ordinary, None),
     ] {
         let mut root = document_root(body, mode, &[], state);
@@ -262,7 +252,7 @@ fn the_terminal_says_where_it_is_and_what_runs() {
         } else {
             assert!(f::find(view.tree(), Role::Button, b"Draft").is_none());
             let plus = f::find(view.tree(), Role::Button, b"+ Draft");
-            assert_eq!(plus.is_some(), state == ProposalState::DraftOffered);
+            assert_eq!(plus.is_some(), state == ProposalState::NotProposed);
             if let Some(id) = plus {
                 assert_eq!(crate::act(&mut view, id, skein_ui::Act::Press), Some(Action::Pages(Act::AddDraft)));
             }
@@ -444,8 +434,8 @@ fn the_commands_list_what_the_page_offers() {
     let (mut root, _, task_watch) = f::terminal::command_root_with_watches(0);
     let model = root.pages().me(root.client()).unwrap().projects.get(0).unwrap().models.get(0).unwrap().clone();
     for (state, words, expected) in [
-        (0, "/", "/model /effort /draft /pause /close /new /chats /theme /font /help /exit"),
-        (3, "/", "/model /effort /draft /close /new /chats /theme /font /help /exit"),
+        (0, "/", "/model /effort /pause /close /new /chats /theme /font /help /exit"),
+        (3, "/", "/model /effort /close /new /chats /theme /font /help /exit"),
         (4, "/", "/new /chats /theme /font /help /exit"),
         (0, "/mo", "/model"),
         (0, "/model\u{2003}now", ""),
@@ -481,7 +471,6 @@ fn the_commands_list_what_the_page_offers() {
                     C::Pause => b"Pause this chat; a message resumes it",
                     C::Close => b"Close this chat; it stays in Chats",
                     C::StartOver => b"Start a new Ask temper chat",
-                    C::Goal => b"Start a goal from the draft",
                     C::New => b"Start a new chat",
                     C::Chats => b"Open another chat",
                     C::Theme => b"Dark or light",
@@ -512,7 +501,7 @@ fn the_commands_list_what_the_page_offers() {
         vocabulary = view.into_words();
     }
     for (state, expected) in [
-        (ProposalState::Ordinary, "/draft /close /new /chats /theme /font /help /exit"),
+        (ProposalState::Ordinary, "/close /new /chats /theme /font /help /exit"),
         (ProposalState::NotProposed, "/draft /close /start-over /new /chats /theme /font /help /exit"),
     ] {
         let mut root = document_root(Some(b"# Draft\nBody"), Mode::Chat, &[], state);
@@ -655,9 +644,7 @@ fn the_commands_list_what_the_page_offers() {
         );
     }
     vocabulary = v.into_words();
-    for address in
-        [Address::Chat { task: f::chat::TASK }, Address::NewChat { draft: false }, Address::Ask { project: f::PROJECT }]
-    {
+    for address in [Address::Chat { task: f::chat::TASK }, Address::NewChat, Address::Ask { project: f::PROJECT }] {
         let (mut root, task_watch) =
             super::choice::provider_byline_root(address.clone(), [c::Readiness::Unavailable; 2], [false; 2], false);
         if let Some(watch) = task_watch {

@@ -427,7 +427,7 @@ fn welcome(root: &Domain) -> bool {
         | Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         // page-view: draw Remembered.
         | Address::Told
         | Address::Remembered
@@ -768,11 +768,7 @@ pub(super) fn ready_body(
     b.close();
 }
 fn ready_address(root: &Domain) -> Address {
-    if welcome(root) {
-        Address::Welcome { step: temper_client_domain::Step::Ready }
-    } else {
-        Address::NewChat { draft: false }
-    }
+    if welcome(root) { Address::Welcome { step: temper_client_domain::Step::Ready } } else { Address::NewChat }
 }
 fn ready_primary(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings) {
     let name = if welcome(root) { w.say(Word::WelcomeContinue, &[]) } else { say(w, W::StartChat) };

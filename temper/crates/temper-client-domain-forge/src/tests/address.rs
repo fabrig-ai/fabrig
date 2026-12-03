@@ -4,9 +4,8 @@ use crate::address::{
 
 #[test]
 fn each_page_round_trips_through_its_path() {
-    let pages: [(Address, &[u8]); 42] = [
+    let pages: [(Address, &[u8]); 41] = [
         (Address::Work { project: 3, filter: WorkFilter::All }, b"/projects/3/work"),
-        (Address::Work { project: 3, filter: WorkFilter::Drafts }, b"/projects/3/work?show=drafts"),
         (Address::Members, b"/deployment/members"),
         (Address::Remembered, b"/remembered"),
         (Address::Limits, b"/deployment/limits"),
@@ -392,7 +391,7 @@ fn chats_filters_and_new_chat_round_trip() {
         (Address::Chats { filter: Chats::All }, b"/chats"),
         (Address::Chats { filter: Chats::Live }, b"/chats?state=live"),
         (Address::Chats { filter: Chats::Closed }, b"/chats?state=closed"),
-        (Address::NewChat { draft: false }, b"/chats/new"),
+        (Address::NewChat, b"/chats/new"),
     ];
     for (address, path) in cases {
         assert_eq!(print(address).as_ref(), *path);
@@ -484,8 +483,8 @@ fn a_neighbour_of_repositories_is_missing() {
 #[test]
 fn new_chat_has_its_own_canonical_address() {
     for (path, address, canonical) in [
-        (b"/chats/new".as_slice(), Address::NewChat { draft: false }, b"/chats/new".as_slice()),
-        (b"/chats/new?x=1", Address::NewChat { draft: false }, b"/chats/new"),
+        (b"/chats/new".as_slice(), Address::NewChat, b"/chats/new".as_slice()),
+        (b"/chats/new?x=1", Address::NewChat, b"/chats/new"),
         (b"/chats?at=start", Address::Chats { filter: ChatsFilter::All }, b"/chats"),
         (b"/chats?state=live&at=start", Address::Chats { filter: ChatsFilter::Live }, b"/chats?state=live"),
         (b"/chats/7", Address::Chat { task: 7 }, b"/chats/7"),
@@ -528,25 +527,25 @@ fn goals_drops_unread_state_and_prints_the_canonical_address() {
 }
 
 #[test]
-fn the_address_round_trips() {
-    for (address, path) in [
-        (Address::NewChat { draft: false }, b"/chats/new".as_slice()),
-        (Address::NewChat { draft: true }, b"/chats/new?draft=1".as_slice()),
+fn new_chat_drops_queries() {
+    for path in [
+        b"/chats/new".as_slice(),
+        b"/chats/new?draft=1",
+        b"/chats/new?x=1&draft=1&y=2",
+        b"/chats/new?other=1",
+        b"/chats/new?draft=0",
     ] {
-        assert_eq!(print(&address).as_ref(), path);
-        assert_eq!(parse(path), Place::Address(address));
+        let Place::Address(address) = parse(path) else { panic!("NewChat address") };
+        assert_eq!(address, Address::NewChat);
+        assert_eq!(print(&address).as_ref(), b"/chats/new");
     }
-    for query in [b"/chats/new?other=1".as_slice(), b"/chats/new?draft=0"] {
-        assert_eq!(parse(query), Place::Address(Address::NewChat { draft: false }));
-    }
-    assert_eq!(parse(b"/chats/new?x=1&draft=1&y=2"), Place::Address(Address::NewChat { draft: true }));
 }
 
 #[test]
-fn the_filter_round_trips() {
-    let address = Address::Chats { filter: ChatsFilter::Drafts };
-    assert_eq!(print(&address).as_ref(), b"/chats?state=drafts");
-    assert_eq!(parse(&print(&address)), Place::Address(address));
+fn the_old_drafts_filter_canonicalizes_to_all() {
+    let Place::Address(address) = parse(b"/chats?state=drafts") else { panic!("chats address") };
+    assert_eq!(address, Address::Chats { filter: ChatsFilter::All });
+    assert_eq!(print(&address).as_ref(), b"/chats");
 }
 
 #[test]
@@ -578,18 +577,18 @@ fn the_approval_page_reads_its_code_and_prints_it_shown() {
 }
 
 #[test]
-fn work_filter_is_its_query() {
-    for (path, filter, canonical) in [
-        (b"/projects/3/work?show=drafts".as_slice(), WorkFilter::Drafts, b"/projects/3/work?show=drafts".as_slice()),
-        (b"/projects/3/work?show=other", WorkFilter::All, b"/projects/3/work"),
-        (b"/projects/3/work?x=1", WorkFilter::All, b"/projects/3/work"),
-        (b"/projects/3/work/?show=drafts", WorkFilter::Drafts, b"/projects/3/work?show=drafts"),
-        (b"/projects/3/work?show=other&x=1&show=drafts", WorkFilter::Drafts, b"/projects/3/work?show=drafts"),
+fn work_ignores_queries() {
+    let address = Address::Work { project: 3, filter: WorkFilter::All };
+    for path in [
+        b"/projects/3/work?show=drafts".as_slice(),
+        b"/projects/3/work?show=other",
+        b"/projects/3/work?x=1",
+        b"/projects/3/work/?show=drafts",
+        b"/projects/3/work?show=other&x=1&show=drafts",
     ] {
-        let address = Address::Work { project: 3, filter };
         assert_eq!(parse(path), Place::Address(address.clone()), "{path:?}");
-        assert_eq!(print(&address).as_ref(), canonical);
     }
+    assert_eq!(print(&address).as_ref(), b"/projects/3/work");
 }
 
 #[test]

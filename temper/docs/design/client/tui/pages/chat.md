@@ -283,8 +283,7 @@ Illustrative (the request's 03, with the look request
   (`copy.md`, 3 and 5).
 - **Every call shown** (the user's request of 2026-12-01, for a view of
   every call whole): Ctrl-t shows every run's calls, each with its
-  result whole, on every conversation the TUI draws, a chat's, a
-  design session's and a talk's alike, until it is pressed again. It
+  result whole, on every conversation the TUI draws, a chat's and a talk's alike, until it is pressed again. It
   is the TUI's state, `Tui::calls_shown`, for the TUI's run: nothing
   is stored, and it goes when the TUI closes. Ctrl-t works there
   whatever the box holds, whatever list stands and whatever the pane
@@ -385,8 +384,7 @@ Illustrative (the request's 03, with the look request
     (`../../pages/chat/conversation.md`, 2, *Opening history*). A chat
     reopened then reads as it did: its request first, then every turn
     and reply in order, the window a TUI holds that followed the chat
-    from its start, and no more. A design session, a chat with a draft,
-    opens so too, and so does a role's talk (`talk.md`), the same chat
+    from its start, and no more. So does a role's talk (`talk.md`), the same chat
     page: it reads back to its thread's start within the window, and
     draws the lines after its opening alone.
   - *Past its window,* a chat of more than its window (1,048,576
@@ -404,8 +402,7 @@ Illustrative (the request's 03, with the look request
   and "leave a bit more blank between the last line of the agent and
   the prompt input bar"): the region `tui-working`, two rows just above
   the rule over the box, a blank one and under it the row. It stands on
-  every conversation the TUI draws, a chat's, a design session's and a
-  talk's, opened or not, whatever the chat's state, whether or not it
+  every conversation the TUI draws, a chat's and a talk's, opened or not, whatever the chat's state, whether or not it
   holds words, whatever list stands and whatever the pane shows, so
   that the body keeps its rows and the conversation never moves for it;
   its blank row keeps the conversation's last line off the box. The

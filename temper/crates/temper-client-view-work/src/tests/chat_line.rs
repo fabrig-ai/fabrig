@@ -294,7 +294,8 @@ fn an_agents_page_folds_results_into_rows() {
 
 #[test]
 fn a_card_and_a_write_are_not_counted_and_end_a_run() {
-    let object = c::ObjectKey::Proposal(fixtures::chat::PROPOSAL);
+    use temper_client_view_kit::document::{self, ProposalState};
+    let object = c::ObjectKey::Proposal(document::PROPOSAL);
     let mut proposal = call(2, b"propose", b"{}", None);
     proposal.objects = List::with_capacity(1);
     proposal.objects.push(object).unwrap();
@@ -310,12 +311,12 @@ fn a_card_and_a_write_are_not_counted_and_end_a_run() {
         ],
     )];
     let source = thread(&[(&first, 0), (&second, 0)]);
-    let root = fixtures::chat::proposal_root_with_activity(Some(c::ActivityPage {
-        rows: source.lines.rows.clone(),
-        before: None,
-        after: None,
-        cut: false,
-    }));
+    let root = document::activity_root(
+        Some(b"# How Shop works\n"),
+        temper_client_domain::pages::chat::document::Mode::Chat,
+        c::ActivityPage { rows: source.lines.rows.clone(), before: None, after: None, cut: false },
+        ProposalState::Waiting,
+    );
     let tree = conversation(&source, Drawn::ChatPage { request: None, root: &root });
     let mut names = List::with_capacity(CALLS);
     for node in tree.nodes() {

@@ -87,6 +87,11 @@ fn committed<'a>(
     mut since: Option<Wall>,
     reading: &mut Reading<'a>,
 ) {
+    let document = if let Some(task) = chat.task(root.client()) {
+        temper_client_domain::pages::chat_offers_draft(root, task)
+    } else {
+        false
+    };
     for message in &turn.messages {
         for block in &message.blocks {
             match block {
@@ -100,7 +105,7 @@ fn committed<'a>(
                     if message.speaker != c::Speaker::Assistant {
                         continue;
                     }
-                    if document_write(call) || card_call(root, chat, call) {
+                    if (document && document_write(call)) || card_call(root, chat, call) {
                         reading.end_run();
                     } else {
                         reading.run.call(call, at, since.take());

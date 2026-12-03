@@ -41,7 +41,6 @@ pub mod commit;
 pub mod devices;
 pub mod dismissed;
 pub mod domain;
-pub mod drafts;
 pub mod effect_words;
 pub mod findings;
 pub mod follow_check;
@@ -53,6 +52,7 @@ pub mod history;
 pub mod hold_words;
 pub mod items;
 pub mod judge;
+mod landed_draft_row;
 pub mod landing;
 pub mod landing_log;
 pub mod limits;
@@ -106,10 +106,6 @@ pub use devices::{
     AddDevice, DEVICES, DEVICES_SUBJECT, Device, DeviceAnswer, DeviceRefusal, DeviceView, DevicesView, Push, PushAnswer,
 };
 pub use dismissed::{DISMISSED_SUBJECT, DismissAnswer, PersonFact};
-pub use drafts::{
-    DRAFTS, DraftChange, DraftRefusal, DraftRepository, DraftView, DraftsView, LandedDraft, SetDraft, SetDraftAnswer,
-    draft_path, drafts_subject,
-};
 pub use findings::{
     AreaInForce, AreaRevision, AreaRow, AreasInForce, AreasSource, Because, BlameAct, BlameMove, BlameStrength,
     BlamedGoal, BlamedLanding, CheckFlake, Delivery, EscalateAct, Escalation, FileFinding, FileFindingAnswer, Filer,
@@ -123,6 +119,7 @@ pub use follows::{
     FollowSkip, FollowState, FollowVerdict,
 };
 pub use forge_user::{FORGE_PROVIDER, key_user, user_key};
+pub use landed_draft_row::{LandedDraft, draft_path};
 pub use landing_log::LOGGED_TITLE_BYTES;
 pub use make::{BOT_EMAIL, BOT_LOGIN};
 pub use making::{

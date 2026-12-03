@@ -11,20 +11,13 @@ demo:
   [8] Needs you
   [9] Work (current)
   [10] How work runs
-  New draft or change:
-    [11] Draft
-      A design session that ends in a goal, best had in the terminal.
-    [12] Change
-      Ask for one change.
-  [13] Away
-  [14] Deployment
+  [11] New change
+  [12] Away
+  [13] Deployment
   * Pat
 Where:
+  [14] Chats
   [15] Chats
-  [16] Chats
-[17] Chat (pressed)
-[18] Split
-[19] Draft
 0 spent · of 1
 Conversation:
   Today · Thursday 1 January
@@ -43,12 +36,12 @@ Conversation:
       - Pull request opened
       - CI passed
       - Landed
-    [20] Task 2 ↗
+    [16] Task 2 ↗
   wait:
     `wait`
   Message:
     * ✦ waiting on 1 delegate
-    [21] Message: (empty) (enter sends)
+    [17] Message: (empty) (enter sends)
     [-] Send (disabled)
-    Enter sends · Shift+Enter for a new line · Ctrl+\ switches the draft
+    Enter sends · Shift+Enter for a new line
     the default model

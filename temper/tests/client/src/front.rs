@@ -125,6 +125,7 @@ pub enum HostAnswer {
 #[derive(Clone, Copy)]
 enum LandingMode {
     Change,
+    CopyChat,
     Settings,
     Goal,
 }
@@ -1448,6 +1449,11 @@ impl Joint {
     pub fn with_change_landing(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::Change, false, None, None)
     }
+    /// The landing story's project with all three work creation shapes.
+    #[must_use]
+    pub fn with_copy_chat_landing(seed: u64, limits: &client::Limits) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::CopyChat, false, None, None)
+    }
     /// Hold-card stories can shorten execution's unknown grace below the fixture's sign-in lifetime.
     #[must_use]
     pub fn with_change_grace(seed: u64, limits: &client::Limits, grace: Duration) -> Self {
@@ -1585,6 +1591,9 @@ impl Joint {
             limits.tasks.executor_kinds = 3;
             limits.tasks.charters = 4;
             Self::landing_reviewer(&mut config);
+            if matches!(mode, LandingMode::CopyChat) {
+                fixtures::configure_copy_chat(&mut config, &mut limits);
+            }
             limits.tasks.authority_grants = if goal { 9 } else { 5 };
             limits.tasks.authority_segments = 9;
             limits.tasks.authority_bytes = if goal { 1024 } else { 512 };

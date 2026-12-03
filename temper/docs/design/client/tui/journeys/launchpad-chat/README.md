@@ -12,7 +12,7 @@ question, not a fallback.
 
 - `01.html` and `01.txt`: temper's mark and build `0.0.0 (000000000000)`,
   the service address `127.0.0.1:10001`, "Hello is ready.", and Start
-  with `/draft` and `/ask`. The empty box offers "What do you want to do
+  with `/ask`. The empty box offers "What do you want to do
   in Hello?" and `/ for commands`; the foot says
   "Live · Hello · fake". `/` types into the box to open the commands;
   it is not a key link on this page.

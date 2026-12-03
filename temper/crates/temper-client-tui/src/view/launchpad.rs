@@ -28,7 +28,6 @@ use temper_client_view_words::words::{TimeForm, Times, Word as Shared};
 )]
 pub(crate) struct Launchpad {
     pub project: Option<Box<[u8]>>,
-    pub drafts: bool,
     pub talk: bool,
     pub web: bool,
     pub address: crate::Origin,
@@ -69,7 +68,7 @@ pub(crate) struct LeftOff {
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum LeftKind {
-    Chat { session: bool },
+    Chat,
     Goal,
 }
 #[derive(Debug)]
@@ -87,7 +86,7 @@ pub(crate) struct TeamRow {
     pub areas: Box<[u8]>,
     pub line: Box<[u8]>,
 }
-const START: [Own; 4] = [Own::Draft, Own::Talk, Own::Ask, Own::Web];
+const START: [Own; 3] = [Own::Talk, Own::Ask, Own::Web];
 
 impl Launchpad {
     pub(crate) fn rows(&self) -> List<Row> {
@@ -130,7 +129,6 @@ impl Launchpad {
     fn starts(&self, command: Own) -> bool {
         self.project.is_some()
             && match command {
-                Own::Draft => self.drafts,
                 Own::Ask => true,
                 Own::Talk => self.talk,
                 Own::Web => self.web,
@@ -156,7 +154,7 @@ impl Launchpad {
 impl LeftOff {
     fn row(&self) -> Row {
         match self.kind {
-            LeftKind::Chat { .. } => Row::Chat { task: self.task },
+            LeftKind::Chat => Row::Chat { task: self.task },
             LeftKind::Goal => Row::Goal { task: self.task },
         }
     }
@@ -188,7 +186,7 @@ fn project(root: &Domain, me: &c::Me) -> Option<u32> {
         Address::AllHome
         | Address::Inbox { .. }
         | Address::Chats { .. }
-        | Address::NewChat { .. }
+        | Address::NewChat
         | Address::Ask { .. }
         | Address::Tell { .. }
         | Address::Told
@@ -231,7 +229,7 @@ fn name(me: &c::Me, number: u32) -> Option<Box<[u8]>> {
 fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tick: &mut Option<Wall>) -> List<LeftOff> {
     let mut lines = List::with_capacity(3);
     let Some(reads) = root.pages().left_off() else { return lines };
-    let Address::Home { project } = *root.pages().address() else { return lines };
+    let Address::Home { .. } = root.pages().address() else { return lines };
     let tasks = reads.chats(root.client());
     let mut goal: Option<&c::TaskLine> = None;
     if let Some(tasks) = reads.goals(root.client()) {
@@ -275,7 +273,7 @@ fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tic
                     None => true,
                 } {
                     newest = Some(row);
-                    kind = LeftKind::Chat { session: chats::drafting(me, project, &row.chip.executor) };
+                    kind = LeftKind::Chat;
                 }
             }
         }
@@ -286,14 +284,14 @@ fn left_off(root: &Domain, tui: &Tui, me: &c::Me, words: &Words, wall: Wall, tic
             .push(LeftOff {
                 task: row.chip.task,
                 title: match kind {
-                    LeftKind::Chat { .. } => shared::chat_row_title(&row.chip),
+                    LeftKind::Chat => shared::chat_row_title(&row.chip),
                     LeftKind::Goal => copy_of(row.chip.title.bytes()),
                 },
                 kind,
                 at,
                 state: shared::chat_state(row, me, words.view()),
                 closable: match kind {
-                    LeftKind::Chat { .. } => root.pages().closable_chat(root.client(), row.chip.task).is_some(),
+                    LeftKind::Chat => root.pages().closable_chat(root.client(), row.chip.task).is_some(),
                     LeftKind::Goal => false,
                 },
             })
@@ -536,10 +534,6 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Launc
     };
     let mut part = Launchpad {
         project,
-        drafts: match number {
-            Some(project) => temper_client_domain::pages::drafts_offered(root, project),
-            None => false,
-        },
         talk: match number {
             Some(project) => super::talk::available(root, project),
             None => false,
@@ -770,8 +764,7 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
             let picked = part.picks(left.row());
             item(b, picked);
             let kind = match left.kind {
-                LeftKind::Chat { session: true, .. } => Word::KindSession,
-                LeftKind::Chat { session: false, .. } => Word::KindChat,
+                LeftKind::Chat => Word::KindChat,
                 LeftKind::Goal => Word::KindGoal,
             };
             let tail = concat(&[
@@ -852,7 +845,6 @@ fn sections(b: &mut Builder, part: &Launchpad, words: &Words) {
                 continue;
             }
             let description = match command {
-                Own::Draft => words.say(Word::DraftStart, &[]),
                 Own::Talk => words.say(Word::TalkStart, &[]),
                 Own::Ask => words.say(Word::AskTemper, &[]),
                 Own::Web => words.say(Word::WebCommand, &[]),
