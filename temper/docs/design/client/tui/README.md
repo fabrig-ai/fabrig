@@ -12,7 +12,7 @@
 - `pages/launchpad.md`: the launchpad, its rows and walking what needs you.
 - `pages/chat.md`: a chat's conversation and its question.
 - `pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
-- `pages/design-session.md`: the draft pane, reply choices and starting a goal.
+- `pages/design-session.md`: an Ask temper chat's pane and its reply choices.
 
 ## 1. The TUI: `temper [ADDRESS]`
 

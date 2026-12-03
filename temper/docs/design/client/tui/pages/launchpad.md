@@ -194,7 +194,7 @@ Illustrative, a person in two projects, Hello and shop, on Hello's:
     whose title its line says (`shared::need_line`);
     Team on PROJECT's roles' watch, the project's document, each listed
     role's Now and the project's findings document (7); and the
-    project's ways (`forge().ways`), which Start's `/draft` reads (7). A
+    project's ways (`forge().ways`). A
     read answers as `../../pages/README.md`, 4 has it, whole and with its
     value, an empty value counting; one that ends without its value is
     no answer, and the wait runs to its bound; a read the domain does not
@@ -280,10 +280,8 @@ stand two columns in:
 
 - *no project:* every row is the root's project's, which the quiet line
   names, so none names it (the user's word of 2026-12-02);
-- *what it is and when:* its title, ", a design session" for a chat
-  that is one (its chip's executor read by `pages::chats::drafting(me,
-  project, executor)`, the root's project, `../../pages/README.md`, *A design
-  session*), else ", a chat", or ", a goal", " · " and its last activity
+- *what it is and when:* its title, ", a chat", a design session on the
+  record among them (`design-session.md`, 1), or ", a goal", " · " and its last activity
   in the view's *dated* form (`../../view.md`, 6: "today 08:12" today, "Fri
   18:40" in the week, the date before), then " · " and its state as
   Home's Chats row words it (the view's `shared::chat_state`), what is
@@ -295,8 +293,7 @@ stand two columns in:
   row's words are cut at a word with "…" at the row's end.
 
 Left out with no such conversation, and while neither read has
-answered. A chat that writes a draft and is no design session says ", a
-chat". A talk with a role (`../../../draft/surfaces.md`, 11.1 and 11.3) is
+answered. A talk with a role (`../../../draft/surfaces.md`, 11.1 and 11.3) is
 not listed: no read lists the talks a person has open (`../../pages/talk.md`,
 4), and `/talk NAME` opens a role, and its open talk with it
 (`README.md`, 2, *`/talk`*).
@@ -436,11 +433,8 @@ letter starts the walk. On a chat a chat's question is its own.
 - **Start,** the next section, while the launchpad has a project: the
   term "Start" (`tui-head`) and a row each for the TUI's commands that
   start work, its name (`tui-name`) padded with spaces to the longest of
-  the rows drawn and three more, then its words (`tui-hint`): "/draft", "a design session
-  that ends in a draft and a goal", while the project offers drafts
-  (`pages::drafts_offered(root, project)`, `../../pages/README.md`, *A chat's
-  document*);
-  "/talk", "a role, about its area", while the project has a live
+  the rows drawn and three more, then its words (`tui-hint`), no "/draft"
+  (`design-session.md`, 1): "/talk", "a role, about its area", while the project has a live
   standing role (`README.md`, 2, *`/talk`*); "/ask", "Ask temper"; and
   in front of a box, while `/web` is offered, "/web", "Open temper in
   your browser" (`../box.md`, *`/web`, temper in the browser*).
@@ -486,7 +480,7 @@ letter starts the walk. On a chat a chat's question is its own.
     a need's starts the walk from it (6); a role's opens a talk with
     it, `Act::Go` to its `Talk { project, task }`, as `/talk`'s choice
     does (`README.md`, section 2, *`/talk`*); a Start row does what its
-    command pressed does: `/draft` and `/ask` go to their
+    command pressed does: `/ask` goes to its
     place not yet started, `/talk` opens its list, `/web` the browser.
   - *Out of it:* Esc goes back to the box and its words; so does a key
     that types (a character, a paste, Backspace, Delete but on a chat's
