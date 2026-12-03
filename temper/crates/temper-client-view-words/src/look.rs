@@ -1710,10 +1710,10 @@ pub const NAMES: Names<'static> = Names {
         b"temper-home-tile-after-read",
         b"temper-home-tile-running",
         b"temper-home-tile-queued-idle",
-        b"temper-reserved-900",
-        b"temper-reserved-901",
-        b"temper-reserved-902",
-        b"temper-reserved-903",
+        b"temper-home-pale",
+        b"temper-home-pale-row",
+        b"temper-home-writing",
+        b"temper-home-spinner",
         b"temper-reserved-904",
         b"temper-reserved-905",
         b"temper-reserved-906",
@@ -2339,6 +2339,11 @@ pub const HOME_LATEST_ROW: Style = Style { owner: owner(), token: 886 };
 pub const HOME_LATEST_NAME: Style = Style { owner: owner(), token: 887 };
 pub const HOME_LATEST_TIME: Style = Style { owner: owner(), token: 888 };
 pub const HOME_LATEST_LANDED: Style = Style { owner: owner(), token: 889 };
+// Home while its brief is written (temper/docs/design/client/pages/home-writing.md, 1).
+pub const HOME_PALE: Style = Style { owner: owner(), token: 900 };
+pub const HOME_PALE_ROW: Style = Style { owner: owner(), token: 901 };
+pub const HOME_WRITING: Style = Style { owner: owner(), token: 902 };
+pub const HOME_SPINNER: Style = Style { owner: owner(), token: 903 };
 pub const HOME_COMPACT: Style = Style { owner: owner(), token: 820 };
 pub const HOME_DECIDED: Style = Style { owner: owner(), token: 814 };
 /// Home’s remaining cards.

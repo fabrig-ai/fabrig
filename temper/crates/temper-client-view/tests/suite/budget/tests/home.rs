@@ -175,7 +175,7 @@ fn intro(main: &[u8], project: &Project) {
     } else if project.status.unpaid {
         contains(main, "No brief: no account pays for your work here.");
     } else if project.status.writing {
-        contains(main, "The status agent is writing a brief.");
+        contains(main, "The status agent is writing your brief");
     }
     if project.away {
         contains(main, "While you were away");

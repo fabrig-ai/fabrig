@@ -78,7 +78,7 @@ pub fn main(
         b.open(Role::Slot);
         b.style(look::HOME_LIST);
         if open_mode(b, w, &facts, HomeMode::Brief) {
-            progress::draw(b, w, bindings, root, project, &facts.status, times);
+            progress::draw(b, w, bindings, root, project, &facts, times);
             b.close();
         }
         if open_mode(b, w, &facts, HomeMode::Dashboard) {
@@ -227,6 +227,7 @@ fn brief(
         None => &[],
     };
     let unpaid = brief.is_none() && facts.refreshing_from.is_none() && facts.unpaid();
+    let writing = brief.is_none() && !unpaid && facts.writing();
     b.open(Role::List);
     b.style(look::HOME_POINTS);
     for index in 0..4 {
@@ -243,28 +244,41 @@ fn brief(
             b.close();
         } else if w.shell == Shell::Browser {
             b.open(Role::Item);
-            b.style(look::HOME_HIDDEN);
+            if writing {
+                empty_shape(b, look::HOME_PALE);
+            } else {
+                b.style(look::HOME_HIDDEN);
+            }
         } else {
             continue;
         }
         b.close();
     }
     b.close();
-    let writing = match &facts.status {
-        Status::Shown(status) => status.writing,
-        Status::Unknown | Status::TooLarge(_) => false,
-    };
-    let byline = if let Some(brief) = brief {
+    if let Some(brief) = brief {
         let at = times.say(w, TimeForm::Clock, skein_lib::Wall::from_nanos(brief.at));
-        w.say(Word::HomeByline, &[Hole::Name(at)])
-    } else if !unpaid && (facts.refreshing_from.is_some() || writing) {
-        w.say(Word::HomeWriting, &[])
-    } else {
-        Box::default()
-    };
-    if !byline.is_empty() {
-        text(b, Role::Paragraph, &byline, Some(look::HOME_BYLINE));
+        text(b, Role::Paragraph, &w.say(Word::HomeByline, &[Hole::Name(at)]), Some(look::HOME_BYLINE));
+    } else if writing {
+        writing_byline(b, w);
     }
+    b.close();
+}
+
+/// The writing form can carry a run's time after its words (client/pages/home-writing.md, 1).
+fn writing_byline(b: &mut Builder, w: &Words) {
+    b.open(Role::Paragraph);
+    b.style(look::HOME_BYLINE);
+    b.style(look::HOME_WRITING);
+    if w.shell == Shell::Browser {
+        empty_shape(b, look::HOME_SPINNER);
+    }
+    w.text(b, Word::HomeWriting, &[]);
+    b.close();
+}
+
+fn empty_shape(b: &mut Builder, style: skein_ui::Style) {
+    b.open(Role::Text);
+    b.style(style);
     b.close();
 }
 

@@ -516,14 +516,19 @@ fn latest_rows_keep_three_columns_and_the_empty_row_rhythm() {
 
 #[test]
 fn home_progress_keeps_ruled_rows_and_lays_out_the_shares_on_phones() {
-    let summary = ".temper-home-progress-row > summary";
-    assert_eq!(property_values(summary, "min-block-size"), ["38px", "51px"]);
-    assert_eq!(property_values(summary, "grid-template-areas"), ["'name figure' 'bar bar'"]);
-    assert_eq!(
-        property_values(summary, "grid-template-columns"),
-        ["minmax(0, 1fr) 180px minmax(104px, max-content)", "minmax(0, 1fr) minmax(104px, max-content)"]
-    );
-    assert_eq!(property_values(".temper-home-progress-row", "border-bottom"), ["1px solid var(--gf-line)"]);
+    let pale = ".temper-home-pale-row";
+    for row in [".temper-home-progress-row > summary", pale] {
+        assert_eq!(property_values(row, "min-block-size"), ["38px", "51px"]);
+        assert_eq!(property_values(row, "grid-template-areas"), ["'name figure' 'bar bar'"]);
+        assert_eq!(
+            property_values(row, "grid-template-columns"),
+            ["minmax(0, 1fr) 180px minmax(104px, max-content)", "minmax(0, 1fr) minmax(104px, max-content)"]
+        );
+    }
+    for row in [".temper-home-progress-row", pale] {
+        assert_eq!(property_values(row, "border-bottom"), ["1px solid var(--gf-line)"]);
+    }
+    assert_eq!(property_values(pale, "box-sizing").last(), Some(&"content-box")); // The rule adds one pixel.
     let note = ".temper-home-progress-note";
     assert_eq!(property_values(note, "min-block-size"), ["39px", "52px"]);
     assert_eq!(property_values(note, "font-size"), ["14px"]);
@@ -552,4 +557,73 @@ fn home_progress_keeps_ruled_rows_and_lays_out_the_shares_on_phones() {
     assert_eq!(property_values(figure, "font"), ["12px/1.5 var(--gf-mono)"]);
     assert_eq!(property_values(figure, "color"), ["var(--gf-muted)"]);
     assert_eq!(property_values(figure, "text-align"), ["right"]);
+}
+
+const HOME_PALE: &str = ".temper-home-pale";
+const HOME_PULSE: &str = ".temper-home-compact:has(.temper-home-pale)";
+const HOME_SPINNER: &str = ".temper-home-spinner";
+
+#[test]
+fn home_writing_points_and_spinner_keep_their_look() {
+    assert_eq!(property_values(HOME_PALE, "height"), ["10px"]);
+    assert_eq!(property_values(HOME_PALE, "background"), ["var(--gf-line)"]);
+    assert_eq!(property_values(HOME_PALE, "border-radius"), ["5px"]);
+    assert_eq!(property_values(HOME_PALE, "opacity"), ["var(--temper-home-pale-opacity, 1)"]);
+    assert_eq!(property_values(HOME_PULSE, "animation"), ["temper-home-pulse 1.6s ease-in-out infinite", "none"]);
+    assert_eq!(property_values("50%", "--temper-home-pale-opacity"), [".4"]);
+    let opacity = "@property --temper-home-pale-opacity";
+    assert_eq!(property_values(opacity, "inherits"), ["true"]);
+    assert_eq!(property_values(opacity, "initial-value"), ["1"]);
+    assert_eq!(property_values(".temper-home-points", "line-height"), ["24px"]);
+    assert_eq!(property_values(".temper-home-points > li::marker", "color"), ["var(--gf-faint)"]);
+    for (point, width) in [(1, "86%"), (2, "72%"), (3, "80%"), (4, "58%")] {
+        let selector = format!(".temper-home-points > li:nth-child({point}) > {HOME_PALE}");
+        assert_eq!(property_values(&selector, "width"), [width]);
+    }
+    let writing = "#app > .temper-home .temper-home-byline.temper-home-writing";
+    assert_eq!(property_values(writing, "color"), ["var(--gf-muted)"]);
+    for (property, value) in [
+        ("width", "9px"),
+        ("height", "9px"),
+        ("margin-inline-end", "7px"),
+        ("border", "1.5px solid var(--gf-line-2)"),
+        ("border-top-color", "var(--gf-muted)"),
+        ("border-radius", "50%"),
+    ] {
+        assert_eq!(property_values(HOME_SPINNER, property), [value]);
+    }
+    assert_eq!(property_values(HOME_SPINNER, "animation"), ["temper-welcome-spin .9s linear infinite", "none"]);
+}
+
+#[test]
+fn home_grouping_places_pale_bars_in_the_three_columns() {
+    let name = ".temper-home-pale-row > :nth-child(1)";
+    let bar = ".temper-home-pale-row > :nth-child(2)";
+    let figure = ".temper-home-pale-row > :nth-child(3)";
+    let phone = media_blocks("@media (max-width: 760px)");
+    for (selector, column, area) in [(name, "1", "name"), (bar, "2", "bar"), (figure, "3", "figure")] {
+        assert_eq!(property_values(selector, "grid-column"), [column]);
+        assert_eq!(property_values(selector, "grid-area"), [area]);
+        assert!(phone.iter().any(|body| property_values_in(body, selector, "grid-area") == [area]));
+    }
+    assert_eq!(property_values(name, "margin-inline-start"), ["16px"]);
+    assert_eq!(property_values(name, "width"), ["38%"]);
+    for (row, width) in [(2, "52%"), (3, "30%")] {
+        let selector = format!(".temper-home-pale-row:nth-child({row} of .temper-home-pale-row) > :nth-child(1)");
+        assert_eq!(property_values(&selector, "width"), [width]);
+    }
+    assert_eq!(property_values(bar, "width"), ["180px", "100%"]);
+    assert_eq!(property_values(bar, "height"), ["6px"]);
+    assert_eq!(property_values(figure, "width"), ["64px"]);
+    assert_eq!(property_values(figure, "justify-self"), ["end"]);
+}
+
+#[test]
+fn home_writing_stops_the_pulse_and_spin_under_reduced_motion() {
+    let blocks = media_blocks("@media (prefers-reduced-motion: reduce)");
+    for selector in [HOME_PULSE, HOME_PALE, HOME_SPINNER] {
+        let animations: Vec<_> =
+            blocks.iter().flat_map(|body| property_values_in(body, selector, "animation")).collect();
+        assert_eq!(animations, ["none"], "{selector}");
+    }
 }
