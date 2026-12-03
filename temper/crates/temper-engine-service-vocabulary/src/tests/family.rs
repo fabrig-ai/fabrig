@@ -3874,14 +3874,27 @@ fn the_worst_small_changes_document_fits_its_decision() {
     let from = Some(forge::ChangeFrom { task: 1, title: Box::from([b'f'; 256]) });
     let limits = crate::limits::stock();
     let mut queues = List::with_capacity(32);
-    // Each live change may have its own queue; the view retains at most 32 queues.
+    // The view retains at most 32 queues; each train can have a live landing and a waiting change.
     for task in 0..limits.forge.changes.min(32) {
         queues
             .push(forge::ChangesQueue {
-                waiting: 0,
+                waiting: 1,
                 home: false,
-                way: change::Way::Queue,
-                in_flight: None,
+                way: change::Way::Turn,
+                in_flight: Some(forge::TrainLanding {
+                    goal: from.clone(),
+                    chat: from.clone(),
+                    milestone: from.clone(),
+                    task: u64::from(task) + 64,
+                    member: u64::from(task) + 32,
+                    round: 1,
+                    step: forge::LandingStep::Probing,
+                    probe: Some([0x33; 32]),
+                    title: Box::from([b't'; forge::LOGGED_TITLE_BYTES]),
+                    ready_since: skein_lib::Wall::EPOCH,
+                    members: u16::try_from(limits.forge.landing_members).unwrap(),
+                    since: skein_lib::Wall::from_nanos(u64::MAX),
+                }),
                 repository: Box::from([b'r'; REPOSITORY_BYTES]),
                 branch: repeated(b'b', limits.forge.name_bytes),
                 red: true,
@@ -3892,7 +3905,7 @@ fn the_worst_small_changes_document_fits_its_decision() {
                     task: u64::from(task),
                     title: Box::from([b't'; forge::LOGGED_TITLE_BYTES]),
                     ready_since: skein_lib::Wall::EPOCH,
-                    checks_since: Some(skein_lib::Wall::EPOCH),
+                    checks_since: None,
                 }]),
             })
             .unwrap();
@@ -3939,7 +3952,7 @@ fn the_worst_small_changes_document_fits_its_decision() {
     });
     let bytes = document.owned_bytes();
     // This charges both the shared Document enum's inline storage and the owned rows.
-    assert_eq!(bytes, 171_288, "the stock's worst changes document's measured floor");
+    assert_eq!(bytes, 204_312, "the stock's worst changes document's measured floor");
     assert!(
         bytes <= usize::try_from(limits.root.journal.result_bytes.max(limits.root.journal.transcript_bytes)).unwrap(),
         "changes document owns {bytes} bytes; allowance {}",
