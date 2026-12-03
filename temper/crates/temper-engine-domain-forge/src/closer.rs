@@ -1,5 +1,6 @@
 //! Durable goal closer progress and fresh containment (temper/docs/design/domain/forge/branches-closer.md, 1).
 use crate::domain::{outage, read_line};
+use crate::writes::{Operation, Sender, WriteState};
 use crate::{Domain, DotGoal, Key, Limits, Name, Request, Stored, dot_goal};
 use alloc::boxed::Box;
 use skein_forge::api::{Answer, Commit, Error, Read, Repository};
@@ -79,6 +80,7 @@ pub(crate) struct Reading {
     base_branch: Box<[u8]>,
     branch: Box<[u8]>,
     own_plan: bool,
+    repair: Option<Commit>,
     read: Box<[u8]>,
     prior: Option<Coverage>,
     stage: Stage,
@@ -149,6 +151,52 @@ impl Domain {
     #[must_use]
     pub fn closer(&self, task: u64) -> Option<&CloserRow> {
         self.closing.rows.get(&task)
+    }
+
+    /// The kept head is a candidate for an unchanged close only if it is the repair's creation commit.
+    #[must_use]
+    pub fn unchanged_repair_head(&self, project: u32, goal: u64, branch: &Name) -> Option<Commit> {
+        let hold = self.hold(branch)?;
+        if hold.task != goal
+            || hold.drift.is_some()
+            || hold.writer.is_some()
+            || !hold.design_writers.is_empty()
+            || hold.beside.is_some()
+        {
+            return None;
+        }
+        let writes = self.writes.get(branch)?;
+        let head = writes.head?;
+        let creation = writes.entries.first()?;
+        if creation.order != 1
+            || creation.state != WriteState::Confirmed
+            || creation.operation != (Operation::Create { after: head })
+            || head == [0; 32]
+        {
+            return None;
+        }
+        if let Sender::Entry { task, .. } = creation.sender {
+            if task != goal {
+                return None;
+            }
+        } else {
+            return None;
+        }
+        for entry in &writes.entries {
+            if entry.state.unsettled() {
+                return None;
+            }
+        }
+        for (_, finding) in self.findings(project) {
+            if let Some(repair) = &finding.repair
+                && repair.goal == goal
+                && repair.made
+                && repair.until.is_some()
+            {
+                return Some(head);
+            }
+        }
+        None
     }
 
     /// The goal row's closing figure (temper/docs/design/client/forge/parts.md, 3).
@@ -325,6 +373,7 @@ pub(crate) fn check(
     repository: Repository,
     branch: Box<[u8]>,
     base_branch: Box<[u8]>,
+    repair: Option<Commit>,
     out: &mut Queue<Request>,
 ) {
     for (_, reading) in &d.closing.reads {
@@ -355,6 +404,7 @@ pub(crate) fn check(
         read: branch_words(&branch),
         branch,
         own_plan,
+        repair,
         prior: None,
         stage: Stage::Branch,
     };
@@ -386,7 +436,15 @@ pub(crate) fn answered(
                 unknown(d, env, reading, refused, out);
                 return;
             };
-            let ancestor = covered(d, &mut reading, head);
+            let ancestor = if let Some(expected) = reading.repair {
+                if head != expected {
+                    not_unchanged(d, env, reading, out);
+                    return;
+                }
+                head
+            } else {
+                covered(d, &mut reading, head)
+            };
             reading.stage = Stage::Base { head, ancestor };
             reading.read = branch_words(&reading.base_branch);
             Read::Branch { branch: reading.base_branch.clone() }
@@ -408,8 +466,12 @@ pub(crate) fn answered(
                 },
                 out,
             );
+            if reading.repair.is_some() && base == [0; 32] {
+                not_unchanged(d, env, reading, out);
+                return;
+            }
             if ancestor == base {
-                finish(d, env, reading, Ok(LandingCheck::Contained), out);
+                contained(d, env, reading, out);
                 return;
             }
             reading.stage = Stage::Contains { tips: Tips { head, base }, ancestor };
@@ -419,7 +481,7 @@ pub(crate) fn answered(
         Stage::Contains { tips, ancestor } => {
             match crate::domain::ancestry_status(result) {
                 Status::Passed => {
-                    finish(d, env, reading, Ok(LandingCheck::Contained), out);
+                    contained(d, env, reading, out);
                     return;
                 }
                 Status::Failed => {}
@@ -427,6 +489,10 @@ pub(crate) fn answered(
                     unknown(d, env, reading, refused, out);
                     return;
                 }
+            }
+            if reading.repair.is_some() {
+                not_unchanged(d, env, reading, out);
+                return;
             }
             if !reading.own_plan {
                 finish(d, env, reading, Ok(LandingCheck::HeldBranch), out);
@@ -597,7 +663,24 @@ fn ask(d: &mut Domain, env: &Env<Limits>, owner: Token, reading: Reading, read: 
     crate::domain::child(d, env, skein_forge_client::Event::Read { owner, repository, read }, out);
 }
 
+fn contained(d: &mut Domain, env: &Env<Limits>, reading: Reading, out: &mut Queue<Request>) {
+    let checked = match reading.repair {
+        Some(head) => LandingCheck::Repair { unchanged: Some(head) },
+        None => LandingCheck::Contained,
+    };
+    finish(d, env, reading, Ok(checked), out);
+}
+
+fn not_unchanged(d: &mut Domain, env: &Env<Limits>, reading: Reading, out: &mut Queue<Request>) {
+    finish(d, env, reading, Ok(LandingCheck::Repair { unchanged: None }), out);
+}
+
 fn unknown(d: &mut Domain, env: &Env<Limits>, reading: Reading, error: Option<Error>, out: &mut Queue<Request>) {
+    if reading.repair.is_some() {
+        // The extra read cannot decide this repair. Leave the normal close to judge it.
+        not_unchanged(d, env, reading, out);
+        return;
+    }
     read_result(d, &reading, error);
     finish(d, env, reading, Err(error.unwrap_or(Error::InvalidAnswer)), out);
 }

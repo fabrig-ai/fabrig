@@ -90,12 +90,17 @@ const STEP: u64 = 1;
 const PULL: u64 = 11;
 
 fn check(step: u64) -> Event {
+    check_with_repair(step, None)
+}
+
+fn check_with_repair(step: u64, repair: Option<skein_forge::api::Commit>) -> Event {
     Event::CheckCloser {
         task: CLOSER,
         step,
         repository: REPO,
         branch: b"g".as_slice().into(),
         base: b"main".as_slice().into(),
+        repair,
     }
 }
 
@@ -135,6 +140,44 @@ fn closer_checks_the_reverse_ancestry_first_page() {
             Status::Unknown | Status::Pending => None,
         };
         assert_eq!(d.closer_checked(3, 1).expect("checked").as_ref().ok(), contained);
+    }
+}
+
+#[test]
+fn an_unproved_repair_still_requests_the_normal_close() {
+    use skein_forge::api::Error;
+    use temper_engine_domain_forge_closer::{Child, CloseJob, Closer, Decision, Facts, ReportFields, ReportRead, Step};
+
+    let head = fixtures::HEAD;
+    let base = fixtures::BASE;
+    let moved: &[_] = &[Ok(Answer::Commit(base))];
+    let no_base: &[_] = &[Ok(Answer::Commit(head)), Err(Error::Missing)];
+    let failed: &[_] = &[Ok(Answer::Commit(head)), Ok(Answer::Commit(base)), Err(Error::Unavailable)];
+    for (case, answers) in [("moved", moved), ("no base", no_base), ("failed inspection", failed)] {
+        let mut d = checking_domain();
+        outputs(&mut d, check_with_repair(STEP, Some(head)));
+        for answer in answers {
+            let (call, _) = fixtures::next_call(&mut d);
+            fixtures::answer_once(&mut d, call, answer.clone());
+        }
+        let landing = d.closer_checked(CLOSER, STEP).expect(case).as_ref().expect("fallback to the close");
+        let facts = Facts {
+            report: ReportRead::Read(ReportFields::empty()),
+            goal_branch: true,
+            close_job: CloseJob::InspectRepair { head },
+            catch_up: None,
+            pending: false,
+            landed: Box::new([]),
+            landing: Some(landing.clone()),
+            child: Child::Done,
+            landing_child: Child::Done,
+            released: false,
+            close_ended: 0,
+            land_ended: 0,
+            bound: 1,
+        };
+        let stepped = temper_engine_domain_forge_closer::step(&Closer::new(), &facts);
+        assert_eq!(stepped.decision, Decision::Make(Step::Close), "{case}");
     }
 }
 
@@ -188,6 +231,7 @@ fn a_finished_closer_discards_its_containment_check() {
             repository: REPO,
             branch: b"g".as_slice().into(),
             base: b"main".as_slice().into(),
+            repair: None,
         },
     );
     assert!(!d.closing.reads.is_empty() || d.closer_checked(3, 1).is_some());

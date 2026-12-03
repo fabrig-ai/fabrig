@@ -325,6 +325,7 @@ fn a_closers_pinned_plan_read_keeps_its_place_and_the_head_listing() {
         .expect("the goal holds its branch");
     p.step(Event::Closer { row: closer::closer(CLOSER, GOAL, false) });
     p.step(Event::CheckCloser {
+        repair: None,
         task: CLOSER,
         step: STEP,
         repository: REPO,
