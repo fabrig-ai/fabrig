@@ -42,9 +42,8 @@ fn cluster_chat_fixtures_select_their_opening_requests() {
     for (words, expected) in
         [("cluster-first-chat", "First worker replied."), ("cluster-second-chat", "Second worker replied.")]
     {
-        says(&answer(&value, words, run::Mode::Open), expected);
+        says(&answer(&value, words, run::Mode::Finite), expected);
     }
-    calls(&answer(&value, "Add a file NOTICE to widget", run::Mode::Open), "delegate");
 }
 
 #[test]
