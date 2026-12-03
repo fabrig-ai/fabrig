@@ -56,7 +56,7 @@ pub fn overturn_words(question: &[u8], took: &[u8], goal: Option<u64>) -> Box<[u
         Some(goal) => {
             let number = skein_lib::Decimal::of(goal);
             goal_end = skein_lib::bytes::concat(&[
-                b". Cancel goal ",
+                b". Cancel task ",
                 number.as_bytes(),
                 b" if it is still live; its findings come back to you, and their next repair asks me.",
             ]);

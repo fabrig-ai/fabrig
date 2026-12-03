@@ -1,6 +1,5 @@
 //! Pure goal shape and repair-row translations (domain/agent/tools-goal.md, 1; domain/red-repairs.md, 4.3–4.4).
 use alloc::boxed::Box;
-use forge::FindingRefusal;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::List;
 use temper_engine_domain_forge as forge;
@@ -38,43 +37,6 @@ pub fn goal_authority(
     authority.notes = tasks::Scopes(authority.notes.0 & tasks::Scopes::GOAL.0);
     authority.note_resources = Box::new([]);
     authority
-}
-
-pub fn repair_goal_template(
-    template: Option<&jig_domain_contract::settings::Template>,
-    closer_template: Option<&jig_domain_contract::settings::Template>,
-    forge_connector: u16,
-) -> Result<(u32, tasks::Flags), FindingRefusal> {
-    let template = template.ok_or(FindingRefusal::NoGoal)?;
-    let mut flags = template.flags;
-    let fallback = tasks::Closer { connector: forge_connector, code: crate::GOAL_CLOSER_CODE };
-    let closer = match closer_template {
-        Some(template) => match template.flags.ended_by {
-            tasks::EndedBy::Closer(closer) => closer,
-            tasks::EndedBy::Result | tasks::EndedBy::Requester | tasks::EndedBy::Standing => fallback,
-        },
-        None => fallback,
-    };
-    flags.ended_by = tasks::EndedBy::Closer(closer);
-    Ok((template.label, flags))
-}
-
-pub fn repair_goal_spec(
-    domain: &forge::Domain,
-    bound: u32,
-    writes: &[forge::FindingWrite],
-    words: &[u8],
-    attempts: u8,
-) -> Result<tasks::Spec, FindingRefusal> {
-    let first = &writes.first().expect("repair findings").row;
-    let repository = domain
-        .repository(first.signature.as_ref().expect("landed red signature").repository)
-        .ok_or(FindingRefusal::NoGoal)?;
-    let repository = skein_lib::bytes::concat(&[&repository.owner, b"/", &repository.name]);
-    let Some(words) = forge::findings::repair_words(&repository, writes, words, attempts, bound) else {
-        return Err(FindingRefusal::Words(tasks::Refusal::Spec.words()));
-    };
-    Ok(tasks::Spec { job: None, asks: false, words, parameters: Box::new([]), inputs: Box::new([]) })
 }
 
 pub fn stamp_repair(

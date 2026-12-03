@@ -336,7 +336,6 @@ fn forge_human(connector: &forge::Domain, forge: u16, person: u64, identity: &li
 use jig_domain_core::settings::{Revision, application::SizedEdit};
 use skein_lib::Queue;
 use temper_engine_domain_boundary::{ForgeReadAnswer, KindValue};
-use temper_engine_domain_limits::core_limits;
 use temper_engine_domain_translate::project_settings::{self, dependency_words, follow_words, owner_refusal_words};
 
 #[derive(Clone, Copy, Debug)]
@@ -499,9 +498,6 @@ fn project_refusal(
     if let settings::Value::Landing(landing) = &value.value {
         if let Some(why) = project_settings::turn_refusal(landing, config.prepare, config.slots, config.turn) {
             return Some(why);
-        }
-        if let Some(repairs) = &landing.repairs {
-            return project_settings::repair_refusal(&facts.current, &core_limits(config.limits), repairs);
         }
         return None;
     }

@@ -83,7 +83,7 @@ fn check(d: &Decoder<'_>, at: u32) -> Result<w::FollowCheck, Error> {
 }
 
 pub(super) fn read(d: &Decoder<'_>, at: u32) -> Result<w::Follow, Error> {
-    let fields = d.object(at, &[b"source", b"target", b"owner", b"start", b"producer", b"check"])?;
+    let fields = d.object(at, &[b"source", b"target", b"owner", b"start", b"way", b"check"])?;
     let source = match source(d, field(&fields, b"source")?) {
         Ok(value) => value,
         Err(why) => return Err(why.at(b"source")),
@@ -124,14 +124,14 @@ pub(super) fn read(d: &Decoder<'_>, at: u32) -> Result<w::Follow, Error> {
         b"code" => w::FollowStart::Code,
         _ => return Err(error(b"start", b"owner or code required")),
     };
-    let producer = text(d, &fields, b"producer", false)?;
-    let producer = if producer.is_empty() { None } else { Some(producer) };
+    let way = text(d, &fields, b"way", false)?;
+    let way = if way.is_empty() { None } else { Some(way) };
     let verification = match check(d, field(&fields, b"check")?) {
         Ok(value) => value,
         Err(why) => return Err(why.at(b"check")),
     };
     {
-        let value = w::Follow { source, target, owner, start, producer, verification };
+        let value = w::Follow { source, target, owner, start, way, verification };
         match value.encode(&d.kinds) {
             Ok(_) => Ok(value),
             Err(problem) => Err(problem),
@@ -182,9 +182,9 @@ pub(super) fn render(value: &w::Follow, out: &mut Encoder) {
         w::FollowStart::Owner => b"owner",
         w::FollowStart::Code => b"code",
     });
-    if let Some(producer) = &value.producer {
-        out.key(b"producer");
-        out.string(producer);
+    if let Some(way) = &value.way {
+        out.key(b"way");
+        out.string(way);
     }
     out.key(b"check");
     out.object_start();

@@ -60,7 +60,7 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
         },
         owner: settings::FollowOwner::Person(1),
         start: settings::FollowStart::Code,
-        producer: Some(word(8192)),
+        way: Some(word(32)),
         check: settings::FollowCheck {
             workflow: word(256),
             artifact: word(256),

@@ -58,8 +58,8 @@ pub(super) fn owned_bytes(view: &FollowsView) -> usize {
         for path in &follow.setting.source.paths {
             size = size.saturating_add(path.len());
         }
-        if let Some(producer) = &follow.setting.producer {
-            size = size.saturating_add(producer.len());
+        if let Some(way) = &follow.setting.way {
+            size = size.saturating_add(way.len());
         }
         if let Some(stopped) = &follow.stopped {
             size = size.saturating_add(stopped.len());

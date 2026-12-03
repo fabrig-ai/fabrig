@@ -441,6 +441,19 @@ task had made it.
   `Named`, its wake the default; `flags` may name a closer
   (`tasks/lifecycle-endings.md`, section 3), and `holdings` are the
   application's, translated as a creation's are.
+- **A work's root** (revised 2026-12-03, for temper's repairs starting
+  a way, `temper/docs/design/draft/ways-only.md`, 5.5): the application
+  may give the made task a work's recipes and the recipe it is made
+  from, and an executor of either kind a start recipe gives, an agent of
+  a charter, by number or by the project's name, or a procedure, with
+  the template's symbols. It is then a work started beneath the task
+  (`tasks/recipes.md`, 3), admitted as one: made from its recipe,
+  along no edge of anything above it. With none, it is the goal above,
+  of no work. `RepairSeed::work(self, task: u64, context:
+  &DelegationContext, delegate: Delegate, …) -> Result<Up, TaskRefusal>`
+  makes it from the `Delegate` a start prepares, with the symbols and
+  holdings its template's resources resolve to, its `budget` a `Named`
+  one, checked as `goal`'s is; `goal` stays for a goal of no work.
 - **Its money and room:** its spend `budget`, refused `Funding` where
   the task's numbers leave less (budget less spent, spent below and
   reserved), never cut to fit; refused `Tree` where the task has no

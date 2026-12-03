@@ -117,204 +117,29 @@ pub fn settings_flakes_to_domain(record: temper_client_protocol_wire::v1::Settin
 }
 
 #[must_use]
-pub fn named_model_to_record(value: &crate::settings::NamedModel) -> temper_client_protocol_wire::v1::NamedModel {
-    let crate::settings::NamedModel { model: field_000000, effort: field_000001, speed: field_000002 } = value;
-    temper_client_protocol_wire::v1::NamedModel {
-        model: field_000000.clone(),
-        effort: match field_000001 {
-            Some(item) => {
-                let converted = item.clone();
-                Some(converted)
-            }
-            None => None,
-        },
-        speed: match field_000002 {
-            Some(item) => {
-                let converted = item.clone();
-                Some(converted)
-            }
-            None => None,
-        }
-    }
-}
-
-#[must_use]
-pub fn named_model_to_domain(record: temper_client_protocol_wire::v1::NamedModel) -> crate::settings::NamedModel {
-    let temper_client_protocol_wire::v1::NamedModel { model: field_000000, effort: field_000001, speed: field_000002 } = record;
-    crate::settings::NamedModel {
-        model: field_000000,
-        effort: match field_000001 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        speed: match field_000002 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        }
-    }
-}
-
-pub fn named_later_to_record(value: &crate::settings::NamedLater) -> Result<temper_client_protocol_wire::v1::NamedLater, temper_client_protocol_wire::v1::Problem> {
-    let crate::settings::NamedLater { main: field_000000, subagents: field_000001 } = value;
-    Ok(temper_client_protocol_wire::v1::NamedLater {
-        main: named_model_to_record(field_000000),
-        subagents: {
-            let source = field_000001;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::NAMED_LATER_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = named_model_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        }
-    })
-}
-
-#[must_use]
-pub fn named_later_to_domain(record: temper_client_protocol_wire::v1::NamedLater) -> crate::settings::NamedLater {
-    let temper_client_protocol_wire::v1::NamedLater { main: field_000000, subagents: field_000001 } = record;
-    crate::settings::NamedLater {
-        main: named_model_to_domain(field_000000),
-        subagents: {
-            let source = field_000001;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
-                let converted = named_model_to_domain(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            Box::from(translated)
-        }
-    }
-}
-
-pub fn named_llm_to_record(value: &crate::settings::NamedLlm) -> Result<temper_client_protocol_wire::v1::NamedLlm, temper_client_protocol_wire::v1::Problem> {
-    let crate::settings::NamedLlm { account: field_000000, main: field_000001, subagents: field_000002, later: field_000003 } = value;
-    Ok(temper_client_protocol_wire::v1::NamedLlm {
-        account: match field_000000 {
-            Some(item) => {
-                let converted = *item;
-                Some(converted)
-            }
-            None => None,
-        },
-        main: named_model_to_record(field_000001),
-        subagents: {
-            let source = field_000002;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(temper_client_protocol_wire::v1::paths::NAMED_LLM_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
-                let converted = named_model_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            translated
-        },
-        later: match field_000003 {
-            Some(item) => {
-                let converted = named_later_to_record(item)?;
-                Some(converted)
-            }
-            None => None,
-        }
-    })
-}
-
-#[must_use]
-pub fn named_llm_to_domain(record: temper_client_protocol_wire::v1::NamedLlm) -> crate::settings::NamedLlm {
-    let temper_client_protocol_wire::v1::NamedLlm { account: field_000000, main: field_000001, subagents: field_000002, later: field_000003 } = record;
-    crate::settings::NamedLlm {
-        account: match field_000000 {
-            Some(item) => {
-                let converted = item;
-                Some(converted)
-            }
-            None => None,
-        },
-        main: named_model_to_domain(field_000001),
-        subagents: {
-            let source = field_000002;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
-                let converted = named_model_to_domain(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
-            }
-            Box::from(translated)
-        },
-        later: match field_000003 {
-            Some(item) => {
-                let converted = named_later_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        }
-    }
-}
-
-pub fn repair_goal_settings_to_record(value: &crate::settings::RepairGoalSettings) -> Result<temper_client_protocol_wire::v1::RepairGoalSettings, temper_client_protocol_wire::v1::Problem> {
-    let crate::settings::RepairGoalSettings { charter: field_000000, llm: field_000001, priority: field_000002, budget: field_000003 } = value;
-    Ok(temper_client_protocol_wire::v1::RepairGoalSettings {
-        charter: *field_000000,
-        llm: match field_000001 {
-            Some(item) => {
-                let converted = named_llm_to_record(item)?;
-                Some(converted)
-            }
-            None => None,
-        },
-        priority: *field_000002,
-        budget: *field_000003
-    })
-}
-
-#[must_use]
-pub fn repair_goal_settings_to_domain(record: temper_client_protocol_wire::v1::RepairGoalSettings) -> crate::settings::RepairGoalSettings {
-    let temper_client_protocol_wire::v1::RepairGoalSettings { charter: field_000000, llm: field_000001, priority: field_000002, budget: field_000003 } = record;
-    crate::settings::RepairGoalSettings {
-        charter: field_000000,
-        llm: match field_000001 {
-            Some(item) => {
-                let converted = named_llm_to_domain(item);
-                Some(converted)
-            }
-            None => None,
-        },
-        priority: field_000002,
-        budget: field_000003
-    }
-}
-
-pub fn repair_settings_to_record(value: &crate::settings::RepairSettings) -> Result<temper_client_protocol_wire::v1::RepairSettings, temper_client_protocol_wire::v1::Problem> {
-    let crate::settings::RepairSettings { goals: field_000000, attempts: field_000001, deadline_ms: field_000002, goal: field_000003 } = value;
-    Ok(temper_client_protocol_wire::v1::RepairSettings {
+pub fn repair_settings_to_record(value: &crate::settings::RepairSettings) -> temper_client_protocol_wire::v1::RepairSettings {
+    let crate::settings::RepairSettings { goals: field_000000, attempts: field_000001, deadline_ms: field_000002 } = value;
+    temper_client_protocol_wire::v1::RepairSettings {
         goals: *field_000000,
         attempts: *field_000001,
-        deadline_ms: *field_000002,
-        goal: repair_goal_settings_to_record(field_000003)?
-    })
+        deadline_ms: *field_000002
+    }
 }
 
 #[must_use]
 pub fn repair_settings_to_domain(record: temper_client_protocol_wire::v1::RepairSettings) -> crate::settings::RepairSettings {
-    let temper_client_protocol_wire::v1::RepairSettings { goals: field_000000, attempts: field_000001, deadline_ms: field_000002, goal: field_000003 } = record;
+    let temper_client_protocol_wire::v1::RepairSettings { goals: field_000000, attempts: field_000001, deadline_ms: field_000002 } = record;
     crate::settings::RepairSettings {
         goals: field_000000,
         attempts: field_000001,
-        deadline_ms: field_000002,
-        goal: repair_goal_settings_to_domain(field_000003)
+        deadline_ms: field_000002
     }
 }
 
-pub fn project_landing_to_record(value: &crate::settings::ProjectLanding) -> Result<temper_client_protocol_wire::v1::ProjectLanding, temper_client_protocol_wire::v1::Problem> {
+#[must_use]
+pub fn project_landing_to_record(value: &crate::settings::ProjectLanding) -> temper_client_protocol_wire::v1::ProjectLanding {
     let crate::settings::ProjectLanding { by: field_000000, batch: field_000001, combine_main: field_000002, combine_other: field_000003, landing_attempts: field_000004, gate_retries: field_000005, gate_timeout_ms: field_000006, tier_retries: field_000007, verification_bound_ms: field_000008, wait: field_000009, repairs: field_000010, flakes: field_000011, hook_timeout_max_seconds: field_000012, temper_dir_sign_off: field_000013, copy_idle_ask_seconds: field_000014, live_copies_per_person: field_000015 } = value;
-    Ok(temper_client_protocol_wire::v1::ProjectLanding {
+    temper_client_protocol_wire::v1::ProjectLanding {
         by: settings_landing_way_to_record(field_000000),
         batch: *field_000001,
         combine_main: settings_combine_to_record(field_000002),
@@ -327,7 +152,7 @@ pub fn project_landing_to_record(value: &crate::settings::ProjectLanding) -> Res
         wait: settings_landing_wait_to_record(field_000009),
         repairs: match field_000010 {
             Some(item) => {
-                let converted = repair_settings_to_record(item)?;
+                let converted = repair_settings_to_record(item);
                 Some(converted)
             }
             None => None,
@@ -343,7 +168,7 @@ pub fn project_landing_to_record(value: &crate::settings::ProjectLanding) -> Res
         temper_dir_sign_off: *field_000013,
         copy_idle_ask_seconds: *field_000014,
         live_copies_per_person: *field_000015
-    })
+    }
 }
 
 #[must_use]
@@ -739,39 +564,39 @@ pub fn follow_check_to_domain(record: temper_client_protocol_wire::v1::FollowChe
 }
 
 pub fn follow_to_record(value: &crate::settings::Follow) -> Result<temper_client_protocol_wire::v1::Follow, temper_client_protocol_wire::v1::Problem> {
-    let crate::settings::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, producer: field_000004, check: field_000005 } = value;
+    let crate::settings::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, check: field_000004, way: field_000005 } = value;
     Ok(temper_client_protocol_wire::v1::Follow {
         source: follow_source_to_record(field_000000)?,
         target: follow_target_to_record(field_000001),
         owner: follow_owner_to_record(field_000002),
         start: follow_start_to_record(field_000003),
-        producer: match field_000004 {
+        verification: follow_check_to_record(field_000004),
+        way: match field_000005 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
             }
             None => None,
-        },
-        verification: follow_check_to_record(field_000005)
+        }
     })
 }
 
 #[must_use]
 pub fn follow_to_domain(record: temper_client_protocol_wire::v1::Follow) -> crate::settings::Follow {
-    let temper_client_protocol_wire::v1::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, producer: field_000004, verification: field_000005 } = record;
+    let temper_client_protocol_wire::v1::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, verification: field_000004, way: field_000005 } = record;
     crate::settings::Follow {
         source: follow_source_to_domain(field_000000),
         target: follow_target_to_domain(field_000001),
         owner: follow_owner_to_domain(field_000002),
         start: follow_start_to_domain(field_000003),
-        producer: match field_000004 {
+        check: follow_check_to_domain(field_000004),
+        way: match field_000005 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
             }
             None => None,
-        },
-        check: follow_check_to_domain(field_000005)
+        }
     }
 }
 

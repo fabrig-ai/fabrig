@@ -46,10 +46,12 @@ pub(crate) use forge::routing::{
     saved_tags, topic_name, tree_branch, write_holding,
 };
 
+#[cfg(test)]
+pub(crate) use temper_engine_domain_translate::GOAL_BRANCH_SYMBOL;
 use temper_engine_domain_translate::Holdings;
 #[cfg(test)]
 use temper_engine_domain_translate::change_llm;
-pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_BRANCH_SYMBOL, GOAL_CLOSER_CODE};
+pub(crate) use temper_engine_domain_translate::{CHANGE_CODE, GOAL_CLOSER_CODE};
 fn create(delegate: jig_domain_core::Delegate) -> Op {
     Op::Create { batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])) }
 }
@@ -2542,6 +2544,7 @@ fn outputs_judging(
                 }
                 if moved {
                     project_charters::moved(domain, env, decision, &row);
+                    follow_route::ways_read(domain, project);
                 }
                 save(
                     decision,

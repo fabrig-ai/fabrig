@@ -118,6 +118,76 @@ fn an_application_goal_is_one_agent_delegate_with_the_named_budget_and_settings(
 }
 
 #[test]
+fn a_seeded_work_is_admitted_as_its_own_root_under_a_task() {
+    let (mut core, limits) = fixture();
+    let context = core.tasks.delegation(TASK).expect("live requester");
+    let seed = core.repair_seed(1).expect("seed");
+    let number = seed.number();
+    let asked = goal(&context, BUDGET);
+    let recipe = tasks::Recipe {
+        name: Box::from(*b"start"),
+        template: tasks::RecipeTemplate {
+            executor: tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1)),
+            contract: asked.contract.clone(),
+            shallower: 1,
+            budget: tasks::TemplateBudget::Amount(BUDGET),
+            deadline: tasks::TemplateDeadline::None,
+            tracked: asked.tracked,
+            flags: asked.flags,
+            label: asked.label,
+            grace: None,
+            llm: asked.llm.clone(),
+            resources: Box::new([]),
+            wake: None,
+        },
+        delegates: Box::new([]),
+        gathers: None,
+        parameters: Box::new([]),
+    };
+    let recipes = tasks::Recipes {
+        name: Box::from(*b"work"),
+        shown: Box::new([]),
+        source: Box::from(*b"application"),
+        revision: 1,
+        parameters: Box::new([]),
+        recipes: Box::new([recipe]),
+    };
+    let mut authority = asked.authority;
+    authority.budget.spend = BUDGET;
+    let delegate = Delegate {
+        charter: None,
+        recipe: Some(Box::from(*b"start")),
+        recipes: Some(Box::new(recipes.clone())),
+        executor: tasks::Executor::Agent { charter: 1 },
+        charter_scope: tasks::CharterScope::Project,
+        spec: asked.spec,
+        contract: asked.contract,
+        authority,
+        deadline: tasks::Deadline::Named,
+        llm: asked.llm,
+        symbolic_grants: Box::new([]),
+        dependencies: Box::new([]),
+        wake: None,
+        tracked: asked.tracked,
+        label: asked.label,
+        flags: asked.flags,
+        budget: procedures::Budget::Named,
+    };
+    let made = seed.work(TASK, &context, delegate, Box::new([]), Box::new([]), Wall::EPOCH).expect("work fits");
+    let mut engine = Engine::from_core(core);
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    assert_eq!(engine.core.check_make(&env.limits, &made), Ok(()));
+    make_goal(&mut engine, &env, made);
+    let core = test_access::core(&engine);
+    let row = core.tasks.task(number).expect("the work was made");
+    assert_eq!((row.work, row.root), (number, TASK));
+    assert_eq!(row.recipe.as_deref(), Some(b"start".as_slice()));
+    assert_eq!(row.funder, tasks::Funder::Task(TASK));
+    assert_eq!(core.work(number), Some(&recipes));
+    assert!(core.work(TASK).is_none());
+}
+
+#[test]
 fn a_seeded_goal_never_cuts_its_budget_to_fit_any_of_its_requesters_four_numbers() {
     let (mut core, _) = fixture();
     let mut context = core.tasks.delegation(TASK).expect("live requester");

@@ -18,7 +18,7 @@ pub use dependencies::words as dependency_words;
 pub use follows::{defaults as follow_defaults, words as follow_words};
 pub use repairs::restored_repairs;
 
-pub use landing::{repair_refusal, turn_refusal};
+pub use landing::turn_refusal;
 
 /// Refuse unavailable resources, and file-held gates when judging an apply or acceptance.
 #[must_use]

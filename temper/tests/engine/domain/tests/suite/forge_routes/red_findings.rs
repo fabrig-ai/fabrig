@@ -462,7 +462,7 @@ fn a_landed_goal_returns_its_red_after_the_next_judgment() {
     let rows = findings(&world);
     let [back] = rows.as_slice() else { panic!("the same red came back: {rows:?}") };
     assert_eq!((back.number, back.state, back.goal), (number, forge_top::FindingState::New, None));
-    let why = format!("goal {} ended and slow run 3 still fails 1 of its tests", goal.task);
+    let why = format!("task {} ended and slow run 3 still fails 1 of its tests", goal.task);
     assert_eq!(back.why.as_deref(), Some(why.as_bytes()));
     let words = news(&world, triager);
     let [hand] = words.as_slice() else { panic!("one hand-off: {words:?}") };
@@ -566,7 +566,7 @@ fn an_unlanded_routed_goal_ends_and_returns_its_red_to_the_triager_with_the_judg
         (goal.task, false, 0, None, None)
     );
     assert_eq!(repair.failing.as_ref(), [Box::from(b"suite.alpha".as_slice())]);
-    let why = format!("goal {} ended and slow run 2 still fails 1 of its tests", goal.task);
+    let why = format!("task {} ended and slow run 2 still fails 1 of its tests", goal.task);
     assert_eq!(back.why.as_deref(), Some(why.as_bytes()));
     let words = news(&world, triager);
     assert!(

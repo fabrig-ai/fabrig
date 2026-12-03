@@ -254,7 +254,7 @@ fn follow_row(paths: &[&[u8]], start: w::FollowStart, lag: u32, verdict: Option<
         target: w::FollowTarget { repository: repo, branch: b"main".as_slice().into() },
         owner: w::FollowOwner::Person(w::FollowPerson { person: 4 }),
         start,
-        producer: None,
+        way: None,
         verification: w::FollowCheck {
             workflow: b".forgejo/workflows/vsr-tests.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),

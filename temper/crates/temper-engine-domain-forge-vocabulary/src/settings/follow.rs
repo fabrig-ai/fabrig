@@ -21,10 +21,10 @@ pub(super) fn judge(value: &Follow, bounds: &Bounds) -> Result<(), Refusal> {
     if !within(value.source.branch.len(), bounds.name_bytes) || !within(value.target.branch.len(), bounds.name_bytes) {
         return Err(Refusal::FollowBranch);
     }
-    if let Some(producer) = &value.producer
-        && (!within(producer.len(), 8192) || producer_charter(producer).is_none())
+    if let Some(way) = &value.way
+        && (way.is_empty() || !within(way.len(), 32) || !skein_lib::bytes::is_utf8(way))
     {
-        return Err(Refusal::FollowProducer);
+        return Err(Refusal::FollowWay);
     }
     for member in [&value.check.workflow, &value.check.artifact] {
         if member.is_empty() || !within(member.len(), 256) {
@@ -32,22 +32,6 @@ pub(super) fn judge(value: &Follow, bounds: &Bounds) -> Result<(), Refusal> {
         }
     }
     Ok(())
-}
-
-/// The charter in change parameter 11; `None` outside its grammar. An empty
-/// value uses the defaults (temper/docs/design/domain/forge/follows.md, 2).
-#[must_use]
-pub fn producer_charter(text: &[u8]) -> Option<Option<u32>> {
-    if text.is_empty() {
-        return Some(None);
-    }
-    let (charter, producing, review) = crate::change_llm_text::parts(text)?;
-    for text in [producing, review] {
-        if !text.is_empty() {
-            crate::change_llm_text::choice(text, None)?;
-        }
-    }
-    Some(charter)
 }
 
 /// The kind's wire record, shared by its entrances and store's matching record.

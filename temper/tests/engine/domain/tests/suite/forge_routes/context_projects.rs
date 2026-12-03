@@ -26,7 +26,7 @@ fn adopt_pair_configured(
     context: bool,
 ) {
     let workflows: Box<[_]> = if following { Box::new([follow_workflow(cued)]) } else { Box::new([]) };
-    adopt_pair_workflows(world, source, target, passes, &workflows, context);
+    adopt_pair_workflows(world, source, target, passes, &workflows, context, &[]);
 }
 
 fn follow_workflow(cued: bool) -> raw::Workflow {
@@ -56,7 +56,11 @@ pub(super) fn adopt_pair_with_red_tier(world: &mut World) {
     fuzz.file = b"fuzz.yml".as_slice().into();
     fuzz.latency_min = Duration::from_secs(90);
     fuzz.latency_max = fuzz.latency_min;
-    adopt_pair_workflows(world, b"vsr", b"vsr-rs", 1000, &[follow_workflow(false), fuzz], true);
+    adopt_pair_workflows(world, b"vsr", b"vsr-rs", 1000, &[follow_workflow(false), fuzz], true, &[]);
+}
+
+pub(super) fn adopt_follow_with_files(world: &mut World, passes: u32, target_files: &[raw::File]) {
+    adopt_pair_workflows(world, b"vsr", b"vsr-rs", passes, &[follow_workflow(false)], true, target_files);
 }
 
 fn adopt_pair_workflows(
@@ -66,6 +70,7 @@ fn adopt_pair_workflows(
     passes: u32,
     workflows: &[raw::Workflow],
     context: bool,
+    target_files: &[raw::File],
 ) {
     let following = !workflows.is_empty();
     for (id, name) in [(3, source), (4, target)] {
@@ -78,7 +83,7 @@ fn adopt_pair_workflows(
                 id,
                 name: name.into(),
                 default: b"main".as_slice().into(),
-                tree: Box::new([]),
+                tree: if id == 4 { target_files.into() } else { Box::new([]) },
                 labels: Box::new([]),
                 workflows: Box::from(workflows),
                 protection: None,

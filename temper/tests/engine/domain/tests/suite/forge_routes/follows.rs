@@ -126,6 +126,7 @@ fn a_procedure_batchs_follow_change_dispatches_its_own_gate_before_queue_or_turn
                 tier: Some(tier_runs::Tier::default()),
                 spec_bytes: Some(2048),
                 kinds: true,
+                follow_ways: true,
                 tasks: Some(12),
                 slots: Some(2),
                 ..StoryLimits::default()
@@ -188,7 +189,7 @@ fn a_procedure_batchs_follow_change_dispatches_its_own_gate_before_queue_or_turn
             target: s::FollowTarget { repository: forge_world::REPO, branch: b"main".as_slice().into() },
             owner: s::FollowOwner::Person(1),
             start: s::FollowStart::Code,
-            producer: None,
+            way: None,
             check: s::FollowCheck {
                 workflow: workflow.into(),
                 artifact: b"report".as_slice().into(),
@@ -237,6 +238,7 @@ fn a_procedure_batchs_follow_change_dispatches_its_own_gate_before_queue_or_turn
         let head = early_start::push(&mut world, &producer, 1, b"ported");
         early_start::observe_push(&mut world, &producer);
         finish(&mut world, &producer);
+        super::follow_changes::pass_review(&mut world, change);
         let mut dispatched = false;
         for _ in 0..tier_runs::RUN_TICKS * 2 {
             world.tick();

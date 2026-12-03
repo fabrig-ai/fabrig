@@ -75,7 +75,8 @@ Each recipe:
   beneath a task (below), a delegate the application expands from its own
   tool call, or the batch of a proposal the application makes from its
   own tool call, kept with the proposal and made at its acceptance
-  (`proposals.md`, 5). A client's request and jig's own `delegate` and
+  (`proposals.md`, 5), a goal the application makes for a task
+  (`../authority.md`, 6.3), or a procedure's step in no work (below). A client's request and jig's own `delegate` and
   `propose` tools carry none, so no party or agent writes the edges it
   is admitted by. temper's standing role proposing a gathering to its
   person is one (temper's `temper/docs/design/domain/ways/README.md`,
@@ -96,9 +97,20 @@ Each recipe:
   task, whose results and questions reach that task. A batch carrying
   recipes beneath a task holds that one task alone; any other shape, and
   recipes on a run's delegation, a client's request or a procedure's
-  step, are refused as the root's recipes' faults are (2). temper's
+  step in a work, are refused as the root's recipes' faults are (2). temper's
   person accepting an offer for a delegate exit of their chat is one
-  (temper's `temper/docs/design/domain/copies/offers.md`, 3).
+  (temper's `temper/docs/design/domain/copies/offers.md`, 3). A goal
+  the application makes for a task with recipes (`../authority.md`,
+  6.3) is one too, funded by the task rather than a party.
+- **Works started by a procedure's step:** a procedure task in no work
+  is code of the application's, so its step's batch may carry recipes
+  on any of its members, each then the root of a work of its own
+  beneath the procedure's task, made from the recipe it names, admitted
+  along no edge, and funded as the step's other members are; a member
+  carrying none is the procedure's own child, as ever. temper's follow
+  task starting each follow change in its follow's way is one (temper's
+  `temper/docs/design/domain/forge/follows.md`, 4). Within a work, a
+  procedure's step carries none (4).
 - **Kept on the root's record** from the decision that makes it, in one
   step with its admission, and held while any task of the work lives:
   dropped in the decision that ends the work's last task.

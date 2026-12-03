@@ -104,7 +104,7 @@ fn finding_requests_subjects_and_reads_round_trip_with_bounded_words() {
 #[test]
 fn repair_requests_round_trip_and_refuse_words_and_findings_past_the_bounds() {
     let limits = &v1::CEILINGS;
-    for count in [0, 15] {
+    for (count, way) in [(0, None), (15, Some(filled(32)))] {
         for length in [1, 4096] {
             let mut more = List::with_capacity(count);
             for _ in 0..count {
@@ -114,7 +114,12 @@ fn repair_requests_round_trip_and_refuse_words_and_findings_past_the_bounds() {
                 request: v1::Request::TriageFinding(v1::TriageFinding {
                     project: 2,
                     number: 3,
-                    act: v1::Triage::Repair(v1::FindingRepair { more, words: filled(length), answered: Some(31) }),
+                    act: v1::Triage::Repair(v1::FindingRepair {
+                        more,
+                        words: filled(length),
+                        answered: Some(31),
+                        way: way.clone(),
+                    }),
                 }),
             };
             assert_eq!(crate::decode_requesting(&crate::requesting(&record), limits), Some(record));
@@ -128,6 +133,7 @@ fn repair_requests_round_trip_and_refuse_words_and_findings_past_the_bounds() {
                 more: List::uncapped(),
                 words: Box::default(),
                 answered: None,
+                way: None,
             }),
         }),
     };
@@ -139,9 +145,15 @@ fn repair_requests_round_trip_and_refuse_words_and_findings_past_the_bounds() {
         for _ in 0..count {
             more.push(5).unwrap();
         }
-        let value = v1::FindingRepair { more, words: filled(length), answered: Some(31) };
+        let value = v1::FindingRepair { more, words: filled(length), answered: Some(31), way: None };
         assert_eq!(value.encode(limits), Err(v1::Problem { path, reason: skein_codec::Reason::Bound }));
     }
+    let long_way =
+        v1::FindingRepair { more: List::uncapped(), words: filled(1), answered: None, way: Some(filled(33)) };
+    assert_eq!(
+        long_way.encode(limits),
+        Err(v1::Problem { path: v1::paths::FINDING_REPAIR_WAY, reason: skein_codec::Reason::Bound })
+    );
     // A count beyond the cap is refused before any of its entries are read.
     let mut writer = Writer::new(4);
     writer.put(&16_u32.to_be_bytes()).unwrap();
@@ -152,7 +164,7 @@ fn repair_requests_round_trip_and_refuse_words_and_findings_past_the_bounds() {
 }
 
 #[test]
-fn repair_from_the_previous_layout_defaults_to_no_answered_escalation() {
+fn repair_from_the_previous_layout_defaults_to_no_answered_escalation_or_way() {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
         schema,
@@ -183,7 +195,8 @@ fn repair_from_the_previous_layout_defaults_to_no_answered_escalation() {
         Ok(v1::FindingRepair {
             more: List::from_boxed(Box::new([5])),
             words: b"fix".as_slice().into(),
-            answered: None
+            answered: None,
+            way: None,
         }),
     );
 }

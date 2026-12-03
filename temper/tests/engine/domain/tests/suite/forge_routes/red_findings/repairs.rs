@@ -4,6 +4,8 @@ use forge_top::{self as forge, settings as s};
 use skein_lib::Wall;
 use temper_client_protocol_wire::v1::Record as CodecRecord;
 
+mod ways;
+
 pub(super) fn finding(number: u32) -> forge::Finding {
     forge::Finding {
         escalation: None,
@@ -42,22 +44,7 @@ pub(super) fn finding(number: u32) -> forge::Finding {
 pub(super) fn landing() -> s::ProjectLanding {
     s::ProjectLanding {
         wait: temper_engine_domain_forge_change::Wait::Landed,
-        repairs: Some(s::RepairSettings {
-            goals: 2,
-            attempts: 2,
-            deadline_ms: 86_400_000,
-            goal: s::RepairGoalSettings {
-                charter: 1,
-                priority: 7,
-                budget: 20,
-                llm: Some(s::NamedLlm {
-                    account: None,
-                    main: s::NamedModel { model: b"scripted".as_slice().into(), effort: None, speed: None },
-                    subagents: Box::new([]),
-                    later: None,
-                }),
-            },
-        }),
+        repairs: Some(s::RepairSettings { goals: 2, attempts: 2, deadline_ms: 86_400_000 }),
         ..s::ProjectLanding::default()
     }
 }
@@ -75,7 +62,7 @@ pub(super) fn with_questions() -> (World, engine::Assignment) {
 fn configured(closer_kind: bool, prior: bool, seeded_findings: u32, questions: bool) -> (World, engine::Assignment) {
     let mut world = repair_world(1, questions, None, None);
     seed_findings(&mut world, prior, seeded_findings, questions);
-    start_triager(world, 1, closer_kind, true, b"Triage the project's findings")
+    start_triager(world, 1, closer_kind, true, b"Triage the project's findings\n\nWays: goal, change\n")
 }
 
 pub(super) fn project_two(
@@ -98,7 +85,8 @@ pub(super) fn project_two(
         rows.push(Record::Forge { row: Box::new(forge::Stored::Decided(row)) });
     }
     world.store.seed(rows.into(), Box::new([]));
-    start_triager(world, 2, true, false, words)
+    let words = [words, b"\n\nWays: goal, change\n"].concat();
+    start_triager(world, 2, true, false, &words)
 }
 
 fn repair_world(project: u32, questions: bool, decided_per_project: Option<u32>, close_kind: Option<bool>) -> World {
@@ -115,7 +103,10 @@ fn repair_world(project: u32, questions: bool, decided_per_project: Option<u32>,
             kinds: true,
             person_executor: questions,
             goal_closer: true,
+            scripted_ways: true,
             close_kind,
+            // A repair goal's brief includes its held work recipes.
+            brief: Some(temper_limits_fixtures::small().root.brief),
             delegation_depth: Some(5),
             tier: close_kind.is_none().then_some(tier_runs::Tier {
                 wait: temper_engine_domain_forge_change::Wait::Landed,
@@ -145,6 +136,16 @@ fn start_triager(
     words: &[u8],
 ) -> (World, engine::Assignment) {
     world.adopt_in(project);
+    standing_triager(world, project, closer_kind, tier_baseline, words)
+}
+
+fn standing_triager(
+    mut world: World,
+    project: u32,
+    closer_kind: bool,
+    tier_baseline: bool,
+    words: &[u8],
+) -> (World, engine::Assignment) {
     if project == 2 {
         world.send(engine::Event::Party(engine::PartyInput::Period { project, period: 1, budget: 1000, next: None }));
     }
@@ -201,9 +202,6 @@ fn start_triager(
 fn seed_findings(world: &mut World, prior: bool, seeded_findings: u32, questions: bool) {
     let mut landing = landing();
     let repairs = landing.repairs.as_mut().expect("repair story fixture");
-    if prior {
-        repairs.goal.llm = None;
-    }
     if questions {
         repairs.goals = 1;
     }
@@ -319,7 +317,7 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
                 assert_eq!(findings, 2);
                 let decisions = writes.iter().filter(|write| matches!(write, engine::Write::Save(Record::Forge { row }) if matches!(row.as_ref(), forge::Stored::Decided(_)))).count();
                 assert_eq!(decisions, 1, "repair and its decision row share a commit");
-                assert!(writes.iter().any(|write| matches!(write, engine::Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) if row.requester == tasks::Party::Task(triager.task) && row.tracked == Some(7))));
+                assert!(writes.iter().any(|write| matches!(write, engine::Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) if row.requester == tasks::Party::Task(triager.task) && row.work == row.number && row.recipe.as_deref() == Some(b"goal"))));
                 assert!(writes.iter().any(|write| matches!(write, engine::Write::Save(Record::Forge { row }) if matches!(row.as_ref(), forge::Stored::Call { answer: forge::CallPayload::Finding(_), .. }))));
                 atomic = true;
             }
@@ -329,7 +327,7 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
             break;
         }
     }
-    assert!(atomic, "making, both findings and keyed answer share a transaction");
+    assert!(atomic, "making, both findings and keyed answer share a transaction: {:?}", world.protocol.answers);
     let answer = world.protocol.answers.last().expect("repair story fixture").1.clone();
     let goal = made(&answer);
     let rows = super::super::decided::rows(&world);
@@ -337,16 +335,22 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
     assert_eq!(rows[0].goal, Some(goal));
     assert_eq!(
         temper_engine_smith::answer(&answer).text(),
-        format!("Repair goal {goal} made for findings 1/2, 1/1.").as_bytes()
+        format!("Repair started for findings 1/2, 1/1: task {goal}.").as_bytes()
     );
     let goal_row = task(&world, goal);
     assert_eq!(goal_row.executor(), tasks::Executor::Agent { charter: 1 });
     assert_eq!(goal_row.requester, tasks::Party::Task(triager.task));
     assert_eq!(goal_row.funder, tasks::Funder::Task(triager.task));
-    assert_eq!(goal_row.numbers.budget, 20);
-    assert_eq!(task(&world, triager.task).numbers.reserved, parent.numbers.reserved + 20);
-    assert_eq!((goal_row.tracked, goal_row.label), (Some(7), 2));
-    assert_eq!(goal_row.llm().expect("repair story fixture").main.model, 0);
+    let budget =
+        (parent.numbers.budget - parent.numbers.spent - parent.numbers.spent_below - parent.numbers.reserved) / 2;
+    assert_eq!(goal_row.numbers.budget, budget);
+    assert_eq!(task(&world, triager.task).numbers.reserved, parent.numbers.reserved + budget);
+    let recipes = jig_domain_core::test_access::core(world.root.test_engine()).work(goal).expect("repair work");
+    assert_eq!(recipes.name.as_ref(), b"goal");
+    let start = recipes.named(b"goal").expect("stock start");
+    assert_eq!((goal_row.work, goal_row.recipe.as_deref()), (goal, Some(b"goal".as_slice())));
+    assert_eq!((goal_row.tracked, goal_row.label), (start.template.tracked, start.template.label));
+    assert_eq!(goal_row.llm(), None);
     assert_eq!(
         goal_row.flags,
         tasks::Flags {
@@ -356,9 +360,8 @@ fn a_named_repair_makes_one_funded_goal_and_routes_two_findings_in_its_kept_deci
             retention: tasks::Retention::Kept
         }
     );
-    assert_eq!(goal_row.contract, tasks::Contract::Report { words: world.env.limits.tasks.result_bytes });
+    assert_eq!(goal_row.contract, start.template.contract);
     assert_eq!(goal_row.authority.delegation.depth, parent.authority.delegation.depth - 1);
-    assert!(!goal_row.authority.delegation.kinds.iter().any(|kind| matches!(kind, tasks::AuthorityExecutor::Role(_))));
     assert!(
         goal_row.holdings.iter().any(|holding| match holding {
             tasks::Holding::Write { resource, .. } =>
@@ -473,6 +476,7 @@ fn an_owner_repairs_as_the_triagers_delegate_and_keeps_prior_failing_ids_until_j
             number: 1,
             act: forge::Triage::Repair(forge::RepairAct {
                 answered: None,
+                way: Some(b"goal".as_slice().into()),
                 more: Box::new([]),
                 words: b"A person approved this retry.".as_slice().into(),
             }),
@@ -494,14 +498,14 @@ fn an_owner_repairs_as_the_triagers_delegate_and_keeps_prior_failing_ids_until_j
         task(&world, goal)
             .spec
             .words
-            .windows(b"Attempt 2 of 2.\nStill failing after goal 999: 1 of its tests.\ntest 1\n".len())
-            .any(|bytes| bytes == b"Attempt 2 of 2.\nStill failing after goal 999: 1 of its tests.\ntest 1\n")
+            .windows(b"Attempt 2 of 2.\nStill failing after task 999: 1 of its tests.\ntest 1\n".len())
+            .any(|bytes| bytes == b"Attempt 2 of 2.\nStill failing after task 999: 1 of its tests.\ntest 1\n")
     );
     world.close();
 }
 
 #[test]
-fn repair_refuses_no_standing_triager_permission_funding_and_jigs_making_without_finding_writes() {
+fn repair_refuses_no_standing_triager_permission_and_jigs_making_without_finding_writes() {
     let (mut world, triager) = world();
     save(&mut world, 15, &s::Value::ProjectTriager(s::ProjectTriager { owner: s::AreaOwner::Charter(4) }), 31);
     let before = row(&world, 1).clone();
@@ -520,21 +524,6 @@ fn repair_refuses_no_standing_triager_permission_funding_and_jigs_making_without
         format!("finding 1/1 is not yours: its owner is task {}", triager.task).as_bytes()
     );
     assert_eq!(row(&world, 1), &before);
-    let mut settings = landing();
-    settings.repairs.as_mut().expect("repair story fixture").goal.budget = 101;
-    save(&mut world, 4, &s::Value::Landing(settings), 33);
-    world.restart_same();
-    settle(&mut world);
-    let numbers = task(&world, triager.task).numbers;
-    let left = numbers.budget - numbers.spent - numbers.spent_below - numbers.reserved;
-    let answer =
-        world.scripted_call(&triager, 182, call(&triager, r#"{"act":"repair","numbers":[1],"words":"fix"}"#).tool);
-    assert_eq!(
-        temper_engine_smith::answer(&answer).text(),
-        format!("the triager's period has {left} left, short of the repair goal's budget 101").as_bytes()
-    );
-    assert_eq!(row(&world, 1), &before);
-    assert!(task(&world, triager.task).delegates.is_empty());
     world.close();
     let (mut world, triager) = world_with(false, false, 4);
     world.scripted_read_inbox(&triager);
@@ -566,7 +555,7 @@ fn two_live_repair_goals_refuse_a_third_until_one_ends() {
     );
     assert_eq!(
         temper_engine_smith::answer(&answer).text(),
-        format!("project 1 has its 2 repair goals live: goal {first}, goal {second}").as_bytes()
+        format!("project 1 has its 2 repairs live: task {first}, task {second}").as_bytes()
     );
     assert_eq!(row(&world, 3), &before);
     assert_eq!(task(&world, triager.task).delegates.as_ref(), &[first, second]);
@@ -651,7 +640,8 @@ const REPAIR_CALL: u64 = 180;
 fn an_unchanged_repair_closes_without_a_close_job_or_landing() {
     let mut world = repair_world(1, false, None, Some(true));
     seed_findings(&mut world, false, REPAIR_FINDING, false);
-    let (mut world, triager) = start_triager(world, 1, true, false, b"Triage the project's findings");
+    let (mut world, triager) =
+        start_triager(world, 1, true, false, b"Triage the project's findings\n\nWays: goal, change\n");
     let number = made(&repair(&mut world, &triager, REPAIR_CALL, REPAIR_FINDING));
     let goal = assignment(&mut world, number);
     let branch = goal.workspace.repositories[0].push.clone().expect("repair goal branch");
@@ -667,7 +657,7 @@ fn an_unchanged_repair_closes_without_a_close_job_or_landing() {
     settle(&mut world);
 
     let report = goal_closer::result_words(&world, goal.task);
-    assert!(report.windows(REPAIR_REPORT.len()).any(|part| part == REPAIR_REPORT));
+    assert!(report.windows(REPAIR_REPORT.len()).any(|part| part == REPAIR_REPORT), "{report:?}");
     assert_eq!(row(&world, REPAIR_FINDING).repair.as_ref().expect("the repair record").until, None);
     assert!(!world.writes.iter().any(|write| matches!(write, skein_forge::api::Write::OpenPull { .. })));
     assert_eq!(goal_branch::branch_tip(&mut world, &branch), starting);
@@ -690,7 +680,7 @@ fn assert_back(world: &World, triager: u64, number: u32, goal: u64, attempt: u8,
     let repair = back.repair.as_ref().expect("returned repair");
     assert_eq!((repair.goal, repair.attempts, repair.until, repair.judging), (goal, attempt, None, None));
     assert_eq!(repair.failing.as_ref(), [Box::from(b"suite.alpha".as_slice())]);
-    let why = format!("repair goal {goal} ended and slow run {run} still fails 1 of its tests");
+    let why = format!("repair task {goal} ended and slow run {run} still fails 1 of its tests");
     assert_eq!(back.why.as_deref(), Some(why.as_bytes()));
     let back_line = format!("Back: {why}");
     let news = news(world, triager);
@@ -755,7 +745,7 @@ fn a_landed_repair_still_red_returns_for_one_retry_then_asks_before_repairing_ag
     assert_ne!(second, first);
     let words = core::str::from_utf8(&task(&world, second).spec.words).expect("repair spec is text");
     assert!(
-        words.contains(&format!("Attempt 2 of 2.\nStill failing after goal {first}: 1 of its tests.\n")),
+        words.contains(&format!("Attempt 2 of 2.\nStill failing after task {first}: 1 of its tests.\n")),
         "{words}"
     );
     let goal = assignment(&mut world, second);

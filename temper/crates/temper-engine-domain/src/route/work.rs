@@ -1,7 +1,9 @@
 //! Start and move work at the project's repository revision (temper/docs/design/domain/ways/README.md, 2, 4 and 9).
 mod copies;
+pub(super) mod following;
 pub(super) mod members;
 mod offers;
+pub(super) mod repair;
 pub(super) mod role_control;
 pub(super) mod tool;
 
@@ -13,10 +15,12 @@ use jig_domain_contract::{
     requests::{self, PartyIntent},
 };
 use jig_domain_core::engine::application;
-use skein_lib::{Decimal, Duration, List, Queue, Token, bytes};
-use temper_engine_domain_ways::{CharterNames, Resolved, Resolving, WorkValues, resolve, resolve_chat};
+use skein_lib::{Decimal, Duration, Queue, Token, bytes};
+use temper_engine_domain_settings::work::resolution::{
+    Selection, StartRecipe, charter_bindings, questions, resolution_current as current,
+};
+use temper_engine_domain_ways::{Resolved, WorkValues};
 use temper_protocol_temper_dir::{self as method, Way};
-use temper_protocol_ways::Grant;
 
 use temper_engine_domain_procedures::work_members::{check_inputs, takes_repository};
 use temper_engine_domain_ways::work::accept::{DelegateExit, offered_branch, pin_branch};
@@ -220,19 +224,6 @@ fn root_start(
     })
 }
 
-enum StartRecipe {
-    Way(Way),
-    Chat(Box<method::Recipe>),
-}
-
-struct Selection<'a> {
-    person: u64,
-    start: StartRecipe,
-    origin: Origin,
-    grant: Option<&'a Grant>,
-    roster: Option<&'a jig_domain_contract::settings::Roster>,
-}
-
 fn root_member(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -260,47 +251,6 @@ fn description(recipes: &tasks::Recipes, ignored: Box<[Box<[u8]>]>) -> forge::Wo
     forge::WorkDescription { way: recipes.name.clone(), source: recipes.source.clone(), ignored }
 }
 
-pub(super) struct CharterBindings {
-    project: List<method::Name>,
-    composed: List<(method::Name, method::Name)>,
-    deployment: List<(method::Name, u32)>,
-}
-
-impl CharterBindings {
-    pub(super) fn names(&self) -> CharterNames<'_> {
-        CharterNames {
-            project: self.project.as_slice(),
-            composed: self.composed.as_slice(),
-            deployment: self.deployment.as_slice(),
-        }
-    }
-}
-
-pub(super) fn charter_bindings(domain: &Domain, project: u32, revision: u64) -> CharterBindings {
-    let settings = &domain.work_settings;
-    let mut charters = List::uncapped();
-    let mut composed = List::uncapped();
-    if let Some(set) = settings.set(project, revision) {
-        for charter in &set.charters {
-            if settings.charter_named(&charter.settings).is_some() {
-                charters.push(charter.name.clone()).expect("the project bounds its charter set");
-            }
-        }
-        for charter in &set.composed {
-            if settings.charter_named(&charter.settings).is_some() {
-                composed.push((charter.way.clone(), charter.recipe.clone())).expect("one per composed recipe");
-            }
-        }
-    }
-    let mut deployment = List::with_capacity(64);
-    for charter in &domain.forge.deployment_charters().offered {
-        if let Some(number) = settings.charter_named(&charter.name) {
-            deployment.push((charter.name.clone(), number)).expect("bounded deployment charters");
-        }
-    }
-    CharterBindings { project: charters, composed, deployment }
-}
-
 pub(super) struct CapturedExit {
     pub offer: forge::OfferExit,
     pub delegate: Option<Box<DelegateExit>>,
@@ -326,11 +276,11 @@ pub(super) fn capture_exit(
     };
     let (offer, delegate) = if method::exit_kind(&way) == Some(method::ExitKind::Landing) {
         forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
-        let bindings = charter_bindings(domain, project, origin.revision);
+        let bindings = charter_bindings(&domain.work_settings, &domain.forge, project, origin.revision);
         let input = temper_engine_domain_ways::ChangeResolving {
             ways: origin.ways.as_deref(),
             stock: origin.ways.is_none(),
-            questions: questions(domain, project),
+            questions: questions(&domain.forge, project),
             values: &WorkValues::EMPTY,
             charters: bindings.names(),
         };
@@ -388,13 +338,6 @@ pub(super) fn delegate_exit_member(
     Ok(member)
 }
 
-pub(super) fn questions(domain: &Domain, project: u32) -> method::Questions {
-    match domain.forge.project_questions(project) {
-        super::forge_change::Route::None => method::Questions::None,
-        super::forge_change::Route::Up => method::Questions::Up,
-    }
-}
-
 fn resolution(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -403,65 +346,26 @@ fn resolution(
     selection: &Selection<'_>,
     values: &WorkValues,
 ) -> Result<Resolved, Refusal> {
-    let Selection { person, start, origin: Origin { revision, source, ways }, grant, roster } = selection;
-    forge_route::project_charters::ensure(domain, env, decision, project, *revision);
-    let bindings = charter_bindings(domain, project, *revision);
-    let names = bindings.names();
-    let mut shapes = List::with_capacity(3);
-    for shape in domain.work_settings.project_templates(project) {
-        if let 1 | 2 | 8 = shape.number {
-            if let tasks::Contract::Report { .. } = shape.contract {
-                shapes.push(shape).expect("the three creation shapes");
-            } else {
-                return Err(words(b"the deployment's chat, goal and milestone templates must report"));
-            }
-        }
-    }
-    if shapes.len() != 3 {
-        return Err(words(b"the deployment lacks the chat, goal or milestone template"));
-    }
-    let classes = domain.forge.project_classes(project);
-    let name = match start {
-        StartRecipe::Way(way) => &way.name,
-        StartRecipe::Chat(chat) => &chat.name,
-    };
-    let input = Resolving {
-        ways: ways.as_deref(),
-        stock: ways.is_none(),
-        name: name.clone(),
-        source: source.clone(),
-        revision: *revision,
-        questions: questions(domain, project),
-        classes: &classes,
+    forge_route::project_charters::ensure(domain, env, decision, project, selection.origin.revision);
+    resolution_current(domain, env, project, selection, values)
+}
+
+fn resolution_current(
+    domain: &Domain,
+    env: &Env<Limits>,
+    project: u32,
+    selection: &Selection<'_>,
+    values: &WorkValues,
+) -> Result<Resolved, Refusal> {
+    current(
+        &domain.forge,
+        &domain.work_settings,
+        project,
+        domain.config.forge_connector,
+        env.limits.tasks.spec_bytes,
+        selection,
         values,
-        charters: names.project,
-        composed: names.composed,
-        deployment: names.deployment,
-        shapes: shapes.as_slice(),
-        text_bytes: env.limits.tasks.spec_bytes,
-        requester: tasks::PersonAddress::Person(*person),
-        forge: domain.config.forge_connector,
-    };
-    let resolved = match start {
-        StartRecipe::Way(way) => resolve(&input, way),
-        StartRecipe::Chat(chat) => resolve_chat(&input, chat),
-    };
-    let resolved = match resolved {
-        Ok(resolved) => resolved,
-        Err(why) => return Err(Refusal::Unresolved(why)),
-    };
-    if let Some(why) =
-        temper_engine_domain_settings::kinds::work_signers(&domain.forge, project, *roster, &resolved.approvals)
-    {
-        return Err(Refusal::Approval(why));
-    }
-    if let Some(grant) = grant
-        && let StartRecipe::Way(way) = start
-        && let Some(why) = temper_engine_domain_ways::loosens(&input, way, grant)
-    {
-        return Err(Refusal::Words(why));
-    }
-    Ok(resolved)
+    )
 }
 
 pub(super) fn move_admitted(

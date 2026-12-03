@@ -942,7 +942,7 @@ pub fn finding_detail_to_record(value: &temper_engine_domain_forge::FindingAnswe
 
 #[must_use]
 pub fn finding_repair_to_domain(record: temper_client_protocol_wire::v1::FindingRepair) -> temper_engine_domain_forge::RepairAct {
-    let temper_client_protocol_wire::v1::FindingRepair { more: field_000000, words: field_000001, answered: field_000002 } = record;
+    let temper_client_protocol_wire::v1::FindingRepair { more: field_000000, words: field_000001, answered: field_000002, way: field_000003 } = record;
     temper_engine_domain_forge::RepairAct {
         more: {
             let source = field_000000;
@@ -956,6 +956,13 @@ pub fn finding_repair_to_domain(record: temper_client_protocol_wire::v1::Finding
         },
         words: field_000001,
         answered: match field_000002 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        },
+        way: match field_000003 {
             Some(item) => {
                 let converted = item;
                 Some(converted)
@@ -4479,20 +4486,20 @@ pub fn follow_check_to_record(value: &temper_engine_domain_forge::settings::Foll
 }
 
 pub fn follow_to_record(value: &temper_engine_domain_forge::settings::Follow) -> Result<temper_client_protocol_wire::v1::Follow, temper_client_protocol_wire::v1::Problem> {
-    let temper_engine_domain_forge::settings::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, producer: field_000004, check: field_000005 } = value;
+    let temper_engine_domain_forge::settings::Follow { source: field_000000, target: field_000001, owner: field_000002, start: field_000003, check: field_000004, way: field_000005 } = value;
     Ok(temper_client_protocol_wire::v1::Follow {
         source: follow_source_to_record(field_000000)?,
         target: follow_target_to_record(field_000001),
         owner: follow_owner_to_record(field_000002),
         start: follow_start_to_record(field_000003),
-        producer: match field_000004 {
+        verification: follow_check_to_record(field_000004),
+        way: match field_000005 {
             Some(item) => {
                 let converted = item.clone();
                 Some(converted)
             }
             None => None,
-        },
-        verification: follow_check_to_record(field_000005)
+        }
     })
 }
 

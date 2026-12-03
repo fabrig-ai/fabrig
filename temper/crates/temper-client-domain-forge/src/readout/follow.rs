@@ -47,9 +47,9 @@ fn show(row: &w::FollowView, out: &mut Text) {
         w::FollowStart::Owner => b"owner",
         w::FollowStart::Code => b"code",
     });
-    out.put(b"\nproducer: ");
-    out.put(match &row.setting.producer {
-        Some(producer) => producer,
+    out.put(b"\nway: ");
+    out.put(match &row.setting.way {
+        Some(way) => way,
         None => b"default",
     });
     let check = &row.setting.verification;
@@ -198,9 +198,9 @@ fn setting(value: &w::Follow, out: &mut Encoder) {
         w::FollowStart::Owner => b"owner",
         w::FollowStart::Code => b"code",
     });
-    out.key(b"producer");
-    match &value.producer {
-        Some(producer) => out.string(producer),
+    out.key(b"way");
+    match &value.way {
+        Some(way) => out.string(way),
         None => out.null(),
     }
     out.key(b"check");

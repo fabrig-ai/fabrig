@@ -7,7 +7,7 @@ mod lifecycle;
 mod made;
 mod notices;
 mod proposals;
-mod refused;
+pub(super) mod refused;
 mod save;
 pub(crate) mod terminals;
 

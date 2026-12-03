@@ -2,7 +2,7 @@
 //! Referee observations are settled, but the cuts never drain first.
 //! Campaign cases follow `temper/docs/design/testing/workloads-sweeps.md`, 1.5.
 use super::follows::referee::Referee;
-use crate::forge_routes::follow_changes::proof;
+use crate::forge_routes::follow_changes::{approve_review, proof};
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{Duration, ReplyTo, Rng, StateHasher, Token};
@@ -155,6 +155,10 @@ impl Driver {
                     && entry.state == FollowState::Producing
                 {
                     let change = entry.change.expect("producing change");
+                    // A follow's way can review its head while the entry is producing.
+                    if approve_review(&mut self.world, change) {
+                        return;
+                    }
                     let producer = self.world.store.change_hot(change).and_then(|row| row.delegate.clone()).and_then(
                         |(task, _)| {
                             let record = self
@@ -165,6 +169,9 @@ impl Driver {
                             let Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) = record else {
                                 return None;
                             };
+                            if !matches!(row.contract, tasks::Contract::Change { .. }) {
+                                return None;
+                            }
                             let tasks::Phase::Active(tasks::Active::Running { attempt }) = row.phase else {
                                 return None;
                             };

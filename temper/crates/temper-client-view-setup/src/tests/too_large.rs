@@ -291,7 +291,7 @@ fn follows() -> w::FollowsPanel {
             },
             owner: w::FollowOwner::Person(w::FollowPerson { person: READER }),
             start: w::FollowStart::Owner,
-            producer: None,
+            way: None,
             verification: w::FollowCheck {
                 workflow: b"parity".as_slice().into(),
                 artifact: Box::default(),

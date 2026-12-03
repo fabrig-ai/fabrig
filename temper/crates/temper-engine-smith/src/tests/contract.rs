@@ -292,10 +292,10 @@ fn kept_decided_calls_preserve_the_current_input() {
     let Decoded::Call(current) = decode(&CONTRACT, wire::VERSION, b"decided", input).unwrap() else {
         panic!("current call decodes")
     };
-    assert_eq!(wire::VERSION, 22);
+    assert_eq!(wire::VERSION, 23);
     for version in wire::FLOOR..wire::VERSION {
         // Kept declarations before v18 do not offer `answers`.
-        assert_eq!(CONTRACT.unchanged(version, b"decided"), (18..=21).contains(&version), "version {version}");
+        assert_eq!(CONTRACT.unchanged(version, b"decided"), (18..=22).contains(&version), "version {version}");
         let Decoded::Call(kept) = decode(&CONTRACT, version, b"decided", input).unwrap() else {
             panic!("kept call decodes")
         };
@@ -387,4 +387,24 @@ fn message_holding_defer_requires_contract_twenty() {
             words: words.into(),
         }
     );
+}
+
+#[test]
+fn kept_repair_calls_still_decode_without_a_way() {
+    let input = br#"{"act":"repair","numbers":[12],"words":"Fix what broke"}"#;
+    for version in [21, 22, wire::VERSION] {
+        if version < wire::VERSION {
+            assert!(!CONTRACT.unchanged(version, b"finding"), "v{version} finding calls use the adapter");
+        }
+        let Decoded::Call(call) = decode(&CONTRACT, version, b"finding", input).unwrap() else { panic!("repair call") };
+        let engine::Tool::Finding(engine::FindingCall::Triage {
+            number,
+            act: temper_engine_domain_forge::Triage::Repair(repair),
+        }) = call.tool
+        else {
+            panic!("repair triage")
+        };
+        assert_eq!(number, 12);
+        assert_eq!(repair.way, None);
+    }
 }

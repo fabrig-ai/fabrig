@@ -41,7 +41,7 @@ This document holds decided for you, split from [`home.md`](home.md).
     of 2026-12-02 draws it: first its question, in ink, 14.5 px; then,
     muted, 13 px, one run joined by " · ": TITLE (or PROJECT · TITLE, the
     milestone's name first) and its time, what it took, what it started,
-    what allowed it, "triager · 11:23 · A repair goal · started goal N ·
+    what allowed it, "triager · 11:23 · Start the repair · started goal N ·
     Allowed: routine repairs after landing."; Overturn 28 px high; and the
     list draws no top rule, the head's own rule standing alone. Home on
     All projects keeps the row above.

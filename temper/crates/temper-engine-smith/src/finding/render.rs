@@ -129,14 +129,23 @@ fn write(text: &mut Text, reply: &f::FindingReply) -> Result<bool, Problem> {
             text.add(b".")?;
         }
         f::FindingDone::Repaired(goal) | f::FindingDone::Escalated(goal) => {
-            let label: &[u8] = if let f::FindingDone::Escalated(_) = done { b"Escalation " } else { b"Repair goal " };
-            text.add(label)?;
-            text.number(*goal)?;
-            text.add(b" made for findings ")?;
+            let repaired = if let f::FindingDone::Repaired(_) = done {
+                text.add(b"Repair started for findings ")?;
+                true
+            } else {
+                text.add(b"Escalation ")?;
+                text.number(*goal)?;
+                text.add(b" made for findings ")?;
+                false
+            };
             identity(text, reply.project, reply.number)?;
             for &number in &reply.more {
                 text.add(b", ")?;
                 identity(text, reply.project, number)?;
+            }
+            if repaired {
+                text.add(b": task ")?;
+                text.number(*goal)?;
             }
             text.add(b".")?;
         }

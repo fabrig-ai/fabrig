@@ -351,6 +351,8 @@ pub struct StoryLimits {
     pub close_kind: Option<bool>,
     pub head_job: bool,
     pub write_job: bool,
+    /// Expose the stock ways through the world's small scripted charters and templates.
+    pub scripted_ways: bool,
     pub goal_closer: bool,
     pub goal_question_room: Option<GoalQuestionRoom>,
     /// Ceiling for a scripted change tree deeper than the default four levels.
@@ -434,6 +436,7 @@ pub struct StoryLimits {
     /// CI contexts whose real fake-forge jobs run at every pushed head.
     pub ci_contexts: Option<&'static [&'static [u8]]>,
     pub kinds: bool,
+    pub follow_ways: bool,
     /// Two stock standing roles with the world's scripted model, beside a tier.
     pub standing_roles: bool,
     pub questions: Option<u32>,
@@ -877,6 +880,7 @@ impl World {
             forge_branches: _,
             ci_contexts: _,
             kinds,
+            follow_ways,
             standing_roles,
             questions,
             merge_kind,
@@ -1459,6 +1463,27 @@ impl World {
             if let Some((_, _, Some(deployment))) = stock {
                 limits = *deployment;
             }
+            if timing.scripted_ways {
+                for charter in &mut config.core.defaults.charters {
+                    let name: &[u8] = match charter.number {
+                        1 => b"goal",
+                        2 => b"implementer",
+                        4 => b"reviewer",
+                        _ => continue,
+                    };
+                    charter.name = Some(name.into());
+                }
+                let mut shapes = config.core.defaults.templates.into_vec();
+                let goal = shapes.iter_mut().find(|row| row.number == 2).expect("goal shape");
+                // The repair closer must be able to keep its report with the goal's finish.
+                let words = timing.message_result_bytes.unwrap_or(limits.tasks.result_bytes);
+                goal.contract = tasks::Contract::Report { words };
+                let mut gathering = goal.clone();
+                gathering.number = 8;
+                gathering.shown = b"milestone".as_slice().into();
+                shapes.push(gathering);
+                config.core.defaults.templates = shapes.into_boxed_slice();
+            }
             if standing_roles {
                 let model = walking::charter().policy.model;
                 let defaults = temper_engine_service_stock::stock::with_models(
@@ -1542,6 +1567,33 @@ impl World {
                 if stock.is_some() { 2 } else { forge_charter.unwrap_or(1) },
                 4,
             );
+            if follow_ways {
+                // The scripted agents keep their policies and use the stock ways' names and task shapes.
+                let catalogue = jig_domain_core::settings::CatalogueModel {
+                    number: 1,
+                    model: walking::charter().policy.model,
+                    first_read: None,
+                    shown: None,
+                    description: None,
+                    picker: true,
+                    withdrawn: false,
+                    source: jig_domain_core::settings::ModelSource::Stock,
+                    estimated: false,
+                };
+                let defaults =
+                    temper_engine_service_stock::stock::with_models(Box::new([catalogue]), limits.tasks.result_bytes);
+                for charter in &mut config.core.defaults.charters {
+                    if let Some(stock) = defaults.charters.iter().find(|row| row.number == charter.number) {
+                        charter.name.clone_from(&stock.name);
+                    }
+                }
+                let mut templates = config.core.defaults.templates.into_vec();
+                templates.retain(|row| ![1, 2, 8].contains(&row.number));
+                templates
+                    .extend(defaults.templates.into_vec().into_iter().filter(|row| [1, 2, 8].contains(&row.number)));
+                templates.sort_by_key(|row| row.number);
+                config.core.defaults.templates = templates.into_boxed_slice();
+            }
             if kinds {
                 // The story changes whole rules through the settings entrance.
                 limits.people.amendment_bytes = 2048;
@@ -1735,6 +1787,7 @@ impl World {
             store_limits = temper_engine_domain_world::store::widest();
             store_limits.tasks = limits.tasks;
             store_limits.authority = limits.authority;
+            store_limits.people.words = limits.people.words;
         }
         if timing.inbox_recipients.is_some() {
             store_limits.people.inbox_recipients = limits.people.inbox_recipients;

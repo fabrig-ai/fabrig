@@ -488,11 +488,7 @@ enum SettingsLandingWait { cleared, landed }
 record SettingsFlakeRerun { processes: u32 }
 enum SettingsFlakes { never, rerun: SettingsFlakeRerun }
 enum SettingsCombine { merge, squash }
-record NamedModel { model: bytes 4096 effort: option bytes 32 speed: option bytes 32 = none }
-record NamedLater { main: NamedModel subagents: list 64 NamedModel }
-record NamedLlm { account: option u32 main: NamedModel subagents: list 64 NamedModel later: option NamedLater }
-record RepairGoalSettings { charter: u32 llm: option NamedLlm priority: u32 budget: u64 }
-record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 goal: RepairGoalSettings }
+record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 }
 record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine landing_attempts: u8 gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait = cleared repairs: option RepairSettings = none flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = true copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
 enum SettingsReportFormat { junit, lines }
 record SettingsGateReport {
@@ -532,7 +528,7 @@ enum FollowOwner { person: FollowPerson task: FollowOwnerTask }
 enum FollowStart { owner, code }
 enum FollowFormat { junit, lines }
 record FollowCheck { workflow: bytes 256 artifact: bytes 256 format: FollowFormat }
-record Follow { source: FollowSource target: FollowTarget owner: FollowOwner start: FollowStart producer: option bytes 8192 verification: FollowCheck }
+record Follow { source: FollowSource target: FollowTarget owner: FollowOwner start: FollowStart dropped producer: option bytes 8192 = none verification: FollowCheck way: option text 32 = none }
 enum SettingSlot { default, change, proposal: Number, replaced: Number }
 
 # A person's dismissals (protocol/store.md, 2).

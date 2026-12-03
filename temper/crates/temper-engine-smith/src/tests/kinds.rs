@@ -218,7 +218,7 @@ fn follows_round_trip_all_members_and_require_a_whole_record() {
         },
         owner: FollowOwner::Person(4),
         start: FollowStart::Owner,
-        producer: Some(b"6;3.1;".as_slice().into()),
+        way: Some(b"change".as_slice().into()),
         check: FollowCheck {
             workflow: b"tests.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),
@@ -228,7 +228,7 @@ fn follows_round_trip_all_members_and_require_a_whole_record() {
     let mut automatic = base.clone();
     automatic.start = FollowStart::Code;
     automatic.check.format = temper_engine_domain_forge_tiers::Format::Lines;
-    automatic.producer = None;
+    automatic.way = None;
     automatic.source.branch = Box::new([]);
     automatic.source.paths = Box::new([]);
     for follow in [base, automatic] {

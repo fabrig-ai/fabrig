@@ -26,10 +26,6 @@ enum SettingsLandingWay = c::Way both ways
 enum SettingsLandingWait = c::Wait both ways
 record SettingsFlakeRerun stands for processes
 enum SettingsFlakes = s::Flakes both ways { rerun tuple }
-record NamedModel = s::NamedModel both ways
-record NamedLater = s::NamedLater both ways { subagents slice }
-record NamedLlm = s::NamedLlm both ways { subagents slice }
-record RepairGoalSettings = s::RepairGoalSettings both ways
 record RepairSettings = s::RepairSettings both ways
 record ProjectLanding = s::ProjectLanding both ways
 enum SettingsReportFormat = t::Format both ways

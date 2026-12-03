@@ -76,6 +76,10 @@ are `../../client/ctl/ways.md`.
   from its `gathers` recipe, with the start's words and values as a
   gathered goal takes them (`../milestones.md`, 4). `way` beside it is
   refused, since the work's way decides.
+- **Code acting on a setting** starts a way too, resolved as here, the
+  stock's where the project has no `ways.toml`: a repair, as the
+  triager's delegate (`../red-repairs.md`, 4.3), and each of a follow's
+  changes, beneath its follow task (`../forge/follows.md`, 4).
 - **The chat:** `temper ctl chat start` naming no template starts the
   chat by its own request, `StartChat { project, words, budget,
   deadline, llm }` (`../copies/README.md`, 6;

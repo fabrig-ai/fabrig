@@ -20,9 +20,11 @@ skein-lib.workspace = true
 temper-charter-set.workspace = true
 temper-engine-domain-boundary.workspace = true
 temper-engine-domain-forge.workspace = true
+temper-engine-domain-forge-change.workspace = true
 temper-engine-domain-limits.workspace = true
 temper-engine-domain-translate.workspace = true
 temper-engine-domain-ways.workspace = true
+temper-protocol-ways.workspace = true
 temper-protocol-temper-dir = { path = "../temper-protocol-temper-dir" }
 [lints]
 workspace = true

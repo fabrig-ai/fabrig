@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x58, 0x7d, 0xa8, 0x9a, 0xd9, 0x0d, 0x66, 0x97, 0x81, 0xaa, 0x8f, 0xa6, 0x84, 0x9c, 0x94, 0x4e, 0xba, 0xd0, 0x84,
-    0x68, 0x33, 0x33, 0xdb, 0xf3, 0x8b, 0x75, 0x54, 0xa4, 0x03, 0xb0, 0xc7, 0xe8,
+    0x68, 0xf3, 0xd4, 0x90, 0x73, 0x6a, 0xf1, 0x3e, 0x6b, 0xd4, 0x12, 0xf7, 0x4f, 0x10, 0x83, 0x63, 0x0c, 0x0b, 0x82,
+    0x8e, 0xfd, 0x96, 0xe6, 0xdf, 0xc3, 0x75, 0x7f, 0x35, 0x07, 0x86, 0x21, 0xba,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -104,6 +104,7 @@ pub struct Limits {
     pub finding_detail_outlook: u32,
     pub finding_repair_more: u32,
     pub finding_repair_words: u32,
+    pub finding_repair_way_some: u32,
     pub escalate_more: u32,
     pub escalate_question: u32,
     pub escalate_context: u32,
@@ -435,11 +436,6 @@ pub struct Limits {
     pub landing_rule_gates: u32,
     pub landing_rule_approvals: u32,
     pub landing_rule_sets: u32,
-    pub named_model_model: u32,
-    pub named_model_effort_some: u32,
-    pub named_model_speed_some: u32,
-    pub named_later_subagents: u32,
-    pub named_llm_subagents: u32,
     pub settings_gate_report_artifact: u32,
     pub settings_gate_report_fuzzy_some: u32,
     pub settings_gate_report_matched_some: u32,
@@ -472,7 +468,7 @@ pub struct Limits {
     pub follow_skip_reason: u32,
     pub follow_check_workflow: u32,
     pub follow_check_artifact: u32,
-    pub follow_producer_some: u32,
+    pub follow_way_some: u32,
     pub follow_parity_run: u32,
     pub follow_view_source: u32,
     pub follow_view_source_branch: u32,
@@ -588,6 +584,7 @@ pub const CEILINGS: Limits = Limits {
     finding_detail_outlook: 1_024,
     finding_repair_more: 15,
     finding_repair_words: 4_096,
+    finding_repair_way_some: 32,
     escalate_more: 15,
     escalate_question: 400,
     escalate_context: 4_096,
@@ -919,11 +916,6 @@ pub const CEILINGS: Limits = Limits {
     landing_rule_gates: 64,
     landing_rule_approvals: 64,
     landing_rule_sets: 6,
-    named_model_model: 4_096,
-    named_model_effort_some: 32,
-    named_model_speed_some: 32,
-    named_later_subagents: 64,
-    named_llm_subagents: 64,
     settings_gate_report_artifact: 32,
     settings_gate_report_fuzzy_some: 64,
     settings_gate_report_matched_some: 64,
@@ -956,7 +948,7 @@ pub const CEILINGS: Limits = Limits {
     follow_skip_reason: 8_192,
     follow_check_workflow: 256,
     follow_check_artifact: 256,
-    follow_producer_some: 8_192,
+    follow_way_some: 32,
     follow_parity_run: 2_048,
     follow_view_source: 2_048,
     follow_view_source_branch: 4_096,
@@ -1072,6 +1064,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "finding_detail_outlook",
     "finding_repair_more",
     "finding_repair_words",
+    "finding_repair_way_some",
     "escalate_more",
     "escalate_question",
     "escalate_context",
@@ -1403,11 +1396,6 @@ pub const LIMIT_NAMES: &[&str] = &[
     "landing_rule_gates",
     "landing_rule_approvals",
     "landing_rule_sets",
-    "named_model_model",
-    "named_model_effort_some",
-    "named_model_speed_some",
-    "named_later_subagents",
-    "named_llm_subagents",
     "settings_gate_report_artifact",
     "settings_gate_report_fuzzy_some",
     "settings_gate_report_matched_some",
@@ -1440,7 +1428,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "follow_skip_reason",
     "follow_check_workflow",
     "follow_check_artifact",
-    "follow_producer_some",
+    "follow_way_some",
     "follow_parity_run",
     "follow_view_source",
     "follow_view_source_branch",
@@ -1560,6 +1548,7 @@ impl Limits {
             self.finding_detail_outlook,
             self.finding_repair_more,
             self.finding_repair_words,
+            self.finding_repair_way_some,
             self.escalate_more,
             self.escalate_question,
             self.escalate_context,
@@ -1891,11 +1880,6 @@ impl Limits {
             self.landing_rule_gates,
             self.landing_rule_approvals,
             self.landing_rule_sets,
-            self.named_model_model,
-            self.named_model_effort_some,
-            self.named_model_speed_some,
-            self.named_later_subagents,
-            self.named_llm_subagents,
             self.settings_gate_report_artifact,
             self.settings_gate_report_fuzzy_some,
             self.settings_gate_report_matched_some,
@@ -1928,7 +1912,7 @@ impl Limits {
             self.follow_skip_reason,
             self.follow_check_workflow,
             self.follow_check_artifact,
-            self.follow_producer_some,
+            self.follow_way_some,
             self.follow_parity_run,
             self.follow_view_source,
             self.follow_view_source_branch,
@@ -2049,6 +2033,7 @@ impl Limits {
             finding_detail_outlook: self.finding_detail_outlook.min(most),
             finding_repair_more: self.finding_repair_more.min(most),
             finding_repair_words: self.finding_repair_words.min(most),
+            finding_repair_way_some: self.finding_repair_way_some.min(most),
             escalate_more: self.escalate_more.min(most),
             escalate_question: self.escalate_question.min(most),
             escalate_context: self.escalate_context.min(most),
@@ -2380,11 +2365,6 @@ impl Limits {
             landing_rule_gates: self.landing_rule_gates.min(most),
             landing_rule_approvals: self.landing_rule_approvals.min(most),
             landing_rule_sets: self.landing_rule_sets.min(most),
-            named_model_model: self.named_model_model.min(most),
-            named_model_effort_some: self.named_model_effort_some.min(most),
-            named_model_speed_some: self.named_model_speed_some.min(most),
-            named_later_subagents: self.named_later_subagents.min(most),
-            named_llm_subagents: self.named_llm_subagents.min(most),
             settings_gate_report_artifact: self.settings_gate_report_artifact.min(most),
             settings_gate_report_fuzzy_some: self.settings_gate_report_fuzzy_some.min(most),
             settings_gate_report_matched_some: self.settings_gate_report_matched_some.min(most),
@@ -2417,7 +2397,7 @@ impl Limits {
             follow_skip_reason: self.follow_skip_reason.min(most),
             follow_check_workflow: self.follow_check_workflow.min(most),
             follow_check_artifact: self.follow_check_artifact.min(most),
-            follow_producer_some: self.follow_producer_some.min(most),
+            follow_way_some: self.follow_way_some.min(most),
             follow_parity_run: self.follow_parity_run.min(most),
             follow_view_source: self.follow_view_source.min(most),
             follow_view_source_branch: self.follow_view_source_branch.min(most),
@@ -2546,6 +2526,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FINDING_DETAIL_OUTLOOK,
     paths::FINDING_REPAIR_MORE,
     paths::FINDING_REPAIR_WORDS,
+    paths::FINDING_REPAIR_WAY,
     paths::ESCALATE_MORE,
     paths::ESCALATE_QUESTION,
     paths::ESCALATE_CONTEXT,
@@ -2877,11 +2858,6 @@ const LIMIT_PATHS: &[Path] = &[
     paths::LANDING_RULE_GATES,
     paths::LANDING_RULE_APPROVALS,
     paths::LANDING_RULE_SETS,
-    paths::NAMED_MODEL_MODEL,
-    paths::NAMED_MODEL_EFFORT,
-    paths::NAMED_MODEL_SPEED,
-    paths::NAMED_LATER_SUBAGENTS,
-    paths::NAMED_LLM_SUBAGENTS,
     paths::SETTINGS_GATE_REPORT_ARTIFACT,
     paths::SETTINGS_GATE_REPORT_FUZZY,
     paths::SETTINGS_GATE_REPORT_MATCHED,
@@ -2914,7 +2890,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FOLLOW_SKIP_REASON,
     paths::FOLLOW_CHECK_WORKFLOW,
     paths::FOLLOW_CHECK_ARTIFACT,
-    paths::FOLLOW_PRODUCER,
+    paths::FOLLOW_WAY,
     paths::FOLLOW_PARITY_RUN,
     paths::FOLLOW_VIEW_SOURCE,
     paths::FOLLOW_VIEW_SOURCE_BRANCH,
@@ -3374,6 +3350,7 @@ pub mod paths {
     pub const FINDING_REPAIR_MORE: Path = Path::new("FindingRepair.more");
     pub const FINDING_REPAIR_WORDS: Path = Path::new("FindingRepair.words");
     pub const FINDING_REPAIR_ANSWERED: Path = Path::new("FindingRepair.answered");
+    pub const FINDING_REPAIR_WAY: Path = Path::new("FindingRepair.way");
     pub const FINDING_REPAIR_TAIL: Path = Path::new("FindingRepair (tail)");
     pub const ESCALATE_BECAUSE_TAG: Path = Path::new("EscalateBecause (tag)");
     pub const ESCALATE_MORE: Path = Path::new("Escalate.more");
@@ -4873,27 +4850,9 @@ pub mod paths {
     pub const SETTINGS_FLAKE_RERUN_PROCESSES: Path = Path::new("SettingsFlakeRerun.processes");
     pub const SETTINGS_FLAKE_RERUN_TAIL: Path = Path::new("SettingsFlakeRerun (tail)");
     pub const SETTINGS_FLAKES_TAG: Path = Path::new("SettingsFlakes (tag)");
-    pub const NAMED_MODEL_MODEL: Path = Path::new("NamedModel.model");
-    pub const NAMED_MODEL_EFFORT: Path = Path::new("NamedModel.effort");
-    pub const NAMED_MODEL_SPEED: Path = Path::new("NamedModel.speed");
-    pub const NAMED_MODEL_TAIL: Path = Path::new("NamedModel (tail)");
-    pub const NAMED_LATER_MAIN: Path = Path::new("NamedLater.main");
-    pub const NAMED_LATER_SUBAGENTS: Path = Path::new("NamedLater.subagents");
-    pub const NAMED_LATER_TAIL: Path = Path::new("NamedLater (tail)");
-    pub const NAMED_LLM_ACCOUNT: Path = Path::new("NamedLlm.account");
-    pub const NAMED_LLM_MAIN: Path = Path::new("NamedLlm.main");
-    pub const NAMED_LLM_SUBAGENTS: Path = Path::new("NamedLlm.subagents");
-    pub const NAMED_LLM_LATER: Path = Path::new("NamedLlm.later");
-    pub const NAMED_LLM_TAIL: Path = Path::new("NamedLlm (tail)");
-    pub const REPAIR_GOAL_SETTINGS_CHARTER: Path = Path::new("RepairGoalSettings.charter");
-    pub const REPAIR_GOAL_SETTINGS_LLM: Path = Path::new("RepairGoalSettings.llm");
-    pub const REPAIR_GOAL_SETTINGS_PRIORITY: Path = Path::new("RepairGoalSettings.priority");
-    pub const REPAIR_GOAL_SETTINGS_BUDGET: Path = Path::new("RepairGoalSettings.budget");
-    pub const REPAIR_GOAL_SETTINGS_TAIL: Path = Path::new("RepairGoalSettings (tail)");
     pub const REPAIR_SETTINGS_GOALS: Path = Path::new("RepairSettings.goals");
     pub const REPAIR_SETTINGS_ATTEMPTS: Path = Path::new("RepairSettings.attempts");
     pub const REPAIR_SETTINGS_DEADLINE_MS: Path = Path::new("RepairSettings.deadline_ms");
-    pub const REPAIR_SETTINGS_GOAL: Path = Path::new("RepairSettings.goal");
     pub const REPAIR_SETTINGS_TAIL: Path = Path::new("RepairSettings (tail)");
     pub const PROJECT_LANDING_BY: Path = Path::new("ProjectLanding.by");
     pub const PROJECT_LANDING_BATCH: Path = Path::new("ProjectLanding.batch");
@@ -5010,8 +4969,8 @@ pub mod paths {
     pub const FOLLOW_TARGET: Path = Path::new("Follow.target");
     pub const FOLLOW_OWNER: Path = Path::new("Follow.owner");
     pub const FOLLOW_START: Path = Path::new("Follow.start");
-    pub const FOLLOW_PRODUCER: Path = Path::new("Follow.producer");
     pub const FOLLOW_VERIFICATION: Path = Path::new("Follow.verification");
+    pub const FOLLOW_WAY: Path = Path::new("Follow.way");
     pub const FOLLOW_TAIL: Path = Path::new("Follow (tail)");
     pub const FOLLOW_STATE_TAG: Path = Path::new("FollowState (tag)");
     pub const FOLLOW_ENTRY_AFTER: Path = Path::new("FollowEntry.after");
@@ -12919,6 +12878,7 @@ pub struct FindingRepair {
     pub more: List<u32>,
     pub words: Box<[u8]>,
     pub answered: Option<u64>,
+    pub way: Option<Box<[u8]>>,
 }
 
 // Record: FindingRepair.
@@ -12929,11 +12889,13 @@ impl FindingRepair {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_repair_words) },
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, finding_repair_way_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 17;
+    pub const ENCODED_AT_ZERO: u64 = 22;
 }
 
 impl Record for FindingRepair {
@@ -12961,6 +12923,7 @@ impl Record for FindingRepair {
         field::write(field::Sequence { limit: limits.finding_repair_more.min(CEILINGS.finding_repair_more), minimum: 4, item: field::U32 }, &self.more, limits, out, paths::FINDING_REPAIR_MORE)?;
         field::write(field::Text { limit: limits.finding_repair_words.min(CEILINGS.finding_repair_words) }, &self.words, limits, out, paths::FINDING_REPAIR_WORDS)?;
         field::write(field::Optional { item: field::U64 }, &self.answered, limits, out, paths::FINDING_REPAIR_ANSWERED)?;
+        field::write(field::Optional { item: field::Text { limit: limits.finding_repair_way_some.min(CEILINGS.finding_repair_way_some) } }, &self.way, limits, out, paths::FINDING_REPAIR_WAY)?;
         Ok(())
     }
 
@@ -12969,6 +12932,7 @@ impl Record for FindingRepair {
             more: field::read(field::Sequence { limit: limits.finding_repair_more.min(CEILINGS.finding_repair_more), minimum: 4, item: field::U32 }, limits, reader, paths::FINDING_REPAIR_MORE)?,
             words: field::read(field::Text { limit: limits.finding_repair_words.min(CEILINGS.finding_repair_words) }, limits, reader, paths::FINDING_REPAIR_WORDS)?,
             answered: field::read(field::Optional { item: field::U64 }, limits, reader, paths::FINDING_REPAIR_ANSWERED)?,
+            way: field::read(field::Optional { item: field::Text { limit: limits.finding_repair_way_some.min(CEILINGS.finding_repair_way_some) } }, limits, reader, paths::FINDING_REPAIR_WAY)?,
         })
     }
 }
@@ -41314,256 +41278,12 @@ impl Record for SettingsFlakes {
     }
 }
 
-// Type: NamedModel.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct NamedModel {
-    pub model: Box<[u8]>,
-    pub effort: Option<Box<[u8]>>,
-    pub speed: Option<Box<[u8]>>,
-}
-
-// Record: NamedModel.
-impl NamedModel {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, named_model_model) },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, named_model_effort_some) },
-        skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, named_model_speed_some) },
-        skein_codec::bounds::Node::Option { item: 3 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 14;
-}
-
-impl Record for NamedModel {
-    type Limits = Limits;
-    const TAIL: Path = paths::NAMED_MODEL_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NamedModel")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NamedModel")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Bytes { limit: limits.named_model_model.min(CEILINGS.named_model_model) }, &self.model, limits, out, paths::NAMED_MODEL_MODEL)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.named_model_effort_some.min(CEILINGS.named_model_effort_some) } }, &self.effort, limits, out, paths::NAMED_MODEL_EFFORT)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.named_model_speed_some.min(CEILINGS.named_model_speed_some) } }, &self.speed, limits, out, paths::NAMED_MODEL_SPEED)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            model: field::read(field::Bytes { limit: limits.named_model_model.min(CEILINGS.named_model_model) }, limits, reader, paths::NAMED_MODEL_MODEL)?,
-            effort: field::read(field::Optional { item: field::Bytes { limit: limits.named_model_effort_some.min(CEILINGS.named_model_effort_some) } }, limits, reader, paths::NAMED_MODEL_EFFORT)?,
-            speed: field::read(field::Optional { item: field::Bytes { limit: limits.named_model_speed_some.min(CEILINGS.named_model_speed_some) } }, limits, reader, paths::NAMED_MODEL_SPEED)?,
-        })
-    }
-}
-
-// Type: NamedLater.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct NamedLater {
-    pub main: NamedModel,
-    pub subagents: List<NamedModel>,
-}
-
-// Record: NamedLater.
-impl NamedLater {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Named("NamedModel"),
-        skein_codec::bounds::Node::Named("NamedModel"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, named_later_subagents), item: 1, size: size_of::<NamedModel>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 18;
-}
-
-impl Record for NamedLater {
-    type Limits = Limits;
-    const TAIL: Path = paths::NAMED_LATER_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NamedLater")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NamedLater")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.main, limits, out, paths::NAMED_LATER_MAIN)?;
-        field::write(field::Sequence { limit: limits.named_later_subagents.min(CEILINGS.named_later_subagents), minimum: 6, item: field::Nested }, &self.subagents, limits, out, paths::NAMED_LATER_SUBAGENTS)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            main: field::read(field::Nested, limits, reader, paths::NAMED_LATER_MAIN)?,
-            subagents: field::read(field::Sequence { limit: limits.named_later_subagents.min(CEILINGS.named_later_subagents), minimum: 6, item: field::Nested }, limits, reader, paths::NAMED_LATER_SUBAGENTS)?,
-        })
-    }
-}
-
-// Type: NamedLlm.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct NamedLlm {
-    pub account: Option<u32>,
-    pub main: NamedModel,
-    pub subagents: List<NamedModel>,
-    pub later: Option<NamedLater>,
-}
-
-// Record: NamedLlm.
-impl NamedLlm {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Option { item: 0 },
-        skein_codec::bounds::Node::Named("NamedModel"),
-        skein_codec::bounds::Node::Named("NamedModel"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, named_llm_subagents), item: 3, size: size_of::<NamedModel>() },
-        skein_codec::bounds::Node::Named("NamedLater"),
-        skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 42;
-}
-
-impl Record for NamedLlm {
-    type Limits = Limits;
-    const TAIL: Path = paths::NAMED_LLM_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NamedLlm")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NamedLlm")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Optional { item: field::U32 }, &self.account, limits, out, paths::NAMED_LLM_ACCOUNT)?;
-        field::write(field::Nested, &self.main, limits, out, paths::NAMED_LLM_MAIN)?;
-        field::write(field::Sequence { limit: limits.named_llm_subagents.min(CEILINGS.named_llm_subagents), minimum: 6, item: field::Nested }, &self.subagents, limits, out, paths::NAMED_LLM_SUBAGENTS)?;
-        field::write(field::Optional { item: field::Nested }, &self.later, limits, out, paths::NAMED_LLM_LATER)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            account: field::read(field::Optional { item: field::U32 }, limits, reader, paths::NAMED_LLM_ACCOUNT)?,
-            main: field::read(field::Nested, limits, reader, paths::NAMED_LLM_MAIN)?,
-            subagents: field::read(field::Sequence { limit: limits.named_llm_subagents.min(CEILINGS.named_llm_subagents), minimum: 6, item: field::Nested }, limits, reader, paths::NAMED_LLM_SUBAGENTS)?,
-            later: field::read(field::Optional { item: field::Nested }, limits, reader, paths::NAMED_LLM_LATER)?,
-        })
-    }
-}
-
-// Type: RepairGoalSettings.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct RepairGoalSettings {
-    pub charter: u32,
-    pub llm: Option<NamedLlm>,
-    pub priority: u32,
-    pub budget: u64,
-}
-
-// Record: RepairGoalSettings.
-impl RepairGoalSettings {
-    const SHAPE: &'static [skein_codec::bounds::Node] = &[
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Named("NamedLlm"),
-        skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Scalar(4),
-        skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 3, 4] },
-    ];
-
-    /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 59;
-}
-
-impl Record for RepairGoalSettings {
-    type Limits = Limits;
-    const TAIL: Path = paths::REPAIR_GOAL_SETTINGS_TAIL;
-
-    fn encoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RepairGoalSettings")?.encoded)
-    }
-
-    fn decoded_bound(limits: &Limits) -> Option<u64> {
-        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RepairGoalSettings")?.decoded)
-    }
-
-    #[cfg(debug_assertions)]
-    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        let value = Self::read(limits, reader)?;
-        if !reader.is_empty() {
-            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
-        }
-        Ok(value)
-    }
-
-    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::U32, &self.charter, limits, out, paths::REPAIR_GOAL_SETTINGS_CHARTER)?;
-        field::write(field::Optional { item: field::Nested }, &self.llm, limits, out, paths::REPAIR_GOAL_SETTINGS_LLM)?;
-        field::write(field::U32, &self.priority, limits, out, paths::REPAIR_GOAL_SETTINGS_PRIORITY)?;
-        field::write(field::U64, &self.budget, limits, out, paths::REPAIR_GOAL_SETTINGS_BUDGET)?;
-        Ok(())
-    }
-
-    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
-        Ok(Self {
-            charter: field::read(field::U32, limits, reader, paths::REPAIR_GOAL_SETTINGS_CHARTER)?,
-            llm: field::read(field::Optional { item: field::Nested }, limits, reader, paths::REPAIR_GOAL_SETTINGS_LLM)?,
-            priority: field::read(field::U32, limits, reader, paths::REPAIR_GOAL_SETTINGS_PRIORITY)?,
-            budget: field::read(field::U64, limits, reader, paths::REPAIR_GOAL_SETTINGS_BUDGET)?,
-        })
-    }
-}
-
 // Type: RepairSettings.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RepairSettings {
     pub goals: u8,
     pub attempts: u8,
     pub deadline_ms: u64,
-    pub goal: RepairGoalSettings,
 }
 
 // Record: RepairSettings.
@@ -41572,12 +41292,11 @@ impl RepairSettings {
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Named("RepairGoalSettings"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 69;
+    pub const ENCODED_AT_ZERO: u64 = 10;
 }
 
 impl Record for RepairSettings {
@@ -41605,7 +41324,6 @@ impl Record for RepairSettings {
         field::write(field::U8, &self.goals, limits, out, paths::REPAIR_SETTINGS_GOALS)?;
         field::write(field::U8, &self.attempts, limits, out, paths::REPAIR_SETTINGS_ATTEMPTS)?;
         field::write(field::U64, &self.deadline_ms, limits, out, paths::REPAIR_SETTINGS_DEADLINE_MS)?;
-        field::write(field::Nested, &self.goal, limits, out, paths::REPAIR_SETTINGS_GOAL)?;
         Ok(())
     }
 
@@ -41614,7 +41332,6 @@ impl Record for RepairSettings {
             goals: field::read(field::U8, limits, reader, paths::REPAIR_SETTINGS_GOALS)?,
             attempts: field::read(field::U8, limits, reader, paths::REPAIR_SETTINGS_ATTEMPTS)?,
             deadline_ms: field::read(field::U64, limits, reader, paths::REPAIR_SETTINGS_DEADLINE_MS)?,
-            goal: field::read(field::Nested, limits, reader, paths::REPAIR_SETTINGS_GOAL)?,
         })
     }
 }
@@ -41665,7 +41382,7 @@ impl ProjectLanding {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 112;
+    pub const ENCODED_AT_ZERO: u64 = 53;
 }
 
 impl Record for ProjectLanding {
@@ -43535,8 +43252,8 @@ pub struct Follow {
     pub target: FollowTarget,
     pub owner: FollowOwner,
     pub start: FollowStart,
-    pub producer: Option<Box<[u8]>>,
     pub verification: FollowCheck,
+    pub way: Option<Box<[u8]>>,
 }
 
 // Record: Follow.
@@ -43546,10 +43263,10 @@ impl Follow {
         skein_codec::bounds::Node::Named("FollowTarget"),
         skein_codec::bounds::Node::Named("FollowOwner"),
         skein_codec::bounds::Node::Named("FollowStart"),
-        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, follow_producer_some) },
-        skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Named("FollowCheck"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 6] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, follow_way_some) },
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -43582,8 +43299,8 @@ impl Record for Follow {
         field::write(field::Nested, &self.target, limits, out, paths::FOLLOW_TARGET)?;
         field::write(field::Nested, &self.owner, limits, out, paths::FOLLOW_OWNER)?;
         field::write(field::Nested, &self.start, limits, out, paths::FOLLOW_START)?;
-        field::write(field::Optional { item: field::Bytes { limit: limits.follow_producer_some.min(CEILINGS.follow_producer_some) } }, &self.producer, limits, out, paths::FOLLOW_PRODUCER)?;
         field::write(field::Nested, &self.verification, limits, out, paths::FOLLOW_VERIFICATION)?;
+        field::write(field::Optional { item: field::Text { limit: limits.follow_way_some.min(CEILINGS.follow_way_some) } }, &self.way, limits, out, paths::FOLLOW_WAY)?;
         Ok(())
     }
 
@@ -43593,8 +43310,8 @@ impl Record for Follow {
             target: field::read(field::Nested, limits, reader, paths::FOLLOW_TARGET)?,
             owner: field::read(field::Nested, limits, reader, paths::FOLLOW_OWNER)?,
             start: field::read(field::Nested, limits, reader, paths::FOLLOW_START)?,
-            producer: field::read(field::Optional { item: field::Bytes { limit: limits.follow_producer_some.min(CEILINGS.follow_producer_some) } }, limits, reader, paths::FOLLOW_PRODUCER)?,
             verification: field::read(field::Nested, limits, reader, paths::FOLLOW_VERIFICATION)?,
+            way: field::read(field::Optional { item: field::Text { limit: limits.follow_way_some.min(CEILINGS.follow_way_some) } }, limits, reader, paths::FOLLOW_WAY)?,
         })
     }
 }
@@ -45317,9 +45034,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "MoveWork", nodes: MoveWork::SHAPE },
     skein_codec::bounds::Declaration { name: "MovedHead", nodes: MovedHead::SHAPE },
     skein_codec::bounds::Declaration { name: "NamePast", nodes: NamePast::SHAPE },
-    skein_codec::bounds::Declaration { name: "NamedLater", nodes: NamedLater::SHAPE },
-    skein_codec::bounds::Declaration { name: "NamedLlm", nodes: NamedLlm::SHAPE },
-    skein_codec::bounds::Declaration { name: "NamedModel", nodes: NamedModel::SHAPE },
     skein_codec::bounds::Declaration { name: "NeedPart", nodes: NeedPart::SHAPE },
     skein_codec::bounds::Declaration { name: "NewForge", nodes: NewForge::SHAPE },
     skein_codec::bounds::Declaration { name: "NotDrawn", nodes: NotDrawn::SHAPE },
@@ -45406,7 +45120,6 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RemoveDevice", nodes: RemoveDevice::SHAPE },
     skein_codec::bounds::Declaration { name: "RemoveForge", nodes: RemoveForge::SHAPE },
     skein_codec::bounds::Declaration { name: "RemoveRefused", nodes: RemoveRefused::SHAPE },
-    skein_codec::bounds::Declaration { name: "RepairGoalSettings", nodes: RepairGoalSettings::SHAPE },
     skein_codec::bounds::Declaration { name: "RepairSettings", nodes: RepairSettings::SHAPE },
     skein_codec::bounds::Declaration { name: "Repairing", nodes: Repairing::SHAPE },
     skein_codec::bounds::Declaration { name: "Replace", nodes: Replace::SHAPE },
@@ -45632,6 +45345,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.finding_detail_outlook,
     CEILINGS.finding_repair_more,
     CEILINGS.finding_repair_words,
+    CEILINGS.finding_repair_way_some,
     CEILINGS.escalate_more,
     CEILINGS.escalate_question,
     CEILINGS.escalate_context,
@@ -45963,11 +45677,6 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.landing_rule_gates,
     CEILINGS.landing_rule_approvals,
     CEILINGS.landing_rule_sets,
-    CEILINGS.named_model_model,
-    CEILINGS.named_model_effort_some,
-    CEILINGS.named_model_speed_some,
-    CEILINGS.named_later_subagents,
-    CEILINGS.named_llm_subagents,
     CEILINGS.settings_gate_report_artifact,
     CEILINGS.settings_gate_report_fuzzy_some,
     CEILINGS.settings_gate_report_matched_some,
@@ -46000,7 +45709,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.follow_skip_reason,
     CEILINGS.follow_check_workflow,
     CEILINGS.follow_check_artifact,
-    CEILINGS.follow_producer_some,
+    CEILINGS.follow_way_some,
     CEILINGS.follow_parity_run,
     CEILINGS.follow_view_source,
     CEILINGS.follow_view_source_branch,

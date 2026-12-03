@@ -81,6 +81,15 @@ const FOLD: &[FixtureEdit] = &[
     },
 ];
 
+const FOLLOW_WAY: &[u8] = b"follow way\n";
+const FOLLOW_REWRITE: &[FixtureEdit] = &[FixtureEdit {
+    path: "1/sets.json",
+    // The fold's after digest is this rewrite's before digest.
+    before: "7b9a72466d3960eb2aacccfc848939453490db0678bd4725def3f789b891c919",
+    after: Some("e5af00438419e210c43217ababc9b19eda2e6b5027081cef89936dfb205ea972"),
+}];
+const EXCEPTIONS: &[&[FixtureEdit]] = &[FOLD, FOLLOW_REWRITE];
+
 fn settings(path: &str) -> String {
     format!("{}settings/{path}", FORMATS[1])
 }
@@ -94,7 +103,7 @@ fn the_whole_pinned_fold_passes() {
     let (rewrite, remove) = fold_paths();
     let base = files(&[(&rewrite, FOLD_BEFORE), (&remove, FOLD_GONE)]);
     let tree = files(&[(&rewrite, FOLD_AFTER)]);
-    assert_eq!(check(&base, &tree, FOLD), Vec::<String>::new());
+    assert_eq!(check(&base, &tree, &[FOLD]), Vec::<String>::new());
 }
 
 #[test]
@@ -103,7 +112,7 @@ fn a_partial_fold_exempts_no_edit() {
     let base = files(&[(&rewrite, FOLD_BEFORE), (&remove, FOLD_GONE)]);
     let tree = files(&[(&rewrite, FOLD_AFTER), (&remove, FOLD_GONE)]);
     assert_eq!(
-        check(&base, &tree, FOLD),
+        check(&base, &tree, &[FOLD]),
         [format!("{rewrite}: changed since its release; a format's fixtures are never edited")]
     );
 }
@@ -115,7 +124,7 @@ fn other_bytes_at_the_pinned_path_exempt_no_edit() {
         let base = files(&[(&rewrite, before), (&remove, FOLD_GONE)]);
         let tree = files(&[(&rewrite, after)]);
         assert_eq!(
-            check(&base, &tree, FOLD),
+            check(&base, &tree, &[FOLD]),
             [
                 format!("{rewrite}: changed since its release; a format's fixtures are never edited"),
                 format!("{remove}: removed since its release; a format's fixtures are never edited"),
@@ -131,7 +140,7 @@ fn the_fold_does_not_exempt_an_unlisted_fixture() {
     let base = files(&[(&rewrite, FOLD_BEFORE), (&remove, FOLD_GONE), (&unlisted, KEPT_BYTES)]);
     let tree = files(&[(&rewrite, FOLD_AFTER), (&unlisted, CHANGED_BYTES)]);
     assert_eq!(
-        check(&base, &tree, FOLD),
+        check(&base, &tree, &[FOLD]),
         [format!("{unlisted}: changed since its release; a format's fixtures are never edited")]
     );
 }
@@ -142,7 +151,7 @@ fn the_pinned_fixture_cannot_change_after_the_fold() {
     let base = files(&[(&rewrite, FOLD_AFTER)]);
     let tree = files(&[(&rewrite, CHANGED_BYTES)]);
     assert_eq!(
-        check(&base, &tree, FOLD),
+        check(&base, &tree, &[FOLD]),
         [format!("{rewrite}: changed since its release; a format's fixtures are never edited")]
     );
 }
@@ -154,8 +163,40 @@ fn a_fixture_added_after_the_fold_cannot_be_removed() {
     let base = files(&[(&rewrite, FOLD_AFTER), (&added, KEPT_BYTES)]);
     let tree = files(&[(&rewrite, FOLD_AFTER)]);
     assert_eq!(
-        check(&base, &tree, FOLD),
+        check(&base, &tree, &[FOLD]),
         [format!("{added}: removed since its release; a format's fixtures are never edited")]
+    );
+}
+
+fn check_follow_rewrite(path: &str, before: &[u8], after: &[u8]) -> Vec<String> {
+    check(&files(&[(path, before)]), &files(&[(path, after)]), EXCEPTIONS)
+}
+
+#[test]
+fn the_pinned_follow_rewrite_passes_independently_of_the_fold() {
+    let (rewrite, _) = fold_paths();
+    assert_eq!(check_follow_rewrite(&rewrite, FOLD_AFTER, FOLLOW_WAY), Vec::<String>::new());
+}
+
+#[test]
+fn the_follow_rewrite_refuses_other_before_or_after_bytes() {
+    let (rewrite, _) = fold_paths();
+    for (before, after) in [(CHANGED_BYTES, FOLLOW_WAY), (FOLD_AFTER, CHANGED_BYTES), (FOLLOW_WAY, FOLD_AFTER)] {
+        assert_eq!(
+            check_follow_rewrite(&rewrite, before, after),
+            [format!("{rewrite}: changed since its release; a format's fixtures are never edited")]
+        );
+    }
+}
+
+#[test]
+fn the_follow_rewrite_does_not_exempt_another_fixture() {
+    let (rewrite, other) = fold_paths();
+    let base = files(&[(&rewrite, FOLD_AFTER), (&other, FOLD_GONE)]);
+    let tree = files(&[(&rewrite, FOLLOW_WAY), (&other, CHANGED_BYTES)]);
+    assert_eq!(
+        check(&base, &tree, EXCEPTIONS),
+        [format!("{other}: changed since its release; a format's fixtures are never edited")]
     );
 }
 

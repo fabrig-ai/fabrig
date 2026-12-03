@@ -26,7 +26,7 @@ Product decision or bigger issue the red surfaces: `escalate` with `because` `de
 
 Flake: a failure of load or of the machine that failed again alone; `drop` it, saying so.
 
-On a refusal, do what its words say. Escalate if told `ask before repairing` or if funds are short. At the live repair cap, wait for a repair to end. If an escalation is still open, wait for its answer. On an overturned repair, `cancel` its task if it is still live.
+A repair starts your default way, the first your grant names that is offered for a start. Name `way` for another way your grant names when it fits better. On a refusal, do what its words say. Escalate if told `ask before repairing` or if funds are short. At the live repair cap, wait for a repair to end. If an escalation is still open, wait for its answer. On an overturned repair, `cancel` its task if it is still live.
 
 Open the words of each start with a title line: at most 60 characters naming the work in plain words, with no draft codes or internal names, as Store shape · history in task logs; the rest follows on the lines below.
 

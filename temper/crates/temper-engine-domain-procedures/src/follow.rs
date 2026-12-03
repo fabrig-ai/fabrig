@@ -1,5 +1,5 @@
 //! Follow procedure's next decision, including its owner act and ordered delegate batch.
-use crate::change::{self, ChangeOrigin};
+use crate::change;
 use alloc::boxed::Box;
 use forge::commit_text;
 use forge::follows::FollowQuestion;
@@ -9,11 +9,11 @@ use jig_domain_contract::procedures::{self, Delegate, Dependency, ProcedureStep,
 use jig_domain_core_vocabulary::{people, tasks};
 use skein_forge::api::Commit;
 use skein_lib::{Env, List};
-use temper_engine_domain_boundary as boundary;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_change as forge_change;
 use temper_engine_domain_limits::Limits;
-use temper_engine_domain_translate::{CHANGE_CODE, change_llm, change_plan::prepared_parameter_conflict};
+use temper_engine_domain_translate::{CHANGE_CODE, change_plan::prepared_parameter_conflict};
+use temper_engine_domain_ways::{Resolved, work};
 mod acts;
 
 fn record_end(entry: &mut forge::FollowEntry, end: &tasks::Ending, role_owned: bool) {
@@ -165,21 +165,45 @@ fn delegate(
     setting: &forge::settings::Follow,
     spend: u64,
     count: u32,
+    resolved: &Resolved,
 ) -> Option<Delegate> {
     let target = forge.repository(setting.target.repository)?;
     let base = Box::from(branch(&setting.target.branch, target));
-    let mut call = boundary::ChangeCall::words(b"Follow".as_slice().into(), None);
-    if let Some(producer) = &setting.producer {
-        (call.producer, call.llm) = change_llm::read(producer)?;
+    let recipe = resolved.recipes.named(&resolved.start).expect("resolution includes the start recipe");
+    let tasks_left = context.tasks_left.checked_div(count)?;
+    if tasks_left == 1 || context.authority.delegation.depth == 1 {
+        return None;
     }
-    // Up is encoded by parameter 18, not parameter 14.
-    call.questions = Some(boundary::ChangeQuestions::None);
-    let mut context = context.clone();
-    context.tasks_left = context.tasks_left.checked_div(count)?;
-    let origin = ChangeOrigin { authority: context.authority.clone(), tasks_left: context.tasks_left, source: None };
-    let mut member = change::chat_change(forge, connector, env, &origin, &call, target, base, None, spend).ok()?;
-    member.authority.grants =
-        change::change_grants(connector, env, target, &context.authority.grants, true, false).ok()?;
+    let mut authority = context.authority.clone();
+    authority.grants = change::change_grants(connector, env, target, &authority.grants, true, false).ok()?;
+    authority.delegation.tasks = tasks_left;
+    authority.notes = tasks::Scopes(0);
+    authority.note_resources = Box::new([]);
+    let budget = work::budget(&mut authority, recipe, Some(tasks::TemplateBudget::Amount(spend)));
+    if authority.budget.spend <= forge.minimum_run_spend() {
+        return None;
+    }
+    authority.delegation.tasks = change::change_task_limit(env).min(authority.delegation.tasks);
+    authority.delegation.depth = 2.min(authority.delegation.depth);
+    let call = work::creation(row.project, Box::new([]));
+    let parameters =
+        work::change_parameters(forge::routing::change_parameters(connector, target.provider, base), b"", recipe);
+    let mut member = work::fill(
+        recipe,
+        work::MemberValues {
+            call: &call,
+            charter: None,
+            executor: tasks::Executor::Procedure { connector, code: CHANGE_CODE },
+            authority,
+            budget,
+            llm: None,
+            ignored: Box::new([]),
+            parameters,
+            first: true,
+        },
+    )
+    .delegate;
+    member.recipes = Some(Box::new(resolved.recipes.clone()));
     member.spec = describe(forge, env, row, core::slice::from_ref(entry), member.spec)?;
     Some(member)
 }
@@ -631,6 +655,7 @@ pub fn plan(
     connector: u16,
     env: &Env<Limits>,
     context: &tasks::RunContext,
+    resolved: &Resolved,
 ) -> Result<Option<Plan>, Box<[u8]>> {
     let task = context.task;
     let Some(mut row) = forge.follow_task(task).cloned() else { return Ok(None) };
@@ -698,7 +723,7 @@ pub fn plan(
         }
         if entry.change.is_none() && batch.room() > 0 {
             let Some(mut member) =
-                delegate(forge, connector, env, &delegation, &row, entry, &setting, spend, count.max(1))
+                delegate(forge, connector, env, &delegation, &row, entry, &setting, spend, count.max(1), resolved)
             else {
                 return Err(
                     b"the follow cannot fund or describe its next change within its authority and specification bound"

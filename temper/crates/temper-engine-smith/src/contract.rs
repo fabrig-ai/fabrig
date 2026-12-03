@@ -31,6 +31,7 @@ pub(crate) const KEPT: &[&str] = &[
     include_str!("../contract/host-tools-v20.txt"),
     include_str!("../contract/host-tools-v21.txt"),
     include_str!("../contract/host-tools-v22.txt"),
+    include_str!("../contract/host-tools-v23.txt"),
 ];
 const ADAPTERS: &[Adapter] = &[
     Adapter { version: 10, tool: b"note", map: identity },
@@ -52,6 +53,29 @@ const ADAPTERS: &[Adapter] = &[
     // v19 adds the deferral act; existing finding calls need no rewrite.
     Adapter { version: 17, tool: b"finding", map: identity },
     Adapter { version: 18, tool: b"finding", map: identity },
+    // Repairs may name a way; earlier finding calls already omit it.
+    Adapter { version: 19, tool: b"finding", map: identity },
+    Adapter { version: 20, tool: b"finding", map: identity },
+    Adapter { version: 21, tool: b"finding", map: identity },
+    Adapter { version: 22, tool: b"finding", map: identity },
+    // The follow declaration is shorter without changing what it takes.
+    Adapter { version: 6, tool: b"follow", map: identity },
+    Adapter { version: 7, tool: b"follow", map: identity },
+    Adapter { version: 8, tool: b"follow", map: identity },
+    Adapter { version: 9, tool: b"follow", map: identity },
+    Adapter { version: 10, tool: b"follow", map: identity },
+    Adapter { version: 11, tool: b"follow", map: identity },
+    Adapter { version: 12, tool: b"follow", map: identity },
+    Adapter { version: 13, tool: b"follow", map: identity },
+    Adapter { version: 14, tool: b"follow", map: identity },
+    Adapter { version: 15, tool: b"follow", map: identity },
+    Adapter { version: 16, tool: b"follow", map: identity },
+    Adapter { version: 17, tool: b"follow", map: identity },
+    Adapter { version: 18, tool: b"follow", map: identity },
+    Adapter { version: 19, tool: b"follow", map: identity },
+    Adapter { version: 20, tool: b"follow", map: identity },
+    Adapter { version: 21, tool: b"follow", map: identity },
+    Adapter { version: 22, tool: b"follow", map: identity },
     Adapter { version: 6, tool: b"read_forge", map: identity },
     Adapter { version: 6, tool: b"read_issues", map: identity },
     Adapter { version: 6, tool: b"read_ci", map: identity },

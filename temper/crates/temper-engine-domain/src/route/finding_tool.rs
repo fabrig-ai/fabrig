@@ -109,7 +109,7 @@ pub(crate) fn call(
             return;
         }
         FindingCall::Show { number } => {
-            let funds = findings::triager_funds(domain, project, named);
+            let funds = findings::triager_funds(domain, env, project, named, roster);
             let finding =
                 match findings::read_by(domain, env, project, number, by, roster, Some(&caller.context), funds) {
                     Some(finding) => Some(Box::new(finding)),

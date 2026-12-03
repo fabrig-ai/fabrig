@@ -155,7 +155,7 @@ record BlamedGoal { goal: u64 milestone: option u64 person: option u64 }
 record BlamedLanding { commit: fixed 32 goals: list 64 BlamedGoal }
 record FindingBlame { strength: BlameStrength landings: list 256 BlamedLanding }
 record FindingDetail { row: FindingRow body: text 4096 filer: Filer blame: option FindingBlame outlook: text 1024 = "" }
-record FindingRepair { more: list 15 u32 words: text 4096 answered: option u64 = none }
+record FindingRepair { more: list 15 u32 words: text 4096 answered: option u64 = none way: option text 32 = none }
 enum EscalateBecause { class, decision }
 record Escalate { more: list 15 u32 question: text 400 context: text 4096 choices: list 6 text 120 noun: text 64 phrase: text 180 repair: option u8 because: EscalateBecause }
 record FindingBlameAct { landing: option bytes 32 why: text 200 }
@@ -672,11 +672,7 @@ enum SettingsLandingWay { queue, turn }
 enum SettingsLandingWait { cleared, landed }
 record SettingsFlakeRerun { processes: u32 }
 enum SettingsFlakes { never, rerun: SettingsFlakeRerun }
-record NamedModel { model: bytes 4096 effort: option bytes 32 speed: option bytes 32 = none }
-record NamedLater { main: NamedModel subagents: list 64 NamedModel }
-record NamedLlm { account: option u32 main: NamedModel subagents: list 64 NamedModel later: option NamedLater }
-record RepairGoalSettings { charter: u32 llm: option NamedLlm priority: u32 budget: u64 }
-record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 goal: RepairGoalSettings }
+record RepairSettings { goals: u8 attempts: u8 deadline_ms: u64 }
 record ProjectLanding { by: SettingsLandingWay batch: u16 combine_main: SettingsCombine combine_other: SettingsCombine landing_attempts: u8 gate_retries: u8 gate_timeout_ms: u64 tier_retries: u8 verification_bound_ms: u64 wait: SettingsLandingWait repairs: option RepairSettings flakes: option SettingsFlakes = none hook_timeout_max_seconds: u32 = 3600 temper_dir_sign_off: bool = true copy_idle_ask_seconds: u32 = 259200 live_copies_per_person: u16 = 16 }
 enum SettingsReportFormat { junit, lines }
 record SettingsGateReport {
@@ -724,7 +720,7 @@ enum FollowOwner { person: FollowPerson task: FollowOwnerTask }
 enum FollowStart { owner, code }
 enum FollowFormat { junit, lines }
 record FollowCheck { workflow: bytes 256 artifact: bytes 256 format: FollowFormat }
-record Follow { source: FollowSource target: FollowTarget owner: FollowOwner start: FollowStart producer: option bytes 8192 verification: FollowCheck }
+record Follow { source: FollowSource target: FollowTarget owner: FollowOwner start: FollowStart dropped producer: option bytes 8192 = none verification: FollowCheck way: option text 32 = none }
 enum FollowState { not_made, waits_word, held_by_owner: FollowWords, waits_for: FollowWait, producing, held: FollowWords, ended: FollowWords }
 record FollowEntry { after: fixed 32 change: option u64 state: FollowState }
 enum FollowVerdict { passed, failing: FollowFailing, many }

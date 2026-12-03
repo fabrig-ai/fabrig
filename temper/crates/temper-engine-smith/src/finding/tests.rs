@@ -92,9 +92,9 @@ fn repair_and_blame_answers_use_only_the_kept_reply_context() {
             f::FindingDone::Repaired(40),
             [5, 7].as_slice().into(),
             None,
-            "Repair goal 40 made for findings 3/12, 3/5, 3/7.",
+            "Repair started for findings 3/12, 3/5, 3/7: task 40.",
         ),
-        (f::FindingDone::Repaired(40), Box::default(), None, "Repair goal 40 made for findings 3/12."),
+        (f::FindingDone::Repaired(40), Box::default(), None, "Repair started for findings 3/12: task 40."),
         (f::FindingDone::Escalated(41), [5].as_slice().into(), None, "Escalation 41 made for findings 3/12, 3/5."),
         (
             f::FindingDone::Blamed,
@@ -146,6 +146,7 @@ fn every_finding_act_decodes_its_minimum_shape_and_names_a_wrong_member() {
             Call::Triage {
                 number: 3,
                 act: f::Triage::Repair(f::RepairAct {
+                    way: None,
                     answered: None,
                     more: Box::new([5]),
                     words: b"fix these".as_slice().into(),
@@ -258,6 +259,7 @@ fn finding_forms() {
         b"mine",
         b"numbers",
         b"words",
+        b"way",
         b"commit",
     ] {
         assert!(properties.field(field).unwrap().is_some());
@@ -685,5 +687,26 @@ fn finding_show_and_list_print_every_delivery_state() {
             "triager (-, {holder_words})\n2/174 new red high - {holder_words} {short}: Red after landing on main: tier slow"
         );
         assert_eq!(core::str::from_utf8(list.text()).unwrap(), expected);
+    }
+}
+
+#[test]
+fn repair_way_is_optional_and_bounded_in_bytes() {
+    for (name, fits) in [("", false), ("goal", true), ("éééééééééééééééé", true), ("ééééééééééééééééx", false)]
+    {
+        let input = skein_lib::bytes::concat(&[
+            br#"{"act":"repair","numbers":[4],"words":"fix","way":""#,
+            name.as_bytes(),
+            br#""}"#,
+        ]);
+        let decoded = decided(b"finding", &input);
+        if fits {
+            let engine::Tool::Finding(Call::Triage { act: f::Triage::Repair(act), .. }) = decoded.unwrap().tool else {
+                panic!("a repair")
+            };
+            assert_eq!(act.way.as_deref(), Some(name.as_bytes()));
+        } else {
+            assert!(decoded.is_err(), "name outside the byte bounds");
+        }
     }
 }

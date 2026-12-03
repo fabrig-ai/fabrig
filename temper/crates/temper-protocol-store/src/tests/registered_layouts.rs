@@ -3,6 +3,64 @@
 
 use skein_codec::Record;
 #[test]
+fn a_follow_written_with_a_producer_reads_with_no_way() {
+    use crate::v25 as w;
+    use skein_codec::{
+        layout::{Plan, Workspace},
+        schema,
+    };
+    use temper_engine_domain_forge_vocabulary as d;
+    const PRODUCER: &[u8] = b"6;3.1;";
+    let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
+    let follow = family.current.lines().find(|line| line.starts_with("record Follow {")).unwrap();
+    let tombstone = "dropped producer: option bytes 8192 = none";
+    assert!(follow.contains(tombstone), "the Follow producer tombstone stays");
+    let before = family.current.replace(
+        follow,
+        &follow.replace(tombstone, "producer: option bytes 8192").replace(" way: option text 32 = none", ""),
+    );
+    let old = schema::parse(before.as_bytes()).unwrap();
+    let new = schema::parse(family.current.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"setting")).unwrap();
+    let new_root = new.root(b"Row", Some(b"setting")).unwrap();
+    let mut follow = super::settings::follow_value();
+    follow.way = None;
+    let record = crate::generated::store::follow_to_record(&follow).unwrap();
+    let current = record.encode(&w::CEILINGS).unwrap();
+    // Write the earlier Follow in its field order, including a present producer,
+    // and use the unchanged setting envelope around it.
+    let old_follow = [
+        record.source.encode(&w::CEILINGS).unwrap().as_ref(),
+        record.target.encode(&w::CEILINGS).unwrap().as_ref(),
+        record.owner.encode(&w::CEILINGS).unwrap().as_ref(),
+        record.start.encode(&w::CEILINGS).unwrap().as_ref(),
+        &[1],
+        &u32::try_from(PRODUCER.len()).unwrap().to_be_bytes(),
+        PRODUCER,
+        record.verification.encode(&w::CEILINGS).unwrap().as_ref(),
+    ]
+    .concat();
+    let keep = d::Stored::Setting(d::settings::SettingRow {
+        key: d::settings::SettingKey { kind: 12, scope: 2, number: 1, slot: d::settings::SettingSlot::Change },
+        edit: d::settings::Edit::Set(d::settings::SizedValue {
+            size: u32::try_from(old_follow.len()).unwrap(),
+            value: d::settings::Value::Follow(follow),
+        }),
+    });
+    let bytes = crate::records::encode(&keep);
+    let offset = bytes.windows(current.len()).position(|field| field == current.as_ref()).expect("inline Follow");
+    let earlier = [&bytes[..offset], &old_follow, &bytes[offset + current.len()..]].concat();
+    let plan = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("derive the tombstone and default");
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let mut converted = skein_lib::Buffer::with_capacity(4096);
+    plan.convert(&earlier, &mut converted, &mut work).unwrap();
+    let limits = &super::fixtures::LIMITS;
+    let bounds = crate::bounds(limits, limits.client.op_bytes).unwrap();
+    assert_eq!(crate::records::decode(converted.as_slice(), &bounds), Ok(keep));
+}
+
+#[test]
 fn an_earlier_finding_reply_keeps_its_result_and_defaults_repair_and_blame_context() {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},

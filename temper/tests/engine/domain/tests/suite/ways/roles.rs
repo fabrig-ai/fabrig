@@ -1,4 +1,4 @@
-//! Standing roles and follow producers keep their first charter's place in the reader's view.
+//! Live standing roles keep their first charter's place in the reader's view; follows are not roles.
 use super::*;
 use jig_domain_tasks as tasks;
 use temper_client_protocol_wire::v1::Record as CodecRecord;
@@ -6,7 +6,7 @@ use temper_engine_domain_world::oracle;
 
 const CHARTERS: u32 = 20;
 
-fn follow(producer: Option<&[u8]>) -> settings::Follow {
+fn follow(way: Option<&[u8]>) -> settings::Follow {
     settings::Follow {
         source: settings::FollowSource {
             repository: skein_forge::api::Repository { forge: FORGE, repository: 3 },
@@ -19,7 +19,7 @@ fn follow(producer: Option<&[u8]>) -> settings::Follow {
         },
         owner: settings::FollowOwner::Person(1),
         start: settings::FollowStart::Owner,
-        producer: producer.map(Box::from),
+        way: way.map(Box::from),
         check: settings::FollowCheck {
             workflow: b"tests.yml".as_slice().into(),
             artifact: b"results".as_slice().into(),
@@ -28,14 +28,15 @@ fn follow(producer: Option<&[u8]>) -> settings::Follow {
     }
 }
 
-fn driver(producers: &[(u32, Option<&[u8]>)]) -> (Driver, jig_domain_core::Template) {
+fn driver(follows: &[(u32, Option<&[u8]>)]) -> (Driver, jig_domain_core::Template) {
     let mut limits = kinds::limits();
     limits.tasks.charters = CHARTERS;
-    limits.tasks.tasks = 8;
-    limits.tasks.project_tasks = 8;
-    limits.tasks.project_goals = 8;
+    limits.tasks.tasks = CHARTERS + 4;
+    limits.tasks.project_tasks = CHARTERS + 4;
+    limits.tasks.project_goals = CHARTERS + 4;
     limits.people.requests = 16;
-    limits.people.inbox_tasks = 16;
+    limits.people.inbox_tasks = 2 * limits.tasks.tasks;
+    limits.people.inbox_recipients = 256;
     limits.documents.executors = CHARTERS;
     limits.authority.executors = CHARTERS;
     limits.tasks.executor_kinds = CHARTERS;
@@ -75,12 +76,12 @@ fn driver(producers: &[(u32, Option<&[u8]>)]) -> (Driver, jig_domain_core::Templ
     let mut bootstrap = Driver::cold(Store::with_limits(&limits), oracle::config::copy(&config), &limits);
     bootstrap.settle();
     let mut store = bootstrap.take_store();
-    // Restore current kind 12 values; no follow changes need to run to read their producers.
+    // Restore current kind 12 values; these do not give roles of their own.
     store.seed(
-        producers
+        follows
             .iter()
-            .map(|(number, producer)| {
-                let value = follow(*producer);
+            .map(|(number, way)| {
+                let value = follow(*way);
                 engine::Record::Forge {
                     row: Box::new(forge::Stored::Setting(settings::SettingRow {
                         key: settings::SettingKey {
@@ -210,25 +211,13 @@ fn cards(driver: &mut Driver, session: u64) -> Vec<(u32, String, String)> {
 }
 
 #[test]
-fn roles_append_live_standing_charters_then_follow_producers_once_in_source_order() {
-    // Insert out of number order; 13 is both a standing charter and a follow producer.
-    let (mut driver, template) = driver(&[
-        (9, Some(b"16;;")),
-        (1, None),
-        (2, Some(b";;")),
-        (8, Some(b"18;0.1;")),
-        (3, Some(b"2;;")),
-        (4, Some(b"1;;")),
-        (5, Some(b"21;;")), // Not held in settings.
-        (6, Some(b"13;;")),
-        (7, Some(b"")),
-        (10, Some(b"18;;")),
-    ]);
+fn roles_append_live_standing_charters_once_and_no_follows() {
+    let (mut driver, template) = driver(&[(1, Some(b"change")), (2, None)]);
     let session = driver.session();
     let role = start(&mut driver, session, &template, 50, 13);
     assert_eq!(driver.task(role).expect("live role").label, 3);
     let initial = cards(&mut driver, session);
-    assert_eq!(initial.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13, 18, 16]);
+    assert_eq!(initial.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13]);
     assert_eq!(initial[3].1, "Status agent");
     assert_eq!(initial[4].1, "Standing role");
     assert_eq!(initial[4].2, "For each standing role: owns its work for the project's life and keeps its Now");
@@ -242,30 +231,24 @@ fn roles_append_live_standing_charters_then_follow_producers_once_in_source_orde
     let ended = start(&mut driver, session, &template, 56, 15);
     cancel(&mut driver, session, 57, ended);
     let got = cards(&mut driver, session);
-    assert_eq!(got.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13, 14, 18, 16]);
+    assert_eq!(got.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13, 14]);
     assert_eq!(got[4], initial[4], "two roles under 13 still give one card");
     assert_eq!(got[5].1, "Standing role");
     assert_eq!(
         got[5].2,
         "For each standing role: Routes what comes in to its area's owner, and triages what fits no area."
     );
-    for (number, name, who) in &got[6..] {
-        assert_eq!(name, "Follow's coding agent");
-        let words = if *number == 16 {
-            "For each follow change: Keeps its area's port in step with its source."
-        } else {
-            "For each follow change: Keep this project's work in order."
-        };
-        assert_eq!(who, words);
-    }
 }
 
 #[test]
 fn roles_have_room_for_every_configured_charter_not_just_sixteen_cards() {
-    let producers: Vec<_> = (1..=CHARTERS).map(|number| (number, format!("{number};;"))).collect();
-    let follows: Vec<_> = producers.iter().map(|(number, spelling)| (*number, Some(spelling.as_bytes()))).collect();
-    let (mut driver, _) = driver(&follows);
+    let (mut driver, template) = driver(&[]);
     let session = driver.session();
+    for number in 1..=CHARTERS {
+        if ![1, 2, 4, 9].contains(&number) {
+            start(&mut driver, session, &template, u8::try_from(number).unwrap() + 50, number);
+        }
+    }
     let got = cards(&mut driver, session);
     assert_eq!(got.len(), usize::try_from(CHARTERS).expect("charter bound"));
     let mut numbers: Vec<_> = got.iter().map(|(number, _, _)| *number).collect();

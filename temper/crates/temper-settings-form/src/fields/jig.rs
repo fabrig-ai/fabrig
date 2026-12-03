@@ -1,5 +1,5 @@
 use super::{Bound, Choice, Field, Form, Limit, Shape, Value, Width, Word};
-pub static FORMS: [Form; 102] = [
+pub static FORMS: [Form; 101] = [
     Form { shape: Shape::File, name: b"file", choice: Choice::Every, line: b"`settings apply`/`settings propose` file." },
     Form { shape: Shape::Item, name: b"item", choice: Choice::Every, line: b"`setting` plus exactly one `set`/`edit`/`overlay`/`remove`/`reset`." },
     Form { shape: Shape::Setting, name: b"setting", choice: Choice::Every, line: b"Kind and number; project for project settings." },
@@ -115,8 +115,7 @@ pub static FORMS: [Form; 102] = [
     Form { shape: Shape::ProjectWords, name: b"project-words", choice: Choice::Every, line: b"How work runs headline and lede; default: way's words." },
     Form { shape: Shape::ProjectLanding, name: b"project-landing", choice: Choice::Every, line: b"Landing: next start. Copy bounds: live." },
     Form { shape: Shape::LandingFlakes, name: b"landing-flakes", choice: Choice::One { words: &[Word { word: b"none", line: b"No known-flake gate reruns or delivery flake findings." }] }, line: b"String `none` or object `{\"rerun\": N}`." },
-    Form { shape: Shape::RepairSettings, name: b"repairs", choice: Choice::Every, line: b"Repair goals." },
-    Form { shape: Shape::RepairGoalSettings, name: b"repair-goal", choice: Choice::Every, line: b"Agent goal." },
+    Form { shape: Shape::RepairSettings, name: b"repairs", choice: Choice::Every, line: b"Repair limits." },
     Form { shape: Shape::ProjectGates, name: b"project-gates", choice: Choice::Every, line: b"Gates and tiers at next start." },
     Form { shape: Shape::LandingCombineSettings, name: b"landing-combine-settings", choice: Choice::Every, line: b"How trains combine changes." },
     Form { shape: Shape::RepositoryGatesSettings, name: b"repository-gates", choice: Choice::Every, line: b"Test gates and tiers." },
@@ -136,7 +135,7 @@ pub static FORMS: [Form; 102] = [
     Form { shape: Shape::TemperLimits, name: b"temper-limits", choice: Choice::List { item: Shape::LimitOverride, bound: Bound::Most(256) }, line: b"Application kind 22; as limits." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
-pub static FIELDS: [Field; 390] = [
+pub static FIELDS: [Field; 385] = [
     Field {
         shape: Shape::File,
         name: b"items",
@@ -1435,7 +1434,7 @@ pub static FIELDS: [Field; 390] = [
     Field { shape: Shape::Follow, name: b"target", value: Value::Shape(Shape::FollowTarget), list: None, null: false, line: b"Owned target; repository and branch fixed once accepted." },
     Field { shape: Shape::Follow, name: b"owner", value: Value::Shape(Shape::FollowOwner), list: None, null: false, line: b"Follow changes' owner; required." },
     Field { shape: Shape::Follow, name: b"start", value: Value::Words(&[Word { word: b"owner", line: b"Wait for owner (default)." }, Word { word: b"code", line: b"Start after the previous change lands." }]), list: None, null: false, line: b"When changes start; absent/empty: owner." },
-    Field { shape: Shape::Follow, name: b"producer", value: Value::Text(Bound::Most(8192)), list: None, null: false, line: b"Change parameter 11, C;P;R. Absent/empty: change charter and its defaults." },
+    Field { shape: Shape::Follow, name: b"way", value: Value::Text(Bound::Most(32)), list: None, null: false, line: b"An offered way whose start is a change, not a landing exit. Absent/empty: the project's default way." },
     Field { shape: Shape::Follow, name: b"check", value: Value::Shape(Shape::FollowCheck), list: None, null: false, line: b"Required follow check." },
     Field { shape: Shape::FollowSource, name: b"forge", value: Value::Integer(Width::U16), list: None, null: false, line: b"Forge number." },
     Field { shape: Shape::FollowSource, name: b"repository", value: Value::Integer(Width::U32), list: None, null: false, line: b"Repository id on this forge." },
@@ -1486,11 +1485,6 @@ pub static FIELDS: [Field; 390] = [
     Field { shape: Shape::RepairSettings, name: b"repair_goals", value: Value::Integer(Width::U8), list: None, null: false, line: b"Optional; 1 to 16; default 2." },
     Field { shape: Shape::RepairSettings, name: b"repair_attempts", value: Value::Integer(Width::U8), list: None, null: false, line: b"Optional; 1 to 8; default 2." },
     Field { shape: Shape::RepairSettings, name: b"repair_deadline_ms", value: Value::Integer(Width::U64), list: None, null: false, line: b"Optional; 3600000 to 604800000; default 86400000 (24h)." },
-    Field { shape: Shape::RepairSettings, name: b"goal", value: Value::Shape(Shape::RepairGoalSettings), list: None, null: false, line: b"Required." },
-    Field { shape: Shape::RepairGoalSettings, name: b"charter", value: Value::Integer(Width::U32), list: None, null: false, line: b"Required; deployment agent charter." },
-    Field { shape: Shape::RepairGoalSettings, name: b"llm", value: Value::Shape(Shape::Llm), list: None, null: true, line: b"Optional; template llm; null/absent: charter default." },
-    Field { shape: Shape::RepairGoalSettings, name: b"priority", value: Value::Integer(Width::U32), list: None, null: false, line: b"Required; tracked priority." },
-    Field { shape: Shape::RepairGoalSettings, name: b"budget", value: Value::Integer(Width::U64), list: None, null: false, line: b"Required; above rules.minimum_run_spend." },
 
     Field { shape: Shape::ProjectGates, name: b"repositories", value: Value::Shape(Shape::RepositoryGatesSettings), list: Some(Bound::Most(jig_client_protocol_wire::CEILINGS.application_value_bytes)), null: false, line: b"Required; unique project repos; encoding fits settings carrier." },
     Field { shape: Shape::LandingCombineSettings, name: b"main", value: Value::Words(&[Word { word: b"merge", line: b"" }, Word { word: b"squash", line: b"" }]), list: None, null: false, line: b"Optional; default merge." },

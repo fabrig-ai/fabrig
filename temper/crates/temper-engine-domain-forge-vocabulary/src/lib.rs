@@ -598,12 +598,6 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 }
                 Some(held)
             }
-            settings::Edit::Set(settings::SizedValue { value: settings::Value::Landing(value), .. }) => {
-                match &value.repairs {
-                    Some(repairs) => settings::repairs_heap(repairs),
-                    None => Some(0),
-                }
-            }
             settings::Edit::Set(settings::SizedValue { value: settings::Value::Gates(value), .. }) => {
                 settings::gates_heap(value)
             }
@@ -686,8 +680,8 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                 for path in &follow.source.paths {
                     held = held.checked_add(bytes(path))?;
                 }
-                if let Some(producer) = &follow.producer {
-                    held = held.checked_add(bytes(producer))?;
+                if let Some(way) = &follow.way {
+                    held = held.checked_add(bytes(way))?;
                 }
                 Some(held)
             }
@@ -707,6 +701,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
                     | settings::Value::Questions(_)
                     | settings::Value::Ways(_)
                     | settings::Value::Welcome(_)
+                    | settings::Value::Landing(_)
                     | settings::Value::Goal(_),
                 ..
             })

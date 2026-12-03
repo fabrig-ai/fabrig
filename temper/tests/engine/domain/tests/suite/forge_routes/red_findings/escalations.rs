@@ -275,7 +275,7 @@ fn the_repair_choice_is_single_use_and_its_goal_takes_no_ordinary_slot() {
     assert_eq!(
         reply(&answer).result,
         Err(forge::FindingRefusal::Words(
-            format!("project 1 has its 1 repair goals live: goal {first}").into_bytes().into()
+            format!("project 1 has its 1 repairs live: task {first}").into_bytes().into()
         ))
     );
     world.close();

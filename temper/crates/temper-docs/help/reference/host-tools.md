@@ -20,7 +20,7 @@ head/base commits; resolve base separately. Page for more files.
 
 ## finding
 
-Findings. Defer via until {answer}, {task} or {at} (epoch ns). read_docs host-tools.
+Defer until {answer}, {task} or {at} (epoch ns). read_docs host-tools.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
@@ -39,6 +39,7 @@ Offered where the run's charter names the delegate family and its authority hold
   - `at`: integer >=0. Unix-epoch nanoseconds, at most six hours ahead.
 - `numbers`: array. For repair and escalate: 1 to 16 distinct finding numbers, oldest first.
 - `words`: text. Repair's words: 1 to 4,096 UTF-8 bytes.
+- `way`: text. Repair way; omit for triager's.
 - `answered`: integer >=1. Optional for repair: the answered escalation number.
 - `question`: text. Required for escalate: one line of 1 to 400 UTF-8 bytes.
 - `choices`: array. Required for escalate: 2 to 6 choices, each one line of 1 to 120 UTF-8 bytes. Put the recommended choice first.
@@ -67,16 +68,16 @@ Offered where the run's charter names the delegate family and its authority hold
 
 ## follow
 
-Act on follows you own; list/show read the project's follows.
+Read or act on follows.
 
 A write.
 Offered where the run's charter names the delegate family and its authority holds it.
 
-- `act`: one of `start|hold|skip|merge|list|show`; required. The act.
+- `act`: one of `start|hold|skip|merge|list|show`; required. Act.
 - `follow`: integer [1, 4294967295]. Follow number.
-- `commit`: text. Commit after which to act.
-- `commits`: array. Commits, in queue order.
-- `reason`: text. Why hold or skip.
+- `commit`: text. Queued hash.
+- `commits`: array. Queue order.
+- `reason`: text. Why.
 
 ## decided
 

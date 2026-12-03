@@ -2831,7 +2831,7 @@ fn overturning_a_titled_repair_quotes_its_question() {
     );
     assert_eq!(
         words.as_ref(),
-        b"I overturn your decision. Repair 10 tests that broke when handed-work tracking landed? You took A repair goal. Cancel goal 41 if it is still live; its findings come back to you, and their next repair asks me."
+        b"I overturn your decision. Repair 10 tests that broke when handed-work tracking landed? You took A repair goal. Cancel task 41 if it is still live; its findings come back to you, and their next repair asks me."
     );
 }
 
@@ -2841,7 +2841,7 @@ fn overturning_a_goal_decision_sends_the_cancel_instruction_whole() {
     const LIMIT: usize = 512;
     const LEAD: &[u8] = b"I overturn your decision. ";
     const BETWEEN: &[u8] = b" You took ";
-    const END: &[u8] = b". Cancel goal 18446744073709551615 if it is still live; its findings come back to you, and their next repair asks me.";
+    const END: &[u8] = b". Cancel task 18446744073709551615 if it is still live; its findings come back to you, and their next repair asks me.";
     const QUESTION: [u8; 400] = [b'q'; 400];
     const TOOK: [u8; 120] = [b't'; 120];
     const QUESTION_ROOM: usize = LIMIT - LEAD.len() - BETWEEN.len() - TOOK.len() - END.len();

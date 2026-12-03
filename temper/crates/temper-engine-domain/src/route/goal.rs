@@ -96,7 +96,7 @@ pub(crate) fn goal(
     })
 }
 
-fn goal_spend(context: &tasks::DelegationContext) -> Result<u64, tasks::Refusal> {
+pub(super) fn goal_spend(context: &tasks::DelegationContext) -> Result<u64, tasks::Refusal> {
     let spend = context
         .numbers
         .budget

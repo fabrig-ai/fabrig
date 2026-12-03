@@ -241,6 +241,7 @@ pub struct Member {
 pub struct Task {
     pub number: u64,
     pub project: u32,
+    pub requester: crate::ops::Party,
     pub label: u32,
     pub phase: crate::ops::Phase,
     /// Names the executor charter for standing tasks.
