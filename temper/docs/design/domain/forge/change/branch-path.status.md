@@ -8,4 +8,3 @@
   gathering's own catch-up, bar and landing follow its pieces' stops and
   aren't repeated. The goal's design, 2026-12-01, keeping the request's
   band.
-- **Not yet:** the roles list draws a card for each follow's producer [in flight: change 32062].
