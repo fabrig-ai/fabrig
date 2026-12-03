@@ -19,6 +19,55 @@ pub(super) fn closer(task: u64, goal: u64, done: bool) -> CloserRow {
 }
 
 #[test]
+fn goal_closing_follows_the_live_closer_and_marks_only_figure_changes() {
+    use temper_client_protocol_wire::v1::GoalClosing::{self, Closing, Landing};
+    use temper_engine_domain_forge_closer::{Running, Step};
+
+    let mut d = domain();
+    let goal = 7;
+    assert_eq!(d.goal_closing(goal), GoalClosing::None);
+    outputs(&mut d, Event::Closer { row: closer(1, 8, false) });
+    outputs(&mut d, Event::Closer { row: closer(2, goal, true) });
+    assert_eq!(d.goal_closing(goal), GoalClosing::None);
+
+    let mut save = |row, expected, marked| {
+        let out = outputs(&mut d, Event::Closer { row });
+        assert_eq!(d.goal_closing(goal), expected);
+        assert_eq!(out.contains(&Request::PartMarked { task: goal }), marked);
+    };
+    let settling = closer(3, goal, false);
+    save(settling.clone(), Closing, true);
+    let mut row = settling.clone();
+    row.closer.retry = Some(Step::Land);
+    save(row.clone(), Closing, false);
+    row.making = Some(Step::Land);
+    save(row.clone(), Landing, true);
+    row.making = None;
+    row.closer.retry = None;
+    row.closer.running = Some(Running { step: Step::Land, change: 9 });
+    save(row.clone(), Landing, false);
+    row.closer.running = None;
+    row.closer.landing = Some(9);
+    save(row.clone(), Landing, false);
+    for step in [Step::Close, Step::CatchUp] {
+        let mut again = row.clone();
+        again.making = Some(step);
+        save(again.clone(), Closing, true);
+        again.making = None;
+        again.closer.running = Some(Running { step, change: 10 });
+        save(again.clone(), Closing, false);
+        again.closer.running = None;
+        again.closer.retry = Some(step);
+        save(again, Closing, false);
+        save(row.clone(), Landing, true);
+    }
+    row.done = true;
+    save(row, GoalClosing::None, true);
+    let out = outputs(&mut d, Event::ForgetProjection { goal });
+    assert!(!out.contains(&Request::PartMarked { task: goal }));
+}
+
+#[test]
 fn a_forgotten_goal_reclaims_its_completed_closer_rows() {
     let mut d = domain();
     let live = closer(1, 7, false);

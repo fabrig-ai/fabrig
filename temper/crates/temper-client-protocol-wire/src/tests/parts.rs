@@ -41,6 +41,7 @@ fn goal_part_keeps_a_report_at_its_headline_bound() {
         milestone: Some(12),
         own_branch: true,
         attention: Some(authority_hold(ROW_AUTHORITY_BYTES)),
+        closing: v1::GoalClosing::Landing,
     };
     let mut writer =
         Writer::new(usize::try_from(part.measure(&v1::CEILINGS).expect("within ceilings")).expect("size fits"));
@@ -59,30 +60,39 @@ fn goal_part_keeps_a_report_at_its_headline_bound() {
 }
 
 #[test]
-fn goal_part_round_trips_its_branch_fact() {
+fn goal_part_round_trips_its_branch_and_closing_facts() {
     for own_branch in [false, true] {
-        let part = v1::GoalPart { report: None, milestone: None, own_branch, attention: None };
-        let bytes = part.encode(&v1::CEILINGS).expect("encode goal part");
-        assert_eq!(crate::decode_goal_part(&bytes, &v1::CEILINGS), Some(part));
+        for closing in [v1::GoalClosing::None, v1::GoalClosing::Closing, v1::GoalClosing::Landing] {
+            let part = v1::GoalPart { report: None, milestone: None, own_branch, attention: None, closing };
+            let bytes = part.encode(&v1::CEILINGS).expect("encode goal part");
+            assert_eq!(crate::decode_goal_part(&bytes, &v1::CEILINGS), Some(part));
+        }
     }
 }
 
 #[test]
-fn goal_part_without_the_branch_field_takes_its_default() {
+fn goal_part_defaults_each_earlier_layout() {
     let limits = &v1::CEILINGS;
     let part = v1::GoalPart {
         report: Some(v1::GoalReport { headline: Box::from(b"Build it".as_slice()), at: 37 }),
         milestone: Some(12),
-        own_branch: false,
-        attention: None,
+        own_branch: true,
+        attention: Some(authority_hold(ROW_AUTHORITY_BYTES)),
+        closing: v1::GoalClosing::None,
     };
     let bytes = part.encode(limits).expect("encode goal part");
-    let before_attention = without_attention(&bytes);
-    let (branch, prior) = before_attention.split_last().expect("goal part previously ended with its boolean");
-    assert_eq!(*branch, 0);
-    assert_eq!(crate::decode_goal_part(prior, limits), Some(part));
-    assert!(crate::decode_goal_part(&prior[..prior.len() - 1], limits).is_none());
-    for (prefix, tail) in [(prior, 2), (bytes.as_ref(), 0)] {
+    let before_closing = without_last_byte(&bytes, 0);
+    assert_eq!(crate::decode_goal_part(before_closing, limits), Some(part.clone()));
+    assert!(crate::decode_goal_part(&before_closing[..before_closing.len() - 1], limits).is_none());
+
+    let part = v1::GoalPart { attention: None, ..part };
+    let bytes = part.encode(limits).expect("encode goal without attention");
+    let before_attention = without_last_byte(without_last_byte(&bytes, 0), 0);
+    assert_eq!(crate::decode_goal_part(before_attention, limits), Some(part.clone()));
+    let before_branch = without_last_byte(before_attention, 1);
+    assert_eq!(crate::decode_goal_part(before_branch, limits), Some(v1::GoalPart { own_branch: false, ..part }));
+    assert!(crate::decode_goal_part(&before_branch[..before_branch.len() - 1], limits).is_none());
+    for (prefix, tail) in [(before_branch, 2), (without_last_byte(&bytes, 0), 3), (bytes.as_ref(), 0)] {
         let mut writer = Writer::new(prefix.len() + 1);
         writer.put(prefix).expect("part prefix");
         writer.put(&[tail]).expect("part tail");
@@ -161,19 +171,16 @@ fn milestone_part_keeps_sixteen_goals_at_their_byte_bounds() {
 }
 
 #[test]
-fn parts_without_attention_default_at_the_field_boundary() {
+fn milestone_part_without_attention_defaults_at_the_field_boundary() {
     let limits = &v1::CEILINGS;
-    let goal = v1::GoalPart { report: None, milestone: Some(12), own_branch: true, attention: None };
     let milestone = milestone(List::with_capacity(0));
-    let goal_bytes = goal.encode(limits).expect("goal part");
-    let milestone_bytes = milestone.encode(limits).expect("milestone part");
-    assert_eq!(crate::decode_goal_part(without_attention(&goal_bytes), limits), Some(goal));
-    assert_eq!(crate::decode_milestone_part(without_attention(&milestone_bytes), limits), Some(milestone));
+    let bytes = milestone.encode(limits).expect("milestone part");
+    assert_eq!(crate::decode_milestone_part(without_last_byte(&bytes, 0), limits), Some(milestone));
 }
 
-fn without_attention(bytes: &[u8]) -> &[u8] {
-    let (marker, prior) = bytes.split_last().expect("encoded optional marker");
-    assert_eq!(*marker, 0);
+fn without_last_byte(bytes: &[u8], expected: u8) -> &[u8] {
+    let (marker, prior) = bytes.split_last().expect("encoded marker");
+    assert_eq!(*marker, expected);
     prior
 }
 

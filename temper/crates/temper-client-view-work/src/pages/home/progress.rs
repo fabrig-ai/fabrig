@@ -16,6 +16,8 @@ use temper_client_domain::{
     },
 };
 
+use temper_client_protocol_wire::v1::GoalClosing;
+
 pub(super) fn draw(
     b: &mut Builder,
     w: &Words,
@@ -93,6 +95,11 @@ fn more_note(b: &mut Builder, w: &Words, bindings: &mut Bindings, work: Address,
 fn piece_figure(w: &Words, row: &ProgressPiece) -> Box<[u8]> {
     if let Some(attention) = &row.attention {
         return w.say(crate::shared::attention::word(attention), &[]);
+    }
+    match row.closing {
+        GoalClosing::Closing => return w.say(Word::HomeProgressClosing, &[]),
+        GoalClosing::Landing => return w.say(Word::ChangesLanding, &[]),
+        GoalClosing::None => {}
     }
     if row.shares.total == 0 {
         return Box::default();

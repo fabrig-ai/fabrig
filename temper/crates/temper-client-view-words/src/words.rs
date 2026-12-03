@@ -1225,6 +1225,7 @@ pub enum Word {
     HomeProgressChanges,
     HomeProgressNothing,
     HomeProgressMore,
+    HomeProgressClosing,
     HomeProgressRepairing,
     HomeProgressRedsOwed,
     HomeProgressDone,
@@ -2498,7 +2499,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // An unreadable run end can include the recorded reason (client/pages/task.md, 2).
 // The picker's Speed adds five phrases (temper/docs/design/client/pages/chat/composer.md, 1).
 // A watch refused for size adds two literals and its details phrase (client/view.md, 4).
-const PHRASES: u32 = 3073;
+const PHRASES: u32 = 3074;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -2531,10 +2532,10 @@ const PHRASES: u32 = 3073;
 // Answer refusal adds eight literal and hole segments (client/pages/needs-you-state.md, 1).
 // The picker's Speed adds seven literal and hole segments (temper/docs/design/client/pages/chat/composer.md, 1).
 // The sheet's previous and next buttons add two literal segments (client/pages/needs-you.md, 1).
-const SEGMENTS: u32 = 5798;
+const SEGMENTS: u32 = 5799;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 71718;
-const ALL: [Word; 2314] = [
+const ENGLISH_BYTES: u32 = 71725;
+const ALL: [Word; 2315] = [
     Word::AttentionHeld,
     Word::AttentionFailedAt,
     Word::AttentionFailed,
@@ -3694,6 +3695,7 @@ const ALL: [Word; 2314] = [
     Word::HomeProgressChanges,
     Word::HomeProgressNothing,
     Word::HomeProgressMore,
+    Word::HomeProgressClosing,
     Word::HomeProgressRepairing,
     Word::HomeProgressRedsOwed,
     Word::HomeProgressDone,
@@ -6060,6 +6062,7 @@ impl Word {
             Self::HomeProgressChanges => 10251,
             Self::HomeProgressNothing => 10252,
             Self::HomeProgressMore => 10253,
+            Self::HomeProgressClosing => 10256,
             Self::HomeProgressRepairing => 10254,
             Self::HomeProgressRedsOwed => 10255,
             Self::HomeProgressDone => 10242,
@@ -8794,6 +8797,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::HomeProgressChanges => (&[b"", b" of ", b" changes"], &[Number, Number]),
         Word::HomeProgressNothing => (&[b"Nothing in flight."], &[]),
         Word::HomeProgressMore => (&[b"", b" more in flight \xc2\xb7 "], &[Number]),
+        Word::HomeProgressClosing => (&[b"closing"], &[]),
         Word::HomeProgressRepairing => (&[b"repairing"], &[]),
         Word::HomeProgressRedsOwed => (&[b"reds owed"], &[]),
         Word::HomeProgressDone => (&[b"done"], &[]),

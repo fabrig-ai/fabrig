@@ -4,6 +4,7 @@ use crate::pages::{Root, attention::Attention, changes, chats, goals, milestones
 use alloc::boxed::Box;
 use jig_client::contract as c;
 use skein_lib::{List, Wall};
+use temper_client_domain_forge::parts;
 use temper_client_protocol_wire::v1 as w;
 use work::{Card, Item, Work};
 
@@ -25,6 +26,7 @@ pub struct ProgressPiece {
     pub name: Box<[u8]>,
     pub shares: ProgressShares,
     pub attention: Option<Attention>,
+    pub closing: w::GoalClosing,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -190,27 +192,38 @@ impl Sources<'_> {
             if rows.len() == count {
                 break;
             }
-            let (name, shares) = self.card(card).expect("Work places cards from the lists Progress reads");
-            rows.push(ProgressPiece { item: card.item, name: name.into(), shares, attention: card.attention.clone() })
-                .expect("one row per card up to the kept room");
+            let (name, shares, closing) = self.card(card).expect("Work places cards from the lists Progress reads");
+            rows.push(ProgressPiece {
+                item: card.item,
+                name: name.into(),
+                shares,
+                attention: card.attention.clone(),
+                closing,
+            })
+            .expect("one row per card up to the kept room");
         }
         rows
     }
 
-    fn card(&self, card: &Card) -> Option<(&[u8], ProgressShares)> {
-        match card.item {
+    fn card(&self, card: &Card) -> Option<(&[u8], ProgressShares, w::GoalClosing)> {
+        let (name, shares) = match card.item {
             Item::Goal(task) => {
                 let line = self.live_goal(task)?;
                 let total = u64::from(line.delegates_total);
                 let done = u64::from(line.delegates_done.min(line.delegates_total));
                 let underway = u64::from(!chats::ended(&line.chip) && done < total);
-                Some((line.chip.title.bytes(), ProgressShares { done, underway, total }))
+                let closing = match parts::goal(line) {
+                    Some(part) => part.closing,
+                    None => w::GoalClosing::None,
+                };
+                return Some((line.chip.title.bytes(), ProgressShares { done, underway, total }, closing));
             }
-            Item::Milestone(task) => self.milestone(task),
-            Item::Change(task) => Some((self.change(task)?, Units::change(false, false).shares)),
-            Item::Chat(task) => Some((self.chat(task)?.chip.title.bytes(), Units::change(false, false).shares)),
+            Item::Milestone(task) => self.milestone(task)?,
+            Item::Change(task) => (self.change(task)?, Units::change(false, false).shares),
+            Item::Chat(task) => (self.chat(task)?.chip.title.bytes(), Units::change(false, false).shares),
             Item::Draft(_) | Item::Landed(_) => unreachable!("only In flight cards have Progress rows"),
-        }
+        };
+        Some((name, shares, w::GoalClosing::None))
     }
 
     fn piece(&self, task: u64) -> Option<(&[u8], Units)> {

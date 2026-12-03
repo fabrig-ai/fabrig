@@ -3051,7 +3051,13 @@ fn deliver_progress_changes(fixture: &mut Fixture, opening: &Queue<Request>, pan
     );
 }
 
-fn deliver_progress_lists(fixture: &mut Fixture, opening: &Queue<Request>, milestone_label: u32, goals: bool) {
+fn deliver_progress_lists(
+    fixture: &mut Fixture,
+    opening: &Queue<Request>,
+    milestone_label: u32,
+    goals: bool,
+    chat: Option<&c::TaskLine>,
+) {
     let mut milestone = progress_goal(PROGRESS_MILESTONE, b"Preferences");
     let child = progress_goal(813, b"Preferences layout");
     let totals = w::MilestoneTotals {
@@ -3075,13 +3081,24 @@ fn deliver_progress_lists(fixture: &mut Fixture, opening: &Queue<Request>, miles
     let mut active = progress_goal(PROGRESS_ACTIVE, b"Settings links");
     active.delegates_done = 1;
     active.delegates_total = 3;
+    active.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_closing(
+        None,
+        None,
+        true,
+        None,
+        w::GoalClosing::Landing,
+    )]));
     for request in opening {
         if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request {
             match down {
                 Down::Open { watch, subject: Watchable::Jig(c::Subject::Tasks { query, .. }), .. }
                     if query.phase.is_none() =>
                 {
-                    let rows = if !goals || query.tracked != Some(true) {
+                    let rows = if let Some(chat) = chat
+                        && query.parts.get(0) == Some(&temper_client_domain_forge::parts::asks(wire::CHAT_PART))
+                    {
+                        List::from_boxed(Box::new([chat.clone()]))
+                    } else if !goals || query.tracked != Some(true) {
                         List::with_capacity(0)
                     } else if query.label == Some(milestone_label) {
                         List::from_boxed(Box::new([milestone.clone()]))
@@ -3132,7 +3149,7 @@ fn deliver_progress_lists(fixture: &mut Fixture, opening: &Queue<Request>, miles
 
 fn progress_project(queued: usize, goals: bool) -> Fixture {
     let (mut fixture, opening, milestone_label) = progress_opening();
-    deliver_progress_lists(&mut fixture, &opening, milestone_label, goals);
+    deliver_progress_lists(&mut fixture, &opening, milestone_label, goals, None);
     deliver_progress_changes(&mut fixture, &opening, &progress_changes(queued));
     fixture
 }
@@ -3163,6 +3180,7 @@ fn progress_pieces_keep_work_order_and_units_without_status() {
         name: PROGRESS_TITLES[0].into(),
         shares: ProgressShares { done: 0, underway: 1, total: 1 },
         attention: Some(Attention::Part(progress_hold())),
+        closing: w::GoalClosing::None,
     };
     let expected = [
         held,
@@ -3171,18 +3189,21 @@ fn progress_pieces_keep_work_order_and_units_without_status() {
             name: PROGRESS_TITLES[1].into(),
             shares: ProgressShares { done: 0, underway: 1, total: 1 },
             attention: None,
+            closing: w::GoalClosing::None,
         },
         ProgressPiece {
             item: Item::Goal(PROGRESS_ACTIVE),
             name: b"Settings links".as_slice().into(),
             shares: ProgressShares { done: 1, underway: 1, total: 3 },
             attention: None,
+            closing: w::GoalClosing::Landing,
         },
         ProgressPiece {
             item: Item::Milestone(PROGRESS_MILESTONE),
             name: b"Preferences".as_slice().into(),
             shares: ProgressShares { done: 3, underway: 1, total: 5 },
             attention: None,
+            closing: w::GoalClosing::None,
         },
     ];
     for (queued, goals, expected) in [(1, false, &expected[..1]), (2, true, &expected[..])] {
@@ -3191,6 +3212,25 @@ fn progress_pieces_keep_work_order_and_units_without_status() {
         let home::Progress::Pieces { rows, more } = state else { panic!("expected pieces: {state:?}") };
         assert_eq!((rows.as_slice(), more), (expected, 0));
     }
+}
+
+#[test]
+fn progress_chat_with_work_has_no_closing_figure() {
+    let (mut fixture, opening, milestone_label) = progress_opening();
+    let chat = super::chats::chat_line();
+    let task = chat.chip.task;
+    let from = w::ChangeFrom { task, title: chat.chip.title.bytes().into() };
+    deliver_progress_lists(&mut fixture, &opening, milestone_label, false, Some(&chat));
+    let mut panel = progress_changes(1);
+    panel.queues.get_mut(0).unwrap().changes.get_mut(0).unwrap().chat = Some(from);
+    deliver_progress_changes(&mut fixture, &opening, &panel);
+
+    let state = home::progress(&fixture.root, f::PROJECT, PROGRESS_WALL, &home::Status::Unknown);
+    let home::Progress::Pieces { rows, more: 0 } = state else { panic!("expected one chat: {state:?}") };
+    assert_eq!(rows.len(), 1);
+    let row = rows.get(0).unwrap();
+    assert_eq!(row.item, pages::work::Item::Chat(task));
+    assert_eq!(row.closing, w::GoalClosing::None);
 }
 
 #[test]

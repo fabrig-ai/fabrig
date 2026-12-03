@@ -2857,6 +2857,41 @@ fn home_progress_draws_one_goals_counts_and_report_before_status() {
 }
 
 #[test]
+fn home_progress_draws_goal_closing_and_landing_after_attention() {
+    use w::GoalClosing::{Closing, Landing};
+    for (closing, held, figure, terminal_line) in [
+        (Closing, false, "closing", "Preferences layout · closing · The menu now fits."),
+        (Landing, false, "landing", "Preferences layout · landing · The menu now fits."),
+        (Closing, true, "held", "Preferences layout · held · The menu now fits."),
+        (Landing, true, "held", "Preferences layout · held · The menu now fits."),
+    ] {
+        let [mut active, _] = progress_goals();
+        let attention = held.then_some(w::Attention::ForgeHeld(w::AttentionForgeHeld {
+            since: PROGRESS_NOW.as_nanos(),
+            hold: w::Hold::Repairs,
+        }));
+        active.parts = List::from_boxed(Box::new([temper_fixtures::client_documents::goal_part_with_closing(
+            Some((b"The menu now fits.", PROGRESS_NOW)),
+            None,
+            true,
+            attention,
+            closing,
+        )]));
+        let root = progress_home(None, &[active], f::home::empty_changes());
+        let view = status_view(&root, true);
+        let terminal = status_view(&root, false);
+        let tree = view.tree();
+        let part = progress_nodes(tree);
+        assert_progress_rows(
+            tree,
+            &part[1..2],
+            &terminal,
+            &[("Preferences layout", figure, "The menu now fits.", Some((1, 2, 3)), terminal_line)],
+        );
+    }
+}
+
+#[test]
 fn home_progress_draws_four_pieces_in_works_order() {
     let root = super::work::home_progress_with_milestone();
     let view = status_view(&root, true);
